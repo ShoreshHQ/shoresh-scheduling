@@ -73,7 +73,8 @@ describe("actions and their Apex", () => {
     "%s is a hand edit the connector holds the runs back of, or a build",
     (name, capability) => {
       expect(
-        Boolean(capability.editsWithEngine || capability.buildsWithEngine)
+        capability.family === "build" ||
+          (capability.family === "edits" && capability.does === "edit")
       ).toBe(true);
     }
   );

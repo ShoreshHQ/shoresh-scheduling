@@ -124,7 +124,7 @@ async function main(
     const { name, input, org } = parse(argv);
     let said = await callFn(name, input, { org: org ?? env.SHORESH_ORG });
     if (
-      byName(name).undoesLast &&
+      name === "undo_last_change" &&
       !said.ok &&
       /^Nothing to undo/.test(said.text)
     ) {
