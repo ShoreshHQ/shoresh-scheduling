@@ -34,6 +34,8 @@ public with sharing class SlotSaves {
   private Map<Date, List<String>> rain = new Map<Date, List<String>>();
   // Generated Schedule: each run goes by the draft's locks (null on Manual Build).
   private RunLocks locks;
+  // Setup now on the setup saveOn read (not by makeWith): what is still there and its names.
+  private ManualBuildNamesNow names;
 
   /** What a run adds on a draft that keeps locks (Generated Schedule: GeneratedEdits); Manual Build has none. */
   public interface RunLocks {
@@ -69,35 +71,20 @@ public with sharing class SlotSaves {
       ManualDrafts.locked(scheduleId),
       edits
     );
-    // Setup now, on the setup the save read: what is still there and what it is called.
-    ManualBuildNamesNow names = ManualBuildSetupNow.of(
-      saves.days.values(),
-      saves.setup.blocks,
-      saves.setup.groups
-    );
-    result.schedule = weekAfter(scheduleId, names.stillThere());
-    names.applyTo(result.schedule);
+    saves.names.applyTo(result.schedule);
     return result;
   }
 
   /**
-   * The week a save answers with, for every save on both build screens: the schedule as it now
-   * is, its days by the names they were saved with, anything deleted since marked gone exactly as
-   * the Schedules page marks it (ScheduleViews.open), so the same week always shows the same
-   * notes, whichever answer it came from (repo docs/adr/0010, "deleted since"). Generated
-   * Schedule shows it as it is (a Lock or Unlock: GeneratedLocks; a hand edit: saveLocked), as
-   * it shows the week on opening (GeneratedInputs); Manual Build puts setup's names now on it
-   * (save). Reads no setup.
+   * The week every save on both build screens answers with: the schedule as it now is, its days
+   * by the names they were saved with, and anything deleted since marked exactly as the Schedules
+   * page marks it (ScheduleViews.open), so the same week always shows the same notes, whichever
+   * answer it came from (repo docs/adr/0010, "deleted since"). Generated Schedule shows it as it
+   * is, as on opening the week (GeneratedInputs): after a Lock or Unlock (GeneratedLocks) and a
+   * hand edit (saveLocked). Manual Build puts setup's names now on it (save). known: records the
+   * save has just read in user mode, so they are not looked for again; null when it read none.
    */
-  public static ScheduleViews.ScheduleView weekAfter(Id scheduleId) {
-    return weekAfter(scheduleId, null);
-  }
-
-  /**
-   * The same, with records the save has just read in user mode already known to be there (their
-   * Ids), so they are not looked for again; known must hold only such records, or null.
-   */
-  private static ScheduleViews.ScheduleView weekAfter(
+  public static ScheduleViews.ScheduleView weekAfter(
     Id scheduleId,
     Set<String> known
   ) {
@@ -134,7 +121,7 @@ public with sharing class SlotSaves {
   /**
    * The same, on a draft the caller has locked (Generated Schedule's hand edit:
    * GeneratedHandEdit), each run going by locks. The answer has the week after the save as it is
-   * (weekAfter), the program's time blocks and groups the save read not looked for again.
+   * (weekAfter).
    */
   public static Saved saveLocked(
     Schedule__c draft,
@@ -145,22 +132,9 @@ public with sharing class SlotSaves {
     saves.locks = locks;
     Saved saved = new Saved();
     saved.result = saves.saveOn(draft, edits);
-    saved.result.schedule = weekAfter(draft.Id, saves.programRead());
     saved.read = saves.asRead;
     saved.written = saves.written;
     return saved;
-  }
-
-  /** The Ids of the program's time blocks and groups as saveOn read them (in user mode). */
-  private Set<String> programRead() {
-    Set<String> ids = new Set<String>();
-    for (TimeBlock__c block : setup.blocks) {
-      ids.add(String.valueOf(block.Id));
-    }
-    for (Group__c grp : setup.groups) {
-      ids.add(String.valueOf(grp.Id));
-    }
-    return ids;
   }
 
   /** What saveLocked did: its answer (with the week after it), the days as read before it, and each written day's new revision. */
@@ -170,14 +144,32 @@ public with sharing class SlotSaves {
     public Map<Date, Integer> written;
   }
 
+  /**
+   * The edits on the program's setup (schedule: with Program__r's Id, Season__c and
+   * Season__r.Camp__c), answered with the week after them (weekAfter), what the save read of
+   * setup known to be there.
+   */
   private SlotEdits.Result saveOn(
     Schedule__c schedule,
     List<SlotEdits.Edit> edits
   ) {
-    setup = setupOf(schedule.Program__r);
+    Program__c program = schedule.Program__r;
+    setup = new SlotRules.Setup();
+    setup.seasonId = program.Season__c;
+    setup.labels = CampLabels.forCamp(program.Season__r.Camp__c);
+    setup.groups = ProgramReads.groupsOf(program.Id);
+    setup.blocks = ProgramReads.blocksOf(program.Id);
     rules = new SlotRules(setup, SlotRules.activityIdsIn(edits))
       .withEvents(edits);
-    return saveAll(schedule.Id, ScheduleDays.read(schedule.Id), edits);
+    SlotEdits.Result result = saveAll(
+      schedule.Id,
+      ScheduleDays.read(schedule.Id),
+      edits
+    );
+    // Setup now, on the setup the save read: what is still there and what it is called.
+    names = ManualBuildSetupNow.of(days.values(), setup.blocks, setup.groups);
+    result.schedule = weekAfter(schedule.Id, names.stillThere());
+    return result;
   }
 
   /** The edits, on the rules already set, on the schedule's days as read. */
@@ -198,16 +190,6 @@ public with sharing class SlotSaves {
     }
     write(scheduleId);
     return result;
-  }
-
-  /** program: its Id, Season__c and Season__r.Camp__c. */
-  private static SlotRules.Setup setupOf(Program__c program) {
-    SlotRules.Setup setup = new SlotRules.Setup();
-    setup.seasonId = program.Season__c;
-    setup.labels = CampLabels.forCamp(program.Season__r.Camp__c);
-    setup.groups = ProgramReads.groupsOf(program.Id);
-    setup.blocks = ProgramReads.blocksOf(program.Id);
-    return setup;
   }
 
   private void write(Id scheduleId) {

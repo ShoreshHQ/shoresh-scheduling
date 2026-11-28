@@ -37,7 +37,7 @@ public with sharing class GeneratedLocks {
       applyOne(days, change);
     }
     result.revision = write(draft.Id, days, before);
-    result.schedule = SlotSaves.weekAfter(draft.Id);
+    result.schedule = SlotSaves.weekAfter(draft.Id, null);
     return result;
   }
 

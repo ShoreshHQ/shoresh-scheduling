@@ -1,6 +1,6 @@
 /**
  * Setup's names now for a Manual Build draft's days (ManualBuildNamesNow), for a save's answer
- * (SlotSaves.save) and for Publish (SchedulePublish, asShown), on the program's time blocks and groups as
+ * (SlotSaves.save; a Generated hand edit uses only what is still there, SlotSaves.weekAfter) and for Publish (SchedulePublish, asShown), on the program's time blocks and groups as
  * already read. What the days place is read by Id, one query for each kind they place (none for a
  * kind they don't); a time block or group the program no longer has is looked up only when there
  * is one, so what is still there is what ScheduleRefs would find. Runs in user mode.

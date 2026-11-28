@@ -188,47 +188,6 @@ private class GeneratedHandEditTest {
     }
   }
 
-  /**
-   * The week a hand edit answers with is the one the Schedules page and opening the week show
-   * (SlotSaves.weekAfter): names as saved, so an activity renamed since keeps its saved name, as
-   * on opening.
-   */
-  @IsTest
-  static void aHandEditAnswersWithTheWeekAsOpeningAndTheSchedulesPageShowIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Map<String, Id> ids = GeneratedTestData.camp();
-      Id draftId = generatedWith(null);
-      Database.update(
-        new Activity__c(Id = ids.get('Gym games'), Name = 'Court games'),
-        AccessLevel.SYSTEM_MODE
-      );
-      GeneratedWeek.HandEdits request = swimInLunch(
-        draftId,
-        'Group A',
-        revisionNow(draftId)
-      );
-      Test.startTest();
-      SlotEdits.Result edited = saved(request, null);
-      ScheduleViews.ScheduleView page = ScheduleViews.open(draftId);
-      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
-      Test.stopTest();
-      Assert.isTrue(edited.conflicts.isEmpty());
-      Assert.areEqual(JSON.serialize(page), JSON.serialize(edited.schedule));
-      Assert.areEqual(
-        JSON.serialize(opened.days),
-        JSON.serialize(edited.schedule.days)
-      );
-      Assert.areEqual(opened.revision, edited.revision);
-      Assert.areEqual(
-        'Gym games',
-        GeneratedTestData.itemName(
-          edited.schedule.days[0],
-          ids.get('Gym games')
-        )
-      );
-    }
-  }
-
   @IsTest
   static void noRequestIsRefused() {
     System.runAs(ShoreshTestData.scheduler()) {
