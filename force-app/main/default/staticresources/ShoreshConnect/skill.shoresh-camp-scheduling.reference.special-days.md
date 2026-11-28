@@ -11,8 +11,13 @@
 - **"Not set up yet"** on a cell after an import: `set_it_up` makes the special day, event or set
   the import noted (API-1.79).
 - **Rainy day:** `rainy_day` switches one day's outdoor activities to their rain plans, keeping a
-  version first (CLOSE-4.5, CLOSE-5.2). Locked cells, longer activities and ones with no rain plan
-  stay. "Rain plan full" lines are for the person to decide; tell them, don't move things yourself.
+  version first (CLOSE-4.5, CLOSE-5.2). Each one-block outdoor activity on that day switches
+  indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities
+  screen's order, that fits (one block long, set up for the group, runs then, not closed this week
+  nor at a location closed this week, has room, and not already the group's that day). One longer
+  than one time block, a locked cell and a group away from camp stay as they are; one that nothing
+  indoors fits keeps its activity, and if it has an indoor rain plan it is marked "Rain plan full:
+  choose another". "Rain plan full" lines are for the person to decide; tell them, don't move things yourself.
   `undo_last_change` switches the day back while this conversation lasts.
 
 A schedule read names the days a special day took over (API-1.149). Say "Tuesday is the Zoo trip",

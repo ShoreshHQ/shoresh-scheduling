@@ -59,8 +59,9 @@ export function rainyDay(ctx, draft, date) {
 }
 
 /**
- * Clear day for every group of a day, or for one group (g), as Manual Build's Edit menu names it
- * ("Monday", "Bunk 1 · Monday").
+ * Clear day for every group of a day, or for one group (g), named as Manual Build's Edit menu
+ * names it ("Monday", "Bunk 1 · Monday"). Its groupId is the group's id, where Manual Build's is
+ * the group's key (its id, or its name when it has none).
  */
 export function clearDayTool(ctx, d, g) {
   const day = ctx.week[d];
