@@ -26,18 +26,10 @@ import {
   placement,
   slotKey
 } from "./slotEdits";
-import {
-  mergedWith,
-  planGrid,
-  replacedDays,
-  rowsCovered,
-  specialsOf
-} from "./specials";
+import { mergedWith, planGrid, replacedDays, specialsOf } from "./specials";
 import { cellKey as toolCellKey, replan, toolRuns } from "./tools";
 import {
   canMove,
-  clearPreview,
-  copyStep,
   deleteStep,
   editContextOf,
   isAwayIn,
@@ -45,7 +37,6 @@ import {
   lockedWords,
   moveStep,
   pasteTool,
-  placeOverStep,
   placeStep,
   resizeStep,
   serverRunsOf,
@@ -55,7 +46,14 @@ import {
   toolStep,
   toolWords
 } from "./handEdits";
-import { marksAfter, rainModel, rainReceipt } from "./rain";
+import { marksAfter, rainReceipt } from "./rain";
+import {
+  clearCommand,
+  copyCells,
+  placeOver,
+  rainMarksOf,
+  rainyTool
+} from "./commands";
 import { History } from "./history";
 import { SaveQueue } from "./saveQueue";
 import { intentOf } from "./conflicts";
@@ -1291,13 +1289,9 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     if (!found || !cell || !cell.slot) {
       return;
     }
-    const weekDays = this.schedule.days;
-    const rows = rowsCovered(weekDays, this.rangeFor(cell)).sort(
-      (a, b) => a.day - b.day || a.group - b.group
-    );
-    const result = placeOverStep(
+    const result = placeOver(
       this.editCtx,
-      rows,
+      this.rangeFor(cell),
       `E:${setId}`,
       found.name,
       true
@@ -1325,13 +1319,9 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     if (!found || !cell || !cell.slot) {
       return;
     }
-    const weekDays = this.schedule.days;
-    const rows = rowsCovered(weekDays, this.rangeFor(cell)).sort(
-      (a, b) => a.day - b.day || a.group - b.group
-    );
-    const result = placeOverStep(
+    const result = placeOver(
       this.editCtx,
-      rows,
+      this.rangeFor(cell),
       `S:${eventId}`,
       found.name
     );
@@ -2545,12 +2535,12 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     ) {
       return;
     }
-    const step = toolStep(this.editCtx, asked);
+    const step = clearCommand(this.editCtx, asked);
     if (step.nothing) {
       this.say(step.nothing);
       return;
     }
-    this.clearAsk = { asked, ...clearPreview(this.editCtx, step) };
+    this.clearAsk = { asked, ...step.preview };
   }
 
   async handleClearAnswer(event) {
@@ -2596,7 +2586,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     const { tool, result, label, said, locked } = step;
     const seen = this.schedule.days;
     const rain = tool.kind === "rain";
-    const rainMarks = rain ? this.rainStep(tool, seen, result) : null;
+    const rainMarks = rain ? rainMarksOf(seen, tool, result) : null;
     if (!this.commit(result.runs, label, null, rainMarks)) {
       // Refused: nothing is said as done, and no Undo is offered for it.
       return;
@@ -2628,20 +2618,6 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
       label,
       text: said ? `${label}${joiner}${said}` : label,
       stepId
-    };
-  }
-
-  /**
-   * A rainy day's marks before and after its step ({ date, before, after }): the day's "Rain plan
-   * full" cells as the director saw it, and the ones this switch leaves.
-   */
-  rainStep(tool, seen, result) {
-    const date = tool.dates[0];
-    const day = seen.find((d) => d.dateValue === date);
-    return {
-      date,
-      before: (day && day.rain) || [],
-      after: marksAfter((day && day.rain) || [], result.marks)
     };
   }
 
@@ -2680,24 +2656,6 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     };
   }
 
-  /** The rainy day for a date, on the week as it is now. */
-  rainyTool(date) {
-    const name = this.dayNameOf(date);
-    return {
-      kind: "rain",
-      dates: [date],
-      name,
-      label: `Rainy ${name}`,
-      model: rainModel(
-        this.draft,
-        this.schedule.days,
-        this.editCtx.electivePlaces
-      ),
-      // A Lock beats a switch (Generated): the cells locked now are left as they are.
-      locks: this.liveLocks ? new Set(this.liveLocks) : null
-    };
-  }
-
   /**
    * Rainy day (desktop applyRainyDay): with nothing to switch or mark, only the receipt is said.
    * Otherwise the week is first kept as a version, "Before rainy Monday" (so the dry day is there
@@ -2709,7 +2667,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
       return;
     }
     const isAway = (week, d, g, b) => this.isAwayOn(week, d, g, b);
-    const first = this.rainyTool(date);
+    const first = rainyTool(this.editCtx, this.draft, date);
     const planned = toolRuns(first, this.schedule.days, { isAway });
     if (!planned.rain.switches.length && !planned.rain.full.length) {
       this.say(rainReceipt(first.label, planned.rain));
@@ -2727,7 +2685,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     if (!this.schedule) {
       return;
     }
-    this.runTool(this.rainyTool(date));
+    this.runTool(rainyTool(this.editCtx, this.draft, date));
   }
 
   /**
@@ -3002,9 +2960,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     if (!cells.length) {
       return;
     }
-    const step = copyStep(this.editCtx, cells, (slot, day) =>
-      this.savedItem(slot, day)
-    );
+    const step = copyCells(this.editCtx, cells);
     if (step.refused) {
       this.refuse(step.refused);
       return;

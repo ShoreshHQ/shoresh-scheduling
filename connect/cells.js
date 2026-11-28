@@ -4,8 +4,8 @@
  * cells of a Generated Schedule or Manual Build week, worked out here exactly as the screen's grid works it out. The week is
  * read as Generated Schedule reads it (GET /v1/week_checks, the counter's own read), opened as the
  * screen opens it (c/shoreshGeneratedSchedule counter.js), and the edit made with the week
- * editor's own module (c/shoreshWeekEditor handEdits.js, shipped beside this file): the same
- * moves, swaps, pastes, refusals and words. Its runs then go to the screen's own save
+ * editor's own modules (c/shoreshWeekEditor commands.js and handEdits.js, shipped beside this
+ * file): the same commands, moves, swaps, pastes, refusals and words. Its runs then go to the screen's own save
  * (POST /v1/schedule_cell, /v1/move_cell, /v1/take_out_cell, /v1/copy_cells or
  * /v1/rainy_day), and, as the screen's history does, its runs back are held for Undo
  * for the rest of the conversation (undo.js, API-1.14). Only finding the cells by their names is
@@ -195,72 +195,63 @@ function contextOf(m, body) {
   };
 }
 
+/** Groups found on a day (their indexes), side by side as it shows them, or refused in words (lead). */
+function sideBySideIn(ctx, m, d, found, lead) {
+  const groups = m.sideBySide(found);
+  if (!groups) {
+    throw new Refused(
+      `${lead} side by side, as the day shows them: ${ctx.week[d].groups.map((x) => x.name).join(", ")}.`
+    );
+  }
+  return groups;
+}
+
+/** The range asked for on a day: the groups found, and the time blocks from time to through_time. */
+function rangeIn(ctx, d, groups, input) {
+  const top = blockIn(ctx, d, input.time);
+  const bottom = input.through_time ? blockIn(ctx, d, input.through_time) : top;
+  return { day: d, groups, top, bottom };
+}
+
+/** A tool's step (toolStep's) as an edit: its runs and words, or nothing to change. */
+function toolEdit(step) {
+  if (step.nothing) {
+    return { nothing: step.nothing };
+  }
+  return { runs: step.result.runs, label: step.label, said: step.said };
+}
+
 /**
  * copy_cells as the screen's Daily View copies and pastes: the cells of the groups and times
  * asked for (one cell per placement, a placement chosen whole, as the grid chooses a block of
- * cells), pasted with their top left at the cell asked for, on that day's grid.
+ * cells), pasted with their top left at the cell asked for, on that day's grid (commands.js
+ * copyRange and pasteOnDay).
  */
-function copyTool(ctx, m, input, weekName) {
+function copyEdit(capability, ctx, m, input, weekName) {
   const d = dayIn(ctx, m, input.day, weekName);
-  const groups = (Array.isArray(input.groups) ? input.groups : [input.groups])
-    .map((g) => groupIn(ctx, d, g))
-    .sort((a, b) => a - b);
-  groups.forEach((g, i) => {
-    if (i > 0 && g !== groups[i - 1] + 1) {
-      throw new Refused(
-        `Copy groups side by side, as the day shows them: ${ctx.week[d].groups.map((x) => x.name).join(", ")}.`
-      );
-    }
-  });
-  let top = blockIn(ctx, d, input.time);
-  let bottom = input.through_time ? blockIn(ctx, d, input.through_time) : top;
-  if (bottom < top) {
-    [top, bottom] = [bottom, top];
-  }
-  const day = ctx.week[d];
-  groups.forEach((g) => {
-    const first = m.placement(day, g, top);
-    const last = m.placement(day, g, bottom);
-    top = Math.min(top, first.first);
-    bottom = Math.max(bottom, last.first + last.length - 1);
-  });
-  const cells = [];
-  groups.forEach((g) => {
-    for (let b = top; b <= bottom; b++) {
-      if (m.placement(day, g, b).first === b) {
-        cells.push({ row: b, column: g, slot: { day: d, group: g, block: b } });
-      }
-    }
-  });
-  const copied = m.copyStep(ctx, cells, (slot, x) =>
-    x.items.find((i) => m.identity(i) === m.owner(slot))
+  const asked = Array.isArray(input.groups) ? input.groups : [input.groups];
+  const groups = sideBySideIn(
+    ctx,
+    m,
+    d,
+    asked.map((g) => groupIn(ctx, d, g)),
+    "Copy groups"
   );
+  const copied = m.copyRange(ctx, rangeIn(ctx, d, groups, input));
   if (copied.refused) {
     throw new Refused(copied.refused);
   }
   const to = cellOf(ctx, m, input, weekName, "to_");
-  const slotAt = (row, column) => {
-    const target = ctx.week[to.day];
-    return target.groups[column] && target.blocks[row]
-      ? { day: to.day, group: column, block: row }
-      : null;
-  };
-  return m.pasteTool(
-    ctx,
-    copied.clip,
-    { row: to.block, column: to.group },
-    slotAt,
-    m.slotName(ctx, to)
-  );
+  return toolEdit(m.pasteOnDay(ctx, copied.clip, to));
 }
 
 /**
  * clear_day and clear_week (API-1.143) as Manual Build's Edit menu clears (shoreshManualBuild
  * handleClearDay, handleClearGroupDay, handleClearWeek): the day for every group, or for one
- * group, or the whole week, by the week editor's own tool, with the screen's own preview
- * (handEdits.js clearPreview) for Shoresh to ask first. Generated Schedule has no such tool.
+ * group, or the whole week, by the week editor's own command (commands.js clearCommand), with the
+ * screen's own preview for Shoresh to ask first. Generated Schedule has no such tool.
  */
-function clearStep(capability, ctx, m, input, weekName) {
+function clearEdit(capability, ctx, m, input, weekName) {
   if (ctx.liveLocks) {
     throw new Refused(
       `Clear ${capability.name === "clear_week" ? "week" : "day"} is on Manual Build only. Nothing was changed.`
@@ -268,30 +259,23 @@ function clearStep(capability, ctx, m, input, weekName) {
   }
   let tool;
   if (capability.name === "clear_week") {
-    tool = {
-      kind: "clear",
-      dates: ctx.week.map((day) => day.dateValue),
-      name: weekName,
-      inWeek: true
-    };
+    tool = m.clearWeekTool(ctx, weekName);
   } else {
     // The screen offers Clear day on a special day too; its tool says it is left as it is.
     const d = dayIn(ctx, m, input.day, weekName, true);
-    const day = ctx.week[d];
-    const name = ctx.dayNameOf(day.dateValue);
-    tool = { kind: "clear", dates: [day.dateValue], name };
-    if (input.group !== undefined) {
-      const grp = day.groups[groupIn(ctx, d, input.group)];
-      tool = { ...tool, groupId: grp.id, name: `${grp.name} · ${name}` };
-    }
+    tool = m.clearDayTool(
+      ctx,
+      d,
+      input.group === undefined ? undefined : groupIn(ctx, d, input.group)
+    );
   }
-  const step = m.toolStep(ctx, tool);
+  const step = m.clearCommand(ctx, tool);
   if (step.nothing) {
     return { nothing: step.nothing };
   }
   // Asked first as the screen asks it (WEEK-6.15): its own preview, said by Shoresh for the yes.
   // The person's yes dialog doesn't scroll, so it names at most MOST_ROWS group days.
-  const { lines, rows } = m.clearPreview(ctx, step);
+  const { lines, rows } = step.preview;
   const preview =
     rows > MOST_ROWS
       ? [
@@ -300,55 +284,37 @@ function clearStep(capability, ctx, m, input, weekName) {
           ...lines.slice(rows)
         ]
       : lines;
-  return {
-    runs: step.result.runs,
-    label: step.label,
-    said: step.said,
-    preview
-  };
+  return { ...toolEdit(step), preview };
 }
 
 /**
- * rainy_day as the screen's Edit > Rainy day… does (shoreshWeekEditor rainyTool and
- * runRainyDay): the day's outdoor activities switched to their rain plans by the editor's own tool,
- * locked cells (Generated) left as they are. With the marks it leaves on the day ("Rain plan full",
- * switched), and the day's marks as read (seen).
+ * rainy_day as the screen's Edit > Rainy day… does (shoreshWeekEditor runRainyDay, by the
+ * editor's own command, commands.js rainyDay): the day's outdoor activities switched to their rain
+ * plans, locked cells (Generated) left as they are. With the marks it leaves on the day ("Rain
+ * plan full", switched), and the day's marks as read (seen).
  */
-function rainyDay(ctx, m, input, weekName) {
+function rainyEdit(capability, ctx, m, input, weekName) {
   const day = ctx.week[dayIn(ctx, m, input.day, weekName)];
-  const name = ctx.dayNameOf(day.dateValue);
-  const step = m.toolStep(ctx, {
-    kind: "rain",
-    dates: [day.dateValue],
-    name,
-    label: `Rainy ${name}`,
-    model: m.rainModel(ctx.draft, ctx.week, ctx.electivePlaces),
-    // A Lock beats a switch (Generated): the cells locked now are left as they are.
-    locks: ctx.liveLocks ? new Set(ctx.liveLocks) : null
-  });
+  const step = m.rainyDay(ctx, ctx.draft, day.dateValue);
   if (step.nothing) {
     return { nothing: step.nothing };
   }
-  const before = day.rain || [];
+  const { date, before, after } = step.marks;
   return {
-    runs: step.result.runs,
-    label: step.label,
-    said: step.said,
-    rain: [
-      { day: day.dateValue, cells: m.marksAfter(before, step.result.marks) }
-    ],
+    ...toolEdit(step),
+    rain: [{ day: date, cells: after }],
     seen: before
   };
 }
 
 /**
  * place_special_event as choosing a special event from the screen's list puts it over the cells
- * chosen (shoreshWeekEditor placeEvent): the groups side by side and times asked for on one day,
- * widened to whole placements (rowsCovered), each group's cells holding the event (placeOverStep: a
+ * chosen (shoreshWeekEditor placeEvent, commands.js placeOverRange): the groups side by side and
+ * times asked for on one day, widened to whole placements, each group's cells holding the event (a
  * fixed or recurring activity is covered, as a hand edit may; a locked cell refuses it), labelled
  * as the screen labels it ("Placed Color War · Bunk 1 to Bunk 2 · Monday · Period 1 to Period 2").
  */
-function placeEvent(ctx, m, input, weekName) {
+function eventEdit(capability, ctx, m, input, weekName) {
   const e = onlyOne(
     ctx.events,
     input.event,
@@ -364,37 +330,25 @@ function placeEvent(ctx, m, input, weekName) {
       `Say which ${ctx.t.pIn("Group")} (groups), like ${ctx.t.s("Group")} 3.`
     );
   }
-  const groups = [...new Set(asked.map((g) => groupIn(ctx, d, g)))].sort(
-    (a, b) => a - b
+  const groups = sideBySideIn(
+    ctx,
+    m,
+    d,
+    [...new Set(asked.map((g) => groupIn(ctx, d, g)))],
+    `Choose ${ctx.t.pIn("Group")}`
   );
-  groups.forEach((g, i) => {
-    if (i > 0 && g !== groups[i - 1] + 1) {
-      throw new Refused(
-        `Choose ${ctx.t.pIn("Group")} side by side, as the day shows them: ${ctx.week[d].groups.map((x) => x.name).join(", ")}.`
-      );
-    }
-  });
-  let top = blockIn(ctx, d, input.time);
-  let bottom = input.through_time ? blockIn(ctx, d, input.through_time) : top;
-  if (bottom < top) {
-    [top, bottom] = [bottom, top];
-  }
-  const cells = [];
-  groups.forEach((g) => {
-    for (let b = top; b <= bottom; b++) {
-      cells.push({ slot: { day: d, group: g, block: b } });
-    }
-  });
-  const rows = m
-    .rowsCovered(ctx.week, cells)
-    .sort((a, b) => a.day - b.day || a.group - b.group);
-  const result = m.placeOverStep(ctx, rows, `S:${event.Id}`, event.Name);
+  const result = m.placeOverRange(
+    ctx,
+    rangeIn(ctx, d, groups, input),
+    `S:${event.Id}`,
+    event.Name
+  );
   if (result.refused) {
     throw new Refused(result.refused);
   }
   if (!result.runs.length) {
     return {
-      nothing: `Nothing to place: ${m.rangeName(ctx, rows)} already holds ${event.Name}.`
+      nothing: `Nothing to place: ${m.rangeName(ctx, result.rows)} already holds ${event.Name}.`
     };
   }
   return { runs: result.runs, label: result.label };
@@ -478,10 +432,10 @@ function typedOf(ctx, m, asked) {
  * editor's pick): Open clears the placement there and an activity goes in for its full length,
  * from the placement's first time block, into Open cells after it (placeStep: "(2 of 3)" when it
  * runs out of room, "in place of" a fixed or recurring activity it covers); an elective set holds
- * each time block of the placement on its own (placeElective: rowsCovered, placeOverStep). One
+ * each time block of the placement on its own (placeElective: commands.js placeOver). One
  * group's cell, as Group View types in it.
  */
-function typeStep(ctx, m, input, weekName) {
+function typeEdit(capability, ctx, m, input, weekName) {
   return typedIn(ctx, m, input, cellOf(ctx, m, input, weekName));
 }
 
@@ -494,10 +448,9 @@ function typedIn(ctx, m, input, slot) {
   if (asked && fold(asked) !== "open") {
     const typed = typedOf(ctx, m, asked);
     if (typed.set) {
-      const rows = m.rowsCovered(ctx.week, [{ slot }]);
-      const result = m.placeOverStep(
+      const result = m.placeOver(
         ctx,
-        rows,
+        [{ slot }],
         `E:${typed.set.Id}`,
         typed.set.Name,
         true
@@ -507,7 +460,7 @@ function typedIn(ctx, m, input, slot) {
       }
       if (!result.runs.length) {
         return {
-          nothing: `Nothing to change: ${m.rangeName(ctx, rows)} already holds ${now}.`
+          nothing: `Nothing to change: ${m.rangeName(ctx, result.rows)} already holds ${now}.`
         };
       }
       return { runs: result.runs, label: result.label };
@@ -562,51 +515,62 @@ function lengthStep(ctx, m, from, input) {
   return { runs: step.runs, label: step.label, said: null };
 }
 
-/** The edit asked for, worked out by the screen's own module: { runs, label, said } or a refusal. */
-function stepOf(capability, ctx, m, input, weekName) {
-  if (capability.name === "place_special_event") {
-    return placeEvent(ctx, m, input, weekName);
-  }
-  if (capability.name === "rainy_day") {
-    return rainyDay(ctx, m, input, weekName);
-  }
-  if (capability.name === "clear_day" || capability.name === "clear_week") {
-    return clearStep(capability, ctx, m, input, weekName);
-  }
-  if (capability.name === "change_schedule_cell") {
-    return typeStep(ctx, m, input, weekName);
-  }
-  if (capability.name === "copy_cells") {
-    const step = m.toolStep(ctx, copyTool(ctx, m, input, weekName));
-    if (step.nothing) {
-      return { nothing: step.nothing };
-    }
-    return { runs: step.result.runs, label: step.label, said: step.said };
-  }
+/** The cell asked for, refused unless it still holds what the agent saw (checkWas). */
+function seenCell(ctx, m, input, weekName) {
   const from = cellOf(ctx, m, input, weekName);
   checkWas(ctx, m, from, input.was);
-  if (capability.name === "change_cell_length") {
-    return lengthStep(ctx, m, from, input);
-  }
-  const step =
-    capability.name === "move_cell"
-      ? m.moveStep(ctx, from, cellOf(ctx, m, input, weekName, "to_"))
-      : // What has no move of its own (a special event or elective set, API-1.154) goes as
-        // Delete on the screen does.
-        m.takeOutStep(ctx, from) || m.deleteStep(ctx, from);
+  return from;
+}
+
+/** A step of the week editor's as an edit: its runs and label, a refusal, or nothing (said). */
+function stepEdit(step, nothing) {
   if (!step || (step.runs && !step.runs.length)) {
-    return {
-      nothing:
-        capability.name === "move_cell"
-          ? "Put back: it is already there. Nothing was changed."
-          : `Nothing to take out: ${m.slotName(ctx, from)} is Open.`
-    };
+    return { nothing };
   }
   if (step.refused) {
     throw new Refused(step.refused);
   }
   return { runs: step.runs, label: step.label, said: null };
 }
+
+/** change_cell_length (lengthStep). */
+function lengthEdit(capability, ctx, m, input, weekName) {
+  return lengthStep(ctx, m, seenCell(ctx, m, input, weekName), input);
+}
+
+/** move_cell as dragging a cell to another does (the week editor's moveStep). */
+function moveEdit(capability, ctx, m, input, weekName) {
+  const from = seenCell(ctx, m, input, weekName);
+  return stepEdit(
+    m.moveStep(ctx, from, cellOf(ctx, m, input, weekName, "to_")),
+    "Put back: it is already there. Nothing was changed."
+  );
+}
+
+/**
+ * take_out_cell as taking a cell out does (takeOutStep); what has no move of its own (a special
+ * event or elective set, API-1.154) goes as Delete on the screen does.
+ */
+function takeOutEdit(capability, ctx, m, input, weekName) {
+  const from = seenCell(ctx, m, input, weekName);
+  return stepEdit(
+    m.takeOutStep(ctx, from) || m.deleteStep(ctx, from),
+    `Nothing to take out: ${m.slotName(ctx, from)} is Open.`
+  );
+}
+
+/** Each edit tool, by name: { runs, label, said } or a refusal, worked out by the screen's own modules. */
+const EDITS = {
+  place_special_event: eventEdit,
+  rainy_day: rainyEdit,
+  clear_day: clearEdit,
+  clear_week: clearEdit,
+  change_schedule_cell: typeEdit,
+  copy_cells: copyEdit,
+  change_cell_length: lengthEdit,
+  move_cell: moveEdit,
+  take_out_cell: takeOutEdit
+};
 
 /**
  * The edit, made as the person: read, worked out here, saved through the screen's own save.
@@ -630,7 +594,7 @@ async function editCells(
   const weekName = body.week_name ?? input.week;
   let step;
   try {
-    step = stepOf(capability, ctx, m, input, weekName);
+    step = EDITS[capability.name](capability, ctx, m, input, weekName);
   } catch (e) {
     if (e instanceof Refused) {
       return { ok: false, status: e.status, text: e.message };
