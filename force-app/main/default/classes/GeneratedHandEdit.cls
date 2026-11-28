@@ -18,9 +18,8 @@ public with sharing class GeneratedHandEdit {
       request.edits == null ? new List<SlotEdits.Edit>() : request.edits,
       new GeneratedEdits()
     );
+    // With the week after the save (SlotSaves.weekAfter).
     SlotEdits.Result result = saved.result;
-    // Shown with "deleted since" as Generated Schedule's own reader works it out.
-    result.schedule = GeneratedInputs.view(draft);
     result.revision = revisionAfter(saved, request.revision);
     keepNotes(draft.Id, request.engineNotes, result.revision);
     return result;

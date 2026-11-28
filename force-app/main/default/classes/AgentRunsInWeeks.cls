@@ -10,7 +10,7 @@ public with sharing class AgentRunsInWeeks {
       FROM Week__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY StartDate__c, SortOrder__c, Name
+      ORDER BY StartDate__c, SortOrder__c, Id
     ];
   }
 

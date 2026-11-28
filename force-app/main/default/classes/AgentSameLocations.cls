@@ -101,7 +101,12 @@ global with sharing class AgentSameLocations implements AgentRequest.SentenceRea
       FROM Location__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY
+        LocationType__r.SortOrder__c NULLS LAST,
+        LocationType__r.Name NULLS LAST,
+        SortOrder__c NULLS LAST,
+        Name,
+        Id
     ];
     Map<Id, Place> found = new Map<Id, Place>();
     for (Location__c row : rows) {

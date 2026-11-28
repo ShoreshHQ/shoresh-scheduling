@@ -153,3 +153,21 @@ describe("the Shoresh skill", () => {
     }
   });
 });
+
+// CLOSE-4.5, CLOSE-4.9
+describe("rainy day's plain words", () => {
+  const {
+    RAINY_DAY_RULE
+  } = require("../../force-app/main/default/lwc/shoreshWeekEditor/rain.js");
+  const flat = (text) => text.replace(/\s+/g, " ");
+
+  it("rainyDayRuleAsTheCodeSaysIt: the rainy_day tool and the skill's special-days note say the rule as rain.js does", () => {
+    const tool = CAPABILITIES.find((c) => c.name === "rainy_day");
+    expect(tool.description).toContain(RAINY_DAY_RULE);
+    const note =
+      skillTexts()[
+        path.join("shoresh-camp-scheduling", "reference", "special-days.md")
+      ];
+    expect(flat(note)).toContain(RAINY_DAY_RULE);
+  });
+});

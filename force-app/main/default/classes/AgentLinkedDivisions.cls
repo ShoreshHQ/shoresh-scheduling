@@ -52,7 +52,13 @@ public with sharing class AgentLinkedDivisions {
       FROM Division__c
       WHERE Program__r.Season__c = :refs.season.Id AND NoDivision__c = FALSE
       WITH USER_MODE
-      ORDER BY Program__r.Name, Name
+      ORDER BY
+        Program__r.SortOrder__c NULLS LAST,
+        Program__r.Name,
+        Program__c,
+        SortOrder__c NULLS LAST,
+        Name,
+        Id
     ];
   }
 

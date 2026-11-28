@@ -37,11 +37,15 @@ public with sharing class AgentActivityRuns {
         Friday__c,
         Saturday__c,
         Sunday__c,
-        (SELECT Id, Name FROM TimeBlocks__r ORDER BY SortOrder__c, Name)
+        (
+          SELECT Id, Name
+          FROM TimeBlocks__r
+          ORDER BY StartTime__c, SortOrder__c, Id
+        )
       FROM Program__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY SortOrder__c NULLS LAST, Name, Id
     ];
     for (Program__c program : programs) {
       String ofProgram = programs.size() > 1 ? ' (' + program.Name + ')' : '';

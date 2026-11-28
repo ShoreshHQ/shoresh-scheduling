@@ -143,7 +143,7 @@ public with sharing class AgentSetupRecords {
           FROM Week__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY StartDate__c, SortOrder__c, Id
         ];
       }
       when 'Program' {
@@ -152,7 +152,7 @@ public with sharing class AgentSetupRecords {
           FROM Program__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'Division' {
@@ -162,7 +162,13 @@ public with sharing class AgentSetupRecords {
           FROM Division__c
           WHERE Program__r.Season__c = :seasonId AND NoDivision__c = FALSE
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            Program__r.SortOrder__c NULLS LAST,
+            Program__r.Name,
+            Program__c,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'Group' {
@@ -171,7 +177,16 @@ public with sharing class AgentSetupRecords {
           FROM Group__c
           WHERE Division__r.Program__r.Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            Division__r.Program__r.SortOrder__c NULLS LAST,
+            Division__r.Program__r.Name,
+            Division__r.Program__c,
+            Division__r.SortOrder__c NULLS LAST,
+            Division__r.Name,
+            Division__c,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'TimeBlock' {
@@ -180,7 +195,13 @@ public with sharing class AgentSetupRecords {
           FROM TimeBlock__c
           WHERE Program__r.Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            Program__r.SortOrder__c NULLS LAST,
+            Program__r.Name,
+            Program__c,
+            StartTime__c,
+            SortOrder__c,
+            Id
         ];
       }
       when 'LocationType' {
@@ -189,7 +210,7 @@ public with sharing class AgentSetupRecords {
           FROM LocationType__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'Location' {
@@ -198,7 +219,12 @@ public with sharing class AgentSetupRecords {
           FROM Location__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            LocationType__r.SortOrder__c NULLS LAST,
+            LocationType__r.Name NULLS LAST,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'StaffMember' {
@@ -207,7 +233,7 @@ public with sharing class AgentSetupRecords {
           FROM StaffMember__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'Activity' {
@@ -216,7 +242,7 @@ public with sharing class AgentSetupRecords {
           FROM Activity__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'FixedActivity' {
@@ -225,7 +251,13 @@ public with sharing class AgentSetupRecords {
           FROM FixedActivity__c
           WHERE Program__r.Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            Program__r.SortOrder__c NULLS LAST,
+            Program__r.Name,
+            Program__c,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'RecurringActivity' {
@@ -234,7 +266,13 @@ public with sharing class AgentSetupRecords {
           FROM RecurringActivity__c
           WHERE Program__r.Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            Program__r.SortOrder__c NULLS LAST,
+            Program__r.Name,
+            Program__c,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'SpecialDay' {
@@ -243,7 +281,7 @@ public with sharing class AgentSetupRecords {
           FROM SpecialDay__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'SpecialEvent' {
@@ -252,7 +290,7 @@ public with sharing class AgentSetupRecords {
           FROM SpecialEvent__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when else {
@@ -261,7 +299,7 @@ public with sharing class AgentSetupRecords {
           FROM ElectiveSet__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY Name
+          ORDER BY Name, Id
         ];
       }
     }
