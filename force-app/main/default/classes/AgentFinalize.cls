@@ -118,7 +118,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
       FROM ElectiveSet__c
       WHERE Season__c = :season.Id
       WITH USER_MODE
-      ORDER BY Name
+      ORDER BY Name, Id
     ];
     if (String.isBlank(name) && sets.size() == 1) {
       return sets[0];

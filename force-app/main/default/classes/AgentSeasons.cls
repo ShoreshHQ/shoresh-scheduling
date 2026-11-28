@@ -69,7 +69,7 @@ global with sharing class AgentSeasons implements AgentRequest.Read {
       FROM Week__c
       WHERE Season__c IN :weeks.keySet()
       WITH USER_MODE
-      ORDER BY SortOrder__c, StartDate__c
+      ORDER BY StartDate__c, SortOrder__c, Id
     ]) {
       weeks.get(week.Season__c).add(week.Name);
     }
@@ -78,7 +78,7 @@ global with sharing class AgentSeasons implements AgentRequest.Read {
       FROM Program__c
       WHERE Season__c IN :programs.keySet()
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY SortOrder__c NULLS LAST, Name, Id
     ]) {
       programs.get(program.Season__c).add(program.Name);
     }

@@ -40,7 +40,11 @@ global with sharing class AgentWeekView implements AgentRequest.Read {
         AND Program__r.Season__c = :season.Id
         AND Status__c = :SchedulePublish.PUBLISHED
       WITH USER_MODE
-      ORDER BY Program__r.SortOrder__c, Program__r.Name, Id
+      ORDER BY
+        Program__r.SortOrder__c NULLS LAST,
+        Program__r.Name,
+        Program__c,
+        Id
       LIMIT 50
     ];
     if (published.isEmpty()) {

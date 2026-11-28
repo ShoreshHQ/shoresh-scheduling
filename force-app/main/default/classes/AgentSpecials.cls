@@ -32,7 +32,7 @@ public with sharing class AgentSpecials {
           FROM SpecialDay__c
           WHERE Season__c = :season.Id
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ]
       );
     }
@@ -43,7 +43,7 @@ public with sharing class AgentSpecials {
           FROM SpecialEvent__c
           WHERE Season__c = :season.Id
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ]
       );
     }

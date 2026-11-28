@@ -137,7 +137,7 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
       FROM Program__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY SortOrder__c NULLS LAST, Name, Id
     ];
     List<String> names = new List<String>();
     for (Program__c program : programs) {
