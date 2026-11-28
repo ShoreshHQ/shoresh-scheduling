@@ -67,115 +67,6 @@ public with sharing class ImportUndoDeletes {
     'StaffMember',
     'Group'
   };
-  // Records inside each kind (master-detail children), or pointing at it through a link that
-  // would quietly clear (a time block an item ends at, an activity used as a rain plan):
-  // anything there not made by the import, or kept by this Undo, keeps it.
-  // Each is the child's field pointing at the kind; the parent's list of them is looked up.
-  private static final Map<String, List<Schema.SObjectField>> INSIDE = new Map<String, List<Schema.SObjectField>>{
-    // A camper with choices or seats the batch didn't make keeps them.
-    'Camper' => new List<Schema.SObjectField>{
-      Preference__c.Camper__c,
-      Assignment__c.Camper__c
-    },
-    'Program' => new List<Schema.SObjectField>{
-      Division__c.Program__c,
-      TimeBlock__c.Program__c,
-      FixedActivity__c.Program__c,
-      RecurringActivity__c.Program__c,
-      Schedule__c.Program__c
-    },
-    'Division' => new List<Schema.SObjectField>{ Group__c.Division__c },
-    // A week added by a workbook that anything else now uses (a version, a week off) stays.
-    'Week' => new List<Schema.SObjectField>{
-      WeekException__c.Week__c,
-      Schedule__c.Week__c,
-      SpecialDate__c.Week__c
-    },
-    // A special day put on another day by hand: kept.
-    'SpecialDay' => new List<Schema.SObjectField>{
-      SpecialDate__c.SpecialDay__c
-    },
-    // An event put on a day, or given a schedule, since: kept (a list adds neither).
-    'SpecialEvent' => new List<Schema.SObjectField>{
-      SpecialDate__c.SpecialEvent__c,
-      PlanPart__c.SpecialEvent__c
-    },
-    'TimeBlock' => new List<Schema.SObjectField>{
-      FixedActivity__c.LastTimeBlock__c,
-      RecurringActivity__c.LastTimeBlock__c,
-      // A set's time (repo ADR 0027; ELECT-7.5) the import didn't make keeps its block.
-      ElectiveSet__c.TimeBlock__c,
-      ElectiveSet__c.LastTimeBlock__c
-    },
-    // A fixed or recurring activity or activity kept keeps its place.
-    'Location' => new List<Schema.SObjectField>{
-      Activity__c.Location__c,
-      FixedActivity__c.Location__c,
-      RecurringActivity__c.Location__c
-    },
-    'Activity' => new List<Schema.SObjectField>{
-      ActivityEligibility__c.Activity__c,
-      ActivityOffTime__c.Activity__c,
-      ActivityLeader__c.Activity__c,
-      Activity__c.RainPlan__c,
-      Offering__c.Activity__c
-    },
-    // Who it covers or weeks it is off that the import didn't make: kept, with what it made.
-    'RecurringActivity' => new List<Schema.SObjectField>{
-      Coverage__c.RecurringActivity__c,
-      WeekException__c.RecurringActivity__c
-    },
-    // A staff member someone named as a leader since keeps them.
-    'StaffMember' => new List<Schema.SObjectField>{
-      ActivityLeader__c.StaffMember__c
-    },
-    // A type's locations would quietly lose it: one the import didn't add keeps it.
-    'LocationType' => new List<Schema.SObjectField>{
-      Location__c.LocationType__c
-    },
-    // A set's offerings and linked choices go with it (master-detail): one the import didn't
-    // make keeps it, as does a run that uses it, or who its time is for set by hand (ELECT-7.4).
-    'ElectiveSet' => new List<Schema.SObjectField>{
-      Offering__c.ElectiveSet__c,
-      LinkedChoice__c.ElectiveSet__c,
-      ElectiveRun__c.ElectiveSet__c,
-      Coverage__c.ElectiveSet__c
-    },
-    // A linked choice's periods go with it (master-detail): a period added by hand keeps it, as
-    // do who it is for and seats given in it.
-    'LinkedChoice' => new List<Schema.SObjectField>{
-      LinkedChoiceTime__c.LinkedChoice__c,
-      Coverage__c.LinkedChoice__c,
-      Assignment__c.LinkedChoice__c
-    },
-    // An offering's linked choices go with it (ElectiveSetupTriggers): one keeps it, as do
-    // seats given in it.
-    'Offering' => new List<Schema.SObjectField>{
-      LinkedChoice__c.Offering__c,
-      Assignment__c.Offering__c
-    },
-    // A copied season (INGEST-5.10) with anything in it the copy didn't make, or that this Undo
-    // keeps, stays; so does one copied again since. Its import log is not counted.
-    'Season' => new List<Schema.SObjectField>{
-      Week__c.Season__c,
-      Program__c.Season__c,
-      LocationType__c.Season__c,
-      Location__c.Season__c,
-      StaffMember__c.Season__c,
-      Activity__c.Season__c,
-      Coverage__c.Season__c,
-      ElectiveSet__c.Season__c,
-      ElectiveRun__c.Season__c,
-      Camper__c.Season__c,
-      SpecialDay__c.Season__c,
-      SpecialDate__c.Season__c,
-      SpecialEvent__c.Season__c,
-      PlanPart__c.Season__c,
-      Send__c.Season__c,
-      Season__c.CopiedFrom__c
-    }
-  };
-
   private ImportUndo.Result result;
   private ImportUndoCount count;
   private Set<Id> createdIds = new Set<Id>();
@@ -294,7 +185,10 @@ public with sharing class ImportUndoDeletes {
     // What is inside each is read along with its values: one query.
     Map<Id, SObject> now = valuesAndInside(term, fields, rows.keySet());
     result.removed += count.goneHolders(rows.keySet(), now.keySet());
-    Set<Id> holding = holdingOthers(now.values(), insideOf(term).keySet());
+    Set<Id> holding = holdingOthers(
+      now.values(),
+      ImportUndoHolders.subqueries(term).keySet()
+    );
     // A special day whose schedule the director saved since holds their work: kept.
     holding.addAll(ImportUndoSpecialDays.revised(term, now.keySet()));
     usedByKeptDays.putAll(ImportUndoSpecialDays.usedBy(keptIds, now.keySet()));
@@ -329,28 +223,6 @@ public with sharing class ImportUndoDeletes {
   }
 
   /**
-   * What is inside a kind (INSIDE), by its relationship name from the platform, each with the
-   * sub-query that finds one there the import did not make: none for a kind with nothing inside.
-   */
-  private static Map<String, String> insideOf(String term) {
-    Map<String, String> subqueries = new Map<String, String>();
-    Schema.SObjectType type = ImportFields.ofTerm(term);
-    for (
-      Schema.SObjectField child : INSIDE.get(term) ??
-        new List<Schema.SObjectField>()
-    ) {
-      String relationship = ShoreshSchema.childRelationship(type, child);
-      subqueries.put(
-        relationship,
-        '(SELECT Id FROM ' +
-          relationship +
-          ' WHERE Id NOT IN :createdIds LIMIT 1)'
-      );
-    }
-    return subqueries;
-  }
-
-  /**
    * The records, with the fields the log names (ImportUndoValues.read's columns) and one of what
    * is inside each that the import did not make, in user mode. Object, field and relationship
    * names come from the platform.
@@ -362,7 +234,7 @@ public with sharing class ImportUndoDeletes {
   ) {
     Schema.SObjectType type = ImportFields.ofTerm(term);
     List<String> selected = ImportUndoValues.columns(type, fields);
-    selected.addAll(insideOf(term).values());
+    selected.addAll(ImportUndoHolders.subqueries(term).values());
     return new Map<Id, SObject>(
       Database.queryWithBinds(
         'SELECT Id, ' +

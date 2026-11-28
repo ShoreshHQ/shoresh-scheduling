@@ -7,9 +7,14 @@
  * Fields are the platform's own references, never names: a name read from a log (bare, as logs
  * keep them, or with the package's namespace prefix) is turned into its field first
  * (ShoreshSchema), then checked against these lists.
+ *
+ * Written out on purpose, never built from SeasonRecords: a new kind of record in a season is
+ * not one Undo may touch until it is added here. SeasonRecordsTest checks only that every object
+ * listed is in a season (or is the season, or the camp's words).
  */
 public with sharing class ImportFields {
   // ImportWriter's names for what it creates, with their objects.
+  @TestVisible
   private static final Map<String, Schema.SObjectType> TERMS = new Map<String, Schema.SObjectType>{
     'Program' => Program__c.SObjectType,
     'Division' => Division__c.SObjectType,
