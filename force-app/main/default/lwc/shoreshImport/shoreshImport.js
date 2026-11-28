@@ -39,16 +39,14 @@ import {
   withoutHolders
 } from "./summary";
 import {
-  appliedOnItsOwn,
   foundNothing,
-  keptNow,
   layoutWords,
   leaveable,
-  planOrFail,
   proposalWith,
-  recomputed,
+  reviewChanged,
+  reviewSavePlan,
   saveLabel,
-  savePlan
+  reviewStarted
 } from "./flow";
 import { loadSheetJs } from "c/shoreshDownload";
 
@@ -84,9 +82,8 @@ export default class ShoreshImport extends LightningElement {
 
   stage = "pick"; // pick | reading | review | saving | done
   files = [];
-  answers = {};
-  layouts = {};
-  proposal;
+  // The review as it stands (./flow.js): the proposal, answers, plan and why there is none.
+  review = null;
   // The floating refusal at the window's foot: one at a time on the page, and Close puts the
   // cursor back where it was (shoreshErrors floatRefusal).
   floatingError = null;
@@ -104,17 +101,9 @@ export default class ShoreshImport extends LightningElement {
   rememberedNotes = {};
   // The camp's remembered answers as read before this import's answers: the patterns' source.
   savedRows = [];
-  // What Shoresh filled in on its own in this import (MEMO-5.1), by question id, and the
-  // questions undone here: asked again, never filled in again in this import.
-  autoApplied = {};
-  autoUndone = [];
   // What screen readers hear about auto-applied answers (WCAG 4.1.3).
   autoSaid = "";
   dragging = false;
-  // The plan as it stands (what Add would save), for the counts; null until it can be made.
-  plan = null;
-  // The proposal as Add saves it, the questions that can wait left out (INGEST-5.5).
-  kept = null;
   // The Comes in tile opened into its names (its kind), or null.
   openKind = null;
   // The "Read as" group opened into its lines (its key), or null.
@@ -129,8 +118,6 @@ export default class ShoreshImport extends LightningElement {
   savedOpen = [];
   // The plan last saved: its records that hold a group in no division are not counted as added.
   savedPlan = null;
-  // Why the plan Add would save couldn't be worked out, shown in the review while Add is off.
-  planError = null;
   // Where the cursor goes at the next render: { key } (that choice, if it is still there, else
   // the next question still open after { after }), { question }, { bringBack } or { selector }.
   focusNext = null;
@@ -257,7 +244,7 @@ export default class ShoreshImport extends LightningElement {
     }
     this.error = null;
     // Each choice of files is worked out afresh: a failure on the last one isn't this one's.
-    this.planError = null;
+    this.review = null;
     this.stage = "reading";
     try {
       this.files = await Promise.all(chosen.map((f) => this.readOne(f)));
@@ -280,58 +267,34 @@ export default class ShoreshImport extends LightningElement {
 
   /** The files read: what the camp answered before, what earlier imports brought in, the page. */
   async startReview() {
-    this.answers = await this.rememberedAnswers();
+    await this.rememberedAnswers();
     const before = await this.importedBefore();
     this.imported = before.untouched || [];
     this.inUse = before.inUse || {};
     this.versionUses = before.versionUses || {};
-    this.layouts = {};
     this.openKind = null;
     this.openReadAs = null;
-    this.autoApplied = {};
-    this.autoUndone = [];
     this.autoSaid = "";
-    this.recompute();
-    this.applyOnItsOwn();
+    // MEMO-5.1: a steady pattern that a name is a fixed activity fills in its kind question,
+    // listed under "Auto-applied" with Undo. Same answers, same file, same result.
+    this.review = reviewStarted(
+      { ...this.flowInput, layouts: {} },
+      { savedRows: this.savedRows, remembered: this.remembered }
+    );
     const n = this.autoCount;
     if (n) {
       this.autoSaid = `${n} ${n === 1 ? "answer" : "answers"} auto-applied from earlier answers.`;
     }
   }
 
-  /**
-   * MEMO-5.1: a steady pattern that a name is a fixed activity fills in its kind question, listed
-   * under "Auto-applied" with Undo. An answer can open another question, so this
-   * follows a few deep. Same answers, same file, same result.
-   */
-  applyOnItsOwn() {
-    const next = appliedOnItsOwn(
-      this.flowInput,
-      {
-        proposal: this.proposal,
-        answers: this.answers,
-        autoApplied: this.autoApplied
-      },
-      {
-        savedRows: this.savedRows,
-        remembered: this.remembered,
-        autoUndone: this.autoUndone
-      }
-    );
-    this.proposal = next.proposal;
-    this.answers = next.answers;
-    this.autoApplied = next.autoApplied;
-    this.plan = this.planNow();
-    this.kept = keptNow(this.flowInput, this.proposal, this.answers);
+  /** The review after a change (./flow.js reviewChanged): layouts, askAgain or answers. */
+  change(change) {
+    this.review = reviewChanged(this.review, change);
   }
 
-  /** A question a person answers is theirs from then on, not filled in on its own. */
-  ownAnswer(id) {
-    if (this.autoApplied[id]) {
-      const rest = { ...this.autoApplied };
-      delete rest[id];
-      this.autoApplied = rest;
-    }
+  /** The person's own answers: theirs from then on, not filled in on their own. */
+  answer(answers) {
+    this.change({ answers });
   }
 
   /** The answers filled in on its own and still standing, as rows for "Auto-applied". */
@@ -375,16 +338,7 @@ export default class ShoreshImport extends LightningElement {
     const names = this.autoRows
       .filter((r) => ids.includes(r.id))
       .map((r) => r.name);
-    const answers = { ...this.answers };
-    const rest = { ...this.autoApplied };
-    ids.forEach((id) => {
-      delete answers[id];
-      delete rest[id];
-    });
-    this.answers = answers;
-    this.autoApplied = rest;
-    this.autoUndone = [...new Set([...this.autoUndone, ...ids])].sort();
-    this.recompute();
+    this.change({ askAgain: ids });
     if (names.length) {
       this.autoSaid = `Undone: ${names.join(", ")}. Asked again.`;
     }
@@ -500,37 +454,35 @@ export default class ShoreshImport extends LightningElement {
     return proposalWith(this.flowInput, answers);
   }
 
-  recompute() {
-    const next = recomputed(this.flowInput, this.answers, this.autoApplied);
-    this.proposal = next.proposal;
-    this.answers = next.answers;
-    this.autoApplied = next.autoApplied;
-    this.plan = this.planNow();
-    this.kept = keptNow(this.flowInput, this.proposal, this.answers);
+  // The review's parts, as the page shows them; none before files are read.
+  get proposal() {
+    return this.review ? this.review.proposal : null;
   }
-
+  get answers() {
+    return this.review ? this.review.answers : {};
+  }
+  get layouts() {
+    return this.review ? this.review.input.layouts : {};
+  }
+  // What Shoresh filled in on its own in this import (MEMO-5.1), by question id.
+  get autoApplied() {
+    return this.review ? this.review.autoApplied : {};
+  }
+  // The plan as it stands (what Add would save), for the counts; null until it can be made.
+  get plan() {
+    return this.review ? this.review.plan : null;
+  }
   /**
-   * The plan Add would save, for the counts; null if it cannot be made yet. When working it out
-   * fails, the review says so where the counts would be, with a support code, for as long as
-   * Add is off for it: never a greyed Add with no reason.
+   * Why the plan Add would save couldn't be worked out: the review says so where the counts
+   * would be, with a support code, for as long as Add is off for it: never a greyed Add with no
+   * reason.
    */
-  planNow(fileData) {
-    try {
-      const plan = planOrFail(
-        this.flowInput,
-        this.proposal,
-        this.answers,
-        fileData
-      );
-      this.planError = null;
-      return plan;
-    } catch (e) {
-      // Worked out again on every answer: one failure keeps one message and one support code.
-      if (!this.planError) {
-        this.planError = failed("This file can't be added yet.", e);
-      }
-      return null;
-    }
+  get planError() {
+    return this.review ? this.review.planError : null;
+  }
+  // The proposal as Add saves it, the questions that can wait left out (INGEST-5.5).
+  get kept() {
+    return this.review ? this.review.kept : null;
   }
 
   get seasonId() {
@@ -709,9 +661,7 @@ export default class ShoreshImport extends LightningElement {
   handleReadAs(event) {
     const key = event.currentTarget.dataset.key;
     const [id, value] = key.split("::");
-    this.ownAnswer(id);
-    this.answers = { ...this.answers, [id]: value };
-    this.recompute();
+    this.answer({ [id]: value });
     const moved = this.readAsTiles.find((g) =>
       g.lines.some((line) => line.id === id)
     );
@@ -745,9 +695,7 @@ export default class ShoreshImport extends LightningElement {
   handleAnswer(event) {
     const key = event.currentTarget.dataset.key;
     const [id, value] = key.split("::");
-    this.ownAnswer(id);
-    this.answers = { ...this.answers, [id]: value };
-    this.recompute();
+    this.answer({ [id]: value });
     if (this.foundNothing) {
       // INGEST-4.14: the only file left out: back to choosing a file, nothing imported.
       const names = this.files.map((f) => f.name).join(", ");
@@ -760,12 +708,7 @@ export default class ShoreshImport extends LightningElement {
   }
 
   handleChoice(event) {
-    this.ownAnswer(event.target.dataset.id);
-    this.answers = {
-      ...this.answers,
-      [event.target.dataset.id]: event.detail.value
-    };
-    this.recompute();
+    this.answer({ [event.target.dataset.id]: event.detail.value });
   }
 
   // ---------- what comes in ----------
@@ -856,15 +799,9 @@ export default class ShoreshImport extends LightningElement {
   }
 
   handleLayout(event) {
-    const file = event.target.dataset.file;
-    const layouts = { ...this.layouts };
-    this.proposal.reading.pages
-      .filter((p) => p.file === file)
-      .forEach((p) => {
-        layouts[p.key] = event.detail.value;
-      });
-    this.layouts = layouts;
-    this.recompute();
+    this.change({
+      layouts: { [event.target.dataset.file]: event.detail.value }
+    });
   }
 
   // ---------- places, deleted, noted, notes ----------
@@ -884,15 +821,10 @@ export default class ShoreshImport extends LightningElement {
   }
 
   handlePlace(event) {
-    const answers = { ...this.answers };
-    if (event.target.checked) {
-      answers[event.target.dataset.id] = "add";
-    } else {
-      // INGEST-2.33: a place ticked before (remembered) stays out once unticked.
-      answers[event.target.dataset.id] = "leave";
-    }
-    this.answers = answers;
-    this.recompute();
+    // INGEST-2.33: a place ticked before (remembered) stays out once unticked.
+    this.answer({
+      [event.target.dataset.id]: event.target.checked ? "add" : "leave"
+    });
   }
 
   /**
@@ -919,12 +851,11 @@ export default class ShoreshImport extends LightningElement {
     const { key, placeAnswer } = event.currentTarget.dataset;
     const keysBefore = this.deletedItems.map((item) => item.key);
     const openBefore = new Set(this.openIds());
-    const answers = { ...this.answers, [key]: BRING_BACK };
+    const answers = { [key]: BRING_BACK };
     if (placeAnswer) {
       answers[placeAnswer] = "add";
     }
-    this.answers = answers;
-    this.recompute();
+    this.answer(answers);
     // The clicked button is gone with the item (WCAG 2.4.3): to the question it opened (its
     // division, its program, its kind), else the next Bring back, else Add.
     const opened = this.openIds().find((id) => !openBefore.has(id));
@@ -1028,10 +959,7 @@ export default class ShoreshImport extends LightningElement {
     this.focusNext = { selector: "[data-heading]" };
     this.undone = null;
     this.files = [];
-    this.proposal = null;
-    this.plan = null;
-    this.planError = null;
-    this.kept = null;
+    this.review = null;
     this.openKind = null;
     this.openReadAs = null;
     this.imported = [];
@@ -1039,11 +967,7 @@ export default class ShoreshImport extends LightningElement {
     this.versionUses = {};
     this.savedOpen = [];
     this.savedPlan = null;
-    this.answers = {};
-    this.autoApplied = {};
-    this.autoUndone = [];
     this.autoSaid = "";
-    this.layouts = {};
     this.error = null;
   }
 
@@ -1061,11 +985,7 @@ export default class ShoreshImport extends LightningElement {
     let sent = false;
     try {
       // The files as read go with open questions, so they can be answered later.
-      const plan = savePlan(this.flowInput, this.proposal, this.answers, {
-        autoApplied: this.autoApplied,
-        savedRows: this.savedRows,
-        remembered: this.remembered
-      });
+      const plan = reviewSavePlan(this.review);
       if (!plan) {
         throw new Error("The plan could not be made.");
       }
@@ -1212,8 +1132,7 @@ export default class ShoreshImport extends LightningElement {
   handleMissing(event) {
     const key = event.currentTarget.dataset.key;
     const [id, value] = key.split("::");
-    this.answers = { ...this.answers, [id]: value };
-    this.recompute();
+    this.answer({ [id]: value });
     this.focusNext = { key };
   }
   get canUndo() {
