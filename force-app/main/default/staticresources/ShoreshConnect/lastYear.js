@@ -5,19 +5,26 @@
  * read; the files the agent gives as data are reviewed with the screen's own review
  * (c/shoreshImport flow.js reviewStarted and reviewChanged: the proposal, answers filled in on their
  * own from steady patterns, the questions that can wait, the plan Add saves or why it can't be
- * made, in the screen's words with its support code) and words (c/shoreshImportEngine questionCards,
- * readAsGroups, foundLists, importNotes; c/shoreshImport summary.js). With save: true, the
+ * made, in the screen's words without its support code) and words (c/shoreshImportEngine
+ * questionCards, readAsGroups, foundLists, importNotes; c/shoreshImport summary.js). With save: true, the
  * screen's own save (POST /v1/import_last_year) with the seen, compared while the season is
  * locked. Questions that can wait are left for later, as Add does ("Add 58, 3 for later").
  */
-const {
-  fileOf,
-  notJson,
-  aiWord,
-  engineWord
-} = require("./imports");
+const { fileOf, notJson, aiWord, engineWord } = require("./imports");
 const { asTheScreenReads, changedSince, refused } = require("./common");
 const { pdfFile } = require("./pdf");
+
+/**
+ * The screen's sentence without its support code (CORE-6.15, API-1.84): the screen keeps its code
+ * in the camp's org, but the connector can't, so it never gives one; the detail stays in the
+ * connector's own log (c/shoreshErrors writes it there). " For support: K7Q-4MX." as
+ * c/shoreshErrors forSupport writes it.
+ */
+function withoutCode(text) {
+  return text
+    ? text.replace(/ For support: [A-Z0-9]{3}-[A-Z0-9]{3}\./g, "")
+    : text;
+}
 
 /** The person's answers in the engine's words: an empty answer takes one back (an unticked place). */
 function answered(m, given) {
@@ -91,7 +98,8 @@ function questionLine(m, card, suggestion, remembered, auto) {
 /** The review in words, part by part as the screen shows it. */
 function reviewText(m, body, review, input) {
   const { flow, t, remembered, state } = review;
-  const { proposal, answers, autoApplied, plan, planError, kept } = state;
+  const { proposal, answers, autoApplied, plan, kept } = state;
+  const planError = withoutCode(state.planError);
   const cards = m.yearCards(proposal, t, answers);
   const suggestions = m.suggestionsFor(
     cards,
@@ -194,13 +202,12 @@ function reviewText(m, body, review, input) {
   const must = open.filter((c) => !m.leaveable(c)).length;
   const added = tiles.reduce((sum, x) => sum + x.count, 0);
   const label = m.saveLabel(open.length, must, added);
-  parts.push(
-    must > 0
-      ? `Before it can be saved: ${label}, ${must} of them can't wait.`
-      : planError
-        ? `It can't be saved yet: ${label} is off.`
-        : `Ready to save: ${label}.`
-  );
+  // When the plan can't be made, the sentence that says why stands alone.
+  if (must > 0) {
+    parts.push(`Before it can be saved: ${label}, ${must} of them can't wait.`);
+  } else if (!planError) {
+    parts.push(`Ready to save: ${label}.`);
+  }
   parts.push(
     `Give every answer in answers (id to answer) and send the review again ${input.open_questions === true ? "with open_questions: true (no files)" : "with the same files"}; to save, send them with save: true and seen: "${body.seen}". Ask the person about anything not plain from the files.`
   );
@@ -328,7 +335,7 @@ async function importLastYear(capability, given, { read, send, answer, load }) {
   if (!plan) {
     return refused(
       state.planError
-        ? `Nothing was saved. ${state.planError}`
+        ? `Nothing was saved. ${withoutCode(state.planError)}`
         : "Nothing was saved: the plan could not be made."
     );
   }

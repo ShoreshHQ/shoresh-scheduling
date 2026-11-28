@@ -112,6 +112,15 @@ describe("the import review", () => {
     expect(back.autoApplied).toEqual({});
   });
 
+  it("a place ticked, Bring back, Keep or Remove is set and leaves what was filled in on its own as it is", () => {
+    const review = reviewChanged(started(), {
+      marks: { [SPEC]: "fixed", "place|Lake": "add" }
+    });
+    expect(review.answers[SPEC]).toBe("fixed");
+    expect(review.answers["place|Lake"]).toBe("add");
+    expect(Object.keys(review.autoApplied)).toEqual([SPEC]);
+  });
+
   it("a file's layout goes on every page of that file, and only that file", () => {
     const review = reviewChanged(started(), {
       layouts: { "Monday.csv": "byGroup" }

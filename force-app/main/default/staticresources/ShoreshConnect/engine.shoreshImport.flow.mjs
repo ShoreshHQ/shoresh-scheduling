@@ -275,7 +275,9 @@ export function reviewStarted(input, memory) {
  * The review after a change, worked out once: change { layouts: { file: layout } (every page of
  * that file), askAgain: [id] (an answer filled in on its own, undone: asked again and never filled
  * in again in this import; nothing is forgotten), answers: { id: value } (the person's own, theirs
- * from then on, not filled in on their own; null or "" takes one back) }.
+ * from then on, not filled in on their own; null or "" takes one back), marks: { id: value } (a
+ * place ticked or not, Bring back, Keep or Remove: set, and what was filled in on its own is left
+ * as it is) }.
  */
 export function reviewChanged(review, change) {
   let input = review.input;
@@ -297,6 +299,9 @@ export function reviewChanged(review, change) {
   undone.forEach((id) => {
     delete answers[id];
     delete autoApplied[id];
+  });
+  Object.entries(change.marks || {}).forEach(([id, value]) => {
+    answers[id] = value;
   });
   Object.entries(change.answers || {}).forEach(([id, value]) => {
     delete autoApplied[id];

@@ -287,9 +287,14 @@ export default class ShoreshImport extends LightningElement {
     }
   }
 
-  /** The review after a change (./flow.js reviewChanged): layouts, askAgain or answers. */
+  /** The review with the setup and the camp's words as the screen has them now. */
+  get currentReview() {
+    return { ...this.review, input: this.flowInput };
+  }
+
+  /** The review after a change (./flow.js reviewChanged): layouts, askAgain, answers or marks. */
   change(change) {
-    this.review = reviewChanged(this.review, change);
+    this.review = reviewChanged(this.currentReview, change);
   }
 
   /** The person's own answers: theirs from then on, not filled in on their own. */
@@ -822,8 +827,10 @@ export default class ShoreshImport extends LightningElement {
 
   handlePlace(event) {
     // INGEST-2.33: a place ticked before (remembered) stays out once unticked.
-    this.answer({
-      [event.target.dataset.id]: event.target.checked ? "add" : "leave"
+    this.change({
+      marks: {
+        [event.target.dataset.id]: event.target.checked ? "add" : "leave"
+      }
     });
   }
 
@@ -855,7 +862,7 @@ export default class ShoreshImport extends LightningElement {
     if (placeAnswer) {
       answers[placeAnswer] = "add";
     }
-    this.answer(answers);
+    this.change({ marks: answers });
     // The clicked button is gone with the item (WCAG 2.4.3): to the question it opened (its
     // division, its program, its kind), else the next Bring back, else Add.
     const opened = this.openIds().find((id) => !openBefore.has(id));
@@ -985,7 +992,7 @@ export default class ShoreshImport extends LightningElement {
     let sent = false;
     try {
       // The files as read go with open questions, so they can be answered later.
-      const plan = reviewSavePlan(this.review);
+      const plan = reviewSavePlan(this.currentReview);
       if (!plan) {
         throw new Error("The plan could not be made.");
       }
@@ -1132,7 +1139,7 @@ export default class ShoreshImport extends LightningElement {
   handleMissing(event) {
     const key = event.currentTarget.dataset.key;
     const [id, value] = key.split("::");
-    this.answer({ [id]: value });
+    this.change({ marks: { [id]: value } });
     this.focusNext = { key };
   }
   get canUndo() {

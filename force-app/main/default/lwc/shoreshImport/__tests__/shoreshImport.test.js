@@ -481,6 +481,34 @@ describe("c-shoresh-import", () => {
     expect($(element, 'button[data-id="save"]')).toBeNull();
   });
 
+  it("each answer and Add use the setup and the camp's words as the screen has them now, not as they were when the files were read", async () => {
+    const element = await render();
+    await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+    // The Activity tile opened into its names, and left open.
+    $$(element, "[data-tile]")
+      .find((x) => x.dataset.tile === "Activity")
+      .click();
+    await flush();
+    const names = () => $(element, '[data-id="names"]').textContent;
+    expect(names()).toContain("Boating");
+    // The season changes on another screen, and one of the file's activities is set up there.
+    element.setup = nsRecord({
+      ...SETUP,
+      season: { Id: "se2", Name: "Summer 2027" },
+      activities: [{ Id: "a9", Name: "Boating", Length__c: 1 }]
+    });
+    element.terms = buildTerms([]);
+    await answer(element, similarId(element), "a");
+    // The answer is worked out with Boating set up: it no longer comes in.
+    expect(names()).not.toContain("Boating");
+    add(element).click();
+    await flush();
+    await flush();
+    const plan = JSON.parse(saveSetup.mock.calls[0][0].plan);
+    expect(plan.seasonId).toBe("se2");
+    expect(plan.activities.map((a) => a.name)).not.toContain("Boating");
+  });
+
   it("electives read from the file: counted in Comes in, and Not electives takes the set away", async () => {
     // One bunk's week, CSV, with a list of choices held on Tuesday Periods 1 and 2.
     const rows = [

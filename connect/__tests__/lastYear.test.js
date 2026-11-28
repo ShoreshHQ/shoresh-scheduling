@@ -1,6 +1,7 @@
 /**
  * import_last_year (connect/lastYear.js) when the plan Add would save can't be worked out: the
- * AI hears why as the screen says it (c/shoreshImport flow.js), never a plan quietly missing.
+ * AI hears why in the screen's sentence (c/shoreshImport flow.js) with no support code, which only
+ * the screen can keep, never a plan quietly missing.
  * No Salesforce here: the sf command line is a stand-in. Made-up camp.
  */
 const { call: callAs } = require("../client");
@@ -79,17 +80,16 @@ describe("import_last_year: a plan that can't be made", () => {
     jest.restoreAllMocks();
   });
 
-  // API-1.84
-  it("aPlanThatCantBeMadeIsSaidAsTheScreenSaysIt: the review and a save say why, with the screen's support code, and nothing is sent", async () => {
-    const said =
-      /This file can't be added yet\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\./;
+  // API-1.84, CORE-6.15
+  it("aPlanThatCantBeMadeIsSaidWithNoCodeItCantKeep: the review and a save say why in the screen's sentence, with no support code, and nothing is sent", async () => {
+    const said = /This file can't be added yet\. Try again\.$/m;
     const review = await send({ season: "Summer 2026", files });
     expect(review.done.ok).toBe(true);
     expect(review.done.text).toMatch(said);
+    // The connector can't keep a code in the camp's org, so it gives none.
+    expect(review.done.text).not.toMatch(/For support/);
     expect(review.done.text).not.toMatch(/Ready to save/);
-    expect(review.done.text).toMatch(
-      /It can't be saved yet: Use this setup is off\./
-    );
+    expect(review.done.text).not.toMatch(/can't be saved yet/);
 
     const saved = await send({
       season: "Summer 2026",
@@ -98,8 +98,8 @@ describe("import_last_year: a plan that can't be made", () => {
       seen: "s1"
     });
     expect(saved.done.ok).toBe(false);
-    expect(saved.done.text).toMatch(
-      new RegExp(`^Nothing was saved\\. ${said.source}`)
+    expect(saved.done.text).toBe(
+      "Nothing was saved. This file can't be added yet. Try again."
     );
     // Only the read: no plan went to Salesforce.
     expect(saved.sent).toHaveLength(1);
