@@ -50,7 +50,7 @@ public with sharing class AgentLinkedChoiceRefs {
       FROM ElectiveSet__c
       WHERE Season__c = :season.Id
       WITH USER_MODE
-      ORDER BY Name
+      ORDER BY Name, Id
     ];
     String what = labels.singularInSentence('ElectiveSet');
     if (sets.isEmpty()) {
@@ -86,7 +86,7 @@ public with sharing class AgentLinkedChoiceRefs {
       FROM Offering__c
       WHERE ElectiveSet__c = :electiveSet.Id
       WITH USER_MODE
-      ORDER BY Activity__r.Name
+      ORDER BY Activity__r.Name, Id
     ]) {
       if (
         IncomingBatch.fold(each.Activity__r.Name) ==
@@ -127,7 +127,7 @@ public with sharing class AgentLinkedChoiceRefs {
       FROM LinkedChoice__c
       WHERE ElectiveSet__c = :electiveSet.Id
       WITH USER_MODE
-      ORDER BY SortOrder__c
+      ORDER BY SortOrder__c NULLS LAST, Name, Id
     ]) {
       names.add(each.Name);
       Boolean ofIt =

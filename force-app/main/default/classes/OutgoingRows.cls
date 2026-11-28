@@ -134,7 +134,7 @@ public with sharing class OutgoingRows {
       FROM Week__c
       WHERE Season__c = :season.Id
       WITH USER_MODE
-      ORDER BY SortOrder__c, StartDate__c
+      ORDER BY StartDate__c, SortOrder__c, Id
     ];
     List<String> names = new List<String>();
     for (Week__c each : weeks) {

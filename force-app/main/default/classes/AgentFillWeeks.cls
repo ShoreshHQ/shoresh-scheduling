@@ -87,7 +87,7 @@ global with sharing class AgentFillWeeks implements AgentRequest.Change {
       FROM Week__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY StartDate__c, SortOrder__c
+      ORDER BY StartDate__c, SortOrder__c, Id
     ]) {
       said.add(
         week.Name +

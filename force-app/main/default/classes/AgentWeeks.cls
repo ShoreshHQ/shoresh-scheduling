@@ -91,7 +91,7 @@ public with sharing class AgentWeeks {
       FROM Program__c
       WHERE Season__c = :season.Id
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY SortOrder__c NULLS LAST, Name, Id
     ];
     if (String.isBlank(name) && programs.size() == 1) {
       return programs[0];
