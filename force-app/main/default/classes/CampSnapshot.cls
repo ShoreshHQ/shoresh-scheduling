@@ -17,99 +17,43 @@ public class CampSnapshot {
   };
 
   public static String of() {
-    List<String> parts = new List<String>{
-      read(
-        Season__c.SObjectType,
-        new List<Child>{
-          child(Week__c.SObjectType, Week__c.Season__c),
-          child(Program__c.SObjectType, Program__c.Season__c),
-          child(LocationType__c.SObjectType, LocationType__c.Season__c),
-          child(Location__c.SObjectType, Location__c.Season__c),
-          child(StaffMember__c.SObjectType, StaffMember__c.Season__c),
-          child(Activity__c.SObjectType, Activity__c.Season__c),
-          child(Coverage__c.SObjectType, Coverage__c.Season__c),
-          child(ElectiveSet__c.SObjectType, ElectiveSet__c.Season__c),
-          child(SpecialDay__c.SObjectType, SpecialDay__c.Season__c),
-          child(SpecialDate__c.SObjectType, SpecialDate__c.Season__c),
-          child(SpecialEvent__c.SObjectType, SpecialEvent__c.Season__c),
-          child(PlanPart__c.SObjectType, PlanPart__c.Season__c),
-          child(Camper__c.SObjectType, Camper__c.Season__c),
-          child(ElectiveRun__c.SObjectType, ElectiveRun__c.Season__c)
-        }
-      ),
-      read(
-        Program__c.SObjectType,
-        new List<Child>{
-          child(Division__c.SObjectType, Division__c.Program__c),
-          child(TimeBlock__c.SObjectType, TimeBlock__c.Program__c),
-          child(FixedActivity__c.SObjectType, FixedActivity__c.Program__c),
-          child(
-            RecurringActivity__c.SObjectType,
-            RecurringActivity__c.Program__c
-          ),
-          child(Schedule__c.SObjectType, Schedule__c.Program__c)
-        }
-      ),
-      read(
-        Division__c.SObjectType,
-        new List<Child>{ child(Group__c.SObjectType, Group__c.Division__c) }
-      ),
-      read(
-        Activity__c.SObjectType,
-        new List<Child>{
-          child(
-            ActivityEligibility__c.SObjectType,
-            ActivityEligibility__c.Activity__c
-          ),
-          child(ActivityOffTime__c.SObjectType, ActivityOffTime__c.Activity__c),
-          child(ActivityLeader__c.SObjectType, ActivityLeader__c.Activity__c)
-        }
-      ),
-      read(
-        Week__c.SObjectType,
-        new List<Child>{
-          child(WeekException__c.SObjectType, WeekException__c.Week__c)
-        }
-      ),
-      read(
-        ElectiveSet__c.SObjectType,
-        new List<Child>{
-          child(Offering__c.SObjectType, Offering__c.ElectiveSet__c),
-          child(LinkedChoice__c.SObjectType, LinkedChoice__c.ElectiveSet__c)
-        }
-      ),
-      read(
-        LinkedChoice__c.SObjectType,
-        new List<Child>{
-          child(
-            LinkedChoiceTime__c.SObjectType,
-            LinkedChoiceTime__c.LinkedChoice__c
-          )
-        }
-      ),
-      read(
-        Schedule__c.SObjectType,
-        new List<Child>{
-          child(ScheduleDay__c.SObjectType, ScheduleDay__c.Schedule__c)
-        }
-      ),
+    List<String> parts = new List<String>();
+    // The season's records (SeasonRecords), each kind read inside the one it sits in.
+    List<Schema.SObjectType> holders = new List<Schema.SObjectType>{
+      Season__c.SObjectType
+    };
+    for (Integer i = 0; i < holders.size(); i++) {
+      Map<Schema.SObjectType, Schema.SObjectField> inside = SeasonRecords.inside(
+        holders[i]
+      );
+      if (!inside.isEmpty()) {
+        parts.add(read(holders[i], inside));
+        holders.addAll(inside.keySet());
+      }
+    }
+    parts.add(
       read(
         Camp__c.SObjectType,
-        new List<Child>{ child(CampLabel__c.SObjectType, CampLabel__c.Camp__c) }
+        new Map<Schema.SObjectType, Schema.SObjectField>{
+          CampLabel__c.SObjectType => CampLabel__c.Camp__c
+        }
       )
-    };
+    );
     return String.join(parts, '\n');
   }
 
   /** Every record of a kind, every field, with its children of each kind given, by Id. */
-  private static String read(Schema.SObjectType kind, List<Child> children) {
+  private static String read(
+    Schema.SObjectType kind,
+    Map<Schema.SObjectType, Schema.SObjectField> children
+  ) {
     List<String> columns = new List<String>{ columnsOf(kind) };
-    for (Child child : children) {
+    for (Schema.SObjectType child : children.keySet()) {
       columns.add(
         '(SELECT ' +
-          columnsOf(child.kind) +
+          columnsOf(child) +
           ' FROM ' +
-          ShoreshSchema.childRelationship(kind, child.parent) +
+          ShoreshSchema.childRelationship(kind, children.get(child)) +
           ' ORDER BY Id)'
       );
     }
@@ -123,22 +67,6 @@ public class CampSnapshot {
         AccessLevel.SYSTEM_MODE
       )
     );
-  }
-
-  /** A kind of record inside another, by its field pointing at the parent. */
-  private class Child {
-    Schema.SObjectType kind;
-    Schema.SObjectField parent;
-  }
-
-  private static Child child(
-    Schema.SObjectType kind,
-    Schema.SObjectField parent
-  ) {
-    Child result = new Child();
-    result.kind = kind;
-    result.parent = parent;
-    return result;
   }
 
   private static String columnsOf(Schema.SObjectType kind) {
