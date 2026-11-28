@@ -25,72 +25,14 @@ function connectorFiles() {
 }
 
 const LWC = path.resolve(__dirname, "../force-app/main/default/lwc");
-// The module the connector builds a week with (API-1.19): Generated Schedule's own.
-const ENGINE_ENTRY = "shoreshGeneratedWeek/build.js";
-// The modules the connector reads a week's checks with (API-1.30): the ones Generated Schedule's
-// counter is worked out with, from the week checked to the lines its dropdown lists.
-const CHECKS_ENTRIES = [
-  "shoreshGeneratedSchedule/counter.js",
-  // The Build menu for an agent (API-1.127 to API-1.130).
-  "shoreshGeneratedSchedule/buildMenu.js",
-  "shoreshWeekEditor/measure.js",
-  // Manual Build's own check of its week (API-1.44).
-  "shoreshWeekEditor/manualChecks.js",
-  "shoreshWeekChecks/lines.js"
-];
-// The module the connector lists a week's versions with (API-1.32): the Versions panel's words.
-const VERSIONS_ENTRY = "shoreshVersions/words.js";
-// The modules the connector edits several cells with (API-1.38): the week editor's own edits, and
-// the days a special day replaces (the counter's modules open the week).
-const EDITS_ENTRIES = [
-  "shoreshWeekEditor/handEdits.js",
-  "shoreshWeekEditor/specials.js"
-];
-// The modules the connector assigns elective seats with (API-1.67): the Elective seats screen's own
-// working (from its run to the engine's input and back) and its seat engine.
-const ELECTIVES_ENTRIES = [
-  "shoreshElectiveSeats/seats.js",
-  "shoreshElectiveEngine/shoreshElectiveEngine.js"
-];
-// The module the connector reads and changes linked choices with (API-1.131): the editor's own.
-const LINKED_ENTRY = "shoreshElectiveDetails/linkedChoices.js";
-// The modules the connector imports a file with (API-1.80, API-1.81): Import a list's and Import
-// worksheet's own reading, review and save request, their table, and the words they are said in.
-const IMPORTS_ENTRIES = [
-  "shoreshImportEngine/shoreshImportEngine.js",
-  "shoreshLists/shoreshLists.js",
-  "shoreshListImport/table.js",
-  "shoreshTerms/shoreshTerms.js",
-  "shoreshScreens/shoreshScreens.js",
-  "shoreshRemembered/shoreshRemembered.js",
-  "shoreshPatterns/shoreshPatterns.js",
-  "shoreshChoicesReader/shoreshChoicesReader.js",
-  // Import last year's own steps and counts (API-1.84).
-  "shoreshImport/flow.js",
-  "shoreshImport/summary.js",
-  // A special schedule's own file reading (API-1.85).
-  "shoreshSpecialSchedule/fromFile.js",
-  // Bring in choices' own review and request (API-1.117).
-  "shoreshChoicesImport/review.js"
-];
-// The modules the connector makes the screens' files with (API-1.86 to API-1.89): Schedules'
-// Excel and printout pages, a special schedule's sheet, the Elective seats screen's downloads and
-// rosters, Camp Setup's lists and Roots' worksheet, and the Excel file's bytes and name.
-const EXPORTS_ENTRIES = [
-  "shoreshScheduleExport/shoreshScheduleExport.js",
-  "shoreshScheduleViews/shoreshScheduleViews.js",
-  "shoreshElectiveDetails/offerings.js",
-  "shoreshElectiveSeats/downloads.js",
-  "shoreshDownload/workbook.js",
-  "shoreshLists/shoreshLists.js",
-  "shoreshScreens/shoreshScreens.js",
-  "shoreshTerms/shoreshTerms.js"
-];
-// The modules the connector lists what Shoresh has learned with (API-1.93): the screen's own list.
-const LEARNED_ENTRIES = [
-  "shoreshLearned/history.js",
-  "shoreshLearned/builtIn.js",
-  "shoreshTerms/shoreshTerms.js"
+// The screens' own modules each tool family works with (connect/families.js), as their files:
+// "shoreshTerms.shoreshTerms" is shoreshTerms/shoreshTerms.js. The same lists the connector loads,
+// so what ships and what is used can't drift apart (API-1.19).
+const { FAMILIES } = require("../connect/families");
+const entriesOf = (family) =>
+  FAMILIES[family].modules.map((name) => `${name.replace(".", "/")}.js`);
+const ENTRIES = [
+  ...new Set(Object.keys(FAMILIES).flatMap((family) => entriesOf(family)))
 ];
 const SCHEMA = "engine.salesforce-schema.mjs";
 // SheetJS, the package's own copy the screens save Excel files with, run by the connector too.
@@ -112,14 +54,12 @@ function flatName(file) {
 }
 
 /**
- * The build engine, the week's checks, the Versions list's words and the grid's edits as the
- * connector runs them in Node (API-1.19, API-1.30, API-1.32, API-1.38): the screens' own modules
- * (ENGINE_ENTRY, CHECKS_ENTRIES, VERSIONS_ENTRY, EDITS_ENTRIES and everything they import), each copied
- * unchanged but for where its imports point, flat beside the connector. Node has no
- * c/<component>, @salesforce/schema or @salesforce/apex, so c/x becomes x's own file, a field's
- * name comes from SCHEMA (the package's prefix, once it has one, added as Salesforce adds it on a
- * screen), and a screen's server call, never made here, refuses if it ever were. Answers
- * { name: text }.
+ * The screens' own modules as the connector runs them in Node (API-1.19, API-1.30, API-1.32,
+ * API-1.38 and on): every family's (ENTRIES) and everything they import, each copied unchanged
+ * but for where its imports point, flat beside the connector. Node has no c/<component>,
+ * @salesforce/schema or @salesforce/apex, so c/x becomes x's own file, a field's name comes from
+ * SCHEMA (the package's prefix, once it has one, added as Salesforce adds it on a screen), and a
+ * screen's server call, never made here, refuses if it ever were. Answers { name: text }.
  */
 function engineFiles() {
   const out = {
@@ -133,17 +73,7 @@ function engineFiles() {
       ""
     ].join("\n")
   };
-  const todo = [
-    ENGINE_ENTRY,
-    ...CHECKS_ENTRIES,
-    VERSIONS_ENTRY,
-    ...EDITS_ENTRIES,
-    ...ELECTIVES_ENTRIES,
-    LINKED_ENTRY,
-    ...IMPORTS_ENTRIES,
-    ...EXPORTS_ENTRIES,
-    ...LEARNED_ENTRIES
-  ];
+  const todo = [...ENTRIES];
   while (todo.length) {
     const file = todo.pop();
     if (out[flatName(file)] !== undefined) continue;
@@ -445,13 +375,8 @@ module.exports = {
   LICENSE_FILE,
   NOTICE_FILE,
   flatName,
-  ENGINE_ENTRY,
-  CHECKS_ENTRIES,
-  VERSIONS_ENTRY,
-  EDITS_ENTRIES,
-  ELECTIVES_ENTRIES,
-  IMPORTS_ENTRIES,
-  EXPORTS_ENTRIES,
+  ENTRIES,
+  entriesOf,
   FROM,
   TO,
   RESOURCE

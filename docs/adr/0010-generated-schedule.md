@@ -307,6 +307,15 @@ schedules (`checkWeek`), never stored, and over the weekly limit dots only the s
       recurring activities (for their places); this week's exceptions. Who a recurring activity
       covers (`Coverage__c`) is already applied in the days, where it is placed, so it isn't sent
       again;
+      **One field list** (2026-11-28): the season's activities and locations are read through the
+      setup readers (`GeneratedSetup.activityRecords`/`locationRecords`, which are
+      `SeasonSetupReader.activitiesOf`/`locationsOf`, the setup screen's and Manual Build's own
+      read, ADR 0008 §23), and records the request has already read are not read again (the
+      agent's week checks hand over the season's setup with `withSeason`). Who each activity is set
+      up for comes from the activities' own `Eligibilities__r`, flattened into the one list the
+      engine reads, not a separate query. So a field or child added to the setup read reaches the
+      engine too (`GeneratedInputsTest`); #546 and #550 each had to add one the engine's own read
+      had missed;
     - a group marked away this week after the draft was made keeps its row in the draft's days
       but is not among the groups sent: the engine keeps the row of a group it isn't sent as it
       is, and the save refuses anything new there (§18). The desktop leaves away groups out

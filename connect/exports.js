@@ -267,7 +267,7 @@ async function makeFile(
   const t = m.buildTerms((body.setup && body.setup.labels) || []);
   let made;
   try {
-    made = MAKERS[capability.makesFile](m, body, input, t);
+    made = MAKERS[capability.does](m, body, input, t);
   } catch (e) {
     // The screen's own refusal (a cell longer than Excel holds), in its words.
     return refused(e.message);
@@ -299,4 +299,7 @@ async function makeFile(
   };
 }
 
-module.exports = { makeFile, downloadsFolder };
+// The files a tool can make, each its `does` (families.js).
+const FILES_MADE = Object.keys(MAKERS);
+
+module.exports = { makeFile, downloadsFolder, FILES_MADE };
