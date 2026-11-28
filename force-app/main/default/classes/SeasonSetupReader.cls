@@ -300,7 +300,10 @@ public with sharing class SeasonSetupReader {
    * The season's activities, with who can do each, when each can't run (its off times, ADR
    * 0031 A2) and who leads each (piece B), as every screen gets them. Manual Build's
    * draft carries them too, and "Add <name>" sends back the one it added, so its checks read the
-   * same records as the setup screen, as fresh as the draft.
+   * same records as the setup screen, as fresh as the draft. Generated Schedule's engine reads
+   * these same records (GeneratedInputs, through GeneratedSetup), so this is the one list of an
+   * activity's fields and children: a field or child added here reaches every screen and the
+   * engine (GeneratedInputsTest).
    */
   public static List<Activity__c> activitiesOf(Id seasonId) {
     return [
@@ -324,7 +327,9 @@ public with sharing class SeasonSetupReader {
         SortOrder__c,
         FormerNames__c,
         CreatedDate,
-        (SELECT Id, Division__c, Group__c FROM Eligibilities__r),
+        // With its activity, so Generated Schedule's engine reads the rows as one list
+        // (GeneratedInputs) without querying them again.
+        (SELECT Id, Activity__c, Division__c, Group__c FROM Eligibilities__r),
         (
           SELECT Id, TimeBlock__c, Day__c
           FROM OffTimes__r
