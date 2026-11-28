@@ -37,6 +37,13 @@ import { placementIn, slots } from "./slotEdits";
 
 export const RAIN_PLAN_FULL = "Rain plan full: choose another";
 
+/**
+ * Rainy day's rule in plain words (CLOSE-4.5, CLOSE-4.9): what planRain does, as the rainy_day
+ * tool's description (connect/capabilities.js) and the skill's special-days note say it. A test
+ * holds both to this text, so a change to the rule here fails until they say it too.
+ */
+export const RAINY_DAY_RULE = `Each one-block outdoor activity on that day switches indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities screen's order, that fits (one block long, set up for the group, runs then, not closed this week nor at a location closed this week, has room, and not already the group's that day). One longer than one time block, a locked cell and a group away from camp stay as they are; one that nothing indoors fits keeps its activity, and if it has an indoor rain plan it is marked "${RAIN_PLAN_FULL}".`;
+
 const never = () => false;
 
 /** An Id as the first 15 characters, so a mark matches whichever length a day wrote it in. */
