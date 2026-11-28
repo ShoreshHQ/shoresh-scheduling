@@ -111,8 +111,8 @@ const FAMILIES = {
   },
 
   // The grid's own edits of a week (API-1.38): the week opened as Generated Schedule opens it, the
-  // week editor's edits, the days a special day replaces, locks, rain plans and moves; a special
-  // day's own cell (API-1.141); the Lock menu (API-1.37); and Undo (API-1.14).
+  // week editor's edits and commands, the days a special day replaces, locks, rain plans and
+  // moves; a special day's own cell (API-1.141); the Lock menu (API-1.37); and Undo (API-1.14).
   edits: {
     modules: [
       "shoreshGeneratedWeek.build",
@@ -125,7 +125,8 @@ const FAMILIES = {
       "shoreshWeekEditor.locks",
       "shoreshWeekEditor.handEdits",
       "shoreshWeekEditor.rain",
-      "shoreshWeekEditor.moves"
+      "shoreshWeekEditor.moves",
+      "shoreshWeekEditor.commands"
     ],
     cant: "can't change several cells",
     handle: byDoes({
