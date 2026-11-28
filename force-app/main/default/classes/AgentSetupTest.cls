@@ -306,12 +306,12 @@ private class AgentSetupTest {
       );
       Assert.areEqual(400, groups[0], String.valueOf(groups[1]));
       Assert.areEqual(
-        '"GROUP A!" and "Group A" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
+        '"Group A" and "GROUP A!" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
         groups[1]
       );
       Assert.areEqual(400, divisions[0], String.valueOf(divisions[1]));
       Assert.areEqual(
-        'More than one division is called "Juniors". Say which program (program): MAIN!, Main.',
+        'More than one division is called "Juniors". Say which program (program): Main, MAIN!.',
         divisions[1]
       );
       Assert.areEqual(200, inTwin[0], String.valueOf(inTwin[1]));

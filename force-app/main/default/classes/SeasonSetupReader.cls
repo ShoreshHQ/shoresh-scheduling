@@ -8,8 +8,8 @@
  * Runs in user mode, so the scheduler sees only what they are allowed to see.
  *
  * Its ORDER BY clauses are the screens' order. A person's AI lists the same records in the same
- * order (the Agent classes repeat these clauses, as static SOQL can't share one), and
- * AgentListOrderTest checks the two agree.
+ * order (the Agent classes repeat these clauses, as static SOQL can't share one);
+ * AgentListOrderTest checks activities, locations and divisions.
  */
 public with sharing class SeasonSetupReader {
   // Outside systems whose last batch Roots offers to undo: more than a camp ever connects.
