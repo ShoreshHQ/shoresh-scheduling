@@ -49,6 +49,18 @@ const OUTSIDE_SYSTEMS_ONLY = [
 const versionWords = async () =>
   require("../../force-app/main/default/lwc/shoreshVersions/words.js");
 
+/**
+ * A tool family's screen modules (connect/families.js), from their source, merged as the
+ * connector merges them: the same list the connector loads and build-connect.js ships.
+ */
+const familyModules = (family) =>
+  Object.assign(
+    {},
+    ...require("../families").FAMILIES[family].modules.map((name) =>
+      require(`../../force-app/main/default/lwc/${name.replace(".", "/")}.js`)
+    )
+  );
+
 /** A stand-in for `sf api request rest --include`: answers status and body, and records each call. */
 const sfAnswering =
   (status, body, seen = []) =>
@@ -831,7 +843,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const built = await call(
       "build_week",
       { season: "Summer 2026", week: "Week 1" },
-      { run, engine, camp: packaged }
+      { run, build: engine, camp: packaged }
     );
     expect(seen[0].args.slice(3, 6)).toEqual([
       "/services/apexrest/shoresh/v1/build_week?season=Summer+2026&week=Week+1",
@@ -882,7 +894,7 @@ describe("Shoresh for AI tools and the command line", () => {
           countedSeen.push({ args, stdin });
           return counted.shift();
         },
-        engine,
+        build: engine,
         camp: packaged,
         checks: async () => ({
           buildTerms: () => ({}),
@@ -929,7 +941,7 @@ describe("Shoresh for AI tools and the command line", () => {
       { season: "Summer 2026", week: "Week 1" },
       {
         run: async () => broken.shift(),
-        engine,
+        build: engine,
         camp: packaged,
         checks: async () => ({ nameDaysFor: () => {} })
       }
@@ -945,7 +957,7 @@ describe("Shoresh for AI tools and the command line", () => {
           400,
           '{"message":"There is no week called \\"Week 9\\" that you can see."}'
         ),
-        engine
+        build: engine
       }
     );
     expect(refused.text).toBe(
@@ -958,7 +970,7 @@ describe("Shoresh for AI tools and the command line", () => {
         { season: "Summer 2026", week: "Week 1" },
         {
           run: sfAnswering(200, '{"inputs":{}}', cannot),
-          engine: async () => ({
+          build: async () => ({
             buildForAgent: () => ({
               ok: false,
               error: "That option can't be built."
@@ -1153,7 +1165,7 @@ describe("Shoresh for AI tools and the command line", () => {
           }),
           seen
         ),
-        versionWords
+        versions: versionWords
       }
     );
     expect(seen[0].args[3]).toBe(
@@ -1197,7 +1209,7 @@ describe("Shoresh for AI tools and the command line", () => {
         }),
         seen
       ),
-      versionWords
+      versions: versionWords
     });
     expect(seen[0].args.slice(3, 6)).toEqual([
       "/services/apexrest/v1/versions?season=Summer+2026&week=Week+1",
@@ -1241,7 +1253,7 @@ describe("Shoresh for AI tools and the command line", () => {
           versions: rows
         })
       ),
-      versionWords
+      versions: versionWords
     });
     expect(JSON.parse(camps.text).versions[0].says).toBe(
       "Generated Schedule · Auto-saved · Oct 31, 12:40 PM"
@@ -1256,7 +1268,7 @@ describe("Shoresh for AI tools and the command line", () => {
           versions: []
         })
       ),
-      versionWords
+      versions: versionWords
     });
     expect(JSON.parse(none.text).versions).toBe("None yet");
   });
@@ -1400,21 +1412,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // WEEK-1.7
   it("numberedDaysForAnAi: in a numbered season an AI may name the number, the date or the weekday, and its answers say the number", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const edits = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshGeneratedWeek/build.js",
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshGeneratedSchedule/counter.js",
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/measure.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
       `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
     );
@@ -1481,20 +1479,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // LOCK-4.1
   it("cellContextAsTheScreensEditor: a lock on any block of an activity locks all of it for an AI too", () => {
     const LWC = "../../force-app/main/default/lwc";
-    const m = Object.assign(
-      {},
-      ...[
-        "shoreshGeneratedWeek/build.js",
-        "shoreshTerms/shoreshTerms.js",
-        "shoreshGeneratedSchedule/counter.js",
-        "shoreshGeneratedSchedule/locks.js",
-        "shoreshWeekEditor/measure.js",
-        "shoreshWeekEditor/specials.js",
-        "shoreshWeekEditor/slotEdits.js",
-        "shoreshWeekEditor/locks.js",
-        "shoreshWeekEditor/handEdits.js"
-      ].map((f) => require(`${LWC}/${f}`))
-    );
+    const m = familyModules("edits");
     const { contextOf, lockedCells } = require("../cells");
     const { camp, SMALL } = require(
       `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
@@ -1539,21 +1524,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.38, API-1.39, API-1.40, API-1.138
   it("severalCellsAsTheGridDoes: move_cell, take_out_cell and copy_cells work the edit out with the week editor's own module and send its runs and words to their own addresses", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const edits = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshGeneratedWeek/build.js",
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshGeneratedSchedule/counter.js",
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/measure.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
       `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
     );
@@ -1981,21 +1952,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.75
   it("specialEventAsTheScreensEditor: place_special_event works the cells out with the week editor's own special events and sends its runs and words", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const edits = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshGeneratedWeek/build.js",
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshGeneratedSchedule/counter.js",
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/measure.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
       `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
     );
@@ -2136,21 +2093,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.154
   it("takeOutASpecialEvent: take_out_cell on a special event clears the cell drawn as one with it, every bunk side by side, as Delete on the screen's Daily View does", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const edits = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshGeneratedWeek/build.js",
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshGeneratedSchedule/counter.js",
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/measure.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
       `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
     );
@@ -2304,15 +2247,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.66, API-1.67, API-1.68
   it("electiveSeatsAsTheSeatsScreen: the seats are read with their fields in the web address, assigned with the screen's own modules and the seats seen, and a move sends what was seen", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const electives = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshElectiveEngine/shoreshElectiveEngine.js",
-          "shoreshElectiveSeats/seats.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const electives = async () => familyModules("electives");
     const { runView } = require(
       `${LWC}/shoreshElectiveSeats/__tests__/data/run.js`
     );
@@ -2494,22 +2429,7 @@ describe("Shoresh for AI tools and the command line", () => {
   it("rainyDayAsTheScreensEditor: rainy_day works the day out with the week editor's own rainy day and sends its runs, marks, words and the day's marks as read", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const { nsRecord } = require("shoresh-jest/namespace");
-    const edits = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshGeneratedWeek/build.js",
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshGeneratedSchedule/counter.js",
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/measure.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js",
-          "shoreshWeekEditor/rain.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
       `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
     );
@@ -4482,15 +4402,15 @@ describe("Shoresh for AI tools and the command line", () => {
   it("engineShipsWithTheConnector: ShoreshConnect carries Generated Schedule's own build module and its counter's modules, unchanged but for where their imports point", () => {
     const {
       engineFiles,
-      ENGINE_ENTRY,
-      CHECKS_ENTRIES,
-      VERSIONS_ENTRY,
+      entriesOf,
       flatName,
       PDFJS_FILES,
       TO
     } = require("../../scripts/build-connect");
     const engine = engineFiles();
-    expect(Object.keys(engine)).toContain(flatName(ENGINE_ENTRY));
+    expect(Object.keys(engine)).toContain(
+      flatName("shoreshGeneratedWeek/build.js")
+    );
     expect(
       fs
         .readdirSync(TO)
@@ -4519,31 +4439,21 @@ describe("Shoresh for AI tools and the command line", () => {
         .replace(/ from "[^"]+";$/gm, "")
         .replace(/^import "[^"]+";$/gm, "");
     // The build module, and the counter's own modules a week's checks are read with (API-1.30).
-    for (const entry of [ENGINE_ENTRY, ...CHECKS_ENTRIES, VERSIONS_ENTRY]) {
+    for (const entry of [
+      ...entriesOf("build"),
+      ...entriesOf("checks"),
+      ...entriesOf("versions")
+    ]) {
       const source = fs.readFileSync(path.join(lwc, entry), "utf8");
       expect(unpointed(engine[flatName(entry)])).toBe(unpointed(source));
     }
   });
 
-  it("everyModuleTheConnectorLoadsShips: each screen module connect/client.js loads is one scripts/build-connect.js ships", () => {
+  it("everyModuleTheConnectorLoadsShips: each screen module a tool family loads is one scripts/build-connect.js ships, and families are the only place modules are loaded", () => {
     const { engineFiles } = require("../../scripts/build-connect");
+    const { FAMILIES } = require("../families");
     const shipped = Object.keys(engineFiles());
-    const source = fs.readFileSync(
-      path.join(__dirname, "../client.js"),
-      "utf8"
-    );
-    const calls = [
-      ...source.matchAll(/loadModules\(\s*namespace,\s*\[([^\]]*)\]/g)
-    ];
-    // Every call is read (all but the function's own line), so a new loader can't slip past.
-    expect(calls.length).toBe(source.match(/\bloadModules\(/g).length - 1);
-    // Each list holds only names written out, so none is skipped.
-    for (const [, list] of calls) {
-      expect(list.replace(/"[^"]+"/g, "").replace(/[\s,]/g, "")).toBe("");
-    }
-    const loaded = calls.flatMap(([, list]) =>
-      [...list.matchAll(/"([^"]+)"/g)].map(([, name]) => name)
-    );
+    const loaded = Object.values(FAMILIES).flatMap((f) => f.modules);
     expect(loaded.length).toBeGreaterThan(10);
     for (const name of loaded) {
       expect([name, shipped.includes(`engine.${name}.mjs`)]).toEqual([
@@ -4551,6 +4461,77 @@ describe("Shoresh for AI tools and the command line", () => {
         true
       ]);
     }
+    // No other connector file imports a screen's module itself, so none can slip past.
+    for (const f of fs.readdirSync(path.join(__dirname, ".."))) {
+      if (!f.endsWith(".js") || f === "families.js") continue;
+      const source = fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+      expect([f, /engine\.\$\{|import\(/.test(source)]).toEqual([
+        f,
+        /^pdfPages\.js$/.test(f)
+      ]);
+    }
+  });
+
+  // A capability names its family, and what the family does with it where it does several.
+  it("everyToolNamesItsFamily: a tool done by a family names one there is, and a does it has", () => {
+    const { FAMILIES } = require("../families");
+    const families = CAPABILITIES.filter((c) => c.family);
+    expect(families.length).toBe(43);
+    for (const c of families) {
+      const { handle } = FAMILIES[c.family] ?? {};
+      expect([c.name, typeof handle]).toEqual([c.name, "function"]);
+      const known = handle.does
+        ? handle.does.includes(c.does)
+        : c.does === undefined;
+      expect([c.name, c.does, known]).toEqual([c.name, c.does, true]);
+    }
+    // Every family is used, and every one of its does.
+    for (const [name, { handle }] of Object.entries(FAMILIES)) {
+      const tools = families.filter((c) => c.family === name);
+      expect([name, tools.length > 0]).toEqual([name, true]);
+      for (const does of handle.does ?? []) {
+        expect([name, does, tools.some((c) => c.does === does)]).toEqual([
+          name,
+          does,
+          true
+        ]);
+      }
+    }
+  });
+
+  // What an AI sees of every tool stays exactly as it was before the tool families
+  // (data/tools-list.json, made from main at 62ba108b): each tool's tools/list entry (name,
+  // description, input schema, the week view) and its capability's AI-facing fields, in order.
+  // A change to a tool's words or fields updates the fixture in the same change.
+  it("toolsAsTheAiSeesThem: the tools/list answer and each capability are as before, in the same order", () => {
+    const crypto = require("crypto");
+    const hash = (v) =>
+      crypto.createHash("sha256").update(JSON.stringify(v)).digest("hex");
+    const FIELDS = [
+      "name",
+      "api",
+      "method",
+      "description",
+      "onScreen",
+      "about",
+      "inputSchema",
+      "asksFirst",
+      "showsWeek",
+      "buildAction",
+      "localFields",
+      "importsWorkbook"
+    ];
+    const asSeen = (c) =>
+      Object.fromEntries(
+        FIELDS.filter((f) => c[f] !== undefined).map((f) => [f, c[f]])
+      );
+    const before = require("./data/tools-list.json");
+    expect(
+      Object.entries(Object.fromEntries(tools().map((t) => [t.name, hash(t)])))
+    ).toEqual(Object.entries(before.tools));
+    expect(CAPABILITIES.map((c) => [c.name, hash(asSeen(c))])).toEqual(
+      Object.entries(before.capabilities)
+    );
   });
 
   // API-1.22, API-1.23
@@ -5657,27 +5638,8 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.123
   it("draftReadAsItsScreen: read_week_draft reads what the counter reads at its own address, gives the counter and, on Generated Schedule, seen ahead of compact rows laid out with the cell edits' own reading (the grid's padlocks, away, Open, kinds, special days, days not read), and narrows the rows to a day or group", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const modules = (files) => async () =>
-      Object.assign({}, ...files.map((f) => require(`${LWC}/${f}`)));
-    const shared = [
-      "shoreshGeneratedWeek/build.js",
-      "shoreshTerms/shoreshTerms.js",
-      "shoreshGeneratedSchedule/counter.js",
-      "shoreshWeekEditor/measure.js"
-    ];
-    const checks = modules([
-      ...shared,
-      "shoreshWeekEditor/manualChecks.js",
-      "shoreshWeekChecks/lines.js"
-    ]);
-    const edits = modules([
-      ...shared,
-      "shoreshGeneratedSchedule/locks.js",
-      "shoreshWeekEditor/specials.js",
-      "shoreshWeekEditor/slotEdits.js",
-      "shoreshWeekEditor/locks.js",
-      "shoreshWeekEditor/handEdits.js"
-    ]);
+    const checks = async () => familyModules("checks");
+    const edits = async () => familyModules("edits");
     const reading =
       (body, seen = []) =>
       async (args) => {
@@ -5947,14 +5909,6 @@ describe("Shoresh for AI tools and the command line", () => {
   /** read_week_draft on a Manual Build week of Bunk 1 and Bunk 2, changed by `change`. */
   const draftAnswer = async (change, extra = {}) => {
     const LWC = "../../force-app/main/default/lwc";
-    const modules = (files) => async () =>
-      Object.assign({}, ...files.map((f) => require(`${LWC}/${f}`)));
-    const shared = [
-      "shoreshGeneratedWeek/build.js",
-      "shoreshTerms/shoreshTerms.js",
-      "shoreshGeneratedSchedule/counter.js",
-      "shoreshWeekEditor/measure.js"
-    ];
     const fixture = require(
       `${LWC}/shoreshWeekEditor/__tests__/data/draftFixture.js`
     );
@@ -5972,19 +5926,8 @@ describe("Shoresh for AI tools and the command line", () => {
       {
         run: async () =>
           `HTTP/1.1 200\n\n${JSON.stringify({ draft, setup: {}, labels: [], accepted: "[]" })}`,
-        checks: modules([
-          ...shared,
-          "shoreshWeekEditor/manualChecks.js",
-          "shoreshWeekChecks/lines.js"
-        ]),
-        edits: modules([
-          ...shared,
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js"
-        ])
+        checks: async () => familyModules("checks"),
+        edits: async () => familyModules("edits")
       }
     );
   };
@@ -6037,27 +5980,8 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.44, API-1.45, API-1.143
   it("manualBuildAsItsScreen: on a Manual Build week, read_week_checks measures the draft as its week editor does, and move_cell works the edit out with the editor's own module and sends it without locks", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const modules = (files) => async () =>
-      Object.assign({}, ...files.map((f) => require(`${LWC}/${f}`)));
-    const shared = [
-      "shoreshGeneratedWeek/build.js",
-      "shoreshTerms/shoreshTerms.js",
-      "shoreshGeneratedSchedule/counter.js",
-      "shoreshWeekEditor/measure.js"
-    ];
-    const checks = modules([
-      ...shared,
-      "shoreshWeekEditor/manualChecks.js",
-      "shoreshWeekChecks/lines.js"
-    ]);
-    const edits = modules([
-      ...shared,
-      "shoreshGeneratedSchedule/locks.js",
-      "shoreshWeekEditor/specials.js",
-      "shoreshWeekEditor/slotEdits.js",
-      "shoreshWeekEditor/locks.js",
-      "shoreshWeekEditor/handEdits.js"
-    ]);
+    const checks = async () => familyModules("checks");
+    const edits = async () => familyModules("edits");
     const fixture = require(
       `${LWC}/shoreshWeekEditor/__tests__/data/draftFixture.js`
     );
