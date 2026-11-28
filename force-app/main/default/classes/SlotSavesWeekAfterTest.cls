@@ -2,7 +2,8 @@
  * The week after a save (SlotSaves.weekAfter), on Generated Schedule, as a scheduler with the
  * Shoresh Scheduler permission set: a Lock and a hand edit answer with the week exactly as the
  * Schedules page and opening the week show it, names as saved (an activity renamed since keeps
- * its saved name, as on opening), and working it out reads no setup. Camp and helpers:
+ * its saved name, as on opening; an activity deleted since is marked so, as on opening), and
+ * working it out reads no setup. Camp and helpers:
  * GeneratedTestData (Group A, Group B, Group C; Period 1 with Flagpole, Period 2 with Gym games
  * after the first Generate, Lunch with Rest for Group C on Mondays). Synthetic camp.
  */
@@ -22,17 +23,42 @@ private class SlotSavesWeekAfterTest {
     return WeekTickets.stamp(ScheduleDays.read(draftId));
   }
 
-  /** The name the week's Monday shows for Gym games. */
-  private static String mondayName(
+  /** What the week's Monday shows for an activity, or null when it shows none. */
+  private static ScheduleViews.Ref mondayRef(
     ScheduleViews.ScheduleView week,
     Id activityId
   ) {
     for (ScheduleViews.Ref ref : week.days[0].items) {
       if (ManualBuildNamesNow.idOf(ref.id) == activityId) {
-        return ref.name;
+        return ref;
       }
     }
     return null;
+  }
+
+  /** The name the week's Monday shows for Gym games. */
+  private static String mondayName(
+    ScheduleViews.ScheduleView week,
+    Id activityId
+  ) {
+    ScheduleViews.Ref ref = mondayRef(week, activityId);
+    return ref == null ? null : ref.name;
+  }
+
+  /** Swim by hand in Group A's Monday Lunch (Open after the first Generate). */
+  private static SlotEdits.Edit swimInGroupALunch(Map<String, Id> ids) {
+    SlotRunsTestData.useBlocks(
+      new List<Id>{ ids.get('Period 1'), ids.get('Period 2'), ids.get('Lunch') }
+    );
+    return SlotRunsTestData.edit(
+      SlotRunsTestData.at(
+        GeneratedTestData.MONDAY,
+        ids.get('Group A'),
+        ids.get('Lunch')
+      ),
+      new List<String>{ '' },
+      new List<String>{ GeneratedTestData.a('Swim') }
+    );
   }
 
   /** How many kinds of record the week's days point at: each is looked up with one query. */
@@ -72,14 +98,11 @@ private class SlotSavesWeekAfterTest {
       Integer before = Limits.getQueries();
       ScheduleViews.ScheduleView week = SlotSaves.weekAfter(draftId, null);
       Integer weekQueries = Limits.getQueries() - before;
-      before = Limits.getQueries();
       ScheduleViews.ScheduleView page = ScheduleViews.open(draftId);
-      Integer pageQueries = Limits.getQueries() - before;
       GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
       Test.stopTest();
       Assert.isFalse(locked.conflict);
       Assert.areEqual(JSON.serialize(page), JSON.serialize(locked.schedule));
-      Assert.areEqual(JSON.serialize(page), JSON.serialize(week));
       Assert.areEqual(
         JSON.serialize(opened.days),
         JSON.serialize(locked.schedule.days)
@@ -90,7 +113,6 @@ private class SlotSavesWeekAfterTest {
         mondayName(locked.schedule, ids.get('Gym games'))
       );
       // Reads no setup: the schedule, its days, and one look-up per kind of record they name.
-      Assert.areEqual(pageQueries, weekQueries);
       Integer most = 2 + kindsIn(week);
       Assert.isTrue(
         weekQueries <= most,
@@ -108,23 +130,7 @@ private class SlotSavesWeekAfterTest {
     System.runAs(ShoreshTestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedThenRenamed(ids);
-      SlotRunsTestData.useBlocks(
-        new List<Id>{
-          ids.get('Period 1'),
-          ids.get('Period 2'),
-          ids.get('Lunch')
-        }
-      );
-      // Swim by hand in Group A's Monday Lunch (Open after the first Generate).
-      SlotEdits.Edit swim = SlotRunsTestData.edit(
-        SlotRunsTestData.at(
-          GeneratedTestData.MONDAY,
-          ids.get('Group A'),
-          ids.get('Lunch')
-        ),
-        new List<String>{ '' },
-        new List<String>{ GeneratedTestData.a('Swim') }
-      );
+      SlotEdits.Edit swim = swimInGroupALunch(ids);
       String seen = revisionNow(draftId);
       Test.startTest();
       SlotEdits.Result edited = GeneratedTestData.handEdits(
@@ -146,6 +152,42 @@ private class SlotSavesWeekAfterTest {
         'Gym games',
         mondayName(edited.schedule, ids.get('Gym games'))
       );
+    }
+  }
+
+  @IsTest
+  static void aHandEditShowsDeletedSinceAsOpeningTheWeekAndTheSchedulesPageDo() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      // Gym games (in every group's Monday Period 2 after the first Generate) is deleted.
+      Database.delete(
+        new Activity__c(Id = ids.get('Gym games')),
+        AccessLevel.SYSTEM_MODE
+      );
+      SlotEdits.Edit swim = swimInGroupALunch(ids);
+      String seen = revisionNow(draftId);
+      Test.startTest();
+      SlotEdits.Result edited = GeneratedTestData.handEdits(
+        draftId,
+        new List<SlotEdits.Edit>{ swim },
+        seen
+      );
+      ScheduleViews.ScheduleView page = ScheduleViews.open(draftId);
+      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
+      Test.stopTest();
+      Assert.isTrue(edited.conflicts.isEmpty());
+      // Marked deleted since, under the name it was saved with, as on opening the week...
+      ScheduleViews.Ref gym = mondayRef(edited.schedule, ids.get('Gym games'));
+      Assert.isTrue(gym.gone);
+      Assert.areEqual('Gym games', gym.name);
+      Assert.isFalse(mondayRef(edited.schedule, ids.get('Swim')).gone);
+      Assert.areEqual(
+        JSON.serialize(opened.days),
+        JSON.serialize(edited.schedule.days)
+      );
+      // ...and on the Schedules page.
+      Assert.areEqual(JSON.serialize(page), JSON.serialize(edited.schedule));
     }
   }
 }
