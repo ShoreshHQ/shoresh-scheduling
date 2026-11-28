@@ -246,6 +246,36 @@ public class GeneratedTestData {
     ];
   }
 
+  /**
+   * How many kinds of record (time blocks, groups, activities, ...) a week's days point at: the
+   * Schedules page looks each kind up with one query (ScheduleRecordsThere).
+   */
+  public static Integer kindsIn(ScheduleViews.ScheduleView week) {
+    Set<Schema.SObjectType> kinds = new Set<Schema.SObjectType>();
+    for (ScheduleViews.DayView day : week.days) {
+      List<ScheduleViews.Ref> refs = new List<ScheduleViews.Ref>(day.blocks);
+      refs.addAll(day.groups);
+      refs.addAll(day.items);
+      for (ScheduleViews.Ref ref : refs) {
+        Id recordId = ManualBuildNamesNow.idOf(ref.id);
+        if (recordId != null) {
+          kinds.add(recordId.getSObjectType());
+        }
+      }
+    }
+    return kinds.size();
+  }
+
+  /** The name a day shows for one of its items, or null when it has none with that Id. */
+  public static String itemName(ScheduleViews.DayView day, Id recordId) {
+    for (ScheduleViews.Ref ref : day.items) {
+      if (ManualBuildNamesNow.idOf(ref.id) == recordId) {
+        return ref.name;
+      }
+    }
+    return null;
+  }
+
   public static Integer versions() {
     return [
       SELECT COUNT()

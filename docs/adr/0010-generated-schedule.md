@@ -334,8 +334,10 @@ schedules (`checkWeek`), never stored, and over the weekly limit dots only the s
       other record a day points at is looked up (`ScheduleRefs`). A deleted group's pill in Group
       View says "deleted since" too, the same on both screens (`groups` in
       `shoreshScheduleViews`, Greg 2026-10-19). The week a Lock or a hand edit answers
-      with is marked the same way (`GeneratedInputs.view`), so a note never comes and goes
-      between opening the week and changing it. **The words (Greg, 2026-10-20: the leftover
+      with is marked the same way (`SlotSaves.weekAfter`, the one week every save on both
+      screens answers with: the Schedules page's marks, names as saved; Manual Build then puts
+      setup's names now on it), so a note never comes
+      and goes between opening the week and changing it. **The words (Greg, 2026-10-20: the leftover
       wording calls follow the desktop):** the mark reads **(removed)**, as the desktop's
       "Activity (removed)" / "Event (removed)" (`SlotCell.jsx`, `EventCell.jsx`,
       `scheduleCells.js`), on every screen at once: Schedules, Manual Build, Generated, the week

@@ -1004,4 +1004,68 @@ private class GeneratedLocksTest {
       Assert.isTrue(ScheduleViews.open(draftId).days[0].groups[removed].gone);
     }
   }
+
+  /**
+   * The week a Lock answers with is the one the Schedules page and opening the week show
+   * (SlotSaves.weekAfter): names as saved, so an activity renamed since keeps its saved name, as
+   * on opening. Working it out reads no setup: only the schedule, its days, and one look-up for
+   * each kind of record the days point at.
+   */
+  @IsTest
+  static void aLockAnswersWithTheWeekAsOpeningAndTheSchedulesPageShowIt() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      Database.update(
+        new Activity__c(Id = ids.get('Gym games'), Name = 'Court games'),
+        AccessLevel.SYSTEM_MODE
+      );
+      String seen = revisionNow(draftId);
+      Test.startTest();
+      GeneratedWeek.Locked locked = GeneratedScheduleController.setLocks(
+        draftId,
+        new List<GeneratedWeek.LockChange>{
+          cell(
+            GeneratedTestData.MONDAY,
+            ids.get('Group A'),
+            ids.get('Period 2')
+          )
+        },
+        seen
+      );
+      Integer before = Limits.getQueries();
+      ScheduleViews.ScheduleView week = SlotSaves.weekAfter(draftId);
+      Integer weekQueries = Limits.getQueries() - before;
+      before = Limits.getQueries();
+      ScheduleViews.ScheduleView page = ScheduleViews.open(draftId);
+      Integer pageQueries = Limits.getQueries() - before;
+      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
+      Test.stopTest();
+      Assert.isFalse(locked.conflict);
+      Assert.areEqual(JSON.serialize(page), JSON.serialize(locked.schedule));
+      Assert.areEqual(JSON.serialize(page), JSON.serialize(week));
+      Assert.areEqual(
+        JSON.serialize(opened.days),
+        JSON.serialize(locked.schedule.days)
+      );
+      Assert.areEqual(opened.revision, locked.revision);
+      Assert.areEqual(
+        'Gym games',
+        GeneratedTestData.itemName(
+          locked.schedule.days[0],
+          ids.get('Gym games')
+        )
+      );
+      Assert.areEqual(pageQueries, weekQueries);
+      Integer most = 2 + GeneratedTestData.kindsIn(week);
+      Assert.isTrue(
+        weekQueries <= most,
+        'The week after a Lock used ' +
+          weekQueries +
+          ' queries (at most ' +
+          most +
+          ')'
+      );
+    }
+  }
 }

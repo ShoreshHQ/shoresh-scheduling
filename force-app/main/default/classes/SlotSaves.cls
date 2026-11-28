@@ -57,8 +57,8 @@ public with sharing class SlotSaves {
   }
 
   /**
-   * Makes the edits that still fit, in order; the answer has the schedule as it now is, by
-   * setup's names now as Manual Build shows it (ManualBuildNamesNow).
+   * Makes the edits that still fit, in order; the answer has the week after the save (weekAfter),
+   * by setup's names now as Manual Build shows it (ManualBuildNamesNow).
    */
   public static SlotEdits.Result save(
     Id scheduleId,
@@ -75,9 +75,33 @@ public with sharing class SlotSaves {
       saves.setup.blocks,
       saves.setup.groups
     );
-    result.schedule = ScheduleViews.open(scheduleId, names.stillThere());
+    result.schedule = weekAfter(scheduleId, names.stillThere());
     names.applyTo(result.schedule);
     return result;
+  }
+
+  /**
+   * The week a save answers with, for every save on both build screens: the schedule as it now
+   * is, its days by the names they were saved with, anything deleted since marked gone exactly as
+   * the Schedules page marks it (ScheduleViews.open), so the same week always shows the same
+   * notes, whichever answer it came from (repo docs/adr/0010, "deleted since"). Generated
+   * Schedule shows it as it is (a Lock or Unlock: GeneratedLocks; a hand edit: saveLocked), as
+   * it shows the week on opening (GeneratedInputs); Manual Build puts setup's names now on it
+   * (save). Reads no setup.
+   */
+  public static ScheduleViews.ScheduleView weekAfter(Id scheduleId) {
+    return weekAfter(scheduleId, null);
+  }
+
+  /**
+   * The same, with records the save has just read in user mode already known to be there (their
+   * Ids), so they are not looked for again; known must hold only such records, or null.
+   */
+  private static ScheduleViews.ScheduleView weekAfter(
+    Id scheduleId,
+    Set<String> known
+  ) {
+    return ScheduleViews.open(scheduleId, known);
   }
 
   /**
@@ -109,7 +133,8 @@ public with sharing class SlotSaves {
 
   /**
    * The same, on a draft the caller has locked (Generated Schedule's hand edit:
-   * GeneratedHandEdit), each run going by locks. The answer leaves the schedule to the caller.
+   * GeneratedHandEdit), each run going by locks. The answer has the week after the save as it is
+   * (weekAfter), the program's time blocks and groups the save read not looked for again.
    */
   public static Saved saveLocked(
     Schedule__c draft,
@@ -120,12 +145,25 @@ public with sharing class SlotSaves {
     saves.locks = locks;
     Saved saved = new Saved();
     saved.result = saves.saveOn(draft, edits);
+    saved.result.schedule = weekAfter(draft.Id, saves.programRead());
     saved.read = saves.asRead;
     saved.written = saves.written;
     return saved;
   }
 
-  /** What saveLocked did: its answer, the days as read before it, and each written day's new revision. */
+  /** The Ids of the program's time blocks and groups as saveOn read them (in user mode). */
+  private Set<String> programRead() {
+    Set<String> ids = new Set<String>();
+    for (TimeBlock__c block : setup.blocks) {
+      ids.add(String.valueOf(block.Id));
+    }
+    for (Group__c grp : setup.groups) {
+      ids.add(String.valueOf(grp.Id));
+    }
+    return ids;
+  }
+
+  /** What saveLocked did: its answer (with the week after it), the days as read before it, and each written day's new revision. */
   public class Saved {
     public SlotEdits.Result result;
     public List<ScheduleDays.DayGrid> read;
