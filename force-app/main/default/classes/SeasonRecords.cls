@@ -1,8 +1,9 @@
 /**
  * What a season holds: every kind of record inside a season, each with its link up, to the season
  * itself or to the record it sits inside. The one list of the season's shape: archive (ADR 0029),
- * Undo's "in use" check, the setup delete question and the camp snapshot in tests ask it instead
- * of keeping their own, so a new kind of record is added here once. SeasonRecordsTest compares it
+ * Undo's "in use" check and the camp snapshot in tests ask it instead of keeping their own, and
+ * the setup delete question asks it for its kinds' season links, so a new kind of record is added
+ * here once. SeasonRecordsTest compares it
  * with the org's schema: every master-detail child of a kind listed here is listed too, except
  * imports and sends, which are logs of what came and went, not the season's contents.
  *

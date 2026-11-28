@@ -87,7 +87,15 @@ private class SeasonRecordsTest {
       SObjectDescribeOptions.DEFERRED
     );
     return described.isCustom() &&
-      described.getName() == ShoreshSchema.prefix() + described.getLocalName();
+      described.getName() == ownPrefix() + described.getLocalName();
+  }
+
+  /** The org's own prefix, never the test-only simulated one (ShoreshSchema.prefix() follows that). */
+  private static String ownPrefix() {
+    Schema.DescribeSObjectResult camp = Camp__c.SObjectType.getDescribe(
+      SObjectDescribeOptions.DEFERRED
+    );
+    return camp.getName().removeEnd(camp.getLocalName());
   }
 
   /** "Group__c.Division__c" for each kind and link, sorted. */
