@@ -71,7 +71,11 @@ export function clearDayTool(ctx, d, g) {
     return tool;
   }
   const grp = day.groups[g];
-  return { ...tool, groupId: grp.id, name: `${grp.name} · ${name}` };
+  return {
+    ...tool,
+    groupId: grp.id,
+    name: `${ctx.groupNameOf(grp)} · ${name}`
+  };
 }
 
 /** Clear week: every day of the week, named as the week is. */

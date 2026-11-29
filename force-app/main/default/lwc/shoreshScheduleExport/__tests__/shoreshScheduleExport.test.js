@@ -7,6 +7,7 @@ import {
 } from "c/shoreshScheduleExport";
 import { printTable } from "../table";
 import { buildTerms } from "c/shoreshTerms";
+import { withDivisionNames } from "c/shoreshScheduleViews";
 import {
   LABELS,
   opened
@@ -50,6 +51,62 @@ describe("c-shoresh-schedule-export", () => {
       expect(monday.widths).toEqual([22, 16, 16]);
       // Nothing placed is an empty cell, as on the desktop.
       expect(sheet(sheetsOf(), "Tuesday").rows[1]).toEqual([P1, "", "Swim"]);
+    });
+
+    it("DIV-1.4: a day's columns are wide enough for two bunks of one name with their divisions", () => {
+      const view = opened();
+      const [first, second] = view.days[0].groups;
+      view.days.forEach((day) => {
+        day.groups = (day.groups || []).map((g) => ({ ...g, name: "Bunk 4" }));
+      });
+      const division = (name, grp) => ({
+        division: { Name: name },
+        groups: [{ Id: grp.id }]
+      });
+      const shown = withDivisionNames(view, {
+        programs: [
+          {
+            divisions: [
+              division("Hilltop", first),
+              division("Lakeside Seniors", second)
+            ]
+          }
+        ]
+      });
+      const monday = sheet(sheetsOf(shown), "Monday");
+      expect(monday.rows[0]).toEqual([
+        "Time block",
+        "Bunk 4 (Hilltop)",
+        "Bunk 4 (Lakeside Seniors)"
+      ]);
+      // "Bunk 4 (Lakeside Seniors)" is 25 characters: never cut beside its twin.
+      expect(monday.widths).toEqual([22, 17, 26]);
+      // A removed one's header says so, and its column is wide enough for that too.
+      const gone = withDivisionNames(
+        {
+          ...view,
+          days: view.days.map((day) => ({
+            ...day,
+            groups: (day.groups || []).map((g) => ({
+              ...g,
+              gone: g.gone || g.id === second.id
+            }))
+          }))
+        },
+        {
+          programs: [
+            {
+              divisions: [
+                division("Hilltop", first),
+                division("Lakeside Seniors", second)
+              ]
+            }
+          ]
+        }
+      );
+      const goneMonday = sheet(sheetsOf(gone), "Monday");
+      expect(goneMonday.rows[0][2]).toBe("Bunk 4 (Lakeside Seniors) (removed)");
+      expect(goneMonday.widths[2]).toBe(36);
     });
 
     it("says a day that can't be read can't be shown, and leaves it out of the flat sheets", () => {

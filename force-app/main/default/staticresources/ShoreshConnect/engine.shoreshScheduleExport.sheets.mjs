@@ -139,7 +139,19 @@ function daySheet(day, t, offerings) {
       rows.push([day.special.notes]);
     }
   }
-  return { rows: guarded(rows), widths: [22, ...day.groups.map(() => 16)] };
+  // DIV-1.4: a group named with its division, "Bunk 4 (Lakeside)", gets a column wide enough
+  // for its header (" (removed)" too), so its division is never cut off beside its twin's.
+  return {
+    rows: guarded(rows),
+    widths: [
+      22,
+      ...day.groups.map((g) => {
+        return g.twin
+          ? Math.max(16, withRemoved(g.name, g.gone).length + 1)
+          : 16;
+      })
+    ]
+  };
 }
 
 /**

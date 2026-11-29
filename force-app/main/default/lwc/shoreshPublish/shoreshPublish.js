@@ -18,6 +18,7 @@
  *   cell, as the Why list's locate; { activityId }; { specialItemId }).
  */
 import { readRow } from "c/shoreshSavedRow";
+import { groupNamesShown } from "c/shoreshScheduleViews";
 import { buildTerms, listed } from "c/shoreshTerms";
 import { checkLines } from "c/shoreshWeekChecks";
 import { screenOf } from "c/shoreshVersions";
@@ -192,9 +193,15 @@ function plannedIn(plan, row) {
  * bunks (every cell Open, or only the regular day's fixed and recurring activities), named with
  * them: "Color war (Thursday): nothing planned for Bunk 2, Bunk 3, Bunk 4 and 6 more (9 of 10
  * Bunks)"; one with no schedule saved yet, "nothing planned yet". It opens that special day. specials: the week's (WeekSpecials: { days }), as the week
- * editor has them.
+ * editor has them. DIV-1.4: two bunks of one name are named with their divisions, "Bunk 4
+ * (Hilltop)", counted over the special day and the week (weekDays) as its grid heads them.
  */
-export function specialDayLines(specials, t = buildTerms([])) {
+export function specialDayLines(
+  specials,
+  t = buildTerms([]),
+  setup = null,
+  weekDays = []
+) {
   return ((specials && specials.days) || []).flatMap((day) => {
     const plan = day.plan;
     if (!plan || plan.problem) {
@@ -217,7 +224,10 @@ export function specialDayLines(specials, t = buildTerms([])) {
       return [{ text: `${where}: nothing planned yet`, go }];
     }
     // Three names, then how many more: "Bunk 2, Bunk 3, Bunk 4 and 6 more", "Bunk 2 and Bunk 3".
-    const names = empty.slice(0, 3).map((grp) => grp.name);
+    const shown = groupNamesShown({ days: [plan, ...weekDays] }, setup);
+    const names = empty
+      .slice(0, 3)
+      .map((grp) => shown.get(grp.id || grp.name) || grp.name);
     const more = empty.length - names.length;
     const words = more > 0 ? [...names, `${more} more`] : names;
     const unit = groups.length === 1 ? t.sIn("Group") : t.pIn("Group");
@@ -253,6 +263,8 @@ export function publishQuestion({
   counts,
   measure,
   specials = null,
+  setup = null,
+  weekDays = [],
   weekName,
   t,
   origin = null
@@ -265,7 +277,7 @@ export function publishQuestion({
     ...(measure && checked
       ? namedProblems(checked, measure, t)
       : problemLines(checked, counts, t, measure)),
-    ...specialDayLines(specials, t)
+    ...specialDayLines(specials, t, setup, weekDays || [])
   ];
   if (!replacing && problems.length === 0) {
     return { kind: "now" };

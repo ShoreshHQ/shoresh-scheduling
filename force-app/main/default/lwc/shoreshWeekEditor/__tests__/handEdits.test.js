@@ -33,6 +33,7 @@ function ctxOf(locked = []) {
     nameOf: (slot, d) =>
       d.items.find((i) => `${i.kind}:${i.id}` === owner(slot))?.name || "Open",
     dayNameOf: () => "Monday",
+    groupNameOf: (grp) => grp.name,
     isLocked: (slot) =>
       locked.some((l) => l.group === slot.group && l.block === slot.block)
   };

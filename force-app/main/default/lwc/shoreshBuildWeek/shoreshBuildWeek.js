@@ -8,7 +8,7 @@
  * Each screen passes an adapter (its weekAdapter.js):
  * - screen: the component. Read: weekName, t, error, weekEditor, setupPreview, setupAsk,
  *   setupWorking, publishDisabled, editBusy, checked, measure, publishState, publishAsk,
- *   unpublishAsk, programId, weekId, versions, versionsBusy. Set: setupPreview, setupAsk,
+ *   unpublishAsk, programId, weekId, versions, versionsBusy, schedule. Set: setupPreview, setupAsk,
  *   setupWorking, focusOn, publishing, publishState, publishAsk, unpublishAsk, versions,
  *   versionsWorking. Called: say(text), announce(text), load(true), tellSchedulesChanged().
  * - scheduleId(): the week's schedule, or null when it has none yet.
@@ -346,6 +346,9 @@ export class BuildWeek {
         counts: null,
         measure: screen.measure,
         specials: screen.weekEditor ? screen.weekEditor.specials : null,
+        // DIV-1.4: the special day's bunks named as its grid heads them.
+        setup: screen.weekEditor ? screen.weekEditor.setup : null,
+        weekDays: (screen.schedule && screen.schedule.days) || [],
         weekName: screen.weekName,
         t: screen.t,
         origin: adapter.origin

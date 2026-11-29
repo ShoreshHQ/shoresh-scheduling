@@ -24,6 +24,7 @@ import {
   dayLabel,
   days as dayPillsOf,
   divisionsOfGroups,
+  groupNamesShown,
   groups
 } from "c/shoreshScheduleViews";
 import { buildInPieces } from "./pieces";
@@ -723,9 +724,27 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
     this.engineNotes = notes || null;
     this.engineWhy =
       this.engineNotes && this.loaded
-        ? whyOf(this.engineNotes, this.loaded.input, this.t)
+        ? whyOf(this.engineNotes, this.namedInput(this.loaded.input), this.t)
         : null;
     this.checkWeekShown = this.weekCheck();
+  }
+
+  /**
+   * DIV-1.4: the week's input as the Why list's words name its groups: two of one name with their
+   * divisions, "Bunk 4 (Hilltop)", as the grid heads them. Only for words, never saved.
+   */
+  namedInput(input) {
+    const named = groupNamesShown({ days: input.days }, this._setup);
+    if (!named.size) {
+      return input;
+    }
+    return {
+      ...input,
+      groups: (input.groups || []).map((g) => ({
+        ...g,
+        Name: named.get(g.Id) || g.Name
+      }))
+    };
   }
 
   // ---------- actions ----------
@@ -1232,12 +1251,15 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
     if (!block) {
       return null;
     }
+    // DIV-1.4: named as its column and pill are.
+    const name =
+      groupNamesShown(this.schedule, this._setup).get(grp.id) || grp.name;
     return {
       dateValue: day.dateValue,
       groupId: grp.id,
       blockId: block.id,
-      groupName: grp.name,
-      where: [grp.name, dayLabel(day.dateValue).label, block.name].join(" · ")
+      groupName: name,
+      where: [name, dayLabel(day.dateValue).label, block.name].join(" · ")
     };
   }
 

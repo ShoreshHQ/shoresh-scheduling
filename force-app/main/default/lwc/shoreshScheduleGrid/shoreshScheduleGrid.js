@@ -148,9 +148,16 @@ export default class ShoreshScheduleGrid extends LightningElement {
       ...column,
       // Said as one name, as the row heads are: "Monday, Jun 29" (two spans read "Monday ,").
       spoken: `${column.label}${column.sub ? `, ${column.sub}` : ""}${column.note ? ` ${column.note}` : ""}`,
-      labelHidden: column.sub || column.note ? "true" : null,
+      labelHidden: column.sub || column.note || column.division ? "true" : null,
       colIndex: i + 2,
-      labelClass: column.note ? "head-name head-name_gone" : "head-name",
+      // DIV-1.4: a group shown with its division is two lines, its name over its division.
+      labelClass: [
+        "head-name",
+        column.division ? "head-name_two" : "",
+        column.note ? "head-name_gone" : ""
+      ]
+        .filter(Boolean)
+        .join(" "),
       style: `grid-row: 1 / span 1; grid-column: ${i + 2} / span 1;`
     }));
   }

@@ -40,7 +40,8 @@ describe("shared cell examples", () => {
           blocks: [{ name: cell.block }]
         }
       ],
-      dayNameOf: () => cell.weekday
+      dayNameOf: () => cell.weekday,
+      groupNameOf: (grp) => grp.name
     };
     expect(lockedWords(ctx, { day: 0, group: 0, block: 0 })).toBe(words);
   });

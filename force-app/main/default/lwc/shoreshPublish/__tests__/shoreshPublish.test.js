@@ -479,6 +479,49 @@ describe("c/shoreshPublish", () => {
     ).toEqual({ kind: "now" });
   });
 
+  it("DIV-1.4: names two bunks of one name with their divisions, counted over the week", () => {
+    const bunk4 = (id) => ({ id, name: "Bunk 4" });
+    // The special day plans nothing for either Bunk 4, nor for Bunk 5.
+    const colorWar = {
+      specialDayId: "sd1",
+      name: "Color war",
+      day: "Thursday",
+      plan: {
+        blocks: [{ id: "t1" }],
+        groups: [
+          bunk4("g1"),
+          bunk4("g2"),
+          { id: "g5", name: "Bunk 5" },
+          { id: "g6", name: "Bunk 6" }
+        ],
+        items: [{ kind: "A", id: "a1", name: "Tug of war" }],
+        rows: [",", ",", ",", "1"]
+      }
+    };
+    const setup = {
+      programs: [
+        {
+          divisions: [
+            { division: { Name: "Hilltop" }, groups: [{ Id: "g1" }] },
+            { division: { Name: "Lakeside" }, groups: [{ Id: "g2" }] }
+          ]
+        }
+      ]
+    };
+    const question = publishQuestion({
+      preview: FIRST,
+      checked: CLEAN,
+      specials: { days: [colorWar] },
+      setup,
+      weekDays: [],
+      weekName: "Week 1",
+      t
+    });
+    expect(question.lines[0].text).toBe(
+      "Color war (Thursday): nothing planned for Bunk 4 (Hilltop), Bunk 4 (Lakeside) and Bunk 5 (3 of 4 groups)"
+    );
+  });
+
   it("names dots in the camp's word for Activity", () => {
     const campT = buildTerms([
       {
