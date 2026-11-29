@@ -15,6 +15,12 @@ public with sharing class ErrorCodes {
     '[' + LETTERS + ']{3}-[' + LETTERS + ']{3}'
   );
   private static final Integer MOST = 32768;
+  // Characters a person never reads in a detail someone sent: control characters (all but the
+  // line break a stack needs; a tab becomes a space) and the invisible marks that can hide or
+  // reorder text (zero-width and direction marks).
+  private static final Pattern UNSEEN = Pattern.compile(
+    '[\\x00-\\x09\\x0B-\\x1F\\x7F\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'
+  );
   // One code per request: a save that fails on many rows names one problem, not many.
   @TestVisible
   private static String thisRequest;
@@ -71,10 +77,47 @@ public with sharing class ErrorCodes {
    */
   @AuraEnabled
   public static void keepFromScreen(String code, String detail) {
-    if (String.isBlank(code) || !SHAPE.matcher(code).matches()) {
-      return;
+    keepSent(code, 'From the screen: ', detail);
+  }
+
+  /**
+   * A problem the AI connector met on its own (its own working out, a script error): the
+   * connector made the code and keeps it here, through /v1/keep_support_code, exactly as a screen
+   * keeps its own (API-1.166). Whether it was kept: false for a code of the wrong shape, or when
+   * it couldn't go out, so the connector never gives a code that leads nowhere.
+   */
+  public static Boolean keepFromConnector(String code, String detail) {
+    return keepSent(code, 'From the AI connector: ', detail);
+  }
+
+  /** Whether a code is one Shoresh makes: two threes of the clear letters, "K7Q-4MX". */
+  public static Boolean isCode(String code) {
+    return !String.isBlank(code) && SHAPE.matcher(code).matches();
+  }
+
+  /**
+   * A code someone sent, kept with what they know: only a code of the right shape, and, by the
+   * event's trigger (write), never one already kept.
+   */
+  private static Boolean keepSent(String code, String sentBy, String detail) {
+    if (!isCode(code)) {
+      return false;
     }
-    kept(code, 'From the screen: ' + (detail == null ? '' : detail));
+    return kept(code, sentBy + (detail ?? ''));
+  }
+
+  /**
+   * A detail as a person reads it: a tab is a space, a Windows line break a line break, and
+   * nothing unseen is kept (API-1.166), whether Shoresh made it or someone sent it. It is data,
+   * never instructions, to whoever reads it back (read_support_code).
+   */
+  @TestVisible
+  private static String seen(String detail) {
+    if (detail == null) {
+      return '';
+    }
+    return UNSEEN.matcher(detail.replace('\t', ' ').replace('\r\n', '\n'))
+      .replaceAll('');
   }
 
   /**
@@ -87,9 +130,9 @@ public with sharing class ErrorCodes {
       codes.add(event.Code__c);
     }
     // System mode: the trigger runs as Salesforce's Automated Process user, and the log is
-    // granted only by See error details, read only (reviewer notes, system mode row 3). People
-    // add to it only through keepFromScreen and never change or delete it; an admin reads it
-    // through See error details. Person__c is who really sent it.
+    // granted only to read, by Shoresh Scheduler (reviewer notes, system mode row 3). People add
+    // to it only through keepFromScreen and keepFromConnector and never change or delete it;
+    // everyone using Shoresh reads it (read_support_code). Person__c is who really sent it.
     for (ErrorLog__c kept : [
       SELECT Name
       FROM ErrorLog__c
@@ -123,20 +166,24 @@ public with sharing class ErrorCodes {
     return code;
   }
 
-  private static void kept(String code, String detail) {
+  /** Whether the detail went out to be kept under the code. */
+  private static Boolean kept(String code, String sent) {
+    // Every log is cleaned the same, whoever made its detail (API-1.166).
+    String detail = sent == null ? null : seen(sent);
     System.debug(LoggingLevel.ERROR, 'Shoresh ' + code + ': ' + detail);
     // A request that can't publish (its limit used up) still shows the code; the detail is then
     // only in the debug log.
     if (
       Limits.getPublishImmediateDml() >= Limits.getLimitPublishImmediateDml()
     ) {
-      return;
+      return false;
     }
-    EventBus.publish(
-      new ErrorLogEvent__e(
-        Code__c = code,
-        Detail__c = detail == null ? null : detail.left(MOST)
+    return EventBus.publish(
+        new ErrorLogEvent__e(
+          Code__c = code,
+          Detail__c = detail == null ? null : detail.left(MOST)
+        )
       )
-    );
+      .isSuccess();
   }
 }
