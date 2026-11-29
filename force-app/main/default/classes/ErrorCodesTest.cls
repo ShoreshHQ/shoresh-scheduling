@@ -86,6 +86,21 @@ private class ErrorCodesTest {
     );
   }
 
+  // CORE-6.15, API-1.166: a detail Shoresh made itself is cleaned as a sent one is: a tab is a
+  // space, a Windows line break a line break, nothing unseen.
+  @IsTest
+  static void aDetailShoreshMadeIsCleanedAsASentOneIs() {
+    Test.startTest();
+    String code = ErrorCodes.keep(
+      'Cedar\twasn\'t saved\r\nat line 2\u0007\u202Eevil\uFEFF'
+    );
+    Test.stopTest();
+    Assert.areEqual(
+      'Cedar wasn\'t saved\nat line 2evil',
+      logsFor(code)[0].Detail__c
+    );
+  }
+
   // CORE-6.15: the request that went wrong is undone; its detail is still kept.
   @IsTest
   static void theDetailIsKeptWhenTheRequestIsUndone() {

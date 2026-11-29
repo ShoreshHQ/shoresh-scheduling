@@ -274,10 +274,26 @@ describe("the connector's support codes", () => {
       "    at file:///C:/Users/dana/Shoresh/electives.js:66:3",
       "    at processTicksAndRejections (node:internal/process/task_queues:103:5)"
     ].join("\n");
+    // Node names the value it read in single quotes; backticks and curly quotes too.
+    for (const message of [
+      "Cannot read properties of undefined (reading 'Archery')",
+      "Cannot read ‘Archery’ or `Archery`"
+    ]) {
+      const quoted = scriptDetail(
+        "assign_elective_seats",
+        new TypeError(message)
+      );
+      expect(quoted).not.toMatch(/Archery/);
+      expect(quoted).toMatch(/^assign_elective_seats: TypeError: Cannot read/);
+    }
+    // An apostrophe in a word is no quote: the message stays readable.
+    expect(
+      scriptDetail("read_week_draft", new TypeError("x.map isn't a function"))
+    ).toMatch(/^read_week_draft: TypeError: x\.map isn't a function\n/);
     const detail = scriptDetail("assign_elective_seats", typed);
     expect(detail).toBe(
       [
-        'assign_elective_seats: TypeError: Cannot read "…" of undefined',
+        "assign_elective_seats: TypeError: Cannot read … of undefined",
         "    at buildBoard (engine.seats.mjs:12:5)",
         "    at electives.js:66:3",
         "    at processTicksAndRejections (task_queues:103:5)"

@@ -103,13 +103,13 @@ public with sharing class ErrorCodes {
     if (!isCode(code)) {
       return false;
     }
-    return kept(code, sentBy + seen(detail));
+    return kept(code, sentBy + (detail ?? ''));
   }
 
   /**
-   * A detail someone sent as a person reads it: a tab is a space, a Windows line break a line
-   * break, and nothing unseen is kept (API-1.166). It is data, never instructions, to whoever
-   * reads it back (read_support_code).
+   * A detail as a person reads it: a tab is a space, a Windows line break a line break, and
+   * nothing unseen is kept (API-1.166), whether Shoresh made it or someone sent it. It is data,
+   * never instructions, to whoever reads it back (read_support_code).
    */
   @TestVisible
   private static String seen(String detail) {
@@ -167,7 +167,9 @@ public with sharing class ErrorCodes {
   }
 
   /** Whether the detail went out to be kept under the code. */
-  private static Boolean kept(String code, String detail) {
+  private static Boolean kept(String code, String sent) {
+    // Every log is cleaned the same, whoever made its detail (API-1.166).
+    String detail = sent == null ? null : seen(sent);
     System.debug(LoggingLevel.ERROR, 'Shoresh ' + code + ': ' + detail);
     // A request that can't publish (its limit used up) still shows the code; the detail is then
     // only in the debug log.

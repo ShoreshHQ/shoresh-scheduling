@@ -108,8 +108,8 @@ function scriptError(e) {
 /**
  * What support needs to know of a script error in one tool: where, its kind, its message and its
  * stack, with nothing of this computer's or the camp's in it (API-1.166). A stack's places are
- * file names only (a folder can name the person); a message's quoted text is left out (Node's
- * JSON.parse quotes what it read), and a SyntaxError's message, which is about what was read,
+ * file names only (a folder can name the person); a message's quoted text, in any quotes, is
+ * left out (Node's JSON.parse quotes what it read, a TypeError the property it read), and a SyntaxError's message, which is about what was read,
  * is left out whole.
  */
 function scriptDetail(name, e) {
@@ -117,7 +117,7 @@ function scriptDetail(name, e) {
   const message =
     e instanceof SyntaxError
       ? ""
-      : `: ${String(e.message).replace(/"[^"]*"?|“[^”]*”?/g, '"…"')}`;
+      : `: ${String(e.message).replace(/"[^"]*"?|“[^”]*”?|(?<!\w)'[^']*'?|‘[^’]*’?|`[^`]*`?/g, "…")}`;
   const stack = String(e.stack || "")
     .split("\n")
     .filter((line) => /^\s+at /.test(line))
