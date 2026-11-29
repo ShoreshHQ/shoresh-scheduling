@@ -86,6 +86,10 @@ jobs:
         # scripts/salesforce-insides.js: ADR 0015 choice 11's one exception; nothing else may
         # depend on how Salesforce builds its fields inside.
         run: npm run check:salesforce-insides
+      - name: No component file near Salesforce's 128 KB limit
+        # scripts/lwc-file-size.js: Salesforce refuses a component JavaScript file over 128 KB,
+        # and only the org checks it; this stops at 120,000 bytes.
+        run: npm run check:lwc-size
       - name: Install Salesforce CLI and Code Analyzer
         id: install-sf
         run: |
