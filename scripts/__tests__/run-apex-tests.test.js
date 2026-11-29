@@ -269,10 +269,20 @@ describe("run-apex-tests.mjs", () => {
     expect(code).toBe(0);
   });
 
+  it("annotation arguments aren't fields given a value: uninitialised fields under @InvocableVariable(label=... description=...) count nothing", async () => {
+    fs.writeFileSync(
+      path.join(work, "force-app", "main", "default", "classes", "Result.cls"),
+      "global class Result {\n  @InvocableVariable(\n    label='row'\n    description='Which row (a = b).'\n  )\n  global Integer row;\n  @InvocableVariable(label='x' description='y' required=true)\n  global String message;\n}\n"
+    );
+    const { code, out } = await run();
+    expect(out).not.toContain("Result");
+    expect(code).toBe(0);
+  });
+
   it.each([
     [
       "OutgoingResult",
-      "global class OutgoingResult {\n  global Boolean sent = false;\n}\n"
+      "global class OutgoingResult {\n  @InvocableVariable(label='x' description='y')\n  global Boolean sent = false;\n  @InvocableVariable(label='m' description='n')\n  global String message;\n}\n"
     ],
     [
       "Constants",

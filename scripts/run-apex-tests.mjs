@@ -445,15 +445,46 @@ function blockStatements(source, isTrigger) {
 }
 
 /**
+ * Code (strings already blanked) with each annotation taken out: `@Name` and its arguments in
+ * balanced brackets, over several lines too, so `@InvocableVariable(label='' required=true)` isn't
+ * read as a field given a value.
+ */
+function withoutAnnotations(code) {
+  let out = "";
+  for (let i = 0; i < code.length; i++) {
+    const name = code[i] === "@" ? /^@\w+\s*/.exec(code.slice(i)) : null;
+    if (!name) {
+      out += code[i];
+      continue;
+    }
+    let j = i + name[0].length;
+    if (code[j] === "(") {
+      let depth = 0;
+      for (; j < code.length; j++) {
+        if (code[j] === "(") depth++;
+        else if (code[j] === ")" && --depth === 0) {
+          j++;
+          break;
+        }
+      }
+    }
+    out += " ";
+    i = j - 1;
+  }
+  return out;
+}
+
+/**
  * Class-level fields given a value (`global Boolean sent = false;`, `static final Map<..> M = new
  * Map<..>{ ... };`), which Salesforce counts as executable lines. Reads the class body one brace
  * deep, every nested block (a method's body, a property's accessors, an initialiser's braces)
  * collapsed to `{}`.
  */
 function initialisedFields(source) {
-  const code = source.replace(
-    /'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/.*$/gm,
-    (m) => (m[0] === "'" ? "''" : " ")
+  const code = withoutAnnotations(
+    source.replace(/'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/.*$/gm, (m) =>
+      m[0] === "'" ? "''" : " "
+    )
   );
   let depth = 0;
   let body = "";
