@@ -12,7 +12,8 @@ import {
   find,
   lockLabels,
   lockRows,
-  whyAt
+  whyAt,
+  whyLines
 } from "shoresh-jest/week-editor";
 import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import saveWeekOnServer from "@salesforce/apex/GeneratedScheduleController.saveWeek";
@@ -131,13 +132,13 @@ function slotAnswer(rows, mondayLocks, revision = "2026-06-29:2|2026-06-30:1") {
   };
 }
 
-async function render(inputs = savedWeek()) {
+async function render(inputs = savedWeek(), setup = SETUP) {
   getInputs.mockResolvedValue(inputs);
   const element = createElement("c-shoresh-generated-schedule", {
     is: ShoreshGeneratedSchedule
   });
   element.terms = terms;
-  element.setup = SETUP;
+  element.setup = setup;
   document.body.appendChild(element);
   await flush();
   return element;
@@ -677,6 +678,69 @@ describe("hand editing on the Generated Schedule screen", () => {
     await flush();
     expect(saveSlots).toHaveBeenCalledTimes(1);
     expect(getInputs.mock.calls.length).toBe(reads + 1);
+  });
+
+  it("DIV-1.4: two bunks of one name are told apart in their headers, the checks, the Why list and Lock", async () => {
+    // Both bunks are "Bunk 4", one in Hilltop and one in Lakeside. Monday: Hilltop's Bunk 4 swims
+    // in Period 1, 2 and 3, and again Tuesday: past Swim's limit of 2. The build left Lakeside's
+    // Monday Period 2 Open: everything for it was taken then.
+    const week = savedWeek({ rows: ["1,2,2,2", "1,,,"] });
+    week.days = week.days.map((day) => ({
+      ...day,
+      groups: day.groups.map((g) => ({ ...g, name: "Bunk 4" }))
+    }));
+    week.groups = week.groups.map((g) => ({ ...g, Name: "Bunk 4" }));
+    const [hilltop, lakeside] = week.groups;
+    const monday = week.days[0].dateValue;
+    const period2 = week.timeBlocks.find((b) => b.Name === "Period 2").Id;
+    week.engine = {
+      notes: JSON.stringify({
+        v: 1,
+        open: [[monday, lakeside.Id, period2, "full"]],
+        blank: [],
+        floor: null,
+        cut: 0
+      })
+    };
+    const [program] = SETUP.programs;
+    const division = (name, grp) =>
+      nsRecord({ division: { Name: name }, groups: [{ Id: grp.Id }] });
+    const element = await render(week, {
+      ...SETUP,
+      programs: [
+        {
+          ...program,
+          divisions: [
+            division("Hilltop", hilltop),
+            division("Lakeside", lakeside)
+          ]
+        }
+      ]
+    });
+    // The headers: each bunk's division on its own line under its name.
+    expect(
+      [...grid(element).shadowRoot.querySelectorAll(".head-line")].map(
+        (line) => line.textContent
+      )
+    ).toEqual(["Bunk 4", "Hilltop", "Bunk 4", "Lakeside"]);
+    // The checks and the Why list: every line names the bunk with its division.
+    expect(whyAt(element, "Bunk 4 (Lakeside) · Monday · Period 2")).toBe(
+      "Everything for Bunk 4 (Lakeside) is taken then"
+    );
+    const lines = whyLines(element);
+    expect(
+      lines.some((line) => line.startsWith("Bunk 4 (Hilltop) · Monday · "))
+    ).toBe(true);
+    expect(lines.filter((line) => line.startsWith("Bunk 4 · "))).toEqual([]);
+    // Lock: the cell and its bunk's day named the same way.
+    cellAt(element, "0-1").dispatchEvent(
+      new CustomEvent("focusin", { bubbles: true, composed: true })
+    );
+    await flush();
+    expect(menuLabels(element)).toContain(
+      "Lock Bunk 4 (Hilltop) · Monday · Period 1"
+    );
+    expect(menuLabels(element)).toContain("Lock Bunk 4 (Hilltop) · Monday");
   });
 
   it("the engine's reasons kept with the week show after a reload; a cell changed by hand loses its own, for good", async () => {
