@@ -78,7 +78,8 @@ request that touches only electives runs a handful of classes in a few minutes; 
 nothing any test reaches runs none.
 
 It runs every class instead whenever in doubt: a test data builder (`*TestData`, such as
-`ShoreshTestData`), a trigger, an object or field, a permission set, `sfdx-project.json`,
+`ShoreshTestData`), a trigger, a class a trigger calls or any class such a class uses, directly
+or through others (rule CI-1 below), an object or field, a permission set, `sfdx-project.json`,
 `package.json`, CI files or `scripts/`, any other path outside the Apex classes, more than 40
 test classes reached, or the selection itself failing. The log lists each chosen class with the
 chain that reached it (`AgentElectivesTest <- AgentElectives <- ElectiveClear`), and the
@@ -122,6 +123,22 @@ and with five or six pull requests open, checks kept getting cancelled (2026-10-
 
 Pushing again to a pull request still cancels that pull request's older check; only the newest
 version of each pull request is checked. A `docs` pull request doesn't join the line at all.
+
+## Numbered CI rules
+
+Rules a guard holds, each with a test that names its number (as the protocol's statements are
+proved, `docs/protocol/README.md`). A guard run from the base branch's copy can't be loosened by
+editing that guard in the pull request it judges. The workflow itself is the pull request's own,
+though: a pull request that edits `.github/workflows/ci.yml` could drop a step or change what runs,
+so review reads every workflow change.
+
+| Rule | Statement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Guard                                                                                                                               | Test                                                   |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| CI-1 | A pull request that changes a class a trigger calls, or any class such a class uses (directly or through others), MUST run every Apex test class: a test reaches a trigger by saving a record, never by naming it, so the name chain can't find those tests (2026-11-29: 22 of the 30 classes the triggers call selected no test).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `scripts/ci-apex-tests.js` (base branch's copy)                                                                                     | `scripts/__tests__/ci-apex-tests.test.js`              |
+| CI-2 | A pull request MUST NOT lower a floor in `scripts/apex-coverage-floors.json` or add a class to it (a class not in it needs 90%); it may raise one or take a class out. Nor may it lower `MIN_COVERAGE` or `MIN_CLASS_COVERAGE` in `scripts/run-apex-tests.mjs`, or point its `FLOORS_FILE` at another file. Other changes to the runner's logic are review's to read.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `scripts/apex-coverage-floors-guard.js` in "Code Analyzer and Apex file checks", base branch's copy against the base branch's files | `scripts/__tests__/apex-coverage-floors-guard.test.js` |
+| CI-3 | Every call a screen makes to an imported Apex method (and every `@wire`'s parameters) MUST send exactly that method's parameter names: Salesforce drops a name the method doesn't take, and the parameter arrives empty with no error. A call whose function is handed on (an adapter, a helper) or given a variable can't be read, nor what a `...spread` holds (the names beside it are checked); the check lists those for review.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `scripts/apex-aura-inputs.js`                                                                                                       | `scripts/__tests__/apex-aura-inputs.test.js`           |
+| CI-4 | Every class or trigger outside the tests that uses system mode MUST be named in the register of `docs/security-review/reviewer-notes.md` (the notes the security reviewer checks Shoresh against: the first name of an item in its Where column; a name in parentheses or prose doesn't count), and its count of system-mode sites MUST equal its pin in `scripts/system-mode-sites.json`, so a new site in a registered class needs its reason added too. System mode: `SYSTEM_MODE`; a `Database.*` read or save (cursors, Immediate and Async saves included) or `Search.query`/`find`/`suggest` without `USER_MODE`; `Database.emptyRecycleBin`; a save statement (`insert rows;`, `update(rows);`, after a brace-less `do` too) not `as user`; a query without `WITH USER_MODE`; `Database.getDeleted`/`getUpdated`, `Approval.process`/`lock`/`unlock`, `Flow.Interview`; `without sharing`; `inherited sharing` other than the four inner classes the notes name (modifiers in any order). And every top-level class, and every inner class Salesforce starts on its own (Queueable, Batchable, Schedulable, Finalizer), MUST say its sharing. | `scripts/system-mode-register.js` in "Code Analyzer and Apex file checks"                                                           | `scripts/__tests__/system-mode-register.test.js`       |
+| CI-5 | No permission set Shoresh ships MAY grant an org-wide power: `<userPermissions>`, `<customSettingAccesses>`, `<customMetadataTypeAccesses>`, `<externalCredentialPrincipalAccesses>`, `<externalDataSourceAccesses>`, `<customPermissions>`, `<flowAccesses>`, `<pageAccesses>`, `<emailRoutingAddressAccesses>`, `<servicePresenceStatusAccesses>`, `<agentAccesses>`, or View All Fields, View All or Modify All on any object. The one exception: Shoresh Scheduler's View All and Modify All on `Season__c` (a camp is the organization, so everyone with Shoresh sees every season). Any other need goes on the test's allow-list, by set and grant, with its reason.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | the test itself, on every permission set in the folder                                                                              | `scripts/__tests__/api-access.test.js`                 |
 
 ## Namespace-safety checks (in "LWC Jest and Code Analyzer")
 
@@ -200,8 +217,11 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   `scripts/__tests__/apex-aura-inputs.test.js`). A class an `@AuraEnabled` method takes, and every
   class it holds, has properties (`{ get; set; }`), not plain fields: Salesforce leaves a plain
   field empty with no error, and Apex tests and Jest never see it (every Update to match setup was
-  refused that way, real-browser check 2026-10-20). Opt out a field the server never reads, on one
-  of the three lines above it: `// apex-aura-inputs-ok: <why>`.
+  refused that way, real-browser check 2026-10-20). And every call a screen makes sends exactly
+  the Apex method's parameter names (rule CI-3 below). Opt out a field the server never reads, or a
+  call that is right as it is, on one of the three lines above it: `// apex-aura-inputs-ok: <why>`.
+- **Every class that uses system mode is in the security-review register**
+  (`npm run check:system-mode`, `scripts/system-mode-register.js`; rule CI-4 below).
 - **Only one stylesheet reaches inside Salesforce's fields** (`npm run check:salesforce-insides`,
   `scripts/salesforce-insides.js`): any static resource stylesheet other than `ShoreshTable.css`,
   or a light DOM component's CSS, that names an SLDS class (`.slds-input`) fails. How Salesforce
@@ -245,7 +265,12 @@ seeds. Run the full sweep before changing the engine (docs/engine/protocol.md).
 
 The connector (`connect/`) runs on the director's own computer, so its Jest suite also runs on
 Windows and macOS runners, besides Linux: one check per system ("Connector on ubuntu-24.04",
-"windows-2025", "macos-15"), all counted in "LWC Jest and Code Analyzer". Each then installs the Salesforce command line with npm and has the
+"windows-2025", "macos-15"), all counted in "LWC Jest and Code Analyzer". Those run Node 22; Linux
+also runs the suite on Node 20, the oldest the connector's manifest allows (`>=20.0.0`), and on
+Node 26, the newest LTS ("Connector on ubuntu-24.04, Node 20", "..., Node 26"), since a
+director's computer or Claude desktop may run either. It is named by number, not `current` (that
+gave a Node 27 alpha whose npm 12 refuses to download the `xlsx` package from SheetJS's site,
+2026-11-29); raise it when a newer LTS comes out. Each then installs the Salesforce command line with npm and has the
 connector find and start it, as it does on a director's computer. Not covered: the Salesforce
 installer's Windows layout and its updates (unit-tested only, from Salesforce's own Windows files), the Yes dialogs (nobody can click them in CI), and
 a real sign-in.
@@ -280,8 +305,8 @@ The check fails below 75% in all, or below 90% in any one class. The classes tha
 when that check came in (2026-11-25) are pinned at their coverage then in
 `scripts/apex-coverage-floors.json` (rounded down): each must stay at or above its floor. A floor
 may only go up and a class leaves the file once it reaches 90%; the run names any floor that can
-be raised, and nothing but review stops a floor from being lowered, so a pull request that lowers
-one must say why. CI uses the same script. Add `--class-names A,B` to run only those classes (coverage is
+be raised, and a pull request that lowers a floor or adds a class fails (rule CI-2 below). CI
+uses the same script. Add `--class-names A,B` to run only those classes (coverage is
 then shown, not required).
 
 Why: a queued run (`sf apex run test --test-level RunLocalTests`) counts every test class
@@ -292,11 +317,34 @@ Direct single-class runs do not count against that allowance. **Never queue a fu
 `RunLocalTests` run in the test org.** To see what is left:
 `sf org list limits --target-org shoresh-test` (`DailyAsyncApexTests`).
 
-Coverage is read once, after the last class, from the org's running totals for this
-repository's classes and triggers, so it is close to, but not exactly, what a single full run
-would report. The script starts the Salesforce CLI only twice (to read the login; twice more if the session expires mid-run) and sends each
+A run of every class first clears the org's running coverage totals
+(`ApexCodeCoverageAggregate`), then reads them once, after the last class, for this repository's
+classes and triggers: the figure is this run's alone, not lines an earlier run in the shared org
+covered (a test since changed or deleted, a session's run). If the totals can't be cleared, the run
+stops before any class. A `--class-names` run leaves them alone. Run by hand (outside CI), the
+script first checks with `gh` that no CI "Scratch org deploy and Apex tests" job is running or
+waiting, and stops if one is, or if it can't tell: the two runs would wipe each other's totals.
+The first batch or nightly run measured this way may fail floors that were pinned from the old
+accumulated totals: that is the stricter figure, as intended, and the fix is tests. Lowering a floor is a
+loosened check: it needs Greg's say first. A class with only fields (no statement
+inside a method or block, as `IncomingResult`) has nothing to run and counts nothing, unless a
+class-level field is given a value (`global Boolean sent = false;`, a constant map): Salesforce
+counts that as a line, so with no row such a class counts as not run. The script starts the Salesforce CLI only twice (to read the login; twice more if the session expires mid-run) and sends each
 class's run itself, with the same call the CLI's `--synchronous` run makes; each class's line
 shows how many seconds it took.
+
+## Dependency updates (Dependabot)
+
+`.github/dependabot.yml` opens one pull request a week for the npm packages, every update grouped
+in it, and one for the GitHub Actions the workflow uses. Each is a single change like any other: the
+quick checks and reviews, then it joins a batch (its org check says `later`; "Changes go in as
+batches" above). pdf.js (`pdfjs-dist`) and SheetJS (`xlsx`) ship inside the connector as copied files, so an
+update to either MUST rebuild the connector in the same pull request
+(`node scripts/build-connect.js`): `connect.test.js` fails when the shipped pdf.js differs from
+the installed `pdfjs-dist`. The connector copies SheetJS from the `SheetJS` static resource, the
+copy the screens use, so an `xlsx` update also replaces that file with the same version. SheetJS
+comes from SheetJS's own site, not the npm registry, so Dependabot doesn't see its updates: check
+them by hand.
 
 ## When the test org expires (every 30 days)
 
