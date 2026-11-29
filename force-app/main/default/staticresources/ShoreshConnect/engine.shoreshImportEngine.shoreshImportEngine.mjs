@@ -31,12 +31,15 @@ export {
  * 2026-08-08 §3a / F4): comfortably above any real camp, far below a file made to exhaust the
  * browser. Over any one, the file is refused whole and nothing is imported. Sheets are 256, not the
  * desktop's 32 (the ADR calls the bounds tunable): a camp with a tab per group per week, 16 × 8 =
- * 128 tabs, must import (coordinator, 2026-11-04).
+ * 128 tabs, must import (coordinator, 2026-11-04). Columns are Shoresh's own (the desktop has
+ * none): a small file can claim a sheet of every column, A1:XFD20000, and its grid would freeze
+ * the browser (security audit 2026-11-29).
  */
 export const IMPORT_LIMITS = {
   maxBytes: 10 * 1024 * 1024,
   maxSheets: 256,
-  maxRowsPerSheet: 20000
+  maxRowsPerSheet: 20000,
+  maxColumnsPerSheet: 1000
 };
 
 function refusal(text) {
@@ -67,6 +70,20 @@ export function checkSheets(sheetRows, limits = IMPORT_LIMITS) {
       `A sheet in that file has too many rows (over ${limits.maxRowsPerSheet.toLocaleString("en-US")}) to import safely. Nothing was imported.`
     );
   }
+}
+
+/** INGEST-1.3: refused on a sheet's columns; a workbook's before a cell of it is read. */
+export function checkColumns(sheetColumns, limits = IMPORT_LIMITS) {
+  if (sheetColumns.some((columns) => columns > limits.maxColumnsPerSheet)) {
+    throw refusal(
+      `A sheet in that file has too many columns (over ${limits.maxColumnsPerSheet.toLocaleString("en-US")}) to import safely. Nothing was imported.`
+    );
+  }
+}
+
+/** The most cells in any one row. */
+function widest(rows) {
+  return rows.reduce((most, row) => Math.max(most, row.length), 0);
 }
 
 /**
@@ -121,6 +138,7 @@ export function csvFile(name, text) {
   checkFileSize(utf8Length(text));
   const rows = parseCsv(text);
   checkSheets([rows.length]);
+  checkColumns([widest(rows)]);
   return { name, sheets: [{ name, rows, merges: [] }] };
 }
 
@@ -137,6 +155,7 @@ export function pastedCells(text) {
   checkFileSize(utf8Length(text));
   const rows = parseCsv(text, "\t");
   checkSheets([rows.length]);
+  checkColumns([widest(rows)]);
   if (!rows.some((row) => row.some((cell) => String(cell).trim() !== ""))) {
     throw refusal(
       "There was nothing in what was pasted. Nothing was imported."
@@ -161,13 +180,13 @@ export function workbookFile(XLSX, name, data) {
     cellDates: false,
     sheetRows: IMPORT_LIMITS.maxRowsPerSheet + 1
   });
-  checkSheets(
-    workbook.SheetNames.map((sheetName) => {
-      const ws = workbook.Sheets[sheetName];
-      const ref = ws["!fullref"] || ws["!ref"];
-      return ref ? XLSX.utils.decode_range(ref).e.r + 1 : 0;
-    })
-  );
+  const ranges = workbook.SheetNames.map((sheetName) => {
+    const ws = workbook.Sheets[sheetName];
+    const ref = ws["!fullref"] || ws["!ref"];
+    return ref ? XLSX.utils.decode_range(ref).e : { r: -1, c: -1 };
+  });
+  checkSheets(ranges.map((end) => end.r + 1));
+  checkColumns(ranges.map((end) => end.c + 1));
   return {
     name,
     sheets: workbook.SheetNames.map((sheetName) => {
