@@ -299,6 +299,7 @@ async function callOnce(
   const done = answer(await asked(request));
   if (!done.ok || !capability.about || input.as_csv) return done;
   done.about = capability.about;
+  if (capability.api === "group_schedule") done.text = twinsNamed(done.text);
   if (capability.showsWeek) {
     // The view is extra: the read stands without it.
     try {
@@ -310,6 +311,36 @@ async function callOnce(
     done.specialDays = specialDaysOf(done.weekView);
   }
   return done;
+}
+
+/**
+ * DIV-1.4: a group schedule's rows with two groups of one name each named with its division,
+ * "Bunk 4 (Hilltop)", as the screens head them (shoreshScheduleViews withDivisionNames): a group
+ * is its name and division (API-6.6), counted once; one in no division, and every group whose
+ * name no other shares, keeps its name. Any other answer stays as it came.
+ */
+function twinsNamed(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  const records = parsed?.records;
+  if (!Array.isArray(records)) return text;
+  const divisionsOf = new Map();
+  for (const row of records) {
+    if (!divisionsOf.has(row.group)) divisionsOf.set(row.group, new Set());
+    divisionsOf.get(row.group).add(row.division ?? null);
+  }
+  const twin = (row) => row.division && divisionsOf.get(row.group).size > 1;
+  if (!records.some(twin)) return text;
+  return JSON.stringify({
+    ...parsed,
+    records: records.map((row) =>
+      twin(row) ? { ...row, group: `${row.group} (${row.division})` } : row
+    )
+  });
 }
 
 /**

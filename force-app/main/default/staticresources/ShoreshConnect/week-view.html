@@ -8594,8 +8594,38 @@ function shownNames(refs, divisionOf) {
   nameOf.forEach(name => count.set(name, (count.get(name) || 0) + 1));
   const shown = new Map();
   refs.forEach(grp => {
+    const division = divisionOf && divisionOf.get(grp.id);
+    if (division && count.get(nameOf.get(refKey(grp))) > 1) {
+      shown.set(refKey(grp), `${nameOf.get(refKey(grp))} (${division})`);
+    }
   });
   return shown;
+}
+
+/**
+ * DIV-1.4: the same copy from Map(group id -> division name), where the week comes with its
+ * groups' divisions instead of the season's setup (the AI's week view, /v1/week_view).
+ */
+function withDivisionsOf(view, divisionOf) {
+  if (!view || !view.days) {
+    return view;
+  }
+  const shown = shownNames(view.days.flatMap(day => day && day.groups || []), divisionOf);
+  return {
+    ...view,
+    days: view.days.map(day => {
+      if (!day || !day.groups) {
+        return day;
+      }
+      return {
+        ...day,
+        groups: day.groups.map(grp => ({
+          ...grp,
+          name: shown.get(refKey(grp)) || grp.name
+        }))
+      };
+    })
+  };
 }
 
 /** Every group of the week's readable days, and of one more day (a special day's plan). */
@@ -8638,7 +8668,7 @@ function dailyGrid(view, dayIndex, t, divisionOf) {
       cells.push(drawn);
     });
   });
-  const shown = shownNames(weekGroups(view, day));
+  const shown = shownNames(weekGroups(view, day), divisionOf);
   return {
     columns: day.groups.map(grp => column(refKey(grp), shown.get(refKey(grp)) || grp.name, null, grp.gone)),
     rows: blockRows(day.blocks),
@@ -9691,7 +9721,7 @@ const ASSISTIVE = ".slds-assistive-text{position:absolute!important;margin:-1px!
  * screen's own view module (c/shoreshScheduleViews), on what /v1/week_view answers: the same
  * days the screen opens, with the camp's words. Nothing here works anything out of its own.
  *
- * week: { season, week, labels, programs: [{ program, view }] }.
+ * week: { season, week, labels, programs: [{ program, view }], groupDivisions }.
  */
 class WeekView extends LightningElement {
   constructor(...args) {
@@ -9723,9 +9753,11 @@ class WeekView extends LightningElement {
     const t = buildTerms(this.week.labels);
     setDayNaming(this.week.dayNaming);
     const many = this.week.programs.length > 1;
+    const divisionOf = new Map(Object.entries(this.week.groupDivisions || {}));
     return this.week.programs.map((p, i) => {
-      // As the Schedules page shows a published week (shoreshSchedules: shown).
-      const shown = withRaindrops(withSpecials(p.view));
+      // As the Schedules page shows a published week (shoreshSchedules: shown), two groups of
+      // one name with their divisions (DIV-1.4).
+      const shown = withRaindrops(withDivisionsOf(withSpecials(p.view), divisionOf));
       return {
         key: String(i),
         name: many ? p.program : null,

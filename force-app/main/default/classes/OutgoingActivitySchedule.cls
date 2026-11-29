@@ -86,11 +86,14 @@ global with sharing class OutgoingActivitySchedule implements OutgoingDoors.Capa
 
   /**
    * Day by day in time order, each activity once per time it runs, with the groups it has then
-   * (in the schedule's order). Activities at one time are in name order.
+   * (in the schedule's order). Activities at one time are in name order. Two groups of one name
+   * are each named with their division, "Bunk 4 (Hilltop)", as the screens show them (DIV-1.4).
    */
   public List<Map<String, Object>> rows(Season__c season, String week) {
     Map<String, Map<String, Object>> byKey = new Map<String, Map<String, Object>>();
-    for (OutgoingPublished.Thing thing : OutgoingPublished.of(season, week)) {
+    List<OutgoingPublished.Thing> things = OutgoingPublished.of(season, week);
+    Map<String, String> shown = shownNames(things);
+    for (OutgoingPublished.Thing thing : things) {
       String key =
         String.valueOf(thing.day) +
         '|' +
@@ -117,10 +120,10 @@ global with sharing class OutgoingActivitySchedule implements OutgoingDoors.Capa
       }
       Map<String, Object> row = byKey.get(key);
       String groups = (String) row.get('groups');
-      row.put(
-        'groups',
-        groups == '' ? thing.groupName : groups + ', ' + thing.groupName
-      );
+      String named = shown.containsKey(keyOf(thing))
+        ? shown.get(keyOf(thing))
+        : thing.groupName;
+      row.put('groups', groups == '' ? named : groups + ', ' + named);
     }
     List<String> keys = new List<String>(byKey.keySet());
     keys.sort();
@@ -129,5 +132,42 @@ global with sharing class OutgoingActivitySchedule implements OutgoingDoors.Capa
       rows.add(byKey.get(key));
     }
     return rows;
+  }
+
+  /**
+   * DIV-1.4, as the screens work it out (shoreshScheduleViews shownNames): where two groups of the
+   * week share a name (each group counted once, by its first name), each in a division is named
+   * "name (division)", by group. A group in no division, and any other group, is not in it.
+   */
+  private static Map<String, String> shownNames(
+    List<OutgoingPublished.Thing> things
+  ) {
+    Map<String, String> nameOf = new Map<String, String>();
+    for (OutgoingPublished.Thing thing : things) {
+      if (!nameOf.containsKey(keyOf(thing))) {
+        nameOf.put(keyOf(thing), thing.groupName);
+      }
+    }
+    Map<String, Integer> count = new Map<String, Integer>();
+    for (String name : nameOf.values()) {
+      count.put(name, count.containsKey(name) ? count.get(name) + 1 : 1);
+    }
+    Map<String, String> shown = new Map<String, String>();
+    if (nameOf.size() == new Set<String>(nameOf.values()).size()) {
+      return shown;
+    }
+    Map<String, String> divisions = OutgoingGroupSchedule.divisionsOf(things);
+    for (String key : nameOf.keySet()) {
+      String division = divisions.get(key);
+      if (division != null && count.get(nameOf.get(key)) > 1) {
+        shown.put(key, nameOf.get(key) + ' (' + division + ')');
+      }
+    }
+    return shown;
+  }
+
+  /** A group by its id, or its name where it has none (shoreshScheduleViews refKey). */
+  private static String keyOf(OutgoingPublished.Thing thing) {
+    return thing.groupId != null ? thing.groupId : thing.groupName;
   }
 }

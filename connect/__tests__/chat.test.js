@@ -317,6 +317,61 @@ describe("Shoresh in an AI chat", () => {
     ).toMatch(/<c-shoresh-schedule-grid/);
   }, 120000);
 
+  // DIV-1.4
+  it("twinsAreNamedWithTheirDivisions: the group schedule's rows name two groups of one name with their divisions, the others as they came", async () => {
+    const row = (group, division, activity) => ({
+      week: "Week 1",
+      date: "2026-06-29",
+      group,
+      time_block: "Period 1",
+      start_time: "09:00",
+      end_time: "09:45",
+      activity,
+      division
+    });
+    const read = async (records) =>
+      JSON.parse(
+        (
+          await call(
+            "read_group_schedule",
+            { week: "Week 1" },
+            {
+              run: sfAnswering({
+                [`${V1}group_schedule`]: [
+                  200,
+                  JSON.stringify({ season: "Summer 2026", records })
+                ],
+                [`${V1}week_view`]: [404, "[]"]
+              })
+            }
+          )
+        ).text
+      );
+    const twins = await read([
+      row("Bunk 4", "Hilltop", "Swim"),
+      row("Bunk 4", "Lakeside", "Archery"),
+      row("Bunk 7", "Lakeside", "Drama"),
+      // DIV-1.1: a group in no division keeps its name beside one of the same name.
+      row("Bunk 9", null, "Swim"),
+      row("Bunk 9", "Hilltop", "Drama")
+    ]);
+    expect(twins.season).toBe("Summer 2026");
+    expect(twins.records.map((r) => [r.group, r.division])).toEqual([
+      ["Bunk 4 (Hilltop)", "Hilltop"],
+      ["Bunk 4 (Lakeside)", "Lakeside"],
+      ["Bunk 7", "Lakeside"],
+      ["Bunk 9", null],
+      ["Bunk 9 (Hilltop)", "Hilltop"]
+    ]);
+    // Counter-case: no two groups share a name, so every row is as Shoresh sent it.
+    const plain = [
+      row("Bunk 4", "Hilltop", "Swim"),
+      row("Bunk 4", "Hilltop", "Archery"),
+      row("Bunk 7", "Lakeside", "Drama")
+    ];
+    expect((await read(plain)).records).toEqual(plain);
+  });
+
   // API-1.26
   it("theViewIsAttachedNeverSaidToBeShown: a schedule read says its view is attached, never that the person sees it, and the rows are the schedule", () => {
     for (const name of ["read_group_schedule", "read_activity_schedule"]) {
