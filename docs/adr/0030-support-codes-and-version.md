@@ -74,9 +74,14 @@ the director's computer, so support saw what the director saw.
    logs are written), so a loop of made-up codes can't fill the camp's storage or use up its event
    allowance. Past it, or when a request can't send events any more, Salesforce's message has no
    code and the connector gives none. A screen shows its own code at once, before Salesforce
-   answers, so it can't take it back; the console says when it wasn't kept. Publishing the event
-   takes Create (and so Read) on `ErrorLogEvent__e`, which Shoresh Scheduler now grants: until
-   then a scheduler's own problems were never kept (found when the Apex tests first ran as one).
+   answers, so it can't take it back; the console says when it wasn't kept. From API 67.0 a
+   plain `EventBus.publish` runs in user mode and takes Create on `ErrorLogEvent__e`, which no
+   permission set grants, so a scheduler's or a connection's own problems were never kept (found
+   when the Apex tests first ran as a scheduler). Shoresh now sends the event in system mode
+   (`EventBus.publishWithAccessLevel`) as its own log, and still grants nobody the event, so only
+   its own Apex can publish one: nobody can send one straight through Salesforce's API past the
+   shape check, the cleaning and the cap, and the log's origin label can be trusted. The trigger
+   drops a code of another shape and cleans every detail all the same.
 5. **The version (CORE-6.16).** Help in Settings shows "Version 1.4" beside support's address,
    quiet text, as the desktop's version sits beside About. It is Salesforce's own answer for the
    installed package (`System.requestVersion()`, major and minor; Salesforce gives no patch

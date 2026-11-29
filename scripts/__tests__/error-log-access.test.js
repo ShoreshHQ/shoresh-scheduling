@@ -18,7 +18,7 @@ const OBJECT = path.resolve(
 
 describe("the Error Log's readers", () => {
   // CORE-6.15
-  it("only Shoresh Scheduler grants the Error Log (CORE-6.15), and only to read", () => {
+  it("only Shoresh Scheduler grants the Error Log (CORE-6.15), and only to read; nothing grants its event", () => {
     const granting = fs
       .readdirSync(DIR)
       .filter((f) =>
@@ -56,24 +56,14 @@ describe("the Error Log's readers", () => {
     }
     // The logs are written by Salesforce's Automated Process user: Public Read Only sharing lets
     // everyone the object is granted to see every one, with no View All.
-    // Sending the event a log is written from takes Create on it (and Salesforce makes Create
-    // need Read, which only lets one subscribe to what every scheduler can read in the log
-    // anyway): Shoresh Scheduler grants those two only, so a person's code is kept.
-    const event = xml.match(
-      /<objectPermissions>((?:(?!<\/objectPermissions>)[\s\S])*<object>ErrorLogEvent__e<\/object>[\s\S]*?)<\/objectPermissions>/
-    )[1];
-    expect(event).toContain("<allowCreate>true</allowCreate>");
-    expect(event).toContain("<allowRead>true</allowRead>");
-    for (const allowed of [
-      "allowEdit",
-      "allowDelete",
-      "modifyAllRecords",
-      "viewAllRecords"
-    ]) {
-      expect([allowed, event.includes(`<${allowed}>true`)]).toEqual([
-        allowed,
-        false
-      ]);
+    // No permission set grants the event a log is written from: only Shoresh's own Apex sends
+    // it (in system mode), so nobody can publish one straight through Salesforce's API, past
+    // the shape check, the cleaning and the hourly cap.
+    for (const f of fs.readdirSync(DIR)) {
+      expect([
+        f,
+        fs.readFileSync(path.join(DIR, f), "utf8").includes("ErrorLogEvent__e")
+      ]).toEqual([f, false]);
     }
     const object = fs.readFileSync(OBJECT, "utf8");
     expect(object).toContain("<sharingModel>Read</sharingModel>");

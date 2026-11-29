@@ -539,21 +539,30 @@ private class IncomingSetupTest {
 
   // API-1.9: over a real web request, a problem Shoresh didn't expect still answers in Shoresh's
   // words ({"message": ...}), never the platform's error.
+  // CORE-6.15: a connection (only its Send permission set, nothing on the Error Log or its event)
+  // gets a support code that finds its kept detail.
   @IsTest
   static void anUnexpectedProblemOverTheWebIsSaidPlainly() {
     IncomingTestData camp = new IncomingTestData();
     ScreenErrors.overWeb = true;
-    Map<String, Object> answer = throughWeb(
-      camp.sender('Send_Groups'),
-      new Unexpected(),
-      1
-    );
+    User sender = camp.sender('Send_Groups');
+    Test.startTest();
+    Map<String, Object> answer = throughWeb(sender, new Unexpected(), 1);
+    Test.stopTest();
     Assert.areEqual(500, answer.get('status'), String.valueOf(answer));
-    Assert.areEqual(
-      'Shoresh couldn\'t tell why. Try again.',
-      ((String) answer.get('message'))
-        .replaceAll(' For support: [A-Z0-9]{3}-[A-Z0-9]{3}\\.$', '')
-    );
+    Matcher said = Pattern.compile(
+        '^Shoresh couldn\'t tell why\\. Try again\\. For support: ([A-Z0-9]{3}-[A-Z0-9]{3})\\.$'
+      )
+      .matcher((String) answer.get('message'));
+    Assert.isTrue(said.matches(), String.valueOf(answer.get('message')));
+    List<ErrorLog__c> kept = [
+      SELECT Person__c
+      FROM ErrorLog__c
+      WHERE Name = :said.group(1)
+      WITH SYSTEM_MODE
+    ];
+    Assert.areEqual(1, kept.size(), 'The code finds its log');
+    Assert.areEqual(sender.Id, kept[0].Person__c);
   }
 
   // API-2.5: over a real web request, a record Salesforce refuses is that record's problem

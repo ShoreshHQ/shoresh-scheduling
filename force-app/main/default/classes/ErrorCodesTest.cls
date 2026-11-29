@@ -157,8 +157,9 @@ private class ErrorCodesTest {
     Assert.isTrue(logs[0].Detail__c.contains('Disconnected or Canceled'));
   }
 
-  // CORE-6.15: a scheduler's own screen keeps its code: Shoresh Scheduler lets a person send the
-  // event the log is written from (earlier tests all sent it as an admin, and missed this).
+  // CORE-6.15: a scheduler's own screen keeps its code, though no permission set grants the
+  // event the log is written from: Shoresh sends it in system mode (from API 67.0 a plain publish
+  // is user mode, and earlier tests all sent it as an admin, so missed this).
   @IsTest
   static void aSchedulersScreenCodeIsKept() {
     User scheduler = ShoreshTestData.scheduler();
@@ -207,6 +208,40 @@ private class ErrorCodesTest {
       [SELECT COUNT() FROM ErrorLog__c WITH SYSTEM_MODE],
       'Nothing more kept'
     );
+  }
+
+  // API-1.166, CORE-6.15: as logs are written the cap holds again: events one person sent at once
+  // keep at most 50 logs; a code of another shape is dropped, and every detail is cleaned.
+  @IsTest
+  static void theCapHoldsAsLogsAreWritten() {
+    List<ErrorLogEvent__e> sent = new List<ErrorLogEvent__e>{
+      new ErrorLogEvent__e(Code__c = 'BAD-000', Detail__c = 'Not a code')
+    };
+    String letters = 'ACDEFGHJKMNPQRTUVWXY34679';
+    for (Integer i = 0; i < ErrorCodes.MOST_AN_HOUR + 10; i++) {
+      sent.add(
+        new ErrorLogEvent__e(
+          Code__c = 'ACD-' +
+            letters.substring(i / 25, i / 25 + 1) +
+            letters.substring(Math.mod(i, 25), Math.mod(i, 25) + 1) +
+            'A',
+          Detail__c = 'Archery\u0007\u202E at Cedar'
+        )
+      );
+    }
+    Test.startTest();
+    EventBus.publishWithAccessLevel(sent, AccessLevel.SYSTEM_MODE);
+    Test.stopTest();
+    List<ErrorLog__c> logs = [
+      SELECT Name, Detail__c
+      FROM ErrorLog__c
+      WITH SYSTEM_MODE
+    ];
+    Assert.areEqual(ErrorCodes.MOST_AN_HOUR, logs.size(), 'At most 50 kept');
+    for (ErrorLog__c log : logs) {
+      Assert.areNotEqual('BAD-000', log.Name);
+      Assert.areEqual('Archery at Cedar', log.Detail__c);
+    }
   }
 
   // CORE-6.15: a request that can't send its problem to be kept shows no code for it, nor for
