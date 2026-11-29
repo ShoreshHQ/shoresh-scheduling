@@ -318,7 +318,7 @@ describe("Shoresh in an AI chat", () => {
   }, 120000);
 
   // DIV-1.4, DIV-1.3, DIV-1.1
-  it("twinsAreNamedWithTheirDivisions: the group schedule's rows, JSON or CSV, name two groups of one name as the screens head them, by group across programs, the others as they came", async () => {
+  it("twinsAreNamedWithTheirDivisions: the group schedule's rows, JSON or CSV, name two groups of one name in a program as the screens head them, program by program, the others as they came", async () => {
     const LWC = "../../force-app/main/default/lwc/shoreshScheduleViews";
     const views = require(`${LWC}/shoreshScheduleViews.js`);
     const { opened } = require(`${LWC}/__tests__/data/scheduleFixture`);
@@ -333,19 +333,22 @@ describe("Shoresh in an AI chat", () => {
       });
       return view;
     };
-    // Main: g1 "Bunk 4" and g2 "Bunk 2", both in Hilltop. Teens: t1 "Bunk 4" in Lakeside, and
-    // t2 "Bunk 2" in no division (DIV-1.1).
+    // Main: g1 "Bunk 4" in Hilltop and g2 "Bunk 4" in Lakeside, twins. Teens: t1 "Bunk 3" in
+    // Hilltop, and t2 "Bunk 2" in no division (DIV-1.1); each name once in its program.
     const twinsWeek = {
       season: "Summer 2026",
       week: "Week 1",
       programs: [
-        { program: "Main", view: renamed({ g1: { name: "Bunk 4" } }) },
+        {
+          program: "Main",
+          view: renamed({ g1: { name: "Bunk 4" }, g2: { name: "Bunk 4" } })
+        },
         {
           program: "Teens",
-          view: renamed({ g1: { id: "t1", name: "Bunk 4" }, g2: { id: "t2" } })
+          view: renamed({ g1: { id: "t1", name: "Bunk 3" }, g2: { id: "t2" } })
         }
       ],
-      groupDivisions: { g1: "Hilltop", g2: "Hilltop", t1: "Lakeside" }
+      groupDivisions: { g1: "Hilltop", g2: "Lakeside", t1: "Hilltop" }
     };
     const row = (group, division, activity) => ({
       week: "Week 1",
@@ -360,7 +363,7 @@ describe("Shoresh in an AI chat", () => {
     const rows = [
       row("Bunk 4", "Hilltop", "Swim"),
       row("Bunk 4", "Lakeside", "Arts, Crafts"),
-      row("Bunk 2", "Hilltop", "Drama"),
+      row("Bunk 3", "Hilltop", "Drama"),
       row("Bunk 2", null, "Swim")
     ];
     const FIELDS = Object.keys(rows[0]);
@@ -398,7 +401,7 @@ describe("Shoresh in an AI chat", () => {
     const expected = [
       ["Bunk 4 (Hilltop)", "Hilltop"],
       ["Bunk 4 (Lakeside)", "Lakeside"],
-      ["Bunk 2 (Hilltop)", "Hilltop"],
+      ["Bunk 3", "Hilltop"],
       ["Bunk 2", null]
     ];
     const twins = JSON.parse(await read(rows, twinsWeek));

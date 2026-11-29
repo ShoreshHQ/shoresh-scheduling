@@ -329,8 +329,8 @@ async function callOnce(
 /**
  * DIV-1.4: a group schedule's rows, JSON or CSV, with two groups of one name each named with its
  * division, "Bunk 4 (Hilltop)", by the screens' own rule (shoreshScheduleViews withDivisionsOf),
- * on the published week's groups by id and their divisions (/v1/week_view, groupDivisions), every
- * program's together as the rows are. The rows carry no group id, so a row is matched by its name
+ * on the published week's groups by id and their divisions (/v1/week_view, groupDivisions), program
+ * by program as the week view counts them. The rows carry no group id, so a row is matched by its name
  * and division: groups the rule names alike share both. One in no division, and every group whose
  * name no other shares, keeps its name. Without the week view, or on any other answer, the rows
  * stay as they came, as they go out to a camp's other systems.
@@ -343,17 +343,16 @@ async function twinsNamed(text, weekView, asCsv, loadViews) {
   } catch {
     return text;
   }
-  const week = {
-    days: weekView.programs.flatMap(
-      (p) => views.withSpecials(p?.view || {})?.days || []
-    )
-  };
   const divisionOf = new Map(Object.entries(weekView.groupDivisions || {}));
   const shownAs = new Map();
-  for (const day of views.withDivisionsOf(week, divisionOf).days) {
-    for (const grp of day?.groups || []) {
-      if (grp.twin)
-        shownAs.set(twinKey(grp.twin.name, grp.twin.division), grp.name);
+  // Program by program, as the week view and the screens tell twins apart.
+  for (const program of weekView.programs) {
+    const week = { days: views.withSpecials(program?.view || {})?.days || [] };
+    for (const day of views.withDivisionsOf(week, divisionOf).days) {
+      for (const grp of day?.groups || []) {
+        if (grp.twin)
+          shownAs.set(twinKey(grp.twin.name, grp.twin.division), grp.name);
+      }
     }
   }
   if (!shownAs.size) return text;
