@@ -31,12 +31,16 @@ export {
  * 2026-08-08 §3a / F4): comfortably above any real camp, far below a file made to exhaust the
  * browser. Over any one, the file is refused whole and nothing is imported. Sheets are 256, not the
  * desktop's 32 (the ADR calls the bounds tunable): a camp with a tab per group per week, 16 × 8 =
- * 128 tabs, must import (coordinator, 2026-11-04).
+ * 128 tabs, must import (coordinator, 2026-11-04). Columns and cells are Shoresh's own (the
+ * desktop has neither): a 16 KB file with cells at its far corners makes a grid that freezes the
+ * browser (security audit 2026-11-29; PR #619 review).
  */
 export const IMPORT_LIMITS = {
   maxBytes: 10 * 1024 * 1024,
   maxSheets: 256,
-  maxRowsPerSheet: 20000
+  maxRowsPerSheet: 20000,
+  maxColumnsPerSheet: 1000,
+  maxCellsPerSheet: 1000000
 };
 
 function refusal(text) {
@@ -67,6 +71,37 @@ export function checkSheets(sheetRows, limits = IMPORT_LIMITS) {
       `A sheet in that file has too many rows (over ${limits.maxRowsPerSheet.toLocaleString("en-US")}) to import safely. Nothing was imported.`
     );
   }
+}
+
+/** INGEST-1.3: refused on a sheet's columns; a workbook's before a cell of it is read. */
+export function checkColumns(sheetColumns, limits = IMPORT_LIMITS) {
+  if (sheetColumns.some((columns) => columns > limits.maxColumnsPerSheet)) {
+    throw refusal(
+      `A sheet in that file has too many columns (over ${limits.maxColumnsPerSheet.toLocaleString("en-US")}) to import safely. Nothing was imported.`
+    );
+  }
+}
+
+/** INGEST-1.3: refused on the cells a sheet's grid would hold; a workbook's before any is made. */
+export function checkCells(sheetCells, limits = IMPORT_LIMITS) {
+  if (sheetCells.some((cells) => cells > limits.maxCellsPerSheet)) {
+    throw refusal(
+      `A sheet in that file has too many cells (over ${limits.maxCellsPerSheet.toLocaleString("en-US")}) to import safely. Nothing was imported.`
+    );
+  }
+}
+
+/** The widths and grid of rows read from text, held to a sheet's limits (INGEST-1.3). */
+function checkTextRows(rows) {
+  checkSheets([rows.length]);
+  const width = widest(rows);
+  checkColumns([width]);
+  checkCells([rows.length * width]);
+}
+
+/** The most cells in any one row. */
+function widest(rows) {
+  return rows.reduce((most, row) => Math.max(most, row.length), 0);
 }
 
 /**
@@ -120,7 +155,7 @@ function utf8Length(text) {
 export function csvFile(name, text) {
   checkFileSize(utf8Length(text));
   const rows = parseCsv(text);
-  checkSheets([rows.length]);
+  checkTextRows(rows);
   return { name, sheets: [{ name, rows, merges: [] }] };
 }
 
@@ -136,7 +171,7 @@ export const PASTED = "Pasted cells";
 export function pastedCells(text) {
   checkFileSize(utf8Length(text));
   const rows = parseCsv(text, "\t");
-  checkSheets([rows.length]);
+  checkTextRows(rows);
   if (!rows.some((row) => row.some((cell) => String(cell).trim() !== ""))) {
     throw refusal(
       "There was nothing in what was pasted. Nothing was imported."
@@ -161,28 +196,68 @@ export function workbookFile(XLSX, name, data) {
     cellDates: false,
     sheetRows: IMPORT_LIMITS.maxRowsPerSheet + 1
   });
+  const sheets = workbook.SheetNames.map(
+    (sheetName) => workbook.Sheets[sheetName]
+  );
   checkSheets(
-    workbook.SheetNames.map((sheetName) => {
-      const ws = workbook.Sheets[sheetName];
+    sheets.map((ws) => {
       const ref = ws["!fullref"] || ws["!ref"];
       return ref ? XLSX.utils.decode_range(ref).e.r + 1 : 0;
     })
   );
+  // Columns and cells are the sheet's real cells, not the range it claims: LibreOffice saves
+  // ordinary sheets as A1:AMJ…, and a crafted one claims A1:XFD…. Each sheet becomes cells only
+  // as far as its furthest real cell, so a claimed size never becomes a grid.
+  const ranges = sheets.map((ws) => cellRange(XLSX, ws));
+  checkColumns(ranges.map((range) => (range ? range.e.c + 1 : 0)));
+  checkCells(ranges.map(gridCells));
   return {
     name,
-    sheets: workbook.SheetNames.map((sheetName) => {
-      const ws = workbook.Sheets[sheetName];
+    sheets: workbook.SheetNames.map((sheetName, i) => {
+      const ws = sheets[i];
       return {
         name: sheetName,
         rows: XLSX.utils.sheet_to_json(ws, {
           header: 1,
           raw: false,
           defval: "",
-          blankrows: true
+          blankrows: true,
+          ...(ranges[i] ? { range: ranges[i] } : {})
         }),
         merges: ws["!merges"] || []
       };
     })
+  };
+}
+
+/** The cells a sheet's grid holds over its range (none without one). */
+function gridCells(range) {
+  if (!range) return 0;
+  return (range.e.r - range.s.r + 1) * (range.e.c - range.s.c + 1);
+}
+
+/**
+ * A sheet's range as read, narrowed to its furthest real cell and merged range (INGEST-1.3); null
+ * for a sheet with no range.
+ */
+function cellRange(XLSX, ws) {
+  if (!ws["!ref"]) return null;
+  const range = XLSX.utils.decode_range(ws["!ref"]);
+  const furthest = { r: range.s.r, c: range.s.c };
+  const reach = (at) => {
+    furthest.r = Math.max(furthest.r, at.r);
+    furthest.c = Math.max(furthest.c, at.c);
+  };
+  for (const key of Object.keys(ws)) {
+    if (key[0] !== "!") reach(XLSX.utils.decode_cell(key));
+  }
+  (ws["!merges"] || []).forEach((merge) => reach(merge.e));
+  return {
+    s: range.s,
+    e: {
+      r: Math.min(range.e.r, furthest.r),
+      c: Math.min(range.e.c, furthest.c)
+    }
   };
 }
 

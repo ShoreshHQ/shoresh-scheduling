@@ -1,0 +1,257 @@
+/**
+ * The season box's saves and the season's delete, written apart from Camp Setup's page so its own
+ * file stays well under Salesforce's size limit for one JavaScript file (docs/ci-setup.md): a
+ * season field saved as the director leaves it, a season choice saved as it is picked, Delete
+ * season (or Archive, when it can't be deleted) and Bring back.
+ *
+ * Each function takes the page (c/shoreshCampSetup) first. Read: seasonForm, seasonDirty,
+ * seasonSending, seasonErrors, seasonId, setup, seasonName, showSeasonForm, deleting, terms,
+ * labels, template. Set: seasonForm, seasonErrors, seasonId, seasonOpen, screen, deleting,
+ * changedOnServer. Called: loadCamp(seasonId), run(work, what), askFirst(question),
+ * showError(e, what), toast(text); and saveForm (./setupSaves).
+ */
+import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
+import deletePreview from "@salesforce/apex/SeasonSetupController.deletePreview";
+import archiveSeason from "@salesforce/apex/SeasonArchive.archive";
+import bringBackSeason from "@salesforce/apex/SeasonArchive.bringBack";
+import { FIELD, OBJECT } from "c/shoreshSchema";
+import { saveForm } from "./setupSaves";
+
+const SEASON = FIELD.Season;
+// The season forms' inputs (their data-field) and the season fields they hold. A season's Status
+// stays in the data but is not shown: it changed nothing a director could see (decision 26 (5)).
+export const SEASON_INPUTS = {
+  name: "Name",
+  start: SEASON.StartDate,
+  end: SEASON.EndDate
+};
+// The two dates, saved together (see saveSeasonField).
+const SEASON_DATES = ["start", "end"];
+
+/**
+ * Saves the season field left (input), if it changed. The name is sent alone; the two dates
+ * always go together, since the last day may not come before the first (a season moved later
+ * would be refused with only its first day sent). A blank or impossible value is not sent; the
+ * field says why, as any field does.
+ */
+export function saveSeasonField(page, input) {
+  const name = input.dataset.field;
+  if (!SEASON_INPUTS[name]) {
+    return;
+  }
+  const names = SEASON_DATES.includes(name) ? SEASON_DATES : [name];
+  const fields = names.map((n) => SEASON_INPUTS[n]);
+  const changed = fields.filter((f) => page.seasonDirty.has(f));
+  if (!changed.length) {
+    return;
+  }
+  const inputs = names.map((n) => {
+    if (n === name) {
+      return input;
+    }
+    return page.template.querySelector(
+      `[data-form="season"][data-field="${n}"]`
+    );
+  });
+  if (inputs.some((i) => i && !i.reportValidity())) {
+    return;
+  }
+  const record = { sobjectType: OBJECT.Season, Id: page.seasonForm.Id };
+  fields.forEach((f) => {
+    page.seasonDirty.delete(f);
+    page.seasonSending.set(f, (page.seasonSending.get(f) || 0) + 1);
+    record[f] = page.seasonForm[f];
+  });
+  const seasonId = page.seasonForm.Id;
+  const done = () => {
+    fields.forEach((f) => {
+      const left = (page.seasonSending.get(f) || 0) - 1;
+      if (left > 0) {
+        page.seasonSending.set(f, left);
+      } else {
+        page.seasonSending.delete(f);
+      }
+    });
+  };
+  // Sent together, so answered together: an old refusal under either is replaced.
+  const showErrors = (message) => {
+    const errors = { ...page.seasonErrors };
+    names.forEach((n) => {
+      errors[n] = n === name ? message : null;
+    });
+    page.seasonErrors = errors;
+  };
+  const current = () => page.seasonForm.Id === seasonId;
+  saveForm(page, {
+    records: [record],
+    what: `${page.terms.s("Season")} not saved.`,
+    onSaved: () => {
+      if (!current()) {
+        return;
+      }
+      done();
+      showErrors(null);
+      const mark = page.template.querySelector(
+        'c-shoresh-saved-mark[data-id="season-saved"]'
+      );
+      if (mark) {
+        mark.saved();
+      }
+    },
+    onFailure: (message) => {
+      if (!current()) {
+        return;
+      }
+      done();
+      if (page.seasonSending.has(fields[0])) {
+        // A newer save of the same fields is on its way, with what the form shows now.
+        return;
+      }
+      changed.forEach((f) => page.seasonDirty.add(f));
+      showErrors(message);
+    },
+    // A new name shows in the season picker.
+    reloadSeasons: true,
+    // The season box is beside the picker, on every screen, until its pencil closes it.
+    shown: () => page.showSeasonForm,
+    // Another season picked since: the box no longer shows this one.
+    sameRecord: current
+  });
+}
+
+export function saveSeasonChoice(page, field, value, errorKey) {
+  const seasonId = page.seasonForm.Id;
+  page.seasonForm = { ...page.seasonForm, [field]: value };
+  const current = () => page.seasonForm.Id === seasonId;
+  const showError = (message) => {
+    page.seasonErrors = { ...page.seasonErrors, [errorKey]: message };
+  };
+  saveForm(page, {
+    records: [
+      {
+        sobjectType: OBJECT.Season,
+        Id: seasonId,
+        [field]: value
+      }
+    ],
+    what: `${page.terms.s("Season")} not saved.`,
+    onSaved: () => {
+      if (current()) {
+        showError(null);
+        const mark = page.template.querySelector(
+          'c-shoresh-saved-mark[data-id="season-saved"]'
+        );
+        if (mark) {
+          mark.saved();
+        }
+      }
+    },
+    onFailure: (message) => {
+      if (current()) {
+        showError(message);
+      }
+    },
+    shown: () => page.showSeasonForm,
+    sameRecord: current
+  });
+}
+
+/**
+ * Delete season asks first, as every question does (c-shoresh-ask): what goes with it is shown
+ * as counts, one line each, rather than told in a sentence. Cancel puts the cursor back on
+ * the button.
+ */
+/**
+ * The season shown when Delete season was pressed is the one asked about and the one deleted,
+ * whatever is picked while the server answers; a second press while it does is ignored.
+ */
+export async function deleteSeasonAsked(page) {
+  if (page.deleting) {
+    return;
+  }
+  page.deleting = true;
+  try {
+    await askAndDeleteSeason(page, page.seasonId, page.setup.season.Name);
+  } finally {
+    page.deleting = false;
+  }
+}
+
+async function askAndDeleteSeason(page, seasonId, name) {
+  const notDeleted = `"${name}" not deleted.`;
+  // The server's question (SetupDelete), as the AI asks it: what goes with the season, or why
+  // it can't be deleted.
+  let preview;
+  try {
+    preview = await deletePreview({ recordId: seasonId });
+  } catch (e) {
+    page.showError(e, notDeleted);
+    return;
+  }
+  // Another season was picked meanwhile: nothing to ask about any more.
+  if (page.seasonId !== seasonId) {
+    return;
+  }
+  if (preview.refusal && preview.archivable) {
+    await offerArchive(page, seasonId, name, preview.refusal);
+    return;
+  }
+  if (preview.refusal) {
+    page.showError({ body: { message: preview.refusal } }, notDeleted);
+    return;
+  }
+  const ok = await page.askFirst({
+    heading: preview.label,
+    lines: preview.lines,
+    confirmLabel: page.labels.deleteSeason,
+    tone: "danger"
+  });
+  if (!ok) {
+    return;
+  }
+  await page.run(async () => {
+    await deleteRecord({ recordId: seasonId });
+    page.changedOnServer = true;
+    page.toast(`Deleted "${name}".`);
+    page.seasonId = null;
+    page.seasonOpen = false;
+    page.screen = "roots";
+    await page.loadCamp();
+  }, notDeleted);
+}
+
+/**
+ * WEEK-1.9: a season with published history isn't deleted; the refusal is the question, and
+ * its button archives the season instead. Archived, the camp opens on another season.
+ */
+async function offerArchive(page, seasonId, name, refusal) {
+  const ok = await page.askFirst({
+    heading: refusal,
+    lines: [],
+    confirmLabel: `Archive ${name}`
+  });
+  if (!ok) {
+    return;
+  }
+  await page.run(async () => {
+    await archiveSeason({ seasonId });
+    page.changedOnServer = true;
+    page.toast(`Archived "${name}".`);
+    page.seasonId = null;
+    page.seasonOpen = false;
+    page.screen = "roots";
+    await page.loadCamp();
+  }, `"${name}" not archived.`);
+}
+
+/** WEEK-1.12: the archived season shown comes back, and stays open. */
+export async function bringBack(page) {
+  const name = page.seasonName;
+  const seasonId = page.seasonId;
+  await page.run(async () => {
+    await bringBackSeason({ seasonId });
+    page.changedOnServer = true;
+    page.toast(`Brought back "${name}".`);
+    await page.loadCamp(seasonId);
+  }, `"${name}" not brought back.`);
+}

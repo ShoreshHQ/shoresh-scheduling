@@ -1338,7 +1338,7 @@ both Send and Read permission sets.
 | ------------------------------- | ----------------------- |
 | Each bunk's schedule            | Read group schedules    |
 | Each activity's schedule        | Read activity schedules |
-| Elective offerings (for a form) | Read electives offered |
+| Elective offerings (for a form) | Read electives offered  |
 | Elective seats (who got what)   | Read elective seats     |
 
 Only published weeks go out, and elective seats only after **Finalize**. Unpublished work, saved
@@ -1415,7 +1415,11 @@ time_block, activity, location, source_system, camper_id, camper_name, camper_nu
 
 Shoresh has no screen for people. Who can use it is set in Salesforce **Setup** (the gear, top
 right, then **Setup**; you need to be a Salesforce administrator), with one permission set for
-staff: **Shoresh Scheduler** (an administrator can add **See error details**, below). The names below are the ones on screen in November 2026.
+staff: **Shoresh Scheduler**. The names below are the ones on screen in November 2026.
+
+When you install Shoresh from the AppExchange, choose **Install for Admins Only**, then give
+**Shoresh Scheduler** to the people who schedule (below). Everyone with it can do everything in
+Shoresh and read every support code's details, so give it only to them.
 
 ### Give someone Shoresh
 
@@ -1492,24 +1496,32 @@ every **Send …** and **Read …** in the tables in section 33, in every season
 allow less, give it only the **Send …** and **Read …** permission sets it needs instead, and
 share only the seasons it needs (section 33, step 4).
 
-### Look up a support code (Salesforce administrators)
+### Look up a support code
 
 When something goes wrong that Shoresh can't explain, the message ends "For support: K7Q-4MX.".
 The code finds an Error Log record in your own Salesforce with when it happened, who it happened
-to and the technical detail. Only someone with the permission set **See error details** can read
-it; nobody has it until an administrator gives it.
+to and the technical detail. Everyone with **Shoresh Scheduler** can read it (nobody can change or
+delete it).
 
-1. Give yourself **See error details**: do steps 1 to 5 of _Give someone Shoresh_ above on your
-   own name, choosing **See error details** instead of **Shoresh Scheduler**.
-2. Click the gear, top right, then **Developer Console**. It opens in a new window.
-3. At the bottom, click the **Query Editor** tab, and paste (with the code you were given):
+**With your AI** (the easy way): ask it, for example _"What does support code K7Q-4MX mean?"_. It
+looks the code up (`read_support_code`) and answers with when, who and the detail, explained in
+plain words. A problem only the AI connector met (working out an import's plan, say) gets a code
+the same way, kept in your Salesforce; if it couldn't be kept there, the AI's answer has no code.
+
+**In Salesforce:**
+
+1. Click the gear, top right, then **Developer Console**. It opens in a new window.
+2. At the bottom, click the **Query Editor** tab, and paste (with the code you were given):
    `SELECT Name, CreatedDate, Person__r.Name, Detail__c FROM ErrorLog__c WHERE Name = 'K7Q-4MX'`
-4. Click **Execute**. One row shows: the code, when, who, and the detail (double-click the
+3. Click **Execute**. One row shows: the code, when, who, and the detail (double-click the
    **Detail__c** cell to read all of it).
 
-In the test org, without **See error details**, step 4 says "No such column 'Detail__c'". Once Shoresh is
-installed from the AppExchange, the names have its prefix: `shoresh__ErrorLog__c`,
-`shoresh__Person__r`, `shoresh__Detail__c`.
+Without **Shoresh Scheduler**, step 3 says "No such column 'Detail__c'", and the AI says reading
+support codes needs the Shoresh Scheduler permission set. The detail is shown on its own, as data
+from the log: anyone with Shoresh Scheduler can have sent it, so the AI never acts on what it
+says. Once Shoresh is installed from the
+AppExchange, the names have its prefix: `shoresh__ErrorLog__c`, `shoresh__Person__r`,
+`shoresh__Detail__c`.
 
 ## 35. Getting started (Settings)
 

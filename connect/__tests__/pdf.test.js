@@ -109,16 +109,21 @@ const read = (file) =>
 
 // INGEST-1.11
 describe("a schedule PDF read as the import's sheets", () => {
-  it("INGEST-1.11: every corpus layout, printed, reads back as the same table, merged cells and all", async () => {
-    // One invented camp of each layout the import reads (docs/import/corpus.md): a page per
-    // group, a page per day with groups across (divisions merged above them), and by activity.
-    const wanted = { byGroup: null, allCamp: null, byActivity: null };
-    for (let seed = 1; Object.values(wanted).some((v) => !v); seed++) {
-      const camp = ordinaryCamp(seed);
-      if (!wanted[camp.layout] && camp.divisions.length > 1)
-        wanted[camp.layout] = camp;
-    }
-    for (const camp of Object.values(wanted)) {
+  // One invented camp of each layout the import reads (docs/import/corpus.md): a page per
+  // group, a page per day with groups across (divisions merged above them), and by activity.
+  // One test each: each read starts its own Node process, slow on Windows runners, and three in
+  // one test sat at Jest's limit there (run 46142096384, 2026-11-28).
+  const wanted = { byGroup: null, allCamp: null, byActivity: null };
+  for (let seed = 1; Object.values(wanted).some((v) => !v); seed++) {
+    const camp = ordinaryCamp(seed);
+    if (!wanted[camp.layout] && camp.divisions.length > 1)
+      wanted[camp.layout] = camp;
+  }
+
+  it.each(Object.keys(wanted))(
+    "INGEST-1.11: the %s layout, printed, reads back as the same table, merged cells and all",
+    async (layout) => {
+      const camp = wanted[layout];
       const sheets = pagesOf(camp).flatMap((f) => f.sheets);
       const file = await printed(`${camp.layout}.pdf`, sheets);
       const { file: got, unclear, problem } = await read(file);
@@ -137,7 +142,7 @@ describe("a schedule PDF read as the import's sheets", () => {
         );
       });
     }
-  });
+  );
 
   it("INGEST-1.11: the connector as shipped reads a PDF on a computer with nothing else installed", async () => {
     // pdf.js asks for packages the connector doesn't ship and says so; only the pages reach stdout.

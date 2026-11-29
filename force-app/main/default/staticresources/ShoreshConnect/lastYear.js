@@ -5,7 +5,7 @@
  * read; the files the agent gives as data are reviewed with the screen's own review
  * (c/shoreshImport flow.js reviewStarted and reviewChanged: the proposal, answers filled in on their
  * own from steady patterns, the questions that can wait, the plan Add saves or why it can't be
- * made, in the screen's words without its support code) and words (c/shoreshImportEngine
+ * made, in the screen's words, with a support code only when the connector kept it) and words (c/shoreshImportEngine
  * questionCards, readAsGroups, foundLists, importNotes; c/shoreshImport summary.js). With save: true, the
  * screen's own save (POST /v1/import_last_year) with the seen, compared while the season is
  * locked. Questions that can wait are left for later, as Add does ("Add 58, 3 for later").
@@ -13,17 +13,19 @@
 const { fileOf, notJson, aiWord, engineWord } = require("./imports");
 const { asTheScreenReads, changedSince, refused } = require("./common");
 const { pdfFile } = require("./pdf");
+const { supportSaid, withoutCode } = require("./support");
 
 /**
- * The screen's sentence without its support code (CORE-6.15, API-1.84): the screen keeps its code
- * in the camp's org, but the connector can't, so it never gives one; the detail stays in the
- * connector's own log (c/shoreshErrors writes it there). " For support: K7Q-4MX." as
- * c/shoreshErrors forSupport writes it.
+ * Why the plan Add would save can't be worked out, in the screen's sentence, with a support code
+ * when the connector could keep one in the camp's org (support.js, CORE-6.15, API-1.84). The
+ * screen's module already wrote the script error to the connector's log under the same code.
  */
-function withoutCode(text) {
-  return text
-    ? text.replace(/ For support: [A-Z0-9]{3}-[A-Z0-9]{3}\./g, "")
-    : text;
+function planErrorSaid(state, send) {
+  return supportSaid(
+    state.planError,
+    `import_last_year: the plan Add would save couldn't be worked out (c/shoreshImport flow.js). The screen's sentence: ${withoutCode(state.planError)} The script error is in this computer's connector log under this code.`,
+    { send }
+  );
 }
 
 /** The person's answers in the engine's words: an empty answer takes one back (an unticked place). */
@@ -95,11 +97,13 @@ function questionLine(m, card, suggestion, remembered, auto) {
   return `[id ${JSON.stringify(card.id)}] ${card.title} Answer with ${how}.${state}${wait}`;
 }
 
-/** The review in words, part by part as the screen shows it. */
-function reviewText(m, body, review, input) {
+/**
+ * The review in words, part by part as the screen shows it; planError: why the plan can't be
+ * made, as said (planErrorSaid), or null.
+ */
+function reviewText(m, body, review, input, planError) {
   const { flow, t, remembered, state } = review;
   const { proposal, answers, autoApplied, plan, kept } = state;
-  const planError = withoutCode(state.planError);
   const cards = m.yearCards(proposal, t, answers);
   const suggestions = m.suggestionsFor(
     cards,
@@ -313,7 +317,13 @@ async function importLastYear(capability, given, { read, send, answer, load }) {
     );
   }
   if (!input.save) {
-    const text = reviewText(m, body, review, input);
+    const text = reviewText(
+      m,
+      body,
+      review,
+      input,
+      state.planError ? await planErrorSaid(state, send) : null
+    );
     return {
       ok: true,
       status: 200,
@@ -335,7 +345,7 @@ async function importLastYear(capability, given, { read, send, answer, load }) {
   if (!plan) {
     return refused(
       state.planError
-        ? `Nothing was saved. ${withoutCode(state.planError)}`
+        ? `Nothing was saved. ${await planErrorSaid(state, send)}`
         : "Nothing was saved: the plan could not be made."
     );
   }
