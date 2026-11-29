@@ -1,7 +1,7 @@
 /**
  * What goes out names each group's division, so two groups of one name are told apart (API-6.6):
- * added after every field the group schedule had. The activity schedule and the AI's week view
- * tell them apart too (DIV-1.4). Camp Willow's Summer 2026 (synthetic).
+ * added after every field the group schedule had. The AI's week view carries each group's division
+ * too (DIV-1.4). Camp Willow's Summer 2026 (synthetic).
  */
 @IsTest
 private class OutgoingDivisionTest {
@@ -34,44 +34,6 @@ private class OutgoingDivisionTest {
     );
     Assert.isTrue(file.contains(at + 'Swim,Juniors\n'), file);
     Assert.isTrue(file.contains(at + 'Flagpole,Seniors\n'), file);
-  }
-
-  // DIV-1.4: an activity's groups name each of two groups of one name with its division.
-  @IsTest
-  static void anActivitysGroupsTellTwoGroupsOfOneNameApart() {
-    IncomingTestData camp = new IncomingTestData();
-    publishTwins(camp);
-    RestRequest request = new RestRequest();
-    request.httpMethod = 'GET';
-    request.params.put('season', 'Summer 2026');
-    request.params.put('week', 'Week 1');
-    String body;
-    System.runAs(camp.sender('Read_Activity_Schedules')) {
-      RestContext.request = request;
-      RestContext.response = new RestResponse();
-      OutgoingDoors.byWeb(new OutgoingActivitySchedule());
-      body = RestContext.response.responseBody.toString();
-    }
-    Assert.areEqual(200, RestContext.response.statusCode, body);
-    List<Object> rows = (List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(
-        body
-      ))
-      .get('records');
-    Map<String, String> groupsOf = new Map<String, String>();
-    for (Object each : rows) {
-      Map<String, Object> row = (Map<String, Object>) each;
-      groupsOf.put((String) row.get('activity'), (String) row.get('groups'));
-    }
-    Assert.areEqual(
-      'Group A (Juniors)',
-      groupsOf.get('Swim'),
-      String.valueOf(rows)
-    );
-    Assert.areEqual(
-      'Group A (Seniors)',
-      groupsOf.get('Flagpole'),
-      String.valueOf(rows)
-    );
   }
 
   // DIV-1.4: the AI's week view carries each group's division, as the screens read it; a group

@@ -117,9 +117,9 @@ global with sharing class OutgoingGroupSchedule implements OutgoingDoors.Capabil
   /**
    * Each published group's division by its id; none for a group in no division. Read in system
    * mode on purpose: a key holds these groups' names already, and only the division's name (or
-   * that there is none) comes of it. The activity schedule names twins with it too (DIV-1.4).
+   * that there is none) comes of it.
    */
-  public static Map<String, String> divisionsOf(
+  private static Map<String, String> divisionsOf(
     List<OutgoingPublished.Thing> things
   ) {
     Set<String> ids = new Set<String>();
