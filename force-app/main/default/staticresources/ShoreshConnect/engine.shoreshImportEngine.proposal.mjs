@@ -21,6 +21,7 @@ import { readAvailability } from "./engine.shoreshImportEngine.availability.mjs"
 import { deletedAs, deletionsIn } from "./engine.shoreshImportEngine.deleted.mjs";
 import { electiveRecords, readElectives } from "./engine.shoreshImportEngine.electives.mjs";
 import { missingItems } from "./engine.shoreshImportEngine.missing.mjs";
+import { foldName } from "./engine.shoreshImportEngine.names.mjs";
 import { identityDivision } from "./engine.shoreshImportEngine.noDivision.mjs";
 import { mapGroups } from "./engine.shoreshImportEngine.people.mjs";
 import { mapPrograms } from "./engine.shoreshImportEngine.programs.mjs";
@@ -375,6 +376,25 @@ function placesFor(records, existing, answers, usable) {
   const locations = [];
   // INGEST-2.18: each part of a split cell at its own room (electives.js splitPlaces).
   const parts = usable.flatMap((p) => p.partPlaces || []);
+  // INGEST-2.33: a split cell's room counts for its activity as any cell's room does, in the
+  // program the cell is in (a set time is one per program).
+  for (const part of parts) {
+    records
+      .filter(
+        (r) =>
+          foldName(r.name) === foldName(part.name) &&
+          (!r.timetable || r.timetable.index === part.timetable)
+      )
+      .forEach((r) => {
+        const written = placesNamed(r);
+        if (written.length === 0) {
+          r.place = part.place;
+        } else if (!written.includes(part.place)) {
+          r.place = null;
+          r.placesWritten = [...written, part.place];
+        }
+      });
+  }
   const names = [...records.flatMap(placesNamed), ...parts.map((x) => x.place)];
   for (const name of [...new Set(names)].sort()) {
     if (camp.has(name)) {

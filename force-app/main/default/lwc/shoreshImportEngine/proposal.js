@@ -21,6 +21,7 @@ import { readAvailability } from "./availability";
 import { deletedAs, deletionsIn } from "./deleted";
 import { electiveRecords, readElectives } from "./electives";
 import { missingItems } from "./missing";
+import { foldName } from "./names";
 import { identityDivision } from "./noDivision";
 import { mapGroups } from "./people";
 import { mapPrograms } from "./programs";
@@ -375,6 +376,25 @@ function placesFor(records, existing, answers, usable) {
   const locations = [];
   // INGEST-2.18: each part of a split cell at its own room (electives.js splitPlaces).
   const parts = usable.flatMap((p) => p.partPlaces || []);
+  // INGEST-2.33: a split cell's room counts for its activity as any cell's room does, in the
+  // program the cell is in (a set time is one per program).
+  for (const part of parts) {
+    records
+      .filter(
+        (r) =>
+          foldName(r.name) === foldName(part.name) &&
+          (!r.timetable || r.timetable.index === part.timetable)
+      )
+      .forEach((r) => {
+        const written = placesNamed(r);
+        if (written.length === 0) {
+          r.place = part.place;
+        } else if (!written.includes(part.place)) {
+          r.place = null;
+          r.placesWritten = [...written, part.place];
+        }
+      });
+  }
   const names = [...records.flatMap(placesNamed), ...parts.map((x) => x.place)];
   for (const name of [...new Set(names)].sort()) {
     if (camp.has(name)) {

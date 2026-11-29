@@ -198,26 +198,55 @@ function campSets(existing) {
 }
 
 /**
- * INGEST-2.18 with 2.27 and 2.33: a cell split in two (half the time block each, or the group
- * splits) has its room text split the same way: "Art/Soccer" over "Room 12/Field B" is Art at
- * Room 12 and Soccer at Field B. Rooms that don't line up one to one are each a place the cell
- * is written at, never one joined place; one room under both is the cell's place, as before.
- * Sets each such cell's partPlaces ([{ name, place }]) and clears its place, on the proposal's
- * own copies of the placements.
+ * The places that are places in their own right, by folded name: each written on its own as a
+ * room (a second line, or after "@") somewhere in the files, and each location the camp has.
+ * The camp's name for it first, else as first written.
  */
-function splitPlaces(cells, parts) {
+function placesAlone(usable, existing) {
+  const alone = new Map();
+  const names = [
+    ...((existing && existing.locations) || []).map((l) => l.Name),
+    ...usable.map((p) => p.place)
+  ];
+  for (const name of names.filter(Boolean)) {
+    if (!alone.has(foldName(name))) {
+      alone.set(foldName(name), name);
+    }
+  }
+  return alone;
+}
+
+/**
+ * INGEST-2.18 with 2.27 and 2.33: a cell asked and answered as two activities (half the time
+ * block each, or the group splits) has its room line split the same way, but only when every
+ * part is a place in its own right (`placesAlone`): "Art/Soccer" over "Room 12/Field B" is Art at
+ * Room 12 and Soccer at Field B. Otherwise the line is one room, as written ("Arts/Crafts Room").
+ * Rooms that don't line up one to one are each a place the cell is written at, never one joined
+ * place. One room under both is the joined activity's place, as before, and when the group
+ * splits, each activity's. Sets each such cell's partPlaces ([{ name, place, timetable }]) and
+ * clears its place, on the proposal's own copies of the placements.
+ */
+function splitPlaces(cells, parts, several, alone) {
   for (const cell of cells.filter((c) => c.place)) {
-    const rooms = cell.place
+    const written = cell.place
       .split(/\s*[,;/]\s*/)
       .map((room) => room.trim())
       .filter(Boolean);
-    if (rooms.length < 2) {
+    const rooms =
+      written.length > 1 && written.every((room) => alone.has(foldName(room)))
+        ? written.map((room) => alone.get(foldName(room)))
+        : [cell.place];
+    let named;
+    if (rooms.length === parts.length) {
+      named = parts.map((name, i) => ({ name, place: rooms[i] }));
+    } else if (rooms.length > 1) {
+      named = rooms.map((place) => ({ name: cell.text, place }));
+    } else if (several) {
+      named = parts.map((name) => ({ name, place: rooms[0] }));
+    } else {
       continue;
     }
-    cell.partPlaces =
-      rooms.length === parts.length
-        ? parts.map((name, i) => ({ name, place: rooms[i] }))
-        : rooms.map((place) => ({ name: cell.text, place }));
+    cell.partPlaces = named.map((x) => ({ ...x, timetable: cell.timetable }));
     cell.place = null;
   }
 }
@@ -237,6 +266,7 @@ export function readElectives(usable, ctx) {
   const found = new Map();
   const named = new Set(usable.map((p) => foldName(p.text)));
   const who = new Set((ctx.who || []).map(foldName));
+  const alone = placesAlone(usable, ctx.existing);
   for (const text of [...new Set(usable.map((p) => p.text))].sort(byText)) {
     const cells = usable.filter((p) => p.text === text);
     let reading = readingOf(text, t, who);
@@ -261,8 +291,8 @@ export function readElectives(usable, ctx) {
         day: where.day
       });
       const answer = answers[id];
-      if (answer === ONE_ACTIVITY || answer === SEVERAL) {
-        splitPlaces(cells, reading.parts);
+      if (twoActivities && (answer === ONE_ACTIVITY || answer === SEVERAL)) {
+        splitPlaces(cells, reading.parts, answer === SEVERAL, alone);
       }
       if (answer === ONE_ACTIVITY) {
         continue;
