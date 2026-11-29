@@ -299,7 +299,9 @@ async function callOnce(
   }
   const done = answer(await asked(request));
   if (!done.ok || !capability.about) return done;
-  const named = capability.api === "group_schedule";
+  const named =
+    capability.api === "group_schedule" ||
+    capability.api === "activity_schedule";
   if (input.as_csv && !named) return done;
   let weekView;
   if (capability.showsWeek) {
@@ -315,7 +317,9 @@ async function callOnce(
   }
   if (named) {
     const views = () => (loaders.views ?? loadViews)(namespace);
-    done.text = await twinsNamed(done.text, weekView, input.as_csv, views);
+    const by =
+      capability.api === "group_schedule" ? twinsNamed : activityTwinsNamed;
+    done.text = await by(done.text, weekView, input.as_csv, views);
   }
   if (input.as_csv) return done;
   done.about = capability.about;
@@ -336,19 +340,11 @@ async function callOnce(
  * stay as they came, as they go out to a camp's other systems.
  */
 async function twinsNamed(text, weekView, asCsv, loadViews) {
-  if (!weekView || !Array.isArray(weekView.programs)) return text;
-  let views;
-  try {
-    views = await loadViews();
-  } catch {
-    return text;
-  }
-  const divisionOf = new Map(Object.entries(weekView.groupDivisions || {}));
+  const shown = await shownWeeks(weekView, loadViews);
+  if (!shown) return text;
   const shownAs = new Map();
-  // Program by program, as the week view and the screens tell twins apart.
-  for (const program of weekView.programs) {
-    const week = { days: views.withSpecials(program?.view || {})?.days || [] };
-    for (const day of views.withDivisionsOf(week, divisionOf).days) {
+  for (const week of shown.weeks) {
+    for (const day of week.days) {
       for (const grp of day?.groups || []) {
         if (grp.twin)
           shownAs.set(twinKey(grp.twin.name, grp.twin.division), grp.name);
@@ -357,6 +353,138 @@ async function twinsNamed(text, weekView, asCsv, loadViews) {
   }
   if (!shownAs.size) return text;
   return asCsv ? csvTwinsNamed(text, shownAs) : jsonTwinsNamed(text, shownAs);
+}
+
+/**
+ * The published week's programs as the screens show them, program by program as the week view
+ * and the screens tell twins apart: each its days with two groups of one name named with their
+ * divisions (grp.twin keeps the plain name). Null without the week view or the screens' rule.
+ */
+async function shownWeeks(weekView, loadViews) {
+  if (!weekView || !Array.isArray(weekView.programs)) return null;
+  let views;
+  try {
+    views = await loadViews();
+  } catch {
+    return null;
+  }
+  const divisionOf = new Map(Object.entries(weekView.groupDivisions || {}));
+  const weeks = weekView.programs.map((program) => {
+    const week = { days: views.withSpecials(program?.view || {})?.days || [] };
+    return { days: views.withDivisionsOf(week, divisionOf).days };
+  });
+  return { views, weeks };
+}
+
+/**
+ * DIV-1.4: an activity schedule's rows, JSON or CSV, with its groups named as the screens name
+ * them, "Cedar (Juniors), Oak". Each row's groups come from the week view, matched as
+ * OutgoingActivitySchedule groups them (date, time block, times and activity), in program order
+ * then the schedule's: never by splitting the text, as a name can hold a comma. A row is renamed
+ * only when the view's plain names, joined, are its groups exactly; any other row, and every
+ * row without the week view, stays as it came, as it goes out to a camp's other systems.
+ */
+async function activityTwinsNamed(text, weekView, asCsv, loadViews) {
+  const shown = await shownWeeks(weekView, loadViews);
+  if (!shown) return text;
+  const byKey = new Map();
+  let twins = false;
+  for (const week of shown.weeks) {
+    for (const day of week.days) {
+      if (!day || day.problem) continue;
+      (day.groups || []).forEach((grp, g) => {
+        twins = twins || !!grp.twin;
+        for (const c of shown.views.groupCells(day, g)) {
+          const first = day.blocks?.[c.blockIndex];
+          const last = day.blocks?.[c.blockIndex + c.length - 1];
+          if (!c.item || !first || !last) continue;
+          const key = activityKey(
+            day.dateValue,
+            c.item.name,
+            first.name,
+            first.startTime,
+            last.endTime
+          );
+          const at = byKey.get(key) || { plain: [], shown: [] };
+          at.plain.push(grp.twin ? grp.twin.name : grp.name);
+          at.shown.push(grp.name);
+          byKey.set(key, at);
+        }
+      });
+    }
+  }
+  if (!twins) return text;
+  const shownOf = (row) => {
+    const at = byKey.get(
+      activityKey(
+        row.date,
+        row.activity,
+        row.time_block,
+        row.start_time,
+        row.end_time
+      )
+    );
+    return at && at.plain.join(", ") === row.groups
+      ? at.shown.join(", ")
+      : null;
+  };
+  return asCsv ? csvGroupsNamed(text, shownOf) : jsonGroupsNamed(text, shownOf);
+}
+
+/** One activity at one time, as OutgoingActivitySchedule groups its rows. */
+const activityKey = (date, activity, block, start, end) =>
+  [date, String(activity ?? "").toLowerCase(), block, start, end].join(
+    "\u0000"
+  );
+
+function jsonGroupsNamed(text, shownOf) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (!Array.isArray(parsed?.records)) return text;
+  return JSON.stringify({
+    ...parsed,
+    records: parsed.records.map((row) => {
+      const shown = shownOf(row);
+      return shown ? { ...row, groups: shown } : row;
+    })
+  });
+}
+
+/** The activity schedule's CSV file with its groups cells renamed; every other cell as it came. */
+function csvGroupsNamed(text, shownOf) {
+  const lines = csvLines(text);
+  const header = (lines[0] || []).map(csvValue);
+  const at = (f) => header.indexOf(f);
+  const fields = [
+    "date",
+    "activity",
+    "time_block",
+    "start_time",
+    "end_time",
+    "groups"
+  ];
+  if (fields.some((f) => at(f) < 0)) return text;
+  return lines
+    .map((cells, i) => {
+      if (i === 0 || cells.length < header.length) return cells.join(",");
+      // A cell kept as text with a leading ' (one a spreadsheet would run) is read without it.
+      const plain = (f) => {
+        const v = csvValue(cells[at(f)]);
+        return /^'[=+\-@\t\r]/.test(v) ? v.slice(1) : v;
+      };
+      const row = Object.fromEntries(fields.map((f) => [f, plain(f)]));
+      const shown = shownOf(row);
+      if (!shown) return cells.join(",");
+      const kept = csvValue(cells[at("groups")]) === row.groups ? "" : "'";
+      const out = [...cells];
+      out[at("groups")] = csvCell(kept + shown);
+      return out.join(",");
+    })
+    .join("\n");
 }
 
 /** One group as its name and division. */
