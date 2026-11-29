@@ -99,6 +99,30 @@ must be found even in records the user cannot see).
     findings at any severity (CI only fails at 3 or worse). A new suppression in
     `code-analyzer.yml` needs one file, one rule, a limit and a reason.
 
+## Also ask of every PR (audits 2026-11-29)
+
+1. **Unbounded writes or storage** a low-privilege user can cause (rows, logs, files)?
+2. **Connector reaching the computer:** a new ability that touches files, processes or downloads
+   without `docs/security-review/` changing with it? Any code-run-on-a-computer source not pinned
+   to the `Shoresh` namespace?
+3. **Shown but not kept:** does the screen or AI show something as saved that isn't actually saved?
+4. **Files a person picks:** a size limit in every dimension (rows, columns, total)? **Files
+   written:** the one formula-guard rule, everywhere?
+5. **Camp size:** work that grows with campers, groups or cells has a full-size test (600 campers /
+   40 groups × 10 blocks) asserting heap and CPU, not only queries? Every new Batch or Queueable
+   runs once for real (`Database.executeBatch` / `System.enqueueJob`) in a test?
+6. **Unknown outcome:** connector failures say "can't tell whether it was done" when Salesforce's
+   answer isn't Shoresh's own (API-1.126); every new screen `await` that sets the view checks its
+   load ticket or run?
+7. **Release surface:** a new `global`, a new `@InvocableVariable(required=true)`, a stored-format
+   change, or a JS file over 100 KB is flagged "permanent at release", "needs a migration" or
+   "near the size limit".
+8. **Weakened guards:** any change to `scripts/system-mode-sites.json`, the system-mode register's
+   "Where" column, or a CI workflow's runner or coverage limits is justified in the PR?
+
+A "ruled out" names the control that stops it on every path. Every review ends with what it did
+not check (below).
+
 ## Report
 
 Ranked findings, most severe first. Each one:
