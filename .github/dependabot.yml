@@ -1,13 +1,20 @@
 # Weekly update pull requests for the npm packages (package.json) and the GitHub Actions the
-# workflow uses. A pdfjs-dist or xlsx update must rebuild the connector in the same pull request
-# (node scripts/build-connect.js), since both ship inside it (docs/ci-setup.md).
+# workflow uses: one pull request a week for each, every update grouped in it. Each joins a batch
+# like any single change (docs/ci-setup.md). A pdfjs-dist or xlsx update must rebuild the
+# connector in the same pull request (node scripts/build-connect.js), since both ship inside it.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
       interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

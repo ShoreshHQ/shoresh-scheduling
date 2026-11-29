@@ -17,8 +17,8 @@
  * It also checks the names a screen sends (CI-3, docs/ci-setup.md): every call a screen makes to
  * an Apex method it imports (`getDraft({ programId, weekId })`, or `@wire`'s parameters) must send
  * exactly the method's parameter names, or the parameter arrives empty with no error. A call
- * whose Apex function is handed on (an adapter, a helper) or given a variable can't be read; the
- * check lists those for review. Opt out the same way, above the call.
+ * whose Apex function is handed on (an adapter, a helper) or given a variable can't be read, nor
+ * what a `...spread` holds; the check lists those for review. Opt out the same way, above the call.
  *
  * Usage: node scripts/apex-aura-inputs.js   (exit 1, listing each one, if any is found)
  */
@@ -484,6 +484,14 @@ function scanCalls(apexFiles, jsFiles) {
         add(
           `doesn't send ${missing.join(", ")}: ${missing.length === 1 ? "it arrives" : "they arrive"} empty`
         );
+      } else if (call.spread) {
+        // The names beside a spread are checked; what the spread holds can't be read.
+        unchecked.push({
+          rel,
+          line: call.line,
+          apex: call.apex,
+          why: "sends a ...spread"
+        });
       }
     }
   }
@@ -563,7 +571,7 @@ function main() {
   }
   if (unchecked.length) {
     console.log(
-      "Not checked here (the Apex function is handed on or called with a variable; review reads these):"
+      "Not checked here (the Apex function is handed on or called with a variable, or the call sends a ...spread; review reads these):"
     );
     for (const u of unchecked) {
       console.log(`  ${u.rel} line ${u.line}: ${u.apex} (${u.why})`);

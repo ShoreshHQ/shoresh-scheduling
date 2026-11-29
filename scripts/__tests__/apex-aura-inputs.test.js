@@ -193,7 +193,7 @@ ${body}
     );
   });
 
-  it("lists, without failing, calls it can't read (handed on, or given a variable), and checks the names beside a spread", () => {
+  it("lists, without failing, calls it can't read (handed on, given a variable, or with a ...spread), and checks the names beside a spread", () => {
     const r = check(`  adapter = { getDraft, save: saveSlots };
   run(request) { return getDraft(request); }
   more() { return saveSlots({ ...this.base, scheduleId: 1 }); }
@@ -202,7 +202,16 @@ ${body}
     expect(r.unchecked.map((u) => `${u.line} ${u.apex} ${u.why}`)).toEqual([
       "6 ManualBuildController.getDraft handed on",
       "7 ManualBuildController.getDraft called with a variable",
-      "6 ManualBuildController.saveSlots handed on"
+      "6 ManualBuildController.saveSlots handed on",
+      "8 ManualBuildController.saveSlots sends a ...spread"
+    ]);
+  });
+
+  it("fails an unknown name beside a spread", () => {
+    expect(
+      lines(`  more() { return saveSlots({ ...this.base, schedule: 1 }); }`)
+    ).toEqual([
+      "6 ManualBuildController.saveSlots: sends schedule, which ManualBuildController.saveSlots doesn't take (its parameters: scheduleId, edits)"
     ]);
   });
 

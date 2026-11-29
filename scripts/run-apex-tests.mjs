@@ -5,7 +5,8 @@
  * classes and triggers in force-app, read from the org's running totals after the last class.
  * Running every class, it first clears those totals (ApexCodeCoverageAggregate), so lines only an
  * earlier run covered don't count: the figure is this run's, as a package version build would
- * measure it.
+ * measure it. Run by hand (outside CI), it first checks with `gh` that no CI job is using the test
+ * org, and stops if one is or if it can't tell: the two runs would wipe each other's totals.
  * It starts the Salesforce CLI twice, to read its login (twice more if the session expires
  * mid-run), and runs each class through the same
  * Tooling API call `sf apex run test --synchronous --code-coverage` makes: starting the CLI and
@@ -221,6 +222,62 @@ function runOnce(name) {
   });
 }
 
+const REPO = "ShoreshHQ/shoresh-scheduling";
+const ORG_JOB = "Scratch org deploy and Apex tests";
+
+/**
+ * Run by hand (not inside CI), stops before touching the org while a CI job is using it or waiting
+ * for it, or when that can't be checked: a run here would wipe CI's coverage totals mid-run, and
+ * CI's would wipe this one's (CLAUDE.md, "Don't use shoresh-test while a CI run is using it"). The
+ * same check as the session guard (dotfiles claude/hooks/guard.py, ci_using_test_org). CI's own
+ * runs take turns through the workflow's queue instead.
+ */
+function refuseWhileCiUsesTheOrg() {
+  if (process.env.GITHUB_ACTIONS === "true") {
+    return;
+  }
+  const gh = (ghArgs) =>
+    JSON.parse(
+      execFileSync("gh", [...ghArgs, "--repo", REPO], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: 30 * 1000
+      }) || "null"
+    );
+  let busy = false;
+  try {
+    for (const status of ["in_progress", "queued"]) {
+      for (const run of gh([
+        "run",
+        "list",
+        "--status",
+        status,
+        "--json",
+        "databaseId"
+      ]) || []) {
+        const { jobs = [] } =
+          gh(["run", "view", String(run.databaseId), "--json", "jobs"]) || {};
+        busy ||= jobs.some(
+          (job) =>
+            (job.name || "").includes(ORG_JOB) &&
+            ["in_progress", "queued", "waiting", "pending"].includes(job.status)
+        );
+      }
+    }
+  } catch (e) {
+    console.log(
+      `Couldn't check whether CI is using the test org (${(String(e.stderr || "").trim() || e.message || "").split("\n")[0]}), so nothing was run. Check \`gh run list --repo ${REPO}\` by hand, or push and let CI run the tests.`
+    );
+    process.exit(1);
+  }
+  if (busy) {
+    console.log(
+      `A CI "${ORG_JOB}" job is using the test org, so nothing was run: running here would wipe its coverage totals. Run this again once it has finished.`
+    );
+    process.exit(1);
+  }
+}
+
 /**
  * Clears the org's running coverage totals (ApexCodeCoverageAggregate) before a run of every
  * class: without it, lines covered by an earlier run in this shared org (a test since changed or
@@ -228,7 +285,10 @@ function runOnce(name) {
  * report a figure that may read high.
  */
 async function clearCoverageTotals() {
-  const rows = await queryAll("SELECT Id FROM ApexCodeCoverageAggregate");
+  const rows = await queryAll(
+    "SELECT Id FROM ApexCodeCoverageAggregate",
+    "Could not clear the test org's old coverage totals"
+  );
   const ids = rows.map((r) => r.Id).filter(Boolean);
   for (let i = 0; i < ids.length; i += 10) {
     const outs = await Promise.all(
@@ -291,14 +351,16 @@ function summarize(out) {
 }
 
 /** Every record a Tooling API query returns, following its pages. */
-async function queryAll(soql) {
+async function queryAll(soql, failed) {
   const records = [];
   let next = `query/?q=${encodeURIComponent(soql)}`;
   while (next) {
     const out = await tooling(next);
     if (!out.ok) {
       console.log(
-        `Could not read coverage: ${out.body.message}\n(A deploy to the test org while this run was going can cause this; run it again.)`
+        failed
+          ? `${failed}: ${out.body.message}`
+          : `Could not read coverage: ${out.body.message}\n(A deploy to the test org while this run was going can cause this; run it again.)`
       );
       process.exit(1);
     }
@@ -396,23 +458,24 @@ function coverage(lines) {
   codeUnderTest().forEach((file) => {
     const seen = lines.get(baseName(file));
     const source = readFileSync(file, "utf8");
-    if (
-      seen &&
-      (seen.size > 0 ||
-        blockStatements(source, file.endsWith(".trigger")) === 0)
-    ) {
+    // Nothing inside a method or block (only fields, as IncomingResult): nothing to run, whether
+    // or not the org kept a row for it (cleared totals keep none for a class no test touched).
+    const runsNothing =
+      blockStatements(source, file.endsWith(".trigger")) === 0;
+    if (!(seen && seen.size > 0) && runsNothing) {
+      return;
+    }
+    if (seen && seen.size > 0) {
       let hits = 0;
       seen.forEach((hit) => {
         hits += hit ? 1 : 0;
       });
       covered += hits;
       total += seen.size;
-      if (seen.size > 0) {
-        classes.push({
-          name: baseName(file),
-          percent: (100 * hits) / seen.size
-        });
-      }
+      classes.push({
+        name: baseName(file),
+        percent: (100 * hits) / seen.size
+      });
       return;
     }
     const statements = withoutComments(source)
@@ -476,6 +539,7 @@ if (classes.length === 0) {
   console.log(anyApex ? "No Apex test classes found." : "No Apex yet.");
   process.exit(anyApex ? 1 : 0);
 }
+refuseWhileCiUsesTheOrg();
 connect();
 if (!only) {
   await clearCoverageTotals();

@@ -5,8 +5,13 @@
  * (scripts/run-apex-tests.mjs). A pull request may raise a floor or take a class out (it then
  * needs 90%), never lower one or add a class (that lowers its bar from 90%).
  *
- * Usage: node scripts/apex-coverage-floors-guard.js <base floors file> [<pull request's floors file>]
- * The pull request's file defaults to scripts/apex-coverage-floors.json. A missing base file means
+ * It also holds the runner's limits (scripts/run-apex-tests.mjs): MIN_COVERAGE and
+ * MIN_CLASS_COVERAGE may only go up, and FLOORS_FILE must stay the same file.
+ *
+ * Usage: node scripts/apex-coverage-floors-guard.js <base floors file> [<pull request's floors file>
+ *   [<base runner> [<pull request's runner>]]]
+ * The pull request's files default to scripts/apex-coverage-floors.json and
+ * scripts/run-apex-tests.mjs; with no base runner the runner isn't compared. A missing base file means
  * there were no floors to lower; a missing pull request file means every class needs 90% (fine).
  * Exits 1, naming each class, if any floor goes down or is added.
  *
@@ -37,7 +42,7 @@ function lowered(base, head) {
     const now = head[name];
     if (!Number.isFinite(now)) {
       out.push(`${name}: ${JSON.stringify(now)} is not a number`);
-    } else if (!(name in base)) {
+    } else if (!Object.hasOwn(base, name)) {
       out.push(`${name}: added at ${now}% (it needed 90%)`);
     } else if (now < base[name]) {
       out.push(`${name}: ${base[name]}% -> ${now}%`);
@@ -46,8 +51,54 @@ function lowered(base, head) {
   return out;
 }
 
+// The runner's limits (scripts/run-apex-tests.mjs): a pull request may raise a number, never
+// lower it, and may not point the runner at another floors file.
+const RUNNER_NUMBERS = ["MIN_COVERAGE", "MIN_CLASS_COVERAGE"];
+const RUNNER_FILE_NAME = "FLOORS_FILE";
+
+/** `const NAME = value;` from the runner's source: a number, a string, or undefined. */
+function constant(source, name) {
+  const m = new RegExp(
+    `^const\\s+${name}\\s*=\\s*(?:(\\d+(?:\\.\\d+)?)|"([^"]*)")\\s*;`,
+    "m"
+  ).exec(source);
+  if (!m) return undefined;
+  return m[1] !== undefined ? Number(m[1]) : m[2];
+}
+
+/** Each runner limit the pull request lowers or changes: ["MIN_COVERAGE: 75 -> 70", ...]. */
+function runnerLoosened(baseSource, headSource) {
+  if (baseSource == null) return [];
+  if (headSource == null) return ["scripts/run-apex-tests.mjs: taken out"];
+  const out = [];
+  for (const name of RUNNER_NUMBERS) {
+    const was = constant(baseSource, name);
+    const now = constant(headSource, name);
+    if (was === undefined) continue;
+    if (typeof now !== "number") out.push(`${name}: ${was} -> can't be read`);
+    else if (now < was) out.push(`${name}: ${was} -> ${now}`);
+  }
+  const was = constant(baseSource, RUNNER_FILE_NAME);
+  const now = constant(headSource, RUNNER_FILE_NAME);
+  if (was !== undefined && now !== was) {
+    out.push(
+      `${RUNNER_FILE_NAME}: ${JSON.stringify(was)} -> ${now === undefined ? "can't be read" : JSON.stringify(now)}`
+    );
+  }
+  return out;
+}
+
+function readText(file) {
+  return file && fs.existsSync(file) ? fs.readFileSync(file, "utf8") : null;
+}
+
 function main(args) {
-  const [baseFile, headFile = FLOORS_FILE] = args;
+  const [
+    baseFile,
+    headFile = FLOORS_FILE,
+    baseRunner,
+    headRunner = "scripts/run-apex-tests.mjs"
+  ] = args;
   let base;
   let head;
   try {
@@ -57,21 +108,24 @@ function main(args) {
     console.error(`Coverage floors check failed: ${e.message}`);
     return 1;
   }
-  const down = lowered(base, head);
+  const down = [
+    ...lowered(base, head),
+    ...runnerLoosened(readText(baseRunner), readText(headRunner))
+  ];
   if (down.length) {
     console.error(
-      `Coverage floors check failed (CI-2): a floor in ${FLOORS_FILE} may only go up. Add tests instead:`
+      `Coverage floors check failed (CI-2): a floor in ${FLOORS_FILE}, and the runner's limits in scripts/run-apex-tests.mjs, may only go up. Add tests instead:`
     );
     down.forEach((d) => console.error(`  ${d}`));
     return 1;
   }
   console.log(
-    `Coverage floors check passed: no floor in ${FLOORS_FILE} went down or was added.`
+    `Coverage floors check passed: no floor in ${FLOORS_FILE} went down or was added, and the runner's limits held.`
   );
   return 0;
 }
 
-module.exports = { lowered, readFloors, main };
+module.exports = { lowered, runnerLoosened, readFloors, main };
 
 if (require.main === module) {
   process.exitCode = main(process.argv.slice(2));

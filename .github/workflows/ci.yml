@@ -74,9 +74,10 @@ jobs:
         run: npm run lint
       - name: Coverage floors only go up
         # CI-2 (docs/ci-setup.md): scripts/apex-coverage-floors.json may raise a floor or take a
-        # class out, never lower one or add one. Judged by the base branch's copy of the guard,
-        # so a pull request can't loosen the rule it is judged by (its own copy only while the
-        # base branch has none yet).
+        # class out, never lower one or add one, and run-apex-tests.mjs's limits may only go up.
+        # Judged by the base branch's copy of the guard against the base branch's files (its own
+        # copy only while the base branch has none yet). A pull request that edits this workflow
+        # can still drop the step: review reads every workflow change.
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
@@ -84,12 +85,15 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASE_REF"
           rm -f "$RUNNER_TEMP/base-floors.json"
           git show "FETCH_HEAD:scripts/apex-coverage-floors.json" > "$RUNNER_TEMP/base-floors.json" || rm -f "$RUNNER_TEMP/base-floors.json"
+          rm -f "$RUNNER_TEMP/base-runner.mjs"
+          git show "FETCH_HEAD:scripts/run-apex-tests.mjs" > "$RUNNER_TEMP/base-runner.mjs" || rm -f "$RUNNER_TEMP/base-runner.mjs"
           if git show "FETCH_HEAD:scripts/apex-coverage-floors-guard.js" > "$RUNNER_TEMP/floors-guard.js"; then
             guard="$RUNNER_TEMP/floors-guard.js"
           else
             guard=scripts/apex-coverage-floors-guard.js
           fi
-          node "$guard" "$RUNNER_TEMP/base-floors.json" scripts/apex-coverage-floors.json
+          node "$guard" "$RUNNER_TEMP/base-floors.json" scripts/apex-coverage-floors.json \
+            "$RUNNER_TEMP/base-runner.mjs" scripts/run-apex-tests.mjs
       - name: Every Apex class and trigger has its -meta.xml
         # scripts/apex-meta-files.js: a class without one never reaches the org (#55).
         run: npm run check:meta

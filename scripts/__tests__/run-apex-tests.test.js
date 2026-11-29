@@ -51,6 +51,11 @@ beforeAll((done) => {
         ]);
       }
       if (url.includes("SELECT Id FROM ApexCodeCoverageAggregate")) {
+        if (behave.listFails) {
+          return reply(res, 500, [
+            { errorCode: "UNKNOWN_EXCEPTION", message: "Try again" }
+          ]);
+        }
         return reply(res, 200, {
           done: true,
           records: [{ Id: "agg-1" }, { Id: "agg-2" }]
@@ -139,6 +144,29 @@ esac
 `,
     { mode: 0o755 }
   );
+  // The fake gh: no CI run by default; GH_MODE=busy has CI's org job running, GH_MODE=fail can't
+  // reach GitHub.
+  fs.writeFileSync(
+    path.join(bin, "gh"),
+    `#!/bin/sh
+case "$GH_MODE" in
+  fail) echo "could not connect" >&2; exit 1 ;;
+  busy)
+    case "$*" in
+      *"run list"*"in_progress"*) echo '[{"databaseId":7}]' ;;
+      *"run list"*) echo '[]' ;;
+      *"run view"*) echo '{"jobs":[{"name":"LWC Jest","status":"completed"},{"name":"Scratch org deploy and Apex tests","status":"in_progress"}]}' ;;
+    esac ;;
+  *)
+    case "$*" in
+      *"run list"*"in_progress"*) echo '[{"databaseId":8}]' ;;
+      *"run list"*) echo '[]' ;;
+      *"run view"*) echo '{"jobs":[{"name":"LWC Jest","status":"in_progress"}]}' ;;
+    esac ;;
+esac
+`,
+    { mode: 0o755 }
+  );
 });
 
 afterEach(() => fs.rmSync(work, { recursive: true, force: true }));
@@ -159,6 +187,8 @@ const run = (extraEnv = {}, args = []) =>
         ...process.env,
         PATH: `${path.join(work, "bin")}:${process.env.PATH}`,
         PORT: String(port),
+        // Run as by hand, so the CI check runs, here and on CI alike.
+        GITHUB_ACTIONS: "",
         ...extraEnv
       }
     });
@@ -187,6 +217,56 @@ describe("run-apex-tests.mjs", () => {
     ).toBe(false);
     // The token never reaches the output.
     expect(out).not.toContain("good-token");
+  });
+
+  it("run by hand, stops before touching the org while CI's org job is running, or when it can't tell", async () => {
+    for (const [mode, said] of [
+      [
+        "busy",
+        'A CI "Scratch org deploy and Apex tests" job is using the test org, so nothing was run'
+      ],
+      [
+        "fail",
+        "Couldn't check whether CI is using the test org (could not connect"
+      ]
+    ]) {
+      calls = [];
+      const { code, out } = await run({ GH_MODE: mode });
+      expect(code).toBe(1);
+      expect(out).toContain(said);
+      expect(calls).toEqual([]);
+      const one = await run({ GH_MODE: mode }, ["--class-names", "BetaTest"]);
+      expect(one.code).toBe(1);
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it("runs when CI's runs in progress aren't using the org, and inside CI doesn't ask", async () => {
+    expect((await run()).code).toBe(0);
+    calls = [];
+    const inCi = await run({ GH_MODE: "fail", GITHUB_ACTIONS: "true" });
+    expect(inCi.code).toBe(0);
+    expect(runCalls().length).toBe(2);
+  });
+
+  it("says Could not clear when the old coverage totals can't even be listed", async () => {
+    behave.listFails = true;
+    const { code, out } = await run();
+    expect(code).toBe(1);
+    expect(out).toContain(
+      "Could not clear the test org's old coverage totals: "
+    );
+    expect(runCalls()).toEqual([]);
+  });
+
+  it("a class with only fields counts nothing even when the org keeps no row for it", async () => {
+    fs.writeFileSync(
+      path.join(work, "force-app", "main", "default", "classes", "Result.cls"),
+      "global class Result {\n  @InvocableVariable global String said;\n  global Integer count = 0;\n}\n"
+    );
+    const { code, out } = await run();
+    expect(out).not.toContain("Result");
+    expect(code).toBe(0);
   });
 
   it("a run of every class clears the org's old coverage totals before the first class", async () => {
