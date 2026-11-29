@@ -45,7 +45,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
   private Boolean stopped = false;
 
   /** What a big save writes. Each method runs inside one part's transaction. */
-  public abstract class Work {
+  public abstract with sharing class Work {
     /** The runs that carry the progress. */
     public List<Id> runIds = new List<Id>();
     /** How many rows in all. */

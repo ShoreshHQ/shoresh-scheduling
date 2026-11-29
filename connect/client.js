@@ -17,6 +17,12 @@ const {
 const undoHeld = require("./undo");
 const { forAi } = require("./screenWords");
 const { campOf, notCampsOwn, read, send, requestFor } = require("./camp");
+const {
+  supportSaid,
+  scriptError,
+  scriptDetail,
+  NOTHING_HAPPENED
+} = require("./support");
 
 /** The sf command line's words for one request; the body goes in on standard input. */
 function sfArgs(request, org) {
@@ -263,8 +269,18 @@ async function callOnce(
   if (!capability) throw new Error(`Shoresh has no action called "${name}".`);
   // What a change's answer leaves for its Undo is held here, for this conversation (undo.js);
   // a hand edit's is held with its runs back by editCells, which knows them.
+  // Whether a change Shoresh did in this call answered done (its support code aside), so a script
+  // error after it never says nothing happened (API-1.126, API-1.166).
+  let changed = false;
   const asked = async (request) => {
     const { response, undo } = undoHeld.takeUndo(await ask(request, org, run));
+    if (
+      request.method !== "GET" &&
+      response.status === 200 &&
+      !/\/v1\/keep_support_code$/.test(request.path)
+    ) {
+      changed = true;
+    }
     if (undo && undo.kind !== "edit" && undo.kind !== "lock") {
       undoHeld.hold(org, undo);
     }
@@ -281,6 +297,37 @@ async function callOnce(
     send: (api, body) => asked(send(namespace, api, body)),
     answer
   };
+  try {
+    return await actAs(capability, input, {
+      at,
+      asked,
+      namespace,
+      org,
+      folder,
+      loaders
+    });
+  } catch (e) {
+    // The connector's own script failing (a bug), which Salesforce never saw: said as the screens
+    // say it, with a support code when it could be kept (support.js, CORE-6.15, API-1.166).
+    if (!scriptError(e)) throw e;
+    return {
+      ok: false,
+      status: 500,
+      text: await supportSaid(
+        changed ? CANT_TELL : NOTHING_HAPPENED,
+        scriptDetail(name, e),
+        { send: at.send }
+      )
+    };
+  }
+}
+
+/** One action done as the person, once where Shoresh is (its namespace) is known. */
+async function actAs(
+  capability,
+  input,
+  { at, asked, namespace, org, folder, loaders }
+) {
   const request = requestFor(capability, input, namespace);
   if (capability.family) {
     // A family's modules, its own unless another is named; a test hands in its own by family.
@@ -297,9 +344,11 @@ async function callOnce(
       load
     });
   }
-  const done = answer(await asked(request));
+  const done = answer(await asked(request), capability.noAccess);
   if (!done.ok || !capability.about) return done;
-  const named = capability.api === "group_schedule";
+  const named =
+    capability.api === "group_schedule" ||
+    capability.api === "activity_schedule";
   if (input.as_csv && !named) return done;
   let weekView;
   if (capability.showsWeek) {
@@ -315,7 +364,13 @@ async function callOnce(
   }
   if (named) {
     const views = () => (loaders.views ?? loadViews)(namespace);
-    done.text = await twinsNamed(done.text, weekView, input.as_csv, views);
+    const by =
+      capability.api === "group_schedule" ? twinsNamed : activityTwinsNamed;
+    try {
+      done.text = await by(done.text, weekView, input.as_csv, views);
+    } catch {
+      // Any shape it can't read: the rows as they came (DIV-1.4).
+    }
   }
   if (input.as_csv) return done;
   done.about = capability.about;
@@ -336,19 +391,11 @@ async function callOnce(
  * stay as they came, as they go out to a camp's other systems.
  */
 async function twinsNamed(text, weekView, asCsv, loadViews) {
-  if (!weekView || !Array.isArray(weekView.programs)) return text;
-  let views;
-  try {
-    views = await loadViews();
-  } catch {
-    return text;
-  }
-  const divisionOf = new Map(Object.entries(weekView.groupDivisions || {}));
+  const shown = await shownWeeks(weekView, loadViews);
+  if (!shown) return text;
   const shownAs = new Map();
-  // Program by program, as the week view and the screens tell twins apart.
-  for (const program of weekView.programs) {
-    const week = { days: views.withSpecials(program?.view || {})?.days || [] };
-    for (const day of views.withDivisionsOf(week, divisionOf).days) {
+  for (const week of shown.weeks) {
+    for (const day of week.days) {
       for (const grp of day?.groups || []) {
         if (grp.twin)
           shownAs.set(twinKey(grp.twin.name, grp.twin.division), grp.name);
@@ -357,6 +404,169 @@ async function twinsNamed(text, weekView, asCsv, loadViews) {
   }
   if (!shownAs.size) return text;
   return asCsv ? csvTwinsNamed(text, shownAs) : jsonTwinsNamed(text, shownAs);
+}
+
+/**
+ * The published week's programs as the screens show them, program by program as the week view
+ * and the screens tell twins apart: each its days with two groups of one name named with their
+ * divisions (grp.twin keeps the plain name), and its own days as published (regular), under any
+ * special day. Null without the week view or the screens' rule.
+ */
+async function shownWeeks(weekView, loadViews) {
+  if (!weekView || !Array.isArray(weekView.programs)) return null;
+  let views;
+  try {
+    views = await loadViews();
+  } catch {
+    return null;
+  }
+  const divisionOf = new Map(Object.entries(weekView.groupDivisions || {}));
+  const weeks = weekView.programs.map((program) => {
+    const week = { days: views.withSpecials(program?.view || {})?.days || [] };
+    return {
+      days: views.withDivisionsOf(week, divisionOf).days,
+      regular: program?.view?.days || []
+    };
+  });
+  return { views, weeks };
+}
+
+/**
+ * DIV-1.4: an activity schedule's rows, JSON or CSV, with its groups named as the screens name
+ * them, "Cedar (Juniors), Oak". Each row's groups come from the week view, matched as
+ * OutgoingActivitySchedule groups them (date, time block, times and activity), in program order
+ * then the schedule's: never by splitting the text, as a name can hold a comma. A special day is
+ * read as OutgoingSpecialDay sends it: its plan's lines for the program's own groups only, then
+ * each of them with no line in it as a row named for the special day, with no times. A row is renamed
+ * only when the view's plain names, joined, are its groups exactly; any other row, and every
+ * row without the week view, stays as it came, as it goes out to a camp's other systems.
+ */
+async function activityTwinsNamed(text, weekView, asCsv, loadViews) {
+  const shown = await shownWeeks(weekView, loadViews);
+  if (!shown) return text;
+  const byKey = new Map();
+  let twins = false;
+  const add = (key, grp) => {
+    twins = twins || !!grp.twin;
+    const at = byKey.get(key) || { plain: [], shown: [] };
+    at.plain.push(grp.twin ? grp.twin.name : grp.name);
+    at.shown.push(grp.name);
+    byKey.set(key, at);
+  };
+  for (const week of shown.weeks) {
+    // Each group as the screens name it, by id, for one a special day's plan has no line for.
+    const named = new Map();
+    for (const day of week.days) {
+      for (const grp of day?.groups || []) {
+        if (!named.has(grp.id)) named.set(grp.id, grp);
+      }
+    }
+    week.days.forEach((day, d) => {
+      if (day.problem) return;
+      const own = day.special ? week.regular[d].groups : null;
+      const ownIds = own && new Set(own.map((grp) => grp.id));
+      const inPlan = new Set();
+      day.groups.forEach((grp, g) => {
+        if (ownIds && !ownIds.has(grp.id)) return;
+        inPlan.add(grp.id);
+        for (const c of shown.views.groupCells(day, g)) {
+          const first = day.blocks[c.blockIndex];
+          const last = day.blocks[c.blockIndex + c.length - 1];
+          if (!c.item || !first || !last) continue;
+          add(
+            activityKey(
+              day.dateValue,
+              c.item.name,
+              first.name,
+              first.startTime,
+              last.endTime
+            ),
+            grp
+          );
+        }
+      });
+      for (const grp of own || []) {
+        if (inPlan.has(grp.id)) continue;
+        const { name } = day.special;
+        add(
+          activityKey(day.dateValue, name, name, "", ""),
+          named.get(grp.id) || grp
+        );
+      }
+    });
+  }
+  if (!twins) return text;
+  const shownOf = (row) => {
+    const at = byKey.get(
+      activityKey(
+        row.date,
+        row.activity,
+        row.time_block,
+        row.start_time,
+        row.end_time
+      )
+    );
+    return at && at.plain.join(", ") === row.groups
+      ? at.shown.join(", ")
+      : null;
+  };
+  return asCsv ? csvGroupsNamed(text, shownOf) : jsonGroupsNamed(text, shownOf);
+}
+
+/** One activity at one time, as OutgoingActivitySchedule groups its rows. */
+const activityKey = (date, activity, block, start, end) =>
+  [date, String(activity ?? "").toLowerCase(), block, start, end].join(
+    "\u0000"
+  );
+
+function jsonGroupsNamed(text, shownOf) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (!Array.isArray(parsed?.records)) return text;
+  return JSON.stringify({
+    ...parsed,
+    records: parsed.records.map((row) => {
+      const shown = shownOf(row);
+      return shown ? { ...row, groups: shown } : row;
+    })
+  });
+}
+
+/** The activity schedule's CSV file with its groups cells renamed; every other cell as it came. */
+function csvGroupsNamed(text, shownOf) {
+  const lines = csvLines(text);
+  const header = (lines[0] || []).map(csvValue);
+  const at = (f) => header.indexOf(f);
+  const fields = [
+    "date",
+    "activity",
+    "time_block",
+    "start_time",
+    "end_time",
+    "groups"
+  ];
+  if (fields.some((f) => at(f) < 0)) return text;
+  return lines
+    .map((cells, i) => {
+      if (i === 0 || cells.length < header.length) return cells.join(",");
+      // A cell kept as text with a leading ' (one a spreadsheet would run) is read without it.
+      const plain = (f) => {
+        const v = csvValue(cells[at(f)]);
+        return /^'[=+\-@\t\r]/.test(v) ? v.slice(1) : v;
+      };
+      const row = Object.fromEntries(fields.map((f) => [f, plain(f)]));
+      const shown = shownOf(row);
+      if (!shown) return cells.join(",");
+      const kept = csvValue(cells[at("groups")]) === row.groups ? "" : "'";
+      const out = [...cells];
+      out[at("groups")] = csvCell(kept + shown);
+      return out.join(",");
+    })
+    .join("\n");
 }
 
 /** One group as its name and division. */
@@ -535,6 +745,11 @@ const SIGNED_OUT =
 const NO_ANSWER =
   "Salesforce didn't answer just now, so Shoresh can't tell whether this was done. Try again in a moment; if it was a change, read first to see whether it went through.";
 
+// A change was done in this call, then the connector's own script failed: whether all of it was
+// done can't be told (API-1.126, API-1.166).
+const CANT_TELL =
+  "Shoresh can't tell whether this was done. Read first to see whether it went through before trying again.";
+
 // Salesforce didn't say where Shoresh is, so the action was never sent (API-1.155).
 const CAMP_UNREAD =
   "Salesforce didn't answer just now. Try again in a moment; nothing was changed.";
@@ -554,12 +769,20 @@ function stoppedByLimit(response) {
   );
 }
 
-function answer(response) {
+/**
+ * Shoresh's answer as { ok, status, text }; noAccess: the tool's own words for Salesforce refusing
+ * its class (a tool only Shoresh Scheduler opens, API-1.167), instead of NO_PERMISSION_SET.
+ */
+function answer(response, noAccess) {
   const ok = response.status >= 200 && response.status < 300;
   const asks = askedIn(response.body);
   return asks
     ? { ok, status: response.status, text: withConfirm(asks, ok), asks }
-    : { ok, status: response.status, text: answerText(response.body) };
+    : {
+        ok,
+        status: response.status,
+        text: answerText(response.body, noAccess)
+      };
 }
 
 /**
@@ -612,7 +835,7 @@ function toAgent(answer) {
     ? { ...answer, text }
     : {
         ...answer,
-        text: `${text} ${/nothing was changed\.\s*$/i.test(text) ? PERSON_DECIDES_ONLY : PERSON_DECIDES}`
+        text: `${text} ${/nothing was changed\.\s*$|can't tell whether this was done/i.test(text) ? PERSON_DECIDES_ONLY : PERSON_DECIDES}`
       };
 }
 
@@ -620,7 +843,7 @@ const NO_PERMISSION_SET =
   "Your Salesforce account doesn't have the Shoresh permission set for this, so nothing was done. A Salesforce admin can give it to you: Shoresh Scheduler for a person, or the one Send or Read permission set for a connection.";
 
 /** Shoresh's answer as text; a refusal's sentence on its own. */
-function answerText(text) {
+function answerText(text, noAccess = NO_PERMISSION_SET) {
   try {
     const parsed = JSON.parse(text);
     // Salesforce's own refusal names Shoresh's insides: said in words a person can act on (API-1.105).
@@ -628,7 +851,7 @@ function answerText(text) {
       Array.isArray(parsed) &&
       /access to the Apex class/.test(String(parsed[0]?.message))
     ) {
-      return NO_PERMISSION_SET;
+      return noAccess;
     }
     if (
       parsed &&

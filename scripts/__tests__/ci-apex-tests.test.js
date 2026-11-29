@@ -1,6 +1,10 @@
 const fs = require("fs");
 const path = require("path");
-const { select, EXAMPLES_READ_BY } = require("../ci-apex-tests");
+const {
+  select,
+  hasTestMethods,
+  EXAMPLES_READ_BY
+} = require("../ci-apex-tests");
 
 const DIR = "force-app/main/default/classes";
 
@@ -109,6 +113,72 @@ describe("ci-apex-tests", () => {
     "package.json"
   ])("%s runs everything", (file) => {
     expect(select([`${DIR}/AgentCell.cls`, file], CLASSES).tests).toBe("all");
+  });
+
+  // CI-1 (docs/ci-setup.md): a test reaches a trigger by saving a record, never by naming it.
+  describe("CI-1: a class a trigger calls runs everything", () => {
+    const camp = {
+      ...CLASSES,
+      FormerNames: "public class FormerNames { }",
+      ActivityTriggerHandler:
+        "public class ActivityTriggerHandler { void a() { FormerNames.keep(); } }",
+      FormerNamesTest:
+        "@IsTest private class FormerNamesTest { @IsTest static void t() { FormerNames f; } }"
+    };
+    const triggers = {
+      ActivityTrigger:
+        "trigger ActivityTrigger on Activity__c (before insert) { ActivityTriggerHandler.run(); }",
+      // A name in a trigger's comment is not a call.
+      WeekTrigger:
+        "trigger WeekTrigger on Week__c (before insert) { // AgentCell\n }"
+    };
+
+    it("a handler, and a class a handler reaches, run everything, saying why", () => {
+      const r = select([`${DIR}/ActivityTriggerHandler.cls`], camp, triggers);
+      expect(r.tests).toBe("all");
+      expect(r.reason).toContain(
+        "ActivityTriggerHandler runs inside ActivityTrigger"
+      );
+      const through = select([`${DIR}/FormerNames.cls`], camp, triggers);
+      expect(through.tests).toBe("all");
+      expect(through.reason).toContain(
+        "ActivityTriggerHandler <- FormerNames runs inside ActivityTrigger"
+      );
+    });
+
+    it("a class no trigger reaches still runs only its tests", () => {
+      expect(select([`${DIR}/AgentCell.cls`], camp, triggers).tests).toEqual([
+        "AgentCellTest"
+      ]);
+    });
+
+    it("changing ActivityTriggerHandler, or any class a trigger calls, never selects 0 tests in this repository", () => {
+      const read = (dir, ext) => {
+        const full = path.join(__dirname, "../../", dir);
+        return Object.fromEntries(
+          fs
+            .readdirSync(full)
+            .filter((f) => f.endsWith(ext))
+            .map((f) => [
+              f.slice(0, -ext.length),
+              fs.readFileSync(path.join(full, f), "utf8")
+            ])
+        );
+      };
+      const classes = read(DIR, ".cls");
+      const repoTriggers = read("force-app/main/default/triggers", ".trigger");
+      expect(
+        select([`${DIR}/ActivityTriggerHandler.cls`], classes, repoTriggers)
+          .tests
+      ).toBe("all");
+      const zero = Object.keys(classes).filter((name) => {
+        if (hasTestMethods(classes[name])) return false;
+        const r = select([`${DIR}/${name}.cls`], classes, repoTriggers);
+        return r.tests !== "all" && r.tests.length === 0;
+      });
+      // A class no test and no trigger reaches would select none: there is none today.
+      expect(zero).toEqual([]);
+    });
   });
 
   it("no changed files runs everything", () => {

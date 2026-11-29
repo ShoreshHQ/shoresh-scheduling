@@ -170,8 +170,9 @@ public with sharing class OutgoingRows {
       for (String field : fields) {
         Object value = row.get(field);
         String text = value == null ? '' : String.valueOf(value);
-        // A cell a spreadsheet would run as a formula is kept as text.
-        if (text.length() > 0 && '=+-@\t\r'.contains(text.left(1))) {
+        // A cell a spreadsheet would run as a formula is kept as text, by the screens' own rule
+        // (c/shoreshLists cells.js FORMULA_START; API-6.8).
+        if (text.length() > 0 && '=+-@\t\r\n'.contains(text.left(1))) {
           text = '\'' + text;
         }
         cells.add(

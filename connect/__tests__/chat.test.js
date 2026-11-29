@@ -422,6 +422,408 @@ describe("Shoresh in an AI chat", () => {
     expect(await read(rows, null, true)).toBe(csvOf(rows).trim());
   });
 
+  it("activityGroupsAreNamedWithTheirDivisions: the activity schedule's groups, JSON or CSV, name two groups of one name as the screens head them, matched to the week view by date, time and activity; the others, and a row it can't match, as they came", async () => {
+    const LWC = "../../force-app/main/default/lwc/shoreshScheduleViews";
+    const views = require(`${LWC}/shoreshScheduleViews.js`);
+    const { opened } = require(`${LWC}/__tests__/data/scheduleFixture`);
+    const renamed = (to) => {
+      const view = opened();
+      view.days.forEach((day) => {
+        day.groups = (day.groups || []).map((grp) => ({
+          ...grp,
+          ...to[grp.id]
+        }));
+      });
+      return view;
+    };
+    // Main: g1 "Cedar" in Juniors and g2 "Cedar" in Seniors, twins. Teens: t1 "Oak" in Juniors,
+    // t2 "Birch" in no division; each name once in its program.
+    const twinsWeek = {
+      season: "Summer 2026",
+      week: "Week 1",
+      programs: [
+        {
+          program: "Main",
+          view: renamed({ g1: { name: "Cedar" }, g2: { name: "Cedar" } })
+        },
+        {
+          program: "Teens",
+          view: renamed({
+            g1: { id: "t1", name: "Oak" },
+            g2: { id: "t2", name: "Birch" }
+          })
+        }
+      ],
+      groupDivisions: { g1: "Juniors", g2: "Seniors", t1: "Juniors" }
+    };
+    // As OutgoingActivitySchedule writes them: one row per activity and time, its groups in
+    // program order, then the schedule's.
+    const row = (date, activity, time_block, start_time, end_time, groups) => ({
+      week: "Week 1",
+      date,
+      activity,
+      time_block,
+      start_time,
+      end_time,
+      groups
+    });
+    const rows = [
+      row("2026-06-29", "Chugim", "Period 1", "09:00", "09:45", "Cedar, Birch"),
+      row("2026-06-29", "Swim", "Period 1", "09:00", "10:45", "Cedar, Oak"),
+      row(
+        "2026-06-29",
+        "Pottery",
+        "Period 2",
+        "10:00",
+        "10:45",
+        "Cedar, Birch"
+      ),
+      row(
+        "2026-06-29",
+        "Lunch",
+        "Lunch",
+        "12:00",
+        "12:45",
+        "Cedar, Cedar, Oak, Birch"
+      ),
+      row("2026-06-30", "Swim", "Period 1", "09:00", "09:45", "Cedar, Birch"),
+      row("2026-06-30", "Swim", "Period 2", "10:00", "10:45", "Cedar, Oak"),
+      // Not in the week view: kept as it came.
+      row("2026-06-30", "Archery", "Period 1", "09:00", "09:45", "Cedar")
+    ];
+    const expected = [
+      "Cedar (Seniors), Birch",
+      "Cedar (Juniors), Oak",
+      "Cedar (Seniors), Birch",
+      "Cedar (Juniors), Cedar (Seniors), Oak, Birch",
+      "Cedar (Seniors), Birch",
+      "Cedar (Juniors), Oak",
+      "Cedar"
+    ];
+    const FIELDS = Object.keys(rows[0]);
+    const csvOf = (records) =>
+      [
+        FIELDS.join(","),
+        ...records.map((r) =>
+          FIELDS.map((f) => {
+            const t = r[f] ?? "";
+            return /[,"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+          }).join(",")
+        )
+      ].join("\n") + "\n";
+    const read = async (records, week, as_csv) =>
+      (
+        await call(
+          "read_activity_schedule",
+          { week: "Week 1", ...(as_csv ? { as_csv } : {}) },
+          {
+            views: async () => views,
+            run: sfAnswering({
+              [`${V1}activity_schedule`]: [
+                200,
+                as_csv
+                  ? csvOf(records)
+                  : JSON.stringify({ season: "Summer 2026", records })
+              ],
+              [`${V1}week_view`]: week
+                ? [200, JSON.stringify(week)]
+                : [404, "[]"]
+            })
+          }
+        )
+      ).text;
+    const twins = JSON.parse(await read(rows, twinsWeek));
+    expect(twins.season).toBe("Summer 2026");
+    expect(twins.records.map((r) => r.groups)).toEqual(expected);
+    // Every other cell is as Shoresh sent it.
+    expect(twins.records).toEqual(
+      rows.map((r, i) => ({ ...r, groups: expected[i] }))
+    );
+    // The CSV form names them the same way.
+    expect(await read(rows, twinsWeek, true)).toBe(
+      csvOf(rows.map((r, i) => ({ ...r, groups: expected[i] }))).trim()
+    );
+    // A row whose groups aren't the week view's, in its order, is kept as it came.
+    const off = [
+      row("2026-06-29", "Swim", "Period 1", "09:00", "10:45", "Oak, Cedar")
+    ];
+    expect(JSON.parse(await read(off, twinsWeek)).records).toEqual(off);
+    // Counter-cases: no two groups of one name, or no week view, so every row is as Shoresh sent
+    // it (as it goes out to a camp's other systems).
+    const plainWeek = {
+      ...twinsWeek,
+      programs: [{ program: "Main", view: opened() }]
+    };
+    expect(JSON.parse(await read(rows, plainWeek)).records).toEqual(rows);
+    expect(JSON.parse(await read(rows, null)).records).toEqual(rows);
+    expect(await read(rows, null, true)).toBe(csvOf(rows).trim());
+  });
+
+  describe("the activity schedule's twins on special days and odd shapes", () => {
+    const views = require("../../force-app/main/default/lwc/shoreshScheduleViews/shoreshScheduleViews.js");
+    const blocks = [
+      { id: "b1", name: "Period 1", startTime: "09:00", endTime: "09:45" },
+      { id: "b2", name: "Period 2", startTime: "10:00", endTime: "10:45" }
+    ];
+    const items = [
+      { kind: "A", id: "a1", name: "Swim" },
+      { kind: "A", id: "a2", name: "Archery" }
+    ];
+    const day = (dateValue, groups, rows) => ({
+      dateValue,
+      problem: null,
+      blocks,
+      groups,
+      items,
+      rows
+    });
+    const g = (id, name) => ({ id, name, gone: false });
+    const row = (date, activity, time_block, start_time, end_time, groups) => ({
+      week: "Week 1",
+      date,
+      activity,
+      time_block,
+      start_time,
+      end_time,
+      groups
+    });
+    const colorWar = (plan) => ({
+      days: [
+        {
+          dateValue: "2026-06-29",
+          name: "Color War",
+          specialDayId: "sd1",
+          plan
+        }
+      ]
+    });
+    const read = async (
+      api,
+      records,
+      week,
+      { as_csv, loader = async () => views } = {}
+    ) =>
+      (
+        await call(
+          `read_${api}`,
+          { week: "Week 1", ...(as_csv ? { as_csv } : {}) },
+          {
+            views: loader,
+            run: sfAnswering({
+              [`${V1}${api}`]: [
+                200,
+                as_csv
+                  ? records
+                  : JSON.stringify({ season: "Summer 2026", records })
+              ],
+              [`${V1}week_view`]: week
+                ? [200, JSON.stringify(week)]
+                : [404, "[]"]
+            })
+          }
+        )
+      ).text;
+    const groupsOf = async (records, week) =>
+      JSON.parse(await read("activity_schedule", records, week)).records.map(
+        (r) => r.groups
+      );
+
+    it("activityTwinsAreNamedOnASpecialDay: a special day's plan holds the season's groups, and each program's rows keep only its own, as OutgoingSpecialDay sends them", async () => {
+      // Main: c1 Cedar (Juniors), c2 Cedar (Seniors). Teens: o1 Oak. One plan for the season.
+      const plan = {
+        blocks,
+        groups: [g("c1", "Cedar"), g("c2", "Cedar"), g("o1", "Oak")],
+        items,
+        rows: ["1,2", "1,2", "2,1"]
+      };
+      const week = {
+        programs: [
+          {
+            program: "Main",
+            view: {
+              days: [
+                day(
+                  "2026-06-29",
+                  [g("c1", "Cedar"), g("c2", "Cedar")],
+                  ["2,2", "2,2"]
+                )
+              ],
+              specials: colorWar(plan)
+            }
+          },
+          {
+            program: "Teens",
+            view: {
+              days: [day("2026-06-29", [g("o1", "Oak")], ["2,2"])],
+              specials: colorWar(plan)
+            }
+          }
+        ],
+        groupDivisions: { c1: "Juniors", c2: "Seniors", o1: "Teens" }
+      };
+      const rows = [
+        row("2026-06-29", "Swim", "Period 1", "09:00", "09:45", "Cedar, Cedar"),
+        row("2026-06-29", "Archery", "Period 1", "09:00", "09:45", "Oak"),
+        row(
+          "2026-06-29",
+          "Archery",
+          "Period 2",
+          "10:00",
+          "10:45",
+          "Cedar, Cedar"
+        ),
+        row("2026-06-29", "Swim", "Period 2", "10:00", "10:45", "Oak")
+      ];
+      expect(await groupsOf(rows, week)).toEqual([
+        "Cedar (Juniors), Cedar (Seniors)",
+        "Oak",
+        "Cedar (Juniors), Cedar (Seniors)",
+        "Oak"
+      ]);
+    });
+
+    it("activityTwinsAreNamedWhenMissingFromASpecialDay: a group the plan has no line for goes out named for the special day, and is named with its division too", async () => {
+      const plan = { blocks, groups: [g("c1", "Cedar")], items, rows: ["1,2"] };
+      const week = {
+        programs: [
+          {
+            program: "Main",
+            view: {
+              days: [
+                day(
+                  "2026-06-29",
+                  [g("c1", "Cedar"), g("c2", "Cedar")],
+                  ["2,2", "2,2"]
+                ),
+                day(
+                  "2026-06-30",
+                  [g("c1", "Cedar"), g("c2", "Cedar")],
+                  ["1,1", "1,2"]
+                )
+              ],
+              specials: colorWar(plan)
+            }
+          }
+        ],
+        groupDivisions: { c1: "Juniors", c2: "Seniors" }
+      };
+      const rows = [
+        row("2026-06-29", "Swim", "Period 1", "09:00", "09:45", "Cedar"),
+        row("2026-06-29", "Archery", "Period 2", "10:00", "10:45", "Cedar"),
+        row("2026-06-29", "Color War", "Color War", "", "", "Cedar"),
+        row("2026-06-30", "Swim", "Period 1", "09:00", "09:45", "Cedar, Cedar")
+      ];
+      expect(await groupsOf(rows, week)).toEqual([
+        "Cedar (Juniors)",
+        "Cedar (Juniors)",
+        "Cedar (Seniors)",
+        "Cedar (Juniors), Cedar (Seniors)"
+      ]);
+    });
+
+    it("activityTwinsKeepTheCsvGuardAndOddNames: a cell kept as text with a leading ' keeps it, and a name with a comma or a quote is matched whole", async () => {
+      const week = {
+        programs: [
+          {
+            program: "Main",
+            view: {
+              days: [
+                day(
+                  "2026-06-30",
+                  [
+                    g("c1", "=Cedar, Lake"),
+                    g("c2", "=Cedar, Lake"),
+                    g("o1", 'Oak "North"')
+                  ],
+                  ["1", "1", "1"]
+                )
+              ]
+            }
+          }
+        ],
+        groupDivisions: { c1: "Juniors", c2: "Seniors" }
+      };
+      const head = "week,date,activity,time_block,start_time,end_time,groups";
+      const csv = (groups) =>
+        `${head}\nWeek 1,2026-06-30,Swim,Period 1,09:00,09:45,${groups}\n`;
+      expect(
+        await read(
+          "activity_schedule",
+          csv(`"'=Cedar, Lake, =Cedar, Lake, Oak ""North"""`),
+          week,
+          { as_csv: true }
+        )
+      ).toBe(
+        csv(
+          `"'=Cedar, Lake (Juniors), =Cedar, Lake (Seniors), Oak ""North"""`
+        ).trim()
+      );
+      const json = [
+        row(
+          "2026-06-30",
+          "Swim",
+          "Period 1",
+          "09:00",
+          "09:45",
+          '=Cedar, Lake, =Cedar, Lake, Oak "North"'
+        )
+      ];
+      expect(await groupsOf(json, week)).toEqual([
+        '=Cedar, Lake (Juniors), =Cedar, Lake (Seniors), Oak "North"'
+      ]);
+    });
+
+    it("oddShapesLeaveTheRowsAsTheyCame: a null row, a null day or program in the week view, or the screens' rule failing to load leaves every row as Shoresh sent it, for the activity and the group schedule", async () => {
+      const twins = (days) => ({
+        programs: [{ program: "Main", view: { days } }],
+        groupDivisions: { c1: "Juniors", c2: "Seniors" }
+      });
+      const week = twins([
+        day("2026-06-30", [g("c1", "Cedar"), g("c2", "Cedar")], ["1", "1"])
+      ]);
+      const swim = row(
+        "2026-06-30",
+        "Swim",
+        "Period 1",
+        "09:00",
+        "09:45",
+        "Cedar, Cedar"
+      );
+      const asSent = (records) =>
+        JSON.stringify({ season: "Summer 2026", records });
+      expect(await read("activity_schedule", [null, swim], week)).toBe(
+        asSent([null, swim])
+      );
+      for (const odd of [
+        { programs: [null] },
+        twins([null, ...week.programs[0].view.days]),
+        { programs: "Main" }
+      ]) {
+        expect(await read("activity_schedule", [swim], odd)).toBe(
+          asSent([swim])
+        );
+      }
+      const failing = async () => {
+        throw new Error("the screens' rule didn't load");
+      };
+      expect(
+        await read("activity_schedule", [swim], week, { loader: failing })
+      ).toBe(asSent([swim]));
+      // The group schedule's naming too.
+      const cedar = { ...swim, group: "Cedar", division: "Juniors" };
+      expect(await read("group_schedule", [null, cedar], week)).toBe(
+        asSent([null, cedar])
+      );
+      expect(
+        await read(
+          "group_schedule",
+          [cedar],
+          twins([null, ...week.programs[0].view.days])
+        )
+      ).toBe(asSent([cedar]));
+    });
+  });
+
   // API-1.26
   it("theViewIsAttachedNeverSaidToBeShown: a schedule read says its view is attached, never that the person sees it, and the rows are the schedule", () => {
     for (const name of ["read_group_schedule", "read_activity_schedule"]) {

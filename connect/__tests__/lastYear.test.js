@@ -1,7 +1,7 @@
 /**
  * import_last_year (connect/lastYear.js) when the plan Add would save can't be worked out: the
- * AI hears why in the screen's sentence (c/shoreshImport flow.js) with no support code, which only
- * the screen can keep, never a plan quietly missing.
+ * AI hears why in the screen's sentence (c/shoreshImport flow.js), never a plan quietly missing,
+ * with a support code only when the connector kept it in the camp's org (/v1/keep_support_code).
  * No Salesforce here: the sf command line is a stand-in. Made-up camp.
  */
 const { call: callAs } = require("../client");
@@ -52,23 +52,32 @@ const files = ["Bunk 1", "Bunk 2"].map((g) => ({
   ].join("\n")
 }));
 
-/** One call, Salesforce answering with what the screen reads; what was sent is kept. */
-async function send(input) {
+/**
+ * One call, Salesforce answering with what the screen reads, and the keep door with `kept`'s
+ * status; what was sent is kept.
+ */
+async function send(input, kept = 200) {
   const sent = [];
   const done = await callAs("import_last_year", input, {
     camp: async () => ({ namespace: "", version: null }),
     run: async (args, stdin) => {
       sent.push({ args, stdin });
-      return `HTTP/1.1 200\n\n${read}`;
+      return /keep_support_code$/.test(args[3])
+        ? `HTTP/1.1 ${kept}\n\n${JSON.stringify({ message: "Kept." })}`
+        : `HTTP/1.1 200\n\n${read}`;
     },
     imports
   });
   return { done, sent };
 }
 
+const CODE =
+  /For support: ([ACDEFGHJKMNPQRTUVWXY34679]{3}-[ACDEFGHJKMNPQRTUVWXY34679]{3})\.$/;
+
 describe("import_last_year: a plan that can't be made", () => {
   beforeEach(() => {
     jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.spyOn(process.stderr, "write").mockImplementation(() => true);
     const { planFor } = require(
       `${LWC}/shoreshImportEngine/shoreshImportEngine.js`
     );
@@ -80,16 +89,26 @@ describe("import_last_year: a plan that can't be made", () => {
     jest.restoreAllMocks();
   });
 
-  // API-1.84, CORE-6.15
-  it("aPlanThatCantBeMadeIsSaidWithNoCodeItCantKeep: the review and a save say why in the screen's sentence, with no support code, and nothing is sent", async () => {
-    const said = /This file can't be added yet\. Try again\.$/m;
+  // API-1.84, API-1.166, CORE-6.15
+  it("aPlanThatCantBeMadeIsSaidWithTheCodeTheConnectorKept: the review and a save say why in the screen's sentence with the code kept in the camp's org, and no plan is sent", async () => {
     const review = await send({ season: "Summer 2026", files });
     expect(review.done.ok).toBe(true);
-    expect(review.done.text).toMatch(said);
-    // The connector can't keep a code in the camp's org, so it gives none.
-    expect(review.done.text).not.toMatch(/For support/);
+    const said = review.done.text.match(
+      new RegExp(
+        `This file can't be added yet\\. Try again\\. ${CODE.source}`,
+        "m"
+      )
+    );
+    expect(said).not.toBeNull();
     expect(review.done.text).not.toMatch(/Ready to save/);
-    expect(review.done.text).not.toMatch(/can't be saved yet/);
+    // The code said is the one kept, with what the connector knows; nothing of the files' rows.
+    const keep = review.sent.find((s) => /keep_support_code$/.test(s.args[3]));
+    expect(keep.args.slice(4, 6)).toEqual(["--method", "POST"]);
+    const body = JSON.parse(keep.stdin);
+    expect(Object.keys(body).sort()).toEqual(["code", "detail"]);
+    expect(body.code).toBe(said[1]);
+    expect(body.detail).toMatch(/^import_last_year: the plan Add would save/);
+    expect(body.detail).not.toMatch(/Archery|Period 1/);
 
     const saved = await send({
       season: "Summer 2026",
@@ -98,10 +117,40 @@ describe("import_last_year: a plan that can't be made", () => {
       seen: "s1"
     });
     expect(saved.done.ok).toBe(false);
+    expect(saved.done.text).toMatch(
+      new RegExp(
+        `^Nothing was saved\\. This file can't be added yet\\. Try again\\. ${CODE.source}`
+      )
+    );
+    // The read and the code kept: no plan went to Salesforce.
+    expect(saved.sent.map((s) => s.args[3])).toEqual([
+      "/services/apexrest/v1/import_last_year?season=Summer+2026",
+      "/services/apexrest/v1/keep_support_code"
+    ]);
+  });
+
+  // API-1.84, API-1.166, CORE-6.15
+  it("aPlanThatCantBeMadeIsSaidWithNoCodeWhenItCantBeKept: a code the camp's org didn't keep is never given, and the detail goes to the connector's own log", async () => {
+    const review = await send({ season: "Summer 2026", files }, 500);
+    expect(review.done.ok).toBe(true);
+    expect(review.done.text).toMatch(
+      /This file can't be added yet\. Try again\.$/m
+    );
+    expect(review.done.text).not.toMatch(/For support/);
+    const logged = process.stderr.write.mock.calls.map((c) => c[0]).join("");
+    expect(logged).toMatch(
+      /Shoresh [A-Z0-9]{3}-[A-Z0-9]{3}: import_last_year: the plan Add would save/
+    );
+    expect(logged).toMatch(
+      /not kept in the camp's Salesforce, so it wasn't given/
+    );
+
+    const saved = await send(
+      { season: "Summer 2026", files, save: true, seen: "s1" },
+      500
+    );
     expect(saved.done.text).toBe(
       "Nothing was saved. This file can't be added yet. Try again."
     );
-    // Only the read: no plan went to Salesforce.
-    expect(saved.sent).toHaveLength(1);
   });
 });

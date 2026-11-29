@@ -6,7 +6,9 @@ module.exports = {
   // Before LWC loads: its list tidying must not freeze a later test (see the file).
   setupFiles: [
     ...(jestConfig.setupFiles || []),
-    "<rootDir>/jest/no-finalizers.js"
+    "<rootDir>/jest/no-finalizers.js",
+    // Before LWC loads: its hot-reload WeakRefs must not keep every old page (see the file).
+    "<rootDir>/jest/no-weak-refs.js"
   ],
   // Accessibility checks in tests: toBeAccessible() (jest/sa11y-setup.js).
   setupFilesAfterEnv: [
@@ -15,7 +17,11 @@ module.exports = {
     // Room for every component's selectors in jsdom's selector cache (see the file).
     "<rootDir>/jest/selector-cache.js",
     // An empty session storage for each test (see the file).
-    "<rootDir>/jest/session-storage.js"
+    "<rootDir>/jest/session-storage.js",
+    // Old pages are let go between tests: slots' observers and nwsapi's kept results (see the
+    // files; shoreshCampSetup's tests reached 4 GB without them, review 2026-11-29).
+    "<rootDir>/jest/slot-change.js",
+    "<rootDir>/jest/selector-results.js"
   ],
   // CI's shared runners run these tests four to seven times slower than a Mac, more while
   // several runs share them: Generated Schedule's builds (up to about 3 s here) and, before

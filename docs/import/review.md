@@ -85,7 +85,7 @@ Each rule is clue, meaning, example, test.
    its bunk is not guessed"; "INGEST-5.5: while a question waits, the review never promises a
    week or version the save won't add"; planFails.test.js "INGEST-5.5: Add is off with the reason
    and a support code, never greyed with none"; connect lastYear.test.js
-   "aPlanThatCantBeMadeIsSaidWithNoCodeItCantKeep"; Roots "INGEST-5.5: the last import's questions kept for later wait
+   "aPlanThatCantBeMadeIsSaidWithTheCodeTheConnectorKept"; Roots "INGEST-5.5: the last import's questions kept for later wait
    on Roots"; Apex `ImportReviewTest` `ingest55OpenQuestionsAreKeptWithTheFilesAndShownOnRoots`.
    Counter-case: "an import with no questions left shows none".
 

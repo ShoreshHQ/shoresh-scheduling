@@ -173,6 +173,13 @@ function supportCode(error, said) {
   console.error(`Shoresh ${code}: ${said}`, error);
   Promise.resolve()
     .then(() => keepFromScreen({ code, detail: `${said} ${detailOf(error)}` }))
+    .then((kept) => {
+      // Shown before Salesforce answers: when it couldn't keep it (one person's hourly cap, or
+      // the camp's event allowance used up), the console says so, with the detail above.
+      if (kept === false) {
+        console.error(`Shoresh ${code}: not kept in this camp's Salesforce.`);
+      }
+    })
     .catch(() => {});
   return code;
 }

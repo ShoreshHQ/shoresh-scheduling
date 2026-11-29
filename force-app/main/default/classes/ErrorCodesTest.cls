@@ -86,6 +86,21 @@ private class ErrorCodesTest {
     );
   }
 
+  // CORE-6.15, API-1.166: a detail Shoresh made itself is cleaned as a sent one is: a tab is a
+  // space, a Windows line break a line break, nothing unseen.
+  @IsTest
+  static void aDetailShoreshMadeIsCleanedAsASentOneIs() {
+    Test.startTest();
+    String code = ErrorCodes.keep(
+      'Cedar\twasn\'t saved\r\nat line 2\u0007\u202Eevil\uFEFF'
+    );
+    Test.stopTest();
+    Assert.areEqual(
+      'Cedar wasn\'t saved\nat line 2evil',
+      logsFor(code)[0].Detail__c
+    );
+  }
+
   // CORE-6.15: the request that went wrong is undone; its detail is still kept.
   @IsTest
   static void theDetailIsKeptWhenTheRequestIsUndone() {
@@ -142,6 +157,110 @@ private class ErrorCodesTest {
     Assert.isTrue(logs[0].Detail__c.contains('Disconnected or Canceled'));
   }
 
+  // CORE-6.15: a scheduler's own screen keeps its code, though no permission set grants the
+  // event the log is written from: Shoresh sends it in system mode (from API 67.0 a plain publish
+  // is user mode, and earlier tests all sent it as an admin, so missed this).
+  @IsTest
+  static void aSchedulersScreenCodeIsKept() {
+    User scheduler = ShoreshTestData.scheduler();
+    System.runAs(scheduler) {
+      Test.startTest();
+      Assert.isTrue(
+        ErrorCodes.keepFromScreen('K7Q-4MX', 'Disconnected or Canceled'),
+        'Sent to be kept'
+      );
+      Test.stopTest();
+    }
+    List<ErrorLog__c> logs = logsFor('K7Q-4MX');
+    Assert.areEqual(1, logs.size(), 'Kept for a scheduler');
+    Assert.areEqual(scheduler.Id, logs[0].Person__c);
+  }
+
+  // API-1.166, CORE-6.15: one person keeps at most 50 logs an hour, so a loop of made-up codes
+  // can't fill the camp's storage; past it nothing is kept, and no code is shown that leads
+  // nowhere (the words alone).
+  @IsTest
+  static void aPersonKeepsAtMostFiftyAnHour() {
+    User scheduler = ShoreshTestData.scheduler();
+    List<ErrorLog__c> earlier = new List<ErrorLog__c>();
+    for (Integer i = 0; i < ErrorCodes.MOST_AN_HOUR; i++) {
+      earlier.add(
+        new ErrorLog__c(
+          Name = 'CAMP' + i,
+          Detail__c = 'Earlier: Archery',
+          Person__c = scheduler.Id
+        )
+      );
+    }
+    Database.insert(earlier, AccessLevel.SYSTEM_MODE);
+    Boolean screenKept;
+    String shown;
+    System.runAs(scheduler) {
+      Test.startTest();
+      screenKept = ErrorCodes.keepFromScreen('K7Q-4MX', 'One more');
+      shown = ErrorCodes.said('Swim wasn\'t saved. Try again.', 'Cedar');
+      Test.stopTest();
+    }
+    Assert.isFalse(screenKept, 'Past the cap a screen\'s code is not kept');
+    Assert.areEqual('Swim wasn\'t saved. Try again.', shown, 'No code shown');
+    Assert.areEqual(
+      ErrorCodes.MOST_AN_HOUR,
+      [SELECT COUNT() FROM ErrorLog__c WITH SYSTEM_MODE],
+      'Nothing more kept'
+    );
+  }
+
+  // API-1.166, CORE-6.15: as logs are written the cap holds again: events one person sent at once
+  // keep at most 50 logs; a code of another shape is dropped, and every detail is cleaned.
+  @IsTest
+  static void theCapHoldsAsLogsAreWritten() {
+    List<ErrorLogEvent__e> sent = new List<ErrorLogEvent__e>{
+      new ErrorLogEvent__e(Code__c = 'BAD-000', Detail__c = 'Not a code')
+    };
+    String letters = 'ACDEFGHJKMNPQRTUVWXY34679';
+    for (Integer i = 0; i < ErrorCodes.MOST_AN_HOUR + 10; i++) {
+      sent.add(
+        new ErrorLogEvent__e(
+          Code__c = 'ACD-' +
+            letters.substring(i / 25, i / 25 + 1) +
+            letters.substring(Math.mod(i, 25), Math.mod(i, 25) + 1) +
+            'A',
+          Detail__c = 'Archery\u0007\u202E at Cedar'
+        )
+      );
+    }
+    Test.startTest();
+    EventBus.publishWithAccessLevel(sent, AccessLevel.SYSTEM_MODE);
+    Test.stopTest();
+    List<ErrorLog__c> logs = [
+      SELECT Name, Detail__c
+      FROM ErrorLog__c
+      WITH SYSTEM_MODE
+    ];
+    Assert.areEqual(ErrorCodes.MOST_AN_HOUR, logs.size(), 'At most 50 kept');
+    for (ErrorLog__c log : logs) {
+      Assert.areNotEqual('BAD-000', log.Name);
+      Assert.areEqual('Archery at Cedar', log.Detail__c);
+    }
+  }
+
+  // CORE-6.15: a request that can't send its problem to be kept shows no code for it, nor for
+  // a later problem in the same request.
+  @IsTest
+  static void aCodeThatCantBeKeptIsNeverShown() {
+    Test.startTest();
+    while (
+      Limits.getPublishImmediateDml() < Limits.getLimitPublishImmediateDml()
+    ) {
+      EventBus.publish(new ErrorLogEvent__e(Code__c = 'AAA-AAA'));
+    }
+    String first = ErrorCodes.said('Try again.', 'First');
+    String later = ErrorCodes.said('Try again.', 'Later');
+    Test.stopTest();
+    Assert.areEqual('Try again.', first);
+    Assert.areEqual('Try again.', later);
+  }
+
   // CORE-6.15: codes use only letters that can't be read or heard as another.
   @IsTest
   static void codesUseOnlyClearLetters() {
@@ -153,52 +272,22 @@ private class ErrorCodesTest {
     Assert.isTrue(seen.size() > 40, 'Codes differ: ' + seen.size());
   }
 
-  /** A System Administrator (View All Data, as a camp's admin has), with a permission set. */
-  private static User adminWith(String permissionSetName) {
-    String unique = String.valueOf(Crypto.getRandomInteger()).replace('-', '');
-    User admin = new User(
-      Alias = 'admin',
-      Email = 'admin' + unique + '@example.com',
-      Username = 'admin' + unique + '@example.com.shoresh',
-      LastName = 'Admin',
-      ProfileId = [SELECT Id FROM Profile WHERE Name = 'System Administrator']
-      .Id,
-      TimeZoneSidKey = 'America/New_York',
-      LocaleSidKey = 'en_US',
-      EmailEncodingKey = 'UTF-8',
-      LanguageLocaleKey = 'en_US'
-    );
-    System.runAs(new User(Id = UserInfo.getUserId())) {
-      Database.insert(admin, AccessLevel.SYSTEM_MODE);
-      Database.insert(
-        new PermissionSetAssignment(
-          AssigneeId = admin.Id,
-          PermissionSetId = [
-            SELECT Id
-            FROM PermissionSet
-            WHERE Name = :permissionSetName
-          ]
-          .Id
-        ),
-        AccessLevel.SYSTEM_MODE
-      );
-    }
-    return admin;
-  }
-
-  // CORE-6.15: a camp's admin reads every Error Log in full, its detail too, through the
-  // packaged permission set See error details; a scheduler reads none of it.
+  // CORE-6.15: everyone using Shoresh reads every Error Log in full, its detail and who too,
+  // through Shoresh Scheduler (Greg 2026-11-29: everyone using Shoresh); someone without it
+  // reads none of it.
   @IsTest
-  static void seeErrorDetailsReadsEveryLogInFull() {
+  static void everyoneUsingShoreshReadsEveryLogInFull() {
     Test.startTest();
     String code = ErrorCodes.keep(
       'System.ListException: List index out of bounds: 3'
     );
     Test.stopTest();
-    User admin = adminWith('See_Error_Details');
-    User scheduler = ShoreshTestData.scheduler();
     List<ErrorLog__c> read;
-    System.runAs(admin) {
+    System.runAs(ShoreshTestData.scheduler()) {
+      // Read only: nobody using Shoresh adds, changes or deletes a log by hand.
+      Assert.isFalse(Schema.SObjectType.ErrorLog__c.isCreateable());
+      Assert.isFalse(Schema.SObjectType.ErrorLog__c.isUpdateable());
+      Assert.isFalse(Schema.SObjectType.ErrorLog__c.isDeletable());
       read = [
         SELECT Name, CreatedDate, Detail__c, Person__r.Name
         FROM ErrorLog__c
@@ -206,15 +295,15 @@ private class ErrorCodesTest {
         WITH USER_MODE
       ];
     }
-    Assert.areEqual(1, read.size(), 'The log is there for the admin');
+    Assert.areEqual(1, read.size(), 'The log is there for a scheduler');
     Assert.areEqual(
       'System.ListException: List index out of bounds: 3',
       read[0].Detail__c
     );
     Assert.isNotNull(read[0].Person__r, 'Who it happened to');
-    // No other permission set grants it: the scheduler's own query is refused.
+    // Without Shoresh Scheduler the query is refused.
     Boolean refused = false;
-    System.runAs(scheduler) {
+    System.runAs(ShoreshTestData.outsider()) {
       try {
         Assert.fail(
           'Read: ' + [SELECT Detail__c FROM ErrorLog__c WITH USER_MODE].size()
@@ -224,6 +313,6 @@ private class ErrorCodesTest {
           .contains(String.valueOf(ErrorLog__c.SObjectType));
       }
     }
-    Assert.isTrue(refused, 'A scheduler reads no Error Log');
+    Assert.isTrue(refused, 'Someone without Shoresh reads no Error Log');
   }
 }

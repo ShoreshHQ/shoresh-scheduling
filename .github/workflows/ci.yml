@@ -72,6 +72,28 @@ jobs:
       - run: npm ci
       - name: ESLint on the screens, the connector and the scripts
         run: npm run lint
+      - name: Coverage floors only go up
+        # CI-2 (docs/ci-setup.md): scripts/apex-coverage-floors.json may raise a floor or take a
+        # class out, never lower one or add one, and run-apex-tests.mjs's limits may only go up.
+        # Judged by the base branch's copy of the guard against the base branch's files (its own
+        # copy only while the base branch has none yet). A pull request that edits this workflow
+        # can still drop the step: review reads every workflow change.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          rm -f "$RUNNER_TEMP/base-floors.json"
+          git show "FETCH_HEAD:scripts/apex-coverage-floors.json" > "$RUNNER_TEMP/base-floors.json" || rm -f "$RUNNER_TEMP/base-floors.json"
+          rm -f "$RUNNER_TEMP/base-runner.mjs"
+          git show "FETCH_HEAD:scripts/run-apex-tests.mjs" > "$RUNNER_TEMP/base-runner.mjs" || rm -f "$RUNNER_TEMP/base-runner.mjs"
+          if git show "FETCH_HEAD:scripts/apex-coverage-floors-guard.js" > "$RUNNER_TEMP/floors-guard.js"; then
+            guard="$RUNNER_TEMP/floors-guard.js"
+          else
+            guard=scripts/apex-coverage-floors-guard.js
+          fi
+          node "$guard" "$RUNNER_TEMP/base-floors.json" scripts/apex-coverage-floors.json \
+            "$RUNNER_TEMP/base-runner.mjs" scripts/run-apex-tests.mjs
       - name: Every Apex class and trigger has its -meta.xml
         # scripts/apex-meta-files.js: a class without one never reaches the org (#55).
         run: npm run check:meta
@@ -86,6 +108,14 @@ jobs:
         # scripts/salesforce-insides.js: ADR 0015 choice 11's one exception; nothing else may
         # depend on how Salesforce builds its fields inside.
         run: npm run check:salesforce-insides
+      - name: No component file near Salesforce's 128 KB limit
+        # scripts/lwc-file-size.js: Salesforce refuses a component JavaScript file over 128 KB,
+        # and only the org checks it; this stops at 120,000 bytes.
+        run: npm run check:lwc-size
+      - name: Every class that uses system mode is in the security-review register
+        # CI-4 (docs/ci-setup.md): scripts/system-mode-register.js; the reviewer checks Shoresh
+        # against docs/security-review/reviewer-notes.md, so its register must name every one.
+        run: npm run check:system-mode
       - name: Install Salesforce CLI and Code Analyzer
         id: install-sf
         run: |
@@ -128,11 +158,21 @@ jobs:
   connector:
     # The AI connector (connect/) runs on the director's own computer: its tests on each system,
     # then a real Salesforce command line found and started the way the connector starts it.
-    name: Connector on ${{ matrix.os }}
+    # Node 22 on each system; on Linux also Node 20 (the oldest the connector's manifest allows,
+    # ">=20.0.0") and Node 26, the current release, which a director's computer or Claude desktop
+    # may run. A version number, not "current": that gave a Node 27 alpha whose npm refuses the
+    # xlsx package's download (2026-11-29). Raise it when a new Node release comes out.
+    name: Connector on ${{ matrix.os }}${{ matrix.node != 22 && format(', Node {0}', matrix.node) || '' }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025, macos-15]
+        node: [22]
+        include:
+          - os: ubuntu-24.04
+            node: 20
+          - os: ubuntu-24.04
+            node: 26
     runs-on: ${{ matrix.os }}
     steps:
       - name: Files as they are in the repository (no Windows line endings)
@@ -140,7 +180,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - name: Connector tests

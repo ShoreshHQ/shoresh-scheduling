@@ -208,15 +208,27 @@ These never bend for Shoresh.
   Log record in the camp's own org, kept even when the request is undone, with no outside service.
   Shoresh's own refusals MUST NOT carry one; one request MUST have one code; a code the server
   gave MUST NOT be given a second (ADR 0030; Greg 2026-11-21). A code that can't be kept in the camp's
-  org MUST NOT be given: the AI connector, working something out on its own, says the sentence
-  without one and keeps the detail in its own log (API-1.84). A camp's Salesforce admin MUST be
-  able to read every Error Log record in full, its technical detail too, through the packaged
-  permission set **See error details** (read only: the object and its fields; the admin's View
-  All Data reaches every record); no other permission set grants it (Greg 2026-11-26: "admins can see and should see an error's technical details"). Tests:
-  ErrorCodesTest (seeErrorDetailsReadsEveryLogInFull); error-log-access.test.js "only See error details
-  grants the Error Log (CORE-6.15)";
+  org MUST NOT be given: the AI connector keeps a code for a problem only it met through Shoresh's
+  own door and says it only when kept, otherwise the sentence without one, the detail in its own
+  log (API-1.166; Greg 2026-11-29). Salesforce's own code MUST be shown only when it was sent to be
+  kept: when it can't be (one person's 50 logs an hour, or the request's event allowance used up),
+  the words MUST be said alone and the detail goes to the debug log; a screen's own code, shown at
+  once, is said in the console when Salesforce answers that it wasn't kept (security audit
+  2026-11-29, findings 1 and 4). Every person a problem happens to MUST get it kept, a connection
+  with only its Send or Read permission set too: Shoresh sends the log's event itself, in system
+  mode, and no permission set grants it. Everyone using Shoresh MUST be able to read every Error Log in
+  full, its technical detail and who too, through the Shoresh Scheduler permission set (read only:
+  the object and its fields, Public Read Only sharing so every log is seen, no View All); no other
+  permission set grants it, and nobody changes or deletes a log (Greg 2026-11-26: "admins can see
+  and should see an error's technical details"; Greg 2026-11-29: everyone using Shoresh). Their AI
+  reads one code with `read_support_code` (API-1.167). Tests:
+  ErrorCodesTest (everyoneUsingShoreshReadsEveryLogInFull, aPersonKeepsAtMostFiftyAnHour,
+  aCodeThatCantBeKeptIsNeverShown, aSchedulersScreenCodeIsKept, theCapHoldsAsLogsAreWritten);
+  IncomingSetupTest anUnexpectedProblemOverTheWebIsSaidPlainly; error-log-access.test.js "only Shoresh
+  Scheduler grants the Error Log (CORE-6.15)";
   ScreenErrorsTest anythingElseSaysShoreshCouldNotTellWhy; shoreshErrors.test.js "support codes
-  (CORE-6.15)"; connect lastYear.test.js aPlanThatCantBeMadeIsSaidWithNoCodeItCantKeep.
+  (CORE-6.15)"; connect lastYear.test.js aPlanThatCantBeMadeIsSaidWithTheCodeTheConnectorKept,
+  aPlanThatCantBeMadeIsSaidWithNoCodeWhenItCantBeKept.
 - **CORE-6.19** A count Shoresh can't make MUST be said, never shown as a smaller number or a
   question left out: a schedule day it can't read, or more days than one request reads, stops
   "Placed in N cells" with why; a failed count of the schedules a bunk or activity is in is said
