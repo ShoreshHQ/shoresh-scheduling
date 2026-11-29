@@ -9,6 +9,7 @@ const os = require("os");
 const path = require("path");
 const { PDFDocument, StandardFonts, rgb, degrees } = require("pdf-lib");
 const { pdfFile } = require("../pdf");
+const { handle } = require("../mcp");
 const { call: callAs, importModules } = require("../client");
 
 const LWC = path.resolve(__dirname, "../../force-app/main/default/lwc");
@@ -672,7 +673,6 @@ describe("import_last_year with a PDF", () => {
 
   /** import_last_year over MCP with a PDF by its place; what the person was shown and the answer. */
   const tool = async (pdfPath, answer, { inScript = false } = {}) => {
-    const { handle } = require("../mcp");
     const shown = [];
     const message = (name, args) => ({
       jsonrpc: "2.0",
@@ -805,13 +805,15 @@ describe("import_last_year with a PDF", () => {
       "statSync",
       "openSync",
       "lstatSync",
-      "existsSync"
-    ].map((fn) =>
-      jest.spyOn(fs, fn).mockImplementation(function (...args) {
+      "existsSync",
+      "readlinkSync"
+    ].map((fn) => {
+      const original = fs[fn];
+      return jest.spyOn(fs, fn).mockImplementation((...args) => {
         touched.push([fn, String(args[0])]);
-        return jest.requireActual("fs")[fn](...args);
-      })
-    );
+        return original.apply(fs, args);
+      });
+    });
     try {
       const file = path.join(DIR, "asked-about.pdf");
       fs.writeFileSync(file, "Monday: Art");
@@ -833,6 +835,24 @@ describe("import_last_year with a PDF", () => {
           /^Shoresh couldn't read camp\.pdf as a PDF\. Nothing was imported\./
         );
         expect(touched.filter(([, p]) => /fileserver/.test(p))).toEqual([]);
+      }
+      // A link to a share or a network mount: refused at the link, its target never looked at.
+      if (process.platform !== "win32") {
+        for (const target of [
+          "//fileserver/camp/schedule.pdf",
+          "/net/fileserver/camp/schedule.pdf"
+        ]) {
+          const link = path.join(DIR, `to-share-${touched.length}.pdf`);
+          fs.symlinkSync(target, link);
+          touched.length = 0;
+          const said = await tool(link, "yes");
+          expect(said.shown).toHaveLength(1);
+          expect(said.text).toMatch(
+            /^Shoresh couldn't read camp\.pdf as a PDF\. Nothing was imported\./
+          );
+          expect(touched.filter(([, p]) => /fileserver/.test(p))).toEqual([]);
+          expect(touched.some(([fn]) => fn === "readlinkSync")).toBe(true);
+        }
       }
     } finally {
       spies.forEach((spy) => spy.mockRestore());

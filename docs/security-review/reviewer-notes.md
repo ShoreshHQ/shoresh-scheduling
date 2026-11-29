@@ -138,8 +138,9 @@ the screens do, as that person.
   clicks Yes in the same on-screen dialog the ask-first changes use, which names the place as
   written; nothing on disk is looked at before it. A Windows share or macOS network mount
   (`\\host\share`, `//host/share`, `/net/`, `/Network/`) is refused without being looked at, so no
-  connection (and no sign-in) goes to another computer. After the Yes, where a link leads is
-  looked up and, if it differs, asked about again by name; the file is opened once, checked to be
+  connection (and no sign-in) goes to another computer. After the Yes, links are followed one at a
+  time, each target checked first (a link to a network place is refused unlooked), and a different
+  real place is asked about again by name; the file is opened once, checked to be
   the one at that place, and the bytes read from that handle are what is parsed. A yes is to the
   file as it was (real place, size, last change, which file) while the connector runs. No dialog,
   no answer, or a script (even after a yes) leaves it unread. A missing file, a folder, a network

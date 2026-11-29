@@ -60,6 +60,59 @@ function networkPlace(place) {
   );
 }
 
+/**
+ * Where a place really leads, a link at a time (fs.realpathSync would follow every link, a link to
+ * a Windows share or a network mount included, and connect to it): each link's target is checked
+ * with networkPlace before anything at it is looked at. Null when it can't be followed (not
+ * there, a loop, too many links) or leads to a network place.
+ */
+function followLinks(place, most = 40) {
+  let done = path.parse(place).root;
+  let todo = place
+    .slice(done.length)
+    .split(/[\\/]+/)
+    .filter(Boolean);
+  let hops = 0;
+  while (todo.length) {
+    const part = todo.shift();
+    if (part === ".") continue;
+    if (part === "..") {
+      done = path.dirname(done);
+      continue;
+    }
+    const next = path.join(done, part);
+    let stat;
+    try {
+      stat = fs.lstatSync(next);
+    } catch {
+      return null;
+    }
+    if (!stat.isSymbolicLink()) {
+      done = next;
+      continue;
+    }
+    if (++hops > most) return null;
+    let target;
+    try {
+      target = fs.readlinkSync(next);
+    } catch {
+      return null;
+    }
+    const resolved = path.resolve(done, target);
+    if (networkPlace(target) || networkPlace(resolved)) return null;
+    const root = path.parse(resolved).root;
+    done = root;
+    todo = [
+      ...resolved
+        .slice(root.length)
+        .split(/[\\/]+/)
+        .filter(Boolean),
+      ...todo
+    ];
+  }
+  return done;
+}
+
 /** The file as it is: where it really is, and what it is, by its open handle. */
 function identityOf(real, stat) {
   return `${real}|${stat.size}|${stat.mtimeMs}|${stat.dev}|${stat.ino}`;
@@ -113,12 +166,9 @@ async function pdfFile(given, m, mayRead) {
     if (answer !== "yes") return refused(answer);
   }
   // After the Yes: where a link or shortcut leads, asked about again when it isn't what was shown.
-  let real;
-  try {
-    real = fs.realpathSync(file);
-  } catch {
-    return { problem: notRead };
-  }
+  // Followed a link at a time, each target checked before it is looked at (API-1.160).
+  const real = followLinks(file);
+  if (!real) return { problem: notRead };
   if (networkPlace(real)) return { problem: notRead };
   if (mayRead && real !== file) {
     earlier = mayRead.approved?.(real);
@@ -134,7 +184,7 @@ async function pdfFile(given, m, mayRead) {
       const stat = fs.fstatSync(fd);
       if (!stat.isFile()) return { problem: notRead };
       // The handle is the file at that place now (not one swapped in after the place was looked up).
-      const there = fs.statSync(real);
+      const there = fs.lstatSync(real);
       if (there.dev !== stat.dev || there.ino !== stat.ino) {
         return { problem: notRead };
       }
