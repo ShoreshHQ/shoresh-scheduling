@@ -253,8 +253,28 @@ Each rule is clue, meaning, example, test.
     "Half the period each" brings the cell in as one activity, named as written (a period is not
     split in two); "The group splits" makes it a choice of the two, as "A choice of" does; or
     leave it out. Two names the files never use alone keep the question "one activity or a
-    choice of".
-    Test: `weird.test.js` "INGEST-2.18: …". Code: `electives.js` `readElectives`,
+    choice of". Answered either way, a room written for the cell (rule 27, or after "@") is split
+    the same way (import battle test, 2026-11-28), but only when every part is a place in its own
+    right: written on its own as a room (a second line, or after "@") somewhere in the files, or a
+    location the camp already has. "Art/Soccer" over "Room 12/Field B" lists Room 12 for Art and
+    Field B for Soccer under Locations (rule 33), and the cell's own activity is at neither.
+    Otherwise the room line is one room, as written, offered for the director to tick or not:
+    "Art/Soccer" over "Arts/Crafts Room" lists "Arts/Crafts Room", never "Arts" and "Crafts Room".
+    Rooms that don't line up one to one are each listed for the cell ("Room 12/Field B/Gym" under
+    "Art/Soccer"), never as one joined place. One room under both ("Gym") is the cell's place, as
+    before: half each, the activity named as written is at it; the group splits, each of the two
+    is. A room an activity gets this way counts as any other cell's room (rule 33: Art at Gym in
+    its own cells and at Room 12 here is asked where it usually is). Only a cell asked and
+    answered as two activities is split this way; "One activity" on the "one activity or a choice
+    of" question keeps its room line whole, as before. It was one place made of both rooms,
+    "Room 12/Field B", offered for every such cell.
+    Test: `weird.test.js` "INGEST-2.18: …"; `reading.test.js` "INGEST-2.18: …" (unanswered, only
+    the real places; half each and the group splits, each room for its activity; a room line
+    whose parts are not each a place stays whole; a part the camp has is a place; one activity on
+    the general question stays whole; rooms that don't line up, each for the cell; one room under
+    both, the cell's place, and when the group splits each activity's) and "INGEST-2.33: a split
+    cell's room counts …". Code: `electives.js` `readElectives`, `placesAlone`, `splitPlaces`;
+    `proposal.js` `placesFor`;
     `questions.js` `twoActivitiesCard`.
 
 19. **An activity shown only by colour is asked** (level-5 corpus, 2026-10-28).
@@ -397,7 +417,9 @@ Each rule is clue, meaning, example, test.
     under remembered answers). Counter-cases: a few two-line cells, rooms that each hold one
     activity, or under a fifth of the cells keep both lines in the name, with no place; two
     activities in a cell are no activity and room; a second line under every activity is no room; a
-    heading on two lines stays the group's name.
+    heading on two lines stays the group's name. Two activities over two rooms ("Art/Soccer" over
+    "Room 12/Field B") are read as one cell and its room line, split with the cell when each part
+    is a place in its own right, else one room as written (rule 18).
     Code: `sheets.js` `writesRooms`, `sectionToPage`.
 
 28. **A cell over blocks written a line for each gives each block its line** (import battle test,
@@ -511,11 +533,13 @@ Each rule is clue, meaning, example, test.
     Clue: cells that name a place the camp does not have, as a room on the second line (rule 27)
     or after "@" ("Archery @ Field").
     Meaning: the review lists each such place under Locations, unticked, with the activities it is
-    written for: one question, "are these places?". Only a place ticked comes in, and only then is
+    written for, each once (a Lunch in three programs reads "Lunch"; it was "Lunch, Lunch,
+    Lunch"): one question, "are these places?". Only a place ticked comes in, and only then is
     an activity linked to it. An activity, set time or Lunch written at two places or more, one or
     more of which come in, is asked "Where is “Archery” usually?" (in each program, for a set
     time in two), one of them or "No usual location", which it is until the director picks one;
-    a pick whose place is later left out is none again. Unticked or unanswered, the activity has
+    a pick whose place is later left out is none again. A room written under a split cell counts
+    for each of its activities the same way (rule 18). Unticked or unanswered, the activity has
     no place, and its name never takes the room text; the review says a place only when it comes
     in. A place the camp already has, by name, is the place of an item written only there, as
     before.
@@ -527,9 +551,9 @@ Each rule is clue, meaning, example, test.
     Test: `reading.test.js` "INGEST-2.33: …" (rooms unticked; ticked, each activity at its room; a
     room not ticked stays out; two rooms ticked asks the usual one, none until picked, the pick its
     place; one room ticked is asked too; a pick unticked is none again; no room ticked asks
-    nothing; "@" places the same; a set time in two programs is asked in each; the review names a
-    room only once it comes in); `kinds.test.js` (the usual place in
-    camp words). Code: `items.js` `placesOf`; `proposal.js` `placesFor`; `questions.js`
+    nothing; "@" places the same; a set time in two programs is asked in each; a place lists each
+    activity once; a split cell's room counts toward the usual place; the review names a room
+    only once it comes in); `kinds.test.js` (the usual place in camp words). Code: `items.js` `placesOf`; `proposal.js` `placesFor`; `questions.js`
     `usualPlaceCard`; `shoreshLearned/kinds.js` `usualPlace`.
 
 34. **An activity named with its weeks runs in those weeks** (Greg, 2026-11-27: "Set the

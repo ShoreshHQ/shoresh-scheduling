@@ -470,6 +470,178 @@ describe("INGEST-2.33: the same set time in two programs is asked in each", () =
       questionCards(p, terms, answers).find((c) => c.id === juniors.id).answer
     ).toBe("Dining");
   });
+
+  it("INGEST-2.33: a place lists each activity at it once, though each program has its Lunch", () => {
+    const both = [
+      program(
+        "Juniors.xlsx",
+        ["Bunk 1", "Bunk 2"],
+        ["9:00-9:45", "12:00-12:45", "1:00-1:45"],
+        ["Hall", "Hall"]
+      ),
+      program(
+        "Seniors.xlsx",
+        ["Senior 1", "Senior 2"],
+        ["8:15-9:05", "11:20-12:10", "2:30-3:20"],
+        ["Hall", "Hall"]
+      )
+    ];
+    const p = buildProposal({ files: both, existing: null, terms });
+    expect(lunches(p)).toHaveLength(2);
+    expect(p.offeredPlaces.find((x) => x.name === "Hall").usedBy).toEqual([
+      "Lunch"
+    ]);
+  });
+});
+
+// INGEST-2.18 with INGEST-2.27: "Art/Soccer" over "Room 12/Field B", two activities sharing a
+// time block, each with its room. Made-up camp only.
+describe("INGEST-2.18: a split cell's rooms are split with it", () => {
+  const GROUPS = ["Bunk 1", "Bunk 2", "Bunk 3", "Bunk 4"];
+  const TIMES = ["9:00-9:45", "10:00-10:45", "11:00-11:45", "1:00-1:45"];
+  const ACTS = ["Art", "Soccer", "Drama", "Music"];
+  const ROOM_OF = {
+    Art: "Room 12",
+    Soccer: "Field B",
+    Drama: "Gym",
+    Music: "Room 12"
+  };
+  const ROOMS = ["Field B", "Gym", "Room 12"];
+  const file = (split, roomOf = ROOM_OF) => ({
+    name: "Rooms camp.xlsx",
+    sheets: ["Monday", "Tuesday", "Wednesday"].map((day, d) => ({
+      name: day,
+      rows: [
+        ["Time", ...GROUPS],
+        ...TIMES.map((t, b) => [
+          t,
+          ...GROUPS.map((_, g) => {
+            if (g === 0 && b === 0) return split;
+            const act = ACTS[(g + b + d) % 4];
+            return `${act}\n${roomOf[act]}`;
+          })
+        ])
+      ]
+    }))
+  });
+  const ID = "list|Art/Soccer";
+  const offered = (answers, split = "Art/Soccer\nRoom 12/Field B") =>
+    buildProposal({ files: [file(split)], existing: null, terms, answers })
+      .offeredPlaces;
+  const usedBy = (places, name) => places.find((x) => x.name === name).usedBy;
+
+  it("INGEST-2.18: unanswered, only the real places are listed", () => {
+    expect(offered({}).map((x) => x.name)).toEqual(ROOMS);
+  });
+
+  it("INGEST-2.18: half the time block each, each room is listed for its activity, never one joined place", () => {
+    const places = offered({ [ID]: "one" });
+    expect(places.map((x) => x.name)).toEqual(ROOMS);
+    expect(usedBy(places, "Room 12")).toContain("Art");
+    expect(usedBy(places, "Room 12")).not.toContain("Soccer");
+    expect(usedBy(places, "Field B")).toContain("Soccer");
+    expect(usedBy(places, "Field B")).not.toContain("Art");
+    // Each activity once, though Art is at Room 12 in its own cells and in the split one.
+    expect(usedBy(places, "Room 12")).toEqual(["Art", "Music"]);
+  });
+
+  it("INGEST-2.18: half each, the joined activity is at neither room, ticked or not", () => {
+    const ticked = Object.fromEntries(ROOMS.map((r) => [`place|${r}`, "add"]));
+    const p = buildProposal({
+      files: [file("Art/Soccer\nRoom 12/Field B")],
+      existing: null,
+      terms,
+      answers: { [ID]: "one", ...ticked }
+    });
+    expect(p.locations.map((l) => l.name)).toEqual(ROOMS);
+    // Bunk 1's Art/Soccer every day at 9:00 is a set time.
+    const joined = [...p.activities, ...p.recurring, ...p.fixed].find(
+      (r) => r.name === "Art/Soccer"
+    );
+    expect(joined).toMatchObject({ place: null, locationKey: null });
+    expect(p.activities.find((a) => a.name === "Art").locationKey).toBe(
+      "L|Room 12"
+    );
+  });
+
+  it("INGEST-2.18: the group splits, each room is listed for its activity too", () => {
+    // Gym and Room 12 are rooms elsewhere, but never Art's or Soccer's in their own cells.
+    const places = offered({ [ID]: "several" }, "Art/Soccer\nGym/Room 12");
+    expect(places.map((x) => x.name)).toEqual(ROOMS);
+    expect([...usedBy(places, "Gym")].sort()).toEqual(["Art", "Drama"]);
+    expect(usedBy(places, "Room 12")).toContain("Soccer");
+    expect(usedBy(places, "Field B")).not.toContain("Art");
+  });
+
+  it("INGEST-2.18: counter-case: a room line whose parts are not each a place stays whole, as written", () => {
+    const places = offered({ [ID]: "one" }, "Art/Soccer\nArts/Crafts Room");
+    expect(places.map((x) => x.name)).toEqual(["Arts/Crafts Room", ...ROOMS]);
+    expect(usedBy(places, "Arts/Crafts Room")).toEqual(["Art/Soccer"]);
+  });
+
+  it("INGEST-2.18: counter-case: a part that is a room of the camp's setup is a place in its own right", () => {
+    const existing = { locations: [{ Id: "a0L1", Name: "Pottery Barn" }] };
+    const p = buildProposal({
+      files: [file("Art/Soccer\nPottery Barn/Gym")],
+      existing,
+      terms,
+      answers: { [ID]: "several" }
+    });
+    expect(p.offeredPlaces.map((x) => x.name)).toEqual(ROOMS);
+    expect(usedBy(p.offeredPlaces, "Gym")).toContain("Soccer");
+  });
+
+  it("INGEST-2.18: counter-case: answered one activity on the general card, the room line stays whole", () => {
+    // Kayak is never written alone: the cell is asked "one activity or a choice of", not two.
+    const places = offered(
+      { "list|Art/Kayak": "one" },
+      "Art/Kayak\nRoom 12/Field B"
+    );
+    expect(places.map((x) => x.name)).toEqual([...ROOMS, "Room 12/Field B"]);
+    expect(usedBy(places, "Room 12/Field B")).toEqual(["Art/Kayak"]);
+  });
+
+  it("INGEST-2.18: the group splits, one room under both is listed for each activity", () => {
+    const places = offered({ [ID]: "several" }, "Art/Soccer\nPool");
+    expect(places.map((x) => x.name)).toEqual([
+      "Field B",
+      "Gym",
+      "Pool",
+      "Room 12"
+    ]);
+    expect([...usedBy(places, "Pool")].sort()).toEqual(["Art", "Soccer"]);
+  });
+
+  it("INGEST-2.33: a split cell's room counts toward where its activity usually is", () => {
+    const roomOf = { ...ROOM_OF, Art: "Gym" };
+    const ticked = { "place|Gym": "add", "place|Room 12": "add" };
+    ["one", "several"].forEach((answer) => {
+      const p = buildProposal({
+        files: [file("Art/Soccer\nRoom 12/Field B", roomOf)],
+        existing: null,
+        terms,
+        answers: { [ID]: answer, ...ticked }
+      });
+      expect(p.asks.find((a) => a.id === "usualPlace|Art")).toMatchObject({
+        options: ["Gym", "Room 12"]
+      });
+      expect(p.activities.find((a) => a.name === "Art").place).toBeNull();
+    });
+  });
+
+  it("INGEST-2.18: counter-case: rooms that don't line up are each listed for the cell, never joined", () => {
+    const places = offered({ [ID]: "one" }, "Art/Soccer\nRoom 12/Field B/Gym");
+    expect(places.map((x) => x.name)).toEqual(ROOMS);
+    ROOMS.forEach((room) =>
+      expect(usedBy(places, room)).toContain("Art/Soccer")
+    );
+  });
+
+  it("INGEST-2.18: counter-case: one room under both is the joined activity's place", () => {
+    const places = offered({ [ID]: "one" }, "Art/Soccer\nGym");
+    expect(places.map((x) => x.name)).toEqual(ROOMS);
+    expect(usedBy(places, "Gym").sort()).toEqual(["Art/Soccer", "Drama"]);
+  });
 });
 
 // INGEST-2.28: a cell over two blocks written one line per block. Made-up camp only.
