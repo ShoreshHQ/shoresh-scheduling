@@ -141,7 +141,11 @@ export default class ShoreshElectiveSeats extends LightningElement {
     const waiting = this.followWaiting;
     if (!value && waiting) {
       this.followWaiting = null;
-      if (waiting === this.view) this.followOpened(waiting);
+      if (waiting === this.view) {
+        this.followOpened(waiting).catch((e) => {
+          if (this.runId === waiting.run.id) this.sayOpenFailed(e);
+        });
+      }
     }
   }
   // The floating refusal at the window's foot: one at a time on the page, and Close puts the
@@ -153,12 +157,16 @@ export default class ShoreshElectiveSeats extends LightningElement {
   set error(message) {
     floatRefusal(this, message, this.floatingError);
     this.floatingError = message || null;
+    // The refusal's button goes with it, however it is put away (ELECT-5.12).
+    if (!message) this.errorAction = null;
   }
   // The refusal's action in place ("Schedule changed. Assign again first." offers Assign again).
   errorAction = null;
   status = "";
   focusAfter = null;
   loadTicket = 0;
+  // How many save answers were shown: a read sent before one never replaces it (ELECT-5.12).
+  answered = 0;
   // The name being dragged to another offering: { camperId, cell }.
   dragging = null;
   // Downloads: the final run as they read it (one read per run and revision), and the rosters
@@ -357,9 +365,13 @@ export default class ShoreshElectiveSeats extends LightningElement {
       this.view = null;
       return;
     }
+    // An answer to a save of this run that lands while it is read is newer than the read.
+    const answered = this.answered;
     try {
       const view = await openRun({ runId });
       if (ticket !== this.loadTicket) return;
+      if (this.answered !== answered && this.view && this.view.run.id === runId)
+        return;
       this.view = view;
       if (view.save && view.save.problem) {
         this.sayStopped(view);
@@ -372,22 +384,40 @@ export default class ShoreshElectiveSeats extends LightningElement {
     } catch (e) {
       // A run already left says nothing over the run now shown.
       if (ticket !== this.loadTicket) return;
-      this.error = failed(
-        `Couldn't open these ${this.t.sIn("Elective")} ${this.t.pIn("Seats")}.`,
-        e
-      );
+      this.sayOpenFailed(e);
     }
   }
 
-  /** Opened while a large save goes on (by this person or another): its buttons wait for it. */
+  /** ELECT-5.11: the run on screen couldn't be read. */
+  sayOpenFailed(e) {
+    this.error = failed(
+      `Couldn't open these ${this.t.sIn("Elective")} ${this.t.pIn("Seats")}.`,
+      e
+    );
+  }
+
+  /**
+   * Opened while a large save goes on (by this person or another): its buttons wait for it. A
+   * Finalize that ends there tells every screen's Versions (WEEK-6.7; ELECT-5.9: not before).
+   */
   async followOpened(view) {
     this.busy = true;
     try {
       const ended = await this.followSave(view);
-      if (ended && ended.save && ended.save.problem) this.sayStopped(ended);
+      if (ended && ended.save && ended.save.problem) {
+        this.sayStopped(ended);
+      } else if (ended && !ended.save && ended.run.status === FINAL) {
+        this.versionsChanged(ended.run);
+      }
     } finally {
       this.busy = false;
     }
+  }
+
+  /** A save's answer shown: a read of the run sent before it never puts older seats back. */
+  showAnswer(view) {
+    this.view = view;
+    this.answered++;
   }
 
   /**
@@ -399,17 +429,14 @@ export default class ShoreshElectiveSeats extends LightningElement {
   }
 
   /**
-   * ELECT-5.12: a save that failed after the screen moved on is said naming its week, never over
-   * what the screen now says, and with no button: Assign again would act on the run now shown.
+   * ELECT-5.12: a save that failed after the screen moved on is said naming its seats ("Chugim ·
+   * Week 1"), never over what the screen now says, and with no button: Assign again would act on
+   * the run now shown.
    */
-  sayElsewhere(weekName, message) {
-    if (!this.error) this.error = `${weekName}: ${message}`;
-  }
-
-  /** The week shown, by its name, for what is said about it after the screen moved on. */
-  get weekName() {
-    const week = this.weeks.find((w) => w.Id === this.weekId);
-    return week ? week.Name : "";
+  sayElsewhere(seatsName, message) {
+    if (this.error) return;
+    this.error = `${seatsName}: ${message}`;
+    this.errorAction = null;
   }
 
   /** Finalize kept the week as a version: every screen's Versions lists it (WEEK-6.7). */
@@ -851,7 +878,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
     // The run this save is for: a run opened meanwhile never hears about its menu.
     const ticket = this.loadTicket;
     const runId = this.view.run.id;
-    const weekName = this.weekName;
+    const seatsName = this.view.run.name;
     this.busy = true;
     this.error = null;
     this.errorAction = null;
@@ -864,7 +891,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
       if (!this.isHere(ticket, runId)) {
         view = null;
       } else {
-        this.view = view;
+        this.showAnswer(view);
         view = await this.followSave(view);
       }
       if (view && view.save && view.save.problem) {
@@ -881,7 +908,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
     } catch (e) {
       const said = failed(`${this.t.p("Seats")} weren't assigned.`, e);
       if (this.isHere(ticket, runId)) this.error = said;
-      else this.sayElsewhere(weekName, said);
+      else this.sayElsewhere(seatsName, said);
       this.status = "";
     } finally {
       if (this.isHere(ticket, runId)) this.focusAfter = focusAfter;
@@ -894,7 +921,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
     // The run this save is for: a run opened meanwhile never hears about its menu.
     const ticket = this.loadTicket;
     const runId = this.view.run.id;
-    const weekName = this.weekName;
+    const seatsName = this.view.run.name;
     this.busy = true;
     this.error = null;
     this.errorAction = null;
@@ -907,10 +934,11 @@ export default class ShoreshElectiveSeats extends LightningElement {
       // the run menu and every screen's Versions still learn of it (ELECT-5.12, WEEK-6.7).
       if (!this.isHere(ticket, runId)) {
         await this.refreshRuns(ticket);
-        this.versionsChanged(view.run);
+        // Still saving in the background: Versions hears once it is done (ELECT-5.9).
+        if (!view.save) this.versionsChanged(view.run);
         return;
       }
-      this.view = view;
+      this.showAnswer(view);
       const ended = await this.followSave(view);
       if (!ended) return;
       if (ended.save && ended.save.problem) {
@@ -926,7 +954,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
         this.error = said;
         if (/Assign again first/.test(said)) this.errorAction = "assign";
       } else {
-        this.sayElsewhere(weekName, said);
+        this.sayElsewhere(seatsName, said);
       }
     } finally {
       // Final: the main button becomes Download, and the cursor goes to it; refused, back to
@@ -943,7 +971,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
     // The run this save is for: a run opened meanwhile never hears about its menu.
     const ticket = this.loadTicket;
     const runId = this.view.run.id;
-    const weekName = this.weekName;
+    const seatsName = this.view.run.name;
     this.busy = true;
     this.error = null;
     try {
@@ -953,14 +981,14 @@ export default class ShoreshElectiveSeats extends LightningElement {
         await this.refreshRuns(ticket);
         return;
       }
-      this.view = view;
+      this.showAnswer(view);
       this.runId = view.run.id;
       this.status = `A new draft of these ${this.t.pIn("Seats")}, with the choices, locks and moves made by hand.`;
       await this.refreshRuns(ticket);
     } catch (e) {
       const said = failed(`${this.t.p("Seats")} not reopened.`, e);
       if (this.isHere(ticket, runId)) this.error = said;
-      else this.sayElsewhere(weekName, said);
+      else this.sayElsewhere(seatsName, said);
     } finally {
       if (this.isHere(ticket, runId)) this.focusAfter = STATE_MENU;
       this.busy = false;
@@ -1182,7 +1210,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
     // The run this change is for: a run or week opened meanwhile keeps its own (ELECT-5.12).
     const ticket = this.loadTicket;
     const runId = this.view.run.id;
-    const weekName = this.weekName;
+    const seatsName = this.view.run.name;
     this.busy = true;
     this.error = null;
     let done = false;
@@ -1195,14 +1223,14 @@ export default class ShoreshElectiveSeats extends LightningElement {
         })
       });
       if (this.isHere(ticket, runId)) {
-        this.view = view;
+        this.showAnswer(view);
         this.status = said;
       }
       done = true;
     } catch (e) {
       const refused = failed(`That ${this.t.sIn("Seats")} wasn't changed.`, e);
       if (this.isHere(ticket, runId)) this.error = refused;
-      else this.sayElsewhere(weekName, refused);
+      else this.sayElsewhere(seatsName, refused);
     } finally {
       if (this.isHere(ticket, runId)) {
         this.focusAfter = done

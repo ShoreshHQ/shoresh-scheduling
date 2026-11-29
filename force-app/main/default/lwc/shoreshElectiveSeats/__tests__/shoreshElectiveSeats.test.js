@@ -1393,7 +1393,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     return element;
   }
 
-  it("ELECT-5.12: Week 1's refused Finalize, answered on Week 2, offers no Assign again there and says which week", async () => {
+  it("ELECT-5.12: Week 1's refused Finalize, answered on Week 2, offers no Assign again there and names its seats", async () => {
     const element = await render({ view: assignedView() });
     let refuse;
     finalizeRun.mockReturnValue(
@@ -1409,7 +1409,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     await flush();
     expect($(element, '[data-id="error-action"]')).toBeNull();
     expect(text($(element, '[data-id="error"]'))).toBe(
-      "Week 1: Not finalized. Schedule changed. Assign again first."
+      "Chugim · Week 1: Not finalized. Schedule changed. Assign again first."
     );
     expect(assignSeats).not.toHaveBeenCalled();
   });
@@ -1439,7 +1439,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     console.error.mockRestore();
   });
 
-  it("ELECT-5.12: Week 1's failed Assign, answered on Week 2 with nothing said there, is said naming Week 1", async () => {
+  it("ELECT-5.12: Week 1's failed Assign, answered on Week 2 with nothing said there, is said naming Week 1's seats", async () => {
     const element = await render();
     let refuse;
     assignSeats.mockReturnValue(
@@ -1454,7 +1454,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     refuse({ body: { message: "Salesforce is busy." } });
     await flush();
     expect(text($(element, '[data-id="error"]'))).toMatch(
-      /^Week 1: Seats weren't assigned\. Salesforce is busy\./
+      /^Chugim · Week 1: Seats weren't assigned\. Salesforce is busy\./
     );
   });
 
@@ -1531,6 +1531,137 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
       expect(text(primary)).toBe("Saving 2 of 8");
       expect(primary.disabled).toBe(true);
     } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("ELECT-5.12: a message put away on Week 2 takes its Assign again with it, so Week 1's later failure offers none", async () => {
+    const element = await renderTwoWeeks(
+      runView(),
+      runView({
+        run: WEEK_TWO_RUN,
+        save: {
+          done: 6,
+          total: 8,
+          problem: "That was removed. Reload the page."
+        }
+      })
+    );
+    let refuse;
+    assignSeats.mockReturnValue(
+      new Promise((resolve, reject) => {
+        refuse = reject;
+      })
+    );
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    expect(text($(element, '[data-id="error-action"]'))).toBe("Assign again");
+    $(element, '[data-id="error-close"]').click();
+    await flush();
+    refuse({ body: { message: "Salesforce is busy." } });
+    await flush();
+    expect(text($(element, '[data-id="error"]'))).toMatch(
+      /^Chugim · Week 1: Seats weren't assigned\./
+    );
+    expect($(element, '[data-id="error-action"]')).toBeNull();
+  });
+
+  it("ELECT-5.9, ELECT-5.12: a large Finalize still saving when answered on Week 2 tells Versions nothing until it is done, and once Week 1 shows it done, does", async () => {
+    jest.useFakeTimers();
+    try {
+      const final = { ...RUN_INFO, status: "Final" };
+      const element = await renderTwoWeeks(assignedView());
+      const heard = [];
+      element.addEventListener("scheduleschanged", (e) => heard.push(e.detail));
+      const answer = heldAnswer(finalizeRun);
+      $(element, '[data-id="primary"]').click();
+      await flush();
+      element.openWeek("w2", "e1");
+      await flush();
+      answer(
+        assignedView({ revision: 3, run: final, save: { done: 0, total: 8 } })
+      );
+      await flush();
+      expect(heard).toEqual([]);
+      openRun.mockImplementation(({ runId }) =>
+        Promise.resolve(
+          runId === "r2"
+            ? runView({ run: WEEK_TWO_RUN })
+            : assignedView({
+                revision: 3,
+                run: final,
+                save: { done: 4, total: 8 }
+              })
+        )
+      );
+      element.openWeek("w1", "e1");
+      await flush();
+      expect(heard).toEqual([]);
+      openRun.mockImplementation(() =>
+        Promise.resolve(assignedView({ revision: 4, run: final }))
+      );
+      jest.advanceTimersByTime(3000);
+      await flush();
+      expect(heard).toEqual([{ weekId: "w1", programId: "p1", season: false }]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("ELECT-5.12: Week 1's own read, sent before the Assign's answer and arriving after it (Week 1, 2, then 1), doesn't put the older seats back", async () => {
+    const element = await render();
+    const answer = heldAnswer(assignSeats);
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    const read = heldAnswer(openRun);
+    element.openWeek("w1", "e1");
+    await flush();
+    answer(assignedView());
+    await flush();
+    read(runView());
+    await flush();
+    expect(text($(element, '[data-id="status"]'))).toBe("3 of 4 placed.");
+    expect($(element, '[data-id="counter"]')).not.toBeNull();
+  });
+
+  it("ELECT-5.11, ELECT-5.12: Week 2's save in the background, followed once Week 1's Assign is answered, says when it can't be read", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const element = await renderTwoWeeks(
+        runView(),
+        runView({ run: WEEK_TWO_RUN, save: { done: 2, total: 8 } })
+      );
+      const answer = heldAnswer(assignSeats);
+      $(element, '[data-id="primary"]').click();
+      await flush();
+      element.openWeek("w2", "e1");
+      await flush();
+      openRun.mockImplementation(() =>
+        Promise.reject({ body: { message: "Disconnected or Canceled" } })
+      );
+      answer(assignedView());
+      await flush();
+      // Five reads in a row fail (FAILED_READS), three seconds apart.
+      jest.advanceTimersByTime(3000);
+      await flush();
+      jest.advanceTimersByTime(3000);
+      await flush();
+      jest.advanceTimersByTime(3000);
+      await flush();
+      jest.advanceTimersByTime(3000);
+      await flush();
+      jest.advanceTimersByTime(3000);
+      await flush();
+      expect(text($(element, '[data-id="error"]'))).toMatch(
+        /^Couldn't open these elective seats\./
+      );
+    } finally {
+      console.error.mockRestore();
       jest.useRealTimers();
     }
   });

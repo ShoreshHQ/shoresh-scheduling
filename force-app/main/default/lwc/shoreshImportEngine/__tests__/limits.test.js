@@ -25,6 +25,9 @@ const TOO_MANY_ROWS =
 const TOO_MANY_COLUMNS =
   "A sheet in that file has too many columns (over 1,000) to import safely. Nothing was imported.";
 
+const TOO_MANY_CELLS =
+  "A sheet in that file has too many cells (over 1,000,000) to import safely. Nothing was imported.";
+
 const MB = 1024 * 1024;
 
 /** A workbook's bytes, its sheets each rowsEach rows of one cell. */
@@ -72,12 +75,13 @@ function refusalNow(read) {
 }
 
 describe("the desktop's limits", () => {
-  it("are 10 MB, 256 sheets and 20,000 rows a sheet, and Shoresh's own 1,000 columns a sheet", () => {
+  it("are 10 MB, 256 sheets and 20,000 rows a sheet, and Shoresh's own 1,000 columns and 1,000,000 cells a sheet", () => {
     expect(IMPORT_LIMITS).toEqual({
       maxBytes: 10 * MB,
       maxSheets: 256,
       maxRowsPerSheet: 20000,
-      maxColumnsPerSheet: 1000
+      maxColumnsPerSheet: 1000,
+      maxCellsPerSheet: 1000000
     });
   });
 });
@@ -220,7 +224,7 @@ function wideBytes(columns) {
  * crafted file or LibreOffice does, and any cells added after its first row: both are changed
  * inside the saved file (writing it with that range would write every cell of it).
  */
-function claimingBytes(ref, columns = 1, laterRows = "") {
+function claimingBytes(ref, columns = 1, laterRows = "", firstRowMore = "") {
   const zip = XLSX.CFB.read(wideBytes(columns), { type: "array" });
   const sheet = XLSX.CFB.find(
     zip,
@@ -230,6 +234,7 @@ function claimingBytes(ref, columns = 1, laterRows = "") {
     Buffer.from(sheet.content)
       .toString()
       .replace(/<dimension ref="[^"]*"/, `<dimension ref="${ref}"`)
+      .replace("</row>", `${firstRowMore}</row>`)
       .replace("</sheetData>", `${laterRows}</sheetData>`)
   );
   return new Uint8Array(
@@ -271,8 +276,8 @@ describe("INGEST-1.3: a sheet wider than 1,000 columns", () => {
     expect(bytes.length).toBeLessThan(20 * 1024);
     const { spy, ranges } = cellsRead();
     const sheet = workbookFile(spy, "crafted.xlsx", bytes).sheets[0];
-    expect(ranges).toEqual(["A1:A20000"]);
-    expect(sheet.rows[0]).toEqual(["Archery"]);
+    expect(ranges).toEqual(["A1"]);
+    expect(sheet.rows).toEqual([["Archery"]]);
   });
 
   it("INGEST-1.3: a file with real cells at A1 and XFD20000 is refused before its rows are turned into cells", () => {
@@ -306,7 +311,65 @@ describe("INGEST-1.3: a sheet wider than 1,000 columns", () => {
       "Swim",
       "Archery"
     ]);
-    expect(sheet.rows).toHaveLength(3);
+    // It claims 3 rows and holds 1: the claim pads nothing.
+    expect(sheet.rows).toHaveLength(1);
+  });
+
+  it("INGEST-1.3: a sheet claiming 20,000 rows with one real row is read as that row, not padded", () => {
+    const { spy, ranges } = cellsRead();
+    const sheet = workbookFile(
+      spy,
+      "claims.xlsx",
+      claimingBytes("A1:C20000", 3)
+    ).sheets[0];
+    expect(ranges).toEqual(["A1:C1"]);
+    expect(sheet.rows).toEqual([["Archery", "Cedar", "Swim"]]);
+  });
+
+  it("INGEST-1.3: a 16 KB file with real cells at A1, ALL1 and A20000 is refused for its cells before its rows are turned into cells", () => {
+    const bytes = claimingBytes(
+      "A1:ALL20000",
+      1,
+      '<row r="20000"><c r="A20000" t="str"><v>Cedar</v></c></row>',
+      '<c r="ALL1" t="str"><v>Swim</v></c>'
+    );
+    expect(bytes.length).toBeLessThan(20 * 1024);
+    const { spy, ranges } = cellsRead();
+    expect(refusalNow(() => workbookFile(spy, "crafted.xlsx", bytes))).toBe(
+      TOO_MANY_CELLS
+    );
+    expect(ranges).toEqual([]);
+  });
+
+  it("INGEST-1.3: a sheet of exactly 1,000,000 cells (50 columns by 20,000 rows) is read", () => {
+    const sheet = workbookFile(
+      XLSX,
+      "edge.xlsx",
+      claimingBytes(
+        "A1:AX20000",
+        1,
+        '<row r="20000"><c r="A20000" t="str"><v>Cedar</v></c></row>',
+        '<c r="AX1" t="str"><v>Swim</v></c>'
+      )
+    ).sheets[0];
+    expect(sheet.rows).toHaveLength(20000);
+    expect(sheet.rows[0]).toHaveLength(50);
+    expect(sheet.rows[0][49]).toBe("Swim");
+    expect(sheet.rows[19999][0]).toBe("Cedar");
+  });
+
+  it("INGEST-1.3: a CSV, or pasted cells, of more than 1,000,000 cells is refused", () => {
+    const wide = Array.from({ length: 1000 }, () => "Archery").join(",");
+    const lines = (n) => [wide, ...Array.from({ length: n }, () => "Cedar")];
+    expect(refusalNow(() => csvFile("big.csv", lines(1000).join("\n")))).toBe(
+      TOO_MANY_CELLS
+    );
+    expect(
+      csvFile("ok.csv", lines(999).join("\n")).sheets[0].rows
+    ).toHaveLength(1000);
+    expect(
+      refusalNow(() => pastedCells(lines(1000).join("\n").replace(/,/g, "\t")))
+    ).toBe(TOO_MANY_CELLS);
   });
 
   it("INGEST-1.3: a CSV, or pasted cells, with a row of 1,001 cells is refused; 1,000 is read", () => {
