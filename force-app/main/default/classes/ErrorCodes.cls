@@ -26,15 +26,9 @@ public with sharing class ErrorCodes {
   private static String thisRequest;
   // A request whose problem couldn't be kept says the rest of its problems without a code too.
   private static Boolean notKeptThisRequest = false;
-  // The most logs one person's problems keep in an hour (API-1.166, CORE-6.15): a loop of made-up
-  // codes can't fill the camp's storage or use up its hourly event allowance.
+  // The most logs one person's problems keep in an hour (ErrorLogCap, API-1.166).
   @TestVisible
-  private static final Integer MOST_AN_HOUR = 50;
-  // This person's logs in the last hour, read once a request, and those sent since in it (a
-  // request is one person's; a test may act as several in turn).
-  private static Id countedFor;
-  private static Integer keptLastHour;
-  private static Integer sentThisRequest = 0;
+  private static final Integer MOST_AN_HOUR = ErrorLogCap.MOST_AN_HOUR;
 
   /**
    * The words with the support code after them; the detail is kept under the code. The first
@@ -144,9 +138,40 @@ public with sharing class ErrorCodes {
    * so a screen sending a code a second time (or someone sending another person's) adds nothing.
    */
   public static void write(List<ErrorLogEvent__e> events) {
+    Set<String> codes = newCodes(events);
+    // The hourly cap again, as written: events a person sent at once, before their logs were
+    // written, never pass it (API-1.166).
+    Set<Id> people = new Set<Id>();
+    for (ErrorLogEvent__e event : events) {
+      people.add(event.CreatedById);
+    }
+    Map<Id, Integer> room = ErrorLogCap.roomFor(people);
+    List<ErrorLog__c> logs = new List<ErrorLog__c>();
+    for (ErrorLogEvent__e event : events) {
+      Integer left = room.get(event.CreatedById);
+      if (left > 0 && codes.remove(event.Code__c)) {
+        room.put(event.CreatedById, left - 1);
+        logs.add(
+          new ErrorLog__c(
+            Name = event.Code__c,
+            Detail__c = event.Detail__c == null
+              ? null
+              : seen(event.Detail__c).left(MOST),
+            Person__c = event.CreatedById
+          )
+        );
+      }
+    }
+    Database.insert(logs, false, AccessLevel.SYSTEM_MODE);
+  }
+
+  /**
+   * The events' codes not kept yet. Only Shoresh's own Apex sends the event; a code of another
+   * shape is dropped all the same.
+   */
+  private static Set<String> newCodes(List<ErrorLogEvent__e> events) {
     Set<String> codes = new Set<String>();
     for (ErrorLogEvent__e event : events) {
-      // Only Shoresh's own Apex sends the event; a code of another shape is dropped all the same.
       if (isCode(event.Code__c)) {
         codes.add(event.Code__c);
       }
@@ -165,46 +190,7 @@ public with sharing class ErrorCodes {
     ]) {
       codes.remove(kept.Name);
     }
-    // The hourly cap again, as written: events a person sent at once, before their logs were
-    // written, never pass it (API-1.166).
-    Set<Id> people = new Set<Id>();
-    for (ErrorLogEvent__e event : events) {
-      people.add(event.CreatedById);
-    }
-    Map<Id, Integer> room = new Map<Id, Integer>();
-    for (Id person : people) {
-      room.put(person, MOST_AN_HOUR);
-    }
-    for (AggregateResult each : [
-      SELECT Person__c person, COUNT(Id) logs
-      FROM ErrorLog__c
-      WHERE Person__c IN :people AND CreatedDate >= :Datetime.now().addHours(-1)
-      WITH SYSTEM_MODE
-      GROUP BY Person__c
-    ]) {
-      Id person = (Id) each.get('person');
-      room.put(person, MOST_AN_HOUR - (Integer) each.get('logs'));
-    }
-    List<ErrorLog__c> logs = new List<ErrorLog__c>();
-    for (ErrorLogEvent__e event : events) {
-      Integer left = room.get(event.CreatedById);
-      if (left <= 0) {
-        continue;
-      }
-      if (codes.remove(event.Code__c)) {
-        room.put(event.CreatedById, left - 1);
-        logs.add(
-          new ErrorLog__c(
-            Name = event.Code__c,
-            Detail__c = event.Detail__c == null
-              ? null
-              : seen(event.Detail__c).left(MOST),
-            Person__c = event.CreatedById
-          )
-        );
-      }
-    }
-    Database.insert(logs, false, AccessLevel.SYSTEM_MODE);
+    return codes;
   }
 
   private static String newCode() {
@@ -226,7 +212,7 @@ public with sharing class ErrorCodes {
     // nothing: the code isn't given, and the detail is only in the debug log.
     if (
       Limits.getPublishImmediateDml() >= Limits.getLimitPublishImmediateDml() ||
-      !roomForOneMore()
+      !ErrorLogCap.roomForOneMore()
     ) {
       System.debug(LoggingLevel.ERROR, 'Shoresh ' + code + ' not kept.');
       return false;
@@ -250,33 +236,8 @@ public with sharing class ErrorCodes {
       );
     }
     if (published.isSuccess()) {
-      sentThisRequest++;
+      ErrorLogCap.sent();
     }
     return published.isSuccess();
-  }
-
-  /**
-   * Whether this person may keep one more log this hour (MOST_AN_HOUR), counted once a request.
-   * System mode: it counts only the person's own logs and reads no record's contents, and the
-   * count must hold for someone who can't read the log (a connection's own problems).
-   */
-  private static Boolean roomForOneMore() {
-    Id person = UserInfo.getUserId();
-    if (countedFor != person) {
-      // A request with no query left can't count, so keeps nothing (never stops the request).
-      if (Limits.getQueries() >= Limits.getLimitQueries()) {
-        return false;
-      }
-      countedFor = person;
-      sentThisRequest = 0;
-      Datetime since = Datetime.now().addHours(-1);
-      keptLastHour = [
-        SELECT COUNT()
-        FROM ErrorLog__c
-        WHERE Person__c = :person AND CreatedDate >= :since
-        WITH SYSTEM_MODE
-      ];
-    }
-    return keptLastHour + sentThisRequest < MOST_AN_HOUR;
   }
 }
