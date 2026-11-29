@@ -1261,3 +1261,94 @@ describe("the roster's room", () => {
     );
   });
 });
+
+describe("ELECT-5.12: a save's answer stays with the week it was made on", () => {
+  /** An answer held back until the test gives it. */
+  function heldAnswer(mock) {
+    let give;
+    mock.mockReturnValue(
+      new Promise((resolve) => {
+        give = resolve;
+      })
+    );
+    return (view) => give(view);
+  }
+  /** What is on screen: Week 2 with no seats of its own shows nothing of Week 1's run. */
+  function shown(element) {
+    return {
+      week: $(element, 'c-shoresh-rail-picker[data-id="week"]').value,
+      counter: !!$(element, '[data-id="counter"]'),
+      seatCells: $$(element, "button[data-cell]").length,
+      status: text($(element, '[data-id="status"]')) || ""
+    };
+  }
+  const WEEK_TWO_ONLY = {
+    week: "w2",
+    counter: false,
+    seatCells: 0,
+    status: ""
+  };
+
+  it("ELECT-5.12: an Assign answered after Roots opened another week leaves that week's screen alone", async () => {
+    const element = await render();
+    const answer = heldAnswer(assignSeats);
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    answer(assignedView());
+    await flush();
+    expect(shown(element)).toEqual(WEEK_TWO_ONLY);
+  });
+
+  it("ELECT-5.12: a Finalize answered after Roots opened another week can't put Week 1's seats under Week 2", async () => {
+    const element = await render({ view: assignedView() });
+    const answer = heldAnswer(finalizeRun);
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    answer(
+      assignedView({ revision: 3, run: { ...RUN_INFO, status: "Final" } })
+    );
+    await flush();
+    expect(shown(element)).toEqual(WEEK_TWO_ONLY);
+  });
+
+  it("ELECT-5.12: a seat changed by hand, answered after Roots opened another week, leaves that week's screen alone", async () => {
+    const element = await render({ view: assignedView() });
+    $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
+    await flush();
+    const answer = heldAnswer(changeSeat);
+    $$(element, ".lock-button")[1].click();
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    answer(assignedView({ revision: 3 }));
+    await flush();
+    expect(shown(element)).toEqual(WEEK_TWO_ONLY);
+  });
+
+  it("ELECT-5.12: Start a new version answered after Roots opened another week stays on that week", async () => {
+    const final = assignedView({ run: { ...RUN_INFO, status: "Final" } });
+    const element = await render({
+      situation: { runs: [final.run] },
+      view: final
+    });
+    const answer = heldAnswer(startNewVersion);
+    $(element, 'c-shoresh-rail-pop[data-id="state"]').dispatchEvent(
+      new CustomEvent("select", { detail: { value: "new" } })
+    );
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    answer(
+      runView({
+        run: { ...RUN_INFO, id: "r2", newVersionOf: "r1" },
+        revision: 1
+      })
+    );
+    await flush();
+    expect(shown(element)).toEqual(WEEK_TWO_ONLY);
+  });
+});
