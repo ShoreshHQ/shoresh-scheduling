@@ -319,7 +319,11 @@ async function callOnce(
     const views = () => (loaders.views ?? loadViews)(namespace);
     const by =
       capability.api === "group_schedule" ? twinsNamed : activityTwinsNamed;
-    done.text = await by(done.text, weekView, input.as_csv, views);
+    try {
+      done.text = await by(done.text, weekView, input.as_csv, views);
+    } catch {
+      // Any shape it can't read: the rows as they came (DIV-1.4).
+    }
   }
   if (input.as_csv) return done;
   done.about = capability.about;
@@ -358,7 +362,8 @@ async function twinsNamed(text, weekView, asCsv, loadViews) {
 /**
  * The published week's programs as the screens show them, program by program as the week view
  * and the screens tell twins apart: each its days with two groups of one name named with their
- * divisions (grp.twin keeps the plain name). Null without the week view or the screens' rule.
+ * divisions (grp.twin keeps the plain name), and its own days as published (regular), under any
+ * special day. Null without the week view or the screens' rule.
  */
 async function shownWeeks(weekView, loadViews) {
   if (!weekView || !Array.isArray(weekView.programs)) return null;
@@ -371,7 +376,10 @@ async function shownWeeks(weekView, loadViews) {
   const divisionOf = new Map(Object.entries(weekView.groupDivisions || {}));
   const weeks = weekView.programs.map((program) => {
     const week = { days: views.withSpecials(program?.view || {})?.days || [] };
-    return { days: views.withDivisionsOf(week, divisionOf).days };
+    return {
+      days: views.withDivisionsOf(week, divisionOf).days,
+      regular: program?.view?.days || []
+    };
   });
   return { views, weeks };
 }
@@ -380,7 +388,9 @@ async function shownWeeks(weekView, loadViews) {
  * DIV-1.4: an activity schedule's rows, JSON or CSV, with its groups named as the screens name
  * them, "Cedar (Juniors), Oak". Each row's groups come from the week view, matched as
  * OutgoingActivitySchedule groups them (date, time block, times and activity), in program order
- * then the schedule's: never by splitting the text, as a name can hold a comma. A row is renamed
+ * then the schedule's: never by splitting the text, as a name can hold a comma. A special day is
+ * read as OutgoingSpecialDay sends it: its plan's lines for the program's own groups only, then
+ * each of them with no line in it as a row named for the special day, with no times. A row is renamed
  * only when the view's plain names, joined, are its groups exactly; any other row, and every
  * row without the week view, stays as it came, as it goes out to a camp's other systems.
  */
@@ -389,29 +399,54 @@ async function activityTwinsNamed(text, weekView, asCsv, loadViews) {
   if (!shown) return text;
   const byKey = new Map();
   let twins = false;
+  const add = (key, grp) => {
+    twins = twins || !!grp.twin;
+    const at = byKey.get(key) || { plain: [], shown: [] };
+    at.plain.push(grp.twin ? grp.twin.name : grp.name);
+    at.shown.push(grp.name);
+    byKey.set(key, at);
+  };
   for (const week of shown.weeks) {
+    // Each group as the screens name it, by id, for one a special day's plan has no line for.
+    const named = new Map();
     for (const day of week.days) {
-      if (!day || day.problem) continue;
-      (day.groups || []).forEach((grp, g) => {
-        twins = twins || !!grp.twin;
+      for (const grp of day?.groups || []) {
+        if (!named.has(grp.id)) named.set(grp.id, grp);
+      }
+    }
+    week.days.forEach((day, d) => {
+      if (day.problem) return;
+      const own = day.special ? week.regular[d].groups : null;
+      const ownIds = own && new Set(own.map((grp) => grp.id));
+      const inPlan = new Set();
+      day.groups.forEach((grp, g) => {
+        if (ownIds && !ownIds.has(grp.id)) return;
+        inPlan.add(grp.id);
         for (const c of shown.views.groupCells(day, g)) {
-          const first = day.blocks?.[c.blockIndex];
-          const last = day.blocks?.[c.blockIndex + c.length - 1];
+          const first = day.blocks[c.blockIndex];
+          const last = day.blocks[c.blockIndex + c.length - 1];
           if (!c.item || !first || !last) continue;
-          const key = activityKey(
-            day.dateValue,
-            c.item.name,
-            first.name,
-            first.startTime,
-            last.endTime
+          add(
+            activityKey(
+              day.dateValue,
+              c.item.name,
+              first.name,
+              first.startTime,
+              last.endTime
+            ),
+            grp
           );
-          const at = byKey.get(key) || { plain: [], shown: [] };
-          at.plain.push(grp.twin ? grp.twin.name : grp.name);
-          at.shown.push(grp.name);
-          byKey.set(key, at);
         }
       });
-    }
+      for (const grp of own || []) {
+        if (inPlan.has(grp.id)) continue;
+        const { name } = day.special;
+        add(
+          activityKey(day.dateValue, name, name, "", ""),
+          named.get(grp.id) || grp
+        );
+      }
+    });
   }
   if (!twins) return text;
   const shownOf = (row) => {
