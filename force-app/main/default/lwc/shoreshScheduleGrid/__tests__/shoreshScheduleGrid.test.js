@@ -414,6 +414,39 @@ describe("c-shoresh-schedule-grid, the round 13 look (ADR 0008 part 8)", () => {
     );
   });
 
+  it("DIV-1.4: heads two groups of one name with the division on its own line, said once", () => {
+    const element = renderLook({
+      ...LOOK,
+      columns: [
+        {
+          key: "g1",
+          label: "Bunk 4 (Hilltop)",
+          name: "Bunk 4",
+          division: "Hilltop"
+        },
+        { key: "g2", label: "Bunk 5" }
+      ]
+    });
+    const twin = element.shadowRoot.querySelector('[data-column="g1"]');
+    expect(
+      [...twin.querySelectorAll(".head-line")].map((l) => l.textContent)
+    ).toEqual(["Bunk 4", "Hilltop"]);
+    const label = twin.querySelector(".head-name");
+    expect(label.classList).toContain("head-name_two");
+    expect(label.getAttribute("title")).toBe("Bunk 4 (Hilltop)");
+    expect(label.getAttribute("aria-hidden")).toBe("true");
+    expect(twin.querySelector(".slds-assistive-text").textContent).toBe(
+      "Bunk 4 (Hilltop)"
+    );
+    // Counter-case: a group no other shares a name with is one line, as before.
+    const plain = element.shadowRoot.querySelector('[data-column="g2"]');
+    expect(plain.querySelector(".head-line")).toBeNull();
+    expect(plain.querySelector(".head-name").textContent).toBe("Bunk 5");
+    expect(plain.querySelector(".head-name").classList).not.toContain(
+      "head-name_two"
+    );
+  });
+
   it("says a day's column as one name, with no space before its comma", () => {
     const element = renderLook({
       ...LOOK,

@@ -21,6 +21,7 @@ import { readAvailability } from "./availability";
 import { deletedAs, deletionsIn } from "./deleted";
 import { electiveRecords, readElectives } from "./electives";
 import { missingItems } from "./missing";
+import { foldName } from "./names";
 import { identityDivision } from "./noDivision";
 import { mapGroups } from "./people";
 import { mapPrograms } from "./programs";
@@ -342,9 +343,14 @@ function colourOnly(reading, usable, ctx) {
 /** The most groups the file has at a place at once: how many must fit there. */
 function groupsAtOncePer(usable) {
   const counts = new Map();
-  for (const p of usable.filter((x) => x.place)) {
-    const key = `${p.place}|${p.week}|${p.day}|${p.timetable}|${p.blockIndex}`;
-    counts.set(key, (counts.get(key) || 0) + 1);
+  for (const p of usable) {
+    const places = p.partPlaces
+      ? p.partPlaces.map((x) => x.place)
+      : [p.place].filter(Boolean);
+    for (const place of new Set(places)) {
+      const key = `${place}|${p.week}|${p.day}|${p.timetable}|${p.blockIndex}`;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
   }
   const most = new Map();
   for (const [key, n] of counts) {
@@ -368,7 +374,29 @@ function placesFor(records, existing, answers, usable) {
   );
   const offered = [];
   const locations = [];
-  for (const name of [...new Set(records.flatMap(placesNamed))].sort()) {
+  // INGEST-2.18: each part of a split cell at its own room (electives.js splitPlaces).
+  const parts = usable.flatMap((p) => p.partPlaces || []);
+  // INGEST-2.33: a split cell's room counts for its activity as any cell's room does, in the
+  // program the cell is in (a set time is one per program).
+  for (const part of parts) {
+    records
+      .filter(
+        (r) =>
+          foldName(r.name) === foldName(part.name) &&
+          (!r.timetable || r.timetable.index === part.timetable)
+      )
+      .forEach((r) => {
+        const written = placesNamed(r);
+        if (written.length === 0) {
+          r.place = part.place;
+        } else if (!written.includes(part.place)) {
+          r.place = null;
+          r.placesWritten = [...written, part.place];
+        }
+      });
+  }
+  const names = [...records.flatMap(placesNamed), ...parts.map((x) => x.place)];
+  for (const name of [...new Set(names)].sort()) {
     if (camp.has(name)) {
       locations.push({
         name,
@@ -391,9 +419,15 @@ function placesFor(records, existing, answers, usable) {
       id,
       name,
       ticked,
-      usedBy: records
-        .filter((r) => placesNamed(r).includes(name))
-        .map((r) => r.name)
+      // Each activity once, though it is a set time in several programs or blocks.
+      usedBy: [
+        ...new Set([
+          ...records
+            .filter((r) => placesNamed(r).includes(name))
+            .map((r) => r.name),
+          ...parts.filter((x) => x.place === name).map((x) => x.name)
+        ])
+      ]
     });
     if (ticked) {
       locations.push({

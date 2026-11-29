@@ -5,7 +5,7 @@
  */
 import { nsRecord } from "shoresh-jest/namespace";
 import { buildTerms } from "c/shoreshTerms";
-import { editContextOf } from "../handEdits";
+import { editContextOf, lockedWords } from "../handEdits";
 import { markOf, switchedOf } from "../rain";
 import {
   clearCommand,
@@ -156,6 +156,44 @@ describe("clear", () => {
       name: "Week 1",
       inWeek: true
     });
+  });
+
+  it("DIV-1.4: names two groups of one name with their divisions, in the menu, Undo and the lines", () => {
+    // Bunk 1 and Bunk 2 are both "Bunk 4", one in Hilltop and one in Lakeside; Bunk 3 is its own.
+    const twin = (grp) => (grp.id === "g3" ? grp : { ...grp, name: "Bunk 4" });
+    const draft = draftOf();
+    draft.schedule.days = draft.schedule.days.map((d) => ({
+      ...d,
+      groups: d.groups.map(twin)
+    }));
+    const division = (name, id) =>
+      nsRecord({ division: { Name: name }, groups: [{ Id: id }] });
+    const ctx = editContextOf({
+      draft,
+      t: buildTerms([]),
+      setup: {
+        ...SETUP,
+        programs: [
+          {
+            divisions: [
+              division("Hilltop", "g1"),
+              division("Lakeside", "g2"),
+              division("Pines", "g3")
+            ]
+          }
+        ]
+      }
+    });
+    const step = clearCommand(ctx, clearDayTool(ctx, 0, 1));
+    expect(step.label).toBe("Cleared Bunk 4 (Lakeside) · Monday");
+    expect(step.preview.lines[0]).toBe(
+      "Bunk 4 (Lakeside) · Monday: Soccer, Gym games"
+    );
+    expect(lockedWords(ctx, { day: 0, group: 0, block: 0 })).toMatch(
+      /^Bunk 4 \(Hilltop\) · Monday · /
+    );
+    // Counter-case: a group no other shares a name with keeps its own name.
+    expect(clearDayTool(ctx, 0, 2).name).toBe("Bunk 3 · Monday");
   });
 
   it("is its step with the preview it is asked with first, or nothing", () => {

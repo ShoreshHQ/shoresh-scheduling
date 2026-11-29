@@ -10,6 +10,7 @@ const { byName } = require("./capabilities");
 const {
   FAMILIES,
   loadFamily,
+  loadViews,
   importModules,
   exportModules
 } = require("./families");
@@ -297,19 +298,151 @@ async function callOnce(
     });
   }
   const done = answer(await asked(request));
-  if (!done.ok || !capability.about || input.as_csv) return done;
-  done.about = capability.about;
+  if (!done.ok || !capability.about) return done;
+  const named = capability.api === "group_schedule";
+  if (input.as_csv && !named) return done;
+  let weekView;
   if (capability.showsWeek) {
     // The view is extra: the read stands without it.
     try {
-      const view = await asked(requestFor(WEEK_VIEW, input, namespace));
-      if (view.status === 200) done.weekView = JSON.parse(view.body);
+      const view = await asked(
+        requestFor(WEEK_VIEW, { ...input, as_csv: undefined }, namespace)
+      );
+      if (view.status === 200) weekView = JSON.parse(view.body);
     } catch {
       // no view this time
     }
-    done.specialDays = specialDaysOf(done.weekView);
+  }
+  if (named) {
+    const views = () => (loaders.views ?? loadViews)(namespace);
+    done.text = await twinsNamed(done.text, weekView, input.as_csv, views);
+  }
+  if (input.as_csv) return done;
+  done.about = capability.about;
+  if (capability.showsWeek) {
+    if (weekView) done.weekView = weekView;
+    done.specialDays = specialDaysOf(weekView);
   }
   return done;
+}
+
+/**
+ * DIV-1.4: a group schedule's rows, JSON or CSV, with two groups of one name each named with its
+ * division, "Bunk 4 (Hilltop)", by the screens' own rule (shoreshScheduleViews withDivisionsOf),
+ * on the published week's groups by id and their divisions (/v1/week_view, groupDivisions), program
+ * by program as the week view counts them. The rows carry no group id, so a row is matched by its name
+ * and division: groups the rule names alike share both. One in no division, and every group whose
+ * name no other shares, keeps its name. Without the week view, or on any other answer, the rows
+ * stay as they came, as they go out to a camp's other systems.
+ */
+async function twinsNamed(text, weekView, asCsv, loadViews) {
+  if (!weekView || !Array.isArray(weekView.programs)) return text;
+  let views;
+  try {
+    views = await loadViews();
+  } catch {
+    return text;
+  }
+  const divisionOf = new Map(Object.entries(weekView.groupDivisions || {}));
+  const shownAs = new Map();
+  // Program by program, as the week view and the screens tell twins apart.
+  for (const program of weekView.programs) {
+    const week = { days: views.withSpecials(program?.view || {})?.days || [] };
+    for (const day of views.withDivisionsOf(week, divisionOf).days) {
+      for (const grp of day?.groups || []) {
+        if (grp.twin)
+          shownAs.set(twinKey(grp.twin.name, grp.twin.division), grp.name);
+      }
+    }
+  }
+  if (!shownAs.size) return text;
+  return asCsv ? csvTwinsNamed(text, shownAs) : jsonTwinsNamed(text, shownAs);
+}
+
+/** One group as its name and division. */
+const twinKey = (name, division) => `${name}\u0000${division ?? ""}`;
+
+function jsonTwinsNamed(text, shownAs) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (!Array.isArray(parsed?.records)) return text;
+  return JSON.stringify({
+    ...parsed,
+    records: parsed.records.map((row) => {
+      const shown =
+        row.division && shownAs.get(twinKey(row.group, row.division));
+      return shown ? { ...row, group: shown } : row;
+    })
+  });
+}
+
+/**
+ * The CSV file Shoresh sends (OutgoingRows.csvOf) with its group cells renamed; every other cell
+ * as it came. A cell kept as text with a leading ' (one a spreadsheet would run) keeps it.
+ */
+function csvTwinsNamed(text, shownAs) {
+  const lines = csvLines(text);
+  const header = (lines[0] || []).map(csvValue);
+  const g = header.indexOf("group");
+  const d = header.indexOf("division");
+  if (g < 0 || d < 0) return text;
+  return lines
+    .map((cells, i) => {
+      if (i === 0 || cells.length <= Math.max(g, d)) return cells.join(",");
+      let name = csvValue(cells[g]);
+      const kept = /^'[=+\-@\t\r]/.test(name) ? "'" : "";
+      if (kept) name = name.slice(1);
+      const shown = shownAs.get(twinKey(name, csvValue(cells[d]) || null));
+      if (!shown || !csvValue(cells[d])) return cells.join(",");
+      const out = [...cells];
+      out[g] = csvCell(kept + shown);
+      return out.join(",");
+    })
+    .join("\n");
+}
+
+/** A CSV file's lines, each its cells as written (quotes kept), quoted line breaks inside. */
+function csvLines(text) {
+  const lines = [];
+  let cells = [];
+  let cell = "";
+  let quoted = false;
+  for (const ch of text) {
+    if (quoted) {
+      cell += ch;
+      if (ch === '"') quoted = false;
+    } else if (ch === '"') {
+      cell += ch;
+      quoted = true;
+    } else if (ch === ",") {
+      cells.push(cell);
+      cell = "";
+    } else if (ch === "\n") {
+      cells.push(cell);
+      lines.push(cells);
+      cells = [];
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+  cells.push(cell);
+  lines.push(cells);
+  return lines;
+}
+
+/** A cell as written, read as its text. */
+function csvValue(cell) {
+  return cell.startsWith('"') ? cell.slice(1, -1).replace(/""/g, '"') : cell;
+}
+
+/** A text written as a cell, as OutgoingRows.csvOf writes it. */
+function csvCell(text) {
+  return /[,"\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
 /**

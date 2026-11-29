@@ -8,10 +8,12 @@ import {
   divisionsOfGroups,
   groupCells,
   groupGrid,
+  groupNamesShown,
   groups,
   kindLabel,
   shortClock,
-  withDivisionNames
+  withDivisionNames,
+  withDivisionsOf
 } from "c/shoreshScheduleViews";
 import { FIELD } from "c/shoreshSchema";
 import { buildTerms } from "c/shoreshTerms";
@@ -110,12 +112,97 @@ describe("c/shoreshScheduleViews", () => {
     };
     const shown = withDivisionNames(view, setup);
     expect(shown.days[0].groups.slice(0, 2)).toEqual([
-      { ...first, name: "Cedar (Juniors)" },
-      { ...second, name: "Cedar (Seniors)" }
+      {
+        ...first,
+        name: "Cedar (Juniors)",
+        twin: { name: "Cedar", division: "Juniors" }
+      },
+      {
+        ...second,
+        name: "Cedar (Seniors)",
+        twin: { name: "Cedar", division: "Seniors" }
+      }
     ]);
     expect(withDivisionNames(shown, setup)).toEqual(shown);
     // The week opened is not changed: it is what is saved.
     expect(view.days[0].groups[0].name).toBe("Cedar");
+  });
+
+  it("DIV-1.4: a week sent with its groups' divisions (the AI's week view) names them as the setup's do", () => {
+    const { view, first, second } = twoCedars();
+    const setup = {
+      programs: [
+        {
+          divisions: [
+            { division: { Name: "Juniors" }, groups: [{ Id: first.id }] },
+            { division: { Name: "Seniors" }, groups: [{ Id: second.id }] }
+          ]
+        }
+      ]
+    };
+    const divisionOf = new Map([
+      [first.id, "Juniors"],
+      [second.id, "Seniors"]
+    ]);
+    expect(withDivisionsOf(view, divisionOf)).toEqual(
+      withDivisionNames(view, setup)
+    );
+    // Counter-case: no divisions, the names as they are.
+    expect(withDivisionsOf(view, new Map())).toEqual(view);
+  });
+
+  it("DIV-1.4: a narrow header draws the division on its own line, on a week named for showing too", () => {
+    const { view, first, second } = twoCedars();
+    const setup = {
+      programs: [
+        {
+          divisions: [
+            { division: { Name: "Juniors" }, groups: [{ Id: first.id }] },
+            { division: { Name: "Seniors" }, groups: [{ Id: second.id }] }
+          ]
+        }
+      ]
+    };
+    const lines = (grid) =>
+      grid.columns.map((c) => [c.label, c.name, c.division]);
+    const expected = [
+      ["Cedar (Juniors)", "Cedar", "Juniors"],
+      ["Cedar (Seniors)", "Cedar", "Seniors"]
+    ];
+    // Manual Build and Generated Schedule: the week and its divisions.
+    const divisionOf = divisionsOfGroups(setup);
+    expect(lines(dailyGrid(view, 0, t, divisionOf)).slice(0, 2)).toEqual(
+      expected
+    );
+    // The Schedules page and the AI's view: the week already named for showing.
+    const shown = withDivisionNames(view, setup);
+    expect(lines(dailyGrid(shown, 0, t)).slice(0, 2)).toEqual(expected);
+    // Counter-case: a group no other shares a name with is one line, as before.
+    const other = dailyGrid(opened(), 0, t, divisionOf).columns[0];
+    expect(other.division).toBeUndefined();
+    expect(other.name).toBeUndefined();
+  });
+
+  it("DIV-1.4: the lines that name a group name it as its header does", () => {
+    const { view, first, second } = twoCedars();
+    const setup = {
+      programs: [
+        {
+          divisions: [
+            { division: { Name: "Juniors" }, groups: [{ Id: first.id }] },
+            { division: { Name: "Seniors" }, groups: [{ Id: second.id }] }
+          ]
+        }
+      ]
+    };
+    expect([...groupNamesShown(view, setup)]).toEqual([
+      [first.id, "Cedar (Juniors)"],
+      [second.id, "Cedar (Seniors)"]
+    ]);
+    // Counter-case: with no two of one name, nothing is renamed, and the week is the same one.
+    expect(groupNamesShown(opened(), setup).size).toBe(0);
+    const plain = opened();
+    expect(withDivisionNames(plain, setup)).toBe(plain);
   });
 
   it("DIV-1.4: a group in no division keeps its name, beside one of the same name in a division", () => {
@@ -158,6 +245,27 @@ describe("c/shoreshScheduleViews", () => {
     expect(dailyGrid(view, 1, t, divisionOf).columns[0].label).toBe(
       "Cedar (Juniors)"
     );
+  });
+
+  it("DIV-1.4: a twin only on a day that can't be read names nobody, in headers and lines alike", () => {
+    const { view, first, second } = twoCedars();
+    const setup = {
+      programs: [
+        {
+          divisions: [
+            { division: { Name: "Juniors" }, groups: [{ Id: first.id }] },
+            { division: { Name: "Seniors" }, groups: [{ Id: second.id }] }
+          ]
+        }
+      ]
+    };
+    // Every readable day has only the first Cedar; the second is on a day that can't be read.
+    view.days.forEach((day) => (day.groups = [first]));
+    view.days[1] = { ...view.days[1], problem: "Unreadable", groups: [second] };
+    const divisionOf = divisionsOfGroups(setup);
+    expect(groups(view, divisionOf)[0].name).toBe("Cedar");
+    expect(groupNamesShown(view, setup).size).toBe(0);
+    expect(withDivisionNames(view, setup)).toBe(view);
   });
 
   it("a block named by its time range shows its times once (desktop blockLabelParts)", () => {

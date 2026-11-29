@@ -384,6 +384,16 @@ function loadModule(name) {
 }
 
 /**
+ * The Schedules view module (the files family's too), with the camp's namespace on its field
+ * names: the published group schedule's rows name two groups of one name with it (DIV-1.4,
+ * client.js twinsNamed).
+ */
+function loadViews(namespace) {
+  globalThis.SHORESH_NAMESPACE = namespace;
+  return loadModule("shoreshScheduleViews.shoreshScheduleViews");
+}
+
+/**
  * A family's modules, with the camp's namespace on the field names they use (the shipped schema
  * module reads it); missing ones say what this copy can't do.
  */
@@ -458,4 +468,10 @@ function importModules(m) {
   };
 }
 
-module.exports = { FAMILIES, loadFamily, importModules, exportModules };
+module.exports = {
+  FAMILIES,
+  loadFamily,
+  loadViews,
+  importModules,
+  exportModules
+};

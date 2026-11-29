@@ -2,6 +2,7 @@ import { LightningElement, api } from "lwc";
 import {
   dailyGrid,
   days,
+  withDivisionsOf,
   withRaindrops,
   withSpecials
 } from "c/shoreshScheduleViews";
@@ -18,7 +19,7 @@ const ASSISTIVE =
  * screen's own view module (c/shoreshScheduleViews), on what /v1/week_view answers: the same
  * days the screen opens, with the camp's words. Nothing here works anything out of its own.
  *
- * week: { season, week, labels, programs: [{ program, view }] }.
+ * week: { season, week, labels, programs: [{ program, view }], groupDivisions }.
  */
 export default class WeekView extends LightningElement {
   @api week;
@@ -52,9 +53,13 @@ export default class WeekView extends LightningElement {
     const t = buildTerms(this.week.labels);
     setDayNaming(this.week.dayNaming);
     const many = this.week.programs.length > 1;
+    const divisionOf = new Map(Object.entries(this.week.groupDivisions || {}));
     return this.week.programs.map((p, i) => {
-      // As the Schedules page shows a published week (shoreshSchedules: shown).
-      const shown = withRaindrops(withSpecials(p.view));
+      // As the Schedules page shows a published week (shoreshSchedules: shown), two groups of
+      // one name with their divisions (DIV-1.4).
+      const shown = withRaindrops(
+        withDivisionsOf(withSpecials(p.view), divisionOf)
+      );
       return {
         key: String(i),
         name: many ? p.program : null,
