@@ -25,15 +25,20 @@ function twoBunkFours() {
   return { view, first, second };
 }
 
-/** The first day's column heads, as the week view draws them. */
-function heads(week) {
+/** The first day's columns, as the week view draws them. */
+function columns(week) {
   const element = createElement("shoresh-week-view", { is: WeekView });
   element.week = week;
   document.body.appendChild(element);
   const grid = element.shadowRoot.querySelector("c-shoresh-schedule-grid");
-  const labels = grid.grid.columns.map((c) => c.label);
+  const out = grid.grid.columns;
   document.body.removeChild(element);
-  return labels;
+  return out;
+}
+
+/** The first day's column heads. */
+function heads(week) {
+  return columns(week).map((c) => c.label);
 }
 
 describe("shoresh/weekView", () => {
@@ -52,6 +57,11 @@ describe("shoresh/weekView", () => {
       "Bunk 4 (Lakeside)",
       ...rest
     ]);
+    // A narrow header draws the division on its own line, as the screens' do (#611).
+    expect(columns(week).map((c) => [c.name, c.division])).toEqual([
+      ["Bunk 4", "Hilltop"],
+      ["Bunk 4", "Lakeside"]
+    ]);
   });
 
   it("DIV-1.4: groups whose names no other shares, and a week sent without divisions, keep their names", () => {
@@ -68,6 +78,10 @@ describe("shoresh/weekView", () => {
       ...(groupDivisions ? { groupDivisions } : {})
     });
     expect(heads(week(plain, divisions))).toEqual(names);
+    // Each drawn on one line.
+    expect(columns(week(plain, divisions)).map((c) => c.division)).toEqual(
+      names.map(() => undefined)
+    );
     const { view } = twoBunkFours();
     expect(heads(week(view)).slice(0, 2)).toEqual(["Bunk 4", "Bunk 4"]);
   });
