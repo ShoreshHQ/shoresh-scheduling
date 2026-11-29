@@ -256,3 +256,15 @@ These never bend for Shoresh.
   change is counted between one placement with an area and the next that day with one; a
   placement with no area is passed over. A camp with no areas MUST get no such line (ADR 0031
   piece C).
+- **CORE-6.22** Shoresh MUST work at a large camp's size inside one Salesforce request, with room
+  to spare: a week of 40 groups x 10 time blocks x 5 days, and 600 campers taking 20 elective times
+  a week (12,000 seats). Opening a week, its draft and checks, the Generate save, Publish, Apply to
+  other weeks, the AI's week view and the AI's Assign seats MUST each stay under half of
+  Salesforce's limits for one request in CPU time and in the heap they hold, each proved by a test
+  at that size; a save too big for one request is written in parts (ELECT-5.8), and that save MUST
+  be run once in a test as Salesforce runs it (Database.executeBatch), not only part by part.
+  Apex reports only the heap held at a moment, so the most a request reaches is bounded by the
+  test's request finishing inside Salesforce's 6 MB (quality review 2026-11-29, findings 4, 6 and
+  9). Tests: LargeCampLimitsTest; ElectiveLargeCampTest
+  anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits, aSaveInPartsRunsAsSalesforceRunsIt;
+  AgentAskFirstTest aLargeRequestsConfirmStillBindsEverySeat.

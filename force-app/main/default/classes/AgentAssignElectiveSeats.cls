@@ -6,9 +6,11 @@
  * where the screen works them out, outside Salesforce (the connector runs the screen's own
  * modules, shoreshElectiveSeats seats.js and shoreshElectiveEngine). POST {season, week,
  * elective_set, seen, seats, dropped} then saves them through the screen's own save
- * (ElectiveSeatsController.assignSeats), only while the run is still as the agent read it (seen),
+ * (ElectiveSeatsController.assignRead), only while the run is still as the agent read it (seen),
  * with the run locked; otherwise refused (409), nothing changed. It asks first (API-1.106): there is
- * no undo, and it replaces every seat that isn't locked.
+ * no undo, and it replaces every seat that isn't locked. At a large camp's size (600 campers, 12,000
+ * seats) the seats are held once, read as Assign reads them, and the run's seats are only counted
+ * (CORE-6.22).
  */
 @RestResource(urlMapping='/v1/assign_elective_seats')
 global with sharing class AgentAssignElectiveSeats implements AgentRequest.Change, AgentAskFirst.Preview {
@@ -21,10 +23,13 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
     'dropped'
   };
 
+  // Seats read from the request a part at a time (CORE-6.22).
+  private static final Integer READ_AT_ONCE = 500;
+
   // What the preview found and held: the request's Assign saves that, without reading it again.
   private AgentElectives.Run held;
   private Decimal seen;
-  private Map<String, Object> body;
+  private List<ElectiveSeatSaves.SeatIn> sent;
 
   @HttpGet
   global static void get() {
@@ -72,8 +77,11 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
    */
   public String preview(Map<String, Object> body) {
     heldAsSeen(body);
-    Map<String, Assignment__c> now = new Map<String, Assignment__c>();
-    for (Assignment__c seat : [
+    // Each unlocked seat there now by its camper, day and time, with its offering; the locked
+    // ones only counted, as Assign keeps every one. Read 200 rows at a time: never the whole run.
+    Map<String, Id> unlocked = new Map<String, Id>();
+    Set<String> locked = new Set<String>();
+    for (List<Assignment__c> rows : [
       SELECT
         Camper__c,
         Date__c,
@@ -85,28 +93,36 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
       WHERE ElectiveRun__c = :held.id
       WITH USER_MODE
     ]) {
-      now.put(
-        ElectiveSeatChecks.seatKey(
+      for (Assignment__c seat : rows) {
+        String key = ElectiveSeatChecks.seatKey(
           seat.Camper__c,
           seat.Date__c,
           ElectiveSeatChecks.blockOf(seat)
-        ),
-        seat
-      );
+        );
+        if (ElectiveSeatChecks.kept(seat)) {
+          locked.add(key);
+        } else {
+          unlocked.put(key, seat.Offering__c);
+        }
+      }
     }
     Change change = new Change();
     change.words = held.labels();
-    for (ElectiveSeatSaves.SeatIn seat : sent()) {
-      change.add(
-        now.remove(
-          ElectiveSeatChecks.seatKey(seat.camperId, seat.day, seat.blockId)
-        ),
-        seat
+    change.locked = locked.size();
+    for (ElectiveSeatSaves.SeatIn seat : sent) {
+      String key = ElectiveSeatChecks.seatKey(
+        seat.camperId,
+        seat.day,
+        seat.blockId
       );
+      if (locked.remove(key)) {
+        // Kept as it is, counted with the locked seats already.
+        continue;
+      }
+      Boolean there = unlocked.containsKey(key);
+      change.add(there, there ? unlocked.remove(key) : null, seat);
     }
-    for (Assignment__c left : now.values()) {
-      change.leftOut(left);
-    }
+    change.takenOut = unlocked.size();
     return 'This assigns ' +
       held.labels().pluralInSentence('Seats') +
       ' in ' +
@@ -128,26 +144,18 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
     // The camp's words: "3 spots placed".
     CampLabels words = CampLabels.modelTermsOnly();
 
-    /** A seat sent, and the seat there now at that camper, day and time (null for none). */
-    void add(Assignment__c there, ElectiveSeatSaves.SeatIn seat) {
-      if (there == null) {
+    /**
+     * A seat sent where no locked seat is: whether an unlocked seat is there now at that camper,
+     * day and time, and its offering.
+     */
+    void add(Boolean there, Id offeringThere, ElectiveSeatSaves.SeatIn seat) {
+      if (!there) {
         placed++;
-      } else if (ElectiveSeatChecks.kept(there)) {
-        locked++;
-      } else if (there.Offering__c == seat.offeringId) {
+      } else if (offeringThere == seat.offeringId) {
         // The camper keeps this elective, even when the save refreshes the seat's link or bunk.
         same++;
       } else {
         moved++;
-      }
-    }
-
-    /** A seat there now that nothing was sent for: taken out, unless locked. */
-    void leftOut(Assignment__c there) {
-      if (ElectiveSeatChecks.kept(there)) {
-        locked++;
-      } else {
-        takenOut++;
       }
     }
 
@@ -207,18 +215,20 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
     if (held == null) {
       heldAsSeen(body);
     }
-    Map<String, Object> request = new Map<String, Object>{
-      'runId' => held.id,
-      'revision' => seen,
-      'seats' => body.get('seats'),
-      'dropped' => body.get('dropped') == null
-        ? new List<Object>()
-        : body.get('dropped')
-    };
+    ElectiveSeatSaves.AssignRequest request = new ElectiveSeatSaves.AssignRequest();
+    request.runId = held.id;
+    request.revision = seen;
+    // The seats as read once (heldAsSeen), never written out and read again.
+    request.seats = sent;
     ElectiveSeats.RunView view;
     try {
+      request.dropped = (List<ElectiveSeatSaves.DroppedIn>) ScreenRequests.parsed(
+        JSON.serialize(body.get('dropped') ?? new List<Object>()),
+        List<ElectiveSeatSaves.DroppedIn>.class,
+        'The seats'
+      );
       // The screen's own Assign seats.
-      view = ElectiveSeatsController.assignSeats(JSON.serialize(request));
+      view = ElectiveSeatsController.assignRead(request);
     } catch (Exception e) {
       throw new ShoreshException(
         held.labels().plural('Seats') +
@@ -244,27 +254,49 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
       '.';
   }
 
-  /** The run asked for, held while still as seen, with the seats sent. */
+  /**
+   * The run asked for, held while still as seen, with the seats sent read as Assign reads them.
+   * The ticket has read the body already (AgentAskFirst): its seats are taken out of it as they
+   * are read, so a large camp's are held once, not twice.
+   */
   private void heldAsSeen(Map<String, Object> body) {
-    this.body = body;
     held = AgentElectives.committed(body);
     seen = AgentElectives.seenOf(body, held);
     if (!(body.get('seats') instanceof List<Object>)) {
       throw unreadable();
     }
     AgentElectives.holdAsSeen(held, seen);
+    sent = read((List<Object>) body.remove('seats'));
   }
 
-  /** The seats sent, as Assign reads them; refused when they can't be read. */
-  private List<ElectiveSeatSaves.SeatIn> sent() {
+  /**
+   * The seats sent, as Assign reads them, a part at a time, each part let go of as it is read;
+   * refused when they can't be read.
+   */
+  private List<ElectiveSeatSaves.SeatIn> read(List<Object> given) {
+    List<ElectiveSeatSaves.SeatIn> result = new List<ElectiveSeatSaves.SeatIn>();
     try {
-      return (List<ElectiveSeatSaves.SeatIn>) JSON.deserialize(
-        JSON.serialize(body.get('seats')),
-        List<ElectiveSeatSaves.SeatIn>.class
-      );
+      for (Integer first = 0; first < given.size(); first += READ_AT_ONCE) {
+        List<Object> part = new List<Object>();
+        for (
+          Integer i = first;
+          i < Math.min(first + READ_AT_ONCE, given.size());
+          i++
+        ) {
+          part.add(given[i]);
+          given[i] = null;
+        }
+        result.addAll(
+          (List<ElectiveSeatSaves.SeatIn>) JSON.deserialize(
+            JSON.serialize(part),
+            List<ElectiveSeatSaves.SeatIn>.class
+          )
+        );
+      }
     } catch (Exception e) {
       throw unreadable();
     }
+    return result;
   }
 
   private ShoreshException unreadable() {

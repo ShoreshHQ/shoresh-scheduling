@@ -13,7 +13,9 @@ private class AgentAskFirstTest {
     AgentAskFirst.stateIs(state);
     return AgentAskFirst.ticketFor(
       'This deletes "First draft".',
-      AgentRequestInOrder.of(body)
+      AgentRequestInOrder.digestOf(
+        (Map<String, Object>) JSON.deserializeUntyped(body)
+      )
     );
   }
 
@@ -39,6 +41,35 @@ private class AgentAskFirstTest {
     Assert.areEqual(seats, seatsReordered, 'a seat\'s fields in any order');
     Assert.areNotEqual(first, changedSince);
     Assert.areNotEqual(first, otherWeek);
+  }
+
+  /** count seats, the last one's fields in the order given, its day the one given. */
+  private static String manySeats(Integer count, Boolean dayFirst, String day) {
+    List<String> seats = new List<String>();
+    for (Integer i = 0; i < count - 1; i++) {
+      seats.add(
+        '{"camperId":"a' + i + '","day":"2026-06-29","blockId":"b' + i + '"}'
+      );
+    }
+    seats.add(
+      dayFirst
+        ? '{"day":"' + day + '","camperId":"last","blockId":"b"}'
+        : '{"camperId":"last","blockId":"b","day":"' + day + '"}'
+    );
+    return '{"week":"Week 1","seats":[' + String.join(seats, ',') + ']}';
+  }
+
+  // API-1.106, CORE-6.22: a large camp's request is read a piece at a time, and still binds every
+  // seat: its fields in any order give the same confirm, one seat changed at its very end another.
+  @IsTest
+  static void aLargeRequestsConfirmStillBindsEverySeat() {
+    String first = ticket(manySeats(3000, false, '2026-06-29'), '7');
+    String reordered = ticket(manySeats(3000, true, '2026-06-29'), '7');
+    String lastChanged = ticket(manySeats(3000, false, '2026-06-30'), '7');
+    String oneLess = ticket(manySeats(2999, false, '2026-06-29'), '7');
+    Assert.areEqual(first, reordered, 'a seat\'s fields in any order');
+    Assert.areNotEqual(first, lastChanged, 'the last seat changed');
+    Assert.areNotEqual(first, oneLess, 'a seat fewer');
   }
 
   /** A change that asks first, as a stand-in: what it would do, and done when confirmed. */
