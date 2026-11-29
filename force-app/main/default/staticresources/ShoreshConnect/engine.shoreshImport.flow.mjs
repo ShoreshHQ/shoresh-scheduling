@@ -1,9 +1,10 @@
 /*
- * Import last year's review, step by step, as pure functions (slice 4b; API-1.84): the files read
+ * Import last year's review, step by step (slice 4b; API-1.84): the files read
  * set against the setup, the answers Shoresh fills in on its own from steady patterns (MEMO-5.1),
  * the questions that can wait (INGEST-5.5), and the plan Add saves. The screen (shoreshImport.js)
- * and the AI connector (connect/lastYear.js) both run these, so the same files and answers give
- * the same review and the same save.
+ * and the AI connector (connect/lastYear.js) both hold the review these work out and change it
+ * only through reviewStarted and reviewChanged, so the same files and answers give the same
+ * review, the same plan or the same reason there is none, and the same save.
  *
  * input: { files, setup, terms, layouts, imported, inUse, versionUses }.
  */
@@ -20,6 +21,7 @@ import {
   suggestionsFor,
   withLearning
 } from "./engine.shoreshPatterns.shoreshPatterns.mjs";
+import { failed } from "./engine.shoreshErrors.shoreshErrors.mjs";
 
 /** Each layout in the camp's words. */
 export function layoutWords(t) {
@@ -219,4 +221,111 @@ export function savePlan(input, proposal, answers, memory) {
     memory.autoApplied
   );
   return plan;
+}
+
+// ---------- the review: its state and how it changes ----------
+//
+// The screen and the connector both hold a review and change it only through these, so the same
+// files and answers give the same review, the same plan or the same reason there is none, and the
+// same save. review: { input, memory: { savedRows, remembered }, proposal, answers, autoApplied
+// (what was filled in on its own, by question id), autoUndone (asked again, never filled in again
+// in this import), plan (what Add would save; null until it can be made), planError (why it can't
+// be made, in the screen's words with a support code; null when nothing failed), kept (the
+// proposal as Add saves it, INGEST-5.5) }.
+
+/** The plan and what Add keeps, for the review as it now stands. */
+function withPlan(review) {
+  let plan = null;
+  let planError = null;
+  try {
+    plan = planOrFail(review.input, review.proposal, review.answers);
+  } catch (e) {
+    // Worked out again on every answer: one failure keeps one message and one support code.
+    planError = review.planError || failed("This file can't be added yet.", e);
+  }
+  return {
+    ...review,
+    plan,
+    planError,
+    kept: keptNow(review.input, review.proposal, review.answers)
+  };
+}
+
+/**
+ * The review as the files are first read: what the camp answered before, then what steady
+ * patterns fill in on their own (MEMO-5.1). memory: { savedRows, remembered }.
+ */
+export function reviewStarted(input, memory) {
+  const first = recomputed(input, { ...memory.remembered }, {});
+  const next = appliedOnItsOwn(input, first, {
+    savedRows: memory.savedRows,
+    remembered: memory.remembered,
+    autoUndone: []
+  });
+  return withPlan({
+    input,
+    memory,
+    ...next,
+    autoUndone: [],
+    planError: null
+  });
+}
+
+/**
+ * The review after a change, worked out once: change { layouts: { file: layout } (every page of
+ * that file), askAgain: [id] (an answer filled in on its own, undone: asked again and never filled
+ * in again in this import; nothing is forgotten), answers: { id: value } (the person's own, theirs
+ * from then on, not filled in on their own; null or "" takes one back), marks: { id: value } (a
+ * place ticked or not, Bring back, Keep or Remove: set, and what was filled in on its own is left
+ * as it is) }.
+ */
+export function reviewChanged(review, change) {
+  let input = review.input;
+  const files = Object.entries(change.layouts || {});
+  if (files.length) {
+    const layouts = { ...input.layouts };
+    files.forEach(([file, layout]) => {
+      review.proposal.reading.pages
+        .filter((p) => p.file === file)
+        .forEach((p) => {
+          layouts[p.key] = layout;
+        });
+    });
+    input = { ...input, layouts };
+  }
+  const answers = { ...review.answers };
+  const autoApplied = { ...review.autoApplied };
+  const undone = (change.askAgain || []).filter((id) => autoApplied[id]);
+  undone.forEach((id) => {
+    delete answers[id];
+    delete autoApplied[id];
+  });
+  Object.entries(change.marks || {}).forEach(([id, value]) => {
+    answers[id] = value;
+  });
+  Object.entries(change.answers || {}).forEach(([id, value]) => {
+    delete autoApplied[id];
+    if (value === "" || value === null || value === undefined) {
+      delete answers[id];
+    } else {
+      answers[id] = value;
+    }
+  });
+  return withPlan({
+    ...review,
+    input,
+    ...recomputed(input, answers, autoApplied),
+    autoUndone: undone.length
+      ? [...new Set([...review.autoUndone, ...undone])].sort()
+      : review.autoUndone
+  });
+}
+
+/** The plan Add sends (savePlan); null if it cannot be made. */
+export function reviewSavePlan(review) {
+  return savePlan(review.input, review.proposal, review.answers, {
+    autoApplied: review.autoApplied,
+    savedRows: review.memory.savedRows,
+    remembered: review.memory.remembered
+  });
 }

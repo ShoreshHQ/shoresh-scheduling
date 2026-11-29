@@ -4,18 +4,12 @@
  * can't be read (SetupDeletions remembers nothing for it).
  */
 public with sharing class SetupDeletionSeasonItems {
+  // The few kinds SetupDeletions remembers, in its words: a chosen subset of the season's records.
   private static final Map<Schema.SObjectType, String> TERMS = new Map<Schema.SObjectType, String>{
     Activity__c.SObjectType => 'Activity',
     Location__c.SObjectType => 'Location',
     StaffMember__c.SObjectType => 'StaffMember',
     LocationType__c.SObjectType => 'LocationType'
-  };
-  // Each kind's link to its season.
-  private static final Map<Schema.SObjectType, Schema.SObjectField> SEASON = new Map<Schema.SObjectType, Schema.SObjectField>{
-    Activity__c.SObjectType => Activity__c.Season__c,
-    Location__c.SObjectType => Location__c.Season__c,
-    StaffMember__c.SObjectType => StaffMember__c.Season__c,
-    LocationType__c.SObjectType => LocationType__c.Season__c
   };
 
   public static Boolean handles(Schema.SObjectType type) {
@@ -28,7 +22,7 @@ public with sharing class SetupDeletionSeasonItems {
     found.kind = TERMS.get(type);
     for (SObject row : rows(recordId, type)) {
       found.name = (String) row.get('Name');
-      found.campId = (Id) row.getSObject(SEASON.get(type))
+      found.campId = (Id) row.getSObject(SeasonRecords.seasonField(type))
         .get(Season__c.Camp__c);
     }
     return found;
