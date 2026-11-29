@@ -20,6 +20,17 @@ public with sharing class ElectiveSeatSaves {
   @TestVisible
   private static Integer rowBound = 9500;
 
+  // The most heap a save was seen holding at its peaks (the seats read, then checked and the rows
+  // to write built): what the large-camp tests assert (CORE-6.22), as Apex gives only the heap
+  // held at a moment, never the most a request reached.
+  @TestVisible
+  private static Integer heapMost = 0;
+
+  /** Notes the heap held now, at one of a save's peaks. */
+  public static void notePeak() {
+    heapMost = Math.max(heapMost, Limits.getHeapSize());
+  }
+
   /** Whether a save of this many rows fits one request (else ElectiveBigSave writes it). */
   public static Boolean fitsOneSave(Integer rows) {
     return rows <= rowBound;
@@ -89,6 +100,7 @@ public with sharing class ElectiveSeatSaves {
       added.add(ElectiveSeatChecks.newSeat(state, seat, at));
       linked.add(seat, at);
     }
+    notePeak();
     linked.refuseIncomplete();
     tally.refuseOver();
     save(state, added, request.dropped);
@@ -143,6 +155,7 @@ public with sharing class ElectiveSeatSaves {
       }
     }
     List<Assignment__c> deletes = unlocked.values();
+    notePeak();
     ElectiveRun__c finished = new ElectiveRun__c(
       TimesFingerprint__c = state.live.fingerprint(),
       EngineVersion__c = ENGINE_VERSION,

@@ -106,6 +106,8 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
         }
       }
     }
+    // Every seat sent and every seat there now, held at once: this request's peak.
+    ElectiveSeatSaves.notePeak();
     Change change = new Change();
     change.words = held.labels();
     change.locked = locked.size();
@@ -267,6 +269,7 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
     }
     AgentElectives.holdAsSeen(held, seen);
     sent = read((List<Object>) body.remove('seats'));
+    ElectiveSeatSaves.notePeak();
   }
 
   /**

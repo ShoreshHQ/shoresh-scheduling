@@ -271,12 +271,16 @@ These never bend for Shoresh.
 - **CORE-6.22** Shoresh MUST work at a large camp's size inside one Salesforce request, with room
   to spare: a week of 40 groups x 10 time blocks x 5 days, and 600 campers taking 20 elective times
   a week (12,000 seats). Opening a week, its draft and checks, the Generate save, Publish, Apply to
-  other weeks, the AI's week view and the AI's Assign seats MUST each stay under half of
-  Salesforce's limits for one request in CPU time and in the heap they hold, each proved by a test
-  at that size; a save too big for one request is written in parts (ELECT-5.8), and that save MUST
-  be run once in a test as Salesforce runs it (Database.executeBatch), not only part by part.
-  Apex reports only the heap held at a moment, so the most a request reaches is bounded by the
-  test's request finishing inside Salesforce's 6 MB (quality review 2026-11-29, findings 4, 6 and
-  9). Tests: LargeCampLimitsTest (on LargeCampTestData's camp); ElectiveLargeCampTest
+  other weeks, the AI's week view and the AI's Assign seats and Assign again (over a run already
+  holding all 12,000 seats) MUST each stay under half of Salesforce's limits for one request in CPU
+  time and in heap, each proved by a test at that size; a save too big for one request is written
+  in parts (ELECT-5.8), and that save MUST be run once in a test as Salesforce runs it
+  (Database.executeBatch), not only part by part. Apex gives only the heap held at a moment, never
+  the most a request reached: the elective save reads it at its peaks (the seats read; the seats
+  checked and the rows to write built) and its tests assert the most of those; the other requests'
+  tests read the heap a request still holds when it returns, its peak bounded only by the request
+  finishing inside Salesforce's 6 MB (quality review 2026-11-29, findings 4, 6 and 9). Tests:
+  LargeCampLimitsTest (on LargeCampTestData's camp); ElectiveLargeCampTest
   anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits, aSaveInPartsRunsAsSalesforceRunsIt;
-  AgentAskFirstTest aLargeRequestsConfirmStillBindsEverySeat.
+  ElectiveAssignAgainLargeTest anAiAssignAgainOverAFullRunIsUnderHalfTheLimits; AgentAskFirstTest
+  aLargeRequestsConfirmStillBindsEverySeat, aLargeRequestIsDoneOnlyWithItsOwnConfirm.

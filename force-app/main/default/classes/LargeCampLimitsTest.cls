@@ -113,14 +113,20 @@ private class LargeCampLimitsTest {
 
   // ---------------------------------------------------------------- the screens
 
-  // CORE-6.22: opening a large week on Generated Schedule.
+  // CORE-6.22: opening a large week on Generated Schedule, generated (every cell of its draft
+  // filled, its days and stamps) and published, so the opening compares the two.
   @IsTest
   static void openingALargeWeekIsUnderHalfTheLimits() {
-    System.runAs(KeptCamp.scheduler(sharedCamp())) {
+    Map<String, Id> ids = sharedCamp();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      Id draftId = generatedWeek();
+      publishedDirectly(ids);
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
       assertUnderHalf('Opening a large week');
       Test.stopTest();
+      Assert.areEqual(draftId, read.scheduleId, 'The draft read');
+      Assert.isNotNull(read.published, 'With its published week');
       Assert.areEqual(5, read.days.size());
       Assert.areEqual(
         LargeCampTestData.LARGE_GROUPS,

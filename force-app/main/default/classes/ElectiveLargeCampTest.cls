@@ -10,8 +10,8 @@
 @IsTest
 private class ElectiveLargeCampTest {
   // Half of Salesforce's limits for one request (CORE-6.22): queries under 50 of 100, CPU under 5
-  // of 10 s, heap held under 3 of 6 MB. Apex gives only the heap held at a moment, not the most a
-  // request reached; the most is bounded by the request finishing inside Salesforce's 6 MB.
+  // of 10 s, heap under 3 of 6 MB, read where the save holds the most (ElectiveSeatSaves.heapMost)
+  // and after the request.
   private static final Integer HALF_QUERIES = 50;
   private static final Integer HALF_CPU_MS = 5000;
   private static final Integer HALF_HEAP = 3 * 1024 * 1024;
@@ -113,40 +113,6 @@ private class ElectiveLargeCampTest {
     }
   }
 
-  /** One AI request to /v1/assign_elective_seats with this body, as the connector sends it. */
-  private static Map<String, Object> assignThroughAnAi(Blob body) {
-    RestContext.request = new RestRequest();
-    RestContext.request.requestURI = '/services/apexrest/v1/assign_elective_seats';
-    RestContext.request.httpMethod = 'POST';
-    RestContext.request.requestBody = body;
-    RestContext.response = new RestResponse();
-    AgentAssignElectiveSeats.post();
-    Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
-      RestContext.response.responseBody.toString()
-    );
-    answer.put('status', RestContext.response.statusCode);
-    return answer;
-  }
-
-  /**
-   * Every camper in Drama at every time of the week, as an AI sends Assign (with confirm, when
-   * given): written as text, so the test holds the seats only as the request's own body.
-   */
-  private static Blob everyoneInDramaFromAnAi(
-    ElectiveSeatsCamp camp,
-    String confirm
-  ) {
-    return Blob.valueOf(
-      '{' +
-        (confirm == null ? '' : '"confirm":' + JSON.serialize(confirm) + ',') +
-        '"season":"Summer 2026","week":"Week 1","elective_set":"Chugim","seen":' +
-        JSON.serialize(AgentElectives.seenText(camp.runId, 1)) +
-        ',"seats":' +
-        JSON.serialize(camp.everyoneInDramaAllWeek(1).seats, true) +
-        '}'
-    );
-  }
-
   // CORE-6.22, ELECT-5.8, API-1.67: an AI's Assign of a full-size week (600 campers, 12,000 seats)
   // through its web address, confirmed, stays under half the limits and starts the save in parts.
   @IsTest
@@ -154,8 +120,8 @@ private class ElectiveLargeCampTest {
     System.runAs(ShoreshTestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(600).wholeWeek();
       ElectiveBigSave.holdInTest = true;
-      Map<String, Object> asked = assignThroughAnAi(
-        everyoneInDramaFromAnAi(camp, null)
+      Map<String, Object> asked = ElectiveSeatsCampKept.assignThroughAnAi(
+        ElectiveSeatsCampKept.everyoneInDramaFromAnAi(camp, null)
       );
       Assert.areEqual(200, asked.get('status'), String.valueOf(asked));
       Assert.isTrue(
@@ -163,12 +129,16 @@ private class ElectiveLargeCampTest {
           .contains('12000 seats placed from the campers\' choices'),
         (String) asked.get('preview')
       );
-      Blob yes = everyoneInDramaFromAnAi(camp, (String) asked.get('confirm'));
+      Blob yes = ElectiveSeatsCampKept.everyoneInDramaFromAnAi(
+        camp,
+        (String) asked.get('confirm')
+      );
       asked = null;
       CampLabels.forget();
+      ElectiveSeatSaves.heapMost = 0;
 
       Test.startTest();
-      Map<String, Object> done = assignThroughAnAi(yes);
+      Map<String, Object> done = ElectiveSeatsCampKept.assignThroughAnAi(yes);
       yes = null;
       Integer queries = Limits.getQueries();
       Integer cpu = Limits.getCpuTime();
@@ -187,6 +157,11 @@ private class ElectiveLargeCampTest {
       );
       Assert.isTrue(cpu < HALF_CPU_MS, 'Assign used ' + cpu + ' ms of CPU');
       Assert.isTrue(heap < HALF_HEAP, 'Assign held ' + heap + ' bytes of heap');
+      Assert.isTrue(
+        ElectiveSeatSaves.heapMost > 0 &&
+          ElectiveSeatSaves.heapMost < HALF_HEAP,
+        'Assign held at most ' + ElectiveSeatSaves.heapMost + ' bytes of heap'
+      );
     }
   }
 
