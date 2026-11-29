@@ -7,8 +7,12 @@ system mode, with the reason. The audit itself: [README.md](README.md).
 
 ## How access works, in one paragraph
 
-Every class is `with sharing` (4 inner classes are `inherited sharing`, called only from their
-`with sharing` outer class). Every query names its mode and every save uses `Database.*` with an
+Every top-level class is `with sharing` (4 inner classes are `inherited sharing`, called only from
+their `with sharing` outer class); the other inner classes state no sharing because they are data
+or helpers run only inside their `with sharing` outer class, and none of them reads or saves in
+system mode. An inner class Salesforce starts on its own (a batch's work, a queued job) states
+`with sharing`. CI holds all of this (`scripts/system-mode-register.js`, rule CI-4 in
+`docs/ci-setup.md`). Every query names its mode and every save uses `Database.*` with an
 access level; user mode is the default, so object, field and record access are the person's own.
 Shoresh Scheduler is the one permission set for people (camp staff); eleven narrow permission sets,
 one per capability, are for systems a camp connects (each opens only its own Apex class, read-only

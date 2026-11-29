@@ -262,12 +262,41 @@ describe("run-apex-tests.mjs", () => {
   it("a class with only fields counts nothing even when the org keeps no row for it", async () => {
     fs.writeFileSync(
       path.join(work, "force-app", "main", "default", "classes", "Result.cls"),
-      "global class Result {\n  @InvocableVariable global String said;\n  global Integer count = 0;\n}\n"
+      "global class Result {\n  @InvocableVariable global String said;\n  global Integer count;\n}\n"
     );
     const { code, out } = await run();
     expect(out).not.toContain("Result");
     expect(code).toBe(0);
   });
+
+  it.each([
+    [
+      "OutgoingResult",
+      "global class OutgoingResult {\n  global Boolean sent = false;\n}\n"
+    ],
+    [
+      "Constants",
+      "public class Constants {\n  public static final Map<String, Integer> ORDER = new Map<String, Integer>{ 'a' => 1, 'b' => 2 };\n}\n"
+    ]
+  ])(
+    "a class whose class-level field is given a value (%s) has a line to run: with no row it is not run",
+    async (name, source) => {
+      fs.writeFileSync(
+        path.join(
+          work,
+          "force-app",
+          "main",
+          "default",
+          "classes",
+          `${name}.cls`
+        ),
+        source
+      );
+      const { code, out } = await run();
+      expect(out).toContain(`Not run by any test (counted as 0%): ${name}`);
+      expect(code).toBe(1);
+    }
+  );
 
   it("a run of every class clears the org's old coverage totals before the first class", async () => {
     const { code, out } = await run();

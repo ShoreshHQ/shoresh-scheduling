@@ -17,7 +17,12 @@
  * - `Database.emptyRecycleBin` (takes no access level);
  * - a save statement (`insert rows;`, `update(rows);`, not `insert as user rows;`) or an inline
  *   query (`[SELECT ...]`, `[FIND ...]`) without `WITH USER_MODE`;
- * - `without sharing`, and `inherited sharing` other than the four inner classes the notes name.
+ * - `Database.getDeleted`/`getUpdated`, `Approval.process`/`lock`/`unlock`, and `Flow.Interview`
+ *   (a flow run from Apex), which take no access level;
+ * - `without sharing`, and `inherited sharing` other than the four inner classes the notes name,
+ *   whatever order the class's modifiers come in.
+ * Apart from the register: every top-level class, and every inner class Salesforce starts on its
+ * own (Queueable, Batchable, Schedulable, Finalizer), must say its sharing.
  * The register's Where column names a class by the first name of each item; a name in parentheses
  * or in prose after it doesn't count.
  * Regular expressions, not a parser (scripts/apex-name-clash.js reads Apex the same way).
@@ -43,7 +48,21 @@ const DATABASE_CALL =
 const SEARCH_CALL = /\bSearch\s*\.\s*(query|find|suggest)\s*\(/gi;
 // A save statement (`insert rows;`, `update(rows);`); `insert as user rows;` is user mode.
 const BARE_DML =
-  /(?:^|[;{})]|\belse\b)\s*(insert|update|upsert|delete|undelete|merge)(?:\s+(?!as\s+user\b)[^\s;=(]|\s*\()/gi;
+  /(?:^|[;{})]|\belse\b|\bdo\b)\s*(insert|update|upsert|delete|undelete|merge)(?:\s+(?!as\s+user\b)[^\s;=(]|\s*\()/gi;
+// Platform calls that always run in system mode (they take no access level).
+const ALWAYS_SYSTEM = [
+  [
+    /\bDatabase\s*\.\s*(getDeleted|getUpdated)\s*\(/gi,
+    (m) => `Database.${m[1]}`
+  ],
+  [/\bApproval\s*\.\s*(process|lock|unlock)\s*\(/gi, (m) => `Approval.${m[1]}`],
+  [/\bFlow\s*\.\s*Interview\b/gi, () => "Flow.Interview (a flow run from Apex)"]
+];
+// A class declaration with its modifiers, in any order (`public inherited sharing virtual class X`).
+const CLASS_DECL =
+  /((?:\b(?:public|private|protected|global|virtual|abstract|static|with\s+sharing|without\s+sharing|inherited\s+sharing)\s+)*)class\s+([A-Za-z_]\w*)([^{;]*)\{/gi;
+// Interfaces whose class Salesforce starts on its own (not called from a with-sharing class).
+const RUNS_ON_ITS_OWN = /\b(Queueable|Batchable|Schedulable|Finalizer)\b/i;
 // The inner classes that inherit their outer class's sharing, each called only from its
 // `with sharing` outer class (reviewer-notes.md, "How access works"). Any other
 // `inherited sharing` counts as system mode to register.
@@ -86,6 +105,37 @@ function isTest(source) {
   return /@IsTest\b/i.test(lexApex(source).code);
 }
 
+/** Every class declared in the code: [{ at, mods, name, rest, outer }] (outer: the first one). */
+function declarations(code) {
+  return [...code.matchAll(CLASS_DECL)].map((m, i) => ({
+    at: m.index,
+    mods: m[1],
+    name: m[2],
+    rest: m[3],
+    outer: i === 0
+  }));
+}
+
+/**
+ * Sharing a class must state, whatever it reads: every top-level class says its sharing, and so
+ * does an inner class Salesforce starts on its own (Queueable, Batchable, Schedulable, Finalizer),
+ * since nothing with sharing calls it. [{ line, what }].
+ */
+function sharingNotStated(source) {
+  const code = codeOf(source);
+  return declarations(code)
+    .filter(
+      (d) =>
+        !/sharing/i.test(d.mods) && (d.outer || RUNS_ON_ITS_OWN.test(d.rest))
+    )
+    .map((d) => ({
+      line: lineAt(code, d.at),
+      what: d.outer
+        ? `class ${d.name} doesn't say its sharing`
+        : `inner class ${d.name} runs on its own and doesn't say its sharing`
+    }));
+}
+
 /** Each place one class or trigger uses system mode: [{ line, what }]. name: the file's class. */
 function systemModeUses(source, name = "") {
   const uses = [];
@@ -117,14 +167,16 @@ function systemModeUses(source, name = "") {
       add(m.index, "a query without WITH USER_MODE");
     }
   }
-  for (const m of code.matchAll(/\bwithout\s+sharing\b/gi)) {
-    add(m.index, "without sharing");
+  for (const [pattern, label] of ALWAYS_SYSTEM) {
+    for (const m of code.matchAll(pattern)) add(m.index, label(m));
   }
-  for (const m of code.matchAll(
-    /\binherited\s+sharing\s+class\s+([A-Za-z_]\w*)/gi
-  )) {
-    if (!INHERITED_SHARING.has(`${name}.${m[1]}`)) {
-      add(m.index, "inherited sharing");
+  for (const d of declarations(code)) {
+    if (/without\s+sharing/i.test(d.mods)) add(d.at, "without sharing");
+    if (
+      /inherited\s+sharing/i.test(d.mods) &&
+      !INHERITED_SHARING.has(`${name}.${d.name}`)
+    ) {
+      add(d.at, "inherited sharing");
     }
   }
   return uses.sort((a, b) => a.line - b.line);
@@ -179,6 +231,15 @@ function check(files, notes, pins) {
   for (const { rel, source } of files) {
     const name = path.basename(rel).replace(/\.(cls|trigger)$/, "");
     if (rel.endsWith(".cls") && isTest(source)) continue;
+    const unstated = rel.endsWith(".cls") ? sharingNotStated(source) : [];
+    if (unstated.length) {
+      out.push({
+        rel,
+        name,
+        uses: unstated,
+        why: "must say its sharing (with sharing)"
+      });
+    }
     const uses = systemModeUses(source, name);
     if (!uses.length) continue;
     seen.add(name);
@@ -265,7 +326,8 @@ module.exports = {
   check,
   scan,
   counts,
-  INHERITED_SHARING
+  INHERITED_SHARING,
+  sharingNotStated
 };
 
 if (require.main === module) {

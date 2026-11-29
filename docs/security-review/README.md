@@ -46,7 +46,7 @@ mode. No plain DML: the 108 writes are all `Database.*` with an access level (94
 system mode); `Database.emptyRecycleBin`, which takes no access level, follows a user-mode delete.
 Every system-mode use is in the reviewer notes' register, with its reason.
 
-**Permission sets.** Shoresh Scheduler for people and 11 connection sets, one per capability; no set grants a system permission (rule CI-5 in `docs/ci-setup.md` holds this). View All / Modify All only on Shoresh's own
+**Permission sets.** One people set for using Shoresh, Shoresh Scheduler, and 11 connection sets, one per capability (any read-only admin set aside); no set grants a system permission (rule CI-5 in `docs/ci-setup.md` holds this). View All / Modify All only on Shoresh's own
 Season object, in Shoresh Scheduler, on purpose. Every class the screens call is in Shoresh
 Scheduler; each connection set opens only its own class, read or create and edit, never delete.
 

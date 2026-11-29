@@ -445,10 +445,39 @@ function blockStatements(source, isTrigger) {
 }
 
 /**
+ * Class-level fields given a value (`global Boolean sent = false;`, `static final Map<..> M = new
+ * Map<..>{ ... };`), which Salesforce counts as executable lines. Reads the class body one brace
+ * deep, every nested block (a method's body, a property's accessors, an initialiser's braces)
+ * collapsed to `{}`.
+ */
+function initialisedFields(source) {
+  const code = source.replace(
+    /'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/.*$/gm,
+    (m) => (m[0] === "'" ? "''" : " ")
+  );
+  let depth = 0;
+  let body = "";
+  for (const ch of code) {
+    if (ch === "{") {
+      if (depth === 1) body += "{";
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 1) body += "}";
+    } else if (depth === 1) {
+      body += ch;
+    }
+  }
+  return body.split(/;|\{\}/).filter((part) => /[^=!<>]=(?![=>])/.test(part))
+    .length;
+}
+
+/**
  * Coverage of the repository's classes and triggers from these runs. One no run touched counts
- * as 0%, with its statements (lines ending in ";") as an estimate of its lines. One the org
- * counts no lines in, with no statement inside a method or block (only fields, as
- * IncomingResult), has nothing to run and counts nothing.
+ * as 0%, with its statements (lines ending in ";") as an estimate of its lines. One with no
+ * statement inside a method or block (only fields, as IncomingResult) has nothing to run and
+ * counts nothing, when the org counts no lines in it or, with no row, when no class-level field
+ * is given a value.
  */
 function coverage(lines) {
   let covered = 0;
@@ -458,11 +487,21 @@ function coverage(lines) {
   codeUnderTest().forEach((file) => {
     const seen = lines.get(baseName(file));
     const source = readFileSync(file, "utf8");
-    // Nothing inside a method or block (only fields, as IncomingResult): nothing to run, whether
-    // or not the org kept a row for it (cleared totals keep none for a class no test touched).
-    const runsNothing =
-      blockStatements(source, file.endsWith(".trigger")) === 0;
-    if (!(seen && seen.size > 0) && runsNothing) {
+    const isTrigger = file.endsWith(".trigger");
+    const blocks = blockStatements(source, isTrigger);
+    // The org kept a row but counts no lines in it, and nothing sits inside a method or block
+    // (only fields, as IncomingResult): nothing to run.
+    if (seen && seen.size === 0 && blocks === 0) {
+      return;
+    }
+    // No row at all (cleared totals keep none for a class no test touched): nothing to run only
+    // if there is also no field given a value at class level, which Salesforce counts as a line
+    // (`global Boolean sent = false;`, a constant map).
+    if (
+      !seen &&
+      blocks === 0 &&
+      (isTrigger || initialisedFields(source) === 0)
+    ) {
       return;
     }
     if (seen && seen.size > 0) {

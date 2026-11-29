@@ -5,7 +5,8 @@ const {
   registered,
   check,
   scan,
-  INHERITED_SHARING
+  INHERITED_SHARING,
+  sharingNotStated
 } = require("../system-mode-register");
 
 const NOTES = `# Notes
@@ -102,6 +103,91 @@ describe("CI-4: system-mode register", () => {
         (u) => u.what
       )
     ).toEqual(["without sharing"]);
+  });
+
+  it("finds the calls that always run in system mode, and a save after a brace-less do", () => {
+    expect(
+      whats(`void a() {
+  Database.getDeleted('Week__c', s, e);
+  Database.getUpdated('Week__c', s, e);
+  Approval.process(req);
+  Approval.lock(ids);
+  Approval.unlock(ids);
+  Flow.Interview.createInterview('Send', vars).start();
+  do insert row; while (more());
+}`)
+    ).toEqual([
+      "Database.getDeleted",
+      "Database.getUpdated",
+      "Approval.process",
+      "Approval.lock",
+      "Approval.unlock",
+      "Flow.Interview (a flow run from Apex)",
+      "insert statement"
+    ]);
+  });
+
+  it("reads sharing whatever order the modifiers come in", () => {
+    for (const decl of [
+      "public inherited sharing virtual class Loose { }",
+      "public virtual inherited sharing class Loose { }",
+      "public abstract inherited sharing class Loose { }",
+      "inherited sharing abstract class Loose { }"
+    ]) {
+      expect(systemModeUses(decl, "Loose").map((u) => u.what)).toEqual([
+        "inherited sharing"
+      ]);
+    }
+    expect(
+      systemModeUses(
+        "public with sharing class ImportUndo {\n  private virtual inherited sharing class Reversal { }\n}",
+        "ImportUndo"
+      )
+    ).toEqual([]);
+    for (const decl of [
+      "public virtual without sharing class Open { }",
+      "global abstract without sharing class Open { }"
+    ]) {
+      expect(systemModeUses(decl, "Open").map((u) => u.what)).toEqual([
+        "without sharing"
+      ]);
+    }
+    expect(sharingNotStated("public with sharing virtual class A { }")).toEqual(
+      []
+    );
+    expect(sharingNotStated("public virtual with sharing class A { }")).toEqual(
+      []
+    );
+  });
+
+  it("a top-level class, and an inner class Salesforce starts on its own, must say its sharing", () => {
+    expect(
+      sharingNotStated("public class Bare { }").map((u) => u.what)
+    ).toEqual(["class Bare doesn't say its sharing"]);
+    expect(
+      sharingNotStated(`public with sharing class Outer {
+  public class Row { public String name; }
+  private class Job implements Queueable { public void execute(QueueableContext c) {} }
+  private with sharing class Saver implements Database.Batchable<Object> { }
+  private class Later implements Schedulable, System.Finalizer { }
+}`).map((u) => `${u.line} ${u.what}`)
+    ).toEqual([
+      "3 inner class Job runs on its own and doesn't say its sharing",
+      "5 inner class Later runs on its own and doesn't say its sharing"
+    ]);
+    const out = check(
+      [
+        {
+          rel: "force-app/main/default/classes/Plain.cls",
+          source: "public class Plain { }"
+        }
+      ],
+      NOTES,
+      {}
+    );
+    expect(out.map((o) => [o.name, o.why])).toEqual([
+      ["Plain", "must say its sharing (with sharing)"]
+    ]);
   });
 
   it("inherited sharing counts, except for the four inner classes the notes name", () => {
