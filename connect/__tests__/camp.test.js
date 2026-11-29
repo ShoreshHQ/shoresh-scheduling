@@ -7,6 +7,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const {
+  QUERY,
   campOf,
   notCampsOwn,
   ownVersion,
@@ -168,6 +169,121 @@ describe("The camp's Salesforce address", () => {
     expect(done.status).toBe(403);
     expect(done.text).not.toMatch(/didn't answer/);
     expect(seen).toHaveLength(1);
+  });
+
+  // API-1.126
+  it("API-1.126: Salesforce answering a change for itself with a 5xx (a page, SERVER_UNAVAILABLE, a gateway) after the camp was read says it can't tell whether it was done, never that nothing changed", async () => {
+    const { handle } = require("../mcp");
+    const NO_ANSWER =
+      "Salesforce didn't answer just now, so Shoresh can't tell whether this was done. Try again in a moment; if it was a change, read first to see whether it went through.";
+    const outages = [
+      [503, "text/html", "<html><body>Service Unavailable</body></html>"],
+      [
+        503,
+        "application/json",
+        '[{"message":"Server temporarily unavailable","errorCode":"SERVER_UNAVAILABLE"}]'
+      ],
+      [502, "text/plain", "Bad Gateway"],
+      [504, "text/plain", "Gateway Timeout"],
+      // Salesforce's own 500, not Shoresh's { message }: an error Shoresh didn't answer.
+      [
+        500,
+        "application/json",
+        '[{"errorCode":"UNKNOWN_EXCEPTION","message":"An unexpected error occurred."}]'
+      ],
+      // Shoresh's own words, but with a gateway's status: still not Shoresh answering.
+      [503, "application/json", '{"message":"Done"}']
+    ];
+    for (const [i, [status, type, page]] of outages.entries()) {
+      // A sign-in of its own, so the camp read is kept (client.js campFor) before the change.
+      const org = `outage-${i}`;
+      const seen = [];
+      let down = false;
+      const run = async (args) => {
+        seen.push(args[3]);
+        if (args[3].startsWith("/services/data/")) {
+          return campAnswering(null, "1.0.1")(args);
+        }
+        return down
+          ? `HTTP/1.1 ${status}\ncontent-type: ${type}\n\n${page}`
+          : 'HTTP/1.1 200\ncontent-type: application/json\n\n{"message":"Seasons"}';
+      };
+      await call("list_seasons", {}, { org, run });
+      down = true;
+      await expect(
+        call(
+          "publish_week",
+          { season: "Summer 2026", week: "Week 1" },
+          {
+            org,
+            run
+          }
+        )
+      ).rejects.toThrow(NO_ANSWER);
+      // The camp read was kept: the change was the one request sent.
+      expect(seen.filter((p) => p.startsWith("/services/data/"))).toHaveLength(
+        1
+      );
+      // As the AI hears it, over MCP: no "Nothing else was changed".
+      const said = await handle(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "publish_week",
+            arguments: { season: "Summer 2026", week: "Week 1" }
+          }
+        },
+        { org, callFn: (n, input, o) => call(n, input, { ...o, run }) }
+      );
+      expect(said.result.content.map((c) => c.text)).toEqual([NO_ANSWER]);
+      expect(said.result.isError).toBe(true);
+    }
+    // Shoresh's own 500 ({ message }, AgentRequest) is its refusal, said as it is.
+    const org = "outage-shoresh";
+    const refusal = await call(
+      "publish_week",
+      { season: "Summer 2026", week: "Week 1" },
+      {
+        org,
+        run: async (args) =>
+          args[3].startsWith("/services/data/")
+            ? campAnswering(null, "1.0.1")(args)
+            : 'HTTP/1.1 500\ncontent-type: application/json\n\n{"message":"Shoresh couldn\'t publish Week 1.","season":"Summer 2026"}'
+      }
+    );
+    expect(refusal).toMatchObject({
+      ok: false,
+      status: 500,
+      text: "Shoresh couldn't publish Week 1."
+    });
+  });
+
+  // API-1.170
+  it("API-1.170: the connector works only with Shoresh's own copy: the package's (namespace Shoresh), else the org's unpackaged build, never another package's of that name", async () => {
+    const seen = [];
+    await campOf(async (request) => {
+      seen.push(request.path);
+      return { status: 200, body: '{"records":[]}' };
+    });
+    const q = new URLSearchParams(seen[0].split("?")[1]).get("q");
+    expect(q).toBe(QUERY);
+    expect(q).toBe(
+      "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'ShoreshConnect' AND (NamespacePrefix = 'Shoresh' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1"
+    );
+    // The test org deploys without a namespace: its unpackaged copy is Shoresh's, at the plain address.
+    const plain = [];
+    const done = await call(
+      "publish_week",
+      { season: "Summer 2026", week: "Week 1" },
+      {
+        camp: (org, asked) => campOf(asked),
+        run: campAnswering(null, "1.0.1", plain)
+      }
+    );
+    expect(done.ok).toBe(true);
+    expect(plain[1]).toBe("/services/apexrest/v1/publish_week");
   });
 
   // API-1.156

@@ -4997,6 +4997,151 @@ describe("Shoresh for AI tools and the command line", () => {
     ]);
   });
 
+  // API-1.168
+  it("API-1.168: every request has a time limit; past it sf is stopped and the person hears Salesforce didn't answer, so whether it was done can't be told", async () => {
+    const { REQUEST_TIME, runSf, NO_ANSWER } = require("../client");
+    expect(REQUEST_TIME).toBe(3 * 60 * 1000);
+    // Each request is given the limit, a change's and a read's.
+    const limits = [];
+    const run = async (args, stdin, timeout) => {
+      limits.push([args[5], timeout]);
+      return 'HTTP/1.1 200\ncontent-type: application/json\n\n{"message":"Done"}';
+    };
+    await call(
+      "publish_week",
+      { season: "Summer 2026", week: "Week 1" },
+      { run }
+    );
+    await call("list_seasons", {}, { run });
+    expect(limits).toEqual([
+      ["POST", REQUEST_TIME],
+      ["GET", REQUEST_TIME]
+    ]);
+    if (process.platform === "win32") return;
+    // A stand-in sf that never answers: stopped at the limit (here half a second), and said.
+    const dir = fs.mkdtempSync(
+      path.join(require("os").tmpdir(), "shoresh-sf-")
+    );
+    const pidFile = path.join(dir, "pid");
+    fs.writeFileSync(
+      path.join(dir, "sf"),
+      `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 30\n`,
+      { mode: 0o755 }
+    );
+    const before = process.env.PATH;
+    process.env.PATH = `${dir}${path.delimiter}${before}`;
+    try {
+      const started = Date.now();
+      await expect(
+        call(
+          "publish_week",
+          { season: "Summer 2026", week: "Week 1" },
+          {
+            run: (args, stdin) => runSf(args, stdin, 500)
+          }
+        )
+      ).rejects.toThrow(NO_ANSWER);
+      expect(Date.now() - started).toBeLessThan(10000);
+      const pid = Number(fs.readFileSync(pidFile, "utf8"));
+      expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
+    } finally {
+      process.env.PATH = before;
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  // API-1.169
+  it("API-1.169: Salesforce letting only admins sign in until the command line's app is installed is said in camp words, with the admin's clicks, wherever it shows", async () => {
+    const { APP_NOT_INSTALLED } = require("../client");
+    // Salesforce's own words for it (Help 005132365), as sf prints them.
+    const refused =
+      "Error (OAUTH_APPROVAL_ERROR_GENERIC): app must be installed into org";
+    expect(APP_NOT_INSTALLED).toBe(
+      `${require("../../force-app/main/default/lwc/shoreshConnectAi/prompt.js").APP_NOT_INSTALLED} Then ask again.`
+    );
+    expect(APP_NOT_INSTALLED).toContain(
+      "Setup, Connected Apps OAuth Usage, Salesforce CLI, Install, Install"
+    );
+    // The browser sign-in.
+    await expect(
+      signIn("shoresh", "maple-grove.my.salesforce.com", async () => refused)
+    ).rejects.toThrow(APP_NOT_INSTALLED);
+    await expect(
+      signIn("shoresh", undefined, async () => "app must be installed into org")
+    ).rejects.toThrow(APP_NOT_INSTALLED);
+    // An action, never "sign in again".
+    await expect(
+      call("list_seasons", {}, { org: "camp", run: async () => refused })
+    ).rejects.toThrow(APP_NOT_INSTALLED);
+    // The setup's test read.
+    expect(
+      (await check({ org: "shoresh", run: async () => refused })).text
+    ).toBe(APP_NOT_INSTALLED);
+  });
+
+  // API-1.17
+  it("API-1.17: a sign-in that failed is said on the next call, once; the call after opens Salesforce's sign-in page again", async () => {
+    const { APP_NOT_INSTALLED } = require("../client");
+    const message = {
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: { name: "read_group_schedule", arguments: {} }
+    };
+    const opened = [];
+    let failWith;
+    const sf = {
+      installed: async () => true,
+      signIn: async (org, host) => {
+        opened.push(host);
+        throw failWith;
+      }
+    };
+    const options = {
+      org: "shoresh",
+      browserSignIn: true,
+      host: "maple-grove.my.salesforce.com",
+      callFn: async () => {
+        throw new Error('Couldn\'t reach Salesforce as "shoresh".');
+      },
+      sf,
+      log: () => {}
+    };
+    const text = async () =>
+      (await handle(message, options)).result.content[0].text;
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    };
+    const opening =
+      "Your browser has opened at Salesforce's sign-in page. Sign in and click Allow, then ask me again.";
+    for (const [failed, said] of [
+      [new Error(APP_NOT_INSTALLED), APP_NOT_INSTALLED],
+      [
+        new Error(
+          "That isn't a Salesforce address, like camp.my.salesforce.com."
+        ),
+        "That isn't a Salesforce address, like camp.my.salesforce.com."
+      ],
+      // Anything else: a fixed sentence, never JavaScript's words.
+      [
+        new TypeError("Cannot read properties of undefined (reading 'map')"),
+        "Salesforce's sign-in didn't finish, so Shoresh isn't connected yet. Check that the Salesforce address in Shoresh's settings in Claude is your camp's (or leave it empty), then ask me again."
+      ]
+    ]) {
+      failWith = failed;
+      opened.length = 0;
+      expect(await text()).toBe(opening);
+      await settle();
+      expect(await text()).toBe(said);
+      expect(opened).toHaveLength(1);
+      expect(await text()).toBe(opening);
+      await settle();
+      expect(opened).toHaveLength(2);
+      // Said, then the page again: leave it said-and-cleared for the next case.
+      expect(await text()).toBe(said);
+    }
+  });
+
   // API-1.15
   it("findsSfOnWindowsWithoutAShell: sf.cmd's own node script is started directly, never through cmd.exe", () => {
     const env = {

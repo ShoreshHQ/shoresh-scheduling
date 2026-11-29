@@ -384,3 +384,99 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     );
   });
 });
+
+// API-1.171
+describe("API-1.171: the person's Yes names which Salesforce it acts in", () => {
+  const { call } = require("../client");
+  /**
+   * A stand-in sf: the camp read (no namespace), which Salesforce this is (`org`, or a refusal when
+   * null), and delete_version asking first until Shoresh's confirm comes back.
+   */
+  const salesforce =
+    (org, sent = []) =>
+    async (args, stdin) => {
+      sent.push(args[3]);
+      const q = new URLSearchParams(String(args[3]).split("?")[1]).get("q");
+      if (/FROM Organization/.test(q || "")) {
+        return org
+          ? `HTTP/1.1 200\n\n${JSON.stringify({ records: [org] })}`
+          : 'HTTP/1.1 403\n\n[{"message":"Not allowed.","errorCode":"INSUFFICIENT_ACCESS"}]';
+      }
+      if (q) return 'HTTP/1.1 200\n\n{"records":[]}';
+      return JSON.parse(stdin || "{}").confirm === "a1b2c3d4e5f6"
+        ? 'HTTP/1.1 200\n\n{"message":"Deleted \\"Option 2\\"."}'
+        : `HTTP/1.1 200\n\n${JSON.stringify({
+            message: `Nothing has been done yet. ${WORDS}`,
+            preview: WORDS,
+            confirm: "a1b2c3d4e5f6"
+          })}`;
+    };
+  const asked = async (org, sfOrg, answer = "yes") => {
+    const shown = [];
+    const sent = [];
+    const said = await handle(
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "delete_version", arguments: INPUT }
+      },
+      {
+        org,
+        callFn: (n, input, o) =>
+          call(n, input, { ...o, run: salesforce(sfOrg, sent) }),
+        ask: async (words) => {
+          shown.push(words);
+          return answer;
+        },
+        log: () => {}
+      }
+    );
+    return { shown, sent, text: said.result.content[0].text };
+  };
+
+  it("aSandboxIsNamedAsOne: its name, and that it is a sandbox, above Shoresh's own question", async () => {
+    const { shown, text } = await asked("dana-sandbox", {
+      Name: "Pine Hollow Day Camp (made up)",
+      IsSandbox: true
+    });
+    expect(shown).toEqual([
+      `In Salesforce: Pine Hollow Day Camp (made up) (a sandbox)\n\n${WORDS}`
+    ]);
+    expect(text).toBe('Deleted "Option 2".');
+  });
+
+  it("theRealOneIsNamedWithoutSandbox: the camp's own Salesforce by its name alone; the AI hears only Shoresh's words", async () => {
+    const { shown, text } = await asked(
+      "dana-real",
+      { Name: "Pine Hollow Day Camp (made up)", IsSandbox: false },
+      "no"
+    );
+    expect(shown).toEqual([
+      `In Salesforce: Pine Hollow Day Camp (made up)\n\n${WORDS}`
+    ]);
+    expect(text).toMatch(
+      /^Nothing was done: the person said no on their screen to: Delete "Option 2" from Week 1\?/
+    );
+  });
+
+  it("unnamedWhenSalesforceDoesntSay: Shoresh's question alone, and it is asked again next time", async () => {
+    const first = await asked("dana-unread", null);
+    expect(first.shown).toEqual([WORDS]);
+    const again = await asked("dana-unread", null);
+    expect(
+      again.sent.filter((p) => /Organization/.test(decodeURIComponent(p)))
+    ).toHaveLength(1);
+    // Once Salesforce says, it is kept for the sign-in: asked once more, then not again.
+    const named = await asked("dana-once", {
+      Name: "Pine Hollow Day Camp (made up)",
+      IsSandbox: false
+    });
+    const kept = await asked("dana-once", null);
+    expect(named.shown[0]).toMatch(/^In Salesforce: Pine Hollow/);
+    expect(kept.shown[0]).toMatch(/^In Salesforce: Pine Hollow/);
+    expect(
+      kept.sent.filter((p) => /Organization/.test(decodeURIComponent(p)))
+    ).toHaveLength(0);
+  });
+});

@@ -254,7 +254,11 @@ function savedText(m, t, result, plan) {
   return lines.join(" ");
 }
 
-async function importLastYear(capability, given, { read, send, answer, load }) {
+async function importLastYear(
+  capability,
+  given,
+  { read, send, answer, load, mayRead }
+) {
   // The command line types these as JSON (cli.js typed): text here is refused (API-1.155).
   for (const field of ["answers", "layouts"]) {
     if (typeof given[field] === "string") return notJson(field);
@@ -299,7 +303,7 @@ async function importLastYear(capability, given, { read, send, answer, load }) {
     for (const given of input.files) {
       let f = given || {};
       if (f.pdf_path !== undefined) {
-        const pdf = await pdfFile(f, m);
+        const pdf = await pdfFile(f, m, mayRead);
         if (pdf.problem) return refused(pdf.problem);
         f = pdf.file;
         unclear.push(...pdf.unclear.map((u) => `${f.file_name}: ${u}`));

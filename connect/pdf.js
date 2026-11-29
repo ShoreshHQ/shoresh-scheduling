@@ -46,41 +46,70 @@ function drawnPages(file, most) {
   });
 }
 
+// Why a file wasn't read when the person didn't say yes to it (API-1.160), then the file.
+const NOT_ALLOWED = {
+  no: "Nothing was imported: the person said no on their screen to Shoresh reading",
+  "no answer":
+    "Nothing was imported: the person didn't answer on their screen in time about Shoresh reading",
+  late: "Nothing was imported: there wasn't time left to ask the person on their screen about Shoresh reading",
+  unshown:
+    "Nothing was imported: Shoresh couldn't ask the person on their screen, so it didn't read",
+  unasked:
+    "Nothing was imported: Shoresh can't ask the person on this computer, so it didn't read",
+  script:
+    "Nothing was imported: Shoresh reads a file from this computer only on the person's yes on their screen, which a script can't ask. Call import_last_year on its own to read"
+};
+
 /**
  * { file: { file_name, sheets }, unclear } or { problem } in the screens' words. m is the import
  * engine: its size limit (INGEST-1.1) before any of the file is read, its sheet limit (INGEST-1.2)
- * on the page count, and its reading of the pages.
+ * on the page count, and its reading of the pages. mayRead(file, what): over MCP, the person's
+ * own Yes to reading the file, asked before anything of it is looked at ("yes", or why not;
+ * API-1.160); none on the command line, where whoever types the path is the person.
  */
-async function pdfFile(given, m) {
-  // "~/Downloads/camp.pdf" as a person writes it, the home folder spelled out.
-  const file = String(given.pdf_path || "")
-    .trim()
-    .replace(/^~(?=$|[\\/])/, os.homedir());
+async function pdfFile(given, m, mayRead) {
+  // "~/Downloads/camp.pdf" as a person writes it, the home folder spelled out, the whole place
+  // said, as the person is asked about it.
+  const file = path.resolve(
+    String(given.pdf_path || "")
+      .trim()
+      .replace(/^~(?=$|[\\/])/, os.homedir())
+  );
   const name = String(given.file_name || "").trim() || path.basename(file);
+  if (mayRead) {
+    const answer = await mayRead(file, "Import last year");
+    if (answer !== "yes") {
+      return {
+        problem: `${NOT_ALLOWED[answer] || NOT_ALLOWED.unshown} ${file}.`
+      };
+    }
+  }
+  // Not there, a folder, or not a PDF: one sentence, so the answer can't be used to find out
+  // which files this computer has (API-1.160).
+  const notRead = `Shoresh couldn't read ${name} as a PDF. Nothing was imported.`;
   let stat;
   try {
     stat = fs.statSync(file);
   } catch {
-    return {
-      problem: `There's no file named ${name} where it was said to be. Nothing was imported.`
-    };
+    return { problem: notRead };
   }
-  if (!stat.isFile()) {
-    return { problem: `${name} is a folder, not a PDF. Nothing was imported.` };
-  }
+  if (!stat.isFile()) return { problem: notRead };
   try {
     m.checkFileSize(stat.size);
   } catch (e) {
     return { problem: m.refusedFile(e) || e.message };
   }
   const head = Buffer.alloc(5);
-  const fd = fs.openSync(file, "r");
   try {
-    fs.readSync(fd, head, 0, 5, 0);
-  } finally {
-    fs.closeSync(fd);
+    const fd = fs.openSync(file, "r");
+    try {
+      fs.readSync(fd, head, 0, 5, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return { problem: notRead };
   }
-  const notRead = `Shoresh couldn't read ${name} as a PDF. Nothing was imported.`;
   if (head.toString("latin1") !== "%PDF-") return { problem: notRead };
   const { drawn, why } = await drawnPages(file, m.IMPORT_LIMITS.maxSheets);
   if (why === "slow") {

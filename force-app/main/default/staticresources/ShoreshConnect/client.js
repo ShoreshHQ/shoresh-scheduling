@@ -16,7 +16,14 @@ const {
 } = require("./families");
 const undoHeld = require("./undo");
 const { forAi } = require("./screenWords");
-const { campOf, notCampsOwn, read, send, requestFor } = require("./camp");
+const {
+  campOf,
+  salesforceOf,
+  notCampsOwn,
+  read,
+  send,
+  requestFor
+} = require("./camp");
 const {
   supportSaid,
   scriptError,
@@ -164,7 +171,8 @@ function sfEnv(env = process.env, platform = process.platform) {
 
 /**
  * Runs sf; answers its standard output, or, when that has no answer in it, what sf said went wrong
- * (so a sign-in that is gone can be told from Salesforce not answering, API-1.126).
+ * (so a sign-in that is gone can be told from Salesforce not answering, API-1.126). Past `timeout`
+ * (none when 0) sf is stopped and the answer is NO_TIME: no answer, never a sign-in (API-1.168).
  */
 function runSf(args, stdin, timeout = 0) {
   return new Promise((resolve) => {
@@ -181,11 +189,13 @@ function runSf(args, stdin, timeout = 0) {
       },
       (error, stdout, stderr) =>
         resolve(
-          /^HTTP\//m.test(stdout ?? "")
-            ? stdout
-            : [stdout, stderr, error?.code ?? error?.message]
-                .filter(Boolean)
-                .join("\n")
+          error?.killed
+            ? NO_TIME
+            : /^HTTP\//m.test(stdout ?? "")
+              ? stdout
+              : [stdout, stderr, error?.code ?? error?.message]
+                  .filter(Boolean)
+                  .join("\n")
         )
     );
     child.stdin.on("error", () => {}); // sf missing: answered by the callback
@@ -263,7 +273,15 @@ function seasonIn(body) {
 async function callOnce(
   name,
   input,
-  { org, run = runSf, camp = campFor, folder, ...loaders } = {}
+  {
+    org,
+    run = runSf,
+    camp = campFor,
+    folder,
+    mayRead,
+    namesSalesforce = false,
+    ...loaders
+  } = {}
 ) {
   const capability = byName(name);
   if (!capability) throw new Error(`Shoresh has no action called "${name}".`);
@@ -286,7 +304,16 @@ async function callOnce(
     }
     return undo ? { ...response, undo } : response;
   };
-  const said = await camp(org, asked);
+  // The camp read sends nothing: Salesforce answering it with a page of its own is said as
+  // nothing changed (API-1.155), not as can't tell.
+  const said = await camp(org, async (request) => {
+    try {
+      return await asked(request);
+    } catch (e) {
+      if (e.response) return e.response;
+      throw e;
+    }
+  });
   // Not read: where Shoresh is (its namespace) isn't known, so nothing is sent (API-1.155).
   if (said.read === false) return campUnread(said.response);
   const old = notCampsOwn(said);
@@ -298,14 +325,22 @@ async function callOnce(
     answer
   };
   try {
-    return await actAs(capability, input, {
+    const done = await actAs(capability, input, {
       at,
       asked,
       namespace,
       org,
       folder,
+      mayRead,
       loaders
     });
+    // Shoresh asks first, and the person is asked on their screen (namesSalesforce, over MCP):
+    // which Salesforce, so their Yes names it (API-1.171).
+    if (namesSalesforce && done?.ok && done.asks) {
+      const where = await salesforceFor(org, asked);
+      if (where) return { ...done, salesforce: where };
+    }
+    return done;
   } catch (e) {
     // The connector's own script failing (a bug), which Salesforce never saw: said as the screens
     // say it, with a support code when it could be kept (support.js, CORE-6.15, API-1.166).
@@ -326,7 +361,7 @@ async function callOnce(
 async function actAs(
   capability,
   input,
-  { at, asked, namespace, org, folder, loaders }
+  { at, asked, namespace, org, folder, mayRead, loaders }
 ) {
   const request = requestFor(capability, input, namespace);
   if (capability.family) {
@@ -341,6 +376,7 @@ async function actAs(
       request,
       org,
       folder,
+      mayRead,
       load
     });
   }
@@ -556,7 +592,7 @@ function csvGroupsNamed(text, shownOf) {
       // A cell kept as text with a leading ' (one a spreadsheet would run) is read without it.
       const plain = (f) => {
         const v = csvValue(cells[at(f)]);
-        return /^'[=+\-@\t\r]/.test(v) ? v.slice(1) : v;
+        return /^'[=+\-@\t\r\n]/.test(v) ? v.slice(1) : v;
       };
       const row = Object.fromEntries(fields.map((f) => [f, plain(f)]));
       const shown = shownOf(row);
@@ -604,7 +640,7 @@ function csvTwinsNamed(text, shownAs) {
     .map((cells, i) => {
       if (i === 0 || cells.length <= Math.max(g, d)) return cells.join(",");
       let name = csvValue(cells[g]);
-      const kept = /^'[=+\-@\t\r]/.test(name) ? "'" : "";
+      const kept = /^'[=+\-@\t\r\n]/.test(name) ? "'" : "";
       if (kept) name = name.slice(1);
       const shown = shownAs.get(twinKey(name, csvValue(cells[d]) || null));
       if (!shown || !csvValue(cells[d])) return cells.join(",");
@@ -702,6 +738,43 @@ async function campFor(org, asked) {
 }
 
 /**
+ * An error a tool call met outside its own work (a bug, or the computer refusing something), not
+ * one of Shoresh's sentences (API-1.166): said as the screens say it, with a support code only
+ * when the camp's org kept it, its detail in the connector's log. A tool that changes something
+ * says it can't tell whether it was done (API-1.126); a read, that it didn't work.
+ */
+async function supportFor(name, e, { org, run = runSf } = {}) {
+  const asked = (request) => ask(request, org, run);
+  const words = byName(name)?.method === "GET" ? NOTHING_HAPPENED : CANT_TELL;
+  return supportSaid(words, scriptDetail(String(name), e), {
+    send: async (api, body) => {
+      const said = await campFor(org, asked);
+      if (said.read === false) return null;
+      return ask(send(said.namespace, api, body), org, run);
+    }
+  });
+}
+
+/**
+ * Which Salesforce a sign-in reaches (camp.js salesforceOf), kept once read for each sign-in while
+ * the connector runs; null when it couldn't be read, asked again next time.
+ */
+const salesforces = new Map();
+async function salesforceFor(org, asked) {
+  if (!salesforces.has(org)) {
+    let where = null;
+    try {
+      where = await salesforceOf(asked);
+    } catch {
+      where = null;
+    }
+    if (!where) return null;
+    salesforces.set(org, where);
+  }
+  return salesforces.get(org);
+}
+
+/**
  * Why nothing was sent when the camp couldn't be read (API-1.155): Salesforce's own refusal (a
  * sign-in or access it refused) as any answer says it; otherwise it didn't answer.
  */
@@ -711,11 +784,19 @@ function campUnread(response) {
   return { ok: false, status: 503, text: CAMP_UNREAD };
 }
 
-/** One request as the person; Salesforce's status and Shoresh's answer. */
+/**
+ * One request as the person; Salesforce's status and Shoresh's answer. Each has REQUEST_TIME to be
+ * answered (API-1.168). Salesforce answering for itself with a 5xx (a 502, 503 or 504, its own
+ * SERVER_UNAVAILABLE, or a page that isn't Shoresh's) is Salesforce not answering: whether a
+ * change was done can't be told (API-1.126). Thrown with that response, so the camp read, which
+ * sends nothing, can say nothing was changed (API-1.155).
+ */
 async function ask(request, org, run) {
-  const out = await run(sfArgs(request, org), request.body);
+  const out = await run(sfArgs(request, org), request.body, REQUEST_TIME);
   const response = readResponse(out);
   if (!response) {
+    // The camp's Salesforce lets only admins sign in with the command line until it is installed.
+    if (APP_NOT_INSTALLED_SAID.test(out)) throw new Error(APP_NOT_INSTALLED);
     // Told to sign in only when sf says the sign-in isn't there (or sf itself isn't, ENOENT).
     if (SIGNED_OUT.test(out)) {
       throw new Error(
@@ -730,8 +811,49 @@ async function ask(request, org, run) {
       body: JSON.stringify({ message: TOO_BIG })
     };
   }
+  if (notShoreshsAnswer(response)) {
+    const e = new Error(NO_ANSWER);
+    e.response = response;
+    throw e;
+  }
   return response;
 }
+
+/**
+ * A 5xx Shoresh didn't answer itself (API-1.126): any 502, 503 or 504 (a gateway or Salesforce
+ * down), and any other 5xx whose body isn't Shoresh's own { message } (AgentRequest's 500 is).
+ */
+function notShoreshsAnswer(response) {
+  if (response.status < 500) return false;
+  if ([502, 503, 504].includes(response.status)) return true;
+  try {
+    const parsed = JSON.parse(response.body);
+    return !(
+      parsed &&
+      !Array.isArray(parsed) &&
+      typeof parsed.message === "string" &&
+      Object.keys(parsed)
+        .filter((key) => key !== "season")
+        .join() === "message"
+    );
+  } catch {
+    return true;
+  }
+}
+
+// How long one request may take before sf is stopped and the person is told Salesforce didn't
+// answer (API-1.168): generous, so a big import's save still fits.
+const REQUEST_TIME = 3 * 60 * 1000;
+// What runSf answers when sf was stopped for taking too long: no status line, and not a sign-in.
+const NO_TIME = "Shoresh stopped waiting for Salesforce.";
+
+// Salesforce refusing a person who isn't an admin until the camp installs the command line's own
+// app (Salesforce Help 005132365): "OAUTH_APPROVAL_ERROR_GENERIC", "app must be installed into org".
+const APP_NOT_INSTALLED_SAID =
+  /OAUTH_APPROVAL_ERROR_GENERIC|app must be installed into org/i;
+// Said in the camp's words, with the admin's clicks (API-1.169, API-1.162).
+const APP_NOT_INSTALLED =
+  "Your Salesforce lets only its admins connect an AI until an admin allows it. Ask your Salesforce admin to connect their own AI to Shoresh once, then click Setup, Connected Apps OAuth Usage, Salesforce CLI, Install, Install. Then ask again.";
 
 // What sf says when its sign-in is missing, expired or refused (API-1.126): a refresh that failed
 // for the network ("due to: connect ETIMEDOUT") is not one. A sign-in whose org is gone is one:
@@ -878,7 +1000,9 @@ async function sfInstalled(run = runSf) {
 
 /**
  * Opens the person's browser at Salesforce's own sign-in page and waits (up to five minutes)
- * while they sign in; sf keeps the sign-in under `org`. Nothing it prints is kept (API-1.8).
+ * while they sign in; sf keeps the sign-in under `org`. Nothing it prints is kept (API-1.8): it
+ * is only looked at for Salesforce refusing a person who isn't an admin (API-1.169), which
+ * rejects with that sentence, as an address that isn't Salesforce's does.
  * host: the camp's My Domain host; without one, Salesforce's usual sign-in page.
  */
 async function signIn(org, host, run = runSf) {
@@ -891,7 +1015,10 @@ async function signIn(org, host, run = runSf) {
     }
     args.push("--instance-url", `https://${host}`);
   }
-  await run(args, "", 5 * 60 * 1000);
+  const out = await run(args, "", 5 * 60 * 1000);
+  if (APP_NOT_INSTALLED_SAID.test(String(out ?? ""))) {
+    throw new Error(APP_NOT_INSTALLED);
+  }
 }
 
 /**
@@ -919,6 +1046,9 @@ async function check({ org, run = runSf } = {}) {
   const out = await run(sfArgs(request, org));
   const response = readResponse(out);
   if (!response) {
+    if (APP_NOT_INSTALLED_SAID.test(out)) {
+      return { ok: false, text: APP_NOT_INSTALLED };
+    }
     return {
       ok: false,
       text: SIGNED_OUT.test(out)
@@ -946,6 +1076,11 @@ async function check({ org, run = runSf } = {}) {
 
 module.exports = {
   TOO_BIG,
+  NO_ANSWER,
+  APP_NOT_INSTALLED,
+  REQUEST_TIME,
+  runSf,
+  supportFor,
   PERSON_DECIDES,
   toAgent,
   answer,

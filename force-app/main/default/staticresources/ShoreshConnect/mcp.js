@@ -7,11 +7,12 @@
 const fs = require("fs");
 const path = require("path");
 const { CAPABILITIES, byName } = require("./capabilities");
-const { call, sfInstalled, signIn, toAgent } = require("./client");
+const { call, sfInstalled, signIn, supportFor, toAgent } = require("./client");
 const { ownVersion } = require("./camp");
 const script = require("./script");
 const skills = require("./skills");
-const { askPerson, withPersonsYes } = require("./yes");
+const { scriptError } = require("./support");
+const { askPerson, withPersonsYes, WAIT_SECONDS, SHORTEST } = require("./yes");
 
 /**
  * Shoresh's own view of a week (API-1.26), as an MCP App (the MCP Apps extension,
@@ -165,25 +166,50 @@ const NO_SF =
 const SIGNING_IN =
   "Your browser has opened at Salesforce's sign-in page. Sign in and click Allow, then ask me again.";
 
+// A sign-in that ended without one of its own sentences (its error is in the log, API-1.17).
+const SIGN_IN_FAILED =
+  "Salesforce's sign-in didn't finish, so Shoresh isn't connected yet. Check that the Salesforce address in Shoresh's settings in Claude is your camp's (or leave it empty), then ask me again.";
+
 /** The one sign-in under way, shared by every action asked meanwhile (one browser page, once). */
 let signingIn = null;
+/** Why the last sign-in failed, said on the next call that still isn't signed in (API-1.17). */
+let signInFailed = null;
+
+/** A sign-in's failure as the person hears it: its own sentence, or SIGN_IN_FAILED. */
+function signInSaid(e, log) {
+  if (e instanceof Error && !scriptError(e) && e.message) return e.message;
+  log(`Shoresh: the sign-in failed (${e?.name ?? typeof e})`);
+  return SIGN_IN_FAILED;
+}
 
 /**
  * One action; when the person isn't signed in and `browserSignIn` is on (the Claude desktop
  * extension), their browser opens at Salesforce's sign-in page, once, and the answer says to ask
- * again after signing in: the sign-in can take longer than an AI app waits for one answer.
+ * again after signing in: the sign-in can take longer than an AI app waits for one answer. A
+ * sign-in that failed is said on the next call, once; the call after opens the page again.
  */
-async function act(name, input, { org, browserSignIn, host, callFn, sf }) {
+async function act(
+  name,
+  input,
+  { org, browserSignIn, host, callFn, sf, mayRead, log = () => {} }
+) {
   try {
-    return await callFn(name, input, { org });
+    return await callFn(name, input, { org, mayRead, namesSalesforce: true });
   } catch (e) {
     if (!/^Couldn't reach Salesforce/.test(e.message)) throw e;
     if (!(await sf.installed())) throw new Error(NO_SF);
     if (!browserSignIn) throw e;
+    if (!signingIn && signInFailed) {
+      const said = signInFailed;
+      signInFailed = null;
+      throw new Error(said);
+    }
     if (!signingIn) {
       signingIn = Promise.resolve()
         .then(() => sf.signIn(org, host))
-        .catch(() => {})
+        .catch((failed) => {
+          signInFailed = signInSaid(failed, log);
+        })
         .then(() => {
           signingIn = null;
         });
@@ -193,29 +219,74 @@ async function act(name, input, { org, browserSignIn, host, callFn, sf }) {
 }
 
 /**
+ * Files the person said yes to Shoresh reading, while this connector runs (API-1.160): asked once
+ * a file, so a review and its save don't ask twice.
+ */
+const allowedFiles = new Set();
+
+/**
+ * Whether Shoresh may read a file the AI names by its place on this computer (API-1.160): only on
+ * the person's own Yes, in the dialog ask-first changes use (API-1.153), naming the file. "yes",
+ * or why not: "no", "no answer", "unshown", "unasked", "late", or "script" (nobody is asked in a
+ * script). The dialog closes in time, as ask-first's does.
+ */
+function readsOnYes({ ask, inScript, log, started, now = Date.now }) {
+  return async (file, what) => {
+    if (allowedFiles.has(file)) return "yes";
+    if (inScript) return "script";
+    const left = Math.floor(WAIT_SECONDS - (now() - started) / 1000);
+    const answer =
+      left < SHORTEST
+        ? "late"
+        : await ask(
+            `Let Shoresh read this file from your computer, for ${what}?\n\n${file}`,
+            left
+          );
+    log(`Shoresh: the person's answer to reading a file: ${answer}`);
+    if (answer === "yes") allowedFiles.add(file);
+    return answer;
+  };
+}
+
+/**
  * One tool call answered as MCP answers it, with what was said (`said`) as code mode has it. An
  * ask-first action is done only on the person's own Yes on their screen (API-1.153).
  */
-async function answerTool(name, input, { log, ask, inScript, ...options }) {
+async function answerTool(
+  name,
+  input,
+  { log, ask, inScript, support, now = Date.now, ...options }
+) {
+  const sent = {
+    ...options,
+    log,
+    mayRead: readsOnYes({ ask, inScript, log, started: now(), now })
+  };
   try {
     const answer = byName(name)?.asksFirst
       ? await withPersonsYes(name, input, {
-          act: (sent) => act(name, sent, options),
+          act: (asked) => act(name, asked, sent),
           ask,
           inScript,
           log
         })
-      : await act(name, input, options);
+      : await act(name, input, sent);
     const result = toolResult(answer);
     if (result.structuredContent) {
       log(`Shoresh: answered ${name} with the week view attached`);
     }
     return { ...result, said: toAgent(answer) };
   } catch (e) {
+    // Only Shoresh's own sentences pass as they are; anything else (a bug, or Node's own failure,
+    // whose words name this computer) is the screens' sentence with a kept code (API-1.166).
+    const text =
+      scriptError(e) || !e?.message
+        ? await support(String(name), e)
+        : e.message;
     return {
-      content: [{ type: "text", text: e.message }],
+      content: [{ type: "text", text }],
       isError: true,
-      said: { ok: false, text: e.message }
+      said: { ok: false, text }
     };
   }
 }
@@ -236,7 +307,10 @@ async function handle(
     sf = { installed: () => sfInstalled(), signIn },
     ask = askPerson,
     // One line to standard error, which Claude desktop keeps in mcp-server-Shoresh.log (API-1.29).
-    log = (line) => process.stderr.write(`${line}\n`)
+    log = (line) => process.stderr.write(`${line}\n`),
+    // An error no Shoresh sentence explains, said with a support code it kept (API-1.166).
+    support = (name, e) => supportFor(name, e, { org }),
+    now = Date.now
   } = {}
 ) {
   const { id, method, params } = message;
@@ -337,7 +411,17 @@ async function handle(
         contents: [{ ...WEEK_VIEW, text: weekViewPage() }]
       });
     case "tools/call": {
-      const options = { org, browserSignIn, host, callFn, sf, log, ask };
+      const options = {
+        org,
+        browserSignIn,
+        host,
+        callFn,
+        sf,
+        log,
+        ask,
+        support,
+        now
+      };
       if (params?.name === script.NAME) {
         // Each call the script makes is answered as the same tool call would be (API-1.120).
         const ran = await script.runScript(params?.arguments?.script, {

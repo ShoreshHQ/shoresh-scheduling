@@ -105,6 +105,15 @@ describe("the connector's support codes", () => {
     expect(
       scriptError(new Error("That isn't a Salesforce sign-in name."))
     ).toBe(false);
+    // Node's own failures name this computer's folders: never said as they are.
+    expect(
+      scriptError(Object.assign(new Error("ENOENT: x"), { syscall: "open" }))
+    ).toBe(true);
+    expect(
+      scriptError(
+        Object.assign(new Error("y"), { code: "ERR_MODULE_NOT_FOUND" })
+      )
+    ).toBe(true);
   });
 
   // API-1.166, CORE-6.15
@@ -367,5 +376,87 @@ describe("the connector's support codes", () => {
     expect(notDone.text).toMatch(
       /^That didn't work\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
+  });
+
+  // API-1.166
+  it("API-1.166: over MCP, an error met outside a tool's own work is said as the screens say it with the code kept, never as JavaScript's or the computer's words; Shoresh's own sentences pass as they are", async () => {
+    const { handle } = require("../mcp");
+    const { supportFor } = require("../client");
+    const sent = [];
+    // The camp's Salesforce: the camp read, and the keep door keeping the code.
+    const run = async (args, stdin) => {
+      sent.push({ path: args[3], stdin });
+      if (args[3].startsWith("/services/data/")) {
+        return 'HTTP/1.1 200\n\n{"records":[]}';
+      }
+      return `HTTP/1.1 200\n\n${JSON.stringify({ message: "Kept." })}`;
+    };
+    const tool = async (name, failure, org) => {
+      const said = await handle(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name, arguments: { season: "Summer 2026", week: "Week 1" } }
+        },
+        {
+          org,
+          // The failure comes before the tool's own work: here, reading where Shoresh is.
+          callFn: (n, input, o) =>
+            call(n, input, {
+              ...o,
+              run,
+              camp: async () => {
+                throw failure;
+              }
+            }),
+          support: (n, e) => supportFor(n, e, { org, run }),
+          log: () => {}
+        }
+      );
+      return said.result.content.map((c) => c.text).join("\n");
+    };
+    const CODE_SAID =
+      / For support: ([ACDEFGHJKMNPQRTUVWXY34679]{3}-[ACDEFGHJKMNPQRTUVWXY34679]{3})\.$/;
+    // A bug, in a read: it didn't work, with the code the camp's org kept.
+    const read = await tool(
+      "read_group_schedule",
+      new TypeError("Cannot read properties of undefined (reading 'map')"),
+      "mcp-read"
+    );
+    expect(read).toMatch(/^That didn't work\. Try again\. For support: /);
+    expect(read).not.toMatch(/Cannot read|undefined|map/);
+    const kept = JSON.parse(
+      sent.find((s) => /keep_support_code$/.test(s.path)).stdin
+    );
+    expect(kept.code).toBe(CODE_SAID.exec(read)[1]);
+    expect(kept.detail).toMatch(
+      /^read_group_schedule: TypeError: Cannot read properties of undefined \(reading …\)\n/
+    );
+    // Node's own failure, in a change: can't tell whether it was done; no folder of this computer said.
+    const missing = Object.assign(
+      new Error(
+        "ENOENT: no such file or directory, open '/Users/dana/Camp/x.json'"
+      ),
+      { code: "ENOENT", syscall: "open" }
+    );
+    const change = await tool("publish_week", missing, "mcp-change");
+    expect(change).toMatch(
+      /^Shoresh can't tell whether this was done\. Read first to see whether it went through before trying again\. For support: /
+    );
+    expect(change).not.toMatch(/dana|ENOENT|x\.json/);
+    expect(
+      JSON.parse(
+        sent.filter((s) => /keep_support_code$/.test(s.path)).pop().stdin
+      ).detail
+    ).not.toMatch(/dana|x\.json/);
+    // Shoresh's own sentence, thrown on purpose, passes as it is, with no code.
+    expect(
+      await tool(
+        "read_group_schedule",
+        new Error("This copy of Shoresh's connector can't read that."),
+        "mcp-words"
+      )
+    ).toBe("This copy of Shoresh's connector can't read that.");
   });
 });

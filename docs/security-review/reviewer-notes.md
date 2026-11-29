@@ -114,13 +114,24 @@ the screens do, as that person.
   be `*.salesforce.com`.
 - **Its access is the person's whole Salesforce access**, not a Shoresh-only access: it acts as the
   person, with exactly their permissions (the settled design).
-- **What it calls:** only Shoresh's own web addresses and one query for its own static resource.
+- **What it calls:** only Shoresh's own web addresses, one query for its own static resource and,
+  before showing the person an ask-first question, one query for the org's name and whether it is
+  a sandbox (`Organization`), which the dialog names.
 - **Integrity:** it comes from the camp's own org over TLS, never from GitHub or npm; a packaged
   static resource can't be edited by the subscriber; it refuses to run when older or newer than the org's copy.
+  Both the copied setup prompt and the connector take only the package's own ShoreshConnect
+  (`NamespacePrefix = 'Shoresh'`), never another package's or a subscriber's look-alike; only an
+  org without the package (our unpackaged development build) uses its own unpackaged one.
 - **Dependencies:** Node built-ins only at runtime; bundled SheetJS 0.20.3 and Salesforce's LWC
   engine (MIT).
-- **Files:** imports take file contents, never a local path; downloads go to `~/Downloads` without
-  overwriting, names stripped of path characters.
+- **Files:** imports take file contents, except one: Import last year may take a schedule PDF by
+  its place on the person's computer (`pdf_path`, API-1.160). Over MCP, where the AI chooses that
+  place, the connector reads nothing of the file, not even whether it exists, until the person
+  clicks Yes in the same on-screen dialog the ask-first changes use, which names the file's whole
+  place; no dialog, no answer, or a script leaves it unread. A missing file, a folder and a non-PDF
+  get the same sentence. The PDF is parsed in a separate Node process (pdf.js with eval off, 768
+  MB, 2 minutes). On the command line whoever types the place is the person. Downloads go to
+  `~/Downloads` without overwriting, names stripped of path characters.
 - **Code mode** runs an AI's script in a `vm` context holding only Shoresh's calls, with code
   generation from strings off and call, memory and time limits. It is not a security boundary and
   isn't presented as one: the script runs as the person, as the CLI does.

@@ -1,10 +1,13 @@
 import { createElement } from "lwc";
 import ShoreshConnectAi from "c/shoreshConnectAi";
-import { connectPrompt, myDomainHost } from "../prompt";
+import { NAMESPACE_PREFIX } from "c/shoreshSchema";
+import { APP_NOT_INSTALLED, connectPrompt, myDomainHost } from "../prompt";
 import { flush } from "shoresh-jest/flush";
 
 const HOST = "maple-grove.my.salesforce.com";
 const SERVER = "<your home folder>/.shoresh/connect/shoresh.js";
+// The prompt this page copies: the package's (namespaced) or the unpackaged build's (API-1.170).
+const PACKAGED = NAMESPACE_PREFIX !== "";
 
 function mount(pageHost) {
   delete window.location;
@@ -91,6 +94,38 @@ describe("Connect your AI", () => {
     }
   });
 
+  // API-1.170
+  it("downloadsOnlyShoreshsOwnConnector: the package's page asks for the package's copy (namespace Shoresh), the unpackaged build for the org's own; never another of that name", () => {
+    const query = (prompt) =>
+      /--query "([^"]+)"/.exec(
+        prompt.split("4. Get Shoresh's connector")[1]
+      )[1];
+    expect(query(connectPrompt(HOST, true))).toBe(
+      "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = 'Shoresh'"
+    );
+    expect(query(connectPrompt(HOST))).toBe(
+      "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = null"
+    );
+    // One record at most either way: no "more than one" to sort out.
+    expect(connectPrompt(HOST, true)).not.toMatch(/more than one/);
+  });
+
+  // API-1.169
+  it("saysWhenOnlyAdminsMaySignIn: Salesforce refusing a person who isn't an admin is told in camp words, with the admin's clicks", () => {
+    const prompt = connectPrompt(HOST);
+    const step = prompt.indexOf(
+      "If it says OAUTH_APPROVAL_ERROR_GENERIC or that the app must be installed into the org, stop and tell me:"
+    );
+    expect(step).toBeGreaterThan(prompt.indexOf("sf org login web"));
+    expect(step).toBeLessThan(prompt.indexOf("4. Get Shoresh's connector"));
+    expect(prompt).toContain(
+      `"${APP_NOT_INSTALLED} Then paste the same message to me again."`
+    );
+    expect(APP_NOT_INSTALLED).toContain(
+      "Setup, Connected Apps OAuth Usage, Salesforce CLI, Install, Install"
+    );
+  });
+
   // API-1.15
   it("worksOnMacWindowsAndLinux: Windows unzips with PowerShell, Linux keeps the sign-in in its keyring", () => {
     const prompt = connectPrompt(HOST);
@@ -127,7 +162,7 @@ describe("Connect your AI", () => {
     );
     button.click();
     await flush();
-    expect(writeText).toHaveBeenCalledWith(connectPrompt(HOST));
+    expect(writeText).toHaveBeenCalledWith(connectPrompt(HOST, PACKAGED));
     expect(button.label).toBe("Copied");
     expect(
       element.shadowRoot.querySelector('[role="status"]').textContent
@@ -144,7 +179,7 @@ describe("Connect your AI", () => {
     element.shadowRoot.querySelector('[data-id="copy-prompt"]').click();
     await flush();
     const text = element.shadowRoot.querySelector('[data-id="prompt-text"]');
-    expect(text.textContent).toBe(connectPrompt(HOST));
+    expect(text.textContent).toBe(connectPrompt(HOST, PACKAGED));
     expect(
       element.shadowRoot.querySelector('[role="status"]').textContent
     ).toBe("Couldn't copy. The prompt is below.");

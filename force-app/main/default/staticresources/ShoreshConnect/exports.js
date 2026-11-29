@@ -17,6 +17,7 @@ const fs = require("fs");
 const path = require("path");
 const { queryFields } = require("./camp");
 const { refused, asTheScreenReads } = require("./common");
+const { scriptError } = require("./support");
 const words = require("./screenWords");
 
 /** What a file holds, as the screens' Excel and Print menus offer it (PUB-6.6). */
@@ -269,6 +270,8 @@ async function makeFile(
   try {
     made = MAKERS[capability.does](m, body, input, t);
   } catch (e) {
+    // A bug is said with a support code (client.js, API-1.166), never in JavaScript's words.
+    if (scriptError(e)) throw e;
     // The screen's own refusal (a cell longer than Excel holds), in its words.
     return refused(e.message);
   }

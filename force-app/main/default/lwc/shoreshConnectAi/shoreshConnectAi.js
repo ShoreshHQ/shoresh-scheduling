@@ -1,5 +1,6 @@
 import { LightningElement } from "lwc";
 import CONNECTOR from "@salesforce/resourceUrl/ShoreshConnect";
+import { NAMESPACE_PREFIX } from "c/shoreshSchema";
 import { connectPrompt, myDomainHost } from "./prompt";
 
 // Seen in Setup, November 2026: Install asks again before it installs; once installed, the row
@@ -31,14 +32,16 @@ export default class ShoreshConnectAi extends LightningElement {
   }
 
   get prompt() {
-    return this.host ? connectPrompt(this.host) : "";
+    // The package's page asks for the package's connector only (API-1.170).
+    return this.host ? connectPrompt(this.host, NAMESPACE_PREFIX !== "") : "";
   }
 
   extensionUrl = CONNECTOR;
 
   // How long a person's AI stays signed in is the camp's call (API-1.162, Greg 2026-11-28): the
   // Salesforce CLI app's Refresh Token Policy, which the connector's sign-in follows. Salesforce's
-  // own words; the app is listed there once someone has signed in with an AI.
+  // own words; the app is listed there once someone has signed in with an AI. The Install is
+  // needed anyway: until it is done, only admins can sign in (API-1.169).
   signInPaths = SIGN_IN_PATHS.map((clicks, p) => ({
     key: `path-${p}`,
     clicks: clicks.map((label, i) => ({
