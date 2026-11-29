@@ -198,6 +198,31 @@ function campSets(existing) {
 }
 
 /**
+ * INGEST-2.18 with 2.27 and 2.33: a cell split in two (half the time block each, or the group
+ * splits) has its room text split the same way: "Art/Soccer" over "Room 12/Field B" is Art at
+ * Room 12 and Soccer at Field B. Rooms that don't line up one to one are each a place the cell
+ * is written at, never one joined place; one room under both is the cell's place, as before.
+ * Sets each such cell's partPlaces ([{ name, place }]) and clears its place, on the proposal's
+ * own copies of the placements.
+ */
+function splitPlaces(cells, parts) {
+  for (const cell of cells.filter((c) => c.place)) {
+    const rooms = cell.place
+      .split(/\s*[,;/]\s*/)
+      .map((room) => room.trim())
+      .filter(Boolean);
+    if (rooms.length < 2) {
+      continue;
+    }
+    cell.partPlaces =
+      rooms.length === parts.length
+        ? parts.map((name, i) => ({ name, place: rooms[i] }))
+        : rooms.map((place) => ({ name: cell.text, place }));
+    cell.place = null;
+  }
+}
+
+/**
  * Which names in the files are electives, before anything else is decided: { texts: Map(text ->
  * { set } | { held } | { leftOut } | { deleted }), sets, asks, deleted }. A name not in texts goes
  * the usual way (fixed, recurring, activity), an elective word included once it is "Not
@@ -236,6 +261,9 @@ export function readElectives(usable, ctx) {
         day: where.day
       });
       const answer = answers[id];
+      if (answer === ONE_ACTIVITY || answer === SEVERAL) {
+        splitPlaces(cells, reading.parts);
+      }
       if (answer === ONE_ACTIVITY) {
         continue;
       }

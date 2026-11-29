@@ -253,8 +253,17 @@ Each rule is clue, meaning, example, test.
     "Half the period each" brings the cell in as one activity, named as written (a period is not
     split in two); "The group splits" makes it a choice of the two, as "A choice of" does; or
     leave it out. Two names the files never use alone keep the question "one activity or a
-    choice of".
-    Test: `weird.test.js` "INGEST-2.18: …". Code: `electives.js` `readElectives`,
+    choice of". Answered either way, a room written for the cell (rule 27, or after "@") is split
+    the same way (import battle test, 2026-11-28): "Art/Soccer" over "Room 12/Field B" lists Room
+    12 for Art and Field B for Soccer under Locations (rule 33), and the cell's own activity is at
+    neither. Rooms that don't line up one to one are each listed for the cell ("Room 12/Field
+    B/Gym" under "Art/Soccer"), never as one joined place; one room under both ("Gym") is the
+    cell's place, as before. It was one place made of both rooms, "Room 12/Field B", offered for
+    every such cell.
+    Test: `weird.test.js` "INGEST-2.18: …"; `reading.test.js` "INGEST-2.18: …" (unanswered, only
+    the real places; half each and the group splits, each room for its activity; rooms that
+    don't line up, each for the cell; one room under both, the cell's place). Code:
+    `electives.js` `readElectives`, `splitPlaces`; `proposal.js` `placesFor`;
     `questions.js` `twoActivitiesCard`.
 
 19. **An activity shown only by colour is asked** (level-5 corpus, 2026-10-28).
@@ -397,7 +406,8 @@ Each rule is clue, meaning, example, test.
     under remembered answers). Counter-cases: a few two-line cells, rooms that each hold one
     activity, or under a fifth of the cells keep both lines in the name, with no place; two
     activities in a cell are no activity and room; a second line under every activity is no room; a
-    heading on two lines stays the group's name.
+    heading on two lines stays the group's name. Two activities over two rooms ("Art/Soccer" over
+    "Room 12/Field B") are read as one cell and its room text, split with the cell (rule 18).
     Code: `sheets.js` `writesRooms`, `sectionToPage`.
 
 28. **A cell over blocks written a line for each gives each block its line** (import battle test,
@@ -511,7 +521,8 @@ Each rule is clue, meaning, example, test.
     Clue: cells that name a place the camp does not have, as a room on the second line (rule 27)
     or after "@" ("Archery @ Field").
     Meaning: the review lists each such place under Locations, unticked, with the activities it is
-    written for: one question, "are these places?". Only a place ticked comes in, and only then is
+    written for, each once (a Lunch in three programs reads "Lunch"; it was "Lunch, Lunch,
+    Lunch"): one question, "are these places?". Only a place ticked comes in, and only then is
     an activity linked to it. An activity, set time or Lunch written at two places or more, one or
     more of which come in, is asked "Where is “Archery” usually?" (in each program, for a set
     time in two), one of them or "No usual location", which it is until the director picks one;
@@ -527,8 +538,8 @@ Each rule is clue, meaning, example, test.
     Test: `reading.test.js` "INGEST-2.33: …" (rooms unticked; ticked, each activity at its room; a
     room not ticked stays out; two rooms ticked asks the usual one, none until picked, the pick its
     place; one room ticked is asked too; a pick unticked is none again; no room ticked asks
-    nothing; "@" places the same; a set time in two programs is asked in each; the review names a
-    room only once it comes in); `kinds.test.js` (the usual place in
+    nothing; "@" places the same; a set time in two programs is asked in each; a place lists each
+    activity once; the review names a room only once it comes in); `kinds.test.js` (the usual place in
     camp words). Code: `items.js` `placesOf`; `proposal.js` `placesFor`; `questions.js`
     `usualPlaceCard`; `shoreshLearned/kinds.js` `usualPlace`.
 
