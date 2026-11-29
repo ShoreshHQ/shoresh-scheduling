@@ -27,14 +27,15 @@ export function myDomainHost(pageHost) {
 }
 
 /**
- * packaged: this page is the Shoresh package's (namespace Shoresh), so the AI downloads only the
- * package's own connector (API-1.170); otherwise (the unpackaged build) only the org's own
- * unpackaged one. Either way one record at most, never another package's of that name.
+ * namespace: the package's namespace as this page has it (c/shoreshSchema NAMESPACE_PREFIX without
+ * its "__"), so the AI downloads only the package's own connector (API-1.170); none (the
+ * unpackaged build), only the org's own unpackaged one. Either way one record at most, never
+ * another package's of that name.
  */
-export function connectPrompt(host, packaged = false) {
+export function connectPrompt(host, namespace = "") {
   const server = "<your home folder>/.shoresh/connect/shoresh.js";
-  const ours = packaged
-    ? "NamespacePrefix = 'Shoresh'"
+  const ours = /^\w+$/.test(namespace)
+    ? `NamespacePrefix = '${namespace}'`
     : "NamespacePrefix = null";
   return `Please connect me to Shoresh, my camp's scheduling app in Salesforce, so you can read and change our camp's schedules for me. Please do the setup yourself by running the commands below on this computer. I will only click in my web browser when Salesforce asks me to sign in.
 

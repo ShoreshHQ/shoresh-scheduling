@@ -753,6 +753,24 @@ describe("import_last_year with a PDF", () => {
     const again = await tool(file, "no");
     expect(again.shown).toEqual([]);
     expect(again.text).toMatch(/File camp\.pdf: /);
+    // A script never reads one, a yes before or not.
+    const scriptedAfter = await tool(file, "yes", { inScript: true });
+    expect(scriptedAfter.shown).toEqual([]);
+    expect(scriptedAfter.text).toMatch(/a script can't ask/);
+    // The yes was to the file as it was: changed since, it is asked about again.
+    const later = new Date(Date.now() + 60000);
+    fs.utimesSync(file, later, later);
+    const changed = await tool(file, "no");
+    expect(changed.shown).toHaveLength(1);
+    expect(changed.text).toMatch(/^Nothing was imported: the person said no/);
+    // A link is asked about, and read, as the file it leads to (Windows needs rights to make one).
+    if (process.platform === "win32") return;
+    const link = path.join(DIR, "looks-like-camp.pdf");
+    fs.symlinkSync(file, link);
+    const linked = await tool(link, "no");
+    expect(linked.shown[0].words).toBe(
+      `Let Shoresh read this file from your computer, for Import last year?\n\n${fs.realpathSync(file)}`
+    );
     // "~" is the home folder, and the person is asked about the whole place.
     const home = await tool("~/never-there-either.pdf", "no");
     expect(home.shown[0].words).toContain(

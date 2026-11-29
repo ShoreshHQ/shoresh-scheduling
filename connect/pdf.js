@@ -76,8 +76,16 @@ async function pdfFile(given, m, mayRead) {
       .replace(/^~(?=$|[\\/])/, os.homedir())
   );
   const name = String(given.file_name || "").trim() || path.basename(file);
+  // The file a link or shortcut leads to: what the person is asked about and what is read, so
+  // the name the AI gave can't stand in for another file.
+  let real = file;
+  try {
+    real = fs.realpathSync(file);
+  } catch {
+    // not there: asked about as given; it isn't read either way
+  }
   if (mayRead) {
-    const answer = await mayRead(file, "Import last year");
+    const answer = await mayRead(real, "Import last year");
     if (answer !== "yes") {
       return {
         problem: `${NOT_ALLOWED[answer] || NOT_ALLOWED.unshown} ${file}.`
@@ -89,7 +97,7 @@ async function pdfFile(given, m, mayRead) {
   const notRead = `Shoresh couldn't read ${name} as a PDF. Nothing was imported.`;
   let stat;
   try {
-    stat = fs.statSync(file);
+    stat = fs.statSync(real);
   } catch {
     return { problem: notRead };
   }
@@ -101,7 +109,7 @@ async function pdfFile(given, m, mayRead) {
   }
   const head = Buffer.alloc(5);
   try {
-    const fd = fs.openSync(file, "r");
+    const fd = fs.openSync(real, "r");
     try {
       fs.readSync(fd, head, 0, 5, 0);
     } finally {
@@ -111,7 +119,7 @@ async function pdfFile(given, m, mayRead) {
     return { problem: notRead };
   }
   if (head.toString("latin1") !== "%PDF-") return { problem: notRead };
-  const { drawn, why } = await drawnPages(file, m.IMPORT_LIMITS.maxSheets);
+  const { drawn, why } = await drawnPages(real, m.IMPORT_LIMITS.maxSheets);
   if (why === "slow") {
     return {
       problem: `Reading ${name} took too long (over 2 minutes), so Shoresh stopped. Nothing was imported.`

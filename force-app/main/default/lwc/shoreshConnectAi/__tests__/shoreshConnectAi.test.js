@@ -7,7 +7,7 @@ import { flush } from "shoresh-jest/flush";
 const HOST = "maple-grove.my.salesforce.com";
 const SERVER = "<your home folder>/.shoresh/connect/shoresh.js";
 // The prompt this page copies: the package's (namespaced) or the unpackaged build's (API-1.170).
-const PACKAGED = NAMESPACE_PREFIX !== "";
+const PACKAGED = NAMESPACE_PREFIX.replace(/__$/, "");
 
 function mount(pageHost) {
   delete window.location;
@@ -100,14 +100,21 @@ describe("Connect your AI", () => {
       /--query "([^"]+)"/.exec(
         prompt.split("4. Get Shoresh's connector")[1]
       )[1];
-    expect(query(connectPrompt(HOST, true))).toBe(
+    expect(query(connectPrompt(HOST, "Shoresh"))).toBe(
       "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = 'Shoresh'"
     );
     expect(query(connectPrompt(HOST))).toBe(
       "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = null"
     );
     // One record at most either way: no "more than one" to sort out.
-    expect(connectPrompt(HOST, true)).not.toMatch(/more than one/);
+    expect(connectPrompt(HOST, "Shoresh")).not.toMatch(/more than one/);
+    // The namespace is the page's own, as Salesforce names its schema there: in the namespaced
+    // run, the package's, sfdx-project.json's.
+    const { namespace } = require("../../../../../../sfdx-project.json");
+    expect(["", namespace]).toContain(PACKAGED);
+    expect(query(connectPrompt(HOST, PACKAGED))).toBe(
+      `SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = ${PACKAGED ? `'${namespace}'` : "null"}`
+    );
   });
 
   // API-1.169

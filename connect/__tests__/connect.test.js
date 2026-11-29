@@ -73,6 +73,23 @@ const sfAnswering =
     return `HTTP/1.1 ${status}\ncontent-type: application/json\n\n${body}`;
   };
 
+/**
+ * Runs fn(dir) with a stand-in `sf` (the script script(dir) writes) first on the PATH, as runSf
+ * finds it; the folder is removed after.
+ */
+async function withStandInSf(script, fn) {
+  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "shoresh-sf-"));
+  fs.writeFileSync(path.join(dir, "sf"), script(dir), { mode: 0o755 });
+  const before = process.env.PATH;
+  process.env.PATH = `${dir}${path.delimiter}${before}`;
+  try {
+    return await fn(dir);
+  } finally {
+    process.env.PATH = before;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const callTool = (name, args, run) =>
   handle(
     {
@@ -5017,37 +5034,99 @@ describe("Shoresh for AI tools and the command line", () => {
       ["POST", REQUEST_TIME],
       ["GET", REQUEST_TIME]
     ]);
+    // The setup's test read too.
+    limits.length = 0;
+    await check({ org: "shoresh", run });
+    expect(limits.map(([, t]) => t)).toEqual([REQUEST_TIME, REQUEST_TIME]);
     if (process.platform === "win32") return;
-    // A stand-in sf that never answers: stopped at the limit (here half a second), and said.
-    const dir = fs.mkdtempSync(
-      path.join(require("os").tmpdir(), "shoresh-sf-")
+    // A stand-in sf that never answers and, like a wrapper script, doesn't exec what it starts:
+    // at the limit (here half a second) the whole group is stopped, the program it started
+    // included, and it is said as no answer.
+    await withStandInSf(
+      (dir) =>
+        `#!/bin/sh\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\nwait\n`,
+      async (dir) => {
+        const started = Date.now();
+        await expect(
+          call(
+            "publish_week",
+            { season: "Summer 2026", week: "Week 1" },
+            { run: (args, stdin) => runSf(args, stdin, 500) }
+          )
+        ).rejects.toThrow(NO_ANSWER);
+        expect(Date.now() - started).toBeLessThan(10000);
+        await new Promise((r) => setTimeout(r, 200));
+        for (const f of ["pid", "child"]) {
+          const pid = Number(fs.readFileSync(path.join(dir, f), "utf8"));
+          expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
+        }
+      }
     );
-    const pidFile = path.join(dir, "pid");
-    fs.writeFileSync(
-      path.join(dir, "sf"),
-      `#!/bin/sh\necho $$ > "${pidFile}"\nexec sleep 30\n`,
-      { mode: 0o755 }
+  });
+
+  // API-1.168
+  it("API-1.168: an answer bigger than Shoresh reads is said as that, trying again won't help, never as no answer", async () => {
+    const { runSf, ANSWER_TOO_BIG } = require("../client");
+    expect(ANSWER_TOO_BIG).toMatch(/trying again won't help/);
+    expect(ANSWER_TOO_BIG).toMatch(/can't tell whether this was done/);
+    if (process.platform === "win32") return;
+    await withStandInSf(
+      () =>
+        `#!/bin/sh\nprintf 'HTTP/1.1 200\\n\\n'\nhead -c 5000 /dev/zero | tr '\\0' x\n`,
+      async () => {
+        await expect(
+          call(
+            "list_seasons",
+            {},
+            { run: (args, stdin) => runSf(args, stdin, 0, 1000) }
+          )
+        ).rejects.toThrow(ANSWER_TOO_BIG);
+      }
     );
-    const before = process.env.PATH;
-    process.env.PATH = `${dir}${path.delimiter}${before}`;
-    try {
-      const started = Date.now();
-      await expect(
-        call(
-          "publish_week",
-          { season: "Summer 2026", week: "Week 1" },
-          {
-            run: (args, stdin) => runSf(args, stdin, 500)
-          }
-        )
-      ).rejects.toThrow(NO_ANSWER);
-      expect(Date.now() - started).toBeLessThan(10000);
-      const pid = Number(fs.readFileSync(pidFile, "utf8"));
-      expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
-    } finally {
-      process.env.PATH = before;
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+  });
+
+  // API-1.17
+  it("API-1.17: the browser sign-in rejects unless sf says it signed in: an error, its port in use, five minutes gone, each with its own sentence", async () => {
+    const {
+      runSf,
+      SIGN_IN_FAILED,
+      SIGN_IN_SLOW,
+      SIGN_IN_PORT
+    } = require("../client");
+    if (process.platform === "win32") return;
+    const signInWith = (script, limit) =>
+      withStandInSf(
+        () => script,
+        () =>
+          signIn("shoresh", "maple-grove.my.salesforce.com", (args, stdin) =>
+            runSf(args, stdin, limit ?? 10000)
+          )
+      );
+    await expect(
+      signInWith(
+        "#!/bin/sh\necho 'Successfully authorized dana@example.com with org ID 00D000000000001'\n"
+      )
+    ).resolves.toBeUndefined();
+    // A My Domain that isn't there: sf fails.
+    await expect(
+      signInWith(
+        "#!/bin/sh\necho 'Error (ENOTFOUND): getaddrinfo ENOTFOUND maple-grov.my.salesforce.com' >&2\nexit 1\n"
+      )
+    ).rejects.toThrow(SIGN_IN_FAILED);
+    // Another sign-in holds sf's port, as sf says it.
+    await expect(
+      signInWith(
+        "#!/bin/sh\necho 'Error (EADDRINUSE): Cannot start the OAuth redirect server on port 1717.' >&2\nexit 1\n"
+      )
+    ).rejects.toThrow(SIGN_IN_PORT);
+    // Nobody signs in before the limit.
+    await expect(signInWith("#!/bin/sh\nsleep 30\n", 300)).rejects.toThrow(
+      SIGN_IN_SLOW
+    );
+    // sf ends without a word of a sign-in.
+    await expect(signInWith("#!/bin/sh\nexit 0\n")).rejects.toThrow(
+      SIGN_IN_FAILED
+    );
   });
 
   // API-1.169
@@ -5140,6 +5219,24 @@ describe("Shoresh for AI tools and the command line", () => {
       // Said, then the page again: leave it said-and-cleared for the next case.
       expect(await text()).toBe(said);
     }
+    // A failure followed by a sign-in that worked (another way, or a later try) is forgotten: the
+    // next time they are signed out, the page opens, with no old news.
+    failWith = new Error(APP_NOT_INSTALLED);
+    let signedIn = false;
+    options.callFn = async () => {
+      if (signedIn) return { ok: true, status: 200, text: "the schedule" };
+      throw new Error('Couldn\'t reach Salesforce as "shoresh".');
+    };
+    expect(await text()).toBe(opening);
+    await settle();
+    signedIn = true;
+    expect(await text()).toBe("the schedule");
+    signedIn = false;
+    opened.length = 0;
+    expect(await text()).toBe(opening);
+    expect(opened).toHaveLength(1);
+    await settle();
+    expect(await text()).toBe(APP_NOT_INSTALLED);
   });
 
   // API-1.15

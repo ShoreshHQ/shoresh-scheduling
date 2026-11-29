@@ -7,7 +7,14 @@
 const fs = require("fs");
 const path = require("path");
 const { CAPABILITIES, byName } = require("./capabilities");
-const { call, sfInstalled, signIn, supportFor, toAgent } = require("./client");
+const {
+  call,
+  sfInstalled,
+  signIn,
+  supportFor,
+  toAgent,
+  SIGN_IN_FAILED
+} = require("./client");
 const { ownVersion } = require("./camp");
 const script = require("./script");
 const skills = require("./skills");
@@ -166,10 +173,6 @@ const NO_SF =
 const SIGNING_IN =
   "Your browser has opened at Salesforce's sign-in page. Sign in and click Allow, then ask me again.";
 
-// A sign-in that ended without one of its own sentences (its error is in the log, API-1.17).
-const SIGN_IN_FAILED =
-  "Salesforce's sign-in didn't finish, so Shoresh isn't connected yet. Check that the Salesforce address in Shoresh's settings in Claude is your camp's (or leave it empty), then ask me again.";
-
 /** The one sign-in under way, shared by every action asked meanwhile (one browser page, once). */
 let signingIn = null;
 /** Why the last sign-in failed, said on the next call that still isn't signed in (API-1.17). */
@@ -191,10 +194,27 @@ function signInSaid(e, log) {
 async function act(
   name,
   input,
-  { org, browserSignIn, host, callFn, sf, mayRead, log = () => {} }
+  {
+    org,
+    browserSignIn,
+    host,
+    callFn,
+    sf,
+    mayRead,
+    inScript = false,
+    log = () => {}
+  }
 ) {
   try {
-    return await callFn(name, input, { org, mayRead, namesSalesforce: true });
+    // The Yes names the Salesforce (API-1.171); nobody is asked in a script, so it isn't read.
+    const done = await callFn(name, input, {
+      org,
+      mayRead,
+      namesSalesforce: !inScript
+    });
+    // Signed in after all: an earlier failure is no longer news.
+    signInFailed = null;
+    return done;
   } catch (e) {
     if (!/^Couldn't reach Salesforce/.test(e.message)) throw e;
     if (!(await sf.installed())) throw new Error(NO_SF);
@@ -219,21 +239,35 @@ async function act(
 }
 
 /**
- * Files the person said yes to Shoresh reading, while this connector runs (API-1.160): asked once
- * a file, so a review and its save don't ask twice.
+ * Files the person said yes to Shoresh reading, while this connector runs (API-1.160), each as it
+ * was then (its real place, size and last change): a review and its save don't ask twice, but a
+ * file changed or swapped since is asked about again. The connector can't tell one conversation
+ * from another, so a yes lasts while it runs.
  */
 const allowedFiles = new Set();
 
+/** A file as the person said yes to it: its real place, size and last change. */
+function fileAsItIs(file) {
+  try {
+    const stat = fs.statSync(file);
+    return `${file}|${stat.size}|${stat.mtimeMs}`;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Whether Shoresh may read a file the AI names by its place on this computer (API-1.160): only on
- * the person's own Yes, in the dialog ask-first changes use (API-1.153), naming the file. "yes",
- * or why not: "no", "no answer", "unshown", "unasked", "late", or "script" (nobody is asked in a
- * script). The dialog closes in time, as ask-first's does.
+ * the person's own Yes, in the dialog ask-first changes use (API-1.153), naming the file by its
+ * real place (pdf.js). "yes", or why not: "no", "no answer", "unshown", "unasked", "late", or
+ * "script" (nobody is asked in a script, and a script never reads one, an earlier yes or not).
+ * The dialog closes in time, as ask-first's does.
  */
 function readsOnYes({ ask, inScript, log, started, now = Date.now }) {
   return async (file, what) => {
-    if (allowedFiles.has(file)) return "yes";
     if (inScript) return "script";
+    const before = fileAsItIs(file);
+    if (before && allowedFiles.has(before)) return "yes";
     const left = Math.floor(WAIT_SECONDS - (now() - started) / 1000);
     const answer =
       left < SHORTEST
@@ -243,7 +277,8 @@ function readsOnYes({ ask, inScript, log, started, now = Date.now }) {
             left
           );
     log(`Shoresh: the person's answer to reading a file: ${answer}`);
-    if (answer === "yes") allowedFiles.add(file);
+    // The file as it was when they were asked; changed meanwhile, it is asked about next time.
+    if (answer === "yes" && before) allowedFiles.add(before);
     return answer;
   };
 }
@@ -257,20 +292,25 @@ async function answerTool(
   input,
   { log, ask, inScript, support, now = Date.now, ...options }
 ) {
+  // Whether this tool changed something Shoresh answered done, so an error after it can't say
+  // nothing was changed (API-1.166).
+  let changed = false;
+  const changes = byName(name)?.method !== "GET";
   const sent = {
     ...options,
     log,
+    inScript,
     mayRead: readsOnYes({ ask, inScript, log, started: now(), now })
+  };
+  const acted = async (asked) => {
+    const done = await act(name, asked, sent);
+    if (changes && done?.ok && !done.asksFirst) changed = true;
+    return done;
   };
   try {
     const answer = byName(name)?.asksFirst
-      ? await withPersonsYes(name, input, {
-          act: (asked) => act(name, asked, sent),
-          ask,
-          inScript,
-          log
-        })
-      : await act(name, input, sent);
+      ? await withPersonsYes(name, input, { act: acted, ask, inScript, log })
+      : await acted(input);
     const result = toolResult(answer);
     if (result.structuredContent) {
       log(`Shoresh: answered ${name} with the week view attached`);
@@ -281,7 +321,7 @@ async function answerTool(
     // whose words name this computer) is the screens' sentence with a kept code (API-1.166).
     const text =
       scriptError(e) || !e?.message
-        ? await support(String(name), e)
+        ? await support(String(name), e, { changed })
         : e.message;
     return {
       content: [{ type: "text", text }],
@@ -309,7 +349,8 @@ async function handle(
     // One line to standard error, which Claude desktop keeps in mcp-server-Shoresh.log (API-1.29).
     log = (line) => process.stderr.write(`${line}\n`),
     // An error no Shoresh sentence explains, said with a support code it kept (API-1.166).
-    support = (name, e) => supportFor(name, e, { org }),
+    support = (name, e, { changed } = {}) =>
+      supportFor(name, e, { org, changed }),
     now = Date.now
   } = {}
 ) {

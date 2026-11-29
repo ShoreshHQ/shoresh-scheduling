@@ -152,6 +152,37 @@ describe("The camp's Salesforce address", () => {
   });
 
   // API-1.155
+  it("API-1.155: a camp read with no answer at all (no status, or past the time limit) sent nothing, so it says nothing was changed", async () => {
+    for (const out of ["", "Shoresh stopped waiting for Salesforce."]) {
+      const seen = [];
+      const done = await call(
+        "publish_week",
+        { season: "Summer 2026", week: "Week 1" },
+        {
+          camp: (org, asked) => campOf(asked),
+          run: async (args) => {
+            seen.push(args[3]);
+            return out;
+          }
+        }
+      );
+      expect(done).toEqual({
+        ok: false,
+        status: 503,
+        text: "Salesforce didn't answer just now. Try again in a moment; nothing was changed."
+      });
+      expect(seen).toHaveLength(1);
+    }
+  });
+
+  // API-1.170
+  it("API-1.170: the namespace the connector pins is the project's own (sfdx-project.json)", () => {
+    const { namespace } = require("../../sfdx-project.json");
+    expect(namespace).toMatch(/^\w+$/);
+    expect(QUERY).toContain(`NamespacePrefix = '${namespace}'`);
+  });
+
+  // API-1.155
   it("campRefusedSaysWhy: a sign-in or access Salesforce refuses on the camp read is said as Salesforce's refusal, never as no answer, and nothing else is sent", async () => {
     const seen = [];
     const done = await call(

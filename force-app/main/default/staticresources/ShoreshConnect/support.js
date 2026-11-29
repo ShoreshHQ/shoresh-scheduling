@@ -91,13 +91,14 @@ async function supportSaid(words, detail, { send, log = toLog }) {
 
 /**
  * Whether an error is the connector's own script failing (a bug), or Node's own failure (a file or
- * a module it couldn't open: its message names this computer's folders), not a refusal it says in
+ * a module it couldn't open, MODULE_NOT_FOUND's require stack included: its message names this
+ * computer's folders), not a refusal it says in
  * words on purpose: those are thrown as Error (or cells.js Refused) with their sentence.
  */
 function scriptError(e) {
   return (
     typeof e?.syscall === "string" ||
-    /^ERR_/.test(String(e?.code ?? "")) ||
+    /^ERR_|^MODULE_NOT_FOUND$/.test(String(e?.code ?? "")) ||
     e instanceof TypeError ||
     e instanceof ReferenceError ||
     e instanceof RangeError ||

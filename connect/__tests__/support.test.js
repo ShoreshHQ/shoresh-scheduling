@@ -114,6 +114,14 @@ describe("the connector's support codes", () => {
         Object.assign(new Error("y"), { code: "ERR_MODULE_NOT_FOUND" })
       )
     ).toBe(true);
+    // require's own, as Node words it: its message names the require stack's folders.
+    const notFound = Object.assign(
+      new Error(
+        "Cannot find module './engine.x.mjs'\nRequire stack:\n- /Users/dana/.shoresh/connect/families.js"
+      ),
+      { code: "MODULE_NOT_FOUND" }
+    );
+    expect(scriptError(notFound)).toBe(true);
   });
 
   // API-1.166, CORE-6.15
@@ -417,7 +425,7 @@ describe("the connector's support codes", () => {
       return said.result.content.map((c) => c.text).join("\n");
     };
     const CODE_SAID =
-      / For support: ([ACDEFGHJKMNPQRTUVWXY34679]{3}-[ACDEFGHJKMNPQRTUVWXY34679]{3})\.$/;
+      / For support: ([ACDEFGHJKMNPQRTUVWXY34679]{3}-[ACDEFGHJKMNPQRTUVWXY34679]{3})\./;
     // A bug, in a read: it didn't work, with the code the camp's org kept.
     const read = await tool(
       "read_group_schedule",
@@ -433,7 +441,8 @@ describe("the connector's support codes", () => {
     expect(kept.detail).toMatch(
       /^read_group_schedule: TypeError: Cannot read properties of undefined \(reading …\)\n/
     );
-    // Node's own failure, in a change: can't tell whether it was done; no folder of this computer said.
+    // Node's own failure in a change before anything was sent: it didn't work, so nothing was
+    // changed (API-1.155); no folder of this computer said.
     const missing = Object.assign(
       new Error(
         "ENOENT: no such file or directory, open '/Users/dana/Camp/x.json'"
@@ -441,9 +450,8 @@ describe("the connector's support codes", () => {
       { code: "ENOENT", syscall: "open" }
     );
     const change = await tool("publish_week", missing, "mcp-change");
-    expect(change).toMatch(
-      /^Shoresh can't tell whether this was done\. Read first to see whether it went through before trying again\. For support: /
-    );
+    expect(change).toMatch(/^That didn't work\. Try again\. For support: /);
+    expect(sent.some((s) => /publish_week$/.test(s.path))).toBe(false);
     expect(change).not.toMatch(/dana|ENOENT|x\.json/);
     expect(
       JSON.parse(
@@ -458,5 +466,58 @@ describe("the connector's support codes", () => {
         "mcp-words"
       )
     ).toBe("This copy of Shoresh's connector can't read that.");
+  });
+
+  // API-1.166, API-1.126
+  it("API-1.166: over MCP, an error after the change was answered done says it can't tell whether it was done; before any change was sent, that it didn't work", async () => {
+    const { handle } = require("../mcp");
+    const { supportFor } = require("../client");
+    const run = async (args) =>
+      args[3].startsWith("/services/data/")
+        ? 'HTTP/1.1 200\n\n{"records":[]}'
+        : `HTTP/1.1 200\n\n${JSON.stringify({ message: "Kept." })}`;
+    const tool = async (callFn) => {
+      const said = await handle(
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "publish_week",
+            arguments: { season: "Summer 2026", week: "Week 1" }
+          }
+        },
+        {
+          org: "mcp-after",
+          callFn,
+          support: (n, e, o) =>
+            supportFor(n, e, { ...o, org: "mcp-after", run }),
+          log: () => {}
+        }
+      );
+      return said.result.content[0].text;
+    };
+    // Published, then the answer itself can't be read.
+    const after = await tool(async () => ({
+      ok: true,
+      status: 200,
+      get text() {
+        throw new TypeError(
+          "Cannot read properties of undefined (reading 'trim')"
+        );
+      }
+    }));
+    expect(after).toMatch(
+      /^Shoresh can't tell whether this was done\. Read first to see whether it went through before trying again\. For support: /
+    );
+    // Refused by Shoresh, then the same: nothing was done, so it didn't work.
+    const refusedFirst = await tool(async () => ({
+      ok: false,
+      status: 400,
+      get text() {
+        throw new TypeError("x is not a function");
+      }
+    }));
+    expect(refusedFirst).toMatch(/^That didn't work\. Try again\./);
   });
 });

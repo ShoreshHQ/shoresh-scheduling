@@ -112,11 +112,19 @@ the screens do, as that person.
   (`sf org login web`). Shoresh code never reads, prints or stores a token; every call is
   `sf api request rest` started without a shell, the body on standard input. The sign-in host must
   be `*.salesforce.com`.
+- **Who can sign in before the camp installs Salesforce CLI:** since September 2025 Salesforce
+  blocks the uninstalled "Salesforce CLI" connected app for anyone without the "Approve
+  Uninstalled Connected Apps" permission, which only the System Administrator profile has by
+  default (Salesforce Help 005132365; `OAUTH_APPROVAL_ERROR_GENERIC`). Setup therefore has an admin
+  sign in first and install it; the connector says so in one sentence when a person is blocked
+  (API-1.169).
 - **Its access is the person's whole Salesforce access**, not a Shoresh-only access: it acts as the
   person, with exactly their permissions (the settled design).
 - **What it calls:** only Shoresh's own web addresses, one query for its own static resource and,
-  before showing the person an ask-first question, one query for the org's name and whether it is
-  a sandbox (`Organization`), which the dialog names.
+  each time it shows the person an ask-first question, one query for the org's name and whether it
+  is a sandbox (`Organization`), which the dialog names. Each call has a 3-minute limit, after which
+  the local `sf` process group is stopped (a request Salesforce already has may still finish, so
+  the person is told Shoresh can't tell whether it was done).
 - **Integrity:** it comes from the camp's own org over TLS, never from GitHub or npm; a packaged
   static resource can't be edited by the subscriber; it refuses to run when older or newer than the org's copy.
   Both the copied setup prompt and the connector take only the package's own ShoreshConnect
@@ -128,7 +136,9 @@ the screens do, as that person.
   its place on the person's computer (`pdf_path`, API-1.160). Over MCP, where the AI chooses that
   place, the connector reads nothing of the file, not even whether it exists, until the person
   clicks Yes in the same on-screen dialog the ask-first changes use, which names the file's whole
-  place; no dialog, no answer, or a script leaves it unread. A missing file, a folder and a non-PDF
+  place (where a link leads, which is also what is read); a yes is to the file as it was (real
+  place, size, last change) while the connector runs. No dialog, no answer, or a script (even
+  after a yes) leaves it unread. A missing file, a folder and a non-PDF
   get the same sentence. The PDF is parsed in a separate Node process (pdf.js with eval off, 768
   MB, 2 minutes). On the command line whoever types the place is the person. Downloads go to
   `~/Downloads` without overwriting, names stripped of path characters.

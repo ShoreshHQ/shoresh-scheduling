@@ -33,7 +33,9 @@ export default class ShoreshConnectAi extends LightningElement {
 
   get prompt() {
     // The package's page asks for the package's connector only (API-1.170).
-    return this.host ? connectPrompt(this.host, NAMESPACE_PREFIX !== "") : "";
+    return this.host
+      ? connectPrompt(this.host, NAMESPACE_PREFIX.replace(/__$/, ""))
+      : "";
   }
 
   extensionUrl = CONNECTOR;

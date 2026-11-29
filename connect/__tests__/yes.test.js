@@ -467,16 +467,64 @@ describe("API-1.171: the person's Yes names which Salesforce it acts in", () => 
     expect(
       again.sent.filter((p) => /Organization/.test(decodeURIComponent(p)))
     ).toHaveLength(1);
-    // Once Salesforce says, it is kept for the sign-in: asked once more, then not again.
-    const named = await asked("dana-once", {
+  });
+
+  it("theSalesforceReachedNowIsNamed: read fresh for each question, so the same sign-in name signed in again to another Salesforce never shows the old one's name", async () => {
+    const real = await asked("shoresh", {
       Name: "Pine Hollow Day Camp (made up)",
       IsSandbox: false
     });
-    const kept = await asked("dana-once", null);
-    expect(named.shown[0]).toMatch(/^In Salesforce: Pine Hollow/);
-    expect(kept.shown[0]).toMatch(/^In Salesforce: Pine Hollow/);
-    expect(
-      kept.sent.filter((p) => /Organization/.test(decodeURIComponent(p)))
-    ).toHaveLength(0);
+    expect(real.shown[0]).toMatch(
+      /^In Salesforce: Pine Hollow Day Camp \(made up\)\n/
+    );
+    // The person signs "shoresh" in again, to the camp's sandbox.
+    const sandbox = await asked("shoresh", {
+      Name: "Pine Hollow Day Camp (made up)",
+      IsSandbox: true
+    });
+    expect(sandbox.shown[0]).toMatch(
+      /^In Salesforce: Pine Hollow Day Camp \(made up\) \(a sandbox\)\n/
+    );
+    // And to a Salesforce that won't say: no name at all, never the last one.
+    const unread = await asked("shoresh", null);
+    expect(unread.shown).toEqual([WORDS]);
+  });
+
+  it("aScriptAsksNobodySoReadsNoName: in a script the preview comes back and which Salesforce isn't read", async () => {
+    const sent = [];
+    const said = await handle(
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "run_shoresh_script",
+          arguments: {
+            script: `return (await shoresh.delete_version(${JSON.stringify(INPUT)})).text;`
+          }
+        }
+      },
+      {
+        org: "dana-script",
+        callFn: (n, input, o) =>
+          call(n, input, {
+            ...o,
+            run: salesforce(
+              { Name: "Pine Hollow Day Camp (made up)", IsSandbox: false },
+              sent
+            )
+          }),
+        ask: async () => {
+          throw new Error("nobody is asked in a script");
+        },
+        log: () => {}
+      }
+    );
+    expect(said.result.content[0].text).toMatch(
+      /call delete_version on its own/
+    );
+    expect(sent.some((p) => /Organization/.test(decodeURIComponent(p)))).toBe(
+      false
+    );
   });
 });
