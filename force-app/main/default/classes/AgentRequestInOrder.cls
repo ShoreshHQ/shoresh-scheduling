@@ -41,22 +41,24 @@ public with sharing class AgentRequestInOrder {
   /** A field's value with every map in it in name order too (a seat's fields, say). */
   private static void write(Object value, InOrder text) {
     if (value instanceof List<Object>) {
-      List<Object> items = (List<Object>) value;
-      text.add('[');
-      for (Integer i = 0; i < items.size(); i++) {
-        if (i > 0) {
-          text.add(',');
-        }
-        write(items[i], text);
-      }
-      text.add(']');
-      return;
-    }
-    if (!(value instanceof Map<String, Object>)) {
+      writeList((List<Object>) value, text);
+    } else if (value instanceof Map<String, Object>) {
+      writeMap((Map<String, Object>) value, text);
+    } else {
       text.add(quoted(value));
-      return;
     }
-    Map<String, Object> given = (Map<String, Object>) value;
+  }
+
+  private static void writeList(List<Object> items, InOrder text) {
+    text.add('[');
+    for (Integer i = 0; i < items.size(); i++) {
+      text.add(i == 0 ? '' : ',');
+      write(items[i], text);
+    }
+    text.add(']');
+  }
+
+  private static void writeMap(Map<String, Object> given, InOrder text) {
     List<String> keys = new List<String>(given.keySet());
     keys.sort();
     text.add('{');

@@ -9,6 +9,13 @@
  */
 @IsTest
 private class ElectiveLargeCampTest {
+  // Half of Salesforce's limits for one request (CORE-6.22): queries under 50 of 100, CPU under 5
+  // of 10 s, heap held under 3 of 6 MB. Apex gives only the heap held at a moment, not the most a
+  // request reached; the most is bounded by the request finishing inside Salesforce's 6 MB.
+  private static final Integer HALF_QUERIES = 50;
+  private static final Integer HALF_CPU_MS = 5000;
+  private static final Integer HALF_HEAP = 3 * 1024 * 1024;
+
   /** Runs a save the test held, part by part, then its end (a test can run one batch part only). */
   private static void runHeldSave() {
     ElectiveBigSave save = ElectiveBigSave.held;
@@ -105,13 +112,6 @@ private class ElectiveLargeCampTest {
       Assert.isNull(run.SaveDone__c);
     }
   }
-
-  // Half of Salesforce's limits for one request (CORE-6.22): queries under 50 of 100, CPU under 5
-  // of 10 s, heap held under 3 of 6 MB. Apex gives only the heap held at a moment, not the most a
-  // request reached; the most is bounded by the request finishing inside Salesforce's 6 MB.
-  private static final Integer HALF_QUERIES = 50;
-  private static final Integer HALF_CPU_MS = 5000;
-  private static final Integer HALF_HEAP = 3 * 1024 * 1024;
 
   /** One AI request to /v1/assign_elective_seats with this body, as the connector sends it. */
   private static Map<String, Object> assignThroughAnAi(Blob body) {

@@ -265,6 +265,6 @@ These never bend for Shoresh.
   be run once in a test as Salesforce runs it (Database.executeBatch), not only part by part.
   Apex reports only the heap held at a moment, so the most a request reaches is bounded by the
   test's request finishing inside Salesforce's 6 MB (quality review 2026-11-29, findings 4, 6 and
-  9). Tests: LargeCampLimitsTest; ElectiveLargeCampTest
+  9). Tests: LargeCampLimitsTest (on LargeCampTestData's camp); ElectiveLargeCampTest
   anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits, aSaveInPartsRunsAsSalesforceRunsIt;
   AgentAskFirstTest aLargeRequestsConfirmStillBindsEverySeat.

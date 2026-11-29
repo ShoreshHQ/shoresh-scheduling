@@ -1,6 +1,6 @@
 /**
  * A large camp's week stays under half of Salesforce's limits for one request (CORE-6.22): on
- * GeneratedLimitsTest's large camp (40 groups x 10 time blocks x 5 days, 2,000 cells a week, built
+ * LargeCampTestData's camp (40 groups x 10 time blocks x 5 days, 2,000 cells a week, built
  * once by a scheduler), the heaviest requests through the screens (opening the week, the Generate
  * save, Publish, Apply to other weeks) and through an AI (week_view, read_week_draft,
  * week_checks) each stay under half the CPU time and the heap held. Their queries don't grow
@@ -19,7 +19,7 @@ private class LargeCampLimitsTest {
     User scheduler = ShoreshTestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
-      ids = GeneratedLimitsTest.largeCamp();
+      ids = LargeCampTestData.camp();
     }
     ids.put('Scheduler', scheduler.Id);
     KeptCamp.keepIds(ids);
@@ -52,7 +52,7 @@ private class LargeCampLimitsTest {
    */
   private static String activityAt(Integer g, Integer b, Integer d) {
     return 'Activity ' +
-      (Math.mod(g + b + 9 * d, GeneratedLimitsTest.LARGE_ACTIVITIES) + 1);
+      (Math.mod(g + b + 9 * d, LargeCampTestData.LARGE_ACTIVITIES) + 1);
   }
 
   /** Week 1 as read, every Open cell filled as a generated week would be. */
@@ -123,11 +123,11 @@ private class LargeCampLimitsTest {
       Test.stopTest();
       Assert.areEqual(5, read.days.size());
       Assert.areEqual(
-        GeneratedLimitsTest.LARGE_GROUPS,
+        LargeCampTestData.LARGE_GROUPS,
         read.days[0].groups.size()
       );
       Assert.areEqual(
-        GeneratedLimitsTest.LARGE_BLOCKS,
+        LargeCampTestData.LARGE_BLOCKS,
         read.days[0].blocks.size()
       );
     }
@@ -240,7 +240,7 @@ private class LargeCampLimitsTest {
           Part__c = 1,
           Revision__c = 1,
           GridFormatVersion__c = ScheduleGrid.FORMAT_VERSION,
-          Grid__c = publishedDay(ids, blocks, groups, d).toText()
+          Grid__c = publishedDay(blocks, groups, d).toText()
         )
       );
     }
@@ -248,8 +248,8 @@ private class LargeCampLimitsTest {
     PublishedGuard.done();
   }
 
+  /** Day d of the published week; the activities are the camp's (GeneratedTestData.ids). */
   private static ScheduleGrid publishedDay(
-    Map<String, Id> ids,
     List<TimeBlock__c> blocks,
     List<Group__c> groups,
     Integer d
@@ -264,9 +264,13 @@ private class LargeCampLimitsTest {
           )
       );
     }
-    for (Integer a = 1; a <= GeneratedLimitsTest.LARGE_ACTIVITIES; a++) {
+    for (Integer a = 1; a <= LargeCampTestData.LARGE_ACTIVITIES; a++) {
       grid.items.add(
-        new ScheduleGrid.Item('A', ids.get('Activity ' + a), 'Activity ' + a)
+        new ScheduleGrid.Item(
+          'A',
+          GeneratedTestData.ids.get('Activity ' + a),
+          'Activity ' + a
+        )
       );
     }
     for (Integer g = 0; g < groups.size(); g++) {
