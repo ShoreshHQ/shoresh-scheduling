@@ -151,7 +151,9 @@ jobs:
     # The AI connector (connect/) runs on the director's own computer: its tests on each system,
     # then a real Salesforce command line found and started the way the connector starts it.
     # Node 22 on each system; on Linux also Node 20 (the oldest the connector's manifest allows,
-    # ">=20.0.0") and the current Node, which a director's computer or Claude desktop may run.
+    # ">=20.0.0") and Node 26, the current release, which a director's computer or Claude desktop
+    # may run. A version number, not "current": that gave a Node 27 alpha whose npm refuses the
+    # xlsx package's download (2026-11-29). Raise it when a new Node release comes out.
     name: Connector on ${{ matrix.os }}${{ matrix.node != 22 && format(', Node {0}', matrix.node) || '' }}
     strategy:
       fail-fast: false
@@ -162,7 +164,7 @@ jobs:
           - os: ubuntu-24.04
             node: 20
           - os: ubuntu-24.04
-            node: current
+            node: 26
     runs-on: ${{ matrix.os }}
     steps:
       - name: Files as they are in the repository (no Windows line endings)

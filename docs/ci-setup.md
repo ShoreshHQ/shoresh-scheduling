@@ -257,8 +257,10 @@ The connector (`connect/`) runs on the director's own computer, so its Jest suit
 Windows and macOS runners, besides Linux: one check per system ("Connector on ubuntu-24.04",
 "windows-2025", "macos-15"), all counted in "LWC Jest and Code Analyzer". Those run Node 22; Linux
 also runs the suite on Node 20, the oldest the connector's manifest allows (`>=20.0.0`), and on
-the current Node ("Connector on ubuntu-24.04, Node 20", "..., Node current"), since a director's
-computer or Claude desktop may run either. Each then installs the Salesforce command line with npm and has the
+Node 26, the current release ("Connector on ubuntu-24.04, Node 20", "..., Node 26"), since a
+director's computer or Claude desktop may run either. The current release is named by number, not
+`current` (that gave a Node 27 alpha whose npm 12 refuses to download the `xlsx` package from
+SheetJS's site, 2026-11-29); raise it when a new Node release comes out. Each then installs the Salesforce command line with npm and has the
 connector find and start it, as it does on a director's computer. Not covered: the Salesforce
 installer's Windows layout and its updates (unit-tested only, from Salesforce's own Windows files), the Yes dialogs (nobody can click them in CI), and
 a real sign-in.
