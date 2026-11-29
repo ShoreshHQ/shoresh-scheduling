@@ -146,12 +146,17 @@ public with sharing class ErrorCodes {
   public static void write(List<ErrorLogEvent__e> events) {
     Set<String> codes = new Set<String>();
     for (ErrorLogEvent__e event : events) {
-      codes.add(event.Code__c);
+      // Only Shoresh's own Apex sends the event; a code of another shape is dropped all the same.
+      if (isCode(event.Code__c)) {
+        codes.add(event.Code__c);
+      }
     }
     // System mode: the trigger runs as Salesforce's Automated Process user, and the log is
-    // granted only to read, by Shoresh Scheduler (reviewer notes, system mode row 3). People add
-    // to it only through keepFromScreen and keepFromConnector and never change or delete it;
-    // everyone using Shoresh reads it (read_support_code). Person__c is who really sent it.
+    // granted only to read, by Shoresh Scheduler (reviewer notes, system mode row 3). The event is
+    // published only by Shoresh's own Apex (kept, in system mode; no permission set grants it),
+    // so people add to the log only through keepFromScreen and keepFromConnector, and Shoresh's
+    // own problems through keep; nobody changes or deletes it; everyone using Shoresh reads it
+    // (read_support_code). Person__c is who really sent it.
     for (ErrorLog__c kept : [
       SELECT Name
       FROM ErrorLog__c
@@ -191,7 +196,9 @@ public with sharing class ErrorCodes {
         logs.add(
           new ErrorLog__c(
             Name = event.Code__c,
-            Detail__c = event.Detail__c,
+            Detail__c = event.Detail__c == null
+              ? null
+              : seen(event.Detail__c).left(MOST),
             Person__c = event.CreatedById
           )
         );
@@ -224,13 +231,17 @@ public with sharing class ErrorCodes {
       System.debug(LoggingLevel.ERROR, 'Shoresh ' + code + ' not kept.');
       return false;
     }
-    // Publishing takes Create on the event, which Shoresh Scheduler grants (and nothing else on
-    // it); a publish refused anyway is said in the debug log, never thrown.
-    Database.SaveResult published = EventBus.publish(
+    // System mode: from API 67.0 EventBus.publish runs in user mode, which would take Create on
+    // the event, and a person given that could publish it straight through Salesforce's API,
+    // past isCode, seen and the cap. No permission set grants the event, so only Shoresh's own
+    // Apex sends it, for everyone a problem happens to, a connection too (reviewer notes, system
+    // mode row 3: Shoresh's own logs). A publish refused anyway is said in the debug log.
+    Database.SaveResult published = EventBus.publishWithAccessLevel(
       new ErrorLogEvent__e(
         Code__c = code,
         Detail__c = detail == null ? null : detail.left(MOST)
-      )
+      ),
+      AccessLevel.SYSTEM_MODE
     );
     if (!published.isSuccess()) {
       System.debug(
@@ -252,6 +263,10 @@ public with sharing class ErrorCodes {
   private static Boolean roomForOneMore() {
     Id person = UserInfo.getUserId();
     if (countedFor != person) {
+      // A request with no query left can't count, so keeps nothing (never stops the request).
+      if (Limits.getQueries() >= Limits.getLimitQueries()) {
+        return false;
+      }
       countedFor = person;
       sentThisRequest = 0;
       Datetime since = Datetime.now().addHours(-1);
