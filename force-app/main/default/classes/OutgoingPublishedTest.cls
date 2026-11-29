@@ -234,6 +234,48 @@ private class OutgoingPublishedTest {
     );
   }
 
+  // DIV-1.4: a program with no order goes after the ordered ones, as the screens and the AI's
+  // week view (AgentWeekView) put them, so the activity schedule the AI reads matches that view.
+  @IsTest
+  static void aProgramWithNoOrderGoesOutLastAsTheWeekViewHasIt() {
+    IncomingTestData camp = new IncomingTestData();
+    Program__c aspen = ShoreshTestData.program(camp.season.Id, 'Aspen');
+    Database.update(
+      new Program__c(Id = aspen.Id, SortOrder__c = null),
+      AccessLevel.SYSTEM_MODE
+    );
+    ScheduleGrid aspenDay = new ScheduleGrid();
+    aspenDay.blocks.add(
+      new ScheduleGrid.Block(camp.ids.get('Period 1'), 'Period 1')
+        .at('09:00', '09:45')
+    );
+    aspenDay.groups.add(new ScheduleGrid.GroupRef(aspen.Id, 'Aspen A'));
+    aspenDay.items.add(
+      new ScheduleGrid.Item('A', camp.ids.get('Main'), 'Hike')
+    );
+    aspenDay.rows.add(new List<String>{ '1' });
+    // Aspen's name sorts before Main's: only its missing order can put it last.
+    days(aspen.Id, camp, aspenDay);
+    days(camp.ids.get('Main'), camp, grid(camp));
+    Map<String, Object> answer;
+    System.runAs(camp.sender('Read_Group_Schedules')) {
+      answer = get(new OutgoingGroupSchedule(), week1());
+    }
+    List<String> firstDayGroups = new List<String>();
+    String first = String.valueOf(firstDay(camp));
+    for (Object each : (List<Object>) answer.get('records')) {
+      Map<String, Object> row = (Map<String, Object>) each;
+      if (row.get('date') == first) {
+        firstDayGroups.add((String) row.get('group'));
+      }
+    }
+    Assert.areEqual(
+      new List<String>{ 'Group A', 'Group B', 'Group B', 'Aspen A' },
+      firstDayGroups,
+      String.valueOf(answer)
+    );
+  }
+
   /** A program's published schedule of Week 1 with this grid on its first two days. */
   private static void days(
     Id programId,
