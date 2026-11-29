@@ -52,28 +52,33 @@ Each rule is clue, meaning, example, test.
 
 3. **A file with a sheet of more than 20,000 rows, or more than 1,000 columns, is refused.**
    Clue: a sheet's real size (the range the file says it covers) is more than 20,000 rows, or a
-   CSV has more than 20,000 lines; or that range is more than 1,000 columns wide, or a row of a
-   CSV or of pasted cells has more than 1,000 cells.
+   CSV has more than 20,000 lines; or a workbook sheet has a real cell past its 1,000th column,
+   or a row of a CSV or of pasted cells has more than 1,000 cells.
    Meaning: "A sheet in that file has too many rows (over 20,000) to import safely. Nothing was
    imported." Each sheet is read no further than its 20,001st row, and is refused on its real
    size, so a sheet of a million rows, real or only claimed, is never read whole and none of its
    rows is turned into cells. What this does not protect: the file is still unzipped to be read,
    as on the desktop; the 10 MB limit bounds what is unzipped.
    Too wide, it says "A sheet in that file has too many columns (over 1,000) to import safely.
-   Nothing was imported." A 16 KB file can claim a sheet of every column Excel has (A1:XFD20000);
-   turned into cells that grid would freeze the browser tab, so the claimed width is refused
-   before any row becomes cells. The desktop has no such limit; it is Shoresh's own (security
-   audit 2026-11-29, finding 5). 1,000 is far wider than any camp grid (a column per group per
-   day is under 200). A CSV or pasted cells are refused once read, on their widest row; the
-   10 MB limit bounds that read.
+   Nothing was imported." Columns are counted from the sheet's real cells, never from the range
+   it claims: LibreOffice saves ordinary sheets claiming columns to AMJ (1,024), and a crafted
+   16 KB file can claim every column Excel has (A1:XFD20000). Each sheet becomes cells only as
+   far as its furthest real column, so a claimed width never becomes a grid that would freeze
+   the browser tab; a sheet whose real cells go past 1,000 columns is refused before any row
+   becomes cells. The desktop has no such limit; it is Shoresh's own (security audit
+   2026-11-29, finding 5). 1,000 is far wider than any camp grid (a column per group per day is
+   under 200). A CSV or pasted cells are refused once read, on their widest row; the 10 MB
+   limit bounds that read.
    Example: a sheet of 20,001 rows is refused; 20,000 is read. A sheet of 1,001 columns is
-   refused; 1,000 is read.
+   refused; 1,000 is read; a sheet claiming A1:AMJ3 with 10 real columns is read as its 10.
    Test: "INGEST-1.3: a workbook sheet of 20,001 rows is refused; 20,000 is read";
    "INGEST-1.3: a sheet's rows are read no further than 20,001, and a longer sheet is refused by its real size";
    "INGEST-1.3: a sheet claiming a million rows is refused before its rows are turned into cells";
    "INGEST-1.3: a CSV of 20,001 rows is refused; 20,000 is read";
    "INGEST-1.3: a workbook sheet of 1,001 columns is refused; 1,000 is read";
-   "INGEST-1.3: a small file claiming every column (A1:XFD20000) is refused before its rows are turned into cells";
+   "INGEST-1.3: a small file claiming every column (A1:XFD20000) never becomes a grid of every column: only its real cells are read";
+   "INGEST-1.3: a file with real cells at A1 and XFD20000 is refused before its rows are turned into cells";
+   "INGEST-1.3: a file that claims columns to AMJ, as LibreOffice saves one, with 10 real columns is read as its 10";
    "INGEST-1.3: a CSV, or pasted cells, with a row of 1,001 cells is refused; 1,000 is read".
 
 4. **Every way a file comes in is held to the same limits, in one place.**

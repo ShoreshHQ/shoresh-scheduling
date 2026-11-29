@@ -180,29 +180,53 @@ export function workbookFile(XLSX, name, data) {
     cellDates: false,
     sheetRows: IMPORT_LIMITS.maxRowsPerSheet + 1
   });
-  const ranges = workbook.SheetNames.map((sheetName) => {
-    const ws = workbook.Sheets[sheetName];
-    const ref = ws["!fullref"] || ws["!ref"];
-    return ref ? XLSX.utils.decode_range(ref).e : { r: -1, c: -1 };
-  });
-  checkSheets(ranges.map((end) => end.r + 1));
-  checkColumns(ranges.map((end) => end.c + 1));
+  const sheets = workbook.SheetNames.map(
+    (sheetName) => workbook.Sheets[sheetName]
+  );
+  checkSheets(
+    sheets.map((ws) => {
+      const ref = ws["!fullref"] || ws["!ref"];
+      return ref ? XLSX.utils.decode_range(ref).e.r + 1 : 0;
+    })
+  );
+  // Columns are the sheet's real cells, not the range it claims: LibreOffice saves ordinary
+  // sheets as A1:AMJ…, and a crafted one claims A1:XFD…. Each sheet becomes cells only as far
+  // as its furthest real column, so a claimed width never becomes a grid.
+  const ranges = sheets.map((ws) => cellRange(XLSX, ws));
+  checkColumns(ranges.map((range) => (range ? range.e.c + 1 : 0)));
   return {
     name,
-    sheets: workbook.SheetNames.map((sheetName) => {
-      const ws = workbook.Sheets[sheetName];
+    sheets: workbook.SheetNames.map((sheetName, i) => {
+      const ws = sheets[i];
       return {
         name: sheetName,
         rows: XLSX.utils.sheet_to_json(ws, {
           header: 1,
           raw: false,
           defval: "",
-          blankrows: true
+          blankrows: true,
+          ...(ranges[i] ? { range: ranges[i] } : {})
         }),
         merges: ws["!merges"] || []
       };
     })
   };
+}
+
+/**
+ * A sheet's range as read, narrowed to its furthest real column (INGEST-1.3); null for a sheet
+ * with no range.
+ */
+function cellRange(XLSX, ws) {
+  if (!ws["!ref"]) return null;
+  const range = XLSX.utils.decode_range(ws["!ref"]);
+  let furthest = range.s.c;
+  for (const key of Object.keys(ws)) {
+    if (key[0] !== "!") {
+      furthest = Math.max(furthest, XLSX.utils.decode_cell(key).c);
+    }
+  }
+  return { s: range.s, e: { r: range.e.r, c: Math.min(range.e.c, furthest) } };
 }
 
 /**

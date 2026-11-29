@@ -1351,4 +1351,187 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
     await flush();
     expect(shown(element)).toEqual(WEEK_TWO_ONLY);
   });
+
+  /** Camp Willow Bend with Week 2 seats of its own: Chugim on Week 2's schedule, run r2. */
+  const WEEK_TWO_RUN = {
+    ...RUN_INFO,
+    id: "r2",
+    name: "Chugim · Week 2",
+    weekId: "w2",
+    scheduleId: "s2"
+  };
+  const SETUP_TWO_WEEKS = {
+    ...SETUP,
+    schedules: [
+      ...SETUP.schedules,
+      {
+        Id: "s2",
+        Program__c: "p1",
+        Week__c: "w2",
+        Status__c: "Draft",
+        Origin__c: "Manual"
+      }
+    ]
+  };
+  /** Both weeks' runs; Week 2's read as weekTwo. */
+  async function renderTwoWeeks(
+    weekOne,
+    weekTwo = runView({ run: WEEK_TWO_RUN })
+  ) {
+    const element = await render({
+      setup: SETUP_TWO_WEEKS,
+      situation: { runs: [weekOne.run, WEEK_TWO_RUN] },
+      view: weekOne,
+      opening: { weekId: "w1", setId: "e1" }
+    });
+    expect($(element, 'c-shoresh-rail-picker[data-id="week"]').value).toBe(
+      "w1"
+    );
+    openRun.mockImplementation(({ runId }) =>
+      Promise.resolve(runId === "r2" ? weekTwo : weekOne)
+    );
+    return element;
+  }
+
+  it("ELECT-5.12: Week 1's refused Finalize, answered on Week 2, offers no Assign again there and says which week", async () => {
+    const element = await render({ view: assignedView() });
+    let refuse;
+    finalizeRun.mockReturnValue(
+      new Promise((resolve, reject) => {
+        refuse = reject;
+      })
+    );
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    refuse({ body: { message: "Schedule changed. Assign again first." } });
+    await flush();
+    expect($(element, '[data-id="error-action"]')).toBeNull();
+    expect(text($(element, '[data-id="error"]'))).toBe(
+      "Week 1: Not finalized. Schedule changed. Assign again first."
+    );
+    expect(assignSeats).not.toHaveBeenCalled();
+  });
+
+  it("ELECT-5.12: Week 1's failed Assign, answered on Week 2, never replaces what Week 2 already says", async () => {
+    const element = await renderTwoWeeks(runView());
+    let refuse;
+    assignSeats.mockReturnValue(
+      new Promise((resolve, reject) => {
+        refuse = reject;
+      })
+    );
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    openRun.mockImplementation(() =>
+      Promise.reject({ body: { message: "That was removed." } })
+    );
+    element.openWeek("w2", "e1");
+    await flush();
+    const weekTwoSays = text($(element, '[data-id="error"]'));
+    expect(weekTwoSays).toMatch(/^Couldn't open these elective seats\./);
+    refuse({ body: { message: "Salesforce is busy." } });
+    await flush();
+    expect(text($(element, '[data-id="error"]'))).toBe(weekTwoSays);
+    expect($(element, '[data-id="error-action"]')).toBeNull();
+    console.error.mockRestore();
+  });
+
+  it("ELECT-5.12: Week 1's failed Assign, answered on Week 2 with nothing said there, is said naming Week 1", async () => {
+    const element = await render();
+    let refuse;
+    assignSeats.mockReturnValue(
+      new Promise((resolve, reject) => {
+        refuse = reject;
+      })
+    );
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    refuse({ body: { message: "Salesforce is busy." } });
+    await flush();
+    expect(text($(element, '[data-id="error"]'))).toMatch(
+      /^Week 1: Seats weren't assigned\. Salesforce is busy\./
+    );
+  });
+
+  it("ELECT-5.12, WEEK-6.7: Week 1's Finalize, done after Roots opened Week 2, still tells the page Week 1's versions changed and reads the run menu again", async () => {
+    const element = await render({ view: assignedView() });
+    const heard = [];
+    element.addEventListener("scheduleschanged", (e) => heard.push(e.detail));
+    const answer = heldAnswer(finalizeRun);
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    seatsSetup.mockClear();
+    answer(
+      assignedView({ revision: 3, run: { ...RUN_INFO, status: "Final" } })
+    );
+    await flush();
+    expect(heard).toEqual([{ weekId: "w1", programId: "p1", season: false }]);
+    expect(seatsSetup).toHaveBeenCalledWith({ seasonId: "se1" });
+    expect(shown(element)).toEqual(WEEK_TWO_ONLY);
+  });
+
+  it("ELECT-5.12: an answer for Week 1 after Roots opened Week 2 moves no cursor there", async () => {
+    const element = await renderTwoWeeks(assignedView());
+    const answer = heldAnswer(finalizeRun);
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    // Which control has the cursor, by its name on the page.
+    const focused = () => {
+      const now = element.shadowRoot.activeElement;
+      return now ? now.dataset.id || now.tagName : null;
+    };
+    const before = focused();
+    answer(
+      assignedView({ revision: 3, run: { ...RUN_INFO, status: "Final" } })
+    );
+    await flush();
+    expect(focused()).toBe(before);
+    expect(text($(element, '[data-id="primary"]'))).toBe("Assign seats");
+  });
+
+  it("ELECT-5.12: an Assign answered once Week 1 is back on screen (Week 1, 2, then 1) is shown", async () => {
+    const element = await render();
+    const answer = heldAnswer(assignSeats);
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    element.openWeek("w2", "e1");
+    await flush();
+    element.openWeek("w1", "e1");
+    await flush();
+    answer(assignedView());
+    await flush();
+    expect(text($(element, '[data-id="status"]'))).toBe("3 of 4 placed.");
+    expect($(element, '[data-id="counter"]')).not.toBeNull();
+  });
+
+  it("ELECT-5.8, ELECT-5.12: Week 2's save in the background, opened while Week 1's Assign was out, is followed once that is answered", async () => {
+    jest.useFakeTimers();
+    try {
+      const element = await renderTwoWeeks(
+        runView(),
+        runView({ run: WEEK_TWO_RUN, save: { done: 2, total: 8 } })
+      );
+      const answer = heldAnswer(assignSeats);
+      $(element, '[data-id="primary"]').click();
+      await flush();
+      element.openWeek("w2", "e1");
+      await flush();
+      answer(assignedView());
+      await flush();
+      const primary = $(element, '[data-id="primary"]');
+      expect(text(primary)).toBe("Saving 2 of 8");
+      expect(primary.disabled).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

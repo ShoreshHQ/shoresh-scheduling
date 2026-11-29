@@ -216,11 +216,12 @@ function wideBytes(columns) {
 }
 
 /**
- * A one-cell workbook whose sheet claims a range it doesn't hold, as a crafted file does: the
- * range is changed inside the saved file (writing it with that range would write every cell).
+ * A workbook of one row of this many columns whose sheet claims a range it doesn't hold, as a
+ * crafted file or LibreOffice does, and any cells added after its first row: both are changed
+ * inside the saved file (writing it with that range would write every cell of it).
  */
-function claimingBytes(ref) {
-  const zip = XLSX.CFB.read(wideBytes(1), { type: "array" });
+function claimingBytes(ref, columns = 1, laterRows = "") {
+  const zip = XLSX.CFB.read(wideBytes(columns), { type: "array" });
   const sheet = XLSX.CFB.find(
     zip,
     zip.FullPaths.find((p) => /sheet1\.xml$/.test(p))
@@ -229,10 +230,30 @@ function claimingBytes(ref) {
     Buffer.from(sheet.content)
       .toString()
       .replace(/<dimension ref="[^"]*"/, `<dimension ref="${ref}"`)
+      .replace("</sheetData>", `${laterRows}</sheetData>`)
   );
   return new Uint8Array(
     XLSX.CFB.write(zip, { fileType: "zip", type: "array" })
   );
+}
+
+/** XLSX.utils.sheet_to_json, recording the range each sheet is turned into cells over. */
+function cellsRead() {
+  const ranges = [];
+  const spy = {
+    ...XLSX,
+    utils: {
+      ...XLSX.utils,
+      sheet_to_json: (ws, options) => {
+        const range = options.range || ws["!ref"];
+        ranges.push(
+          typeof range === "string" ? range : XLSX.utils.encode_range(range)
+        );
+        return XLSX.utils.sheet_to_json(ws, options);
+      }
+    }
+  };
+  return { spy, ranges };
 }
 
 describe("INGEST-1.3: a sheet wider than 1,000 columns", () => {
@@ -245,18 +266,47 @@ describe("INGEST-1.3: a sheet wider than 1,000 columns", () => {
     ).toHaveLength(1000);
   });
 
-  it("INGEST-1.3: a small file claiming every column (A1:XFD20000) is refused before its rows are turned into cells", () => {
+  it("INGEST-1.3: a small file claiming every column (A1:XFD20000) never becomes a grid of every column: only its real cells are read", () => {
     const bytes = claimingBytes("A1:XFD20000");
     expect(bytes.length).toBeLessThan(20 * 1024);
-    const sheetToJson = jest.fn();
-    const spy = {
-      ...XLSX,
-      utils: { ...XLSX.utils, sheet_to_json: sheetToJson }
-    };
+    const { spy, ranges } = cellsRead();
+    const sheet = workbookFile(spy, "crafted.xlsx", bytes).sheets[0];
+    expect(ranges).toEqual(["A1:A20000"]);
+    expect(sheet.rows[0]).toEqual(["Archery"]);
+  });
+
+  it("INGEST-1.3: a file with real cells at A1 and XFD20000 is refused before its rows are turned into cells", () => {
+    const bytes = claimingBytes(
+      "A1:XFD20000",
+      1,
+      '<row r="20000"><c r="XFD20000" t="str"><v>Cedar</v></c></row>'
+    );
+    const { spy, ranges } = cellsRead();
     expect(refusalNow(() => workbookFile(spy, "crafted.xlsx", bytes))).toBe(
       TOO_MANY_COLUMNS
     );
-    expect(sheetToJson).not.toHaveBeenCalled();
+    expect(ranges).toEqual([]);
+  });
+
+  it("INGEST-1.3: a file that claims columns to AMJ, as LibreOffice saves one, with 10 real columns is read as its 10", () => {
+    const sheet = workbookFile(
+      XLSX,
+      "libreoffice.xlsx",
+      claimingBytes("A1:AMJ3", 10)
+    ).sheets[0];
+    expect(sheet.rows[0]).toEqual([
+      "Archery",
+      "Cedar",
+      "Swim",
+      "Archery",
+      "Cedar",
+      "Swim",
+      "Archery",
+      "Cedar",
+      "Swim",
+      "Archery"
+    ]);
+    expect(sheet.rows).toHaveLength(3);
   });
 
   it("INGEST-1.3: a CSV, or pasted cells, with a row of 1,001 cells is refused; 1,000 is read", () => {
