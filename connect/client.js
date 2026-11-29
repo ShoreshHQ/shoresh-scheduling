@@ -205,6 +205,8 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
     const stop = (reason) => {
       if (why) return;
       why = reason;
+      // Already ended: its number may be another program's by now.
+      if (child.exitCode !== null || child.signalCode) return;
       stopTree(child.pid);
     };
     const count = (chunk) => {
@@ -238,7 +240,10 @@ function stopTree(pid, platform = process.platform) {
       // already gone
     }
   };
-  execFile("ps", ["-A", "-o", "pid=,ppid="], (error, stdout) => {
+  const fs = require("fs");
+  const ps =
+    ["/bin/ps", "/usr/bin/ps"].find((f) => fs.existsSync(f)) || "/bin/ps";
+  execFile(ps, ["-A", "-o", "pid=,ppid="], (error, stdout) => {
     const under = new Map();
     for (const line of String(stdout ?? "").split("\n")) {
       const [p, parent] = line.trim().split(/\s+/).map(Number);
@@ -344,10 +349,18 @@ async function callOnce(
   // error after it never says nothing happened (API-1.126, API-1.166).
   let changed = false;
   const asked = async (request) => {
-    const { response, undo } = undoHeld.takeUndo(await ask(request, org, run));
+    let got;
+    try {
+      got = await ask(request, org, run);
+    } catch (e) {
+      // A read before any change was done: nothing was changed, so it says so (API-1.126).
+      throw request.method === "GET" && !changed ? asARead(e) : e;
+    }
+    const { response, undo } = undoHeld.takeUndo(got);
     if (
       request.method !== "GET" &&
       response.status === 200 &&
+      !askedIn(response.body) &&
       !/\/v1\/keep_support_code$/.test(request.path)
     ) {
       changed = true;
@@ -852,7 +865,11 @@ async function ask(request, org, run) {
       );
     }
     // The answer came but was too big to read: said as it is, never as no answer.
-    if (out === TOO_MUCH) throw new Error(ANSWER_TOO_BIG);
+    if (out === TOO_MUCH) {
+      const e = new Error(ANSWER_TOO_BIG);
+      e.tooBig = true;
+      throw e;
+    }
     throw noAnswer();
   }
   if (stoppedByLimit(response)) {
@@ -863,6 +880,18 @@ async function ask(request, org, run) {
   }
   if (notShoreshsAnswer(response)) throw noAnswer(response);
   return response;
+}
+
+/**
+ * A read's own words for Salesforce not answering it, or answering too much (API-1.126,
+ * API-1.168): nothing was changed, so it never says it can't tell. Other errors as they are.
+ */
+function asARead(e) {
+  if (!e?.noAnswer && !e?.tooBig) return e;
+  const read = new Error(e.tooBig ? READ_TOO_BIG : READ_NO_ANSWER);
+  Object.assign(read, { noAnswer: e.noAnswer, tooBig: e.tooBig });
+  if (e.response) read.response = e.response;
+  return read;
 }
 
 /**
@@ -903,6 +932,11 @@ function notShoreshsAnswer(response) {
 const REQUEST_TIME = 3 * 60 * 1000;
 // What runSf answers when sf was stopped for taking too long: no status line, and not a sign-in.
 const NO_TIME = "Shoresh stopped waiting for Salesforce.";
+// A read Salesforce didn't answer, or answered with more than Shoresh reads: nothing was changed.
+const READ_NO_ANSWER =
+  "Salesforce didn't answer just now. Nothing was changed. Try again in a moment.";
+const READ_TOO_BIG =
+  "Salesforce's answer was too big for Shoresh to read at once, so trying again won't help. Nothing was changed. Open Help in Settings, or write to imshoresh@gmail.com.";
 // What runSf answers when sf's output passed what Shoresh reads.
 const TOO_MUCH = "Salesforce's answer was more than Shoresh reads.";
 // Said for it (API-1.168): the answer came, so a change may have been done; it would be as big again.
@@ -1163,6 +1197,8 @@ module.exports = {
   SIGN_IN_SLOW,
   SIGN_IN_PORT,
   ANSWER_TOO_BIG,
+  READ_NO_ANSWER,
+  READ_TOO_BIG,
   runSf,
   supportFor,
   PERSON_DECIDES,

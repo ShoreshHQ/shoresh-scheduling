@@ -426,8 +426,9 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.8
   // API-1.126
   it("signInOnlyWhenSignedOut: a person is told to sign in only when sf says the sign-in is gone; otherwise that Salesforce didn't answer", async () => {
+    // A read changed nothing, so it says so (a change can't tell: camp.test.js, API-1.126).
     const noAnswer =
-      "Salesforce didn't answer just now, so Shoresh can't tell whether this was done. Try again in a moment; if it was a change, read first to see whether it went through.";
+      "Salesforce didn't answer just now. Nothing was changed. Try again in a moment.";
     for (const out of [
       "",
       "Error (ETIMEDOUT): socket hang up",
@@ -5066,7 +5067,10 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: an answer bigger than Shoresh reads is said as that, trying again won't help, never as no answer", async () => {
-    const { runSf, ANSWER_TOO_BIG } = require("../client");
+    const { runSf, ANSWER_TOO_BIG, READ_TOO_BIG } = require("../client");
+    expect(READ_TOO_BIG).toMatch(
+      /trying again won't help\. Nothing was changed\./
+    );
     expect(ANSWER_TOO_BIG).toMatch(/trying again won't help/);
     expect(ANSWER_TOO_BIG).toMatch(/can't tell whether this was done/);
     if (process.platform === "win32") return;
@@ -5074,13 +5078,22 @@ describe("Shoresh for AI tools and the command line", () => {
       () =>
         `#!/bin/sh\nprintf 'HTTP/1.1 200\\n\\n'\nhead -c 5000 /dev/zero | tr '\\0' x\n`,
       async () => {
+        // A change: the answer came, so it may have been done.
+        await expect(
+          call(
+            "publish_week",
+            { season: "Summer 2026", week: "Week 1" },
+            { run: (args, stdin) => runSf(args, stdin, 0, 1000) }
+          )
+        ).rejects.toThrow(ANSWER_TOO_BIG);
+        // A read: nothing was changed, and trying again won't help.
         await expect(
           call(
             "list_seasons",
             {},
             { run: (args, stdin) => runSf(args, stdin, 0, 1000) }
           )
-        ).rejects.toThrow(ANSWER_TOO_BIG);
+        ).rejects.toThrow(READ_TOO_BIG);
       }
     );
   });

@@ -271,6 +271,22 @@ describe("The camp's Salesforce address", () => {
       expect(said.result.content.map((c) => c.text)).toEqual([NO_ANSWER]);
       expect(said.result.isError).toBe(true);
     }
+    // A read changed nothing: said as that, never "can't tell".
+    await expect(
+      call(
+        "list_seasons",
+        {},
+        {
+          org: "outage-read",
+          run: async (args) =>
+            args[3].startsWith("/services/data/")
+              ? campAnswering(null, "1.0.1")(args)
+              : "HTTP/1.1 503\ncontent-type: text/html\n\n<html>Service Unavailable</html>"
+        }
+      )
+    ).rejects.toThrow(
+      "Salesforce didn't answer just now. Nothing was changed. Try again in a moment."
+    );
     // Shoresh's own 500 ({ message }, AgentRequest) is its refusal, said as it is.
     const org = "outage-shoresh";
     const refusal = await call(

@@ -123,8 +123,8 @@ the screens do, as that person.
 - **What it calls:** only Shoresh's own web addresses, one query for its own static resource and,
   each time it shows the person an ask-first question, one query for the org's name and whether it
   is a sandbox (`Organization`), which the dialog names. Each call has a 3-minute limit, after which
-  the local `sf` process group is stopped (a request Salesforce already has may still finish, so
-  the person is told Shoresh can't tell whether it was done).
+  the local `sf` and every process it started are stopped (a request Salesforce already has may
+  still finish, so the person is told Shoresh can't tell whether it was done).
 - **Integrity:** it comes from the camp's own org over TLS, never from GitHub or npm; a packaged
   static resource can't be edited by the subscriber; it refuses to run when older or newer than the org's copy.
   Both the copied setup prompt and the connector take only the package's own ShoreshConnect
@@ -134,12 +134,16 @@ the screens do, as that person.
   engine (MIT).
 - **Files:** imports take file contents, except one: Import last year may take a schedule PDF by
   its place on the person's computer (`pdf_path`, API-1.160). Over MCP, where the AI chooses that
-  place, the connector reads nothing of the file, not even whether it exists, until the person
-  clicks Yes in the same on-screen dialog the ask-first changes use, which names the file's whole
-  place (where a link leads, which is also what is read); a yes is to the file as it was (real
-  place, size, last change) while the connector runs. No dialog, no answer, or a script (even
-  after a yes) leaves it unread. A missing file, a folder and a non-PDF
-  get the same sentence. The PDF is parsed in a separate Node process (pdf.js with eval off, 768
+  place, nothing of the file reaches the AI, and its contents aren't opened, until the person
+  clicks Yes in the same on-screen dialog the ask-first changes use, which names the place as
+  written; nothing on disk is looked at before it. A Windows share or macOS network mount
+  (`\\host\share`, `//host/share`, `/net/`, `/Network/`) is refused without being looked at, so no
+  connection (and no sign-in) goes to another computer. After the Yes, where a link leads is
+  looked up and, if it differs, asked about again by name; the file is opened once, checked to be
+  the one at that place, and the bytes read from that handle are what is parsed. A yes is to the
+  file as it was (real place, size, last change, which file) while the connector runs. No dialog,
+  no answer, or a script (even after a yes) leaves it unread. A missing file, a folder, a network
+  place and a non-PDF get the same sentence. The PDF is parsed in a separate Node process (pdf.js with eval off, 768
   MB, 2 minutes). On the command line whoever types the place is the person. Downloads go to
   `~/Downloads` without overwriting, names stripped of path characters.
 - **Code mode** runs an AI's script in a `vm` context holding only Shoresh's calls, with code

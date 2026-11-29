@@ -239,48 +239,40 @@ async function act(
 }
 
 /**
- * Files the person said yes to Shoresh reading, while this connector runs (API-1.160), each as it
- * was then (its real place, size and last change): a review and its save don't ask twice, but a
- * file changed or swapped since is asked about again. The connector can't tell one conversation
- * from another, so a yes lasts while it runs.
+ * Files the person said yes to Shoresh reading, while this connector runs (API-1.160): each place
+ * as written, with the file it was when read (pdf.js: real place, size, last change, which file),
+ * so a review and its save don't ask twice, but a file changed or swapped since is asked about
+ * again. The connector can't tell one conversation from another, so a yes lasts while it runs.
  */
-const allowedFiles = new Set();
-
-/** A file as the person said yes to it: its real place, size and last change. */
-function fileAsItIs(file) {
-  try {
-    const stat = fs.statSync(file);
-    return `${file}|${stat.size}|${stat.mtimeMs}`;
-  } catch {
-    return null;
-  }
-}
+const approvals = new Map();
 
 /**
  * Whether Shoresh may read a file the AI names by its place on this computer (API-1.160): only on
- * the person's own Yes, in the dialog ask-first changes use (API-1.153), naming the file by its
- * real place (pdf.js). "yes", or why not: "no", "no answer", "unshown", "unasked", "late", or
- * "script" (nobody is asked in a script, and a script never reads one, an earlier yes or not).
- * The dialog closes in time, as ask-first's does.
+ * the person's own Yes, in the dialog ask-first changes use (API-1.153), naming the place. Nothing
+ * on disk is looked at to ask. "yes", or why not: "no", "no answer", "unshown", "unasked", "late",
+ * or "script" (nobody is asked in a script, and a script never reads one, a yes before or not).
+ * The dialog closes in time, as ask-first's does. approved(place) and remember(place, file) keep
+ * the file as it was at a yes (pdf.js compares it before reading).
  */
 function readsOnYes({ ask, inScript, log, started, now = Date.now }) {
-  return async (file, what) => {
+  const mayRead = async (place, what) => {
     if (inScript) return "script";
-    const before = fileAsItIs(file);
-    if (before && allowedFiles.has(before)) return "yes";
     const left = Math.floor(WAIT_SECONDS - (now() - started) / 1000);
     const answer =
       left < SHORTEST
         ? "late"
         : await ask(
-            `Let Shoresh read this file from your computer, for ${what}?\n\n${file}`,
+            `Let Shoresh read this file from your computer, for ${what}?\n\n${place}`,
             left
           );
     log(`Shoresh: the person's answer to reading a file: ${answer}`);
-    // The file as it was when they were asked; changed meanwhile, it is asked about next time.
-    if (answer === "yes" && before) allowedFiles.add(before);
     return answer;
   };
+  mayRead.approved = (place) => (inScript ? undefined : approvals.get(place));
+  mayRead.remember = (place, file) => {
+    if (!inScript) approvals.set(place, file);
+  };
+  return mayRead;
 }
 
 /**

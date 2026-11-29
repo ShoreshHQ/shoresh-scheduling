@@ -15,17 +15,18 @@ const READ_FOR = 120000;
 const MEMORY_MB = 768;
 
 /**
- * What connect/pdfPages.js gives for a file: { drawn }, or { why } it couldn't ("slow": it took
- * too long; "password": the PDF is locked; "unread": anything else).
+ * What connect/pdfPages.js gives for a PDF's bytes (handed over on its standard input, so the file
+ * is opened once, here): { drawn }, or { why } it couldn't ("slow": it took too long; "password":
+ * the PDF is locked; "unread": anything else).
  */
-function drawnPages(file, most) {
+function drawnPages(bytes, most) {
   return new Promise((resolve) => {
-    execFile(
+    const child = execFile(
       process.execPath,
       [
         `--max-old-space-size=${MEMORY_MB}`,
         path.join(__dirname, "pdfPages.js"),
-        file,
+        "-",
         String(most)
       ],
       { maxBuffer: 256 * 1024 * 1024, timeout: READ_FOR, windowsHide: true },
@@ -43,7 +44,25 @@ function drawnPages(file, most) {
         }
       }
     );
+    child.stdin.on("error", () => {}); // it stopped early: answered by the callback
+    child.stdin.end(bytes);
   });
+}
+
+/**
+ * A place another computer serves (a Windows share, \\host\share, or //host/share; macOS's
+ * /net and /Network automounts): looking at it at all connects to that computer, which can hand
+ * it the person's sign-in, so it is never looked at (API-1.160).
+ */
+function networkPlace(place) {
+  return (
+    /^(\\\\|\/\/|\\\/|\/\\)/.test(place) || /^\/(net|Network)(\/|$)/.test(place)
+  );
+}
+
+/** The file as it is: where it really is, and what it is, by its open handle. */
+function identityOf(real, stat) {
+  return `${real}|${stat.size}|${stat.mtimeMs}|${stat.dev}|${stat.ino}`;
 }
 
 // Why a file wasn't read when the person didn't say yes to it (API-1.160), then the file.
@@ -63,63 +82,92 @@ const NOT_ALLOWED = {
 /**
  * { file: { file_name, sheets }, unclear } or { problem } in the screens' words. m is the import
  * engine: its size limit (INGEST-1.1) before any of the file is read, its sheet limit (INGEST-1.2)
- * on the page count, and its reading of the pages. mayRead(file, what): over MCP, the person's
- * own Yes to reading the file, asked before anything of it is looked at ("yes", or why not;
- * API-1.160); none on the command line, where whoever types the path is the person.
+ * on the page count, and its reading of the pages. mayRead(place, what): over MCP, the person's
+ * own Yes to reading the file ("yes", or why not; API-1.160), with mayRead.approved(place) (the
+ * file as it was at a yes before) and mayRead.remember(place, file); none on the command line,
+ * where whoever types the path is the person.
+ *
+ * Nothing on disk is touched before the Yes: the person is asked about the place as written (the
+ * home folder and a relative place spelled out). After it, where it really leads is looked up; a
+ * different place is asked about again by name. The file is then opened once, checked to be the
+ * one at that place, and its bytes read from that handle are what is parsed, so a file swapped in
+ * meanwhile is never read.
  */
 async function pdfFile(given, m, mayRead) {
-  // "~/Downloads/camp.pdf" as a person writes it, the home folder spelled out, the whole place
-  // said, as the person is asked about it.
-  const file = path.resolve(
-    String(given.pdf_path || "")
-      .trim()
-      .replace(/^~(?=$|[\\/])/, os.homedir())
-  );
+  const raw = String(given.pdf_path || "")
+    .trim()
+    .replace(/^~(?=$|[\\/])/, os.homedir());
+  const file = path.resolve(raw);
   const name = String(given.file_name || "").trim() || path.basename(file);
-  // The file a link or shortcut leads to: what the person is asked about and what is read, so
-  // the name the AI gave can't stand in for another file.
-  let real = file;
+  // Not there, a folder, a network place, or not a PDF: one sentence, so the answer can't be used
+  // to find out which files this computer has (API-1.160).
+  const notRead = `Shoresh couldn't read ${name} as a PDF. Nothing was imported.`;
+  if (networkPlace(raw) || networkPlace(file)) return { problem: notRead };
+  const refused = (answer) => ({
+    problem: `${NOT_ALLOWED[answer] || NOT_ALLOWED.unshown} ${file}.`
+  });
+  const what = "Import last year";
+  let earlier = mayRead?.approved?.(file);
+  if (mayRead && !earlier) {
+    const answer = await mayRead(file, what);
+    if (answer !== "yes") return refused(answer);
+  }
+  // After the Yes: where a link or shortcut leads, asked about again when it isn't what was shown.
+  let real;
   try {
     real = fs.realpathSync(file);
   } catch {
-    // not there: asked about as given; it isn't read either way
-  }
-  if (mayRead) {
-    const answer = await mayRead(real, "Import last year");
-    if (answer !== "yes") {
-      return {
-        problem: `${NOT_ALLOWED[answer] || NOT_ALLOWED.unshown} ${file}.`
-      };
-    }
-  }
-  // Not there, a folder, or not a PDF: one sentence, so the answer can't be used to find out
-  // which files this computer has (API-1.160).
-  const notRead = `Shoresh couldn't read ${name} as a PDF. Nothing was imported.`;
-  let stat;
-  try {
-    stat = fs.statSync(real);
-  } catch {
     return { problem: notRead };
   }
-  if (!stat.isFile()) return { problem: notRead };
-  try {
-    m.checkFileSize(stat.size);
-  } catch (e) {
-    return { problem: m.refusedFile(e) || e.message };
+  if (networkPlace(real)) return { problem: notRead };
+  if (mayRead && real !== file) {
+    earlier = mayRead.approved?.(real);
+    if (!earlier) {
+      const answer = await mayRead(real, what);
+      if (answer !== "yes") return refused(answer);
+    }
   }
-  const head = Buffer.alloc(5);
+  let bytes;
   try {
     const fd = fs.openSync(real, "r");
     try {
-      fs.readSync(fd, head, 0, 5, 0);
+      const stat = fs.fstatSync(fd);
+      if (!stat.isFile()) return { problem: notRead };
+      // The handle is the file at that place now (not one swapped in after the place was looked up).
+      const there = fs.statSync(real);
+      if (there.dev !== stat.dev || there.ino !== stat.ino) {
+        return { problem: notRead };
+      }
+      const now = identityOf(real, stat);
+      // Changed since the person's yes: asked again, naming it.
+      if (mayRead && earlier && earlier !== now) {
+        const answer = await mayRead(real, what);
+        if (answer !== "yes") return refused(answer);
+      }
+      mayRead?.remember?.(file, now);
+      if (real !== file) mayRead?.remember?.(real, now);
+      try {
+        m.checkFileSize(stat.size);
+      } catch (e) {
+        return { problem: m.refusedFile(e) || e.message };
+      }
+      bytes = Buffer.alloc(stat.size);
+      let at = 0;
+      while (at < bytes.length) {
+        const got = fs.readSync(fd, bytes, at, bytes.length - at, at);
+        if (!got) break;
+        at += got;
+      }
+      bytes = bytes.subarray(0, at);
     } finally {
       fs.closeSync(fd);
     }
   } catch {
     return { problem: notRead };
   }
+  const head = bytes.subarray(0, 5);
   if (head.toString("latin1") !== "%PDF-") return { problem: notRead };
-  const { drawn, why } = await drawnPages(real, m.IMPORT_LIMITS.maxSheets);
+  const { drawn, why } = await drawnPages(bytes, m.IMPORT_LIMITS.maxSheets);
   if (why === "slow") {
     return {
       problem: `Reading ${name} took too long (over 2 minutes), so Shoresh stopped. Nothing was imported.`

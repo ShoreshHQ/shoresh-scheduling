@@ -18,7 +18,10 @@ const {
   pagesOf
 } = require("../../scripts/import-corpus/camps.js");
 
-const DIR = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-pdf-"));
+// Its real place (macOS's temporary folder is reached through a link), as a person's own folder is.
+const DIR = fs.realpathSync(
+  fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-pdf-"))
+);
 afterAll(() => fs.rmSync(DIR, { recursive: true, force: true }));
 
 const ROW = 26;
@@ -778,13 +781,61 @@ describe("import_last_year with a PDF", () => {
     const changed = await tool(file, "no");
     expect(changed.shown).toHaveLength(1);
     expect(changed.text).toMatch(/^Nothing was imported: the person said no/);
-    // A link is asked about, and read, as the file it leads to (Windows needs rights to make one).
+    // Swapped for another file at the same place since the yes: asked again.
+    const other = path.join(DIR, "other.pdf");
+    fs.writeFileSync(other, "Tuesday: Swim");
+    fs.renameSync(other, file);
+    expect((await tool(file, "no")).shown).toHaveLength(1);
+    // A link: asked about as written, then, after the yes, again by where it really leads.
     if (process.platform === "win32") return;
     const link = path.join(DIR, "looks-like-camp.pdf");
     fs.symlinkSync(file, link);
-    const linked = await tool(link, "no");
-    expect(linked.shown[0].words).toBe(
-      `Let Shoresh read this file from your computer, for Import last year?\n\n${fs.realpathSync(file)}`
+    const linked = await tool(link, "yes");
+    expect(linked.shown.map((d) => d.words.split("\n\n")[1])).toEqual([
+      link,
+      file
+    ]);
+  });
+
+  // API-1.160
+  it("API-1.160: nothing on disk is looked at before the Yes, and a network place is never looked at", async () => {
+    const touched = [];
+    const spies = [
+      "realpathSync",
+      "statSync",
+      "openSync",
+      "lstatSync",
+      "existsSync"
+    ].map((fn) =>
+      jest.spyOn(fs, fn).mockImplementation(function (...args) {
+        touched.push([fn, String(args[0])]);
+        return jest.requireActual("fs")[fn](...args);
+      })
     );
+    try {
+      const file = path.join(DIR, "asked-about.pdf");
+      fs.writeFileSync(file, "Monday: Art");
+      touched.length = 0;
+      const no = await tool(file, "no");
+      expect(no.shown).toHaveLength(1);
+      expect(touched.filter(([, p]) => p.includes("asked-about"))).toEqual([]);
+      // A Windows share or a macOS network mount: refused in the one sentence, nobody asked, never looked at.
+      for (const place of [
+        "\\\\fileserver\\camp\\schedule.pdf",
+        "//fileserver/camp/schedule.pdf",
+        "/net/fileserver/camp/schedule.pdf",
+        "/Network/Servers/fileserver/schedule.pdf"
+      ]) {
+        touched.length = 0;
+        const said = await tool(place, "yes");
+        expect([place, said.shown]).toEqual([place, []]);
+        expect(said.text).toMatch(
+          /^Shoresh couldn't read camp\.pdf as a PDF\. Nothing was imported\./
+        );
+        expect(touched.filter(([, p]) => /fileserver/.test(p))).toEqual([]);
+      }
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
   });
 });
