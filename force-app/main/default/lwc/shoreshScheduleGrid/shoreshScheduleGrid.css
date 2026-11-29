@@ -39,7 +39,7 @@
 
 /* The bunk (or day) names: one item tall, centred over their column, secondary words. */
 .head {
-  height: var(--shoresh-control-h);
+  min-height: var(--shoresh-control-h);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -49,6 +49,22 @@
 }
 
 .head-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* DIV-1.4: two groups of one name, each its name over its division, every line cut on its own,
+   so a narrow column still shows which division it is (the desktop's headers wrap, not clip). */
+.head-name_two {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+
+.head-line {
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

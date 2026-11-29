@@ -12,7 +12,7 @@
  * electivePlaces (each elective set's places) }.
  * A position is { day, group, block }: indexes into the week, that day's groups and its time blocks.
  */
-import { dayLabel } from "./engine.shoreshScheduleViews.shoreshScheduleViews.mjs";
+import { dayLabel, groupNamesShown } from "./engine.shoreshScheduleViews.shoreshScheduleViews.mjs";
 import {
   OPEN,
   editRun,
@@ -96,6 +96,7 @@ export function editContextOf({
   const events = (setup && setup.special && setup.special.specialEvents) || [];
   const sets = (setup && setup.electives && setup.electives.sets) || [];
   const named = (record) => record && { name: record.Name };
+  const shownGroups = groupNamesShown({ days: week }, setup);
   const find = {
     activity: (item) =>
       (draft.activities || []).find((a) => `A:${a.id}` === item),
@@ -107,6 +108,8 @@ export function editContextOf({
     week,
     t,
     nameOf: (slot, day) => nameOfSlot(slot, day, find),
+    // DIV-1.4: two groups of one name with their divisions, "Bunk 4 (Hilltop)", in every line.
+    groupNameOf: (grp) => shownGroups.get(grp.id) || grp.name,
     dayNameOf: (dateValue) => dayNameOf(dateValue, planName),
     isAwayOn: (w, d, g, b) => isAwayIn(draft, w, d, g, b),
     // Any block of the placement locked locks the cell (LOCK-4.1).
@@ -123,7 +126,7 @@ export function editContextOf({
 export function slotName(ctx, slot, block = slot.block) {
   const day = ctx.week[slot.day];
   return [
-    day.groups[slot.group].name,
+    ctx.groupNameOf(day.groups[slot.group]),
     ctx.dayNameOf(day.dateValue),
     day.blocks[block].name
   ].join(" · ");
@@ -155,7 +158,7 @@ export function refusalWords(ctx, reason, name, slot) {
     case REFUSED.SET_TIME:
       return `${ctx.nameOf(placement(day, slot.group, slot.block).slot, day)} stays where it is set up.`;
     case REFUSED.AWAY:
-      return `${day.groups[slot.group].name} isn't at camp then.`;
+      return `${ctx.groupNameOf(day.groups[slot.group])} isn't at camp then.`;
     case REFUSED.SWAP_LONG:
       return `Longer ${t.pIn("Activity")} don't swap.`;
     case REFUSED.FIXED_HERE:
@@ -349,8 +352,8 @@ export function rangeName(ctx, rows) {
   const day = ctx.week[first.day];
   const groupsSaid =
     rows.length === 1 || first.group === last.group
-      ? day.groups[first.group].name
-      : `${day.groups[first.group].name} to ${day.groups[last.group].name}`;
+      ? ctx.groupNameOf(day.groups[first.group])
+      : `${ctx.groupNameOf(day.groups[first.group])} to ${ctx.groupNameOf(day.groups[last.group])}`;
   const dayNames = [...new Set(rows.map((r) => r.day))]
     .map((d) => ctx.dayNameOf(ctx.week[d].dateValue))
     .join(", ");
@@ -589,7 +592,7 @@ export function listText(list, what, name) {
 /** The things a placement is named by in a line: "Swim · Bunk 3 · Tuesday". */
 function placementName(ctx, week, dayIndex, group, slot) {
   const day = week[dayIndex];
-  return `${ctx.nameOf(slot, day)} · ${day.groups[group].name} · ${ctx.dayNameOf(day.dateValue)}`;
+  return `${ctx.nameOf(slot, day)} · ${ctx.groupNameOf(day.groups[group])} · ${ctx.dayNameOf(day.dateValue)}`;
 }
 
 /** "2 stayed: Archery · Bunk 1 · Monday (removed); …" (at most five named). */
@@ -630,7 +633,7 @@ function leftOutText(ctx, week, from, leftOut) {
     leftOut,
     "left out",
     (o) =>
-      `${ctx.nameOf(o.slot, source)} · ${source.groups[o.group].name} · ${ctx.dayNameOf(week[o.day].dateValue)}: ${why(o)}`
+      `${ctx.nameOf(o.slot, source)} · ${ctx.groupNameOf(source.groups[o.group])} · ${ctx.dayNameOf(week[o.day].dateValue)}: ${why(o)}`
   );
 }
 
@@ -654,7 +657,7 @@ function pasteLeftOutText(ctx, week, leftOut) {
     const where =
       o.day === null
         ? ""
-        : ` · ${week[o.day].groups[o.group].name} · ${ctx.dayNameOf(week[o.day].dateValue)}`;
+        : ` · ${ctx.groupNameOf(week[o.day].groups[o.group])} · ${ctx.dayNameOf(week[o.day].dateValue)}`;
     return `${o.name}${where}: ${why(o)}`;
   });
 }
@@ -738,7 +741,7 @@ export function clearPreview(ctx, step) {
     const names = placed
       .sort((a, b) => a.block - b.block)
       .map((c) => ctx.nameOf(c.slot, week[day]));
-    return `${week[day].groups[group].name} · ${ctx.dayNameOf(week[day].dateValue)}: ${names.join(", ")}`;
+    return `${ctx.groupNameOf(week[day].groups[group])} · ${ctx.dayNameOf(week[day].dateValue)}: ${names.join(", ")}`;
   });
   return {
     heading: `Clear ${tool.name}?`,

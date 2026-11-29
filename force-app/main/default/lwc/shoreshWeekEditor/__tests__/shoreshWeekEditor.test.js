@@ -86,6 +86,42 @@ describe("c-shoresh-week-editor", () => {
     expect(element.settled).toBe(true);
   });
 
+  it("DIV-1.4: Manual Build heads two bunks of one name with their divisions and names them so in the Why list", async () => {
+    const element = createElement("c-shoresh-week-editor", {
+      is: ShoreshWeekEditor
+    });
+    element.terms = buildTerms(LABELS);
+    const division = (name, id) => ({
+      division: { Name: name },
+      groups: [{ Id: id }]
+    });
+    element.setup = nsRecord({
+      ...SETUP,
+      programs: [
+        { divisions: [division("Hilltop", "g1"), division("Lakeside", "g2")] }
+      ]
+    });
+    element.saveRuns = jest.fn();
+    // Setup changed under Lakeside's Bunk 4 on Monday, Period 2: a Why list row naming it.
+    element.setupDots = new Map([["2026-06-29|g2|t2", "Setup changed"]]);
+    document.body.appendChild(element);
+    const week = draft();
+    week.schedule.days = week.schedule.days.map((d) => ({
+      ...d,
+      groups: d.groups.map((g) => ({ ...g, name: "Bunk 4" }))
+    }));
+    element.show(week, true);
+    await flush();
+    expect(
+      [...grid(element).shadowRoot.querySelectorAll(".head-line")].map(
+        (line) => line.textContent
+      )
+    ).toEqual(["Bunk 4", "Hilltop", "Bunk 4", "Lakeside"]);
+    expect(element.measure.look.map((row) => row.text)).toEqual([
+      "Bunk 4 (Lakeside) · Monday · Period 2: Setup changed"
+    ]);
+  });
+
   // Manual Build asks for the first cell just after Start, and in Salesforce the editor may not
   // have drawn the new week's grid yet: focus fell to the page (real-browser check, 2026-10-20).
   // A special day's or event's own schedule (ADR 0014 choice 15): one day, called by its name.

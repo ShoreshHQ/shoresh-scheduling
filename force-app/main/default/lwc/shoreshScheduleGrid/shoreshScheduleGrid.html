@@ -47,8 +47,13 @@
                 class={column.labelClass}
                 aria-hidden={column.labelHidden}
                 title={column.label}
-                >{column.label}</span
               >
+                <template lwc:if={column.division}>
+                  <span class="head-line">{column.name}</span>
+                  <span class="head-line">{column.division}</span>
+                </template>
+                <template lwc:else>{column.label}</template>
+              </span>
               <template lwc:if={column.labelHidden}>
                 <span class="slds-assistive-text">{column.spoken}</span>
               </template>

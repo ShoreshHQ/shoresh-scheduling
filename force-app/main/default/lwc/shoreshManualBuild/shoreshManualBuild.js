@@ -12,7 +12,12 @@ import keepWeekBeforeRain from "@salesforce/apex/RainyDayController.keepManualWe
 import getWeekSources from "@salesforce/apex/ManualBuildController.getWeekSources";
 import startFromWeek from "@salesforce/apex/ManualBuildController.startFromWeek";
 import { failed, reasonOf } from "c/shoreshErrors";
-import { dayLabel, days, groups } from "c/shoreshScheduleViews";
+import {
+  dayLabel,
+  days,
+  divisionsOfGroups,
+  groups
+} from "c/shoreshScheduleViews";
 import { manualWeekAdapter } from "./weekAdapter";
 
 /**
@@ -1059,7 +1064,10 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
   /** Group View: one day of the bunk shown. */
   handleClearGroupDay(event) {
     const d = Number(event.detail.value);
-    const grp = groups(this.schedule).find((g) => g.key === this.groupKey);
+    // DIV-1.4: named as its pill is, "Bunk 4 (Hilltop)".
+    const grp = groups(this.schedule, divisionsOfGroups(this.setup)).find(
+      (g) => g.key === this.groupKey
+    );
     this.weekEditor.runClear({
       kind: "clear",
       dates: [this.schedule.days[d].dateValue],

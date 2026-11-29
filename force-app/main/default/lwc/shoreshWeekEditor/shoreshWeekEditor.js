@@ -14,6 +14,7 @@ import {
   groupGrid,
   gridMinWidth,
   groups,
+  withDivisionNames,
   withSpecials
 } from "c/shoreshScheduleViews";
 import {
@@ -656,18 +657,27 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
    * with an activity put down somewhere (the drawer's "fits here").
    */
   checkDays(weekDays) {
+    const named = this.namedDays(weekDays);
     if (this.checkWith) {
       // The host's engine leaves out the days a special day replaces itself.
-      return this.checkWith(weekDays, this.liveLocks);
+      return this.checkWith(named, this.liveLocks);
     }
     // Manual Build's own check, shared with Shoresh's connector (manualChecks.js).
-    return checkManualDays(this.draft, weekDays, {
+    return checkManualDays(this.draft, named, {
       t: this.t,
       setup: this.setup,
       electivePlaces: this.electivePlaces,
       replaced: this.replaced,
       dayName: (dateValue) => this.dayNameOf(dateValue)
     });
+  }
+
+  /**
+   * DIV-1.4: the days as the checks and the Why list name their groups: two of one name with
+   * their divisions, "Bunk 4 (Hilltop)", as the grid heads them. Only for words, never saved.
+   */
+  namedDays(weekDays) {
+    return withDivisionNames({ days: weekDays }, this.setup).days;
   }
 
   /**
@@ -693,7 +703,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
       memo.result = weekMeasure({
         checked,
         draft: this.draft,
-        weekDays,
+        weekDays: this.namedDays(weekDays),
         setupDots: this.setupDots,
         planName: this.planName
       });
@@ -3464,7 +3474,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
   /** "Bunk 1 · Monday" */
   dayGroupName(slot) {
     const day = this.dayOf(slot);
-    return `${day.groups[slot.group].name} · ${this.dayNameOf(day.dateValue)}`;
+    return `${this.editCtx.groupNameOf(day.groups[slot.group])} · ${this.dayNameOf(day.dateValue)}`;
   }
 
   resizeTo(slot, key, lastBlock) {

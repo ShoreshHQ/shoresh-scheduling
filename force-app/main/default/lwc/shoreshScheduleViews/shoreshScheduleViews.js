@@ -247,7 +247,7 @@ export function groups(view, divisionOf) {
       if (!seen.has(refKey(grp))) {
         seen.set(refKey(grp), {
           key: refKey(grp),
-          name: shown.get(refKey(grp)) || grp.name,
+          name: shownName(shown.get(refKey(grp))) || grp.name,
           gone: grp.gone,
           note: grp.gone ? "(removed)" : null
         });
@@ -446,15 +446,25 @@ function problemCell(dayIndex, rowCount) {
   };
 }
 
-function column(key, label, sub, gone) {
-  return { key, label, sub, note: gone ? "(removed)" : null };
+/**
+ * twin (DIV-1.4): { name, division } of a group shown with its division, which a narrow header
+ * draws as two lines, the division under the name, so neither is cut to "Bunk 4 (...".
+ */
+function column(key, label, sub, gone, twin) {
+  return {
+    key,
+    label,
+    sub,
+    note: gone ? "(removed)" : null,
+    ...(twin ? { name: twin.name, division: twin.division } : {})
+  };
 }
 
 /**
  * DIV-1.4: the groups to show with their divisions, "Bunk 1 (Seniors)", where two of them share a
- * name (each group counted once over the week, by its first name): Map(group key -> name shown).
- * Any other group is shown by its own name that day. divisionOf: Map(group id -> division name);
- * a group it does not know is not in the map.
+ * name (each group counted once over the week, by its first name): Map(group key -> { name,
+ * division }), shownName says it. Any other group is shown by its own name that day. divisionOf:
+ * Map(group id -> division name); a group it does not know is not in the map.
  */
 function shownNames(refs, divisionOf) {
   const nameOf = new Map();
@@ -469,15 +479,36 @@ function shownNames(refs, divisionOf) {
   refs.forEach((grp) => {
     const division = divisionOf && divisionOf.get(grp.id);
     if (division && count.get(nameOf.get(refKey(grp))) > 1) {
-      shown.set(refKey(grp), `${nameOf.get(refKey(grp))} (${division})`);
+      shown.set(refKey(grp), { name: nameOf.get(refKey(grp)), division });
     }
   });
   return shown;
 }
 
+/** DIV-1.4: a group shown with its division, as one line of text: "Bunk 1 (Seniors)". */
+function shownName(twin) {
+  return twin ? `${twin.name} (${twin.division})` : null;
+}
+
+/**
+ * DIV-1.4: Map(group key -> "Bunk 1 (Seniors)") for the week's groups shown with their divisions,
+ * for the lines that name a group (the checks, the Why list, its notes); any other group is
+ * named by its own name.
+ */
+export function groupNamesShown(view, setup) {
+  const out = new Map();
+  shownNames(
+    ((view && view.days) || []).flatMap((day) => (day && day.groups) || []),
+    divisionsOfGroups(setup)
+  ).forEach((twin, key) => out.set(key, shownName(twin)));
+  return out;
+}
+
 /**
  * DIV-1.4: a copy of the week to show (never to save) with each day's groups named as shown
- * beside the others: "Bunk 1 (Seniors)" where two share a name.
+ * beside the others: "Bunk 1 (Seniors)" where two share a name, with its own name and division
+ * kept apart for a narrow header (twin: { name, division }). The week itself when no two share a
+ * name.
  */
 export function withDivisionNames(view, setup) {
   if (!view || !view.days) {
@@ -488,6 +519,9 @@ export function withDivisionNames(view, setup) {
     view.days.flatMap((day) => (day && day.groups) || []),
     divisionOf
   );
+  if (!shown.size) {
+    return view;
+  }
   return {
     ...view,
     days: view.days.map((day) => {
@@ -496,10 +530,10 @@ export function withDivisionNames(view, setup) {
       }
       return {
         ...day,
-        groups: day.groups.map((grp) => ({
-          ...grp,
-          name: shown.get(refKey(grp)) || grp.name
-        }))
+        groups: day.groups.map((grp) => {
+          const twin = shown.get(refKey(grp));
+          return twin ? { ...grp, name: shownName(twin), twin } : grp;
+        })
       };
     })
   };
@@ -562,9 +596,17 @@ export function dailyGrid(view, dayIndex, t, divisionOf) {
   });
   const shown = shownNames(weekGroups(view, day), divisionOf);
   return {
-    columns: day.groups.map((grp) =>
-      column(refKey(grp), shown.get(refKey(grp)) || grp.name, null, grp.gone)
-    ),
+    columns: day.groups.map((grp) => {
+      // A week already named for showing (withDivisionNames) keeps its own name and division.
+      const twin = shown.get(refKey(grp)) || grp.twin || null;
+      return column(
+        refKey(grp),
+        shownName(twin) || grp.name,
+        null,
+        grp.gone,
+        twin
+      );
+    }),
     rows: blockRows(day.blocks),
     cells
   };
