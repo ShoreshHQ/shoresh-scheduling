@@ -194,3 +194,55 @@ describe("the API's access pieces", () => {
     ]).toEqual(["true", "true"]);
   });
 });
+
+// CI-5 (docs/ci-setup.md): no permission set Shoresh ships grants an org-wide power. User
+// permissions (Modify All Data, View Setup, API Enabled...), custom settings, custom metadata,
+// external credential principals and custom permissions reach past Shoresh's own records, and a
+// reviewer reads any of them as a grant to justify. Each set is read from the folder, so a new or
+// removed set is covered as it is.
+describe("CI-5: no org-wide powers in a permission set", () => {
+  const ORG_WIDE = [
+    "userPermissions",
+    "customSettingAccesses",
+    "customMetadataTypeAccesses",
+    "externalCredentialPrincipalAccesses",
+    "customPermissions"
+  ];
+  // A future need goes here, by set and element, with its reason:
+  // { "Shoresh_Scheduler/customPermissions": "why it is needed" }.
+  const ALLOWED = {};
+
+  const grants = (sets) =>
+    sets.flatMap(([name, xml]) =>
+      ORG_WIDE.filter((tag) => new RegExp(`<${tag}>`).test(xml))
+        .map((tag) => `${name}/${tag}`)
+        .filter((key) => !(key in ALLOWED))
+    );
+
+  it("fails a set that grants one, unless it is allowed with a reason", () => {
+    expect(
+      grants([
+        [
+          "Example",
+          "<PermissionSet><userPermissions><enabled>true</enabled><name>ViewSetup</name></userPermissions><customPermissions><enabled>true</enabled><name>X</name></customPermissions></PermissionSet>"
+        ],
+        ["Plain", "<PermissionSet><objectPermissions/></PermissionSet>"]
+      ])
+    ).toEqual(["Example/userPermissions", "Example/customPermissions"]);
+    for (const reason of Object.values(ALLOWED)) {
+      expect(reason).toMatch(/\S{3,}/);
+    }
+  });
+
+  it("no permission set in this repository grants one", () => {
+    const sets = fs
+      .readdirSync(DIR)
+      .filter((f) => f.endsWith(".permissionset-meta.xml"))
+      .map((f) => [
+        f.replace(".permissionset-meta.xml", ""),
+        fs.readFileSync(path.join(DIR, f), "utf8")
+      ]);
+    expect(sets.length).toBeGreaterThan(0);
+    expect(grants(sets)).toEqual([]);
+  });
+});
