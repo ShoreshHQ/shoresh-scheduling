@@ -206,6 +206,13 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   `scripts/salesforce-insides.js`): any static resource stylesheet other than `ShoreshTable.css`,
   or a light DOM component's CSS, that names an SLDS class (`.slds-input`) fails. How Salesforce
   builds its fields inside isn't supported and may change (ADR 0015 choice 11).
+- **No component file near Salesforce's size limit** (`npm run check:lwc-size`,
+  `scripts/lwc-file-size.js`): any component JavaScript file under `force-app` (a component's
+  own modules included, its `__tests__` left out) over 120,000 bytes fails, naming the file and
+  its size. Salesforce refuses one over 128 KB (131,072 bytes), and only the org checks it, so a
+  file that grew past it would fail the next deploy or package version with no warning before
+  (quality review 2026-11-29: Camp Setup's file was 129,995 bytes). Over the limit, move part of
+  the file into a module of its own (Camp Setup's `setupSaves.js` and `seasonSaves.js`).
 - **Accessibility in Jest** (`@sa11y/jest`, axe-core rules): the main screens' render tests
   (Manual Build, Generated, Schedules, Versions, the setup screen and its tables) end with
   `await expect(element).toBeAccessible()`. jsdom has no layout, so focus loss, contrast and

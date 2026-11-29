@@ -9,21 +9,8 @@ import getSeasons from "@salesforce/apex/SeasonSetupController.getSeasons";
 import getLabels from "@salesforce/apex/SeasonSetupController.getLabels";
 import getSeasonSetup from "@salesforce/apex/SeasonSetupController.getSeasonSetupInCamp";
 import saveRecords from "@salesforce/apex/SeasonSetupController.saveRecords";
-import followProgramDays from "@salesforce/apex/SeasonSetupController.followProgramDays";
-import putWeeksBack from "@salesforce/apex/SeasonSetupController.putWeeksBack";
 import setUpNamed from "@salesforce/apex/SpecialPlacingController.setUpNamed";
-import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
-import deletePreview from "@salesforce/apex/SeasonSetupController.deletePreview";
-import archiveSeason from "@salesforce/apex/SeasonArchive.archive";
-import bringBackSeason from "@salesforce/apex/SeasonArchive.bringBack";
 import addWeeksFromSeasonDates from "@salesforce/apex/SeasonSetupController.addWeeksFromSeasonDates";
-import saveRow from "@salesforce/apex/SetupTablesController.saveRow";
-import mergeLocations from "@salesforce/apex/SetupTablesController.mergeLocations";
-import placedInWeeks from "@salesforce/apex/RunsInController.placedInWeeks";
-import saveActivityDetails from "@salesforce/apex/ActivitiesController.saveActivityDetails";
-import saveWhenItRuns from "@salesforce/apex/ActivitiesController.saveWhenItRuns";
-import saveWhoLeadsIt from "@salesforce/apex/ActivitiesController.saveWhoLeadsIt";
-import saveLinkedChoice from "@salesforce/apex/LinkedChoicesController.saveLinkedChoice";
 import undoImport from "@salesforce/apex/ImportController.undoImport";
 import confirmGuess from "@salesforce/apex/SetupGuessesController.confirmGuess";
 import {
@@ -39,13 +26,8 @@ import {
 } from "c/shoreshImportEngine";
 import { article, buildTerms } from "c/shoreshTerms";
 import { areaHeading, eventWords } from "c/shoreshLists";
-import { menuMarks, setupProblems, turnOffQuestion } from "c/shoreshSetupRules";
-import {
-  closeRefusal,
-  failed,
-  floatRefusal,
-  refusedBecause
-} from "c/shoreshErrors";
+import { menuMarks, setupProblems } from "c/shoreshSetupRules";
+import { closeRefusal, failed, floatRefusal } from "c/shoreshErrors";
 import {
   canOpen,
   menuSections,
@@ -61,7 +43,6 @@ import {
   NO_SCHEDULE,
   placedOnText,
   scheduleText,
-  seededLines,
   specialOf
 } from "c/shoreshSpecialDetails";
 import {
@@ -75,6 +56,27 @@ import { CHILDREN, childRows, FIELD, OBJECT, PARENT } from "c/shoreshSchema";
 import { RootsTravel } from "c/shoreshRootsTravel";
 import { rememberedPlace, rememberPlace } from "c/shoreshPlace";
 import { ListFit } from "./listFit";
+import {
+  closeActivityDetails,
+  closeSameLocation,
+  deleteAsked,
+  focusedElement,
+  mergeAsked,
+  openActivityDetails,
+  saveActivityField,
+  saveLinkedChoiceEdit,
+  saveTableRow,
+  showSameLocation,
+  turnOffAnyway,
+  weeksBack
+} from "./setupSaves";
+import {
+  bringBack,
+  deleteSeasonAsked,
+  saveSeasonChoice,
+  saveSeasonField,
+  SEASON_INPUTS
+} from "./seasonSaves";
 
 // Names as the package has them (c/shoreshSchema).
 const SEASON = FIELD.Season;
@@ -88,15 +90,6 @@ const LOCATION = FIELD.Location;
 const STAFF = FIELD.StaffMember;
 const ACTIVITY = FIELD.Activity;
 const OFFER = FIELD.Offering;
-// The season forms' inputs (their data-field) and the season fields they hold. A season's Status
-// stays in the data but is not shown: it changed nothing a director could see (decision 26 (5)).
-const SEASON_INPUTS = {
-  name: "Name",
-  start: SEASON.StartDate,
-  end: SEASON.EndDate
-};
-// The two dates, saved together (see saveSeasonField).
-const SEASON_DATES = ["start", "end"];
 // The schedules: their rail, grid and drawer are the frame's zones (each with its own inset); and
 // the setup screens in the shared table pattern: their rail, then their list (ADR 0015 choice 11).
 const FLUSH_SCREENS = new Set([
@@ -182,21 +175,12 @@ const LEAVING = [
 /** A card from Roots' hand (repo ADR 0020 choice 10), not one of its melds'. */
 const isHandCard = (key) => typeof key === "string" && key.startsWith("hand:");
 
-/** The element with focus, looking inside components (their shadow roots). */
 /** An activity's priority section: High, or Low (blank is Low, ADR 0002 choice 10). */
 function isHighPriority(activity) {
   return activity[ACTIVITY.Priority] === "High";
 }
 function isLowPriority(activity) {
   return !isHighPriority(activity);
-}
-
-function focusedElement() {
-  let element = document.activeElement;
-  while (element && element.shadowRoot && element.shadowRoot.activeElement) {
-    element = element.shadowRoot.activeElement;
-  }
-  return element;
 }
 
 /**
@@ -353,7 +337,8 @@ export default class ShoreshCampSetup extends LightningElement {
    * puts the tick back and saves nothing.
    */
   beforeWeekOff = ({ recordId, name, weekId, weekName }) =>
-    this.turnOffAnyway(
+    turnOffAnyway(
+      this,
       [{ target: recordId, week: weekId }],
       name && weekName
         ? `"${name}" not turned off for ${weekName}.`
@@ -2864,110 +2849,20 @@ export default class ShoreshCampSetup extends LightningElement {
 
   handleSeasonLeave(event) {
     if (leftField(event)) {
-      this.saveSeasonField(event.currentTarget);
+      saveSeasonField(this, event.currentTarget);
     }
   }
 
   handleSeasonKey(event) {
     if (event.key === "Enter") {
-      this.saveSeasonField(event.currentTarget);
+      saveSeasonField(this, event.currentTarget);
     }
-  }
-
-  /**
-   * Saves the season field left (input), if it changed. The name is sent alone; the two dates
-   * always go together, since the last day may not come before the first (a season moved later
-   * would be refused with only its first day sent). A blank or impossible value is not sent; the
-   * field says why, as any field does.
-   */
-  saveSeasonField(input) {
-    const name = input.dataset.field;
-    if (!SEASON_INPUTS[name]) {
-      return;
-    }
-    const names = SEASON_DATES.includes(name) ? SEASON_DATES : [name];
-    const fields = names.map((n) => SEASON_INPUTS[n]);
-    const changed = fields.filter((f) => this.seasonDirty.has(f));
-    if (!changed.length) {
-      return;
-    }
-    const inputs = names.map((n) => {
-      if (n === name) {
-        return input;
-      }
-      return this.template.querySelector(
-        `[data-form="season"][data-field="${n}"]`
-      );
-    });
-    if (inputs.some((i) => i && !i.reportValidity())) {
-      return;
-    }
-    const record = { sobjectType: OBJECT.Season, Id: this.seasonForm.Id };
-    fields.forEach((f) => {
-      this.seasonDirty.delete(f);
-      this.seasonSending.set(f, (this.seasonSending.get(f) || 0) + 1);
-      record[f] = this.seasonForm[f];
-    });
-    const seasonId = this.seasonForm.Id;
-    const done = () => {
-      fields.forEach((f) => {
-        const left = (this.seasonSending.get(f) || 0) - 1;
-        if (left > 0) {
-          this.seasonSending.set(f, left);
-        } else {
-          this.seasonSending.delete(f);
-        }
-      });
-    };
-    // Sent together, so answered together: an old refusal under either is replaced.
-    const showErrors = (message) => {
-      const errors = { ...this.seasonErrors };
-      names.forEach((n) => {
-        errors[n] = n === name ? message : null;
-      });
-      this.seasonErrors = errors;
-    };
-    const current = () => this.seasonForm.Id === seasonId;
-    this.saveForm({
-      records: [record],
-      what: `${this.terms.s("Season")} not saved.`,
-      onSaved: () => {
-        if (!current()) {
-          return;
-        }
-        done();
-        showErrors(null);
-        const mark = this.template.querySelector(
-          'c-shoresh-saved-mark[data-id="season-saved"]'
-        );
-        if (mark) {
-          mark.saved();
-        }
-      },
-      onFailure: (message) => {
-        if (!current()) {
-          return;
-        }
-        done();
-        if (this.seasonSending.has(fields[0])) {
-          // A newer save of the same fields is on its way, with what the form shows now.
-          return;
-        }
-        changed.forEach((f) => this.seasonDirty.add(f));
-        showErrors(message);
-      },
-      // A new name shows in the season picker.
-      reloadSeasons: true,
-      // The season box is beside the picker, on every screen, until its pencil closes it.
-      shown: () => this.showSeasonForm,
-      // Another season picked since: the box no longer shows this one.
-      sameRecord: current
-    });
   }
 
   /** Saves the short-week choice as soon as it is picked (WEEK-4.2). */
   handleShortWeek(event) {
-    this.saveSeasonChoice(
+    saveSeasonChoice(
+      this,
       SEASON.ShrinkShortWeek,
       event.detail.value === "lower",
       "shortWeek"
@@ -2976,148 +2871,16 @@ export default class ShoreshCampSetup extends LightningElement {
 
   /** Saves days by name or by number as soon as it is picked (WEEK-1.5). */
   handleDayNaming(event) {
-    this.saveSeasonChoice(
+    saveSeasonChoice(
+      this,
       SEASON.NumberedDays,
       event.detail.value === "numbered",
       "dayNaming"
     );
   }
 
-  saveSeasonChoice(field, value, errorKey) {
-    const seasonId = this.seasonForm.Id;
-    this.seasonForm = { ...this.seasonForm, [field]: value };
-    const current = () => this.seasonForm.Id === seasonId;
-    const showError = (message) => {
-      this.seasonErrors = { ...this.seasonErrors, [errorKey]: message };
-    };
-    this.saveForm({
-      records: [
-        {
-          sobjectType: OBJECT.Season,
-          Id: seasonId,
-          [field]: value
-        }
-      ],
-      what: `${this.terms.s("Season")} not saved.`,
-      onSaved: () => {
-        if (current()) {
-          showError(null);
-          const mark = this.template.querySelector(
-            'c-shoresh-saved-mark[data-id="season-saved"]'
-          );
-          if (mark) {
-            mark.saved();
-          }
-        }
-      },
-      onFailure: (message) => {
-        if (current()) {
-          showError(message);
-        }
-      },
-      shown: () => this.showSeasonForm,
-      sameRecord: current
-    });
-  }
-
-  /**
-   * Delete season asks first, as every question does (c-shoresh-ask): what goes with it is shown
-   * as counts, one line each, rather than told in a sentence. Cancel puts the cursor back on
-   * the button.
-   */
-  /**
-   * The season shown when Delete season was pressed is the one asked about and the one deleted,
-   * whatever is picked while the server answers; a second press while it does is ignored.
-   */
-  async handleDeleteSeason() {
-    if (this.deleting) {
-      return;
-    }
-    this.deleting = true;
-    try {
-      await this.askAndDeleteSeason(this.seasonId, this.setup.season.Name);
-    } finally {
-      this.deleting = false;
-    }
-  }
-
-  async askAndDeleteSeason(seasonId, name) {
-    const notDeleted = `"${name}" not deleted.`;
-    // The server's question (SetupDelete), as the AI asks it: what goes with the season, or why
-    // it can't be deleted.
-    let preview;
-    try {
-      preview = await deletePreview({ recordId: seasonId });
-    } catch (e) {
-      this.showError(e, notDeleted);
-      return;
-    }
-    // Another season was picked meanwhile: nothing to ask about any more.
-    if (this.seasonId !== seasonId) {
-      return;
-    }
-    if (preview.refusal && preview.archivable) {
-      await this.offerArchive(seasonId, name, preview.refusal);
-      return;
-    }
-    if (preview.refusal) {
-      this.showError({ body: { message: preview.refusal } }, notDeleted);
-      return;
-    }
-    const ok = await this.askFirst({
-      heading: preview.label,
-      lines: preview.lines,
-      confirmLabel: this.labels.deleteSeason,
-      tone: "danger"
-    });
-    if (!ok) {
-      return;
-    }
-    await this.run(async () => {
-      await deleteRecord({ recordId: seasonId });
-      this.changedOnServer = true;
-      this.toast(`Deleted "${name}".`);
-      this.seasonId = null;
-      this.seasonOpen = false;
-      this.screen = "roots";
-      await this.loadCamp();
-    }, notDeleted);
-  }
-
-  /**
-   * WEEK-1.9: a season with published history isn't deleted; the refusal is the question, and
-   * its button archives the season instead. Archived, the camp opens on another season.
-   */
-  async offerArchive(seasonId, name, refusal) {
-    const ok = await this.askFirst({
-      heading: refusal,
-      lines: [],
-      confirmLabel: `Archive ${name}`
-    });
-    if (!ok) {
-      return;
-    }
-    await this.run(async () => {
-      await archiveSeason({ seasonId });
-      this.changedOnServer = true;
-      this.toast(`Archived "${name}".`);
-      this.seasonId = null;
-      this.seasonOpen = false;
-      this.screen = "roots";
-      await this.loadCamp();
-    }, `"${name}" not archived.`);
-  }
-
-  /** WEEK-1.12: the archived season shown comes back, and stays open. */
-  async bringBack() {
-    const name = this.seasonName;
-    const seasonId = this.seasonId;
-    await this.run(async () => {
-      await bringBackSeason({ seasonId });
-      this.changedOnServer = true;
-      this.toast(`Brought back "${name}".`);
-      await this.loadCamp(seasonId);
-    }, `"${name}" not brought back.`);
+  handleDeleteSeason() {
+    return deleteSeasonAsked(this);
   }
 
   /**
@@ -3134,7 +2897,7 @@ export default class ShoreshCampSetup extends LightningElement {
     } else if (value === "copy" && this.setup) {
       this.handleStartCopy();
     } else if (value === "bringBack") {
-      this.bringBack();
+      bringBack(this);
     } else if (value.startsWith("open:")) {
       this.handleSeasonChange({ detail: { value: value.slice(5) } });
     }
@@ -3292,308 +3055,35 @@ export default class ShoreshCampSetup extends LightningElement {
     );
   }
 
-  /** An activity row's Details: its details open below the table (desktop's row Edit). */
-  async handleOpenActivityDetails(event) {
-    const { recordId } = event.detail;
-    const details = this.template.querySelector("c-shoresh-activity-details");
-    if (details && (await details.open(recordId))) {
-      this.activityDetailsFor = recordId;
-    }
+  // ---------- setup tables: saves, deletes, merges (./setupSaves) ----------
+
+  handleOpenActivityDetails(event) {
+    return openActivityDetails(this, event);
   }
 
-  /** Closed: the cursor goes back to that row's Details button. */
   handleCloseActivityDetails(event) {
-    const { activityId } = event.detail;
-    this.activityDetailsFor = null;
-    // The section the row is in now: its priority may have moved it while the panel was open.
-    const table = [
-      ...this.template.querySelectorAll(
-        'c-shoresh-editable-table[data-id="activities"]'
-      )
-    ].find((section) => section.showsRow(activityId));
-    if (table) {
-      table.focusDetailsOf(activityId);
-    }
+    closeActivityDetails(this, event);
   }
 
-  /**
-   * A field of an activity's details, saved as the director leaves it: a rule or who can do it
-   * (ActivityDetails), When it runs (ActivityOffTimes), Who leads it (ActivityLeaders), or one of
-   * the activity's own fields as a
-   * table row. Either is compared and
-   * set (ADR 0011 choice 5): seen() is read when its turn comes, and the panel hears what someone
-   * else changed.
-   */
   handleSaveActivityDetails(event) {
-    const {
-      rules,
-      whoCanDoIt,
-      activityId,
-      offTimes,
-      leaders,
-      record,
-      seen,
-      onSaved,
-      onFailure,
-      shown
-    } = event.detail;
-    let save;
-    if (record) {
-      save = () => saveRow({ record, seen: seen(), extras: null });
-    } else if (offTimes) {
-      save = () => saveWhenItRuns({ activityId, offTimes, seen: seen() });
-    } else if (leaders) {
-      save = () => saveWhoLeadsIt({ activityId, leaders, seen: seen() });
-    } else {
-      save = () =>
-        saveActivityDetails({
-          rules,
-          whoCanDoIt: whoCanDoIt || null,
-          ticket: seen()
-        });
-    }
-    return this.saveForm({
-      save,
-      what: `${this.terms.s("Activity")} details not saved.`,
-      onSaved,
-      onFailure,
-      sameRecord: shown
-    });
+    return saveActivityField(this, event);
   }
 
-  /**
-   * One gesture of the linked choices editor beside the Electives list (slice E8, repo ADR 0018
-   * choice 40): saved in turn with the rows, then the season is read again.
-   */
   handleSaveLinkedChoice(event) {
-    const { edit, onSaved, onFailure } = event.detail;
-    return this.saveForm({
-      save: () => saveLinkedChoice({ edit: JSON.stringify(edit) }),
-      what: `${this.terms.s("LinkedChoice")} not saved.`,
-      onSaved,
-      onFailure
-    });
+    return saveLinkedChoiceEdit(this, event);
   }
 
   /** A save from a table: one row, as the director leaves it (SetupTablesController.saveRow, ADR 0011). */
   async handleSaveRecords(event) {
-    await this.saveTableRow(event.detail);
-  }
-
-  /**
-   * One field of a setup form (season, program, activity details), saved as the director leaves
-   * it. It waits its turn with the table rows, so saves never pass each other, and like a row it
-   * doesn't make the page busy. The form hears it saved (and shows "Saved") before the season is
-   * read again; a refusal goes back to the form, to show next to the field in camp words, and is
-   * said at the top as well when that field is no longer on screen (shown(): whether it is), or
-   * the form now shows another record (sameRecord(): whether it still shows the one sent).
-   * Done but not read back is said at the top, as the tables do.
-   */
-  saveForm({
-    records,
-    save,
-    what,
-    onSaved,
-    onFailure,
-    reloadSeasons,
-    shown,
-    sameRecord
-  }) {
-    // Where the field is: by default the screen it was left on (the click that left it may
-    // open another). A refusal the director can't see there is also said at the top.
-    const screen = this.screen;
-    const onScreen =
-      shown || (() => this.mode === "screens" && this.screen === screen);
-    const stillShown = () => onScreen() && (!sameRecord || sameRecord());
-    this.rowSaves = this.rowSaves
-      .then(async () => {
-        let saved = false;
-        this.error = null;
-        try {
-          const result = await (save ? save() : saveRecords({ records }));
-          saved = true;
-          if (onSaved) {
-            onSaved(result);
-          }
-          await this.loadSeason();
-          if (reloadSeasons) {
-            this.seasons = await getSeasons({ campId: this.campId });
-          }
-        } catch (e) {
-          if (saved) {
-            this.showError(e, this.refreshFailed);
-          } else if (onFailure) {
-            onFailure(refusedBecause(what, e));
-            if (!stillShown()) {
-              // The row is gone, so the floating message names what failed.
-              this.error = failed(what, e);
-            }
-          } else {
-            this.showError(e, what);
-          }
-        }
-      })
-      .catch((e) => this.showError(e));
-    return this.rowSaves;
-  }
-
-  /**
-   * One table row. Rows from every table on the page wait their turn, so two tables never save
-   * at once. The table hears what happened (saved, or what someone else changed), then the
-   * season is read again, and only then may the next row go. A row save doesn't make the page
-   * busy: buttons stay as they are, so a click that moved focus out of a row still lands.
-   */
-  saveTableRow(detail) {
-    // A step that fails in a way no one expected is shown, and the rows after it still go.
-    this.rowSaves = this.rowSaves
-      .then(() => this.saveOneRow(detail))
-      .catch((e) => this.showError(e));
-    return this.rowSaves;
-  }
-
-  /**
-   * A program's days saved (Saturday added): the weeks follow them, as the director means, and
-   * Programs says so with Undo (repo ADR 0028; WEEK-2.7). Nothing to say when no week moved.
-   */
-  async weeksFollowDays(record) {
-    const days = WEEKDAYS.map((day) => FIELD.Program[day]);
-    const isProgram =
-      record && record.sobjectType === OBJECT.Program && !!record.Id;
-    if (!isProgram || !days.some((field) => field in record)) {
-      return;
-    }
-    // The program is saved by now: trouble here is said on its own, and the season still reads.
-    try {
-      const followed = await followProgramDays({ seasonId: this.seasonId });
-      this.weeksFollowed =
-        followed && followed.said
-          ? { said: followed.said, moved: followed.moved || [] }
-          : null;
-    } catch (e) {
-      this.weeksFollowed = null;
-      this.showError(
-        e,
-        `The ${this.terms.pIn("Week")} didn't follow the new days.`
-      );
-    }
+    await saveTableRow(this, event.detail);
   }
 
   get weeksFollowedCanUndo() {
     return !!this.weeksFollowed && this.weeksFollowed.moved.length > 0;
   }
 
-  /** Undo: the weeks back on the dates they had. */
-  async handleWeeksBack() {
-    const moved = this.weeksFollowed ? this.weeksFollowed.moved : [];
-    this.weeksFollowed = null;
-    await this.run(
-      async () => {
-        await putWeeksBack({ moved: JSON.stringify(moved) });
-        await this.loadSeason();
-      },
-      `The ${this.terms.pIn("Week")} weren't put back.`
-    );
-  }
-
-  async saveOneRow(detail) {
-    const { record, seen, extras, seenWho, onSaved, onFailure, onDone } =
-      detail;
-    // A place's row with the cursor in it may leave its section once saved (its type changed).
-    const held = this.focusedLocation();
-    let answered = false;
-    this.error = null;
-    // The rail's quiet Saved: gone while a row is on its way, back once it is saved.
-    const screen = this.screen;
-    this.railSaved(screen, false);
-    try {
-      const result = await saveRow({
-        record,
-        seen,
-        extras: { ...extras, seenWho }
-      });
-      answered = true;
-      onSaved(result);
-      if (result && result.seeded) {
-        this.seededNote = seededLines(
-          result.seeded,
-          record.Name,
-          this.terms
-        ).join(" ");
-      }
-      // Someone else changed the row: the table asks, and nothing is saved yet.
-      const asked =
-        !!result &&
-        ((result.changed && result.changed.length > 0) || !!result.theirWho);
-      if (!asked) {
-        this.railSaved(screen, true);
-        await this.weeksFollowDays(record);
-      }
-      await this.loadSeason();
-    } catch (e) {
-      // What didn't happen, then why; a row saved whose screen didn't refresh says so.
-      this.showError(
-        e,
-        answered ? this.refreshFailed : this.notSaved([record])
-      );
-    }
-    try {
-      if (!answered) {
-        onFailure();
-      }
-    } finally {
-      // Always: the table may only send its next row once this one is done.
-      onDone();
-      if (held) {
-        // Once the table has redrawn without the row.
-        Promise.resolve().then(() => this.followMovedLocation(held));
-      }
-    }
-  }
-
-  /**
-   * The quiet "✓ Saved" on a setup screen's rail (decision 26 (4), ADR 0015 choice 11): shown
-   * once a row of that screen is saved, gone while the next is on its way. The table says each
-   * save to screen readers ("Cedar saved"), so the mark itself is silent.
-   */
-  railSaved(screen, saved) {
-    const mark = this.template.querySelector(
-      `[data-screen="${screen}"] [data-id="rail-saved"]`
-    );
-    if (mark) {
-      if (saved) {
-        mark.saved();
-      } else {
-        mark.clear();
-      }
-    }
-  }
-
-  /**
-   * Turning a bunk, activity, or location off for a week it is already placed in asks first
-   * (Shoresh desktop ExclusionConfirmDialog.jsx, its words in the camp's). With nothing placed it
-   * just switches off. True to go ahead.
-   */
-  async turnOffAnyway(weeksOff, failedWhat = this.notSaved()) {
-    const asks = (weeksOff || [])
-      .filter((off) => off.target)
-      .map(({ target, week }) => ({ target, week }));
-    if (!asks.length) {
-      return true;
-    }
-    let placed = [];
-    this.busy = true;
-    try {
-      placed = await placedInWeeks({ weeksOff: asks });
-    } catch (e) {
-      this.showError(e, failedWhat);
-      return false;
-    } finally {
-      this.busy = false;
-    }
-    if (!placed.length) {
-      return true;
-    }
-    return this.askFirst(turnOffQuestion(placed, this.setup, this.terms));
+  handleWeeksBack() {
+    return weeksBack(this);
   }
 
   /**
@@ -3622,218 +3112,20 @@ export default class ShoreshCampSetup extends LightningElement {
     }
   }
 
-  async handleDeleteRecord(event) {
-    // A second click while the question is open (or the delete is under way) does nothing.
-    if (this.deleting) {
-      return;
-    }
-    this.deleting = true;
-    try {
-      await this.askAndDelete(event.detail);
-    } finally {
-      this.deleting = false;
-    }
+  handleDeleteRecord(event) {
+    return deleteAsked(this, event);
   }
 
-  async askAndDelete({ recordId, name, onDeleted }) {
-    const notDeleted = `"${name}" not deleted.`;
-    // The server's question (SetupDelete), as the AI asks it: what goes with the record, or why
-    // it can't be deleted yet.
-    let preview;
-    try {
-      preview = await deletePreview({ recordId });
-    } catch (e) {
-      this.showError(e, notDeleted);
-      return;
-    }
-    if (preview.refusal) {
-      this.showError({ body: { message: preview.refusal } }, notDeleted);
-      return;
-    }
-    // Asked without making the page busy: the row's delete button keeps the focus, so Cancel
-    // gives it back there. The question names the action ("Delete Bunk 2 (Juniors)") and says
-    // what really happens (word walk W4).
-    const ok = await this.askFirst({
-      heading: preview.label,
-      lines: preview.lines || [preview.message],
-      confirmLabel: preview.confirmLabel || `Delete ${name}`,
-      tone: "danger"
-    });
-    if (!ok) {
-      return;
-    }
-    await this.run(async () => {
-      await deleteRecord({ recordId });
-      this.changedOnServer = true;
-      this.toast(`Deleted "${name}".`);
-      await this.loadSeason();
-      // The table says so in its live region and moves the cursor off the gone row.
-      if (onDeleted) {
-        onDeleted();
-      }
-    }, notDeleted);
-  }
-
-  /** "Same location?" for a place and the places whose names match it (ADR 0012). */
   handleSameLocation(event) {
-    this.error = null;
-    this.sameLocationError = null;
-    this.sameLocation = this.placesFor(event.detail.recordIds);
-  }
-
-  /** The places still set up, each with what fits and how many activities happen there. */
-  placesFor(recordIds) {
-    const locations = (this.setup && this.setup.locations) || [];
-    const activities = (this.setup && this.setup.activities) || [];
-    const types = (this.setup && this.setup.locationTypes) || [];
-    return recordIds
-      .map((id) => locations.find((l) => l.Id === id))
-      .filter((location) => location)
-      .map((location) => ({
-        id: location.Id,
-        name: location.Name,
-        // Its kind, so two places of one name read apart (word walk W6).
-        kind: (
-          types.find((type) => type.Id === location[LOCATION.LocationType]) ||
-          {}
-        ).Name,
-        fits: location[LOCATION.GroupsThatFit],
-        activities: activities.filter(
-          (a) => a[ACTIVITY.Location] === location.Id
-        ).length
-      }));
+    showSameLocation(this, event);
   }
 
   handleCloseSameLocation() {
-    const from = this.sameLocation[0].id;
-    this.sameLocation = null;
-    this.sameLocationError = null;
-    this.locationsTable(from).focusRowOf(from);
+    closeSameLocation(this);
   }
 
-  /**
-   * The section showing this place (each type is its own table), else the first section, whose
-   * blank row takes the cursor when the place is gone.
-   */
-  locationsTable(recordId) {
-    const tables = [
-      ...this.template.querySelectorAll(
-        'c-shoresh-editable-table[data-id="locations"]'
-      )
-    ];
-    return (
-      tables.find((table) => table.showsRow(recordId)) ||
-      tables[0] || {
-        focusRowOf: () => {}
-      }
-    );
-  }
-
-  /** The place whose row holds the cursor, and the section table it is in, if any. */
-  focusedLocation() {
-    const tables = this.template.querySelectorAll(
-      'c-shoresh-editable-table[data-id="locations"]'
-    );
-    for (const table of tables) {
-      const row = table.focusedRow();
-      if (row) {
-        return { ...row, table };
-      }
-    }
-    return null;
-  }
-
-  /**
-   * After a row is saved, a place that held the cursor and is no longer in its section (its
-   * type changed, ADR 0015 choice 11) takes the cursor along to its new section: the same field,
-   * its details open again if that is where the cursor was. If the rail shows only the old
-   * type, the cursor goes to that section's blank row. Either way the move is said aloud, so the
-   * cursor never drops to the top of the page (WCAG 2.4.3).
-   */
-  followMovedLocation(held) {
-    if (!held || !this.setup) {
-      return;
-    }
-    // Only when the cursor was lost with the row: never taken from where the director went.
-    const now = focusedElement();
-    if (now && now !== document.body) {
-      return;
-    }
-    const { table, recordId, field, inDetails } = held;
-    if (table.isConnected && table.showsRow(recordId)) {
-      return;
-    }
-    const place = (this.setup.locations || []).find((l) => l.Id === recordId);
-    if (!place) {
-      return;
-    }
-    const type = place[LOCATION.LocationType] || "";
-    const named = (this.setup.locationTypes || []).find((t) => t.Id === type);
-    const typeName = named
-      ? named.Name
-      : `No ${this.terms.sIn("LocationType")}`;
-    const tables = [
-      ...this.template.querySelectorAll(
-        'c-shoresh-editable-table[data-id="locations"]'
-      )
-    ];
-    const target =
-      tables.find((t) => t.showsRow(recordId)) ||
-      (table.isConnected ? table : tables[0]);
-    if (target) {
-      target.takeFocus(
-        recordId,
-        field,
-        inDetails,
-        `${place.Name} moved to ${typeName}`
-      );
-    }
-  }
-
-  /**
-   * Merge. Refused: the season is read again and the question shows the places as they are now
-   * (desktop: it reloads after a failed merge), so trying again can work; if fewer than two of
-   * them are left, the question closes and the page says why.
-   */
-  async handleMergeLocations(event) {
-    if (this.merging) {
-      return;
-    }
-    const { keepId, otherIds, groupsThatFit } = event.detail;
-    const kept = this.sameLocation.find((place) => place.id === keepId);
-    const asked = this.sameLocation.map((place) => place.id);
-    this.merging = true;
-    this.sameLocationError = null;
-    let merged = false;
-    try {
-      await mergeLocations({ keepId, otherIds, groupsThatFit });
-      merged = true;
-      this.sameLocation = null;
-      this.toast(`Merged into "${kept.name}".`);
-      await this.loadSeason();
-      this.locationsTable(keepId).focusRowOf(keepId);
-    } catch (e) {
-      if (merged) {
-        // Done, but the screen couldn't read it back: said so (the page's usual words), never
-        // shown as a refusal.
-        this.showError(e, this.refreshFailed);
-        return;
-      }
-      const notMerged = `Nothing was merged into "${kept.name}".`;
-      // The refusal says more than a failed reload would.
-      await this.loadSeason().catch(() => null);
-      const places = this.placesFor(asked);
-      if (places.length >= 2) {
-        this.sameLocation = places;
-        this.sameLocationError = refusedBecause(notMerged, e);
-      } else {
-        this.sameLocation = null;
-        this.error = failed(notMerged, e);
-        this.locationsTable(keepId).focusRowOf(keepId);
-      }
-    } finally {
-      this.merging = false;
-    }
+  handleMergeLocations(event) {
+    return mergeAsked(this, event);
   }
 
   // ---------- helpers ----------
