@@ -9,6 +9,7 @@ const os = require("os");
 const path = require("path");
 const { PDFDocument, StandardFonts, rgb, degrees } = require("pdf-lib");
 const { pdfFile } = require("../pdf");
+const { handle } = require("../mcp");
 const { call: callAs, importModules } = require("../client");
 
 const LWC = path.resolve(__dirname, "../../force-app/main/default/lwc");
@@ -18,7 +19,10 @@ const {
   pagesOf
 } = require("../../scripts/import-corpus/camps.js");
 
-const DIR = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-pdf-"));
+// Its real place (macOS's temporary folder is reached through a link), as a person's own folder is.
+const DIR = fs.realpathSync(
+  fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-pdf-"))
+);
 afterAll(() => fs.rmSync(DIR, { recursive: true, force: true }));
 
 const ROW = 26;
@@ -538,10 +542,16 @@ describe("a schedule PDF read as the import's sheets", () => {
     ]);
   });
 
-  it("INGEST-1.11: a missing file, a file that isn't a PDF, and a PDF over 10 MB are refused before any of it is read", async () => {
+  // INGEST-1.11, API-1.160
+  it("INGEST-1.11: a missing file, a folder, a file that isn't a PDF, and a PDF over 10 MB are refused before any of it is read; the first three in one sentence (API-1.160)", async () => {
     expect(await read(path.join(DIR, "gone.pdf"))).toEqual({
+      problem: "Shoresh couldn't read gone.pdf as a PDF. Nothing was imported."
+    });
+    const folder = path.join(DIR, "folder.pdf");
+    fs.mkdirSync(folder);
+    expect(await read(folder)).toEqual({
       problem:
-        "There's no file named gone.pdf where it was said to be. Nothing was imported."
+        "Shoresh couldn't read folder.pdf as a PDF. Nothing was imported."
     });
     const text = path.join(DIR, "notes.pdf");
     fs.writeFileSync(text, "Monday: Art");
@@ -656,8 +666,196 @@ describe("import_last_year with a PDF", () => {
     });
     expect(done).toMatchObject({ ok: false });
     expect(done.text).toMatch(
-      /^There's no file named gone\.pdf where it was said to be\. Nothing was imported\./
+      /^Shoresh couldn't read gone\.pdf as a PDF\. Nothing was imported\./
     );
     expect(sent).toHaveLength(1);
+  });
+
+  /** import_last_year over MCP with a PDF by its place; what the person was shown and the answer. */
+  const tool = async (pdfPath, answer, { inScript = false } = {}) => {
+    const shown = [];
+    const message = (name, args) => ({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name, arguments: args }
+    });
+    const args = {
+      season: "Summer 2026",
+      files: [{ file_name: "camp.pdf", pdf_path: pdfPath }]
+    };
+    const options = {
+      callFn: (n, input, o) =>
+        callAs(n, input, {
+          ...o,
+          camp: async () => ({ namespace: "", version: null }),
+          run: async () => `HTTP/1.1 200\n\n${body}`,
+          imports
+        }),
+      ask: async (words, seconds) => {
+        shown.push({ words, seconds });
+        return answer;
+      },
+      log: () => {}
+    };
+    const said = inScript
+      ? await handle(
+          message("run_shoresh_script", {
+            script: `return (await shoresh.import_last_year(${JSON.stringify(args)})).text;`
+          }),
+          options
+        )
+      : await handle(message("import_last_year", args), options);
+    return { shown, text: said.result.content.map((c) => c.text).join("\n") };
+  };
+
+  // API-1.160
+  it("API-1.160: over MCP a PDF is read by its place only on the person's own Yes, in the on-screen dialog naming the file; without it nothing of the file is looked at", async () => {
+    const file = await printed(
+      "yes.pdf",
+      pagesOf(ordinaryCamp(3)).flatMap((f) => f.sheets)
+    );
+    const gone = path.join(DIR, "never-there.pdf");
+    // No: not read, and the answer says so, naming the file as the person saw it.
+    const no = await tool(gone, "no");
+    expect(no.shown).toHaveLength(1);
+    expect(no.shown[0].words).toBe(
+      `Let Shoresh read this file from your computer, for Import last year?\n\n${gone}`
+    );
+    expect(no.shown[0].seconds).toBeLessThanOrEqual(45);
+    expect(no.text).toMatch(
+      new RegExp(
+        `^Nothing was imported: the person said no on their screen to Shoresh reading ${gone.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.`
+      )
+    );
+    // No dialog, or no answer: not read either, never taken as a yes.
+    for (const [answer, said] of [
+      [
+        "unshown",
+        /^Nothing was imported: Shoresh couldn't ask the person on their screen, so it didn't read /
+      ],
+      [
+        "unasked",
+        /^Nothing was imported: Shoresh can't ask the person on this computer, so it didn't read /
+      ],
+      [
+        "no answer",
+        /^Nothing was imported: the person didn't answer on their screen in time/
+      ]
+    ]) {
+      expect((await tool(gone, answer)).text).toMatch(said);
+    }
+    // In a script nobody is asked, so the file isn't read.
+    const scripted = await tool(file, "yes", { inScript: true });
+    expect(scripted.shown).toEqual([]);
+    expect(scripted.text).toMatch(
+      /a script can't ask\. Call import_last_year on its own/
+    );
+    // Yes: read and reviewed (not asked again: the next test).
+    const yes = await tool(file, "yes");
+    expect(yes.shown).toHaveLength(1);
+    expect(yes.text).toMatch(/File camp\.pdf: \d+ pages?, read as/);
+    // "~" is the home folder, and the person is asked about the whole place.
+    const home = await tool("~/never-there-either.pdf", "no");
+    expect(home.shown[0].words).toContain(
+      path.join(os.homedir(), "never-there-either.pdf")
+    );
+  });
+
+  // API-1.160
+  it("API-1.160: a yes is to the file as it was and only outside a script: a script never reads it, a file changed since is asked about again, and a link is asked about as the file it leads to", async () => {
+    // Not a PDF, so nothing is parsed: a yes still lets Shoresh look, and says it can't read it.
+    const file = path.join(DIR, "approved.pdf");
+    fs.writeFileSync(file, "Monday: Art");
+    const yes = await tool(file, "yes");
+    expect(yes.shown).toHaveLength(1);
+    expect(yes.text).toMatch(/^Shoresh couldn't read camp\.pdf as a PDF\./);
+    expect((await tool(file, "no")).shown).toEqual([]);
+    // A script never reads one, a yes before or not.
+    const scripted = await tool(file, "yes", { inScript: true });
+    expect(scripted.shown).toEqual([]);
+    expect(scripted.text).toMatch(/a script can't ask/);
+    // The yes was to the file as it was: changed since, it is asked about again.
+    const later = new Date(Date.now() + 60000);
+    fs.utimesSync(file, later, later);
+    const changed = await tool(file, "no");
+    expect(changed.shown).toHaveLength(1);
+    expect(changed.text).toMatch(/^Nothing was imported: the person said no/);
+    // Swapped for another file at the same place since the yes: asked again.
+    const other = path.join(DIR, "other.pdf");
+    fs.writeFileSync(other, "Tuesday: Swim");
+    fs.renameSync(other, file);
+    expect((await tool(file, "no")).shown).toHaveLength(1);
+    // A link: asked about as written, then, after the yes, again by where it really leads.
+    if (process.platform === "win32") return;
+    const link = path.join(DIR, "looks-like-camp.pdf");
+    fs.symlinkSync(file, link);
+    const linked = await tool(link, "yes");
+    expect(linked.shown.map((d) => d.words.split("\n\n")[1])).toEqual([
+      link,
+      file
+    ]);
+  });
+
+  // API-1.160
+  it("API-1.160: nothing on disk is looked at before the Yes, and a network place is never looked at", async () => {
+    const touched = [];
+    const spies = [
+      "realpathSync",
+      "statSync",
+      "openSync",
+      "lstatSync",
+      "existsSync",
+      "readlinkSync"
+    ].map((fn) => {
+      const original = fs[fn];
+      return jest.spyOn(fs, fn).mockImplementation((...args) => {
+        touched.push([fn, String(args[0])]);
+        return original.apply(fs, args);
+      });
+    });
+    try {
+      const file = path.join(DIR, "asked-about.pdf");
+      fs.writeFileSync(file, "Monday: Art");
+      touched.length = 0;
+      const no = await tool(file, "no");
+      expect(no.shown).toHaveLength(1);
+      expect(touched.filter(([, p]) => p.includes("asked-about"))).toEqual([]);
+      // A Windows share or a macOS network mount: refused in the one sentence, nobody asked, never looked at.
+      for (const place of [
+        "\\\\fileserver\\camp\\schedule.pdf",
+        "//fileserver/camp/schedule.pdf",
+        "/net/fileserver/camp/schedule.pdf",
+        "/Network/Servers/fileserver/schedule.pdf"
+      ]) {
+        touched.length = 0;
+        const said = await tool(place, "yes");
+        expect([place, said.shown]).toEqual([place, []]);
+        expect(said.text).toMatch(
+          /^Shoresh couldn't read camp\.pdf as a PDF\. Nothing was imported\./
+        );
+        expect(touched.filter(([, p]) => /fileserver/.test(p))).toEqual([]);
+      }
+      // A link to a share or a network mount: refused at the link, its target never looked at.
+      if (process.platform !== "win32") {
+        for (const target of [
+          "//fileserver/camp/schedule.pdf",
+          "/net/fileserver/camp/schedule.pdf"
+        ]) {
+          const link = path.join(DIR, `to-share-${touched.length}.pdf`);
+          fs.symlinkSync(target, link);
+          touched.length = 0;
+          const said = await tool(link, "yes");
+          expect(said.shown).toHaveLength(1);
+          expect(said.text).toMatch(
+            /^Shoresh couldn't read camp\.pdf as a PDF\. Nothing was imported\./
+          );
+          expect(touched.filter(([, p]) => /fileserver/.test(p))).toEqual([]);
+          expect(touched.some(([fn]) => fn === "readlinkSync")).toBe(true);
+        }
+      }
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
   });
 });

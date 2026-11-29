@@ -5,6 +5,7 @@
  * The command line and code mode stay as API-1.112 says: whoever types the command is the person.
  */
 const { execFile } = require("child_process");
+const { salesforceSaid } = require("./camp");
 
 // The dialog closes this many seconds after the tool call came in, at the latest: the Yes's own
 // call still fits in the 60 seconds an AI app waits for one answer, so a late Yes never does what
@@ -139,6 +140,17 @@ function withoutConfirm(said, then = AGAIN) {
 }
 
 /**
+ * The dialog's words: which Salesforce the Yes acts in, when Salesforce said (API-1.171), so a
+ * person signed in to a sandbox and their camp's real Salesforce can tell them apart; then
+ * Shoresh's own preview.
+ */
+function inSalesforce(said, shown) {
+  return said.salesforce
+    ? `In Salesforce: ${salesforceSaid(said.salesforce)}\n\n${shown}`
+    : shown;
+}
+
+/**
  * One ask-first action as the AI asks it over MCP: the AI's confirm, if any, is dropped; Shoresh's
  * preview is shown to the person; on their Yes the same request goes again with Shoresh's confirm.
  * In a script (inScript) nobody is asked: the preview comes back, to call the tool on its own.
@@ -162,7 +174,8 @@ async function withPersonsYes(
   }
   const { preview: shown, confirm } = first.asks;
   const left = Math.floor(WAIT_SECONDS - (now() - started) / 1000);
-  const answer = left < SHORTEST ? "late" : await ask(shown, left);
+  const answer =
+    left < SHORTEST ? "late" : await ask(inSalesforce(first, shown), left);
   log(`Shoresh: the person's answer to ${name}: ${answer}`);
   if (answer !== "yes") {
     return { ok: false, text: `${NOT_ASKED[answer]} ${shown}` };
@@ -173,5 +186,6 @@ async function withPersonsYes(
 module.exports = {
   askPerson,
   withPersonsYes,
-  WAIT_SECONDS
+  WAIT_SECONDS,
+  SHORTEST
 };

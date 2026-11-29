@@ -16,7 +16,14 @@ const {
 } = require("./families");
 const undoHeld = require("./undo");
 const { forAi } = require("./screenWords");
-const { campOf, notCampsOwn, read, send, requestFor } = require("./camp");
+const {
+  campOf,
+  salesforceOf,
+  notCampsOwn,
+  read,
+  send,
+  requestFor
+} = require("./camp");
 const {
   supportSaid,
   scriptError,
@@ -164,32 +171,93 @@ function sfEnv(env = process.env, platform = process.platform) {
 
 /**
  * Runs sf; answers its standard output, or, when that has no answer in it, what sf said went wrong
- * (so a sign-in that is gone can be told from Salesforce not answering, API-1.126).
+ * (so a sign-in that is gone can be told from Salesforce not answering, API-1.126). Past `timeout`
+ * (none when 0) sf and everything it started is stopped and the answer is NO_TIME; past
+ * `maxBuffer` of output, the same, and the answer is TOO_MUCH (API-1.168). Everything it started
+ * goes too (a wrapper script's node, say): on Windows its process tree, elsewhere every process
+ * under it. Stopping it here can't take back a request Salesforce already has.
  */
-function runSf(args, stdin, timeout = 0) {
+function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
   return new Promise((resolve) => {
     const env = sfEnv();
     const sf = sfCommand(args, { dirs: env.PATH });
+    let why = null; // "time" or "size": Shoresh stopped it
+    let size = 0;
+    let timer = null;
     const child = execFile(
       sf.file,
       sf.args,
-      {
-        maxBuffer: 16 * 1024 * 1024,
-        timeout,
-        env,
-        windowsHide: true
-      },
-      (error, stdout, stderr) =>
+      // The output limit is kept here, so it stops everything sf started, not sf alone.
+      { maxBuffer: Infinity, env, windowsHide: true },
+      (error, stdout, stderr) => {
+        clearTimeout(timer);
+        if (why === "time") return resolve(NO_TIME);
+        if (why === "size") return resolve(TOO_MUCH);
         resolve(
           /^HTTP\//m.test(stdout ?? "")
             ? stdout
             : [stdout, stderr, error?.code ?? error?.message]
                 .filter(Boolean)
                 .join("\n")
-        )
+        );
+      }
     );
+    const stop = (reason) => {
+      if (why) return;
+      why = reason;
+      // Already ended: its number may be another program's by now.
+      if (child.exitCode !== null || child.signalCode) return;
+      stopTree(child.pid);
+    };
+    const count = (chunk) => {
+      size += chunk.length;
+      if (size > maxBuffer) stop("size");
+    };
+    child.stdout?.on("data", count);
+    child.stderr?.on("data", count);
+    if (timeout > 0) timer = setTimeout(() => stop("time"), timeout);
     child.stdin.on("error", () => {}); // sf missing: answered by the callback
     child.stdin.end(stdin ?? "");
+  });
+}
+
+/**
+ * Stops a process and every process under it: on Windows with taskkill's /T, elsewhere by reading
+ * which processes each started (ps) before stopping them, so none is left orphaned and running.
+ */
+function stopTree(pid, platform = process.platform) {
+  if (!pid) return;
+  if (platform === "win32") {
+    execFile("taskkill", ["/pid", String(pid), "/T", "/F"], {
+      windowsHide: true
+    });
+    return;
+  }
+  const kill = (p) => {
+    try {
+      process.kill(p, "SIGKILL");
+    } catch {
+      // already gone
+    }
+  };
+  const fs = require("fs");
+  const ps =
+    ["/bin/ps", "/usr/bin/ps"].find((f) => fs.existsSync(f)) || "/bin/ps";
+  execFile(ps, ["-A", "-o", "pid=,ppid="], (error, stdout) => {
+    const under = new Map();
+    for (const line of String(stdout ?? "").split("\n")) {
+      const [p, parent] = line.trim().split(/\s+/).map(Number);
+      if (!p) continue;
+      if (!under.has(parent)) under.set(parent, []);
+      under.get(parent).push(p);
+    }
+    const all = [];
+    const walk = (p) => {
+      all.push(p);
+      for (const c of under.get(p) || []) walk(c);
+    };
+    walk(pid);
+    all.forEach(kill);
   });
 }
 
@@ -263,7 +331,15 @@ function seasonIn(body) {
 async function callOnce(
   name,
   input,
-  { org, run = runSf, camp = campFor, folder, ...loaders } = {}
+  {
+    org,
+    run = runSf,
+    camp = campFor,
+    folder,
+    mayRead,
+    namesSalesforce = false,
+    ...loaders
+  } = {}
 ) {
   const capability = byName(name);
   if (!capability) throw new Error(`Shoresh has no action called "${name}".`);
@@ -273,10 +349,18 @@ async function callOnce(
   // error after it never says nothing happened (API-1.126, API-1.166).
   let changed = false;
   const asked = async (request) => {
-    const { response, undo } = undoHeld.takeUndo(await ask(request, org, run));
+    let got;
+    try {
+      got = await ask(request, org, run);
+    } catch (e) {
+      // A read before any change was done: nothing was changed, so it says so (API-1.126).
+      throw request.method === "GET" && !changed ? asARead(e) : e;
+    }
+    const { response, undo } = undoHeld.takeUndo(got);
     if (
       request.method !== "GET" &&
       response.status === 200 &&
+      !askedIn(response.body) &&
       !/\/v1\/keep_support_code$/.test(request.path)
     ) {
       changed = true;
@@ -286,29 +370,56 @@ async function callOnce(
     }
     return undo ? { ...response, undo } : response;
   };
-  const said = await camp(org, asked);
-  // Not read: where Shoresh is (its namespace) isn't known, so nothing is sent (API-1.155).
-  if (said.read === false) return campUnread(said.response);
-  const old = notCampsOwn(said);
-  if (old) return { ok: false, status: 400, text: old };
-  const { namespace } = said;
-  const at = {
-    read: (api, fields) => asked(read(namespace, api, fields)),
-    send: (api, body) => asked(send(namespace, api, body)),
-    answer
-  };
+  // Where a support code is kept: through the camp's Shoresh once it is known (API-1.166).
+  let keep = (api, body) => keepThrough(org, run, api, body);
   try {
-    return await actAs(capability, input, {
+    // The camp read sends nothing: Salesforce not answering it, or answering with a page of its
+    // own, is said as nothing changed (API-1.155), not as can't tell.
+    const said = await camp(org, async (request) => {
+      try {
+        return await asked(request);
+      } catch (e) {
+        if (e.noAnswer) return e.response ?? { status: 0, body: "" };
+        throw e;
+      }
+    });
+    // Not read: where Shoresh is (its namespace) isn't known, so nothing is sent (API-1.155).
+    if (said.read === false) return campUnread(said.response);
+    const old = notCampsOwn(said);
+    if (old) return { ok: false, status: 400, text: old };
+    const { namespace } = said;
+    const at = {
+      read: (api, fields) => asked(read(namespace, api, fields)),
+      send: (api, body) => asked(send(namespace, api, body)),
+      answer
+    };
+    keep = at.send;
+    const done = await actAs(capability, input, {
       at,
       asked,
       namespace,
       org,
       folder,
+      mayRead,
       loaders
     });
+    // Shoresh asks first, and the person is asked on their screen (namesSalesforce, over MCP):
+    // which Salesforce, read fresh each time, so their Yes names the one this sign-in reaches now
+    // (API-1.171).
+    if (namesSalesforce && done?.ok && done.asks) {
+      let where = null;
+      try {
+        where = await salesforceOf(asked);
+      } catch {
+        where = null;
+      }
+      if (where) return { ...done, salesforce: where };
+    }
+    return done;
   } catch (e) {
     // The connector's own script failing (a bug), which Salesforce never saw: said as the screens
-    // say it, with a support code when it could be kept (support.js, CORE-6.15, API-1.166).
+    // say it, with a support code when it could be kept (support.js, CORE-6.15, API-1.166). Only
+    // after a change Shoresh answered done can't it tell; before, nothing was changed.
     if (!scriptError(e)) throw e;
     return {
       ok: false,
@@ -316,17 +427,24 @@ async function callOnce(
       text: await supportSaid(
         changed ? CANT_TELL : NOTHING_HAPPENED,
         scriptDetail(name, e),
-        { send: at.send }
+        { send: keep }
       )
     };
   }
+}
+
+/** A support code kept through the camp's Shoresh, read as campFor reads it (API-1.166). */
+async function keepThrough(org, run, api, body) {
+  const said = await campFor(org, (request) => ask(request, org, run));
+  if (said.read === false) return null;
+  return ask(send(said.namespace, api, body), org, run);
 }
 
 /** One action done as the person, once where Shoresh is (its namespace) is known. */
 async function actAs(
   capability,
   input,
-  { at, asked, namespace, org, folder, loaders }
+  { at, asked, namespace, org, folder, mayRead, loaders }
 ) {
   const request = requestFor(capability, input, namespace);
   if (capability.family) {
@@ -341,6 +459,7 @@ async function actAs(
       request,
       org,
       folder,
+      mayRead,
       load
     });
   }
@@ -556,7 +675,7 @@ function csvGroupsNamed(text, shownOf) {
       // A cell kept as text with a leading ' (one a spreadsheet would run) is read without it.
       const plain = (f) => {
         const v = csvValue(cells[at(f)]);
-        return /^'[=+\-@\t\r]/.test(v) ? v.slice(1) : v;
+        return /^'[=+\-@\t\r\n]/.test(v) ? v.slice(1) : v;
       };
       const row = Object.fromEntries(fields.map((f) => [f, plain(f)]));
       const shown = shownOf(row);
@@ -604,7 +723,7 @@ function csvTwinsNamed(text, shownAs) {
     .map((cells, i) => {
       if (i === 0 || cells.length <= Math.max(g, d)) return cells.join(",");
       let name = csvValue(cells[g]);
-      const kept = /^'[=+\-@\t\r]/.test(name) ? "'" : "";
+      const kept = /^'[=+\-@\t\r\n]/.test(name) ? "'" : "";
       if (kept) name = name.slice(1);
       const shown = shownAs.get(twinKey(name, csvValue(cells[d]) || null));
       if (!shown || !csvValue(cells[d])) return cells.join(",");
@@ -702,6 +821,21 @@ async function campFor(org, asked) {
 }
 
 /**
+ * An error a tool call met outside its own work (a bug, or the computer refusing something), not
+ * one of Shoresh's sentences (API-1.166): said as the screens say it, with a support code only
+ * when the camp's org kept it, its detail in the connector's log. Only after a change Shoresh
+ * answered done (`changed`) can't it tell whether it was done (API-1.126); otherwise it didn't
+ * work, and nothing was changed.
+ */
+async function supportFor(name, e, { org, run = runSf, changed = false } = {}) {
+  return supportSaid(
+    changed ? CANT_TELL : NOTHING_HAPPENED,
+    scriptDetail(String(name), e),
+    { send: (api, body) => keepThrough(org, run, api, body) }
+  );
+}
+
+/**
  * Why nothing was sent when the camp couldn't be read (API-1.155): Salesforce's own refusal (a
  * sign-in or access it refused) as any answer says it; otherwise it didn't answer.
  */
@@ -711,18 +845,32 @@ function campUnread(response) {
   return { ok: false, status: 503, text: CAMP_UNREAD };
 }
 
-/** One request as the person; Salesforce's status and Shoresh's answer. */
+/**
+ * One request as the person; Salesforce's status and Shoresh's answer. Each has REQUEST_TIME to be
+ * answered (API-1.168). Salesforce answering for itself with a 5xx (a 502, 503 or 504, its own
+ * SERVER_UNAVAILABLE, or a page that isn't Shoresh's) is Salesforce not answering: whether a
+ * change was done can't be told (API-1.126). Thrown with that response, so the camp read, which
+ * sends nothing, can say nothing was changed (API-1.155).
+ */
 async function ask(request, org, run) {
-  const out = await run(sfArgs(request, org), request.body);
+  const out = await run(sfArgs(request, org), request.body, REQUEST_TIME);
   const response = readResponse(out);
   if (!response) {
+    // The camp's Salesforce lets only admins sign in with the command line until it is installed.
+    if (APP_NOT_INSTALLED_SAID.test(out)) throw new Error(APP_NOT_INSTALLED);
     // Told to sign in only when sf says the sign-in isn't there (or sf itself isn't, ENOENT).
     if (SIGNED_OUT.test(out)) {
       throw new Error(
         `Couldn't reach Salesforce${org ? ` as "${org}"` : ""}. Sign in once with: sf org login web${org ? ` --alias ${org}` : ""}`
       );
     }
-    throw new Error(NO_ANSWER);
+    // The answer came but was too big to read: said as it is, never as no answer.
+    if (out === TOO_MUCH) {
+      const e = new Error(ANSWER_TOO_BIG);
+      e.tooBig = true;
+      throw e;
+    }
+    throw noAnswer();
   }
   if (stoppedByLimit(response)) {
     return {
@@ -730,8 +878,78 @@ async function ask(request, org, run) {
       body: JSON.stringify({ message: TOO_BIG })
     };
   }
+  if (notShoreshsAnswer(response)) throw noAnswer(response);
   return response;
 }
+
+/**
+ * A read's own words for Salesforce not answering it, or answering too much (API-1.126,
+ * API-1.168): nothing was changed, so it never says it can't tell. Other errors as they are.
+ */
+function asARead(e) {
+  if (!e?.noAnswer && !e?.tooBig) return e;
+  const read = new Error(e.tooBig ? READ_TOO_BIG : READ_NO_ANSWER);
+  Object.assign(read, { noAnswer: e.noAnswer, tooBig: e.tooBig });
+  if (e.response) read.response = e.response;
+  return read;
+}
+
+/**
+ * Salesforce didn't answer (API-1.126), marked so a request that sent nothing (the camp read) can
+ * say nothing was changed (API-1.155); with Salesforce's own response when it gave one.
+ */
+function noAnswer(response) {
+  const e = new Error(NO_ANSWER);
+  e.noAnswer = true;
+  if (response) e.response = response;
+  return e;
+}
+
+/**
+ * A 5xx Shoresh didn't answer itself (API-1.126): any 502, 503 or 504 (a gateway or Salesforce
+ * down), and any other 5xx whose body isn't Shoresh's own { message } (AgentRequest's 500 is).
+ */
+function notShoreshsAnswer(response) {
+  if (response.status < 500) return false;
+  if ([502, 503, 504].includes(response.status)) return true;
+  try {
+    const parsed = JSON.parse(response.body);
+    return !(
+      parsed &&
+      !Array.isArray(parsed) &&
+      typeof parsed.message === "string" &&
+      Object.keys(parsed)
+        .filter((key) => key !== "season")
+        .join() === "message"
+    );
+  } catch {
+    return true;
+  }
+}
+
+// How long one request may take before sf is stopped and the person is told Salesforce didn't
+// answer (API-1.168): generous, so a big import's save still fits.
+const REQUEST_TIME = 3 * 60 * 1000;
+// What runSf answers when sf was stopped for taking too long: no status line, and not a sign-in.
+const NO_TIME = "Shoresh stopped waiting for Salesforce.";
+// A read Salesforce didn't answer, or answered with more than Shoresh reads: nothing was changed.
+const READ_NO_ANSWER =
+  "Salesforce didn't answer just now. Nothing was changed. Try again in a moment.";
+const READ_TOO_BIG =
+  "Salesforce's answer was too big for Shoresh to read at once, so trying again won't help. Nothing was changed. Open Help in Settings, or write to imshoresh@gmail.com.";
+// What runSf answers when sf's output passed what Shoresh reads.
+const TOO_MUCH = "Salesforce's answer was more than Shoresh reads.";
+// Said for it (API-1.168): the answer came, so a change may have been done; it would be as big again.
+const ANSWER_TOO_BIG =
+  "Salesforce's answer was too big for Shoresh to read, so trying again won't help, and Shoresh can't tell whether this was done. If it was a change, read first to see whether it went through. Open Help in Settings, or write to imshoresh@gmail.com.";
+
+// Salesforce refusing a person who isn't an admin until the camp installs the command line's own
+// app (Salesforce Help 005132365): "OAUTH_APPROVAL_ERROR_GENERIC", "app must be installed into org".
+const APP_NOT_INSTALLED_SAID =
+  /OAUTH_APPROVAL_ERROR_GENERIC|app must be installed into org/i;
+// Said in the camp's words, with the admin's clicks (API-1.169, API-1.162).
+const APP_NOT_INSTALLED =
+  "Your Salesforce lets only its admins connect an AI until an admin allows it. Ask your Salesforce admin to connect their own AI to Shoresh once, then click Setup, Connected Apps OAuth Usage, Salesforce CLI, Install, Install. Then ask again.";
 
 // What sf says when its sign-in is missing, expired or refused (API-1.126): a refresh that failed
 // for the network ("due to: connect ETIMEDOUT") is not one. A sign-in whose org is gone is one:
@@ -878,7 +1096,11 @@ async function sfInstalled(run = runSf) {
 
 /**
  * Opens the person's browser at Salesforce's own sign-in page and waits (up to five minutes)
- * while they sign in; sf keeps the sign-in under `org`. Nothing it prints is kept (API-1.8).
+ * while they sign in; sf keeps the sign-in under `org`. Nothing it prints is kept (API-1.8): it is
+ * only looked at for whether the sign-in was made (sf says "Successfully authorized"), and if not,
+ * why, which rejects with that sentence (API-1.17): Salesforce refusing a person until the camp
+ * installs the command line's app (API-1.169), sign-in's own port in use, five minutes gone, or
+ * anything else. An address that isn't Salesforce's rejects before the browser opens.
  * host: the camp's My Domain host; without one, Salesforce's usual sign-in page.
  */
 async function signIn(org, host, run = runSf) {
@@ -891,8 +1113,25 @@ async function signIn(org, host, run = runSf) {
     }
     args.push("--instance-url", `https://${host}`);
   }
-  await run(args, "", 5 * 60 * 1000);
+  const out = String((await run(args, "", SIGN_IN_TIME)) ?? "");
+  if (/Successfully authorized/i.test(out)) return;
+  if (APP_NOT_INSTALLED_SAID.test(out)) throw new Error(APP_NOT_INSTALLED);
+  if (/EADDRINUSE|Cannot start the OAuth redirect server on port/i.test(out)) {
+    throw new Error(SIGN_IN_PORT);
+  }
+  if (out === NO_TIME) throw new Error(SIGN_IN_SLOW);
+  throw new Error(SIGN_IN_FAILED);
 }
+
+// How long a browser sign-in may take (API-1.17).
+const SIGN_IN_TIME = 5 * 60 * 1000;
+// Why a browser sign-in didn't finish, as the person hears it on the next call (API-1.17).
+const SIGN_IN_FAILED =
+  "Salesforce's sign-in didn't finish, so Shoresh isn't connected yet. Check that the Salesforce address in Shoresh's settings in Claude is your camp's (or leave it empty), then ask me again.";
+const SIGN_IN_SLOW =
+  "Salesforce's sign-in page waited five minutes without a sign-in, so Shoresh isn't connected yet. Ask me again to open it once more.";
+const SIGN_IN_PORT =
+  "Salesforce's sign-in couldn't start, because another sign-in to Salesforce is already open on this computer. Finish or close it (or the program using it), then ask me again.";
 
 /**
  * The test read the setup ends with (API-1.15): one read as the person, answered as one plain
@@ -901,7 +1140,9 @@ async function signIn(org, host, run = runSf) {
  */
 async function check({ org, run = runSf } = {}) {
   const asked = async (request) =>
-    readResponse(await run(sfArgs(request, org), request.body)) ?? {
+    readResponse(
+      await run(sfArgs(request, org), request.body, REQUEST_TIME)
+    ) ?? {
       status: 0,
       body: ""
     };
@@ -916,9 +1157,12 @@ async function check({ org, run = runSf } = {}) {
   const old = notCampsOwn(said);
   if (old) return { ok: false, text: old };
   const request = requestFor(byName("read_group_schedule"), {}, said.namespace);
-  const out = await run(sfArgs(request, org));
+  const out = await run(sfArgs(request, org), undefined, REQUEST_TIME);
   const response = readResponse(out);
   if (!response) {
+    if (APP_NOT_INSTALLED_SAID.test(out)) {
+      return { ok: false, text: APP_NOT_INSTALLED };
+    }
     return {
       ok: false,
       text: SIGNED_OUT.test(out)
@@ -946,6 +1190,17 @@ async function check({ org, run = runSf } = {}) {
 
 module.exports = {
   TOO_BIG,
+  NO_ANSWER,
+  APP_NOT_INSTALLED,
+  REQUEST_TIME,
+  SIGN_IN_FAILED,
+  SIGN_IN_SLOW,
+  SIGN_IN_PORT,
+  ANSWER_TOO_BIG,
+  READ_NO_ANSWER,
+  READ_TOO_BIG,
+  runSf,
+  supportFor,
   PERSON_DECIDES,
   toAgent,
   answer,

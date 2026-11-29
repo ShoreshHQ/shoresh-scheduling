@@ -18,7 +18,8 @@ const { CAPABILITIES } = require("./capabilities");
 const NAME = "run_shoresh_script";
 const TIME_LIMIT_MS = 120000;
 const CALL_LIMIT = 40;
-// How long, after a script stops, its calls already sent are waited for (Shoresh calls have no timeout of their own).
+// How long, after a script stops, its calls already sent are waited for (each Salesforce request
+// has its own limit, client.js REQUEST_TIME, longer than this; API-1.168).
 const GRACE_MS = 10000;
 // A script's own memory; past it the worker stops long before it could slow the computer.
 const MEMORY_MB = 128;
