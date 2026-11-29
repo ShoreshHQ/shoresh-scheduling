@@ -56,8 +56,11 @@ describe("the Error Log's readers", () => {
     }
     // The logs are written by Salesforce's Automated Process user: Public Read Only sharing lets
     // everyone the object is granted to see every one, with no View All.
-    expect(fs.readFileSync(OBJECT, "utf8")).toContain(
-      "<sharingModel>Read</sharingModel>"
+    const object = fs.readFileSync(OBJECT, "utf8");
+    expect(object).toContain("<sharingModel>Read</sharingModel>");
+    // Nobody outside the camp's own Salesforce (a community or portal user) sees a log.
+    expect(object).toContain(
+      "<externalSharingModel>Private</externalSharingModel>"
     );
   });
 });

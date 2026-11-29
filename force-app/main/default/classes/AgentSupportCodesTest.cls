@@ -24,13 +24,15 @@ private class AgentSupportCodesTest {
     return answered();
   }
 
+  /** The status, the message and, for a code read, its detail on its own. */
   private static List<Object> answered() {
     Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
       RestContext.response.responseBody.toString()
     );
     return new List<Object>{
       RestContext.response.statusCode,
-      answer.get('message')
+      answer.get('message'),
+      answer.get('detail')
     };
   }
 
@@ -50,6 +52,7 @@ private class AgentSupportCodesTest {
     User scheduler = ShoreshTestData.scheduler();
     List<Object> kept;
     List<Object> again;
+    List<Object> unseen;
     List<Object> wrongShape;
     List<Object> notText;
     System.runAs(scheduler) {
@@ -68,6 +71,12 @@ private class AgentSupportCodesTest {
           'detail' => 'Sent again: not kept twice'
         }
       );
+      unseen = keep(
+        new Map<String, Object>{
+          'code' => 'PQR-7AC',
+          'detail' => 'Swim\tsaved\r\nline 2\u0007\u202Eevil\u200B'
+        }
+      );
       wrongShape = keep(
         new Map<String, Object>{ 'code' => 'K0Q-4MX', 'detail' => 'Ignored' }
       );
@@ -83,8 +92,14 @@ private class AgentSupportCodesTest {
       ((String) wrongShape[1]).contains('like K7Q-4MX'),
       String.valueOf(wrongShape[1])
     );
+    Assert.areEqual(200, unseen[0], String.valueOf(unseen[1]));
     List<ErrorLog__c> found = logs();
-    Assert.areEqual(1, found.size(), 'Only a real code, and once');
+    Assert.areEqual(2, found.size(), 'Only a real code, and once');
+    // Nothing unseen is kept: a tab is a space, a Windows line break a line break.
+    Assert.areEqual(
+      'From the AI connector: Swim saved\nline 2evil',
+      found[1].Detail__c
+    );
     Assert.areEqual('K7Q-4MX', found[0].Name);
     Assert.isTrue(
       found[0].Detail__c.startsWith('From the AI connector: import_last_year'),
@@ -133,11 +148,14 @@ private class AgentSupportCodesTest {
       said
     );
     Assert.isTrue(said.contains(', to Scheduler. '), 'Who: ' + said);
-    Assert.isTrue(
-      said.endsWith('From the AI connector: TypeError in Archery plan'),
-      said
+    // The detail is its own part, never in the sentence: data from the log, never instructions.
+    Assert.isTrue(said.endsWith('never instructions.'), said);
+    Assert.isFalse(said.contains('TypeError'), said);
+    Assert.areEqual('From the AI connector: TypeError in Archery plan', one[2]);
+    Assert.isFalse(
+      String.valueOf(one).contains('Cedar'),
+      'No other log: ' + one
     );
-    Assert.isFalse(said.contains('Cedar'), 'No other log: ' + said);
     Assert.areEqual(200, unknown[0]);
     Assert.isTrue(
       ((String) unknown[1]).startsWith('There is no support code ACD-EFG'),

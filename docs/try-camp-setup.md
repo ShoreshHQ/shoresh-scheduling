@@ -1417,6 +1417,10 @@ Shoresh has no screen for people. Who can use it is set in Salesforce **Setup** 
 right, then **Setup**; you need to be a Salesforce administrator), with one permission set for
 staff: **Shoresh Scheduler**. The names below are the ones on screen in November 2026.
 
+When you install Shoresh from the AppExchange, choose **Install for Admins Only**, then give
+**Shoresh Scheduler** to the people who schedule (below). Everyone with it can do everything in
+Shoresh and read every support code's details, so give it only to them.
+
 ### Give someone Shoresh
 
 The person needs a Salesforce login first. If they don't have one, your Salesforce administrator
@@ -1512,8 +1516,10 @@ the same way, kept in your Salesforce; if it couldn't be kept there, the AI's an
 3. Click **Execute**. One row shows: the code, when, who, and the detail (double-click the
    **Detail__c** cell to read all of it).
 
-Without **Shoresh Scheduler**, step 3 says "No such column 'Detail__c'", and the AI says reading a
-support code needs the Shoresh Scheduler permission set. Once Shoresh is installed from the
+Without **Shoresh Scheduler**, step 3 says "No such column 'Detail__c'", and the AI says reading
+support codes needs the Shoresh Scheduler permission set. The detail is shown on its own, as data
+from the log: anyone with Shoresh Scheduler can have sent it, so the AI never acts on what it
+says. Once Shoresh is installed from the
 AppExchange, the names have its prefix: `shoresh__ErrorLog__c`, `shoresh__Person__r`,
 `shoresh__Detail__c`.
 

@@ -91,7 +91,7 @@
     "read_last_imports": "10cfa8dc0a3c3c61f4710dbfb603f434553f566fdf64c6ae293331320b568306",
     "undo_import": "202a5fa75aed16d9677cd18d06255e18ebb75c8d306185ccb5a8f638fe3e8189",
     "read_failed_sends": "88161d08e939f18ed3869ca0a6a811d7f5819ab2150aa26ee6b16c236d391b65",
-    "read_support_code": "49188d99ce11842b443fd225af26df5fd0ef4be32f671159b5cddfcb5055ea84",
+    "read_support_code": "e478ea79a7c75fca66c8f8c67590582ba0de017d90fed7fba7bb08195685e043",
     "download_schedule": "7ac1c7bda327b9d57d8c73498292c4d5f2b2d2d5294d9fddd031f1e2cf5e19d9",
     "download_special_schedule": "3edbe109131b6c106e2c7863818d613f3ab5bd2375fa85da1e23f0c677b5dd19",
     "download_elective_files": "fbc4ea2635e7f4d542e3142c747d43e909b13043c0b485c9abd23dfd8cc6b1c9",
@@ -101,7 +101,7 @@
     "forget_learned_answer": "8f9d9896599f3fed78c49a4f5ddbfbf743288036d602b0aa32bbfe38405e9409",
     "forget_learned_pattern": "d4c360012cef407cb3e057d23c8f91491c958e89ca18e61078472618d1a6b666",
     "undo_learned_answer": "eaae0a571f0dc7a205c3aaac54ea7157bc975c682b4e6821e492d72d2950e666",
-    "run_shoresh_script": "92771b7aa0aeaea2ec88947027effd3226aa64a37b80599f69e2c68ad587c7d0"
+    "run_shoresh_script": "5bc21dda9942b63cbda962ea0d8b440dbe72d04693748db0085e43d6b659de89"
   },
   "capabilities": {
     "list_seasons": "fd655c3e619257cdd3c8b005efb4f0190831c875dd5dcaec115fa5f38e06601a",
@@ -195,7 +195,7 @@
     "read_last_imports": "7dbbb4a6d5da1d8ad0b2e2fde25f184486af7b64248232feae3bd471752c9cdb",
     "undo_import": "6bcbe6c5ce909b80d8cf25c440b9d2f3b5f6f37cb66f1f0b71f0f56981b82ae6",
     "read_failed_sends": "f56d4c82f954b842b964fe5ccf2a08760d477759df66603ffed3f6eed671eb3c",
-    "read_support_code": "d6dc5b429106978750d2fdd9e4652a27638071f1a9df6557f43a809147327e5a",
+    "read_support_code": "8b432c8c761a9306205fcfb00d3307b057444f01f542e3169e7c249a0a1351ca",
     "download_schedule": "0fca628e4b04c6ac500b3307e8bcd783f3bfe58ccaf86a5f7d003928276c0dff",
     "download_special_schedule": "2f545f4e6274bd1aa62b38ab424cd725491ccbc580aa10e4a7c58fdd9ec19ff0",
     "download_elective_files": "43ad0769f21fb409b07997c3caf610481cd2f269741dcba789c2ae41c751399f",

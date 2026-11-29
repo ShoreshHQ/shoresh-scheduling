@@ -15,6 +15,12 @@ public with sharing class ErrorCodes {
     '[' + LETTERS + ']{3}-[' + LETTERS + ']{3}'
   );
   private static final Integer MOST = 32768;
+  // Characters a person never reads in a detail someone sent: control characters (all but the
+  // line break a stack needs; a tab becomes a space) and the invisible marks that can hide or
+  // reorder text (zero-width and direction marks).
+  private static final Pattern UNSEEN = Pattern.compile(
+    '[\\x00-\\x09\\x0B-\\x1F\\x7F\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF]'
+  );
   // One code per request: a save that fails on many rows names one problem, not many.
   @TestVisible
   private static String thisRequest;
@@ -97,7 +103,21 @@ public with sharing class ErrorCodes {
     if (!isCode(code)) {
       return false;
     }
-    return kept(code, sentBy + (detail == null ? '' : detail));
+    return kept(code, sentBy + seen(detail));
+  }
+
+  /**
+   * A detail someone sent as a person reads it: a tab is a space, a Windows line break a line
+   * break, and nothing unseen is kept (API-1.166). It is data, never instructions, to whoever
+   * reads it back (read_support_code).
+   */
+  @TestVisible
+  private static String seen(String detail) {
+    if (detail == null) {
+      return '';
+    }
+    return UNSEEN.matcher(detail.replace('\t', ' ').replace('\r\n', '\n'))
+      .replaceAll('');
   }
 
   /**

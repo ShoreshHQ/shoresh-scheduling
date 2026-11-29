@@ -269,8 +269,18 @@ async function callOnce(
   if (!capability) throw new Error(`Shoresh has no action called "${name}".`);
   // What a change's answer leaves for its Undo is held here, for this conversation (undo.js);
   // a hand edit's is held with its runs back by editCells, which knows them.
+  // Whether a change Shoresh did in this call answered done (its support code aside), so a script
+  // error after it never says nothing happened (API-1.126, API-1.166).
+  let changed = false;
   const asked = async (request) => {
     const { response, undo } = undoHeld.takeUndo(await ask(request, org, run));
+    if (
+      request.method !== "GET" &&
+      response.status === 200 &&
+      !/\/v1\/keep_support_code$/.test(request.path)
+    ) {
+      changed = true;
+    }
     if (undo && undo.kind !== "edit" && undo.kind !== "lock") {
       undoHeld.hold(org, undo);
     }
@@ -303,9 +313,11 @@ async function callOnce(
     return {
       ok: false,
       status: 500,
-      text: await supportSaid(NOTHING_HAPPENED, scriptDetail(name, e), {
-        send: at.send
-      })
+      text: await supportSaid(
+        changed ? CANT_TELL : NOTHING_HAPPENED,
+        scriptDetail(name, e),
+        { send: at.send }
+      )
     };
   }
 }
@@ -332,7 +344,7 @@ async function actAs(
       load
     });
   }
-  const done = answer(await asked(request));
+  const done = answer(await asked(request), capability.noAccess);
   if (!done.ok || !capability.about) return done;
   const named = capability.api === "group_schedule";
   if (input.as_csv && !named) return done;
@@ -570,6 +582,11 @@ const SIGNED_OUT =
 const NO_ANSWER =
   "Salesforce didn't answer just now, so Shoresh can't tell whether this was done. Try again in a moment; if it was a change, read first to see whether it went through.";
 
+// A change was done in this call, then the connector's own script failed: whether all of it was
+// done can't be told (API-1.126, API-1.166).
+const CANT_TELL =
+  "Shoresh can't tell whether this was done. Read first to see whether it went through before trying again.";
+
 // Salesforce didn't say where Shoresh is, so the action was never sent (API-1.155).
 const CAMP_UNREAD =
   "Salesforce didn't answer just now. Try again in a moment; nothing was changed.";
@@ -589,12 +606,20 @@ function stoppedByLimit(response) {
   );
 }
 
-function answer(response) {
+/**
+ * Shoresh's answer as { ok, status, text }; noAccess: the tool's own words for Salesforce refusing
+ * its class (a tool only Shoresh Scheduler opens, API-1.167), instead of NO_PERMISSION_SET.
+ */
+function answer(response, noAccess) {
   const ok = response.status >= 200 && response.status < 300;
   const asks = askedIn(response.body);
   return asks
     ? { ok, status: response.status, text: withConfirm(asks, ok), asks }
-    : { ok, status: response.status, text: answerText(response.body) };
+    : {
+        ok,
+        status: response.status,
+        text: answerText(response.body, noAccess)
+      };
 }
 
 /**
@@ -647,7 +672,7 @@ function toAgent(answer) {
     ? { ...answer, text }
     : {
         ...answer,
-        text: `${text} ${/nothing was changed\.\s*$/i.test(text) ? PERSON_DECIDES_ONLY : PERSON_DECIDES}`
+        text: `${text} ${/nothing was changed\.\s*$|can't tell whether this was done/i.test(text) ? PERSON_DECIDES_ONLY : PERSON_DECIDES}`
       };
 }
 
@@ -655,7 +680,7 @@ const NO_PERMISSION_SET =
   "Your Salesforce account doesn't have the Shoresh permission set for this, so nothing was done. A Salesforce admin can give it to you: Shoresh Scheduler for a person, or the one Send or Read permission set for a connection.";
 
 /** Shoresh's answer as text; a refusal's sentence on its own. */
-function answerText(text) {
+function answerText(text, noAccess = NO_PERMISSION_SET) {
   try {
     const parsed = JSON.parse(text);
     // Salesforce's own refusal names Shoresh's insides: said in words a person can act on (API-1.105).
@@ -663,7 +688,7 @@ function answerText(text) {
       Array.isArray(parsed) &&
       /access to the Apex class/.test(String(parsed[0]?.message))
     ) {
-      return NO_PERMISSION_SET;
+      return noAccess;
     }
     if (
       parsed &&
