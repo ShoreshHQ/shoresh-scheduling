@@ -56,6 +56,25 @@ describe("the Error Log's readers", () => {
     }
     // The logs are written by Salesforce's Automated Process user: Public Read Only sharing lets
     // everyone the object is granted to see every one, with no View All.
+    // Sending the event a log is written from takes Create on it (and Salesforce makes Create
+    // need Read, which only lets one subscribe to what every scheduler can read in the log
+    // anyway): Shoresh Scheduler grants those two only, so a person's code is kept.
+    const event = xml.match(
+      /<objectPermissions>((?:(?!<\/objectPermissions>)[\s\S])*<object>ErrorLogEvent__e<\/object>[\s\S]*?)<\/objectPermissions>/
+    )[1];
+    expect(event).toContain("<allowCreate>true</allowCreate>");
+    expect(event).toContain("<allowRead>true</allowRead>");
+    for (const allowed of [
+      "allowEdit",
+      "allowDelete",
+      "modifyAllRecords",
+      "viewAllRecords"
+    ]) {
+      expect([allowed, event.includes(`<${allowed}>true`)]).toEqual([
+        allowed,
+        false
+      ]);
+    }
     const object = fs.readFileSync(OBJECT, "utf8");
     expect(object).toContain("<sharingModel>Read</sharingModel>");
     // Nobody outside the camp's own Salesforce (a community or portal user) sees a log.

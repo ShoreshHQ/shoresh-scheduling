@@ -210,13 +210,18 @@ These never bend for Shoresh.
   gave MUST NOT be given a second (ADR 0030; Greg 2026-11-21). A code that can't be kept in the camp's
   org MUST NOT be given: the AI connector keeps a code for a problem only it met through Shoresh's
   own door and says it only when kept, otherwise the sentence without one, the detail in its own
-  log (API-1.166; Greg 2026-11-29). Everyone using Shoresh MUST be able to read every Error Log in
+  log (API-1.166; Greg 2026-11-29). Salesforce's own code MUST be shown only when it was sent to be
+  kept: when it can't be (one person's 50 logs an hour, or the request's event allowance used up),
+  the words MUST be said alone and the detail goes to the debug log; a screen's own code, shown at
+  once, is said in the console when Salesforce answers that it wasn't kept (security audit
+  2026-11-29, findings 1 and 4). Everyone using Shoresh MUST be able to read every Error Log in
   full, its technical detail and who too, through the Shoresh Scheduler permission set (read only:
   the object and its fields, Public Read Only sharing so every log is seen, no View All); no other
   permission set grants it, and nobody changes or deletes a log (Greg 2026-11-26: "admins can see
   and should see an error's technical details"; Greg 2026-11-29: everyone using Shoresh). Their AI
   reads one code with `read_support_code` (API-1.167). Tests:
-  ErrorCodesTest (everyoneUsingShoreshReadsEveryLogInFull); error-log-access.test.js "only Shoresh
+  ErrorCodesTest (everyoneUsingShoreshReadsEveryLogInFull, aPersonKeepsAtMostFiftyAnHour,
+  aCodeThatCantBeKeptIsNeverShown, aSchedulersScreenCodeIsKept); error-log-access.test.js "only Shoresh
   Scheduler grants the Error Log (CORE-6.15)";
   ScreenErrorsTest anythingElseSaysShoreshCouldNotTellWhy; shoreshErrors.test.js "support codes
   (CORE-6.15)"; connect lastYear.test.js aPlanThatCantBeMadeIsSaidWithTheCodeTheConnectorKept,

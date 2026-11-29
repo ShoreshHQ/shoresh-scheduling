@@ -108,6 +108,32 @@ private class AgentSupportCodesTest {
     Assert.areEqual(scheduler.Id, found[0].Person__c, 'Who sent it');
   }
 
+  // API-1.166: past 50 logs in an hour for one person the door keeps nothing and says so, so
+  // the connector gives no code.
+  @IsTest
+  static void pastTheHourlyCapTheDoorKeepsNothing() {
+    User scheduler = ShoreshTestData.scheduler();
+    List<ErrorLog__c> earlier = new List<ErrorLog__c>();
+    for (Integer i = 0; i < 50; i++) {
+      earlier.add(new ErrorLog__c(Name = 'SWIM' + i, Person__c = scheduler.Id));
+    }
+    Database.insert(earlier, AccessLevel.SYSTEM_MODE);
+    List<Object> refused;
+    System.runAs(scheduler) {
+      Test.startTest();
+      refused = keep(
+        new Map<String, Object>{ 'code' => 'K7Q-4MX', 'detail' => 'Cedar' }
+      );
+      Test.stopTest();
+    }
+    Assert.areEqual(400, refused[0]);
+    Assert.isTrue(
+      ((String) refused[1]).contains('at most 50 support codes an hour'),
+      String.valueOf(refused[1])
+    );
+    Assert.areEqual(50, logs().size(), 'Nothing more kept');
+  }
+
   // API-1.166: only someone with Shoresh Scheduler adds a log; the door reads none back.
   @IsTest
   static void withoutShoreshSchedulerNoCodeIsKept() {

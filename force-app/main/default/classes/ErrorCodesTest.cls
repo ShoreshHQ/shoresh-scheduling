@@ -157,6 +157,75 @@ private class ErrorCodesTest {
     Assert.isTrue(logs[0].Detail__c.contains('Disconnected or Canceled'));
   }
 
+  // CORE-6.15: a scheduler's own screen keeps its code: Shoresh Scheduler lets a person send the
+  // event the log is written from (earlier tests all sent it as an admin, and missed this).
+  @IsTest
+  static void aSchedulersScreenCodeIsKept() {
+    User scheduler = ShoreshTestData.scheduler();
+    System.runAs(scheduler) {
+      Test.startTest();
+      Assert.isTrue(
+        ErrorCodes.keepFromScreen('K7Q-4MX', 'Disconnected or Canceled'),
+        'Sent to be kept'
+      );
+      Test.stopTest();
+    }
+    List<ErrorLog__c> logs = logsFor('K7Q-4MX');
+    Assert.areEqual(1, logs.size(), 'Kept for a scheduler');
+    Assert.areEqual(scheduler.Id, logs[0].Person__c);
+  }
+
+  // API-1.166, CORE-6.15: one person keeps at most 50 logs an hour, so a loop of made-up codes
+  // can't fill the camp's storage; past it nothing is kept, and no code is shown that leads
+  // nowhere (the words alone).
+  @IsTest
+  static void aPersonKeepsAtMostFiftyAnHour() {
+    User scheduler = ShoreshTestData.scheduler();
+    List<ErrorLog__c> earlier = new List<ErrorLog__c>();
+    for (Integer i = 0; i < ErrorCodes.MOST_AN_HOUR; i++) {
+      earlier.add(
+        new ErrorLog__c(
+          Name = 'CAMP' + i,
+          Detail__c = 'Earlier: Archery',
+          Person__c = scheduler.Id
+        )
+      );
+    }
+    Database.insert(earlier, AccessLevel.SYSTEM_MODE);
+    Boolean screenKept;
+    String shown;
+    System.runAs(scheduler) {
+      Test.startTest();
+      screenKept = ErrorCodes.keepFromScreen('K7Q-4MX', 'One more');
+      shown = ErrorCodes.said('Swim wasn\'t saved. Try again.', 'Cedar');
+      Test.stopTest();
+    }
+    Assert.isFalse(screenKept, 'Past the cap a screen\'s code is not kept');
+    Assert.areEqual('Swim wasn\'t saved. Try again.', shown, 'No code shown');
+    Assert.areEqual(
+      ErrorCodes.MOST_AN_HOUR,
+      [SELECT COUNT() FROM ErrorLog__c WITH SYSTEM_MODE],
+      'Nothing more kept'
+    );
+  }
+
+  // CORE-6.15: a request that can't send its problem to be kept shows no code for it, nor for
+  // a later problem in the same request.
+  @IsTest
+  static void aCodeThatCantBeKeptIsNeverShown() {
+    Test.startTest();
+    while (
+      Limits.getPublishImmediateDml() < Limits.getLimitPublishImmediateDml()
+    ) {
+      EventBus.publish(new ErrorLogEvent__e(Code__c = 'AAA-AAA'));
+    }
+    String first = ErrorCodes.said('Try again.', 'First');
+    String later = ErrorCodes.said('Try again.', 'Later');
+    Test.stopTest();
+    Assert.areEqual('Try again.', first);
+    Assert.areEqual('Try again.', later);
+  }
+
   // CORE-6.15: codes use only letters that can't be read or heard as another.
   @IsTest
   static void codesUseOnlyClearLetters() {

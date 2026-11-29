@@ -69,6 +69,14 @@ the director's computer, so support saw what the director saw.
    sentence is said with no code, and the detail stays in the connector's log (API-1.166). Whoever
    fixes the problem asks their AI, which reads that one code with `read_support_code`
    (API-1.167).
+   _Note (2026-11-29, security audit findings 1 and 4):_ a code is shown only when it was sent to be
+   kept. One person keeps at most 50 logs an hour (checked before the event is sent, and again as
+   logs are written), so a loop of made-up codes can't fill the camp's storage or use up its event
+   allowance. Past it, or when a request can't send events any more, Salesforce's message has no
+   code and the connector gives none. A screen shows its own code at once, before Salesforce
+   answers, so it can't take it back; the console says when it wasn't kept. Publishing the event
+   takes Create (and so Read) on `ErrorLogEvent__e`, which Shoresh Scheduler now grants: until
+   then a scheduler's own problems were never kept (found when the Apex tests first ran as one).
 5. **The version (CORE-6.16).** Help in Settings shows "Version 1.4" beside support's address,
    quiet text, as the desktop's version sits beside About. It is Salesforce's own answer for the
    installed package (`System.requestVersion()`, major and minor; Salesforce gives no patch
