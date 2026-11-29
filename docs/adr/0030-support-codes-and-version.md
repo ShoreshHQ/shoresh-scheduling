@@ -40,6 +40,12 @@ the director's computer, so support saw what the director saw.
    (with the package's namespace prefix once it has one). The detail is
    the platform's own message and stack, which can rarely quote a typed value (a name), as the debug
    log always did; it stays in the camp's org and is not cleared on its own.
+   _Note (2026-11-29, Greg: "Everyone using Shoresh" can look up a support code's details):_ See
+   error details is removed, before any release, and folded into **Shoresh Scheduler**, which now
+   grants the Error Log and its Detail and Person fields, read only. The object's sharing is
+   Public Read Only, so everyone with Shoresh Scheduler sees every log the Automated Process user
+   writes, with no View All on the permission set (only Season keeps one, API-4.10). Nobody adds,
+   changes or deletes a log by hand. Their AI reads one code with `read_support_code` (API-1.167).
 3. **Kept even when the request is undone.** A refused save undoes everything its request wrote,
    so a record written there would vanish with it. The detail goes out on a platform event
    published immediately (`ErrorLogEvent__e`), which an undo doesn't take back; its trigger, run by
@@ -55,6 +61,14 @@ the director's computer, so support saw what the director saw.
    the same module (scripts/build-connect.js); a problem only its own computer met is said with a
    code but kept only in that computer's log, since it has no screen in Salesforce to keep it
    through. Problems Salesforce met reach it with the server's code, kept as usual.
+   _Note (2026-11-29, Greg: "it is worth doing now, especially because on the side where someone
+   asks me to fix, I am going to use my AI to fix"):_ the connector now keeps its own codes. A
+   problem only it met is sent, with what the connector knows, to Shoresh's door
+   `/v1/keep_support_code` (`ErrorCodes.keepFromConnector`, keepFromScreen's own logic and
+   guarantees), and the code is said only when that door answered that it was kept; otherwise the
+   sentence is said with no code, and the detail stays in the connector's log (API-1.166). Whoever
+   fixes the problem asks their AI, which reads that one code with `read_support_code`
+   (API-1.167).
 5. **The version (CORE-6.16).** Help in Settings shows "Version 1.4" beside support's address,
    quiet text, as the desktop's version sits beside About. It is Salesforce's own answer for the
    installed package (`System.requestVersion()`, major and minor; Salesforce gives no patch

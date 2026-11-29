@@ -137,13 +137,15 @@ describe("Shoresh for AI tools and the command line", () => {
       .map((m) => m[1])
       // What Shoresh's view of a week draws: part of a schedule read, not an action (API-1.26).
       .filter((a) => a !== "week_view")
+      // Where the connector keeps a support code of its own: no action of the AI's (API-1.166).
+      .filter((a) => a !== "keep_support_code")
       // Other systems' own doors, never a person's AI's (API-1.6).
       .filter((a) => !OUTSIDE_SYSTEMS_ONLY.includes(a))
       .sort();
     expect([...new Set(CAPABILITIES.map((c) => c.api))].sort()).toEqual(
       addresses
     );
-    expect(CAPABILITIES).toHaveLength(100);
+    expect(CAPABILITIES).toHaveLength(101);
     for (const c of CAPABILITIES) {
       expect(
         requestFor(c, { season: "S", week: "W", records: [] }).path

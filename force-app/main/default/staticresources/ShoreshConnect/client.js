@@ -17,6 +17,12 @@ const {
 const undoHeld = require("./undo");
 const { forAi } = require("./screenWords");
 const { campOf, notCampsOwn, read, send, requestFor } = require("./camp");
+const {
+  supportSaid,
+  scriptError,
+  scriptDetail,
+  NOTHING_HAPPENED
+} = require("./support");
 
 /** The sf command line's words for one request; the body goes in on standard input. */
 function sfArgs(request, org) {
@@ -281,6 +287,35 @@ async function callOnce(
     send: (api, body) => asked(send(namespace, api, body)),
     answer
   };
+  try {
+    return await actAs(capability, input, {
+      at,
+      asked,
+      namespace,
+      org,
+      folder,
+      loaders
+    });
+  } catch (e) {
+    // The connector's own script failing (a bug), which Salesforce never saw: said as the screens
+    // say it, with a support code when it could be kept (support.js, CORE-6.15, API-1.166).
+    if (!scriptError(e)) throw e;
+    return {
+      ok: false,
+      status: 500,
+      text: await supportSaid(NOTHING_HAPPENED, scriptDetail(name, e), {
+        send: at.send
+      })
+    };
+  }
+}
+
+/** One action done as the person, once where Shoresh is (its namespace) is known. */
+async function actAs(
+  capability,
+  input,
+  { at, asked, namespace, org, folder, loaders }
+) {
   const request = requestFor(capability, input, namespace);
   if (capability.family) {
     // A family's modules, its own unless another is named; a test hands in its own by family.

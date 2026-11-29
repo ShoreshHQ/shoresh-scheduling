@@ -15,6 +15,8 @@ assistants have got wrong in tests of Shoresh.
 - "What seasons do we have?" → `list_seasons`.
 - "Who can do Swim, who leads it, when can't it run?" → `read_activity_details`. "How long is
   Swim, how often a week?" → `read_from_setup` (an activity), as are other setup records.
+- "What does support code K7Q-4MX mean?" → `read_support_code` with the code exactly as given
+  (API-1.167).
 - "What would a copy of this season look like?" → `read_season_copy`, never `copy_season`
   **(often missed)** (API-1.61).
 

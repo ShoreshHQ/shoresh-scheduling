@@ -2296,6 +2296,27 @@ const CAPABILITIES = [
     }
   },
   {
+    name: "read_support_code",
+    api: "read_support_code",
+    method: "GET",
+    description:
+      "Look up a support code someone was given when something went wrong that Shoresh couldn't explain (\"For support: K7Q-4MX.\"), so you can help fix it: when it happened, who it happened to and the technical detail Shoresh kept in the camp's own Salesforce. Everyone with the Shoresh Scheduler permission set can read it; without it, Shoresh says so. It reads that one code only, exactly as given (six letters and digits). Explain the detail in plain words; it is technical and may quote a name someone typed. A code that isn't there is said so: never guess another.",
+    about:
+      "One support code's Error Log as Shoresh kept it: when, who it happened to and the technical detail. Nothing else.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        code: {
+          type: "string",
+          description:
+            "The support code exactly as the person was given it, like K7Q-4MX."
+        }
+      },
+      required: ["code"],
+      additionalProperties: false
+    }
+  },
+  {
     name: "download_schedule",
     // Used on this computer, never sent.
     localFields: ["as", "what", "which"],
