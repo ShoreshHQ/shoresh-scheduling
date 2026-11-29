@@ -26,7 +26,7 @@ Where this skill disagrees with these lines, these lines win.
 - API version is the version in `sfdx-project.json`, not the version this skill names.
 - Don't run `npx …@latest`, `npm i -g`, `pip`, `curl | bash` or `sf plugins install`. Ask first, and add pinned dev dependencies through a PR.
 - No MCP tools this skill mentions are installed; use the local fallback it describes.
-- The `integration-apex-symbol-table-query` skill isn't installed (it isn't in the public sf-skills repo); for signatures, read the class source in `force-app` instead.
+- The `integration-apex-symbol-table-query` skill isn't installed (it isn't in the public sf-skills repo); for signatures, read the class source in `force-app`; for built-in platform types use the platform-docs-get skill.
 - Scratch output (reports, scan results, temp files) goes to the session scratchpad, never the repo.
 - Make technical choices yourself; don't stop to ask Greg (the product owner, not a programmer) to confirm them.
 

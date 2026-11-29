@@ -23,12 +23,14 @@ Where this skill disagrees with these lines, these lines win.
 - No Platform Cache or Platform Encryption (free package).
 - Code Analyzer runs in CI (`--workspace force-app`); locally use the dx-code-analyzer-run skill. There is no `run_code_analyzer` MCP tool.
 - Deploy with the project's procedure (`docs/ci-setup.md`, `scripts/try-in-test-org.sh`), not this skill's deployment targets.
+- Don't add InvocableActionExtension (DML declaration) files or a `package.xml`: the package doesn't use them; adding one needs an ADR first.
+- Actions never return exception type names (ignore `errorType = e.getTypeName()` in the invocable guidance and `assets/invocable.cls`): the person and the AI get Shoresh's plain words, and a problem Shoresh can't explain gets a support code (CORE-6.15).
 - Project rules in the repo's `CLAUDE.md` override this skill; where they disagree, they win.
 - The only org is `shoresh-test` (plus the Dev Hub). Never create, delete or switch orgs. Don't use `shoresh-test` while a CI "Scratch org deploy and Apex tests" job is running (`gh run list --repo ShoreshHQ/shoresh-scheduling --status in_progress`, and `--status queued`).
 - API version is the version in `sfdx-project.json`, not the version this skill names.
 - Don't run `npx …@latest`, `npm i -g`, `pip`, `curl | bash` or `sf plugins install`. Ask first, and add pinned dev dependencies through a PR.
 - No MCP tools this skill mentions are installed; use the local fallback it describes.
-- The `integration-apex-symbol-table-query` skill isn't installed (it isn't in the public sf-skills repo); for signatures, read the class source in `force-app` instead.
+- The `integration-apex-symbol-table-query` skill isn't installed (it isn't in the public sf-skills repo); for signatures, read the class source in `force-app`; for built-in platform types use the platform-docs-get skill.
 - Scratch output (reports, scan results, temp files) goes to the session scratchpad, never the repo.
 - Make technical choices yourself; don't stop to ask Greg (the product owner, not a programmer) to confirm them.
 

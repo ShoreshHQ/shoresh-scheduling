@@ -64,8 +64,11 @@ upstream; nothing was removed upstream.
 - **platform-apex-test-generate** (upstream `60584749`, `a9054f94`): lists the only real `Assert`
   methods (no `areSame`), warns that `trigger` is a reserved word, points to
   `integration-apex-symbol-table-query`.
-- Both get one new override line: `integration-apex-symbol-table-query` is not in the public repo and
-  not installed, so read the class source.
+- Both get a new override line: `integration-apex-symbol-table-query` is not in the public repo and
+  not installed, so read the class source (platform-docs-get for built-in types).
+  platform-apex-generate also gets two: no InvocableActionExtension files or `package.xml` without an
+  ADR, and actions never return exception type names (`e.getTypeName()`); people and the AI get
+  Shoresh's plain words, or a support code (CORE-6.15).
 - **platform-soql-query** (unchanged upstream): new override line to ignore its `WITH SECURITY_ENFORCED`
   examples and use user mode.
 - **Every override block**: the API version line no longer hard-codes 67.0; it points to the version
@@ -77,7 +80,8 @@ upstream; nothing was removed upstream.
   2026-08-27 text. Upstream's loose copy (the one here) was revised on 2026-09-18 (`2678b925`): the
   per-file false-positive rules moved into `SKILL.md`, the tables reviewer was rewritten, form-label
   and group-naming rules were added, and `scripts/contrast-ratio.py` was dropped. The plugin copy's
-  `SKILL.md` matches ours word for word, so ours is already upstream's newest text. Its
+  `SKILL.md` matches upstream's loose `SKILL.md` word for word (ours differs from it only by the
+  shortened description and the override block), so ours is already upstream's newest text. Its
   `contrast-ratio.py` was read in full (standard library only, no network, prints to stdout, writes
   no files) but not added, since the references here no longer call it.
 
@@ -95,4 +99,6 @@ upstream; nothing was removed upstream.
 ## Updating
 
 Re-vet before moving to a newer commit: diff upstream between the two commits for these folders,
-re-apply the removals above, keep the override sections, update the commit here and in the wiki.
+re-apply the removals above, keep the override sections, update the commit here and in the wiki,
+and update the sf-skills line in the repo's `NOTICE` and in
+`force-app/main/default/staticresources/ShoreshConnect/NOTICE.txt` (the connector's copy).
