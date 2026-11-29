@@ -244,6 +244,8 @@ public with sharing class ElectiveSeats {
     for (Assignment__c seat : state.seats) {
       view.seats.add(seatInfo(seat));
     }
+    // Every seat of the run read and in its view (after a save, with the save's own rows held).
+    HeapPeak.note();
     return view;
   }
 

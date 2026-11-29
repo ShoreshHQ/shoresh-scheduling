@@ -51,7 +51,7 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
         WHERE Id = :view.run.setId
         WITH USER_MODE
       ];
-      return JSON.serialize(
+      String answer = JSON.serialize(
         new Map<String, Object>{
           'view' => view,
           'labels' => CampLabels.forCamp(electiveSet.Season__r.Camp__c).all(),
@@ -59,6 +59,9 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
         },
         true
       );
+      // The run's view and its text, held at once.
+      HeapPeak.note();
+      return answer;
     }
   }
 
@@ -107,7 +110,7 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
       }
     }
     // Every seat sent and every seat there now, held at once: this request's peak.
-    ElectiveSeatSaves.notePeak();
+    HeapPeak.note();
     Change change = new Change();
     change.words = held.labels();
     change.locked = locked.size();
@@ -269,7 +272,7 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
     }
     AgentElectives.holdAsSeen(held, seen);
     sent = read((List<Object>) body.remove('seats'));
-    ElectiveSeatSaves.notePeak();
+    HeapPeak.note();
   }
 
   /**
@@ -277,6 +280,8 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
    * refused when they can't be read.
    */
   private List<ElectiveSeatSaves.SeatIn> read(List<Object> given) {
+    // The seats sent, untyped, before any is let go of.
+    HeapPeak.note();
     List<ElectiveSeatSaves.SeatIn> result = new List<ElectiveSeatSaves.SeatIn>();
     try {
       for (Integer first = 0; first < given.size(); first += READ_AT_ONCE) {

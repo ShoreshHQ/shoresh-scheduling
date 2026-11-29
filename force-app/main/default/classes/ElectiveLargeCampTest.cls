@@ -10,7 +10,7 @@
 @IsTest
 private class ElectiveLargeCampTest {
   // Half of Salesforce's limits for one request (CORE-6.22): queries under 50 of 100, CPU under 5
-  // of 10 s, heap under 3 of 6 MB, read where the save holds the most (ElectiveSeatSaves.heapMost)
+  // of 10 s, heap under 3 of 6 MB, read where the save holds the most (HeapPeak.most)
   // and after the request.
   private static final Integer HALF_QUERIES = 50;
   private static final Integer HALF_CPU_MS = 5000;
@@ -135,7 +135,7 @@ private class ElectiveLargeCampTest {
       );
       asked = null;
       CampLabels.forget();
-      ElectiveSeatSaves.heapMost = 0;
+      HeapPeak.most = 0;
 
       Test.startTest();
       Map<String, Object> done = ElectiveSeatsCampKept.assignThroughAnAi(yes);
@@ -158,9 +158,8 @@ private class ElectiveLargeCampTest {
       Assert.isTrue(cpu < HALF_CPU_MS, 'Assign used ' + cpu + ' ms of CPU');
       Assert.isTrue(heap < HALF_HEAP, 'Assign held ' + heap + ' bytes of heap');
       Assert.isTrue(
-        ElectiveSeatSaves.heapMost > 0 &&
-          ElectiveSeatSaves.heapMost < HALF_HEAP,
-        'Assign held at most ' + ElectiveSeatSaves.heapMost + ' bytes of heap'
+        HeapPeak.most > 0 && HeapPeak.most < HALF_HEAP,
+        'Assign held at most ' + HeapPeak.most + ' bytes of heap'
       );
     }
   }
