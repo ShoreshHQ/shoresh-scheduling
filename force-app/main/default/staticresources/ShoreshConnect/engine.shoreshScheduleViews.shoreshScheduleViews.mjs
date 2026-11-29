@@ -511,10 +511,17 @@ export function groupNamesShown(view, setup) {
  * name.
  */
 export function withDivisionNames(view, setup) {
+  return withDivisionsOf(view, divisionsOfGroups(setup));
+}
+
+/**
+ * DIV-1.4: the same copy from Map(group id -> division name), where the week comes with its
+ * groups' divisions instead of the season's setup (the AI's week view, /v1/week_view).
+ */
+export function withDivisionsOf(view, divisionOf) {
   if (!view || !view.days) {
     return view;
   }
-  const divisionOf = divisionsOfGroups(setup);
   // The groups of the readable days, as the headers count them.
   const shown = shownNames(weekGroups(view), divisionOf);
   if (!shown.size) {

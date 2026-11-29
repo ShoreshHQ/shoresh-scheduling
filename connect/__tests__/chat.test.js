@@ -317,6 +317,111 @@ describe("Shoresh in an AI chat", () => {
     ).toMatch(/<c-shoresh-schedule-grid/);
   }, 120000);
 
+  // DIV-1.4, DIV-1.3, DIV-1.1
+  it("twinsAreNamedWithTheirDivisions: the group schedule's rows, JSON or CSV, name two groups of one name in a program as the screens head them, program by program, the others as they came", async () => {
+    const LWC = "../../force-app/main/default/lwc/shoreshScheduleViews";
+    const views = require(`${LWC}/shoreshScheduleViews.js`);
+    const { opened } = require(`${LWC}/__tests__/data/scheduleFixture`);
+    // The opened week with its groups renamed and given other ids, every day.
+    const renamed = (to) => {
+      const view = opened();
+      view.days.forEach((day) => {
+        day.groups = (day.groups || []).map((grp) => ({
+          ...grp,
+          ...to[grp.id]
+        }));
+      });
+      return view;
+    };
+    // Main: g1 "Bunk 4" in Hilltop and g2 "Bunk 4" in Lakeside, twins. Teens: t1 "Bunk 3" in
+    // Hilltop, and t2 "Bunk 2" in no division (DIV-1.1); each name once in its program.
+    const twinsWeek = {
+      season: "Summer 2026",
+      week: "Week 1",
+      programs: [
+        {
+          program: "Main",
+          view: renamed({ g1: { name: "Bunk 4" }, g2: { name: "Bunk 4" } })
+        },
+        {
+          program: "Teens",
+          view: renamed({ g1: { id: "t1", name: "Bunk 3" }, g2: { id: "t2" } })
+        }
+      ],
+      groupDivisions: { g1: "Hilltop", g2: "Lakeside", t1: "Hilltop" }
+    };
+    const row = (group, division, activity) => ({
+      week: "Week 1",
+      date: "2026-06-29",
+      group,
+      time_block: "Period 1",
+      start_time: "09:00",
+      end_time: "09:45",
+      activity,
+      division
+    });
+    const rows = [
+      row("Bunk 4", "Hilltop", "Swim"),
+      row("Bunk 4", "Lakeside", "Arts, Crafts"),
+      row("Bunk 3", "Hilltop", "Drama"),
+      row("Bunk 2", null, "Swim")
+    ];
+    const FIELDS = Object.keys(rows[0]);
+    const csvOf = (records) =>
+      [
+        FIELDS.join(","),
+        ...records.map((r) =>
+          FIELDS.map((f) => {
+            const t = r[f] ?? "";
+            return /[,"\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+          }).join(",")
+        )
+      ].join("\n") + "\n";
+    const read = async (records, week, as_csv) =>
+      (
+        await call(
+          "read_group_schedule",
+          { week: "Week 1", ...(as_csv ? { as_csv } : {}) },
+          {
+            views: async () => views,
+            run: sfAnswering({
+              [`${V1}group_schedule`]: [
+                200,
+                as_csv
+                  ? csvOf(records)
+                  : JSON.stringify({ season: "Summer 2026", records })
+              ],
+              [`${V1}week_view`]: week
+                ? [200, JSON.stringify(week)]
+                : [404, "[]"]
+            })
+          }
+        )
+      ).text;
+    const expected = [
+      ["Bunk 4 (Hilltop)", "Hilltop"],
+      ["Bunk 4 (Lakeside)", "Lakeside"],
+      ["Bunk 3", "Hilltop"],
+      ["Bunk 2", null]
+    ];
+    const twins = JSON.parse(await read(rows, twinsWeek));
+    expect(twins.season).toBe("Summer 2026");
+    expect(twins.records.map((r) => [r.group, r.division])).toEqual(expected);
+    // The CSV form names them the same way; every other cell is as Shoresh wrote it.
+    expect(await read(rows, twinsWeek, true)).toBe(
+      csvOf(rows.map((r, i) => ({ ...r, group: expected[i][0] }))).trim()
+    );
+    // Counter-cases: no two groups of one name, or no week view to tell them by, so every row is
+    // as Shoresh sent it (as it goes out to a camp's other systems).
+    const plainWeek = {
+      ...twinsWeek,
+      programs: [{ program: "Main", view: opened() }]
+    };
+    expect(JSON.parse(await read(rows, plainWeek)).records).toEqual(rows);
+    expect(JSON.parse(await read(rows, null)).records).toEqual(rows);
+    expect(await read(rows, null, true)).toBe(csvOf(rows).trim());
+  });
+
   // API-1.26
   it("theViewIsAttachedNeverSaidToBeShown: a schedule read says its view is attached, never that the person sees it, and the rows are the schedule", () => {
     for (const name of ["read_group_schedule", "read_activity_schedule"]) {

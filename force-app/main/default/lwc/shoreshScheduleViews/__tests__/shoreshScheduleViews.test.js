@@ -12,7 +12,8 @@ import {
   groups,
   kindLabel,
   shortClock,
-  withDivisionNames
+  withDivisionNames,
+  withDivisionsOf
 } from "c/shoreshScheduleViews";
 import { FIELD } from "c/shoreshSchema";
 import { buildTerms } from "c/shoreshTerms";
@@ -125,6 +126,29 @@ describe("c/shoreshScheduleViews", () => {
     expect(withDivisionNames(shown, setup)).toEqual(shown);
     // The week opened is not changed: it is what is saved.
     expect(view.days[0].groups[0].name).toBe("Cedar");
+  });
+
+  it("DIV-1.4: a week sent with its groups' divisions (the AI's week view) names them as the setup's do", () => {
+    const { view, first, second } = twoCedars();
+    const setup = {
+      programs: [
+        {
+          divisions: [
+            { division: { Name: "Juniors" }, groups: [{ Id: first.id }] },
+            { division: { Name: "Seniors" }, groups: [{ Id: second.id }] }
+          ]
+        }
+      ]
+    };
+    const divisionOf = new Map([
+      [first.id, "Juniors"],
+      [second.id, "Seniors"]
+    ]);
+    expect(withDivisionsOf(view, divisionOf)).toEqual(
+      withDivisionNames(view, setup)
+    );
+    // Counter-case: no divisions, the names as they are.
+    expect(withDivisionsOf(view, new Map())).toEqual(view);
   });
 
   it("DIV-1.4: a narrow header draws the division on its own line, on a week named for showing too", () => {
