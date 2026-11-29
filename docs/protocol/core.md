@@ -277,8 +277,8 @@ These never bend for Shoresh.
   a save too big for one request is written in parts (ELECT-5.8), and that save MUST be run once in
   a test as Salesforce runs it (Database.executeBatch), not only part by part. Apex gives only the
   heap held at a moment, never the most a request reached, so it is read (HeapPeak) where a large
-  request holds the most: an AI change's body just read and an AI read's answer just made
-  (AgentRequest); the seats sent before they are read, once read, and with the run's seats beside
+  request holds the most: an AI change's body just read, its text still held (AgentFields.sent),
+  and an AI read's answer just made with its season said (AgentRequest); the seats sent before they are read, once read, and with the run's seats beside
   them in Assign's preview (AgentAssignElectiveSeats); the run's view and its text for the read
   before Assign; the seats checked, and the rows to write built (ElectiveSeatSaves); and every
   run's view built (ElectiveSeats.viewOf), the one after a save included. The elective tests assert

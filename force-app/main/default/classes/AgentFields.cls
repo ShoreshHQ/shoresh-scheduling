@@ -9,7 +9,10 @@ public with sharing class AgentFields {
     Object parsed;
     try {
       Blob sent = RestContext.request.requestBody;
-      parsed = sent == null ? null : JSON.deserializeUntyped(sent.toString());
+      String text = sent?.toString();
+      parsed = text == null ? null : JSON.deserializeUntyped(text);
+      // The body as sent, its text and as read, held at once (a large camp's seats, CORE-6.22).
+      HeapPeak.note();
     } catch (JSONException e) {
       parsed = null;
     }

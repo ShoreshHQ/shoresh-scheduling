@@ -47,8 +47,6 @@ public with sharing class AgentRequest {
         AgentWeeks.requireScheduler();
       }
       Map<String, Object> body = AgentFields.sent();
-      // The body as sent and as read, held at once (a large camp's seats, CORE-6.22).
-      HeapPeak.note();
       String confirm = change instanceof AgentAskFirst.Preview
         ? AgentAskFirst.taken(body)
         : null;
@@ -90,10 +88,9 @@ public with sharing class AgentRequest {
           new Map<String, String>{ 'message' => answered }
         );
       }
-      response.responseBody = Blob.valueOf(
-        seasonal ? said(answered) : answered
-      );
-      // The answer as text and as sent, held at once (a large camp's run, CORE-6.22).
+      String out = seasonal ? said(answered) : answered;
+      response.responseBody = Blob.valueOf(out);
+      // The answer, the season said in it and as sent, held at once (CORE-6.22).
       HeapPeak.note();
       response.statusCode = 200;
     } catch (Exception e) {
