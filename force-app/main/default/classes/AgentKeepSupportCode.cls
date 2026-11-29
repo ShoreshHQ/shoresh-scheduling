@@ -5,7 +5,8 @@
  * {code, detail}. No AI tool: the connector calls it itself, then says the code only when this
  * answered that it was kept. Any Shoresh Scheduler user may add a log; nobody reads, changes or
  * deletes one through it, it always names who sent it (the log's Person), a code already kept is
- * not kept again, and it is kept even when a request is undone (ErrorLogEvent__e).
+ * not kept again, it is kept even when a request is undone (ErrorLogEvent__e), and one person
+ * keeps at most 50 an hour, so a loop of made-up codes can't fill the camp's storage.
  */
 @RestResource(urlMapping='/v1/keep_support_code')
 global with sharing class AgentKeepSupportCode implements AgentRequest.Change {
@@ -23,11 +24,16 @@ global with sharing class AgentKeepSupportCode implements AgentRequest.Change {
     Object detail = body.get('detail');
     if (
       !(code instanceof String) ||
-      !(detail == null || detail instanceof String) ||
-      !ErrorCodes.keepFromConnector((String) code, (String) detail)
+      !ErrorCodes.isCode((String) code) ||
+      !(detail == null || detail instanceof String)
     ) {
       throw new ShoreshException(
         'Not kept: a support code is six letters and digits, like K7Q-4MX, and its detail is text.'
+      );
+    }
+    if (!ErrorCodes.keepFromConnector((String) code, (String) detail)) {
+      throw new ShoreshException(
+        'Not kept: Shoresh keeps at most 50 support codes an hour for one person, or Salesforce couldn\'t keep one just now.'
       );
     }
     return 'Kept ' + code + ' for support.';

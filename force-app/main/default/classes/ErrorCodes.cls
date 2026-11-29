@@ -24,27 +24,45 @@ public with sharing class ErrorCodes {
   // One code per request: a save that fails on many rows names one problem, not many.
   @TestVisible
   private static String thisRequest;
+  // A request whose problem couldn't be kept says the rest of its problems without a code too.
+  private static Boolean notKeptThisRequest = false;
+  // The most logs one person's problems keep in an hour (API-1.166, CORE-6.15): a loop of made-up
+  // codes can't fill the camp's storage or use up its hourly event allowance.
+  @TestVisible
+  private static final Integer MOST_AN_HOUR = 50;
+  // This person's logs in the last hour, read once a request, and those sent since in it (a
+  // request is one person's; a test may act as several in turn).
+  private static Id countedFor;
+  private static Integer keptLastHour;
+  private static Integer sentThisRequest = 0;
 
   /**
    * The words with the support code after them; the detail is kept under the code. The first
-   * problem in a request is the one kept; later ones in the same request share its code.
+   * problem in a request is the one kept; later ones in the same request share its code. When it
+   * couldn't be kept, the words alone: a code is shown only when it was sent to be kept.
    */
   public static String said(String words, String detail) {
-    return words + ' For support: ' + keep(detail) + '.';
+    String code = keep(detail);
+    return code == null ? words : words + ' For support: ' + code + '.';
   }
 
   /**
    * The detail kept under this request's code, with nothing to say (a problem the person is told
-   * about another way). Returns the code.
+   * about another way). Returns the code, or null when it couldn't be kept (the detail is then
+   * only in the debug log).
    */
   public static String keep(String detail) {
-    if (thisRequest == null) {
-      thisRequest = newCode();
-      kept(thisRequest, detail);
+    if (thisRequest == null && !notKeptThisRequest) {
+      String code = newCode();
+      if (kept(code, detail)) {
+        thisRequest = code;
+      } else {
+        notKeptThisRequest = true;
+      }
     } else {
       System.debug(
         LoggingLevel.ERROR,
-        'Shoresh ' + thisRequest + ': ' + detail
+        'Shoresh ' + (thisRequest ?? '(not kept)') + ': ' + detail
       );
     }
     return thisRequest;
@@ -73,11 +91,12 @@ public with sharing class ErrorCodes {
 
   /**
    * A problem a screen met on its own (Salesforce's limits, a dropped connection, a script
-   * error): the screen made the code it shows, and keeps it here with what it knows.
+   * error): the screen made the code it shows, and keeps it here with what it knows. Whether it
+   * was sent to be kept (the screen says in the console when not).
    */
   @AuraEnabled
-  public static void keepFromScreen(String code, String detail) {
-    keepSent(code, 'From the screen: ', detail);
+  public static Boolean keepFromScreen(String code, String detail) {
+    return keepSent(code, 'From the screen: ', detail);
   }
 
   /**
@@ -141,9 +160,34 @@ public with sharing class ErrorCodes {
     ]) {
       codes.remove(kept.Name);
     }
+    // The hourly cap again, as written: events a person sent at once, before their logs were
+    // written, never pass it (API-1.166).
+    Set<Id> people = new Set<Id>();
+    for (ErrorLogEvent__e event : events) {
+      people.add(event.CreatedById);
+    }
+    Map<Id, Integer> room = new Map<Id, Integer>();
+    for (Id person : people) {
+      room.put(person, MOST_AN_HOUR);
+    }
+    for (AggregateResult each : [
+      SELECT Person__c person, COUNT(Id) logs
+      FROM ErrorLog__c
+      WHERE Person__c IN :people AND CreatedDate >= :Datetime.now().addHours(-1)
+      WITH SYSTEM_MODE
+      GROUP BY Person__c
+    ]) {
+      Id person = (Id) each.get('person');
+      room.put(person, MOST_AN_HOUR - (Integer) each.get('logs'));
+    }
     List<ErrorLog__c> logs = new List<ErrorLog__c>();
     for (ErrorLogEvent__e event : events) {
+      Integer left = room.get(event.CreatedById);
+      if (left <= 0) {
+        continue;
+      }
       if (codes.remove(event.Code__c)) {
+        room.put(event.CreatedById, left - 1);
         logs.add(
           new ErrorLog__c(
             Name = event.Code__c,
@@ -171,19 +215,53 @@ public with sharing class ErrorCodes {
     // Every log is cleaned the same, whoever made its detail (API-1.166).
     String detail = sent == null ? null : seen(sent);
     System.debug(LoggingLevel.ERROR, 'Shoresh ' + code + ': ' + detail);
-    // A request that can't publish (its limit used up) still shows the code; the detail is then
-    // only in the debug log.
+    // A request that can't publish (its limit used up), or a person past the hourly cap, keeps
+    // nothing: the code isn't given, and the detail is only in the debug log.
     if (
-      Limits.getPublishImmediateDml() >= Limits.getLimitPublishImmediateDml()
+      Limits.getPublishImmediateDml() >= Limits.getLimitPublishImmediateDml() ||
+      !roomForOneMore()
     ) {
+      System.debug(LoggingLevel.ERROR, 'Shoresh ' + code + ' not kept.');
       return false;
     }
-    return EventBus.publish(
-        new ErrorLogEvent__e(
-          Code__c = code,
-          Detail__c = detail == null ? null : detail.left(MOST)
-        )
+    // Publishing takes Create on the event, which Shoresh Scheduler grants (and nothing else on
+    // it); a publish refused anyway is said in the debug log, never thrown.
+    Database.SaveResult published = EventBus.publish(
+      new ErrorLogEvent__e(
+        Code__c = code,
+        Detail__c = detail == null ? null : detail.left(MOST)
       )
-      .isSuccess();
+    );
+    if (!published.isSuccess()) {
+      System.debug(
+        LoggingLevel.ERROR,
+        'Shoresh ' + code + ' not kept: ' + published.getErrors()
+      );
+    }
+    if (published.isSuccess()) {
+      sentThisRequest++;
+    }
+    return published.isSuccess();
+  }
+
+  /**
+   * Whether this person may keep one more log this hour (MOST_AN_HOUR), counted once a request.
+   * System mode: it counts only the person's own logs and reads no record's contents, and the
+   * count must hold for someone who can't read the log (a connection's own problems).
+   */
+  private static Boolean roomForOneMore() {
+    Id person = UserInfo.getUserId();
+    if (countedFor != person) {
+      countedFor = person;
+      sentThisRequest = 0;
+      Datetime since = Datetime.now().addHours(-1);
+      keptLastHour = [
+        SELECT COUNT()
+        FROM ErrorLog__c
+        WHERE Person__c = :person AND CreatedDate >= :since
+        WITH SYSTEM_MODE
+      ];
+    }
+    return keptLastHour + sentThisRequest < MOST_AN_HOUR;
   }
 }

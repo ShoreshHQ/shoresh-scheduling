@@ -295,6 +295,17 @@ describe("support codes (CORE-6.15)", () => {
     expect(keepFromScreen).not.toHaveBeenCalled();
   });
 
+  it("CORE-6.15: a screen's code Salesforce couldn't keep is said so in the console", async () => {
+    keepFromScreen.mockImplementationOnce(() => Promise.resolve(false));
+    const code = reasonOf({
+      body: { message: "Disconnected or Canceled" }
+    }).match(CODE)[1];
+    await flush();
+    expect(consoleError).toHaveBeenCalledWith(
+      `Shoresh ${code}: not kept in this camp's Salesforce.`
+    );
+  });
+
   it("a problem the screen met on its own is kept under the code it shows", async () => {
     const dropped = { body: { message: "Disconnected or Canceled" } };
     const code = reasonOf(dropped).match(CODE)[1];
