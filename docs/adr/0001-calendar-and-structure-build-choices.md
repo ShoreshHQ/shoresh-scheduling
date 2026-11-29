@@ -86,6 +86,14 @@ Status: accepted (2026-10-15). Design source: wiki `projects/shoresh-scheduling-
      coverage (`WeekExceptions`), and a week's special dates (`WeekTriggerHandler`). The full list of
      system-mode reads and writes is the security-review register,
      `docs/security-review/reviewer-notes.md`.
+   - **Added to the register after the 2026-11-29 audit**, each with its reason in the code: season
+     matches for an activity's leaders and times off (`ActivityLeaderTriggerHandler`,
+     `ActivityOffTimeTriggerHandler`) and for who an elective set's time is for
+     (`ElectiveSetWhoRows`, `ElectiveSetMoves`); an elective set's delete, refused while it has
+     seats, its linked choices and Coverage rows going with it (`ElectiveSetDeletes`); and a staff
+     member's hidden outside key, matched and kept unique as a camper's is (`StaffMemberTriggerHandler`,
+     `IncomingStaffPlan`). CI fails on a class that uses system mode and isn't in the register
+     (`scripts/system-mode-register.js`, rule CI-4 in `docs/ci-setup.md`).
 7. **Anyone with Shoresh access can change camp labels** (Greg, 2026-10-15). "Shoresh access"
    means the Shoresh Scheduler permission set. Camp records are readable and editable by
    everyone with access (org-wide Read/Write), and camp labels follow their camp. This replaces

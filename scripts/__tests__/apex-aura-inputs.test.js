@@ -1,4 +1,9 @@
-const { scan, scanSources } = require("../apex-aura-inputs");
+const {
+  scan,
+  scanSources,
+  scanCalls,
+  scanScreens
+} = require("../apex-aura-inputs");
 
 const found = (files) =>
   Object.entries(scanSources(files)).flatMap(([rel, hits]) =>
@@ -96,5 +101,121 @@ describe("Lightning-input check", () => {
 
   it("finds nothing in this repository", () => {
     expect(scan()).toEqual({});
+  });
+});
+
+// CI-3 (docs/ci-setup.md): a screen's call sends exactly the Apex method's parameter names.
+describe("CI-3: screen-to-Apex parameter names", () => {
+  const APEX = {
+    rel: "force-app/main/default/classes/ManualBuildController.cls",
+    source: `public with sharing class ManualBuildController {
+      @AuraEnabled
+      public static Object getDraft(Id programId, final Id weekId) { return null; }
+      @AuraEnabled(cacheable=true)
+      public static List<String> getCamps() { return null; }
+      @AuraEnabled
+      public static void saveSlots(
+        Id scheduleId,
+        List<SlotEdits.Edit> edits
+      ) {}
+    }`
+  };
+  const screen = (body) => ({
+    rel: "force-app/main/default/lwc/shoreshManualBuild/shoreshManualBuild.js",
+    source: `import { LightningElement, wire } from "lwc";
+import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
+import getCamps from "@salesforce/apex/ManualBuildController.getCamps";
+import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
+export default class X extends LightningElement {
+${body}
+}`
+  });
+  const check = (body) => scanCalls([APEX], [screen(body)]);
+  const lines = (body) =>
+    Object.values(check(body).mismatches)
+      .flat()
+      .map((m) => `${m.line} ${m.apex}: ${m.why}`);
+
+  it("passes calls that send the parameter names, shorthand, renamed or quoted", () => {
+    expect(
+      lines(`  async load() {
+    await getDraft({ programId, weekId: this.weekId });
+    await getDraft({ "programId": a, 'weekId': b });
+    await getCamps();
+    await saveSlots({
+      scheduleId: this.id, // a comment, { braces } and "strings" don't count
+      edits: list.map((e) => ({ key: e.k, other: \`\${e.v}\` }))
+    });
+  }
+  @wire(getCamps) camps;
+  @wire(getDraft, { programId: "$programId", weekId: "$weekId" }) draft;`)
+    ).toEqual([]);
+  });
+
+  it("fails a name the Apex method doesn't take: it would arrive empty", () => {
+    expect(
+      lines(`  load() {
+    return getDraft({ programId, week: this.weekId });
+  }`)
+    ).toEqual([
+      "7 ManualBuildController.getDraft: sends week, which ManualBuildController.getDraft doesn't take (its parameters: programId, weekId)"
+    ]);
+  });
+
+  it("fails a name that differs only in case", () => {
+    expect(
+      lines(`  load() { return getDraft({ programID: 1, weekId: 2 }); }`)
+    ).toHaveLength(1);
+  });
+
+  it("fails a parameter the call doesn't send, and a @wire's", () => {
+    expect(
+      lines(`  load() { return saveSlots({ scheduleId }); }
+  @wire(getDraft, { programId: "$programId" }) draft;`)
+    ).toEqual([
+      "7 ManualBuildController.getDraft: doesn't send weekId: it arrives empty",
+      "6 ManualBuildController.saveSlots: doesn't send edits: it arrives empty"
+    ]);
+  });
+
+  it("fails a call to a method Apex doesn't have", () => {
+    const r = scanCalls(
+      [APEX],
+      [
+        {
+          rel: "a.js",
+          source: `import gone from "@salesforce/apex/ManualBuildController.gone";\ngone({});`
+        }
+      ]
+    );
+    expect(r.mismatches["a.js"][0].why).toBe(
+      "no @AuraEnabled method of that name"
+    );
+  });
+
+  it("lists, without failing, calls it can't read (handed on, or given a variable), and checks the names beside a spread", () => {
+    const r = check(`  adapter = { getDraft, save: saveSlots };
+  run(request) { return getDraft(request); }
+  more() { return saveSlots({ ...this.base, scheduleId: 1 }); }
+  key = { getDraft: 1 };`);
+    expect(r.mismatches).toEqual({});
+    expect(r.unchecked.map((u) => `${u.line} ${u.apex} ${u.why}`)).toEqual([
+      "6 ManualBuildController.getDraft handed on",
+      "7 ManualBuildController.getDraft called with a variable",
+      "6 ManualBuildController.saveSlots handed on"
+    ]);
+  });
+
+  it("lets a call that is right as it is say so", () => {
+    expect(
+      lines(`  load() {
+    // apex-aura-inputs-ok: weekId is read from the program on the server
+    return getDraft({ programId });
+  }`)
+    ).toEqual([]);
+  });
+
+  it("finds no mismatch in this repository's screens", () => {
+    expect(scanScreens().mismatches).toEqual({});
   });
 });

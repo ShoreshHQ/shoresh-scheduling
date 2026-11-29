@@ -3,6 +3,9 @@
  * Runs every Apex test class in force-app, one class at a time and directly (synchronously),
  * then prints one line per class (with its seconds), a summary, and the code coverage of the
  * classes and triggers in force-app, read from the org's running totals after the last class.
+ * Running every class, it first clears those totals (ApexCodeCoverageAggregate), so lines only an
+ * earlier run covered don't count: the figure is this run's, as a package version build would
+ * measure it.
  * It starts the Salesforce CLI twice, to read its login (twice more if the session expires
  * mid-run), and runs each class through the same
  * Tooling API call `sf apex run test --synchronous --code-coverage` makes: starting the CLI and
@@ -216,6 +219,34 @@ function runOnce(name) {
       skipCodeCoverage: false
     })
   });
+}
+
+/**
+ * Clears the org's running coverage totals (ApexCodeCoverageAggregate) before a run of every
+ * class: without it, lines covered by an earlier run in this shared org (a test since changed or
+ * deleted, a session's run) still counted. Stops the run if they can't be cleared, rather than
+ * report a figure that may read high.
+ */
+async function clearCoverageTotals() {
+  const rows = await queryAll("SELECT Id FROM ApexCodeCoverageAggregate");
+  const ids = rows.map((r) => r.Id).filter(Boolean);
+  for (let i = 0; i < ids.length; i += 10) {
+    const outs = await Promise.all(
+      ids.slice(i, i + 10).map((id) =>
+        tooling(`sobjects/ApexCodeCoverageAggregate/${id}`, {
+          method: "DELETE"
+        })
+      )
+    );
+    const failed = outs.find((out) => !out.ok);
+    if (failed) {
+      console.log(
+        `Could not clear the test org's old coverage totals: ${failed.body.message}`
+      );
+      process.exit(1);
+    }
+  }
+  console.log(`Cleared the test org's old coverage totals (${ids.length}).\n`);
 }
 
 // The test classes that ran (their ids), for reading coverage at the end.
@@ -446,6 +477,9 @@ if (classes.length === 0) {
   process.exit(anyApex ? 1 : 0);
 }
 connect();
+if (!only) {
+  await clearCoverageTotals();
+}
 console.log(`Running ${classes.length} Apex test classes, one at a time:\n`);
 let ran = 0;
 let failedTests = 0;

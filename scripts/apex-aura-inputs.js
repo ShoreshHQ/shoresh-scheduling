@@ -14,6 +14,12 @@
  * `// apex-aura-inputs-ok: shown to the screen only`. Regular expressions over the
  * code with comments and strings blanked (scripts/apex-name-clash.js), not a parser.
  *
+ * It also checks the names a screen sends (CI-3, docs/ci-setup.md): every call a screen makes to
+ * an Apex method it imports (`getDraft({ programId, weekId })`, or `@wire`'s parameters) must send
+ * exactly the method's parameter names, or the parameter arrives empty with no error. A call
+ * whose Apex function is handed on (an adapter, a helper) or given a variable can't be read; the
+ * check lists those for review. Opt out the same way, above the call.
+ *
  * Usage: node scripts/apex-aura-inputs.js   (exit 1, listing each one, if any is found)
  */
 const fs = require("node:fs");
@@ -53,8 +59,8 @@ function typeNames(type) {
   return type.match(/[A-Za-z_][\w.]*/g) || [];
 }
 
-/** The parameter types of a parameter list (`Id scheduleId, SetupMatch.Ask ask`). */
-function parameterTypes(list) {
+/** The parameters of a parameter list, each as written (`Id scheduleId`, `SetupMatch.Ask ask`). */
+function parameters(list) {
   const params = [];
   let depth = 0;
   let current = "";
@@ -69,13 +75,17 @@ function parameterTypes(list) {
     }
   }
   if (current.trim()) params.push(current);
-  // Drop the parameter's own name (and `final`).
-  return params.map((p) =>
-    p
-      .trim()
-      .replace(/^final\s+/i, "")
-      .replace(/\s+[A-Za-z_]\w*$/, "")
-  );
+  return params.map((p) => p.trim().replace(/^final\s+/i, ""));
+}
+
+/** The parameter types of a parameter list (`Id scheduleId, SetupMatch.Ask ask`). */
+function parameterTypes(list) {
+  return parameters(list).map((p) => p.replace(/\s+[A-Za-z_]\w*$/, ""));
+}
+
+/** The parameter names of a parameter list: `Id scheduleId, SetupMatch.Ask ask` → scheduleId, ask. */
+function parameterNames(list) {
+  return parameters(list).map((p) => /([A-Za-z_]\w*)$/.exec(p)[1]);
 }
 
 /**
@@ -111,16 +121,20 @@ function classesOf(source, fileName) {
       const end = mm[3];
       const at = c.open + 1 + mm.index;
       let params = [];
+      let paramNames = [];
       if (end === "(") {
         const start = at + mm[0].length;
-        params = parameterTypes(code.slice(start, code.indexOf(")", start)));
+        const list = code.slice(start, code.indexOf(")", start));
+        params = parameterTypes(list);
+        paramNames = parameterNames(list);
       }
       members.push({
         name: mm[2],
         type: mm[1],
         kind: end === "(" ? "method" : end === "{" ? "property" : "field",
         line: lineAt(code, at + mm[0].lastIndexOf(mm[2])),
-        params
+        params,
+        paramNames
       });
     }
     return {
@@ -193,6 +207,311 @@ function scanSources(files) {
   return result;
 }
 
+/**
+ * JavaScript with comments blanked and the insides of strings, template literals and regular
+ * expressions blanked (quotes kept), every character in its place, so positions match the source.
+ * A template literal's `${...}` is code again. Not a parser: enough to find calls and their keys.
+ */
+function jsCode(source) {
+  const out = source.split("");
+  const blankAt = (i) => {
+    if (out[i] !== "\n") out[i] = " ";
+  };
+  // What each open `${` or `{` returns to: "template" or "code".
+  const stack = [];
+  let last = ""; // the last character of code that wasn't a space, to tell a regex from division
+  let i = 0;
+  const n = source.length;
+  const template = () => {
+    // Inside a template literal, from just after the backtick or a `}` that closed `${`.
+    while (i < n) {
+      const c = source[i];
+      if (c === "\\") {
+        blankAt(i);
+        blankAt(i + 1);
+        i += 2;
+      } else if (c === "`") {
+        i += 1;
+        last = "`";
+        return;
+      } else if (c === "$" && source[i + 1] === "{") {
+        stack.push("template");
+        i += 2;
+        last = "{";
+        return;
+      } else {
+        blankAt(i);
+        i += 1;
+      }
+    }
+  };
+  while (i < n) {
+    const c = source[i];
+    const next = source[i + 1];
+    if (c === "/" && next === "/") {
+      while (i < n && source[i] !== "\n") blankAt(i++);
+    } else if (c === "/" && next === "*") {
+      const end = source.indexOf("*/", i + 2);
+      const to = end < 0 ? n : end + 2;
+      while (i < to) blankAt(i++);
+    } else if (c === '"' || c === "'") {
+      i += 1;
+      while (i < n && source[i] !== c && source[i] !== "\n") {
+        if (source[i] === "\\") blankAt(i++);
+        blankAt(i++);
+      }
+      i += 1;
+      last = c;
+    } else if (c === "`") {
+      i += 1;
+      template();
+    } else if (c === "/" && (last === "" || /[(,=:[!&|?{};]/.test(last))) {
+      // A regular expression literal.
+      i += 1;
+      let inClass = false;
+      while (i < n && source[i] !== "\n") {
+        const r = source[i];
+        if (r === "\\") {
+          blankAt(i++);
+        } else if (r === "[") {
+          inClass = true;
+        } else if (r === "]") {
+          inClass = false;
+        } else if (r === "/" && !inClass) {
+          break;
+        }
+        blankAt(i++);
+      }
+      i += 1;
+      last = "/";
+    } else {
+      if (c === "{") stack.push("code");
+      if (c === "}") {
+        if (stack.pop() === "template") {
+          i += 1;
+          template();
+          continue;
+        }
+      }
+      if (!/\s/.test(c)) last = c;
+      i += 1;
+    }
+  }
+  return out.join("");
+}
+
+/** The index of the bracket that closes the one at `open` in jsCode output, or -1. */
+function closingBracket(code, open) {
+  const pairs = { "(": ")", "[": "]", "{": "}" };
+  const stack = [];
+  for (let i = open; i < code.length; i++) {
+    const c = code[i];
+    if (pairs[c]) stack.push(pairs[c]);
+    else if (c === ")" || c === "]" || c === "}") {
+      if (stack.pop() !== c) return -1;
+      if (!stack.length) return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * The keys of an object literal whose `{` is at `open`: { keys, spread }. A key is a name
+ * (`scheduleId: x`, shorthand `scheduleId`) or a quoted name; `...rest` sets spread, and a
+ * computed key (`[k]: v`) counts as a spread too, since it can't be read.
+ */
+function objectKeys(code, source, open) {
+  const close = closingBracket(code, open);
+  if (close < 0) return null;
+  const keys = [];
+  let spread = false;
+  let depth = 0;
+  let start = open + 1;
+  const take = (from, to) => {
+    const text = code.slice(from, to);
+    const lead = text.search(/\S/);
+    if (lead < 0) return;
+    const at = from + lead;
+    const body = code.slice(at, to);
+    if (body.startsWith("...") || body.startsWith("[")) {
+      spread = true;
+      return;
+    }
+    const quoted = /^(["'])\s*\1/.exec(body);
+    if (quoted) {
+      keys.push(source.slice(at + 1, at + quoted[0].length - 1));
+      return;
+    }
+    const name = /^([A-Za-z_$][\w$]*)/.exec(body);
+    if (name) keys.push(name[1]);
+    else spread = true;
+  };
+  for (let i = open + 1; i < close; i++) {
+    const c = code[i];
+    if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (c === "," && depth === 0) {
+      take(start, i);
+      start = i + 1;
+    }
+  }
+  take(start, close);
+  return { keys, spread };
+}
+
+const APEX_IMPORT =
+  /import\s+([A-Za-z_$][\w$]*)\s+from\s+["']@salesforce\/apex\/(\w+)\.(\w+)["']/g;
+
+/**
+ * Every call a screen makes to an Apex method it imports, in one JavaScript file:
+ * [{ apex: "Class.method", line, keys, spread }] for a call with an object literal (or `@wire`'s
+ * parameters), keys [] for a call with no argument, and { apex, line, unchecked } where the
+ * function is called with something else or handed on (an adapter, a helper): those can't be read.
+ */
+function callsIn(source) {
+  const code = jsCode(source);
+  const calls = [];
+  for (const m of source.matchAll(APEX_IMPORT)) {
+    const [statement, local, cls, method] = m;
+    const apex = `${cls}.${method}`;
+    const uses = new RegExp(
+      `(?<![\\w$.])${local.replace(/\$/g, "\\$")}(?![\\w$])`,
+      "g"
+    );
+    for (const u of code.matchAll(uses)) {
+      if (u.index >= m.index && u.index < m.index + statement.length) continue;
+      const line = lineAt(code, u.index);
+      const after = code.slice(u.index + local.length);
+      const before = code.slice(0, u.index);
+      // An object's key of the same name (`restoreVersion: async (...) => ...`) is not a use.
+      if (/[{,]\s*$/.test(before) && /^\s*:/.test(after)) continue;
+      const wire = /@wire\s*\(\s*$/.test(before);
+      let argAt = -1;
+      if (wire) {
+        const comma = /^\s*(,|\))/.exec(after);
+        if (comma && comma[1] === ")") {
+          calls.push({ apex, line, keys: [], spread: false });
+          continue;
+        }
+        if (comma) argAt = u.index + local.length + comma[0].length;
+      } else {
+        const paren = /^\s*\(/.exec(after);
+        if (paren) argAt = u.index + local.length + paren[0].length;
+      }
+      if (argAt < 0) {
+        calls.push({ apex, line, unchecked: "handed on" });
+        continue;
+      }
+      const rest = code.slice(argAt);
+      const lead = rest.search(/\S/);
+      const first = rest[lead];
+      if (!wire && first === ")") {
+        calls.push({ apex, line, keys: [], spread: false });
+      } else if (first === "{") {
+        const found = objectKeys(code, source, argAt + lead);
+        if (found) calls.push({ apex, line, ...found });
+        else
+          calls.push({
+            apex,
+            line,
+            unchecked: "called with an object it couldn't read"
+          });
+      } else {
+        calls.push({ apex, line, unchecked: "called with a variable" });
+      }
+    }
+  }
+  return calls;
+}
+
+/**
+ * Screen-to-Apex parameter names (CI-3, docs/ci-setup.md). Salesforce matches what a screen
+ * sends to an @AuraEnabled method by key name: a key that isn't one of the method's parameter
+ * names is dropped with no error, and the parameter arrives empty. Jest mocks the call and Apex
+ * tests call the method directly, so neither sees it. Returns
+ * { mismatches: { rel: [{ line, apex, why }] }, unchecked: [{ rel, line, apex, why }] }.
+ * A call that is right as it is opts out with a comment on one of the three lines above it:
+ * `// apex-aura-inputs-ok: <why>`.
+ */
+function scanCalls(apexFiles, jsFiles) {
+  const methods = new Map();
+  for (const { rel, source } of apexFiles) {
+    const base = path.basename(rel);
+    const [outer] = classesOf(source, base);
+    if (!outer) continue;
+    for (const m of outer.members.filter((x) => x.kind === "method")) {
+      methods.set(`${outer.name}.${m.name}`, m.paramNames);
+    }
+  }
+  const mismatches = {};
+  const unchecked = [];
+  for (const { rel, source } of jsFiles) {
+    const lines = source.split("\n");
+    for (const call of callsIn(source)) {
+      const optedOut = lines
+        .slice(Math.max(0, call.line - 4), call.line)
+        .some((l) => OPT_OUT.test(l));
+      if (optedOut) continue;
+      if (call.unchecked) {
+        unchecked.push({
+          rel,
+          line: call.line,
+          apex: call.apex,
+          why: call.unchecked
+        });
+        continue;
+      }
+      const params = methods.get(call.apex);
+      const add = (why) =>
+        (mismatches[rel] = mismatches[rel] || []).push({
+          line: call.line,
+          apex: call.apex,
+          why
+        });
+      if (!params) {
+        add("no @AuraEnabled method of that name");
+        continue;
+      }
+      const unknown = call.keys.filter((k) => !params.includes(k));
+      const missing = call.spread
+        ? []
+        : params.filter((p) => !call.keys.includes(p));
+      if (unknown.length) {
+        add(
+          `sends ${unknown.join(", ")}, which ${call.apex} doesn't take (its parameters: ${params.join(", ") || "none"})`
+        );
+      } else if (missing.length) {
+        add(
+          `doesn't send ${missing.join(", ")}: ${missing.length === 1 ? "it arrives" : "they arrive"} empty`
+        );
+      }
+    }
+  }
+  return { mismatches, unchecked };
+}
+
+function readSources(root, dir, test) {
+  return walk(path.join(root, dir))
+    .filter(test)
+    .sort()
+    .map((full) => ({
+      rel: path.relative(root, full).split(path.sep).join("/"),
+      source: fs.readFileSync(full, "utf8")
+    }));
+}
+
+/** scanCalls over this repository's classes and screens (not their tests). */
+function scanScreens(root = ROOT) {
+  return scanCalls(
+    readSources(root, SOURCE, (f) => f.endsWith(".cls")),
+    readSources(
+      root,
+      path.join(SOURCE, "main/default/lwc"),
+      (f) => f.endsWith(".js") && !/[\\/]__tests__[\\/]/.test(f)
+    )
+  );
+}
+
 function scan(root = ROOT) {
   const files = walk(path.join(root, SOURCE))
     .filter((f) => f.endsWith(".cls"))
@@ -205,6 +524,7 @@ function scan(root = ROOT) {
 }
 
 function main() {
+  let failed = 0;
   const hits = scan();
   const files = Object.keys(hits);
   if (files.length) {
@@ -217,15 +537,50 @@ function main() {
         console.error(`    line ${h.line}: ${h.name}`);
       }
     }
-    return 1;
+    failed = 1;
+  } else {
+    console.log(
+      "Lightning-input check passed: every class a screen sends to Apex has properties, not plain fields."
+    );
   }
-  console.log(
-    "Lightning-input check passed: every class a screen sends to Apex has properties, not plain fields."
-  );
-  return 0;
+  const { mismatches, unchecked } = scanScreens();
+  const callFiles = Object.keys(mismatches);
+  if (callFiles.length) {
+    console.error(
+      "Screen-to-Apex names check failed (CI-3): Salesforce matches what a screen sends by name, and a name the method doesn't take arrives as nothing. Use the Apex method's parameter names."
+    );
+    for (const file of callFiles) {
+      console.error(`  ${file}`);
+      for (const h of mismatches[file]) {
+        console.error(`    line ${h.line}: ${h.apex} ${h.why}`);
+      }
+    }
+    failed = 1;
+  } else {
+    console.log(
+      "Screen-to-Apex names check passed: every call a screen makes sends exactly the Apex method's parameter names."
+    );
+  }
+  if (unchecked.length) {
+    console.log(
+      "Not checked here (the Apex function is handed on or called with a variable; review reads these):"
+    );
+    for (const u of unchecked) {
+      console.log(`  ${u.rel} line ${u.line}: ${u.apex} (${u.why})`);
+    }
+  }
+  return failed;
 }
 
-module.exports = { scan, scanSources, classesOf };
+module.exports = {
+  scan,
+  scanSources,
+  classesOf,
+  scanCalls,
+  scanScreens,
+  callsIn,
+  jsCode
+};
 
 if (require.main === module) {
   process.exitCode = main();

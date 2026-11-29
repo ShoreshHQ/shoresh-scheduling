@@ -39,11 +39,31 @@ beforeAll((done) => {
     req.on("data", (d) => (body += d));
     req.on("end", () => {
       const url = decodeURIComponent(req.url);
-      calls.push({ url, auth: req.headers.authorization, body });
+      calls.push({
+        url,
+        method: req.method,
+        auth: req.headers.authorization,
+        body
+      });
       if (req.headers.authorization !== "Bearer good-token") {
         return reply(res, 401, [
           { errorCode: "INVALID_SESSION_ID", message: "Session expired" }
         ]);
+      }
+      if (url.includes("SELECT Id FROM ApexCodeCoverageAggregate")) {
+        return reply(res, 200, {
+          done: true,
+          records: [{ Id: "agg-1" }, { Id: "agg-2" }]
+        });
+      }
+      if (req.method === "DELETE") {
+        if (behave.deleteFails) {
+          return reply(res, 403, [
+            { errorCode: "INSUFFICIENT_ACCESS", message: "Not allowed" }
+          ]);
+        }
+        res.writeHead(204);
+        return res.end();
       }
       if (url.includes("runTestsSynchronous")) {
         return behave.run(JSON.parse(body).tests[0].className, res);
@@ -169,6 +189,38 @@ describe("run-apex-tests.mjs", () => {
     expect(out).not.toContain("good-token");
   });
 
+  it("a run of every class clears the org's old coverage totals before the first class", async () => {
+    const { code, out } = await run();
+    expect(code).toBe(0);
+    expect(out).toContain("Cleared the test org's old coverage totals (2).");
+    const deletes = calls.filter((c) => c.method === "DELETE");
+    expect(deletes.map((c) => c.url).sort()).toEqual([
+      "/services/data/v67.0/tooling/sobjects/ApexCodeCoverageAggregate/agg-1",
+      "/services/data/v67.0/tooling/sobjects/ApexCodeCoverageAggregate/agg-2"
+    ]);
+    const firstRun = calls.findIndex((c) =>
+      c.url.includes("runTestsSynchronous")
+    );
+    expect(calls.findIndex((c) => c.method === "DELETE")).toBeLessThan(
+      firstRun
+    );
+  });
+
+  it("stops, running nothing, when the old coverage totals can't be cleared", async () => {
+    behave.deleteFails = true;
+    const { code, out } = await run();
+    expect(code).toBe(1);
+    expect(out).toContain(
+      "Could not clear the test org's old coverage totals: INSUFFICIENT_ACCESS: Not allowed"
+    );
+    expect(runCalls()).toEqual([]);
+  });
+
+  it("--class-names leaves the org's coverage totals alone", async () => {
+    await run({}, ["--class-names", "BetaTest"]);
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  });
+
   it("fails the run when a test method fails", async () => {
     behave.run = (name, res) =>
       name === "BetaTest"
@@ -240,8 +292,10 @@ describe("run-apex-tests.mjs", () => {
     const marker = path.join(work, "stale-marker");
     const { code } = await run({ STALE_FIRST: marker });
     expect(code).toBe(0);
-    const auths = runCalls().map((c) => c.auth);
+    // The first call (clearing the old coverage totals) is refused; every later one logs in again.
+    const auths = calls.map((c) => c.auth);
     expect(auths[0]).toBe("Bearer stale-token");
+    expect(runCalls().length).toBe(2);
     expect(auths.slice(1).every((a) => a === "Bearer good-token")).toBe(true);
   });
 
