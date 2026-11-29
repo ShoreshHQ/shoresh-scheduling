@@ -19,7 +19,7 @@ Where this skill disagrees with these lines, these lines win.
 - Review-only. Report findings in the reply or PR, not in an `a11y-review.md` file in the repo.
 - Project rules in the repo's `CLAUDE.md` override this skill; where they disagree, they win.
 - The only org is `shoresh-test` (plus the Dev Hub). Never create, delete or switch orgs. Don't use `shoresh-test` while a CI "Scratch org deploy and Apex tests" job is running (`gh run list --repo ShoreshHQ/shoresh-scheduling --status in_progress`, and `--status queued`).
-- API version comes from `sfdx-project.json` (67.0), not the version this skill names.
+- API version is the version in `sfdx-project.json`, not the version this skill names.
 - Don't run `npx …@latest`, `npm i -g`, `pip`, `curl | bash` or `sf plugins install`. Ask first, and add pinned dev dependencies through a PR.
 - No MCP tools this skill mentions are installed; use the local fallback it describes.
 - Scratch output (reports, scan results, temp files) goes to the session scratchpad, never the repo.
