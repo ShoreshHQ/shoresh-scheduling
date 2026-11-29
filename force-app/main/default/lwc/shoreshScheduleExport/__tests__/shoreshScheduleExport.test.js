@@ -81,6 +81,32 @@ describe("c-shoresh-schedule-export", () => {
       ]);
       // "Bunk 4 (Lakeside Seniors)" is 25 characters: never cut beside its twin.
       expect(monday.widths).toEqual([22, 17, 26]);
+      // A removed one's header says so, and its column is wide enough for that too.
+      const gone = withDivisionNames(
+        {
+          ...view,
+          days: view.days.map((day) => ({
+            ...day,
+            groups: (day.groups || []).map((g) => ({
+              ...g,
+              gone: g.gone || g.id === second.id
+            }))
+          }))
+        },
+        {
+          programs: [
+            {
+              divisions: [
+                division("Hilltop", first),
+                division("Lakeside Seniors", second)
+              ]
+            }
+          ]
+        }
+      );
+      const goneMonday = sheet(sheetsOf(gone), "Monday");
+      expect(goneMonday.rows[0][2]).toBe("Bunk 4 (Lakeside Seniors) (removed)");
+      expect(goneMonday.widths[2]).toBe(36);
     });
 
     it("says a day that can't be read can't be shown, and leaves it out of the flat sheets", () => {

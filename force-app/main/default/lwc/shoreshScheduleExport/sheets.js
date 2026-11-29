@@ -140,12 +140,16 @@ function daySheet(day, t, offerings) {
     }
   }
   // DIV-1.4: a group named with its division, "Bunk 4 (Lakeside)", gets a column wide enough
-  // for it, so its division is never cut off beside its twin's.
+  // for its header (" (removed)" too), so its division is never cut off beside its twin's.
   return {
     rows: guarded(rows),
     widths: [
       22,
-      ...day.groups.map((g) => (g.twin ? Math.max(16, g.name.length + 1) : 16))
+      ...day.groups.map((g) => {
+        return g.twin
+          ? Math.max(16, withRemoved(g.name, g.gone).length + 1)
+          : 16;
+      })
     ]
   };
 }

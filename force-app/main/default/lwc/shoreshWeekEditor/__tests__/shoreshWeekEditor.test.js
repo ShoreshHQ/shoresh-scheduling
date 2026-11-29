@@ -4,7 +4,7 @@ import { createElement } from "lwc";
 import ShoreshWeekEditor from "c/shoreshWeekEditor";
 import { buildTerms } from "c/shoreshTerms";
 import { nsRecord } from "shoresh-jest/namespace";
-import { WITH_SWIM, draft, schedule } from "./data/draftFixture";
+import { WITH_SOCCER, WITH_SWIM, draft, schedule } from "./data/draftFixture";
 import { flush } from "shoresh-jest/flush";
 
 const SETUP = { activities: [], locations: [] };
@@ -120,6 +120,40 @@ describe("c-shoresh-week-editor", () => {
     expect(element.measure.look.map((row) => row.text)).toEqual([
       "Bunk 4 (Lakeside) · Monday · Period 2: Setup changed"
     ]);
+  });
+
+  it("DIV-1.4: Activity View names two bunks of one name with their divisions", async () => {
+    const element = createElement("c-shoresh-week-editor", {
+      is: ShoreshWeekEditor
+    });
+    element.terms = buildTerms(LABELS);
+    const division = (name, id) => ({
+      division: { Name: name },
+      groups: [{ Id: id }]
+    });
+    element.setup = nsRecord({
+      ...SETUP,
+      programs: [
+        { divisions: [division("Hilltop", "g1"), division("Lakeside", "g2")] }
+      ]
+    });
+    element.saveRuns = jest.fn();
+    document.body.appendChild(element);
+    // Both bunks at Soccer in Monday's Period 2.
+    const week = draft(WITH_SOCCER, ["1,2,", "1,2,"]);
+    week.schedule.days = week.schedule.days.map((d) => ({
+      ...d,
+      groups: d.groups.map((g) => ({ ...g, name: "Bunk 4" }))
+    }));
+    element.show(week, true);
+    await flush();
+    element.showActivity("a3");
+    await flush();
+    const cell = q(
+      element,
+      '[data-id="activity-grid"]'
+    ).shadowRoot.querySelector('[data-cell="0-1"]');
+    expect(cell.title).toBe("Bunk 4 (Hilltop), Bunk 4 (Lakeside)");
   });
 
   // Manual Build asks for the first cell just after Start, and in Salesforce the editor may not

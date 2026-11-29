@@ -1070,24 +1070,30 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     return out;
   }
 
-  /** The week for Activity View: a day a special day replaces counts nothing. */
+  /**
+   * The week for Activity View: a day a special day replaces counts nothing. DIV-1.4: two bunks
+   * of one name are named with their divisions, "Bunk 4 (Hilltop)", as the Schedules page does.
+   */
   get activitySchedule() {
     const replaced = this.replaced;
     if (!replaced.size || !this.schedule) {
-      return this.schedule;
+      return withDivisionNames(this.schedule, this.setup);
     }
-    return {
-      ...this.schedule,
-      days: this.schedule.days.map((day) => {
-        if (!replaced.has(day.dateValue)) {
-          return day;
-        }
-        return {
-          ...day,
-          rows: day.rows.map((row) => row.replace(/[^,]/g, ""))
-        };
-      })
-    };
+    return withDivisionNames(
+      {
+        ...this.schedule,
+        days: this.schedule.days.map((day) => {
+          if (!replaced.has(day.dateValue)) {
+            return day;
+          }
+          return {
+            ...day,
+            rows: day.rows.map((row) => row.replace(/[^,]/g, ""))
+          };
+        })
+      },
+      this.setup
+    );
   }
 
   /**

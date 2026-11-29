@@ -223,6 +223,27 @@ describe("c/shoreshScheduleViews", () => {
     );
   });
 
+  it("DIV-1.4: a twin only on a day that can't be read names nobody, in headers and lines alike", () => {
+    const { view, first, second } = twoCedars();
+    const setup = {
+      programs: [
+        {
+          divisions: [
+            { division: { Name: "Juniors" }, groups: [{ Id: first.id }] },
+            { division: { Name: "Seniors" }, groups: [{ Id: second.id }] }
+          ]
+        }
+      ]
+    };
+    // Every readable day has only the first Cedar; the second is on a day that can't be read.
+    view.days.forEach((day) => (day.groups = [first]));
+    view.days[1] = { ...view.days[1], problem: "Unreadable", groups: [second] };
+    const divisionOf = divisionsOfGroups(setup);
+    expect(groups(view, divisionOf)[0].name).toBe("Cedar");
+    expect(groupNamesShown(view, setup).size).toBe(0);
+    expect(withDivisionNames(view, setup)).toBe(view);
+  });
+
   it("a block named by its time range shows its times once (desktop blockLabelParts)", () => {
     const view = opened();
     const [first, ...rest] = view.days[0].blocks;

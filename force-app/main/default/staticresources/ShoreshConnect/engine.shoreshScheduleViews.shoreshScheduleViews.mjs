@@ -497,10 +497,10 @@ function shownName(twin) {
  */
 export function groupNamesShown(view, setup) {
   const out = new Map();
-  shownNames(
-    ((view && view.days) || []).flatMap((day) => (day && day.groups) || []),
-    divisionsOfGroups(setup)
-  ).forEach((twin, key) => out.set(key, shownName(twin)));
+  // The groups of the readable days, as the headers count them.
+  shownNames(weekGroups(view), divisionsOfGroups(setup)).forEach((twin, key) =>
+    out.set(key, shownName(twin))
+  );
   return out;
 }
 
@@ -515,10 +515,8 @@ export function withDivisionNames(view, setup) {
     return view;
   }
   const divisionOf = divisionsOfGroups(setup);
-  const shown = shownNames(
-    view.days.flatMap((day) => (day && day.groups) || []),
-    divisionOf
-  );
+  // The groups of the readable days, as the headers count them.
+  const shown = shownNames(weekGroups(view), divisionOf);
   if (!shown.size) {
     return view;
   }
