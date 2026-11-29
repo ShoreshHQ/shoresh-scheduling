@@ -89,6 +89,7 @@ public with sharing class ElectiveSeatSaves {
       added.add(ElectiveSeatChecks.newSeat(state, seat, at));
       linked.add(seat, at);
     }
+    HeapPeak.note();
     linked.refuseIncomplete();
     tally.refuseOver();
     save(state, added, request.dropped);
@@ -143,6 +144,7 @@ public with sharing class ElectiveSeatSaves {
       }
     }
     List<Assignment__c> deletes = unlocked.values();
+    HeapPeak.note();
     ElectiveRun__c finished = new ElectiveRun__c(
       TimesFingerprint__c = state.live.fingerprint(),
       EngineVersion__c = ENGINE_VERSION,

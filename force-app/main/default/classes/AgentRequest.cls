@@ -88,9 +88,10 @@ public with sharing class AgentRequest {
           new Map<String, String>{ 'message' => answered }
         );
       }
-      response.responseBody = Blob.valueOf(
-        seasonal ? said(answered) : answered
-      );
+      String out = seasonal ? said(answered) : answered;
+      response.responseBody = Blob.valueOf(out);
+      // The answer, the season said in it and as sent, held at once (CORE-6.22).
+      HeapPeak.note();
       response.statusCode = 200;
     } catch (Exception e) {
       String message = refused(e, response);

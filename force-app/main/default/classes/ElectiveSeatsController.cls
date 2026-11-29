@@ -28,13 +28,27 @@ public with sharing class ElectiveSeatsController {
   /** Assign seats (and Assign again): the engine's seats, checked, in place of the unlocked ones. */
   @AuraEnabled
   public static ElectiveSeats.RunView assignSeats(String request) {
+    ElectiveSeatSaves.AssignRequest read;
     try {
-      return ElectiveSeatSaves.assign(
-        (ElectiveSeatSaves.AssignRequest) parse(
-          request,
-          ElectiveSeatSaves.AssignRequest.class
-        )
+      read = (ElectiveSeatSaves.AssignRequest) parse(
+        request,
+        ElectiveSeatSaves.AssignRequest.class
       );
+    } catch (Exception e) {
+      throw ScreenErrors.of(e);
+    }
+    return assignRead(read);
+  }
+
+  /**
+   * Assign seats from a request already read: the AI's (AgentAssignElectiveSeats), which reads a
+   * large camp's 12,000 seats once and hands them on as they are (CORE-6.22).
+   */
+  public static ElectiveSeats.RunView assignRead(
+    ElectiveSeatSaves.AssignRequest request
+  ) {
+    try {
+      return ElectiveSeatSaves.assign(request);
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }

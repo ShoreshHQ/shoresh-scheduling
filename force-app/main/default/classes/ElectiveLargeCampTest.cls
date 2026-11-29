@@ -9,6 +9,13 @@
  */
 @IsTest
 private class ElectiveLargeCampTest {
+  // Half of Salesforce's limits for one request (CORE-6.22): queries under 50 of 100, CPU under 5
+  // of 10 s, heap under 3 of 6 MB, read where the save holds the most (HeapPeak.most)
+  // and after the request.
+  private static final Integer HALF_QUERIES = 50;
+  private static final Integer HALF_CPU_MS = 5000;
+  private static final Integer HALF_HEAP = 3 * 1024 * 1024;
+
   /** Runs a save the test held, part by part, then its end (a test can run one batch part only). */
   private static void runHeldSave() {
     ElectiveBigSave save = ElectiveBigSave.held;
@@ -103,6 +110,92 @@ private class ElectiveLargeCampTest {
       Assert.areEqual(64, run.TimesFingerprint__c.length());
       Assert.isNull(run.SaveTotal__c, 'The save is over');
       Assert.isNull(run.SaveDone__c);
+    }
+  }
+
+  // CORE-6.22, ELECT-5.8, API-1.67: an AI's Assign of a full-size week (600 campers, 12,000 seats)
+  // through its web address, confirmed, stays under half the limits and starts the save in parts.
+  @IsTest
+  static void anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(600).wholeWeek();
+      ElectiveBigSave.holdInTest = true;
+      Map<String, Object> asked = ElectiveSeatsCampKept.assignThroughAnAi(
+        ElectiveSeatsCampKept.everyoneInDramaFromAnAi(camp, null)
+      );
+      Assert.areEqual(200, asked.get('status'), String.valueOf(asked));
+      Assert.isTrue(
+        ((String) asked.get('preview'))
+          .contains('12000 seats placed from the campers\' choices'),
+        (String) asked.get('preview')
+      );
+      Blob yes = ElectiveSeatsCampKept.everyoneInDramaFromAnAi(
+        camp,
+        (String) asked.get('confirm')
+      );
+      asked = null;
+      CampLabels.forget();
+      HeapPeak.most = 0;
+
+      Test.startTest();
+      Map<String, Object> done = ElectiveSeatsCampKept.assignThroughAnAi(yes);
+      yes = null;
+      Integer queries = Limits.getQueries();
+      Integer cpu = Limits.getCpuTime();
+      Integer heap = Limits.getHeapSize();
+      Test.stopTest();
+
+      Assert.areEqual(200, done.get('status'), String.valueOf(done));
+      Assert.isTrue(
+        ((String) done.get('message')).contains('are being saved'),
+        (String) done.get('message')
+      );
+      Assert.areEqual(12000, runOf(camp.runId).SaveTotal__c.intValue());
+      Assert.isTrue(
+        queries < HALF_QUERIES,
+        'Assign used ' + queries + ' queries'
+      );
+      Assert.isTrue(cpu < HALF_CPU_MS, 'Assign used ' + cpu + ' ms of CPU');
+      Assert.isTrue(heap < HALF_HEAP, 'Assign held ' + heap + ' bytes of heap');
+      Assert.isTrue(
+        HeapPeak.most > 0 && HeapPeak.most < HALF_HEAP,
+        'Assign held at most ' + HeapPeak.most + ' bytes of heap'
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------- as Salesforce runs it
+
+  // ELECT-5.8, CORE-6.22: a save in parts started as Salesforce starts it (Database.executeBatch),
+  // its state carried from part to end, its job kept on the run while it saves and cleared after.
+  @IsTest
+  static void aSaveInPartsRunsAsSalesforceRunsIt() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
+      // Past a bound of 5 rows, so it is saved in the background; one part holds all 8.
+      ElectiveSeatSaves.rowBound = 5;
+      ElectiveBigSave.part = 100;
+
+      Test.startTest();
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      ElectiveRun__c saving = runOf(camp.runId);
+      Test.stopTest();
+
+      Assert.areEqual(8, view.save.total.intValue());
+      Assert.areEqual(0, view.save.done.intValue(), 'Checked, then saving');
+      Assert.isNotNull(saving.SaveJob__c, 'The job is kept while it saves');
+      Assert.areEqual(
+        'Completed',
+        [SELECT Status FROM AsyncApexJob WHERE Id = :saving.SaveJob__c].Status
+      );
+      ElectiveRun__c run = runOf(camp.runId);
+      Assert.areEqual(8, seatsOf(camp.runId));
+      Assert.isNull(run.SaveProblem__c, 'Its count carried to the end');
+      Assert.isNull(run.SaveTotal__c, 'The save is over');
+      Assert.isNull(run.SaveJob__c);
+      Assert.areEqual(2, run.Revision__c.intValue());
+      Assert.areEqual(64, run.TimesFingerprint__c.length());
+      Assert.isNull(ElectiveSeatsController.openRun(camp.runId).save);
     }
   }
 

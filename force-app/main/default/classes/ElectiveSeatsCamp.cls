@@ -26,6 +26,12 @@ public class ElectiveSeatsCamp {
     makeRun(camperCount);
   }
 
+  // For ElectiveSeatsCampKept: this camp as a class's @TestSetup kept it, nothing made.
+  @TestVisible
+  private ElectiveSeatsCamp() {
+    return;
+  }
+
   private void makeMenu() {
     List<Activity__c> activities = new List<Activity__c>();
     for (
