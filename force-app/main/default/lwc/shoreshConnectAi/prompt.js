@@ -7,6 +7,13 @@
 // The connector is the package's ShoreshConnect static resource (API-1.15): the AI downloads it
 // from the camp's own Salesforce with the person's own sign-in. Nothing comes from GitHub.
 /**
+ * Salesforce lets only admins sign in with the command line until an admin installs its app
+ * (API-1.169): the person is told so, with the admin's clicks (the connector says the same).
+ */
+export const APP_NOT_INSTALLED =
+  "Your Salesforce lets only its admins connect an AI until an admin allows it. Ask your Salesforce admin to connect their own AI to Shoresh once, then click Setup, Connected Apps OAuth Usage, Salesforce CLI, Install, Install.";
+
+/**
  * This org's My Domain host from the page's own host (Lightning pages are served from
  * <name>.lightning.force.com; the sign-in host is <name>.my.salesforce.com, sandboxes and scratch
  * orgs included). null for any other host.
@@ -19,8 +26,17 @@ export function myDomainHost(pageHost) {
   return m ? `${m[1].toLowerCase()}.my.salesforce.com` : null;
 }
 
-export function connectPrompt(host) {
+/**
+ * namespace: the package's namespace as this page has it (c/shoreshSchema NAMESPACE_PREFIX without
+ * its "__"), so the AI downloads only the package's own connector (API-1.170); none (the
+ * unpackaged build), only the org's own unpackaged one. Either way one record at most, never
+ * another package's of that name.
+ */
+export function connectPrompt(host, namespace = "") {
   const server = "<your home folder>/.shoresh/connect/shoresh.js";
+  const ours = /^\w+$/.test(namespace)
+    ? `NamespacePrefix = '${namespace}'`
+    : "NamespacePrefix = null";
   return `Please connect me to Shoresh, my camp's scheduling app in Salesforce, so you can read and change our camp's schedules for me. Please do the setup yourself by running the commands below on this computer. I will only click in my web browser when Salesforce asks me to sign in.
 
 My camp's Salesforce: ${host}
@@ -40,11 +56,11 @@ Never use sudo or ask for my computer's password; if a step needs that, use the 
 3. Tell me: "A Salesforce page will open in your browser. Sign in as you usually do, then click Allow."
    Then run: sf org login web --instance-url https://${host} --alias shoresh
    Wait for it to finish. The Salesforce command line keeps the sign-in; you don't need to read, copy or save anything from it.
+   If it says OAUTH_APPROVAL_ERROR_GENERIC or that the app must be installed into the org, stop and tell me: "${APP_NOT_INSTALLED} Then paste the same message to me again."
 
 4. Get Shoresh's connector from my camp's Salesforce:
-   Run: sf data query --target-org shoresh --json --query "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect'"
+   Run: sf data query --target-org shoresh --json --query "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND ${ours}"
    If it finds nothing, stop and tell me: "Your camp's Salesforce doesn't have Shoresh's connector yet. Ask your Salesforce admin to update Shoresh."
-   If it finds more than one, stop and tell me: "Your camp's Salesforce has more than one Shoresh connector. Ask your Salesforce admin which is Shoresh's."
    Make the folder <your home folder>/.shoresh/connect, then run: sf api request rest <the record's attributes.url>/Body --target-org shoresh --stream-to-file <your home folder>/.shoresh/connect.zip
    Unzip it into that folder, replacing what is there: unzip -o <your home folder>/.shoresh/connect.zip -d <your home folder>/.shoresh/connect
    On Windows, unzip it with: powershell -NoProfile -Command "Expand-Archive -Force -Path '<your home folder>/.shoresh/connect.zip' -DestinationPath '<your home folder>/.shoresh/connect'"

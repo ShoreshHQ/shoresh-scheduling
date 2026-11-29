@@ -648,4 +648,56 @@ Promise.all([
     const page = fs.readFileSync(path.join(folder, printName), "utf8");
     expect(page).toContain('window.SHORESH_PRINTOUT = {"kind":"schedule"');
   }, 120000);
+
+  // API-1.166
+  it("API-1.166: a bug while making a file is said with a support code, never in JavaScript's words; the screen's own refusal is said as it is", async () => {
+    const setup = camp();
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-files-"));
+    const sent = [];
+    const broken = (failure) => async () => ({
+      ...(await files()),
+      campWorkbookSheets: () => {
+        throw failure;
+      }
+    });
+    const run = async (args, stdin) => {
+      sent.push({ path: args[3], stdin });
+      return /keep_support_code$/.test(args[3])
+        ? 'HTTP/1.1 200\n\n{"message":"Kept."}'
+        : `HTTP/1.1 200\n\n${JSON.stringify({ setup })}`;
+    };
+    const bug = await call(
+      "download_setup",
+      {},
+      {
+        run,
+        files: broken(
+          new TypeError("Cannot read properties of undefined (reading 'map')")
+        ),
+        folder
+      }
+    );
+    expect(bug.ok).toBe(false);
+    expect(bug.text).toMatch(
+      /^That didn't work\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+    );
+    expect(sent.some((s) => /keep_support_code$/.test(s.path))).toBe(true);
+    const words = await call(
+      "download_setup",
+      {},
+      {
+        run,
+        files: broken(
+          require(`${LWC}/shoreshErrors/shoreshErrors.js`).refusal(
+            "Row 3 of Groups is longer than Excel holds in one cell."
+          )
+        ),
+        folder
+      }
+    );
+    expect(words.text).toMatch(
+      /^Row 3 of Groups is longer than Excel holds in one cell\./
+    );
+    expect(fs.readdirSync(folder)).toEqual([]);
+  });
 });

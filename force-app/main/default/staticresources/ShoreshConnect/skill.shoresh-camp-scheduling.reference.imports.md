@@ -11,7 +11,10 @@
 | Campers' elective choices                          | `import_choices`          |
 
 A PDF goes to `import_last_year` by where it is on the person's computer; never retype it
-(API-1.160). To edit a list in a spreadsheet, `download_setup` it, then import it back.
+(API-1.160). Over the connector, Shoresh first asks the person on their own screen whether it may
+read that file, so send only a file they named, and call the tool on its own, not in a script. If
+they say no or can't be asked, the file isn't read: tell them, and don't look for another way to
+read it. To edit a list in a spreadsheet, `download_setup` it, then import it back.
 
 ## Every import is reviewed, as on the screen
 

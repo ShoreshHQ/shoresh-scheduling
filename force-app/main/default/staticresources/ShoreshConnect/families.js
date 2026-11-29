@@ -249,8 +249,12 @@ const FAMILIES = {
     handle: byDoes({
       file: (capability, input, { at, load }) =>
         importFile(capability, input, { ...at, load: () => load() }),
-      lastYear: (capability, input, { at, load }) =>
-        importLastYear(capability, input, { ...at, load: () => load() }),
+      lastYear: (capability, input, { at, load, mayRead }) =>
+        importLastYear(capability, input, {
+          ...at,
+          load: () => load(),
+          mayRead
+        }),
       specialSchedule: (capability, input, { at, load }) =>
         importSpecialSchedule(capability, input, {
           ...at,
