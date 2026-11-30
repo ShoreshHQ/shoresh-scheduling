@@ -291,7 +291,7 @@ let floating = null;
 const cameFrom = new WeakMap();
 
 /** The element with focus, looking inside components (their shadow roots). */
-function focusedNow() {
+export function focusedNow() {
   let el = document.activeElement;
   while (el && el.shadowRoot && el.shadowRoot.activeElement) {
     el = el.shadowRoot.activeElement;
@@ -300,7 +300,7 @@ function focusedNow() {
 }
 
 /** A place the cursor can't usefully go back to: nowhere, or a refusal's own Close. */
-function nowhere(el) {
+export function nowhere(el) {
   return (
     !el ||
     el === document.body ||

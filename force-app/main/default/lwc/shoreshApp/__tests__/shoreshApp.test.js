@@ -103,6 +103,16 @@ patchGetter(ShoreshCampSetup, "seasonName", function seasonName(real) {
     pageThrows += 1;
     throw new TypeError(`Page bug ${pageThrows}`);
   }
+  if (breaking.page === "limit") {
+    // Salesforce's limit, as a server answer the page met while drawing (shoreshErrors TOO_BIG).
+    pageThrows += 1;
+    const error = new Error(`Limit ${pageThrows}`);
+    error.body = {
+      exceptionType: "System.LimitException",
+      message: "Too many SOQL queries: 101"
+    };
+    throw error;
+  }
   return real();
 });
 const realNavigate = ShoreshCampSetup.prototype.handleNavigate;
@@ -202,10 +212,16 @@ describe("c-shoresh-app: a part of the page that stops working", () => {
     const element = await renderTab();
     expect(said(element)).toBeNull();
     breaking.menuClick = true;
-    inPage(element, "c-shoresh-menu")
-      .shadowRoot.querySelector("a[data-item]")
-      .click();
+    // As a keyboard user does: the cursor on the entry, then Enter (a click).
+    const entry = inPage(element, "c-shoresh-menu").shadowRoot.querySelector(
+      "a[data-item]"
+    );
+    entry.focus();
+    expect(focusedInTab(element)).toBe(page(element));
+    entry.click();
     await flush();
+    // The cursor was on what went: it goes to the line, never to the page's top.
+    expect(focusedInTab(element).dataset.id).toBe("error");
     expect(spoken(said(element)).part).toBe("The menu");
     expect(partCodes()).toHaveLength(1);
     expect(partCodes()[0].detail).toContain("The menu's click broke.");
@@ -305,6 +321,32 @@ describe("c-shoresh-app: a part of the page that stops working", () => {
       next: "Try again",
       code: null
     });
+  });
+
+  // CORE-6.23
+  it("a part failing away from the cursor leaves the cursor in the page", async () => {
+    const element = await renderTab();
+    breaking.menuDraw = "Elsewhere bug";
+    // Another screen: the page puts the cursor on its heading as the menu fails to draw.
+    await chooseScreen(element, "weeks");
+    expect(spoken(said(element)).part).toBe("The menu");
+    // The cursor stays where the page put it; the line doesn't take it.
+    expect(focusedInTab(element) === page(element)).toBe(true);
+    expect(focusedInPage(element).tagName).toBe("H2");
+  });
+
+  // CORE-6.23
+  it("a page emptied again by Salesforce's limit says to reload before the limit's words", async () => {
+    const element = await renderTab();
+    breaking.page = "limit";
+    await chooseScreen(element);
+    openAgain(element).click();
+    await settle(10);
+    expect(said(element)).toMatch(
+      /^This page stopped working\. Reload the page\. This camp is bigger than Salesforce lets Shoresh handle in one go/
+    );
+    expect(openAgain(element)).toBeNull();
+    expect(closeButton(element)).toBeNull();
   });
 
   // CORE-6.23

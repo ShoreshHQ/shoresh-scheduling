@@ -1,5 +1,5 @@
 import { LightningElement } from "lwc";
-import { reasonOf } from "c/shoreshErrors";
+import { focusedNow, nowhere, reasonOf } from "c/shoreshErrors";
 
 /*
  * The Shoresh tab: the page (c-shoresh-camp-setup) and nothing else but the line that says a
@@ -85,6 +85,17 @@ const MOST_REOPENS = 1;
 // Room between this line and a screen's floating refusal raised above it.
 const GAP = 8;
 
+/**
+ * The reason, for a page emptied with no opening left: nothing to try here but loading the tab
+ * again. "Try again." becomes "Reload the page."; any other reason (Salesforce's limit, say) is
+ * kept after it.
+ */
+function reloadInstead(why) {
+  return why.startsWith("Try again.")
+    ? why.replace(/^Try again\./, "Reload the page.")
+    : `Reload the page. ${why}`;
+}
+
 export default class ShoreshApp extends LightningElement {
   // The page, as a list of one keyed by how many times it was opened: a new key makes a new page.
   pages = [0];
@@ -144,13 +155,13 @@ export default class ShoreshApp extends LightningElement {
     const openAgain = empty && this.reopens < MOST_REOPENS;
     this.pageEmptied = empty;
     this.line = {
-      // Emptied with no opening left: nothing to try here but loading the tab again.
-      text: `${text} ${empty && !openAgain ? why.replace(/^Try again\./, "Reload the page.") : why}`,
+      text: `${text} ${empty && !openAgain ? reloadInstead(why) : why}`,
       empty,
       openAgain
     };
-    if (empty) {
-      // The cursor was in what went: it goes to the line, never to the page's top (WCAG 2.4.3).
+    // The cursor was in what went (the page, or the part a key or click was on): it goes to
+    // the line, never to the page's top (WCAG 2.4.3). Anywhere else, it stays where it is.
+    if (empty || nowhere(focusedNow())) {
       this.focusNext = "line";
     }
   }

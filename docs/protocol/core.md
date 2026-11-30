@@ -285,9 +285,11 @@ These never bend for Shoresh.
   goes with it (accepted in the review of #629, 2026-11-29: only a bug does it, and the code is
   how it gets fixed): the line MUST then offer "Open again" instead of Close, never a blank tab, opening a
   fresh page where the person was, once a visit; after that the line MUST say "Reload the page."
-  in place of "Try again." and nothing more happens by itself. The cursor MUST go to the line's
-  button (or its words) when the page goes, and to the screen's heading when the line is closed
-  or the page opened again, never to the top of the page (WCAG 2.4.3). The boundary is
+  in place of "Try again." (before any other reason, such as Salesforce's limit) and nothing
+  more happens by itself. When the cursor was on what went (the page, or a part a key or click
+  was on), it MUST go to the line's button (or its words); anywhere else it stays where it is.
+  It MUST go to the screen's heading when the line is closed or the page opened again, never to
+  the top of the page (WCAG 2.4.3). The boundary is
   c/shoreshApp, the component the Shoresh tab shows, holding only that line and the page, so the
   line outlives the page; an error in an unawaited promise still needs its own `catch`
   (Salesforce research 2026-11-29, gap 6). Tests: shoreshApp.test.js, childConstructor.test.js
