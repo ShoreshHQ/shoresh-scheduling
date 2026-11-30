@@ -24,24 +24,6 @@ private class SendLogTest {
     }
   }
 
-  /**
-   * A post during which Salesforce stops the job with a limit nothing can catch (the heap here,
-   * as a big camp's send might), before any answer comes back.
-   */
-  private class OverTheLimit implements HttpCalloutMock {
-    public HttpResponse respond(HttpRequest request) {
-      String chunk = 'x'.repeat(5000000);
-      List<String> held = new List<String>();
-      for (Integer i = 0; i < 6; i++) {
-        held.add(chunk + i);
-      }
-      HttpResponse response = new HttpResponse();
-      response.setStatusCode(200);
-      response.setBody(String.valueOf(held.size()));
-      return response;
-    }
-  }
-
   private static Send__c sendOf(Id seasonId, String week) {
     return new Send__c(
       Season__c = seasonId,
@@ -128,24 +110,29 @@ private class SendLogTest {
   }
 
   // API-6.9: a job stopped by a limit during a post: that post may not have arrived, and the
-  // ones after it were never sent; both say so on Settings.
+  // ones after it were never sent; both say so on Settings. A limit can't be made to stop a queued
+  // job in a test without failing the test itself (System.LimitException isn't catchable even by
+  // the test, seen in the org 2026-11-29), so the job's own steps are run as far as the first post
+  // and its finalizer keeps the sends as the job left them.
   @IsTest
   static void aJobStoppedDuringAPostSaysWhatMayNotHaveArrivedAndWhatWasntSent() {
     IncomingTestData camp = new IncomingTestData();
-    Test.setMock(HttpCalloutMock.class, new OverTheLimit());
-    String jobError = run(
-      new List<SendLog.Delivery>{
-        delivery(sendOf(camp.season.Id, 'Week 1')),
-        delivery(sendOf(camp.season.Id, 'Week 2'))
-      }
-    );
+    List<SendLog.Delivery> deliveries = new List<SendLog.Delivery>{
+      delivery(sendOf(camp.season.Id, 'Week 1')),
+      delivery(sendOf(camp.season.Id, 'Week 2'))
+    };
+    List<Send__c> kept = SendLog.job(new List<Send__c>(), deliveries).unsent();
+    // The job stops while the first post is under way.
+    SendLog.posting(deliveries[0]);
+    Test.startTest();
+    new SendLog.Unfinished(kept).keep();
+    Test.stopTest();
     Assert.areEqual(
       new Set<String>{
         'Couldn\'t send the group schedule for Week 1 to formstack: Salesforce stopped the send before it was done, so it may not have arrived.',
         'Couldn\'t send the group schedule for Week 2 to formstack: Salesforce stopped before sending it, so it wasn\'t sent.'
       },
-      new Set<String>(SendLog.failedLast(camp.season.Id)),
-      'The job stopped with: ' + jobError
+      new Set<String>(SendLog.failedLast(camp.season.Id))
     );
   }
 }

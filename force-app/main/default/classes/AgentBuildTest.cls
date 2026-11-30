@@ -381,6 +381,22 @@ private class AgentBuildTest {
     }
   }
 
+  // API-1.172: a build that sends no option is Option 1, as Generate's first build is.
+  @IsTest
+  static void aBuildThatSendsNoOptionIsOptionOne() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      Map<String, Object> body = built();
+      body.remove('option');
+      Test.startTest();
+      List<Object> answer = send('build_week', body);
+      Test.stopTest();
+      Assert.areEqual(200, answer[0], String.valueOf(answer[1]));
+      Assert.areEqual('Built Week 1.', answer[1]);
+      Assert.areEqual(1, optionNow());
+    }
+  }
+
   // API-1.21, API-1.148: as on the screen, a first Generate keeps no version and has no Undo.
   @IsTest
   static void aBuildSavesThroughGeneratesSaveAndKeepsNoVersion() {
