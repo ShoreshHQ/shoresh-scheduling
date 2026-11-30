@@ -73,16 +73,20 @@ public with sharing class AgentLinkedPeriods {
     String weekday = AgentSpecialDay.weekdayOf(AgentFields.text(period, 'day'));
     String blockName = AgentFields.text(period, 'time');
     String program = AgentFields.text(period, 'program');
+    List<TimeBlock__c> there = new List<TimeBlock__c>();
+    List<String> names = new List<String>();
+    for (TimeBlock__c block : inProgram(blocks.values(), program)) {
+      if (offered.contains(weekday + '|' + block.Id)) {
+        there.add(block);
+        names.add(block.Name);
+      }
+    }
+    // As every name is found (FoundByName): spelled exactly so wins over a look-alike.
     List<Id> found = new List<Id>();
     List<String> programs = new List<String>();
-    for (TimeBlock__c block : blocks.values()) {
-      if (
-        isNamed(block, blockName, program) &&
-        offered.contains(weekday + '|' + block.Id)
-      ) {
-        found.add(block.Id);
-        programs.add(block.Program__r.Name);
-      }
+    for (Integer i : FoundByName.called(names, blockName)) {
+      found.add(there[i].Id);
+      programs.add(there[i].Program__r.Name);
     }
     settle(found, programs, weekday);
     programs.sort();
@@ -92,6 +96,28 @@ public with sharing class AgentLinkedPeriods {
     result.weekday = weekday;
     result.blockId = found[0];
     return result;
+  }
+
+  /**
+   * The time blocks of the program asked (all, when none is), the program found as every name
+   * is found (FoundByName).
+   */
+  private static List<TimeBlock__c> inProgram(
+    List<TimeBlock__c> blocks,
+    String program
+  ) {
+    List<String> programNames = new List<String>();
+    for (TimeBlock__c block : blocks) {
+      programNames.add(block.Program__r.Name);
+    }
+    Set<String> asked = FoundByName.namesFound(programNames, program);
+    List<TimeBlock__c> there = new List<TimeBlock__c>();
+    for (TimeBlock__c block : blocks) {
+      if (String.isBlank(program) || asked.contains(block.Program__r.Name)) {
+        there.add(block);
+      }
+    }
+    return there;
   }
 
   /** A name two programs share, where only one of them is held: that one. */
@@ -143,15 +169,5 @@ public with sharing class AgentLinkedPeriods {
       : ' Not every schedule could be read, so some places ' +
         refs.electiveSet.Name +
         ' sits may be missing.';
-  }
-
-  private static Boolean isNamed(
-    TimeBlock__c block,
-    String blockName,
-    String program
-  ) {
-    return IncomingBatch.fold(block.Name) == IncomingBatch.fold(blockName) &&
-      (String.isBlank(program) ||
-      IncomingBatch.fold(block.Program__r.Name) == IncomingBatch.fold(program));
   }
 }

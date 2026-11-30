@@ -306,6 +306,57 @@ private class AgentReadTest {
     );
   }
 
+  // API-1.175: a season's name is its camp's own. One two camps share is asked about naming each
+  // with its camp, never one picked (nor another camp's in place of the one meant), and said with
+  // its camp, as the refusal writes it, it is found, capitals and all aside.
+  @IsTest
+  static void aSeasonNameTwoCampsShareIsAskedAboutThenFoundWithItsCamp() {
+    IncomingTestData camp = new IncomingTestData();
+    schedule(camp, 'Published', grid(camp));
+    publishedWeekOne(
+      ShoreshTestData.season(
+          ShoreshTestData.camp('Camp Birch').Id,
+          'Summer 2026'
+        )
+        .Id
+    );
+    Map<String, Object> both;
+    Map<String, Object> willow;
+    Map<String, Object> birch;
+    System.runAs(camp.sender('Shoresh_Scheduler')) {
+      both = get(
+        new OutgoingGroupSchedule(),
+        new Map<String, String>{ 'season' => 'Summer 2026', 'week' => 'Week 1' }
+      );
+      willow = get(
+        new OutgoingGroupSchedule(),
+        new Map<String, String>{
+          'season' => 'Summer 2026 (Camp Willow)',
+          'week' => 'Week 1'
+        }
+      );
+      birch = get(
+        new OutgoingGroupSchedule(),
+        new Map<String, String>{
+          'season' => 'summer 2026 (camp birch)',
+          'week' => 'Week 1'
+        }
+      );
+    }
+    Assert.areEqual(400, both.get('status'), String.valueOf(both));
+    Assert.areEqual(
+      '"Summer 2026 (Camp Birch)" and "Summer 2026 (Camp Willow)" are both seasons with that name, so Shoresh can\'t tell which you mean. Say which, as written here.',
+      both.get('message')
+    );
+    Assert.areEqual(200, willow.get('status'), String.valueOf(willow));
+    Assert.areEqual(200, birch.get('status'), String.valueOf(birch));
+    Assert.areNotEqual(
+      String.valueOf(willow),
+      String.valueOf(birch),
+      'Each camp\'s own Week 1'
+    );
+  }
+
   /** A season's Week 1, published in a program of its own. */
   private static void publishedWeekOne(Id seasonId) {
     Program__c program = ShoreshTestData.program(seasonId, 'Main');

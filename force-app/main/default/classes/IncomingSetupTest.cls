@@ -177,6 +177,112 @@ private class IncomingSetupTest {
     Assert.areEqual(0, camp.imports().size());
   }
 
+  // API-1.175: a season name two camps share is a problem naming each with its camp, never one
+  // picked; said with its camp, the batch goes to that camp's season.
+  @IsTest
+  static void aSeasonNameTwoCampsShareIsAskedThenFoundWithItsCamp() {
+    IncomingTestData camp = new IncomingTestData();
+    Season__c birch = ShoreshTestData.season(
+      ShoreshTestData.camp('Camp Birch').Id,
+      'Summer 2026'
+    );
+    ShoreshTestData.program(birch.Id, 'Main');
+    Map<String, Object> both;
+    Map<String, Object> named;
+    System.runAs(camp.sender('Shoresh_Scheduler')) {
+      both = send(
+        'division',
+        new List<Map<String, Object>>{ one('division_name', 'Seniors') }
+      );
+      named = IncomingTestData.post(
+        'division',
+        JSON.serialize(
+          new Map<String, Object>{
+            'records' => new List<Object>{
+              new Map<String, Object>{
+                'division_name' => 'Seniors',
+                'season' => 'Summer 2026 (Camp Birch)',
+                'source_system' => IncomingTestData.SYSTEM_NAME
+              }
+            }
+          }
+        )
+      );
+    }
+    Assert.areEqual(
+      'problem: "Summer 2026 (Camp Birch)" and "Summer 2026 (Camp Willow)" are both seasons with that name, so Shoresh can\'t tell which you mean. Say which, as written here.',
+      IncomingTestData.said(both, 1)
+    );
+    Assert.areEqual('saved: Added.', IncomingTestData.said(named, 1));
+    Assert.areEqual(
+      birch.Id,
+      [
+        SELECT Program__r.Season__c
+        FROM Division__c
+        WHERE Name = 'Seniors'
+        WITH SYSTEM_MODE
+      ]
+      .Program__r.Season__c
+    );
+  }
+
+  // API-4.12, DIV-1.1: a holding "No division" record (a group in no division, CIT alone) is no
+  // division an outside system can match: a division sent by its name is added, a group sent
+  // with no division goes in the season's only division, and one sent to "CIT" goes in the real
+  // CIT, never in the holding record or refused as two.
+  @IsTest
+  static void aHoldingNoDivisionRecordIsNeverMatched() {
+    IncomingTestData camp = new IncomingTestData();
+    Division__c holding = ShoreshTestData.division(camp.ids.get('Main'), 'CIT');
+    holding.NoDivision__c = true;
+    Database.update(holding, AccessLevel.SYSTEM_MODE);
+    ShoreshTestData.groupIn(holding.Id, 'CIT');
+    Map<String, Object> alone;
+    Map<String, Object> division;
+    Map<String, Object> toCit;
+    System.runAs(camp.sender('Send_Groups')) {
+      alone = send(
+        'group',
+        new List<Map<String, Object>>{ one('group_name', 'Bunk 9') }
+      );
+    }
+    System.runAs(camp.sender('Send_Divisions')) {
+      division = send(
+        'division',
+        new List<Map<String, Object>>{ one('division_name', 'CIT') }
+      );
+    }
+    System.runAs(camp.sender('Send_Groups')) {
+      Map<String, Object> record = one('group_name', 'CIT Bunk');
+      record.put('division', 'CIT');
+      toCit = send('group', new List<Map<String, Object>>{ record });
+    }
+    Assert.areEqual('saved: Added.', IncomingTestData.said(alone, 1));
+    Assert.areEqual(
+      camp.ids.get('Juniors'),
+      [SELECT Division__c FROM Group__c WHERE Name = 'Bunk 9' WITH SYSTEM_MODE]
+      .Division__c
+    );
+    Assert.areEqual('saved: Added.', IncomingTestData.said(division, 1));
+    Assert.areEqual('saved: Added.', IncomingTestData.said(toCit, 1));
+    Assert.areEqual(
+      [
+        SELECT Id
+        FROM Division__c
+        WHERE Name = 'CIT' AND NoDivision__c = FALSE
+        WITH SYSTEM_MODE
+      ]
+      .Id,
+      [
+        SELECT Division__c
+        FROM Group__c
+        WHERE Name = 'CIT Bunk'
+        WITH SYSTEM_MODE
+      ]
+      .Division__c
+    );
+  }
+
   // API-2.3, 4.3: Undo last import takes away what a batch added; nothing is deleted otherwise.
   @IsTest
   static void undoTakesAwayWhatABatchAdded() {

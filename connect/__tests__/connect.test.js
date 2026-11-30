@@ -3559,6 +3559,31 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(review.ok).toBe(true);
     expect(review.text).toContain("2 campers: 2 new\n"); // no "0 already here" (CORE-6.13)
 
+    // API-1.25: a week is found as every name is found (foundByName): "Week 2" beside "week 2" is
+    // the one spelled so, never "There is no Week 2"; with neither spelled so, both are named.
+    const twins = {
+      ...read,
+      setup: {
+        ...read.setup,
+        weeks: [...read.setup.weeks, { Id: "w3", Name: "week 2" }]
+      }
+    };
+    const exactWeek = await call("import_choices", input, {
+      run: answering([ok(JSON.stringify(twins)), message(check)], []),
+      choices
+    });
+    expect(exactWeek.ok).toBe(true);
+    const neitherWeek = await call(
+      "import_choices",
+      { ...input, week: "WEEK-2" },
+      { run: answering([ok(JSON.stringify(twins))], []), choices }
+    );
+    expect(neitherWeek).toMatchObject({
+      ok: false,
+      status: 400,
+      text: '"Week 2" and "week 2" are both weeks with that name, so Shoresh can\'t tell which you mean. Nothing was changed.'
+    });
+
     // A name Shoresh doesn't have: the review says what the screen starts it at, for the AI to
     // offer the person (UX pass 2026-11-10: the screen starts every name at an answer).
     const unknown = await call(
@@ -6311,7 +6336,7 @@ describe("Shoresh for AI tools and the command line", () => {
     ]);
     expect(await draftAnswer(twoBunkOnes, { group: "bunk 1" })).toMatchObject({
       ok: false,
-      text: 'Two groups are called "bunk 1" on that day. Nothing was changed.'
+      text: 'There are 2 groups called "Bunk 1", so Shoresh can\'t tell which you mean. Nothing was changed.'
     });
   });
 

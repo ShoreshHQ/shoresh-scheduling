@@ -1,8 +1,10 @@
 /**
  * What division, group and activity do with each record (IncomingDivision, IncomingGroup,
- * IncomingActivity; docs/protocol/api.md). Each is found by its name (as an import finds them:
- * spacing, capitals and punctuation aside) inside what it belongs to (a division in its program,
- * a group in its division, an activity in the season). One Shoresh doesn't have is added; one it
+ * IncomingActivity; docs/protocol/api.md). Each is found by its name as every name is found
+ * (FoundByName: spelled exactly so, else reading the same, capitals, spacing and punctuation
+ * aside) inside what it belongs to (a division in its program, a group in its division, an
+ * activity in the season), among what a screen shows: never a holding "No division" record
+ * (DIV-1.1, API-4.12). One Shoresh doesn't have is added; one it
  * has is left as it is (API-2.3: a camp's own setup is never changed from outside). One the other
  * system puts somewhere else than Shoresh has it is a question for a person (API-4.1, 6.1),
  * never moved. Nothing is deleted.
@@ -26,8 +28,9 @@ public with sharing class IncomingNamedPlan {
     public Schema.SObjectField seasonField;
     // A group needs its required availability; other kinds take only their name and place.
     public Boolean loadDefaults = false;
-    // The parents by folded name; a name two share is there as null (asked, not guessed).
-    public Map<String, Id> parents = new Map<String, Id>();
+    // The parents' names and Ids, in the same order, to find one as every name is found.
+    public List<String> parentNames = new List<String>();
+    public List<Id> parentIds = new List<Id>();
     // What the season has: folded name -> [record], and each record's parent.
     public Map<String, List<SObject>> existing = new Map<String, List<SObject>>();
     public Map<Id, Integer> siblings = new Map<Id, Integer>();
@@ -61,8 +64,8 @@ public with sharing class IncomingNamedPlan {
   }
 
   public static void parent(Kind kind, Id parentId, String name) {
-    String key = IncomingBatch.fold(name);
-    kind.parents.put(key, kind.parents.containsKey(key) ? null : parentId);
+    kind.parentNames.add(name);
+    kind.parentIds.add(parentId);
   }
 
   public void plan(List<Named> records) {
@@ -83,7 +86,7 @@ public with sharing class IncomingNamedPlan {
       return;
     }
     String key = IncomingBatch.fold(record.name);
-    List<SObject> named = kind.existing.get(key);
+    List<SObject> named = spelledSo(kind.existing.get(key), record.name);
     if (named == null && !seen.add(key + '|' + parentId)) {
       batch.unchanged(i, 'Already earlier in this batch.');
     } else if (named == null) {
@@ -105,6 +108,15 @@ public with sharing class IncomingNamedPlan {
     }
   }
 
+  /** Of the records that read as name, the ones spelled exactly so when any is (FoundByName). */
+  private static List<SObject> spelledSo(List<SObject> alike, String name) {
+    List<SObject> found = FoundByName.called(
+      alike ?? new List<SObject>(),
+      name.normalizeSpace()
+    );
+    return found.isEmpty() ? null : found;
+  }
+
   /** What it belongs to: the one named, or the only one; null with a problem said. */
   private Id parentOf(Integer i, Named record) {
     if (kind.parentLink == null) {
@@ -112,33 +124,38 @@ public with sharing class IncomingNamedPlan {
     }
     String word = batch.labels.singularInSentence(kind.parentTerm);
     if (String.isBlank(record.parent)) {
-      if (kind.parents.size() == 1 && kind.parents.values()[0] != null) {
-        return kind.parents.values()[0];
+      if (kind.parentIds.size() == 1) {
+        return kind.parentIds[0];
       }
       batch.problem(i, 'Say which ' + word + ' (' + kind.parentField + ').');
       return null;
     }
-    String key = IncomingBatch.fold(record.parent);
-    if (kind.parents.get(key) == null) {
-      batch.problem(
-        i,
-        kind.parents.containsKey(key)
-          ? AgentRefusal.withFix(
-              'More than one ' +
-                word +
-                ' is called "' +
-                record.parent.left(80) +
-                '".',
-              'Rename one in Shoresh, then send this again.'
-            )
-          : 'There is no ' +
-            word +
-            ' called "' +
-            record.parent.left(80) +
-            '" in this season.'
-      );
+    // As every name is found (FoundByName): two found are asked about naming each.
+    List<Integer> found = FoundByName.called(
+      kind.parentNames,
+      record.parent.normalizeSpace()
+    );
+    if (found.size() == 1) {
+      return kind.parentIds[found[0]];
     }
-    return kind.parents.get(key);
+    batch.problem(
+      i,
+      found.isEmpty()
+        ? 'There is no ' +
+          word +
+          ' called "' +
+          record.parent.left(80) +
+          '" in this season.'
+        : AgentRefusal.withFix(
+            FoundByName.sameNameSaid(
+                FoundByName.namesAt(kind.parentNames, found),
+                batch.labels.pluralInSentence(kind.parentTerm)
+              )
+              .removeEnd(' Nothing was changed.'),
+            'Rename one in Shoresh, then send this again.'
+          )
+    );
+    return null;
   }
 
   private Boolean inParent(List<SObject> named, Id parentId) {

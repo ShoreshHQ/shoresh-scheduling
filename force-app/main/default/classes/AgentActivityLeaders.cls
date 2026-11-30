@@ -93,23 +93,18 @@ public with sharing class AgentActivityLeaders {
   }
 
   private Id onlyOne(String name) {
-    List<StaffMember__c> found = new List<StaffMember__c>();
     List<String> names = new List<String>();
     for (StaffMember__c person : staff) {
       names.add(person.Name);
-      if (IncomingBatch.fold(person.Name) == IncomingBatch.fold(name)) {
-        found.add(person);
-      }
     }
-    if (found.size() == 1) {
-      return found[0].Id;
-    }
-    if (found.size() > 1) {
-      throw new ShoreshException(
-        'More than one is called "' +
-          name.left(80) +
-          '", so Shoresh can\'t tell which you mean. Nothing was changed.'
-      );
+    // As every name is found (FoundByName): two found are asked about naming each.
+    Integer at = FoundByName.at(
+      names,
+      name,
+      labels.pluralInSentence('StaffMember')
+    );
+    if (at >= 0) {
+      return staff[at].Id;
     }
     throw new ShoreshException(
       'There is no ' +

@@ -17,7 +17,9 @@ public with sharing class IncomingElectiveChoicePlan {
   private IncomingRuns runs;
   private Map<String, Preference__c> saved;
   // What each set offers: activity by folded name (proposed offerings too, as the sheet).
-  private Map<Id, Map<String, Id>> offered = new Map<Id, Map<String, Id>>();
+  // Each set's offered activities: their names, and their Ids in the same order.
+  private Map<Id, List<String>> offeredNames = new Map<Id, List<String>>();
+  private Map<Id, List<Id>> offered = new Map<Id, List<Id>>();
   private Set<String> seen = new Set<String>();
   // The record being looked at: its position, itself, and the elective run it names.
   private Integer i;
@@ -126,7 +128,8 @@ public with sharing class IncomingElectiveChoicePlan {
     for (IncomingCamperElectiveChoice.Record each : records) {
       ElectiveRun__c named = runs.run(each.elective_set, each.week);
       if (named != null) {
-        offered.put(named.ElectiveSet__c, new Map<String, Id>());
+        offered.put(named.ElectiveSet__c, new List<Id>());
+        offeredNames.put(named.ElectiveSet__c, new List<String>());
       }
     }
     Set<Id> setIds = offered.keySet();
@@ -136,11 +139,8 @@ public with sharing class IncomingElectiveChoicePlan {
       WHERE ElectiveSet__c IN :setIds
       WITH USER_MODE
     ]) {
-      offered.get(offering.ElectiveSet__c)
-        .put(
-          IncomingBatch.fold(offering.Activity__r.Name),
-          offering.Activity__c
-        );
+      offered.get(offering.ElectiveSet__c).add(offering.Activity__c);
+      offeredNames.get(offering.ElectiveSet__c).add(offering.Activity__r.Name);
     }
   }
 
@@ -148,19 +148,28 @@ public with sharing class IncomingElectiveChoicePlan {
   private List<ChoicesImport.SheetChoice> choicesOf() {
     List<ChoicesImport.SheetChoice> choices = new List<ChoicesImport.SheetChoice>();
     for (String name : record.choices()) {
-      Id activityId = offered.get(run.ElectiveSet__c)
-        .get(IncomingBatch.fold(name));
-      if (activityId == null) {
+      // As every name is found (FoundByName): two offered that read the same are asked about.
+      List<String> names = offeredNames.get(run.ElectiveSet__c);
+      List<Integer> found = FoundByName.called(names, name.normalizeSpace());
+      if (found.size() != 1) {
         batch.problem(
           i,
-          '"' +
-            name.left(80) +
-            '" is not offered in ' +
-            run.ElectiveSet__r.Name +
-            '. Use the activity\'s name as Shoresh has it.'
+          found.isEmpty()
+            ? '"' +
+              name.left(80) +
+              '" is not offered in ' +
+              run.ElectiveSet__r.Name +
+              '. Use the activity\'s name as Shoresh has it.'
+            : FoundByName.sameNameSaid(
+                  FoundByName.namesAt(names, found),
+                  batch.labels.pluralInSentence('Activity')
+                )
+                .removeEnd(' Nothing was changed.') +
+              ' Use the activity\'s name exactly as Shoresh has it.'
         );
         return null;
       }
+      Id activityId = offered.get(run.ElectiveSet__c)[found[0]];
       ChoicesImport.SheetChoice choice = new ChoicesImport.SheetChoice();
       choice.n = name.left(255);
       choice.a = activityId;

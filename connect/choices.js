@@ -9,7 +9,7 @@
  */
 const crypto = require("crypto");
 const { fileOf } = require("./imports");
-const { refused } = require("./common");
+const { refused, foundByName, sameNameSaid } = require("./common");
 
 /** The screen's "Not read" rows, as an AI hears them. */
 function notReadLines(rows) {
@@ -21,14 +21,16 @@ function notReadLines(rows) {
 }
 
 /**
- * One of the names by fold, or a refusal naming them all; what: their words in a sentence, one and
- * many, in the camp's own (CORE-1.0), and the input that names one.
+ * The one of the items named as asked (foundByName: spelled exactly so, else the one that reads
+ * the same), or a refusal: two or more named (sameNameSaid), none naming them all; what: their
+ * words in a sentence, one and many, in the camp's own (CORE-1.0), and the input that names one.
  */
-function oneNamed(items, asked, nameOf, what, m) {
-  const found = items.filter(
-    (item) => m.foldName(nameOf(item)) === m.foldName(String(asked ?? ""))
-  );
+function oneNamed(items, asked, nameOf, what) {
+  const found = foundByName(items, String(asked ?? ""), nameOf);
   if (found.length === 1) return { item: found[0] };
+  if (found.length > 1) {
+    return { problem: sameNameSaid(found.map(nameOf), what.many) };
+  }
   const names = items.map(nameOf).join(", ") || "none";
   return {
     problem: asked
@@ -58,14 +60,13 @@ function schedulesOf(setup, weekId, m) {
 }
 
 /** An answer for a name the sheet has and Shoresh doesn't: add, leave, or same as an activity. */
-function answerOf(said, activities, m) {
+function answerOf(said, activities) {
   const text = String(said ?? "").trim();
   if (text === "add") return { kind: "add" };
   if (text === "leave") return { kind: "leave" };
   if (text.startsWith("same:")) {
-    const named = m.foldName(text.slice(5));
-    const activity = activities.find((a) => m.foldName(a.Name) === named);
-    if (activity) return { kind: "same", activityId: activity.Id };
+    const found = foundByName(activities, text.slice(5).trim(), (a) => a.Name);
+    if (found.length === 1) return { kind: "same", activityId: found[0].Id };
   }
   return null;
 }
@@ -133,17 +134,14 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
       one: t.sIn("ElectiveSet"),
       many: t.pIn("ElectiveSet"),
       input: "elective_set"
-    },
-    m
+    }
   );
   if (set.problem) return refused(set.problem);
-  const week = oneNamed(
-    setup.weeks || [],
-    input.week,
-    (w) => w.Name,
-    { one: t.sIn("Week"), many: t.pIn("Week"), input: "week" },
-    m
-  );
+  const week = oneNamed(setup.weeks || [], input.week, (w) => w.Name, {
+    one: t.sIn("Week"),
+    many: t.pIn("Week"),
+    input: "week"
+  });
   if (week.problem) return refused(week.problem);
   const schedules = schedulesOf(setup, week.item.Id, m);
   if (schedules.length === 0) {
@@ -156,13 +154,11 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
   const schedule =
     schedules.length === 1 && input.schedule === undefined
       ? { item: schedules[0] }
-      : oneNamed(
-          schedules,
-          input.schedule,
-          (s) => s.name,
-          { one: "schedule", many: "schedules", input: "schedule" },
-          m
-        );
+      : oneNamed(schedules, input.schedule, (s) => s.name, {
+          one: "schedule",
+          many: "schedules",
+          input: "schedule"
+        });
   if (schedule.problem) return refused(schedule.problem);
   const groups = m.groupsOfProgram(setup, schedule.item.programId);
 
@@ -223,7 +219,7 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
     input.answers && typeof input.answers === "object" ? input.answers : {};
   for (const [name, said] of Object.entries(given)) {
     const key = m.foldName(name);
-    const a = answerOf(said, activities, m);
+    const a = answerOf(said, activities);
     if (a && !sameAnswer(a, answers[key])) answers[key] = a;
   }
 

@@ -103,13 +103,20 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     List<AgentGuesses.Entry> standing,
     AgentGuesses.Entry asked
   ) {
-    List<AgentGuesses.Entry> matched = new List<AgentGuesses.Entry>();
-    List<String> places = new List<String>();
+    List<AgentGuesses.Entry> kindAndPlace = new List<AgentGuesses.Entry>();
+    List<String> names = new List<String>();
     for (AgentGuesses.Entry entry : standing) {
       if (matches(entry, asked)) {
-        matched.add(entry);
-        places.add(entry.place);
+        kindAndPlace.add(entry);
+        names.add(entry.name);
       }
+    }
+    // The name as every name is found (FoundByName): spelled exactly so wins over a look-alike.
+    List<AgentGuesses.Entry> matched = new List<AgentGuesses.Entry>();
+    List<String> places = new List<String>();
+    for (Integer i : FoundByName.called(names, asked.name)) {
+      matched.add(kindAndPlace[i]);
+      places.add(kindAndPlace[i].place);
     }
     if (matched.isEmpty()) {
       throw new AgentWeeks.ConflictException(
@@ -139,7 +146,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     return matched[0];
   }
 
-  /** The same kind, field and name (capitals and spacing aside), in the place asked, if any. */
+  /** The same kind and field, in the place asked, if any (capitals and spacing aside). */
   private static Boolean matches(
     AgentGuesses.Entry entry,
     AgentGuesses.Entry asked
@@ -147,7 +154,6 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     Boolean anyPlace = String.isBlank(asked.place);
     return entry.term == asked.term &&
       entry.field == asked.field &&
-      IncomingBatch.fold(entry.name) == IncomingBatch.fold(asked.name) &&
       (anyPlace ||
       (entry.place != null &&
       IncomingBatch.fold(entry.place) == IncomingBatch.fold(asked.place)));

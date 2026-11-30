@@ -94,10 +94,11 @@ global with sharing class IncomingGroup implements IncomingBatch.Capability {
     kind.parentLink = Group__c.Division__c;
     kind.sortField = Group__c.SortOrder__c;
     kind.loadDefaults = true;
+    // A holding "No division" record is no division a screen shows (DIV-1.1, API-4.12).
     for (Division__c division : [
       SELECT Id, Name
       FROM Division__c
-      WHERE Program__r.Season__c = :seasonId
+      WHERE Program__r.Season__c = :seasonId AND NoDivision__c = FALSE
       WITH USER_MODE
     ]) {
       IncomingNamedPlan.parent(kind, division.Id, division.Name);

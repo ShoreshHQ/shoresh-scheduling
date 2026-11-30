@@ -67,13 +67,16 @@ global with sharing class AgentVersions implements AgentRequest.Read {
     }
     List<ScheduleViews.VersionRow> same = new List<ScheduleViews.VersionRow>();
     List<String> names = new List<String>();
+    List<String> each = new List<String>();
     for (ScheduleViews.VersionRow row : rows) {
       if (!names.contains(row.name)) {
         names.add(row.name);
       }
-      if (IncomingBatch.fold(row.name) == IncomingBatch.fold(asked)) {
-        same.add(row);
-      }
+      each.add(row.name);
+    }
+    // As every name is found (FoundByName): spelled exactly so wins; twins go to when saved.
+    for (Integer i : FoundByName.called(each, asked)) {
+      same.add(rows[i]);
     }
     if (same.isEmpty()) {
       throw new ShoreshException(

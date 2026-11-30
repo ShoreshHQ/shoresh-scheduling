@@ -251,7 +251,7 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(unknown.done.ok).toBe(false);
     expect(unknown.done.text).toBe(
-      "There is no cedar to choose. The choices: Bunk 1; Bunk 2."
+      "There is no Cedar to choose. The choices: Bunk 1; Bunk 2."
     );
     expect(unknown.saved).toEqual([]);
     // A name said exactly wins over another that only starts with it.
@@ -271,6 +271,24 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(exact.saved).toEqual([
       "Week 1 - Imported from sample-week.xlsx - Bunk 2.xlsx"
+    ]);
+    // API-1.25: chosen as every name is found (foundByName): "&" read as "and", punctuation aside.
+    const ampersand = (o) => ({
+      ...o,
+      days: o.days.map((d) => ({
+        ...d,
+        groups: d.groups.map((g) =>
+          g.id === "g2" ? { ...g, name: "Arts & Crafts" } : g
+        )
+      }))
+    });
+    const andSaid = await make(
+      "download_schedule",
+      { week: "Week 1", what: "group", which: "arts and crafts" },
+      { ...read, opened: ampersand(opened()) }
+    );
+    expect(andSaid.saved).toEqual([
+      "Week 1 - Imported from sample-week.xlsx - Arts & Crafts.xlsx"
     ]);
     // Only one of the kind: every one is that one, named as itself.
     const alone = (o) => ({

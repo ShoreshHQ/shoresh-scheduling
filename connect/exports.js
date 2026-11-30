@@ -16,7 +16,7 @@
 const fs = require("fs");
 const path = require("path");
 const { queryFields } = require("./camp");
-const { refused, asTheScreenReads } = require("./common");
+const { refused, asTheScreenReads, foundByName } = require("./common");
 const { scriptError } = require("./support");
 const words = require("./screenWords");
 
@@ -92,21 +92,19 @@ function choiceOf(m, choices, input, t) {
   if (!found) {
     return { problem: `This ${t.sIn("Week")} has no ${kind} to choose.` };
   }
-  const which = String(input.which || "")
-    .trim()
-    .toLowerCase();
+  const which = String(input.which || "").trim();
   const named = found.options.filter((o) => o.key !== m.EVERY);
-  if (!which || which === "every" || which === "all") {
+  if (!which || ["every", "all"].includes(which.toLowerCase())) {
     // Only one of the kind: that one, named as itself.
     return { kind, key: named.length === 1 ? named[0].key : m.EVERY };
   }
-  // As the menu names it, "(removed)" left off as a person says it; a day by its name alone,
-  // unless something is called exactly what was said.
-  const said = (label) => label.toLowerCase().replace(/ \(removed\)$/, "");
-  const exact = named.filter((o) => said(o.label) === which);
-  const matching = exact.length
-    ? exact
-    : named.filter((o) => said(o.label).split(",")[0] === which);
+  // As the menu names it, "(removed)" left off as a person says it, found as every name is
+  // (foundByName); a day by its name alone, unless something is called what was said.
+  const said = (label) => label.replace(/ \(removed\)$/, "");
+  const whole = foundByName(named, which, (o) => said(o.label));
+  const matching = whole.length
+    ? whole
+    : foundByName(named, which, (o) => said(o.label).split(",")[0]);
   if (matching.length > 1) {
     return {
       problem: `${matching.length} choices are called ${which}: ${matching.map((o) => o.label).join("; ")}. Say which.`

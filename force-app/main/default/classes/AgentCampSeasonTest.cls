@@ -508,4 +508,71 @@ private class AgentCampSeasonTest {
       );
     }
   }
+
+  // API-1.140, API-1.25: the camp is found as every name is found (FoundByName): spelled exactly
+  // so wins over a look-alike, and with neither spelled so both are named, never the first.
+  @IsTest
+  static void aCampIsTheOneSpelledSoOrAsked() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      ShoreshTestData.camp('Camp Oak');
+      Camp__c hyphen = ShoreshTestData.camp('Camp-Oak');
+      Test.startTest();
+      Map<String, Object> exact = newSeason('Summer');
+      exact.put('camp', 'Camp-Oak');
+      List<Object> made = sent(new AgentCreateSeason(), exact);
+      Map<String, Object> neither = newSeason('Winter');
+      neither.put('camp', 'CAMP OAK!');
+      List<Object> asked = sent(new AgentCreateSeason(), neither);
+      Test.stopTest();
+      Assert.areEqual(200, made[0], String.valueOf(made[1]));
+      Assert.areEqual(
+        hyphen.Id,
+        [SELECT Camp__c FROM Season__c WHERE Name = 'Summer'].Camp__c
+      );
+      Assert.areEqual(400, asked[0], String.valueOf(asked[1]));
+      Assert.areEqual(
+        '"Camp Oak" and "Camp-Oak" are both camps with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
+        asked[1]
+      );
+    }
+  }
+
+  // API-1.175, WEEK-1.8: a season's name is its camp's own. Another camp may have one of the same
+  // name (an AI tells them apart by camp); within a camp a name taken is refused as the screens
+  // refuse it, capitals and spaces at either end aside, in the camp's own word.
+  @IsTest
+  static void aSeasonNameIsTakenOnlyInItsOwnCamp() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c willow = ShoreshTestData.camp('Camp Willow');
+      Camp__c oak = ShoreshTestData.camp('Camp Oak');
+      Database.insert(
+        new CampLabel__c(
+          Camp__c = willow.Id,
+          ModelTerm__c = 'Season',
+          Singular__c = 'Session',
+          Plural__c = 'Sessions'
+        ),
+        AccessLevel.SYSTEM_MODE
+      );
+      madeSeason(willow.Id, 'Summer', 2027);
+      Test.startTest();
+      Map<String, Object> inOak = newSeason('Summer');
+      inOak.put('camp', 'Camp Oak');
+      List<Object> oakSummer = sent(new AgentCreateSeason(), inOak);
+      Map<String, Object> again = newSeason(' summer ');
+      again.put('camp', 'Camp Willow');
+      List<Object> taken = sent(new AgentCreateSeason(), again);
+      Test.stopTest();
+      Assert.areEqual(200, oakSummer[0], String.valueOf(oakSummer[1]));
+      Assert.areEqual(
+        1,
+        [SELECT COUNT() FROM Season__c WHERE Camp__c = :oak.Id]
+      );
+      Assert.areEqual(400, taken[0], String.valueOf(taken[1]));
+      Assert.areEqual(
+        'There is already a Session called "summer". Nothing was changed.',
+        taken[1]
+      );
+    }
+  }
 }

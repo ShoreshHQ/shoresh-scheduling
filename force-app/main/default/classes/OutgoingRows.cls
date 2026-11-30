@@ -36,15 +36,14 @@ public with sharing class OutgoingRows {
     return result;
   }
 
+  /**
+   * The season of that name the user can see, as every name is found, its camp's own
+   * (SeasonNames.found, API-1.175); refused naming the seasons when none is, asked naming each
+   * when two are.
+   */
   private static Season__c seasonNamed(String name) {
     String given = name.normalizeSpace();
-    List<Season__c> found = [
-      SELECT Id, Name
-      FROM Season__c
-      WHERE Name = :given
-      WITH USER_MODE
-      LIMIT 2
-    ];
+    List<Season__c> found = SeasonNames.found(given);
     if (found.size() == 1) {
       return found[0];
     }
@@ -56,9 +55,7 @@ public with sharing class OutgoingRows {
           whoSees() +
           ' can see. ' +
           seasonsSaid()
-        : 'More than one season is called "' +
-          given.left(80) +
-          '", so Shoresh can\'t tell which you mean.'
+        : SeasonNames.sameSaid(found)
     );
   }
 
@@ -124,8 +121,8 @@ public with sharing class OutgoingRows {
   }
 
   /**
-   * The season's week of that name, or refused with the season's weeks (API-1.25) in the camp's
-   * Week words (CORE-1.0), read only when refusing.
+   * The season's week of that name, as every name is found (FoundByName), or refused with the
+   * season's weeks (API-1.25) in the camp's Week words (CORE-1.0), read only when refusing.
    */
   public static Week__c weekIn(Season__c season, String week) {
     requireWeek(week);
@@ -138,13 +135,18 @@ public with sharing class OutgoingRows {
     ];
     List<String> names = new List<String>();
     for (Week__c each : weeks) {
-      if (sameWeek(each.Name, week)) {
-        return each;
-      }
       names.add(each.Name);
+    }
+    List<Integer> found = FoundByName.called(names, week.normalizeSpace());
+    if (found.size() == 1) {
+      return weeks[found[0]];
     }
     CampLabels words = IncomingSeason.labelsOf(season.Id);
     String weekWords = words.pluralInSentence('Week');
+    if (found.size() > 1) {
+      // As every name is found (FoundByName): two that read the same are asked about.
+      FoundByName.at(names, week.normalizeSpace(), weekWords);
+    }
     throw new ShoreshException(
       'There is no ' +
         words.singularInSentence('Week') +

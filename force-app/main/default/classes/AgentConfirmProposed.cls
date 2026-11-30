@@ -110,17 +110,21 @@ global with sharing class AgentConfirmProposed implements AgentRequest.Change {
     String activity,
     String setName
   ) {
+    List<String> setNames = new List<String>();
+    List<Integer> picked = new List<Integer>();
+    for (Integer i = 0; i < found.size(); i++) {
+      setNames.add(found[i].ElectiveSet__r.Name);
+      picked.add(i);
+    }
+    // The set, when said, as every name is found (FoundByName): spelled exactly so wins.
+    if (String.isNotBlank(setName)) {
+      picked = FoundByName.called(setNames, setName);
+    }
     List<Offering__c> matched = new List<Offering__c>();
     List<String> sets = new List<String>();
-    for (Offering__c offering : found) {
-      if (
-        String.isBlank(setName) ||
-        IncomingBatch.fold(offering.ElectiveSet__r.Name) ==
-        IncomingBatch.fold(setName)
-      ) {
-        matched.add(offering);
-        sets.add(offering.ElectiveSet__r.Name);
-      }
+    for (Integer i : picked) {
+      matched.add(found[i]);
+      sets.add(setNames[i]);
     }
     if (matched.isEmpty()) {
       throw new ShoreshException(

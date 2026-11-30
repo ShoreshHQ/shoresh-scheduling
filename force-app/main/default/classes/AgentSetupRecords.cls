@@ -73,7 +73,7 @@ public with sharing class AgentSetupRecords {
       // The program named, found among the season's as API-1.25 finds a name.
       rows = inProgram(
         rows,
-        AgentNamed.one(rowsOf('Program', seasonId), programName, 'Program').Id
+        FoundByName.one(rowsOf('Program', seasonId), programName, 'Program').Id
       );
     }
     SObject row = onlyOne(
@@ -335,18 +335,18 @@ public with sharing class AgentSetupRecords {
    */
   private static SObject onlyOne(List<SObject> rows, List<String> words) {
     String name = words[3];
-    List<SObject> found = AgentNamed.called(rows, name);
+    List<SObject> found = FoundByName.called(rows, name);
     if (found.size() == 1) {
       return found[0];
     }
     if (found.isEmpty()) {
-      throw new ShoreshException(AgentNamed.noneSaid(words, name, rows));
+      throw new ShoreshException(FoundByName.noneSaid(words, name, rows));
     }
     List<String> programs = new List<String>();
     for (SObject row : found) {
       programs.add(programOf(row));
     }
-    throw new ShoreshException(AgentNamed.manySaid(found, programs, words));
+    throw new ShoreshException(FoundByName.manySaid(found, programs, words));
   }
 
   /** The rows in that program. */

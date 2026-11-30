@@ -1,16 +1,19 @@
 /**
  * A season's electives for incoming batches (IncomingCamperGroup, IncomingCamperElectiveChoice):
  * each elective set's run in each week, found by the names the camp uses (the set's and the
- * week's, spacing, capitals and punctuation aside), the season's groups, and campers' choices
- * in them. All in user mode.
+ * week's, as every name is found: FoundByName), the season's groups, and campers' choices in
+ * them. All in user mode.
  */
 public with sharing class IncomingRuns {
   private List<ElectiveRun__c> runs;
-  // The season's groups by folded name; a name two groups share is left out (not guessed).
-  private Map<String, Id> groups = new Map<String, Id>();
+  // The season's groups' names and Ids, in the same order (a name two share is not guessed).
+  private List<String> groupNames = new List<String>();
+  private List<Id> groupIds = new List<Id>();
   // The season's elective set and week names, folded; read once, only to say a refusal.
   private Set<String> setNames;
   private Set<String> weekNames;
+  // The runs' week or set names each name sent finds (link|name sent), found once.
+  private Map<String, Set<String>> foundNames = new Map<String, Set<String>>();
   // ELECT-2.5: the runs on a saved version, read once when first asked.
   private Set<Id> versionRuns;
 
@@ -59,8 +62,8 @@ public with sharing class IncomingRuns {
       WHERE Division__r.Program__r.Season__c = :seasonId
       WITH USER_MODE
     ]) {
-      String key = IncomingBatch.fold(item.Name);
-      groups.put(key, groups.containsKey(key) ? null : item.Id);
+      groupNames.add(item.Name);
+      groupIds.add(item.Id);
     }
     return this;
   }
@@ -91,7 +94,10 @@ public with sharing class IncomingRuns {
   public List<ElectiveRun__c> inWeek(String week) {
     List<ElectiveRun__c> result = new List<ElectiveRun__c>();
     for (ElectiveRun__c run : runs) {
-      if (String.isBlank(week) || same(run.Week__r.Name, week)) {
+      if (
+        String.isBlank(week) ||
+        isNamed(run.Week__r.Name, week, ElectiveRun__c.Week__c)
+      ) {
         result.add(run);
       }
     }
@@ -105,7 +111,14 @@ public with sharing class IncomingRuns {
   public ElectiveRun__c run(String electiveSet, String week) {
     ElectiveRun__c first = null;
     for (ElectiveRun__c run : inWeek(week)) {
-      if (String.isBlank(week) || !same(run.ElectiveSet__r.Name, electiveSet)) {
+      if (
+        String.isBlank(week) ||
+        !isNamed(
+          run.ElectiveSet__r.Name,
+          electiveSet,
+          ElectiveRun__c.ElectiveSet__c
+        )
+      ) {
         continue;
       }
       if (!onVersion(run)) {
@@ -116,9 +129,10 @@ public with sharing class IncomingRuns {
     return first;
   }
 
-  /** The season's group of that name, or null (none, or two with the name). */
+  /** The season's group found by that name (FoundByName), or null (none, or two found). */
   public Id groupNamed(String name) {
-    return groups.get(IncomingBatch.fold(name));
+    List<Integer> found = FoundByName.called(groupNames, name);
+    return found.size() == 1 ? groupIds[found[0]] : null;
   }
 
   /** The campers' bunks in this season's runs, by run Id + '|' + camper Id. */
@@ -230,8 +244,20 @@ public with sharing class IncomingRuns {
     );
   }
 
-  private static Boolean same(String saved, String sent) {
-    return String.isNotBlank(sent) &&
-      IncomingBatch.fold(saved) == IncomingBatch.fold(sent);
+  /**
+   * Whether a run's week or set name (link: the run's week or elective set) is the one sent, found among the
+   * runs' names as every name is found (FoundByName): never a look-alike of the one spelled so.
+   */
+  private Boolean isNamed(String saved, String sent, Schema.SObjectField link) {
+    String key = link + '|' + sent;
+    if (!foundNames.containsKey(key)) {
+      List<String> names = new List<String>();
+      for (ElectiveRun__c run : runs) {
+        names.add((String) run.getSObject(link).get('Name'));
+      }
+      foundNames.put(key, FoundByName.namesFound(names, sent.normalizeSpace()));
+    }
+    // A Set compares with capitals, as the exact spelling does.
+    return foundNames.get(key).contains(saved);
   }
 }

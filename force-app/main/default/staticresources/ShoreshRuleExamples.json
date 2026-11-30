@@ -30,6 +30,156 @@
       "fold": ""
     }
   ],
+  "foundByName": [
+    {
+      "about": "Spelled exactly so wins over one that only reads the same",
+      "names": [
+        "Day Camp",
+        "Day-Camp",
+        "Teens"
+      ],
+      "asked": "Day-Camp",
+      "found": [
+        1
+      ]
+    },
+    {
+      "about": "With none spelled so, the one that reads the same is the one",
+      "names": [
+        "Arts & Crafts",
+        "Teens"
+      ],
+      "asked": "arts and crafts",
+      "found": [
+        0
+      ]
+    },
+    {
+      "about": "Two that read the same, none spelled so: both, asked about",
+      "names": [
+        "Color War",
+        "ColorWar",
+        "Teens"
+      ],
+      "asked": "color war",
+      "found": [
+        0,
+        1
+      ]
+    },
+    {
+      "about": "Capitals count in the exact spelling: one spelled so wins over its twin in other capitals",
+      "names": [
+        "Week 1",
+        "week 1"
+      ],
+      "asked": "Week 1",
+      "found": [
+        0
+      ]
+    },
+    {
+      "about": "Two spelled exactly alike: both, asked about",
+      "names": [
+        "Teens",
+        "Teens",
+        "TEENS!"
+      ],
+      "asked": "Teens",
+      "found": [
+        0,
+        1
+      ]
+    },
+    {
+      "about": "Nothing reads the same: none, said as no such",
+      "names": [
+        "Teens",
+        "Juniors"
+      ],
+      "asked": "Seniors",
+      "found": []
+    },
+    {
+      "about": "A blank name finds nothing",
+      "names": [
+        "Teens",
+        "!!"
+      ],
+      "asked": "  ",
+      "found": []
+    }
+  ],
+  "renamedFrom": [
+    {
+      "about": "A name a person renamed is found as the record's name now, capitals and punctuation aside",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": [
+            "Gym games"
+          ]
+        },
+        {
+          "name": "Archery",
+          "formerNames": []
+        }
+      ],
+      "asked": "GYM-GAMES",
+      "renamedTo": "Gaga"
+    },
+    {
+      "about": "\"&\" reads as \"and\" in a former name too",
+      "records": [
+        {
+          "name": "Crafts",
+          "formerNames": [
+            "Arts & Crafts"
+          ]
+        }
+      ],
+      "asked": "arts and crafts",
+      "renamedTo": "Crafts"
+    },
+    {
+      "about": "An older former name still counts",
+      "records": [
+        {
+          "name": "Swim lessons",
+          "formerNames": [
+            "Swim",
+            "Free swim"
+          ]
+        }
+      ],
+      "asked": "free swim",
+      "renamedTo": "Swim lessons"
+    },
+    {
+      "about": "A name no record had is no rename",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": [
+            "Gym games"
+          ]
+        }
+      ],
+      "asked": "Archery",
+      "renamedTo": null
+    },
+    {
+      "about": "A record's name now is no rename",
+      "records": [
+        {
+          "name": "Gym games",
+          "formerNames": []
+        }
+      ],
+      "asked": "Gym games",
+      "renamedTo": null
+    }
+  ],
   "deletedLinkedChoices": [
     {
       "activity": "Archery",
