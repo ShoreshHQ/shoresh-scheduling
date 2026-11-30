@@ -60,17 +60,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     );
     asked.name = AgentFields.text(body, 'name');
     asked.field = field;
-    // The guess found as every name is found (onlyOne), then its own record locked and the
-    // guesses read again: no one else's save of it can come between that read and Looks right.
-    AgentGuesses.Entry found = onlyOne(
-      AgentGuesses.standing(season.Id, labels),
-      asked
-    );
-    lock(found.recordId);
-    AgentGuesses.Entry now = still(
-      AgentGuesses.standing(season.Id, labels),
-      found
-    );
+    AgentGuesses.Entry now = lockedAndFound(season.Id, labels, asked);
     // "2 to 3 a week" is what was read; capitals count in names (Apex's == ignores case).
     if (!SeenSaves.value(now.value, seen)) {
       throw new AgentWeeks.ConflictException(
@@ -207,38 +197,26 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     );
   }
 
-  /** The guess found, as the guesses read again under the lock have it; a conflict if gone. */
-  private static AgentGuesses.Entry still(
-    List<AgentGuesses.Entry> standing,
-    AgentGuesses.Entry found
+  /**
+   * The guess asked, its record locked. Locked first: the records spelled as asked, so no one
+   * else's save of them comes between the read and Looks right. A look-alike found instead
+   * (onlyOne, as every name is found) is locked then, and the guesses read again.
+   */
+  private static AgentGuesses.Entry lockedAndFound(
+    Id seasonId,
+    CampLabels labels,
+    AgentGuesses.Entry asked
   ) {
-    for (AgentGuesses.Entry entry : standing) {
-      // The same record and field (one key, so one comparison).
-      if (
-        String.valueOf(entry.recordId) + entry.field ==
-        String.valueOf(found.recordId) + found.field
-      ) {
-        return entry;
-      }
-    }
-    throw new AgentWeeks.ConflictException(
-      'Someone changed the ' +
-        found.kind +
-        ' "' +
-        found.name +
-        '" or said it looks right since, so nothing was marked. Read it again with read_setup_guesses.'
+    Set<Id> locked = AgentGuessLocks.named(asked.term, seasonId, asked.name);
+    AgentGuesses.Entry found = onlyOne(
+      AgentGuesses.standing(seasonId, labels),
+      asked
     );
-  }
-
-  /** The record of the guess found, locked (its own kind, whichever of the four it is). */
-  private static Integer lock(Id recordId) {
-    return Database.queryWithBinds(
-        'SELECT Id FROM ' +
-          ShoreshSchema.queryName(recordId.getSObjectType()) +
-          ' WHERE Id = :recordId FOR UPDATE',
-        new Map<String, Object>{ 'recordId' => recordId },
-        AccessLevel.USER_MODE
-      )
-      .size();
+    if (locked.contains(found.recordId)) {
+      return found;
+    }
+    AgentGuessLocks.record(found.recordId);
+    // Read again, it is found by its own name (spelled so, it wins), or it is no longer guessed.
+    return onlyOne(AgentGuesses.standing(seasonId, labels), found);
   }
 }

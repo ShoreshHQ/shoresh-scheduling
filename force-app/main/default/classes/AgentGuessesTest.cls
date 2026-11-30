@@ -170,6 +170,37 @@ private class AgentGuessesTest {
     }
   }
 
+  // API-1.60, API-1.25: a guess named by a look-alike ("S-W-I-M" for Swim) is found as every name
+  // is found; its own record is then locked and the guesses read again before Looks right
+  // (review of #645).
+  @IsTest
+  static void aLookAlikeNameIsLockedAndReadAgainBeforeLooksRight() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      guessedCamp();
+      Test.startTest();
+      Integer before = Limits.getQueries();
+      List<Object> done = ask(
+        new AgentConfirmGuess(),
+        'POST',
+        confirm(
+          new List<String>{
+            'Activity',
+            'S-W-I-M',
+            'how often',
+            '1 to 2 a week'
+          }
+        )
+      );
+      Integer queries = Limits.getQueries() - before;
+      Test.stopTest();
+      Assert.areEqual(200, done[0], String.valueOf(done[1]));
+      Assert.isTrue(
+        queries < 61,
+        'A look-alike read twice still stays under 100 queries: ' + queries
+      );
+    }
+  }
+
   // API-1.60
   @IsTest
   static void aGuessChangedOrSeenOtherwiseIsRefusedWithNothingChanged() {
