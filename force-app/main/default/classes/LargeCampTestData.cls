@@ -1,5 +1,5 @@
 /**
- * A large camp (CORE-6.22), for LargeCampLimitsTest: Generated Schedule's limit-test camp
+ * A large camp (CORE-6.22), for LargeCampLimitsTest and LargeCampClearTest: Generated Schedule's limit-test camp
  * (GeneratedLimitsTest.bigCamp, 8 groups x 8 time blocks) at a large camp's size, 40 groups x 10
  * time blocks x 5 days. Synthetic camp.
  */
@@ -92,6 +92,14 @@ public class LargeCampTestData {
     } finally {
       SetTimeGuard.resume();
     }
+  }
+
+  /**
+   * The activity a large week has in a cell: two groups to an activity in each time block (each
+   * place fits two), and each group's activities move on day by day.
+   */
+  public static String activityAt(Integer g, Integer b, Integer d) {
+    return 'Activity ' + (Math.mod(g + b + 9 * d, LARGE_ACTIVITIES) + 1);
   }
 
   /** The large camp's activities, each at its own place that fits two groups. */
