@@ -315,4 +315,25 @@ private class ErrorCodesTest {
     }
     Assert.isTrue(refused, 'Someone without Shoresh reads no Error Log');
   }
+
+  // CORE-6.24: a sentence cut to fit keeps its support code whole at the end (an elective save
+  // that stopped keeps why in 255 characters); one that fits is as it is.
+  @IsTest
+  static void aSentenceCutToFitKeepsItsSupportCode() {
+    String code = ' For support: K7Q-4MX.';
+    String sentence = 'Archery couldn\'t be saved: ' + 'x'.repeat(400) + code;
+    String cut = SupportCodeSentence.shortened(sentence, 255);
+    Assert.areEqual(255, cut.length());
+    Assert.isTrue(cut.endsWith('…' + code), cut);
+    Assert.isTrue(cut.startsWith('Archery couldn\'t be saved: '), cut);
+    Assert.areEqual('K7Q-4MX', codeIn(cut));
+    Assert.areEqual(
+      'Fits.' + code,
+      SupportCodeSentence.shortened('Fits.' + code, 255)
+    );
+    String noCode = SupportCodeSentence.shortened('y'.repeat(300), 255);
+    Assert.areEqual(255, noCode.length());
+    Assert.isTrue(noCode.endsWith('…'), noCode);
+    Assert.isNull(SupportCodeSentence.shortened(null, 255));
+  }
 }

@@ -45,7 +45,7 @@
   "PublishedHistory": 1,
   "ScheduleTriggerHandler": 2,
   "SeasonTriggerHandler": 6,
-  "SendLog": 1,
+  "SendLog": 2,
   "SetTimeGuard": 3,
   "SetTimeItemTriggerHandler": 3,
   "SetTimePlanReader": 7,

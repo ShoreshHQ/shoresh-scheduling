@@ -36,8 +36,10 @@ How the coordinator puts a batch in:
    (`git merge --no-ff`), in the order its track needs. If only the connector's built files or
    its version clash, take main's side, run `node scripts/build-connect.js` once, and commit.
    Any other clash: leave that change out and send it back to its track.
-3. Run lint, then open a pull request from the batch branch to main listing each pull request
-   in it. It runs every check, the test org included, judged against main as above.
+3. Add the batch's line to `CHANGELOG.md` under Unreleased (Added, Changed, Fixed or Security):
+   what changed, in a camp director's words, with the date and the batch number. A batch of only
+   CI, tests or docs a director never sees adds none. Run lint, then open a pull request from the
+   batch branch to main listing each pull request in it. It runs every check, the test org included, judged against main as above.
 4. Green: merge the batch pull request with a merge commit, never squash
    (`gh pr merge <n> --merge --match-head-commit <sha>`). Each pull request in it shows as
    merged, since its commits are now on main; close any that doesn't, with a link to the batch.
@@ -335,8 +337,11 @@ shows how many seconds it took.
 
 ## Dependency updates (Dependabot)
 
-`.github/dependabot.yml` opens one pull request a week for the npm packages, every update grouped
-in it, and one for the GitHub Actions the workflow uses. Each is a single change like any other: the
+`.github/dependabot.yml` opens one pull request a week for the npm packages' minor and patch
+updates, grouped, and one for the GitHub Actions' minor and patch updates. Each major update gets
+a pull request of its own, so it is judged on its own (2026-11-29: the first grouped pull request,
+#623, held five major updates, and `@babel/eslint-parser` refusing eslint 10 failed `npm ci` in
+every job). Each is a single change like any other: the
 quick checks and reviews, then it joins a batch (its org check says `later`; "Changes go in as
 batches" above). pdf.js (`pdfjs-dist`) and SheetJS (`xlsx`) ship inside the connector as copied files, so an
 update to either MUST rebuild the connector in the same pull request
@@ -344,7 +349,10 @@ update to either MUST rebuild the connector in the same pull request
 the installed `pdfjs-dist`. The connector copies SheetJS from the `SheetJS` static resource, the
 copy the screens use, so an `xlsx` update also replaces that file with the same version. SheetJS
 comes from SheetJS's own site, not the npm registry, so Dependabot doesn't see its updates: check
-them by hand.
+them by hand. A major update of `pdfjs-dist` or `xlsx` also gets a security look before it joins
+a batch: both read outside files (the PDF reader parses a schedule PDF from the person's computer,
+SheetJS reads imported workbooks), so read its release notes for changes to how files are parsed
+and check the PDF reader's settings (eval off, its own process, memory and time limits) still hold.
 
 ## When the test org expires (every 30 days)
 

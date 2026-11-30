@@ -175,7 +175,13 @@ describe("c-shoresh-learned: one row per answer", () => {
         null
       ]
     ]);
-    expect($(element, '[data-id="group-toggle"]')).toBeNull();
+    // One running list: every line in one list, nothing to open or close.
+    expect(
+      new Set($$(element, "li[data-line]").map((li) => li.parentElement)).size
+    ).toBe(1);
+    expect(
+      $$(element, "[aria-expanded]").map((n) => n.textContent.trim())
+    ).toEqual([]);
     // Greg's pick (2026-11-12): "3 learned", not "answers".
     expect(text(element.shadowRoot, "count")).toBe("3 learned");
     await expect(element).toBeAccessible();

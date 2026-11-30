@@ -301,3 +301,6 @@ These never bend for Shoresh.
   AgentAskFirstTest aLargeRequestsConfirmStillBindsEveryRun,
   aLargeRequestIsDoneOnlyWithItsOwnConfirm (a clear_week-sized body of 2,000 runs, each request
   under half the CPU time); RunsBodyTest.
+- **CORE-6.24** A sentence cut to fit where it is kept (a stopped elective save's why, 255
+  characters) MUST keep its support code whole at its end: the middle is cut, marked "…", never
+  the code (quality review 2026-11-29). Tests: ErrorCodesTest aSentenceCutToFitKeepsItsSupportCode.

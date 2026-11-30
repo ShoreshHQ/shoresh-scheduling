@@ -243,6 +243,36 @@ describe("Setup changed on the Generated Schedule screen", () => {
     expect(cell(element, "0-1").querySelector(".cell-lock")).not.toBeNull();
   });
 
+  // WEEK-6.16
+  it("kept behind another screen, a window focus reads only its setup changes, so its menu item gets the dot", async () => {
+    const element = await render(NOTHING);
+    expect(updatable()).toBe(false);
+    const weekReads = getInputs.mock.calls.length;
+    const setupReads = getSetupChanges.mock.calls.length;
+    element.offScreen = true;
+    getSetupChanges.mockResolvedValue(PREVIEW);
+    window.dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    expect(getSetupChanges).toHaveBeenCalledTimes(setupReads + 1);
+    expect(getInputs).toHaveBeenCalledTimes(weekReads);
+    expect(updatable()).toBe(true);
+  });
+
+  // WEEK-6.16
+  it("a missed focus is used by setup saved on another screen meanwhile: shown again, no second read", async () => {
+    const element = await render(NOTHING);
+    const weekReads = getInputs.mock.calls.length;
+    element.offScreen = true;
+    window.dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    element.setup = nsRecord({ ...SETUP });
+    await flush();
+    expect(getInputs).toHaveBeenCalledTimes(weekReads + 1);
+    element.offScreen = false;
+    await flush();
+    expect(getInputs).toHaveBeenCalledTimes(weekReads + 1);
+  });
+
   it("a week not generated yet reads nothing and shows no box", async () => {
     const inputs = week();
     inputs.scheduleId = null;
