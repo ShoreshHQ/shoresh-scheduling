@@ -64,11 +64,10 @@ export async function pick(page, option) {
  * (LOCK-6.3).
  */
 async function addActivity(page, name) {
-  const add = page.addActivityWith || addToManualBuild;
-  const activity = await add({
-    scheduleId: page.schedule.schedule.id,
-    name
-  });
+  const scheduleId = page.schedule.schedule.id;
+  const activity = page.addActivityWith
+    ? await page.addActivityWith({ scheduleId, name })
+    : await addToManualBuild({ scheduleId, name });
   const records = page.draft.activityRecords || [];
   if (!page.draft.activities.some((a) => a.id === activity.id)) {
     page.draft = {

@@ -35,5 +35,18 @@ public with sharing class ProgramTriggerHandler {
 
   public static void beforeDelete(Map<Id, Program__c> oldPrograms) {
     PublishedHistory.refuseDeletes(oldPrograms.values());
+    // CLOSE-1.2: the week-off marks inside it go with it, however it is deleted.
+    WeekExceptions.goWith(deletable(oldPrograms.values()));
+  }
+
+  /** The records no check refused. */
+  private static Set<Id> deletable(List<SObject> records) {
+    Set<Id> result = new Set<Id>();
+    for (SObject record : records) {
+      if (!record.hasErrors()) {
+        result.add(record.Id);
+      }
+    }
+    return result;
   }
 }

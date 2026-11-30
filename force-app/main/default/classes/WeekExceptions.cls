@@ -97,11 +97,15 @@ public with sharing class WeekExceptions {
   }
 
   /**
-   * Before a group, activity, location, or fixed or recurring activity is deleted, however it is
-   * deleted: its own week-off marks (and a recurring activity's who-it-covers rows) go with it, so
-   * they neither block the delete (restrict-delete lookups) nor stay behind. System mode on
-   * purpose, as for a season's rows (SeasonTriggerHandler): someone allowed to delete the record
-   * must not be stopped by a mark they cannot see.
+   * Before a group, activity, location, fixed or recurring activity, division, program or week is
+   * deleted, however it is deleted (CLOSE-1.2): its own week-off marks (and a recurring activity's
+   * who-it-covers rows) go with it, so they neither block the delete (restrict-delete lookups) nor
+   * stay behind. A division's or program's are those of the groups inside it, which Salesforce
+   * deletes with it without their triggers (a program's fixed and recurring activities refuse its
+   * delete, as on the screens: they point at its time blocks); a week's drafts and versions go
+   * with it as on the screens (deleteWithWeeks). System mode on purpose,
+   * as for a season's rows (SeasonTriggerHandler): someone allowed to delete the record must not
+   * be stopped by a mark they cannot see.
    */
   public static void goWith(Set<Id> recordIds) {
     Set<Id> ids = new Set<Id>(recordIds);
@@ -113,6 +117,24 @@ public with sharing class WeekExceptions {
     SetupWrite.run(SetupWrite.Kind.OWN_ROWS, new OwnRows(ids));
   }
 
+  /**
+   * From the division trigger: on a delete, its groups' marks go with it (CLOSE-1.2); a division
+   * another check already refused (an archived season's) is left as it is, so only that
+   * refusal is said.
+   */
+  public static void divisionsDeleting() {
+    if (!Trigger.isExecuting || !Trigger.isDelete) {
+      return;
+    }
+    Set<Id> deletable = new Set<Id>();
+    for (SObject division : Trigger.old) {
+      if (!division.hasErrors()) {
+        deletable.add(division.Id);
+      }
+    }
+    goWith(deletable);
+  }
+
   private inherited sharing class OwnRows implements SetupWrite.Steps {
     private Set<Id> ids;
 
@@ -121,6 +143,24 @@ public with sharing class WeekExceptions {
     }
 
     public void write() {
+      // One kind per trigger: a week's marks go with it (master-detail), its drafts don't.
+      Schema.SObjectType kind = new List<Id>(ids)[0].getSObjectType();
+      if (kind == Week__c.SObjectType) {
+        // As on the screens: a published schedule, and one published once and replaced since,
+        // stays, and the week's own delete check has refused it (history is kept).
+        clear(
+          [
+            SELECT Id
+            FROM Schedule__c
+            WHERE
+              Week__c IN :ids
+              AND Status__c != 'Published'
+              AND PublishedAt__c = NULL
+            WITH SYSTEM_MODE
+          ]
+        );
+        return;
+      }
       clear(
         [
           SELECT Id
@@ -131,13 +171,12 @@ public with sharing class WeekExceptions {
             OR Location__c IN :ids
             OR FixedActivity__c IN :ids
             OR RecurringActivity__c IN :ids
+            OR Group__r.Division__c IN :ids
+            OR Group__r.Division__r.Program__c IN :ids
           WITH SYSTEM_MODE
         ]
       );
-      if (
-        new List<Id>(ids)[0].getSObjectType() ==
-        RecurringActivity__c.SObjectType
-      ) {
+      if (kind == RecurringActivity__c.SObjectType) {
         clear(
           [
             SELECT Id

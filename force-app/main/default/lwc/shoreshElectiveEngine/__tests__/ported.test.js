@@ -4,7 +4,11 @@
 // member is archery, not gaga), as the port refuses only that (repo ADR 0016, electives slice E9:
 // two activities' linked choices at one time each take their own seats). Only the imports and
 // the formatting differ otherwise: Jest's globals replace vitest's, and the engine is reached through
-// ./data/desktopShape.js, which renames the desktop's fields to assignSeats's.
+// ./data/desktopShape.js, which renames the desktop's fields to assignSeats's. Findings are no
+// longer the engine's (architecture review 2026-11-30, 21e): what a director is told (who couldn't
+// be placed, a linked choice not given in full, a time with nothing offered) is the seats
+// screen's, tested through problemSections in shoreshElectiveSeats; those assertions were taken
+// out here and the seats each test pins are kept.
 // T196 — the elective assignment engine.
 //
 // Built against ADR D14's rewritten premise: preferences are ranked GLOBALLY,
@@ -102,7 +106,7 @@ describe("buildElectiveAssignments", () => {
     expect(out.assignments).toHaveLength(2);
     expect(out.assignments.every((a) => a.activity_id === "a-arch")).toBe(true);
     expect(out.assignments.every((a) => a.preference_rank === 1)).toBe(true);
-    expect(out.findings).toEqual([]);
+    expect(out.dropped).toEqual([]);
   });
 
   // R3 again, at its hardest: nothing the camper ranked is left.
@@ -132,13 +136,8 @@ describe("buildElectiveAssignments", () => {
       preferences: [pref("c1", "archery", 1), pref("c2", "archery", 1)]
     });
     expect(out.assignments).toHaveLength(1);
-    expect(out.findings).toContainEqual(
-      expect.objectContaining({
-        kind: "NO_CAPACITY",
-        occurrence_id: "o1",
-        camper_ids: ["c2"]
-      })
-    );
+    // The other is left unplaced, never seated past the capacity.
+    expect(out.assignments.map((a) => a.camper_id)).toEqual(["c1"]);
   });
 
   // THE test that distinguishes a real min-cost assignment from greedy-by-rank.
@@ -208,14 +207,10 @@ describe("buildElectiveAssignments", () => {
     );
   });
 
-  // T231 — an occurrence nobody can attend, or with nothing on offer, used to
-  // `continue` with no finding at all. Found by a real-data probe against a
-  // camp database: a malformed attendance map made every camper ineligible and
-  // the engine returned `{assignments: [], findings: []}` — a clean, empty,
-  // successful-looking result. Silence is the wrong answer here: a director
-  // whose division names do not match their tier names gets an empty schedule
-  // and no reason for it.
-  it("reports an occurrence nobody is eligible for, instead of skipping it silently", () => {
+  // T231 — an occurrence nobody can attend places nobody and doesn't stop the
+  // run. (The desktop reported it as a finding; here the seats screen says who
+  // couldn't be placed.)
+  it("places nobody at an occurrence nobody is eligible for, and runs", () => {
     const out = buildElectiveAssignments({
       campers: [{ id: "c1" }],
       occurrences: [occ("o1")],
@@ -224,20 +219,17 @@ describe("buildElectiveAssignments", () => {
       attendance: {} // nobody attends anything — the shape a wrapper-passing caller produces
     });
     expect(out.assignments).toEqual([]);
-    expect(out.findings).toContainEqual(
-      expect.objectContaining({ kind: "NO_CAMPERS", occurrence_id: "o1" })
-    );
   });
 
   // Board item (2026-09-30) — buildAttendance.js now scopes a same-tier
   // occurrence to the group(s) that actually created it. At the solver level
   // that just means: a camper excluded by the attendance map for a given
   // occurrence is never placed there, and if the occurrence's only carrying
-  // group has no campers at all, NO_CAMPERS fires exactly as it does for the
-  // pre-existing "malformed map" case above — the solver does not need to
-  // know WHY a camper is ineligible, only that the map says so.
+  // group has no campers at all, nobody is placed there, as for the
+  // "malformed map" case above — the solver does not need to know WHY a camper
+  // is ineligible, only that the map says so.
   // ELECT-4.6
-  it("does not place a camper the attendance map excludes for that occurrence, and fires NO_CAMPERS when the occurrence's only carrying group has no campers", () => {
+  it("does not place a camper the attendance map excludes for that occurrence", () => {
     const out = buildElectiveAssignments({
       // c1 is in the group that created o1 (attends o1 only); c2 is in the
       // group that created o2 (attends o2 only) but o2 has no offerings-eligible
@@ -255,21 +247,6 @@ describe("buildElectiveAssignments", () => {
     expect(out.assignments.map((a) => [a.camper_id, a.occurrence_id])).toEqual([
       ["c1", "o1"]
     ]);
-    expect(out.findings).toContainEqual(
-      expect.objectContaining({ kind: "NO_CAMPERS", occurrence_id: "o2" })
-    );
-  });
-
-  it("reports an occurrence with no offerings, instead of skipping it silently", () => {
-    const out = buildElectiveAssignments({
-      campers: [{ id: "c1" }],
-      occurrences: [occ("o1"), occ("o2")],
-      offerings: [offering("o1", "archery", "a-arch")],
-      preferences: [pref("c1", "archery", 1)]
-    });
-    expect(out.findings).toContainEqual(
-      expect.objectContaining({ kind: "NO_OFFERINGS", occurrence_id: "o2" })
-    );
   });
 
   // ---- T246: locked seats survive regeneration and pre-consume capacity.
@@ -448,10 +425,9 @@ describe("buildElectiveAssignments", () => {
   });
 
   // Both early-exit guards below `continue`, so a locked seat is only emitted
-  // if the emission runs ABOVE them. These two pin that, and the second is a
-  // regression guard for T231's NO_CAMPERS diagnostic, which must keep firing
-  // on a malformed attendance map even when one locked seat exists.
-  it("emits a locked seat in an occurrence with no offerings, and still reports NO_OFFERINGS", () => {
+  // if the emission runs ABOVE them. These two pin that, with no offerings and
+  // with a malformed attendance map.
+  it("emits a locked seat in an occurrence with no offerings", () => {
     const out = buildElectiveAssignments({
       campers: [{ id: "c1" }],
       occurrences: [occ("o1")],
@@ -467,12 +443,9 @@ describe("buildElectiveAssignments", () => {
         a.locked
       ])
     ).toEqual([["c1", "a-arch", "manual", true]]);
-    expect(out.findings).toContainEqual(
-      expect.objectContaining({ kind: "NO_OFFERINGS", occurrence_id: "o1" })
-    );
   });
 
-  it("still reports NO_CAMPERS when every camper is ineligible but one seat is locked", () => {
+  it("keeps a locked seat when every camper is ineligible", () => {
     const out = buildElectiveAssignments({
       campers: [{ id: "c1" }, { id: "c2" }],
       occurrences: [occ("o1")],
@@ -481,9 +454,6 @@ describe("buildElectiveAssignments", () => {
       attendance: {}, // malformed map — nobody is eligible for anything
       lockedAssignments: [locked("c1", "o1", "a-arch")]
     });
-    expect(out.findings).toContainEqual(
-      expect.objectContaining({ kind: "NO_CAMPERS", occurrence_id: "o1" })
-    );
     expect(
       out.assignments.map((a) => [a.camper_id, a.activity_id, a.locked])
     ).toEqual([["c1", "a-arch", true]]);
@@ -523,7 +493,7 @@ describe("buildElectiveAssignments", () => {
       preferences: []
     });
     expect(out.assignments).toEqual([]);
-    expect(out.findings).toEqual([]);
+    expect(out.dropped).toEqual([]);
   });
 
   // ---- T247: linked choices via the tier-1 choice-level bipartite pass.
@@ -595,10 +565,6 @@ describe("buildElectiveAssignments", () => {
       expect(
         out.assignments.filter((a) => a.occurrence_id === occurrenceId).length
       ).toBe(15);
-      const noCapacity = out.findings.find(
-        (f) => f.kind === "NO_CAPACITY" && f.occurrence_id === occurrenceId
-      );
-      expect(noCapacity.camper_ids.length).toBe(7);
     }
   });
 
@@ -831,7 +797,7 @@ describe("buildElectiveAssignments", () => {
         ["o2", "c2", "a-gaga", 2],
         ["o2", "c3", "a-gaga", 1]
       ]);
-      expect(out.findings).toEqual([]);
+      expect(out.dropped).toEqual([]);
     });
 
     // Mixed mode: a scoped row for cell A plus an unscoped fallback. A must
@@ -889,9 +855,6 @@ describe("buildElectiveAssignments", () => {
         ["o1", "a-code", 2],
         ["o2", "a-code", 2]
       ]);
-      expect(
-        out.findings.some((f) => f.kind === "UNSUPPORTED_LINKED_CHOICE")
-      ).toBe(false);
     });
 
     // Tier 1 min-rule: ranked #1 in one member cell, #5 in another — the
@@ -991,13 +954,6 @@ describe("buildElectiveAssignments", () => {
         member("C", "o-gone", "a-arch")
       ]
     });
-    expect(out.findings).toContainEqual(
-      expect.objectContaining({
-        kind: "LINKED_PERIOD_LEFT_OUT",
-        choice_ids: ["C"],
-        occurrence_ids: ["o-gone"]
-      })
-    );
     // Placed as the set over the one period the run has.
     expect(
       out.assignments.map((a) => [a.occurrence_id, a.activity_id])
@@ -1005,7 +961,7 @@ describe("buildElectiveAssignments", () => {
   });
 
   // Case (b) — the camper does not attend every member occurrence.
-  it("reports UNSUPPORTED_LINKED_CHOICE for a camper ineligible for a member occurrence", () => {
+  it("places a camper ineligible for a member occurrence one period at a time, not as the set", () => {
     const out = buildElectiveAssignments({
       campers: [{ id: "c1" }, { id: "c2" }],
       occurrences: [occ("o1"), occ("o2")],
@@ -1021,21 +977,9 @@ describe("buildElectiveAssignments", () => {
         member("C", "o2", "a-arch")
       ]
     });
-    expect(out.findings).toContainEqual(
-      expect.objectContaining({
-        kind: "UNSUPPORTED_LINKED_CHOICE",
-        choice_ids: ["C"],
-        camper_ids: ["c1"]
-      })
-    );
     // ROUND-2 FINDING 1, the other half: c1 attends SOME (o1) but not ALL of
     // C's periods — genuinely half-eligible, not a sibling-division label
-    // collision — so the finding must still fire, with today's wording. The
-    // round-2 fix (silencing the "attends none of them" case) must not
-    // silence this one too.
-    expect(
-      out.findings.find((f) => f.kind === "UNSUPPORTED_LINKED_CHOICE").message
-    ).toMatch(/do not attend every time block it covers/);
+    // collision — so they don't get the set (the seats screen says so).
     // c1 falls through to tier 2 and is still placed where they do attend.
     expect(
       out.assignments
@@ -1071,16 +1015,6 @@ describe("buildElectiveAssignments", () => {
         member("C2", "o3", "a-gaga")
       ]
     });
-    const finding = out.findings.find((f) => f.kind === "LINKED_SEATS_SHARED");
-    expect(finding).toMatchObject({
-      choice_ids: ["C2"],
-      keptLinkedChoiceId: "C1",
-      occurrence_id: "o2",
-      camper_ids: ["c2"]
-    });
-    expect(
-      out.findings.some((f) => f.kind === "UNSUPPORTED_LINKED_CHOICE")
-    ).toBe(false);
     // C1's camper has the set; C2's camper is still placed, one period at a time.
     expect(out.assignments.filter((a) => a.camper_id === "c1").length).toBe(3);
     expect(out.assignments.filter((a) => a.camper_id === "c2").length).toBe(3);
@@ -1088,7 +1022,7 @@ describe("buildElectiveAssignments", () => {
 
   // Ordinary capacity infeasibility is NOT this finding — it stays an ordinary
   // unassigned/NO_CAPACITY outcome, per the ADR's scope line.
-  it("does not report UNSUPPORTED_LINKED_CHOICE when a linked choice is merely full", () => {
+  it("treats a linked choice merely full as the ordinary no-room outcome", () => {
     const out = buildElectiveAssignments({
       campers: [{ id: "c1" }, { id: "c2" }],
       occurrences: [occ("o1"), occ("o2")],
@@ -1103,13 +1037,9 @@ describe("buildElectiveAssignments", () => {
         member("C", "o2", "a-arch")
       ]
     });
-    expect(
-      out.findings.some((f) => f.kind === "UNSUPPORTED_LINKED_CHOICE")
-    ).toBe(false);
     // One camper held the choice atomically; the other competed per occurrence
     // in tier 2 and found no room, which is the ordinary outcome.
     expect(out.assignments).toHaveLength(2);
-    expect(out.findings.filter((f) => f.kind === "NO_CAPACITY").length).toBe(2);
   });
 
   // HIGH 2 (round-2 review), confirmed by execution before it was fixed: a
@@ -1138,16 +1068,6 @@ describe("buildElectiveAssignments", () => {
         member("C", "o2", "a-arch")
       ]
     });
-    expect(out.findings).toContainEqual(
-      expect.objectContaining({
-        kind: "UNSUPPORTED_LINKED_CHOICE",
-        choice_ids: ["C"],
-        camper_ids: ["x"]
-      })
-    );
-    expect(
-      out.findings.find((f) => f.kind === "UNSUPPORTED_LINKED_CHOICE").message
-    ).toMatch(/by hand/);
     // The lock stands and wins; exactly one row per (camper, occurrence).
     expect(
       out.assignments.map((a) => [
@@ -1373,19 +1293,6 @@ describe("two same-labelled per-tier linked choices (T301, ADR D4 — the rank-c
     expect(archeryPeriods(out, "d2y").length).not.toBe(1);
   });
 
-  // Silence is the other half of the bug: tier 1 never even attempts
-  // division 2's choice before the fix, so no UNSUPPORTED_LINKED_CHOICE
-  // finding ever names CB — the "no finding" ADR D4 describes. After the
-  // fix, CB is handled by tier 1 exactly like CA and needs no such finding
-  // either (both campers are legitimately eligible), so this holds on both
-  // sides of the fix — it is the SPLIT above that discriminates, not this.
-  it("never raises UNSUPPORTED_LINKED_CHOICE for either division in this fixture", () => {
-    const out = buildElectiveAssignments(base);
-    expect(
-      out.findings.filter((f) => f.kind === "UNSUPPORTED_LINKED_CHOICE")
-    ).toEqual([]);
-  });
-
   // ROUND-2 FINDING 1 (HIGH): the false positive the comment above warned
   // about, now fixed rather than merely fenced off. d1 here carries an
   // UNSCOPED whole-run fallback preference — the ordinary shape most real
@@ -1397,7 +1304,7 @@ describe("two same-labelled per-tier linked choices (T301, ADR D4 — the rank-c
   // wrong finding, since d1 never asked for CB at all; the label match was
   // incidental. Excluding them from CB is still correct (they cannot be
   // given it), but no finding should name them for it.
-  it("raises no finding against a sibling division's choice for a camper who attends none of its periods (round-2 finding 1)", () => {
+  it("places a camper who attends none of a sibling division's choice's periods in their own division's choice (round-2 finding 1)", () => {
     const out = buildElectiveAssignments({
       ...base,
       preferences: [
@@ -1405,9 +1312,6 @@ describe("two same-labelled per-tier linked choices (T301, ADR D4 — the rank-c
         ...base.preferences.filter((p) => p.camper_id !== "d1")
       ]
     });
-    expect(
-      out.findings.filter((f) => f.kind === "UNSUPPORTED_LINKED_CHOICE")
-    ).toEqual([]);
     // Still placed atomically in their OWN division's choice.
     expect(archeryPeriods(out, "d1")).toEqual(["oDa", "oDb"]);
   });

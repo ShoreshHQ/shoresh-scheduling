@@ -45,6 +45,7 @@
   "PublishedGuard": 2,
   "PublishedHistory": 1,
   "ScheduleTriggerHandler": 2,
+  "SeasonContents": 3,
   "SeasonTriggerHandler": 6,
   "SendLog": 2,
   "SetTimeGuard": 3,
@@ -55,7 +56,7 @@
   "SpecialDateTriggerHandler": 4,
   "SpecialItemTriggerHandler": 5,
   "StaffMemberTriggerHandler": 1,
-  "WeekExceptions": 3,
+  "WeekExceptions": 4,
   "WeekExceptionTriggerHandler": 4,
   "WeekTriggerHandler": 3
 }

@@ -11,7 +11,7 @@ import {
   isReadable,
   undoImportQuestion,
   undoMessage,
-  MONDAY_TO_FRIDAY,
+  programDays,
   WEEKDAYS,
   readImportFile,
   pastedCells,
@@ -340,6 +340,8 @@ export default class ShoreshListImport extends LightningElement {
     this.error = null;
     this.result = null;
     this.undone = null;
+    // A new program's typed days belong to the file they answered, never the next one.
+    this.drafts = {};
   }
 
   handleChoose() {
@@ -402,6 +404,8 @@ export default class ShoreshListImport extends LightningElement {
   async read(name, readIt, unread = "That file could not be read.") {
     this.error = null;
     this.choicesFile = null;
+    // Days and times typed for the last file's new rows are not this file's answers.
+    this.drafts = {};
     this.readingName = name;
     this.stage = "reading";
     try {
@@ -428,7 +432,7 @@ export default class ShoreshListImport extends LightningElement {
   async rememberedAnswers() {
     const { answers, notes, rows, unread } = await rememberedFor(
       this.setup,
-      getAnswers
+      ({ campId }) => getAnswers({ campId })
     );
     if (unread) {
       // Said, never carried on with in silence: every question is asked again (CORE-6.1).
@@ -700,7 +704,8 @@ export default class ShoreshListImport extends LightningElement {
         fromMemory: !!chosen && this.remembered[card.id] === card.answer,
         memoryNote: this.rememberedNotes[card.id] || "Answered as before",
         suggestedText: suggestions[card.id] ? suggestions[card.id].text : "",
-        // A new program starts as Monday to Friday, ticked (coordinator, #20 review).
+        // PROG-1.3: a new program starts on the days the camp's programs run, as Camp Setup's
+        // new row does (Monday to Friday for the first).
         draftDays: this.draftDays(card.id),
         draftProblem: (this.drafts[card.id] || {}).problem || "",
         options: card.options.map((o) => ({
@@ -856,7 +861,7 @@ export default class ShoreshListImport extends LightningElement {
 
   draftDays(id) {
     const days = (this.drafts[id] || {}).days;
-    return days === undefined ? [...MONDAY_TO_FRIDAY] : days;
+    return days === undefined ? [...programDays(this.setup)] : days;
   }
 
   handleDraft(event) {

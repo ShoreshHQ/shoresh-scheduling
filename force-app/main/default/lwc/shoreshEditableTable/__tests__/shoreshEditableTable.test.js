@@ -2272,6 +2272,34 @@ describe("c-shoresh-editable-table", () => {
       expect(picker(element)).toBeNull();
     });
 
+    // CORE-6.6: a who this column doesn't offer (another program's) is counted, never shown as
+    // its record Id.
+    it("a who the column doesn't offer is counted, never shown as an Id", async () => {
+      const element = renderRecurring([
+        {
+          Id: "r1",
+          Name: "Swim",
+          Monday__c: true,
+          Coverages__r: [
+            { Id: "c1", Group__c: "g1" },
+            { Id: "c2", Group__c: "a0Bxx0000000009" }
+          ]
+        },
+        {
+          Id: "r2",
+          Name: "Lunch",
+          Monday__c: true,
+          Coverages__r: [{ Id: "c3", Group__c: "a0Bxx0000000009" }]
+        }
+      ]);
+      await flush();
+      expect(summaries(element).slice(0, 2)).toEqual([
+        "Bunk 1 (Juniors) and 1 other",
+        "1 other"
+      ]);
+      expect(element.shadowRoot.textContent).not.toContain("a0Bxx");
+    });
+
     it("an activity's who can do it: its own rows, by division or group", async () => {
       const element = render({
         objectApiName: "Activity__c",

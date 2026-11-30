@@ -395,7 +395,7 @@ export default class ShoreshImport extends LightningElement {
   async rememberedAnswers() {
     const { answers, notes, rows, unread } = await rememberedFor(
       this.setup,
-      getAnswers
+      ({ campId }) => getAnswers({ campId })
     );
     if (unread) {
       // Said, never carried on with in silence: every question is asked again (CORE-6.1).

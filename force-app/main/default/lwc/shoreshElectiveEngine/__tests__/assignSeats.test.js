@@ -1,10 +1,10 @@
 /**
  * What the port adds to the desktop engine, in Salesforce's shapes: seat limits ("No limit",
- * blank or 0 seats placed as no limit and said), times filled in date, block and division order,
- * the camp's own words in findings, and which linked choice a seat came from.
+ * blank or 0 seats placed as no limit), what didn't run, and which linked choice a seat came
+ * from. What a director is told about a run is the seats screen's (problemSections), tested
+ * there (shoreshElectiveSeats seats.test.js, linked.test.js).
  */
 import { assignSeats, linkedSetPlan } from "c/shoreshElectiveEngine";
-import { buildTerms } from "c/shoreshTerms";
 
 const campers = (n) => Array.from({ length: n }, (_, i) => ({ id: `c${i}` }));
 const offering = (timeId, activityId, more = {}) => ({
@@ -18,7 +18,7 @@ const offering = (timeId, activityId, more = {}) => ({
 
 describe("seat limits", () => {
   // ELECT-4.1
-  it("places an offering with blank seats as no limit and says so, once per offering", () => {
+  it("places an offering with blank seats as no limit", () => {
     const out = assignSeats({
       campers: campers(3),
       times: [{ id: "t1" }, { id: "t2" }],
@@ -35,25 +35,6 @@ describe("seat limits", () => {
     });
     expect(out.ok).toBe(true);
     expect(out.seats.filter((x) => x.activityId === "pottery")).toHaveLength(6);
-    expect(out.findings).toEqual([
-      {
-        kind: "NO_SEATS_SET",
-        activityId: "pottery",
-        timeIds: ["t1", "t2"],
-        message: "Choose how many seats “Pottery” has."
-      }
-    ]);
-  });
-
-  it("says two activities of the same name with blank seats in the same order, whatever order they came in", () => {
-    const pottery = (id) =>
-      offering("t1", id, { name: "Pottery", seats: null });
-    const said = (offerings) =>
-      assignSeats({ campers: campers(1), times: [{ id: "t1" }], offerings })
-        .findings.filter((f) => f.kind === "NO_SEATS_SET")
-        .map((f) => f.activityId);
-    expect(said([pottery("p2"), pottery("p1")])).toEqual(["p1", "p2"]);
-    expect(said([pottery("p1"), pottery("p2")])).toEqual(["p1", "p2"]);
   });
 
   it("keeps a camper's two locked seats at one time in the same order, whatever order they came in", () => {
@@ -86,11 +67,11 @@ describe("seat limits", () => {
     });
     expect(out.ok).toBe(true);
     expect(out.seats).toHaveLength(40);
-    expect(out.findings).toEqual([]);
+    expect(out.dropped).toEqual([]);
   });
 
   // ELECT-4.1
-  it("places an offering with 0 seats as no limit and says so (0 is not closed)", () => {
+  it("places an offering with 0 seats as no limit (0 is not closed)", () => {
     const out = assignSeats({
       campers: campers(2),
       times: [{ id: "t1" }],
@@ -101,56 +82,11 @@ describe("seat limits", () => {
       ["c0", "ceramics"],
       ["c1", "ceramics"]
     ]);
-    expect(out.findings).toEqual([
-      {
-        kind: "NO_SEATS_SET",
-        activityId: "ceramics",
-        timeIds: ["t1"],
-        message: "Choose how many seats “Ceramics” has."
-      }
-    ]);
   });
 });
 
-describe("times", () => {
-  it("are filled in date, block and division order, whatever their ids", () => {
-    const times = [
-      { id: "a", date: "2026-07-07", blockOrder: 1, divisionOrder: 0 },
-      { id: "b", date: "2026-07-06", blockOrder: 2, divisionOrder: 0 },
-      { id: "c", date: "2026-07-06", blockOrder: 1, divisionOrder: 1 },
-      { id: "d", date: "2026-07-06", blockOrder: 1, divisionOrder: 0 }
-    ];
-    const out = assignSeats({ campers: campers(1), times });
-    expect(out.findings.map((f) => f.timeId)).toEqual(["d", "c", "b", "a"]);
-  });
-});
-
-describe("findings", () => {
-  // ELECT-6.2
-  it("use the camp's word for division", () => {
-    const terms = buildTerms([
-      { term: "Division", singular: "Edah", plural: "Edot", isCustom: true }
-    ]);
-    const out = assignSeats({
-      campers: campers(1),
-      times: [{ id: "t1" }],
-      offerings: [offering("t1", "archery")],
-      attendance: { c0: [] },
-      terms
-    });
-    expect(out.findings).toEqual([
-      {
-        kind: "NO_CAMPERS",
-        timeId: "t1",
-        message:
-          "No camper is eligible for this time block — check that the Edot on the sheet match " +
-          "the camp’s Edah names."
-      }
-    ]);
-  });
-
-  // ELECT-6.2
-  it("name an offering by its name, not its key", () => {
+describe("what didn't run", () => {
+  it("is said by the offering that had too few, with what it had and needed; its camper moves on", () => {
     const out = assignSeats({
       campers: campers(1),
       times: [{ id: "t1" }],
@@ -160,7 +96,9 @@ describe("findings", () => {
       ],
       choices: [{ camperId: "c0", key: "a1", rank: 1 }]
     });
-    expect(out.findings[0].message).toMatch(/^“Ropes course” had 1 of the 3/);
+    expect(out.dropped).toEqual([
+      { timeId: "t1", activityId: "a1", enrolled: 1, minimum: 3 }
+    ]);
     expect(out.seats[0]).toMatchObject({
       activityId: "a2",
       flags: ["NOT_REQUESTED"],
@@ -238,9 +176,6 @@ describe("a double period linked for every choice (slice E9)", () => {
 
   it("two offerings' linked choices at the same times are each placed as a set", () => {
     const out = assignSeats(both());
-    expect(
-      out.findings.filter((f) => f.kind === "UNSUPPORTED_LINKED_CHOICE")
-    ).toEqual([]);
     const of = (camperId) =>
       out.seats
         .filter((x) => x.camperId === camperId)
@@ -257,7 +192,7 @@ describe("a double period linked for every choice (slice E9)", () => {
   });
 
   // ELECT-4.3
-  it("two linked choices of one offering at one time: the first by name is kept, the other flagged", () => {
+  it("two linked choices of one offering at one time: the first by name is kept as a set", () => {
     const out = assignSeats(
       both({
         offerings: [
@@ -280,19 +215,6 @@ describe("a double period linked for every choice (slice E9)", () => {
         ]
       })
     );
-    expect(out.findings).toEqual([
-      {
-        kind: "LINKED_SEATS_SHARED",
-        linkedChoiceIds: ["lp2"],
-        keptLinkedChoiceId: "lp",
-        timeId: "t1",
-        activityId: "pottery",
-        camperIds: ["c1"],
-        message:
-          "“Pottery again” shares “Pottery” seats with “Pottery” in t1, so 1 camper who asked " +
-          "for “Pottery again” got a seat each time block instead."
-      }
-    ]);
     // The kept set is placed as a set; the other camper still gets a seat each period.
     expect(
       out.seats.map((x) => [x.camperId, x.timeId, x.linkedChoiceId ?? null])
@@ -330,11 +252,7 @@ describe("a double period linked for every choice (slice E9)", () => {
 describe("a linked choice with a period this run can't give it", () => {
   const input = (more = {}) => ({
     campers: campers(2),
-    times: [
-      { id: "t1", name: "Mon 12:30" },
-      { id: "t2", name: "Tue 12:30" },
-      { id: "t3", name: "Wed 12:30" }
-    ],
+    times: [{ id: "t1" }, { id: "t2" }, { id: "t3" }],
     offerings: [
       offering("t1", "drama", { seats: 5 }),
       offering("t2", "drama", { seats: 5 }),
@@ -346,12 +264,7 @@ describe("a linked choice with a period this run can't give it", () => {
       { linkedChoiceId: "ld", timeId: "t1", activityId: "drama" },
       { linkedChoiceId: "ld", timeId: "t2", activityId: "drama" },
       // Not in this run, and drama not offered at t3.
-      {
-        linkedChoiceId: "ld",
-        timeId: "t9",
-        activityId: "drama",
-        name: "Fri 12:30"
-      },
+      { linkedChoiceId: "ld", timeId: "t9", activityId: "drama" },
       { linkedChoiceId: "ld", timeId: "t3", activityId: "drama" }
     ],
     choices: [{ camperId: "c0", linkedChoiceId: "ld", rank: 1 }],
@@ -359,19 +272,8 @@ describe("a linked choice with a period this run can't give it", () => {
   });
 
   // ELECT-4.2
-  it("is kept whole over the periods it has, and says which it couldn't give", () => {
+  it("is kept whole over the periods it has", () => {
     const out = assignSeats(input());
-    expect(out.findings).toEqual([
-      {
-        kind: "LINKED_PERIOD_LEFT_OUT",
-        linkedChoiceIds: ["ld"],
-        timeIds: ["t3", "t9"],
-        camperIds: ["c0"],
-        message:
-          "“Drama all week”: Wed 12:30 and Fri 12:30 can’t be given in these seats; its other " +
-          "time blocks were kept together."
-      }
-    ]);
     expect(
       out.seats
         .filter((x) => x.camperId === "c0")
@@ -420,7 +322,7 @@ describe("a linked choice with a period this run can't give it", () => {
     });
   });
 
-  it("with none of its periods here, places nobody in it and says so", () => {
+  it("with none of its periods here, places nobody in it", () => {
     const out = assignSeats(
       input({
         linkedChoiceTimes: [
@@ -429,20 +331,12 @@ describe("a linked choice with a period this run can't give it", () => {
         ]
       })
     );
-    expect(out.findings[0]).toMatchObject({
-      kind: "LINKED_PERIOD_LEFT_OUT",
-      timeIds: ["t8", "t9"],
-      camperIds: []
-    });
-    expect(out.findings[0].message).toMatch(
-      /^“Drama all week”: t8 and t9 can’t be given in these seats; nobody was placed in it\.$/
-    );
     expect(out.seats.some((x) => x.linkedChoiceId)).toBe(false);
   });
 });
 
 describe("empty input", () => {
-  it("returns no seats and no findings", () => {
-    expect(assignSeats()).toEqual({ ok: true, seats: [], findings: [] });
+  it("returns no seats and nothing dropped", () => {
+    expect(assignSeats()).toEqual({ ok: true, seats: [], dropped: [] });
   });
 });

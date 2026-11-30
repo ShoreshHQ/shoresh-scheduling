@@ -522,7 +522,8 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
   }
 
   /** Undo of "Add <name>": the activity taken off again while unused (LOCK-5.5). */
-  removeActivityWith = (request) => removeAddedActivity(request);
+  removeActivityWith = ({ scheduleId, activityId }) =>
+    removeAddedActivity({ scheduleId, activityId });
 
   /**
    * "Set it up" on a cell noted from a file as a special event or day (ADR 0014 slice 4): made

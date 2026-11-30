@@ -154,7 +154,9 @@ public with sharing class LinkedChoiceSaves {
     ) {
       throw new ShoreshException(
         AgentRefusal.withFix(
-          'That linked choice is no longer there.',
+          'That ' +
+            wordsOfGone(choiceId).singularInSentence('LinkedChoice') +
+            ' is no longer there.',
           'Reload the page.'
         )
       );
@@ -170,6 +172,26 @@ public with sharing class LinkedChoiceSaves {
       WHERE Id = :choiceId
       WITH USER_MODE
     ];
+  }
+
+  /**
+   * The camp's words for a linked choice deleted since (read from the Recycle Bin, in user mode);
+   * the standard words when even that can't say which camp it was in.
+   */
+  private static CampLabels wordsOfGone(Id choiceId) {
+    for (LinkedChoice__c gone : [
+      SELECT ElectiveSet__r.Season__r.Camp__c
+      FROM LinkedChoice__c
+      WHERE Id = :choiceId
+      WITH USER_MODE
+      ALL ROWS
+    ]) {
+      Id campId = gone.ElectiveSet__r?.Season__r?.Camp__c;
+      if (campId != null) {
+        return CampLabels.forCamp(campId);
+      }
+    }
+    return CampLabels.modelTermsOnly();
   }
 
   /** A linked choice's name is what a sheet says, so it can't be blank. */

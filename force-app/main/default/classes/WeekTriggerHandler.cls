@@ -91,6 +91,8 @@ public with sharing class WeekTriggerHandler {
     if (!onDays.isEmpty()) {
       Database.delete(onDays, true, AccessLevel.SYSTEM_MODE);
     }
+    // CLOSE-1.2: its drafts and versions go with it, however it is deleted.
+    WeekExceptions.goWith(deletable);
   }
 
   @TestVisible

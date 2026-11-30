@@ -21,11 +21,15 @@ export function manualWeekAdapter(host) {
     weekKey: () => host.weekKey,
     busy: () => host.editBusy || host.versionsWorking || host.publishing,
     reading: () => host.reads > 0,
-    previewPublish,
-    publish,
-    unpublish,
-    saveVersion,
-    deleteVersion,
+    // Each call spelled out with the Apex method's own parameter names, so CI-3 checks them.
+    previewPublish: ({ scheduleId }) => previewPublish({ scheduleId }),
+    publish: ({ scheduleId, seenRevisions, seenPublishedId }) =>
+      publish({ scheduleId, seenRevisions, seenPublishedId }),
+    unpublish: ({ scheduleId, seenPublishedId }) =>
+      unpublish({ scheduleId, seenPublishedId }),
+    saveVersion: ({ scheduleId, name }) => saveVersion({ scheduleId, name }),
+    deleteVersion: ({ scheduleId, versionId }) =>
+      deleteVersion({ scheduleId, versionId }),
     // A Restore sent: the last one's refusal is behind it.
     restoreVersion: async ({ scheduleId, versionId, seenRevisions }) => {
       host.restoreRefused = false;
