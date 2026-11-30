@@ -40,8 +40,9 @@ public with sharing class AgentAskFirst {
     if (!(change instanceof Preview)) {
       return change.run(body);
     }
-    // The ticket's request: the body as sent, confirm aside, before the preview reads it.
-    String sent = AgentRequestInOrder.of(JSON.serialize(body));
+    // The ticket's request: the body as sent, confirm aside, before the preview reads it; as a
+    // digest, so a large camp's request is never held twice over (CORE-6.22).
+    String sent = AgentRequestInOrder.digestOf(body);
     String words = ((Preview) change).preview(body);
     String notYet = words == null
       ? null
@@ -77,8 +78,8 @@ public with sharing class AgentAskFirst {
   }
 
   /**
-   * The ticket: the same person, address, request (sent: its fields in order, confirm aside) and
-   * preview always give the same one.
+   * The ticket: the same person, address, request (sent: the digest of its fields in order,
+   * confirm aside, AgentRequestInOrder.digestOf) and preview always give the same one.
    */
   @TestVisible
   private static String ticketFor(String words, String sent) {

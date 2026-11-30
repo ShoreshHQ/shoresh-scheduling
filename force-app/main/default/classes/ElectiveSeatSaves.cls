@@ -53,6 +53,16 @@ public with sharing class ElectiveSeatSaves {
 
   /** Replaces the unlocked seats with the ones sent, after checking them, writing only what differs. */
   public static ElectiveSeats.RunView assign(AssignRequest request) {
+    saveAssigned(request);
+    return ElectiveSeats.open(request.runId);
+  }
+
+  /**
+   * The same save, without reading the run back for a screen: an AI's (AgentAssignElectiveSeats),
+   * which says only whether it is done or being written in the background (true), so a large camp's
+   * 12,000 seats aren't read a third time in one request (CORE-6.22).
+   */
+  public static Boolean saveAssigned(AssignRequest request) {
     if (request == null || request.runId == null || request.seats == null) {
       throw ScreenRequests.notSent(
         'The seats',
@@ -64,16 +74,21 @@ public with sharing class ElectiveSeatSaves {
     refuseUnreadable(state);
     ElectiveSeatTally tally = new ElectiveSeatTally(state);
     Map<String, Assignment__c> locked = tally.addLocks();
-    List<Assignment__c> added = new List<Assignment__c>();
     ElectiveLinkedSeats linked = new ElectiveLinkedSeats(state);
-    Set<String> seen = new Set<String>();
-    for (SeatIn seat : request.seats) {
+    // Each seat sent is set beside the one there now as it is checked, so a large camp's rows to
+    // write are worked out without holding every new seat as well (CORE-6.22).
+    ElectiveSeatDifference difference = new ElectiveSeatDifference(state);
+    ElectiveSeatDifference.Seen seen = new ElectiveSeatDifference.Seen();
+    for (Integer i = 0; i < request.seats.size(); i++) {
+      SeatIn seat = request.seats[i];
+      // Checked from here on: the seat sent is let go of.
+      request.seats[i] = null;
       String key = ElectiveSeatChecks.seatKey(
         seat.camperId,
         seat.day,
         seat.blockId
       );
-      if (!seen.add(key)) {
+      if (!seen.add(seat)) {
         throw new ShoreshException(
           'Two ' +
             state.labels().pluralInSentence('Seats') +
@@ -86,63 +101,28 @@ public with sharing class ElectiveSeatSaves {
       }
       ElectivePeriod at = ElectiveSeatChecks.offeredAt(state, seat);
       tally.add(at, seat.offeringId);
-      added.add(ElectiveSeatChecks.newSeat(state, seat, at));
+      difference.add(ElectiveSeatChecks.newSeat(state, seat, at));
       linked.add(seat, at);
     }
+    HeapPeak.note('the seats checked');
     linked.refuseIncomplete();
     tally.refuseOver();
-    save(state, added, request.dropped);
-    return ElectiveSeats.open(request.runId);
+    return save(state, difference, request.dropped);
   }
 
   /**
-   * Writes only the difference: a seat already at a camper's day and time is kept (or its
-   * offering changed in place), the rest inserted, and unlocked seats nothing was sent for deleted.
-   * When even that is more rows than one save can take, it is written in the background.
+   * Writes the difference. When even that is more rows than one save can take, it is
+   * written in the background (true).
    */
-  private static void save(
+  private static Boolean save(
     ElectiveRunState state,
-    List<Assignment__c> added,
+    ElectiveSeatDifference difference,
     List<DroppedIn> dropped
   ) {
-    Map<String, Assignment__c> unlocked = new Map<String, Assignment__c>();
-    for (Assignment__c seat : state.seats) {
-      if (!ElectiveSeatChecks.kept(seat)) {
-        unlocked.put(
-          ElectiveSeatChecks.seatKey(
-            seat.Camper__c,
-            seat.Date__c,
-            ElectiveSeatChecks.blockOf(seat)
-          ),
-          seat
-        );
-      }
-    }
-    List<Assignment__c> inserts = new List<Assignment__c>();
-    List<Assignment__c> updates = new List<Assignment__c>();
-    for (Assignment__c seat : added) {
-      Assignment__c held = unlocked.remove(
-        ElectiveSeatChecks.seatKey(
-          seat.Camper__c,
-          seat.Date__c,
-          ElectiveSeatChecks.blockOf(seat)
-        )
-      );
-      if (held == null) {
-        inserts.add(seat);
-      } else if (changes(held, seat)) {
-        updates.add(
-          new Assignment__c(
-            Id = held.Id,
-            Offering__c = seat.Offering__c,
-            Group__c = seat.Group__c,
-            LinkedChoice__c = seat.LinkedChoice__c,
-            ByHand__c = false
-          )
-        );
-      }
-    }
-    List<Assignment__c> deletes = unlocked.values();
+    List<Assignment__c> inserts = difference.inserts;
+    List<Assignment__c> updates = difference.updates;
+    List<Assignment__c> deletes = difference.unlocked.values();
+    HeapPeak.note('the rows to write built');
     ElectiveRun__c finished = new ElectiveRun__c(
       TimesFingerprint__c = state.live.fingerprint(),
       EngineVersion__c = ENGINE_VERSION,
@@ -154,12 +134,12 @@ public with sharing class ElectiveSeatSaves {
       !fitsOneSave(inserts.size() + updates.size() + 2 * deletes.size() + 1)
     ) {
       // More than one request can write: in the background, a part at a time (ADR 0018 choice 59).
-      AssignRows rows = new AssignRows(state.run.Id, finished);
-      rows.deleting(deletes);
-      rows.updates = updates;
-      rows.inserts = inserts;
-      rows.begin();
-      return;
+      AssignRows background = new AssignRows(state.run.Id, finished);
+      background.deleting(deletes);
+      background.updates = updates;
+      background.inserts = inserts;
+      background.begin();
+      return true;
     }
     Savepoint before = Database.setSavepoint();
     try {
@@ -171,6 +151,7 @@ public with sharing class ElectiveSeatSaves {
       Database.rollback(before);
       throw e;
     }
+    return false;
   }
 
   /** Assign's rows in the background; the last part sets what the run was assigned with. */
@@ -197,13 +178,6 @@ public with sharing class ElectiveSeatSaves {
       Database.delete(rows, true, AccessLevel.USER_MODE);
       Database.emptyRecycleBin(rows);
     }
-  }
-
-  private static Boolean changes(Assignment__c held, Assignment__c seat) {
-    return held.Offering__c != seat.Offering__c ||
-      held.Group__c != seat.Group__c ||
-      held.LinkedChoice__c != seat.LinkedChoice__c ||
-      held.ByHand__c == true;
   }
 
   private static void refuseUnreadable(ElectiveRunState state) {

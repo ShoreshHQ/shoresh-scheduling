@@ -13,7 +13,9 @@ private class AgentAskFirstTest {
     AgentAskFirst.stateIs(state);
     return AgentAskFirst.ticketFor(
       'This deletes "First draft".',
-      AgentRequestInOrder.of(body)
+      AgentRequestInOrder.digestOf(
+        (Map<String, Object>) JSON.deserializeUntyped(body)
+      )
     );
   }
 
@@ -41,10 +43,41 @@ private class AgentAskFirstTest {
     Assert.areNotEqual(first, otherWeek);
   }
 
+  /** count seats, the last one's fields in the order given, its day the one given. */
+  private static String manySeats(Integer count, Boolean dayFirst, String day) {
+    List<String> seats = new List<String>();
+    for (Integer i = 0; i < count - 1; i++) {
+      seats.add(
+        '{"camperId":"a' + i + '","day":"2026-06-29","blockId":"b' + i + '"}'
+      );
+    }
+    seats.add(
+      dayFirst
+        ? '{"day":"' + day + '","camperId":"last","blockId":"b"}'
+        : '{"camperId":"last","blockId":"b","day":"' + day + '"}'
+    );
+    return '{"week":"Week 1","seats":[' + String.join(seats, ',') + ']}';
+  }
+
+  // API-1.106, CORE-6.22: a long request is written into the digest a part at a time (500 items),
+  // and still binds every item: its fields in any order give the same confirm, one item changed at
+  // its very end another. (A large camp's 12,000 seats go through Assign's own typed read instead,
+  // ElectiveLargeCampTest and ElectiveAssignAgainLargeTest.)
+  @IsTest
+  static void aLargeRequestsConfirmStillBindsEverySeat() {
+    String first = ticket(manySeats(1200, false, '2026-06-29'), '7');
+    String reordered = ticket(manySeats(1200, true, '2026-06-29'), '7');
+    String lastChanged = ticket(manySeats(1200, false, '2026-06-30'), '7');
+    String oneLess = ticket(manySeats(1199, false, '2026-06-29'), '7');
+    Assert.areEqual(first, reordered, 'a seat\'s fields in any order');
+    Assert.areNotEqual(first, lastChanged, 'the last seat changed');
+    Assert.areNotEqual(first, oneLess, 'a seat fewer');
+  }
+
   /** A change that asks first, as a stand-in: what it would do, and done when confirmed. */
   private class Deletes implements AgentRequest.Change, AgentAskFirst.Preview {
     public Set<String> fields() {
-      return new Set<String>{ 'version' };
+      return new Set<String>{ 'version', 'seats', 'week' };
     }
     public String preview(Map<String, Object> body) {
       return 'This deletes "' + body.get('version') + '".';
@@ -113,6 +146,44 @@ private class AgentAskFirstTest {
       Assert.areEqual('Deleted "First draft".', done.get('message'));
       Assert.isFalse(done.containsKey('confirm'), String.valueOf(done));
       Assert.isFalse(done.containsKey('preview'), String.valueOf(done));
+    }
+  }
+
+  /** A large request (manySeats) with a version, as the stand-in reads it. */
+  private static Map<String, Object> withVersion(String request) {
+    Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(
+      request
+    );
+    body.put('version', 'First draft');
+    return body;
+  }
+
+  // API-1.106, CORE-6.22: through the runner, a long request's own confirm does it, its items'
+  // fields in any order; the same confirm on the request with its last item changed is refused.
+  @IsTest
+  static void aLargeRequestIsDoneOnlyWithItsOwnConfirm() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Test.startTest();
+      Map<String, Object> asked = send(
+        withVersion(manySeats(1200, false, '2026-06-29'))
+      );
+      Map<String, Object> changed = withVersion(
+        manySeats(1200, false, '2026-06-30')
+      );
+      changed.put('confirm', asked.get('confirm'));
+      Map<String, Object> stale = send(changed);
+      Map<String, Object> reordered = withVersion(
+        manySeats(1200, true, '2026-06-29')
+      );
+      reordered.put('confirm', asked.get('confirm'));
+      Map<String, Object> done = send(reordered);
+      Test.stopTest();
+
+      Assert.areEqual(200, asked.get('status'), String.valueOf(asked));
+      Assert.isNotNull(asked.get('confirm'));
+      Assert.areEqual(409, stale.get('status'), String.valueOf(stale));
+      Assert.areEqual(200, done.get('status'), String.valueOf(done));
+      Assert.areEqual('Deleted "First draft".', done.get('message'));
     }
   }
 }
