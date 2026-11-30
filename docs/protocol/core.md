@@ -268,3 +268,12 @@ These never bend for Shoresh.
   change is counted between one placement with an area and the next that day with one; a
   placement with no area is passed over. A camp with no areas MUST get no such line (ADR 0031
   piece C).
+- **CORE-6.22** A part of a screen that fails while it is drawn (a script error in a getter, a
+  template or a lifecycle hook of any component on the Shoresh page) MUST be said as any other
+  problem Shoresh can't explain: "Part of this screen couldn't be shown. Try again. For support:
+  K7Q-4MX.", at the window's foot, with its detail (and which components it was drawn in) kept
+  under the code (CORE-6.15), never Salesforce's own error box or a silently blank page. Only the
+  failed part goes; the rest of the page MUST stay usable. The page itself is the boundary
+  (`errorCallback` in c/shoreshCampSetup, the one component a Salesforce page shows); an error in
+  an unawaited promise still needs its own `catch` (Salesforce research 2026-11-29, gap 6).
+  Tests: renderErrors.test.js (shoreshCampSetup) "CORE-6.22".

@@ -1,8 +1,64 @@
 // Registers @sa11y/jest's `await expect(element).toBeAccessible()` (axe-core, WCAG rules) for
 // every test. jsdom has no layout, so it can't check focus order, contrast or tap-target size.
 const { setup, toBeAccessible } = require("@sa11y/jest");
+const { assertAccessible } = require("@sa11y/assert");
+const { A11yError } = require("@sa11y/format");
+const { formatOptions } = require("@sa11y/matcher");
 
 setup();
+
+// sa11y always drops axe's structure rules from a Jest check, even when a test names them
+// (@sa11y/preset-rules disabledRules), because a component's list or menu items may sit in a
+// parent drawn elsewhere. Shoresh's tests draw whole screens (and open each screen's menus), so
+// these run too, after sa11y's own check: a menu item outside its menu, a menu with no items, a
+// list item outside its list, a list holding something else (WCAG 1.3.1). axe follows slots and
+// shadow roots, so rows a screen slots into c-shoresh-rail-pop's menu count as inside it.
+// What stays off, and why: color-contrast, audio-caption and video-caption (sa11y: jsdom has no
+// layout and no media), and landmark-one-main (Salesforce's page holds the main landmark, never a
+// component's own tree).
+const STRUCTURE_RULES = [
+  "aria-required-children",
+  "aria-required-parent",
+  "list",
+  "listitem",
+  "definition-list",
+  "dlitem"
+];
+// A fresh one per check: axe writes into the options it is given.
+const structureCheck = () => ({
+  runOnly: { type: "rule", values: [...STRUCTURE_RULES] },
+  preload: false,
+  resultTypes: ["violations"],
+  reporter: "v1",
+  ancestry: true
+});
+
+/** sa11y's check, then the structure rules on the same element, failing the same way. */
+async function accessibleWithStructure(context, args) {
+  const result = await toBeAccessible.apply(context, args);
+  if (!result.pass) {
+    return result;
+  }
+  try {
+    await assertAccessible(
+      args[0] === undefined ? document : args[0],
+      structureCheck()
+    );
+    return result;
+  } catch (error) {
+    if (!(error instanceof A11yError)) {
+      throw error;
+    }
+    return {
+      pass: false,
+      message: () =>
+        `${context.utils.matcherHint("toBeAccessible")}\n\nExpected: no accessibility violations\nReceived: ${error.length} issues (structure rules)\n\n${error.format(
+          { ...formatOptions, highlighter: context.utils.printReceived }
+        )}`,
+      a11yError: error
+    };
+  }
+}
 
 // Why an axe check over a whole screen is slow in jsdom: axe asks for each element's computed
 // style, and jsdom answers by matching every stylesheet rule on the page (about 900 on a setup
@@ -57,7 +113,9 @@ expect.extend({
     console.warn = (...messages) => {
       if (!String(messages[0]).includes(AXE_NOISE)) warn(...messages);
     };
-    const check = rememberMatchesWhile(() => toBeAccessible.apply(this, args));
+    const check = rememberMatchesWhile(() =>
+      accessibleWithStructure(this, args)
+    );
     running = check;
     try {
       return await check;

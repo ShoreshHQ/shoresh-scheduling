@@ -33,11 +33,14 @@
     "@lwc/eslint-plugin-lwc": "^3.1.0",
     "@lwc/rollup-plugin": "^9.5.1",
     "@prettier/plugin-xml": "^3.4.1",
+    "@sa11y/assert": "8.1.1",
+    "@sa11y/format": "8.1.1",
     "@sa11y/jest": "8.1.1",
+    "@sa11y/matcher": "8.1.1",
     "@salesforce/eslint-config-lwc": "^4.0.0",
     "@salesforce/eslint-plugin-aura": "^3.0.0",
     "@salesforce/eslint-plugin-lightning": "^2.0.0",
-    "@salesforce/sfdx-lwc-jest": "^7.0.2",
+    "@salesforce/sfdx-lwc-jest": "8.0.0",
     "eslint": "^9.29.0",
     "eslint-plugin-import": "^2.31.0",
     "eslint-plugin-jest": "^28.14.0",
@@ -50,5 +53,16 @@
     "rollup": "^4.64.7",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "overrides": {
+    "@salesforce/sfdx-lwc-jest": {
+      "@lwc/compiler": "9.5.1",
+      "@lwc/engine-dom": "9.5.1",
+      "@lwc/engine-server": "9.5.1",
+      "@lwc/module-resolver": "9.5.1",
+      "@lwc/synthetic-shadow": "9.5.1",
+      "@lwc/wire-service": "9.5.1",
+      "lwc": "9.5.1"
+    }
+  }
 }

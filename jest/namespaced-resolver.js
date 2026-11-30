@@ -3,7 +3,8 @@
  * `@salesforce/schema/...` import with the name the package will have once it has its namespace
  * (`Week__c.StartDate__c` -> `Shoresh__Week__c` / `Shoresh__StartDate__c`; capital S, as the prefix
  * was registered), the way Salesforce
- * compiles these imports in a namespaced org. Everything else goes to the usual LWC resolver.
+ * compiles these imports in a namespaced org. Everything else goes to the usual LWC resolver
+ * (jest/lwc-resolver.js).
  *
  * Without this, the LWC Jest transformer falls back to the bare name, so a component that spells
  * `record.StartDate__c` and one that uses c/shoreshSchema look the same in tests. With it, the
@@ -11,7 +12,7 @@
  */
 const fs = require("node:fs");
 const path = require("node:path");
-const lwcResolver = require("@salesforce/sfdx-lwc-jest/src/resolver");
+const lwcResolver = require("./lwc-resolver");
 
 const PREFIX = "Shoresh__";
 const SCHEMA = "@salesforce/schema/";

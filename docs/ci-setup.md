@@ -236,7 +236,16 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
 - **Accessibility in Jest** (`@sa11y/jest`, axe-core rules): the main screens' render tests
   (Manual Build, Generated, Schedules, Versions, the setup screen and its tables) end with
   `await expect(element).toBeAccessible()`. jsdom has no layout, so focus loss, contrast and
-  tap-target size are still review items.
+  tap-target size are still review items. sa11y leaves axe's menu and list structure rules out
+  of Jest; `jest/sa11y-setup.js` runs them too (a menu item outside its menu, a menu with no
+  items, a list item outside its list), and each screen's rail menus are checked open
+  (`menus.test.js` in Camp Setup, Generated Schedule and Elective seats; Rail picker's and Print
+  menu's own tests). The rules still off, and why, are in that file.
+- **Jest runs the project's LWC engine**: `@salesforce/sfdx-lwc-jest` with its LWC packages held
+  at the version the connector's views are built with (`overrides` in `package.json`, the same
+  as `@lwc/rollup-plugin`); `jest/__tests__/lwc-version.test.js` fails when the two differ, so
+  move them together. `jest/lwc-resolver.js` loads LWC 9's CommonJS build until sfdx-lwc-jest
+  does it itself (see the file).
 
 Not covered: anything else only the org's compiler knows (types, method signatures), and
 sharing and query limits at run time.
