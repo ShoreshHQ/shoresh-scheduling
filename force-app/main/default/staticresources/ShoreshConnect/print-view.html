@@ -507,6 +507,9 @@ let sanitizeHtmlContentImpl = () => {
 const sanitizeHtmlContent = value => {
   return sanitizeHtmlContentImpl();
 };
+function maybeSanitizeHtmlContent(value) {
+  return value;
+}
 function flattenStylesheets(stylesheets) {
   const list = [];
   for (const stylesheet of stylesheets) {
@@ -517,22 +520,6 @@ function flattenStylesheets(stylesheets) {
     }
   }
   return list;
-}
-/**
- * The legacy validation behavior was that this check should only
- * be performed for runtimes that have provided a trustedSignals set.
- * However, this resulted in a bug as all object values were
- * being considered signals in environments where the trustedSignals
- * set had not been defined. The runtime flag has been added as a killswitch
- * in case the fix needs to be reverted.
- */
-function legacyIsTrustedSignal(target) {
-  {
-    // The runtime didn't set a trustedSignals set
-    // this check should only be performed for runtimes that care about filtering signals to track
-    // our default behavior should be to track all signals
-    return true;
-  }
 }
 function isTrustedSignal(target) {
   {
@@ -895,15 +882,7 @@ function componentValueObserved(vm, key, target = {}) {
   if (lwcRuntimeFlags.ENABLE_EXPERIMENTAL_SIGNALS && isObject(target) && !isNull(target) && true &&
   // Only subscribe if a template is being rendered by the engine
   tro.isObserving()) {
-    /**
-     * The legacy validation behavior was that this check should only
-     * be performed for runtimes that have provided a trustedSignals set.
-     * However, this resulted in a bug as all object values were
-     * being considered signals in environments where the trustedSignals
-     * set had not been defined. The runtime flag has been added as a killswitch
-     * in case the fix needs to be reverted.
-     */
-    if (lwcRuntimeFlags.ENABLE_LEGACY_SIGNAL_CONTEXT_VALIDATION ? legacyIsTrustedSignal() : isTrustedSignal()) {
+    if (isTrustedSignal()) {
       // Subscribe the template reactive observer's notify method, which will mark the vm as dirty and schedule hydration.
       subscribeToSignal(component, target, tro.notify.bind(tro));
     }
@@ -1550,78 +1529,6 @@ function markLockerLiveObject(obj) {
 }
 
 /*
- * Copyright (c) 2023, salesforce.com, inc.
- * All rights reserved.
- * SPDX-License-Identifier: MIT
- * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
- */
-let globalStylesheet;
-function isStyleElement(elm) {
-  return elm.tagName === 'STYLE';
-}
-async function fetchStylesheet(elm) {
-  if (isStyleElement(elm)) {
-    return elm.textContent;
-  } else {
-    // <link>
-    const {
-      href
-    } = elm;
-    try {
-      return await (await fetch(href)).text();
-    } catch (_err) {
-      logWarnOnce(`Ignoring cross-origin stylesheet in migrate mode: ${href}`);
-      // ignore errors with cross-origin stylesheets - nothing we can do for those
-      return '';
-    }
-  }
-}
-function initGlobalStylesheet() {
-  const stylesheet = new CSSStyleSheet();
-  const elmsToPromises = new Map();
-  let lastSeenLength = 0;
-  const copyToGlobalStylesheet = () => {
-    const elms = document.head.querySelectorAll('style:not([data-rendered-by-lwc]),link[rel="stylesheet"]');
-    if (elms.length === lastSeenLength) {
-      return; // nothing to update
-    }
-    lastSeenLength = elms.length;
-    const promises = [...elms].map(elm => {
-      let promise = elmsToPromises.get(elm);
-      if (!promise) {
-        // Cache the promise
-        promise = fetchStylesheet(elm);
-        elmsToPromises.set(elm, promise);
-      }
-      return promise;
-    });
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    Promise.all(promises).then(stylesheetTexts => {
-      // When replaceSync() is called, the entire contents of the constructable stylesheet are replaced
-      // with the copied+concatenated styles. This means that any shadow root's adoptedStyleSheets that
-      // contains this constructable stylesheet will immediately get the new styles.
-      stylesheet.replaceSync(stylesheetTexts.join('\n'));
-    });
-  };
-  const headObserver = new MutationObserver(copyToGlobalStylesheet);
-  // By observing only the childList, note that we are not covering the case where someone changes an `href`
-  // on an existing <link>`, or the textContent on an existing `<style>`. This is assumed to be an uncommon
-  // case and not worth covering.
-  headObserver.observe(document.head, {
-    childList: true
-  });
-  copyToGlobalStylesheet();
-  return stylesheet;
-}
-function applyShadowMigrateMode(shadowRoot) {
-  if (!globalStylesheet) {
-    globalStylesheet = initGlobalStylesheet();
-  }
-  shadowRoot.synthetic = true; // pretend to be synthetic mode
-  shadowRoot.adoptedStyleSheets.push(globalStylesheet);
-}
-
-/*
  * Copyright (c) 2024, Salesforce, Inc.
  * All rights reserved.
  * SPDX-License-Identifier: MIT
@@ -1743,9 +1650,6 @@ function doAttachShadow(vm) {
   });
   vm.shadowRoot = shadowRoot;
   associateVM(shadowRoot, vm);
-  if (lwcRuntimeFlags.ENABLE_FORCE_SHADOW_MIGRATE_MODE && vm.shadowMigrateMode) {
-    applyShadowMigrateMode(shadowRoot);
-  }
   return shadowRoot;
 }
 // Type assertion because we need to build the prototype before it satisfies the interface.
@@ -2624,11 +2528,17 @@ function registerTemplate(tpl) {
 // descriptor, so we can cache them:
 const cachedGetterByKey = create(null);
 const cachedSetterByKey = create(null);
+function assertPublicBridgeMember(vm, memberMap, memberName) {
+  if (!hasOwnProperty$1.call(memberMap, memberName)) {
+    throw new TypeError(`Invalid attempt to access "${memberName}" on <${vm.def.name}>. This member is not a public property or method of the component.`);
+  }
+}
 function createGetter(key) {
   let fn = cachedGetterByKey[key];
   if (isUndefined$1(fn)) {
     fn = cachedGetterByKey[key] = function () {
       const vm = getAssociatedVM(this);
+      assertPublicBridgeMember(vm, vm.def.props, key);
       const {
         getHook
       } = vm;
@@ -2642,6 +2552,7 @@ function createSetter(key) {
   if (isUndefined$1(fn)) {
     fn = cachedSetterByKey[key] = function (newValue) {
       const vm = getAssociatedVM(this);
+      assertPublicBridgeMember(vm, vm.def.props, key);
       const {
         setHook
       } = vm;
@@ -2654,6 +2565,7 @@ function createSetter(key) {
 function createMethodCaller(methodName) {
   return function () {
     const vm = getAssociatedVM(this);
+    assertPublicBridgeMember(vm, vm.def.methods, methodName);
     const {
       callHook,
       component
@@ -2664,22 +2576,25 @@ function createMethodCaller(methodName) {
 }
 function createAttributeChangedCallback(attributeToPropMap, superAttributeChangedCallback) {
   return function attributeChangedCallback(attrName, oldValue, newValue) {
-    if (oldValue === newValue) {
-      // Ignore same values.
-      return;
-    }
-    const propName = attributeToPropMap[attrName];
-    if (isUndefined$1(propName)) {
-      if (!isUndefined$1(superAttributeChangedCallback)) {
-        // delegate unknown attributes to the super.
-        // Typescript does not like it when you treat the `arguments` object as an array
-        // @ts-expect-error type-mismatch
-        superAttributeChangedCallback.apply(this, arguments);
+    // W-17420330 & W-23590585
+    if (this instanceof BaseBridgeElement || lwcRuntimeFlags.ENABLE_LEGACY_ATTRIBUTE_CHANGED_CALLBACK) {
+      if (oldValue === newValue) {
+        // Ignore same values.
+        return;
       }
-      return;
+      const propName = attributeToPropMap[attrName];
+      if (isUndefined$1(propName)) {
+        if (!isUndefined$1(superAttributeChangedCallback)) {
+          // delegate unknown attributes to the super.
+          // Typescript does not like it when you treat the `arguments` object as an array
+          // @ts-expect-error type-mismatch
+          superAttributeChangedCallback.apply(this, arguments);
+        }
+        return;
+      }
+      // Reflect attribute change to the corresponding property when changed from outside.
+      this[propName] = newValue;
     }
-    // Reflect attribute change to the corresponding property when changed from outside.
-    this[propName] = newValue;
   };
 }
 function HTMLBridgeElementFactory(SuperClass, publicProperties, methods, observedFields, proto, hasCustomSuperClass) {
@@ -2785,8 +2700,7 @@ function createInlineStyleVNode(content) {
     }
   }, [api.t(content)]);
 }
-// TODO [#3733]: remove support for legacy scope tokens
-function updateStylesheetToken(vm, template, legacy) {
+function updateStylesheetToken(vm, template) {
   const {
     elm,
     context,
@@ -2801,7 +2715,7 @@ function updateStylesheetToken(vm, template, legacy) {
   const {
     stylesheets: newStylesheets
   } = template;
-  const newStylesheetToken = legacy ? template.legacyStylesheetToken : template.stylesheetToken;
+  const newStylesheetToken = template.stylesheetToken;
   const {
     stylesheets: newVmStylesheets
   } = vm;
@@ -2813,18 +2727,9 @@ function updateStylesheetToken(vm, template, legacy) {
   let newHasTokenInClass;
   let newHasTokenInAttribute;
   // Reset the styling token applied to the host element.
-  let oldToken;
-  let oldHasTokenInClass;
-  let oldHasTokenInAttribute;
-  if (legacy) {
-    oldToken = context.legacyStylesheetToken;
-    oldHasTokenInClass = context.hasLegacyTokenInClass;
-    oldHasTokenInAttribute = context.hasLegacyTokenInAttribute;
-  } else {
-    oldToken = context.stylesheetToken;
-    oldHasTokenInClass = context.hasTokenInClass;
-    oldHasTokenInAttribute = context.hasTokenInAttribute;
-  }
+  const oldToken = context.stylesheetToken;
+  const oldHasTokenInClass = context.hasTokenInClass;
+  const oldHasTokenInAttribute = context.hasTokenInAttribute;
   if (!isUndefined$1(oldToken)) {
     if (oldHasTokenInClass) {
       getClassList(elm).remove(makeHostToken(oldToken));
@@ -2853,15 +2758,9 @@ function updateStylesheetToken(vm, template, legacy) {
     }
   }
   // Update the styling tokens present on the context object.
-  if (legacy) {
-    context.legacyStylesheetToken = newToken;
-    context.hasLegacyTokenInClass = newHasTokenInClass;
-    context.hasLegacyTokenInAttribute = newHasTokenInAttribute;
-  } else {
-    context.stylesheetToken = newToken;
-    context.hasTokenInClass = newHasTokenInClass;
-    context.hasTokenInAttribute = newHasTokenInAttribute;
-  }
+  context.stylesheetToken = newToken;
+  context.hasTokenInClass = newHasTokenInClass;
+  context.hasTokenInAttribute = newHasTokenInAttribute;
 }
 function evaluateStylesheetsContent(stylesheets, stylesheetToken, vm) {
   const content = [];
@@ -2960,15 +2859,13 @@ function getNearestShadowComponent(vm) {
  * this returns the unique token for that scoped stylesheet. Otherwise
  * it returns null.
  * @param owner
- * @param legacy
  */
-// TODO [#3733]: remove support for legacy scope tokens
-function getScopeTokenClass(owner, legacy) {
+function getScopeTokenClass(owner) {
   const {
     cmpTemplate,
     context
   } = owner;
-  return context.hasScopedStyles && (legacy ? cmpTemplate?.legacyStylesheetToken : cmpTemplate?.stylesheetToken) || null;
+  return context.hasScopedStyles && cmpTemplate?.stylesheetToken || null;
 }
 function getNearestNativeShadowComponent(vm) {
   const owner = getNearestShadowComponent(vm);
@@ -3015,7 +2912,7 @@ function isValidScopeToken(token) {
     return false;
   }
   // See W-16614556
-  return lwcRuntimeFlags.DISABLE_SCOPE_TOKEN_VALIDATION || VALID_SCOPE_TOKEN_REGEX.test(token);
+  return VALID_SCOPE_TOKEN_REGEX.test(token);
 }
 
 /*
@@ -3024,34 +2921,16 @@ function isValidScopeToken(token) {
  * SPDX-License-Identifier: MIT
  * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
  */
-const supportsWeakRefs = typeof WeakRef === 'function' && typeof FinalizationRegistry === 'function';
-// In browsers that doesn't support WeakRefs, the values will still leak, but at least the keys won't
-class LegacyWeakMultiMap {
-  constructor() {
-    this._map = new WeakMap();
-  }
-  _getValues(key) {
-    let values = this._map.get(key);
-    if (isUndefined$1(values)) {
-      values = new Set();
-      this._map.set(key, values);
-    }
-    return values;
-  }
-  get(key) {
-    return this._getValues(key);
-  }
-  add(key, vm) {
-    const set = this._getValues(key);
-    set.add(vm);
-  }
-  delete(key) {
-    this._map.delete(key);
-  }
-}
-// This implementation relies on the WeakRef/FinalizationRegistry proposal.
-// For some background, see: https://github.com/tc39/proposal-weakrefs
-class ModernWeakMultiMap {
+/**
+ * A map where the keys are weakly held and the values are a Set that are also each weakly held.
+ * The goal is to avoid leaking the values, which is what would happen with a WeakMap<K, Set<V>>.
+ *
+ * Note that this is currently only intended to be used in dev/PRODDEBUG environments.
+ *
+ * This implementation relies on WeakRefs and FinalizationRegistry.
+ * For some background, see: https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/WeakRef
+ */
+class WeakMultiMap {
   constructor() {
     this._map = new WeakMap();
     this._registry = new FinalizationRegistry(weakRefs => {
@@ -3087,8 +2966,12 @@ class ModernWeakMultiMap {
   }
   add(key, value) {
     const weakRefs = this._getWeakRefs(key);
-    // We could check for duplicate values here, but it doesn't seem worth it.
-    // We transform the output into a Set anyway
+    // Skip adding if already present
+    for (const weakRef of weakRefs) {
+      if (weakRef.deref() === value) {
+        return;
+      }
+    }
     ArrayPush$1.call(weakRefs, new WeakRef(value));
     // It's important here not to leak the second argument, which is the "held value." The FinalizationRegistry
     // effectively creates a strong reference between the first argument (the "target") and the held value. When
@@ -3103,7 +2986,6 @@ class ModernWeakMultiMap {
     this._map.delete(key);
   }
 }
-const WeakMultiMap = supportsWeakRefs ? ModernWeakMultiMap : LegacyWeakMultiMap;
 let swappedStyleMap = /*@__PURE__@*/new WeakMap();
 // The important thing here is the weak values – VMs are transient (one per component instance) and should be GC'ed,
 // so we don't want to create strong references to them.
@@ -3395,23 +3277,57 @@ function isVStaticPartElement(vnode) {
  * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
  */
 const sanitizedHtmlContentSymbol = Symbol('lwc-get-sanitized-html-content');
+// W-23680734: brand "trusted sanitized HTML" objects by IDENTITY, not by a structural
+// property/symbol. The previous brand check (`sanitizedHtmlContentSymbol in value`) and read
+// (`value[sanitizedHtmlContentSymbol]`) resolve through `value`'s own property semantics, so an
+// object with caller-controlled property behavior can report the brand and yield markup it does
+// not legitimately hold — trust based on shape rather than provenance.
+//
+// A WeakMap keyed on the wrapper's identity closes that gap: `WeakMap.prototype.has`/`get`
+// perform an internal-slot identity lookup that does not consult the object's property handlers,
+// and only wrappers we created were ever registered — so any other object is `false` regardless
+// of its shape. This mirrors the existing identity-based trust sets for signals/context in
+// `@lwc/shared` (`isTrustedSignal`, `isTrustedContext`).
+const sanitizedContentToString = new WeakMap();
 function isSanitizedHtmlContent(object) {
-  return isObject(object) && !isNull(object) && sanitizedHtmlContentSymbol in object;
+  if (!isObject(object) || isNull(object)) {
+    return false;
+  }
+  // Kill-switch: when the flag is set, fall back to the legacy structural symbol brand.
+  // Present so the hardening can be disabled at runtime if it regresses a legit integration;
+  // the default (flag unset) is the safe, identity-based check.
+  if (lwcRuntimeFlags.DISABLE_SANITIZED_HTML_CONTENT_IDENTITY_CHECK) {
+    return sanitizedHtmlContentSymbol in object;
+  }
+  // Identity check — only wrappers we created are members, independent of `object`'s shape.
+  return sanitizedContentToString.has(object);
+}
+function getSanitizedContent(object) {
+  if (lwcRuntimeFlags.DISABLE_SANITIZED_HTML_CONTENT_IDENTITY_CHECK) {
+    return object[sanitizedHtmlContentSymbol];
+  }
+  // Read the sanitized string from OUR map by identity, never from a property access on
+  // `object` (whose semantics may be caller-controlled).
+  return sanitizedContentToString.get(object);
 }
 /**
  * Wrap a pre-sanitized string designated for `.innerHTML` via `lwc:inner-html`
- * as an object with a Symbol that only we have access to.
+ * as an object branded by identity in a module-private WeakMap that only we have access to.
  * @param sanitizedString
  * @returns SanitizedHtmlContent
  */
 function createSanitizedHtmlContent(sanitizedString) {
-  return create(null, {
+  // The wrapper keeps the non-enumerable symbol property so the legacy kill-switch path and
+  // any structural consumers still work; the authoritative brand is WeakMap membership.
+  const wrapper = create(null, {
     [sanitizedHtmlContentSymbol]: {
       value: sanitizedString,
       configurable: false,
       writable: false
     }
   });
+  sanitizedContentToString.set(wrapper, sanitizedString);
+  return wrapper;
 }
 /**
  * Safely call setProperty on an Element while handling any SanitizedHtmlContent objects correctly
@@ -3427,7 +3343,7 @@ function safelySetProperty(setProperty, elm, key, value) {
   if ((key === 'innerHTML' || key === 'outerHTML') && !isUndefined$1(value)) {
     if (isSanitizedHtmlContent(value)) {
       // it's a SanitizedHtmlContent object
-      setProperty(elm, key, value[sanitizedHtmlContentSymbol]);
+      setProperty(elm, key, getSanitizedContent(value));
     }
   } else {
     setProperty(elm, key, value);
@@ -4394,7 +4310,7 @@ function applyStyleScoping(elm, owner, renderer) {
     getClassList
   } = renderer;
   // Set the class name for `*.scoped.css` style scoping.
-  const scopeToken = getScopeTokenClass(owner, /* legacy */false);
+  const scopeToken = getScopeTokenClass(owner);
   if (!isNull(scopeToken)) {
     if (!isValidScopeToken(scopeToken)) {
       // See W-16614556
@@ -4404,19 +4320,6 @@ function applyStyleScoping(elm, owner, renderer) {
     // probably we should have a renderer api for just the add operation
     getClassList(elm).add(scopeToken);
   }
-  // TODO [#3733]: remove support for legacy scope tokens
-  if (lwcRuntimeFlags.ENABLE_LEGACY_SCOPE_TOKENS) {
-    const legacyScopeToken = getScopeTokenClass(owner, /* legacy */true);
-    if (!isNull(legacyScopeToken)) {
-      if (!isValidScopeToken(legacyScopeToken)) {
-        // See W-16614556
-        throw new Error('stylesheet token must be a valid string');
-      }
-      // TODO [#2762]: this dot notation with add is probably problematic
-      // probably we should have a renderer api for just the add operation
-      getClassList(elm).add(legacyScopeToken);
-    }
-  }
   // Set property element for synthetic shadow DOM style scoping.
   const {
     stylesheetToken: syntheticToken
@@ -4424,12 +4327,6 @@ function applyStyleScoping(elm, owner, renderer) {
   if (owner.shadowMode === 1 /* ShadowMode.Synthetic */) {
     if (!isUndefined$1(syntheticToken)) {
       elm.$shadowToken$ = syntheticToken;
-    }
-    if (lwcRuntimeFlags.ENABLE_LEGACY_SCOPE_TOKENS) {
-      const legacyToken = owner.context.legacyStylesheetToken;
-      if (!isUndefined$1(legacyToken)) {
-        elm.$legacyShadowToken$ = legacyToken;
-      }
     }
   }
 }
@@ -4605,7 +4502,6 @@ function hasDynamicChildren(children) {
 }
 function createKeyToOldIdx(children, beginIdx, endIdx) {
   const map = {};
-  // TODO [#1637]: simplify this by assuming that all vnodes has keys
   for (let j = beginIdx; j <= endIdx; ++j) {
     const ch = children[j];
     if (isVNode(ch)) {
@@ -4968,21 +4864,20 @@ function c(sel, Ctor, data, children = EmptyArray) {
     key,
     slotAssignment
   } = data;
-  let elm, aChildren, vm;
   const vnode = {
     type: 3 /* VNodeType.CustomElement */,
     sel,
     data,
     children,
-    elm,
+    elm: undefined,
     key,
     slotAssignment,
     ctor: Ctor,
     owner: vmBeingRendered,
     mode: 'open',
     // TODO [#1294]: this should be defined in Ctor
-    aChildren,
-    vm
+    aChildren: undefined,
+    vm: undefined
   };
   addVNodeToChildLWC(vnode);
   return vnode;
@@ -5042,25 +4937,23 @@ function f(items) {
 }
 // [t]ext node
 function t(text) {
-  let key, elm;
   return {
     type: 0 /* VNodeType.Text */,
     sel: '__text__',
     text,
-    elm,
-    key,
+    elm: undefined,
+    key: undefined,
     owner: getVMBeingRendered()
   };
 }
 // [co]mment node
 function co(text) {
-  let elm, key;
   return {
     type: 1 /* VNodeType.Comment */,
     sel: '__comment__',
     text,
-    elm,
-    key,
+    elm: undefined,
+    key: undefined,
     owner: getVMBeingRendered()
   };
 }
@@ -5312,15 +5205,13 @@ function buildParseFragmentFn(createFragmentFn) {
       const {
         context: {
           hasScopedStyles,
-          stylesheetToken,
-          legacyStylesheetToken
+          stylesheetToken
         },
         shadowMode,
         renderer
       } = getVMBeingRendered();
       const hasStyleToken = !isUndefined$1(stylesheetToken);
       const isSyntheticShadow = shadowMode === 1 /* ShadowMode.Synthetic */;
-      const hasLegacyToken = lwcRuntimeFlags.ENABLE_LEGACY_SCOPE_TOKENS && !isUndefined$1(legacyStylesheetToken);
       let cacheKey = 0;
       if (hasStyleToken && hasScopedStyles) {
         cacheKey |= 1 /* FragmentCacheKey.HAS_SCOPED_STYLE */;
@@ -5338,14 +5229,12 @@ function buildParseFragmentFn(createFragmentFn) {
       }
       // See W-16614556
       // TODO [#2826]: freeze the template object
-      if (hasStyleToken && !isValidScopeToken(stylesheetToken) || hasLegacyToken && !isValidScopeToken(legacyStylesheetToken)) {
+      if (hasStyleToken && !isValidScopeToken(stylesheetToken)) {
         throw new Error('stylesheet token must be a valid string');
       }
-      // If legacy stylesheet tokens are required, then add them to the rendered string
-      const stylesheetTokenToRender = stylesheetToken + (hasLegacyToken ? ` ${legacyStylesheetToken}` : '');
-      const classToken = hasScopedStyles && hasStyleToken ? ' ' + stylesheetTokenToRender : '';
-      const classAttrToken = hasScopedStyles && hasStyleToken ? ` class="${stylesheetTokenToRender}"` : '';
-      const attrToken = hasStyleToken && isSyntheticShadow ? ' ' + stylesheetTokenToRender : '';
+      const classToken = hasScopedStyles && hasStyleToken ? ' ' + stylesheetToken : '';
+      const classAttrToken = hasScopedStyles && hasStyleToken ? ` class="${stylesheetToken}"` : '';
+      const attrToken = hasStyleToken && isSyntheticShadow ? ' ' + stylesheetToken : '';
       // In the browser, we provide the entire class attribute as a perf optimization to avoid applying it on mount.
       // The remaining class expression will be applied when the static parts are mounted.
       // In SSR, the entire class attribute (expression included) is assembled along with the fragment.
@@ -5394,7 +5283,7 @@ const parseFragment = buildParseFragmentFn((html, renderer) => {
   const {
     createFragment
   } = renderer;
-  return createFragment(html);
+  return createFragment(maybeSanitizeHtmlContent(html));
 });
 function evaluateTemplate(vm, html) {
   const isUpdatingTemplateInception = isUpdatingTemplate;
@@ -5434,10 +5323,7 @@ function evaluateTemplate(vm, html) {
         // Set the computeHasScopedStyles property in the context, to avoid recomputing it repeatedly.
         context.hasScopedStyles = computeHasScopedStyles(html, vm);
         // Update the scoping token on the host element.
-        updateStylesheetToken(vm, html, /* legacy */false);
-        if (lwcRuntimeFlags.ENABLE_LEGACY_SCOPE_TOKENS) {
-          updateStylesheetToken(vm, html, /* legacy */true);
-        }
+        updateStylesheetToken(vm, html);
         // Evaluate, create stylesheet and cache the produced VNode for future
         // re-rendering.
         const stylesheetsContent = getStylesheetsContent(vm, html);
@@ -5449,12 +5335,12 @@ function evaluateTemplate(vm, html) {
       vm.velements = [];
       // Set the global flag that template is being updated
       isUpdatingTemplate = true;
-      vnodes = html.call(undefined, api, component, cmpSlots, context.tplCache);
+      vnodes = Reflect.apply(html, undefined, [api, component, cmpSlots, context.tplCache]);
       const {
         styleVNodes
       } = context;
       if (!isNull(styleVNodes)) {
-        // It's important here not to mutate the underlying `vnodes` returned from `html.call()`.
+        // It's important here not to mutate the underlying `vnodes` returned from the template invocation.
         // The reason for this is because, due to the static content optimization, the vnodes array
         // may be a static array shared across multiple component instances. E.g. this occurs in the
         // case of an empty `<template></template>` in a `component.html` file, due to the underlying
@@ -5516,14 +5402,11 @@ function invokeComponentConstructor(vm, Ctor) {
   try {
     // job
     const result = new Ctor();
-    // Check indirectly if the constructor result is an instance of LightningElement.
-    // When Locker is enabled, the "instanceof" operator would not work since Locker Service
-    // provides its own implementation of LightningElement, so we indirectly check
-    // if the base constructor is invoked by accessing the component on the vm.
-    // When the DISABLE_LOCKER_VALIDATION gate is false or LEGACY_LOCKER_ENABLED is false,
-    // then the instanceof LightningElement can be used.
-    const useLegacyConstructorCheck = !lwcRuntimeFlags.DISABLE_LEGACY_VALIDATION || lwcRuntimeFlags.LEGACY_LOCKER_ENABLED;
-    const isInvalidConstructor = useLegacyConstructorCheck ? vmBeingConstructed.component !== result : !(result instanceof LightningElement);
+    // When strict, reject when the constructor returns a *native* HTMLElement — that is,
+    // result instanceof HTMLElement.
+    const useStrictValidation = !lwcRuntimeFlags.DISABLE_STRICT_VALIDATION && true;
+    const isMismatchedConstructor = vmBeingConstructed.component !== result;
+    const isInvalidConstructor = isMismatchedConstructor || useStrictValidation && result instanceof HTMLElement;
     if (isInvalidConstructor) {
       throw new TypeError('Invalid component constructor, the class should extend LightningElement.');
     }
@@ -5713,6 +5596,9 @@ typeof SuppressedError === "function" ? SuppressedError : function (error, suppr
   return e.name = "SuppressedError", e.error = error, e.suppressed = suppressed, e;
 };
 var _ContextBinding_renderer, _ContextBinding_providedContextVarieties, _ContextBinding_elm;
+// Provider-listener teardowns per VM, registered on connect and invoked on disconnect. Without this
+// the listener closures retain the detached component after every mount/unmount.
+const contextProviderUnregisters = new WeakMap();
 class ContextBinding {
   constructor(vm, component, providedContextVarieties) {
     _ContextBinding_renderer.set(this, void 0);
@@ -5723,11 +5609,20 @@ class ContextBinding {
     __classPrivateFieldSet(this, _ContextBinding_elm, vm.elm);
     __classPrivateFieldSet(this, _ContextBinding_providedContextVarieties, providedContextVarieties);
     // Register the component as a context provider.
-    __classPrivateFieldGet(this, _ContextBinding_renderer, "f").registerContextProvider(__classPrivateFieldGet(this, _ContextBinding_elm, "f"), ContextEventName, contextConsumer => {
+    const unregister = __classPrivateFieldGet(this, _ContextBinding_renderer, "f").registerContextProvider(__classPrivateFieldGet(this, _ContextBinding_elm, "f"), ContextEventName, contextConsumer => {
       // This callback is invoked when the provided context is consumed somewhere down
       // in the component's subtree.
       return contextConsumer.setNewContext(__classPrivateFieldGet(this, _ContextBinding_providedContextVarieties, "f"));
     });
+    // deprecated engine-server doesn't provide `unregister`
+    if (unregister) {
+      const unregisters = contextProviderUnregisters.get(vm);
+      if (isUndefined$1(unregisters)) {
+        contextProviderUnregisters.set(vm, [unregister]);
+      } else {
+        ArrayPush$1.call(unregisters, unregister);
+      }
+    }
   }
   provideContext(contextVariety, providedContextSignal) {
     if (__classPrivateFieldGet(this, _ContextBinding_providedContextVarieties, "f").has(contextVariety)) {
@@ -5754,33 +5649,23 @@ class ContextBinding {
 }
 _ContextBinding_renderer = new WeakMap(), _ContextBinding_providedContextVarieties = new WeakMap(), _ContextBinding_elm = new WeakMap();
 function connectContext(vm) {
-  /**
-   * If ENABLE_LEGACY_CONTEXT_CONNECTION is true, enumerates directly on the component
-   * which can result in the component lifecycle observing properties that are not typically observed.
-   * See PR #5536 for more information.
-   */
-  if (lwcRuntimeFlags.ENABLE_LEGACY_CONTEXT_CONNECTION) {
-    connect(vm, keys(getPrototypeOf$1(vm.component)), vm.component);
-  } else {
-    // Non-decorated objects
-    connect(vm, keys(vm.cmpFields), vm.cmpFields);
-    // Decorated objects like @api context
-    connect(vm, keys(vm.cmpProps), vm.cmpProps);
-  }
+  // Non-decorated objects
+  connect(vm, keys(vm.cmpFields), vm.cmpFields);
+  // Decorated objects like @api context
+  connect(vm, keys(vm.cmpProps), vm.cmpProps);
 }
 function disconnectContext(vm) {
-  /**
-   * If ENABLE_LEGACY_CONTEXT_CONNECTION is true, enumerates directly on the component
-   * which can result in the component lifecycle observing properties that are not typically observed.
-   * See PR #5536 for more information.
-   */
-  if (lwcRuntimeFlags.ENABLE_LEGACY_CONTEXT_CONNECTION) {
-    connect(vm, keys(getPrototypeOf$1(vm.component)), vm.component);
-  } else {
-    // Non-decorated objects
-    disconnect(vm, keys(vm.cmpFields), vm.cmpFields);
-    // Decorated objects like @api context
-    disconnect(vm, keys(vm.cmpProps), vm.cmpProps);
+  // Non-decorated objects
+  disconnect(vm, keys(vm.cmpFields), vm.cmpFields);
+  // Decorated objects like @api context
+  disconnect(vm, keys(vm.cmpProps), vm.cmpProps);
+  // Remove the provider listeners registered on connect.
+  const unregisters = contextProviderUnregisters.get(vm);
+  if (!isUndefined$1(unregisters)) {
+    for (let i = 0; i < unregisters.length; i++) {
+      unregisters[i]();
+    }
+    contextProviderUnregisters.delete(vm);
   }
 }
 function connect(vm, enumerableKeys, contextContainer) {
@@ -5932,9 +5817,6 @@ function createVM(elm, ctor, renderer, options) {
       stylesheetToken: undefined,
       hasTokenInClass: undefined,
       hasTokenInAttribute: undefined,
-      legacyStylesheetToken: undefined,
-      hasLegacyTokenInClass: undefined,
-      hasLegacyTokenInAttribute: undefined,
       hasScopedStyles: undefined,
       styleVNodes: null,
       tplCache: EmptyObject,
@@ -5944,7 +5826,6 @@ function createVM(elm, ctor, renderer, options) {
     // Properties set right after VM creation.
     tro: null,
     shadowMode: null,
-    shadowMigrateMode: false,
     stylesheets: null,
     // Properties set by the LightningElement constructor.
     component: null,
@@ -5957,13 +5838,7 @@ function createVM(elm, ctor, renderer, options) {
     apiVersion
   };
   vm.stylesheets = computeStylesheets(vm, def.ctor);
-  const computedShadowMode = computeShadowMode(def, vm.owner, renderer, hydrated);
-  if (lwcRuntimeFlags.ENABLE_FORCE_SHADOW_MIGRATE_MODE) {
-    vm.shadowMode = 0 /* ShadowMode.Native */;
-    vm.shadowMigrateMode = computedShadowMode === 1 /* ShadowMode.Synthetic */;
-  } else {
-    vm.shadowMode = computedShadowMode;
-  }
+  vm.shadowMode = computeShadowMode(def, vm.owner, renderer, hydrated);
   vm.tro = getTemplateReactiveObserver(vm);
   // We don't need to report the shadow mode if we're rendering in light DOM
   if (isReportingEnabled() && vm.renderMode === 1 /* RenderMode.Shadow */) {
@@ -6040,7 +5915,7 @@ function computeShadowMode(def, owner, renderer, hydrated) {
     isSyntheticShadowDefined
   } = renderer;
   let shadowMode;
-  if (isSyntheticShadowDefined || lwcRuntimeFlags.ENABLE_FORCE_SHADOW_MIGRATE_MODE) {
+  if (isSyntheticShadowDefined) {
     if (def.renderMode === 0 /* RenderMode.Light */) {
       // ShadowMode.Native implies "not synthetic shadow" which is consistent with how
       // everything defaults to native when the synthetic shadow polyfill is unavailable.
@@ -6733,7 +6608,7 @@ const createCustomElement = (tagName, upgradeCallback, useNativeLifecycle, isFor
 function rendererFactory(baseRenderer) {
   // Type assertion because this is replaced by rollup with an object, not a string.
   // See `injectInlineRenderer` in /scripts/rollup/rollup.config.js
-  const renderer = function (exports$1) {
+  const renderer = function (exports) {
     /**
      * Copyright (c) 2026 Salesforce, Inc.
      */
@@ -6814,7 +6689,7 @@ function rendererFactory(baseRenderer) {
     function isNull(obj) {
       return obj === null;
     }
-    /** version: 8.28.2 */
+    /** version: 9.5.1 */
 
     /*
      * Copyright (c) 2024, Salesforce, Inc.
@@ -6851,7 +6726,7 @@ function rendererFactory(baseRenderer) {
       dispatchEvent(elm, new WireContextSubscriptionEvent(adapterContextToken, subscriptionPayload));
     }
     function registerContextProvider(elm, adapterContextToken, onContextSubscription) {
-      addEventListener(elm, adapterContextToken, evt => {
+      const listener = evt => {
         const {
           setNewContext,
           setDisconnectedCallback
@@ -6863,7 +6738,10 @@ function rendererFactory(baseRenderer) {
         })) {
           evt.stopImmediatePropagation();
         }
-      });
+      };
+      addEventListener(elm, adapterContextToken, listener);
+      // Caller removes the listener on disconnect; otherwise its closure retains the detached element.
+      return () => removeEventListener(elm, adapterContextToken, listener);
     }
 
     /*
@@ -7013,48 +6891,48 @@ function rendererFactory(baseRenderer) {
     const attachInternalsFunc = typeof ElementInternals !== 'undefined' ? HTMLElement.prototype.attachInternals : () => {
       throw new Error('attachInternals API is not supported in this browser environment.');
     };
-    exports$1.addEventListener = addEventListener;
-    exports$1.assertInstanceOfHTMLElement = assertInstanceOfHTMLElement;
-    exports$1.attachInternals = attachInternals;
-    exports$1.attachShadow = attachShadow;
-    exports$1.cloneNode = cloneNode;
-    exports$1.createComment = createComment;
-    exports$1.createElement = createElement;
-    exports$1.createFragment = createFragment;
-    exports$1.createText = createText;
-    exports$1.dispatchEvent = dispatchEvent;
-    exports$1.getAttribute = getAttribute;
-    exports$1.getBoundingClientRect = getBoundingClientRect;
-    exports$1.getChildNodes = getChildNodes;
-    exports$1.getChildren = getChildren;
-    exports$1.getClassList = getClassList;
-    exports$1.getElementsByClassName = getElementsByClassName;
-    exports$1.getElementsByTagName = getElementsByTagName;
-    exports$1.getFirstChild = getFirstChild;
-    exports$1.getFirstElementChild = getFirstElementChild;
-    exports$1.getLastChild = getLastChild;
-    exports$1.getLastElementChild = getLastElementChild;
-    exports$1.getParentNode = getParentNode;
-    exports$1.getProperty = getProperty;
-    exports$1.getStyle = getStyle;
-    exports$1.getTagName = getTagName;
-    exports$1.insert = insert;
-    exports$1.isConnected = isConnected;
-    exports$1.nextSibling = nextSibling;
-    exports$1.ownerDocument = ownerDocument;
-    exports$1.previousSibling = previousSibling;
-    exports$1.querySelector = querySelector;
-    exports$1.querySelectorAll = querySelectorAll;
-    exports$1.registerContextConsumer = registerContextConsumer;
-    exports$1.registerContextProvider = registerContextProvider;
-    exports$1.remove = remove;
-    exports$1.removeAttribute = removeAttribute;
-    exports$1.removeEventListener = removeEventListener;
-    exports$1.setAttribute = setAttribute;
-    exports$1.setCSSStyleProperty = setCSSStyleProperty;
-    exports$1.setProperty = setProperty;
-    exports$1.setText = setText;
-    return exports$1;
+    exports.addEventListener = addEventListener;
+    exports.assertInstanceOfHTMLElement = assertInstanceOfHTMLElement;
+    exports.attachInternals = attachInternals;
+    exports.attachShadow = attachShadow;
+    exports.cloneNode = cloneNode;
+    exports.createComment = createComment;
+    exports.createElement = createElement;
+    exports.createFragment = createFragment;
+    exports.createText = createText;
+    exports.dispatchEvent = dispatchEvent;
+    exports.getAttribute = getAttribute;
+    exports.getBoundingClientRect = getBoundingClientRect;
+    exports.getChildNodes = getChildNodes;
+    exports.getChildren = getChildren;
+    exports.getClassList = getClassList;
+    exports.getElementsByClassName = getElementsByClassName;
+    exports.getElementsByTagName = getElementsByTagName;
+    exports.getFirstChild = getFirstChild;
+    exports.getFirstElementChild = getFirstElementChild;
+    exports.getLastChild = getLastChild;
+    exports.getLastElementChild = getLastElementChild;
+    exports.getParentNode = getParentNode;
+    exports.getProperty = getProperty;
+    exports.getStyle = getStyle;
+    exports.getTagName = getTagName;
+    exports.insert = insert;
+    exports.isConnected = isConnected;
+    exports.nextSibling = nextSibling;
+    exports.ownerDocument = ownerDocument;
+    exports.previousSibling = previousSibling;
+    exports.querySelector = querySelector;
+    exports.querySelectorAll = querySelectorAll;
+    exports.registerContextConsumer = registerContextConsumer;
+    exports.registerContextProvider = registerContextProvider;
+    exports.remove = remove;
+    exports.removeAttribute = removeAttribute;
+    exports.removeEventListener = removeEventListener;
+    exports.setAttribute = setAttribute;
+    exports.setCSSStyleProperty = setCSSStyleProperty;
+    exports.setProperty = setProperty;
+    exports.setText = setText;
+    return exports;
   }({});
   // Meant to inherit any properties passed via the base renderer as the argument to the factory.
   Object.setPrototypeOf(renderer, baseRenderer);
@@ -7089,6 +6967,17 @@ rendererFactory(null),
   startTrackingMutations,
   stopTrackingMutations
 });
+
+/*
+ * Copyright (c) 2024, Salesforce, Inc.
+ * All rights reserved.
+ * SPDX-License-Identifier: MIT
+ * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
+ */
+// Like @lwc/shared, but for DOM APIs
+const ElementDescriptors = getOwnPropertyDescriptors(Element.prototype);
+ElementDescriptors.attachShadow.value;
+ElementDescriptors.shadowRoot.get;
 function clearNode(node) {
   const childNodes = renderer.getChildNodes(node);
   for (let i = childNodes.length - 1; i >= 0; i--) {
@@ -7143,7 +7032,7 @@ function buildCustomElementConstructor(Ctor) {
       disconnectRootElement(this);
     }
     attributeChangedCallback(name, oldValue, newValue) {
-      if (this instanceof BaseBridgeElement) {
+      if (!lwcRuntimeFlags.ENABLE_LEGACY_ATTRIBUTE_CHANGED_CALLBACK || this instanceof BaseBridgeElement) {
         // W-17420330
         attributeChangedCallback.call(this, name, oldValue, newValue);
       }
@@ -7314,18 +7203,7 @@ defineProperty(LightningElement, 'CustomElementConstructor', {
 });
 freeze(LightningElement);
 seal(LightningElement.prototype);
-
-/*
- * Copyright (c) 2024, Salesforce, Inc.
- * All rights reserved.
- * SPDX-License-Identifier: MIT
- * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
- */
-// Like @lwc/shared, but for DOM APIs
-const ElementDescriptors = getOwnPropertyDescriptors(Element.prototype);
-ElementDescriptors.attachShadow.value;
-ElementDescriptors.shadowRoot.get;
-/** version: 8.28.2 */function stylesheet$1() {
+/** version: 9.5.1 */function stylesheet$1() {
   var shadowSelector = "";
   return ".shoresh-print" + shadowSelector + " {display: none;}@media print {.shoresh-print" + shadowSelector + " {display: block;color: #000;background: #fff;font-family: var(--shoresh-font-sans, sans-serif);font-size: 10pt;}.page" + shadowSelector + " {break-after: page;page-break-after: always;}.page:last-child" + shadowSelector + " {break-after: auto;page-break-after: auto;}.head" + shadowSelector + " {display: flex;align-items: baseline;justify-content: space-between;gap: 12pt;margin: 0 0 8pt;}.title" + shadowSelector + " {margin: 0;font-size: 16pt;font-weight: 600;}.sub" + shadowSelector + " {margin: 0;font-size: 9pt;}.grid" + shadowSelector + " {width: 100%;border-collapse: collapse;table-layout: fixed;break-inside: avoid;page-break-inside: avoid;}.grid" + shadowSelector + " th" + shadowSelector + ", .grid" + shadowSelector + " td" + shadowSelector + " {border: 0.75pt solid #000;padding: 4pt;vertical-align: top;text-align: left;overflow-wrap: anywhere;}.grid" + shadowSelector + " thead" + shadowSelector + " th" + shadowSelector + " {font-weight: 600;}.corner" + shadowSelector + ", .time" + shadowSelector + " {width: 18%;font-weight: 400;font-variant-numeric: tabular-nums;}.col-sub" + shadowSelector + ", .note" + shadowSelector + " {display: block;font-size: 8pt;font-weight: 400;}.problem" + shadowSelector + " {font-size: 12pt;}.notes" + shadowSelector + " {margin: 8pt 0 0;white-space: pre-line;}.drop" + shadowSelector + " {width: 8pt;height: 8pt;margin-right: 2pt;vertical-align: -0.5pt;fill: none;stroke: #000;stroke-width: 1.5;stroke-linecap: round;stroke-linejoin: round;}}";
   /*LWC compiler v9.5.1*/

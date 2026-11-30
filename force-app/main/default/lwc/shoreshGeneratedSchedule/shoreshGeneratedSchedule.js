@@ -268,8 +268,38 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
     this.load(true);
   }
 
+  /**
+   * Kept on the page behind another screen of Camp Setup: coming back to the window reads only
+   * what setup changed (the small read behind its menu item's dot), not the week (at a big camp
+   * every read counts); the week is read once this screen is shown again. A missed focus stays
+   * until a week read runs: one that can't run yet (work under way) runs once that work is done
+   * (WEEK-6.16).
+   */
+  @api
+  get offScreen() {
+    return this._offScreen;
+  }
+  set offScreen(value) {
+    const back = this._offScreen && !value;
+    this._offScreen = !!value;
+    if (back && this.focusMissed && !this.refresh()) {
+      this.readAfterRun = true;
+    }
+  }
+  _offScreen = false;
+  focusMissed = false;
+
   connectedCallback() {
-    this.onWindowFocus = () => this.refresh();
+    this.onWindowFocus = () => {
+      if (!this._offScreen) {
+        this.refresh();
+        return;
+      }
+      this.focusMissed = true;
+      if (this.isGenerated) {
+        this.buildWeek.loadSetupChanges();
+      }
+    };
     window.addEventListener("focus", this.onWindowFocus);
   }
 
@@ -432,6 +462,7 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
     this.busy = null;
     this.locking = false;
     this.readAfterRun = false;
+    this.focusMissed = false;
     // The week shown goes from the editor along with it (never drawn over the next one's checks).
     if ((!key || fresh) && this.editorHasWeek && this.weekEditor) {
       this.hideWeekInEditor();
@@ -580,7 +611,9 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
       (!this.weekEditor || this.weekEditor.settled)
     ) {
       this.load(true);
+      return true;
     }
+    return false;
   }
 
   // ---------- the week shown ----------

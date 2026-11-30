@@ -1,6 +1,4 @@
 import { LightningElement, api } from "lwc";
-import addToManualBuild from "@salesforce/apex/ManualBuildController.addActivity";
-import { failed } from "c/shoreshErrors";
 import { FIELD } from "c/shoreshSchema";
 import { article } from "c/shoreshTerms";
 import { electivesOf, openCount } from "c/shoreshElectiveDetails";
@@ -27,8 +25,7 @@ import {
   placement,
   slotKey
 } from "./slotEdits";
-import { mergedWith, planGrid, replacedDays, specialsOf } from "./specials";
-import { cellKey as toolCellKey, replan, toolRuns } from "./tools";
+import { planGrid, replacedDays, specialsOf } from "./specials";
 import {
   canMove,
   deleteStep,
@@ -37,32 +34,42 @@ import {
   lockedText,
   lockedWords,
   moveStep,
-  pasteTool,
   placeStep,
   resizeStep,
   serverRunsOf,
   slotName,
   takeOutStep,
   toolLabel,
-  toolStep,
   toolWords
 } from "./handEdits";
-import { marksAfter, rainReceipt } from "./rain";
 import {
-  clearCommand,
-  copyCells,
-  placeOver,
-  rainMarksOf,
-  rainyTool
-} from "./commands";
+  handleClearAnswer,
+  rainyItem,
+  replanTool,
+  runClear,
+  runRainyDay,
+  runTool
+} from "./toolFlows";
+import { pick, redoAdded, undoAdded } from "./addedActivities";
+import {
+  handleSetUp,
+  handleTakeOffSpecial,
+  placeElective,
+  placeEvent
+} from "./placeAndSetUp";
+import {
+  clipboardShortcut,
+  handleCellSelect,
+  handleCopy,
+  handlePaste
+} from "./clipboard";
 import { History } from "./history";
 import { SaveQueue } from "./saveQueue";
-import { intentOf } from "./conflicts";
 import { drawerTiles } from "./counts";
 import { dayNameOf, weekMeasure, withPriority } from "./measure";
 import { checkManualDays } from "./manualChecks";
 import { closeActivities, loose } from "./nearNames";
-import { isLockedAt, lockedSince } from "./locks";
+import { isLockedAt } from "./locks";
 import {
   RULE,
   measureWeek,
@@ -994,32 +1001,8 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     return dayLabel(this.schedule.days[this.dayIndex].dateValue).label;
   }
 
-  /**
-   * "Take off <day>" (ADR 0014 slice 6; desktop "Remove from this day"): the host takes the
-   * special day off and reads the week again, so the day's own cells, kept all along, are back.
-   * What it says is said here; the cursor goes to that day's pill, which stays chosen.
-   */
-  async handleTakeOffSpecial() {
-    const shown = this.replacedShown;
-    if (!shown || !this.takeOffWith || this.takingOff) {
-      return;
-    }
-    const index = this.dayIndex;
-    this.takingOff = true;
-    try {
-      const said = await this.takeOffWith({
-        specialDayId: shown.specialDayId,
-        day: shown.day
-      });
-      this.sayOnce(said || `${shown.name} is off ${this.shownDayName}.`);
-      this.focusPillAfterRender = { index };
-    } catch (e) {
-      this.reportError(
-        failed(`${shown.name} wasn't taken off ${this.shownDayName}.`, e)
-      );
-    } finally {
-      this.takingOff = false;
-    }
+  handleTakeOffSpecial() {
+    return handleTakeOffSpecial(this);
   }
 
   /** The counter is the week's: not shown on a day a special day replaces (decision 47.4). */
@@ -1166,7 +1149,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
         ? this.editGrid.cells.find((c) => c.slot && this.chosen.keys.has(c.key))
         : null;
     if (chosen) {
-      this.placeEvent(id, chosen);
+      placeEvent(this, id, chosen);
       return;
     }
     this.picked = { kind: "event", id };
@@ -1276,7 +1259,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
         ? this.editGrid.cells.find((c) => c.slot && this.chosen.keys.has(c.key))
         : null;
     if (chosen) {
-      this.placeElective(id, chosen);
+      placeElective(this, id, chosen);
       return;
     }
     this.picked = { kind: "elective", id };
@@ -1291,79 +1274,6 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     const { id } = event.detail;
     const found = this.electives.find((e) => e.id === id);
     this.dragging = { kind: "elective", id, name: found ? found.name : "" };
-  }
-
-  /**
-   * Puts an elective set over a cell, or the cells it covers (rangeFor), as one Undo step. Each
-   * time block is its own elective time (desktop: a placed elective never spans; plan §2: one per
-   * day, time block and division), so each block holds the set on its own, and bunks side by
-   * side are one cell per block (decision 53.2). Refused as an event is: a fixed or recurring
-   * activity, a bunk not at camp or a locked cell.
-   */
-  placeElective(setId, cell) {
-    const found = this.electives.find((e) => e.id === setId);
-    if (!found || !cell || !cell.slot) {
-      return;
-    }
-    const result = placeOver(
-      this.editCtx,
-      this.rangeFor(cell),
-      `E:${setId}`,
-      found.name,
-      true
-    );
-    this.commitPlaced(result, cell);
-  }
-
-  /**
-   * The cells an event put down on a cell (or typed into it) covers: the cells chosen together
-   * when the cell is one of them, else the cells drawn as one with it (an event side by side),
-   * else the cell itself.
-   */
-  rangeFor(cell) {
-    const grid = this.editGrid;
-    const cells = ((grid && grid.cells) || []).filter((c) => c.slot);
-    if (this.chosen && this.chosen.keys.has(cell.key)) {
-      return cells.filter((c) => this.chosen.keys.has(c.key));
-    }
-    return mergedWith(cells, cell);
-  }
-
-  /** Puts a special event over a cell, or the cells it covers (rangeFor), as one Undo step. */
-  placeEvent(eventId, cell) {
-    const found = this.events.find((e) => e.id === eventId);
-    if (!found || !cell || !cell.slot) {
-      return;
-    }
-    const result = placeOver(
-      this.editCtx,
-      this.rangeFor(cell),
-      `S:${eventId}`,
-      found.name
-    );
-    this.commitPlaced(result, cell);
-  }
-
-  /**
-   * An event's or elective set's runs (placeOverStep) made as one Undo step, or why not, said. The
-   * cell keeps focus, or the cell it is now drawn as one with.
-   */
-  commitPlaced(result, cell) {
-    if (result.refused) {
-      this.refuse(result.refused);
-      return;
-    }
-    if (!result.runs.length) {
-      this.announce("Put back.");
-      return;
-    }
-    if (this.commit(result.runs, result.label, cell.key)) {
-      // The cell keeps focus, or the cell it is now drawn as one with (its own may be gone).
-      const grid = this.template.querySelector('[data-id="edit-grid"]');
-      if (grid) {
-        grid.focusCell(cell.key);
-      }
-    }
   }
 
   /**
@@ -1436,23 +1346,8 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     event.preventDefault();
   }
 
-  async handleSetUp() {
-    const offer = this.setUpOffer;
-    if (!offer || this.settingUp) {
-      return;
-    }
-    const key = this.focusKey;
-    this.settingUp = true;
-    try {
-      const said = await this.setUpWith({ kind: offer.kind, name: offer.name });
-      this.sayOnce(said || `${offer.name} is set up.`);
-      // The button goes with the offer: keyboard focus goes back where the director was.
-      this.focusAfterSetUp = { key };
-    } catch (e) {
-      this.reportError(failed(`${offer.name} wasn't set up.`, e));
-    } finally {
-      this.settingUp = false;
-    }
+  handleSetUp() {
+    return handleSetUp(this);
   }
 
   /** Whether any time block of the placement a slot is part of is locked (locks.js isLockedAt). */
@@ -1879,7 +1774,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
       event.preventDefault();
       const option = this.editorOptions.find((o) => o.selected === "true");
       if (option) {
-        this.pick(option);
+        pick(this, option);
       }
     } else if (event.key === "Escape") {
       event.preventDefault();
@@ -1897,7 +1792,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
       (o) => o.id === event.currentTarget.dataset.option
     );
     if (option) {
-      this.pick(option);
+      pick(this, option);
     }
   }
 
@@ -1934,128 +1829,9 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     }
   }
 
-  async pick(option) {
-    const cell = this.cellByKey(this.editor.key);
-    this.closeEditor(true);
-    if (!cell) {
-      return;
-    }
-    if (option.kind === "open") {
-      this.clearRange(cell);
-      return;
-    }
-    if (option.kind === "event") {
-      this.placeEvent(option.event.id, cell);
-      return;
-    }
-    if (option.kind === "elective") {
-      this.placeElective(option.elective.id, cell);
-      return;
-    }
-    let activity = option.activity;
-    if (option.kind === "add") {
-      try {
-        activity = await this.addActivity(option.name);
-      } catch (e) {
-        this.reportError(failed(`"${option.name}" not added.`, e));
-        return;
-      }
-    }
-    // Only one this add made (not the season's own, found by its name) is ever taken off: its
-    // step carries it, so its Undo takes the activity off again (LOCK-5.5).
-    const added =
-      option.kind === "add" && activity.created
-        ? { id: activity.id, name: activity.name }
-        : null;
-    const stepBefore = this.stepSeq;
-    this.change(
-      cell.slot,
-      cell.key,
-      `A:${activity.id}`,
-      activity.length,
-      added
-    );
-    if (added && this.stepSeq === stepBefore) {
-      // Never placed (the cell refused it): it isn't left behind.
-      this.takeOffAdded(activity);
-    }
-  }
-
-  /**
-   * "Add <name> to activities" on the host's draft: the activity, its record joined to the
-   * draft's so the checks know it before the week is read again, and the other screens told
-   * (LOCK-6.3).
-   */
-  async addActivity(name) {
-    const add = this.addActivityWith || addToManualBuild;
-    const activity = await add({
-      scheduleId: this.schedule.schedule.id,
-      name
-    });
-    const records = this.draft.activityRecords || [];
-    if (!this.draft.activities.some((a) => a.id === activity.id)) {
-      this.draft = {
-        ...this.draft,
-        activities: [...this.draft.activities, activity],
-        activityRecords:
-          activity.record && !records.some((r) => r.Id === activity.id)
-            ? [...records, activity.record]
-            : records
-      };
-    }
-    this.dispatchEvent(new CustomEvent("activitieschanged"));
-    return activity;
-  }
-
-  /**
-   * LOCK-5.5: the activity a step added, taken off the season while nothing else uses it (the
-   * host's removeActivityWith; none, nothing is taken off). Resolves to whether it was.
-   */
-  async takeOffAdded(added) {
-    if (!this.removeActivityWith) {
-      return false;
-    }
-    let removed = false;
-    try {
-      removed = await this.removeActivityWith({
-        scheduleId: this.schedule.schedule.id,
-        activityId: added.id
-      });
-    } catch {
-      // Left on Activities, where it can still be deleted: the cell's Undo was made, and this is
-      // said, never left silent.
-      this.sayOnce(`"${added.name}" is still on ${this.t.p("Activity")}.`);
-      return false;
-    }
-    if (removed) {
-      this.draft = {
-        ...this.draft,
-        activities: this.draft.activities.filter((a) => a.id !== added.id),
-        activityRecords: (this.draft.activityRecords || []).filter(
-          (r) => r.Id !== added.id
-        )
-      };
-      this.dispatchEvent(new CustomEvent("activitieschanged"));
-    }
-    return removed;
-  }
-
-  /** After an Undo of a step that added an activity is saved: it goes too, when unused, and is said. */
-  async undoAdded(entry) {
-    const { added, stepId } = entry;
-    if (!added || added.removed) {
-      return;
-    }
-    // Undo and Redo wait until it is known whether the activity went (addedBusy).
-    this.addedPending = true;
-    try {
-      if (await this.takeOffAdded(added)) {
-        this.history.setAdded(stepId, { ...added, removed: true });
-        this.sayOnce(`"${added.name}" taken off ${this.t.p("Activity")}.`);
-      }
-    } finally {
-      this.addedPending = false;
-    }
+  /** After an Undo that added an activity is saved (./addedActivities). */
+  undoAdded(entry) {
+    return undoAdded(this, entry);
   }
 
   /**
@@ -2069,45 +1845,6 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
         (waiting) =>
           waiting.kind === "undo" && !!waiting.added && !waiting.added.removed
       )
-    );
-  }
-
-  /**
-   * Redo of a step whose activity its Undo took off: the activity is added again by its name
-   * first, and every step naming it (Undo and Redo alike) names the new one.
-   */
-  async redoAdded(step, added) {
-    let activity;
-    this.addedPending = true;
-    try {
-      activity = await this.addActivity(added.name);
-    } catch (e) {
-      this.history.forget(step.id);
-      this.historyVersion += 1;
-      this.reportError(failed(`Can't redo ${step.label}.`, e));
-      return;
-    } finally {
-      this.addedPending = false;
-    }
-    // Found by its name (made meanwhile): never this step's to take off again.
-    this.history.setAdded(
-      step.id,
-      activity.created ? { id: activity.id, name: activity.name } : null
-    );
-    this.history.renameActivity(added.id, activity.id);
-    const again = this.history.find(step.id);
-    if (!again) {
-      // Undo and Redo started over (another week shown) while it was being added.
-      return;
-    }
-    this.send(
-      again.runs,
-      `Redone: ${step.label}`,
-      null,
-      step.id,
-      null,
-      "redo",
-      step.label
     );
   }
 
@@ -2270,7 +2007,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
    */
   get editRows() {
     const items = [...(this.editItems || [])];
-    const rainy = this.rainyItem;
+    const rainy = rainyItem(this);
     if (rainy) {
       if (items.length) {
         items.push({ divider: true });
@@ -2345,7 +2082,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     this.openEditGroup = null;
     const value = String(event.detail.value);
     if (value.startsWith("rainy:")) {
-      this.runRainyDay(value.slice("rainy:".length));
+      runRainyDay(this, value.slice("rainy:".length));
       return;
     }
     this.dispatchEvent(
@@ -2386,7 +2123,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     const { step, runs } = this.history.redo();
     this.historyVersion += 1;
     if (step.added && step.added.removed) {
-      this.redoAdded(step, step.added);
+      redoAdded(this, step, step.added);
       return;
     }
     this.send(
@@ -2419,7 +2156,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     const inGrid = path.some(
       (node) => node && node.dataset && node.dataset.id === "edit-grid"
     );
-    if (inGrid && this.clipboardShortcut(event)) {
+    if (inGrid && clipboardShortcut(this, event)) {
       return;
     }
     this.undoShortcut(event);
@@ -2452,7 +2189,7 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     }
     // Copy only takes cells chosen together here: with nothing chosen, Ctrl+C is the page's.
     const key = String(event.key).toLowerCase();
-    if ((key === "c" && !this.chosen) || this.clipboardShortcut(event)) {
+    if ((key === "c" && !this.chosen) || clipboardShortcut(this, event)) {
       return;
     }
     this.undoShortcut(event);
@@ -2531,284 +2268,25 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     return lockedText(this.editCtx, tool, week, cells);
   }
 
-  /**
-   * Clear day and Clear week: with nothing to clear, only that is said. Otherwise its preview is
-   * asked first (WEEK-6.15): what it takes off, what stays and the version it keeps. On Clear the
-   * week is kept as a version named for what was pressed ("Before Clear Monday", "Before Clear
-   * Week 1", WEEK-6.14), so what was cleared is there after Undo has gone, then the clear is
-   * worked out again on the week as it is now and made as one Undo step. When the version can't
-   * be kept, nothing is cleared and it says why.
-   */
+  /** Clear day and Clear week, asked first (./toolFlows). */
   @api
   runClear(asked) {
-    // The version is the week as saved: an edit still on its way would be missing from it.
-    if (
-      this.keepingVersion ||
-      this.busy ||
-      this.clearAsk ||
-      this.refuseWhileRestoring() ||
-      !this.schedule
-    ) {
-      return;
-    }
-    const step = clearCommand(this.editCtx, asked);
-    if (step.nothing) {
-      this.say(step.nothing);
-      return;
-    }
-    this.clearAsk = { asked, ...step.preview };
+    runClear(this, asked);
   }
 
-  async handleClearAnswer(event) {
-    if (!this.clearAsk) {
-      return;
-    }
-    const { asked } = this.clearAsk;
-    this.clearAsk = null;
-    if (!event.detail.yes || this.busy || !this.schedule) {
-      this.focusEditMenuAfterRender = true;
-      return;
-    }
-    this.keepingVersion = true;
-    try {
-      await this.rainyWith(`Before Clear ${asked.name}`);
-    } catch (e) {
-      this.reportError(failed(`${asked.name} could not be cleared.`, e));
-      this.focusEditMenuAfterRender = true;
-      return;
-    } finally {
-      this.keepingVersion = false;
-    }
-    if (!this.schedule) {
-      return;
-    }
-    this.runTool(asked);
+  handleClearAnswer(event) {
+    return handleClearAnswer(this, event);
   }
 
-  /**
-   * Makes a tool's change as one Undo step and shows "Cleared Monday · Undo" (with what stayed
-   * or was left out); with nothing to change, says so instead. The week as the director saw it
-   * goes with the change: after a question, the tool is worked out again around anyone else's.
-   */
+  /** A tool's change made as one Undo step, with its line (./toolFlows). */
   @api
-  runTool(asked, { keepFocus = false } = {}) {
-    // A day a special day replaces is left as it is: its cells are out of sight (ADR 0014). A
-    // paste leaves locked cells (Generated) as they are, and lists them (handEdits.js toolStep).
-    const step = toolStep(this.editCtx, asked);
-    if (step.nothing) {
-      this.say(step.nothing);
-      return;
-    }
-    const { tool, result, label, said, locked } = step;
-    const seen = this.schedule.days;
-    const rain = tool.kind === "rain";
-    const rainMarks = rain ? rainMarksOf(seen, tool, result) : null;
-    if (!this.commit(result.runs, label, null, rainMarks)) {
-      // Refused: nothing is said as done, and no Undo is offered for it.
-      return;
-    }
-    const entry = this.queue[this.queue.length - 1];
-    if (entry && entry.stepId === this.stepSeq) {
-      // The week as the director saw it goes with the change, for working it out again.
-      entry.tool = locked
-        ? { ...tool, seen, kept: new Set(), locked }
-        : { ...tool, seen, kept: new Set() };
-      // What stayed or was left out is said with the save too.
-      entry.extra = said;
-    }
-    if (rain) {
-      // What changed shows on the grid: each cell switched to its rain plan pulses once.
-      const day = result.week.find((d) => d.dateValue === tool.dates[0]);
-      this.pulseKeys = result.rain.switches.map((x) =>
-        toolCellKey(day, x.g, x.b)
-      );
-    }
-    this.showToolNotice(label, said, this.stepSeq, rain ? ": " : ". ");
-    // Its Undo is the most useful next stop, and the menu or button that ran it may be held
-    // while it saves (which drops focus). A shortcut on the grid keeps focus where it is.
-    this.focusToolUndoAfterRender = !keepFocus;
+  runTool(asked, options) {
+    runTool(this, asked, options);
   }
 
-  showToolNotice(label, said, stepId, joiner = ". ") {
-    this.toolNotice = {
-      label,
-      text: said ? `${label}${joiner}${said}` : label,
-      stepId
-    };
-  }
-
-  // ---------- rainy day (repo docs/adr/0019; desktop ScheduleScreen.jsx Rainy day…) ----------
-
-  /**
-   * "Rainy day…" in Edit, with the week's days under it (a day that can't be read, or that a
-   * special day replaces, left out, as on the desktop). Not in Activity View, which is read-only,
-   * nor on a special day's own schedule. Held while the version is kept, an edit saves, or the
-   * host restores.
-   */
-  get rainyItem() {
-    if (
-      !this.rainyWith ||
-      !this.schedule ||
-      this.hasNoDays ||
-      this.isActivity ||
-      this.planName
-    ) {
-      return null;
-    }
-    const replaced = this.replaced;
-    const children = this.schedule.days
-      .filter((day) => !day.problem && !replaced.has(day.dateValue))
-      .map((day) => ({
-        value: `rainy:${day.dateValue}`,
-        label: dayLabel(day.dateValue).label,
-        dataId: `rainy-day-${day.dateValue}`
-      }));
-    return {
-      value: "rainy",
-      label: "Rainy day…",
-      dataId: "rainy-day",
-      disabled: !!this.restoring || this.keepingVersion || this.busy,
-      children
-    };
-  }
-
-  /**
-   * Rainy day (desktop applyRainyDay): with nothing to switch or mark, only the receipt is said.
-   * Otherwise the week is first kept as a version, "Before rainy Monday" (so the dry day is there
-   * after Undo has gone), then the day is worked out again on the week as it is now and switched
-   * as one Undo step, with the receipt and its Undo on the line.
-   */
-  async runRainyDay(date) {
-    if (this.keepingVersion || this.refuseWhileRestoring() || !this.schedule) {
-      return;
-    }
-    const isAway = (week, d, g, b) => this.isAwayOn(week, d, g, b);
-    const first = rainyTool(this.editCtx, this.draft, date);
-    const planned = toolRuns(first, this.schedule.days, { isAway });
-    if (!planned.rain.switches.length && !planned.rain.full.length) {
-      this.say(rainReceipt(first.label, planned.rain));
-      return;
-    }
-    this.keepingVersion = true;
-    try {
-      await this.rainyWith(`Before rainy ${first.name}`);
-    } catch (e) {
-      this.reportError(failed("The rainy day could not be applied.", e));
-      return;
-    } finally {
-      this.keepingVersion = false;
-    }
-    if (!this.schedule) {
-      return;
-    }
-    this.runTool(rainyTool(this.editCtx, this.draft, date));
-  }
-
-  /**
-   * After Keep theirs, or when the saved week has changed under a tool (a fixed activity now in
-   * a cell it clears, say): the tool is worked out again on the server's week (tools.js replan),
-   * never touching a cell someone else changed since the director looked or one kept in an
-   * earlier round, and the rest is made as the same Undo step, before the edits that waited
-   * (coordinator, 2026-10-17). The line says what wasn't made, counting activities (the camp's
-   * word) for both reasons: "Cleared Monday, except 1 activity that changed and 1 activity that
-   * is locked".
-   */
+  /** A day or week tool worked out again on the saved week (./toolFlows, with Rainy day…). */
   replanTool(entry) {
-    const { tool, stepId } = entry;
-    this.conflict = null;
-    this.queue = this.queue.filter((w) => w.stepId !== stepId);
-    const saved = this.server.days;
-    // Cells someone locked since the director looked are never covered: left out, and said.
-    const locked = new Set([
-      ...(tool.locked || []),
-      ...(entry.seen ? lockedSince(this.lockBase, entry) : [])
-    ]);
-    const result = replan(
-      tool,
-      tool.seen,
-      saved,
-      tool.kept,
-      (week, d, g, b) => this.isAwayOn(week, d, g, b),
-      locked
-    );
-    const label = this.toolLabel(tool);
-    const rain = tool.kind === "rain";
-    if (!result.runs.length && !(rain && result.marks.length)) {
-      this.history.forget(stepId);
-      this.historyVersion += 1;
-      this.showServerAndWaiting();
-      const those = `those ${this.t.pIn("Activity")}`;
-      this.say(
-        result.lockedCells.length && !result.missed
-          ? `${label}: nothing done, ${those} are locked.`
-          : `${label}: nothing done, someone else changed ${those} first.`
-      );
-      this.saveNext();
-      return;
-    }
-    const serverRuns = this.toServerRuns(result.runs, saved);
-    const step = { id: stepId, runs: serverRuns, label };
-    if (rain) {
-      // The marks this switch now leaves; its Undo still puts back the ones from before.
-      const record = this.stepRain.get(stepId);
-      this.stepRain.set(stepId, {
-        date: tool.dates[0],
-        before: record ? record.before : [],
-        after: marksAfter(record ? record.before : [], result.marks)
-      });
-    }
-    if (!this.history.replace(stepId, step)) {
-      this.history.ensure(step);
-    }
-    this.refreshLocks(stepId, serverRuns);
-    this.historyVersion += 1;
-    // Both counts in one word, the camp's for activities (one word per idea).
-    const activities = (n, one, many) =>
-      `${n} ${n === 1 ? `${this.t.sIn("Activity")} that ${one}` : `${this.t.pIn("Activity")} that ${many}`}`;
-    const lockedCount = result.lockedCells.length;
-    const exceptions = [
-      result.missed
-        ? activities(result.missedPlacements, "changed", "changed")
-        : null,
-      lockedCount ? activities(lockedCount, "is locked", "are locked") : null
-    ].filter(Boolean);
-    const except = exceptions.length
-      ? `${label}, except ${exceptions.join(" and ")}`
-      : label;
-    const said = [
-      this.toolWords(tool, result),
-      this.lockedText(tool, saved, result.lockedCells)
-    ]
-      .filter(Boolean)
-      .join(" ");
-    const rainMarks = this.rainFor(stepId, "edit");
-    this.queue = [
-      {
-        edit: rainMarks
-          ? { runs: serverRuns, rain: rainMarks }
-          : { runs: serverRuns },
-        key: null,
-        label: except,
-        stepId,
-        kind: "edit",
-        baseLabel: label,
-        // Still what the director saw when they made it: the locks that came since stay unseen.
-        seen: entry.seen,
-        intent: intentOf(
-          saved,
-          serverRuns,
-          (at) => this.slotName({ day: at.dayIndex, group: at.g }, at.block),
-          (at) => this.dayGroupName({ day: at.dayIndex, group: at.g })
-        ),
-        slotKey: this.slotKeyOf(result.runs[0], serverRuns[0]),
-        tool: { ...tool, kept: result.kept, locked },
-        extra: said
-      },
-      ...this.queue
-    ];
-    this.showServerAndWaiting();
-    this.showToolNotice(except, said, stepId, rain ? ": " : ". ");
-    this.saveNext();
+    replanTool(this, entry);
   }
 
   // ---------- copy and paste (Greg decision 45) ----------
@@ -2821,102 +2299,8 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     this.locatedKey = null;
   }
 
-  /**
-   * The grid's cells inside the block of rows and columns two cells reach, the block grown down
-   * or up until no cell in it runs out of it (a placement is chosen whole).
-   */
-  cellsInBlock(a, b) {
-    const cells = this.editGrid.cells.filter((c) => c.slot);
-    const end = (c) => c.row + (c.length || 1) - 1;
-    const left = Math.min(a.column, b.column);
-    const right = Math.max(a.column, b.column);
-    const reach = {
-      top: Math.min(a.row, b.row),
-      bottom: Math.max(end(a), end(b))
-    };
-    const inside = (c) =>
-      c.column >= left &&
-      c.column <= right &&
-      c.row <= reach.bottom &&
-      end(c) >= reach.top;
-    // A cell running out of the block, while there is one.
-    const out = (c) =>
-      inside(c) && (c.row < reach.top || end(c) > reach.bottom);
-    for (let found = cells.find(out); found; found = cells.find(out)) {
-      reach.top = Math.min(reach.top, found.row);
-      reach.bottom = Math.max(reach.bottom, end(found));
-    }
-    return cells.filter(inside);
-  }
-
-  /**
-   * Cells chosen together (desktop useClipboardSelection: Cmd/Ctrl with a click adds or takes
-   * off a cell; here Shift with a click, a Shift-drag, Shift with Left or Right, and Cmd/Ctrl+
-   * Shift with an arrow also choose the block from where it started).
-   */
   handleCellSelect(event) {
-    if (this.picked) {
-      this.handleCellSpace(event);
-      return;
-    }
-    const { key, extend } = event.detail;
-    const cell = this.cellByKey(key);
-    if (!cell || !cell.slot) {
-      return;
-    }
-    let anchor = key;
-    let keys;
-    if (extend) {
-      anchor = (this.chosen && this.chosen.anchor) || this.focusKey || key;
-      const from = this.cellByKey(anchor) || cell;
-      keys = new Set(this.cellsInBlock(from, cell).map((c) => c.key));
-    } else {
-      const focused = this.focusKey && this.cellByKey(this.focusKey);
-      keys = new Set(
-        this.chosen ? this.chosen.keys : focused ? [this.focusKey] : []
-      );
-      if (keys.has(key)) {
-        keys.delete(key);
-      } else {
-        keys.add(key);
-      }
-    }
-    this.focusKey = key;
-    this.chosen = keys.size ? { anchor, keys } : null;
-    this.announce(`${keys.size} selected`);
-  }
-
-  /** The cells Copy takes: those chosen together, else the one with keyboard focus. */
-  get copyCells() {
-    const grid = this.editGrid;
-    if (!grid) {
-      return [];
-    }
-    const keys = this.chosen
-      ? this.chosen.keys
-      : new Set(this.focusKey ? [this.focusKey] : []);
-    return grid.cells.filter((c) => c.slot && keys.has(c.key));
-  }
-
-  /**
-   * Where Paste puts the top left of what was copied: the top left of the cells chosen, else the
-   * cell with keyboard focus ({ row, column } on the grid), or null.
-   */
-  get pasteOrigin() {
-    const grid = this.editGrid;
-    if (!grid) {
-      return null;
-    }
-    const cells = this.chosen
-      ? grid.cells.filter((c) => c.slot && this.chosen.keys.has(c.key))
-      : grid.cells.filter((c) => c.slot && c.key === this.focusKey);
-    if (!cells.length) {
-      return null;
-    }
-    return {
-      row: Math.min(...cells.map((c) => c.row)),
-      column: Math.min(...cells.map((c) => c.column))
-    };
+    handleCellSelect(this, event);
   }
 
   /**
@@ -2937,115 +2321,12 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
     return !this.clipboard || !this.hasCellToUse;
   }
 
-  /** The day, bunk and time block (indexes) at a row and column of the grid on screen, or null. */
-  slotAtGrid(grid, row, column) {
-    if (
-      row < 0 ||
-      column < 0 ||
-      row >= grid.rows.length ||
-      column >= grid.columns.length
-    ) {
-      return null;
-    }
-    const week = this.schedule.days;
-    if (this.isDaily) {
-      const day = week[this.dayIndex];
-      return day && day.groups[column] && day.blocks[row]
-        ? { day: this.dayIndex, group: column, block: row }
-        : null;
-    }
-    const day = week[column];
-    if (!day || day.problem) {
-      return null;
-    }
-    const refKey = (ref) => ref.id || ref.name;
-    const group = day.groups.findIndex((grp) => refKey(grp) === this.groupKey);
-    const block = day.blocks.findIndex(
-      (blk) => refKey(blk) === grid.rows[row].key
-    );
-    return group < 0 || block < 0 ? null : { day: column, group, block };
-  }
-
-  /**
-   * Copy (Edit, or Cmd/Ctrl+C on the grid): what the cells hold, by where they sit, for Paste,
-   * fixed and recurring activities and times a bunk isn't at camp included (a paste is a hand
-   * edit, Greg 2026-10-26).
-   */
-  handleCopy() {
-    const cells = this.copyCells;
-    if (!cells.length) {
-      return;
-    }
-    const step = copyCells(this.editCtx, cells);
-    if (step.refused) {
-      this.refuse(step.refused);
-      return;
-    }
-    this.clipboard = step.clip;
-    this.say(step.said);
-  }
-
-  /**
-   * Paste (Edit, or Cmd/Ctrl+V on the grid): what was copied goes in with its top left at the
-   * cell with focus (or the top left of the cells chosen), on this bunk or day or another, as one
-   * Undo step and by Copy day to…'s rules (tools.js pasteEdit). What has no room on the grid is
-   * left out and said.
-   */
-  handlePaste({ keepFocus = false } = {}) {
-    const clip = this.clipboard;
-    const origin = this.pasteOrigin;
-    const grid = this.editGrid;
-    if (!clip || !origin || !grid) {
-      return;
-    }
-    const first = this.slotAtGrid(grid, origin.row, origin.column);
-    const where = first
-      ? this.slotName(first)
-      : this.isDaily
-        ? this.dailyGridLabel
-        : this.groupGridLabel;
-    const tool = pasteTool(
-      this.editCtx,
-      clip,
-      origin,
-      (row, column) => this.slotAtGrid(grid, row, column),
-      where
-    );
-    this.chosen = null;
-    this.runTool(tool, { keepFocus });
-  }
-
   handleCopyClick() {
-    this.handleCopy();
+    handleCopy(this);
   }
 
   handlePasteClick() {
-    this.handlePaste();
-  }
-
-  /** Cmd/Ctrl+C and Cmd/Ctrl+V on the grid: Copy and Paste. True when it was one of them. */
-  clipboardShortcut(event) {
-    if (
-      !(event.ctrlKey || event.metaKey) ||
-      event.altKey ||
-      event.shiftKey ||
-      this.editor ||
-      this.conflict
-    ) {
-      return false;
-    }
-    const key = String(event.key).toLowerCase();
-    if (key === "c") {
-      event.preventDefault();
-      this.handleCopy();
-      return true;
-    }
-    if (key === "v") {
-      event.preventDefault();
-      this.handlePaste({ keepFocus: true });
-      return true;
-    }
-    return false;
+    handlePaste(this);
   }
 
   // ---------- the drawer ----------
@@ -3415,11 +2696,11 @@ export default class ShoreshWeekEditor extends SaveQueue(LightningElement) {
       return;
     }
     if (what.kind === "event") {
-      this.placeEvent(what.id, cell);
+      placeEvent(this, what.id, cell);
       return;
     }
     if (what.kind === "elective") {
-      this.placeElective(what.id, cell);
+      placeElective(this, what.id, cell);
       return;
     }
     if (what.kind === "activity") {

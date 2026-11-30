@@ -268,3 +268,65 @@ These never bend for Shoresh.
   change is counted between one placement with an area and the next that day with one; a
   placement with no area is passed over. A camp with no areas MUST get no such line (ADR 0031
   piece C).
+- **CORE-6.22** Shoresh MUST work at a large camp's size inside one Salesforce request, with room
+  to spare: a week of 40 groups x 10 time blocks x 5 days, and 600 campers taking 20 elective times
+  a week (12,000 seats). Opening a week, its draft and checks, the Generate save, Publish, Apply to
+  other weeks, the AI's week view, the AI's read of a run before Assign, its Assign seats and
+  Assign again (over a run already holding all 12,000 seats), and its clear_week of a full Manual
+  Build week (1,800 runs, confirmed) and that clear's Undo MUST each stay under half of
+  Salesforce's limits for one request in CPU time and in heap, each proved by a test at that size;
+  a save too big for one request is written in parts (ELECT-5.8), and that save MUST be run once in
+  a test as Salesforce runs it (Database.executeBatch), not only part by part. Apex gives only the
+  heap held at a moment, never the most a request reached, so it is read (HeapPeak) where a large
+  request holds the most: an AI change's body just read, its text still held (AgentFields.sent,
+  Assign's own typed read, or a hand edit's or its Undo's runs read typed, RunsBody); a hand edit or
+  its Undo just saved (AgentCells, AgentUndo); an AI read's answer just made with its season said (AgentRequest); the
+  seats sent before they are read, once read, and with the run's seats beside them in Assign's
+  preview (AgentAssignElectiveSeats); the run's view and its text for the read before Assign (its
+  seats with only what Assign and its count read, ElectiveSeats.openForAssign; the screen's own view
+  is unchanged); the
+  seats checked, and the rows to write worked out (ElectiveSeatSaves); and every run's view built
+  (ElectiveSeats.viewOf). The elective tests, and the AI's clear_week and its Undo, assert the most
+  of those readings and the heap held after; the other large-week tests read the heap a request still holds when it returns, its peak bounded
+  only by the request finishing inside Salesforce's 6 MB. Rows a @TestSetup writes count against
+  its tests' first transaction too (measured 2026-11-29), so a full run's last seats are written
+  after Test.startTest() and the request is measured from just before it (quality review
+  2026-11-29, findings 4, 6 and 9; batch #625). Tests: LargeCampLimitsTest (on LargeCampTestData's
+  camp); LargeCampClearTest anAiClearOfALargeWeekIsUnderHalfTheLimits,
+  anAiUndoOfALargeClearIsUnderHalfTheLimits (on that camp, through POST /v1/clear_cells and
+  /v1/undo_last_change); ElectiveLargeCampTest anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits,
+  aSaveInPartsRunsAsSalesforceRunsIt; ElectiveAssignAgainLargeTest
+  anAiAssignAgainOverAFullRunIsUnderHalfTheLimits, anAiReadOfAFullRunIsUnderHalfTheLimits; AssignSeatsBodyTest (Assign's body read typed, its
+  fallback); connect.test.js assignBodyIsTheOneShoreshReadsTyped;
+  AgentAskFirstTest aLargeRequestsConfirmStillBindsEveryRun,
+  aLargeRequestIsDoneOnlyWithItsOwnConfirm (a clear_week-sized body of 2,000 runs, each request
+  under half the CPU time); RunsBodyTest.
+- **CORE-6.23** A part of the Shoresh page that stops working (a script error while a component
+  is made, drawn or wired, in its lifecycle hooks, or in a handler a click or key runs) MUST be
+  said as any other problem Shoresh can't explain, naming the part where it has a plain name
+  ("The menu", "A table", "The schedule grid"; otherwise "Part of this screen"): "A table stopped
+  working. Try again. For support: K7Q-4MX.", on its own line at the window's foot, with its
+  detail (and the components it was in) kept under the code (CORE-6.15), never Salesforce's own
+  error box or a silently blank tab. Only that part goes (LWC empties the component that threw);
+  the rest of the page MUST stay usable. The line MUST NOT be put away or covered by a screen's
+  floating refusal: those float above it while it is up. The line says one problem, the newest:
+  the same problem (the same part, the same error) thrown again while the line says it MUST get
+  no new code; a new problem replaces it with its own code. At most 20 codes are given in one
+  visit to the tab; past that the line is said with no code, so a part failing over and over
+  can't keep writing Error Logs. When the page itself went (a Shoresh bug in the page's own
+  code, its handlers included, or in a part made while it drew), what was typed and not saved
+  goes with it (accepted in the review of #629, 2026-11-29: only a bug does it, and the code is
+  how it gets fixed): the line MUST then offer "Open again" instead of Close, never a blank tab, opening a
+  fresh page where the person was, once a visit; after that the line MUST say "Reload the page."
+  in place of "Try again." (before any other reason, such as Salesforce's limit) and nothing
+  more happens by itself. When the cursor was on what went (the page, or a part a key or click
+  was on), it MUST go to the line's button (or its words); anywhere else it stays where it is.
+  It MUST go to the screen's heading when the line is closed or the page opened again, never to
+  the top of the page (WCAG 2.4.3). The boundary is
+  c/shoreshApp, the component the Shoresh tab shows, holding only that line and the page, so the
+  line outlives the page; an error in an unawaited promise still needs its own `catch`
+  (Salesforce research 2026-11-29, gap 6). Tests: shoreshApp.test.js, childConstructor.test.js
+  (shoreshApp) "CORE-6.23".
+- **CORE-6.24** A sentence cut to fit where it is kept (a stopped elective save's why, 255
+  characters) MUST keep its support code whole at its end: the middle is cut, marked "…", never
+  the code (quality review 2026-11-29). Tests: ErrorCodesTest aSentenceCutToFitKeepsItsSupportCode.

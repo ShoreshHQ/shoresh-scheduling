@@ -36,8 +36,10 @@ How the coordinator puts a batch in:
    (`git merge --no-ff`), in the order its track needs. If only the connector's built files or
    its version clash, take main's side, run `node scripts/build-connect.js` once, and commit.
    Any other clash: leave that change out and send it back to its track.
-3. Run lint, then open a pull request from the batch branch to main listing each pull request
-   in it. It runs every check, the test org included, judged against main as above.
+3. Add the batch's line to `CHANGELOG.md` under Unreleased (Added, Changed, Fixed or Security):
+   what changed, in a camp director's words, with the date and the batch number. A batch of only
+   CI, tests or docs a director never sees adds none. Run lint, then open a pull request from the
+   batch branch to main listing each pull request in it. It runs every check, the test org included, judged against main as above.
 4. Green: merge the batch pull request with a merge commit, never squash
    (`gh pr merge <n> --merge --match-head-commit <sha>`). Each pull request in it shows as
    merged, since its commits are now on main; close any that doesn't, with a link to the batch.
@@ -236,7 +238,29 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
 - **Accessibility in Jest** (`@sa11y/jest`, axe-core rules): the main screens' render tests
   (Manual Build, Generated, Schedules, Versions, the setup screen and its tables) end with
   `await expect(element).toBeAccessible()`. jsdom has no layout, so focus loss, contrast and
-  tap-target size are still review items.
+  tap-target size are still review items. sa11y leaves axe's menu and list structure rules out
+  of Jest; `jest/sa11y-setup.js` runs them too (a menu item outside its menu, a menu holding
+  something other than items, a list item outside its list). axe passes a menu with nothing in
+  it, so each screen's rail menus are checked open with their items counted (`menus.test.js` in
+  Camp Setup, Generated Schedule and Elective seats; Rail picker's and Print menu's own tests).
+  Camp Setup's season menu uses `toHaveAccessibleStructure()`, the structure rules alone: sa11y's
+  whole check over that page takes about 4 s on a Mac, past Jest's limit on CI, and Camp Setup's
+  own tests already run it; what that leaves unchecked is written there. The rules still off, and
+  why, are in that file.
+- **Jest runs the LWC camps run**: Salesforce's current release line, which is the LWC
+  `@salesforce/sfdx-lwc-jest` pins for it (it is published per Salesforce release; its npm
+  dist-tags name them). 8.0.0 pins LWC 9.3.4, the 9.3 line Winter '27 runs (sfdx-lwc-jest's own
+  "bump LWC deps for winter27", 3144e169, not yet released, moves to 9.3.6); npm still tags 8.0.0
+  `prerelease` (its `summer26` and `latest` tags are 7.9.0, on LWC 8.28.2). `overrides` in `package.json`
+  give the Jest packages (preset, transformer, wire adapters) that same LWC, and
+  `jest/__tests__/lwc-version.test.js` fails when they differ from what sfdx-lwc-jest pins: on a
+  new sfdx-lwc-jest, move the overrides to its LWC. The connector's views are a different thing:
+  they bundle their own engine, the project's `lwc` package (9.5.1), built by
+  `scripts/build-connect.js`. `jest/lwc-resolver.js` loads LWC 9's CommonJS build, because
+  sfdx-lwc-jest 8.0.0 points Jest at the ES module build no test can load (sfdx-lwc-jest #528, fix
+  in #529): remove the file, and point `resolver` in `jest.config.js` and
+  `jest/namespaced-resolver.js` back at sfdx-lwc-jest's own, once a release resolves `lwc`
+  itself.
 
 Not covered: anything else only the org's compiler knows (types, method signatures), and
 sharing and query limits at run time.
@@ -335,8 +359,11 @@ shows how many seconds it took.
 
 ## Dependency updates (Dependabot)
 
-`.github/dependabot.yml` opens one pull request a week for the npm packages, every update grouped
-in it, and one for the GitHub Actions the workflow uses. Each is a single change like any other: the
+`.github/dependabot.yml` opens one pull request a week for the npm packages' minor and patch
+updates, grouped, and one for the GitHub Actions' minor and patch updates. Each major update gets
+a pull request of its own, so it is judged on its own (2026-11-29: the first grouped pull request,
+#623, held five major updates, and `@babel/eslint-parser` refusing eslint 10 failed `npm ci` in
+every job). Each is a single change like any other: the
 quick checks and reviews, then it joins a batch (its org check says `later`; "Changes go in as
 batches" above). pdf.js (`pdfjs-dist`) and SheetJS (`xlsx`) ship inside the connector as copied files, so an
 update to either MUST rebuild the connector in the same pull request
@@ -344,7 +371,10 @@ update to either MUST rebuild the connector in the same pull request
 the installed `pdfjs-dist`. The connector copies SheetJS from the `SheetJS` static resource, the
 copy the screens use, so an `xlsx` update also replaces that file with the same version. SheetJS
 comes from SheetJS's own site, not the npm registry, so Dependabot doesn't see its updates: check
-them by hand.
+them by hand. A major update of `pdfjs-dist` or `xlsx` also gets a security look before it joins
+a batch: both read outside files (the PDF reader parses a schedule PDF from the person's computer,
+SheetJS reads imported workbooks), so read its release notes for changes to how files are parsed
+and check the PDF reader's settings (eval off, its own process, memory and time limits) still hold.
 
 ## When the test org expires (every 30 days)
 

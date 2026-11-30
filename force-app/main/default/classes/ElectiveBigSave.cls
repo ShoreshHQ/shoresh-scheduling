@@ -224,7 +224,8 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
         new ElectiveRun__c(
           Id = run.Id,
           SaveDone__c = done,
-          SaveProblem__c = why.left(255),
+          // Cut in the middle, so the support code at its end is kept (CORE-6.24).
+          SaveProblem__c = SupportCodeSentence.shortened(why, 255),
           Revision__c = after(run.Revision__c)
         )
       );

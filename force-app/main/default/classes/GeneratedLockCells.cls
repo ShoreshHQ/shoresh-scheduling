@@ -92,7 +92,7 @@ public with sharing class GeneratedLockCells {
    * stay where setup puts them, so they are never locked.
    */
   public static void lockIfFilled(ScheduleGrid grid, List<Integer> cell) {
-    String slot = SlotIds.ofRow(grid, cell[0])[cell[1]];
+    String slot = SlotCells.ofCell(grid, cell[0], cell[1]);
     if (SlotIds.isSetTime(slot)) {
       return;
     }

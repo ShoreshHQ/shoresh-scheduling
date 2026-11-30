@@ -236,9 +236,21 @@ global with sharing class AgentBuild implements AgentRequest.Change {
     return result;
   }
 
+  /**
+   * The option asked for: Option 1 when none is sent, else a whole number from 1. Anything else
+   * (text, a fraction, 0) is refused, never read as Option 1 (API-1.172).
+   */
   private static Integer optionOf(Map<String, Object> body) {
     Object option = body.get('option');
-    return option instanceof Integer ? (Integer) option : 1;
+    if (option == null) {
+      return 1;
+    }
+    if (option instanceof Integer && (Integer) option >= 1) {
+      return (Integer) option;
+    }
+    throw new ShoreshException(
+      'The option must be a whole number from 1, like 2. Nothing was changed.'
+    );
   }
 
   private static List<GeneratedWeek.Day> daysOf(Map<String, Object> body) {

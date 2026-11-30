@@ -1,4 +1,4 @@
-import { LightningElement, wire } from "lwc";
+import { LightningElement, api, wire } from "lwc";
 import { CurrentPageReference } from "lightning/navigation";
 import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import { loadStyle } from "lightning/platformResourceLoader";
@@ -241,6 +241,8 @@ export default class ShoreshCampSetup extends LightningElement {
   }
   // A question before saving (c-shoresh-ask): { heading, lines, confirmLabel }.
   ask;
+  // The screen's heading is to take the cursor once the screen is drawn (focusHeading).
+  headingWanted = false;
 
   // Forms
   newCamp = { Name: "" };
@@ -402,6 +404,33 @@ export default class ShoreshCampSetup extends LightningElement {
       this.previewOpened = true;
       this.openScreen(this.preview);
     }
+  }
+
+  /**
+   * Whether the page is drawn: false once LWC has emptied it because something it was drawing
+   * threw (c-shoresh-app then opens it again; CORE-6.23).
+   */
+  @api
+  isDrawn() {
+    return this.template.querySelector(".app") !== null;
+  }
+
+  /**
+   * The cursor on the screen's heading, now or once the screen is drawn (c-shoresh-app, after
+   * its line is closed or the page is opened again: never the page's top, WCAG 2.4.3).
+   */
+  @api
+  focusHeading() {
+    this.headingWanted = true;
+    this.focusHeadingWhenReady();
+  }
+
+  focusHeadingWhenReady() {
+    if (!this.headingWanted || this.mode !== "screens" || !this.setup) {
+      return;
+    }
+    this.headingWanted = false;
+    this.focusScreenHeading(this.screen);
   }
 
   disconnectedCallback() {
@@ -629,6 +658,7 @@ export default class ShoreshCampSetup extends LightningElement {
     this.focusWeekOnDoorway();
     this.restoreWeek();
     this.keepPlace();
+    this.focusHeadingWhenReady();
   }
 
   /** Once the doorway shows (its journey over), the cursor on the week asked for. */
@@ -777,6 +807,14 @@ export default class ShoreshCampSetup extends LightningElement {
   /** What Shoresh has learned reads the camp's answers each time it is shown (repo ADR 0021). */
   get learnedActive() {
     return this.currentScreen === "learned";
+  }
+
+  /** The schedule screens read their week on window focus only while shown (WEEK-6.16). */
+  get scheduleOffScreen() {
+    return {
+      generatedSchedule: this.currentScreen !== "generatedSchedule",
+      manualBuild: this.currentScreen !== "manualBuild"
+    };
   }
 
   /** Roots reads its table each time it is shown (repo ADR 0020). */

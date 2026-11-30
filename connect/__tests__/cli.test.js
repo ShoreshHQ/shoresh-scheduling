@@ -322,3 +322,28 @@ describe("Code mode", () => {
     expect(JSON.parse(sent[0].stdin)).not.toHaveProperty("confirm");
   });
 });
+
+describe("the repo's copy and the built copy", () => {
+  const { spawnSync } = require("child_process");
+  const path = require("path");
+  const { REPO_COPY } = require("../cli");
+  const ROOT = path.join(__dirname, "..", "..");
+  const run = (file) =>
+    spawnSync(process.execPath, [path.join(ROOT, file)], {
+      cwd: ROOT,
+      encoding: "utf8",
+      timeout: 20000
+    });
+
+  // API-1.174
+  it("run from the repo's connect/ folder says first, in one line, that the screens' modules are only in the built copy", () => {
+    const repo = run("connect/cli.js");
+    expect(repo.stderr.split("\n")[0]).toBe(REPO_COPY);
+    expect(repo.stderr.split("\n")[1]).toMatch(/^Usage/);
+    const built = run(
+      "force-app/main/default/staticresources/ShoreshConnect/cli.js"
+    );
+    expect(built.stderr).toMatch(/^Usage/);
+    expect(built.stderr).not.toContain(REPO_COPY);
+  });
+});

@@ -807,6 +807,30 @@ describe("c-shoresh-manual-build", () => {
     });
   });
 
+  // WEEK-6.16
+  it("kept behind another screen, it reads its week on window focus only once shown again", async () => {
+    getDraft.mockResolvedValue(draft());
+    const element = await render();
+    const reads = getDraft.mock.calls.length;
+    element.offScreen = true;
+    window.dispatchEvent(new CustomEvent("focus"));
+    window.dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    expect(getDraft).toHaveBeenCalledTimes(reads);
+    element.offScreen = false;
+    await flush();
+    expect(getDraft).toHaveBeenCalledTimes(reads + 1);
+    // Shown and hidden again with no focus between: nothing to catch up on.
+    element.offScreen = true;
+    await flush();
+    element.offScreen = false;
+    await flush();
+    expect(getDraft).toHaveBeenCalledTimes(reads + 1);
+    window.dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    expect(getDraft).toHaveBeenCalledTimes(reads + 2);
+  });
+
   it("a reload that started before an edit doesn't replace it when it answers", async () => {
     getDraft.mockResolvedValueOnce(draft());
     const element = await render();

@@ -19,7 +19,7 @@
  * its page's Undo (AgentUndoSpecial).
  */
 @RestResource(urlMapping='/v1/undo_last_change')
-global with sharing class AgentUndo implements AgentRequest.Change, AgentAskFirst.Preview {
+global with sharing class AgentUndo implements AgentRequest.ReadsItsOwnBody, AgentAskFirst.Preview {
   public static final String EDIT = 'edit';
   public static final String BUILD = 'build';
   private static final Set<String> FIELDS = new Set<String>{
@@ -39,6 +39,11 @@ global with sharing class AgentUndo implements AgentRequest.Change, AgentAskFirs
 
   public Set<String> fields() {
     return FIELDS;
+  }
+
+  /** The body, the runs held read typed in one pass (RunsBody, CORE-6.22). */
+  public Map<String, Object> sent() {
+    return RunsBody.ofRequest();
   }
 
   /** What it takes back (API-1.106); null when there is nothing it can, so it is refused at once. */
@@ -103,6 +108,8 @@ global with sharing class AgentUndo implements AgentRequest.Change, AgentAskFirs
       seen,
       AgentUndoHeld.editOf(held)
     );
+    // The runs back, the week saved and its view, held at once (a large clear's Undo, CORE-6.22).
+    HeapPeak.note('the Undo saved');
     if (!result.conflicts.isEmpty()) {
       throw new AgentWeeks.ConflictException(ScheduleDaySaves.CHANGED_SINCE);
     }

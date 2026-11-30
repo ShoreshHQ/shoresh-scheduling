@@ -1284,6 +1284,30 @@ describe("c-shoresh-generated-schedule", () => {
     expect(getInputs).toHaveBeenCalledTimes(1);
   });
 
+  // WEEK-6.16
+  it("kept behind another screen, it reads its week on window focus only once shown again", async () => {
+    const element = await render();
+    await generate(element);
+    const reads = getInputs.mock.calls.length;
+    element.offScreen = true;
+    window.dispatchEvent(new CustomEvent("focus"));
+    window.dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    expect(getInputs).toHaveBeenCalledTimes(reads);
+    element.offScreen = false;
+    await flush();
+    expect(getInputs).toHaveBeenCalledTimes(reads + 1);
+    // Shown and hidden again with no focus between: nothing to catch up on.
+    element.offScreen = true;
+    await flush();
+    element.offScreen = false;
+    await flush();
+    expect(getInputs).toHaveBeenCalledTimes(reads + 1);
+    window.dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    expect(getInputs).toHaveBeenCalledTimes(reads + 2);
+  });
+
   it("while a read of the week is out, nothing can be built over it", async () => {
     const element = await render();
     await generate(element);

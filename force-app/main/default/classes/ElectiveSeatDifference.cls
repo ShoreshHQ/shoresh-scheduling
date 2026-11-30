@@ -1,0 +1,83 @@
+/**
+ * The difference Assign writes (ElectiveSeatSaves), worked out seat by seat as each is checked,
+ * so a large camp's rows to write are found without holding every new seat as well (CORE-6.22):
+ * a seat already at a camper's day and time is kept (or its offering changed in place), the rest
+ * inserted, and unlocked seats nothing was sent for deleted. And the camper times seats were sent
+ * for (Seen), so two at one camper and time are refused.
+ */
+public with sharing class ElectiveSeatDifference {
+  // The unlocked seats there now, by camper, day and time; what is left at the end goes.
+  public Map<String, Assignment__c> unlocked = new Map<String, Assignment__c>();
+  public List<Assignment__c> inserts = new List<Assignment__c>();
+  public List<Assignment__c> updates = new List<Assignment__c>();
+
+  public ElectiveSeatDifference(ElectiveRunState state) {
+    for (Assignment__c seat : state.seats) {
+      if (!ElectiveSeatChecks.kept(seat)) {
+        unlocked.put(keyOf(seat), seat);
+      }
+    }
+    // Held by kind from here (the locks by ElectiveSeatTally, these here), and nothing else
+    // reads them: each one a seat sent is set beside is let go of as it is (CORE-6.22).
+    state.seats = new List<Assignment__c>();
+  }
+
+  /** A new seat, checked: inserted, or written over the one there when it differs. */
+  public void add(Assignment__c seat) {
+    Assignment__c held = unlocked.remove(keyOf(seat));
+    if (held == null) {
+      inserts.add(seat);
+    } else if (changes(held, seat)) {
+      updates.add(
+        new Assignment__c(
+          Id = held.Id,
+          Offering__c = seat.Offering__c,
+          Group__c = seat.Group__c,
+          LinkedChoice__c = seat.LinkedChoice__c,
+          ByHand__c = false
+        )
+      );
+    }
+  }
+
+  private String keyOf(Assignment__c seat) {
+    return ElectiveSeatChecks.seatKey(
+      seat.Camper__c,
+      seat.Date__c,
+      ElectiveSeatChecks.blockOf(seat)
+    );
+  }
+
+  private static Boolean changes(Assignment__c held, Assignment__c seat) {
+    return held.Offering__c != seat.Offering__c ||
+      held.Group__c != seat.Group__c ||
+      held.LinkedChoice__c != seat.LinkedChoice__c ||
+      held.ByHand__c == true;
+  }
+
+  /**
+   * The camper times seats were sent for: by camper, each time (day and time block) a small
+   * number, rather than 12,000 keys.
+   */
+  public class Seen {
+    Map<String, Integer> times = new Map<String, Integer>();
+    Map<String, Set<Integer>> byCamper = new Map<String, Set<Integer>>();
+
+    /** False when this camper already had a seat at this time. */
+    public Boolean add(ElectiveSeatSaves.SeatIn seat) {
+      String dayAndBlock = String.valueOf(seat.day) + '|' + seat.blockId;
+      Integer index = times.get(dayAndBlock);
+      if (index == null) {
+        index = times.size();
+        times.put(dayAndBlock, index);
+      }
+      String camper = String.valueOf(seat.camperId);
+      Set<Integer> taken = byCamper.get(camper);
+      if (taken == null) {
+        taken = new Set<Integer>();
+        byCamper.put(camper, taken);
+      }
+      return taken.add(index);
+    }
+  }
+}

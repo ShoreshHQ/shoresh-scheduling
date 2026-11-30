@@ -3,6 +3,8 @@ const { jestConfig } = require("@salesforce/sfdx-lwc-jest/config");
 module.exports = {
   ...jestConfig,
   modulePathIgnorePatterns: ["<rootDir>/.localdevserver"],
+  // sfdx-lwc-jest's resolver, with `lwc` as LWC 9's CommonJS build (see the file).
+  resolver: "<rootDir>/jest/lwc-resolver.js",
   // Before LWC loads: its list tidying must not freeze a later test (see the file).
   setupFiles: [
     ...(jestConfig.setupFiles || []),
