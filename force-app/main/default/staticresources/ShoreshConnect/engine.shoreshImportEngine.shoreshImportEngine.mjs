@@ -291,7 +291,8 @@ export {
   importNotes,
   unplacedLines,
   undoImportQuestion,
-  undoMessage
+  undoMessage,
+  whyAddWaits
 } from "./engine.shoreshImportEngine.plan.mjs";
 export { versionName } from "./engine.shoreshImportEngine.version.mjs";
 export { readAsGroups } from "./engine.shoreshImportEngine.review.mjs";

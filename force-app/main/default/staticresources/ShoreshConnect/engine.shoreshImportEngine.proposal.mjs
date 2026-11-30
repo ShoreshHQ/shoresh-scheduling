@@ -125,14 +125,7 @@ function compareFixed(decision, record, ctx) {
     !early.earlyDay ||
     (early.earlyDay === record[fixed.EarlyDay] &&
       early.earlyBlocks === record[fixed.EarlyBlocks]);
-  const same = sameSpan(
-    t,
-    p,
-    record[fixed.TimeBlock],
-    record[fixed.Length],
-    decision,
-    ctx
-  );
+  const same = sameSpan(t, p, record, "FixedActivity", null, decision, ctx);
   if (same === "many" || (same && sameEarly)) {
     return;
   }
@@ -165,23 +158,41 @@ function compareFixed(decision, record, ctx) {
 
 /**
  * INGEST-3.17: whether the file's run of blocks is the camp item's, as the save counts them (a
- * camp block the file doesn't show counts); "many" when the file's run can't be one record (a camp
- * block sits inside it): then nothing changes, and the review says so.
+ * camp block the file doesn't show counts). When the file's run can't be one record (a camp block
+ * sits inside it): "many", and nothing changes; the review says so only when the camp's records of
+ * that name don't already hold exactly the file's blocks on its days (as one an earlier import of
+ * the same file set up, a record per run). days: the file's (a recurring activity), else null.
  */
-function sameSpan(t, p, blockId, length, decision, ctx) {
+function sameSpan(t, p, record, kind, days, decision, ctx) {
+  const f = FIELD[kind];
   const file = ctx.spans.file(t, p.block, p.length);
   if (ctx.spans.many(file)) {
-    ctx.notes.push({
-      type: "changeOverCampBlock",
-      name: decision.name,
-      program: t.name
-    });
+    const list =
+      kind === "FixedActivity" ? "fixedActivities" : "recurringActivities";
+    const mine = ((t.program.entry || {})[list] || []).filter(
+      (r) => r.Name === record.Name
+    );
+    const held = new Set(
+      mine.flatMap((r) => ctx.spans.camp(t, r[f.TimeBlock], r[f.Length]) || [])
+    );
+    const asTheFile =
+      held.size === file.length &&
+      file.every((b) => held.has(b)) &&
+      (!days || mine.every((r) => sameDays(r, days)));
+    if (!asTheFile) {
+      ctx.notes.push({
+        type: "changeOverCampBlock",
+        name: decision.name,
+        program: t.name
+      });
+    }
     return "many";
   }
-  const camp = ctx.spans.camp(t, blockId, length);
+  const camp = ctx.spans.camp(t, record[f.TimeBlock], record[f.Length]);
   return file && camp
     ? file.join() === camp.join()
-    : t.blocks[p.block].id === blockId && p.length === length;
+    : t.blocks[p.block].id === record[f.TimeBlock] &&
+        p.length === record[f.Length];
 }
 
 function sameDays(record, days) {
@@ -207,8 +218,9 @@ function compareRecurring(decision, record, ctx) {
   const same = sameSpan(
     t,
     p,
-    record[FIELD.RecurringActivity.TimeBlock],
-    record[FIELD.RecurringActivity.Length],
+    record,
+    "RecurringActivity",
+    p.days,
     decision,
     ctx
   );

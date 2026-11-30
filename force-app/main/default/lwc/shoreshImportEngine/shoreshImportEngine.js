@@ -291,7 +291,8 @@ export {
   importNotes,
   unplacedLines,
   undoImportQuestion,
-  undoMessage
+  undoMessage,
+  whyAddWaits
 } from "./plan";
 export { versionName } from "./version";
 export { readAsGroups } from "./review";

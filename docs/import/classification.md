@@ -371,11 +371,14 @@ example, test.
     as the same, and nothing was said). A difference is shown as a change, as before (review.md
     INGEST-5.7); one whose blocks a camp block sits inside can't be one record, so it is not made
     and the review says so ("Archery's time in the file runs over a time block of Main the file
-    doesn't show, so it stays as it is."). Blocks back to back in the program are as before.
+    doesn't show, so it stays as it is."), unless the camp's records of that name already hold
+    exactly the file's blocks on its days (a record per run, as importing the same file before set
+    it up): then nothing differs and nothing is said. Blocks back to back in the program are as before.
     Test: `__tests__/refusedClashes.test.js` "INGEST-3.17: …" (a new set time over a camp block;
     the file against the camp's own recurring and fixed activities, over a camp block, a change
-    shown); counter-case "the camp's Archery in Period 1, the file's too: nothing to change or
-    say". Code: `refusedClashes.js` `asTheSaveCounts`, `spansAsSaved`; `proposal.js` `sameSpan`,
+    shown; the same runs on other days); counter-cases "the camp's Archery in Period 1, the
+    file's too: nothing to change or say", "the same file again, the camp's records already a
+    record per run, says nothing". Code: `refusedClashes.js` `asTheSaveCounts`, `spansAsSaved`; `proposal.js` `sameSpan`,
     `compareFixed`, `compareRecurring`; `plan.js` `importNotes`.
 
 ## Asked, because the grid supports both readings

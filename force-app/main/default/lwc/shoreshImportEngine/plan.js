@@ -21,6 +21,34 @@ function maxSort(records, sortOrder) {
 // A block ending at midnight ends at 24:00 (minutes after midnight).
 const MIDNIGHT = 24 * 60;
 
+/** INGEST-1.12: a program's blocks this import would save ending at midnight (24:00). */
+function endingAtMidnight(t) {
+  return t.blocks.filter(
+    (b) =>
+      !b.leftOut &&
+      !b.untimed &&
+      ((b.isNew && b.end >= MIDNIGHT) || (b.change && b.change.end >= MIDNIGHT))
+  );
+}
+
+function midnightText(b) {
+  return `“${b.name}” ends at midnight, and a time block ends by 11:59 PM. Nothing can be imported until it ends earlier in the file.`;
+}
+
+/**
+ * INGEST-1.12: why Add stays off for this proposal though nothing failed, in the review's words,
+ * or null: a block ending at midnight, which the save would refuse.
+ */
+export function whyAddWaits(proposal) {
+  for (const t of usedTimetables(proposal)) {
+    const [b] = endingAtMidnight(t);
+    if (b) {
+      return midnightText(b);
+    }
+  }
+  return null;
+}
+
 function partOfDay(minutes) {
   return minutes < 12 * 60 ? "Morning" : "Afternoon";
 }
@@ -681,20 +709,12 @@ export function importNotes(proposal, t) {
         })
       );
     // INGEST-1.12: a block ending at midnight can't be saved; said before Add, as the save says it.
-    x.blocks
-      .filter(
-        (b) =>
-          !b.leftOut &&
-          !b.untimed &&
-          ((b.isNew && b.end >= MIDNIGHT) ||
-            (b.change && b.change.end >= MIDNIGHT))
-      )
-      .forEach((b) =>
-        notes.push({
-          key: `midnight|${x.key}|${b.fileKey}`,
-          text: `“${b.name}” ends at midnight, and a time block ends by 11:59 PM. Nothing can be imported until it ends earlier in the file.`
-        })
-      );
+    endingAtMidnight(x).forEach((b) =>
+      notes.push({
+        key: `midnight|${x.key}|${b.fileKey}`,
+        text: midnightText(b)
+      })
+    );
     x.blocks
       .filter((b) => b.isNew && b.readAsMorning)
       .forEach((b) =>

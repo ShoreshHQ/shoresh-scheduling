@@ -732,6 +732,46 @@ describe("INGEST-3.16: every answer leaves nothing for the save to refuse", () =
       );
     });
 
+    it("INGEST-3.17 counter-case: the same file again, the camp's records already a record per run, says nothing", () => {
+      // As the first import of this file set it up: Archery in Period 1 and in Period 2, Flag
+      // between them left to the camp.
+      const camp = existingSetup({
+        weeks: [WEEK1],
+        programs: [
+          {
+            ...CAMP_WITH_FLAG.programs[0],
+            recurringActivities: [
+              archery("b1", 1),
+              { ...archery("b2", 1), Id: "r2" }
+            ]
+          }
+        ]
+      });
+      const p = read(camp, longer);
+      expect(p.asks.filter((a) => a.type === "recurring")).toEqual([]);
+      expect(p.updates.recurring).toEqual([]);
+      expect(importNotes(p, terms).map((n) => n.text)).not.toContain(OVER);
+    });
+
+    it("INGEST-3.17: the same runs on other days still differ, and are said", () => {
+      const fewerDays = (r) => ({ ...r, Friday__c: false });
+      const camp = existingSetup({
+        weeks: [WEEK1],
+        programs: [
+          {
+            ...CAMP_WITH_FLAG.programs[0],
+            recurringActivities: [
+              fewerDays(archery("b1", 1)),
+              fewerDays({ ...archery("b2", 1), Id: "r2" })
+            ]
+          }
+        ]
+      });
+      expect(
+        importNotes(read(camp, longer), terms).map((n) => n.text)
+      ).toContain(OVER);
+    });
+
     it("INGEST-3.17 counter-case: the camp's Archery in Period 1, the file's too: nothing to change or say", () => {
       const camp = campWith("recurring", archery("b1", 1));
       const p = read(camp, archeryInPeriodOne);

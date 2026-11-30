@@ -317,11 +317,14 @@ Each rule is clue, meaning, example, test.
     starts), so it is said plainly: "“Evening” ends at midnight, and a time block ends by 11:59
     PM. Nothing was imported."; nothing is written. The review says it before Add, in the same
     words: "“23:30-24:00” ends at midnight, and a time block ends by 11:59 PM. Nothing can be
-    imported until it ends earlier in the file."
+    imported until it ends earlier in the file.", and Add stays off while it does, the
+    sentence where the counts would be (shoreshImport `flow.js` `withPlan`, engine `whyAddWaits`), so
+    the director is never sent to the server's refusal.
     Example: a plan whose Swim has length 0, or whose Main runs on "Funday".
     Test: Apex `ImportPlanCheckTest` (a plan as sent reads; a block ending at midnight is refused
     plainly and nothing is saved; `reading.test.js` "INGEST-1.12: the review says
-    what the save would say, before Add";
+    what the save would say, before Add"; shoreshImport `review.test.js` "INGEST-1.12: Add is off,
+    saying what the save would refuse, before Add";
     numbers out of range or not whole; a
     new record with no name, a key twice; a day or time no screen would save; a remembered answer
     without an answer, an entry that is no record; a refused plan writes nothing). Code:
