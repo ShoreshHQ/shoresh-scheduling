@@ -317,7 +317,7 @@ describe("Shoresh in an AI chat", () => {
     ).toMatch(/<c-shoresh-schedule-grid/);
   }, 120000);
 
-  // DIV-1.4, DIV-1.3, DIV-1.1
+  // DIV-1.4, DIV-1.3, DIV-1.1, API-6.8
   it("twinsAreNamedWithTheirDivisions: the group schedule's rows, JSON or CSV, name two groups of one name in a program as the screens head them, program by program, the others as they came", async () => {
     const LWC = "../../force-app/main/default/lwc/shoreshScheduleViews";
     const views = require(`${LWC}/shoreshScheduleViews.js`);
@@ -420,6 +420,27 @@ describe("Shoresh in an AI chat", () => {
     expect(JSON.parse(await read(rows, plainWeek)).records).toEqual(rows);
     expect(JSON.parse(await read(rows, null)).records).toEqual(rows);
     expect(await read(rows, null, true)).toBe(csvOf(rows).trim());
+    // API-6.8: a name starting with a line feed goes out kept as text ('), and is named with its
+    // division keeping it.
+    const fedWeek = {
+      ...twinsWeek,
+      programs: [
+        {
+          program: "Main",
+          view: renamed({ g1: { name: "\nBunk 4" }, g2: { name: "\nBunk 4" } })
+        }
+      ]
+    };
+    const fed = [
+      row("'\nBunk 4", "Hilltop", "Swim"),
+      row("'\nBunk 4", "Lakeside", "Drama")
+    ];
+    expect(await read(fed, fedWeek, true)).toBe(
+      csvOf([
+        { ...fed[0], group: "'\nBunk 4 (Hilltop)" },
+        { ...fed[1], group: "'\nBunk 4 (Lakeside)" }
+      ]).trim()
+    );
   });
 
   it("activityGroupsAreNamedWithTheirDivisions: the activity schedule's groups, JSON or CSV, name two groups of one name as the screens head them, matched to the week view by date, time and activity; the others, and a row it can't match, as they came", async () => {
@@ -557,6 +578,27 @@ describe("Shoresh in an AI chat", () => {
     expect(JSON.parse(await read(rows, plainWeek)).records).toEqual(rows);
     expect(JSON.parse(await read(rows, null)).records).toEqual(rows);
     expect(await read(rows, null, true)).toBe(csvOf(rows).trim());
+    // API-6.8: a name starting with a line feed goes out kept as text ('), and is named with its
+    // division keeping it.
+    const fedWeek = {
+      ...twinsWeek,
+      programs: [
+        {
+          program: "Main",
+          view: renamed({ g1: { name: "\nBunk 4" }, g2: { name: "\nBunk 4" } })
+        }
+      ]
+    };
+    const fed = [
+      row("'\nBunk 4", "Hilltop", "Swim"),
+      row("'\nBunk 4", "Lakeside", "Drama")
+    ];
+    expect(await read(fed, fedWeek, true)).toBe(
+      csvOf([
+        { ...fed[0], group: "'\nBunk 4 (Hilltop)" },
+        { ...fed[1], group: "'\nBunk 4 (Lakeside)" }
+      ]).trim()
+    );
   });
 
   describe("the activity schedule's twins on special days and odd shapes", () => {
@@ -721,6 +763,7 @@ describe("Shoresh in an AI chat", () => {
       ]);
     });
 
+    // API-6.8
     it("activityTwinsKeepTheCsvGuardAndOddNames: a cell kept as text with a leading ' keeps it, and a name with a comma or a quote is matched whole", async () => {
       const week = {
         programs: [
@@ -771,6 +814,29 @@ describe("Shoresh in an AI chat", () => {
       expect(await groupsOf(json, week)).toEqual([
         '=Cedar, Lake (Juniors), =Cedar, Lake (Seniors), Oak "North"'
       ]);
+      // API-6.8: a cell starting with a line feed is kept as text too, and keeps its '.
+      const fed = {
+        ...week,
+        programs: [
+          {
+            program: "Main",
+            view: {
+              days: [
+                day(
+                  "2026-06-30",
+                  [g("c1", "\nCedar"), g("c2", "\nCedar")],
+                  ["1", "1"]
+                )
+              ]
+            }
+          }
+        ]
+      };
+      expect(
+        await read("activity_schedule", csv(`"'\nCedar, \nCedar"`), fed, {
+          as_csv: true
+        })
+      ).toBe(csv(`"'\nCedar (Juniors), \nCedar (Seniors)"`).trim());
     });
 
     it("oddShapesLeaveTheRowsAsTheyCame: a null row, a null day or program in the week view, or the screens' rule failing to load leaves every row as Shoresh sent it, for the activity and the group schedule", async () => {

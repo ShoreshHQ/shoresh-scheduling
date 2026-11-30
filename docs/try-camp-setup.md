@@ -1453,8 +1453,16 @@ https://github.com/forcedotcom/cli/issues/3668).
 The setting covers everyone at your camp who uses the Salesforce command line, not only Shoresh's
 AI: a developer, or a job that signs in with it, is signed out on the same schedule.
 
+**This is a required step, done once by a Salesforce administrator before anyone else connects an
+AI.** Since September 2025 Salesforce lets only administrators sign in with its command line until
+an administrator installs it (Salesforce Help 005132365). Until then, a director who isn't an
+administrator gets "We can't authorize you because of an OAuth error"
+(`OAUTH_APPROVAL_ERROR_GENERIC`, "app must be installed into org") in the browser, and Shoresh
+tells them to ask you for these clicks.
+
 **Settings**, **Connect your AI**, shows these clicks under **AI sign-in**. The command line is
-listed only after someone has signed in with it, so connect one AI first.
+listed only after someone has signed in with it, so first connect your own AI (you're an
+administrator, so Salesforce lets you), then:
 
 1. In Setup, type _Connected Apps OAuth Usage_ in **Quick Find** and click it. A list of the apps
    people have signed in with shows; the command line is **Salesforce CLI**.
@@ -1466,8 +1474,9 @@ listed only after someone has signed in with it, so connect one AI first.
    months (Salesforce starts it at 30 days), or **Expire refresh token after** a number of hours,
    days or months. Click **Save**.
 
-As seen on screen in November 2026. Installing changes nothing by itself: everyone may still sign
-in, with the same 30 days.
+As seen on screen in November 2026. Installing is what lets everyone else at your camp sign in
+(Salesforce's default once installed: **All users may self-authorize**); it keeps the same 30
+days until you change the policy in step 3.
 
 ### Take Shoresh away from someone who stays
 
