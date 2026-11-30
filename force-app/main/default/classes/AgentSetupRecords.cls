@@ -95,7 +95,7 @@ public with sharing class AgentSetupRecords {
   private static Id programIdOf(SObject row) {
     if (row instanceof Group__c) {
       Division__c division = ((Group__c) row).Division__r;
-      return division == null ? null : division.Program__c;
+      return division?.Program__c;
     } else if (row instanceof Division__c) {
       return ((Division__c) row).Program__c;
     } else if (row instanceof TimeBlock__c) {
@@ -346,7 +346,7 @@ public with sharing class AgentSetupRecords {
     for (SObject row : found) {
       programs.add(programOf(row));
     }
-    throw new ShoreshException(FoundByName.manySaid(found, programs, words));
+    throw new ShoreshException(manySaid(found, programs, words));
   }
 
   /** The rows in that program. */
@@ -358,5 +358,30 @@ public with sharing class AgentSetupRecords {
       }
     }
     return result;
+  }
+
+  /**
+   * Two or more setup rows found for a name (programs: each one's program, blank for none): in
+   * different programs, asked which program; otherwise each row named. words: the kind, singular
+   * then plural, then the camp's Program word, then the name asked.
+   */
+  private static String manySaid(
+    List<SObject> found,
+    List<String> programs,
+    List<String> words
+  ) {
+    Set<String> apart = new Set<String>(programs);
+    if (apart.contains('') || apart.size() < found.size()) {
+      return FoundByName.sameNameSaid(found, words[1]);
+    }
+    return 'More than one ' +
+      words[0] +
+      ' is called "' +
+      words[3].left(80) +
+      '". Say which ' +
+      words[2] +
+      ' (program): ' +
+      String.join(programs, ', ') +
+      '.';
   }
 }

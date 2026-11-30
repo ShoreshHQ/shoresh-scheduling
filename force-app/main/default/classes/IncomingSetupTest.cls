@@ -210,7 +210,7 @@ private class IncomingSetupTest {
       );
     }
     Assert.areEqual(
-      'problem: "Summer 2026 (Camp Birch)" and "Summer 2026 (Camp Willow)" are both seasons with that name, so Shoresh can\'t tell which you mean. Say which, as written here.',
+      'problem: "Summer 2026 (Camp Willow)" and "Summer 2026 (Camp Birch)" are both seasons with that name, so Shoresh can\'t tell which you mean. Say which, as written here.',
       IncomingTestData.said(both, 1)
     );
     Assert.areEqual('saved: Added.', IncomingTestData.said(named, 1));
@@ -226,10 +226,61 @@ private class IncomingSetupTest {
     );
   }
 
+  // API-1.175: a connection that can't read camps hears how many camps have the name, never a
+  // camp's name, and can't name one by its camp (review of #645, B1).
+  @IsTest
+  static void aKeyIsNeverToldACampsName() {
+    IncomingTestData camp = new IncomingTestData();
+    Season__c birch = ShoreshTestData.season(
+      ShoreshTestData.camp('Camp Birch').Id,
+      'Summer 2026'
+    );
+    User key = camp.sender('Send_Divisions');
+    System.runAs(new User(Id = UserInfo.getUserId())) {
+      Database.insert(
+        new Season__Share(
+          ParentId = birch.Id,
+          UserOrGroupId = key.Id,
+          AccessLevel = 'Edit'
+        ),
+        AccessLevel.SYSTEM_MODE
+      );
+    }
+    Map<String, Object> both;
+    Map<String, Object> named;
+    System.runAs(key) {
+      both = send(
+        'division',
+        new List<Map<String, Object>>{ one('division_name', 'Seniors') }
+      );
+      named = IncomingTestData.post(
+        'division',
+        JSON.serialize(
+          new Map<String, Object>{
+            'records' => new List<Object>{
+              new Map<String, Object>{
+                'division_name' => 'Seniors',
+                'season' => 'Summer 2026 (Camp Birch)',
+                'source_system' => IncomingTestData.SYSTEM_NAME
+              }
+            }
+          }
+        )
+      );
+    }
+    Assert.areEqual(
+      'problem: "Summer 2026" is the name of a season in 2 camps, so Shoresh can\'t tell which you mean.',
+      IncomingTestData.said(both, 1)
+    );
+    Assert.areEqual(
+      'problem: There is no season called "Summer 2026 (Camp Birch)" that this connection can see.',
+      IncomingTestData.said(named, 1)
+    );
+  }
+
   // API-4.12, DIV-1.1: a holding "No division" record (a group in no division, CIT alone) is no
-  // division an outside system can match: a division sent by its name is added, a group sent
-  // with no division goes in the season's only division, and one sent to "CIT" goes in the real
-  // CIT, never in the holding record or refused as two.
+  // division an outside system can match: a division sent by its name is added, and a group sent
+  // to "CIT" goes in the real CIT, never in the holding record or refused as one of two.
   @IsTest
   static void aHoldingNoDivisionRecordIsNeverMatched() {
     IncomingTestData camp = new IncomingTestData();
@@ -237,15 +288,8 @@ private class IncomingSetupTest {
     holding.NoDivision__c = true;
     Database.update(holding, AccessLevel.SYSTEM_MODE);
     ShoreshTestData.groupIn(holding.Id, 'CIT');
-    Map<String, Object> alone;
     Map<String, Object> division;
     Map<String, Object> toCit;
-    System.runAs(camp.sender('Send_Groups')) {
-      alone = send(
-        'group',
-        new List<Map<String, Object>>{ one('group_name', 'Bunk 9') }
-      );
-    }
     System.runAs(camp.sender('Send_Divisions')) {
       division = send(
         'division',
@@ -257,12 +301,6 @@ private class IncomingSetupTest {
       record.put('division', 'CIT');
       toCit = send('group', new List<Map<String, Object>>{ record });
     }
-    Assert.areEqual('saved: Added.', IncomingTestData.said(alone, 1));
-    Assert.areEqual(
-      camp.ids.get('Juniors'),
-      [SELECT Division__c FROM Group__c WHERE Name = 'Bunk 9' WITH SYSTEM_MODE]
-      .Division__c
-    );
     Assert.areEqual('saved: Added.', IncomingTestData.said(division, 1));
     Assert.areEqual('saved: Added.', IncomingTestData.said(toCit, 1));
     Assert.areEqual(
@@ -280,6 +318,68 @@ private class IncomingSetupTest {
         WITH SYSTEM_MODE
       ]
       .Division__c
+    );
+  }
+
+  // API-4.12: a group sent with no division goes in the season's only division only while no
+  // program holds groups in no division; with Day Camp's groups in none and Main's one division
+  // Juniors, it is asked, never put in another program's division (review of #645, A2).
+  @IsTest
+  static void aGroupWithNoDivisionIsAskedWhenAProgramHoldsNoDivisionGroups() {
+    IncomingTestData camp = new IncomingTestData();
+    Map<String, Object> before;
+    System.runAs(camp.sender('Send_Groups')) {
+      before = send(
+        'group',
+        new List<Map<String, Object>>{ one('group_name', 'Bunk 8') }
+      );
+    }
+    Program__c dayCamp = ShoreshTestData.program(
+      camp.ids.get('Season'),
+      'Day Camp'
+    );
+    Division__c holding = ShoreshTestData.division(dayCamp.Id, 'Minnows');
+    holding.NoDivision__c = true;
+    Database.update(holding, AccessLevel.SYSTEM_MODE);
+    ShoreshTestData.groupIn(holding.Id, 'Minnows');
+    Map<String, Object> after;
+    System.runAs(camp.sender('Send_Groups')) {
+      after = send(
+        'group',
+        new List<Map<String, Object>>{ one('group_name', 'Bunk 9') }
+      );
+    }
+    Assert.areEqual('saved: Added.', IncomingTestData.said(before, 1));
+    Assert.areEqual(
+      'problem: Say which division (division).',
+      IncomingTestData.said(after, 1)
+    );
+    Assert.areEqual(
+      0,
+      [SELECT COUNT() FROM Group__c WHERE Name = 'Bunk 9' WITH SYSTEM_MODE]
+    );
+  }
+
+  // API-4.12, API-1.25: a group is found inside the division it is sent for first: "bunk a" in
+  // Seniors sent as "Group A" for Seniors is already there, though Juniors has "Group A" spelled
+  // so (review of #645, A4).
+  @IsTest
+  static void aNameInAnotherDivisionIsNotTheOneInItsOwn() {
+    IncomingTestData camp = new IncomingTestData();
+    Division__c seniors = ShoreshTestData.division(
+      camp.ids.get('Main'),
+      'Seniors'
+    );
+    ShoreshTestData.groupIn(seniors.Id, 'group a');
+    Map<String, Object> answer;
+    System.runAs(camp.sender('Send_Groups')) {
+      Map<String, Object> record = one('group_name', 'Group A');
+      record.put('division', 'Seniors');
+      answer = send('group', new List<Map<String, Object>>{ record });
+    }
+    Assert.areEqual(
+      'unchanged: Already in Shoresh.',
+      IncomingTestData.said(answer, 1)
     );
   }
 

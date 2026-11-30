@@ -45,7 +45,7 @@ function wordsOf(t, term) {
  * the names an item answers to (its name first); what: the list's words (wordsOf).
  */
 function onlyOne(list, asked, nameOf, what, where) {
-  if (!fold(asked)) {
+  if (!String(asked ?? "").trim()) {
     throw new Refused(`Say which ${what.one}.`);
   }
   const named = list.flatMap((x, at) =>

@@ -176,9 +176,11 @@ async function weekChecks(capability, input, at, checks, edits) {
     ...lines.look,
     ...lines.notes
   ].filter(m.acceptable);
-  // As every name is found (foundByName): spelled exactly so wins; two found are asked about.
+  // As every name is found (foundByName): spelled exactly so wins; two found that read
+  // differently are asked about. Lines said word for word alike are one line to the AI, so the
+  // first is accepted.
   const found = foundByName(shown, String(input.line ?? ""), m.wordsOf);
-  if (found.length > 1) {
+  if (new Set(found.map(m.wordsOf)).size > 1) {
     return refused(
       sameNameSaid(found.map(m.wordsOf), "lines in this week's checks")
     );

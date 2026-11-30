@@ -164,7 +164,8 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
       );
     }
     if (key == 'name') {
-      // An AI finds a season by name: a second of one name would lock it out of both (API-1.57).
+      // A name another season of the camp has is refused, as the screens refuse it (WEEK-1.8,
+      // API-1.57); another camp's season of that name is told apart by its camp (API-1.175).
       AgentCopySeason.refuseTaken(asked, campId, record.Id);
       record.Name = asked;
       return;

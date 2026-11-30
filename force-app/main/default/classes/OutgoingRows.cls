@@ -38,12 +38,12 @@ public with sharing class OutgoingRows {
 
   /**
    * The season of that name the user can see, as every name is found, its camp's own
-   * (SeasonNames.found, API-1.175); refused naming the seasons when none is, asked naming each
+   * (SeasonsNamed.found, API-1.175); refused naming the seasons when none is, asked naming each
    * when two are.
    */
   private static Season__c seasonNamed(String name) {
     String given = name.normalizeSpace();
-    List<Season__c> found = SeasonNames.found(given);
+    List<Season__c> found = SeasonsNamed.found(given);
     if (found.size() == 1) {
       return found[0];
     }
@@ -55,7 +55,7 @@ public with sharing class OutgoingRows {
           whoSees() +
           ' can see. ' +
           seasonsSaid()
-        : SeasonNames.sameSaid(found)
+        : SeasonsNamed.sameSaid(found)
     );
   }
 
@@ -66,7 +66,7 @@ public with sharing class OutgoingRows {
    */
   public static List<Season__c> seasonsSeen() {
     Map<Id, Season__c> seen = new Map<Id, Season__c>(
-      [SELECT Id FROM Season__c WITH USER_MODE LIMIT 200]
+      [SELECT Id FROM Season__c WITH USER_MODE ORDER BY Name, Id LIMIT 200]
     );
     Set<Id> ids = seen.keySet();
     return [
@@ -84,6 +84,24 @@ public with sharing class OutgoingRows {
       WITH SYSTEM_MODE
       ORDER BY Camp__r.Name, StartDate__c DESC NULLS LAST, Name
     ];
+  }
+
+  /**
+   * Which camp each of these seasons (already found in user mode) is in, to tell same-named
+   * seasons apart (SeasonsNamed). In system mode on purpose: a key need not read a season's camp;
+   * only the Ids come back, and a camp's name is said only where the user can read it.
+   */
+  public static Map<Id, Id> campsOf(Set<Id> seasonIds) {
+    Map<Id, Id> result = new Map<Id, Id>();
+    for (Season__c season : [
+      SELECT Id, Camp__c
+      FROM Season__c
+      WHERE Id IN :seasonIds
+      WITH SYSTEM_MODE
+    ]) {
+      result.put(season.Id, season.Camp__c);
+    }
+    return result;
   }
 
   /** The season Shoresh's screens open on, or refused (SeasonToOpen, API-1.24). */

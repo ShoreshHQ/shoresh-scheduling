@@ -21,8 +21,8 @@ public with sharing class IncomingSeason {
     if (name == null) {
       return null;
     }
-    // As every season name is found, its camp's own (SeasonNames.found, API-1.175).
-    List<Season__c> found = SeasonNames.found(name);
+    // As every season name is found, its camp's own (SeasonsNamed.found, API-1.175).
+    List<Season__c> found = SeasonsNamed.found(name);
     if (found.size() == 1) {
       return found[0];
     }
@@ -34,7 +34,7 @@ public with sharing class IncomingSeason {
           '" that this connection can see.',
           '" that you can see.'
         )
-      : SeasonNames.sameSaid(found);
+      : SeasonsNamed.sameSaid(found);
     for (Integer i = 0; i < records.size(); i++) {
       batch.problem(i, why);
     }

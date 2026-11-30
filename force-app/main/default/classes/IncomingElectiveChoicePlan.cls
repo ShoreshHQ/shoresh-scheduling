@@ -19,6 +19,7 @@ public with sharing class IncomingElectiveChoicePlan {
   // What each set offers: activity by folded name (proposed offerings too, as the sheet).
   // Each set's offered activities: their names, and their Ids in the same order.
   private Map<Id, List<String>> offeredNames = new Map<Id, List<String>>();
+  private Map<Id, FoldedNames> offeredFolded = new Map<Id, FoldedNames>();
   private Map<Id, List<Id>> offered = new Map<Id, List<Id>>();
   private Set<String> seen = new Set<String>();
   // The record being looked at: its position, itself, and the elective run it names.
@@ -142,6 +143,9 @@ public with sharing class IncomingElectiveChoicePlan {
       offered.get(offering.ElectiveSet__c).add(offering.Activity__c);
       offeredNames.get(offering.ElectiveSet__c).add(offering.Activity__r.Name);
     }
+    for (Id setId : offeredNames.keySet()) {
+      offeredFolded.put(setId, new FoldedNames(offeredNames.get(setId)));
+    }
   }
 
   /** The choices as the sheet stores them, or null with a problem for a name not offered. */
@@ -150,7 +154,8 @@ public with sharing class IncomingElectiveChoicePlan {
     for (String name : record.choices()) {
       // As every name is found (FoundByName): two offered that read the same are asked about.
       List<String> names = offeredNames.get(run.ElectiveSet__c);
-      List<Integer> found = FoundByName.called(names, name.normalizeSpace());
+      List<Integer> found = offeredFolded.get(run.ElectiveSet__c)
+        .called(name.normalizeSpace());
       if (found.size() != 1) {
         batch.problem(
           i,
@@ -161,7 +166,7 @@ public with sharing class IncomingElectiveChoicePlan {
               run.ElectiveSet__r.Name +
               '. Use the activity\'s name as Shoresh has it.'
             : FoundByName.sameNameSaid(
-                  FoundByName.namesAt(names, found),
+                  FoldedNames.namesAt(names, found),
                   batch.labels.pluralInSentence('Activity')
                 )
                 .removeEnd(' Nothing was changed.') +

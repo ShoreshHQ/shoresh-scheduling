@@ -110,7 +110,7 @@ public with sharing class AgentLinkedPeriods {
     for (TimeBlock__c block : blocks) {
       programNames.add(block.Program__r.Name);
     }
-    Set<String> asked = FoundByName.namesFound(programNames, program);
+    Set<String> asked = FoldedNames.namesFound(programNames, program);
     List<TimeBlock__c> there = new List<TimeBlock__c>();
     for (TimeBlock__c block : blocks) {
       if (String.isBlank(program) || asked.contains(block.Program__r.Name)) {

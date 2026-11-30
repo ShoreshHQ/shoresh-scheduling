@@ -1138,6 +1138,27 @@ describe("Shoresh for AI tools and the command line", () => {
       "--method",
       "POST"
     ]);
+    // API-1.25: two lines said word for word alike are one line to the AI: the first is accepted,
+    // not asked about (review of #645, A7).
+    const twice = async (namespace) => ({
+      ...(await checks(namespace)),
+      checkLines: () => ({
+        open: [],
+        under: [swim, { ...swim }],
+        over: [],
+        look: [],
+        notes: []
+      })
+    });
+    const alike = await call(
+      "accept_line",
+      { ...asked, line: "Swim: 2 of 4" },
+      {
+        run: answers(['HTTP/1.1 200\n\n{"message":"Accepted."}']),
+        checks: twice
+      }
+    );
+    expect(alike).toMatchObject({ ok: true, text: "Accepted: Swim, 2 of 4." });
     expect(JSON.parse(seen[1].stdin)).toEqual({
       ...asked,
       line: { k: "under|a1|2|4", s: "under|a1", n: 2 }

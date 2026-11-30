@@ -53,9 +53,6 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
       );
     }
     String seen = String.valueOf(body.get('seen'));
-    // Locked first: no one else's save of a record by that name can come between the read and
-    // Looks right, so one read of the guesses is what is compared and confirmed.
-    lockNamed(term, season.Id, AgentFields.text(body, 'name'));
     AgentGuesses.Entry asked = new AgentGuesses.Entry(
       null,
       term,
@@ -63,9 +60,16 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     );
     asked.name = AgentFields.text(body, 'name');
     asked.field = field;
-    AgentGuesses.Entry now = onlyOne(
+    // The guess found as every name is found (onlyOne), then its own record locked and the
+    // guesses read again: no one else's save of it can come between that read and Looks right.
+    AgentGuesses.Entry found = onlyOne(
       AgentGuesses.standing(season.Id, labels),
       asked
+    );
+    lock(found.recordId);
+    AgentGuesses.Entry now = still(
+      AgentGuesses.standing(season.Id, labels),
+      found
     );
     // "2 to 3 a week" is what was read; capitals count in names (Apex's == ignores case).
     if (!SeenSaves.value(now.value, seen)) {
@@ -203,46 +207,38 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     );
   }
 
-  /** The season's records of that kind and name (SOQL compares names without capitals). */
-  private static Integer lockNamed(String term, Id seasonId, String name) {
-    String given = name.normalizeSpace();
-    if (term == 'Activity') {
-      return [
-          SELECT Id
-          FROM Activity__c
-          WHERE Season__c = :seasonId AND Name = :given
-          WITH USER_MODE
-          FOR UPDATE
-        ]
-        .size();
+  /** The guess found, as the guesses read again under the lock have it; a conflict if gone. */
+  private static AgentGuesses.Entry still(
+    List<AgentGuesses.Entry> standing,
+    AgentGuesses.Entry found
+  ) {
+    for (AgentGuesses.Entry entry : standing) {
+      // The same record and field (one key, so one comparison).
+      if (
+        String.valueOf(entry.recordId) + entry.field ==
+        String.valueOf(found.recordId) + found.field
+      ) {
+        return entry;
+      }
     }
-    if (term == 'Location') {
-      return [
-          SELECT Id
-          FROM Location__c
-          WHERE Season__c = :seasonId AND Name = :given
-          WITH USER_MODE
-          FOR UPDATE
-        ]
-        .size();
-    }
-    if (term == 'Group') {
-      return [
-          SELECT Id
-          FROM Group__c
-          WHERE Division__r.Program__r.Season__c = :seasonId AND Name = :given
-          WITH USER_MODE
-          FOR UPDATE
-        ]
-        .size();
-    }
-    return [
-        SELECT Id
-        FROM LinkedChoice__c
-        WHERE ElectiveSet__r.Season__c = :seasonId AND Name = :given
-        WITH USER_MODE
-        FOR UPDATE
-      ]
+    throw new AgentWeeks.ConflictException(
+      'Someone changed the ' +
+        found.kind +
+        ' "' +
+        found.name +
+        '" or said it looks right since, so nothing was marked. Read it again with read_setup_guesses.'
+    );
+  }
+
+  /** The record of the guess found, locked (its own kind, whichever of the four it is). */
+  private static Integer lock(Id recordId) {
+    return Database.queryWithBinds(
+        'SELECT Id FROM ' +
+          ShoreshSchema.queryName(recordId.getSObjectType()) +
+          ' WHERE Id = :recordId FOR UPDATE',
+        new Map<String, Object>{ 'recordId' => recordId },
+        AccessLevel.USER_MODE
+      )
       .size();
   }
 }

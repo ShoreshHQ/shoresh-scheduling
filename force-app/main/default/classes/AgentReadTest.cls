@@ -306,9 +306,10 @@ private class AgentReadTest {
     );
   }
 
-  // API-1.175: a season's name is its camp's own. One two camps share is asked about naming each
-  // with its camp, never one picked (nor another camp's in place of the one meant), and said with
-  // its camp, as the refusal writes it, it is found, capitals and all aside.
+  // API-1.175, WEEK-1.8: a season's name is its camp's own, capitals aside. One two camps share
+  // (Birch's in other capitals) is asked about naming each with its camp, never one picked by its
+  // capitals nor another camp's in place of the one meant; said with its camp, as the question
+  // writes it, it is found, capitals and all aside.
   @IsTest
   static void aSeasonNameTwoCampsShareIsAskedAboutThenFoundWithItsCamp() {
     IncomingTestData camp = new IncomingTestData();
@@ -316,7 +317,7 @@ private class AgentReadTest {
     publishedWeekOne(
       ShoreshTestData.season(
           ShoreshTestData.camp('Camp Birch').Id,
-          'Summer 2026'
+          'summer 2026'
         )
         .Id
     );
@@ -345,7 +346,7 @@ private class AgentReadTest {
     }
     Assert.areEqual(400, both.get('status'), String.valueOf(both));
     Assert.areEqual(
-      '"Summer 2026 (Camp Birch)" and "Summer 2026 (Camp Willow)" are both seasons with that name, so Shoresh can\'t tell which you mean. Say which, as written here.',
+      '"Summer 2026 (Camp Willow)" and "summer 2026 (Camp Birch)" are both seasons with that name, so Shoresh can\'t tell which you mean. Say which, as written here.',
       both.get('message')
     );
     Assert.areEqual(200, willow.get('status'), String.valueOf(willow));
@@ -355,6 +356,21 @@ private class AgentReadTest {
       String.valueOf(birch),
       'Each camp\'s own Week 1'
     );
+  }
+
+  // API-1.175, WEEK-1.8: in one camp a season's name in other capitals is that season.
+  @IsTest
+  static void aSeasonsNameInOtherCapitalsIsThatSeason() {
+    IncomingTestData camp = new IncomingTestData();
+    schedule(camp, 'Published', grid(camp));
+    Map<String, Object> read;
+    System.runAs(camp.sender('Shoresh_Scheduler')) {
+      read = get(
+        new OutgoingGroupSchedule(),
+        new Map<String, String>{ 'season' => 'SUMMER 2026', 'week' => 'Week 1' }
+      );
+    }
+    Assert.areEqual(200, read.get('status'), String.valueOf(read));
   }
 
   /** A season's Week 1, published in a program of its own. */

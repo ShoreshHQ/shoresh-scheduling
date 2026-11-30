@@ -9,6 +9,7 @@ public with sharing class IncomingRuns {
   // The season's groups' names and Ids, in the same order (a name two share is not guessed).
   private List<String> groupNames = new List<String>();
   private List<Id> groupIds = new List<Id>();
+  private FoldedNames groupsFolded;
   // The season's elective set and week names, folded; read once, only to say a refusal.
   private Set<String> setNames;
   private Set<String> weekNames;
@@ -65,6 +66,7 @@ public with sharing class IncomingRuns {
       groupNames.add(item.Name);
       groupIds.add(item.Id);
     }
+    groupsFolded = new FoldedNames(groupNames);
     return this;
   }
 
@@ -131,7 +133,7 @@ public with sharing class IncomingRuns {
 
   /** The season's group found by that name (FoundByName), or null (none, or two found). */
   public Id groupNamed(String name) {
-    List<Integer> found = FoundByName.called(groupNames, name);
+    List<Integer> found = groupsFolded.called(name);
     return found.size() == 1 ? groupIds[found[0]] : null;
   }
 
@@ -249,13 +251,16 @@ public with sharing class IncomingRuns {
    * runs' names as every name is found (FoundByName): never a look-alike of the one spelled so.
    */
   private Boolean isNamed(String saved, String sent, Schema.SObjectField link) {
+    if (String.isBlank(sent)) {
+      return false;
+    }
     String key = link + '|' + sent;
     if (!foundNames.containsKey(key)) {
       List<String> names = new List<String>();
       for (ElectiveRun__c run : runs) {
         names.add((String) run.getSObject(link).get('Name'));
       }
-      foundNames.put(key, FoundByName.namesFound(names, sent.normalizeSpace()));
+      foundNames.put(key, FoldedNames.namesFound(names, sent.normalizeSpace()));
     }
     // A Set compares with capitals, as the exact spelling does.
     return foundNames.get(key).contains(saved);

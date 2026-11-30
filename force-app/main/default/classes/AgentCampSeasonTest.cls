@@ -155,7 +155,7 @@ private class AgentCampSeasonTest {
     }
   }
 
-  // API-1.140: an AI finds a season by its name, so two of one name would lock it out of both.
+  // API-1.140, WEEK-1.8: a name another season of the camp has is refused, as the screens refuse it.
   @IsTest
   static void aNameAnotherSeasonHasIsRefusedAndTheAnswerSaysTheSeason() {
     System.runAs(ShoreshTestData.scheduler()) {
