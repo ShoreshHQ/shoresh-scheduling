@@ -84,14 +84,12 @@ function hasTestMethods(source) {
 }
 
 /**
- * classes: { Name: source }. Returns { tests, why, chain }: the test classes that reach a changed
- * class, for each the chain that reached it ("AgentElectivesTest <- AgentElectives"), and chain:
- * every class reached (test or not) -> its chain.
+ * Who names whom, read once: { byLower: lower-case name -> class, usedBy: class -> the classes
+ * whose code names it }.
  */
-function affectedTests(changed, classes) {
+function usageOf(classes) {
   const names = Object.keys(classes);
   const byLower = new Map(names.map((n) => [n.toLowerCase(), n]));
-  // usedBy: class -> the classes whose code names it.
   const usedBy = new Map(names.map((n) => [n, []]));
   for (const name of names) {
     const words = new Set(code(classes[name]).toLowerCase().match(/\w+/g));
@@ -100,6 +98,16 @@ function affectedTests(changed, classes) {
       if (used && used !== name) usedBy.get(used).push(name);
     }
   }
+  return { byLower, usedBy };
+}
+
+/**
+ * classes: { Name: source }. Returns { tests, why, chain }: the test classes that reach a changed
+ * class, for each the chain that reached it ("AgentElectivesTest <- AgentElectives"), and chain:
+ * every class reached (test or not) -> its chain.
+ */
+function affectedTests(changed, classes, usage = usageOf(classes)) {
+  const { byLower, usedBy } = usage;
   const chain = new Map();
   const queue = [];
   for (const c of changed) {
@@ -176,7 +184,8 @@ function select(files, classes, triggers = {}) {
   if (changed.length === 0) {
     return { tests: [], reason: "no Apex change", why: [] };
   }
-  const { tests, why, chain } = affectedTests(changed, classes);
+  const usage = usageOf(classes);
+  const { tests, why, chain } = affectedTests(changed, classes, usage);
   const called = triggerCalls(classes, triggers);
   const inTrigger = [...chain.keys()].sort().find((name) => called.has(name));
   if (inTrigger) {
@@ -187,7 +196,7 @@ function select(files, classes, triggers = {}) {
   // CI-6: a changed class no test class reaches would run no test at all; run them all instead.
   const unreached = [...new Set(changed)]
     .filter((name) => classes[name] !== undefined)
-    .find((name) => affectedTests([name], classes).tests.length === 0);
+    .find((name) => affectedTests([name], classes, usage).tests.length === 0);
   if (unreached) {
     return all(
       `no test class reaches ${unreached}, so it would be tested nowhere`

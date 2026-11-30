@@ -45,6 +45,7 @@
   "PublishedGuard": 2,
   "PublishedHistory": 1,
   "ScheduleTriggerHandler": 2,
+  "SeasonContents": 3,
   "SeasonTriggerHandler": 6,
   "SendLog": 2,
   "SetTimeGuard": 3,

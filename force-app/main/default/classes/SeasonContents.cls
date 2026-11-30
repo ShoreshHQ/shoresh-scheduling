@@ -87,14 +87,8 @@ public with sharing class SeasonContents {
     SeasonSetupReader.SeasonSetup setup = SeasonSetupController.getSeasonSetup(
       seasonId
     );
-    Id campId = [
-      SELECT Camp__c
-      FROM Season__c
-      WHERE Id = :seasonId
-      WITH USER_MODE
-    ]
-    .Camp__c;
-    CampLabels labels = CampLabels.forCamp(campId);
+    // The camp's words, already read with the setup (one read per request).
+    CampLabels labels = CampLabels.forCamp(setup.season.Camp__c);
     Map<Schema.SObjectType, Integer> counts = counted(setup);
     counts.putAll(electiveSeats(seasonId));
     List<String> lines = new List<String>();
@@ -199,43 +193,47 @@ public with sharing class SeasonContents {
   }
 
   /**
-   * The season's campers, whose choices there are (counted by camper), and its seats: the setup
-   * screen doesn't read them. Three counts; none for a person who can't see them.
+   * The season's campers, the campers whose choices there are, and its seats as the seats screen
+   * shows them: a final run's seats once, not again in the new version started from it (the
+   * screen shows the new version's). The setup screen doesn't read them. Three counts, in system
+   * mode on purpose: the delete takes them all (SeasonTriggerHandler), so the question says them
+   * all, even ones the person can't see. Only numbers are read, never a record.
    */
   private static Map<Schema.SObjectType, Integer> electiveSeats(Id seasonId) {
-    Map<Schema.SObjectType, Integer> counts = new Map<Schema.SObjectType, Integer>();
-    if (Schema.sObjectType.Camper__c.isAccessible()) {
-      counts.put(
-        Camper__c.SObjectType,
-        [
-          SELECT COUNT()
-          FROM Camper__c
-          WHERE Season__c = :seasonId
-          WITH USER_MODE
-        ]
-      );
-    }
-    if (Schema.sObjectType.Preference__c.isAccessible()) {
-      AggregateResult choosers = [
-        SELECT COUNT_DISTINCT(Camper__c) campers
-        FROM Preference__c
-        WHERE ElectiveRun__r.Season__c = :seasonId
-        WITH USER_MODE
-      ];
-      counts.put(Preference__c.SObjectType, (Integer) choosers.get('campers'));
-    }
-    if (Schema.sObjectType.Assignment__c.isAccessible()) {
-      counts.put(
-        Assignment__c.SObjectType,
-        [
-          SELECT COUNT()
-          FROM Assignment__c
-          WHERE ElectiveRun__r.Season__c = :seasonId
-          WITH USER_MODE
-        ]
-      );
-    }
-    return counts;
+    return new Map<Schema.SObjectType, Integer>{
+      Camper__c.SObjectType => [
+        SELECT COUNT()
+        FROM Camper__c
+        WHERE Season__c = :seasonId
+        WITH SYSTEM_MODE
+      ],
+      // Counted by camper: a camper's choices in several weeks, or in a run and its new
+      // version, are one person's.
+      Preference__c.SObjectType => [
+        SELECT COUNT()
+        FROM Camper__c
+        WHERE
+          Season__c = :seasonId
+          AND Id IN (
+            SELECT Camper__c
+            FROM Preference__c
+            WHERE ElectiveRun__r.Season__c = :seasonId
+          )
+        WITH SYSTEM_MODE
+      ],
+      Assignment__c.SObjectType => [
+        SELECT COUNT()
+        FROM Assignment__c
+        WHERE
+          ElectiveRun__r.Season__c = :seasonId
+          AND ElectiveRun__c NOT IN (
+            SELECT NewVersionOf__c
+            FROM ElectiveRun__c
+            WHERE Season__c = :seasonId AND NewVersionOf__c != NULL
+          )
+        WITH SYSTEM_MODE
+      ]
+    };
   }
 
   private static Integer sizeOf(List<Object> rows) {

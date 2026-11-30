@@ -117,11 +117,22 @@ public with sharing class WeekExceptions {
     SetupWrite.run(SetupWrite.Kind.OWN_ROWS, new OwnRows(ids));
   }
 
-  /** From the division trigger: on a delete, its groups' marks go with it (CLOSE-1.2). */
+  /**
+   * From the division trigger: on a delete, its groups' marks go with it (CLOSE-1.2); a division
+   * another check already refused (an archived season's) is left as it is, so only that
+   * refusal is said.
+   */
   public static void divisionsDeleting() {
-    if (Trigger.isExecuting && Trigger.isDelete) {
-      goWith(Trigger.oldMap.keySet());
+    if (!Trigger.isExecuting || !Trigger.isDelete) {
+      return;
     }
+    Set<Id> deletable = new Set<Id>();
+    for (SObject division : Trigger.old) {
+      if (!division.hasErrors()) {
+        deletable.add(division.Id);
+      }
+    }
+    goWith(deletable);
   }
 
   private inherited sharing class OwnRows implements SetupWrite.Steps {

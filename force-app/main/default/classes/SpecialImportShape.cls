@@ -22,18 +22,34 @@ public with sharing class SpecialImportShape {
       String startTime = SpecialPlanClock.of(block.startTime);
       String endTime = SpecialPlanClock.of(block.endTime);
       String name = block.name == null ? '' : block.name.normalizeSpace();
-      // SPECIAL-2.9: a name too long is refused, as typing it is; never cut short.
       result.add(
         new ScheduleGrid.Block(
             'b' + (result.size() + 1),
             name == ''
               ? SpecialPlanClock.rangeName(startTime, endTime)
-              : SpecialActivities.checkedName(name)
+              : fileName(name)
           )
           .at(startTime, endTime)
       );
     }
     return result;
+  }
+
+  /**
+   * A time block's or station's name from the file, refused when it is too long, naming it so
+   * the director can find it in the file; never cut short (SPECIAL-2.9).
+   */
+  private static String fileName(String name) {
+    if (name.length() > SpecialActivities.NAME_LIMIT) {
+      throw new ShoreshException(
+        '"' +
+          name +
+          '" is too long: keep names to ' +
+          SpecialActivities.NAME_LIMIT +
+          ' characters or fewer.'
+      );
+    }
+    return name;
   }
 
   /** An event: every column is one of its stations, in the file's order. */
@@ -45,8 +61,7 @@ public with sharing class SpecialImportShape {
       result.rows.add(
         new ScheduleGrid.GroupRef(
           's' + c,
-          // SPECIAL-2.9: too long is refused, as typing it is; never cut short.
-          name == '' ? 'Station ' + c : SpecialActivities.checkedName(name)
+          name == '' ? 'Station ' + c : fileName(name)
         )
       );
       result.filling.add(column);

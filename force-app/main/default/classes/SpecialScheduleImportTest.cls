@@ -337,10 +337,10 @@ private class SpecialScheduleImportTest {
     }
   }
 
-  // SPECIAL-2.9: a time block or station named past the name limit in the file is refused as
-  // typing it is, nothing saved; never cut short to 80 characters.
+  // SPECIAL-2.9: a time block or station named past the name limit in the file is refused,
+  // naming it, nothing saved; never cut short to 80 characters.
   @IsTest
-  static void aNameTooLongInTheFileIsRefusedAsTypingItIs() {
+  static void aNameTooLongInTheFileIsRefusedByName() {
     System.runAs(ShoreshTestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = SpecialScheduleTestData.addEvent(
@@ -381,13 +381,13 @@ private class SpecialScheduleImportTest {
         }
       }
       Test.stopTest();
-      String typed;
-      try {
-        SpecialActivities.checkedName(tooLong);
-      } catch (ShoreshException e) {
-        typed = e.getMessage();
-      }
-      Assert.areEqual(new List<String>{ typed, typed }, said);
+      String expected =
+        '"' +
+        tooLong +
+        '" is too long: keep names to ' +
+        SpecialActivities.NAME_LIMIT +
+        ' characters or fewer.';
+      Assert.areEqual(new List<String>{ expected, expected }, said);
       Assert.isNull(SpecialPlans.read(eventId).revision);
     }
   }

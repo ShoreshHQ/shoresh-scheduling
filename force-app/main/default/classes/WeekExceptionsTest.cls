@@ -407,4 +407,28 @@ private class WeekExceptionsTest {
       Assert.isFalse(published.isSuccess(), 'Published history is kept');
     }
   }
+
+  // CLOSE-1.2, WEEK-1.10: a division in an archived season keeps its marks, and its delete is
+  // refused with the archived season's words alone.
+  @IsTest
+  static void anArchivedDivisionsDeleteSaysOnlyThatItIsArchived() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = new TestCamp().build();
+      SeasonArchive.archive(ids.get('Season'));
+      Test.startTest();
+      Database.DeleteResult result = Database.delete(
+        ids.get('Juniors'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Test.stopTest();
+      Assert.isFalse(result.isSuccess());
+      Assert.areEqual(1, result.getErrors().size(), String.valueOf(result));
+      Assert.areEqual(
+        '"Summer 2026" is archived, so it can\'t be changed. Bring it back first.',
+        result.getErrors()[0].getMessage()
+      );
+      Assert.areEqual(1, marksLeft(), 'Group A is still off in Week 3');
+    }
+  }
 }

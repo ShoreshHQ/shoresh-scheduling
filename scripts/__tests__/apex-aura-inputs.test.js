@@ -2,7 +2,8 @@ const {
   scan,
   scanSources,
   scanCalls,
-  scanScreens
+  scanScreens,
+  scanAdapters
 } = require("../apex-aura-inputs");
 
 const found = (files) =>
@@ -236,5 +237,61 @@ ${body}
         (u) => `${u.rel}:${u.line} ${u.apex} (${u.why})`
       )
     ).toEqual([]);
+  });
+});
+
+// CI-3 (docs/ci-setup.md), the step before an adapter's wrapper: what a screen sends it.
+describe("CI-3: what a screen sends an adapter's wrapper", () => {
+  const adapter = (dir, body) => ({
+    rel: `force-app/main/default/lwc/${dir}/weekAdapter.js`,
+    source: `import publish from "@salesforce/apex/X.publish";
+export function weekAdapter(host) {
+  return {
+${body}
+  };
+}`
+  });
+  const caller = (body) => ({
+    rel: "force-app/main/default/lwc/shoreshBuildWeek/shoreshBuildWeek.js",
+    source: `export default class B {
+  async run(adapter) {
+${body}
+  }
+}`
+  });
+  const ADAPTERS = [
+    adapter(
+      "a",
+      `    publish: ({ scheduleId, seenRevisions }) => publish({ scheduleId, seenRevisions }),
+    restoreVersion: async ({ scheduleId, versionId, undo }) => ({ scheduleId, versionId, undo }),`
+    ),
+    adapter(
+      "b",
+      `    publish: ({ scheduleId, seenRevisions }) => publish({ scheduleId, seenRevisions }),
+    restoreVersion: async ({ scheduleId, versionId }) => ({ scheduleId, versionId }),`
+    )
+  ];
+  const said = (body) =>
+    Object.values(scanAdapters([...ADAPTERS, caller(body)]))
+      .flat()
+      .map((m) => `${m.line} ${m.apex}: ${m.why}`);
+
+  it("passes a call sending every name its wrappers take, renamed or not", () => {
+    expect(
+      said(`    await adapter.publish({ scheduleId, seenRevisions: seen });
+    await this.adapter.restoreVersion({ scheduleId, versionId: id, undo });`)
+    ).toEqual([]);
+  });
+
+  it("fails a name no wrapper takes, and one a wrapper takes that isn't sent", () => {
+    expect(said(`    await adapter.publish({ scheduleId, seen });`)).toEqual([
+      "3 adapter.publish: sends seen, which no adapter's publish takes",
+      "3 adapter.publish: doesn't send seenRevisions, which force-app/main/default/lwc/a/weekAdapter.js's publish takes",
+      "3 adapter.publish: doesn't send seenRevisions, which force-app/main/default/lwc/b/weekAdapter.js's publish takes"
+    ]);
+  });
+
+  it("finds no mismatch between this repository's build screens and their adapters", () => {
+    expect(scanScreens().adapterMismatches).toEqual({});
   });
 });
