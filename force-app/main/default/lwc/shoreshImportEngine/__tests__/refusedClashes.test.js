@@ -9,10 +9,10 @@ import {
 import * as XLSX from "xlsx";
 import { workbookFile } from "c/shoreshImportEngine";
 import { nsRecord } from "shoresh-jest/namespace";
-import { clashesLeft as left } from "../refusedClashes";
+import { clashesLeft as clashesLeftIn } from "../refusedClashes";
 
 // The camp handed over as the package sends it (namespaced in the namespaced run).
-const clashesLeft = (p, existing) => left(p, nsRecord(existing));
+const clashesLeft = (p, existing) => clashesLeftIn(p, nsRecord(existing));
 import { byGroupFiles, existingSetup, program, terms } from "./data/samples";
 
 const GROUPS = [
