@@ -45,23 +45,10 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
    * the season (the Flow action found it in user mode).
    */
   public void execute(QueueableContext context) {
-    List<Send__c> kept = new List<Send__c>(sends);
-    // Each post is a failure until it is answered, so a job Salesforce stops partway (a limit
-    // can't be caught) still shows every send on Settings, the finalizer keeping them (API-6.9):
-    // one not yet posted says it wasn't sent; the one being posted, that it may not have arrived.
-    for (Delivery each : deliveries) {
-      each.log.Problem__c = stopped(
-        each,
-        'Salesforce stopped before sending it, so it wasn\'t sent.'
-      );
-      kept.add(each.log);
-    }
+    List<Send__c> kept = unsent();
     System.attachFinalizer(new Unfinished(kept));
     for (Delivery each : deliveries) {
-      each.log.Problem__c = stopped(
-        each,
-        'Salesforce stopped the send before it was done, so it may not have arrived.'
-      );
+      posting(each);
       try {
         OutgoingDoors.post(each.destination, each.body, each.contentType);
         each.log.Problem__c = null;
@@ -78,6 +65,33 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
       }
     }
     Database.insert(kept, AccessLevel.SYSTEM_MODE);
+  }
+
+  /**
+   * Every send this job keeps, each post a failure until it is answered, so a job Salesforce stops
+   * partway (a limit can't be caught) still shows every send on Settings, the finalizer keeping
+   * them (API-6.9): one not yet posted says it wasn't sent.
+   */
+  @TestVisible
+  private List<Send__c> unsent() {
+    List<Send__c> kept = new List<Send__c>(sends);
+    for (Delivery each : deliveries) {
+      each.log.Problem__c = stopped(
+        each,
+        'Salesforce stopped before sending it, so it wasn\'t sent.'
+      );
+      kept.add(each.log);
+    }
+    return kept;
+  }
+
+  /** The post under way: until it is answered, it may not have arrived (API-6.9). */
+  @TestVisible
+  private static void posting(Delivery each) {
+    each.log.Problem__c = stopped(
+      each,
+      'Salesforce stopped the send before it was done, so it may not have arrived.'
+    );
   }
 
   /** "Couldn't send <what> to <where>: <why>." for a send the job didn't finish. */
@@ -105,9 +119,14 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
     }
 
     public void execute(FinalizerContext context) {
-      if (context.getResult() != ParentJobResult.UNHANDLED_EXCEPTION) {
-        return;
+      if (context.getResult() == ParentJobResult.UNHANDLED_EXCEPTION) {
+        keep();
       }
+    }
+
+    /** The sends as the job left them, each kept on its own. */
+    @TestVisible
+    private void keep() {
       List<Send__c> again = new List<Send__c>();
       for (Send__c send : sends) {
         // The job's save was undone with it: each is kept afresh.
