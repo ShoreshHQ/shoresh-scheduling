@@ -17,7 +17,8 @@ public class IncomingTestData {
     'staff' => new StaffDoor()
   };
   // How the season is shared with a sender (docs/try-camp-setup.md): Read Only for a Read set,
-  // Read/Write for any other.
+  // Read/Write for any other. A lookup, not an if: one more branch puts this class over Code
+  // Analyzer's cognitive complexity limit, which fails CI.
   private static final Map<Boolean, String> SHARED = new Map<Boolean, String>{
     true => 'Read',
     false => 'Edit'

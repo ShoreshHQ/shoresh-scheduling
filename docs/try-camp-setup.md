@@ -1358,9 +1358,12 @@ schedule, or from a button).
    Credential**. That name is what you'll pick in the Flow. The form also has **Allowed
    Namespaces for Callouts** (under **Managed Package Access**); what Shoresh needs there once
    installed from AppExchange is not yet known.
-2. Whoever the Flow runs as needs two things: the matching **Read …** permission set from the
-   table above (no Read permission, no send), and permission to use the saved sign-in. For
-   the second, in Setup type _Permission Sets_ in **Quick Find**, open (or create with **New**)
+2. Whoever the Flow runs as needs three things: the matching **Read …** permission set from the
+   table above (no Read permission, no send), the season shared with it (as in step 4 of
+   _Let an outside system send data in_; **Read Only** is enough), and permission to use the saved sign-in. A Flow that runs on a schedule
+   runs as your org's **Default Workflow User** (Setup › _Process Automation Settings_ names
+   it); a Flow that starts when a record is saved runs as whoever saved the record. That user
+   needs all three. For the sign-in, in Setup type _Permission Sets_ in **Quick Find**, open (or create with **New**)
    one of your own permission sets, click **External Credential Principal Access**, and add the sign-in you made in step 1. Assign that permission set too.
 3. In your Flow, add an **Action**, search **Shoresh**, and pick one of:
    **send_group_schedule**, **send_activity_schedule**, **send_electives_offered**,

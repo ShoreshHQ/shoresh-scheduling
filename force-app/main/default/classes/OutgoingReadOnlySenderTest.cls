@@ -1,6 +1,6 @@
 /**
- * A camp's Flow sending as a connection shown the season Read Only, as docs/try-camp-setup.md
- * ("Share the season with it") sets it up: its sends are kept for Settings, and none is kept in a
+ * A camp's Flow sending as a user shown the season Read Only, as docs/try-camp-setup.md ("Send
+ * schedules out with your own Flow", step 2) sets it up: its sends are kept for Settings, and none is kept in a
  * season it can't see (docs/protocol/api/outside-systems.md API-6.3, API-6.9). Camp Willow's
  * Summer 2026 (synthetic).
  */

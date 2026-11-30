@@ -246,5 +246,8 @@ row 1, and `CampLabelSaves` and `CampClock`).
   link at Read/Write, Salesforce refused them and failed sends never reached Settings. No
   permission set grants create, edit or delete on Send__c (Shoresh Scheduler reads it; connection
   sets have no access to it), so nobody writes sends but Shoresh's own code, and sharing still
-  stops a send being kept in a season the sender can't see (ADR 0024).
+  stops a send being kept in a season the sender can't see (ADR 0024). The setting may be
+  editable by an installing camp's admin (to confirm before the first release); switched back
+  to Read/Write, a read-only sender's sends would again not be kept, so failed sends would stop
+  showing on Settings. Nothing would be exposed.
 - **No permission set grants a system permission.**
