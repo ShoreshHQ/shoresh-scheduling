@@ -3222,7 +3222,7 @@ export default class ShoreshCampSetup extends LightningElement {
    * A part of a screen that failed while it was drawn (a getter, its template or a lifecycle
    * hook in any component below this page). LWC empties only that part; the rest of the page
    * stays usable, and the person gets Shoresh's sentence with a support code, the detail kept
-   * under it, never Salesforce's own error box (CORE-6.22). A part that fails again each time
+   * under it, never Salesforce's own error box (CORE-6.23). A part that fails again each time
    * the page redraws (the same components, LWC's wcStack) is one problem with one code: said
    * once, the repeats only in the console, so Close puts it away.
    */

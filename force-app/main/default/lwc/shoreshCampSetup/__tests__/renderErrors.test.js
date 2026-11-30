@@ -1,5 +1,5 @@
 /*
- * A part of the Shoresh page that fails while it is drawn (CORE-6.22): the page says Shoresh's
+ * A part of the Shoresh page that fails while it is drawn (CORE-6.23): the page says Shoresh's
  * sentence with a support code, keeps the detail under that code, and the rest stays usable.
  * The part that fails here is the screen menu (c-shoresh-menu), made to throw as a bug would:
  * while drawing (a getter its template reads) or just after (renderedCallback). Synthetic data
@@ -138,7 +138,7 @@ describe("c-shoresh-camp-setup: a part that fails while it is drawn", () => {
     jest.clearAllMocks();
   });
 
-  // CORE-6.22
+  // CORE-6.23
   it("a getter that throws while drawing: Shoresh's sentence with a support code, its detail kept, never a raw error", async () => {
     breaking = "draw";
     const element = await render();
@@ -164,7 +164,7 @@ describe("c-shoresh-camp-setup: a part that fails while it is drawn", () => {
     expect(drawCodes()).toHaveLength(1);
   });
 
-  // CORE-6.22
+  // CORE-6.23
   it("a lifecycle hook that throws after drawing is said the same way, once, and the page stays", async () => {
     breaking = "after";
     const element = await render();
@@ -176,7 +176,7 @@ describe("c-shoresh-camp-setup: a part that fails while it is drawn", () => {
     ).not.toBeNull();
   });
 
-  // CORE-6.22
+  // CORE-6.23
   it("with nothing failing, nothing is said and nothing is kept", async () => {
     const element = await render();
     expect(shown(element)).toBeNull();
