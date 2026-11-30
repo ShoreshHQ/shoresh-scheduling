@@ -240,4 +240,11 @@ row 1, and `CampLabelSaves` and `CampClock`).
   not have it: they see only the seasons a camp shares with them.
 - **Camp__c is Public Read/Write inside the org** (Private externally): anyone with Shoresh can change
   the camp's own words and time zone. No one is granted delete on Camp__c.
+- **Send__c's season link is Read Only** (master-detail sharing setting, `writeRequiresMasterRead`):
+  whoever can read a season can have a send kept there. A camp's Flow sends as a connection shown
+  the season Read Only, and SendLog keeps its sends in system mode under `with sharing`; with the
+  link at Read/Write, Salesforce refused them and failed sends never reached Settings. No
+  permission set grants create, edit or delete on Send__c (Shoresh Scheduler reads it; connection
+  sets have no access to it), so nobody writes sends but Shoresh's own code, and sharing still
+  stops a send being kept in a season the sender can't see (ADR 0024).
 - **No permission set grants a system permission.**

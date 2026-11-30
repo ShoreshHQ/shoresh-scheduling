@@ -88,6 +88,17 @@ text was confirmed through search excerpts.
   the same thing to the same destination goes through; the camp's Flow (or a person) sends again.
 - **Sending is reading:** the user a Flow runs as needs the same "Read ..." permission set as a
   key, so a camp decides who can send each thing (a director included) the same way.
+- **Reading the season is enough to keep a send** (2026-11-30). A send's record (`Send__c`) sits
+  under its season, and its season link's sharing setting is Read Only (`writeRequiresMasterRead`),
+  so a Flow running as a connection shown the season Read Only, as the setup guide says, has
+  its sends kept for Settings (API-6.3). Before, the link needed edit access to the season, and
+  such a Flow's sends were lost. Chosen over a `without sharing` class (it would be the package's
+  first, with its own read-access check doing what the platform's sharing already does) and over
+  writing through a platform event as the Error Log does (more moving parts, and Settings would
+  lag the send). It widens nothing a connection can do: no permission set grants create, edit or
+  delete on sends, so only Shoresh's own code writes them, and never in a season the sender
+  can't see. Whether Salesforce lets a released package change this setting later was not
+  checked; treat it as fixed at the first release.
 - **Outside systems can also read** the same records at `GET /v1/<thing>?season=&week=`
   (`format=csv` for a file), with a key holding the matching "Read ..." permission set.
 

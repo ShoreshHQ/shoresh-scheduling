@@ -42,6 +42,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- A Flow that sends your schedules as a connection user shown the season Read Only (as the setup
+  guide says) now has its failed sends shown on Settings; before, they were lost
+  (2026-11-30).
 - Generate and Rebuild respect when an activity runs (2026-11-26, #546 in #547), and Generated
   Schedule's Why list, prints and Excel know who leads each activity (2026-11-27, #550 in #551).
 - Every failed read or save tells you in plain words, with a support code, instead of failing
