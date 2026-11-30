@@ -10,7 +10,7 @@
  * reportError, dispatchEvent; and placeEvent, placeElective (./placeAndSetUp).
  */
 import addToManualBuild from "@salesforce/apex/ManualBuildController.addActivity";
-import { failed } from "c/shoreshErrors";
+import { outcomeKnown, saveFailed } from "c/shoreshErrors";
 import { placeElective, placeEvent } from "./placeAndSetUp";
 
 export async function pick(page, option) {
@@ -36,7 +36,11 @@ export async function pick(page, option) {
     try {
       activity = await addActivity(page, option.name);
     } catch (e) {
-      page.reportError(failed(`"${option.name}" not added.`, e));
+      page.reportError(
+        saveFailed(`"${option.name}" not added.`, e, {
+          whether: `"${option.name}" was added`
+        })
+      );
       return;
     }
   }
@@ -94,10 +98,17 @@ async function takeOffAdded(page, added) {
       scheduleId: page.schedule.schedule.id,
       activityId: added.id
     });
-  } catch {
+  } catch (e) {
     // Left on Activities, where it can still be deleted: the cell's Undo was made, and this is
-    // said, never left silent.
-    page.sayOnce(`"${added.name}" is still on ${page.t.p("Activity")}.`);
+    // said, never left silent; with no answer it may have gone (CORE-6.25).
+    page.sayOnce(
+      outcomeKnown(e)
+        ? `"${added.name}" is still on ${page.t.p("Activity")}.`
+        : saveFailed("", e, {
+            whether: `"${added.name}" was taken off ${page.t.p("Activity")}`,
+            look: `Look at ${page.t.p("Activity")} to see whether it is still there.`
+          })
+    );
     return false;
   }
   if (removed) {
@@ -143,7 +154,11 @@ export async function redoAdded(page, step, added) {
   } catch (e) {
     page.history.forget(step.id);
     page.historyVersion += 1;
-    page.reportError(failed(`Can't redo ${step.label}.`, e));
+    page.reportError(
+      saveFailed(`Can't redo ${step.label}.`, e, {
+        whether: `"${added.name}" was added again`
+      })
+    );
     return;
   } finally {
     page.addedPending = false;
