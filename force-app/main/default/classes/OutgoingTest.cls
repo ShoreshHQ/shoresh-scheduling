@@ -540,6 +540,54 @@ private class OutgoingTest {
     );
   }
 
+  // API-6.3, API-6.9: a send job Salesforce stops with an error nothing in it can catch (here,
+  // keeping the sends itself fails) still shows the failed send on Settings: its finalizer keeps
+  // each send it can, on its own.
+  @IsTest
+  static void aSendJobThatDiesStillShowsItsFailureOnSettings() {
+    IncomingTestData camp = new IncomingTestData();
+    Test.setMock(
+      HttpCalloutMock.class,
+      new Destination(503, 'Service Unavailable')
+    );
+    SendLog.Delivery failing = new SendLog.Delivery();
+    failing.log = new Send__c(
+      Season__c = camp.season.Id,
+      System__c = 'formstack',
+      What__c = 'the group schedule for Week 1'
+    );
+    failing.destination = 'formstack';
+    failing.body = '[]';
+    failing.contentType = 'application/json';
+    // A send with no season can't be kept, so the job's own save fails and the job dies.
+    SendLog.Delivery unkeepable = new SendLog.Delivery();
+    unkeepable.log = new Send__c(
+      System__c = 'formstack',
+      What__c = 'the group schedule for Week 2'
+    );
+    unkeepable.destination = 'formstack';
+    unkeepable.body = '[]';
+    unkeepable.contentType = 'application/json';
+    Test.startTest();
+    System.enqueueJob(
+      SendLog.job(
+        new List<Send__c>(),
+        new List<SendLog.Delivery>{ failing, unkeepable }
+      )
+    );
+    try {
+      Test.stopTest();
+    } catch (Exception e) {
+      // The job's own error; what matters is what Settings shows after it.
+    }
+    Assert.areEqual(
+      new List<String>{
+        'Couldn\'t send the group schedule for Week 1 to formstack: formstack answered 503 Service Unavailable.'
+      },
+      SendLog.failedLast(camp.season.Id)
+    );
+  }
+
   // API-6.3: a later send of the same thing to the same destination that goes through is the
   // last one, so the failure no longer shows (both sends made by one Flow run, in turn).
   @IsTest

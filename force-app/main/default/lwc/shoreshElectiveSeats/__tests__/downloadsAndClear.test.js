@@ -137,7 +137,11 @@ describe("downloads come once seats are final", () => {
     const element = await render(assignedView());
     expect(pop(element, "download")).toBeNull();
     const state = pop(element, "state");
-    expect(state.querySelector('[data-id="download-wait"]')).toBeNull();
+    // Nothing about Download in the row, said or read out (no "Download, after Finalize").
+    const readOut = [...state.querySelectorAll("[aria-label]")].map((n) =>
+      n.getAttribute("aria-label")
+    );
+    expect([state.textContent, ...readOut].join(" ")).not.toMatch(/download/i);
     expect(text(state.querySelector('[data-id="clear-open"]'))).toBe(
       "Clear at season end…"
     );

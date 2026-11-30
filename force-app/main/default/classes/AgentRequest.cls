@@ -29,6 +29,13 @@ public with sharing class AgentRequest {
   }
 
   /**
+   * A change that is about no season (keeping a support code), so its answer is its sentence
+   * alone, never naming the season the screens open on (API-1.173).
+   */
+  public interface SeasonlessChange extends Change {
+  }
+
+  /**
    * Runs one change and answers {"message": sentence}: 200 when done, or its refusal (refused),
    * with nothing changed. One that asks first adds its preview and confirm as their own parts
    * (AgentAskFirst.asked). Every change takes the right to change schedules, refused in the same
@@ -60,7 +67,9 @@ public with sharing class AgentRequest {
       AgentRefusal.forAgent = false;
     }
     Map<String, Object> answered = AgentUndoHeld.answered(
-      OutgoingRows.answered(message),
+      change instanceof SeasonlessChange
+        ? new Map<String, String>{ 'message' => message }
+        : OutgoingRows.answered(message),
       response.statusCode
     );
     for (

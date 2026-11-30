@@ -173,8 +173,34 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
     }
   }
 
+  /**
+   * Kept on the page behind another screen of Camp Setup: coming back to the window doesn't read
+   * the week then (at a big camp every read counts), only once this screen is shown again
+   * (WEEK-6.16).
+   */
+  @api
+  get offScreen() {
+    return this._offScreen;
+  }
+  set offScreen(value) {
+    const back = this._offScreen && !value;
+    this._offScreen = !!value;
+    if (back && this.focusMissed) {
+      this.focusMissed = false;
+      this.refresh();
+    }
+  }
+  _offScreen = false;
+  focusMissed = false;
+
   connectedCallback() {
-    this.onWindowFocus = () => this.refresh();
+    this.onWindowFocus = () => {
+      if (this._offScreen) {
+        this.focusMissed = true;
+      } else {
+        this.refresh();
+      }
+    };
     window.addEventListener("focus", this.onWindowFocus);
   }
 

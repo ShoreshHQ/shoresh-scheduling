@@ -779,6 +779,14 @@ export default class ShoreshCampSetup extends LightningElement {
     return this.currentScreen === "learned";
   }
 
+  /** The schedule screens read their week on window focus only while shown (WEEK-6.16). */
+  get scheduleOffScreen() {
+    return {
+      generatedSchedule: this.currentScreen !== "generatedSchedule",
+      manualBuild: this.currentScreen !== "manualBuild"
+    };
+  }
+
   /** Roots reads its table each time it is shown (repo ADR 0020). */
   get rootsActive() {
     return this.currentScreen === "roots";

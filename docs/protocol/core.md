@@ -268,3 +268,6 @@ These never bend for Shoresh.
   change is counted between one placement with an area and the next that day with one; a
   placement with no area is passed over. A camp with no areas MUST get no such line (ADR 0031
   piece C).
+- **CORE-6.22** A sentence cut to fit where it is kept (a stopped elective save's why, 255
+  characters) MUST keep its support code whole at its end: the middle is cut, marked "…", never
+  the code (quality review 2026-11-29). Tests: ErrorCodesTest aSentenceCutToFitKeepsItsSupportCode.

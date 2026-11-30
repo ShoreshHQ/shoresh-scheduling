@@ -1209,7 +1209,10 @@ describe("c-shoresh-camp-setup", () => {
         expect(menu.controls).toBe(true);
         expect(head(element).slot).toBe("camp");
         expect(head(element).parentElement).toBe(menu);
-        expect(q(element, '[data-id="frame-head"]')).toBeNull();
+        // No row above the rail: the frame holds only its body.
+        expect(
+          [...q(element, ".piece.frame").children].map((n) => n.dataset.id)
+        ).toEqual(["frame-body"]);
         // One camp: its name as words; the season picker and its pencil under it.
         expect(q(element, '[data-id="camp-picker"]')).toBeNull();
         expect(q(element, '[data-id="camp-name"]').textContent).toBe(
@@ -1294,6 +1297,21 @@ describe("c-shoresh-camp-setup", () => {
           "SIL Open Font License, Version 1.1"
         )
       );
+    });
+
+    // WEEK-6.16
+    it("only the schedule screen shown is told it is on screen, so a hidden one doesn't read on window focus", async () => {
+      getCamps.mockResolvedValue(nsRecord([CAMP]));
+      getSeasons.mockResolvedValue(nsRecord([SEASON]));
+      getSeasonSetup.mockResolvedValue(nsRecord(setupWith()));
+      const element = await render();
+      const manual = q(element, "c-shoresh-manual-build");
+      const generated = q(element, "c-shoresh-generated-schedule");
+      expect([manual.offScreen, generated.offScreen]).toEqual([true, true]);
+      await openScreen(element, "manualBuild");
+      expect([manual.offScreen, generated.offScreen]).toEqual([false, true]);
+      await openScreen(element, "generatedSchedule");
+      expect([manual.offScreen, generated.offScreen]).toEqual([true, false]);
     });
 
     it("the menu's foot shows setup changed for the schedule on screen, and opens its list", async () => {
@@ -1671,7 +1689,16 @@ describe("c-shoresh-camp-setup", () => {
       expect(
         q(element, '[data-screen="programs"] c-shoresh-program')
       ).toBeNull();
-      expect(q(element, '[data-id="add-program"]')).toBeNull();
+      // No button of the screen's own adds one: adding is the table's blank row.
+      expect(
+        [
+          ...q(element, '[data-screen="programs"]').querySelectorAll(
+            "button, lightning-button, lightning-button-icon"
+          )
+        ]
+          .map((b) => b.label || b.textContent.trim())
+          .filter((name) => /\badd\b/i.test(name))
+      ).toEqual([]);
     });
 
     // PROG-1.3

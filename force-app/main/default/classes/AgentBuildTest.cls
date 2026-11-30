@@ -203,6 +203,32 @@ private class AgentBuildTest {
     }
   }
 
+  // API-1.172, CORE-6.1: an option sent in the wrong form (text, a fraction, 0) is refused in
+  // plain words with nothing changed, never quietly built as Option 1.
+  @IsTest
+  static void anOptionInTheWrongFormIsRefusedNeverReadAsOptionOne() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      Map<String, Object> body = menu(GeneratedSaves.TRY_ANOTHER, 2);
+      List<List<Object>> answers = new List<List<Object>>();
+      Test.startTest();
+      for (Object wrong : new List<Object>{ '2', 2.5, 0, true }) {
+        body.put('option', wrong);
+        answers.add(send('build_week', body));
+      }
+      Test.stopTest();
+      for (List<Object> answer : answers) {
+        Assert.areEqual(400, answer[0], String.valueOf(answer[1]));
+        Assert.areEqual(
+          'The option must be a whole number from 1, like 2. Nothing was changed.',
+          answer[1]
+        );
+      }
+      Assert.areEqual(1, optionNow(), 'Nothing was changed');
+      Assert.areEqual(new Set<String>(), versionsMade());
+    }
+  }
+
   // API-1.129, API-1.148: as on the screen, no version and no Undo.
   @IsTest
   static void fillOpenSavesThroughTheScreensSaveAndKeepsNoVersion() {

@@ -6,10 +6,11 @@
  * answered that it was kept. Any Shoresh Scheduler user may add a log; nobody reads, changes or
  * deletes one through it, it always names who sent it (the log's Person), a code already kept is
  * not kept again, it is kept even when a request is undone (ErrorLogEvent__e), and one person
- * keeps at most 50 an hour, so a loop of made-up codes can't fill the camp's storage.
+ * keeps at most 50 an hour, so a loop of made-up codes can't fill the camp's storage. Its answer
+ * is "Kept <code> for support." alone: it is about no season (API-1.173).
  */
 @RestResource(urlMapping='/v1/keep_support_code')
-global with sharing class AgentKeepSupportCode implements AgentRequest.Change {
+global with sharing class AgentKeepSupportCode implements AgentRequest.SeasonlessChange {
   @HttpPost
   global static void post() {
     AgentRequest.answer(new AgentKeepSupportCode());

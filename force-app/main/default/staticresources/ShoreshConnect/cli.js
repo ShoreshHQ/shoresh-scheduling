@@ -147,10 +147,34 @@ async function main(
   }
 }
 
+/**
+ * API-1.174: the screens' own modules (the engine, the Schedules view, the files) ship only in the
+ * built copy (scripts/build-connect.js), so run from the repo's connect/ folder a build or a file
+ * can't be made and two groups of one name keep their plain names. Said in one line, never quietly.
+ */
+const REPO_COPY =
+  "Shoresh: this is the repo's copy of the connector, without the screens' modules: builds, files and the division names of same-named groups need the built copy (node scripts/build-connect.js, then node force-app/main/default/staticresources/ShoreshConnect/cli.js).";
+
+/** The one-line warning for a copy without the screens' modules beside it, else null. */
+function repoCopyWarning(dir = __dirname, exists = require("fs").existsSync) {
+  const views = "engine.shoreshScheduleViews.shoreshScheduleViews.mjs";
+  return exists(require("path").join(dir, views)) ? null : REPO_COPY;
+}
+
 if (require.main === module) {
+  const warning = repoCopyWarning();
+  if (warning) process.stderr.write(`${warning}\n`);
   main(process.argv.slice(2), process.env).then((code) => {
     process.exitCode = code;
   });
 }
 
-module.exports = { parse, main, usage, EXIT, NO_UNDO_HERE };
+module.exports = {
+  parse,
+  main,
+  usage,
+  EXIT,
+  NO_UNDO_HERE,
+  REPO_COPY,
+  repoCopyWarning
+};

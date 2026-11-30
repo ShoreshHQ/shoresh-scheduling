@@ -45,6 +45,35 @@ private class AgentSupportCodesTest {
     ];
   }
 
+  // API-1.173: keeping a code is about no season, so the door answers "Kept <code> for support."
+  // alone, never the season the screens open on, kept or refused.
+  @IsTest
+  static void theKeepDoorAnswersOnlyThatTheCodeWasKept() {
+    Map<String, Object> kept;
+    Map<String, Object> refused;
+    System.runAs(ShoreshTestData.scheduler()) {
+      ShoreshTestData.season(
+        ShoreshTestData.camp('Camp Willow Bend').Id,
+        'Summer 2026'
+      );
+      Test.startTest();
+      keep(new Map<String, Object>{ 'code' => 'K7Q-4MX', 'detail' => 'x' });
+      kept = (Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      );
+      keep(new Map<String, Object>{ 'code' => 'K0Q-4MX' });
+      refused = (Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      );
+      Test.stopTest();
+    }
+    Assert.areEqual(
+      new Map<String, Object>{ 'message' => 'Kept K7Q-4MX for support.' },
+      kept
+    );
+    Assert.areEqual(new Set<String>{ 'message' }, refused.keySet());
+  }
+
   // API-1.166: the connector's own code is kept as a screen's is: under its code, with what it
   // knows, naming who sent it, once, and even when the request around it is undone.
   @IsTest

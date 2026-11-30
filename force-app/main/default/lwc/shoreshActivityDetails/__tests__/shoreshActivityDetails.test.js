@@ -136,7 +136,12 @@ describe("c-shoresh-activity-details", () => {
       "Bunk 2 (Juniors)"
     ]);
     // No sentence explaining the ticks: the label says it.
-    expect(q(element, '[data-id="who-note"]')).toBeNull();
+    expect(
+      [...who.parentElement.querySelectorAll("p")].map((p) => p.textContent)
+    ).toEqual([]);
+    expect(element.shadowRoot.textContent).not.toMatch(
+      /only the chosen|every bunk can/i
+    );
     expect(who.label).toBe("Who can do it");
     expect(element.shadowRoot.textContent).not.toContain("rules most");
     // One button: the panel's close (an ×, named for what it closes).

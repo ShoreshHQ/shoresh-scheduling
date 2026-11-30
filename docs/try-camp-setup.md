@@ -1500,10 +1500,39 @@ summer, tick **Active** again.
 
 ### A connected system
 
-A connection user (section 33) can be given **Shoresh Scheduler** the same way. It can then use
-every **Send …** and **Read …** in the tables in section 33, in every season of your camp. To
-allow less, give it only the **Send …** and **Read …** permission sets it needs instead, and
-share only the seasons it needs (section 33, step 4).
+Give a connection user (section 33) only the **Send …** and **Read …** permission sets it needs,
+the same way as above, and share only the seasons it needs (section 33, step 4). Don't give it
+**Shoresh Scheduler**: that would let it use every **Send …** and **Read …** in section 33, and
+change anything, in every season of your camp.
+
+### Mistakes to avoid
+
+Each of these gives someone more than Shoresh means them to have.
+
+- **Shoresh Scheduler only for the people who schedule.** It opens every season (changing and
+  deleting, though Shoresh asks first), every support code's details and every web address.
+  Volunteers or a front desk who only need schedules get printed or published copies instead.
+- **A connected system gets only its own Send or Read permission set**, never Shoresh Scheduler,
+  so it sees only the seasons shared with it and can't change anything else (section 33).
+- **Never give Shoresh's permission sets or classes to guest or community users** (an Experience
+  Cloud site's guest or member profiles). That would open Shoresh's web addresses to people
+  outside your organization. Shoresh ships no site and no guest access.
+- **On a shared computer, sign out of the Salesforce command line.** A person's AI uses their own
+  command-line sign-in, which stays on that computer account, and anyone using the same account
+  has that person's whole Salesforce access, not only Shoresh. Give each person their own computer
+  account; on a shared one, run `sf org logout` when done.
+- **Whoever can edit Flows decides where camp data goes.** A Flow's **Send …** action posts to
+  whichever saved destination (Named Credential) the Flow names (section 33). Give the
+  **Manage Flow** permission only to people you'd trust to choose that.
+- **Download the AI connector only from Settings in your own Salesforce** (**Connect your AI**).
+  That copy is the one that matches your Shoresh; never use one from an email, a website or
+  another camp.
+- **Connect AI through Shoresh's connector, not a Salesforce-hosted MCP server.** Salesforce lets
+  an administrator offer an installed app's actions to an AI through its own hosted MCP servers.
+  Don't do that with Shoresh's: that route skips the Yes the person clicks before a delete, a
+  clear or a replacement, and Shoresh's rules for its AI, so the AI could approve its own deletes.
+  It still acts only as the person, with their access, and Salesforce may bill for its use. The
+  connector from **Connect your AI** is the supported way.
 
 ### Look up a support code
 

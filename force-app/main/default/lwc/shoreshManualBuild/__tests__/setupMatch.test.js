@@ -344,8 +344,16 @@ describe("c-shoresh-manual-build: setup changed since the week started", () => {
   it("says it at the menu's foot only: no line or button of its own (ADR 0015 §9)", async () => {
     const element = await render();
     expect(updatable()).toBe(true);
-    expect(q(element, '[data-id="setup-changed"]')).toBeNull();
-    expect(q(element, '[data-id="update-to-match"]')).toBeNull();
+    expect(
+      [...element.shadowRoot.querySelectorAll('[slot="status"]')].map((n) =>
+        n.textContent.trim()
+      )
+    ).toEqual([]);
+    expect(
+      [...element.shadowRoot.querySelectorAll("button, lightning-button")].map(
+        (b) => (b.label || b.textContent).trim()
+      )
+    ).not.toContain("Update to match setup");
     // The cells it is about are still listed.
     expect(whyFor(element, "0-1")).toBe("Deleted from setup");
   });
