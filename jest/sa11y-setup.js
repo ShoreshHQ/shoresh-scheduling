@@ -35,18 +35,14 @@ const structureCheck = () => ({
   ancestry: true
 });
 
-/** sa11y's check, then the structure rules on the same element, failing the same way. */
-async function accessibleWithStructure(context, args) {
-  const result = await toBeAccessible.apply(context, args);
-  if (!result.pass) {
-    return result;
-  }
+/** The structure rules alone on an element: a matcher result, failing as sa11y's does. */
+async function structureResult(context, element, matcher) {
   try {
     await assertAccessible(
-      args[0] === undefined ? document : args[0],
+      element === undefined ? document : element,
       structureCheck()
     );
-    return result;
+    return { pass: true, message: () => `expected ${matcher} to fail` };
   } catch (error) {
     if (!(error instanceof A11yError)) {
       throw error;
@@ -54,12 +50,22 @@ async function accessibleWithStructure(context, args) {
     return {
       pass: false,
       message: () =>
-        `${context.utils.matcherHint("toBeAccessible")}\n\nExpected: no accessibility violations\nReceived: ${error.length} issues (structure rules)\n\n${error.format(
+        `${context.utils.matcherHint(matcher)}\n\nExpected: no accessibility violations\nReceived: ${error.length} issues (structure rules)\n\n${error.format(
           { ...formatOptions, highlighter: context.utils.printReceived }
         )}`,
       a11yError: error
     };
   }
+}
+
+/** sa11y's check, then the structure rules on the same element, failing the same way. */
+async function accessibleWithStructure(context, args) {
+  const result = await toBeAccessible.apply(context, args);
+  if (!result.pass) {
+    return result;
+  }
+  const structure = await structureResult(context, args[0], "toBeAccessible");
+  return structure.pass ? result : structure;
 }
 
 // Why an axe check over a whole screen is slow in jsdom: axe asks for each element's computed
@@ -109,21 +115,33 @@ afterEach(async () => {
 // axe reads `checked` on every element, and LWC warns when a component has no public `checked`.
 // Only while axe runs, drop that one warning; every other warning still shows.
 const AXE_NOISE = 'The property "checked" is not publicly accessible';
+/** Runs one check as the only one (see `running`), with axe's one noisy warning dropped. */
+async function oneCheck(run) {
+  const warn = console.warn;
+  console.warn = (...messages) => {
+    if (!String(messages[0]).includes(AXE_NOISE)) warn(...messages);
+  };
+  const check = rememberMatchesWhile(run);
+  running = check;
+  try {
+    return await check;
+  } finally {
+    if (running === check) running = null;
+    console.warn = warn;
+  }
+}
+
 expect.extend({
   async toBeAccessible(...args) {
-    const warn = console.warn;
-    console.warn = (...messages) => {
-      if (!String(messages[0]).includes(AXE_NOISE)) warn(...messages);
-    };
-    const check = rememberMatchesWhile(() =>
-      accessibleWithStructure(this, args)
+    return oneCheck(() => accessibleWithStructure(this, args));
+  },
+  // The structure rules alone, for a menu checked open on Camp Setup: sa11y's whole check there
+  // takes about 4 s on a Mac (every rule over the page's ~900 style rules, whatever element is
+  // named), past Jest's 20 s limit on CI's runners, and Camp Setup's own tests already run it
+  // over the page. These rules take about 0.1 s.
+  async toHaveAccessibleStructure(element) {
+    return oneCheck(() =>
+      structureResult(this, element, "toHaveAccessibleStructure")
     );
-    running = check;
-    try {
-      return await check;
-    } finally {
-      if (running === check) running = null;
-      console.warn = warn;
-    }
   }
 });

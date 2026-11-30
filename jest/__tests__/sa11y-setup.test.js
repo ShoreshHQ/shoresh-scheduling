@@ -106,3 +106,25 @@ describe("menu and list structure", () => {
     ).toBeAccessible();
   });
 });
+
+describe("toHaveAccessibleStructure: the structure rules alone", () => {
+  function html(markup) {
+    const root = document.createElement("div");
+    root.innerHTML = markup;
+    document.body.appendChild(root);
+    return root;
+  }
+
+  it("fails a menu item outside a menu, and passes a menu of items", async () => {
+    await expect(
+      expect(
+        html('<div><div role="menuitem" tabindex="0">Bunk 1</div></div>')
+      ).toHaveAccessibleStructure()
+    ).rejects.toThrow(/aria-required-parent/);
+    await expect(
+      html(
+        '<div role="menu" aria-label="Bunks"><div role="menuitem" tabindex="0">Bunk 1</div></div>'
+      )
+    ).toHaveAccessibleStructure();
+  });
+});

@@ -1,7 +1,7 @@
 /*
  * The Shoresh page's season menu, checked open: a screen-reader user hears a menu of items (New
  * season, Copy, Bring back, the archived seasons in their own group), never loose items (the
- * structure rules jest/sa11y-setup.js adds to toBeAccessible). Synthetic data only.
+ * structure rules of jest/sa11y-setup.js). Synthetic data only.
  */
 import { createElement } from "lwc";
 import ShoreshCampSetup from "c/shoreshCampSetup";
@@ -112,7 +112,8 @@ describe("c-shoresh-camp-setup: the season menu, open", () => {
     expect(
       q(element, '[data-id="archived-seasons"] [role="menuitem"]')
     ).not.toBeNull();
-    // The menu alone (with the rows the page slots into it): a whole-page check is slow on CI.
-    await expect(pop).toBeAccessible();
+    // The structure rules alone (jest/sa11y-setup.js says why): sa11y's whole check over this
+    // page is in Camp Setup's own tests.
+    await expect(pop).toHaveAccessibleStructure();
   });
 });
