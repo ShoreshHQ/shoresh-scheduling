@@ -165,6 +165,7 @@ export default class ShoreshApplyWeeks extends LightningElement {
       // CORE-6.25: with no answer it may have changed the week.
       this.update(state.weekId, {
         refused: saveRefusedBecause("", e, {
+          whether: `${state.name} was changed`,
           look: `Open ${state.name} to see whether it went through before applying again.`
         }).trim()
       });

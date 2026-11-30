@@ -4,7 +4,7 @@ import { BuildWeek } from "c/shoreshBuildWeek";
 import setUpItem from "@salesforce/apex/SpecialPlacingController.setUpItem";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import keepWeekBeforeRain from "@salesforce/apex/RainyDayController.keepGeneratedWeek";
-import { failed, saveFailed } from "c/shoreshErrors";
+import { doneButUnshown, failed, saveFailed } from "c/shoreshErrors";
 import { notesWithout, whyOf } from "c/shoreshEngine";
 import {
   ACTION,
@@ -917,8 +917,10 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
     this.announce(this.busyText);
     let days;
     let built = null;
-    // CORE-6.25: a failure before the week is sent to be saved is known to have saved nothing.
+    // CORE-6.25: a failure before the week is sent to be saved is known to have saved nothing;
+    // one after it was saved is said as done.
     let sent = false;
+    let done = false;
     try {
       if (!building) {
         days = clearedDays(loaded.input.days, new Set(this.replacedDates));
@@ -1007,6 +1009,7 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
         return;
       }
       if (saved.status === SAVED) {
+        done = true;
         // The data module's week to go on with (days, revision and the locks the server kept,
         // replaced together; never patched here), on the option just built.
         this.loaded = { ...saved.loaded, option, notPlaced: [] };
@@ -1065,9 +1068,9 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
       }
     } catch (e) {
       if (ticket === this.loadTicket) {
-        this.error = saveFailed(this.runFailedText(action, option), e, {
-          sent
-        });
+        this.error = done
+          ? doneButUnshown(e)
+          : saveFailed(this.runFailedText(action, option), e, { sent });
       }
     } finally {
       if (ticket === this.loadTicket) {
@@ -1818,9 +1821,9 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
       week = await loadWeek(this.programId, this.weekId);
     } catch (e) {
       if (ticket === this.loadTicket) {
-        this.error = failed(
-          `${this.weekName} was updated, but couldn't be shown just now.`,
-          e
+        this.error = doneButUnshown(
+          e,
+          `${this.weekName} was updated, but couldn't be shown just now.`
         );
         this.errorFromRead = true;
         this.readAfterRun = true;
@@ -1950,9 +1953,9 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
       week = await loadWeek(this.programId, this.weekId);
     } catch (e) {
       if (ticket === this.loadTicket) {
-        this.error = failed(
-          `${this.weekName} was restored, but couldn't be shown just now.`,
-          e
+        this.error = doneButUnshown(
+          e,
+          `${this.weekName} was restored, but couldn't be shown just now.`
         );
         this.errorFromRead = true;
         this.readAfterRun = true;

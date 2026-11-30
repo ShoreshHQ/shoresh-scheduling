@@ -553,7 +553,10 @@ export default class ShoreshLearned extends LightningElement {
     } catch (error) {
       if (!outcomeKnown(error)) {
         this.setState(line.key, { ...before, pending: null });
-        const said = saveFailed(NOT_SAVED, error, { look: LOOK_AT_LIST });
+        const said = saveFailed(NOT_SAVED, error, {
+          whether: "your change was saved",
+          look: LOOK_AT_LIST
+        });
         this.notice = said;
         this.say(said);
         this.load(() => {

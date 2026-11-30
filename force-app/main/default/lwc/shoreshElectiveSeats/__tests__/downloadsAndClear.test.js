@@ -425,7 +425,7 @@ describe("end-of-season Clear", () => {
       await fiveFailedReads();
       const said = text($(element, '[data-id="clear-error"]'));
       expect(said).toMatch(
-        /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether these seats were cleared\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
       expect(said).not.toMatch(/Nothing was cleared|Couldn't draw/);
     } finally {
@@ -447,7 +447,7 @@ describe("end-of-season Clear", () => {
       $(element, '[data-id="clear-go"]').click();
       await flush();
       expect(text($(element, '[data-id="clear-error"]'))).toMatch(
-        /^Shoresh can't tell whether this was done\./
+        /^Shoresh can't tell whether these seats were cleared\./
       );
     } finally {
       console.error.mockRestore();

@@ -1199,7 +1199,7 @@ describe("c-shoresh-generated-schedule", () => {
     action(element, "Rebuild").click();
     await settle(element);
     expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
-      /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether Week 1 was rebuilt\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });

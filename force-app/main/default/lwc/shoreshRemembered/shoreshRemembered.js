@@ -60,4 +60,4 @@ export async function rememberedFor(setup, read) {
 
 /** What an import screen says when the camp's earlier answers couldn't be read. */
 export const ANSWERS_UNREAD =
-  "This camp's earlier answers couldn't be read, so every question is asked again.";
+  "Earlier answers couldn't be read, so every question is asked.";

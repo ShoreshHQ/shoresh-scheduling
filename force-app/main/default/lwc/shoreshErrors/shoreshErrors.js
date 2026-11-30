@@ -229,13 +229,40 @@ export function reasonOf(error) {
   return withCode(error, explain(error));
 }
 
+// A sign-in that ended: Lightning may say it before or after the request reached Apex, so what
+// happened to the request is unknown.
+const SESSION_ENDED =
+  /session (?:has )?expired|invalid session|INVALID_SESSION_ID/i;
+// An Apex method the server doesn't have (a page left open across an upgrade): nothing ran.
+const NO_ACTION = /No apex action available/i;
+
+/** Whether Salesforce answered with an exception from Apex: the request threw, all of it undone. */
+function apexThrew(error) {
+  const bodies = error && error.body;
+  const list = Array.isArray(bodies) ? bodies : [bodies];
+  return (
+    list.length > 0 &&
+    list.every(
+      (body) =>
+        Boolean(body) &&
+        !SESSION_ENDED.test(body.message || "") &&
+        ((typeof body.exceptionType === "string" &&
+          body.exceptionType.trim() !== "") ||
+          NO_ACTION.test(body.message || ""))
+    )
+  );
+}
+
 /**
  * Whether a failed request's outcome is known: Shoresh's own words (a refusal its server or these
- * screens made: the request threw, so all of it was undone) or Salesforce's limit (it stops the
- * whole request). Anything else, such as no answer from the server, leaves it unknown.
+ * screens made: the request threw, so all of it was undone), Salesforce's limit (it stops the
+ * whole request), any other exception Apex answered with (a DmlException, a
+ * NullPointerException: it threw, so all of it was undone), or an Apex method the server doesn't
+ * have (nothing ran). Anything else leaves it unknown: no answer (a dropped connection, a
+ * timeout, "Disconnected or Canceled"), a script error in the screen, or a sign-in that ended.
  */
 export function outcomeKnown(error) {
-  return explain(error).kind !== "unexplained";
+  return explain(error).kind !== "unexplained" || apexThrew(error);
 }
 
 /**
@@ -265,8 +292,10 @@ export function failed(what, error) {
 
 // ---------- a save that failed (CORE-6.25) ----------
 
-// The connector's words for the same case (API-1.126, API-1.166), said by every screen's saves.
-const CANT_TELL = "Shoresh can't tell whether this was done.";
+// The connector's words for the same case (API-1.126, API-1.166), said by every screen's saves,
+// naming what may have been done ("Drama was added").
+const cantTellWhether = (whether) =>
+  `Shoresh can't tell whether ${whether || "this was done"}.`;
 const LOOK_FIRST =
   "Reload the page to see whether it went through before trying again.";
 
@@ -279,11 +308,49 @@ function mayBeDone(error, { sent = true, accepted = false } = {}) {
   return sent && (accepted || !outcomeKnown(error));
 }
 
-/** "Shoresh can't tell whether this was done.", where to look first, and the support code. */
-function cantTell(error, look) {
+/** The support code alone (CORE-6.15), " For support: K7Q-4MX.", or "" for Shoresh's own words. */
+function codeOnly(error) {
   const why = reasonOf(error);
-  const code = why.lastIndexOf(" For support: ");
-  return `${CANT_TELL} ${look || LOOK_FIRST}${code < 0 ? "" : why.slice(code)}`;
+  const at = why.lastIndexOf(" For support: ");
+  return at < 0 ? "" : why.slice(at);
+}
+
+// "Week 1 wasn't rebuilt." / "Week 1 was not published." / "The cells weren't filled."
+const NOT_DONE = /^(.+?) (was|were)(?:n't| not) ([^.:]+)\.$/;
+
+/**
+ * What may have been done, read from what didn't happen when it says it plainly: "Week 1
+ * wasn't rebuilt." -> "Week 1 was rebuilt"; otherwise null (the caller names it, or "this").
+ */
+function doneOf(notDone) {
+  const m = NOT_DONE.exec(String(notDone || ""));
+  return m ? `${m[1].replace(/^The /, "the ")} ${m[2]} ${m[3]}` : null;
+}
+
+/** "Shoresh can't tell whether Drama was added.", where to look first, and the support code. */
+function cantTell(notDone, error, { whether, look }) {
+  const named = whether || doneOf(notDone);
+  return `${cantTellWhether(named)} ${look || LOOK_FIRST}${codeOnly(error)}`;
+}
+
+const DONE_UNSHOWN =
+  "Done, but the screen couldn't show it yet. Reload the page.";
+
+/**
+ * CORE-6.25: a save answered done whose screen then couldn't be read again. It was done, so it
+ * says so (said: "Done, but the screen couldn't show it yet. Reload the page.", or the screen's
+ * own words for it), never "Try again." or a why: only the support code, when there is one.
+ */
+export function doneButUnshown(error, said = DONE_UNSHOWN) {
+  return `${said}${codeOnly(error)}`;
+}
+
+/**
+ * A plain statement of something that couldn't be done (not a save), with only the support code
+ * after it, never "Try again." ("This camp's earlier answers couldn't be read…").
+ */
+export function saidWithCode(said, error) {
+  return `${said}${codeOnly(error)}`;
 }
 
 /**
@@ -292,20 +359,22 @@ function cantTell(error, look) {
  * refusal, or Salesforce's limit, undid all of it; or it was never sent). With no answer (a
  * dropped connection, a timeout, a screen that broke after sending), or a save the server took
  * to go on in the background, it may have been done, so it says so, never that it wasn't:
- * "Shoresh can't tell whether this was done.", then where to look before trying again (look;
- * by default reload the page), then the support code (CORE-6.15).
- * options: { sent, accepted, look } (mayBeDone).
+ * "Shoresh can't tell whether Drama was added." (whether: what may have been done; the design
+ * guide's errors name what failed; left out, read from notDone when it says "X wasn't Y.",
+ * else "this was done"), then where to look before trying again (look; by default
+ * reload the page), then the support code (CORE-6.15).
+ * options: { whether, look, sent, accepted } (mayBeDone).
  */
 export function saveFailed(notDone, error, options = {}) {
   return mayBeDone(error, options)
-    ? cantTell(error, options.look)
+    ? cantTell(notDone, error, options)
     : failed(notDone, error);
 }
 
 /** saveFailed() where the place it is shown already names what failed (refusedBecause). */
 export function saveRefusedBecause(notDone, error, options = {}) {
   return mayBeDone(error, options)
-    ? cantTell(error, options.look)
+    ? cantTell(notDone, error, options)
     : refusedBecause(notDone, error);
 }
 

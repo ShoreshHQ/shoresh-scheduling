@@ -36,7 +36,11 @@ export async function pick(page, option) {
     try {
       activity = await addActivity(page, option.name);
     } catch (e) {
-      page.reportError(saveFailed(`"${option.name}" not added.`, e));
+      page.reportError(
+        saveFailed(`"${option.name}" not added.`, e, {
+          whether: `"${option.name}" was added`
+        })
+      );
       return;
     }
   }
@@ -101,7 +105,8 @@ async function takeOffAdded(page, added) {
       outcomeKnown(e)
         ? `"${added.name}" is still on ${page.t.p("Activity")}.`
         : saveFailed("", e, {
-            look: `Look at ${page.t.p("Activity")} to see whether "${added.name}" is still there.`
+            whether: `"${added.name}" was taken off ${page.t.p("Activity")}`,
+            look: `Look at ${page.t.p("Activity")} to see whether it is still there.`
           })
     );
     return false;
@@ -149,7 +154,11 @@ export async function redoAdded(page, step, added) {
   } catch (e) {
     page.history.forget(step.id);
     page.historyVersion += 1;
-    page.reportError(saveFailed(`Can't redo ${step.label}.`, e));
+    page.reportError(
+      saveFailed(`Can't redo ${step.label}.`, e, {
+        whether: `"${added.name}" was added again`
+      })
+    );
     return;
   } finally {
     page.addedPending = false;

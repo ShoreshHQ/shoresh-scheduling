@@ -893,7 +893,7 @@ describe("Assign seats", () => {
     await flush();
     expect(text($(element, '[data-id="status"]'))).toBe("3 of 4 placed.");
     expect(text($(element, '[data-id="error"]'))).toMatch(
-      /^Done, but the screen couldn't show it yet\. Reload the page\. Try again\. For support: /
+      /^Done, but the screen couldn't show it yet\. Reload the page\. For support: /
     );
     console.error.mockRestore();
   });
@@ -1201,7 +1201,7 @@ describe("Finalize, Final, and a new version", () => {
     await flush();
     expect(startNewVersion).toHaveBeenCalled();
     expect(text($(element, '[data-id="error"]'))).toMatch(
-      /^Done, but the screen couldn't show it yet\. Reload the page\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Done, but the screen couldn't show it yet\. Reload the page\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });
@@ -1212,8 +1212,11 @@ describe("Finalize, Final, and a new version", () => {
 // Architecture review 2026-11-30 (#3): with no answer, or a background save the screen lost
 // track of, these said "not done" while the save may have gone through (or was still going).
 describe("CORE-6.25: a save with no answer says it can't tell whether it was done", () => {
-  const CANT_TELL =
-    /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/;
+  const cantTell = (whether) =>
+    new RegExp(
+      `^Shoresh can't tell whether ${whether}\\. Reload the page to see whether it went through before trying again\\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\\.$`
+    );
+  const ASSIGN = cantTell("Assign seats for Chugim · Week 1 was done");
   const dropped = { body: { message: "Disconnected or Canceled" } };
   beforeEach(() => jest.spyOn(console, "error").mockImplementation(() => {}));
   afterEach(() => console.error.mockRestore());
@@ -1223,7 +1226,7 @@ describe("CORE-6.25: a save with no answer says it can't tell whether it was don
     assignSeats.mockRejectedValue(dropped);
     $(element, '[data-id="primary"]').click();
     await flush();
-    expect(text($(element, '[data-id="error"]'))).toMatch(CANT_TELL);
+    expect(text($(element, '[data-id="error"]'))).toMatch(ASSIGN);
   });
 
   it("a large Assign going on in the background, then five reads in a row fail", async () => {
@@ -1238,7 +1241,7 @@ describe("CORE-6.25: a save with no answer says it can't tell whether it was don
       await flush();
       await fiveFailedReads();
       const said = text($(element, '[data-id="error"]'));
-      expect(said).toMatch(CANT_TELL);
+      expect(said).toMatch(ASSIGN);
       expect(said).not.toMatch(/weren't assigned/);
     } finally {
       jest.useRealTimers();
@@ -1250,7 +1253,9 @@ describe("CORE-6.25: a save with no answer says it can't tell whether it was don
     finalizeRun.mockRejectedValue(dropped);
     $(element, '[data-id="primary"]').click();
     await flush();
-    expect(text($(element, '[data-id="error"]'))).toMatch(CANT_TELL);
+    expect(text($(element, '[data-id="error"]'))).toMatch(
+      cantTell("Chugim · Week 1 was finalized")
+    );
     expect($(element, '[data-id="error-action"]')).toBeNull();
     $(element, '[data-id="error-close"]').click();
     $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
@@ -1258,7 +1263,9 @@ describe("CORE-6.25: a save with no answer says it can't tell whether it was don
     changeSeat.mockRejectedValue(dropped);
     $$(element, ".lock-button")[0].click();
     await flush();
-    expect(text($(element, '[data-id="error"]'))).toMatch(CANT_TELL);
+    expect(text($(element, '[data-id="error"]'))).toMatch(
+      cantTell("the change to Chugim · Week 1 was saved")
+    );
   });
 });
 

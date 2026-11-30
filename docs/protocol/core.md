@@ -332,21 +332,28 @@ These never bend for Shoresh.
   the code (quality review 2026-11-29). Tests: ErrorCodesTest aSentenceCutToFitKeepsItsSupportCode.
 - **CORE-6.25** A screen's save (any change it sends to Salesforce) that fails MUST say what
   didn't happen ("Seats weren't assigned.", "Nothing was cleared.") only when that is known: it
-  was never sent, Shoresh refused it in its own words (the request threw, so all of it was
-  undone), or Salesforce's limit stopped the whole request. With no answer (a dropped connection,
-  a timeout, the screen breaking after it sent), or a save the server took to go on in the
-  background whose following then failed, it may have been done, so the screen MUST say so in the
-  connector's words (API-1.126, API-1.166), never that it wasn't: "Shoresh can't tell whether this
-  was done.", then where to look before trying again (by default "Reload the page to see whether
-  it went through before trying again."), then the support code (CORE-6.15). A save answered done
-  whose screen then can't be read again MUST say it was done ("Done, but the screen couldn't show
-  it yet. Reload the page."), and what it made is kept on screen, so a second click never makes a
-  second one. A Try again MUST NOT send a save whose outcome is unknown. One rule for every screen
-  (`c/shoreshErrors` saveFailed and saveRefusedBecause; INGEST-1.9 is the imports' case).
-  (Architecture review 2026-11-30, candidate 3 and part 2 N6 to N11: Elective seats said
-  "Nothing was cleared." while the clear went on; Camp Setup said "Drama wasn't added." after it
-  was, and a second click made a second Drama.) Tests: shoreshErrors.test.js "saveFailed
-  (CORE-6.25)"; "CORE-6.25: …" in shoreshElectiveSeats (shoreshElectiveSeats.test.js,
+  was never sent; Shoresh refused it in its own words, or Apex answered with any other exception
+  (a DmlException, a NullPointerException: the request threw, so all of it was undone); the
+  server has no such Apex method ("No apex action available": nothing ran); or Salesforce's limit
+  stopped the whole request. With no answer (a dropped connection, a timeout, "Disconnected or
+  Canceled"), a script error in the screen after it sent, a sign-in that ended (Lightning may say
+  so before or after Apex ran), or a save the server took to go on in the background whose
+  following then failed, it may have been done, so the screen MUST say so in the connector's
+  words (API-1.126, API-1.166), never that it wasn't, naming what may have been done (design
+  guide: errors name what failed): "Shoresh can't tell whether "Drama" was added.", then where to
+  look before trying again (by default "Reload the page to see whether it went through before
+  trying again."), then the support code (CORE-6.15). Changes queued behind it were never sent,
+  and are said so. A save answered done whose screen then can't be read again MUST say it was
+  done ("Done, but the screen couldn't show it yet. Reload the page.", or the screen's own words
+  for it), with only the support code, never "Try again." or a why, and what it made is kept on
+  screen, so a second click never makes a second one; two saves at once each keep their own
+  answer. A Try again MUST NOT send a save whose outcome is unknown. One rule for every screen
+  (`c/shoreshErrors` saveFailed, saveRefusedBecause, doneButUnshown; INGEST-1.9 is the imports'
+  case). (Architecture review 2026-11-30, candidate 3 and part 2 N6 to N11, and the review of
+  #641: Elective seats said "Nothing was cleared." while the clear went on; Camp Setup said "Drama
+  wasn't added." after it was, and a second click made a second Drama.) Tests:
+  shoreshErrors.test.js "saveFailed (CORE-6.25)", "doneButUnshown and saidWithCode (CORE-6.25)",
+  "outcomeKnown (INGEST-1.9)"; "CORE-6.25: …" in shoreshElectiveSeats (shoreshElectiveSeats.test.js,
   downloadsAndClear.test.js), shoreshCampSetup (electives.test.js, shoreshCampSetup.test.js),
   shoreshApplyWeeks, shoreshSpecialDetails (putOnDay.test.js, takeOff.test.js), shoreshSchedules,
   shoreshGeneratedSchedule, shoreshBuildWeek, shoreshManualBuild (shoreshManualBuild.test.js,

@@ -522,7 +522,7 @@ describe("c-shoresh-learned: one row per answer", () => {
       $(element, '[data-id="forget"]').click();
       await flush();
       expect($(element, '[data-id="notice"]').textContent.trim()).toMatch(
-        /^Shoresh can't tell whether this was done\. The list shows what Shoresh knows now: look at it before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether your change was saved\. The list shows what Shoresh knows now: look at it before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
       expect($(element, '[data-id="retry"]')).toBeNull();
       expect($(element, '[data-id="row-error"]')).toBeNull();

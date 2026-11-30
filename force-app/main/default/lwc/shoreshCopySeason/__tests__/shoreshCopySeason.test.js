@@ -303,7 +303,7 @@ describe("c-shoresh-copy-season", () => {
       await flush();
       const text = element.shadowRoot.textContent;
       expect(text).toMatch(
-        /Shoresh can't tell whether this was done\. Reload the page and look for "Summer 27" in the season list before copying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\./
+        /Shoresh can't tell whether "Summer 27" was made\. Reload the page and look for "Summer 27" in the season list before copying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\./
       );
       expect(text).not.toMatch(/not copied/);
     } finally {

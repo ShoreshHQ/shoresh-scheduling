@@ -346,7 +346,10 @@ export default class ShoreshCampLabels extends LightningElement {
           mark.clear();
         }
         // CORE-6.25: with no answer the words may have been saved.
-        const message = saveRefusedBecause(NOT_SAVED, e, { sent });
+        const message = saveRefusedBecause(NOT_SAVED, e, {
+          sent,
+          whether: "the camp words were saved"
+        });
         this.fieldError = { term, field, message };
         // The setup page says it at the top too if this screen is no longer showing.
         this.dispatchEvent(new CustomEvent("failed", { detail: { message } }));

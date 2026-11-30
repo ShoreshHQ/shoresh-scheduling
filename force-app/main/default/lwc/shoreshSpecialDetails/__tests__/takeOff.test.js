@@ -190,7 +190,7 @@ describe("c-shoresh-special-details: take off a day", () => {
       all(element, "take-off")[0].click();
       await flush();
       expect(q(element, "place-said").textContent).toMatch(
-        /^Shoresh can't tell whether this was done\./
+        /^Shoresh can't tell whether Visiting Day was taken off Friday of Week 1\./
       );
     } finally {
       console.error.mockRestore();

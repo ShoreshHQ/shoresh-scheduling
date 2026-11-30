@@ -445,7 +445,7 @@ describe("c-shoresh-camp-labels", () => {
         '[data-error="Division"][data-field-error="singular"]'
       );
       expect(why.textContent.trim()).toMatch(
-        /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether the camp words were saved\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     } finally {
       console.error.mockRestore();

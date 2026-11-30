@@ -3632,7 +3632,7 @@ describe("c-shoresh-camp-setup", () => {
       await flush();
       expect(calls).toEqual(["failure", "done"]);
       expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
-        /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether "Swim" was saved\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     } finally {
       console.error.mockRestore();
@@ -3656,7 +3656,7 @@ describe("c-shoresh-camp-setup", () => {
     await flush();
     expect(calls).toEqual(["saved", "done"]);
     expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
-      "Done, but the screen couldn't show it yet. Reload the page. Offline."
+      "Done, but the screen couldn't show it yet. Reload the page."
     );
   });
 
@@ -3804,8 +3804,7 @@ describe("c-shoresh-camp-setup", () => {
     undoImport.mockResolvedValue({ removed: 1, restored: 0, kept: [] });
     const element = await render();
     getSeasonSetup.mockRejectedValue({ body: { message: "Offline." } });
-    const done =
-      "Done, but the screen couldn't show it yet. Reload the page. Offline.";
+    const done = "Done, but the screen couldn't show it yet. Reload the page.";
     q(element, 'c-shoresh-editable-table[data-id="locations"]').dispatchEvent(
       new CustomEvent("delete", { detail: { recordId: "l1", name: "Pool" } })
     );
@@ -5332,7 +5331,7 @@ describe("c-shoresh-camp-setup", () => {
       );
       await flush();
       expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
-        "Done, but the screen couldn't show it yet. Reload the page. Offline."
+        "Done, but the screen couldn't show it yet. Reload the page."
       );
     });
 
@@ -5385,7 +5384,7 @@ describe("c-shoresh-camp-setup", () => {
       await flush();
       await flush();
       expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
-        "Done, but the screen couldn't show it yet. Reload the page. Offline."
+        "Done, but the screen couldn't show it yet. Reload the page."
       );
     });
 
@@ -5409,7 +5408,7 @@ describe("c-shoresh-camp-setup", () => {
         await flush();
         await flush();
         expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
-          /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+          /^Shoresh can't tell whether "Field day" was set up\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
         );
       } finally {
         console.error.mockRestore();
@@ -5504,7 +5503,7 @@ describe("c-shoresh-camp-setup", () => {
       );
       await flush();
       expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
-        "Done, but the screen couldn't show it yet. Reload the page. Offline."
+        "Done, but the screen couldn't show it yet. Reload the page."
       );
     });
 
@@ -6310,7 +6309,7 @@ describe("a change on one screen shows on the others", () => {
   // season with no word.
   describe("WEEK-6.11: a season read again that fails is said", () => {
     const REFRESH =
-      "Done, but the screen couldn't show it yet. Reload the page. Offline.";
+      "Done, but the screen couldn't show it yet. Reload the page.";
     const error = (element) =>
       q(element, '[data-id="error"]')?.textContent.trim();
     const readFails = () =>

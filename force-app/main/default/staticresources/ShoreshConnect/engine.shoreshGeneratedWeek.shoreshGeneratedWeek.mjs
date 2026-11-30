@@ -168,7 +168,7 @@ function withLocksSeen(loaded, edits) {
  *     loaded is the week to go on with (its days and locks as saved now). When someone else
  *     saved the week meanwhile its revision is empty, so a whole-week save from it is a
  *     conflict: loadWeek again before Rebuild, while hand edits can go on from it
- *   { status: REFUSED, message }
+ *   { status: REFUSED, message, error }: as saveWeek's (error for saveFailed, CORE-6.25)
  * engineNotes, when given: the engine's notes without the reasons of the cells these edits change
  * (notesWithout), kept with the week when nobody else saved it since; left out, they stay as kept.
  */
@@ -215,7 +215,7 @@ export function removeAddedActivity({ scheduleId, activityId }) {
  *   { status: SAVED, schedule, loaded }: loaded is the week to go on with
  *   { status: CONFLICT, message }: someone else saved the week since it was loaded; nothing
  *     changed
- *   { status: REFUSED, message }
+ *   { status: REFUSED, message, error }: as saveWeek's (error for saveFailed, CORE-6.25)
  */
 export async function setLocks(loaded, changes) {
   try {

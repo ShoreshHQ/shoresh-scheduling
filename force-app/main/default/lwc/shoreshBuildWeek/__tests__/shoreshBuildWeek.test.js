@@ -469,7 +469,7 @@ describe("c/shoreshBuildWeek: setup changed and Update to match setup", () => {
       updateToMatchSetup.mockRejectedValue(new Error("offline"));
       await week.updateToMatchSetup(["k1"]);
       expect(screen.error).toMatch(
-        /^Shoresh can't tell whether this was done\./
+        /^Shoresh can't tell whether Week 1 was updated\./
       );
     });
 
@@ -747,7 +747,7 @@ describe("c/shoreshBuildWeek: Publish and Unpublish", () => {
       fake.adapter.publish.mockRejectedValue(new Error("offline"));
       await fake.week.answerPublish(true);
       expect(fake.screen.error).toMatch(
-        /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether Week 1 was published\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     });
 
@@ -1308,7 +1308,7 @@ describe("c/shoreshBuildWeek: Versions", () => {
       adapter.restoreVersion.mockRejectedValue(new Error("offline"));
       await week.restoreVersion("v1");
       expect(screen.error).toMatch(
-        /^Shoresh can't tell whether this was done\./
+        /^Shoresh can't tell whether Before the trip was restored\./
       );
     });
 

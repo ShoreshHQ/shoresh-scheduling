@@ -1012,7 +1012,7 @@ describe("c-shoresh-import", () => {
     await flush();
     await flush();
     expect($(element, '[data-id="error"]').textContent).toMatch(
-      /^Shoresh can't tell whether this was done\. Look at Roots before adding these files again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether the import was saved\. Look at Roots before adding these files again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });
@@ -1182,7 +1182,7 @@ describe("c-shoresh-import", () => {
       const element = await renderWith(WITH_WEEK);
       await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
       expect($(element, '[data-id="error"]').textContent).toMatch(
-        /^This camp's earlier answers couldn't be read, so every question is asked again\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Earlier answers couldn't be read, so every question is asked\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
       expect(similarId(element)).toBeTruthy();
       console.error.mockRestore();

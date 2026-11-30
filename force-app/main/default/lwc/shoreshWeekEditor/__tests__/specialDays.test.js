@@ -292,7 +292,7 @@ describe("c-shoresh-week-editor: special days and events", () => {
       q(element, '[data-id="take-off-special"]').click();
       await flush();
       expect(errors.mock.calls[0][0].detail.message).toMatch(
-        /^Shoresh can't tell whether this was done\./
+        /^Shoresh can't tell whether Visiting Day was taken off Tuesday\./
       );
     } finally {
       console.error.mockRestore();

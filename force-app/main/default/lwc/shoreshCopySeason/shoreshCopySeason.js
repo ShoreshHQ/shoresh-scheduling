@@ -223,6 +223,7 @@ export default class ShoreshCopySeason extends LightningElement {
     } catch (e) {
       // CORE-6.25: with no answer the copy may be there; copying again would be refused.
       this.error = saveFailed(`${this.terms.s("Season")} not copied.`, e, {
+        whether: `"${this.trimmedName}" was made`,
         look: `Reload the page and look for "${this.trimmedName}" in the ${this.terms.sIn("Season")} list before copying again.`
       });
     } finally {

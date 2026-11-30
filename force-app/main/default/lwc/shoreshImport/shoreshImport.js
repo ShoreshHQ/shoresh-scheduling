@@ -26,6 +26,7 @@ import {
   closeRefusal,
   failed,
   floatRefusal,
+  saidWithCode,
   saveFailed
 } from "c/shoreshErrors";
 import { ANSWERS_UNREAD, rememberedFor } from "c/shoreshRemembered";
@@ -398,7 +399,7 @@ export default class ShoreshImport extends LightningElement {
     );
     if (unread) {
       // Said, never carried on with in silence: every question is asked again (CORE-6.1).
-      this.error = failed(ANSWERS_UNREAD, unread);
+      this.error = saidWithCode(ANSWERS_UNREAD, unread);
     }
     this.remembered = { ...answers };
     this.rememberedNotes = notes;
@@ -995,6 +996,7 @@ export default class ShoreshImport extends LightningElement {
       this.stage = "review";
       this.error = saveFailed("Nothing was saved.", e, {
         sent,
+        whether: "the import was saved",
         look: "Look at Roots before adding these files again."
       });
     }
@@ -1152,7 +1154,9 @@ export default class ShoreshImport extends LightningElement {
       this.focusNext = { selector: '[data-id="continue"]' };
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
-      this.error = saveFailed("That import could not be undone.", e);
+      this.error = saveFailed("That import could not be undone.", e, {
+        whether: "the import was undone"
+      });
     } finally {
       this.undoing = false;
     }

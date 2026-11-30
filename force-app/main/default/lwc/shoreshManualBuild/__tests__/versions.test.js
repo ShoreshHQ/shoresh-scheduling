@@ -358,7 +358,7 @@ describe("c-shoresh-manual-build: versions and Start from another week", () => {
     await flush();
   });
 
-  it("CORE-6.25: a Save version that fails for a reason Shoresh didn't write never shows Salesforce's text, and can't tell whether it was saved", async () => {
+  it("CORE-6.25: a Save version Apex refused with its own exception never shows Salesforce's text, and says it wasn't saved", async () => {
     const element = await render(draft(WITH_SWIM, ["1,2,", "1,,"]));
     const consoleError = jest
       .spyOn(console, "error")
@@ -379,7 +379,7 @@ describe("c-shoresh-manual-build: versions and Start from another week", () => {
     panel.querySelector('[data-id="save-button"]').click();
     await flush();
     expect(q(element, '[data-id="build-error"]').textContent).toMatch(
-      /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Before the trip wasn't saved\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     expect(consoleError).toHaveBeenCalled();
     consoleError.mockRestore();

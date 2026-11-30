@@ -816,6 +816,7 @@ export default class ShoreshChoicesImport extends LightningElement {
       this.phase = "card";
       this.error = saveFailed("Nothing was imported.", e, {
         sent,
+        whether: "the choices were imported",
         look: `Look at ${electiveSeatsTitle(this.t)} before importing them again.`
       });
     }

@@ -140,7 +140,7 @@ describe("c-shoresh-special-details: put on a day", () => {
       q(element, "put").click();
       await flush();
       expect(q(element, "place-said").textContent.trim()).toMatch(
-        /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether Visiting Day was put on a day\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     } finally {
       console.error.mockRestore();

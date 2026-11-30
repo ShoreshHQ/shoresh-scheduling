@@ -499,11 +499,49 @@ describe("c-shoresh-camp-setup: Electives", () => {
       await flush();
       const said = q(element, '[data-id="error"]').textContent.trim();
       expect(said).toMatch(
-        /^Done, but the screen couldn't show it yet\. Reload the page\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Done, but the screen couldn't show it yet\. Reload the page\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
       expect(said).not.toMatch(/wasn't added/);
       expect(chugim.shadowRoot.querySelector("c-shoresh-name-pick").value).toBe(
         "a10"
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
+  // Review of #641: two saves at once shared one "saved" flag, so the second cleared the first's.
+  it("CORE-6.25: two adds at once each keep their own: the first, saved but not read back, still says it was done", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const element = await render();
+      let failRead;
+      saveRecords
+        .mockResolvedValueOnce(["a10"])
+        .mockImplementationOnce(() => new Promise(() => {}));
+      getSeasonSetup.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            failRead = reject;
+          })
+      );
+      section(element, "es1")
+        .shadowRoot.querySelector("c-shoresh-name-pick")
+        .dispatchEvent(
+          new CustomEvent("addname", { detail: { name: "Drama" } })
+        );
+      await flush();
+      section(element, "es2")
+        .shadowRoot.querySelector("c-shoresh-name-pick")
+        .dispatchEvent(
+          new CustomEvent("addname", { detail: { name: "Chess" } })
+        );
+      await flush();
+      failRead({ body: { message: "Disconnected or Canceled" } });
+      await flush();
+      await flush();
+      expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+        /^Done, but the screen couldn't show it yet\. Reload the page\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     } finally {
       console.error.mockRestore();
@@ -526,7 +564,7 @@ describe("c-shoresh-camp-setup: Electives", () => {
       await flush();
       await flush();
       expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
-        /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        /^Shoresh can't tell whether "Drama" was added\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
     } finally {
       console.error.mockRestore();

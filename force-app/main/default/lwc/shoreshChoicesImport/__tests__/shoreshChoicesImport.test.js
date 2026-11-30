@@ -911,7 +911,7 @@ describe("c-shoresh-choices-import", () => {
     await click(element, '[data-id="primary"]');
     await click(element, '[data-id="primary"]');
     expect($(element, '[data-id="error"]').textContent).toMatch(
-      /^Shoresh can't tell whether this was done\. Look at Elective seats before importing them again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether the choices were imported\. Look at Elective seats before importing them again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });

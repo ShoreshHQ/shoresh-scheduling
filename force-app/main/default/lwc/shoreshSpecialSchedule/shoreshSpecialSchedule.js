@@ -4,7 +4,7 @@ import saveCells from "@salesforce/apex/SpecialScheduleController.saveCells";
 import changeFrame from "@salesforce/apex/SpecialScheduleController.changeFrame";
 import addActivity from "@salesforce/apex/SpecialScheduleController.addActivity";
 import importPlan from "@salesforce/apex/SpecialScheduleController.importPlan";
-import { failed, reasonOf, saveFailed } from "c/shoreshErrors";
+import { doneButUnshown, failed, reasonOf, saveFailed } from "c/shoreshErrors";
 import { article } from "c/shoreshTerms";
 import { downloadWorkbook, fileNameOf, loadSheetJs } from "c/shoreshDownload";
 import { offeringNames } from "c/shoreshElectiveDetails";
@@ -157,7 +157,8 @@ export default class ShoreshSpecialSchedule extends LightningElement {
 
   // ---------- reading ----------
 
-  async load(fresh) {
+  /** afterSave: read again after a save that was done, so a read that fails says so (CORE-6.25). */
+  async load(fresh, afterSave = false) {
     this.loading = true;
     this.error = null;
     try {
@@ -169,7 +170,9 @@ export default class ShoreshSpecialSchedule extends LightningElement {
         this.focusHeadingNext = true;
       }
     } catch (e) {
-      this.error = failed("This schedule couldn't be opened.", e);
+      this.error = afterSave
+        ? doneButUnshown(e)
+        : failed("This schedule couldn't be opened.", e);
     } finally {
       this.loading = false;
     }
@@ -507,7 +510,7 @@ export default class ShoreshSpecialSchedule extends LightningElement {
       return;
     }
     // Read again, so activities the import added join the ones to type in.
-    await this.load(false);
+    await this.load(false, true);
     this.importLines = this.importSaid(
       pending.fileName,
       outcome,
@@ -924,7 +927,9 @@ export default class ShoreshSpecialSchedule extends LightningElement {
       this.dispatchEvent(new CustomEvent("changed"));
       return true;
     } catch (e) {
-      this.error = saveFailed("That wasn't saved.", e);
+      this.error = saveFailed("That wasn't saved.", e, {
+        whether: `the change to ${this.name} was saved`
+      });
       return false;
     } finally {
       this.busy = false;

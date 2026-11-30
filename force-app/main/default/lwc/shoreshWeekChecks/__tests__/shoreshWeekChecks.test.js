@@ -584,7 +584,7 @@ describe("c-shoresh-week-checks: the counter", () => {
       const problem = q(element, '[data-id="accept-problem"]');
       // Why, with a support code, so support can trace it (WEEK-6.12).
       expect(problem.textContent.trim()).toMatch(
-        /^Shoresh can't tell whether this was done\. Open this week again to see whether the Accept on Swim, 2 short · 2 groups stayed\. For support: [\w-]+\.$/
+        /^Shoresh can't tell whether the Accept on Swim, 2 short · 2 groups was kept with the week\. Open this week again to see whether it stayed\. For support: [\w-]+\.$/
       );
       expect(problem.getAttribute("role")).toBe("alert");
       expect(problem.classList.contains("slds-text-color_error")).toBe(true);

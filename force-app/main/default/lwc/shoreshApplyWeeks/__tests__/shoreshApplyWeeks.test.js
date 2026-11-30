@@ -236,7 +236,7 @@ describe("c-shoresh-apply-weeks (WEEK-6.2)", () => {
     q(element, '[data-id="yes"]').click();
     await flush();
     expect(said(element, "w2")).toMatch(
-      /^Shoresh can't tell whether this was done\. Open Week 2 to see whether it went through before applying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether Week 2 was changed\. Open Week 2 to see whether it went through before applying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     expect(said(element, "w3")).toBe("12 cells changed");
   });

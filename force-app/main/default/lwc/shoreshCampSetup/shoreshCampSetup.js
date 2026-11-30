@@ -30,6 +30,7 @@ import { menuMarks, setupProblems } from "c/shoreshSetupRules";
 import {
   closeRefusal,
   failed,
+  doneButUnshown,
   floatRefusal,
   saveFailed
 } from "c/shoreshErrors";
@@ -1020,15 +1021,19 @@ export default class ShoreshCampSetup extends LightningElement {
   async setUpNoted({ kind, name }, fromCard) {
     let done = null;
     // A save like any other (run): made, but not read back, is said as done (CORE-6.25).
-    await this.run(async () => {
-      done = await setUpNamed({
-        seasonId: this.seasonId,
-        kind,
-        name
-      });
-      this.changedOnServer = true;
-      await this.loadSeason();
-    }, `"${name}" wasn't set up.`);
+    await this.run(
+      async (saved) => {
+        done = await setUpNamed({
+          seasonId: this.seasonId,
+          kind,
+          name
+        });
+        saved();
+        await this.loadSeason();
+      },
+      `"${name}" wasn't set up.`,
+      `"${name}" was set up`
+    );
     if (done && !this.error) {
       this.handleNavigate({
         detail: {
@@ -1390,7 +1395,8 @@ export default class ShoreshCampSetup extends LightningElement {
     await this.saveAndReload(
       () => saveRecords({ records: [chosen.record] }),
       null,
-      this.notSaved([chosen.record])
+      this.notSaved([chosen.record]),
+      this.changeSaved([chosen.record])
     );
   }
   get hasScreenProblems() {
@@ -1995,14 +2001,18 @@ export default class ShoreshCampSetup extends LightningElement {
   /** Looks right on a guess: the camp forgets it, and the season is read again. */
   async handleConfirmGuess(event) {
     const { recordId, field, onDone } = event.detail;
-    await this.run(async () => {
-      await confirmGuess({ recordId, field });
-      this.changedOnServer = true;
-      await this.loadSeason();
-      if (onDone) {
-        onDone();
-      }
-    }, "Not marked as looked at.");
+    await this.run(
+      async (saved) => {
+        await confirmGuess({ recordId, field });
+        saved();
+        await this.loadSeason();
+        if (onDone) {
+          onDone();
+        }
+      },
+      "Not marked as looked at.",
+      "it was marked as looked at"
+    );
   }
 
   /** Division and group names by Id, across the season's programs (for who can do it). */
@@ -2341,21 +2351,25 @@ export default class ShoreshCampSetup extends LightningElement {
     let id = null;
     // A save like any other (run): made, but not read back, is said as done and the row still
     // takes it, so a second click never makes a second one (CORE-6.25).
-    await this.run(async () => {
-      [id] = await saveRecords({
-        records: [
-          {
-            sobjectType: OBJECT.Activity,
-            Name: name,
-            [A.Season]: this.setup.season.Id,
-            [A.TimesPerWeekMin]: 0,
-            [A.TimesPerWeekMax]: 0
-          }
-        ]
-      });
-      this.changedOnServer = true;
-      await this.loadSeason();
-    }, `"${name}" wasn't added.`);
+    await this.run(
+      async (saved) => {
+        [id] = await saveRecords({
+          records: [
+            {
+              sobjectType: OBJECT.Activity,
+              Name: name,
+              [A.Season]: this.setup.season.Id,
+              [A.TimesPerWeekMin]: 0,
+              [A.TimesPerWeekMax]: 0
+            }
+          ]
+        });
+        saved();
+        await this.loadSeason();
+      },
+      `"${name}" wasn't added.`,
+      `"${name}" was added`
+    );
     return id || null;
   }
 
@@ -2829,13 +2843,17 @@ export default class ShoreshCampSetup extends LightningElement {
     if (input && !input.reportValidity()) {
       return;
     }
-    await this.run(async () => {
-      const [campId] = await saveRecords({
-        records: [{ sobjectType: OBJECT.Camp, Name: this.newCamp.Name }]
-      });
-      this.changedOnServer = true;
-      await this.loadCamps(campId);
-    }, "Camp not created.");
+    await this.run(
+      async (saved) => {
+        const [campId] = await saveRecords({
+          records: [{ sobjectType: OBJECT.Camp, Name: this.newCamp.Name }]
+        });
+        saved();
+        await this.loadCamps(campId);
+      },
+      "Camp not created.",
+      `the camp "${this.newCamp.Name}" was created`
+    );
   }
 
   async handleCampChange(event) {
@@ -2969,7 +2987,7 @@ export default class ShoreshCampSetup extends LightningElement {
       return;
     }
     await this.run(
-      async () => {
+      async (saved) => {
         const [seasonId] = await saveRecords({
           records: [
             {
@@ -2980,11 +2998,12 @@ export default class ShoreshCampSetup extends LightningElement {
             }
           ]
         });
-        this.changedOnServer = true;
+        saved();
         this.screen = "roots";
         await this.loadCamp(seasonId);
       },
-      `${this.terms.s("Season")} not created.`
+      `${this.terms.s("Season")} not created.`,
+      `the ${this.terms.sIn("Season")} was created`
     );
   }
 
@@ -3063,20 +3082,24 @@ export default class ShoreshCampSetup extends LightningElement {
     if (!ok) {
       return;
     }
-    await this.run(async () => {
-      const result = await undoImport({ importId });
-      this.changedOnServer = true;
-      this.toast(undoMessage(result));
-      if (result.seasonRemoved) {
-        // Undoing Copy season took the new season away (INGEST-5.10): back to the camp.
-        this.seasonId = null;
-        this.seasonOpen = false;
-        this.screen = "roots";
-        await this.loadCamp();
-        return;
-      }
-      await this.loadSeason();
-    }, "That import could not be undone.");
+    await this.run(
+      async (saved) => {
+        const result = await undoImport({ importId });
+        saved();
+        this.toast(undoMessage(result));
+        if (result.seasonRemoved) {
+          // Undoing Copy season took the new season away (INGEST-5.10): back to the camp.
+          this.seasonId = null;
+          this.seasonOpen = false;
+          this.screen = "roots";
+          await this.loadCamp();
+          return;
+        }
+        await this.loadSeason();
+      },
+      "That import could not be undone.",
+      "the import was undone"
+    );
   }
 
   handleImportClosed() {
@@ -3093,12 +3116,13 @@ export default class ShoreshCampSetup extends LightningElement {
 
   async handleFillWeeks() {
     await this.run(
-      async () => {
+      async (saved) => {
         await addWeeksFromSeasonDates({ seasonId: this.seasonId });
-        this.changedOnServer = true;
+        saved();
         await this.loadSeason();
       },
-      `${this.terms.p("Week")} not added.`
+      `${this.terms.p("Week")} not added.`,
+      `the ${this.terms.pIn("Week")} were added`
     );
   }
 
@@ -3178,39 +3202,45 @@ export default class ShoreshCampSetup extends LightningElement {
   // ---------- helpers ----------
 
   /** A save, then the season again. what: what didn't happen if the save fails. */
-  async saveAndReload(save, onFailure, what = this.notSaved()) {
-    let saved = false;
-    await this.run(async () => {
-      await save();
-      this.changedOnServer = true;
-      saved = true;
-      this.toast("Saved.");
-      await this.loadSeason();
-      this.seasons = await getSeasons({ campId: this.campId });
-    }, what);
-    if (!saved && onFailure) {
+  async saveAndReload(save, onFailure, what = this.notSaved(), whether) {
+    let done = false;
+    await this.run(
+      async (saved) => {
+        await save();
+        saved();
+        done = true;
+        this.toast("Saved.");
+        await this.loadSeason();
+        this.seasons = await getSeasons({ campId: this.campId });
+      },
+      what,
+      whether
+    );
+    if (!done && onFailure) {
       onFailure();
     }
   }
 
   /**
    * Runs a server call; if it fails, says so. notDone, for a save, is what didn't happen: said
-   * with why only when that is known, otherwise that Shoresh can't tell (CORE-6.25). Left out, it
-   * is a read ("Couldn't open this.").
+   * with why only when that is known, otherwise that Shoresh can't tell whether it was done
+   * (whether names it, CORE-6.25). Left out, it is a read ("Couldn't open this."). work gets
+   * saved(), to call once its change is saved, so a failure after it (the reload) says it was
+   * done: kept for this call only, so two runs at once never clear each other's.
    */
-  async run(work, notDone) {
+  async run(work, notDone, whether) {
     this.busy = true;
     this.error = null;
-    // Set by work once its change is saved, so a failure after it (the reload) never says
-    // the change wasn't made.
-    this.changedOnServer = false;
+    let changed = false;
     try {
-      await work();
+      await work(() => {
+        changed = true;
+      });
     } catch (e) {
-      if (this.changedOnServer) {
-        this.showError(e, this.refreshFailed);
+      if (changed) {
+        this.showDoneButUnshown(e);
       } else if (notDone) {
-        this.showSaveError(e, notDone);
+        this.showSaveError(e, notDone, whether);
       } else {
         this.showError(e);
       }
@@ -3230,20 +3260,19 @@ export default class ShoreshCampSetup extends LightningElement {
    * The season read again for work done elsewhere (WEEK-6.11): a read that fails is said, never
    * left showing the old season with no word.
    */
-  readSeasonAgain(what = this.refreshFailed) {
+  readSeasonAgain(what = null) {
     const read = this.loadSeason();
     const ticket = this.loadTicket;
     read.catch((e) => {
       // A newer read (or another season) replaced this one: its failure isn't what's shown.
       if (ticket === this.loadTicket) {
-        this.showError(e, what);
+        if (what) {
+          this.showError(e, what);
+        } else {
+          this.showDoneButUnshown(e);
+        }
       }
     });
-  }
-
-  /** The change was saved, but showing the season again failed. */
-  get refreshFailed() {
-    return "Done, but the screen couldn't show it yet. Reload the page.";
   }
 
   /** Loading a camp or season. */
@@ -3264,6 +3293,15 @@ export default class ShoreshCampSetup extends LightningElement {
     return `${what} not saved.`;
   }
 
+  /** What may have been saved, for "Shoresh can't tell whether …" (CORE-6.25). */
+  changeSaved(records) {
+    const name = records && records.length === 1 ? records[0].Name : null;
+    if (name) {
+      return `"${name}" was saved`;
+    }
+    return `your change to ${this.notSaved(records).replace(/ not saved\.$/, "")} was saved`;
+  }
+
   // The floating message at the window's foot: nothing beside it names what failed, so it says
   // what didn't happen, then why (refusedBecause is for in-row messages only).
   showError(e, what = this.openFailed) {
@@ -3273,9 +3311,20 @@ export default class ShoreshCampSetup extends LightningElement {
     }
   }
 
-  /** A save that failed, at the window's foot: notDone only when that is known (CORE-6.25). */
-  showSaveError(e, notDone) {
-    this.error = saveFailed(notDone, e);
+  /**
+   * A save that failed, at the window's foot: notDone only when that is known, otherwise that
+   * Shoresh can't tell whether it was done (whether names it; CORE-6.25).
+   */
+  showSaveError(e, notDone, whether) {
+    this.error = saveFailed(notDone, e, { whether });
+    if (this.mode === "loading") {
+      this.mode = "screens";
+    }
+  }
+
+  /** A change that was saved, whose season couldn't be read again: said as done (CORE-6.25). */
+  showDoneButUnshown(e) {
+    this.error = doneButUnshown(e);
     if (this.mode === "loading") {
       this.mode = "screens";
     }

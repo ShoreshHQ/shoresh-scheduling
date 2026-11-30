@@ -647,7 +647,9 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
       return draft;
     } catch (e) {
       if (ticket === this.loadTicket) {
-        this.error = saveFailed(`${this.weekName} not started.`, e);
+        this.error = saveFailed(`${this.weekName} not started.`, e, {
+          whether: `${this.weekName} was started`
+        });
       }
       return null;
     } finally {

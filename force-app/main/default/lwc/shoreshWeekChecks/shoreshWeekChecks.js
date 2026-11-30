@@ -294,7 +294,8 @@ export default class ShoreshWeekChecks extends LightningElement {
         `Couldn't keep this Accept with the week: ${said}.`,
         e,
         {
-          look: `Open this week again to see whether the Accept on ${said} stayed.`
+          whether: `the Accept on ${said} was kept with the week`,
+          look: "Open this week again to see whether it stayed."
         }
       );
     } finally {

@@ -588,7 +588,7 @@ describe("c-shoresh-schedules", () => {
       await flush();
       expect(
         q(element, '[data-id="schedules-error"]').textContent.trim()
-      ).toMatch(/^Shoresh can't tell whether this was done\./);
+      ).toMatch(/^Shoresh can't tell whether Before my changes was renamed\./);
     } finally {
       console.error.mockRestore();
     }

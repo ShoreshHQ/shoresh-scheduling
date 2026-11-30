@@ -225,7 +225,7 @@ describe("the save queue", () => {
     await flush();
 
     expect(editor.errors[0]).toMatch(
-      /^Shoresh can't tell whether this was done\. The week is read again: check it before making the change again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\. 1 more change after it wasn't saved either\.$/
+      /^Shoresh can't tell whether your change to Soccer was saved\. The week is read again: check it before making the change again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\. 1 more change after it wasn't sent\.$/
     );
     expect(editor.queue).toEqual([]);
     expect(editor.saveRuns).toHaveBeenCalledTimes(1);

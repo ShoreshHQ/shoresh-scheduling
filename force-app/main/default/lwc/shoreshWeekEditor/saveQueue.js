@@ -372,10 +372,12 @@ export const SaveQueue = (Base) =>
         const dropped = this.queue.length - 1;
         this.reportError(
           saveFailed(`Your change wasn't saved: ${entry.label}.`, e, {
+            whether: `your change to ${entry.label} was saved`,
             look: "The week is read again: check it before making the change again."
           }) +
+            // Never sent: they waited behind this one (CORE-6.25).
             (dropped > 0
-              ? ` ${dropped} more ${dropped === 1 ? "change" : "changes"} after it ${dropped === 1 ? "wasn't" : "weren't"} saved either.`
+              ? ` ${dropped} more ${dropped === 1 ? "change" : "changes"} after it ${dropped === 1 ? "wasn't" : "weren't"} sent.`
               : "")
         );
         this.queue = [];
