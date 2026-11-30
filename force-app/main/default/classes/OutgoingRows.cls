@@ -55,7 +55,7 @@ public with sharing class OutgoingRows {
           whoSees() +
           ' can see. ' +
           seasonsSaid()
-        : SeasonsNamed.sameSaid(found)
+        : SeasonsNamed.sameSaid(found, given)
     );
   }
 

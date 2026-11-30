@@ -34,7 +34,7 @@ public with sharing class IncomingSeason {
           '" that this connection can see.',
           '" that you can see.'
         )
-      : SeasonsNamed.sameSaid(found);
+      : SeasonsNamed.sameSaid(found, name);
     for (Integer i = 0; i < records.size(); i++) {
       batch.problem(i, why);
     }

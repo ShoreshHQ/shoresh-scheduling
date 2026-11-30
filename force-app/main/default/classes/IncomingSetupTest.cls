@@ -226,8 +226,8 @@ private class IncomingSetupTest {
     );
   }
 
-  // API-1.175: a connection that can't read camps hears how many camps have the name, never a
-  // camp's name, and can't name one by its camp (review of #645, B1).
+  // API-1.175: a connection that can't read camps hears how many camps have the name as it sent
+  // it, never a camp's name, and the way forward; it can't name one by its camp (review of #645).
   @IsTest
   static void aKeyIsNeverToldACampsName() {
     IncomingTestData camp = new IncomingTestData();
@@ -249,9 +249,19 @@ private class IncomingSetupTest {
     Map<String, Object> both;
     Map<String, Object> named;
     System.runAs(key) {
-      both = send(
+      both = IncomingTestData.post(
         'division',
-        new List<Map<String, Object>>{ one('division_name', 'Seniors') }
+        JSON.serialize(
+          new Map<String, Object>{
+            'records' => new List<Object>{
+              new Map<String, Object>{
+                'division_name' => 'Seniors',
+                'season' => 'SUMMER 2026',
+                'source_system' => IncomingTestData.SYSTEM_NAME
+              }
+            }
+          }
+        )
       );
       named = IncomingTestData.post(
         'division',
@@ -269,7 +279,7 @@ private class IncomingSetupTest {
       );
     }
     Assert.areEqual(
-      'problem: "Summer 2026" is the name of a season in 2 camps, so Shoresh can\'t tell which you mean.',
+      'problem: "SUMMER 2026" is the name of a season in 2 camps, so Shoresh can\'t tell which you mean. Rename one in Shoresh, or share only one with this connection, then send this again.',
       IncomingTestData.said(both, 1)
     );
     Assert.areEqual(

@@ -102,9 +102,10 @@ public with sharing class SeasonsNamed {
   /**
    * The question two or more seasons found for one name ask: in one camp, each named in the
    * camp's own word; in several camps the user can read, each with its camp, to be said as
-   * written; otherwise only how many camps, never a camp the user can't read.
+   * written; otherwise only how many camps, never a camp the user can't read, with the way forward
+   * (asked: the name as sent).
    */
-  public static String sameSaid(List<Season__c> found) {
+  public static String sameSaid(List<Season__c> found, String asked) {
     Set<Id> camps = new Set<Id>(
       OutgoingRows.campsOf(new Map<Id, Season__c>(found).keySet()).values()
     );
@@ -119,11 +120,14 @@ public with sharing class SeasonsNamed {
       );
     }
     if (camps.size() > 1 && campNames.size() < found.size()) {
-      return '"' +
-        found[0].Name +
-        '" is the name of a season in ' +
-        camps.size() +
-        ' camps, so Shoresh can\'t tell which you mean.';
+      return AgentRefusal.withFix(
+        '"' +
+          asked.left(80) +
+          '" is the name of a season in ' +
+          camps.size() +
+          ' camps, so Shoresh can\'t tell which you mean.',
+        'Rename one in Shoresh, or share only one with this connection, then send this again.'
+      );
     }
     String seasons = camps.size() == 1
       ? IncomingSeason.labelsOf(found[0].Id).pluralInSentence('Season')

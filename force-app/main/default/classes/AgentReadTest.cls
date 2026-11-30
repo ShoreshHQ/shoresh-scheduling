@@ -373,6 +373,35 @@ private class AgentReadTest {
     Assert.areEqual(200, read.get('status'), String.valueOf(read));
   }
 
+  // API-1.175, CORE-1.0: two look-alike seasons of one camp are asked about by name, in the camp's
+  // own word for season (review of #645).
+  @IsTest
+  static void twoLookAlikeSeasonsOfOneCampAreAskedInTheCampsWord() {
+    IncomingTestData camp = new IncomingTestData();
+    ShoreshTestData.season(camp.season.Camp__c, 'Summer-2026');
+    Database.insert(
+      new CampLabel__c(
+        Camp__c = camp.season.Camp__c,
+        ModelTerm__c = 'Season',
+        Singular__c = 'Session',
+        Plural__c = 'Sessions'
+      ),
+      AccessLevel.SYSTEM_MODE
+    );
+    Map<String, Object> asked;
+    System.runAs(camp.sender('Shoresh_Scheduler')) {
+      asked = get(
+        new OutgoingGroupSchedule(),
+        new Map<String, String>{ 'season' => 'SUMMER_2026', 'week' => 'Week 1' }
+      );
+    }
+    Assert.areEqual(400, asked.get('status'), String.valueOf(asked));
+    Assert.areEqual(
+      '"Summer 2026" and "Summer-2026" are both Sessions with that name, so Shoresh can\'t tell which you mean. Say which, as written here.',
+      asked.get('message')
+    );
+  }
+
   /** A season's Week 1, published in a program of its own. */
   private static void publishedWeekOne(Id seasonId) {
     Program__c program = ShoreshTestData.program(seasonId, 'Main');
