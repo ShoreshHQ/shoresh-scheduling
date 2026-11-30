@@ -178,6 +178,8 @@ private class SendLogTest {
 
   /** Error Log records written. */
   private static Integer logs() {
+    // A problem kept inside the queued job is an event its stopTest may not have delivered yet.
+    Test.getEventBus().deliver();
     return [SELECT COUNT() FROM ErrorLog__c WITH SYSTEM_MODE];
   }
 
@@ -194,7 +196,8 @@ private class SendLogTest {
       )
       .Id;
     Test.setMock(HttpCalloutMock.class, new Taking());
-    fill(seasonId, 200);
+    // With Week 3's two below, more than Settings reads: the old ones are past it.
+    fill(seasonId, 198);
     fill(otherSeasonId, 200);
     List<Send__c> sends = new List<Send__c>{
       // Week 1 to formstack: sent again now, so both old ones go.
@@ -205,7 +208,7 @@ private class SendLogTest {
       sentTo(seasonId, 'formstack', 'Week 2'),
       // Week 2 to the website: its own last, kept.
       sentTo(seasonId, 'website', 'Week 2'),
-      // Week 3: within 90 days, both kept.
+      // Week 3: within 90 days, both kept; its last failed, shown on Settings.
       sentTo(seasonId, 'formstack', 'Week 3'),
       sentTo(seasonId, 'formstack', 'Week 3'),
       // Another season's, a finished one: cleared the same way.
@@ -214,6 +217,8 @@ private class SendLogTest {
     };
     sends[3]
       .Problem__c = 'Couldn\'t send the group schedule for Week 2 to formstack: formstack answered 503 Service Unavailable.';
+    String week3Failed = 'Couldn\'t send the group schedule for Week 3 to formstack: formstack answered 503 Service Unavailable.';
+    sends[6].Problem__c = week3Failed;
     keepAgo(
       sends,
       new List<Integer>{ 120, 100, 150, 100, 200, 89, 10, 200, 150 }
@@ -226,6 +231,7 @@ private class SendLogTest {
     Database.insert(log, AccessLevel.SYSTEM_MODE);
     Test.setCreatedDate(log.Id, Datetime.now().addDays(-400));
     List<String> shownBefore = SendLog.failedLast(seasonId);
+    Assert.areEqual(new List<String>{ week3Failed }, shownBefore);
 
     String jobError = run(
       new List<SendLog.Delivery>{ delivery(sendOf(seasonId, 'Week 1')) }
@@ -242,8 +248,8 @@ private class SendLogTest {
       keptOf(sends),
       'The job stopped with: ' + jobError
     );
-    // The 400 filling Settings, the 5 above and the new send.
-    Assert.areEqual(406, stillKept().size());
+    // The 398 filling Settings, the 5 above and the new send.
+    Assert.areEqual(404, stillKept().size());
     Assert.areEqual(shownBefore, SendLog.failedLast(seasonId));
     Assert.areEqual(
       1,
@@ -345,54 +351,43 @@ private class SendLogTest {
     );
   }
 
-  // API-6.10: a scheduler who reaches seasons only through sharing clears old sends only where
-  // they may edit: a season shared read only, and one not shared, are untouched.
+  // API-6.10: a camp's connection (a Send set: it reads its seasons and edits none) clears old
+  // sends in a season shared with it, and never in one it can't read.
   @IsTest
-  static void aSendClearsOnlyInSeasonsTheSenderMayEdit() {
+  static void aConnectionClearsOnlyInSeasonsItCanRead() {
     IncomingTestData camp = new IncomingTestData();
-    User scheduler = ShoreshTestData.scheduler();
-    Id editId = camp.season.Id;
+    User connection = ShoreshTestData.userWith('Send_Campers');
+    Id sharedId = camp.season.Id;
     List<Send__c> old = new List<Send__c>();
     System.runAs(new User(Id = UserInfo.getUserId())) {
-      Id readId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2027')
-        .Id;
-      Id hiddenId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2028')
+      Id hiddenId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2027')
         .Id;
       Database.insert(
-        new List<SObject>{
-          new Season__Share(
-            ParentId = editId,
-            UserOrGroupId = scheduler.Id,
-            AccessLevel = 'Edit'
-          ),
-          new Season__Share(
-            ParentId = readId,
-            UserOrGroupId = scheduler.Id,
-            AccessLevel = 'Read'
-          )
-        },
+        new Season__Share(
+          ParentId = sharedId,
+          UserOrGroupId = connection.Id,
+          AccessLevel = 'Read'
+        ),
         AccessLevel.SYSTEM_MODE
       );
-      for (Id seasonId : new List<Id>{ editId, readId, hiddenId }) {
+      for (Id seasonId : new List<Id>{ sharedId, hiddenId }) {
         fill(seasonId, 200);
         old.add(sentTo(seasonId, 'formstack', 'Week 1'));
         old.add(sentTo(seasonId, 'formstack', 'Week 1'));
       }
-      keepAgo(old, new List<Integer>{ 100, 120, 100, 120, 100, 120 });
+      keepAgo(old, new List<Integer>{ 100, 120, 100, 120 });
     }
-    Test.setMock(HttpCalloutMock.class, new Taking());
-    String jobError;
-    System.runAs(scheduler) {
-      jobError = run(
-        new List<SendLog.Delivery>{ delivery(sendOf(editId, 'Week 1')) }
-      );
+    System.runAs(connection) {
+      Test.startTest();
+      OldSends.clear();
+      Test.stopTest();
     }
-    // In the season they may edit, both go: the new send is Week 1's last there.
+    // In the shared season the newer is Week 1's last, kept; the older goes.
     Assert.areEqual(
-      new Set<Id>{ old[2].Id, old[3].Id, old[4].Id, old[5].Id },
-      keptOf(old),
-      'The job stopped with: ' + jobError
+      new Set<Id>{ old[0].Id, old[2].Id, old[3].Id },
+      keptOf(old)
     );
+    Assert.areEqual(0, logs());
   }
 
   // API-6.10: two sends from one Flow clear the same old sends; the one cleared first by the
@@ -408,39 +403,45 @@ private class SendLogTest {
     // The other job's clearing.
     Database.delete(old, AccessLevel.SYSTEM_MODE);
     Test.startTest();
-    OldSends.remove(old);
+    List<Database.DeleteResult> again = Database.delete(
+      old,
+      false,
+      AccessLevel.SYSTEM_MODE
+    );
+    OldSends.keepProblems(again);
     Test.stopTest();
+    Assert.areEqual(
+      StatusCode.ENTITY_IS_DELETED,
+      again[0].getErrors()[0].getStatusCode()
+    );
     Assert.areEqual(0, logs());
   }
 
-  // API-6.10: an old send Salesforce refuses to clear stays kept, and one Error Log record says
-  // why, for support; nothing else changes.
+  // API-6.10: an old send Salesforce refuses to clear is kept for support in one Error Log record
+  // a go, however many are refused. (Clearing runs without sharing on sends found with it, so no
+  // refusal can be staged in a test: the refusals are Salesforce's own answer, made by hand.)
   @IsTest
-  static void anOldSendThatCantBeClearedStaysAndIsLoggedOnce() {
-    IncomingTestData camp = new IncomingTestData();
-    User reader = ShoreshTestData.scheduler();
-    List<Send__c> old = new List<Send__c>{
-      sentTo(camp.season.Id, 'formstack', 'Week 1'),
-      sentTo(camp.season.Id, 'formstack', 'Week 1')
-    };
-    System.runAs(new User(Id = UserInfo.getUserId())) {
-      Database.insert(
-        new Season__Share(
-          ParentId = camp.season.Id,
-          UserOrGroupId = reader.Id,
-          AccessLevel = 'Read'
-        ),
-        AccessLevel.SYSTEM_MODE
+  static void refusedClearsAreLoggedOnce() {
+    List<Database.DeleteResult> results = new List<Database.DeleteResult>();
+    for (
+      String status : new List<String>{
+        'UNABLE_TO_LOCK_ROW',
+        'UNABLE_TO_LOCK_ROW',
+        'ENTITY_IS_DELETED'
+      }
+    ) {
+      results.add(
+        (Database.DeleteResult) JSON.deserialize(
+          '{"success":false,"errors":[{"message":"No.","statusCode":"' +
+            status +
+            '"}]}',
+          Database.DeleteResult.class
+        )
       );
-      keepAgo(old, new List<Integer>{ 100, 120 });
     }
-    System.runAs(reader) {
-      Test.startTest();
-      // Shared read only: Salesforce refuses each delete.
-      OldSends.remove(old);
-      Test.stopTest();
-    }
-    Assert.areEqual(2, keptOf(old).size());
+    Test.startTest();
+    OldSends.keepProblems(results);
+    Test.stopTest();
     Assert.areEqual(1, logs());
   }
 }
