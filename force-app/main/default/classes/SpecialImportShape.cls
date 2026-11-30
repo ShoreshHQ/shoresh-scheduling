@@ -22,12 +22,13 @@ public with sharing class SpecialImportShape {
       String startTime = SpecialPlanClock.of(block.startTime);
       String endTime = SpecialPlanClock.of(block.endTime);
       String name = block.name == null ? '' : block.name.normalizeSpace();
+      // SPECIAL-2.9: a name too long is refused, as typing it is; never cut short.
       result.add(
         new ScheduleGrid.Block(
             'b' + (result.size() + 1),
             name == ''
               ? SpecialPlanClock.rangeName(startTime, endTime)
-              : name.left(SpecialActivities.NAME_LIMIT)
+              : SpecialActivities.checkedName(name)
           )
           .at(startTime, endTime)
       );
@@ -44,7 +45,8 @@ public with sharing class SpecialImportShape {
       result.rows.add(
         new ScheduleGrid.GroupRef(
           's' + c,
-          name == '' ? 'Station ' + c : name.left(SpecialActivities.NAME_LIMIT)
+          // SPECIAL-2.9: too long is refused, as typing it is; never cut short.
+          name == '' ? 'Station ' + c : SpecialActivities.checkedName(name)
         )
       );
       result.filling.add(column);

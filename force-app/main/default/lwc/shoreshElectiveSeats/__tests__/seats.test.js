@@ -310,6 +310,7 @@ describe("the engine's input, and what Assign seats sends", () => {
     expect(named.length).toBeGreaterThan(0);
   });
 
+  // ELECT-4.1
   it("places an offering with blank or 0 seats as no limit, and says so", () => {
     const run = readRun(
       runView({
@@ -321,14 +322,6 @@ describe("the engine's input, and what Assign seats sends", () => {
     );
     const result = assignSeats(engineInput(run, t).input);
     expect(result.ok).toBe(true);
-    expect(
-      result.findings
-        .filter((f) => f.kind === "NO_SEATS_SET")
-        .map((f) => f.message)
-    ).toEqual([
-      "Choose how many seats “Archery” has.",
-      "Choose how many seats “Pottery” has."
-    ]);
     const board = buildBoard(run, t);
     const section = problemSections(board, t).find((s) => s.key === "noSeats");
     expect(section.head).toBe("2 need their seats chosen");
@@ -432,6 +425,45 @@ describe("the board", () => {
         aside: expect.stringContaining("2 of 3")
       })
     ]);
+  });
+
+  // ELECT-6.2: what the counter says names an offering by its name, never its key, in the camp's
+  // words (the engine says nothing itself since 2026-11-30, 21e).
+  it("says every problem in the camp's words, an offering by its name", () => {
+    const words = buildTerms([
+      { term: "Seats", singular: "Spot", plural: "Spots", isCustom: true },
+      {
+        term: "TimeBlock",
+        singular: "Perek",
+        plural: "Perakim",
+        isCustom: true
+      }
+    ]);
+    const view = assignedView({
+      dropped: JSON.stringify([{ t: `${MONDAY}|b1|d1`, a: "a3", h: 2, m: 3 }])
+    });
+    view.offerings = view.offerings.map((o) => ({
+      ...o,
+      seats: o.id === "o1" ? null : o.seats
+    }));
+    // Tuesday offers nothing.
+    view.times = [view.times[0], { ...view.times[1], offeringIds: [] }];
+    const sections = problemSections(buildBoard(readRun(view), words), words);
+    const said = (key) => sections.find((s) => s.key === key);
+    expect(said("dropped").rows.map((r) => r.text)).toEqual(["Pottery"]);
+    expect(said("noSeats").head).toBe("1 needs its Spots chosen");
+    expect(said("noSeats").rows.map((r) => r.aside)).toEqual([
+      'Choose how many Spots "Archery" has'
+    ]);
+    expect(said("nothing").rows.map((r) => r.aside)).toEqual([
+      "Nothing is offered in this Perek, so nobody was placed in it."
+    ]);
+    // What is shown (heads, names, asides) never holds a key.
+    const shown = sections.flatMap((x) => [
+      x.head,
+      ...x.rows.flatMap((r) => [r.text, r.aside])
+    ]);
+    expect(shown.join("|")).not.toMatch(/\b(a3|o1|o3)\b/);
   });
 
   it("counts who is placed, and lists every problem in the counter's words", () => {

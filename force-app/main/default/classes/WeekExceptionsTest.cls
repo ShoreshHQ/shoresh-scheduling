@@ -318,4 +318,93 @@ private class WeekExceptionsTest {
       );
     }
   }
+
+  // CLOSE-1.2: a division deleted outside the screens (a record page, a Flow, Data Loader) takes
+  // its groups' week-off marks with it; they never refuse the delete.
+  @IsTest
+  static void aDivisionDeletedOutsideTheScreensTakesItsGroupsMarks() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = new TestCamp().build();
+      Assert.areEqual(1, marksLeft(), 'Group A is off in Week 3');
+      Test.startTest();
+      Database.DeleteResult result = Database.delete(
+        ids.get('Juniors'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Test.stopTest();
+      Assert.isTrue(result.isSuccess(), String.valueOf(result.getErrors()));
+      Assert.areEqual(0, marksLeft());
+      Assert.areEqual(0, [SELECT COUNT() FROM Group__c WITH SYSTEM_MODE]);
+    }
+  }
+
+  // CLOSE-1.2: a program deleted outside the screens takes its groups' week-off marks with it.
+  @IsTest
+  static void aProgramDeletedOutsideTheScreensTakesItsGroupsMarks() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = new TestCamp().build();
+      Database.insert(
+        new WeekException__c(
+          Week__c = ids.get('Week 2'),
+          Group__c = ids.get('Group B')
+        ),
+        AccessLevel.USER_MODE
+      );
+      Assert.areEqual(2, marksLeft());
+      Test.startTest();
+      Database.DeleteResult result = Database.delete(
+        ids.get('Main'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Test.stopTest();
+      Assert.isTrue(result.isSuccess(), String.valueOf(result.getErrors()));
+      Assert.areEqual(0, marksLeft());
+      Assert.areEqual(0, [SELECT COUNT() FROM Group__c WITH SYSTEM_MODE]);
+    }
+  }
+
+  // CLOSE-1.2: a week deleted outside the screens takes its drafts with it, as the screens' delete
+  // does; one with published history is still refused.
+  @IsTest
+  static void aWeekDeletedOutsideTheScreensTakesItsDrafts() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = new TestCamp().build();
+      Database.insert(
+        new Schedule__c(
+          Program__c = ids.get('Main'),
+          Week__c = ids.get('Week 2'),
+          Name = 'Week 2',
+          Status__c = 'Draft',
+          Origin__c = 'Manual'
+        ),
+        AccessLevel.USER_MODE
+      );
+      PublishedTestData.schedule(ids.get('Main'), ids.get('Week 4'));
+      Test.startTest();
+      Database.DeleteResult drafted = Database.delete(
+        ids.get('Week 2'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Database.DeleteResult published = Database.delete(
+        ids.get('Week 4'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Test.stopTest();
+      Assert.isTrue(drafted.isSuccess(), String.valueOf(drafted.getErrors()));
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM Schedule__c
+          WHERE Week__c = :ids.get('Week 2')
+          WITH SYSTEM_MODE
+        ]
+      );
+      Assert.isFalse(published.isSuccess(), 'Published history is kept');
+    }
+  }
 }

@@ -227,4 +227,14 @@ ${body}
   it("finds no mismatch in this repository's screens", () => {
     expect(scanScreens().mismatches).toEqual({});
   });
+
+  // A call it can't read is checked nowhere (2026-11-30 review: 16, Publish and Restore among
+  // them): each is spelled out with its names where it is handed on, or says above it why not.
+  it("leaves no call in this repository's screens unread", () => {
+    expect(
+      scanScreens().unchecked.map(
+        (u) => `${u.rel}:${u.line} ${u.apex} (${u.why})`
+      )
+    ).toEqual([]);
+  });
 });

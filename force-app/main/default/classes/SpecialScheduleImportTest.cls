@@ -337,6 +337,61 @@ private class SpecialScheduleImportTest {
     }
   }
 
+  // SPECIAL-2.9: a time block or station named past the name limit in the file is refused as
+  // typing it is, nothing saved; never cut short to 80 characters.
+  @IsTest
+  static void aNameTooLongInTheFileIsRefusedAsTypingItIs() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id eventId = SpecialScheduleTestData.addEvent(
+        ids.get('Season'),
+        'Sports Day'
+      );
+      String tooLong = 'S'.repeat(SpecialActivities.NAME_LIMIT + 1);
+      SpecialScheduleImport.Imported longStation = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column(
+            tooLong,
+            new List<String>{ 'Swim', '^' }
+          )
+        }
+      );
+      SpecialScheduleImport.Imported longBlock = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column(
+            '1st Grade',
+            new List<String>{ 'Swim', '^' }
+          )
+        }
+      );
+      longBlock.blocks[1].name = tooLong;
+      Test.startTest();
+      List<String> said = new List<String>();
+      for (
+        SpecialScheduleImport.Imported imported : new List<SpecialScheduleImport.Imported>{
+          longStation,
+          longBlock
+        }
+      ) {
+        try {
+          SpecialScheduleController.importPlan(eventId, null, imported);
+          Assert.fail('A name past the limit was saved.');
+        } catch (AuraHandledException e) {
+          said.add(e.getMessage());
+        }
+      }
+      Test.stopTest();
+      String typed;
+      try {
+        SpecialActivities.checkedName(tooLong);
+      } catch (ShoreshException e) {
+        typed = e.getMessage();
+      }
+      Assert.areEqual(new List<String>{ typed, typed }, said);
+      Assert.isNull(SpecialPlans.read(eventId).revision);
+    }
+  }
+
   private static List<String> renames(SpecialImportFrame.FrameChanges frame) {
     List<String> result = new List<String>();
     for (SpecialImportFrame.BlockRename rename : frame.renamed) {

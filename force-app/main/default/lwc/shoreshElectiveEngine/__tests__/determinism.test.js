@@ -11,7 +11,7 @@ import {
   shuffled
 } from "./data/electiveCamp";
 
-/** A 32-bit FNV-1a hash of the seats and findings: one number to pin. */
+/** A 32-bit FNV-1a hash of the seats and what was dropped: one number to pin. */
 function fingerprint(out) {
   const text = JSON.stringify(out);
   let h = 0x811c9dc5;
@@ -23,11 +23,12 @@ function fingerprint(out) {
 }
 
 // Captured from this engine when it was written. Re-capture only for a deliberate change to how
-// seats are chosen, and say why in the commit.
+// seats are chosen, and say why in the commit. Re-captured 2026-11-30 when the engine stopped
+// returning findings (21e): the seats' own hash was the same before and after.
 const PINNED = {
   byRank: { 1: 735, 2: 176, 3: 49, 4: 20, 5: 8, locked: 2, none: 10 },
-  kinds: { BELOW_MINIMUM: 20, UNSUPPORTED_LINKED_CHOICE: 1 },
-  fingerprint: "ad43d3f5"
+  dropped: 20,
+  fingerprint: "52d54a60"
 };
 
 /**
@@ -77,13 +78,13 @@ describe("determinism", () => {
       const k = s.locked ? "locked" : String(s.rank ?? "none");
       byRank[k] = (byRank[k] || 0) + 1;
     }
-    const kinds = {};
-    for (const f of out.findings) {
-      kinds[f.kind] = (kinds[f.kind] || 0) + 1;
-    }
-    expect({ byRank, kinds, fingerprint: fingerprint(out) }).toEqual(PINNED);
+    expect({
+      byRank,
+      dropped: out.dropped.length,
+      fingerprint: fingerprint(out)
+    }).toEqual(PINNED);
     // The linked choice went, at both its times, to five of the six who asked; c000's locked
-    // seat on Monday stands, so they can't take it as a set (the one linked-choice finding).
+    // seat on Monday stands, so they can't take it as a set.
     const linked = out.seats.filter((s) => s.linkedChoiceId === "lc1");
     expect(linked.map((s) => `${s.camperId} ${s.timeId}`).sort()).toEqual(
       ["c002", "c004", "c006", "c008", "c010"].flatMap((c) => [
@@ -92,10 +93,7 @@ describe("determinism", () => {
       ])
     );
     expect(
-      out.findings.find((f) => f.kind === "UNSUPPORTED_LINKED_CHOICE")
-    ).toMatchObject({
-      linkedChoiceIds: ["lc1"],
-      camperIds: ["c000"]
-    });
+      out.seats.filter((s) => s.camperId === "c000" && s.linkedChoiceId)
+    ).toEqual([]);
   });
 });

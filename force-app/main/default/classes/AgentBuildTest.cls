@@ -229,6 +229,27 @@ private class AgentBuildTest {
     }
   }
 
+  // API-1.172: notes sent as anything but text are refused in plain words, nothing changed; never
+  // a support code.
+  @IsTest
+  static void notesThatArentTextAreRefusedInPlainWords() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      Map<String, Object> body = menu(GeneratedSaves.TRY_ANOTHER, 2);
+      body.put('engine_notes', new Map<String, Object>{ 'reasons' => 1 });
+      Test.startTest();
+      List<Object> answer = send('build_week', body);
+      Test.stopTest();
+      Assert.areEqual(400, answer[0], String.valueOf(answer[1]));
+      Assert.areEqual(
+        'The engine_notes must be the text the build gave. Nothing was changed.',
+        answer[1]
+      );
+      Assert.areEqual(1, optionNow(), 'Nothing was changed');
+      Assert.areEqual(new Set<String>(), versionsMade());
+    }
+  }
+
   // API-1.129, API-1.148: as on the screen, no version and no Undo.
   @IsTest
   static void fillOpenSavesThroughTheScreensSaveAndKeepsNoVersion() {

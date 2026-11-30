@@ -298,16 +298,14 @@ export function engineInput(run, terms) {
         id: t.key,
         date: t.day,
         blockOrder: t.blockOrder,
-        divisionOrder: t.divisionOrder,
-        name: timeLabel(t)
+        divisionOrder: t.divisionOrder
       })),
       offerings,
       choices,
       attendance,
       locks,
       linkedChoices: linked.linkedChoices,
-      linkedChoiceTimes: linked.linkedChoiceTimes,
-      terms
+      linkedChoiceTimes: linked.linkedChoiceTimes
     },
     unmatched,
     stray
@@ -373,14 +371,12 @@ export function assignRequest(run, result) {
       linkedChoiceId: linkedIdOf(s.linkedChoiceId)
     });
   });
-  const dropped = result.findings
-    .filter((f) => f.kind === "BELOW_MINIMUM")
-    .map((f) => ({
-      t: f.timeId,
-      a: f.activityId,
-      h: f.enrolled,
-      m: f.minimum
-    }));
+  const dropped = result.dropped.map((f) => ({
+    t: f.timeId,
+    a: f.activityId,
+    h: f.enrolled,
+    m: f.minimum
+  }));
   return {
     runId: run.view.run.id,
     revision: run.view.revision,

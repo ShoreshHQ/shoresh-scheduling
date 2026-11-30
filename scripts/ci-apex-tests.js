@@ -184,6 +184,15 @@ function select(files, classes, triggers = {}) {
       `${chain.get(inTrigger)} runs inside ${called.get(inTrigger)}, and tests reach a trigger by saving records, not by name`
     );
   }
+  // CI-6: a changed class no test class reaches would run no test at all; run them all instead.
+  const unreached = [...new Set(changed)]
+    .filter((name) => classes[name] !== undefined)
+    .find((name) => affectedTests([name], classes).tests.length === 0);
+  if (unreached) {
+    return all(
+      `no test class reaches ${unreached}, so it would be tested nowhere`
+    );
+  }
   if (tests.length > MAX_SELECTED) {
     return all(
       `${tests.length} test classes reach the change (more than ${MAX_SELECTED})`

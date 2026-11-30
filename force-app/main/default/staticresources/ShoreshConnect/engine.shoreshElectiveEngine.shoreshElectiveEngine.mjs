@@ -1,4 +1,4 @@
-import { article, buildTerms, compareText, listed } from "./engine.shoreshTerms.shoreshTerms.mjs";
+import { compareText } from "./engine.shoreshTerms.shoreshTerms.mjs";
 import { hasOrderingEvidence } from "./engine.shoreshElectiveEngine.rankKind.mjs";
 import { minCostAssign } from "./engine.shoreshElectiveEngine.minCostAssign.mjs";
 
@@ -29,15 +29,14 @@ const NO_LIMIT = Number.MAX_SAFE_INTEGER;
  *
  * input:
  *   campers: [{ id }]
- *   times: [{ id, date, blockOrder, divisionOrder, name? }]: the elective times (name: how
- *     findings say it, "Mon 12:30") (one per day, time
+ *   times: [{ id, date, blockOrder, divisionOrder }]: the elective times (one per day, time
  *     block and division where the set sits on the schedule). Filled one after another by date,
  *     then block order, then division order, then id, so the result can be explained ("Tuesday
  *     filled first, and by Thursday Archery was full").
  *   offerings: [{ timeId, activityId, offeringId?, key, name, seats, noLimit, minimum }]: what each time
- *     offers. `key` is what a camper's choice names; `name` is what findings say. `noLimit`
- *     true means no seat limit; otherwise `seats`. Blank or 0 seats are placed as no limit and
- *     said (NO_SEATS_SET; Greg, 2026-10-26: never stop the run). `minimum`: null for none,
+ *     offers. `key` is what a camper's choice names; `name` its words. `noLimit`
+ *     true means no seat limit; otherwise `seats`. Blank or 0 seats are placed as no limit (Greg,
+ *     2026-10-26: never stop the run; the seats screen says so, problemSections). `minimum`: null for none,
  *     else at least 1.
  *   choices: [{ camperId, key, linkedChoiceId, timeId, rank, rankKind }]: a camper's choices.
  *     rank is 1-based, lower is better. With timeId the row counts only at that time; without
@@ -47,21 +46,22 @@ const NO_LIMIT = Number.MAX_SAFE_INTEGER;
  *   locks: [{ camperId, timeId, activityId }]: seats set by hand and locked. Never re-decided;
  *     each takes its seat before anything else is placed.
  *   linkedChoices: [{ id, key, name }] and linkedChoiceTimes: [{ linkedChoiceId, timeId,
- *     activityId, offeringId?, name? }]: an offering's periods a camper takes together or not at all
- *     (name: a period's words when the run doesn't have it). One with
+ *     activityId, offeringId? }]: an offering's periods a camper takes together or not at all. One with
  *     more than one time is linked; it is placed before everything else, as a set, over the
  *     periods this run can give it (linkedSetPlan). Never refused (Greg, Q13): what can't be
- *     honoured is placed one period at a time and said.
- *   terms: the camp's words (c/shoreshTerms) for findings; model words when left out.
+ *     honoured is placed one period at a time; the seats screen says it (problemSections).
  *
- * Returns { ok: true, seats, findings } (always ok: nothing in a setup stops the run):
+ * What a director is told about a run (who couldn't be placed, what didn't run, linked choices
+ * not given in full) is worked out once, by the seats screen from the seats saved (c/
+ * shoreshElectiveSeats problemSections), never here (architecture review 2026-11-30, 21e).
+ *
+ * Returns { ok: true, seats, dropped } (always ok: nothing in a setup stops the run):
  *   seats: [{ camperId, timeId, activityId, key, rank, flags, notRequestedReason?, locked?,
  *     linkedChoiceId? }], by time id then camper id. flags: NOT_REQUESTED (a seat they didn't
  *     ask for), NOT_TOP_CHOICE (ranked, not first, and the sheet showed an order).
- *   findings: [{ kind, message, ... }]: NO_OFFERINGS, NO_CAMPERS, NO_CAPACITY,
- *     UNPLACED_AFTER_DECLINE, BELOW_MINIMUM, KEPT_BELOW_MINIMUM, NO_SEATS_SET,
- *     LINKED_PERIOD_LEFT_OUT, LINKED_SEATS_SHARED, and UNSUPPORTED_LINKED_CHOICE (campers who
- *     can't take a set as one: they miss one of its periods here, or hold a locked seat in one).
+ *   dropped: [{ timeId, activityId, enrolled, minimum }]: an offering that didn't run because it
+ *     had fewer than its minimum (its campers were moved to their next choice), in the order
+ *     dropped; what the save keeps of it (ElectiveSeatSaves' dropped).
  */
 export function assignSeats({
   campers = [],
@@ -71,25 +71,10 @@ export function assignSeats({
   attendance = null,
   locks = [],
   linkedChoices = [],
-  linkedChoiceTimes = [],
-  terms
+  linkedChoiceTimes = []
 } = {}) {
-  const t = terms || buildTerms([]);
-
   const seats = [];
-  const findings = [];
-
-  // Blank or 0 seats on a limited offering: an offering on the table needs seats, so it is placed
-  // as if it had no limit, and said (Greg, 2026-10-26).
-  // The flag says what to do (Greg, 2026-10-26).
-  for (const b of unsetSeats(offerings)) {
-    findings.push({
-      kind: "NO_SEATS_SET",
-      activityId: b.activityId,
-      timeIds: b.timeIds,
-      message: `Choose how many ${t.pIn("Seats")} “${b.name}” has.`
-    });
-  }
+  const dropped = [];
 
   const camperIds = [...new Set(campers.map((c) => c.id))].sort(compareText);
   // Sorted first, so a time listed twice keeps the same place whichever copy came first.
@@ -116,11 +101,6 @@ export function assignSeats({
     }
     allLinkedByKey.get(c.key).push(c);
   }
-  const nameOfLinked = (id) => {
-    const c = linkedById.get(id);
-    return (c && (c.name ?? c.key)) ?? id;
-  };
-
   // A camper's ranks, per (camper, key) and per (camper, linked choice): the rank at each time
   // that has its own row, and a whole-week fallback.
   const rankOf = new Map();
@@ -283,22 +263,8 @@ export function assignSeats({
       seats.push(e.row(here));
     }
 
-    if (here.length === 0) {
-      findings.push({
-        kind: "NO_OFFERINGS",
-        timeId,
-        message: `Nothing is offered in this ${t.sIn("TimeBlock")}, so nobody was placed in it.`
-      });
-      continue;
-    }
-    if (eligible.length === 0) {
-      findings.push({
-        kind: "NO_CAMPERS",
-        timeId,
-        message:
-          `No ${t.sIn("Camper")} is eligible for this ${t.sIn("TimeBlock")} — check that the ` +
-          `${t.pIn("Division")} on the sheet match the camp’s ${t.sIn("Division")} names.`
-      });
+    // Nothing offered, or nobody here: nothing to place.
+    if (here.length === 0 || eligible.length === 0) {
       continue;
     }
 
@@ -361,7 +327,6 @@ export function assignSeats({
     // One offering dropped per round, the one furthest below its minimum first; only its
     // campers move, so the loop ends (a column's count never falls) within here.length rounds.
     // An offering holding a taken seat can't be emptied, so it is never dropped.
-    let declinedAny = false;
     for (;;) {
       const cancellable = [];
       for (let j = 0; j < here.length; j++) {
@@ -383,19 +348,11 @@ export function assignSeats({
       );
       const worst = cancellable[0];
       cancelled.add(worst.j);
-      declinedAny = true;
-      findings.push({
-        kind: "BELOW_MINIMUM",
+      dropped.push({
         timeId,
         activityId: here[worst.j].activityId,
-        key: here[worst.j].key,
         enrolled: worst.enrolled,
-        minimum: worst.minimum,
-        shortfall: worst.shortfall,
-        message:
-          `“${nameOf(here[worst.j])}” had ${worst.enrolled} of the ${worst.minimum} ` +
-          "campers it needs to run, so it did not run. Those campers were moved to their next " +
-          "choice."
+        minimum: worst.minimum
       });
 
       const displaced = [...seat.entries()]
@@ -406,31 +363,6 @@ export function assignSeats({
         seat.delete(camperId);
       }
       solveInto(displaced, remainingCapacity());
-    }
-
-    // Reported once the dropping has settled: anything still short holds a taken seat, so it
-    // ran anyway, and an offering quietly under its minimum is never left unsaid.
-    for (let j = 0; j < here.length; j++) {
-      if (cancelled.has(j)) {
-        continue;
-      }
-      const s = shortfallAt(j);
-      if (!s) {
-        continue;
-      }
-      findings.push({
-        kind: "KEPT_BELOW_MINIMUM",
-        timeId,
-        activityId: here[j].activityId,
-        key: here[j].key,
-        enrolled: s.enrolled,
-        minimum: s.minimum,
-        shortfall: s.shortfall,
-        message:
-          `“${nameOf(here[j])}” has ${s.enrolled} of the ${s.minimum} campers it ` +
-          `needs to run, but it holds ${article(t.sIn("Seats"))} that was set by hand, so it was kept as it is. ` +
-          `Lower its minimum, or move that ${t.sIn("Seats")}, and assign again.`
-      });
     }
 
     // Why a camper sits in something they didn't ask for, read off the settled time: each
@@ -468,11 +400,10 @@ export function assignSeats({
       return "CHOICES_FULL_OR_DID_NOT_RUN";
     };
 
-    const unplaced = [];
     for (const camperId of who) {
       const j = seat.get(camperId);
+      // Unplaced: the seats screen counts who couldn't be placed (problemSections).
       if (j == null) {
-        unplaced.push(camperId);
         continue;
       }
       const o = here[j];
@@ -495,35 +426,13 @@ export function assignSeats({
         ...(reason ? { notRequestedReason: reason } : {})
       });
     }
-
-    if (unplaced.length > 0) {
-      // Two reasons, two findings: "everything is full" means add seats, "an offering didn't
-      // run" means lower a minimum.
-      findings.push(
-        declinedAny
-          ? {
-              kind: "UNPLACED_AFTER_DECLINE",
-              timeId,
-              camperIds: unplaced.sort(compareText),
-              message:
-                `${unplaced.length} camper(s) had nowhere left to go after ${article(t.sIn("Elective"))} did not run — ` +
-                `they had no other choice in this ${t.sIn("TimeBlock")} with room in it.`
-            }
-          : {
-              kind: "NO_CAPACITY",
-              timeId,
-              camperIds: unplaced.sort(compareText),
-              message: `${unplaced.length} camper(s) could not be placed — every ${t.sIn("Elective")} in this ${t.sIn("TimeBlock")} is full.`
-            }
-      );
-    }
   }
 
   seats.sort(
     (a, b) =>
       compareText(a.timeId, b.timeId) || compareText(a.camperId, b.camperId)
   );
-  return { ok: true, seats, findings };
+  return { ok: true, seats, dropped };
 
   // Linked choices, placed before any time is solved, as one matching of campers to linked
   // choices (desktop ADR 2026-09-23 c). A linked choice's seats are the fewest left (after
@@ -557,80 +466,8 @@ export function assignSeats({
     if (plan.sets.size === 0) {
       return;
     }
-    const activityName = (activityId) => {
-      const o = offerings.find((x) => x.activityId === activityId);
-      return o ? nameOf(o) : activityId;
-    };
-    // A period in words: the time's name, or the linked choice time's (one this run doesn't
-    // have), else its id.
-    const periodName = new Map();
-    for (const m of linkedChoiceTimes) {
-      if (m.name != null && !periodName.has(m.timeId)) {
-        periodName.set(m.timeId, m.name);
-      }
-    }
-    for (const x of times) {
-      if (x.name != null) {
-        periodName.set(x.id, x.name);
-      }
-    }
-    const periodWords = (timeId) => periodName.get(timeId) ?? timeId;
-    const periodsWords = (ids) => listed(ids.map(periodWords));
-    // Who asked for a set and takes at least one of the periods it has here; anyone else only
-    // matched by name (another division's copy).
-    const askedFor = (id) => {
-      const ts = timesOf(id);
-      return camperIds.filter(
-        (c) =>
-          linkedRank(c, id, timesOf(id)) != null &&
-          ts.some((x) => attends(c, x))
-      );
-    };
-
-    // A period the run can't give a set (not in this run, or its offering not offered then):
-    // the set is kept whole over the periods it does have (Greg, Q13: never refuse; flag).
-    for (const id of [...plan.sets.keys()]) {
-      const { left, members } = plan.sets.get(id);
-      if (left.length === 0) {
-        continue;
-      }
-      const name = nameOfLinked(id);
-      findings.push({
-        kind: "LINKED_PERIOD_LEFT_OUT",
-        linkedChoiceIds: [id],
-        timeIds: left,
-        camperIds: members.length ? askedFor(id) : [],
-        message:
-          `“${name}”: ${periodsWords(left)} can’t be given in these ${t.pIn("Seats")}; ` +
-          (members.length
-            ? `its other ${t.pIn("TimeBlock")} were kept together.`
-            : "nobody was placed in it.")
-      });
-    }
-
-    // Two sets holding the same offering's seats in one period: the first by name keeps them,
-    // and each set it pushed aside is filled one period at a time, said per set.
-    for (const aside of plan.setAside) {
-      const asked = askedFor(aside.id);
-      const name = nameOfLinked(aside.id);
-      const kept = nameOfLinked(aside.keptId);
-      findings.push({
-        kind: "LINKED_SEATS_SHARED",
-        linkedChoiceIds: [aside.id],
-        keptLinkedChoiceId: aside.keptId,
-        timeId: aside.timeId,
-        activityId: aside.activityId,
-        camperIds: asked,
-        message:
-          `“${name}” shares “${activityName(aside.activityId)}” ${t.pIn("Seats")} with ` +
-          `“${kept}” in ${periodWords(aside.timeId)}, so ` +
-          (asked.length === 0
-            ? `“${name}” wasn’t kept as a set.`
-            : `${asked.length} ${asked.length === 1 ? "camper who asked for" : "campers who asked for"} ` +
-              `“${name}” got ${article(t.sIn("Seats"))} each ${t.sIn("TimeBlock")} instead.`)
-      });
-    }
-
+    // A period the run can't give a set, and a set pushed aside for another sharing its seats,
+    // are linkedSetPlan's; the seats screen says them (problemSections).
     const columns = [...plan.sets.keys()].filter(
       (id) => !plan.asideIds.has(id) && plan.sets.get(id).members.length > 0
     );
@@ -640,53 +477,27 @@ export function assignSeats({
 
     // A camper who can't take the set as a set: they miss some of its times, or they already
     // hold a locked seat at one of them (the lock stands). A camper who attends none of its
-    // times only matched by name (another division's linked choice), so nothing is said.
+    // times only matched by name (another division's linked choice).
     const holdsSeatAt = (camperId, timeId) =>
       (prePlacedByTime.get(timeId) ?? []).some((e) => e.camperId === camperId);
     const excluded = new Map();
-    const exclude = (id, ids, message) => {
-      if (ids.length === 0) {
-        return;
-      }
+    const exclude = (id, ids) => {
       if (!excluded.has(id)) {
         excluded.set(id, new Set());
       }
       for (const c of ids) {
         excluded.get(id).add(c);
       }
-      if (message == null) {
-        return;
-      }
-      findings.push({
-        kind: "UNSUPPORTED_LINKED_CHOICE",
-        linkedChoiceIds: [id],
-        camperIds: ids,
-        message
-      });
     };
     for (const id of columns) {
       const ts = timesOf(id);
       const wanted = camperIds.filter((c) => linkedRank(c, id, ts) != null);
       const absent = wanted.filter((c) => !ts.every((x) => attends(c, x)));
-      const attendsNone = absent.filter((c) => !ts.some((x) => attends(c, x)));
-      const attendsSome = absent.filter((c) => !attendsNone.includes(c));
-      exclude(id, attendsNone, null);
-      exclude(
-        id,
-        attendsSome,
-        `${attendsSome.length} camper(s) asked for “${nameOfLinked(id)}” but do not attend ` +
-          `every ${t.sIn("TimeBlock")} it covers. They were placed one ${t.sIn("TimeBlock")} at a time instead of together.`
-      );
       const held = wanted.filter(
         (c) => !absent.includes(c) && ts.some((x) => holdsSeatAt(c, x))
       );
-      exclude(
-        id,
-        held,
-        `${held.length} camper(s) asked for “${nameOfLinked(id)}” but already have ` +
-          `${article(t.sIn("Seats"))} set by hand in one of the ${t.pIn("TimeBlock")} it covers. The ${t.sIn("Seats")} set by hand was kept, so the ` +
-          `set could not be given to them as a set; they were placed one ${t.sIn("TimeBlock")} at a time instead.`
-      );
+      // They are placed one period at a time; the seats screen says so (problemSections).
+      exclude(id, [...absent, ...held]);
     }
 
     const wants = (camperId, id) =>
@@ -768,34 +579,6 @@ function seatLimit(offering) {
 /** A limited offering whose seats are blank or 0 (Greg, 2026-10-26: both mean "no limit used"). */
 function seatsUnset(offering) {
   return !offering.noLimit && (offering.seats == null || offering.seats === 0);
-}
-
-function nameOf(offering) {
-  return offering.name ?? offering.key;
-}
-
-/** Limited offerings with blank or 0 seats, once per activity, by name: [{ activityId, name, timeIds }]. */
-function unsetSeats(offerings) {
-  const found = new Map();
-  for (const o of offerings) {
-    if (!seatsUnset(o)) {
-      continue;
-    }
-    if (!found.has(o.activityId)) {
-      found.set(o.activityId, {
-        activityId: o.activityId,
-        name: nameOf(o) ?? o.activityId,
-        timeIds: new Set()
-      });
-    }
-    found.get(o.activityId).timeIds.add(o.timeId);
-  }
-  return [...found.values()]
-    .map((b) => ({ ...b, timeIds: [...b.timeIds].sort(compareText) }))
-    .sort(
-      (a, b) =>
-        compareText(a.name, b.name) || compareText(a.activityId, b.activityId)
-    );
 }
 
 /**

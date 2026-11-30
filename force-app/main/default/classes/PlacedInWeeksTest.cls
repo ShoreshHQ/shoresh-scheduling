@@ -132,6 +132,93 @@ private class PlacedInWeeksTest {
     }
   }
 
+  // WEEK-6.17: a fixed or recurring activity counts its own cells, and its location counts them,
+  // so turning one off for a week where it is placed asks first (desktop ExclusionConfirmDialog).
+  @IsTest
+  static void fixedAndRecurringActivitiesCountTheirCellsAndTheirLocations() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp c = camp();
+      List<TimeBlock__c> blocks = [
+        SELECT Id, Name
+        FROM TimeBlock__c
+        WHERE Program__c = :c.ids.get('Main')
+        ORDER BY StartTime__c
+      ];
+      FixedActivity__c flagpole = new FixedActivity__c(
+        Program__c = c.ids.get('Main'),
+        Name = 'Flagpole',
+        TimeBlock__c = blocks[0].Id,
+        Length__c = 1,
+        Location__c = c.ids.get('Gym')
+      );
+      RecurringActivity__c rest = new RecurringActivity__c(
+        Program__c = c.ids.get('Main'),
+        Name = 'Rest',
+        TimeBlock__c = blocks[1].Id,
+        Length__c = 1,
+        Monday__c = true,
+        Location__c = c.ids.get('Field A')
+      );
+      Database.insert(
+        new List<SObject>{ flagpole, rest },
+        AccessLevel.USER_MODE
+      );
+      c.ids.put('Flagpole', flagpole.Id);
+      c.ids.put('Rest', rest.Id);
+      Schedule__c schedule = new Schedule__c(
+        Program__c = c.ids.get('Main'),
+        Week__c = c.weeks[0].Id,
+        Name = 'Draft',
+        Status__c = 'Draft',
+        Origin__c = 'Manual'
+      );
+      Database.insert(schedule, AccessLevel.SYSTEM_MODE);
+      ScheduleGrid grid = new ScheduleGrid();
+      for (TimeBlock__c block : blocks) {
+        grid.blocks.add(
+          new ScheduleGrid.Block(block.Id, block.Name).at('09:00', '09:45')
+        );
+      }
+      grid.items.add(new ScheduleGrid.Item('F', flagpole.Id, 'Flagpole'));
+      grid.items.add(new ScheduleGrid.Item('R', rest.Id, 'Rest'));
+      grid.groups.add(
+        new ScheduleGrid.GroupRef(c.ids.get('Group A'), 'Group A')
+      );
+      grid.groups.add(
+        new ScheduleGrid.GroupRef(c.ids.get('Group B'), 'Group B')
+      );
+      grid.rows.add(new List<String>{ '1', '2' });
+      grid.rows.add(new List<String>{ '1', '2' });
+      ScheduleDaySaves.write(
+        schedule.Id,
+        new List<ScheduleDaySaves.DaySave>{
+          new ScheduleDaySaves.DaySave(c.weeks[0].StartDate__c, grid, null)
+        }
+      );
+      Id week1 = c.weeks[0].Id;
+      Test.startTest();
+      Map<String, Integer> found = counted(
+        c,
+        new List<RunsIn.WeekOff>{
+          ask(flagpole.Id, week1),
+          ask(rest.Id, week1),
+          ask(c.ids.get('Gym'), week1),
+          ask(c.ids.get('Field A'), week1)
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new Map<String, Integer>{
+          'Flagpole Week 1' => 2,
+          'Rest Week 1' => 2,
+          'Gym Week 1' => 2,
+          'Field A Week 1' => 2
+        },
+        found
+      );
+    }
+  }
+
   @IsTest
   static void aGeneratedDraftCountsAndAVersionDoesNot() {
     System.runAs(ShoreshTestData.scheduler()) {

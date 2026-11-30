@@ -410,7 +410,7 @@ export default class ShoreshImport extends LightningElement {
   async rememberedAnswers() {
     const { answers, notes, rows } = await rememberedFor(
       this.setup,
-      getAnswers
+      ({ campId }) => getAnswers({ campId })
     );
     this.remembered = { ...answers };
     this.rememberedNotes = notes;
