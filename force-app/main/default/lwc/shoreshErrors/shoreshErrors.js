@@ -141,7 +141,10 @@ function newCode() {
 function detailOf(error) {
   let text;
   if (error instanceof Error) {
-    text = `${error.name}: ${error.message} ${error.stack || ""}`;
+    // An error while a screen was drawn also names the components it was drawn in (LWC's
+    // wcStack: tag names only), so support can tell which part of the page failed.
+    const drawnIn = error.wcStack ? `in ${error.wcStack} ` : "";
+    text = `${error.name}: ${error.message} ${drawnIn}${error.stack || ""}`;
   } else {
     try {
       text = JSON.stringify(error);
@@ -288,7 +291,7 @@ let floating = null;
 const cameFrom = new WeakMap();
 
 /** The element with focus, looking inside components (their shadow roots). */
-function focusedNow() {
+export function focusedNow() {
   let el = document.activeElement;
   while (el && el.shadowRoot && el.shadowRoot.activeElement) {
     el = el.shadowRoot.activeElement;
@@ -297,7 +300,7 @@ function focusedNow() {
 }
 
 /** A place the cursor can't usefully go back to: nowhere, or a refusal's own Close. */
-function nowhere(el) {
+export function nowhere(el) {
   return (
     !el ||
     el === document.body ||

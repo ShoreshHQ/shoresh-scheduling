@@ -145,6 +145,8 @@ describe("c-shoresh-rail-picker", () => {
       "true",
       "false"
     ]);
+    // Open, it is a menu of radio items for a screen reader (jest/sa11y-setup.js structure rules).
+    await expect(element).toBeAccessible();
     rows[2].click();
     await flush();
     expect(changes).toEqual(["w3"]);

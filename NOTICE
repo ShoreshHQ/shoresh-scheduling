@@ -38,7 +38,7 @@ and in docs/licenses/Inter-OFL.txt and docs/licenses/JetBrainsMono-OFL.txt.
 Shoresh's AI connector (force-app/main/default/staticresources/ShoreshConnect, also the
 Claude desktop extension Shoresh.mcpb) carries SheetJS Community Edition 0.20.3 unchanged as
 engine.SheetJS.cjs, and its two views (week-view.html, print-view.html) are compiled with
-Lightning Web Components 8.28.2 (@lwc/engine-dom and the LWC packages it uses,
+Lightning Web Components 9.5.1 (@lwc/engine-dom and the LWC packages it uses,
 https://github.com/salesforce/lwc), Copyright (c) Salesforce, Inc., licensed under the MIT
 License, and tslib (https://github.com/microsoft/tslib) as built into @lwc/engine-dom,
 Copyright (c) Microsoft Corporation, licensed under the BSD Zero Clause License. Their licence texts:

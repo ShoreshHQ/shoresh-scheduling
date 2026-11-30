@@ -238,7 +238,29 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
 - **Accessibility in Jest** (`@sa11y/jest`, axe-core rules): the main screens' render tests
   (Manual Build, Generated, Schedules, Versions, the setup screen and its tables) end with
   `await expect(element).toBeAccessible()`. jsdom has no layout, so focus loss, contrast and
-  tap-target size are still review items.
+  tap-target size are still review items. sa11y leaves axe's menu and list structure rules out
+  of Jest; `jest/sa11y-setup.js` runs them too (a menu item outside its menu, a menu holding
+  something other than items, a list item outside its list). axe passes a menu with nothing in
+  it, so each screen's rail menus are checked open with their items counted (`menus.test.js` in
+  Camp Setup, Generated Schedule and Elective seats; Rail picker's and Print menu's own tests).
+  Camp Setup's season menu uses `toHaveAccessibleStructure()`, the structure rules alone: sa11y's
+  whole check over that page takes about 4 s on a Mac, past Jest's limit on CI, and Camp Setup's
+  own tests already run it; what that leaves unchecked is written there. The rules still off, and
+  why, are in that file.
+- **Jest runs the LWC camps run**: Salesforce's current release line, which is the LWC
+  `@salesforce/sfdx-lwc-jest` pins for it (it is published per Salesforce release; its npm
+  dist-tags name them). 8.0.0 pins LWC 9.3.4, the 9.3 line Winter '27 runs (sfdx-lwc-jest's own
+  "bump LWC deps for winter27", 3144e169, not yet released, moves to 9.3.6); npm still tags 8.0.0
+  `prerelease` (its `summer26` and `latest` tags are 7.9.0, on LWC 8.28.2). `overrides` in `package.json`
+  give the Jest packages (preset, transformer, wire adapters) that same LWC, and
+  `jest/__tests__/lwc-version.test.js` fails when they differ from what sfdx-lwc-jest pins: on a
+  new sfdx-lwc-jest, move the overrides to its LWC. The connector's views are a different thing:
+  they bundle their own engine, the project's `lwc` package (9.5.1), built by
+  `scripts/build-connect.js`. `jest/lwc-resolver.js` loads LWC 9's CommonJS build, because
+  sfdx-lwc-jest 8.0.0 points Jest at the ES module build no test can load (sfdx-lwc-jest #528, fix
+  in #529): remove the file, and point `resolver` in `jest.config.js` and
+  `jest/namespaced-resolver.js` back at sfdx-lwc-jest's own, once a release resolves `lwc`
+  itself.
 
 Not covered: anything else only the org's compiler knows (types, method signatures), and
 sharing and query limits at run time.

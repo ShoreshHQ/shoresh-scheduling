@@ -156,6 +156,28 @@ async function viewFile() {
     .replace("/* SHORESH_VIEW */", () => code);
 }
 
+/**
+ * A package's folder as Node finds it from a folder: the nearest node_modules holding it, walking
+ * up. Written out because Jest replaces require.resolve with its own resolver when a test loads
+ * this file.
+ */
+function packageDir(name, from) {
+  for (let dir = from; ; dir = path.dirname(dir)) {
+    const here = path.join(dir, "node_modules", name);
+    if (fs.existsSync(path.join(here, "package.json"))) return here;
+    if (path.dirname(dir) === dir) throw new Error(`${name} isn't installed`);
+  }
+}
+// The LWC engine the views are built with: the one the project's `lwc` package names.
+const VIEW_ENGINE = path.join(
+  packageDir(
+    "@lwc/engine-dom",
+    packageDir("lwc", path.resolve(__dirname, ".."))
+  ),
+  "dist",
+  "index.js"
+);
+
 /** One entry and the components it uses, compiled into one script for a plain page. */
 async function compiled(input) {
   const { rollup } = require("rollup");
@@ -166,7 +188,11 @@ async function compiled(input) {
       lwc({
         rootDir: path.resolve(__dirname, ".."),
         modules: viewModules(),
-        disableSyntheticShadowSupport: true
+        disableSyntheticShadowSupport: true,
+        // The views carry their own engine: the project's `lwc` (package.json), never whichever
+        // @lwc/engine-dom npm left at the top of node_modules (the Jest engine, which follows
+        // Salesforce's release; docs/ci-setup.md).
+        defaultModules: [{ name: "lwc", path: VIEW_ENGINE }]
       }),
       // A field's or server call's name, as engineFiles gives them: the printout's modules name
       // fields (c/shoreshSchema) but read none, and never call the server.
@@ -367,6 +393,8 @@ module.exports = {
   skillFiles,
   SKILL,
   viewFile,
+  VIEW_ENGINE,
+  packageDir,
   VIEW_FILE,
   printViewFile,
   PRINT_FILE,

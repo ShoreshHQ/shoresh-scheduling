@@ -142,7 +142,7 @@ describe("what Legal says matches the repo", () => {
     for (const name of [
       "Shoresh desktop",
       "SheetJS Community Edition 0.20.3",
-      "Lightning Web Components 8.28.2",
+      "Lightning Web Components 9.5.1",
       "tslib",
       "PDF.js 4.10.38",
       "Inter",
