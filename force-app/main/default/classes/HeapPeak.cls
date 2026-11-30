@@ -10,9 +10,16 @@
 public with sharing class HeapPeak {
   @TestVisible
   private static Integer most = 0;
+  // Where the most was read, for a test's message.
+  @TestVisible
+  private static String mostAt = '';
 
-  /** Notes the heap held now, at one of a request's peaks. */
-  public static void note() {
-    most = Math.max(most, Limits.getHeapSize());
+  /** Notes the heap held now, at one of a request's peaks (holding: what is held then). */
+  public static void note(String holding) {
+    Integer now = Limits.getHeapSize();
+    if (now > most) {
+      most = now;
+      mostAt = holding;
+    }
   }
 }

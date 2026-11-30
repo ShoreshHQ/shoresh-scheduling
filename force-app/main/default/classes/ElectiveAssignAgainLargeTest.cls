@@ -1,10 +1,15 @@
 /**
  * An AI's Assign again over a full-size run (CORE-6.22): 600 campers at 20 times, the run already
- * holding all 12,000 seats (written directly, 8,000 in setup and 4,000 before the test's
- * request: one transaction writes at most 10,000 rows), every one moved by the Assign again, so
- * its preview reads 12,000 seats while 12,000 are sent and its save reads and changes them all;
- * and the read the connector makes before every Assign (GET), over that full run. The camp is
- * built once by a scheduler. Names are made up.
+ * holding all 12,000 seats, every one moved by the Assign again, so its preview reads 12,000 seats
+ * while 12,000 are sent and its save reads and changes them all; and the read the connector makes
+ * before every Assign (GET), over that full run. The camp is built once by a scheduler. Names are
+ * made up.
+ *
+ * Salesforce counts the rows a @TestSetup writes against the test's own first transaction too
+ * (measured in shoresh-test, 2026-11-29: a test began at 7,242 rows after a setup that wrote
+ * 7,242), and one transaction writes at most 10,000 rows. So setup writes the camp (1,242 rows)
+ * and 8,000 seats, and the last 4,000 seats are written after Test.startTest(); each request is
+ * measured from just before it.
  */
 @IsTest
 private class ElectiveAssignAgainLargeTest {
@@ -13,10 +18,13 @@ private class ElectiveAssignAgainLargeTest {
   private static final Integer HALF_QUERIES = 50;
   private static final Integer HALF_CPU_MS = 5000;
   private static final Integer HALF_HEAP = 3 * 1024 * 1024;
-  // Seats written in setup: with the camp's own rows (600 campers, their 600 choices, the week)
-  // about 9,250 of the 10,000 rows one transaction may write; the rest go in before the request.
+  // Seats written in setup: with the camp's 1,242 rows, 9,242 of the 10,000 rows allowed.
   private static final Integer IN_SETUP = 8000;
   private static final Integer WHOLE_WEEK = 12000;
+
+  // What one request is measured from (startMeasuring).
+  private static Integer queriesBefore;
+  private static Integer cpuBefore;
 
   @TestSetup
   static void makeCamp() {
@@ -34,9 +42,8 @@ private class ElectiveAssignAgainLargeTest {
     KeptCamp.keepIds(kept);
   }
 
-  /** The camp, its run holding all 12,000 seats, every one in Pottery (call inside runAs). */
-  private static ElectiveSeatsCamp fullRun(Map<String, Id> kept) {
-    ElectiveSeatsCamp camp = ElectiveSeatsCampKept.kept(kept);
+  /** The run's last 4,000 seats, written after Test.startTest(): it then holds all 12,000. */
+  private static void fillTheRun(ElectiveSeatsCamp camp) {
     Database.insert(
       ElectiveSeatsCampKept.weekSeatsInPottery(
         camp,
@@ -45,13 +52,20 @@ private class ElectiveAssignAgainLargeTest {
       ),
       AccessLevel.SYSTEM_MODE
     );
-    return camp;
   }
 
-  /** What one request used, from Test.startTest(): queries, CPU and heap under half. */
+  /** The next request is measured from now. */
+  private static void startMeasuring() {
+    CampLabels.forget();
+    HeapPeak.most = 0;
+    queriesBefore = Limits.getQueries();
+    cpuBefore = Limits.getCpuTime();
+  }
+
+  /** What the request since startMeasuring() used: queries, CPU and heap under half. */
   private static void assertUnderHalf(String what) {
-    Integer queries = Limits.getQueries();
-    Integer cpu = Limits.getCpuTime();
+    Integer queries = Limits.getQueries() - queriesBefore;
+    Integer cpu = Limits.getCpuTime() - cpuBefore;
     Integer heap = Limits.getHeapSize();
     Assert.isTrue(
       queries < HALF_QUERIES,
@@ -61,7 +75,11 @@ private class ElectiveAssignAgainLargeTest {
     Assert.isTrue(heap < HALF_HEAP, what + ' held ' + heap + ' bytes of heap');
     Assert.isTrue(
       HeapPeak.most > 0 && HeapPeak.most < HALF_HEAP,
-      what + ' held at most ' + HeapPeak.most + ' bytes of heap'
+      what +
+        ' held at most ' +
+        HeapPeak.most +
+        ' bytes of heap, at ' +
+        HeapPeak.mostAt
     );
   }
 
@@ -71,10 +89,10 @@ private class ElectiveAssignAgainLargeTest {
   static void anAiReadOfAFullRunIsUnderHalfTheLimits() {
     Map<String, Id> kept = KeptCamp.keptIds();
     System.runAs(KeptCamp.scheduler(kept)) {
-      fullRun(kept);
-      CampLabels.forget();
-      HeapPeak.most = 0;
+      ElectiveSeatsCamp camp = ElectiveSeatsCampKept.kept(kept);
       Test.startTest();
+      fillTheRun(camp);
+      startMeasuring();
       RestContext.request = new RestRequest();
       RestContext.request.httpMethod = 'GET';
       RestContext.request.addParameter('season', 'Summer 2026');
@@ -98,33 +116,32 @@ private class ElectiveAssignAgainLargeTest {
   static void anAiAssignAgainOverAFullRunIsUnderHalfTheLimits() {
     Map<String, Id> kept = KeptCamp.keptIds();
     System.runAs(KeptCamp.scheduler(kept)) {
-      ElectiveSeatsCamp camp = fullRun(kept);
+      ElectiveSeatsCamp camp = ElectiveSeatsCampKept.kept(kept);
       ElectiveBigSave.holdInTest = true;
+      Test.startTest();
+      fillTheRun(camp);
       Map<String, Object> asked = ElectiveSeatsCampKept.assignThroughAnAi(
-        ElectiveSeatsCampKept.everyoneInDramaFromAnAi(camp, null)
+        new List<Blob>{
+          ElectiveSeatsCampKept.everyoneInDramaFromAnAi(camp, null)
+        }
       );
+      List<Blob> yes = new List<Blob>{
+        ElectiveSeatsCampKept.everyoneInDramaFromAnAi(
+          camp,
+          (String) asked.get('confirm')
+        )
+      };
+      startMeasuring();
+      Map<String, Object> done = ElectiveSeatsCampKept.assignThroughAnAi(yes);
+      assertUnderHalf('Assign again');
+      Test.stopTest();
+
       Assert.areEqual(200, asked.get('status'), String.valueOf(asked));
       String preview = (String) asked.get('preview');
       Assert.isTrue(
         preview.contains('12000 seats moved to another elective.'),
         preview
       );
-      Blob yes = ElectiveSeatsCampKept.everyoneInDramaFromAnAi(
-        camp,
-        (String) asked.get('confirm')
-      );
-      asked = null;
-      CampLabels.forget();
-      HeapPeak.most = 0;
-
-      Test.startTest();
-      Map<String, Object> done = ElectiveSeatsCampKept.assignThroughAnAi(yes);
-      yes = null;
-      Integer queries = Limits.getQueries();
-      Integer cpu = Limits.getCpuTime();
-      Integer heap = Limits.getHeapSize();
-      Test.stopTest();
-
       Assert.areEqual(200, done.get('status'), String.valueOf(done));
       Assert.isTrue(
         ((String) done.get('message')).contains('are being saved'),
@@ -141,22 +158,6 @@ private class ElectiveAssignAgainLargeTest {
           .SaveTotal__c
           .intValue(),
         'Every seat moved, written in parts'
-      );
-      Assert.isTrue(
-        queries < HALF_QUERIES,
-        'Assign again used ' + queries + ' queries'
-      );
-      Assert.isTrue(
-        cpu < HALF_CPU_MS,
-        'Assign again used ' + cpu + ' ms of CPU'
-      );
-      Assert.isTrue(
-        heap < HALF_HEAP,
-        'Assign again held ' + heap + ' bytes of heap'
-      );
-      Assert.isTrue(
-        HeapPeak.most > 0 && HeapPeak.most < HALF_HEAP,
-        'Assign again held at most ' + HeapPeak.most + ' bytes of heap'
       );
     }
   }

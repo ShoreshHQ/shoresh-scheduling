@@ -12,7 +12,7 @@ public with sharing class AgentFields {
       String text = sent?.toString();
       parsed = text == null ? null : JSON.deserializeUntyped(text);
       // The body as sent, its text and as read, held at once (a large camp's seats, CORE-6.22).
-      HeapPeak.note();
+      HeapPeak.note('the body read');
     } catch (JSONException e) {
       parsed = null;
     }

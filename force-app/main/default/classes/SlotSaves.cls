@@ -34,6 +34,10 @@ public with sharing class SlotSaves {
   private Map<Date, List<String>> rain = new Map<Date, List<String>>();
   // Generated Schedule: each run goes by the draft's locks (null on Manual Build).
   private RunLocks locks;
+  // Each working grid's group and time block Ids, read once for all its edit's runs (they never
+  // change): a large week's edit has hundreds of runs a day (CORE-6.22).
+  private List<String> groupIdsOf;
+  private List<String> blockIdsOf;
   // Setup now on the setup saveOn read (not by makeWith): what is still there and its names.
   private ManualBuildNamesNow names;
 
@@ -218,11 +222,21 @@ public with sharing class SlotSaves {
   private Boolean apply(SlotEdits.Edit edit) {
     // Worked on copies, so an edit that does not fit leaves the days as they were.
     Map<Date, ScheduleGrid> working = new Map<Date, ScheduleGrid>();
+    Map<Date, List<List<String>>> idsByDay = new Map<Date, List<List<String>>>();
     for (SlotEdits.Run run : edit.runs) {
       ScheduleDays.DayGrid day = readable(run.day);
       if (!working.containsKey(run.day)) {
         working.put(run.day, ScheduleGrid.fromText(day.grid.toText()));
+        idsByDay.put(
+          run.day,
+          new List<List<String>>{
+            working.get(run.day).groupIds(),
+            working.get(run.day).blockIds()
+          }
+        );
       }
+      groupIdsOf = idsByDay.get(run.day)[0];
+      blockIdsOf = idsByDay.get(run.day)[1];
       if (!applyRun(run, working.get(run.day))) {
         return false;
       }
@@ -258,12 +272,12 @@ public with sharing class SlotSaves {
   }
 
   private Boolean applyRun(SlotEdits.Run run, ScheduleGrid grid) {
-    Integer g = SlotIds.indexOf(grid.groupIds(), run.groupId);
-    Integer first = SlotIds.indexOf(grid.blockIds(), run.firstBlockId);
+    Integer g = SlotIds.indexOf(groupIdsOf, run.groupId);
+    Integer first = SlotIds.indexOf(blockIdsOf, run.firstBlockId);
     if (
       g < 0 ||
       !run.fits(first, grid.blocks.size()) ||
-      !run.onBlocks(grid.blockIds(), first)
+      !run.onBlocks(blockIdsOf, first)
     ) {
       return false;
     }
@@ -279,15 +293,17 @@ public with sharing class SlotSaves {
     }
     // A run starts where a placement starts: starting inside one would cut off its first part.
     SlotRunChecks.checkStartsClean(was[first]);
-    Set<Integer> inRun = new Set<Integer>();
     for (Integer i = 0; i < run.after.size(); i++) {
       writeSlot(grid, new List<Integer>{ g, first + i }, run.after[i]);
-      inRun.add(first + i);
     }
     if (locks != null) {
       locks.lock(made, grid);
     }
-    return SlotRunChecks.neighboursKept(was, SlotIds.ofRow(grid, g), inRun);
+    return SlotCells.trailingKept(
+      grid,
+      new List<Integer>{ g, first + run.after.size() },
+      was
+    );
   }
 
   /** The run's locks are as the screen saw them, on a draft that keeps locks (RunLocks). */
@@ -300,14 +316,15 @@ public with sharing class SlotSaves {
     Integer g = at[0];
     Integer b = at[1];
     String slot = SlotIds.normal(after);
-    List<String> row = SlotIds.ofRow(grid, g);
-    if (slot.equals(row[b])) {
+    if (slot.equals(SlotCells.ofCell(grid, g, b))) {
       return;
     }
     if (slot == SlotIds.OPEN) {
       grid.rows[g][b] = SlotIds.OPEN;
     } else if (SlotIds.isCarryOn(slot)) {
-      String previous = b == 0 ? SlotIds.OPEN : row[b - 1];
+      String previous = b == 0
+        ? SlotIds.OPEN
+        : SlotCells.ofCell(grid, g, b - 1);
       if (!SlotIds.owner(previous).equals(slot.substring(1))) {
         throw new ShoreshException(
           AgentRefusal.withFix(

@@ -59,14 +59,16 @@ private class AgentAskFirstTest {
     return '{"week":"Week 1","seats":[' + String.join(seats, ',') + ']}';
   }
 
-  // API-1.106, CORE-6.22: a large camp's request is read a piece at a time, and still binds every
-  // seat: its fields in any order give the same confirm, one seat changed at its very end another.
+  // API-1.106, CORE-6.22: a long request is written into the digest a part at a time (500 items),
+  // and still binds every item: its fields in any order give the same confirm, one item changed at
+  // its very end another. (A large camp's 12,000 seats go through Assign's own typed read instead,
+  // ElectiveLargeCampTest and ElectiveAssignAgainLargeTest.)
   @IsTest
   static void aLargeRequestsConfirmStillBindsEverySeat() {
-    String first = ticket(manySeats(3000, false, '2026-06-29'), '7');
-    String reordered = ticket(manySeats(3000, true, '2026-06-29'), '7');
-    String lastChanged = ticket(manySeats(3000, false, '2026-06-30'), '7');
-    String oneLess = ticket(manySeats(2999, false, '2026-06-29'), '7');
+    String first = ticket(manySeats(1200, false, '2026-06-29'), '7');
+    String reordered = ticket(manySeats(1200, true, '2026-06-29'), '7');
+    String lastChanged = ticket(manySeats(1200, false, '2026-06-30'), '7');
+    String oneLess = ticket(manySeats(1199, false, '2026-06-29'), '7');
     Assert.areEqual(first, reordered, 'a seat\'s fields in any order');
     Assert.areNotEqual(first, lastChanged, 'the last seat changed');
     Assert.areNotEqual(first, oneLess, 'a seat fewer');
@@ -156,22 +158,22 @@ private class AgentAskFirstTest {
     return body;
   }
 
-  // API-1.106, CORE-6.22: through the runner, a large request's own confirm does it, its seats'
-  // fields in any order; the same confirm on the request with its last seat changed is refused.
+  // API-1.106, CORE-6.22: through the runner, a long request's own confirm does it, its items'
+  // fields in any order; the same confirm on the request with its last item changed is refused.
   @IsTest
   static void aLargeRequestIsDoneOnlyWithItsOwnConfirm() {
     System.runAs(ShoreshTestData.scheduler()) {
       Test.startTest();
       Map<String, Object> asked = send(
-        withVersion(manySeats(3000, false, '2026-06-29'))
+        withVersion(manySeats(1200, false, '2026-06-29'))
       );
       Map<String, Object> changed = withVersion(
-        manySeats(3000, false, '2026-06-30')
+        manySeats(1200, false, '2026-06-30')
       );
       changed.put('confirm', asked.get('confirm'));
       Map<String, Object> stale = send(changed);
       Map<String, Object> reordered = withVersion(
-        manySeats(3000, true, '2026-06-29')
+        manySeats(1200, true, '2026-06-29')
       );
       reordered.put('confirm', asked.get('confirm'));
       Map<String, Object> done = send(reordered);

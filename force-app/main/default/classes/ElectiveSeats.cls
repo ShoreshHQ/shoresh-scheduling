@@ -215,6 +215,7 @@ public with sharing class ElectiveSeats {
     return viewOf(new ElectiveRunState(runId));
   }
 
+  /** The run as the screen shows it, its seats taken from state (state.seats is used up). */
   public static RunView viewOf(ElectiveRunState state) {
     RunView view = new RunView();
     ElectiveRun__c run = state.run;
@@ -241,11 +242,14 @@ public with sharing class ElectiveSeats {
     for (Preference__c pref : state.preferences) {
       view.campers.add(camperInfo(pref));
     }
-    for (Assignment__c seat : state.seats) {
-      view.seats.add(seatInfo(seat));
+    // The run's seats are handed over to the view as they go in, so a large camp's 12,000 are
+    // never held twice (CORE-6.22): its callers read nothing of state.seats after.
+    for (Integer i = 0; i < state.seats.size(); i++) {
+      view.seats.add(seatInfo(state.seats[i]));
+      state.seats[i] = null;
     }
     // Every seat of the run read and in its view (after a save, with the save's own rows held).
-    HeapPeak.note();
+    HeapPeak.note('a run view built');
     return view;
   }
 

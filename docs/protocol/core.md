@@ -277,16 +277,19 @@ These never bend for Shoresh.
   a save too big for one request is written in parts (ELECT-5.8), and that save MUST be run once in
   a test as Salesforce runs it (Database.executeBatch), not only part by part. Apex gives only the
   heap held at a moment, never the most a request reached, so it is read (HeapPeak) where a large
-  request holds the most: an AI change's body just read, its text still held (AgentFields.sent),
-  and an AI read's answer just made with its season said (AgentRequest); the seats sent before they are read, once read, and with the run's seats beside
-  them in Assign's preview (AgentAssignElectiveSeats); the run's view and its text for the read
-  before Assign; the seats checked, and the rows to write built (ElectiveSeatSaves); and every
-  run's view built (ElectiveSeats.viewOf), the one after a save included. The elective tests assert
-  the most of those readings and the heap held after; the large-week tests read the heap a request
-  still holds when it returns, its peak bounded only by the request finishing inside Salesforce's
-  6 MB (quality review 2026-11-29, findings 4, 6 and 9). Tests: LargeCampLimitsTest (on
-  LargeCampTestData's camp); ElectiveLargeCampTest
-  anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits, aSaveInPartsRunsAsSalesforceRunsIt;
-  ElectiveAssignAgainLargeTest anAiAssignAgainOverAFullRunIsUnderHalfTheLimits,
-  anAiReadOfAFullRunIsUnderHalfTheLimits; AgentAskFirstTest
-  aLargeRequestsConfirmStillBindsEverySeat, aLargeRequestIsDoneOnlyWithItsOwnConfirm.
+  request holds the most: an AI change's body just read, its text still held (AgentFields.sent, or
+  Assign's own typed read); an AI read's answer just made with its season said (AgentRequest); the
+  seats sent before they are read, once read, and with the run's seats beside them in Assign's
+  preview (AgentAssignElectiveSeats); the run's view and its text for the read before Assign; the
+  seats checked, and the rows to write worked out (ElectiveSeatSaves); and every run's view built
+  (ElectiveSeats.viewOf). The elective tests assert the most of those readings and the heap held
+  after; the large-week tests read the heap a request still holds when it returns, its peak bounded
+  only by the request finishing inside Salesforce's 6 MB. Rows a @TestSetup writes count against
+  its tests' first transaction too (measured 2026-11-29), so a full run's last seats are written
+  after Test.startTest() and the request is measured from just before it (quality review
+  2026-11-29, findings 4, 6 and 9; batch #625). Tests: LargeCampLimitsTest (on LargeCampTestData's
+  camp); ElectiveLargeCampTest anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits,
+  aSaveInPartsRunsAsSalesforceRunsIt; ElectiveAssignAgainLargeTest
+  anAiAssignAgainOverAFullRunIsUnderHalfTheLimits, anAiReadOfAFullRunIsUnderHalfTheLimits;
+  AgentAskFirstTest aLargeRequestsConfirmStillBindsEverySeat,
+  aLargeRequestIsDoneOnlyWithItsOwnConfirm.

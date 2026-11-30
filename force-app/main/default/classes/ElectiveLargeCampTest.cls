@@ -121,7 +121,9 @@ private class ElectiveLargeCampTest {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(600).wholeWeek();
       ElectiveBigSave.holdInTest = true;
       Map<String, Object> asked = ElectiveSeatsCampKept.assignThroughAnAi(
-        ElectiveSeatsCampKept.everyoneInDramaFromAnAi(camp, null)
+        new List<Blob>{
+          ElectiveSeatsCampKept.everyoneInDramaFromAnAi(camp, null)
+        }
       );
       Assert.areEqual(200, asked.get('status'), String.valueOf(asked));
       Assert.isTrue(
@@ -129,17 +131,18 @@ private class ElectiveLargeCampTest {
           .contains('12000 seats placed from the campers\' choices'),
         (String) asked.get('preview')
       );
-      Blob yes = ElectiveSeatsCampKept.everyoneInDramaFromAnAi(
-        camp,
-        (String) asked.get('confirm')
-      );
+      List<Blob> yes = new List<Blob>{
+        ElectiveSeatsCampKept.everyoneInDramaFromAnAi(
+          camp,
+          (String) asked.get('confirm')
+        )
+      };
       asked = null;
       CampLabels.forget();
       HeapPeak.most = 0;
 
       Test.startTest();
       Map<String, Object> done = ElectiveSeatsCampKept.assignThroughAnAi(yes);
-      yes = null;
       Integer queries = Limits.getQueries();
       Integer cpu = Limits.getCpuTime();
       Integer heap = Limits.getHeapSize();
@@ -159,7 +162,10 @@ private class ElectiveLargeCampTest {
       Assert.isTrue(heap < HALF_HEAP, 'Assign held ' + heap + ' bytes of heap');
       Assert.isTrue(
         HeapPeak.most > 0 && HeapPeak.most < HALF_HEAP,
-        'Assign held at most ' + HeapPeak.most + ' bytes of heap'
+        'Assign held at most ' +
+          HeapPeak.most +
+          ' bytes of heap, at ' +
+          HeapPeak.mostAt
       );
     }
   }

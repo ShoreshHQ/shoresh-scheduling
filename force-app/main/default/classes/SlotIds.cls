@@ -24,14 +24,9 @@ public with sharing class SlotIds {
   }
 
   public static String of(ScheduleGrid.Item item) {
-    if (!ScheduleGridRules.isSetUp(item)) {
-      return item.kind + ':' + item.name;
-    }
-    try {
-      return item.kind + ':' + String.valueOf(Id.valueOf(item.id));
-    } catch (StringException e) {
-      return item.kind + ':' + item.id;
-    }
+    return ScheduleGridRules.isSetUp(item)
+      ? SlotCells.ofSetUp(item)
+      : item.kind + ':' + item.name;
   }
 
   /** The item a slot belongs to, whether it starts there or carries on into it. */

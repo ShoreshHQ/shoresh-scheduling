@@ -87,12 +87,16 @@ public class ElectiveSeatsCampKept {
     );
   }
 
-  /** One AI request to /v1/assign_elective_seats with this body: its answer's parts and status. */
-  public static Map<String, Object> assignThroughAnAi(Blob body) {
+  /**
+   * One AI request to /v1/assign_elective_seats with the body given (taken out of the list, so the
+   * test doesn't hold it meanwhile, as nothing outside a real request does): its answer's parts and
+   * status.
+   */
+  public static Map<String, Object> assignThroughAnAi(List<Blob> body) {
     RestContext.request = new RestRequest();
     RestContext.request.requestURI = '/services/apexrest/v1/assign_elective_seats';
     RestContext.request.httpMethod = 'POST';
-    RestContext.request.requestBody = body;
+    RestContext.request.requestBody = body.remove(0);
     RestContext.response = new RestResponse();
     AgentAssignElectiveSeats.post();
     Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(

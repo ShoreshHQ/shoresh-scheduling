@@ -6,14 +6,14 @@
  * where the screen works them out, outside Salesforce (the connector runs the screen's own
  * modules, shoreshElectiveSeats seats.js and shoreshElectiveEngine). POST {season, week,
  * elective_set, seen, seats, dropped} then saves them through the screen's own save
- * (ElectiveSeatsController.assignRead), only while the run is still as the agent read it (seen),
+ * (ElectiveSeatSaves.saveAssigned, behind ElectiveSeatsController.assignSeats), only while the run is still as the agent read it (seen),
  * with the run locked; otherwise refused (409), nothing changed. It asks first (API-1.106): there is
  * no undo, and it replaces every seat that isn't locked. At a large camp's size (600 campers, 12,000
  * seats) the seats are held once, read as Assign reads them, and the run's seats are only counted
  * (CORE-6.22).
  */
 @RestResource(urlMapping='/v1/assign_elective_seats')
-global with sharing class AgentAssignElectiveSeats implements AgentRequest.Change, AgentAskFirst.Preview {
+global with sharing class AgentAssignElectiveSeats implements AgentRequest.ReadsItsOwnBody, AgentAskFirst.Preview {
   private static final Set<String> FIELDS = new Set<String>{
     'season',
     'week',
@@ -46,13 +46,16 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
       AgentElectives.Run run = AgentElectives.committed(asked);
       ElectiveSeats.RunView view = ElectiveSeatsController.openRun(run.id);
       ElectiveSet__c electiveSet = [
-        SELECT Season__c, Season__r.Camp__c
+        SELECT Season__c, Season__r.Name, Season__r.Camp__c
         FROM ElectiveSet__c
         WHERE Id = :view.run.setId
         WITH USER_MODE
       ];
       String answer = JSON.serialize(
         new Map<String, Object>{
+          // The season it used, said here (API-1.108), so the runner never copies a large
+          // camp's answer to say it (AgentRequest.said; CORE-6.22).
+          'season' => electiveSet.Season__r.Name,
           'view' => view,
           'labels' => CampLabels.forCamp(electiveSet.Season__r.Camp__c).all(),
           'dayNaming' => DayWords.namingOf(electiveSet.Season__c)
@@ -60,7 +63,7 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
         true
       );
       // The run's view and its text, held at once.
-      HeapPeak.note();
+      HeapPeak.note('the run read for Assign');
       return answer;
     }
   }
@@ -75,59 +78,34 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
   }
 
   /**
+   * The body, its seats read as Assign reads them in one typed pass and held (AssignSeatsBody;
+   * AgentRequest.ReadsItsOwnBody). One that can't be read so is read the usual way.
+   */
+  public Map<String, Object> sent() {
+    // Nothing held from a request this door answered before.
+    sent = null;
+    Blob given = RestContext.request.requestBody;
+    AssignSeatsBody read = given == null
+      ? null
+      : AssignSeatsBody.read(given.toString());
+    // The body as sent and its seats as read, held at once.
+    HeapPeak.note('the body read typed');
+    if (read == null) {
+      return AgentFields.sent();
+    }
+    // Read: nothing reads the body again (SeasonAsked takes the season from these fields), so its
+    // 1.4 MB at a large camp is let go of.
+    RestContext.request.requestBody = null;
+    sent = read.seats;
+    return read.fields;
+  }
+
+  /**
    * What Assign does, said from the run as it is now (API-1.106): only the seats that change, as
    * its save writes only what differs (ElectiveSeatSaves.save).
    */
   public String preview(Map<String, Object> body) {
     heldAsSeen(body);
-    // Each unlocked seat there now by its camper, day and time, with its offering; the locked
-    // ones only counted, as Assign keeps every one. Read 200 rows at a time: never the whole run.
-    Map<String, Id> unlocked = new Map<String, Id>();
-    Set<String> locked = new Set<String>();
-    for (List<Assignment__c> rows : [
-      SELECT
-        Camper__c,
-        Date__c,
-        TimeBlock__c,
-        SpecialBlock__c,
-        Offering__c,
-        Locked__c
-      FROM Assignment__c
-      WHERE ElectiveRun__c = :held.id
-      WITH USER_MODE
-    ]) {
-      for (Assignment__c seat : rows) {
-        String key = ElectiveSeatChecks.seatKey(
-          seat.Camper__c,
-          seat.Date__c,
-          ElectiveSeatChecks.blockOf(seat)
-        );
-        if (ElectiveSeatChecks.kept(seat)) {
-          locked.add(key);
-        } else {
-          unlocked.put(key, seat.Offering__c);
-        }
-      }
-    }
-    // Every seat sent and every seat there now, held at once: this request's peak.
-    HeapPeak.note();
-    Change change = new Change();
-    change.words = held.labels();
-    change.locked = locked.size();
-    for (ElectiveSeatSaves.SeatIn seat : sent) {
-      String key = ElectiveSeatChecks.seatKey(
-        seat.camperId,
-        seat.day,
-        seat.blockId
-      );
-      if (locked.remove(key)) {
-        // Kept as it is, counted with the locked seats already.
-        continue;
-      }
-      Boolean there = unlocked.containsKey(key);
-      change.add(there, there ? unlocked.remove(key) : null, seat);
-    }
-    change.takenOut = unlocked.size();
     return 'This assigns ' +
       held.labels().pluralInSentence('Seats') +
       ' in ' +
@@ -135,85 +113,8 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
       ' in ' +
       held.weekName +
       ', in the Draft: ' +
-      change.said() +
+      AssignSeatsChange.said(held.id, held.labels(), sent) +
       ' There is no undo.';
-  }
-
-  /** The seats Assign would change, keep and leave locked. */
-  private class Change {
-    Integer placed = 0;
-    Integer moved = 0;
-    Integer takenOut = 0;
-    Integer same = 0;
-    Integer locked = 0;
-    // The camp's words: "3 spots placed".
-    CampLabels words = CampLabels.modelTermsOnly();
-
-    /**
-     * A seat sent where no locked seat is: whether an unlocked seat is there now at that camper,
-     * day and time, and its offering.
-     */
-    void add(Boolean there, Id offeringThere, ElectiveSeatSaves.SeatIn seat) {
-      if (!there) {
-        placed++;
-      } else if (offeringThere == seat.offeringId) {
-        // The camper keeps this elective, even when the save refreshes the seat's link or bunk.
-        same++;
-      } else {
-        moved++;
-      }
-    }
-
-    String said() {
-      List<String> changed = changes();
-      List<String> kept = stays();
-      return (changed.isEmpty()
-          ? 'no ' + words.singularInSentence('Seats') + ' changes'
-          : String.join(changed, ', ')) +
-        (kept.isEmpty() ? '' : '; ' + String.join(kept, ', and ')) +
-        '.';
-    }
-
-    private String counted(Integer count) {
-      return count +
-        ' ' +
-        (count == 1
-          ? words.singularInSentence('Seats')
-          : words.pluralInSentence('Seats'));
-    }
-
-    private List<String> changes() {
-      List<String> parts = new List<String>();
-      if (placed > 0) {
-        parts.add(counted(placed) + ' placed from the campers\' choices');
-      }
-      if (moved > 0) {
-        parts.add(counted(moved) + ' moved to another elective');
-      }
-      if (takenOut > 0) {
-        parts.add(counted(takenOut) + ' taken out');
-      }
-      return parts;
-    }
-
-    private List<String> stays() {
-      List<String> parts = new List<String>();
-      if (same > 0) {
-        parts.add(
-          counted(same) + (same == 1 ? ' stays as it is' : ' stay as they are')
-        );
-      }
-      if (locked > 0) {
-        parts.add(
-          'the ' +
-            locked +
-            (locked == 1
-              ? ' locked ' + words.singularInSentence('Seats') + ' stays'
-              : ' locked ' + words.pluralInSentence('Seats') + ' stay')
-        );
-      }
-      return parts;
-    }
   }
 
   public String run(Map<String, Object> body) {
@@ -223,9 +124,11 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
     ElectiveSeatSaves.AssignRequest request = new ElectiveSeatSaves.AssignRequest();
     request.runId = held.id;
     request.revision = seen;
-    // The seats as read once (heldAsSeen), never written out and read again.
+    // The seats as read once (heldAsSeen), never written out and read again; held by the request
+    // alone, so the save can let go of them once checked.
     request.seats = sent;
-    ElectiveSeats.RunView view;
+    sent = null;
+    Boolean inBackground;
     try {
       request.dropped = (List<ElectiveSeatSaves.DroppedIn>) ScreenRequests.parsed(
         JSON.serialize(body.get('dropped') ?? new List<Object>()),
@@ -233,7 +136,7 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
         'The seats'
       );
       // The screen's own Assign seats.
-      view = ElectiveSeatsController.assignRead(request);
+      inBackground = ElectiveSeatSaves.saveAssigned(request);
     } catch (Exception e) {
       throw new ShoreshException(
         held.labels().plural('Seats') +
@@ -241,7 +144,7 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
           ScreenErrors.words(e)
       );
     }
-    if (view.save != null) {
+    if (inBackground) {
       // A large camp's: written in the background (ADR 0018 choice 59).
       return held.labels().plural('Seats') +
         ' in ' +
@@ -260,19 +163,22 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
   }
 
   /**
-   * The run asked for, held while still as seen, with the seats sent read as Assign reads them.
-   * The ticket has read the body already (AgentAskFirst): its seats are taken out of it as they
-   * are read, so a large camp's are held once, not twice.
+   * The run asked for, held while still as seen, with the seats sent read as Assign reads them:
+   * already, by sent(); or, for a body read the usual way, taken out of it as they are read (the
+   * ticket has read it already, AgentAskFirst), so a large camp's are held once, not twice.
    */
   private void heldAsSeen(Map<String, Object> body) {
     held = AgentElectives.committed(body);
     seen = AgentElectives.seenOf(body, held);
-    if (!(body.get('seats') instanceof List<Object>)) {
+    // Read already, typed, with the body (sent()); otherwise from the body as read the usual way.
+    if (sent == null && !(body.get('seats') instanceof List<Object>)) {
       throw unreadable();
     }
     AgentElectives.holdAsSeen(held, seen);
-    sent = read((List<Object>) body.remove('seats'));
-    HeapPeak.note();
+    if (sent == null) {
+      sent = read((List<Object>) body.remove('seats'));
+      HeapPeak.note('the seats read');
+    }
   }
 
   /**
@@ -281,7 +187,7 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Chang
    */
   private List<ElectiveSeatSaves.SeatIn> read(List<Object> given) {
     // The seats sent, untyped, before any is let go of.
-    HeapPeak.note();
+    HeapPeak.note('the seats before reading');
     List<ElectiveSeatSaves.SeatIn> result = new List<ElectiveSeatSaves.SeatIn>();
     try {
       for (Integer first = 0; first < given.size(); first += READ_AT_ONCE) {
