@@ -1,12 +1,13 @@
 import { LightningElement } from "lwc";
-import { closeRefusal, failed, floatRefusal } from "c/shoreshErrors";
+import { reasonOf } from "c/shoreshErrors";
 
 /*
  * The Shoresh tab: the page (c-shoresh-camp-setup) and nothing else but the line that says a
  * part of it stopped working (CORE-6.23). LWC hands this component every error thrown while a
  * component below it is made, drawn or wired, or while one of its handlers runs, and empties
  * the component that threw. Being outside the page, this line stays when the page itself is
- * the part that stopped.
+ * the part that stopped. It is not one of the screens' floating refusals (shoreshErrors
+ * floatRefusal): a refusal never puts it away, and while it is up the refusals float above it.
  */
 
 // What the person calls the part that stopped, by its component (LWC's wcStack names them, the
@@ -73,53 +74,122 @@ function problemKey(error) {
   return `${componentsOf(error).join(">")}\n${wordsOf(error)}`;
 }
 
+// The most support codes the line gives in one visit to the tab. The page draws about twelve
+// tables at once, and each failing its own way is its own problem; past this, a part failing
+// again and again, a new way each time, can't keep writing Error Logs: the line says the same
+// words with no code (a code that isn't kept is never given, CORE-6.15). The camp's org caps
+// one person's logs at 50 an hour as well (ErrorLogCap).
+const MOST_CODES = 20;
+// How many times the person can open an emptied page again in one visit (Open again).
+const MOST_REOPENS = 1;
+// Room between this line and a screen's floating refusal raised above it.
+const GAP = 8;
+
 export default class ShoreshApp extends LightningElement {
   // The page, as a list of one keyed by how many times it was opened: a new key makes a new page.
   pages = [0];
-  floatingError = null;
-  // The problems said while their line is up: the same one thrown again as the page redraws is
-  // one problem with one code. Forgotten once the line goes (closed, or replaced by another).
-  said = new Set();
-  // The problem the page was last opened again for (errorCallback).
-  reopened = null;
+  // The line: { text, empty (the page is emptied), openAgain (it can be opened again) }, or null.
+  line = null;
+  // The problem the line says (as problemKey): the same one thrown again as the page redraws is
+  // one problem with one code. A new problem replaces it; it goes with the line.
+  saying = null;
+  codesGiven = 0;
+  reopens = 0;
+  // The page itself went (LWC emptied it) and hasn't been opened again.
+  pageEmptied = false;
+  // How far the screens' floating refusals are raised while the line is up (its height and a gap).
+  lift = 0;
+  // Where the cursor goes at the next render: "line" (the line's button or words), "page".
+  focusNext = null;
 
-  get error() {
-    return this.floatingError;
+  get pageStyle() {
+    return this.line ? `--shoresh-float-lift: ${this.lift}px` : "";
   }
-  set error(message) {
-    floatRefusal(this, message, this.floatingError);
-    this.floatingError = message || null;
-    if (!message) {
-      this.said.clear();
-    }
+  get closable() {
+    return !!this.line && !this.line.empty;
   }
 
   errorCallback(error) {
     const key = problemKey(error);
-    if (this.said.has(key)) {
-      console.error("Shoresh: the same part stopped working again.", error);
+    if (this.saying === key || this.pageEmptied) {
+      // The same problem again as the page redraws, or anything after the page itself went
+      // (until it is opened again): the line already says it.
+      console.error("Shoresh: a part stopped working again.", error);
       return;
     }
-    const message = failed(`${partName(error)} stopped working.`, error);
-    this.error = message;
-    this.said.add(key);
-    // When what stopped was the page itself, or a part made while the page drew, LWC emptied
-    // the whole page. It is opened again once for each problem, fresh and where the person was
-    // (c/shoreshPlace), so they aren't left with a blank tab; failing the same way again, the
-    // line stays and the page stays empty.
-    Promise.resolve().then(() => this.reopenIfEmptied(key));
+    this.saying = key;
+    // Kept now, so each problem has its code even when several come at once (ten tables).
+    let why = "Try again.";
+    if (this.codesGiven < MOST_CODES) {
+      this.codesGiven += 1;
+      why = reasonOf(error);
+    } else {
+      console.error(
+        "Shoresh: a part stopped working (no more codes this visit).",
+        error
+      );
+    }
+    const text = `${partName(error)} stopped working.`;
+    // LWC has already emptied what threw; whether that was the whole page is asked once it is
+    // done drawing. The newest problem is the one the line says.
+    Promise.resolve().then(() => this.say(key, text, why));
   }
 
-  reopenIfEmptied(key) {
+  say(key, text, why) {
+    if (this.saying !== key) {
+      return;
+    }
     const shown = this.template.querySelector("c-shoresh-camp-setup");
-    if (!shown || shown.isDrawn() || this.reopened === key) {
-      return;
+    const empty = !!shown && !shown.isDrawn();
+    const openAgain = empty && this.reopens < MOST_REOPENS;
+    this.pageEmptied = empty;
+    this.line = {
+      // Emptied with no opening left: nothing to try here but loading the tab again.
+      text: `${text} ${empty && !openAgain ? why.replace(/^Try again\./, "Reload the page.") : why}`,
+      empty,
+      openAgain
+    };
+    if (empty) {
+      // The cursor was in what went: it goes to the line, never to the page's top (WCAG 2.4.3).
+      this.focusNext = "line";
     }
-    this.reopened = key;
-    this.pages = [this.pages[0] + 1];
   }
 
+  renderedCallback() {
+    const box = this.template.querySelector('[data-id="app-line"]');
+    if (box) {
+      const lift = Math.ceil(box.getBoundingClientRect().height || 40) + GAP;
+      if (lift !== this.lift) {
+        this.lift = lift;
+      }
+    }
+    const focus = this.focusNext;
+    this.focusNext = null;
+    if (focus === "line" && box) {
+      const target =
+        this.template.querySelector('[data-id="open-again"]') ||
+        this.template.querySelector('[data-id="error"]');
+      target.focus();
+    } else if (focus === "page") {
+      const shown = this.template.querySelector("c-shoresh-camp-setup");
+      if (shown) shown.focusHeading();
+    }
+  }
+
+  /** Close (the page is drawn): the line goes, and the cursor goes to the screen's heading. */
   handleCloseError() {
-    closeRefusal(this, () => null);
+    this.line = null;
+    this.saying = null;
+    this.focusNext = "page";
+  }
+
+  /** Open again (the page was emptied): a new page, where the person was, its heading focused. */
+  handleOpenAgain() {
+    this.reopens += 1;
+    this.line = null;
+    this.saying = null;
+    this.pageEmptied = false;
+    this.pages = [this.pages[0] + 1];
+    this.focusNext = "page";
   }
 }

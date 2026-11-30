@@ -136,9 +136,13 @@ expect.extend({
     return oneCheck(() => accessibleWithStructure(this, args));
   },
   // The structure rules alone, for a menu checked open on Camp Setup: sa11y's whole check there
-  // takes about 4 s on a Mac (every rule over the page's ~900 style rules, whatever element is
-  // named), past Jest's 20 s limit on CI's runners, and Camp Setup's own tests already run it
-  // over the page. These rules take about 0.1 s.
+  // takes about 4 s on a Mac whatever element is named (its rules read styles across the page's
+  // ~900 style rules), and timed out at 20 s on CI's runners. These rules take about 0.1 s.
+  // What that leaves unchecked: sa11y's other rules (names, ARIA attributes and roles, nested
+  // controls, duplicate ids and the rest) on Camp Setup's season menu while it is open. Camp
+  // Setup's own tests run them over the page with the menu closed, when its rows are hidden and
+  // axe passes over them; the rows are plain buttons with text, the same as Elective seats' and
+  // Generated Schedule's menus, which get the whole check open.
   async toHaveAccessibleStructure(element) {
     return oneCheck(() =>
       structureResult(this, element, "toHaveAccessibleStructure")

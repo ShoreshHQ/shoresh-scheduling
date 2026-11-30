@@ -88,11 +88,22 @@ export const partCodes = () =>
     .map(([kept]) => kept)
     .filter((kept) => kept.detail.includes("c-shoresh-app"));
 
-/** "<Part> stopped working. Try again. For support: K7Q-4MX." -> its part and code. */
+/**
+ * "<Part> stopped working. Try again. For support: K7Q-4MX." -> its part, what to do ("Try
+ * again" or "Reload the page") and code (null when said without one).
+ */
 export function spoken(text) {
   const found =
-    /^(.+) stopped working\. Try again\. For support: ([A-Z0-9]{3}-[A-Z0-9]{3})\.$/.exec(
+    /^(.+) stopped working\. (Try again|Reload the page)\.(?: For support: ([A-Z0-9]{3}-[A-Z0-9]{3})\.)?$/.exec(
       text || ""
     );
-  return found ? { part: found[1], code: found[2] } : null;
+  return found
+    ? { part: found[1], next: found[2], code: found[3] || null }
+    : null;
 }
+
+/** The line's own controls: Open again and Close (null when not shown). */
+export const openAgain = (element) =>
+  element.shadowRoot.querySelector('[data-id="open-again"]');
+export const closeButton = (element) =>
+  element.shadowRoot.querySelector('[data-id="error-close"]');

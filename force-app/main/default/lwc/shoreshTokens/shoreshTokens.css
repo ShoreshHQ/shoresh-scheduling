@@ -527,7 +527,10 @@ button.shoresh-pop-row:disabled {
 .shoresh-refusal_float {
   position: fixed;
   z-index: 9000;
-  bottom: var(--shoresh-space-page-margin);
+  /* Raised above the tab's own line while it says a part stopped working (c/shoreshApp). */
+  bottom: calc(
+    var(--shoresh-space-page-margin) + var(--shoresh-float-lift, 0px)
+  );
   left: 50%;
   transform: translateX(-50%);
   display: flex;

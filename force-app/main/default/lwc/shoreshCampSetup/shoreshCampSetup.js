@@ -241,6 +241,8 @@ export default class ShoreshCampSetup extends LightningElement {
   }
   // A question before saving (c-shoresh-ask): { heading, lines, confirmLabel }.
   ask;
+  // The screen's heading is to take the cursor once the screen is drawn (focusHeading).
+  headingWanted = false;
 
   // Forms
   newCamp = { Name: "" };
@@ -411,6 +413,24 @@ export default class ShoreshCampSetup extends LightningElement {
   @api
   isDrawn() {
     return this.template.querySelector(".app") !== null;
+  }
+
+  /**
+   * The cursor on the screen's heading, now or once the screen is drawn (c-shoresh-app, after
+   * its line is closed or the page is opened again: never the page's top, WCAG 2.4.3).
+   */
+  @api
+  focusHeading() {
+    this.headingWanted = true;
+    this.focusHeadingWhenReady();
+  }
+
+  focusHeadingWhenReady() {
+    if (!this.headingWanted || this.mode !== "screens" || !this.setup) {
+      return;
+    }
+    this.headingWanted = false;
+    this.focusScreenHeading(this.screen);
   }
 
   disconnectedCallback() {
@@ -638,6 +658,7 @@ export default class ShoreshCampSetup extends LightningElement {
     this.focusWeekOnDoorway();
     this.restoreWeek();
     this.keepPlace();
+    this.focusHeadingWhenReady();
   }
 
   /** Once the doorway shows (its journey over), the cursor on the week asked for. */

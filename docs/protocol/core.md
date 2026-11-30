@@ -272,13 +272,23 @@ These never bend for Shoresh.
   is made, drawn or wired, in its lifecycle hooks, or in a handler a click or key runs) MUST be
   said as any other problem Shoresh can't explain, naming the part where it has a plain name
   ("The menu", "A table", "The schedule grid"; otherwise "Part of this screen"): "A table stopped
-  working. Try again. For support: K7Q-4MX.", at the window's foot, with its detail (and the
-  components it was in) kept under the code (CORE-6.15), never Salesforce's own error box or a
-  silently blank tab. Only that part goes (LWC empties the component that threw); the rest of the
-  page MUST stay usable. When the page itself went (it, or a part made while it drew, threw), it
-  MUST be opened again once, where the person was. One problem (the same part, the same error)
-  MUST get one code while its line is up, however often it throws again; another error, or the
-  same part failing another way, MUST get its own. The boundary is c/shoreshApp, the component
-  the Shoresh tab shows, holding only that line and the page, so the line outlives the page; an
-  error in an unawaited promise still needs its own `catch` (Salesforce research 2026-11-29,
-  gap 6). Tests: shoreshApp.test.js, childConstructor.test.js (shoreshApp) "CORE-6.23".
+  working. Try again. For support: K7Q-4MX.", on its own line at the window's foot, with its
+  detail (and the components it was in) kept under the code (CORE-6.15), never Salesforce's own
+  error box or a silently blank tab. Only that part goes (LWC empties the component that threw);
+  the rest of the page MUST stay usable. The line MUST NOT be put away or covered by a screen's
+  floating refusal: those float above it while it is up. The line says one problem, the newest:
+  the same problem (the same part, the same error) thrown again while the line says it MUST get
+  no new code; a new problem replaces it with its own code. At most 20 codes are given in one
+  visit to the tab; past that the line is said with no code, so a part failing over and over
+  can't keep writing Error Logs. When the page itself went (a Shoresh bug in the page's own
+  code, its handlers included, or in a part made while it drew), what was typed and not saved
+  goes with it (accepted in the review of #629, 2026-11-29: only a bug does it, and the code is
+  how it gets fixed): the line MUST then offer "Open again" instead of Close, never a blank tab, opening a
+  fresh page where the person was, once a visit; after that the line MUST say "Reload the page."
+  in place of "Try again." and nothing more happens by itself. The cursor MUST go to the line's
+  button (or its words) when the page goes, and to the screen's heading when the line is closed
+  or the page opened again, never to the top of the page (WCAG 2.4.3). The boundary is
+  c/shoreshApp, the component the Shoresh tab shows, holding only that line and the page, so the
+  line outlives the page; an error in an unawaited promise still needs its own `catch`
+  (Salesforce research 2026-11-29, gap 6). Tests: shoreshApp.test.js, childConstructor.test.js
+  (shoreshApp) "CORE-6.23".

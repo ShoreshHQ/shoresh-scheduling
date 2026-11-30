@@ -243,7 +243,8 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   Camp Setup, Generated Schedule and Elective seats; Rail picker's and Print menu's own tests).
   Camp Setup's season menu uses `toHaveAccessibleStructure()`, the structure rules alone: sa11y's
   whole check over that page takes about 4 s on a Mac, past Jest's limit on CI, and Camp Setup's
-  own tests already run it. The rules still off, and why, are in that file.
+  own tests already run it; what that leaves unchecked is written there. The rules still off, and
+  why, are in that file.
 - **Jest runs the LWC camps run**: Salesforce's current release line, which is the LWC
   `@salesforce/sfdx-lwc-jest` pins for it (it is published per Salesforce release; its npm
   dist-tags name them). 8.0.0 pins LWC 9.3.4, the 9.3 line Winter '27 runs (sfdx-lwc-jest's own

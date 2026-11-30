@@ -6,3 +6,9 @@
   font-family: var(--shoresh-font-sans);
   font-size: var(--shoresh-font-size);
 }
+
+/* The line stays at the foot; the screens' refusals are raised above it (shoreshTokens). */
+.app-line {
+  bottom: var(--shoresh-space-page-margin);
+  z-index: 9001;
+}

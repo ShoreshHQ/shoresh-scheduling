@@ -10,7 +10,25 @@ import ShoreshCampSetup from "c/shoreshCampSetup";
 import { partName } from "c/shoreshApp";
 import keepFromScreen from "@salesforce/apex/ErrorCodes.keepFromScreen";
 import { flush } from "shoresh-jest/flush";
-import { inPage, page, partCodes, renderTab, said, spoken } from "./data/page";
+
+/** Several flushes in a row: what a page opened again does, and anything after it, is done. */
+const settle = (times) =>
+  Array.from({ length: times }).reduce(
+    (done) => done.then(() => flush()),
+    Promise.resolve()
+  );
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  closeButton,
+  inPage,
+  openAgain,
+  page,
+  partCodes,
+  renderTab,
+  said,
+  spoken
+} from "./data/page";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/SeasonSetupController.getCamps", () => apex(), {
@@ -38,8 +56,10 @@ const breaking = {
   menuAfter: false, // the menu's renderedCallback throws once
   menuClick: false, // a click on a menu entry throws
   tables: false, // each table throws its own message while drawing
-  pageOnce: false // the page's own getter throws once
+  page: null, // the page's own getter throws: "once", or "always" with new words each time
+  pageClick: false // the page's own handler for the menu's navigate event throws
 };
+let pageThrows = 0;
 function patchGetter(Ctor, name, wrap) {
   const real = Object.getOwnPropertyDescriptor(Ctor.prototype, name);
   Object.defineProperty(Ctor.prototype, name, {
@@ -77,12 +97,35 @@ patchGetter(ShoreshEditableTable, "sectionClass", function sectionClass(real) {
   return real();
 });
 patchGetter(ShoreshCampSetup, "seasonName", function seasonName(real) {
-  if (breaking.pageOnce) {
-    breaking.pageOnce = false;
+  if (breaking.page === "once") {
+    breaking.page = null;
     throw new TypeError("Cannot read properties of undefined (reading 'Name')");
+  }
+  if (breaking.page === "always") {
+    pageThrows += 1;
+    throw new TypeError(`Page bug ${pageThrows}`);
   }
   return real();
 });
+const realNavigate = ShoreshCampSetup.prototype.handleNavigate;
+ShoreshCampSetup.prototype.handleNavigate = function handleNavigate(event) {
+  if (breaking.pageClick) {
+    throw new Error("The page's handler broke.");
+  }
+  return realNavigate.call(this, event);
+};
+
+/** The menu asks the page for another screen (as a click on it does). */
+async function chooseScreen(element, screen = "weeks") {
+  inPage(element, "c-shoresh-menu").dispatchEvent(
+    new CustomEvent("navigate", { detail: { screen } })
+  );
+  await flush();
+  await flush();
+}
+/** Where the cursor is: the element with focus inside the tab, or the page's. */
+const focusedInTab = (element) => element.shadowRoot.activeElement;
+const focusedInPage = (element) => page(element).shadowRoot.activeElement;
 
 describe("c-shoresh-app: a part of the page that stops working", () => {
   let consoleError;
@@ -97,8 +140,10 @@ describe("c-shoresh-app: a part of the page that stops working", () => {
       menuAfter: false,
       menuClick: false,
       tables: false,
-      pageOnce: false
+      page: null,
+      pageClick: false
     });
+    pageThrows = 0;
     while (document.body.firstChild) {
       document.body.removeChild(document.body.firstChild);
     }
@@ -111,7 +156,11 @@ describe("c-shoresh-app: a part of the page that stops working", () => {
     breaking.menuDraw = "Cannot read properties of undefined (reading 'x')";
     const element = await renderTab();
     const line = spoken(said(element));
-    expect(line).toEqual({ part: "The menu", code: expect.any(String) });
+    expect(line).toEqual({
+      part: "The menu",
+      next: "Try again",
+      code: expect.any(String)
+    });
     // One problem, one code, although the menu fails again each time the page redraws.
     expect(partCodes()).toHaveLength(1);
     const { code, detail } = partCodes()[0];
@@ -125,10 +174,20 @@ describe("c-shoresh-app: a part of the page that stops working", () => {
     expect(
       inPage(element, 'c-shoresh-editable-table[data-id="activities"]')
     ).not.toBeNull();
-    // Close puts it away.
-    element.shadowRoot.querySelector('[data-id="error-close"]').click();
+    // While it is up, the screens' floating refusals are raised above it.
+    const area = element.shadowRoot.querySelector('[data-id="page-area"]');
+    expect(area.getAttribute("style")).toMatch(/--shoresh-float-lift: \d+px/);
+    // Close puts it away, the lift with it, and the cursor goes to the screen's heading.
+    expect(openAgain(element)).toBeNull();
+    closeButton(element).click();
     await flush();
     expect(said(element)).toBeNull();
+    expect(area.getAttribute("style") || "").not.toContain(
+      "--shoresh-float-lift"
+    );
+    // (Here the screen's own component, which puts it on its heading.)
+    expect(focusedInTab(element)).toBe(page(element));
+    expect(focusedInPage(element)).not.toBeNull();
   });
 
   // CORE-6.23
@@ -156,24 +215,96 @@ describe("c-shoresh-app: a part of the page that stops working", () => {
   });
 
   // CORE-6.23
-  it("the page's own getter throwing: the line outlives the page, and the page is opened again", async () => {
+  it("the page's own getter throwing: the line outlives the page, with Open again instead of Close", async () => {
     const element = await renderTab();
     const before = page(element);
-    breaking.pageOnce = true;
-    // Choosing another screen draws the page again, reading the season's name.
-    inPage(element, "c-shoresh-menu")
-      .shadowRoot.querySelectorAll("a[data-item]")[1]
-      .click();
-    await flush();
-    await flush();
-    expect(spoken(said(element)).part).toBe("This page");
+    breaking.page = "once";
+    // Another screen draws the page again, reading the season's name.
+    await chooseScreen(element);
+    expect(spoken(said(element))).toEqual({
+      part: "This page",
+      next: "Try again",
+      code: expect.any(String)
+    });
     expect(partCodes()).toHaveLength(1);
     expect(partCodes()[0].detail).toContain("c-shoresh-camp-setup");
-    // Opened again, fresh (a new page), with its menu and screen.
+    expect(page(element).isDrawn()).toBe(false);
+    // Never closed into a blank tab: Open again, with the cursor on it.
+    expect(closeButton(element)).toBeNull();
+    expect(focusedInTab(element)).toBe(openAgain(element));
+    openAgain(element).click();
+    await flush();
+    await flush();
+    // A new page, fresh, with its menu and screen, the cursor on its heading; the line gone.
+    expect(page(element)).not.toBe(before);
+    expect(page(element).isDrawn()).toBe(true);
+    expect(said(element)).toBeNull();
+    expect(inPage(element, "c-shoresh-menu")).not.toBeNull();
+    expect(focusedInPage(element).hasAttribute("data-heading")).toBe(true);
+  });
+
+  // CORE-6.23
+  it("the page's own handler throwing: the page goes (what was typed and not saved with it), and opens again fresh", async () => {
+    const element = await renderTab();
+    const before = page(element);
+    breaking.pageClick = true;
+    await chooseScreen(element);
+    breaking.pageClick = false;
+    expect(spoken(said(element)).part).toBe("This page");
+    expect(partCodes()).toHaveLength(1);
+    expect(partCodes()[0].detail).toContain("The page's handler broke.");
+    expect(page(element).isDrawn()).toBe(false);
+    openAgain(element).click();
+    await flush();
     await flush();
     expect(page(element)).not.toBe(before);
     expect(page(element).isDrawn()).toBe(true);
-    expect(inPage(element, "c-shoresh-menu")).not.toBeNull();
+  });
+
+  // CORE-6.23
+  it("a page that fails every time it opens, in new words each time: opened again once, then the line says to reload", async () => {
+    const element = await renderTab();
+    breaking.page = "always";
+    await chooseScreen(element);
+    expect(spoken(said(element)).next).toBe("Try again");
+    openAgain(element).click();
+    await settle(10);
+    // The second time: nothing left to try here but reloading. No Open again, no Close.
+    const line = spoken(said(element));
+    expect(line).toEqual({
+      part: "This page",
+      next: "Reload the page",
+      code: expect.any(String)
+    });
+    expect(openAgain(element)).toBeNull();
+    expect(closeButton(element)).toBeNull();
+    expect(focusedInTab(element).dataset.id).toBe("error");
+    expect(partCodes()).toHaveLength(2);
+    // Nothing more happens by itself: no new page, no new code.
+    await settle(10);
+    expect(partCodes()).toHaveLength(2);
+  });
+
+  // CORE-6.23
+  it("a part failing a new way every time it draws keeps at most twenty codes in one visit, then is said without one", async () => {
+    let n = 0;
+    breaking.menuDraw = "Menu bug 0";
+    const element = await renderTab();
+    for (let i = 0; i < 24; i++) {
+      n += 1;
+      breaking.menuDraw = `Menu bug ${n}`;
+      // eslint-disable-next-line no-await-in-loop
+      await chooseScreen(element, i % 2 ? "weeks" : "activities");
+    }
+    const menuCodes = partCodes().filter((kept) =>
+      kept.detail.includes("Menu bug")
+    );
+    expect(menuCodes).toHaveLength(20);
+    expect(spoken(said(element))).toEqual({
+      part: "The menu",
+      next: "Try again",
+      code: null
+    });
   });
 
   // CORE-6.23
@@ -197,6 +328,11 @@ describe("c-shoresh-app: a part of the page that stops working", () => {
     const second = spoken(said(element));
     expect(second.part).toBe("The menu");
     expect(second.code).not.toBe(first.code);
+    // The first problem again, once the line said another: a problem of its own again.
+    breaking.menuDraw = "First bug";
+    await chooseScreen(element, "activities");
+    expect(menuCodes()).toHaveLength(3);
+    expect(spoken(said(element)).code).not.toBe(second.code);
   });
 
   // CORE-6.23
@@ -294,6 +430,21 @@ describe("c-shoresh-app: the part's name", () => {
     // A frozen error carries no components.
     expect(partName(Object.freeze(new Error("bug")))).toBe(
       "Part of this screen"
+    );
+  });
+});
+
+describe("c-shoresh-app: the line's place", () => {
+  // CORE-6.23
+  it("raises the screens' floating refusals above the tab's line while it is up", () => {
+    const css = (name) =>
+      readFileSync(join(__dirname, "..", "..", name, `${name}.css`), "utf8");
+    expect(css("shoreshTokens")).toMatch(
+      /\.shoresh-refusal_float \{[^}]*bottom: calc\(\s*var\(--shoresh-space-page-margin\) \+ var\(--shoresh-float-lift, 0px\)\s*\)/
+    );
+    // The tab's own line stays at the foot, over the screens' (it sets the lift on the page only).
+    expect(css("shoreshApp")).toMatch(
+      /\.app-line \{[^}]*bottom: var\(--shoresh-space-page-margin\);[^}]*z-index: 9001;/
     );
   });
 });

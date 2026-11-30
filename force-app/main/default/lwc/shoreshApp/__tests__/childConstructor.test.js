@@ -1,12 +1,26 @@
 /*
  * A part that can't even be made (its constructor throws) is made while the page draws, so LWC
  * counts it as the page failing and empties the page. The tab's line still says it, naming the
- * part, with one code, and the page is opened again once (CORE-6.23). Its own file: the menu is
+ * part, with one code, and the page can be opened again once (CORE-6.23). Its own file: the menu is
  * replaced for the whole file. Synthetic data only.
  */
 import getCamps from "@salesforce/apex/SeasonSetupController.getCamps";
 import { flush } from "shoresh-jest/flush";
-import { page, partCodes, renderTab, said, spoken } from "./data/page";
+
+/** Several flushes in a row: what a page opened again does, and anything after it, is done. */
+const settle = (times) =>
+  Array.from({ length: times }).reduce(
+    (done) => done.then(() => flush()),
+    Promise.resolve()
+  );
+import {
+  openAgain,
+  page,
+  partCodes,
+  renderTab,
+  said,
+  spoken
+} from "./data/page";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/SeasonSetupController.getCamps", () => apex(), {
@@ -56,17 +70,22 @@ describe("c-shoresh-app: a part whose constructor throws", () => {
   // CORE-6.23
   it("is said on the tab's line with one code, although the page that makes it goes", async () => {
     const element = await renderTab();
-    await flush();
-    // The page was opened again once (a second page reads the camps), and failed the same way.
-    expect(getCamps).toHaveBeenCalledTimes(2);
     expect(spoken(said(element))).toEqual({
       part: "The menu",
+      next: "Try again",
       code: expect.any(String)
     });
-    // Opened again once, it fails the same way: still one problem, one code, the line kept.
     expect(partCodes()).toHaveLength(1);
     expect(partCodes()[0].detail).toContain("The menu couldn't be made.");
-    expect(page(element)).not.toBeNull();
+    expect(page(element).isDrawn()).toBe(false);
+    // Open again makes a second page (it reads the camps again), which fails the same way: the
+    // line now says to reload, with a second code and nothing to press.
+    openAgain(element).click();
+    await settle(4);
+    expect(getCamps).toHaveBeenCalledTimes(2);
+    expect(spoken(said(element)).next).toBe("Reload the page");
+    expect(partCodes()).toHaveLength(2);
+    expect(openAgain(element)).toBeNull();
     expect(page(element).isDrawn()).toBe(false);
   });
 });
