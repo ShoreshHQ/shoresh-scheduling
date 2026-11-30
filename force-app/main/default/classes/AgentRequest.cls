@@ -29,6 +29,16 @@ public with sharing class AgentRequest {
   }
 
   /**
+   * A change that reads its own body (sent), for a request too large to read the usual way: an
+   * untyped read of a large camp's 12,000 seats alone takes Salesforce seconds, a typed one a
+   * tenth of that (CORE-6.22). It answers the same fields by their plain names, as AgentFields.sent
+   * would, and reads anything it can't type the usual way, so it is refused in the same words.
+   */
+  public interface ReadsItsOwnBody extends Change {
+    Map<String, Object> sent();
+  }
+
+  /**
    * Runs one change and answers {"message": sentence}: 200 when done, or its refusal (refused),
    * with nothing changed. One that asks first adds its preview and confirm as their own parts
    * (AgentAskFirst.asked). Every change takes the right to change schedules, refused in the same
@@ -41,12 +51,16 @@ public with sharing class AgentRequest {
     String message;
     AgentUndoHeld.forget();
     AgentAskFirst.asked = null;
+    SeasonAsked.forget();
     AgentRefusal.forAgent = true;
     try {
       if (RestContext.request.httpMethod != 'GET') {
         AgentWeeks.requireScheduler();
       }
-      Map<String, Object> body = AgentFields.sent();
+      Map<String, Object> body = change instanceof ReadsItsOwnBody
+        ? ((ReadsItsOwnBody) change).sent()
+        : AgentFields.sent();
+      SeasonAsked.bodyIs(body);
       String confirm = change instanceof AgentAskFirst.Preview
         ? AgentAskFirst.taken(body)
         : null;
@@ -88,9 +102,10 @@ public with sharing class AgentRequest {
           new Map<String, String>{ 'message' => answered }
         );
       }
-      response.responseBody = Blob.valueOf(
-        seasonal ? said(answered) : answered
-      );
+      String out = seasonal ? said(answered) : answered;
+      response.responseBody = Blob.valueOf(out);
+      // The answer, the season said in it and as sent, held at once (CORE-6.22).
+      HeapPeak.note('the answer made');
       response.statusCode = 200;
     } catch (Exception e) {
       String message = refused(e, response);

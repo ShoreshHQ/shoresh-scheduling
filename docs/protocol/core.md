@@ -268,3 +268,31 @@ These never bend for Shoresh.
   change is counted between one placement with an area and the next that day with one; a
   placement with no area is passed over. A camp with no areas MUST get no such line (ADR 0031
   piece C).
+- **CORE-6.22** Shoresh MUST work at a large camp's size inside one Salesforce request, with room
+  to spare: a week of 40 groups x 10 time blocks x 5 days, and 600 campers taking 20 elective times
+  a week (12,000 seats). Opening a week, its draft and checks, the Generate save, Publish, Apply to
+  other weeks, the AI's week view, the AI's read of a run before Assign, and its Assign seats and
+  Assign again (over a run already holding all 12,000 seats) MUST each stay under half of
+  Salesforce's limits for one request in CPU time and in heap, each proved by a test at that size;
+  a save too big for one request is written in parts (ELECT-5.8), and that save MUST be run once in
+  a test as Salesforce runs it (Database.executeBatch), not only part by part. Apex gives only the
+  heap held at a moment, never the most a request reached, so it is read (HeapPeak) where a large
+  request holds the most: an AI change's body just read, its text still held (AgentFields.sent, or
+  Assign's own typed read); an AI read's answer just made with its season said (AgentRequest); the
+  seats sent before they are read, once read, and with the run's seats beside them in Assign's
+  preview (AgentAssignElectiveSeats); the run's view and its text for the read before Assign (its
+  seats with only what Assign and its count read, ElectiveSeats.openForAssign; the screen's own view
+  is unchanged); the
+  seats checked, and the rows to write worked out (ElectiveSeatSaves); and every run's view built
+  (ElectiveSeats.viewOf). The elective tests assert the most of those readings and the heap held
+  after; the large-week tests read the heap a request still holds when it returns, its peak bounded
+  only by the request finishing inside Salesforce's 6 MB. Rows a @TestSetup writes count against
+  its tests' first transaction too (measured 2026-11-29), so a full run's last seats are written
+  after Test.startTest() and the request is measured from just before it (quality review
+  2026-11-29, findings 4, 6 and 9; batch #625). Tests: LargeCampLimitsTest (on LargeCampTestData's
+  camp); ElectiveLargeCampTest anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits,
+  aSaveInPartsRunsAsSalesforceRunsIt; ElectiveAssignAgainLargeTest
+  anAiAssignAgainOverAFullRunIsUnderHalfTheLimits, anAiReadOfAFullRunIsUnderHalfTheLimits; AssignSeatsBodyTest (Assign's body read typed, its
+  fallback); connect.test.js assignBodyIsTheOneShoreshReadsTyped;
+  AgentAskFirstTest aLargeRequestsConfirmStillBindsEverySeat,
+  aLargeRequestIsDoneOnlyWithItsOwnConfirm.

@@ -39,9 +39,8 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
       return;
     }
     List<Integer> at = made.at;
-    List<String> now = SlotIds.ofRow(grid, at[0]);
     for (Integer b = at[1]; b < at[1] + made.run.after.size(); b++) {
-      if (!now[b].equals(made.was[b])) {
+      if (!SlotCells.ofCell(grid, at[0], b).equals(made.was[b])) {
         lockChanged(made.was, grid, new List<Integer>{ at[0], b });
       }
     }
@@ -58,7 +57,7 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
     Integer b = cell[1];
     // Locks never change what a row holds, so the row after the run is read as it is.
     if (
-      SlotIds.ofRow(grid, cell[0])[b] == SlotIds.OPEN &&
+      SlotCells.ofCell(grid, cell[0], b) == SlotIds.OPEN &&
       SlotIds.isSetTime(was[b])
     ) {
       // A fixed or recurring activity cleared or moved away by hand: locked empty, so no build
