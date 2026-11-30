@@ -2,8 +2,10 @@
  * A request as the ask-first ticket reads it (docs/protocol/api.md API-1.106): its fields in name
  * order, and the fields of every map inside them too (a seat's), so the order they come in never
  * changes the ticket. Each map is put in name order and written out by Salesforce's own JSON, a
- * list a part at a time into a digest (digestOf), so a large camp's request (600 campers' 12,000
- * seats) is neither walked token by token nor held again as one text (CORE-6.22).
+ * list a part at a time into a digest (digestOf), inside maps too, so a large camp's request (600
+ * campers' 12,000 seats, a large week's cleared runs or their Undo) is neither walked token by
+ * token nor held again as one text (CORE-6.22). Runs read typed (RunsBody) are written as
+ * RunsBody.said writes them: every field the save takes, in one fixed order.
  */
 public with sharing class AgentRequestInOrder {
   // Items of a list written out at once into the digest.
@@ -35,14 +37,50 @@ public with sharing class AgentRequestInOrder {
     keys.sort();
     for (Integer i = 0; i < keys.size(); i++) {
       digest.add((i == 0 ? '' : '\n') + keys[i] + '=');
-      Object value = body.get(keys[i]);
-      if (value instanceof List<Object>) {
-        listInto((List<Object>) value, digest);
-      } else {
-        digest.add(JSON.serialize(inOrder(value)));
-      }
+      valueInto(body.get(keys[i]), digest);
     }
     return digest.hex();
+  }
+
+  /**
+   * A value as JSON, its maps in name order, a list a part at a time, inside maps too (an Undo's
+   * held runs, by schedule), so no large list is written out as one text.
+   */
+  private static void valueInto(Object value, Digest digest) {
+    if (value instanceof List<SlotEdits.Run>) {
+      runsInto((List<SlotEdits.Run>) value, digest);
+    } else if (value instanceof List<Object>) {
+      listInto((List<Object>) value, digest);
+    } else if (value instanceof Map<String, Object>) {
+      mapInto((Map<String, Object>) value, digest);
+    } else {
+      digest.add(JSON.serialize(value));
+    }
+  }
+
+  /** A map as JSON, its fields in name order, each value written as valueInto writes it. */
+  private static void mapInto(Map<String, Object> given, Digest digest) {
+    List<String> keys = new List<String>(given.keySet());
+    keys.sort();
+    digest.add('{');
+    for (Integer i = 0; i < keys.size(); i++) {
+      digest.add((i == 0 ? '' : ',') + JSON.serialize(keys[i]) + ':');
+      valueInto(given.get(keys[i]), digest);
+    }
+    digest.add('}');
+  }
+
+  /** Runs read typed (RunsBody), each as RunsBody.said writes it, a part at a time. */
+  private static void runsInto(List<SlotEdits.Run> runs, Digest digest) {
+    digest.add('runs[');
+    for (Integer first = 0; first < runs.size(); first += AT_ONCE) {
+      List<String> part = new List<String>();
+      for (Integer i = first; i < Math.min(first + AT_ONCE, runs.size()); i++) {
+        part.add(RunsBody.said(runs[i]));
+      }
+      digest.add((first == 0 ? '' : ',') + String.join(part, ','));
+    }
+    digest.add(']');
   }
 
   /** A list as JSON, its maps in name order, written a part at a time. */

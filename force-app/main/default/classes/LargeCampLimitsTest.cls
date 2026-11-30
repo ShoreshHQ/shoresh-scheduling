@@ -46,15 +46,6 @@ private class LargeCampLimitsTest {
     );
   }
 
-  /**
-   * The activity a large week has in a cell: two groups to an activity in each time block (each
-   * place fits two), and each group's activities move on day by day.
-   */
-  private static String activityAt(Integer g, Integer b, Integer d) {
-    return 'Activity ' +
-      (Math.mod(g + b + 9 * d, LargeCampTestData.LARGE_ACTIVITIES) + 1);
-  }
-
   /** Week 1 as read, every Open cell filled as a generated week would be. */
   private static GeneratedWeek.Save filledWeek() {
     GeneratedWeek.Save save = GeneratedTestData.request(
@@ -71,7 +62,7 @@ private class LargeCampLimitsTest {
             GeneratedTestData.put(
               day,
               GeneratedTestData.at(g, b),
-              activityAt(g, b, d)
+              LargeCampTestData.activityAt(g, b, d)
             );
           }
         }
@@ -283,7 +274,7 @@ private class LargeCampLimitsTest {
       grid.groups.add(new ScheduleGrid.GroupRef(groups[g].Id, groups[g].Name));
       List<String> row = new List<String>();
       for (Integer b = 0; b < blocks.size(); b++) {
-        row.add(activityAt(g, b, d).substringAfter(' '));
+        row.add(LargeCampTestData.activityAt(g, b, d).substringAfter(' '));
       }
       grid.rows.add(row);
     }

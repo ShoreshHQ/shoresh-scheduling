@@ -6,6 +6,11 @@
  */
 @IsTest
 private class AgentAskFirstTest {
+  // Half of Salesforce's CPU time for one request (CORE-6.22).
+  private static final Integer HALF_CPU_MS = 5000;
+  // A large week cleared (clear_week, CORE-6.22): every cell of 40 groups x 10 time blocks x 5 days.
+  private static final Integer LARGE_RUNS = 2000;
+
   private static String ticket(String body, String state) {
     RestContext.request = new RestRequest();
     RestContext.request.requestURI = '/services/apexrest/v1/delete_version';
@@ -43,35 +48,117 @@ private class AgentAskFirstTest {
     Assert.areNotEqual(first, otherWeek);
   }
 
-  /** count seats, the last one's fields in the order given, its day the one given. */
-  private static String manySeats(Integer count, Boolean dayFirst, String day) {
-    List<String> seats = new List<String>();
+  /**
+   * A clear_week-sized request (count runs, each as the connector sends one: 7 fields, 4 lists),
+   * the last run's fields in the order given, its day the one given.
+   */
+  private static String manyRuns(Integer count, Boolean dayFirst, String day) {
+    List<String> runs = new List<String>();
     for (Integer i = 0; i < count - 1; i++) {
-      seats.add(
-        '{"camperId":"a' + i + '","day":"2026-06-29","blockId":"b' + i + '"}'
+      String n = String.valueOf(100000 + i);
+      runs.add(
+        '{"day":"2026-06-29","groupId":"a0Gbm00000' +
+          n +
+          'AA","firstBlockId":"a0Tbm00000' +
+          n +
+          'AA","before":["A:a0Abm00000' +
+          n +
+          'AA"],"after":[""],"blockIds":["a0Tbm00000' +
+          n +
+          'AA"],"locksBefore":[""]}'
       );
     }
-    seats.add(
+    String last = '"groupId":"g","firstBlockId":"b","before":["A:x"],"after":[""],"blockIds":["b"],"locksBefore":[""]';
+    runs.add(
       dayFirst
-        ? '{"day":"' + day + '","camperId":"last","blockId":"b"}'
-        : '{"camperId":"last","blockId":"b","day":"' + day + '"}'
+        ? '{"day":"' + day + '",' + last + '}'
+        : '{' + last + ',"day":"' + day + '"}'
     );
-    return '{"week":"Week 1","seats":[' + String.join(seats, ',') + ']}';
+    return '{"week":"Week 1","change":"Cleared Week 1","runs":[' +
+      String.join(runs, ',') +
+      ']}';
   }
 
-  // API-1.106, CORE-6.22: a long request is written into the digest a part at a time (500 items),
-  // and still binds every item: its fields in any order give the same confirm, one item changed at
-  // its very end another. (A large camp's 12,000 seats go through Assign's own typed read instead,
-  // ElectiveLargeCampTest and ElectiveAssignAgainLargeTest.)
+  /** The ticket for a request as a hand edit reads it: its runs typed (RunsBody). */
+  private static String runsTicket(String body) {
+    RestContext.request = new RestRequest();
+    RestContext.request.requestURI = '/services/apexrest/v1/clear_cells';
+    RestContext.request.httpMethod = 'POST';
+    AgentAskFirst.stateIs('7');
+    Map<String, Object> read = RunsBody.read(body);
+    Assert.isNotNull(read, 'read typed');
+    return AgentAskFirst.ticketFor(
+      'This clears Week 1.',
+      AgentRequestInOrder.digestOf(read)
+    );
+  }
+
+  // API-1.106, CORE-6.22: a large week's clear (2,000 runs) is read typed and written into the
+  // digest a part at a time, each under half the CPU time, and still binds every run: its fields
+  // in any order give the same confirm, one run changed at its very end or one fewer another.
   @IsTest
-  static void aLargeRequestsConfirmStillBindsEverySeat() {
-    String first = ticket(manySeats(1200, false, '2026-06-29'), '7');
-    String reordered = ticket(manySeats(1200, true, '2026-06-29'), '7');
-    String lastChanged = ticket(manySeats(1200, false, '2026-06-30'), '7');
-    String oneLess = ticket(manySeats(1199, false, '2026-06-29'), '7');
-    Assert.areEqual(first, reordered, 'a seat\'s fields in any order');
-    Assert.areNotEqual(first, lastChanged, 'the last seat changed');
-    Assert.areNotEqual(first, oneLess, 'a seat fewer');
+  static void aLargeRequestsConfirmStillBindsEveryRun() {
+    String request = manyRuns(LARGE_RUNS, false, '2026-06-29');
+    String reorderedRequest = manyRuns(LARGE_RUNS, true, '2026-06-29');
+    String changedRequest = manyRuns(LARGE_RUNS, false, '2026-06-30');
+    String fewerRequest = manyRuns(LARGE_RUNS - 1, false, '2026-06-29');
+    Test.startTest();
+    Integer before = Limits.getCpuTime();
+    String first = runsTicket(request);
+    Integer used = Limits.getCpuTime() - before;
+    String reordered = runsTicket(reorderedRequest);
+    String lastChanged = runsTicket(changedRequest);
+    String oneLess = runsTicket(fewerRequest);
+    Test.stopTest();
+    Assert.areEqual(first, reordered, 'a run\'s fields in any order');
+    Assert.areNotEqual(first, lastChanged, 'the last run changed');
+    Assert.areNotEqual(first, oneLess, 'a run fewer');
+    Assert.isTrue(
+      used < HALF_CPU_MS,
+      'Reading and binding 2,000 runs used ' + used + ' ms of CPU'
+    );
+  }
+
+  /** A hand edit that asks first, as a stand-in: its body read as AgentCells reads it. */
+  private class Clears implements AgentRequest.ReadsItsOwnBody, AgentAskFirst.Preview {
+    public Set<String> fields() {
+      return new Set<String>{ 'week', 'change', 'runs' };
+    }
+    public Map<String, Object> sent() {
+      return RunsBody.ofRequest();
+    }
+    public String preview(Map<String, Object> body) {
+      return 'This clears ' + body.get('week') + '.';
+    }
+    public String run(Map<String, Object> body) {
+      return 'Cleared ' +
+        body.get('week') +
+        ': ' +
+        AgentCells.runsOf(body.get('runs')).size() +
+        ' runs.';
+    }
+  }
+
+  /** One request to the stand-in (Clears); answers its answer, its status and CPU time used. */
+  private static Map<String, Object> sendRuns(String body, Object confirm) {
+    RestContext.request = new RestRequest();
+    RestContext.request.requestURI = '/services/apexrest/v1/clear_cells';
+    RestContext.request.httpMethod = 'POST';
+    RestContext.request.requestBody = Blob.valueOf(
+      confirm == null
+        ? body
+        : '{"confirm":"' + confirm + '",' + body.substring(1)
+    );
+    RestContext.response = new RestResponse();
+    Integer before = Limits.getCpuTime();
+    AgentRequest.answer(new Clears());
+    Integer used = Limits.getCpuTime() - before;
+    Map<String, Object> answered = (Map<String, Object>) JSON.deserializeUntyped(
+      RestContext.response.responseBody.toString()
+    );
+    answered.put('status', RestContext.response.statusCode);
+    answered.put('cpu', used);
+    return answered;
   }
 
   /** A change that asks first, as a stand-in: what it would do, and done when confirmed. */
@@ -149,41 +236,44 @@ private class AgentAskFirstTest {
     }
   }
 
-  /** A large request (manySeats) with a version, as the stand-in reads it. */
-  private static Map<String, Object> withVersion(String request) {
-    Map<String, Object> body = (Map<String, Object>) JSON.deserializeUntyped(
-      request
-    );
-    body.put('version', 'First draft');
-    return body;
-  }
-
-  // API-1.106, CORE-6.22: through the runner, a long request's own confirm does it, its items'
-  // fields in any order; the same confirm on the request with its last item changed is refused.
+  // API-1.106, CORE-6.22: through the runner, a large week's clear (2,000 runs) is done with its
+  // own confirm, its runs' fields in any order; the same confirm on the request with its last run
+  // changed is refused. Each request stays under half the CPU time.
   @IsTest
   static void aLargeRequestIsDoneOnlyWithItsOwnConfirm() {
+    String request = manyRuns(LARGE_RUNS, false, '2026-06-29');
+    String changedRequest = manyRuns(LARGE_RUNS, false, '2026-06-30');
+    String reorderedRequest = manyRuns(LARGE_RUNS, true, '2026-06-29');
     System.runAs(ShoreshTestData.scheduler()) {
       Test.startTest();
-      Map<String, Object> asked = send(
-        withVersion(manySeats(1200, false, '2026-06-29'))
+      Map<String, Object> asked = sendRuns(request, null);
+      Map<String, Object> stale = sendRuns(
+        changedRequest,
+        asked.get('confirm')
       );
-      Map<String, Object> changed = withVersion(
-        manySeats(1200, false, '2026-06-30')
+      Map<String, Object> done = sendRuns(
+        reorderedRequest,
+        asked.get('confirm')
       );
-      changed.put('confirm', asked.get('confirm'));
-      Map<String, Object> stale = send(changed);
-      Map<String, Object> reordered = withVersion(
-        manySeats(1200, true, '2026-06-29')
-      );
-      reordered.put('confirm', asked.get('confirm'));
-      Map<String, Object> done = send(reordered);
       Test.stopTest();
 
       Assert.areEqual(200, asked.get('status'), String.valueOf(asked));
       Assert.isNotNull(asked.get('confirm'));
       Assert.areEqual(409, stale.get('status'), String.valueOf(stale));
       Assert.areEqual(200, done.get('status'), String.valueOf(done));
-      Assert.areEqual('Deleted "First draft".', done.get('message'));
+      Assert.areEqual('Cleared Week 1: 2000 runs.', done.get('message'));
+      for (
+        Map<String, Object> each : new List<Map<String, Object>>{
+          asked,
+          stale,
+          done
+        }
+      ) {
+        Assert.isTrue(
+          (Integer) each.get('cpu') < HALF_CPU_MS,
+          'A 2,000-run request used ' + each.get('cpu') + ' ms of CPU'
+        );
+      }
     }
   }
 }

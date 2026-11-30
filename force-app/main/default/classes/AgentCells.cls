@@ -17,7 +17,7 @@
  * week's revision after the edit, so the connector can hold its Undo (the runs back, as the
  * editor's history holds them) for the rest of the conversation (AgentUndo, API-1.14).
  */
-public virtual with sharing class AgentCells implements AgentRequest.Change {
+public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwnBody {
   private static final Set<String> FIELDS = new Set<String>{
     'season',
     'week',
@@ -31,6 +31,11 @@ public virtual with sharing class AgentCells implements AgentRequest.Change {
 
   public virtual Set<String> fields() {
     return FIELDS;
+  }
+
+  /** The body, its runs read typed in one pass (RunsBody, CORE-6.22). */
+  public Map<String, Object> sent() {
+    return RunsBody.ofRequest();
   }
 
   public String run(Map<String, Object> body) {
@@ -48,6 +53,8 @@ public virtual with sharing class AgentCells implements AgentRequest.Change {
     edit.runs = runs;
     // One edit, as the screen sends one step: made whole or not at all.
     SlotEdits.Result result = AgentSchedules.saveEdit(week, seen, edit);
+    // The runs, the week saved and its view, held at once (a large week's clear, CORE-6.22).
+    HeapPeak.note('the edit saved');
     if (!result.conflicts.isEmpty()) {
       throw AgentWeeks.changedSince(change);
     }
@@ -98,8 +105,14 @@ public virtual with sharing class AgentCells implements AgentRequest.Change {
     return GeneratedHandEdit.save(request);
   }
 
-  /** The runs as the screen sends them (SlotEdits.Run); anything else is refused. */
+  /**
+   * The runs as the screen sends them (SlotEdits.Run), read typed already with the body
+   * (RunsBody) or now; anything else is refused.
+   */
   public static List<SlotEdits.Run> runsOf(Object sent) {
+    if (sent instanceof List<SlotEdits.Run>) {
+      return (List<SlotEdits.Run>) sent;
+    }
     if (!(sent instanceof List<Object>)) {
       return new List<SlotEdits.Run>();
     }
