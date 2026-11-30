@@ -138,6 +138,116 @@ function indexIn(program, t, index) {
   return b ? program.blocks.findIndex((x) => x.b === b) : -1;
 }
 
+/** The program's block indexes of a run of a timetable's blocks, or null when one isn't there. */
+function programSpan(program, t, from, length) {
+  const span = Array.from({ length }, (_, k) => indexIn(program, t, from + k));
+  return span.some((i) => i < 0) ? null : span;
+}
+
+/** Runs of back-to-back indexes: [[0, 1], [3]]. */
+function runsOf(indexes) {
+  const runs = [];
+  for (const i of indexes) {
+    const last = runs[runs.length - 1];
+    if (last && last[last.length - 1] + 1 === i) {
+      last.push(i);
+    } else {
+      runs.push([i]);
+    }
+  }
+  return runs;
+}
+
+/**
+ * INGEST-3.17: the import's set times as the save counts them. A record is saved as its first
+ * block and a number of the program's blocks, and a program the camp has may have a block the
+ * file doesn't show (a short Flag between Periods 1 and 2). A record whose blocks are back to back
+ * in the program stays as it is; one with a camp block inside its span is set up on exactly the
+ * blocks the file shows, a record for each run of them, and the review says so. An early day's
+ * blocks (CORE-3.7) are counted in the program's blocks too. A change the file makes to one of the
+ * camp's own that a camp block sits inside can't be one record: it is not made, and said.
+ * Changes ctx.updates and ctx.notes. Returns the records.
+ */
+export function asTheSaveCounts(records, input) {
+  const programs = programsAfter(input);
+  const programOf = (t) => programs.get(t.program ? t.program.id : t.key);
+  const result = [];
+  for (const r of records) {
+    const t = r.timetable;
+    const program = t && programOf(t);
+    const span = program && programSpan(program, t, r.block, r.length);
+    if (!span) {
+      result.push(r);
+      continue;
+    }
+    const early =
+      r.earlyDay && r.earlyBlocks
+        ? programSpan(program, t, r.block - r.earlyBlocks, 1)
+        : null;
+    const counted = early ? { ...r, earlyBlocks: span[0] - early[0] } : r;
+    const runs = runsOf(span);
+    if (runs.length === 1) {
+      result.push(counted);
+      continue;
+    }
+    const pieces = runs.map((run, n) => {
+      const index = t.blocks.indexOf(program.blocks[run[0]].b);
+      const piece = {
+        ...counted,
+        block: index,
+        blockKey: blockRecordKey(t, index),
+        length: run.length,
+        key:
+          r.kind === "fixed"
+            ? `F|${t.key}|${r.name}|${index}`
+            : `R|${t.key}|${r.name}|${index}|${run.length}|${r.days.join(",")}`
+      };
+      if (n > 0) {
+        delete piece.earlyDay;
+        delete piece.earlyBlocks;
+      }
+      return piece;
+    });
+    result.push(...pieces);
+    input.notes.push({
+      type: "aroundCampBlock",
+      name: r.name,
+      program: t.name,
+      at: pieces.map((x) => t.blocks[x.block].name),
+      camp: span
+        .slice(1)
+        .flatMap((i, k) =>
+          Array.from(
+            { length: i - span[k] - 1 },
+            (_, j) => program.blocks[span[k] + j + 1].name
+          )
+        )
+    });
+  }
+  for (const list of [input.updates.fixed, input.updates.recurring]) {
+    for (const u of [...list]) {
+      const t = input.timetables.find(
+        (x) =>
+          !x.leftOut &&
+          x.blocks.some((b, i) => blockRecordKey(x, i) === u.blockKey)
+      );
+      const program = t && programOf(t);
+      const from = t ? blockIndexOf(t, u.blockKey, null) : -1;
+      const span =
+        program && from >= 0 && programSpan(program, t, from, u.length);
+      if (span && runsOf(span).length > 1) {
+        list.splice(list.indexOf(u), 1);
+        input.notes.push({
+          type: "changeOverCampBlock",
+          name: u.name,
+          program: t.name
+        });
+      }
+    }
+  }
+  return result;
+}
+
 /** The import's own set-time record as a plan item, or null when its block was left out. */
 function recordItem(r, program, groupOf) {
   const t = r.timetable;

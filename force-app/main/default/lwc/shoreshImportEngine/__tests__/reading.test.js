@@ -1845,3 +1845,42 @@ describe("INGEST-2.36 and 2.37: titles and banners between stacked grids stay as
     ]);
   });
 });
+
+// INGEST-1.12
+describe("INGEST-1.12: a block ending at midnight is said before Add", () => {
+  it("INGEST-1.12: the review says what the save would say, before Add", () => {
+    const p = buildProposal({
+      files: [
+        csv("Camp Willow Bend Evening Monday.csv", [
+          ["Time", "Cedar", "Birch"],
+          ["22:30-23:00", "Campfire", "Stars"],
+          ["23:30-24:00", "Stars", "Campfire"]
+        ])
+      ],
+      existing: null,
+      terms,
+      answers: {}
+    });
+    expect(importNotes(p, terms).map((n) => n.text)).toContain(
+      "“23:30-24:00” ends at midnight, and a time block ends by 11:59 PM. Nothing can be imported until it ends earlier in the file."
+    );
+  });
+
+  it("INGEST-1.12 counter-case: a block ending before midnight says nothing of it", () => {
+    const p = buildProposal({
+      files: [
+        csv("Camp Willow Bend Evening Monday.csv", [
+          ["Time", "Cedar", "Birch"],
+          ["22:30-23:00", "Campfire", "Stars"],
+          ["23:00-23:45", "Stars", "Campfire"]
+        ])
+      ],
+      existing: null,
+      terms,
+      answers: {}
+    });
+    expect(
+      importNotes(p, terms).filter((n) => n.text.includes("midnight"))
+    ).toEqual([]);
+  });
+});

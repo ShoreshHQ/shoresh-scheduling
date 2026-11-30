@@ -32,7 +32,7 @@ import { WEEKDAYS, looseKey } from "./text";
 import { versionsFor } from "./version";
 import { weeksWritten } from "./weeksWritten";
 import { settleClashes, specialByAnswer } from "./clashes";
-import { settleRefused } from "./refusedClashes";
+import { asTheSaveCounts, settleRefused } from "./refusedClashes";
 import { compareNames, compareText } from "./order";
 
 const MS_PER_MINUTE = 60000;
@@ -710,6 +710,15 @@ export function buildProposal(input) {
     answers,
     usable
   );
+  // INGEST-3.17: each set time on exactly the blocks the file shows, as the save counts them.
+  setTime = asTheSaveCounts(setTime, {
+    existing: input.existing,
+    timetables: programs.timetables,
+    groups: people.groups,
+    availability,
+    updates: ctx.updates,
+    notes: ctx.notes
+  });
   // INGEST-3.16: every other clash the save would refuse is asked too, its answer applied.
   const refused = settleRefused(setTime, {
     existing: input.existing,

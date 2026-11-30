@@ -355,6 +355,22 @@ example, test.
     Code: `setTimeClashes.js`; `refusedClashes.js` `settleRefused`, `clashesLeft`; `items.js`
     `withDistinctKeys`; `questions.js` `refusedCard`.
 
+17. **A set time covers exactly the blocks the file shows, as the save counts them**
+    (architecture review, 2026-11-30; its second review).
+    Clue: a fixed or recurring activity over several time blocks in the file, in a program the
+    camp has with a block the file doesn't show between them (a short Flag between Periods 1 and
+    2).
+    Meaning: a set time is saved as its first block and a number of the program's blocks, so a
+    record "from Period 1 for 2 blocks" would hold Period 1 and Flag, not Period 2. It is set up on
+    exactly the blocks the file shows instead, one record for each run of them, and the review says
+    so: "Field games is set up at Period 1 and Period 2 in Main, around Flag, which the file
+    doesn't show." An early day's blocks (CORE-3.7) are counted in the program's blocks too. A
+    change the file makes to one of the camp's own set times that such a block sits inside can't
+    be one record: it is not made, and said ("… runs over a time block of Main the file doesn't
+    show, so it stays as it is."). Blocks back to back in the program are as before.
+    Test: `__tests__/refusedClashes.test.js` "INGEST-3.17: …". Code: `refusedClashes.js`
+    `asTheSaveCounts`; `plan.js` `importNotes`.
+
 ## Asked, because the grid supports both readings
 
 Only these three (and rules 11 and 16's clashes, asked once the kinds are read). Each card offers set time, activity, or leave it out.

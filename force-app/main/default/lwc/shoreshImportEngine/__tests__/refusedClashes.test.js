@@ -2,6 +2,7 @@
 // every question never ends in Add refused with nothing to fix. Camp Willow Bend, made up.
 import {
   buildProposal,
+  importNotes,
   LEAVE_OUT,
   planFor,
   questionCards
@@ -607,42 +608,78 @@ describe("INGEST-3.16: every answer leaves nothing for the save to refuse", () =
     expect(keysOnce(planFor(p, existing, "season1"))).toBe(true);
   });
 
-  it("INGEST-3.16: going around counts the camp's own blocks the file doesn't show, as the save does", () => {
+  // INGEST-3.17
+  it("INGEST-3.17: a set time over a camp block the file doesn't show is set up on exactly the file's blocks, and said", () => {
     // Juniors' Field games over Periods 1 and 2 on Monday; the camp has a short Flag block
     // between them, where Cedar has Archery. Saved from Period 1 for two blocks, it would hold
-    // Period 1 and Flag.
-    const propose = (answers) =>
-      buildProposal({
-        files: mergedFiles(merged),
-        existing: CAMP_WITH_FLAG,
-        terms,
-        answers
-      });
-    const [card] = refusedCards(propose({}), {});
-    expect(card.title).toBe(
-      "What is “Field games” at Flag on Monday, where “Archery” is?"
-    );
-    // Unanswered, the save would refuse it: the server's way finds the clash too.
+    // Period 1 and Flag, not Period 2.
+    const p = buildProposal({
+      files: mergedFiles(merged),
+      existing: CAMP_WITH_FLAG,
+      terms,
+      answers: {}
+    });
+    expect(refusedCards(p, {})).toEqual([]);
+    const plan = planFor(p, CAMP_WITH_FLAG, "season1");
     expect(
-      setTimeClashes(
-        seasonAfter(
-          planFor(propose({}), CAMP_WITH_FLAG, "season1"),
-          CAMP_WITH_FLAG
-        )
-      ).map((c) => [c.kind, c.item.name, c.other.name])
-    ).toEqual([["SAME_GROUP", "Field games", "Archery"]]);
-    expect(card.options.map((o) => o.value)).toEqual(["around", LEAVE_OUT]);
-    const p = propose({ [card.id]: "around" });
-    expect(
-      p.recurring
+      plan.recurringActivities
         .filter((r) => r.name === "Field games")
-        .map((r) => [r.blockKey, r.length, [...r.groups].sort().join(",")])
+        .map((r) => [r.blockKey, r.length])
         .sort()
     ).toEqual([
-      ["b1", 1, "Birch,Cedar"],
-      ["b1", 1, "Maple,Oak"]
+      ["b1", 1],
+      ["b1", 1],
+      ["b2", 1]
     ]);
-    expect(clashesLeft(p, CAMP_WITH_FLAG)).toEqual([]);
+    expect(keysOnce(plan)).toBe(true);
+    expect(importNotes(p, terms).map((n) => n.text)).toContain(
+      "Field games is set up at Period 1 and Period 2 in Main, around Flag, which the file doesn't show."
+    );
+    // The server's way: Period 2 held, Flag left to the camp's Archery, nothing to refuse.
+    expect(
+      setTimeClashes(seasonAfter(plan, CAMP_WITH_FLAG)).map((c) => c.kind)
+    ).toEqual([]);
+  });
+
+  // INGEST-3.17
+  it("INGEST-3.17: the file's change to a camp set time over a camp block it doesn't show is not made, and said", () => {
+    const camp = existingSetup({
+      weeks: [WEEK1],
+      programs: [
+        {
+          ...CAMP_WITH_FLAG.programs[0],
+          recurringActivities: [
+            {
+              Id: "r1",
+              Name: "Archery",
+              TimeBlock__c: "b1",
+              Length__c: 1,
+              ...Object.fromEntries(FIVE_DAYS.map((d) => [`${d}__c`, true])),
+              Coverages__r: [{ Group__c: "g1" }]
+            }
+          ]
+        }
+      ]
+    });
+    // Cedar's Archery written over Periods 1 and 2 every day.
+    const longer = (g, d, b) => {
+      if (g === 0 && b === 0) return { text: "Archery", span: 2 };
+      if (g === 0 && b === 1) return "";
+      return rotation(g, d, b);
+    };
+    const files = mergedFiles(longer);
+    const first = buildProposal({ files, existing: camp, terms, answers: {} });
+    const change = first.asks.find((a) => a.type === "recurring");
+    const p = buildProposal({
+      files,
+      existing: camp,
+      terms,
+      answers: { [change.id]: "change" }
+    });
+    expect(p.updates.recurring).toEqual([]);
+    expect(importNotes(p, terms).map((n) => n.text)).toContain(
+      "Archery's time in the file runs over a time block of Main the file doesn't show, so it stays as it is."
+    );
   });
 
   it("INGEST-3.16: the file's change to a camp set time that the save would refuse is asked; Leave it out keeps it as it is", () => {
