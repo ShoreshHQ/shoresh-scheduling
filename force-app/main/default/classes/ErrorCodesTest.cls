@@ -322,15 +322,18 @@ private class ErrorCodesTest {
   static void aSentenceCutToFitKeepsItsSupportCode() {
     String code = ' For support: K7Q-4MX.';
     String sentence = 'Archery couldn\'t be saved: ' + 'x'.repeat(400) + code;
-    String cut = ErrorCodes.shortened(sentence, 255);
+    String cut = SupportCodeSentence.shortened(sentence, 255);
     Assert.areEqual(255, cut.length());
     Assert.isTrue(cut.endsWith('…' + code), cut);
     Assert.isTrue(cut.startsWith('Archery couldn\'t be saved: '), cut);
     Assert.areEqual('K7Q-4MX', codeIn(cut));
-    Assert.areEqual('Fits.' + code, ErrorCodes.shortened('Fits.' + code, 255));
-    String noCode = ErrorCodes.shortened('y'.repeat(300), 255);
+    Assert.areEqual(
+      'Fits.' + code,
+      SupportCodeSentence.shortened('Fits.' + code, 255)
+    );
+    String noCode = SupportCodeSentence.shortened('y'.repeat(300), 255);
     Assert.areEqual(255, noCode.length());
     Assert.isTrue(noCode.endsWith('…'), noCode);
-    Assert.isNull(ErrorCodes.shortened(null, 255));
+    Assert.isNull(SupportCodeSentence.shortened(null, 255));
   }
 }

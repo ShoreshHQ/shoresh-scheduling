@@ -103,23 +103,6 @@ public with sharing class ErrorCodes {
     return keepSent(code, 'From the AI connector: ', detail);
   }
 
-  /**
-   * A sentence cut to fit a field of most characters, its support code kept whole at the end
-   * ("... For support: K7Q-4MX."): the middle is cut, marked with an ellipsis, so the code that
-   * finds the detail is never lost (CORE-6.22). A sentence that fits is as it is.
-   */
-  public static String shortened(String sentence, Integer most) {
-    if (sentence == null || sentence.length() <= most) {
-      return sentence;
-    }
-    Integer at = sentence.lastIndexOf(' For support: ');
-    String code = at < 0 ? '' : sentence.substring(at);
-    if (at < 0 || !isCode(code.removeStart(' For support: ').removeEnd('.'))) {
-      return sentence.left(most - 1) + '…';
-    }
-    return sentence.left(most - code.length() - 1) + '…' + code;
-  }
-
   /** Whether a code is one Shoresh makes: two threes of the clear letters, "K7Q-4MX". */
   public static Boolean isCode(String code) {
     return !String.isBlank(code) && SHAPE.matcher(code).matches();
