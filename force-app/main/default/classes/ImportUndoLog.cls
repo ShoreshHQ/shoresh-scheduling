@@ -3,8 +3,9 @@
  * which restores the camp as it was (docs/import/review.md INGEST-5.10). ImportWriter records
  * it as an import (or Copy season) saves; reverse() puts it back, its steps run only from here.
  *
- * Created__c: what the import made, by kind (ImportWriter.created), each with a fingerprint of
- * what it wrote. Changed__c: what it changed, entry by entry (ImportLogEntries).
+ * Created: what the import made, by kind (ImportWriter.created), each with a fingerprint of
+ * what it wrote. Changed: what it changed, entry by entry (ImportLogEntries). Each is read back
+ * whole from the import's fields (ImportLogged.createdOf, changedOf).
  *
  * What triggers do as an import saves needs no entry of its own. Values a trigger works out from
  * the row (keys, a time block's name that follows its times, a fixed or recurring activity's
@@ -19,7 +20,9 @@ public with sharing class ImportUndoLog {
    * made is removed. Anything edited since, or still in use, is kept and named in the result.
    */
   public static void reverse(Import__c done, ImportUndo.Result result) {
-    ImportLogEntries.Changes changes = ImportLogEntries.read(done.Changed__c);
+    ImportLogEntries.Changes changes = ImportLogEntries.read(
+      ImportLogged.changedOf(done)
+    );
     // Anything that isn't an entry is the refusal.
     if (changes.unreadable) {
       throw ImportFields.unreadableLog();
@@ -39,7 +42,11 @@ public with sharing class ImportUndoLog {
     ImportedWeekGuard.allow();
     try {
       new ImportUndoDeletes(result, new ImportUndoLater(done), done.Season__c)
-        .run((Map<String, Object>) JSON.deserializeUntyped(done.Created__c));
+        .run(
+          (Map<String, Object>) JSON.deserializeUntyped(
+            ImportLogged.createdOf(done)
+          )
+        );
     } finally {
       ImportedWeekGuard.done();
     }
@@ -52,7 +59,7 @@ public with sharing class ImportUndoLog {
   ) {
     if (
       !changes.wordsOff.isEmpty() ||
-      ((Map<String, Object>) JSON.deserializeUntyped(done.Created__c))
+      ((Map<String, Object>) JSON.deserializeUntyped(ImportLogged.createdOf(done)))
         .containsKey('CampLabel')
     ) {
       return true;

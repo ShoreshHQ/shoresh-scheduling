@@ -81,7 +81,10 @@ public with sharing class ImportUndo {
 
   /** An import's log is the server's (ImportLog): one without it is never acted on. */
   private static Import__c withLog(Import__c done) {
-    if (String.isBlank(done.Created__c) || String.isBlank(done.Changed__c)) {
+    if (
+      String.isBlank(ImportLogged.createdOf(done)) ||
+      String.isBlank(ImportLogged.changedOf(done))
+    ) {
       throw ImportFields.unreadableLog();
     }
     return done;
@@ -121,7 +124,11 @@ public with sharing class ImportUndo {
           Id,
           Season__c,
           Created__c,
+          Created2__c,
+          Created3__c,
           Changed__c,
+          Changed2__c,
+          Changed3__c,
           UndoneAt__c,
           Open__c,
           Source__c,

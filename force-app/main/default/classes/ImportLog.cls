@@ -9,9 +9,6 @@
 public with sharing class ImportLog {
   // Import__c.Open__c's length.
   private static final Integer OPEN_LIMIT = 131072;
-  // Import__c.Created__c's and Changed__c's: what Undo needs must fit.
-  @TestVisible
-  private static Integer logLimit = 131072;
   // Imports of a season whose kept files are looked for: more than a season ever has.
   private static final Integer MAX_IMPORTS = 200;
 
@@ -20,19 +17,18 @@ public with sharing class ImportLog {
 
   /**
    * Records an import into a season the person can edit; logged is what Undo needs, from the
-   * import's writer (ImportWriter.logged, which refuses one too big to keep).
+   * import's writer (ImportWriter.logged, checked by ImportLogged.fitting).
    */
-  public static Id record(ImportPlan plan, Import__c logged) {
+  public static Id record(ImportPlan plan, ImportLogged logged) {
     requireEditAccess(plan.seasonId);
     String files = plan.text('files');
     String open = openQuestions(plan);
     Import__c done = new Import__c(
       Season__c = plan.seasonId,
       Files__c = String.isBlank(files) ? null : files.left(255),
-      Created__c = logged.Created__c,
-      Changed__c = logged.Changed__c,
       Open__c = open
     );
+    logged.putInto(done);
     Database.insert(done, AccessLevel.SYSTEM_MODE);
     // Files kept for earlier imports' questions are no longer needed: this import supersedes them.
     deleteFiles(earlierImports(plan.seasonId, done.Id));
@@ -59,34 +55,15 @@ public with sharing class ImportLog {
    * it changed, so Undo last import takes the copy away (docs/import/review.md INGEST-5.10).
    * logged: from the copy's writer (ImportWriter.logged).
    */
-  public static Id recordCopy(Id seasonId, String what, Import__c logged) {
+  public static Id recordCopy(Id seasonId, String what, ImportLogged logged) {
     requireEditAccess(seasonId);
     Import__c done = new Import__c(
       Season__c = seasonId,
-      Files__c = what.left(255),
-      Created__c = logged.Created__c,
-      Changed__c = '[]'
+      Files__c = what.left(255)
     );
+    logged.putInto(done);
     Database.insert(done, AccessLevel.SYSTEM_MODE);
     return done.Id;
-  }
-
-  /**
-   * An import's log (ImportWriter.logged), refused with tooBig when what Undo needs can't fit in
-   * the import's record: nothing is saved (INGEST-5.10).
-   */
-  public static Import__c fitting(Import__c logged, String tooBig) {
-    if (
-      Math.max(logged.Created__c.length(), logged.Changed__c.length()) >
-      logLimit
-    ) {
-      throw new TooBigException(tooBig);
-    }
-    return logged;
-  }
-
-  /** An import too big to be undone later: nothing is saved. */
-  public class TooBigException extends ShoreshException {
   }
 
   /**
@@ -95,8 +72,9 @@ public with sharing class ImportLog {
    * to imports and need not edit the season: it must only see it (it found it in user mode), and
    * every record it changed was written in user mode before this.
    */
-  public static Id recordIncoming(Import__c done) {
+  public static Id recordIncoming(Import__c done, ImportLogged logged) {
     requireReadAccess(done.Season__c);
+    logged.putInto(done);
     Database.insert(done, AccessLevel.SYSTEM_MODE);
     return done.Id;
   }

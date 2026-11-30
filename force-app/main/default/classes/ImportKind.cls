@@ -35,17 +35,33 @@ public with sharing class ImportKind {
   /** ImportWriter's name for it ("Group"), as the import log keeps it. */
   public final String term;
   public final Schema.SObjectType type;
-  /** Every field any import writes on it. */
-  public final Set<Schema.SObjectField> fields;
+  // Read only through writes() and copies (fields, items, keptBy): no caller can change it.
+  private final Set<Schema.SObjectField> written;
+  private List<Schema.SObjectField> itemLinks;
+  private List<Schema.SObjectField> keepingLinks;
+  /** Every field any import writes on it (a copy). */
+  public Set<Schema.SObjectField> fields {
+    get {
+      return written.clone();
+    }
+  }
   public UndoRole undo { get; private set; }
-  /** WITH_ITEM: its fields naming the items it is kept with. */
-  public List<Schema.SObjectField> items { get; private set; }
+  /** WITH_ITEM: its fields naming the items it is kept with (a copy). */
+  public List<Schema.SObjectField> items {
+    get {
+      return itemLinks.clone();
+    }
+  }
   /**
    * What keeps one Undo would remove, besides being edited since: null for nothing; otherwise
    * anything not made by the import inside it (its master-detail children, SeasonRecords) and
-   * anything pointing at it through these links, which would quietly clear.
+   * anything pointing at it through these links, which would quietly clear (a copy).
    */
-  public List<Schema.SObjectField> keptBy { get; private set; }
+  public List<Schema.SObjectField> keptBy {
+    get {
+      return keepingLinks?.clone();
+    }
+  }
   /** Whether the import's Added total counts it (and so Undo's Removed). */
   public Boolean counted { get; private set; }
   public StampScope stamp { get; private set; }
@@ -59,9 +75,9 @@ public with sharing class ImportKind {
   ) {
     this.term = term;
     this.type = type;
-    this.fields = new Set<Schema.SObjectField>(fields);
+    this.written = new Set<Schema.SObjectField>(fields);
     this.undo = UndoRole.ALONE;
-    this.items = new List<Schema.SObjectField>();
+    this.itemLinks = new List<Schema.SObjectField>();
     this.counted = true;
   }
 
@@ -72,7 +88,7 @@ public with sharing class ImportKind {
 
   private ImportKind withItem(List<Schema.SObjectField> links) {
     undo = UndoRole.WITH_ITEM;
-    items = links;
+    itemLinks = links;
     return this;
   }
 
@@ -82,8 +98,13 @@ public with sharing class ImportKind {
   }
 
   private ImportKind keptWhen(List<Schema.SObjectField> links) {
-    keptBy = links;
+    keepingLinks = links;
     return this;
+  }
+
+  /** Whether any import writes this field on it. */
+  public Boolean writes(Schema.SObjectField field) {
+    return written.contains(field);
   }
 
   private ImportKind uncounted() {
@@ -106,7 +127,7 @@ public with sharing class ImportKind {
     for (SObject row : rows) {
       ImportKind kind = ImportFields.kindOf(row.getSObjectType());
       for (Schema.SObjectField given : ImportLogValues.written(row).values()) {
-        if (!kind.fields.contains(given)) {
+        if (!kind.writes(given)) {
           throw new IllegalArgumentException(
             'An import writes ' +
               given +

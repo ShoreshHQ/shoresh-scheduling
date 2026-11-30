@@ -101,10 +101,10 @@ Each rule is clue, meaning, example, test.
    its lines are kept as before, so one group's own title repeated in a file per week ("Otters")
    stays its name. A date in a dropped note ("June 2") is not read as the page's week.
    Every line read as no page's name or schedule (a dropped note, a title line the page is not
-   named by, a title line with no grid under it, a footnote starting "_") is listed once in the
+   named by, a title line with no grid under it, a footnote starting "\*") is listed once in the
    import's notes ("Good to know"): "“DRAFT v3” was left out." (Greg, 2026-11-04, build log
    decision 69; the desktop drops them quietly). A special day's or event's import says them in
-   its own lines: "Left out: “DRAFT v3”, “_ Bring water”." A sheet with no schedule is said as
+   its own lines: "Left out: “DRAFT v3”, “\* Bring water”." A sheet with no schedule is said as
    before, its lines not listed.
    Example: a sheet per group, each starting "Questions? Ask the head counselor": the groups are
    named by their sheets; days stacked on one sheet, "DRAFT v3" under each day's title: each
@@ -324,8 +324,8 @@ Each rule is clue, meaning, example, test.
     under its own rule (API-4.9).
     Test: `weird.test.js` "INGEST-2.22: …"; `lists.test.js` "asks about a name the camp has
     renamed since"; `FormerNamesTest`; `ImportUndoAsItWasTest`
-    `ingest510ACopyAfterARenameIsReadAndUndoneWhole`. Counter-cases: a name no one renamed is added as before;
-    a name the camp still has (a second "Gym games" set up) is that one, not asked; "Bunk 1"
+    `ingest510ACopyAfterARenameIsReadAndUndoneWhole`. Counter-cases: a name no one renamed is
+    added as before; a name the camp still has (a second "Gym games" set up) is that one, not asked; "Bunk 1"
     renamed in two divisions, or kept in another, is read as before. Code:
     `names.js` `formerNamesOf`, `similarPairs`; `FormerNames.cls` (`renamedFrom`, the Apex answer).
 

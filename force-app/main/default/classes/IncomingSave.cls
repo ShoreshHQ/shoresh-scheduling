@@ -158,20 +158,22 @@ public with sharing class IncomingSave {
     if (batch.staged.isEmpty() && IncomingQuestions.joinLastBatch(batch)) {
       return;
     }
-    Import__c done;
+    ImportLogged logged;
     try {
-      done = writer.logged(TOO_BIG);
-    } catch (ImportLog.TooBigException e) {
+      logged = writer.logged(TOO_BIG);
+    } catch (ImportLogged.TooBigException e) {
       // Refused as a batch is: the whole batch, nothing saved.
       throw new IncomingBatch.RefusedException(TOO_BIG);
     }
-    done.Season__c = batch.season.Id;
-    done.Open__c = IncomingQuestions.fitting(batch.questions);
+    Import__c done = new Import__c(
+      Season__c = batch.season.Id,
+      Open__c = IncomingQuestions.fitting(batch.questions)
+    );
     done.Source__c = sourceOf(batch);
     done.Files__c = (batch.capability.what() +
       ' from ' +
       done.Source__c)
       .left(255);
-    ImportLog.recordIncoming(done);
+    ImportLog.recordIncoming(done, logged);
   }
 }
