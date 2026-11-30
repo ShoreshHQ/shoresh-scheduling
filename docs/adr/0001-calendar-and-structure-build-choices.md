@@ -78,7 +78,7 @@ Status: accepted (2026-10-15). Design source: wiki `projects/shoresh-scheduling-
      skipped. Every change an import or Undo makes to the camp's setup stays user mode.
    - **The rest, found by the 2026-11-20 audit** (`docs/security-review/`), each with its reason
      in the code: the files kept with an import (`ImportLog`, ContentVersion insert and delete);
-     the send history (`SendLog`, Send__c, read-only to everyone, like Import__c); and children
+     the send history (`SendLog`, Send__c, read-only to everyone, like Import__c; its season link lets anyone who can read the season have a send kept there, ADR 0024, so a connection needs no edit access to the season); and children
      deleted with their parent, for the same reason as the season delete above: empty "no
      division" holders (`NoDivisions`), linked choices and coverage with their elective set,
      elective or linked choice (`ElectiveSetupTriggers.clear`, `LinkedChoiceTriggers`), a special

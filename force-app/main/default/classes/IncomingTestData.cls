@@ -16,6 +16,13 @@ public class IncomingTestData {
     'activity' => new ActivityDoor(),
     'staff' => new StaffDoor()
   };
+  // How the season is shared with a sender (docs/try-camp-setup.md): Read Only for a Read set,
+  // Read/Write for any other. A lookup, not an if: one more branch puts this class over Code
+  // Analyzer's cognitive complexity limit, which fails CI.
+  private static final Map<Boolean, String> SHARED = new Map<Boolean, String>{
+    true => 'Read',
+    false => 'Edit'
+  };
   public Season__c season;
   public Map<String, Id> ids;
   public ElectiveRun__c run;
@@ -90,7 +97,11 @@ public class IncomingTestData {
     return camper;
   }
 
-  /** A user holding only this permission set, who can see and work in the season. */
+  /**
+   * A user holding only this permission set, shown the season as docs/try-camp-setup.md tells a
+   * camp to share it: Read Only for a connection that only reads (a Read set, which a camp's Flow
+   * also sends as), Read/Write for any other.
+   */
   public User sender(String permissionSet) {
     User user = ShoreshTestData.userWith(permissionSet);
     System.runAs(new User(Id = UserInfo.getUserId())) {
@@ -98,7 +109,7 @@ public class IncomingTestData {
         new Season__Share(
           ParentId = season.Id,
           UserOrGroupId = user.Id,
-          AccessLevel = 'Edit'
+          AccessLevel = SHARED.get(permissionSet.startsWith('Read_'))
         ),
         AccessLevel.SYSTEM_MODE
       );
