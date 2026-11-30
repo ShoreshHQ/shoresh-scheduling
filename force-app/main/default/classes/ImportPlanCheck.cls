@@ -59,6 +59,21 @@ public with sharing class ImportPlanCheck {
     return true;
   }
 
+  /**
+   * The name of a time block the plan ends at midnight ("24:00"), or null. A time block's end is a
+   * time of day, so midnight would be saved as 00:00, before the block starts; ImportPlan refuses
+   * such a plan plainly instead.
+   */
+  public static String endingAtMidnight(ImportPlan plan) {
+    for (ImportPlan.Entry entry : plan.entries('timeBlocks')) {
+      if (minutesOf(entry.text('end')) == 24 * 60) {
+        String name = entry.text('name');
+        return String.isBlank(name) ? 'A time block' : '“' + name + '”';
+      }
+    }
+    return null;
+  }
+
   private static Boolean fits(String listName, ImportPlan.Entry entry) {
     return wholeNumbersFit(entry) &&
       (!entry.isNew() || String.isNotBlank(entry.text('name'))) &&

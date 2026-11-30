@@ -58,12 +58,50 @@ private class ImportPlanCheckTest {
 
   // INGEST-1.12
   @IsTest
-  static void aBlockEndingAtMidnightReads() {
+  static void aBlockEndingAtMidnightIsRefusedPlainlyAndNothingIsSaved() {
+    User scheduler = ShoreshTestData.scheduler();
+    System.runAs(scheduler) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow Bend (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
+      Map<String, Object> last = (Map<String, Object>) ((List<Object>) plan.get(
+        'timeBlocks'
+      ))[2];
+      last.put('start', '23:00');
+      last.put('end', '24:00');
+      String refusal;
+      Test.startTest();
+      try {
+        ImportController.saveSetup(JSON.serialize(plan));
+      } catch (AuraHandledException e) {
+        refusal = e.getMessage();
+      }
+      Test.stopTest();
+      Assert.areEqual(
+        '“' +
+          (String) last.get('name') +
+          '” ends at midnight, and a time block ends by 11:59 PM. Nothing was imported.',
+        refusal,
+        'Said plainly, never saved as ending before it starts'
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM TimeBlock__c
+          WHERE Program__r.Season__c = :season.Id
+        ],
+        'Nothing of it is written'
+      );
+    }
+  }
+
+  // INGEST-1.12
+  @IsTest
+  static void aTimeAfterMidnightIsUnreadable() {
     Test.startTest();
-    String refusal = refusalWith('timeBlocks', 'end', '24:00');
     String past = refusalWith('timeBlocks', 'end', '24:30');
     Test.stopTest();
-    Assert.isNull(refusal, 'A block ending at midnight reads');
     Assert.areEqual(UNREADABLE, past, 'No time is past midnight');
   }
 

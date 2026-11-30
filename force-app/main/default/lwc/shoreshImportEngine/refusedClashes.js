@@ -9,7 +9,8 @@
  * block) is asked first, in clashes.js, and never twice.
  */
 import { FIELD, CHILDREN, childRows } from "c/shoreshSchema";
-import { around, blockIndexOf } from "./clashes";
+import { blockIndexOf } from "./clashes";
+import { blockRecordKey } from "./items";
 import { partOf } from "./availability";
 import { LEAVE_OUT } from "./reading-constants";
 import {
@@ -292,22 +293,67 @@ function timetableOfItem(item) {
   return item.record ? item.record.timetable : item.program.t;
 }
 
-/** The blocks of the other item's that a record would lose to go around it. */
-function holderOf(other, t) {
-  return {
-    name: other.name,
-    holds(day, index) {
-      const at = indexIn(other.program, t, index);
-      if (at < 0 || !other.days.includes(day)) {
-        return false;
-      }
-      const from =
-        day === other.earlyDay
-          ? Math.max(0, other.start - other.early)
-          : other.start;
-      return at >= from && at < other.start + other.length;
+/** The program's blocks (its own order, the camp's too) another item holds on a day. */
+function heldOn(other, day) {
+  if (!other.days.includes(day) || other.start === null) {
+    return new Set();
+  }
+  const from =
+    day === other.earlyDay
+      ? Math.max(0, other.start - other.early)
+      : other.start;
+  const to = Math.min(other.start + other.length, other.program.blocks.length);
+  return new Set(
+    Array.from({ length: Math.max(0, to - from) }, (_, k) => from + k)
+  );
+}
+
+/**
+ * A record without the blocks another item holds on any of its days, counted in the program's own
+ * blocks as the save counts them (a block the camp has and the file doesn't show is one too): the
+ * runs left, each starting at a block the file shows; null when it would lose nothing.
+ */
+function aroundOnProgram(r, item, other, t) {
+  const program = item.program;
+  const start = indexIn(program, t, r.block);
+  if (start < 0) {
+    return null;
+  }
+  const span = Array.from(
+    {
+      length: Math.max(
+        0,
+        Math.min(start + r.length, program.blocks.length) - start
+      )
+    },
+    (_, k) => start + k
+  );
+  const held = new Set(r.days.flatMap((d) => [...heldOn(other, d)]));
+  if (!span.some((b) => held.has(b))) {
+    return null;
+  }
+  const runs = [];
+  for (const b of span.filter((x) => !held.has(x))) {
+    const last = runs[runs.length - 1];
+    if (last && last.from + last.length === b) {
+      last.length += 1;
+    } else {
+      runs.push({ from: b, length: 1 });
     }
-  };
+  }
+  return runs
+    .map((run) => ({ ...run, block: program.blocks[run.from] }))
+    .filter((run) => run.block.t === t)
+    .map((run) => {
+      const index = t.blocks.indexOf(run.block.b);
+      return {
+        ...r,
+        key: `R|${t.key}|${r.name}|${index}|${run.length}|${r.days.join(",")}`,
+        block: index,
+        blockKey: blockRecordKey(t, index),
+        length: run.length
+      };
+    });
 }
 
 /** What an answer makes of the records (or the camp's changes), or null when it changes nothing. */
@@ -355,7 +401,12 @@ function canGoAround(clash, item, t, own) {
     return [];
   }
   const other = clash.item === item ? clash.other : clash.item;
-  return own.flatMap((r) => around(r, [holderOf(other, t)]));
+  const trimmed = own.map((r) => aroundOnProgram(r, item, other, t));
+  // Offered only when going around takes a block away from one of its records.
+  if (trimmed.every((x) => x === null)) {
+    return [];
+  }
+  return own.flatMap((r, i) => (trimmed[i] === null ? [r] : trimmed[i]));
 }
 
 /** Its records on only the days its program runs, or none. */
@@ -369,6 +420,25 @@ function onItsDays(clash, item, own) {
       days: r.days.filter((d) => item.program.days.includes(d))
     }))
     .filter((r) => r.days.length > 0);
+}
+
+/** Whether two lists of records save the same rows. */
+function sameRows(a, b) {
+  const rows = (list) =>
+    list
+      .map((r) =>
+        [
+          r.kind,
+          r.key,
+          r.block,
+          r.length,
+          (r.days || []).join(),
+          r.locationKey
+        ].join("|")
+      )
+      .sort()
+      .join("\n");
+  return a.length === b.length && rows(a) === rows(b);
 }
 
 /**
@@ -406,8 +476,11 @@ export function settleRefused(setTime, input) {
           })
         );
       }
+      const before = item.updates ? item.updates.length : 0;
       const next = answered(input.answers[id], clash, item, t, state, input);
-      if (next) {
+      const keptChange = !!item.updates && item.updates.length !== before;
+      // Rows that come back the same are no change, so the loop ends.
+      if (next && (keptChange || !sameRows(next, state.records))) {
         state.records = next;
         changed = true;
         break;

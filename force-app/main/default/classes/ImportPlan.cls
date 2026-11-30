@@ -23,6 +23,13 @@ public with sharing class ImportPlan {
         'The import could not be read. Start it again.'
       );
     }
+    String atMidnight = ImportPlanCheck.endingAtMidnight(this);
+    if (atMidnight != null) {
+      throw new ShoreshException(
+        atMidnight +
+        ' ends at midnight, and a time block ends by 11:59 PM. Nothing was imported.'
+      );
+    }
   }
 
   /** A list of plain values ("forget": question keys). */

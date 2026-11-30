@@ -322,8 +322,9 @@ example, test.
     `refused|<program>|<name>|<group, day, end or place>`), naming what it clashes with, when and
     for whom: "What is “Field games” at Period 2 on Monday, where “Archery” is?" / "Main:
     “Archery” has Cedar at Period 2 on Monday.". Its answers: **A recurring activity, not at
-    Period 2** (as rule 11: its records lose the blocks the other holds on its days), offered when
-    anything is left; **Only on <its days the program runs>**, for a day the program doesn't run;
+    Period 2** (as rule 11: its records lose the blocks the other holds on its days, counted in
+    the program's own blocks as the save counts them, a block the camp has and the file doesn't
+    show too), offered when it takes a block away and anything is left; **Only on <its days the program runs>**, for a day the program doesn't run;
     **Without <the place>**, for too many groups at a place; and **Leave it out for now** (for the
     import's change to a camp item: it stays as it is). Nothing is pre-selected: which of two set
     times keeps the time is the director's. An answer holds for every clash of its kind the name is
@@ -337,15 +338,16 @@ example, test.
     shared examples (`ShoreshRuleExamples.json` `setTimeClashes`): `setTimeClashes.js` finds every
     clash the server would, in the order it looks.
     Known limits: the review counts every week as one: a clash only in weeks a group is away is
-    asked though the save would allow it; a camp item at a time block the file doesn't show can't
-    meet the import's new items there, and is not counted; and an item the review's Remove takes
+    asked though the save would allow it; and an item the review's Remove takes
     away (INGEST-5.8) is still counted, so its clash may be asked. The import drops the cells of a
     day its program doesn't run, so that clash is not met through an import today; its card is
     there for when it is.
     Test: `__tests__/refusedClashes.test.js` "INGEST-3.16: …" (a new set time over one the camp has,
     around it or left out; two of the import's own; too many groups at a place; going around keyed
-    like another run; a name in two kinds of clash; a name rule 11 asks about, and a place too
-    full; every answer to every clash question saves each key once and leaves no clash; the cards
+    like another run; going around a camp block the file doesn't show; the file's change to a camp
+    set time; a name in two kinds of clash; a name rule 11 asks about, and a place too
+    full; every answer to every clash question saves each key once and leaves no clash, checked
+    too the server's way from the save itself; the cards
     for a closed day and past the last block); counter-cases "a file with nothing the save would
     refuse asks nothing more", "INGEST-3.11's question is never asked twice"; the shared examples,
     `ruleExamples.test.js` "finds the clash the server refuses first: …" and Apex

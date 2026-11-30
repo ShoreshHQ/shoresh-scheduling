@@ -13,7 +13,19 @@ import { clashesLeft as clashesLeftIn } from "../refusedClashes";
 
 // The camp handed over as the package sends it (namespaced in the namespaced run).
 const clashesLeft = (p, existing) => clashesLeftIn(p, nsRecord(existing));
+import { CHILDREN, FIELD, childRows } from "c/shoreshSchema";
+import { setTimeClashes } from "../setTimeClashes";
 import { byGroupFiles, existingSetup, program, terms } from "./data/samples";
+
+const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday"
+];
 
 const GROUPS = [
   "Juniors - Cedar",
@@ -301,7 +313,260 @@ function everyWay(propose, base = {}, limit = 400) {
     }
     open.options.forEach((o) => queue.push({ ...answers, [open.id]: o.value }));
   }
+  // Every way was gone through: none left waiting at the cap.
+  expect(queue).toEqual([]);
   return done;
+}
+
+const clockMinutes = (text) => {
+  const [h, m] = text.split(":").map(Number);
+  return h * 60 + m;
+};
+
+/**
+ * The season as the server would hold it after this save, built from the save itself (the plan)
+ * and the camp as it was, the way SetTimePlanReader reads a season: each program's blocks in time
+ * order (the camp's and the plan's), its days as the plan writes them, its groups, and every
+ * fixed and recurring activity, the camp's with the plan's changes and the plan's new ones, who
+ * read from its keys. Nothing of the review's own model is used, so the shared-examples clash
+ * finder run on it checks the save the server's way.
+ */
+function seasonAfter(plan, existing) {
+  const camp = nsRecord(existing) || { programs: [], locations: [] };
+  const F = FIELD;
+  const programs = new Map();
+  const programOfKey = new Map();
+  for (const entry of camp.programs || []) {
+    const held = {
+      days: WEEKDAYS.filter((d) => entry.program[F.Program[d]]),
+      blocks: (entry.timeBlocks || []).map((b, i) => ({
+        key: b.Id,
+        name: b.Name,
+        start: b[F.TimeBlock.StartTime] / 60000,
+        end: b[F.TimeBlock.EndTime] / 60000,
+        partOfDay: b[F.TimeBlock.PartOfDay] || null,
+        order: b[F.TimeBlock.SortOrder] || i
+      })),
+      groups: (entry.divisions || []).flatMap((d) =>
+        (d.groups || []).map((g) => ({
+          id: g.Id,
+          division: d.division.Id,
+          availability: g[F.Group.Availability] || null
+        }))
+      )
+    };
+    programs.set(entry.program.Id, held);
+  }
+  for (const e of plan.programs) {
+    if (e.id) {
+      programs.get(e.id).days = e.days;
+    } else {
+      programs.set(e.key, { days: e.days, blocks: [], groups: [] });
+    }
+  }
+  for (const e of plan.timeBlocks) {
+    if (e.id) {
+      const block = [...programs.values()]
+        .flatMap((x) => x.blocks)
+        .find((b) => b.key === e.id);
+      Object.assign(block, {
+        start: clockMinutes(e.start),
+        end: clockMinutes(e.end)
+      });
+    } else {
+      programs.get(e.programKey).blocks.push({
+        key: e.key,
+        name: e.name,
+        start: clockMinutes(e.start),
+        end: clockMinutes(e.end),
+        partOfDay: e.partOfDay,
+        order: e.sortOrder
+      });
+    }
+  }
+  for (const held of programs.values()) {
+    held.blocks.sort((a, b) => a.start - b.start || a.order - b.order);
+  }
+  for (const e of plan.divisions) {
+    programOfKey.set(e.key, e.programKey);
+  }
+  for (const entry of camp.programs || []) {
+    for (const d of entry.divisions || []) {
+      programOfKey.set(d.division.Id, entry.program.Id);
+    }
+  }
+  for (const e of plan.groups) {
+    if (e.id) {
+      const g = [...programs.values()]
+        .flatMap((x) => x.groups)
+        .find((x) => x.id === e.id);
+      g.division = e.divisionKey;
+    } else {
+      programs.get(programOfKey.get(e.divisionKey)).groups.push({
+        id: e.key,
+        division: e.divisionKey,
+        availability: e.availability || null
+      });
+    }
+  }
+  const items = [];
+  const removed = new Set(plan.removals.map((r) => r.id));
+  const item = (term, held, values) => {
+    const start = held.blocks.findIndex((b) => b.key === values.blockKey);
+    const who = values.who || [];
+    items.push({
+      name: values.name,
+      term,
+      program: held,
+      start: start < 0 ? null : start,
+      length: values.length || 1,
+      days: term === "FixedActivity" ? held.days : values.days,
+      groupIds: new Set(
+        held.groups
+          .filter(
+            (g) =>
+              term === "FixedActivity" ||
+              !who.length ||
+              who.includes(g.id) ||
+              who.includes(g.division)
+          )
+          .map((g) => g.id)
+      ),
+      weekIds: null,
+      locationId: values.locationKey || null,
+      earlyDay: values.earlyDay || null,
+      early: values.earlyBlocks || 0
+    });
+  };
+  for (const [list, term, ofCamp] of [
+    ["fixedActivities", "FixedActivity", "fixedActivities"],
+    ["recurringActivities", "RecurringActivity", "recurringActivities"]
+  ]) {
+    const f = F[term];
+    for (const entry of camp.programs || []) {
+      for (const r of entry[ofCamp] || []) {
+        if (removed.has(r.Id)) continue;
+        const change = plan[list].find((e) => e.id === r.Id) || {};
+        item(term, programs.get(entry.program.Id), {
+          name: r.Name,
+          blockKey: change.blockKey || r[f.TimeBlock],
+          length: change.length || r[f.Length],
+          days: change.days || WEEKDAYS.filter((d) => r[f[d]]),
+          who: childRows(r, CHILDREN.RecurringActivity.Coverages).flatMap((c) =>
+            [c[F.Coverage.Division], c[F.Coverage.Group]].filter(Boolean)
+          ),
+          locationKey: r[f.Location],
+          earlyDay: change.earlyDay || r[f.EarlyDay],
+          earlyBlocks: change.earlyBlocks || r[f.EarlyBlocks]
+        });
+      }
+    }
+    for (const e of plan[list].filter((x) => !x.id)) {
+      item(term, programs.get(e.programKey), e);
+    }
+  }
+  return {
+    weeks: [],
+    off: {},
+    locations: Object.fromEntries([
+      ...(camp.locations || []).map((l) => [
+        l.Id,
+        { name: l.Name, fits: l[F.Location.GroupsThatFit] }
+      ]),
+      ...plan.locations.map((l) => [
+        l.key,
+        { name: l.name, fits: l.groupsThatFit }
+      ])
+    ]),
+    items: [
+      ...items.filter((i) => i.term === "FixedActivity"),
+      ...items.filter((i) => i.term === "RecurringActivity")
+    ]
+  };
+}
+
+// The camp's Archery in a short Flag block the file doesn't show, between Periods 1 and 2.
+const CAMP_WITH_FLAG = existingSetup({
+  weeks: [WEEK1],
+  programs: [
+    program("p1", "Main", {
+      blocks: [
+        ["b1", "Period 1", at(9), at(9, 45)],
+        ["bf", "Flag", at(9, 45), at(9, 50)],
+        ["b2", "Period 2", at(9, 50), at(10, 35)],
+        ["b3", "Lunch", at(11, 30), at(12, 15)],
+        ["b4", "Period 3", at(13), at(13, 45)]
+      ],
+      divisions: MAIN.divisions.map((d) => [
+        d.division.Id,
+        d.division.Name,
+        d.groups.map((g) => [g.Id, g.Name])
+      ]),
+      fixed: [{ Id: "f1", Name: "Lunch", TimeBlock__c: "b3", Length__c: 1 }],
+      recurring: [
+        {
+          Id: "r1",
+          Name: "Archery",
+          TimeBlock__c: "bf",
+          Length__c: 1,
+          Monday__c: true,
+          Coverages__r: [{ Group__c: "g1" }]
+        }
+      ]
+    })
+  ]
+});
+
+// The camp's Archery for Cedar in Period 2 every day and Swim in Period 1 on Mondays; the file
+// moves Archery to Period 1 every day.
+const CAMP_WITH_SWIM = existingSetup({
+  weeks: [WEEK1],
+  programs: [
+    program("p1", "Main", {
+      blocks: MAIN.timeBlocks.map((b) => [
+        b.Id,
+        b.Name,
+        b.StartTime__c / 60000,
+        b.EndTime__c / 60000
+      ]),
+      divisions: MAIN.divisions.map((d) => [
+        d.division.Id,
+        d.division.Name,
+        d.groups.map((g) => [g.Id, g.Name])
+      ]),
+      fixed: [{ Id: "f1", Name: "Lunch", TimeBlock__c: "b3", Length__c: 1 }],
+      recurring: [
+        {
+          Id: "r1",
+          Name: "Archery",
+          TimeBlock__c: "b2",
+          Length__c: 1,
+          Monday__c: true,
+          Tuesday__c: true,
+          Wednesday__c: true,
+          Thursday__c: true,
+          Friday__c: true,
+          Coverages__r: [{ Group__c: "g1" }]
+        },
+        {
+          Id: "r2",
+          Name: "Swim",
+          TimeBlock__c: "b1",
+          Length__c: 1,
+          Monday__c: true,
+          Coverages__r: [{ Group__c: "g1" }]
+        }
+      ]
+    })
+  ]
+});
+const MOVE =
+  "change|recurring|Main|Archery|Period 1|1|Monday,Tuesday,Wednesday,Thursday,Friday";
+function archeryMoved(g, d, b) {
+  if (b === 2) return "Lunch";
+  return g === 0 && b === 0
+    ? "Archery"
+    : ["Art", "Soccer", "Drama", "Music"][(g + b + d) % 4];
 }
 
 // Juniors' Color games at the Range on Friday from Period 2 on.
@@ -340,6 +605,71 @@ describe("INGEST-3.16: every answer leaves nothing for the save to refuse", () =
       [0, 1, "Maple,Oak"]
     ]);
     expect(keysOnce(planFor(p, existing, "season1"))).toBe(true);
+  });
+
+  it("INGEST-3.16: going around counts the camp's own blocks the file doesn't show, as the save does", () => {
+    // Juniors' Field games over Periods 1 and 2 on Monday; the camp has a short Flag block
+    // between them, where Cedar has Archery. Saved from Period 1 for two blocks, it would hold
+    // Period 1 and Flag.
+    const propose = (answers) =>
+      buildProposal({
+        files: mergedFiles(merged),
+        existing: CAMP_WITH_FLAG,
+        terms,
+        answers
+      });
+    const [card] = refusedCards(propose({}), {});
+    expect(card.title).toBe(
+      "What is “Field games” at Flag on Monday, where “Archery” is?"
+    );
+    // Unanswered, the save would refuse it: the server's way finds the clash too.
+    expect(
+      setTimeClashes(
+        seasonAfter(
+          planFor(propose({}), CAMP_WITH_FLAG, "season1"),
+          CAMP_WITH_FLAG
+        )
+      ).map((c) => [c.kind, c.item.name, c.other.name])
+    ).toEqual([["SAME_GROUP", "Field games", "Archery"]]);
+    expect(card.options.map((o) => o.value)).toEqual(["around", LEAVE_OUT]);
+    const p = propose({ [card.id]: "around" });
+    expect(
+      p.recurring
+        .filter((r) => r.name === "Field games")
+        .map((r) => [r.blockKey, r.length, [...r.groups].sort().join(",")])
+        .sort()
+    ).toEqual([
+      ["b1", 1, "Birch,Cedar"],
+      ["b1", 1, "Maple,Oak"]
+    ]);
+    expect(clashesLeft(p, CAMP_WITH_FLAG)).toEqual([]);
+  });
+
+  it("INGEST-3.16: the file's change to a camp set time that the save would refuse is asked; Leave it out keeps it as it is", () => {
+    const propose = (answers) =>
+      buildProposal({
+        files: byGroupFiles(GROUPS, archeryMoved),
+        existing: CAMP_WITH_SWIM,
+        terms,
+        answers
+      });
+    const answers = { [MOVE]: "change" };
+    const [card] = refusedCards(propose(answers), answers);
+    expect([card.id, card.title]).toEqual([
+      "refused|Main|Archery|group",
+      "What is “Archery” at Period 1 on Monday, where “Swim” is?"
+    ]);
+    expect(card.options.map((o) => [o.value, o.description])).toEqual([
+      [
+        LEAVE_OUT,
+        "“Archery” stays as it is; the file's change to it is not made."
+      ]
+    ]);
+    expect(propose(answers).updates.recurring.map((u) => u.id)).toEqual(["r1"]);
+    const kept = { ...answers, [card.id]: LEAVE_OUT };
+    const p = propose(kept);
+    expect(p.updates.recurring).toEqual([]);
+    expect(clashesLeft(p, CAMP_WITH_SWIM)).toEqual([]);
   });
 
   it("INGEST-3.16: a name in two kinds of clash is asked about each, and answering both leaves nothing to refuse", () => {
@@ -398,15 +728,18 @@ describe("INGEST-3.16: every answer leaves nothing for the save to refuse", () =
       }).map((f) => ({ ...f, name: `Week ${n} - ${f.name}` }))
     );
     const cases = [
-      [mergedFiles(merged), CAMP_WITH_RANGE],
-      [byGroupFiles(GROUPS, atRange), CAMP_WITH_RANGE],
-      [byGroupFiles(GROUPS, colorGames), CAMP_WITH_RANGE],
-      [twoWeeks, null]
+      [mergedFiles(merged), CAMP_WITH_RANGE, {}],
+      [byGroupFiles(GROUPS, atRange), CAMP_WITH_RANGE, {}],
+      [byGroupFiles(GROUPS, colorGames), CAMP_WITH_RANGE, {}],
+      [twoWeeks, null, {}],
+      [mergedFiles(merged), CAMP_WITH_FLAG, {}],
+      [byGroupFiles(GROUPS, archeryMoved), CAMP_WITH_SWIM, { [MOVE]: "change" }]
     ];
     let ways = 0;
-    for (const [files, existing] of cases) {
-      for (const { answers, p } of everyWay((a) =>
-        buildProposal({ files, existing, terms, answers: a })
+    for (const [files, existing, base] of cases) {
+      for (const { answers, p } of everyWay(
+        (a) => buildProposal({ files, existing, terms, answers: a }),
+        base
       )) {
         ways++;
         expect([answers, keysOnce(planFor(p, existing, "season1"))]).toEqual([
@@ -417,6 +750,12 @@ describe("INGEST-3.16: every answer leaves nothing for the save to refuse", () =
           answers,
           0
         ]);
+        // The same, checked the server's way from the save itself.
+        const plan = planFor(p, existing, "season1");
+        expect([
+          answers,
+          setTimeClashes(seasonAfter(plan, existing)).map((c) => c.kind)
+        ]).toEqual([answers, []]);
       }
     }
     expect(ways).toBeGreaterThanOrEqual(10);
