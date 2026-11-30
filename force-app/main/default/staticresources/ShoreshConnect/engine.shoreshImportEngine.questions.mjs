@@ -991,7 +991,13 @@ function refusedCard(ask, t) {
     title = `${name} runs past the last ${t.sIn("TimeBlock")} of ${ask.program}`;
     subtitle = `${ask.program}: ${name} at ${ask.block} is longer than the day.`;
   }
-  options.push(leaveOut(`${name} is not added this time.`));
+  options.push(
+    leaveOut(
+      ask.change
+        ? `${name} stays as it is; the file's change to it is not made.`
+        : `${name} is not added this time.`
+    )
+  );
   return {
     id: ask.id,
     stage: "review",

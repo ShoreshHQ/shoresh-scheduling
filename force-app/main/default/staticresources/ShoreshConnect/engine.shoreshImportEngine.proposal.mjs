@@ -15,6 +15,7 @@ import {
   notedNames,
   setTimeRecords,
   usablePlacements,
+  withDistinctKeys,
   withLunchFilled
 } from "./engine.shoreshImportEngine.items.mjs";
 import { readAvailability } from "./engine.shoreshImportEngine.availability.mjs";
@@ -721,7 +722,7 @@ export function buildProposal(input) {
     answers,
     asked: new Set(ctx.asks.map((a) => a.id))
   });
-  setTime = refused.records;
+  setTime = withDistinctKeys(refused.records);
   const proposal = {
     reading,
     usable,

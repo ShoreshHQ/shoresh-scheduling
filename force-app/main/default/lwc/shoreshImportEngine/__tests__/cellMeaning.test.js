@@ -1,8 +1,13 @@
 // One cell meaning for both file readers (cellMeaning.js): Import last year's schedule reader and
 // the campers' choices reader read a time or a period label the same. Made-up camp only.
 import * as XLSX from "xlsx";
-import { cellText, numberedBlock, workbookFile } from "c/shoreshImportEngine";
-import { readChoices } from "c/shoreshChoicesReader";
+import {
+  cellText,
+  dayHeadingOf,
+  numberedBlock,
+  workbookFile
+} from "c/shoreshImportEngine";
+import { headingMeaning, readChoices } from "c/shoreshChoicesReader";
 import { buildProposal } from "./data/engine";
 import { csv, terms } from "./data/samples";
 
@@ -144,5 +149,64 @@ describe("INGEST-2.36: a time block named by its number", () => {
       ["Drama", "Monday", "Period 2"],
       ["Archery", "Tuesday", "Period 2"]
     ]);
+  });
+});
+
+describe("INGEST-2.36: the choices reader's headings read the same block labels", () => {
+  it.each([
+    ["1st Period", { rank: null, day: null, period: "Period 1" }],
+    ["Monday 1st Period", { rank: null, day: "Monday", period: "Period 1" }],
+    [
+      "Tue 2nd Block - 1st choice",
+      { rank: 1, day: "Tuesday", period: "Block 2" }
+    ],
+    ["Tue P2 - 2nd choice", { rank: 2, day: "Tuesday", period: "Period 2" }]
+  ])("INGEST-2.36: %s is a choice heading", (heading, meaning) => {
+    expect(headingMeaning(heading)).toEqual({ use: "choice", ...meaning });
+  });
+});
+
+describe("INGEST-2.39: a day heading, and a choice written with a slash", () => {
+  it.each([
+    ["Monday", "Monday"],
+    ["TUESDAY 6/30", "Tuesday"],
+    ["Wed - Rain plan", "Wednesday"],
+    ["Day 3", "Wednesday"],
+    ["Monday Night Live Show", null],
+    ["Swim", null]
+  ])("INGEST-2.39: %s heads the day %s", (text, day) => {
+    expect(dayHeadingOf(text)).toBe(day);
+  });
+
+  it("INGEST-2.39: the choices planner reads days headed with their dates, as the schedule reader does", () => {
+    const reading = readChoices(
+      csv("Ada Quillfield.csv", [
+        ["Name: Ada Quillfield", ""],
+        ["", "Monday 6/29", "Tuesday 6/30"],
+        ["Period 1", "Archery", "Drama"]
+      ]),
+      { activities: ["Archery", "Drama"] }
+    );
+    expect(
+      reading.campers[0].choices.map((c) => [c.name, c.day, c.period])
+    ).toEqual([
+      ["Archery", "Monday", "Period 1"],
+      ["Drama", "Tuesday", "Period 1"]
+    ]);
+  });
+
+  it('INGEST-2.39: "Archery/Swim" is two choices when both are the camp\'s activities; else one name', () => {
+    const read = (cell) =>
+      readChoices(
+        csv("Ada Quillfield.csv", [
+          ["Name: Ada Quillfield", ""],
+          ["", "Monday", "Tuesday"],
+          ["Period 1", cell, "Drama"]
+        ]),
+        { activities: ["Archery", "Swim", "Drama"] }
+      ).campers[0].choices.map((c) => c.name);
+    expect(read("Archery/Swim")).toEqual(["Archery", "Swim", "Drama"]);
+    expect(read("Arts/Crafts")).toEqual(["Arts/Crafts", "Drama"]);
+    expect(read("Archery/Crafts")).toEqual(["Archery/Crafts", "Drama"]);
   });
 });

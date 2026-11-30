@@ -57,6 +57,23 @@ export function choicesInCell(
   if (known && known.has(foldName(text))) {
     return [{ name: text, rank, kind, day, period }];
   }
+  // INGEST-2.39: "Archery/Swim" with no spaces is two choices only when each part is one of the
+  // camp's activities; else it is one name, as it always was ("Arts/Crafts").
+  const halves = /\S\/\S/.test(text) ? text.split("/").map((h) => tidy(h)) : [];
+  if (
+    known &&
+    halves.length > 1 &&
+    halves.every((h) => known.has(foldName(h)))
+  ) {
+    if (kind !== UNORDERED) report("toCheck", { kind: "listInOneCell", text });
+    return halves.map((name) => ({
+      name,
+      rank: null,
+      kind: UNORDERED,
+      day,
+      period
+    }));
+  }
   if (NOT_A_NAME.test(text)) {
     report("notRead", { kind: "notAChoice", text });
     return [];

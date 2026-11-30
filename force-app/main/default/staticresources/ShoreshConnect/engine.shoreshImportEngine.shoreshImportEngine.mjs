@@ -325,6 +325,7 @@ export {
   tidy,
   looseKey,
   dayOf,
+  dayHeadingOf,
   dayNumberIn,
   dayNumberOf,
   timeRange,

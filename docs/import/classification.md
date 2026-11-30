@@ -308,36 +308,50 @@ example, test.
     saves". Code: `classify.js` `classifyName`.
 
 16. **Every clash the save would refuse is asked in the review** (architecture review,
-    2026-11-30).
-    Clue: a new fixed or recurring activity that, beside the camp's own (with this import's changes
-    to them) and the import's other new ones, the save would refuse, by the server's own rules
-    (`SetTimeClashes`): another fixed or recurring activity with one of its groups in the same time
-    block on the same day (two of the import's own set times, from different weeks of the files; a
-    set time over one the camp has; a new fixed activity over the camp's recurring one); a day its
-    program doesn't run; past the program's last time block; or more groups at a place at once than
-    fit there. Rule 11's clash with a fixed activity is asked by rule 11, never twice.
-    Meaning: one question per name and program in Needs a look (key `refused|<program>|<name>`),
-    naming what it clashes with, when and for whom: "What is “Field games” at Period 2 on Monday,
-    where “Archery” is?" / "Main: “Archery” has Cedar at Period 2 on Monday.". Its answers: **A
-    recurring activity, not at Period 2** (as rule 11: its records lose the blocks the other holds
-    on its days), offered when anything is left; **Only on <its days the program runs>**, for a day
-    the program doesn't run; **Without <the place>**, for too many groups at a place; and **Leave it
-    out for now**. Nothing is pre-selected: which of two set times keeps the time is the director's.
-    Each answer is applied before the next clash is looked for, so a director who answers every
-    question has nothing left for the save to refuse; Add with one open leaves its name out
-    (INGEST-5.5). Where two of the import's own clash, the one the server names (the later) is
-    asked. The rules are the server's, held equal by shared examples (`ShoreshRuleExamples.json`
-    `setTimeClashes`): `setTimeClashes.js` finds every clash the server would, in its order.
+    2026-11-30; its review the same day).
+    Clue: the season as the save would leave it (the camp's own fixed and recurring activities,
+    with this import's changes to them, beside the import's new ones) has a clash the server's own
+    rules (`SetTimeClashes`) refuse, and a new fixed or recurring activity, or the import's change
+    to one the camp has, is in it: another fixed or recurring activity with one of its groups in
+    the same time block on the same day (two of the import's own set times, from different weeks of
+    the files; a set time over one the camp has; a new fixed activity over the camp's recurring
+    one); a day its program doesn't run; past the program's last time block; or more groups at a
+    place at once than fit there. Rule 11's own clash (a new recurring activity in a fixed
+    activity's block) is asked by rule 11, never twice; any other clash of that name is asked here.
+    Meaning: one question per name, program and kind of clash in Needs a look (key
+    `refused|<program>|<name>|<group, day, end or place>`), naming what it clashes with, when and
+    for whom: "What is “Field games” at Period 2 on Monday, where “Archery” is?" / "Main:
+    “Archery” has Cedar at Period 2 on Monday.". Its answers: **A recurring activity, not at
+    Period 2** (as rule 11: its records lose the blocks the other holds on its days), offered when
+    anything is left; **Only on <its days the program runs>**, for a day the program doesn't run;
+    **Without <the place>**, for too many groups at a place; and **Leave it out for now** (for the
+    import's change to a camp item: it stays as it is). Nothing is pre-selected: which of two set
+    times keeps the time is the director's. An answer holds for every clash of its kind the name is
+    in, and each is applied before the season is checked again, so a name in two kinds of clash
+    gets two questions, and a director who answers every question, each with any of its options,
+    has nothing left for the save to refuse; Add with one open leaves its name out (INGEST-5.5).
+    A run left after going around another item keyed like another record of its name keeps its
+    own groups, and the save is never sent a key twice (INGEST-1.12). Where two of the import's
+    own clash, the one later in the save's order is asked: fixed activities before recurring ones,
+    the import's new ones after the camp's, by name. The rules are the server's, held equal by
+    shared examples (`ShoreshRuleExamples.json` `setTimeClashes`): `setTimeClashes.js` finds every
+    clash the server would, in the order it looks.
     Known limits: the review counts every week as one: a clash only in weeks a group is away is
     asked though the save would allow it; a camp item at a time block the file doesn't show can't
     meet the import's new items there, and is not counted; and an item the review's Remove takes
-    away (INGEST-5.8) is still counted, so its clash may be asked.
+    away (INGEST-5.8) is still counted, so its clash may be asked. The import drops the cells of a
+    day its program doesn't run, so that clash is not met through an import today; its card is
+    there for when it is.
     Test: `__tests__/refusedClashes.test.js` "INGEST-3.16: …" (a new set time over one the camp has,
-    around it or left out; two of the import's own; too many groups at a place); counter-cases "a
-    file with nothing the save would refuse asks nothing more", "INGEST-3.11's question is never
-    asked twice"; the shared examples, `ruleExamples.test.js` "finds the clash the server refuses
-    first: …" and Apex `SetTimeClashExamplesTest` `theSaveRefusesTheClashTheImportReviewFindsFirst`.
-    Code: `setTimeClashes.js`; `refusedClashes.js` `settleRefused`; `questions.js` `refusedCard`.
+    around it or left out; two of the import's own; too many groups at a place; going around keyed
+    like another run; a name in two kinds of clash; a name rule 11 asks about, and a place too
+    full; every answer to every clash question saves each key once and leaves no clash; the cards
+    for a closed day and past the last block); counter-cases "a file with nothing the save would
+    refuse asks nothing more", "INGEST-3.11's question is never asked twice"; the shared examples,
+    `ruleExamples.test.js` "finds the clash the server refuses first: …" and Apex
+    `SetTimeClashExamplesTest` `theSaveRefusesTheClashTheImportReviewFindsFirst`.
+    Code: `setTimeClashes.js`; `refusedClashes.js` `settleRefused`, `clashesLeft`; `items.js`
+    `withDistinctKeys`; `questions.js` `refusedCard`.
 
 ## Asked, because the grid supports both readings
 

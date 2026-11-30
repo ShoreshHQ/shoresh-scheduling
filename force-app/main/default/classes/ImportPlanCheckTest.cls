@@ -58,6 +58,17 @@ private class ImportPlanCheckTest {
 
   // INGEST-1.12
   @IsTest
+  static void aBlockEndingAtMidnightReads() {
+    Test.startTest();
+    String refusal = refusalWith('timeBlocks', 'end', '24:00');
+    String past = refusalWith('timeBlocks', 'end', '24:30');
+    Test.stopTest();
+    Assert.isNull(refusal, 'A block ending at midnight reads');
+    Assert.areEqual(UNREADABLE, past, 'No time is past midnight');
+  }
+
+  // INGEST-1.12
+  @IsTest
   static void aNumberOutOfItsRangeOrNotWholeIsRefused() {
     Test.startTest();
     List<String> refusals = new List<String>{

@@ -63,8 +63,10 @@ const NUMBER_BEFORE = new RegExp(
 
 /**
  * INGEST-2.36: the time block a label starts by naming with its number ("Period 2 (9:00-9:45)",
- * "P2", "Per. 2", "1st Period", "Block 3a"): { word, number, written } (word lower case, "per"
- * and "p" as "period"; written: the words that name it, as the cell has them), or null.
+ * "P2", "Per. 2", "1st Period", "Block 3a"): { word, number, written, short } (word lower case,
+ * "per" and "p" as "period"; written: the words that name it, as the cell has them; short: the
+ * number written first or the word cut short, "1st Session", "P2", forms a title line also takes),
+ * or null.
  */
 export function numberedBlock(text) {
   const label = tidy(text);
@@ -73,12 +75,18 @@ export function numberedBlock(text) {
     return {
       word: wordOf(found[1]),
       number: Number(found[2]),
-      written: found[0]
+      written: found[0],
+      short: wordOf(found[1]) !== found[1].toLowerCase()
     };
   }
   found = NUMBER_BEFORE.exec(label);
   return found
-    ? { word: wordOf(found[2]), number: Number(found[1]), written: found[0] }
+    ? {
+        word: wordOf(found[2]),
+        number: Number(found[1]),
+        written: found[0],
+        short: true
+      }
     : null;
 }
 

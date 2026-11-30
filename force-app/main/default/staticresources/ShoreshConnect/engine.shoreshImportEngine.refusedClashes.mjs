@@ -1,12 +1,12 @@
 /*
  * INGEST-3.16: every clash the save would refuse that a fixed or recurring activity this import
- * adds is part of is asked in the review, so a director who answers every question never has Add
- * refused with nothing to fix. The season as the save would leave it (the camp's own fixed and
- * recurring activities, with the import's changes to them, beside the import's new ones) is
- * checked by the server's own rules (setTimeClashes.js); each new item in a clash is one question
- * per name and program, its answer applied before the next clash is looked for. INGEST-3.11's
- * question (a recurring activity in a fixed activity's time block) is asked first, in clashes.js,
- * and is never asked twice.
+ * adds, or its change to one the camp has, is part of is asked in the review, so a director who
+ * answers every question never has Add refused with nothing to fix. The season as the save would
+ * leave it (the camp's own fixed and recurring activities, with the import's changes to them,
+ * beside the import's new ones) is checked by the server's own rules (setTimeClashes.js); each
+ * clash is one question per name, program and kind of clash, its answer applied before the season
+ * is checked again. INGEST-3.11's own question (a recurring activity in a fixed activity's time
+ * block) is asked first, in clashes.js, and never twice.
  */
 import { FIELD, CHILDREN, childRows } from "./engine.shoreshSchema.shoreshSchema.mjs";
 import { around, blockIndexOf } from "./engine.shoreshImportEngine.clashes.mjs";
@@ -27,6 +27,14 @@ export const OTHER_DAYS = "otherDays";
 /** With no place. */
 export const NO_PLACE = "noPlace";
 
+// The question key's last part, one per kind of clash.
+const KIND_KEYS = {
+  SAME_GROUP: "group",
+  CLOSED_DAY: "day",
+  PAST_END: "end",
+  OVER_LOCATION: "place"
+};
+
 const MS_PER_MINUTE = 60000;
 function minutesOf(ms) {
   return ms === null || ms === undefined
@@ -34,8 +42,8 @@ function minutesOf(ms) {
     : Math.round(ms / MS_PER_MINUTE);
 }
 
-function refusedId(t, name) {
-  return `refused|${t.name}|${name}`;
+function refusedId(t, name, kind) {
+  return `refused|${t.name}|${name}|${KIND_KEYS[kind]}`;
 }
 
 // ---------- the season as the save would leave it ----------
@@ -76,6 +84,7 @@ function programsAfter(input) {
     if (!program) {
       continue;
     }
+    program.t = t;
     program.days = [
       ...new Set([...program.days, ...(t.addDays || []), ...(t.days || [])])
     ];
@@ -197,7 +206,10 @@ function campItem(record, term, program, updates, timetable) {
     locationId: record[f.Location] || null,
     earlyDay: early ? early.earlyDay : record[f.EarlyDay] || null,
     early: early ? early.earlyBlocks : record[f.EarlyBlocks] || 0,
-    record: null
+    record: null,
+    // The import's change to it, which the review can keep from it (INGEST-3.16).
+    update: update || null,
+    updates
   };
 }
 
@@ -227,9 +239,12 @@ function planOf(records, input, programs) {
       camp.push(campItem(r, "RecurringActivity", program, updates.recurring, t))
     );
   }
+  // The import's new ones after the camp's, by name, as the save's order has them (no sort
+  // order of their own: SetTimePlanReader reads them last, by name).
   const own = records
     .filter((r) => programOf(r))
-    .map((r) => recordItem(r, programOf(r), groupOf));
+    .map((r) => recordItem(r, programOf(r), groupOf))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const byTerm = (term) => [...camp, ...own].filter((i) => i.term === term);
   return {
     weeks: [],
@@ -249,12 +264,32 @@ function planOf(records, input, programs) {
 
 // ---------- asking ----------
 
-/** The import's own items in a clash, the one the server names first. */
-function ownIn(clash) {
-  if (clash.kind === OVER_LOCATION) {
-    return (clash.items || []).filter((i) => i.record);
-  }
-  return [clash.item, clash.other].filter((i) => i && i.record);
+/**
+ * The item a clash is asked about: the import's own new one (of two, the one the server names, the
+ * later; at a place, the last to come), else a camp item the import changes; null when neither is
+ * in it, or when it is INGEST-3.11's question (a new recurring activity in a fixed activity's
+ * block), asked in clashes.js.
+ */
+function subjectOf(clash, asked) {
+  const inIt =
+    clash.kind === OVER_LOCATION
+      ? [...(clash.items || [])].reverse()
+      : [clash.item, clash.other].filter(Boolean);
+  const other = (i) => (i === clash.item ? clash.other : clash.item);
+  const elevenAsked = (i) =>
+    clash.kind === SAME_GROUP &&
+    other(i).term === "FixedActivity" &&
+    asked.has(`clash|${i.record.timetable.name}|${i.name}`);
+  return (
+    inIt.find((i) => i.record && !elevenAsked(i)) ||
+    inIt.find((i) => !i.record && i.update) ||
+    null
+  );
+}
+
+/** The timetable a subject belongs to. */
+function timetableOfItem(item) {
+  return item.record ? item.record.timetable : item.program.t;
 }
 
 /** The blocks of the other item's that a record would lose to go around it. */
@@ -275,101 +310,145 @@ function holderOf(other, t) {
   };
 }
 
+/** What an answer makes of the records (or the camp's changes), or null when it changes nothing. */
+function answered(answer, clash, item, t, state, input) {
+  if (!item.record) {
+    // A camp item the import changes: Leave it out keeps it as it is.
+    if (answer !== LEAVE_OUT) {
+      return null;
+    }
+    item.updates.splice(item.updates.indexOf(item.update), 1);
+    return state.records;
+  }
+  const mine = (r) => r.timetable === t && r.name === item.name;
+  const others = state.records.filter((r) => !mine(r));
+  const own = state.records.filter(mine);
+  if (answer === LEAVE_OUT) {
+    const decision = input.decisions.find(
+      (d) => d.timetable === t && d.name === item.name && !d.existing
+    );
+    if (decision) {
+      decision.leftOut = true;
+    }
+    return others;
+  }
+  if (answer === AROUND) {
+    const trimmed = canGoAround(clash, item, t, own);
+    return trimmed.length ? [...others, ...trimmed] : null;
+  }
+  if (answer === OTHER_DAYS) {
+    const kept = onItsDays(clash, item, own);
+    return kept.length ? [...others, ...kept] : null;
+  }
+  if (answer === NO_PLACE && clash.kind === OVER_LOCATION) {
+    return [
+      ...others,
+      ...own.map((r) => ({ ...r, place: null, locationKey: null }))
+    ];
+  }
+  return null;
+}
+
+/** Its records without the blocks the other item holds on its days, or none. */
+function canGoAround(clash, item, t, own) {
+  if (clash.kind !== SAME_GROUP || item.term !== "RecurringActivity") {
+    return [];
+  }
+  const other = clash.item === item ? clash.other : clash.item;
+  return own.flatMap((r) => around(r, [holderOf(other, t)]));
+}
+
+/** Its records on only the days its program runs, or none. */
+function onItsDays(clash, item, own) {
+  if (clash.kind !== CLOSED_DAY) {
+    return [];
+  }
+  return own
+    .map((r) => ({
+      ...r,
+      days: r.days.filter((d) => item.program.days.includes(d))
+    }))
+    .filter((r) => r.days.length > 0);
+}
+
 /**
- * INGEST-3.16: asks about each new fixed or recurring activity in a clash the save would refuse,
- * and applies the answers. input: { existing, timetables, groups, availability, updates,
- * locations, decisions, answers, asked (ids INGEST-3.11 asked) }. Returns { records, asks }.
+ * INGEST-3.16: asks about every clash the save would refuse that the import's new fixed or
+ * recurring activities, or its changes to the camp's, are in: one question per name, program and
+ * kind of clash, each answer applied (to every clash of that kind the name is in) before the season
+ * is checked again, until no answer changes anything. input: { existing, timetables, groups,
+ * availability, updates (changed in place when a change is kept from an item), locations,
+ * decisions, answers, asked (INGEST-3.11's question ids) }. Returns { records, asks }.
  */
 export function settleRefused(setTime, input) {
   const programs = programsAfter(input);
-  let records = setTime;
+  const state = { records: setTime };
   const asks = new Map();
-  // Asked and not answered: left as they are, and looked past.
-  const waiting = new Set();
-  for (let step = 0; step <= setTime.length * 4 + 8; step++) {
-    const plan = planOf(
-      records.filter((r) => !waiting.has(r)),
-      input,
-      programs
-    );
-    let next = null;
-    for (const clash of setTimeClashes(plan)) {
-      const own = ownIn(clash).filter(
-        (i) => !input.asked.has(`clash|${i.record.timetable.name}|${i.name}`)
-      );
-      if (own.length) {
-        // Two of the import's own: the one the server names (the later), or at a place, the last
-        // to come.
-        next = {
-          clash,
-          item: clash.kind === OVER_LOCATION ? own[own.length - 1] : own[0]
-        };
+  // Each answer takes something away (a name, a block, a day, a place, a change), so this ends.
+  for (let step = 0; step < 1000; step++) {
+    const clashes = setTimeClashes(planOf(state.records, input, programs));
+    let changed = false;
+    for (const clash of clashes) {
+      const item = subjectOf(clash, input.asked);
+      if (!item) {
+        continue;
+      }
+      const t = timetableOfItem(item);
+      const id = refusedId(t, item.name, clash.kind);
+      if (!asks.has(id)) {
+        const own = state.records.filter(
+          (r) => item.record && r.timetable === t && r.name === item.name
+        );
+        asks.set(
+          id,
+          askOf(id, clash, item, t, {
+            around: canGoAround(clash, item, t, own).length > 0,
+            otherDays: onItsDays(clash, item, own).length > 0
+          })
+        );
+      }
+      const next = answered(input.answers[id], clash, item, t, state, input);
+      if (next) {
+        state.records = next;
+        changed = true;
         break;
       }
     }
-    if (!next) {
+    if (!changed) {
       break;
     }
-    const { clash, item } = next;
-    const t = item.record.timetable;
-    const id = refusedId(t, item.name);
-    const mine = (r) => r.timetable === t && r.name === item.name;
-    const other =
-      clash.kind === SAME_GROUP
-        ? clash.item === item
-          ? clash.other
-          : clash.item
-        : null;
-    const trimmed =
-      other && item.term === "RecurringActivity"
-        ? records.filter(mine).flatMap((r) => around(r, [holderOf(other, t)]))
-        : [];
-    const shortened =
-      clash.kind === CLOSED_DAY
-        ? records
-            .filter(mine)
-            .map((r) => ({
-              ...r,
-              days: r.days.filter((d) => item.program.days.includes(d))
-            }))
-            .filter((r) => r.days.length > 0)
-        : [];
-    if (!asks.has(id)) {
-      asks.set(
-        id,
-        askOf(id, clash, item, other, t, {
-          around: trimmed.length > 0,
-          otherDays: shortened.length > 0
-        })
-      );
-    }
-    const answer = input.answers[id];
-    const before = records;
-    if (answer === LEAVE_OUT) {
-      records = records.filter((r) => !mine(r));
-      const decision = input.decisions.find(
-        (d) => d.timetable === t && d.name === item.name && !d.existing
-      );
-      if (decision) {
-        decision.leftOut = true;
-      }
-    } else if (answer === AROUND && trimmed.length > 0) {
-      records = [...records.filter((r) => !mine(r)), ...trimmed];
-    } else if (answer === OTHER_DAYS && clash.kind === CLOSED_DAY) {
-      records = [...records.filter((r) => !mine(r)), ...shortened];
-    } else if (answer === NO_PLACE && clash.kind === OVER_LOCATION) {
-      records = records.map((r) => {
-        return mine(r) ? { ...r, place: null, locationKey: null } : r;
-      });
-    }
-    if (records === before) {
-      records.filter(mine).forEach((r) => waiting.add(r));
-    }
   }
-  return { records, asks: [...asks.values()] };
+  return { records: state.records, asks: [...asks.values()] };
 }
 
-function askOf(id, clash, item, other, t, can) {
+/**
+ * The clashes the save would still refuse, with the proposal as it stands (its answers applied):
+ * none once every question INGEST-3.11 and 3.16 ask is answered.
+ */
+export function clashesLeft(proposal, existing) {
+  const input = {
+    existing,
+    timetables: proposal.timetables,
+    groups: proposal.groups,
+    availability: proposal.availability,
+    updates: proposal.updates,
+    locations: proposal.locations
+  };
+  return setTimeClashes(
+    planOf(
+      [...proposal.fixed, ...proposal.recurring],
+      input,
+      programsAfter(input)
+    )
+  );
+}
+
+function askOf(id, clash, item, t, can) {
+  const other =
+    clash.kind === SAME_GROUP
+      ? clash.item === item
+        ? clash.other
+        : clash.item
+      : null;
   const block =
     clash.blockName ||
     (item.start !== null && item.program.blocks[item.start]
@@ -380,14 +459,15 @@ function askOf(id, clash, item, other, t, can) {
     type: "refused",
     kind: clash.kind,
     name: item.name,
+    // A change to an item the camp has: Leave it out keeps it as it is.
+    change: !item.record,
     fixed: item.term === "FixedActivity",
     program: t.name,
     other: other ? other.name : null,
-    otherFixed: other ? other.term === "FixedActivity" : false,
     group: clash.group ? clash.group.name : null,
     block,
     day: clash.day || null,
-    days: (item.record.days || []).filter((d) => item.program.days.includes(d)),
+    days: item.days.filter((d) => item.program.days.includes(d)),
     place: clash.location ? clash.location.name : null,
     fits: clash.location ? clash.location.fits : null,
     count: clash.count || null,

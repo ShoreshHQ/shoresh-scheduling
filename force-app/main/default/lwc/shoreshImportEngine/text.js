@@ -11,7 +11,7 @@ import { weekdayNumbered } from "c/shoreshDayNames";
 import { cellText, numberedBlock } from "./cellMeaning";
 
 // One cell as text (a bare Excel time as "9:15"): the cell meaning both readers share.
-export { cellText };
+export { cellText, numberedBlock };
 
 // Every day Shoresh plans, Monday first: the order keys and saved records use.
 export const WEEKDAYS = [
@@ -107,6 +107,28 @@ export function dayOf(text) {
     return null;
   }
   return WEEKDAYS.find((day) => day.toLowerCase().startsWith(word)) || null;
+}
+
+/**
+ * INGEST-2.39: the day a heading cell names when it is a day and little else: "Monday",
+ * "TUESDAY 6/30", "Wed - Rain plan", "Day 3", "Day 3 (Field)": up to three words after a day's
+ * name, or two after its number, thirty characters at most. The day, or null. Both readers read a
+ * day heading so (the schedule reader's row that starts the next grid, the choices planner's days).
+ */
+export function dayHeadingOf(text) {
+  const cell = tidy(text);
+  if (!cell || cell.length > 30) {
+    return null;
+  }
+  // WEEK-2.6: a leading "Day 3" first, before its number is lost with the other non-letters.
+  const numbered = dayNumberIn(cell);
+  if (numbered && numbered.at === 0) {
+    return numbered.rest.split(/[^A-Za-z]+/).filter(Boolean).length <= 2
+      ? weekdayNumbered(numbered.number)
+      : null;
+  }
+  const words = cell.split(/[^A-Za-z]+/).filter(Boolean);
+  return words.length >= 1 && words.length <= 3 ? dayOf(words[0]) : null;
 }
 
 /**

@@ -581,6 +581,32 @@ export function withLunchFilled(decision) {
   return patterns;
 }
 
+/**
+ * INGEST-3.16: each set-time record once by its key. A run left after going around another item
+ * (INGEST-3.11, 3.16) can be keyed as another record of its name is (the key names its block,
+ * length and days, not its groups): the same groups twice is one record; other groups add their
+ * names to its key, so the save is never sent a key twice (INGEST-1.12).
+ */
+export function withDistinctKeys(records) {
+  const byKey = new Map();
+  for (const r of records) {
+    byKey.set(r.key, [...(byKey.get(r.key) || []), r]);
+  }
+  const groupsOf = (r) => [...(r.groups || [])].sort().join(",");
+  const result = [];
+  for (const same of byKey.values()) {
+    const once = same.filter(
+      (r, i) => same.findIndex((x) => groupsOf(x) === groupsOf(r)) === i
+    );
+    result.push(
+      ...(once.length === 1
+        ? once
+        : once.map((r) => ({ ...r, key: `${r.key}|${groupsOf(r)}` })))
+    );
+  }
+  return result;
+}
+
 function recurringRecord(decision, keyOf, t, where, p) {
   return {
     kind: "recurring",

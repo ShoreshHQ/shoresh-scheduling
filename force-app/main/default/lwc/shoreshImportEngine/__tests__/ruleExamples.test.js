@@ -63,8 +63,10 @@ describe("the shared rule examples", () => {
   it.each(clashCases.map((e) => [e.about, e]))(
     "finds the clash the server refuses first: %s",
     (about, e) => {
-      const [first] = setTimeClashes(examplePlan(e));
-      expect(first ? clashSaid(first) : null).toEqual(e.first);
+      const found = setTimeClashes(examplePlan(e));
+      expect(found.length ? clashSaid(found[0]) : null).toEqual(e.first);
+      // The rest in the order the save looks (shape, then groups, then places), where given.
+      expect(e.all ? found.map((c) => c.kind) : null).toEqual(e.all || null);
     }
   );
 });
@@ -74,10 +76,9 @@ const minutes = (clock) => {
   return h * 60 + m;
 };
 
-/** An example as the plan setTimeClashes reads (as RuleExamplesTest builds SetTimePlan). */
-function examplePlan(e) {
-  const p = e.program;
-  const program = {
+/** One example program as the plan holds it. */
+function programOf(p) {
+  return {
     days: p.days,
     blocks: p.blocks.map(([name, start, end, partOfDay]) => ({
       name,
@@ -91,32 +92,51 @@ function examplePlan(e) {
       availability
     }))
   };
-  const index = (name) => program.blocks.findIndex((b) => b.name === name);
+}
+
+/**
+ * An example as the plan setTimeClashes reads (as SetTimeClashExamples builds SetTimePlan): its
+ * program is Main, beside any others it names; an item is in Main unless it names another.
+ */
+function examplePlan(e) {
+  const programs = Object.fromEntries(
+    Object.entries({ Main: e.program, ...(e.programs || {}) }).map(
+      ([name, p]) => [name, programOf(p)]
+    )
+  );
+  // A block the program doesn't have is no index, as SetTimePlanReader reads it (null).
+  const index = (program, name) => {
+    const at = program.blocks.findIndex((b) => b.name === name);
+    return at < 0 ? null : at;
+  };
   return {
     weeks: e.weeks.map((name) => ({ id: name, name })),
     off: e.off,
     locations: Object.fromEntries(
       Object.entries(e.locations).map(([name, fits]) => [name, { name, fits }])
     ),
-    items: e.items.map((i) => ({
-      name: i.name,
-      term: i.kind === "fixed" ? "FixedActivity" : "RecurringActivity",
-      program,
-      start: index(i.block),
-      length: i.length,
-      days: i.kind === "fixed" ? p.days : i.days,
-      groupIds: new Set(
-        i.kind === "fixed" || !i.groups.length
-          ? program.groups.map((g) => g.id)
-          : i.groups
-      ),
-      weekIds: i.weeksOff
-        ? new Set(e.weeks.filter((w) => !i.weeksOff.includes(w)))
-        : null,
-      locationId: i.location || null,
-      earlyDay: i.earlyDay || null,
-      early: i.early || 0
-    }))
+    items: e.items.map((i) => {
+      const program = programs[i.program || "Main"];
+      return {
+        name: i.name,
+        term: i.kind === "fixed" ? "FixedActivity" : "RecurringActivity",
+        program,
+        start: index(program, i.block),
+        length: i.length,
+        days: i.kind === "fixed" ? program.days : i.days,
+        groupIds: new Set(
+          i.kind === "fixed" || !i.groups.length
+            ? program.groups.map((g) => g.id)
+            : i.groups
+        ),
+        weekIds: i.weeksOff
+          ? new Set(e.weeks.filter((w) => !i.weeksOff.includes(w)))
+          : null,
+        locationId: i.location || null,
+        earlyDay: i.earlyDay || null,
+        early: i.early || 0
+      };
+    })
   };
 }
 

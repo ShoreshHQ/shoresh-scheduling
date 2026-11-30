@@ -13,6 +13,7 @@ import {
   listedNames
 } from "../text";
 import { parseCsv, sheetToPages, distinctName, sharedPrefix } from "../sheets";
+import { filesToPages } from "c/shoreshImportEngine";
 import { csv, samples, terms, findSamplesFrom } from "./data/samples";
 
 findSamplesFrom(__dirname);
@@ -1798,6 +1799,49 @@ describe("INGEST-2.37: a row of one name across every group, with no time", () =
       "Oak",
       "Pine",
       "Elm"
+    ]);
+  });
+});
+
+describe("INGEST-2.36 and 2.37: titles and banners between stacked grids stay as they were", () => {
+  const GROUPS = ["Cedar", "Birch", "Maple"];
+  const grid = [
+    ["Time", ...GROUPS],
+    ["9:00-9:45", "Swim", "Archery", "Drama"],
+    ["10:00-10:45", "Archery", "Drama", "Swim"]
+  ];
+  const pagesOf = (rows) =>
+    filesToPages([csv("Camp Willow Bend Monday.csv", rows)]).pages.map((p) => [
+      p.title,
+      p.columns,
+      p.rows.map((r) => r.label)
+    ]);
+
+  it('INGEST-2.36 counter-case: a "1st Session" alone in its row names the grid under it, as before', () => {
+    expect(
+      pagesOf([
+        ["1st Session", "", "", ""],
+        ...grid,
+        ["2nd Session", "", "", ""],
+        ...grid
+      ])
+    ).toEqual([
+      ["1st Session", GROUPS, ["9:00-9:45", "10:00-10:45"]],
+      ["2nd Session", GROUPS, ["9:00-9:45", "10:00-10:45"]]
+    ]);
+  });
+
+  it("INGEST-2.37 counter-case: a division written across every column above the next grid is no time block", () => {
+    expect(
+      pagesOf([
+        ...grid,
+        ["Seniors", "Seniors", "Seniors", "Seniors"],
+        ["Time", "Oak", "Pine", "Elm"],
+        ["9:00-9:45", "Swim", "Archery", "Drama"]
+      ])
+    ).toEqual([
+      ["", GROUPS, ["9:00-9:45", "10:00-10:45"]],
+      ["", ["Oak", "Pine", "Elm"], ["9:00-9:45"]]
     ]);
   });
 });

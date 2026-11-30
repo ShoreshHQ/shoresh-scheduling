@@ -11,7 +11,7 @@ public class SetTimeClashExamples {
   /** One example as SetTimePlan holds it, with the Ids its names were given. */
   private class Built {
     SetTimePlan plan = new SetTimePlan();
-    SetTimePlan.ProgramPlan program;
+    Map<String, SetTimePlan.ProgramPlan> programs = new Map<String, SetTimePlan.ProgramPlan>();
     Map<String, Id> ids = new Map<String, Id>();
   }
 
@@ -45,7 +45,16 @@ public class SetTimeClashExamples {
     Built built = new Built();
     addWeeks(built, texts(example.get('weeks')));
     addLocations(built, (Map<String, Object>) example.get('locations'));
-    addProgram(built, (Map<String, Object>) example.get('program'));
+    // Main, beside any others the example names (an item is in Main unless it names another).
+    Map<String, Object> programs = new Map<String, Object>{
+      'Main' => example.get('program')
+    };
+    if (example.containsKey('programs')) {
+      programs.putAll((Map<String, Object>) example.get('programs'));
+    }
+    for (String name : programs.keySet()) {
+      addProgram(built, name, (Map<String, Object>) programs.get(name));
+    }
     addWeeksOff(built, (Map<String, Object>) example.get('off'));
     for (Object each : (List<Object>) example.get('items')) {
       built.plan.items.add(itemOf((Map<String, Object>) each, built));
@@ -78,15 +87,20 @@ public class SetTimeClashExamples {
     }
   }
 
-  private static void addProgram(Built built, Map<String, Object> given) {
-    Program__c record = new Program__c(Name = 'Main');
+  private static void addProgram(
+    Built built,
+    String name,
+    Map<String, Object> given
+  ) {
+    Program__c record = new Program__c(Name = name);
     for (String day : texts(given.get('days'))) {
       record.put(SetTimePlan.dayField(Program__c.SObjectType, day), true);
     }
-    built.program = new SetTimePlan.ProgramPlan(record);
+    SetTimePlan.ProgramPlan program = new SetTimePlan.ProgramPlan(record);
+    built.programs.put(name, program);
     for (Object each : (List<Object>) given.get('blocks')) {
       List<String> b = texts(each);
-      built.program.addBlock(
+      program.addBlock(
         new TimeBlock__c(
           Id = fakeId(TimeBlock__c.SObjectType),
           Name = b[0],
@@ -104,7 +118,7 @@ public class SetTimeClashExamples {
         Availability__c = g[1]
       );
       built.ids.put(g[0], grp.Id);
-      built.program.groups.add(grp);
+      program.groups.add(grp);
     }
   }
 
@@ -127,16 +141,19 @@ public class SetTimeClashExamples {
     SetTimePlan.Item item = new SetTimePlan.Item();
     item.term = fixed ? 'FixedActivity' : 'RecurringActivity';
     item.name = (String) given.get('name');
-    item.program = built.program;
-    item.start = blockIndex(built.program, (String) given.get('block'));
+    SetTimePlan.ProgramPlan program = built.programs.get(
+      (String) given.get('program') ?? 'Main'
+    );
+    item.program = program;
+    item.start = blockIndex(program, (String) given.get('block'));
     item.length = (Integer) given.get('length');
     item.locationId = built.ids.get((String) given.get('location'));
     item.earlyDay = (String) given.get('earlyDay');
-    item.early = given.containsKey('early') ? (Integer) given.get('early') : 0;
+    item.early = (Integer) given.get('early') ?? 0;
     item.days.addAll(
-      fixed ? weekdaysOf(built.program.days) : texts(given.get('days'))
+      fixed ? weekdaysOf(program.days) : texts(given.get('days'))
     );
-    item.groupIds.addAll(groupsOf(given, built.program, fixed));
+    item.groupIds.addAll(groupsOf(given, program, fixed));
     item.weekIds.addAll(weeksOf(given, built.plan));
     return item;
   }

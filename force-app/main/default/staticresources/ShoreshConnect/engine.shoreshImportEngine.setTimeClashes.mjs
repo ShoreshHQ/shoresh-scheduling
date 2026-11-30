@@ -13,8 +13,8 @@
  * - locations: { [id]: { name, fits } }.
  * - items: [{ name, term ("FixedActivity" | "RecurringActivity"), program, start (block index, or
  *   null), length, days (ticked; a fixed activity's are its program's), groupIds (those it takes),
- *   weekIds (null: every week), locationId, earlyDay, early (blocks earlier that day) }], fixed
- *   activities first.
+ *   weekIds (null: every week), locationId, earlyDay, early (blocks earlier that day) }], in the
+ *   save's order: fixed activities, then recurring ones, each by program and sort order.
  * - a program: { days: [..], blocks: [{ name, start, end (minutes), partOfDay }] in the order of
  *   the day, groups: [{ id, name, availability }] }.
  */

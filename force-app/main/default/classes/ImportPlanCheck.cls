@@ -37,7 +37,7 @@ public with sharing class ImportPlanCheck {
     'electiveSets'
   };
   private static final Pattern CLOCK = Pattern.compile(
-    '([01]?[0-9]|2[0-3]):[0-5][0-9]'
+    '([01]?[0-9]|2[0-4]):[0-5][0-9]'
   );
 
   /** Whether every entry of the plan holds only what a setup screen would accept. */
@@ -100,17 +100,27 @@ public with sharing class ImportPlanCheck {
     return true;
   }
 
-  /** Its start and end, when given, are clock times ("09:00"), the end after the start. */
+  /**
+   * Its start and end, when given, are clock times ("09:00"), the end after the start; a block
+   * ending at midnight ends at "24:00", as the screen writes it.
+   */
   private static Boolean timesRunForward(ImportPlan.Entry entry) {
     if (!entry.has('start') && !entry.has('end')) {
       return true;
     }
-    return isClock(entry.text('start')) &&
-      isClock(entry.text('end')) &&
-      entry.clock('end') > entry.clock('start');
+    Integer start = minutesOf(entry.text('start'));
+    Integer ending = minutesOf(entry.text('end'));
+    return start != null && start < 24 * 60 && ending != null && ending > start;
   }
 
-  private static Boolean isClock(String value) {
-    return value != null && CLOCK.matcher(value).matches();
+  /** Minutes after midnight of a clock time, "24:00" the most; null for anything else. */
+  private static Integer minutesOf(String value) {
+    if (value == null || !CLOCK.matcher(value).matches()) {
+      return null;
+    }
+    List<String> parts = value.split(':');
+    Integer minutes =
+      Integer.valueOf(parts[0]) * 60 + Integer.valueOf(parts[1]);
+    return minutes <= 24 * 60 ? minutes : null;
   }
 }

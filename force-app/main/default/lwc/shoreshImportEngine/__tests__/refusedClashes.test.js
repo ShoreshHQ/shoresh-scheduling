@@ -6,6 +6,13 @@ import {
   planFor,
   questionCards
 } from "./data/engine";
+import * as XLSX from "xlsx";
+import { workbookFile } from "c/shoreshImportEngine";
+import { nsRecord } from "shoresh-jest/namespace";
+import { clashesLeft as left } from "../refusedClashes";
+
+// The camp handed over as the package sends it (namespaced in the namespaced run).
+const clashesLeft = (p, existing) => left(p, nsRecord(existing));
 import { byGroupFiles, existingSetup, program, terms } from "./data/samples";
 
 const GROUPS = [
@@ -109,7 +116,7 @@ describe("INGEST-3.16: a new set time over one the camp has", () => {
   });
 
   it("INGEST-3.16: answered, the save has no clash left: around Archery, or left out", () => {
-    const id = "refused|Main|Field games";
+    const id = "refused|Main|Field games|group";
     const aroundIt = propose({ [id]: "around" });
     expect(blocksOf(aroundIt, "Field games")).toEqual([0]);
     expect(refusedCards(aroundIt, { [id]: "around" })).toHaveLength(1);
@@ -146,7 +153,7 @@ describe("INGEST-3.16: two of the import's own set times with one group at once"
     ]);
     // One time block each: nothing is left around the other.
     expect(cards[0].options.map((o) => o.value)).toEqual([LEAVE_OUT]);
-    const answered = propose({ "refused|Main|Swim": LEAVE_OUT });
+    const answered = propose({ "refused|Main|Swim|group": LEAVE_OUT });
     expect(answered.recurring.map((r) => r.name)).toEqual(["Hiking"]);
     const plan = planFor(answered, null, "season1");
     expect(plan.recurringActivities.map((r) => r.name)).toEqual(["Hiking"]);
@@ -178,14 +185,14 @@ describe("INGEST-3.16: more groups at a place than fit", () => {
     );
     expect(card.subtitle).toBe("Range fits 1 at once.");
     expect(card.options.map((o) => o.value)).toEqual(["noPlace", LEAVE_OUT]);
-    const answered = propose({ "refused|Main|Archery": "noPlace" });
+    const answered = propose({ "refused|Main|Archery|place": "noPlace" });
     expect(
       answered.recurring
         .filter((r) => r.name === "Archery")
         .map((r) => r.locationKey)
     ).toEqual([null]);
     expect(
-      refusedCards(answered, { "refused|Main|Archery": "noPlace" })
+      refusedCards(answered, { "refused|Main|Archery|place": "noPlace" })
     ).toHaveLength(1);
   });
 });
@@ -219,5 +226,261 @@ describe("INGEST-3.16 counter-cases", () => {
     const ids = questionCards(p, terms, answers).map((c) => c.id);
     expect(ids).toContain("clash|Main|Field day");
     expect(ids.filter((id) => id.startsWith("refused|"))).toEqual([]);
+  });
+});
+
+// ---------- every answer leaves nothing for the save to refuse ----------
+
+const BLOCK_LABELS = [
+  "Period 1 9:00-9:45",
+  "Period 2 9:50-10:35",
+  "Lunch 11:30-12:15",
+  "Period 3 1:00-1:45"
+];
+const FIVE_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+/**
+ * A by-group workbook per group: cell(g, d, b) -> text, or { text, span } for a cell merged down
+ * over the next blocks.
+ */
+function mergedFiles(cell) {
+  return GROUPS.map((g, gi) => {
+    const rows = [["Time", ...FIVE_DAYS]];
+    const merges = [];
+    BLOCK_LABELS.forEach((label, b) => {
+      rows.push([
+        label,
+        ...FIVE_DAYS.map((_, d) => {
+          const c = cell(gi, d, b);
+          if (c && c.span) {
+            merges.push({
+              s: { r: b + 1, c: d + 1 },
+              e: { r: b + c.span, c: d + 1 }
+            });
+            return c.text;
+          }
+          return c || "";
+        })
+      ]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!merges"] = merges;
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, g);
+    const data = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+    return workbookFile(XLSX, `Camp - ${g}.xlsx`, new Uint8Array(data));
+  });
+}
+
+/** Every key once in each list of the save. */
+function keysOnce(plan) {
+  return Object.entries(plan)
+    .filter(([, list]) => Array.isArray(list))
+    .every(([, list]) => {
+      const keys = list.map((e) => e && e.key).filter(Boolean);
+      return new Set(keys).size === keys.length;
+    });
+}
+
+/**
+ * Every way of answering the clash questions (INGEST-3.11 and 3.16), each with each of its options,
+ * the questions an answer brings answered too: { answers, proposal } for each way, all answered.
+ */
+function everyWay(propose, base = {}, limit = 400) {
+  const done = [];
+  const queue = [base];
+  while (queue.length && done.length < limit) {
+    const answers = queue.shift();
+    const p = propose(answers);
+    const open = questionCards(p, terms, answers).find(
+      (c) => /^(clash|refused)\|/.test(c.id) && !(c.id in answers)
+    );
+    if (!open) {
+      done.push({ answers, p });
+      continue;
+    }
+    open.options.forEach((o) => queue.push({ ...answers, [open.id]: o.value }));
+  }
+  return done;
+}
+
+// Juniors' Color games at the Range on Friday from Period 2 on.
+function colorGames(g, d, b) {
+  return d === 4 && g < 2 && b >= 1 ? "Color games @ Range" : rotation(g, d, b);
+}
+
+const CAMP_WITH_RANGE = existingSetup({
+  programs: [MAIN],
+  weeks: [WEEK1],
+  locations: [{ Id: "l1", Name: "Range", GroupsThatFit__c: 1 }]
+});
+
+describe("INGEST-3.16: every answer leaves nothing for the save to refuse", () => {
+  // Juniors have Field games over Periods 1 and 2 on Monday (one cell over both), Seniors in
+  // Period 1 only, where Cedar has the camp's Archery in Period 2.
+  const merged = (g, d, b) => {
+    if (d === 0 && b === 0)
+      return g < 2 ? { text: "Field games", span: 2 } : "Field games";
+    if (d === 0 && b === 1 && g < 2) return "";
+    return rotation(g, d, b);
+  };
+
+  it("INGEST-3.16: going around leaves a run keyed like another of its name: both keep their groups, each key once", () => {
+    const existing = existingSetup({ programs: [MAIN], weeks: [WEEK1] });
+    const propose = (answers) =>
+      buildProposal({ files: mergedFiles(merged), existing, terms, answers });
+    const [card] = refusedCards(propose({}), {});
+    expect(card.options.map((o) => o.value)).toEqual(["around", LEAVE_OUT]);
+    const p = propose({ [card.id]: "around" });
+    const runs = p.recurring
+      .filter((r) => r.name === "Field games")
+      .map((r) => [r.block, r.length, [...r.groups].sort().join(",")]);
+    expect(runs.sort()).toEqual([
+      [0, 1, "Birch,Cedar"],
+      [0, 1, "Maple,Oak"]
+    ]);
+    expect(keysOnce(planFor(p, existing, "season1"))).toBe(true);
+  });
+
+  it("INGEST-3.16: a name in two kinds of clash is asked about each, and answering both leaves nothing to refuse", () => {
+    // Juniors' Field games at the Range over Periods 1 and 2 on Monday: Cedar's Archery is in
+    // Period 2, and the Range fits one group.
+    const atRange = (g, d, b) => {
+      if (d === 0 && b <= 1 && g < 2) return "Field games @ Range";
+      return rotation(g, d, b);
+    };
+    const propose = (answers) =>
+      buildProposal({
+        files: byGroupFiles(GROUPS, atRange),
+        existing: CAMP_WITH_RANGE,
+        terms,
+        answers
+      });
+    const around = { "refused|Main|Field games|group": "around" };
+    expect(refusedCards(propose(around), around).map((c) => c.id)).toEqual([
+      "refused|Main|Field games|group",
+      "refused|Main|Field games|place"
+    ]);
+    const both = { ...around, "refused|Main|Field games|place": "noPlace" };
+    const p = propose(both);
+    expect(clashesLeft(p, CAMP_WITH_RANGE)).toEqual([]);
+    expect(blocksOf(p, "Field games")).toEqual([0]);
+  });
+
+  it("INGEST-3.16: a name INGEST-3.11 asks about is still asked about a place too full", () => {
+    // Juniors' Color games at the Range on Friday from Period 2 on, over the camp's fixed Lunch;
+    // the Range fits one group.
+    const propose = (answers) =>
+      buildProposal({
+        files: byGroupFiles(GROUPS, colorGames),
+        existing: CAMP_WITH_RANGE,
+        terms,
+        answers
+      });
+    const ids = questionCards(propose({}), terms, {})
+      .map((c) => c.id)
+      .filter((id) => /^(clash|refused)\|/.test(id));
+    expect(ids).toEqual([
+      "clash|Main|Color games",
+      "refused|Main|Color games|place"
+    ]);
+  });
+
+  it("INGEST-3.16: every answer to every clash question saves each key once and leaves no clash", () => {
+    const atRange = (g, d, b) => {
+      if (d === 0 && b <= 1 && g < 2) return "Field games @ Range";
+      return rotation(g, d, b);
+    };
+    const twoWeeks = [1, 2].flatMap((n) =>
+      byGroupFiles(GROUPS, (g, d, b) => {
+        if (g < 2 && b === 1) return n === 1 ? "Swim" : "Hiking";
+        return rotation(g, d, b);
+      }).map((f) => ({ ...f, name: `Week ${n} - ${f.name}` }))
+    );
+    const cases = [
+      [mergedFiles(merged), CAMP_WITH_RANGE],
+      [byGroupFiles(GROUPS, atRange), CAMP_WITH_RANGE],
+      [byGroupFiles(GROUPS, colorGames), CAMP_WITH_RANGE],
+      [twoWeeks, null]
+    ];
+    let ways = 0;
+    for (const [files, existing] of cases) {
+      for (const { answers, p } of everyWay((a) =>
+        buildProposal({ files, existing, terms, answers: a })
+      )) {
+        ways++;
+        expect([answers, keysOnce(planFor(p, existing, "season1"))]).toEqual([
+          answers,
+          true
+        ]);
+        expect([answers, clashesLeft(p, existing).length]).toEqual([
+          answers,
+          0
+        ]);
+      }
+    }
+    expect(ways).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe("INGEST-3.16: the cards for a day the program doesn't run, and past the last block", () => {
+  const cardOf = (ask) =>
+    questionCards(
+      {
+        reading: {
+          pairs: [],
+          placements: [{}],
+          timeAsks: [],
+          groupAsks: [],
+          disagreements: []
+        },
+        asks: [ask]
+      },
+      terms,
+      {}
+    )[0];
+  const base = {
+    type: "refused",
+    name: "Hike",
+    program: "Main",
+    change: false,
+    fixed: false,
+    other: null,
+    group: null,
+    place: null,
+    fits: null,
+    count: null,
+    around: false
+  };
+
+  it("INGEST-3.16: a day the program doesn't run offers its other days, or leaving it out", () => {
+    const card = cardOf({
+      ...base,
+      id: "refused|Main|Hike|day",
+      kind: "CLOSED_DAY",
+      block: "Period 1",
+      day: "Saturday",
+      days: ["Monday", "Wednesday"],
+      otherDays: true
+    });
+    expect(card.title).toBe("“Hike” is on Saturday, when Main doesn't run");
+    expect(card.options.map((o) => [o.value, o.label])).toEqual([
+      ["otherDays", "Only on Monday and Wednesday"],
+      [LEAVE_OUT, "Leave it out for now"]
+    ]);
+  });
+
+  it("INGEST-3.16: past the last block offers only leaving it out", () => {
+    const card = cardOf({
+      ...base,
+      id: "refused|Main|Hike|end",
+      kind: "PAST_END",
+      block: "Period 3",
+      day: null,
+      days: ["Monday"],
+      otherDays: false
+    });
+    expect(card.title).toBe("“Hike” runs past the last time block of Main");
+    expect(card.options.map((o) => o.value)).toEqual([LEAVE_OUT]);
   });
 });

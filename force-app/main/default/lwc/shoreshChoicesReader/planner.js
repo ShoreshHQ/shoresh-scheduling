@@ -9,7 +9,7 @@
  * a menu is told from a planner by how many options a period holds, never by guessing what the
  * page means. See the NOTICE file.
  */
-import { dayNumberOf, dayOf, numberedBlock, tidy } from "c/shoreshImportEngine";
+import { dayHeadingOf, numberedBlock, tidy } from "c/shoreshImportEngine";
 import {
   CHOICE_KINDS,
   cellAt,
@@ -29,11 +29,11 @@ const GENERIC_SHEET = /^(?:sheet|page|tab|table)\s*\d*$/i;
 const EXTENSION = /\.(?:xlsx|xlsm|xls|csv|tsv|txt)$/i;
 const SCAN = 12;
 
-/** The day a heading cell names when it is only a day ("Monday", "Tue", "Day 3"), else null. */
-function dayHeading(text) {
-  const t = tidy(text);
-  return t && (t.split(" ").length === 1 || dayNumberOf(t)) ? dayOf(t) : null;
-}
+/**
+ * The day a heading cell names ("Monday", "Tue 6/30", "Day 3"), read as the schedule reader reads
+ * a day heading (INGEST-2.39), else null.
+ */
+const dayHeading = (text) => dayHeadingOf(text);
 
 /** The days row: day headings in two or more columns after the first. */
 function findDays(sheet) {
