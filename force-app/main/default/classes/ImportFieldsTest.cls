@@ -121,6 +121,32 @@ private class ImportFieldsTest {
     }
   }
 
+  // INGEST-5.10: Undo's record kept across the import's fields joins back to every character, an
+  // emoji at a cut included; one character more than they can hold that way is refused.
+  @IsTest
+  static void ingest510UndosRecordAcrossFieldsJoinsBackWhole() {
+    String emoji = String.fromCharArray(new List<Integer>{ 55357, 56832 });
+    // Each emoji sits across a cut (131,072 and 262,143), so each cut moves back by one.
+    String text =
+      'a'.repeat(131071) +
+      emoji +
+      'b'.repeat(131069) +
+      emoji +
+      'c'.repeat(131070);
+    Assert.areEqual(3 * 131072 - 2, text.length());
+    Import__c done = new Import__c();
+    ImportLogged.fitting(text, '[]', 'too big').putInto(done);
+    Assert.isTrue(ImportLogged.createdOf(done).equals(text));
+    Assert.areEqual(131071, done.Created__c.length());
+    Assert.areEqual('[]', ImportLogged.changedOf(done));
+    try {
+      ImportLogged.fitting(text + 'd', '[]', 'too big');
+      Assert.fail('refused');
+    } catch (ImportLogged.TooBigException e) {
+      Assert.areEqual('too big', e.getMessage());
+    }
+  }
+
   // INGEST-5.10: Copy season too big to be undone later copies nothing and says so plainly.
   @IsTest
   static void ingest510ACopyTooBigToUndoCopiesNothingAndSaysSo() {
@@ -150,8 +176,8 @@ private class ImportFieldsTest {
     }
   }
 
-  // INGEST-5.10: Import last year's file too big to be undone later saves nothing and says so, in
-  // words for one file or several.
+  // INGEST-5.10: Import last year too big to be undone later saves nothing and says so, with what
+  // to do instead.
   @IsTest
   static void ingest510FilesTooBigToUndoSaveNothingAndSaySo() {
     System.runAs(ShoreshTestData.scheduler()) {
@@ -165,10 +191,7 @@ private class ImportFieldsTest {
         );
         Assert.fail('refused');
       } catch (AuraHandledException e) {
-        Assert.areEqual(
-          'This file is too big to be undone later, so nothing was saved. Split it into smaller files and import them one at a time.',
-          e.getMessage()
-        );
+        Assert.areEqual(ImportSetupSaves.TOO_BIG, e.getMessage());
       }
       Test.stopTest();
       Assert.areEqual(
@@ -178,10 +201,6 @@ private class ImportFieldsTest {
       Assert.areEqual(
         0,
         [SELECT COUNT() FROM Import__c WHERE Season__c = :season.Id]
-      );
-      Assert.areEqual(
-        'These files are too big to be undone later, so nothing was saved. Import fewer of them at a time.',
-        ImportSetupSaves.tooBig('2025 week 1.xlsx, 2025 week 2.xlsx')
       );
     }
   }

@@ -9,24 +9,28 @@ public with sharing class ImportLogged {
   // Each field's length, and how many each half has.
   private static final Integer PART_LENGTH = 131072;
   private static final Integer PARTS = 3;
+  // At most this long: a cut moved back one character so as not to split an emoji (parts) can
+  // leave each field but the last one short, so the whole is that much less than the fields hold.
   @TestVisible
-  private static Integer logLimit = PART_LENGTH * PARTS;
+  private static Integer logLimit = PART_LENGTH * PARTS - (PARTS - 1);
 
   private final String created;
   private final String changed;
+  private final String tooBig;
 
-  private ImportLogged(String created, String changed) {
+  private ImportLogged(String created, String changed, String tooBig) {
     this.created = created;
     this.changed = changed;
+    this.tooBig = tooBig;
   }
 
   /** Into the import's record, each across its fields as it needs them (ImportLog). */
   public void putInto(Import__c done) {
-    List<String> made = parts(created);
+    List<String> made = whole(parts(created), created);
     done.Created__c = made[0];
     done.Created2__c = made[1];
     done.Created3__c = made[2];
-    List<String> was = parts(changed);
+    List<String> was = whole(parts(changed), changed);
     done.Changed__c = was[0];
     done.Changed2__c = was[1];
     done.Changed3__c = was[2];
@@ -45,7 +49,16 @@ public with sharing class ImportLogged {
     if (Math.max(created.length(), changed.length()) > logLimit) {
       throw new TooBigException(tooBig);
     }
-    return new ImportLogged(created, changed);
+    return new ImportLogged(created, changed, tooBig);
+  }
+
+  /** The pieces, only if they join back to the text exactly: never a character dropped. */
+  private List<String> whole(List<String> pieces, String text) {
+    // Exactly, capitals too (Apex != on text ignores them).
+    if (!(joined(pieces) ?? '').equals(text ?? '')) {
+      throw new TooBigException(tooBig);
+    }
+    return pieces;
   }
 
   /**

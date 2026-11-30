@@ -147,15 +147,28 @@ public class IncomingTestData {
     return answer[row - 1].result + ': ' + answer[row - 1].message;
   }
 
-  /** The season's imports, newest first. */
+  /**
+   * The season's imports, newest first; Created__c and Changed__c each hold the whole of their
+   * half, read back from all its fields (ImportLogged).
+   */
   public List<Import__c> imports() {
-    return [
-      SELECT Id, Files__c, Open__c, Created__c, Changed__c
+    List<Import__c> found = [
+      SELECT
+        Id,
+        Files__c,
+        Open__c,
+        Created__c,
+        Created2__c,
+        Created3__c,
+        Changed__c,
+        Changed2__c,
+        Changed3__c
       FROM Import__c
       WHERE Season__c = :season.Id
       WITH SYSTEM_MODE
       ORDER BY CreatedDate DESC, Name DESC
     ];
+    return ImportTestPlans.wholeLogs(found);
   }
 
   private interface Door {

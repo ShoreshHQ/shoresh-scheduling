@@ -6,6 +6,11 @@
  * as a screen save is. Nothing is overwritten that the director did not choose to change.
  */
 public with sharing class ImportSetupSaves {
+  // INGEST-5.10: what a director hears when Undo couldn't keep this import. Said without counting
+  // files: the plan names them only joined into one line (plan.js), so one or several is not known
+  // here; the weeks are what a director can split.
+  @TestVisible
+  private static final String TOO_BIG = 'This import is too big to be undone later, so nothing was saved. Import its weeks a few at a time.';
   /** How many of each thing were added and changed, by model term ("Group" -> 6). */
   public class Result {
     @AuraEnabled
@@ -148,17 +153,6 @@ public with sharing class ImportSetupSaves {
    * questions left open with the files read, so they can be answered later (INGEST-5.5).
    */
   private static Id record(ImportPlan plan, ImportWriter writer) {
-    return ImportLog.record(plan, writer.logged(tooBig(plan.text('files'))));
-  }
-
-  /**
-   * What a director hears when Undo couldn't keep this import (INGEST-5.10): one file or several,
-   * as the plan names them (comma separated, plan.js), each with its way forward.
-   */
-  @TestVisible
-  private static String tooBig(String files) {
-    return String.isNotBlank(files) && files.contains(', ')
-      ? 'These files are too big to be undone later, so nothing was saved. Import fewer of them at a time.'
-      : 'This file is too big to be undone later, so nothing was saved. Split it into smaller files and import them one at a time.';
+    return ImportLog.record(plan, writer.logged(TOO_BIG));
   }
 }

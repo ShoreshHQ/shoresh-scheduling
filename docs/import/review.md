@@ -233,7 +233,8 @@ Each rule is clue, meaning, example, test.
     `ingest510AFieldUndoCouldNotReadIsRefusedAsItIsWritten`,
     `ingest510ACopyTooBigToUndoCopiesNothingAndSaysSo`,
     `ingest510FilesTooBigToUndoSaveNothingAndSaySo`; `LargeCampCopyTest`
-    `ingest510ALargeCampsCopyNeedsMoreThanOneFieldAndIsUndoneWhole`; `ImportUndoWhoTest`
+    `ingest510ALargeCampsCopyNeedsMoreThanOneFieldUnderHalfTheLimits`,
+    `ingest510UndoOfALargeCampsCopyTakesItAllAwayUnderHalfTheLimits`; `ImportUndoWhoTest`
     `ingest510ALargeCampsWhoListsOfBothKindsAreAllUndone`; screen "INGEST-5.10: saves the list once every
     difference is answered, then its Undo names what it removes and puts back"; screen "a camp too big for one request says so,
     and that trying again won't help" (`shoreshErrors`).
