@@ -43,6 +43,42 @@ private class ImportFieldsTest {
     Assert.isTrue(terms.contains('Season'), 'Copy season\'s new season');
   }
 
+  // INGEST-5.10: every field a list or workbook may write (ImportListRows) is one ImportKind lists,
+  // read from the lists themselves, so a gap fails here without a file that fills it.
+  @IsTest
+  static void ingest510EveryFieldAListWritesIsDescribed() {
+    Map<String, Set<Schema.SObjectField>> byKind = new Map<String, Set<Schema.SObjectField>>();
+    for (
+      Map<String, Set<Schema.SObjectField>> table : new List<Map<String, Set<Schema.SObjectField>>>{
+        ImportListRows.PLAIN_FIELDS,
+        ImportListRows.LINK_FIELDS
+      }
+    ) {
+      for (String kind : table.keySet()) {
+        if (!byKind.containsKey(kind)) {
+          byKind.put(kind, new Set<Schema.SObjectField>());
+        }
+        byKind.get(kind).addAll(table.get(kind));
+      }
+    }
+    for (String kind : ImportListRows.SEASON_FIELD.keySet()) {
+      byKind.get(kind).add(ImportListRows.SEASON_FIELD.get(kind));
+    }
+    List<String> missing = new List<String>();
+    Integer checked = 0;
+    for (String kind : byKind.keySet()) {
+      ImportKind described = ImportFields.ofKind(kind);
+      for (Schema.SObjectField field : byKind.get(kind)) {
+        checked++;
+        if (!described.writes(field)) {
+          missing.add(kind + '.' + field);
+        }
+      }
+    }
+    Assert.areEqual(new List<String>(), missing);
+    Assert.isTrue(checked > 60, 'fields checked: ' + checked);
+  }
+
   // INGEST-5.10: a field an import writes that Undo couldn't read back is refused as it writes,
   // before anything is saved (Shoresh's own mistake: a test of any import or copy fails at once).
   @IsTest
@@ -91,7 +127,7 @@ private class ImportFieldsTest {
     System.runAs(ShoreshTestData.scheduler()) {
       Camp__c camp = ShoreshTestData.camp('Cedar Brook (made up)');
       Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      ImportLog.logLimit = 100;
+      ImportLogged.logLimit = 100;
       Test.startTest();
       try {
         SeasonSetupController.copySeason(
@@ -102,7 +138,7 @@ private class ImportFieldsTest {
         Assert.fail('refused');
       } catch (AuraHandledException e) {
         Assert.areEqual(
-          'This season is too big to copy and still undo later, so nothing was copied.',
+          'This season has too much in it to copy and still undo later, so nothing was copied. Add the new season in Camp Setup and import its lists there instead.',
           e.getMessage()
         );
       }
@@ -114,13 +150,14 @@ private class ImportFieldsTest {
     }
   }
 
-  // INGEST-5.10: Import last year's files too big to be undone later save nothing and say so.
+  // INGEST-5.10: Import last year's file too big to be undone later saves nothing and says so, in
+  // words for one file or several.
   @IsTest
   static void ingest510FilesTooBigToUndoSaveNothingAndSaySo() {
     System.runAs(ShoreshTestData.scheduler()) {
       Camp__c camp = ShoreshTestData.camp('Cedar Brook (made up)');
       Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      ImportLog.logLimit = 100;
+      ImportLogged.logLimit = 100;
       Test.startTest();
       try {
         ImportController.saveSetup(
@@ -129,7 +166,7 @@ private class ImportFieldsTest {
         Assert.fail('refused');
       } catch (AuraHandledException e) {
         Assert.areEqual(
-          'These files are too big to be undone later, so nothing was saved. Import fewer of them at a time.',
+          'This file is too big to be undone later, so nothing was saved. Split it into smaller files and import them one at a time.',
           e.getMessage()
         );
       }
@@ -141,6 +178,10 @@ private class ImportFieldsTest {
       Assert.areEqual(
         0,
         [SELECT COUNT() FROM Import__c WHERE Season__c = :season.Id]
+      );
+      Assert.areEqual(
+        'These files are too big to be undone later, so nothing was saved. Import fewer of them at a time.',
+        ImportSetupSaves.tooBig('2025 week 1.xlsx, 2025 week 2.xlsx')
       );
     }
   }

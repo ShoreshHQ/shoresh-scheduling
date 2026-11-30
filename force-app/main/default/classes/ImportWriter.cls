@@ -194,16 +194,14 @@ public with sharing class ImportWriter {
   }
 
   /**
-   * What Undo needs, as the import's record keeps it (Created__c, Changed__c): the only way an
-   * import's record gets it. Too big to fit is refused with tooBig (ImportLog.fitting), so nothing
-   * is saved (INGEST-5.10), whichever import or copy it is.
+   * What Undo needs, as the import's record keeps it: the only way to it, checked to fit
+   * (ImportLogged.fitting), so nothing is saved when it can't (INGEST-5.10), whichever import or copy
+   * it is.
    */
-  public Import__c logged(String tooBig) {
-    return ImportLog.fitting(
-      new Import__c(
-        Created__c = JSON.serialize(created),
-        Changed__c = JSON.serialize(changed)
-      ),
+  public ImportLogged logged(String tooBig) {
+    return ImportLogged.fitting(
+      JSON.serialize(created),
+      JSON.serialize(changed),
       tooBig
     );
   }

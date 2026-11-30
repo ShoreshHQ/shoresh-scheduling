@@ -164,7 +164,9 @@ public with sharing class SeasonCopier implements SetupWrite.Steps {
       log.logged(
         'This ' +
           labels.singularInSentence('Season') +
-          ' is too big to copy and still undo later, so nothing was copied.'
+          ' has too much in it to copy and still undo later, so nothing was copied. Add the new ' +
+          labels.singularInSentence('Season') +
+          ' in Camp Setup and import its lists there instead.'
       )
     );
     copied = season.Id;

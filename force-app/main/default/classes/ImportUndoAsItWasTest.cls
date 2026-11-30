@@ -131,8 +131,39 @@ private class ImportUndoAsItWasTest {
       Test.startTest();
       Id copyId = copySeason(kept);
       ImportProvenance.Standing standing = ImportController.getImported(copyId);
+      // The copy keeps each old name (INGEST-2.22), read before Undo takes it away.
+      Map<String, String> former = new Map<String, String>();
+      for (Activity__c copied : [
+        SELECT Name, FormerNames__c
+        FROM Activity__c
+        WHERE Season__c = :copyId AND Name = 'Swimming'
+      ]) {
+        former.put(copied.Name, copied.FormerNames__c);
+      }
+      for (Division__c copied : [
+        SELECT Name, FormerNames__c
+        FROM Division__c
+        WHERE Program__r.Season__c = :copyId AND Name = 'Cubs'
+      ]) {
+        former.put(copied.Name, copied.FormerNames__c);
+      }
+      for (Group__c copied : [
+        SELECT Name, FormerNames__c
+        FROM Group__c
+        WHERE Division__r.Program__r.Season__c = :copyId AND Name = 'Otters'
+      ]) {
+        former.put(copied.Name, copied.FormerNames__c);
+      }
       System.enqueueJob(new UndoJob(ImportUndo.latest(copyId)));
       Test.stopTest();
+      Assert.areEqual(
+        new Map<String, String>{
+          'Swimming' => 'Swim',
+          'Cubs' => 'Juniors',
+          'Otters' => 'Group A'
+        },
+        former
+      );
       Assert.isFalse(standing.untouched.isEmpty(), 'the copy is read');
       Assert.isTrue(undone.seasonRemoved);
       Assert.areEqual(new List<String>(), undone.keptEdited);

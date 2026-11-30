@@ -80,7 +80,8 @@ private class AgentImportStampTest {
   }
 
   // API-1.80: every kind an import writes is in the setup's stamp: who leads an activity, when it
-  // can't run, a linked choice's periods and a special event each give another stamp.
+  // can't run, a linked choice's periods, a special event and a special day each give another
+  // stamp.
   @IsTest
   static void everyKindAnImportWritesGivesAnotherStamp() {
     System.runAs(ShoreshTestData.scheduler()) {
@@ -157,6 +158,14 @@ private class AgentImportStampTest {
       Assert.isTrue(
         seen.add(AgentImportStamp.of(seasonId, camp.Id)),
         'a special event'
+      );
+      Database.insert(
+        new SpecialDay__c(Season__c = seasonId, Name = 'Visiting day'),
+        AccessLevel.USER_MODE
+      );
+      Assert.isTrue(
+        seen.add(AgentImportStamp.of(seasonId, camp.Id)),
+        'a special day'
       );
       Test.stopTest();
     }

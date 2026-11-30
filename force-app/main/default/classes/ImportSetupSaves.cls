@@ -148,11 +148,17 @@ public with sharing class ImportSetupSaves {
    * questions left open with the files read, so they can be answered later (INGEST-5.5).
    */
   private static Id record(ImportPlan plan, ImportWriter writer) {
-    return ImportLog.record(
-      plan,
-      writer.logged(
-        'These files are too big to be undone later, so nothing was saved. Import fewer of them at a time.'
-      )
-    );
+    return ImportLog.record(plan, writer.logged(tooBig(plan.text('files'))));
+  }
+
+  /**
+   * What a director hears when Undo couldn't keep this import (INGEST-5.10): one file or several,
+   * as the plan names them (comma separated, plan.js), each with its way forward.
+   */
+  @TestVisible
+  private static String tooBig(String files) {
+    return String.isNotBlank(files) && files.contains(', ')
+      ? 'These files are too big to be undone later, so nothing was saved. Import fewer of them at a time.'
+      : 'This file is too big to be undone later, so nothing was saved. Split it into smaller files and import them one at a time.';
   }
 }

@@ -90,7 +90,7 @@ public with sharing class ImportFields {
     Schema.SObjectField found = name instanceof String
       ? ShoreshSchema.field(type, (String) name)
       : null;
-    if (kind == null || found == null || !kind.fields.contains(found)) {
+    if (kind == null || found == null || !kind.writes(found)) {
       throw unreadableLog();
     }
     return found;

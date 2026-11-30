@@ -207,8 +207,10 @@ Each rule is clue, meaning, example, test.
     anything stays, with what it keeps. A holding record of a group with no division (DIV-1.1) comes back
     as a new holding record of the same name, which the director never sees. Too big a camp for
     Salesforce to undo (or import) in one go changes nothing and says so plainly, and so does an
-    import, a batch or a copy whose record would be too big for Undo to keep (a list, a
-    workbook, Import last year's files, Copy season: each says so in its own words). What an
+    import, a batch or a copy whose record would be too big for Undo to keep, even across the
+    three fields it has for each half of it (a list, a workbook, Import last year's file or
+    files, Copy season: each says so in its own words, with what to do instead). A large camp's
+    whole setup, copied, fits and is undone whole. What an
     import writes is described once per kind of record (`ImportKind`): Undo reads only that,
     and an import or copy writing a field the description doesn't list is refused before
     anything is saved, so Undo can always read back what an import kept. Undo puts back
@@ -230,7 +232,8 @@ Each rule is clue, meaning, example, test.
     `ingest510ACopyAfterARenameIsReadAndUndoneWhole`; `ImportFieldsTest`
     `ingest510AFieldUndoCouldNotReadIsRefusedAsItIsWritten`,
     `ingest510ACopyTooBigToUndoCopiesNothingAndSaysSo`,
-    `ingest510FilesTooBigToUndoSaveNothingAndSaySo`; `ImportUndoWhoTest`
+    `ingest510FilesTooBigToUndoSaveNothingAndSaySo`; `LargeCampCopyTest`
+    `ingest510ALargeCampsCopyNeedsMoreThanOneFieldAndIsUndoneWhole`; `ImportUndoWhoTest`
     `ingest510ALargeCampsWhoListsOfBothKindsAreAllUndone`; screen "INGEST-5.10: saves the list once every
     difference is answered, then its Undo names what it removes and puts back"; screen "a camp too big for one request says so,
     and that trying again won't help" (`shoreshErrors`).
