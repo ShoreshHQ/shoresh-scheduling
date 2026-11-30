@@ -2260,6 +2260,28 @@ describe("c-shoresh-camp-setup", () => {
       expect(saveRecords).toHaveBeenCalledTimes(2);
     });
 
+    // Review of #641: the thing is said as the camp says it mid-sentence, never "Season" or
+    // "Your changes".
+    it("CORE-6.25: a season field sent with no answer says Shoresh can't tell whether your change to the season was saved", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const element = await renderSeason();
+        saveRecords.mockRejectedValueOnce({
+          body: { message: "Disconnected or Canceled" }
+        });
+        typeSeason(element, "end", "2026-06-01");
+        leaveSeason(element, "end");
+        await flush();
+        expect(
+          q(element, '[data-error="season-end"]').textContent.trim()
+        ).toMatch(
+          /^Shoresh can't tell whether your change to the season was saved\. Reload the page/
+        );
+      } finally {
+        console.error.mockRestore();
+      }
+    });
+
     it("a refusal that comes after the box was closed with its pencil is said at the top", async () => {
       const element = await renderSeason();
       let refuse;

@@ -106,6 +106,7 @@ export function saveActivityField(page, event) {
   return saveForm(page, {
     save,
     what: `${page.terms.s("Activity")} details not saved.`,
+    changed: `the ${page.terms.sIn("Activity")}'s details`,
     onSaved,
     onFailure,
     sameRecord: shown
@@ -121,6 +122,7 @@ export function saveLinkedChoiceEdit(page, event) {
   return saveForm(page, {
     save: () => saveLinkedChoice({ edit: JSON.stringify(edit) }),
     what: `${page.terms.s("LinkedChoice")} not saved.`,
+    changed: `the ${page.terms.sIn("LinkedChoice")}`,
     onSaved,
     onFailure
   });
@@ -137,7 +139,17 @@ export function saveLinkedChoiceEdit(page, event) {
  */
 export function saveForm(
   page,
-  { records, save, what, onSaved, onFailure, reloadSeasons, shown, sameRecord }
+  {
+    records,
+    save,
+    what,
+    changed,
+    onSaved,
+    onFailure,
+    reloadSeasons,
+    shown,
+    sameRecord
+  }
 ) {
   // Where the field is: by default the screen it was left on (the click that left it may
   // open another). A refusal the director can't see there is also said at the top.
@@ -145,8 +157,11 @@ export function saveForm(
   const onScreen =
     shown || (() => page.mode === "screens" && page.screen === screen);
   const stillShown = () => onScreen() && (!sameRecord || sameRecord());
-  // "your change to Season was saved", for "Shoresh can't tell whether …" (CORE-6.25).
-  const whether = `your change to ${String(what).replace(/ not saved\.$/, "")} was saved`;
+  // changed: what the change was to, mid-sentence ("the season"), for "Shoresh can't tell
+  // whether your change to the season was saved" (CORE-6.25).
+  const whether = changed
+    ? `your change to ${changed} was saved`
+    : "your change was saved";
   page.rowSaves = page.rowSaves
     .then(async () => {
       let saved = false;

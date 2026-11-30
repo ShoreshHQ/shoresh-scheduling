@@ -372,7 +372,7 @@ export const SaveQueue = (Base) =>
         const dropped = this.queue.length - 1;
         this.reportError(
           saveFailed(`Your change wasn't saved: ${entry.label}.`, e, {
-            whether: `your change to ${entry.label} was saved`,
+            whether: `${doingOf(entry.label)} was saved`,
             look: "The week is read again: check it before making the change again."
           }) +
             // Never sent: they waited behind this one (CORE-6.25).
@@ -609,3 +609,31 @@ export const SaveQueue = (Base) =>
       this.saveNext();
     }
   };
+
+// A step's label begins with what it did ("Placed Swim · Bunk 1 · Monday · Period 2"): said as
+// what was being done, for "Shoresh can't tell whether placing Swim for Bunk 1, Monday, Period 2
+// was saved" (CORE-6.25).
+const DOING = [
+  ["Placed ", "placing "],
+  ["Moved ", "moving "],
+  ["Swapped ", "swapping "],
+  ["Cleared ", "clearing "],
+  ["Set up ", "setting up "],
+  ["Add ", "adding "]
+];
+
+/** A step's label as what was being done; one that starts otherwise is "your change (…)". */
+export function doingOf(label) {
+  const text = String(label || "");
+  const found = DOING.find(([done]) => text.startsWith(done));
+  if (!found) {
+    return `your change (${text.split(" · ").join(", ")})`;
+  }
+  const rest = text.slice(found[0].length);
+  const parts = rest.split(" · ");
+  const what =
+    found[0] === "Placed " && parts.length > 1
+      ? `${parts[0]} for ${parts.slice(1).join(", ")}`
+      : parts.join(", ");
+  return `${found[1]}${what}`;
+}

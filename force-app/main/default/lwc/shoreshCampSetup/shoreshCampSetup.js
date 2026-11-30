@@ -3293,13 +3293,20 @@ export default class ShoreshCampSetup extends LightningElement {
     return `${what} not saved.`;
   }
 
-  /** What may have been saved, for "Shoresh can't tell whether …" (CORE-6.25). */
+  /**
+   * What may have been saved, for "Shoresh can't tell whether …" (CORE-6.25): the row by its
+   * name, else "your change to the season", in the camp's word as said mid-sentence.
+   */
   changeSaved(records) {
     const name = records && records.length === 1 ? records[0].Name : null;
     if (name) {
       return `"${name}" was saved`;
     }
-    return `your change to ${this.notSaved(records).replace(/ not saved\.$/, "")} was saved`;
+    const type = records && records.length ? records[0].sobjectType : null;
+    const kind = Object.keys(OBJECT).find((k) => OBJECT[k] === type);
+    return kind
+      ? `your change to the ${this.terms.sIn(kind)} was saved`
+      : "your change was saved";
   }
 
   // The floating message at the window's foot: nothing beside it names what failed, so it says

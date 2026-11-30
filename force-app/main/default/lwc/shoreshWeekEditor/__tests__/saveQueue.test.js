@@ -3,6 +3,7 @@
 import {
   MAX_RESENDS,
   SaveQueue,
+  doingOf,
   lockTargetOf,
   locksWithWaiting
 } from "../saveQueue";
@@ -225,7 +226,7 @@ describe("the save queue", () => {
     await flush();
 
     expect(editor.errors[0]).toMatch(
-      /^Shoresh can't tell whether your change to Soccer was saved\. The week is read again: check it before making the change again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\. 1 more change after it wasn't sent\.$/
+      /^Shoresh can't tell whether your change \(Soccer\) was saved\. The week is read again: check it before making the change again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\. 1 more change after it wasn't sent\.$/
     );
     expect(editor.queue).toEqual([]);
     expect(editor.saveRuns).toHaveBeenCalledTimes(1);
@@ -347,5 +348,24 @@ describe("someone else changed it", () => {
     expect(editor.conflict).toBeNull();
     expect(editor.history.canUndo).toBe(false);
     expect(mondayOf(editor)).toEqual(["F:f1", "A:a1", ""]);
+  });
+});
+
+// Review of #641: the step is said as what was being done, in the editor's words (CORE-6.25).
+describe("doingOf (CORE-6.25)", () => {
+  it("CORE-6.25: a step's label reads as what was being done", () => {
+    expect(doingOf("Placed Swim · Bunk 1 · Monday · Period 2")).toBe(
+      "placing Swim for Bunk 1, Monday, Period 2"
+    );
+    expect(doingOf("Moved Swim to Bunk 1 · Tuesday · Period 3")).toBe(
+      "moving Swim to Bunk 1, Tuesday, Period 3"
+    );
+    expect(doingOf("Cleared Swim · Bunk 1 · Monday")).toBe(
+      "clearing Swim, Bunk 1, Monday"
+    );
+    expect(doingOf('Add "Drama" to activities')).toBe(
+      'adding "Drama" to activities'
+    );
+    expect(doingOf("Rainy Monday")).toBe("your change (Rainy Monday)");
   });
 });

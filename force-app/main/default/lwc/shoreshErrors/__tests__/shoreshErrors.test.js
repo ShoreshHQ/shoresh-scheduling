@@ -387,6 +387,19 @@ describe("saveFailed (CORE-6.25)", () => {
     expect(named('"Dr. Seuss Day" wasn\'t put on a day.')).toBe(
       'Shoresh can\'t tell whether "Dr. Seuss Day" was put on a day.'
     );
+    // A generic phrase's opening word goes to lower case; a name keeps its own (review of #641).
+    expect(named("That version wasn't deleted.")).toBe(
+      "Shoresh can't tell whether that version was deleted."
+    );
+    expect(named("This change wasn't kept.")).toBe(
+      "Shoresh can't tell whether this change was kept."
+    );
+    expect(named("The Big Hike wasn't put on a day.")).toBe(
+      "Shoresh can't tell whether The Big Hike was put on a day."
+    );
+    expect(named('"The camp fair" wasn\'t set up.')).toBe(
+      'Shoresh can\'t tell whether "The camp fair" was set up.'
+    );
     expect(named("Not finalized.")).toBe(
       "Shoresh can't tell whether this was done."
     );

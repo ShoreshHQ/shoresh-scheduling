@@ -318,13 +318,24 @@ function codeOnly(error) {
 // "Week 1 wasn't rebuilt." / "Week 1 was not published." / "The cells weren't filled."
 const NOT_DONE = /^(.+?) (was|were)(?:n't| not) ([^.:]+)\.$/;
 
+// A generic phrase's opening word ("That version", "The open cells"): said mid-sentence in lower
+// case. A name ("The Big Hike", '"Color War"') starts with a capital after it, or a quote, and
+// keeps its case.
+const GENERIC_START = /^(The|That|This|These|Those) (?=[a-z])/;
+
 /**
  * What may have been done, read from what didn't happen when it says it plainly: "Week 1
- * wasn't rebuilt." -> "Week 1 was rebuilt"; otherwise null (the caller names it, or "this").
+ * wasn't rebuilt." -> "Week 1 was rebuilt", "That version wasn't deleted." -> "that version
+ * was deleted"; otherwise null (the caller names it, or "this"). A screen that knows the name
+ * says it itself (whether), rather than have it read here.
  */
 function doneOf(notDone) {
   const m = NOT_DONE.exec(String(notDone || ""));
-  return m ? `${m[1].replace(/^The /, "the ")} ${m[2]} ${m[3]}` : null;
+  if (!m) {
+    return null;
+  }
+  const subject = m[1].replace(GENERIC_START, (word) => word.toLowerCase());
+  return `${subject} ${m[2]} ${m[3]}`;
 }
 
 /** "Shoresh can't tell whether Drama was added.", where to look first, and the support code. */

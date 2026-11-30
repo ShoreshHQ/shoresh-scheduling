@@ -85,6 +85,7 @@ export function saveSeasonField(page, input) {
   saveForm(page, {
     records: [record],
     what: `${page.terms.s("Season")} not saved.`,
+    changed: `the ${page.terms.sIn("Season")}`,
     onSaved: () => {
       if (!current()) {
         return;
@@ -135,6 +136,7 @@ export function saveSeasonChoice(page, field, value, errorKey) {
       }
     ],
     what: `${page.terms.s("Season")} not saved.`,
+    changed: `the ${page.terms.sIn("Season")}`,
     onSaved: () => {
       if (current()) {
         showError(null);
