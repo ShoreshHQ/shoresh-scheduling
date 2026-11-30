@@ -1378,7 +1378,9 @@ Open **Settings** at the foot of the Shoresh menu.
 
 - **A send that failed** shows with a warning sign: _Couldn't send … to … : why_. It stays
   there until the same thing goes through to the same place. Shoresh doesn't retry; run your
-  Flow again.
+  Flow again. Shoresh keeps a record of each send for 90 days, then clears it on its
+  own, except the last send of each thing to each place, so nothing you see here goes away. The
+  Error Log behind a support code is never cleared.
 - **Each outside system's last batch** shows as **Last from** _system_: _what_, with its own
   **Undo** and any questions it raised. That Undo is separate from your own last import on
   Roots: undoing one never undoes the other, and keeps what you changed since.

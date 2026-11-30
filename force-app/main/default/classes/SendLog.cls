@@ -9,6 +9,15 @@
  */
 public with sharing class SendLog implements Queueable, Database.AllowsCallouts {
   private static final Integer MOST_SHOWN = 200;
+  // A send older than this is cleared when a new one is kept, unless it is its destination's last
+  // of that thing (API-6.10).
+  private static final Integer DAYS_KEPT = 90;
+  // Old sends cleared in one go at most, so a long backlog can't reach Salesforce's limits; the
+  // rest go with the next send (API-6.10).
+  @TestVisible
+  private static Integer mostCleared = 200;
+  // Old sends read in one go to find them, newest first so each one's last comes before the rest.
+  private static final Integer MOST_READ = 2000;
   // Sends refused before any post (kept as they are), and the posts to make.
   private List<Send__c> sends;
   private List<Delivery> deliveries;
@@ -65,6 +74,89 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
       }
     }
     Database.insert(kept, AccessLevel.SYSTEM_MODE);
+    clearOld(kept);
+  }
+
+  /**
+   * As new sends are kept: their seasons' sends older than 90 days cleared, except each
+   * destination's last of each thing (the one Settings reads, API-6.3), so a nightly Flow's sends
+   * don't pile up (API-6.10). At most mostCleared in one go; the rest go with the next send. In
+   * system mode, as the sends are kept (Shoresh's own log: nobody is granted delete on it, so
+   * no person can remove one). Keeping comes first: a problem clearing is kept for support and
+   * never undoes or hides the sends just kept.
+   */
+  private static void clearOld(List<Send__c> kept) {
+    try {
+      Set<Id> seasons = new Set<Id>();
+      for (Send__c send : kept) {
+        seasons.add(send.Season__c);
+      }
+      seasons.remove(null);
+      List<Send__c> cleared = seasons.isEmpty()
+        ? new List<Send__c>()
+        : oldOf(seasons);
+      if (!cleared.isEmpty()) {
+        ErrorCodes.keepFailed(
+          'Clearing an old send',
+          Database.delete(cleared, false, AccessLevel.SYSTEM_MODE)
+        );
+      }
+    } catch (Exception e) {
+      ErrorCodes.keep(ErrorCodes.detailOf(e));
+    }
+  }
+
+  /**
+   * The seasons' sends older than 90 days that a later send of the same thing to the same place
+   * replaces, at most mostCleared: read newest first, in Settings' own order (failedLast), so the
+   * first of each is its last, kept.
+   */
+  private static List<Send__c> oldOf(Set<Id> seasons) {
+    Datetime cutoff = Datetime.now().addDays(-DAYS_KEPT);
+    Set<String> later = laterOf(seasons, cutoff);
+    List<Send__c> cleared = new List<Send__c>();
+    for (Send__c send : [
+      SELECT Id, Season__c, System__c, What__c
+      FROM Send__c
+      WHERE Season__c IN :seasons AND CreatedDate < :cutoff
+      WITH SYSTEM_MODE
+      ORDER BY CreatedDate DESC, Name DESC
+      LIMIT :MOST_READ
+    ]) {
+      if (!later.add(keyOf(send.Season__c, send.System__c, send.What__c))) {
+        cleared.add(send);
+        if (cleared.size() == mostCleared) {
+          break;
+        }
+      }
+    }
+    return cleared;
+  }
+
+  /** Each destination and thing with a send since the cutoff: every older one of it can go. */
+  private static Set<String> laterOf(Set<Id> seasons, Datetime cutoff) {
+    Set<String> later = new Set<String>();
+    for (AggregateResult each : [
+      SELECT Season__c season, System__c destination, What__c thing
+      FROM Send__c
+      WHERE Season__c IN :seasons AND CreatedDate >= :cutoff
+      WITH SYSTEM_MODE
+      GROUP BY Season__c, System__c, What__c
+    ]) {
+      later.add(
+        keyOf(
+          (Id) each.get('season'),
+          (String) each.get('destination'),
+          (String) each.get('thing')
+        )
+      );
+    }
+    return later;
+  }
+
+  /** A destination's thing sent in a season, as failedLast tells them apart. */
+  private static String keyOf(Id seasonId, String destination, String what) {
+    return (seasonId + '|' + destination + '|' + what).toLowerCase();
   }
 
   /**
@@ -108,8 +200,9 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
    * After a send job Salesforce stopped with an error nothing could catch (a limit, or keeping the
    * sends itself failing): the sends kept as far as the job got, each still unanswered post saying
    * it may not have arrived, so the failure shows on Settings, never hidden (API-6.3, API-6.9).
-   * Each is kept on its own, so one that can't be kept doesn't lose the rest. Its state is the
-   * job's as it ended (Salesforce keeps a finalizer's state to the end of its job).
+   * Each is kept on its own, so one that can't be kept doesn't lose the rest, and the season's old
+   * sends are cleared as by the job (API-6.10). Its state is the job's as it ended (Salesforce
+   * keeps a finalizer's state to the end of its job).
    */
   public with sharing class Unfinished implements Finalizer {
     private List<Send__c> sends;
@@ -133,6 +226,7 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
         again.add(send.clone(false));
       }
       Database.insert(again, false, AccessLevel.SYSTEM_MODE);
+      clearOld(again);
     }
   }
 
