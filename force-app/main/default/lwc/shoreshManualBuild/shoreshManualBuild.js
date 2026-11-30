@@ -11,7 +11,7 @@ import removeAddedActivity from "@salesforce/apex/AddedActivityController.remove
 import keepWeekBeforeRain from "@salesforce/apex/RainyDayController.keepManualWeek";
 import getWeekSources from "@salesforce/apex/ManualBuildController.getWeekSources";
 import startFromWeek from "@salesforce/apex/ManualBuildController.startFromWeek";
-import { failed, reasonOf } from "c/shoreshErrors";
+import { failed, reasonOf, saveFailed } from "c/shoreshErrors";
 import {
   dayLabel,
   days,
@@ -327,7 +327,8 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
         status: "refused",
         conflicts: [],
         schedule: null,
-        message: reasonOf(e)
+        message: reasonOf(e),
+        error: e
       };
     }
   };
@@ -646,7 +647,7 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
       return draft;
     } catch (e) {
       if (ticket === this.loadTicket) {
-        this.error = failed(`${this.weekName} not started.`, e);
+        this.error = saveFailed(`${this.weekName} not started.`, e);
       }
       return null;
     } finally {

@@ -26,10 +26,9 @@ import {
   closeRefusal,
   failed,
   floatRefusal,
-  outcomeKnown,
-  reasonOf
+  saveFailed
 } from "c/shoreshErrors";
-import { rememberedFor } from "c/shoreshRemembered";
+import { ANSWERS_UNREAD, rememberedFor } from "c/shoreshRemembered";
 import { suggestionsFor } from "c/shoreshPatterns";
 import {
   comingIn,
@@ -49,21 +48,6 @@ import {
   reviewStarted
 } from "./flow";
 import { loadSheetJs } from "c/shoreshDownload";
-
-const FOR_SUPPORT = "For support: ";
-/**
- * What a save that failed says: "Nothing was saved." only when that is known (never sent, or
- * outcomeKnown). With no answer from the server (a dropped connection, a timeout) it may have
- * saved after all, so only that is said, with where to look and the support code, never "Try
- * again." (desktop writeErrorMessage.js: could not confirm this saved).
- */
-function saveFailed(nothing, unknown, error, sent) {
-  if (!sent || outcomeKnown(error)) {
-    return failed(nothing, error);
-  }
-  const why = reasonOf(error);
-  return `${unknown} ${why.slice(why.lastIndexOf(FOR_SUPPORT))}`;
-}
 
 /**
  * Import last year (slice 4b; ADR 0006), drawn as Greg's approved mock-ups
@@ -408,10 +392,14 @@ export default class ShoreshImport extends LightningElement {
 
   /** The camp's answers from earlier imports (Greg: a similar file does not ask again). */
   async rememberedAnswers() {
-    const { answers, notes, rows } = await rememberedFor(
+    const { answers, notes, rows, unread } = await rememberedFor(
       this.setup,
       getAnswers
     );
+    if (unread) {
+      // Said, never carried on with in silence: every question is asked again (CORE-6.1).
+      this.error = failed(ANSWERS_UNREAD, unread);
+    }
     this.remembered = { ...answers };
     this.rememberedNotes = notes;
     this.savedRows = rows;
@@ -1005,12 +993,10 @@ export default class ShoreshImport extends LightningElement {
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
       this.stage = "review";
-      this.error = saveFailed(
-        "Nothing was saved.",
-        "Shoresh couldn't confirm the import was saved. Look at Roots before adding these files again.",
-        e,
-        sent
-      );
+      this.error = saveFailed("Nothing was saved.", e, {
+        sent,
+        look: "Look at Roots before adding these files again."
+      });
     }
   }
 
@@ -1166,7 +1152,7 @@ export default class ShoreshImport extends LightningElement {
       this.focusNext = { selector: '[data-id="continue"]' };
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
-      this.error = failed("That import could not be undone.", e);
+      this.error = saveFailed("That import could not be undone.", e);
     } finally {
       this.undoing = false;
     }

@@ -2,7 +2,7 @@ import { SHORT_DAYS, countOf } from "c/shoreshTerms";
 import { LightningElement, api } from "lwc";
 import putOnDay from "@salesforce/apex/SpecialPlacingController.putOnDay";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
-import { failed } from "c/shoreshErrors";
+import { saveFailed } from "c/shoreshErrors";
 import { FIELD } from "c/shoreshSchema";
 import { numberedWeekday, spokenWeekday } from "c/shoreshDayNames";
 import { shortClock } from "c/shoreshScheduleViews";
@@ -492,7 +492,7 @@ export default class ShoreshSpecialDetails extends LightningElement {
       });
     } catch (e) {
       this.placing = { ...asked, working: false };
-      this.placedSaid = failed(`${this.name} wasn't put on a day.`, e);
+      this.placedSaid = saveFailed(`${this.name} wasn't put on a day.`, e);
     }
   }
 
@@ -534,7 +534,7 @@ export default class ShoreshSpecialDetails extends LightningElement {
         }
       });
     } catch (e) {
-      this.placedSaid = failed(
+      this.placedSaid = saveFailed(
         `${this.name} wasn't taken off ${spokenWeekday(placed.day)} of ${placed.weekName}.`,
         e
       );

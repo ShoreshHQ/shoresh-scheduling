@@ -11,7 +11,12 @@ import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElecti
 import { loadStyle } from "lightning/platformResourceLoader";
 import PRINT_STYLE from "@salesforce/resourceUrl/ShoreshPrint";
 import { downloadWorkbook, fileNameOf } from "c/shoreshDownload";
-import { closeRefusal, failed, floatRefusal } from "c/shoreshErrors";
+import {
+  closeRefusal,
+  failed,
+  floatRefusal,
+  saveFailed
+} from "c/shoreshErrors";
 import {
   article,
   buildTerms,
@@ -883,10 +888,15 @@ export default class ShoreshElectiveSeats extends LightningElement {
     this.error = null;
     this.errorAction = null;
     this.status = `Assigning ${this.t.pIn("Seats")}…`;
+    // CORE-6.25: whether it left the screen, and whether the server answered it (then it was
+    // done, or goes on in the background: never said as not done).
+    let sent = false;
+    let accepted = false;
     try {
-      let view = await assignSeats({
-        request: JSON.stringify(planSeats(this.view, this.t))
-      });
+      const request = JSON.stringify(planSeats(this.view, this.t));
+      sent = true;
+      let view = await assignSeats({ request });
+      accepted = true;
       // Another run or week was opened meanwhile: its seats stay on screen, not these (ELECT-5.12).
       if (!this.isHere(ticket, runId)) {
         view = null;
@@ -906,7 +916,10 @@ export default class ShoreshElectiveSeats extends LightningElement {
       }
       await this.refreshRuns(ticket);
     } catch (e) {
-      const said = failed(`${this.t.p("Seats")} weren't assigned.`, e);
+      const said = saveFailed(`${this.t.p("Seats")} weren't assigned.`, e, {
+        sent,
+        accepted
+      });
       if (this.isHere(ticket, runId)) this.error = said;
       else this.sayElsewhere(seatsName, said);
       this.status = "";
@@ -925,11 +938,13 @@ export default class ShoreshElectiveSeats extends LightningElement {
     this.busy = true;
     this.error = null;
     this.errorAction = null;
+    let accepted = false;
     try {
       const view = await finalizeRun({
         runId,
         revision: this.view.revision
       });
+      accepted = true;
       // Another run or week was opened meanwhile: that one's screen is shown, not this one's end;
       // the run menu and every screen's Versions still learn of it (ELECT-5.12, WEEK-6.7).
       if (!this.isHere(ticket, runId)) {
@@ -949,7 +964,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
       await this.refreshRuns(ticket);
       this.versionsChanged(ended.run);
     } catch (e) {
-      const said = failed("Not finalized.", e);
+      const said = saveFailed("Not finalized.", e, { accepted });
       if (this.isHere(ticket, runId)) {
         this.error = said;
         if (/Assign again first/.test(said)) this.errorAction = "assign";
@@ -986,7 +1001,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
       this.status = `A new draft of these ${this.t.pIn("Seats")}, with the choices, locks and moves made by hand.`;
       await this.refreshRuns(ticket);
     } catch (e) {
-      const said = failed(`${this.t.p("Seats")} not reopened.`, e);
+      const said = saveFailed(`${this.t.p("Seats")} not reopened.`, e);
       if (this.isHere(ticket, runId)) this.error = said;
       else this.sayElsewhere(seatsName, said);
     } finally {
@@ -1228,7 +1243,10 @@ export default class ShoreshElectiveSeats extends LightningElement {
       }
       done = true;
     } catch (e) {
-      const refused = failed(`That ${this.t.sIn("Seats")} wasn't changed.`, e);
+      const refused = saveFailed(
+        `That ${this.t.sIn("Seats")} wasn't changed.`,
+        e
+      );
       if (this.isHere(ticket, runId)) this.error = refused;
       else this.sayElsewhere(seatsName, refused);
     } finally {
@@ -1507,7 +1525,9 @@ export default class ShoreshElectiveSeats extends LightningElement {
         this.clearError = this.clearStopped(this.clearData);
       }
     } catch (e) {
-      this.clearError = failed("Couldn't draw the season.", e);
+      // What a Clear that failed said stays: drawing the season again can't take its place.
+      this.clearError =
+        this.clearError || failed("Couldn't draw the season.", e);
     }
   }
 
@@ -1656,6 +1676,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
     this.busy = true;
     this.clearError = null;
     let focusAfter;
+    let accepted = false;
     try {
       const result = await clearElectives({
         request: JSON.stringify({
@@ -1664,6 +1685,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
           stamp: this.clearData.stamp
         })
       });
+      accepted = true;
       if (result.picture && result.picture.save) {
         const ended = await this.followClear(result.picture);
         if (!ended) {
@@ -1694,7 +1716,7 @@ export default class ShoreshElectiveSeats extends LightningElement {
       focusAfter = "[data-heading]";
       await this.loadSituation();
     } catch (e) {
-      this.clearError = failed("Nothing was cleared.", e);
+      this.clearError = saveFailed("Nothing was cleared.", e, { accepted });
       focusAfter = ['[data-id="clear-go"]', '[data-id="clear-cancel"]'];
       await this.readClear();
     } finally {

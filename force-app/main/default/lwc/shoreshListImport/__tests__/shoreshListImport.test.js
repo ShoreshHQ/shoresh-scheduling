@@ -481,6 +481,41 @@ describe("c-shoresh-list-import", () => {
     );
   });
 
+  // Architecture review 2026-11-30 part 2 (N10): every question was asked again with no word.
+  it("CORE-6.1: says when the camp's earlier answers couldn't be read, and still opens the review", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      getAnswers.mockRejectedValue(new Error("timed out"));
+      const element = await openWith(["Activity", "Canoeing"].join("\n"));
+      expect($(element, '[data-id="error"]').textContent).toMatch(
+        /^This camp's earlier answers couldn't be read, so every question is asked again\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+      expect(saveOf(element)).not.toBeNull();
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
+  // Architecture review 2026-11-30 part 2 (N8): "could not be undone" while it may have been.
+  it("CORE-6.25: an Undo with no answer says Shoresh can't tell whether it was done", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const element = await openWith(["Activity", "Canoeing"].join("\n"));
+      saveOf(element).click();
+      await flush();
+      undoImport.mockRejectedValue(new Error("timed out"));
+      $(element, 'button[data-id="undo"]').click();
+      await flush();
+      await answerAsk(element, true);
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toMatch(
+        /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   it("INGEST-1.9: never says nothing was saved when the save's outcome is unknown", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     saveList.mockRejectedValue(new Error("timed out"));
@@ -488,7 +523,7 @@ describe("c-shoresh-list-import", () => {
     saveOf(element).click();
     await flush();
     expect($(element, '[data-id="error"]').textContent).toMatch(
-      /^Shoresh couldn't confirm the list was saved\. Look at Activities before saving it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether this was done\. Look at Activities before saving it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });
@@ -1340,7 +1375,7 @@ describe("Import worksheet (Roots)", () => {
     saveOf(element).click();
     await flush();
     expect($(element, '[data-id="error"]').textContent).toMatch(
-      /^Shoresh couldn't confirm the worksheet was saved\. Look at Roots before saving it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether this was done\. Look at Roots before saving it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });

@@ -1,7 +1,7 @@
 import { LightningElement, api } from "lwc";
 import previewApply from "@salesforce/apex/WeekApplyController.previewApply";
 import applyToWeek from "@salesforce/apex/WeekApplyController.applyToWeek";
-import { failed } from "c/shoreshErrors";
+import { failed, saveRefusedBecause } from "c/shoreshErrors";
 
 /** "1 cell changes", "12 cells change"; once done, "changed". */
 function cellWords(count, done) {
@@ -162,7 +162,12 @@ export default class ShoreshApplyWeeks extends LightningElement {
           : { outcome, applied: outcome.applied }
       );
     } catch (e) {
-      this.update(state.weekId, { refused: failed("", e).trim() });
+      // CORE-6.25: with no answer it may have changed the week.
+      this.update(state.weekId, {
+        refused: saveRefusedBecause("", e, {
+          look: `Open ${state.name} to see whether it went through before applying again.`
+        }).trim()
+      });
     }
   }
 

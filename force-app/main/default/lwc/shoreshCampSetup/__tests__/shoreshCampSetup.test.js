@@ -3607,6 +3607,38 @@ describe("c-shoresh-camp-setup", () => {
     );
   });
 
+  it("CORE-6.25: a row sent with no answer says Shoresh can't tell whether it was saved", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      getCamps.mockResolvedValue(nsRecord([CAMP]));
+      getSeasons.mockResolvedValue(nsRecord([SEASON]));
+      getSeasonSetup.mockResolvedValue(nsRecord(setupWith()));
+      saveRow.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      const element = await render();
+      const recurring = q(
+        element,
+        'c-shoresh-program[data-id="recurring-activities"]'
+      );
+      const { detail, calls } = rowSave({
+        record: { sobjectType: "RecurringActivity__c", Name: "Swim" },
+        extras: { weeksOff: [], weeksBackOn: [], who: [] }
+      });
+      recurring.dispatchEvent(
+        new CustomEvent("save", { detail: nsRecord(detail) })
+      );
+      await flush();
+      await flush();
+      expect(calls).toEqual(["failure", "done"]);
+      expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+        /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   it("a row that saved but whose refresh failed never says it wasn't saved", async () => {
     getCamps.mockResolvedValue(nsRecord([CAMP]));
     getSeasons.mockResolvedValue(nsRecord([SEASON]));
@@ -5332,6 +5364,56 @@ describe("c-shoresh-camp-setup", () => {
       await flush();
       expect(q(element, "c-shoresh-special-details").openItemId).toBe("sd1");
       expect(q(element, "c-shoresh-special-schedule")).toBeNull();
+    });
+
+    // Architecture review 2026-11-30 (#3): set up, but the season's read after it failed, and the
+    // card said "wasn't set up", so a second click asked to set it up again.
+    it("CORE-6.25: a day set up from Roots whose season can't be read again says it was done", async () => {
+      const element = await renderSpecial();
+      await openScreen(element, "roots");
+      setUpNamed.mockResolvedValue({ itemId: "sd1", said: "set up" });
+      getSeasonSetup.mockRejectedValue({ body: { message: "Offline." } });
+      q(element, "c-shoresh-roots").dispatchEvent(
+        new CustomEvent("navigate", {
+          detail: {
+            screen: "specialEvents",
+            setUpNoted: { kind: "D", name: "Field day" },
+            fromCard: "hand:noted|D|Field day"
+          }
+        })
+      );
+      await flush();
+      await flush();
+      expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
+        "Done, but the screen couldn't show it yet. Reload the page. Offline."
+      );
+    });
+
+    it("CORE-6.25: a day set up from Roots with no answer says Shoresh can't tell whether it was done", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const element = await renderSpecial();
+        await openScreen(element, "roots");
+        setUpNamed.mockRejectedValue({
+          body: { message: "Disconnected or Canceled" }
+        });
+        q(element, "c-shoresh-roots").dispatchEvent(
+          new CustomEvent("navigate", {
+            detail: {
+              screen: "specialEvents",
+              setUpNoted: { kind: "D", name: "Field day" },
+              fromCard: "hand:noted|D|Field day"
+            }
+          })
+        );
+        await flush();
+        await flush();
+        expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+          /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+        );
+      } finally {
+        console.error.mockRestore();
+      }
     });
 
     // UX pass 2026-11-10: Relay race typed into Field day, then Manual Build chosen in the menu,

@@ -7,6 +7,8 @@ import {
   refusedBecause,
   reasonOf,
   refusal,
+  saveFailed,
+  saveRefusedBecause,
   SUPPORT_EMAIL
 } from "c/shoreshErrors";
 import keepFromScreen from "@salesforce/apex/ErrorCodes.keepFromScreen";
@@ -272,6 +274,72 @@ describe("outcomeKnown (INGEST-1.9)", () => {
       outcomeKnown({ body: { message: "Disconnected or Canceled" } })
     ).toBe(false);
     expect(outcomeKnown(uncaught)).toBe(false);
+  });
+});
+
+describe("saveFailed (CORE-6.25)", () => {
+  const dropped = () => ({ body: { message: "Disconnected or Canceled" } });
+
+  it("CORE-6.25: with no answer a save may have been done, so it says it can't tell, never that it wasn't", () => {
+    for (const error of [dropped(), new Error("timed out"), uncaught]) {
+      const said = saveFailed("Seats weren't assigned.", error);
+      expect(withoutCode(said)).toBe(
+        "Shoresh can't tell whether this was done. Reload the page to see whether it went through before trying again."
+      );
+      expect(said).not.toMatch(/weren't assigned|Try again\./);
+    }
+    expect(
+      withoutCode(
+        saveFailed("Nothing was saved.", dropped(), {
+          look: "Look at Roots before adding these files again."
+        })
+      )
+    ).toBe(
+      "Shoresh can't tell whether this was done. Look at Roots before adding these files again."
+    );
+  });
+
+  it("CORE-6.25: a refusal, Salesforce's limit, or a save never sent says what didn't happen, then why", () => {
+    expect(saveFailed("Not finalized.", ours("Assign again first."))).toBe(
+      "Not finalized. Assign again first."
+    );
+    expect(
+      saveFailed("Not finalized.", refusal("That cell can't hold it."))
+    ).toBe("Not finalized. That cell can't hold it.");
+    expect(
+      saveFailed("Nothing was saved.", {
+        body: {
+          exceptionType: "System.LimitException",
+          message: "Apex CPU time limit exceeded"
+        }
+      })
+    ).toMatch(/^Nothing was saved\. This camp is bigger than Salesforce/);
+    expect(
+      withoutCode(saveFailed("Nothing was saved.", dropped(), { sent: false }))
+    ).toBe("Nothing was saved. Try again.");
+  });
+
+  it("CORE-6.25: a save the server took to go on in the background can't be told, whatever stopped the following", () => {
+    expect(
+      saveFailed("Nothing was cleared.", ours("You can't open this."), {
+        accepted: true
+      })
+    ).toBe(
+      "Shoresh can't tell whether this was done. Reload the page to see whether it went through before trying again."
+    );
+  });
+
+  it("CORE-6.25: one error keeps one support code, and the in-place why follows the same rule", () => {
+    const error = dropped();
+    const first = saveFailed("Bunks not saved.", error);
+    expect(saveRefusedBecause("Bunks not saved.", error)).toBe(first);
+    expect(keepFromScreen).toHaveBeenCalledTimes(0);
+    expect(
+      saveRefusedBecause(
+        "Bunks not saved.",
+        ours('"Bunk 3": That name is already used. Pick another.')
+      )
+    ).toBe('"Bunk 3": That name is already used. Pick another.');
   });
 });
 

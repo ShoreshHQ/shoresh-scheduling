@@ -877,6 +877,30 @@ describe("c-shoresh-choices-import", () => {
     expect($(element, '[data-id="step"]').textContent).toBe("1 of 3");
   });
 
+  // Architecture review 2026-11-30 part 2 (N11): an import that worked said "Couldn't open
+  // Import choices." when only the read after it failed.
+  it("CORE-6.25: an import that worked, whose screen can't be read again, says it was done", async () => {
+    bringInChoices.mockResolvedValue({
+      runId: "r1",
+      runName: "Chugim · Week 1",
+      campers: 3,
+      added: 3,
+      handKept: 0,
+      activitiesAdded: 0
+    });
+    const element = await render();
+    await choose(element, "chugim-week1.csv", SHEET);
+    await click(element, '[data-id="primary"]');
+    await click(element, '[data-settle="potterywheel"] [data-answer="leave"]');
+    await click(element, '[data-id="primary"]');
+    choicesSetup.mockRejectedValue({ body: { message: "Offline." } });
+    await click(element, '[data-id="primary"]');
+    expect($(element, '[data-id="done"]')).not.toBeNull();
+    expect($(element, '[data-id="error"]').textContent).toBe(
+      "Done, but the screen couldn't show it yet. Reload the page. Offline."
+    );
+  });
+
   it("INGEST-1.9: never says nothing was imported when the import's outcome is unknown", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     bringInChoices.mockRejectedValue(new Error("timed out"));
@@ -887,7 +911,7 @@ describe("c-shoresh-choices-import", () => {
     await click(element, '[data-id="primary"]');
     await click(element, '[data-id="primary"]');
     expect($(element, '[data-id="error"]').textContent).toMatch(
-      /^Shoresh couldn't confirm the choices were imported\. Look at Elective seats before importing them again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether this was done\. Look at Elective seats before importing them again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });

@@ -406,6 +406,29 @@ describe("c-shoresh-special-schedule", () => {
     });
   });
 
+  it("CORE-6.25: a Clear schedule with no answer says Shoresh can't tell whether it was done", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { element } = await render(dayPlan());
+      editor(element).dispatchEvent(
+        new CustomEvent("editselect", { detail: { value: "clear" } })
+      );
+      await flush();
+      changeFrame.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      q(element, '[data-id="ask"]').dispatchEvent(
+        new CustomEvent("answer", { detail: { yes: true } })
+      );
+      await flush();
+      expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+        /^Shoresh can't tell whether this was done\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   it("Import over entries is refused, as on the desktop; Download saves the grid", async () => {
     const { element } = await render(dayPlan(["2,1", ",1"]));
     q(element, '[data-id="import"]').click();

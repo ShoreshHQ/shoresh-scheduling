@@ -27,7 +27,12 @@ import {
 import { article, buildTerms } from "c/shoreshTerms";
 import { areaHeading, eventWords } from "c/shoreshLists";
 import { menuMarks, setupProblems } from "c/shoreshSetupRules";
-import { closeRefusal, failed, floatRefusal } from "c/shoreshErrors";
+import {
+  closeRefusal,
+  failed,
+  floatRefusal,
+  saveFailed
+} from "c/shoreshErrors";
 import {
   canOpen,
   menuSections,
@@ -1013,13 +1018,18 @@ export default class ShoreshCampSetup extends LightningElement {
    * events, where it is put on a day.
    */
   async setUpNoted({ kind, name }, fromCard) {
-    try {
-      const done = await setUpNamed({
+    let done = null;
+    // A save like any other (run): made, but not read back, is said as done (CORE-6.25).
+    await this.run(async () => {
+      done = await setUpNamed({
         seasonId: this.seasonId,
         kind,
         name
       });
+      this.changedOnServer = true;
       await this.loadSeason();
+    }, `"${name}" wasn't set up.`);
+    if (done && !this.error) {
       this.handleNavigate({
         detail: {
           screen: "specialEvents",
@@ -1028,8 +1038,6 @@ export default class ShoreshCampSetup extends LightningElement {
           fromCard
         }
       });
-    } catch (e) {
-      this.showError(e, `"${name}" wasn't set up.`);
     }
   }
 
@@ -2330,8 +2338,11 @@ export default class ShoreshCampSetup extends LightningElement {
    */
   async addOfferingActivity(name) {
     const A = FIELD.Activity;
-    try {
-      const [id] = await saveRecords({
+    let id = null;
+    // A save like any other (run): made, but not read back, is said as done and the row still
+    // takes it, so a second click never makes a second one (CORE-6.25).
+    await this.run(async () => {
+      [id] = await saveRecords({
         records: [
           {
             sobjectType: OBJECT.Activity,
@@ -2342,12 +2353,10 @@ export default class ShoreshCampSetup extends LightningElement {
           }
         ]
       });
+      this.changedOnServer = true;
       await this.loadSeason();
-      return id || null;
-    } catch (e) {
-      this.showError(e, `"${name}" wasn't added.`);
-      return null;
-    }
+    }, `"${name}" wasn't added.`);
+    return id || null;
   }
 
   /**
@@ -2833,7 +2842,7 @@ export default class ShoreshCampSetup extends LightningElement {
     this.campId = event.detail.value;
     this.seasonId = null;
     this.importing = {};
-    await this.run(() => this.loadCamp(), this.openFailed);
+    await this.run(() => this.loadCamp());
   }
 
   /** Camp words saved (the editor shows "Saved"): every screen reads them again. */
@@ -2844,7 +2853,7 @@ export default class ShoreshCampSetup extends LightningElement {
     await this.run(async () => {
       this.termLabels = await getLabels({ campId: this.campId });
       await this.loadSeason();
-    }, this.openFailed);
+    });
   }
 
   /** Camp words refused: shown under the box, and at the top too if camp words is not showing. */
@@ -2859,7 +2868,7 @@ export default class ShoreshCampSetup extends LightningElement {
   async handleSeasonChange(event) {
     this.seasonId = event.detail.value;
     this.mode = "screens";
-    await this.run(() => this.loadSeason(), this.openFailed);
+    await this.run(() => this.loadSeason());
   }
 
   handleToggleSeason() {
@@ -3006,7 +3015,7 @@ export default class ShoreshCampSetup extends LightningElement {
     );
     this.mode = "screens";
     this.screen = "roots";
-    await this.run(() => this.loadCamp(event.detail.seasonId), this.openFailed);
+    await this.run(() => this.loadCamp(event.detail.seasonId));
   }
 
   /** After an import is saved: the season again, with what it added (the summary stays up). */
@@ -3014,7 +3023,7 @@ export default class ShoreshCampSetup extends LightningElement {
     await this.run(async () => {
       await this.loadSeason();
       this.seasons = await getSeasons({ campId: this.campId });
-    }, this.openFailed);
+    });
   }
 
   /** In Settings, each outside system's last batch that stands (API-2.6). */
@@ -3184,8 +3193,12 @@ export default class ShoreshCampSetup extends LightningElement {
     }
   }
 
-  /** Runs a server call; if it fails, says what didn't happen (what), then why. */
-  async run(work, what) {
+  /**
+   * Runs a server call; if it fails, says so. notDone, for a save, is what didn't happen: said
+   * with why only when that is known, otherwise that Shoresh can't tell (CORE-6.25). Left out, it
+   * is a read ("Couldn't open this.").
+   */
+  async run(work, notDone) {
     this.busy = true;
     this.error = null;
     // Set by work once its change is saved, so a failure after it (the reload) never says
@@ -3194,7 +3207,13 @@ export default class ShoreshCampSetup extends LightningElement {
     try {
       await work();
     } catch (e) {
-      this.showError(e, this.changedOnServer ? this.refreshFailed : what);
+      if (this.changedOnServer) {
+        this.showError(e, this.refreshFailed);
+      } else if (notDone) {
+        this.showSaveError(e, notDone);
+      } else {
+        this.showError(e);
+      }
     } finally {
       this.busy = false;
     }
@@ -3249,6 +3268,14 @@ export default class ShoreshCampSetup extends LightningElement {
   // what didn't happen, then why (refusedBecause is for in-row messages only).
   showError(e, what = this.openFailed) {
     this.error = failed(what, e);
+    if (this.mode === "loading") {
+      this.mode = "screens";
+    }
+  }
+
+  /** A save that failed, at the window's foot: notDone only when that is known (CORE-6.25). */
+  showSaveError(e, notDone) {
+    this.error = saveFailed(notDone, e);
     if (this.mode === "loading") {
       this.mode = "screens";
     }

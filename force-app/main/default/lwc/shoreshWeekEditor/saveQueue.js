@@ -16,7 +16,7 @@
  * slotName, dayGroupName, nameOf, itemFor, whyRowsNow, whyNews), replanTool for a day or week
  * tool, refuseLocked, focusAfterQuestion and undoAdded.
  */
-import { failed, refusal } from "c/shoreshErrors";
+import { refusal, saveFailed } from "c/shoreshErrors";
 import { applyRun, isSetTime, slotKey } from "./slotEdits";
 import { intentOf, plan, withSeen } from "./conflicts";
 import {
@@ -313,8 +313,8 @@ export const SaveQueue = (Base) =>
         const sent = withLocks(entry);
         const result = await this.saveRuns([sent]);
         if (result.status === "refused") {
-          // The host's reason, as it would read from a server refusal.
-          throw refusal(result.message);
+          // What the host's save met (CORE-6.25: a refusal, or no answer), else its reason.
+          throw result.error || refusal(result.message);
         }
         this.queue = this.queue.slice(1);
         this.server = result.schedule;
@@ -371,7 +371,9 @@ export const SaveQueue = (Base) =>
       } catch (e) {
         const dropped = this.queue.length - 1;
         this.reportError(
-          failed(`Your change wasn't saved: ${entry.label}.`, e) +
+          saveFailed(`Your change wasn't saved: ${entry.label}.`, e, {
+            look: "The week is read again: check it before making the change again."
+          }) +
             (dropped > 0
               ? ` ${dropped} more ${dropped === 1 ? "change" : "changes"} after it ${dropped === 1 ? "wasn't" : "weren't"} saved either.`
               : "")

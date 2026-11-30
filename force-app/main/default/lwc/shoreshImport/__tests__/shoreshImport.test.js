@@ -1012,7 +1012,7 @@ describe("c-shoresh-import", () => {
     await flush();
     await flush();
     expect($(element, '[data-id="error"]').textContent).toMatch(
-      /^Shoresh couldn't confirm the import was saved\. Look at Roots before adding these files again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether this was done\. Look at Roots before adding these files again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });
@@ -1174,6 +1174,19 @@ describe("c-shoresh-import", () => {
       await flush();
       return element;
     }
+
+    // Architecture review 2026-11-30 part 2 (N10): every question was asked again with no word.
+    it("CORE-6.1: says when the camp's earlier answers couldn't be read, and still opens the review", async () => {
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      getAnswers.mockRejectedValue(new Error("timed out"));
+      const element = await renderWith(WITH_WEEK);
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      expect($(element, '[data-id="error"]').textContent).toMatch(
+        /^This camp's earlier answers couldn't be read, so every question is asked again\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+      expect(similarId(element)).toBeTruthy();
+      console.error.mockRestore();
+    });
 
     // MEMO-6.1
     it("answers from an earlier import are filled in, marked remembered, and can be changed", async () => {

@@ -27,9 +27,11 @@ describe("rememberedFor", () => {
     await expect(rememberedFor({}, read)).resolves.toEqual(empty);
     await expect(rememberedFor(null, read)).resolves.toEqual(empty);
     expect(read).not.toHaveBeenCalled();
+    const no = new Error("no");
+    // Architecture review 2026-11-30 part 2 (N10): the screen says it (CORE-6.1).
     await expect(
-      rememberedFor(setup, jest.fn().mockRejectedValue(new Error("no")))
-    ).resolves.toEqual(empty);
+      rememberedFor(setup, jest.fn().mockRejectedValue(no))
+    ).resolves.toEqual({ ...empty, unread: no });
     await expect(
       rememberedFor(setup, jest.fn().mockResolvedValue(null))
     ).resolves.toEqual(empty);

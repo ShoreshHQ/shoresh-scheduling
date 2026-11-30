@@ -44,15 +44,20 @@ export function rememberedByKey(rows) {
 
 /**
  * What this camp answered before, read with `read` (ImportController.getAnswers). Without them an
- * import still works: everything is asked.
+ * import still works: everything is asked. A read that failed is given back as unread (the
+ * error), for the screen to say (CORE-6.1), never carried on with in silence.
  */
 export async function rememberedFor(setup, read) {
   const campId = setup && setup.season && setup.season[FIELD.Season.Camp];
   let rows = [];
   try {
     rows = (campId ? await read({ campId }) : []) || [];
-  } catch {
-    rows = [];
+  } catch (unread) {
+    return { ...rememberedByKey([]), rows: [], unread };
   }
   return { ...rememberedByKey(rows), rows };
 }
+
+/** What an import screen says when the camp's earlier answers couldn't be read. */
+export const ANSWERS_UNREAD =
+  "This camp's earlier answers couldn't be read, so every question is asked again.";

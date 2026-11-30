@@ -215,7 +215,7 @@ describe("the save queue", () => {
     expect(editor.history.canUndo).toBe(true);
   });
 
-  it("on a failed save, says the change and how many after it were lost, and reads the week again", async () => {
+  it("CORE-6.25: on a save with no answer, says it can't tell whether it was done, how many after it weren't sent, and reads the week again", async () => {
     // The failure's support code is kept (shoreshErrors logs it): quiet here.
     const logged = jest.spyOn(console, "error").mockImplementation(() => {});
     const editor = new Queue();
@@ -224,9 +224,8 @@ describe("the save queue", () => {
     editor.commit([SWIM_AT_LUNCH], "Swim", null);
     await flush();
 
-    expect(editor.errors[0]).toMatch(/^Your change wasn't saved: Soccer\./);
     expect(editor.errors[0]).toMatch(
-      /1 more change after it wasn't saved either\.$/
+      /^Shoresh can't tell whether this was done\. The week is read again: check it before making the change again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\. 1 more change after it wasn't saved either\.$/
     );
     expect(editor.queue).toEqual([]);
     expect(editor.saveRuns).toHaveBeenCalledTimes(1);

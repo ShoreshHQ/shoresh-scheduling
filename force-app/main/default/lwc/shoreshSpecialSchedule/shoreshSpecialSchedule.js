@@ -4,7 +4,7 @@ import saveCells from "@salesforce/apex/SpecialScheduleController.saveCells";
 import changeFrame from "@salesforce/apex/SpecialScheduleController.changeFrame";
 import addActivity from "@salesforce/apex/SpecialScheduleController.addActivity";
 import importPlan from "@salesforce/apex/SpecialScheduleController.importPlan";
-import { failed, reasonOf } from "c/shoreshErrors";
+import { failed, reasonOf, saveFailed } from "c/shoreshErrors";
 import { article } from "c/shoreshTerms";
 import { downloadWorkbook, fileNameOf, loadSheetJs } from "c/shoreshDownload";
 import { offeringNames } from "c/shoreshElectiveDetails";
@@ -332,7 +332,8 @@ export default class ShoreshSpecialSchedule extends LightningElement {
         status: "refused",
         conflicts: [],
         schedule: null,
-        message: reasonOf(e)
+        message: reasonOf(e),
+        error: e
       };
     }
   };
@@ -442,6 +443,8 @@ export default class ShoreshSpecialSchedule extends LightningElement {
       return;
     }
     this.busy = true;
+    // CORE-6.25: a file that couldn't be read never reached Salesforce.
+    let sent = false;
     try {
       const { pages, unclear, skipped } = pagesOf(await this.readFile(file));
       // Desktop eventGridPopulate.js: a file whose times side can't be told is not guessed at.
@@ -459,6 +462,7 @@ export default class ShoreshSpecialSchedule extends LightningElement {
         this.error = noSide;
         return;
       }
+      sent = true;
       await this.sendImport(
         {
           fileName: file.name,
@@ -472,7 +476,9 @@ export default class ShoreshSpecialSchedule extends LightningElement {
         false
       );
     } catch (e) {
-      this.error = refusedFile(e) || failed(`${file.name} wasn't imported.`, e);
+      this.error =
+        refusedFile(e) ||
+        saveFailed(`${file.name} wasn't imported.`, e, { sent });
     } finally {
       this.busy = false;
     }
@@ -564,7 +570,7 @@ export default class ShoreshSpecialSchedule extends LightningElement {
     try {
       await this.sendImport(ask.pending, true);
     } catch (e) {
-      this.error = failed(`${ask.pending.fileName} wasn't imported.`, e);
+      this.error = saveFailed(`${ask.pending.fileName} wasn't imported.`, e);
     } finally {
       this.busy = false;
     }
@@ -918,7 +924,7 @@ export default class ShoreshSpecialSchedule extends LightningElement {
       this.dispatchEvent(new CustomEvent("changed"));
       return true;
     } catch (e) {
-      this.error = failed("That wasn't saved.", e);
+      this.error = saveFailed("That wasn't saved.", e);
       return false;
     } finally {
       this.busy = false;

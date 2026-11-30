@@ -572,6 +572,27 @@ describe("c-shoresh-schedules", () => {
       "Before my changes"
     );
   });
+  it("CORE-6.25: a rename with no answer says Shoresh can't tell whether it was done", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      getVersions.mockResolvedValue(VERSIONS);
+      renameSchedule.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      const element = await render();
+      q(element, "c-shoresh-versions").dispatchEvent(
+        new CustomEvent("rename", {
+          detail: { id: "s3", name: "Last summer", onDone: jest.fn() }
+        })
+      );
+      await flush();
+      expect(
+        q(element, '[data-id="schedules-error"]').textContent.trim()
+      ).toMatch(/^Shoresh can't tell whether this was done\./);
+    } finally {
+      console.error.mockRestore();
+    }
+  });
   describe("Excel and Print", () => {
     beforeEach(() => {
       window.print = jest.fn();

@@ -9,7 +9,8 @@
  * campId, terms, template, weeksFollowed, deleting, merging, sameLocation, refreshFailed, rowSaves.
  * Set: error, rowSaves, seasons, seededNote, weeksFollowed, activityDetailsFor, busy,
  * changedOnServer, deleting, merging, sameLocation, sameLocationError. Called: loadSeason(),
- * run(work, what), askFirst(question), notSaved(records), showError(e, what), toast(text).
+ * run(work, what), askFirst(question), notSaved(records), showError(e, what),
+ * showSaveError(e, notDone), toast(text).
  */
 import getSeasons from "@salesforce/apex/SeasonSetupController.getSeasons";
 import saveRecords from "@salesforce/apex/SeasonSetupController.saveRecords";
@@ -26,7 +27,7 @@ import saveWhoLeadsIt from "@salesforce/apex/ActivitiesController.saveWhoLeadsIt
 import saveLinkedChoice from "@salesforce/apex/LinkedChoicesController.saveLinkedChoice";
 import { WEEKDAYS } from "c/shoreshImportEngine";
 import { turnOffQuestion } from "c/shoreshSetupRules";
-import { failed, refusedBecause } from "c/shoreshErrors";
+import { saveFailed, saveRefusedBecause } from "c/shoreshErrors";
 import { seededLines } from "c/shoreshSpecialDetails";
 import { FIELD, OBJECT } from "c/shoreshSchema";
 
@@ -162,13 +163,14 @@ export function saveForm(
         if (saved) {
           page.showError(e, page.refreshFailed);
         } else if (onFailure) {
-          onFailure(refusedBecause(what, e));
+          // CORE-6.25: "not saved" only when that is known; with no answer, can't tell.
+          onFailure(saveRefusedBecause(what, e));
           if (!stillShown()) {
             // The row is gone, so the floating message names what failed.
-            page.error = failed(what, e);
+            page.error = saveFailed(what, e);
           }
         } else {
-          page.showError(e, what);
+          page.showSaveError(e, what);
         }
       }
     })
@@ -210,7 +212,7 @@ async function weeksFollowDays(page, record) {
         : null;
   } catch (e) {
     page.weeksFollowed = null;
-    page.showError(
+    page.showSaveError(
       e,
       `The ${page.terms.pIn("Week")} didn't follow the new days.`
     );
@@ -264,8 +266,13 @@ async function saveOneRow(page, detail) {
     }
     await page.loadSeason();
   } catch (e) {
-    // What didn't happen, then why; a row saved whose screen didn't refresh says so.
-    page.showError(e, answered ? page.refreshFailed : page.notSaved([record]));
+    // What didn't happen, then why (or, with no answer, that Shoresh can't tell: CORE-6.25); a
+    // row saved whose screen didn't refresh says so.
+    if (answered) {
+      page.showError(e, page.refreshFailed);
+    } else {
+      page.showSaveError(e, page.notSaved([record]));
+    }
   }
   try {
     if (!answered) {
@@ -525,15 +532,16 @@ export async function mergeAsked(page, event) {
       return;
     }
     const notMerged = `Nothing was merged into "${kept.name}".`;
+    // CORE-6.25: with no answer it may have merged; the season read again shows which.
     // The refusal says more than a failed reload would.
     await page.loadSeason().catch(() => null);
     const places = placesFor(page, asked);
     if (places.length >= 2) {
       page.sameLocation = places;
-      page.sameLocationError = refusedBecause(notMerged, e);
+      page.sameLocationError = saveRefusedBecause(notMerged, e);
     } else {
       page.sameLocation = null;
-      page.error = failed(notMerged, e);
+      page.error = saveFailed(notMerged, e);
       locationsTable(page, keepId).focusRowOf(keepId);
     }
   } finally {

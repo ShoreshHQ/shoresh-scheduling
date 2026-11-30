@@ -263,6 +263,52 @@ export function failed(what, error) {
   return `${String(what || "")} ${reasonOf(error)}`;
 }
 
+// ---------- a save that failed (CORE-6.25) ----------
+
+// The connector's words for the same case (API-1.126, API-1.166), said by every screen's saves.
+const CANT_TELL = "Shoresh can't tell whether this was done.";
+const LOOK_FIRST =
+  "Reload the page to see whether it went through before trying again.";
+
+/**
+ * Whether a save that failed may have been done all the same: it was sent (sent, true unless
+ * the caller says it never left the screen), and either the server took it to go on in the
+ * background (accepted: only following it failed) or no answer says what happened (outcomeKnown).
+ */
+function mayBeDone(error, { sent = true, accepted = false } = {}) {
+  return sent && (accepted || !outcomeKnown(error));
+}
+
+/** "Shoresh can't tell whether this was done.", where to look first, and the support code. */
+function cantTell(error, look) {
+  const why = reasonOf(error);
+  const code = why.lastIndexOf(" For support: ");
+  return `${CANT_TELL} ${look || LOOK_FIRST}${code < 0 ? "" : why.slice(code)}`;
+}
+
+/**
+ * CORE-6.25: the words for a save (any change sent to Salesforce) that failed, said whole like
+ * failed(). What didn't happen, then why, only when that is known (outcomeKnown: Shoresh's own
+ * refusal, or Salesforce's limit, undid all of it; or it was never sent). With no answer (a
+ * dropped connection, a timeout, a screen that broke after sending), or a save the server took
+ * to go on in the background, it may have been done, so it says so, never that it wasn't:
+ * "Shoresh can't tell whether this was done.", then where to look before trying again (look;
+ * by default reload the page), then the support code (CORE-6.15).
+ * options: { sent, accepted, look } (mayBeDone).
+ */
+export function saveFailed(notDone, error, options = {}) {
+  return mayBeDone(error, options)
+    ? cantTell(error, options.look)
+    : failed(notDone, error);
+}
+
+/** saveFailed() where the place it is shown already names what failed (refusedBecause). */
+export function saveRefusedBecause(notDone, error, options = {}) {
+  return mayBeDone(error, options)
+    ? cantTell(error, options.look)
+    : refusedBecause(notDone, error);
+}
+
 /**
  * The why alone, where the place it is shown already names what failed (a field, a table row,
  * a delete refused): Shoresh's own reason ('"Bunk 3": That name is already used. Pick

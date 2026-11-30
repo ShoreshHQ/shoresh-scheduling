@@ -39,7 +39,7 @@ import getSetupChanges from "@salesforce/apex/SetupMatchController.getSetupChang
 import updateToMatchSetupOnServer from "@salesforce/apex/SetupMatchController.updateToMatchSetup";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule";
-import { failed } from "c/shoreshErrors";
+import { failed, saveFailed } from "c/shoreshErrors";
 import { notRenamed } from "c/shoreshVersions";
 import { publishQuestion } from "c/shoreshPublish";
 
@@ -63,6 +63,8 @@ export class BuildWeek {
   constructor(adapter) {
     this.adapter = adapter;
     this.setupTicket = 0;
+    // Whether the publish under way has been sent (CORE-6.25), not only previewed.
+    this.publishSent = false;
     // The newest read of the setup changes (a promise), or null.
     this.setupRead = null;
     // The "couldn't check against setup" message while it is shown, so a later read that works
@@ -286,7 +288,7 @@ export class BuildWeek {
       }
     } catch (e) {
       screen.setupAsk = null;
-      adapter.showError(failed(`${screen.weekName} was not updated.`, e));
+      adapter.showError(saveFailed(`${screen.weekName} was not updated.`, e));
     } finally {
       screen.setupWorking = false;
       if (adapter.isCurrent(ticket)) {
@@ -329,6 +331,7 @@ export class BuildWeek {
     const week = adapter.weekKey();
     screen.publishing = true;
     adapter.showError(null);
+    this.publishSent = false;
     try {
       const preview = await adapter.previewPublish({ scheduleId });
       if (week !== adapter.weekKey()) {
@@ -362,7 +365,7 @@ export class BuildWeek {
         screen.publishAsk = { ...question, preview, week, scheduleId };
       }
     } catch (e) {
-      this.publishFailed(week, "published", e);
+      this.publishFailed(week, "published", e, this.publishSent);
     } finally {
       if (!screen.publishAsk) {
         this.publishDone(week, "publish");
@@ -374,13 +377,14 @@ export class BuildWeek {
     const { screen } = this.adapter;
     const ask = screen.publishAsk;
     screen.publishAsk = null;
+    this.publishSent = false;
     try {
       if (yes) {
         // The server refuses it if the week changed since the preview.
         await this.publishNow(ask);
       }
     } catch (e) {
-      this.publishFailed(ask.week, "published", e);
+      this.publishFailed(ask.week, "published", e, this.publishSent);
     } finally {
       this.publishDone(ask.week, "publish");
     }
@@ -394,6 +398,8 @@ export class BuildWeek {
     const { adapter } = this;
     const { screen } = adapter;
     this.dropRead();
+    // From here a failure may have published it all the same (CORE-6.25).
+    this.publishSent = true;
     const result = await adapter.publish({
       scheduleId,
       seenRevisions: preview.revisions,
@@ -511,12 +517,15 @@ export class BuildWeek {
     }
   }
 
-  /** Said on the error line, for the week still shown only. */
-  publishFailed(week, what, e) {
+  /**
+   * Said on the error line, for the week still shown only: not done only when that is known
+   * (sent: false while only the preview was read), otherwise that Shoresh can't tell (CORE-6.25).
+   */
+  publishFailed(week, what, e, sent = true) {
     const { adapter } = this;
     if (week === adapter.weekKey()) {
       adapter.showError(
-        failed(`${adapter.screen.weekName} was not ${what}.`, e)
+        saveFailed(`${adapter.screen.weekName} was not ${what}.`, e, { sent })
       );
     }
   }
@@ -628,7 +637,7 @@ export class BuildWeek {
       done = true;
     } catch (e) {
       if (week === adapter.weekKey()) {
-        adapter.showError(failed(what, e));
+        adapter.showError(saveFailed(what, e));
       }
     } finally {
       await this.loadVersions();

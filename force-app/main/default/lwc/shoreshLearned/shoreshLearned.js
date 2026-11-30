@@ -7,7 +7,12 @@ import restoreLearned from "@salesforce/apex/LearnedController.restoreLearned";
 import undoChangeLearned from "@salesforce/apex/LearnedController.undoChangeLearned";
 import forgetLearnedPattern from "@salesforce/apex/LearnedController.forgetLearnedPattern";
 import installedVersion from "@salesforce/apex/ShoreshVersion.installedVersion";
-import { failed, SUPPORT_EMAIL } from "c/shoreshErrors";
+import {
+  failed,
+  outcomeKnown,
+  saveFailed,
+  SUPPORT_EMAIL
+} from "c/shoreshErrors";
 import { buildTerms } from "c/shoreshTerms";
 import { builtInRows } from "./builtIn";
 import { historyLines } from "./history";
@@ -22,6 +27,9 @@ const UNDO_WORDS = { changed: "Undo changing", forgotten: "Undo forgetting" };
 const NOT_LOADED = "Couldn't load what Shoresh has learned.";
 const NOT_SAVED = "Couldn't save that.";
 const STALE = "Someone else changed this just now. Showing the latest.";
+// CORE-6.25: a write with no answer may have been made.
+const LOOK_AT_LIST =
+  "The list shows what Shoresh knows now: look at it before trying again.";
 
 /**
  * What Shoresh has learned, under Settings (repo ADR 0023, after ADR 0021; Greg 2026-10-28):
@@ -524,7 +532,9 @@ export default class ShoreshLearned extends LightningElement {
   /**
    * One write for a line, its button saying what it is doing; a refusal stays on the line with
    * Try again. Resolves the answer when done, false when it was already gone or changed elsewhere
-   * (the latest is read and shown), undefined when it failed.
+   * (the latest is read and shown), undefined when it failed. With no answer it may have been
+   * made (CORE-6.25): sending it again would be taken as someone else's change, so there is no
+   * Try again; it says Shoresh can't tell, and the latest is read and shown.
    */
   async write(line, pending, call) {
     const before = this.stateOf(line.key);
@@ -541,6 +551,16 @@ export default class ShoreshLearned extends LightningElement {
       }
       return found;
     } catch (error) {
+      if (!outcomeKnown(error)) {
+        this.setState(line.key, { ...before, pending: null });
+        const said = saveFailed(NOT_SAVED, error, { look: LOOK_AT_LIST });
+        this.notice = said;
+        this.say(said);
+        this.load(() => {
+          this.focusAfter = "[data-heading]";
+        });
+        return undefined;
+      }
       this.setState(line.key, {
         ...before,
         pending: null,

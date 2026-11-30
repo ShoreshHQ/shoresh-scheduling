@@ -6,7 +6,7 @@ import {
   closeRefusal,
   failed,
   floatRefusal,
-  refusedBecause
+  saveRefusedBecause
 } from "c/shoreshErrors";
 import { leftField } from "c/shoreshSavedMark";
 import { guessPlural, UNSHOWN_TERMS } from "c/shoreshTerms";
@@ -312,6 +312,7 @@ export default class ShoreshCampLabels extends LightningElement {
     this.dirty = false;
     const words = this.sent();
     this.saves = this.saves.then(async () => {
+      let sent = false;
       try {
         if (this.idsUnread) {
           // Sent without them, a word cleared would leave the saved one on the server (CORE-1.37).
@@ -324,6 +325,7 @@ export default class ShoreshCampLabels extends LightningElement {
           ...word,
           labelId: ids.get(word.term) || null
         }));
+        sent = true;
         await saveCampLabels({ campId: this.campId, labels });
         // Every word went, so an earlier refusal no longer stands.
         this.fieldError = null;
@@ -343,7 +345,8 @@ export default class ShoreshCampLabels extends LightningElement {
         if (mark) {
           mark.clear();
         }
-        const message = refusedBecause(NOT_SAVED, e);
+        // CORE-6.25: with no answer the words may have been saved.
+        const message = saveRefusedBecause(NOT_SAVED, e, { sent });
         this.fieldError = { term, field, message };
         // The setup page says it at the top too if this screen is no longer showing.
         this.dispatchEvent(new CustomEvent("failed", { detail: { message } }));

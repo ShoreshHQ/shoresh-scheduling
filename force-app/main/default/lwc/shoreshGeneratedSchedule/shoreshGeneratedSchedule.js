@@ -4,7 +4,7 @@ import { BuildWeek } from "c/shoreshBuildWeek";
 import setUpItem from "@salesforce/apex/SpecialPlacingController.setUpItem";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import keepWeekBeforeRain from "@salesforce/apex/RainyDayController.keepGeneratedWeek";
-import { failed } from "c/shoreshErrors";
+import { failed, saveFailed } from "c/shoreshErrors";
 import { notesWithout, whyOf } from "c/shoreshEngine";
 import {
   ACTION,
@@ -917,6 +917,8 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
     this.announce(this.busyText);
     let days;
     let built = null;
+    // CORE-6.25: a failure before the week is sent to be saved is known to have saved nothing.
+    let sent = false;
     try {
       if (!building) {
         days = clearedDays(loaded.input.days, new Set(this.replacedDates));
@@ -990,6 +992,7 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
         }
       }
       // What the engine said about the week it built, kept with it for the Why list.
+      sent = true;
       const saved = await saveWeek(loaded, {
         action,
         option,
@@ -1055,11 +1058,16 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
         // The box is an alert: it is read out once, there.
         this.conflict = { message: statementOf(saved.message) };
       } else {
-        this.error = failed(this.runFailedText(action, option), saved.message);
+        this.error = saveFailed(
+          this.runFailedText(action, option),
+          saved.error
+        );
       }
     } catch (e) {
       if (ticket === this.loadTicket) {
-        this.error = failed(this.runFailedText(action, option), e);
+        this.error = saveFailed(this.runFailedText(action, option), e, {
+          sent
+        });
       }
     } finally {
       if (ticket === this.loadTicket) {
@@ -1414,7 +1422,7 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
         this.conflict = { message: statementOf(result.message) };
         this.focusAfterRender = { selector: '[data-id="reload"]' };
       } else {
-        this.error = failed(this.lockFailedText(choice), result.message);
+        this.error = saveFailed(this.lockFailedText(choice), result.error);
         this.focusAfterRender = { editMenu: true };
       }
     } finally {
@@ -1587,7 +1595,8 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
         status: "refused",
         conflicts: [],
         schedule: null,
-        message: result.message
+        message: result.message,
+        error: result.error
       };
     }
     if (ticket === this.weekTicket) {
