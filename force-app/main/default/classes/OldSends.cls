@@ -15,16 +15,24 @@ public with sharing class OldSends {
   // rest wait for the next send (old ones). Read a few at a time, never all held at once.
   private static final Integer MOST_RECENT_READ = 20000;
   private static final Integer MOST_OLD_READ = 10000;
+  // Refusals that are no problem: another send's job cleared it first (two sends from one Flow),
+  // or its season isn't the sender's to clear (shared read only; another sender clears it).
+  private static final Set<StatusCode> NOT_A_PROBLEM = new Set<StatusCode>{
+    StatusCode.ENTITY_IS_DELETED,
+    StatusCode.INSUFFICIENT_ACCESS_OR_READONLY,
+    StatusCode.INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY
+  };
 
   /**
    * As new sends are kept (SendLog's job, never its finalizer): sends older than 90 days cleared
-   * in every season the sender can read, except each season's newest SendLog.MOST_SHOWN (all
+   * in every season the sender may edit, except each season's newest SendLog.MOST_SHOWN (all
    * Settings reads, so it shows the same) and each destination's last of each thing (API-6.10).
-   * At most mostCleared in one go; the rest go with the next send. Read in system mode, as the
-   * sends are kept, under this class's sharing, so only the seasons the sender can read (a camp's
-   * connection reads its seasons and edits none). A problem clearing is kept for support and never
-   * undoes or hides the sends just kept; with too little of this go's reading allowance left,
-   * nothing is cleared this time.
+   * At most mostCleared in one go; the rest go with the next send. Read and deleted in system
+   * mode, as the sends are kept, under this class's sharing: found in every season the sender can
+   * read, cleared where the sender may edit (Salesforce's own rule for a send, as for keeping
+   * one); a send in a season shared read only is not this sender's to clear, and is left. A
+   * problem clearing is kept for support and never undoes or hides the sends just kept; with too
+   * little of this go's reading allowance left, nothing is cleared this time.
    */
   public static void clear() {
     try {
@@ -35,7 +43,10 @@ public with sharing class OldSends {
       ) {
         return;
       }
-      keepProblems(new Deleting().remove(oldOnes()));
+      List<Send__c> cleared = oldOnes();
+      if (!cleared.isEmpty()) {
+        keepProblems(Database.delete(cleared, false, AccessLevel.SYSTEM_MODE));
+      }
     } catch (Exception e) {
       ErrorCodes.keep(ErrorCodes.detailOf(e));
     }
@@ -107,31 +118,14 @@ public with sharing class OldSends {
     return cleared;
   }
 
-  /**
-   * Deletes the old sends found above, under the sharing they were read with. Without sharing:
-   * a camp's connection can read its seasons but edit none, and these are Shoresh's own log
-   * records (no permission set grants delete on them), cleared only by age, never a person's
-   * choice (register row 3).
-   */
-  private without sharing class Deleting {
-    public List<Database.DeleteResult> remove(List<Send__c> cleared) {
-      return cleared.isEmpty()
-        ? new List<Database.DeleteResult>()
-        : Database.delete(cleared, false, AccessLevel.SYSTEM_MODE);
-    }
-  }
-
-  /**
-   * Each delete refused, kept for support (one Error Log record a go). One another send's job
-   * cleared first (two sends from one Flow) is no problem.
-   */
+  /** Each other delete refused, kept for support (one Error Log record a go). */
   @TestVisible
   private static void keepProblems(List<Database.DeleteResult> results) {
     List<Database.DeleteResult> failed = new List<Database.DeleteResult>();
     for (Database.DeleteResult result : results) {
       if (
         !result.isSuccess() &&
-        result.getErrors()[0].getStatusCode() != StatusCode.ENTITY_IS_DELETED
+        !NOT_A_PROBLEM.contains(result.getErrors()[0].getStatusCode())
       ) {
         failed.add(result);
       }
