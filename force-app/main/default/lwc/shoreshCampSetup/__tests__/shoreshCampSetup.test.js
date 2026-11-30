@@ -1697,7 +1697,7 @@ describe("c-shoresh-camp-setup", () => {
           )
         ]
           .map((b) => b.label || b.textContent.trim())
-          .filter((name) => /\badd\b/i.test(name))
+          .filter((label) => /\badd\b/i.test(label))
       ).toEqual([]);
     });
 
