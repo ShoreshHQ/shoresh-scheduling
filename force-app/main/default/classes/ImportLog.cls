@@ -72,6 +72,24 @@ public with sharing class ImportLog {
   }
 
   /**
+   * An import's log (ImportWriter.logged), refused with tooBig when what Undo needs can't fit in
+   * the import's record: nothing is saved (INGEST-5.10).
+   */
+  public static Import__c fitting(Import__c logged, String tooBig) {
+    if (
+      Math.max(logged.Created__c.length(), logged.Changed__c.length()) >
+      logLimit
+    ) {
+      throw new TooBigException(tooBig);
+    }
+    return logged;
+  }
+
+  /** An import too big to be undone later: nothing is saved. */
+  public class TooBigException extends ShoreshException {
+  }
+
+  /**
    * Records a batch from another system (IncomingSave; API-2.3) as an import of the season, so
    * Undo last import takes it back and Roots shows its questions. A sending key holds no access
    * to imports and need not edit the season: it must only see it (it found it in user mode), and
