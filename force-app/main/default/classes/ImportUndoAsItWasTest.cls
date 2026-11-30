@@ -113,6 +113,34 @@ private class ImportUndoAsItWasTest {
     }
   }
 
+  // INGEST-2.22, INGEST-5.10: a season copied after a rename keeps the old names, the import
+  // screens in the copy read what the copy brought in, and its Undo takes the whole copy away.
+  @IsTest
+  static void ingest510ACopyAfterARenameIsReadAndUndoneWhole() {
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(new User(Id = kept.get('Scheduler'))) {
+      Database.update(
+        new List<SObject>{
+          new Activity__c(Id = kept.get('Swim'), Name = 'Swimming'),
+          new Division__c(Id = kept.get('Juniors'), Name = 'Cubs'),
+          new Group__c(Id = kept.get('Group A'), Name = 'Otters')
+        },
+        AccessLevel.USER_MODE
+      );
+      String before = CampSnapshot.of();
+      Test.startTest();
+      Id copyId = copySeason(kept);
+      ImportProvenance.Standing standing = ImportController.getImported(copyId);
+      System.enqueueJob(new UndoJob(ImportUndo.latest(copyId)));
+      Test.stopTest();
+      Assert.isFalse(standing.untouched.isEmpty(), 'the copy is read');
+      Assert.isTrue(undone.seasonRemoved);
+      Assert.areEqual(new List<String>(), undone.keptEdited);
+      Assert.areEqual(new List<String>(), undone.keptInUse);
+      Assert.areEqual(before, CampSnapshot.of());
+    }
+  }
+
   @IsTest
   static void ingest510ACopyChangedSinceKeepsTheChangeAndItsSeason() {
     Map<String, Id> kept = KeptCamp.keptIds();

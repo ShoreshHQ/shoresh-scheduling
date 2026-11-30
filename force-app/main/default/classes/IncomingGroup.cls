@@ -105,7 +105,7 @@ global with sharing class IncomingGroup implements IncomingBatch.Capability {
     IncomingNamedPlan.have(
       kind,
       [
-        SELECT Id, Name, Division__c
+        SELECT Id, Name, Division__c, FormerNames__c
         FROM Group__c
         WHERE Division__r.Program__r.Season__c = :seasonId
         WITH USER_MODE

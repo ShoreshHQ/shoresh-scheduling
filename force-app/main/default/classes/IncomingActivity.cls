@@ -86,7 +86,7 @@ global with sharing class IncomingActivity implements IncomingBatch.Capability {
     IncomingNamedPlan.have(
       kind,
       [
-        SELECT Id, Name
+        SELECT Id, Name, FormerNames__c
         FROM Activity__c
         WHERE Season__c = :seasonId
         WITH USER_MODE

@@ -244,6 +244,38 @@ private class IncomingSetupTest {
     Assert.isTrue(camp.imports()[0].Open__c.contains('Kayaking'));
   }
 
+  // API-4.9, INGEST-2.22: an old name is a conflict whoever first named the record: an activity
+  // added on the screen and renamed there is not added again when a system sends its old name.
+  @IsTest
+  static void anOldNameOfARecordAddedByHandIsAConflictNeverASecondRecord() {
+    IncomingTestData camp = new IncomingTestData();
+    System.runAs(camp.sender('Shoresh_Scheduler')) {
+      Activity__c byHand = new Activity__c(
+        Season__c = camp.season.Id,
+        Name = 'Tetherball'
+      );
+      Database.insert(byHand, AccessLevel.USER_MODE);
+      Database.update(
+        new Activity__c(Id = byHand.Id, Name = 'Tether'),
+        AccessLevel.USER_MODE
+      );
+    }
+    Map<String, Object> answer;
+    System.runAs(camp.sender('Send_Activities')) {
+      answer = send(
+        'activity',
+        new List<Map<String, Object>>{ one('activity_name', 'TETHER-BALL') }
+      );
+    }
+    String body = JSON.serialize(answer);
+    Assert.isTrue(body.contains('A person renamed'), body);
+    Assert.isFalse(
+      namesIn(camp).contains('TETHER-BALL'),
+      'no second activity: ' + namesIn(camp)
+    );
+    Assert.isTrue(camp.imports()[0].Open__c.contains('Tether'));
+  }
+
   // API-2.3: a group a batch added can be undone like any import.
   @IsTest
   static void undoTakesAwayAGroupABatchAdded() {

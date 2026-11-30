@@ -4,69 +4,8 @@
  * the import is inside it or points at it).
  */
 public with sharing class ImportUndoDeletes {
-  // Children first. Who-can-do-it rows go with their activity.
-  private static final List<String> ORDER = new List<String>{
-    // A batch from another system (IncomingBatch): choices before their campers.
-    'Preference',
-    'Camper',
-    // A week's day the import made a special day (INGEST-4.3): its day first; its plan goes
-    // with it (SpecialItemTriggerHandler).
-    'SpecialDate',
-    'SpecialDay',
-    // An event the Special events list added (SPECIAL-2.8).
-    'SpecialEvent',
-    // Weeks items are off (a workbook's Runs in, slice 4c part D), before the items and weeks.
-    'WeekException',
-    // Boxes of When it runs a list took off (ADR 0031 A7), before their activities.
-    'ActivityOffTime',
-    // Who leads each activity Copy season copied (ADR 0031 piece B), before activities and staff.
-    'ActivityLeader',
-    'Schedule',
-    'Coverage',
-    // Linked choices a double period made (their periods go with them), then the offerings
-    // (the Electives list's, or Import last year's), then their sets, before the activities.
-    'LinkedChoice',
-    'Offering',
-    'ElectiveSet',
-    'RecurringActivity',
-    'FixedActivity',
-    'Activity',
-    'Location',
-    'StaffMember',
-    'LocationType',
-    'Group',
-    'Division',
-    'TimeBlock',
-    'Program',
-    'Week',
-    'CampLabel',
-    // Copy season's new season, last: it goes only once nothing is left in it.
-    'Season'
-  };
-  // What a week off or a who row belongs to: decided before those rows go.
-  // Rows kept along with an item this Undo keeps.
-  private static final Set<String> KEPT_WITH_ITEMS = new Set<String>{
-    'Coverage',
-    'WeekException',
-    'ActivityOffTime',
-    'ActivityLeader'
-  };
-
-  private static final Set<String> ITEMS = new Set<String>{
-    // Decided before its day goes: a special day kept keeps its day.
-    'SpecialDay',
-    // A set kept keeps who its time is for (ELECT-7.4); its linked choices and offerings are
-    // decided first, as before, since one kept keeps the set.
-    'LinkedChoice',
-    'Offering',
-    'ElectiveSet',
-    'RecurringActivity',
-    'FixedActivity',
-    'Activity',
-    'Location',
-    'StaffMember',
-    'Group'
-  };
+  // Which kinds go in which order, which are decided first and which go with their item: each
+  // kind's description says (ImportFields.kinds, children first).
   private ImportUndo.Result result;
   private ImportUndoCount count;
   private Set<Id> createdIds = new Set<Id>();
@@ -95,18 +34,24 @@ public with sharing class ImportUndoDeletes {
     count = new ImportUndoCount(createdIds);
     // Who-can-do-it rows and weeks off are not removed on their own: they go with their item. An
     // item kept (edited since, or in use) keeps who it covers and the weeks it is off, so items
-    // are decided (in ORDER, as a kept one can hold another) before those rows are removed.
+    // are decided (in Undo's order, as a kept one can hold another) before those rows are removed.
     Map<String, List<SObject>> decided = new Map<String, List<SObject>>();
-    for (String term : ORDER) {
-      if (ITEMS.contains(term) && created.containsKey(term)) {
+    for (ImportKind kind : ImportFields.kinds()) {
+      String term = kind.term;
+      if (kind.undo == ImportKind.UndoRole.ITEM && created.containsKey(term)) {
         decided.put(
           term,
           decide(term, (Map<String, Object>) created.get(term))
         );
       }
     }
-    for (String term : ORDER) {
-      if (!created.containsKey(term)) {
+    for (ImportKind kind : ImportFields.kinds()) {
+      String term = kind.term;
+      // A kind inside another (who can do an activity, a linked choice's periods) goes with it.
+      if (
+        !created.containsKey(term) ||
+        kind.undo == ImportKind.UndoRole.WITH_PARENT
+      ) {
         continue;
       }
       List<SObject> toDelete = decided.containsKey(term)
@@ -149,7 +94,10 @@ public with sharing class ImportUndoDeletes {
    */
   private List<SObject> withoutKeptItems(String term, List<SObject> rows) {
     // Nothing kept, nothing to keep with it: no query.
-    if (!KEPT_WITH_ITEMS.contains(term) || keptIds.isEmpty()) {
+    if (
+      ImportFields.ofKind(term).undo != ImportKind.UndoRole.WITH_ITEM ||
+      keptIds.isEmpty()
+    ) {
       return rows;
     }
     Set<Id> ids = new Map<Id, SObject>(rows).keySet();

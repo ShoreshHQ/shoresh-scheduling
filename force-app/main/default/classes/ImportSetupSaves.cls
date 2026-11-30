@@ -150,8 +150,9 @@ public with sharing class ImportSetupSaves {
   private static Id record(ImportPlan plan, ImportWriter writer) {
     return ImportLog.record(
       plan,
-      JSON.serialize(writer.created),
-      JSON.serialize(writer.changed)
+      writer.logged(
+        'These files are too big to be undone later, so nothing was saved. Import fewer of them at a time.'
+      )
     );
   }
 }

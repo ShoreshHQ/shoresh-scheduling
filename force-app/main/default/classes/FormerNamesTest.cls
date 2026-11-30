@@ -113,6 +113,32 @@ private class FormerNamesTest {
     );
   }
 
+  // INGEST-2.22, API-4.9: the one answer to "was this renamed?": names match as imports match
+  // them (capitals, spacing and punctuation aside); of two that had the name, the one that had it
+  // most recently; a name no one had is no rename.
+  @IsTest
+  static void renamedFromFindsWhoHadTheNameMostRecently() {
+    Activity__c gaga = new Activity__c(
+      Name = 'Gaga',
+      FormerNames__c = 'Gym games'
+    );
+    Activity__c dodgeball = new Activity__c(
+      Name = 'Dodgeball',
+      FormerNames__c = 'Ball games\nGym games'
+    );
+    List<SObject> both = new List<SObject>{ dodgeball, gaga };
+    Assert.areEqual(gaga, FormerNames.renamedFrom('GYM-GAMES', both));
+    Assert.areEqual(dodgeball, FormerNames.renamedFrom('ball games', both));
+    Assert.isNull(FormerNames.renamedFrom('Archery', both));
+    Assert.isNull(FormerNames.renamedFrom('  ', both));
+    Assert.isNull(
+      FormerNames.renamedFrom(
+        'Gym games',
+        new List<SObject>{ new Activity__c(Name = 'Gym games') }
+      )
+    );
+  }
+
   private static void rename(SObject record, String name) {
     SObject renamed = record.getSObjectType().newSObject(record.Id);
     renamed.put('Name', name);

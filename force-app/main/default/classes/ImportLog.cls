@@ -9,22 +9,28 @@
 public with sharing class ImportLog {
   // Import__c.Open__c's length.
   private static final Integer OPEN_LIMIT = 131072;
+  // Import__c.Created__c's and Changed__c's: what Undo needs must fit.
+  @TestVisible
+  private static Integer logLimit = 131072;
   // Imports of a season whose kept files are looked for: more than a season ever has.
   private static final Integer MAX_IMPORTS = 200;
 
   /** Open questions of the last import recorded that did not fit in it (INGEST-5.5). */
   public static Integer openNotKept { get; private set; }
 
-  /** Records an import into a season the person can edit. */
-  public static Id record(ImportPlan plan, String created, String changed) {
+  /**
+   * Records an import into a season the person can edit; logged is what Undo needs, from the
+   * import's writer (ImportWriter.logged, which refuses one too big to keep).
+   */
+  public static Id record(ImportPlan plan, Import__c logged) {
     requireEditAccess(plan.seasonId);
     String files = plan.text('files');
     String open = openQuestions(plan);
     Import__c done = new Import__c(
       Season__c = plan.seasonId,
       Files__c = String.isBlank(files) ? null : files.left(255),
-      Created__c = created,
-      Changed__c = changed,
+      Created__c = logged.Created__c,
+      Changed__c = logged.Changed__c,
       Open__c = open
     );
     Database.insert(done, AccessLevel.SYSTEM_MODE);
@@ -51,13 +57,14 @@ public with sharing class ImportLog {
   /**
    * Records Copy season as the new season's import (SeasonCopier): everything it made, nothing
    * it changed, so Undo last import takes the copy away (docs/import/review.md INGEST-5.10).
+   * logged: from the copy's writer (ImportWriter.logged).
    */
-  public static Id recordCopy(Id seasonId, String what, String created) {
+  public static Id recordCopy(Id seasonId, String what, Import__c logged) {
     requireEditAccess(seasonId);
     Import__c done = new Import__c(
       Season__c = seasonId,
       Files__c = what.left(255),
-      Created__c = created,
+      Created__c = logged.Created__c,
       Changed__c = '[]'
     );
     Database.insert(done, AccessLevel.SYSTEM_MODE);
