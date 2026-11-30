@@ -49,6 +49,78 @@ private class AgentAskFirstTest {
   }
 
   /**
+   * count items as an untyped request sends them; with reordered, every item past the first part
+   * written into the digest (500) has its fields in another order. The last item's day is day.
+   */
+  private static String manyItems(
+    Integer count,
+    Boolean reordered,
+    String day
+  ) {
+    List<String> items = new List<String>();
+    for (Integer i = 0; i < count; i++) {
+      String itemDay = i == count - 1 ? day : '2026-06-29';
+      items.add(
+        reordered && i >= 500
+          ? '{"day":"' +
+            itemDay +
+            '","blockId":"b' +
+            i +
+            '","camperId":"a' +
+            i +
+            '"}'
+          : '{"camperId":"a' +
+            i +
+            '","blockId":"b' +
+            i +
+            '","day":"' +
+            itemDay +
+            '"}'
+      );
+    }
+    return '{"week":"Week 1","seats":[' + String.join(items, ',') + ']}';
+  }
+
+  // API-1.106, CORE-6.22: a long request read the usual way (untyped) is written into the digest a
+  // part at a time (500 items) and still binds every item across the parts: fields reordered
+  // inside the items past the first part give the same confirm, the last item changed another.
+  @IsTest
+  static void aLongUntypedRequestBindsItemsAcrossItsParts() {
+    String first = ticket(manyItems(600, false, '2026-06-29'), '7');
+    String reordered = ticket(manyItems(600, true, '2026-06-29'), '7');
+    String lastChanged = ticket(manyItems(600, false, '2026-06-30'), '7');
+    String oneLess = ticket(manyItems(599, false, '2026-06-29'), '7');
+    Assert.areEqual(
+      first,
+      reordered,
+      'fields in any order, past the first part'
+    );
+    Assert.areNotEqual(first, lastChanged, 'the last item changed');
+    Assert.areNotEqual(first, oneLess, 'an item fewer');
+  }
+
+  // API-1.106: a map inside the request (an Undo's held, by schedule) is written in name order
+  // too, its entries' fields and their runs (read untyped) included: the same request in any order
+  // gives the same confirm, a run changed inside it another.
+  @IsTest
+  static void aMapInsideTheRequestBindsInAnyOrder() {
+    String first = ticket(
+      '{"week":"Week 1","held":{"s1":{"kind":"edit","label":"Cleared","runs":[{"day":"2026-06-29","groupId":"g","after":[""]}]},"s2":{"kind":"build"}}}',
+      '7'
+    );
+    String reordered = ticket(
+      '{"held":{"s2":{"kind":"build"},"s1":{"runs":[{"after":[""],"groupId":"g","day":"2026-06-29"}],"label":"Cleared","kind":"edit"}},"week":"Week 1"}',
+      '7'
+    );
+    String runChanged = ticket(
+      '{"week":"Week 1","held":{"s1":{"kind":"edit","label":"Cleared","runs":[{"day":"2026-06-29","groupId":"h","after":[""]}]},"s2":{"kind":"build"}}}',
+      '7'
+    );
+    Assert.areEqual(first, reordered, 'keys in any order, inside the map too');
+    Assert.areNotEqual(first, runChanged, 'a run inside the map changed');
+  }
+
+  /**
    * A clear_week-sized request (count runs, each as the connector sends one: 7 fields, 4 lists),
    * the last run's fields in the order given, its day the one given.
    */

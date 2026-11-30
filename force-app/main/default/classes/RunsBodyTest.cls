@@ -26,6 +26,12 @@ private class RunsBodyTest {
     List<SlotEdits.Run> runs = (List<SlotEdits.Run>) read.get('runs');
     Assert.areEqual(Date.newInstance(2026, 6, 29), runs[0].day);
     Assert.areEqual(runs, AgentCells.runsOf(read.get('runs')));
+    // A field a run doesn't have is passed over, as the usual read typed runs (no slow read).
+    List<SlotEdits.Run> withMore = (List<SlotEdits.Run>) RunsBody.read(
+        '{"runs":[{"day":"2026-06-29","groupId":"g1","colour":"red"}]}'
+      )
+      .get('runs');
+    Assert.areEqual('g1', withMore[0].groupId);
     // Runs sent as text are text, as the usual read gives them: no runs, refused alike.
     Assert.isTrue(
       AgentCells.runsOf(RunsBody.read('{"runs":"all"}').get('runs')).isEmpty()
@@ -64,7 +70,6 @@ private class RunsBodyTest {
         '{"preview":["a",2],"runs":[' +
         RUN +
         ']}',
-        '{"runs":[{"day":"2026-06-29","colour":"red"}]}',
         '{"runs":[{"day":"Monday"}]}',
         '{"runs":[' +
         RUN +
@@ -75,6 +80,7 @@ private class RunsBodyTest {
         '{"held":{"a01":{"kind":"edit","seen":7}}}',
         '{"held":{"a01":{"held":{}}}}',
         '{"held":{"a01":"edit"}}',
+        '{"week":"Week 1","runs":[' + RUN,
         'not JSON'
       }
     ) {
@@ -82,18 +88,26 @@ private class RunsBodyTest {
     }
   }
 
-  // API-1.106: a run as the ticket reads it has every field SlotEdits.Run has, so changing any
-  // one gives other text; the order the fields were sent in gives the same.
+  // API-1.106: a run as the ticket reads it has every field SlotEdits.Run has: each set alone
+  // gives its own text, found from the class as Salesforce writes it (none listed here by hand),
+  // so a field added to the class and left out of said fails here. The order the fields were sent
+  // in gives the same text; another value, one item more or a list left out, another.
   @IsTest
   static void aRunAsTheTicketReadsItHasEveryField() {
     Map<String, Object> fields = (Map<String, Object>) JSON.deserializeUntyped(
       JSON.serialize(new SlotEdits.Run())
     );
-    Assert.areEqual(
-      fields.size(),
-      RunsBody.RUN_FIELDS,
-      'said writes every field of a run: ' + fields.keySet()
-    );
+    Assert.isTrue(fields.containsKey('groupId'), String.valueOf(fields));
+    Set<String> written = new Set<String>{ RunsBody.said(new SlotEdits.Run()) };
+    for (String field : fields.keySet()) {
+      SlotEdits.Run run = withOnly(field);
+      Assert.isNotNull(run, 'No value of a known kind sets ' + field);
+      Assert.isTrue(
+        written.add(RunsBody.said(run)),
+        'said leaves out ' + field
+      );
+    }
+
     String full = '{"day":"2026-06-29","groupId":"g","firstBlockId":"b","before":["A:x"],"after":[""],"blockIds":["b"],"locksBefore":[""],"locksAfter":["1"]}';
     String same = '{"locksAfter":["1"],"after":[""],"blockIds":["b"],"locksBefore":[""],"before":["A:x"],"firstBlockId":"b","groupId":"g","day":"2026-06-29"}';
     String said = saidOf(full);
@@ -101,20 +115,46 @@ private class RunsBodyTest {
     Set<String> others = new Set<String>{ said };
     for (
       String changed : new List<String>{
-        full.replace('2026-06-29', '2026-06-30'),
-        full.replace('"groupId":"g"', '"groupId":"h"'),
-        full.replace('"firstBlockId":"b"', '"firstBlockId":"c"'),
         full.replace('"before":["A:x"]', '"before":["A:y"]'),
-        full.replace('"after":[""]', '"after":["A:x"]'),
-        full.replace('"blockIds":["b"]', '"blockIds":["c"]'),
-        full.replace('"locksBefore":[""]', '"locksBefore":["1"]'),
-        full.replace('"locksAfter":["1"]', '"locksAfter":[""]'),
         full.replace('"before":["A:x"]', '"before":["A:x",""]'),
-        full.replace('"locksAfter":["1"]', '"locksAfter":null')
+        full.replace('"locksAfter":["1"]', '"locksAfter":null'),
+        full.replace('"locksAfter":["1"]', '"locksAfter":[]')
       }
     ) {
       Assert.isTrue(others.add(saidOf(changed)), changed);
     }
+  }
+
+  /**
+   * A run with only that field set, to the first kind of value it takes (a date or text, a list
+   * of text, a number, yes or no); null when none does.
+   */
+  private static SlotEdits.Run withOnly(String field) {
+    for (
+      Object value : new List<Object>{
+        '2026-07-01',
+        new List<Object>{ 'x' },
+        7,
+        true
+      }
+    ) {
+      try {
+        SlotEdits.Run run = (SlotEdits.Run) JSON.deserialize(
+          JSON.serialize(new Map<String, Object>{ field => value }),
+          SlotEdits.Run.class
+        );
+        Map<String, Object> asWritten = (Map<String, Object>) JSON.deserializeUntyped(
+          JSON.serialize(run)
+        );
+        if (asWritten.get(field) != null) {
+          return run;
+        }
+      } catch (Exception e) {
+        // Not this kind of value: the next.
+        continue;
+      }
+    }
+    return null;
   }
 
   /** The run in body ({"runs":[run]}) as the ticket reads it. */

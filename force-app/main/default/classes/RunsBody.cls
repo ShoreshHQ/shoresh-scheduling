@@ -5,9 +5,11 @@
  * CORE-6.22). A week cleared at a large camp is about 1,800 runs, and Salesforce's cost for an
  * untyped read grows with the heap held: 2,000 runs took 2,178 ms to read untyped and 6,300 ms for
  * the ask-first digest (measured in shoresh-test, 2026-11-29). Every other field is read as the
- * usual read reads it (text, or null), so the change and its ticket see the same fields; a body
- * with anything else in it (a field that isn't text, a run Shoresh can't type, text after the
- * body) is left to the usual read (AgentFields.sent), and refused there in the same words.
+ * usual read reads it (text, or null), so the change and its ticket see the same fields. Runs are
+ * read as the usual read typed them (AgentCells.runsOf: a field the save doesn't take is passed
+ * over); a body with anything else in it (a field that isn't text, a run that can't be typed, text
+ * after the body) is left to the usual read (AgentFields.sent), and refused there in the same
+ * words. The connector's runs have SlotEdits.Run's fields (runShape.test.js).
  */
 public with sharing class RunsBody {
   private static final String RUNS = 'runs';
@@ -15,9 +17,6 @@ public with sharing class RunsBody {
   private static final String HELD = 'held';
   // A value this read can't take (the body is then read the usual way).
   private static final Object UNREADABLE = new List<Object>();
-  // How many fields of a run said writes: every one SlotEdits.Run has (RunsBodyTest checks it).
-  @TestVisible
-  private static final Integer RUN_FIELDS = 8;
 
   /** The body sent, its runs typed (read); read the usual way when it can't be read so. */
   public static Map<String, Object> ofRequest() {
@@ -85,10 +84,10 @@ public with sharing class RunsBody {
   /** A list, the parser at its start: runs or rain typed, or text; UNREADABLE if anything else. */
   private static Object listOf(JSONParser parser, String name) {
     if (RUNS.equals(name)) {
-      return parser.readValueAsStrict(List<SlotEdits.Run>.class);
+      return parser.readValueAs(List<SlotEdits.Run>.class);
     }
     if (RAIN.equals(name)) {
-      return parser.readValueAsStrict(List<SlotEdits.RainDay>.class);
+      return parser.readValueAs(List<SlotEdits.RainDay>.class);
     }
     return textsOf(parser) ?? UNREADABLE;
   }
@@ -122,7 +121,8 @@ public with sharing class RunsBody {
   /**
    * A run as the ask-first ticket reads it (AgentRequestInOrder, API-1.106): every field the save
    * takes, in one fixed order, each written with its length, so any change gives other text and
-   * the order the fields were sent in none. Plain text, not Salesforce's JSON, whose cost grows
+   * the order the fields were sent in none; a field of SlotEdits.Run it left out would fail
+   * RunsBodyTest.aRunAsTheTicketReadsItHasEveryField. Plain text, not Salesforce's JSON, whose cost grows
    * with the heap held: for a large week's 2,000 runs, 65 ms against 424 (measured in shoresh-test,
    * 2026-11-29).
    */
