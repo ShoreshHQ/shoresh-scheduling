@@ -160,9 +160,30 @@ private class SendLogTest {
       .keySet();
   }
 
-  // API-6.10: as a send is kept, its season's sends older than 90 days are cleared, except each
-  // destination's last of each thing, even when that last one is old; sends from the last 90 days,
-  // another season's sends and the Error Log are untouched, and Settings shows the same.
+  /** Sends kept just now, enough to fill what Settings reads of the season. */
+  private static void fill(Id seasonId, Integer count) {
+    List<Send__c> recent = new List<Send__c>();
+    for (Integer i = 0; i < count; i++) {
+      recent.add(sentTo(seasonId, 'website', 'Week 9'));
+    }
+    Database.insert(recent, AccessLevel.SYSTEM_MODE);
+  }
+
+  /** Of these sends, the Ids still kept. */
+  private static Set<Id> keptOf(List<Send__c> sends) {
+    Set<Id> kept = stillKept();
+    kept.retainAll(new Map<Id, Send__c>(sends).keySet());
+    return kept;
+  }
+
+  /** Error Log records written. */
+  private static Integer logs() {
+    return [SELECT COUNT() FROM ErrorLog__c WITH SYSTEM_MODE];
+  }
+
+  // API-6.10: as a send is kept, every season's sends older than 90 days past the newest 200 are
+  // cleared, except each destination's last of each thing, even when that last one is old; sends
+  // from the last 90 days and the Error Log are untouched, and Settings shows the same.
   @IsTest
   static void oldSendsAreClearedButTheLastOfEachIsKept() {
     IncomingTestData camp = new IncomingTestData();
@@ -173,12 +194,13 @@ private class SendLogTest {
       )
       .Id;
     Test.setMock(HttpCalloutMock.class, new Taking());
-    String week2Failed = 'Couldn\'t send the group schedule for Week 2 to formstack: formstack answered 503 Service Unavailable.';
+    fill(seasonId, 200);
+    fill(otherSeasonId, 200);
     List<Send__c> sends = new List<Send__c>{
       // Week 1 to formstack: sent again now, so both old ones go.
       sentTo(seasonId, 'formstack', 'Week 1'),
       sentTo(seasonId, 'formstack', 'Week 1'),
-      // Week 2 to formstack: the old last one stays (Settings shows it), the one before goes.
+      // Week 2 to formstack: the old last one stays, the one before goes.
       sentTo(seasonId, 'formstack', 'Week 2'),
       sentTo(seasonId, 'formstack', 'Week 2'),
       // Week 2 to the website: its own last, kept.
@@ -186,11 +208,12 @@ private class SendLogTest {
       // Week 3: within 90 days, both kept.
       sentTo(seasonId, 'formstack', 'Week 3'),
       sentTo(seasonId, 'formstack', 'Week 3'),
-      // Another season's: not this send's season, kept.
+      // Another season's, a finished one: cleared the same way.
       sentTo(otherSeasonId, 'formstack', 'Week 1'),
       sentTo(otherSeasonId, 'formstack', 'Week 1')
     };
-    sends[3].Problem__c = week2Failed;
+    sends[3]
+      .Problem__c = 'Couldn\'t send the group schedule for Week 2 to formstack: formstack answered 503 Service Unavailable.';
     keepAgo(
       sends,
       new List<Integer>{ 120, 100, 150, 100, 200, 89, 10, 200, 150 }
@@ -208,29 +231,63 @@ private class SendLogTest {
       new List<SendLog.Delivery>{ delivery(sendOf(seasonId, 'Week 1')) }
     );
 
-    Set<Id> kept = stillKept();
-    Set<Id> expected = new Set<Id>{
-      sends[3].Id,
-      sends[4].Id,
-      sends[5].Id,
-      sends[6].Id,
-      sends[7].Id,
-      sends[8].Id
-    };
-    Assert.isTrue(
-      kept.containsAll(expected),
-      'Lost one that stays; the job stopped with: ' + jobError
+    Assert.areEqual(
+      new Set<Id>{
+        sends[3].Id,
+        sends[4].Id,
+        sends[5].Id,
+        sends[6].Id,
+        sends[8].Id
+      },
+      keptOf(sends),
+      'The job stopped with: ' + jobError
     );
-    for (Integer i : new List<Integer>{ 0, 1, 2 }) {
-      Assert.isFalse(kept.contains(sends[i].Id), 'Still kept: send ' + i);
-    }
-    // The 9 above less 3 cleared, and the new send.
-    Assert.areEqual(7, kept.size(), 'The job stopped with: ' + jobError);
-    Assert.areEqual(new List<String>{ week2Failed }, shownBefore);
+    // The 400 filling Settings, the 5 above and the new send.
+    Assert.areEqual(406, stillKept().size());
     Assert.areEqual(shownBefore, SendLog.failedLast(seasonId));
     Assert.areEqual(
       1,
       [SELECT COUNT() FROM ErrorLog__c WHERE Id = :log.Id WITH SYSTEM_MODE]
+    );
+    Assert.areEqual(1, logs(), 'Clearing kept a problem');
+  }
+
+  // API-6.10: the newest 200 of a season, all Settings reads, are never cleared, so an old failure
+  // past them stays hidden: Settings shows what it would with nothing cleared.
+  @IsTest
+  static void aHiddenOldFailureDoesNotComeBack() {
+    IncomingTestData camp = new IncomingTestData();
+    Id seasonId = camp.season.Id;
+    Test.setMock(HttpCalloutMock.class, new Taking());
+    // With the new send, 198 since the cutoff: the next two old ones are the last Settings reads.
+    fill(seasonId, 197);
+    String week2Failed = 'Couldn\'t send the group schedule for Week 2 to formstack: formstack answered 503 Service Unavailable.';
+    String week3Failed = 'Couldn\'t send the group schedule for Week 3 to formstack: formstack answered 503 Service Unavailable.';
+    List<Send__c> old = new List<Send__c>{
+      // Read by Settings: the last of Week 2, failed, and the one before it, kept.
+      sentTo(seasonId, 'formstack', 'Week 2'),
+      sentTo(seasonId, 'formstack', 'Week 2'),
+      // Past what Settings reads: Week 3's last, failed, hidden and kept.
+      sentTo(seasonId, 'formstack', 'Week 3'),
+      // Past what Settings reads and replaced: cleared.
+      sentTo(seasonId, 'formstack', 'Week 2')
+    };
+    old[0].Problem__c = week2Failed;
+    old[2].Problem__c = week3Failed;
+    keepAgo(old, new List<Integer>{ 100, 110, 120, 130 });
+
+    String jobError = run(
+      new List<SendLog.Delivery>{ delivery(sendOf(seasonId, 'Week 1')) }
+    );
+
+    Assert.areEqual(
+      new Set<Id>{ old[0].Id, old[1].Id, old[2].Id },
+      keptOf(old),
+      'The job stopped with: ' + jobError
+    );
+    Assert.areEqual(
+      new List<String>{ week2Failed },
+      SendLog.failedLast(seasonId)
     );
   }
 
@@ -241,32 +298,32 @@ private class SendLogTest {
     IncomingTestData camp = new IncomingTestData();
     Id seasonId = camp.season.Id;
     Test.setMock(HttpCalloutMock.class, new Taking());
+    fill(seasonId, 200);
     List<Send__c> old = new List<Send__c>();
     for (Integer i = 0; i < 5; i++) {
       old.add(sentTo(seasonId, 'formstack', 'Week 1'));
     }
     keepAgo(old, new List<Integer>{ 100, 101, 102, 103, 104 });
-    SendLog.mostCleared = 2;
+    OldSends.mostCleared = 2;
 
     String jobError = run(
       new List<SendLog.Delivery>{ delivery(sendOf(seasonId, 'Week 1')) }
     );
-    // The five less two, and the new send.
-    Assert.areEqual(4, stillKept().size(), 'The job stopped with: ' + jobError);
+    Assert.areEqual(3, keptOf(old).size(), 'The job stopped with: ' + jobError);
 
-    // The next send clears the next two (here kept as the finalizer keeps one).
-    new SendLog.Unfinished(new List<Send__c>{ sendOf(seasonId, 'Week 1') })
-      .keep();
-    Assert.areEqual(3, stillKept().size());
+    // The next send's clearing takes the next two.
+    OldSends.clear();
+    Assert.areEqual(1, keptOf(old).size());
   }
 
-  // API-6.9, API-6.10: a send job Salesforce stops still clears its season's old sends as its
-  // finalizer keeps the sends, and the failure still shows on Settings.
+  // API-6.9, API-6.10: a send job Salesforce stops keeps its sends in its finalizer and clears
+  // nothing there (a limit met clearing would lose them); the next send clears.
   @IsTest
-  static void aSendJobThatDiesStillClearsOldSends() {
+  static void aSendJobThatDiesKeepsItsSendsAndClearsNothing() {
     IncomingTestData camp = new IncomingTestData();
     Id seasonId = camp.season.Id;
     Test.setMock(HttpCalloutMock.class, new Refusing());
+    fill(seasonId, 200);
     List<Send__c> old = new List<Send__c>{
       sentTo(seasonId, 'formstack', 'Week 1'),
       sentTo(seasonId, 'formstack', 'Week 1')
@@ -279,18 +336,111 @@ private class SendLogTest {
         delivery(sendOf(null, 'Week 2'))
       }
     );
-    Set<Id> kept = stillKept();
-    Assert.isFalse(
-      kept.contains(old[0].Id),
-      'The job stopped with: ' + jobError
-    );
-    Assert.isFalse(kept.contains(old[1].Id));
-    Assert.areEqual(1, kept.size());
+    Assert.areEqual(2, keptOf(old).size(), 'The job stopped with: ' + jobError);
     Assert.areEqual(
       new List<String>{
         'Couldn\'t send the group schedule for Week 1 to formstack: formstack answered 503 Service Unavailable.'
       },
       SendLog.failedLast(seasonId)
     );
+  }
+
+  // API-6.10: a scheduler who reaches seasons only through sharing clears old sends only where
+  // they may edit: a season shared read only, and one not shared, are untouched.
+  @IsTest
+  static void aSendClearsOnlyInSeasonsTheSenderMayEdit() {
+    IncomingTestData camp = new IncomingTestData();
+    User scheduler = ShoreshTestData.scheduler();
+    Id editId = camp.season.Id;
+    List<Send__c> old = new List<Send__c>();
+    System.runAs(new User(Id = UserInfo.getUserId())) {
+      Id readId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2027')
+        .Id;
+      Id hiddenId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2028')
+        .Id;
+      Database.insert(
+        new List<SObject>{
+          new Season__Share(
+            ParentId = editId,
+            UserOrGroupId = scheduler.Id,
+            AccessLevel = 'Edit'
+          ),
+          new Season__Share(
+            ParentId = readId,
+            UserOrGroupId = scheduler.Id,
+            AccessLevel = 'Read'
+          )
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+      for (Id seasonId : new List<Id>{ editId, readId, hiddenId }) {
+        fill(seasonId, 200);
+        old.add(sentTo(seasonId, 'formstack', 'Week 1'));
+        old.add(sentTo(seasonId, 'formstack', 'Week 1'));
+      }
+      keepAgo(old, new List<Integer>{ 100, 120, 100, 120, 100, 120 });
+    }
+    Test.setMock(HttpCalloutMock.class, new Taking());
+    String jobError;
+    System.runAs(scheduler) {
+      jobError = run(
+        new List<SendLog.Delivery>{ delivery(sendOf(editId, 'Week 1')) }
+      );
+    }
+    // In the season they may edit, both go: the new send is Week 1's last there.
+    Assert.areEqual(
+      new Set<Id>{ old[2].Id, old[3].Id, old[4].Id, old[5].Id },
+      keptOf(old),
+      'The job stopped with: ' + jobError
+    );
+  }
+
+  // API-6.10: two sends from one Flow clear the same old sends; the one cleared first by the
+  // other job is no problem, so nothing is kept in the Error Log.
+  @IsTest
+  static void anOldSendAnotherJobClearedFirstIsNoProblem() {
+    IncomingTestData camp = new IncomingTestData();
+    List<Send__c> old = new List<Send__c>{
+      sentTo(camp.season.Id, 'formstack', 'Week 1'),
+      sentTo(camp.season.Id, 'formstack', 'Week 1')
+    };
+    keepAgo(old, new List<Integer>{ 100, 120 });
+    // The other job's clearing.
+    Database.delete(old, AccessLevel.SYSTEM_MODE);
+    Test.startTest();
+    OldSends.remove(old);
+    Test.stopTest();
+    Assert.areEqual(0, logs());
+  }
+
+  // API-6.10: an old send Salesforce refuses to clear stays kept, and one Error Log record says
+  // why, for support; nothing else changes.
+  @IsTest
+  static void anOldSendThatCantBeClearedStaysAndIsLoggedOnce() {
+    IncomingTestData camp = new IncomingTestData();
+    User reader = ShoreshTestData.scheduler();
+    List<Send__c> old = new List<Send__c>{
+      sentTo(camp.season.Id, 'formstack', 'Week 1'),
+      sentTo(camp.season.Id, 'formstack', 'Week 1')
+    };
+    System.runAs(new User(Id = UserInfo.getUserId())) {
+      Database.insert(
+        new Season__Share(
+          ParentId = camp.season.Id,
+          UserOrGroupId = reader.Id,
+          AccessLevel = 'Read'
+        ),
+        AccessLevel.SYSTEM_MODE
+      );
+      keepAgo(old, new List<Integer>{ 100, 120 });
+    }
+    System.runAs(reader) {
+      Test.startTest();
+      // Shared read only: Salesforce refuses each delete.
+      OldSends.remove(old);
+      Test.stopTest();
+    }
+    Assert.areEqual(2, keptOf(old).size());
+    Assert.areEqual(1, logs());
   }
 }

@@ -29,8 +29,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 ### Changed
 
 - Shoresh keeps the record of each send to your other systems for 90 days, then clears it on its
-  own, always keeping the last send of each thing to each place, so Settings shows failed sends
-  just as before. Support codes' details are kept for good (2026-11-30).
+  own the next time a send goes out, in every season. It always keeps each season's latest sends
+  (all Settings looks at) and the last send of each thing to each place, so Settings shows failed
+  sends just as before. Support codes' details are kept for good (2026-11-30).
 - Two groups with the same name are told apart by their division: column headers, the Why list,
   prints, Excel and your AI's answers (2026-11-28 and 29, #611 and #612 in #613, #614 in #617).
 - An elective set says which groups its time is for and can run over a double period
