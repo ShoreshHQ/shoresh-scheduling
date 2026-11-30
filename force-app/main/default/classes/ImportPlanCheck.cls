@@ -1,0 +1,116 @@
+/**
+ * INGEST-1.12: whether an import's plan holds only values a setup screen would accept, so a plan
+ * the screen never makes (a screen bug, a hand-made AI call) writes nothing: whole numbers in
+ * their fields' ranges, a name on every new named record, real days of the week, time blocks whose
+ * times run forward, no key twice in a list, and every remembered answer with its question and an
+ * answer. ImportPlan refuses any other plan as unreadable.
+ */
+public with sharing class ImportPlanCheck {
+  // The whole numbers an entry may carry, each from its least value to the most its field holds.
+  private static final Map<String, List<Integer>> RANGE = new Map<String, List<Integer>>{
+    'length' => new List<Integer>{ 1, 99 },
+    'min' => new List<Integer>{ 0, 99 },
+    'max' => new List<Integer>{ 0, 99 },
+    'groupsAtOnce' => new List<Integer>{ 1, 999 },
+    'groupsThatFit' => new List<Integer>{ 1, 9999 },
+    'earlyBlocks' => new List<Integer>{ 1, 99 },
+    'sortOrder' => new List<Integer>{ 0, 9999 }
+  };
+  // The lists whose new entries are records named on a setup screen.
+  private static final List<String> NAMED = new List<String>{
+    'programs',
+    'timeBlocks',
+    'divisions',
+    'groups',
+    'locations',
+    'activities',
+    'fixedActivities',
+    'recurringActivities',
+    'electiveSets',
+    'versions',
+    'specialDays'
+  };
+  // The lists whose entries tick days of the week.
+  private static final Set<String> WITH_DAYS = new Set<String>{
+    'programs',
+    'recurringActivities',
+    'electiveSets'
+  };
+  private static final Pattern CLOCK = Pattern.compile(
+    '([01]?[0-9]|2[0-3]):[0-5][0-9]'
+  );
+
+  /** Whether every entry of the plan holds only what a setup screen would accept. */
+  public static Boolean readsAsSent(ImportPlan plan) {
+    for (String listName : NAMED) {
+      Set<String> keys = new Set<String>();
+      for (ImportPlan.Entry entry : plan.entries(listName)) {
+        String key = entry.key();
+        if (!fits(listName, entry) || (key != null && !keys.add(key))) {
+          return false;
+        }
+      }
+    }
+    for (ImportPlan.Entry entry : plan.entries('remember')) {
+      if (String.isBlank(entry.key()) || entry.text('answer') == null) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static Boolean fits(String listName, ImportPlan.Entry entry) {
+    return wholeNumbersFit(entry) &&
+      (!entry.isNew() || String.isNotBlank(entry.text('name'))) &&
+      (!WITH_DAYS.contains(listName) || daysAreReal(entry)) &&
+      (listName != 'timeBlocks' || timesRunForward(entry));
+  }
+
+  /** Every whole number it carries is whole and in its field's range. */
+  private static Boolean wholeNumbersFit(ImportPlan.Entry entry) {
+    for (String name : RANGE.keySet()) {
+      Object value = entry.value(name);
+      if (value != null && !inRange(value, RANGE.get(name))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private static Boolean inRange(Object value, List<Integer> range) {
+    return value instanceof Integer &&
+      (Integer) value >= range[0] &&
+      (Integer) value <= range[1];
+  }
+
+  /** Every day it ticks is a day of the week ("Monday"). */
+  private static Boolean daysAreReal(ImportPlan.Entry entry) {
+    Object value = entry.value('days');
+    if (value == null) {
+      return true;
+    }
+    if (!(value instanceof List<Object>)) {
+      return false;
+    }
+    for (Object day : (List<Object>) value) {
+      if (!SetTimePlan.WEEKDAYS.contains(String.valueOf(day))) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /** Its start and end, when given, are clock times ("09:00"), the end after the start. */
+  private static Boolean timesRunForward(ImportPlan.Entry entry) {
+    if (!entry.has('start') && !entry.has('end')) {
+      return true;
+    }
+    return isClock(entry.text('start')) &&
+      isClock(entry.text('end')) &&
+      entry.clock('end') > entry.clock('start');
+  }
+
+  private static Boolean isClock(String value) {
+    return value != null && CLOCK.matcher(value).matches();
+  }
+}

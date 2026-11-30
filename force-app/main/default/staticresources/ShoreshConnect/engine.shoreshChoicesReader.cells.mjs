@@ -2,7 +2,7 @@
  * Cells of a choices sheet: what one cell holds, and the kinds of choice. Shared by the table
  * reader (shoreshChoicesReader.js) and the planner reader (planner.js).
  */
-import { foldName, tidy } from "./engine.shoreshImportEngine.shoreshImportEngine.mjs";
+import { cellText, foldName, tidy } from "./engine.shoreshImportEngine.shoreshImportEngine.mjs";
 
 /** How a choice was stated. */
 export const CHOICE_KINDS = {
@@ -32,7 +32,8 @@ export function columnLetter(index) {
   return out;
 }
 
-export const cellAt = (row, index) => tidy((row || [])[index]);
+// A cell as both readers read it: a bare Excel time as "9:00" (INGEST-2.35).
+export const cellAt = (row, index) => cellText((row || [])[index]);
 export const isBlankRow = (row) => (row || []).every((v) => tidy(v) === "");
 const partsOf = (text) =>
   text

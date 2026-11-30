@@ -340,3 +340,5 @@ export {
   shownDivisionName
 } from "./noDivision";
 export { compareNames } from "./order";
+// What one cell means, shared with the choices reader (c/shoreshChoicesReader, INGEST-2.35/2.36).
+export { cellText, numberedBlock } from "./cellMeaning";

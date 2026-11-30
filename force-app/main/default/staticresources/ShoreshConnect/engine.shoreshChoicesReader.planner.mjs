@@ -9,7 +9,7 @@
  * a menu is told from a planner by how many options a period holds, never by guessing what the
  * page means. See the NOTICE file.
  */
-import { dayNumberOf, dayOf, tidy } from "./engine.shoreshImportEngine.shoreshImportEngine.mjs";
+import { dayNumberOf, dayOf, numberedBlock, tidy } from "./engine.shoreshImportEngine.shoreshImportEngine.mjs";
 import {
   CHOICE_KINDS,
   cellAt,
@@ -19,8 +19,10 @@ import {
 } from "./engine.shoreshChoicesReader.cells.mjs";
 import { periodLabel } from "./engine.shoreshChoicesReader.headings.mjs";
 
-const PERIOD_LABEL =
-  /^(?:period|per|block|p)\s*#?\s*\d{1,2}\b|\d{1,2}[:.]\d{2}/i;
+// A period row: its label names a numbered block ("Period 2", "P2", "1st Period": INGEST-2.36, as
+// the schedule reader reads one) or holds a clock time.
+const isPeriodLabel = (text) =>
+  !!numberedBlock(text) || /\d{1,2}[:.]\d{2}/.test(text);
 const NAME_LINE =
   /^(?:camper'?s?\s+|child'?s?\s+|student'?s?\s+)?name\s*[:\-–]\s*(.+)$/i;
 const GENERIC_SHEET = /^(?:sheet|page|tab|table)\s*\d*$/i;
@@ -92,7 +94,7 @@ export function readPlanner(file, sheet, out) {
   if (!found) return false;
   const periodRows = [];
   for (let r = found.row + 1; r < sheet.rows.length; r++) {
-    if (PERIOD_LABEL.test(cellAt(sheet.rows[r], 0))) periodRows.push(r);
+    if (isPeriodLabel(cellAt(sheet.rows[r], 0))) periodRows.push(r);
   }
   if (periodRows.length === 0) return false;
 

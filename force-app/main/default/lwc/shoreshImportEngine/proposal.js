@@ -31,6 +31,7 @@ import { WEEKDAYS, looseKey } from "./text";
 import { versionsFor } from "./version";
 import { weeksWritten } from "./weeksWritten";
 import { settleClashes, specialByAnswer } from "./clashes";
+import { settleRefused } from "./refusedClashes";
 import { compareNames, compareText } from "./order";
 
 const MS_PER_MINUTE = 60000;
@@ -675,7 +676,7 @@ export function buildProposal(input) {
   const decisions = decideKinds(usable, ctx);
   const keyOf = keysFor(people.groups, input.existing, reading.identities);
   // INGEST-3.11: a new recurring activity in a fixed activity's time block is asked about.
-  const setTime = settleClashes(
+  let setTime = settleClashes(
     setTimeFrom(decisions, ctx, keyOf),
     decisions,
     usable,
@@ -708,6 +709,19 @@ export function buildProposal(input) {
     answers,
     usable
   );
+  // INGEST-3.16: every other clash the save would refuse is asked too, its answer applied.
+  const refused = settleRefused(setTime, {
+    existing: input.existing,
+    timetables: programs.timetables,
+    groups: people.groups,
+    availability,
+    updates: ctx.updates,
+    locations: places.locations,
+    decisions,
+    answers,
+    asked: new Set(ctx.asks.map((a) => a.id))
+  });
+  setTime = refused.records;
   const proposal = {
     reading,
     usable,
@@ -738,6 +752,7 @@ export function buildProposal(input) {
       ...people.asks,
       ...electives.asks,
       ...ctx.asks,
+      ...refused.asks,
       ...places.asks
     ],
     decisions,

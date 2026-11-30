@@ -340,3 +340,5 @@ export {
   shownDivisionName
 } from "./engine.shoreshImportEngine.noDivision.mjs";
 export { compareNames } from "./engine.shoreshImportEngine.order.mjs";
+// What one cell means, shared with the choices reader (c/shoreshChoicesReader, INGEST-2.35/2.36).
+export { cellText, numberedBlock } from "./engine.shoreshImportEngine.cellMeaning.mjs";

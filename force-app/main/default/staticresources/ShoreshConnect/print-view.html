@@ -7977,7 +7977,17 @@ FIELD.Week;/*
  * The grid names records by the keys the save uses (new records) or their Ids (records the camp
  * has); the server puts in the Ids once everything is saved.
  */
-FIELD.Week;/**
+FIELD.Week;// Names as the package has them (c/shoreshSchema). A fixed or recurring activity's fields come
+// in as `fields` (FIELD.FixedActivity or FIELD.RecurringActivity), whichever it is.
+FIELD.Week;
+FIELD.Season;
+FIELD.Activity;
+FIELD.Location;
+FIELD.Group;
+FIELD.TimeBlock;
+FIELD.WeekException;
+FIELD.ActivityEligibility;
+FIELD.Coverage;/**
  * What a new row of each kind starts with, beyond its season and order: Camp Setup's Add row,
  * and the list import's new items when the file has no such column. Greg, 2026-10-16: a new
  * activity is 1 time block long, done once a week, low priority, indoors, one group at a time;

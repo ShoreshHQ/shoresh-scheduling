@@ -1750,3 +1750,54 @@ describe("times the review found misread (PR 15 review, finding 4)", () => {
     expect(timeRange("Period 1-2")).toBeNull();
   });
 });
+
+describe("INGEST-2.37: a row of one name across every group, with no time", () => {
+  const GROUPS = ["Cedar", "Birch", "Maple"];
+  const read = (rows) =>
+    buildProposal({
+      files: [csv("Camp Willow Bend Monday.csv", rows)],
+      existing: null,
+      terms,
+      answers: {}
+    });
+  const grid = (lunch) => [
+    ["Time", ...GROUPS],
+    ["9:00-9:45", "Swim", "Archery", "Drama"],
+    ["10:00-10:45", "Archery", "Drama", "Swim"],
+    lunch,
+    ["1:00-1:45", "Drama", "Swim", "Archery"]
+  ];
+
+  it("INGEST-2.37: an untimed Lunch row is a time block left out with a note, never the afternoon's heading", () => {
+    const p = read(grid(["Lunch", "Lunch", "Lunch", "Lunch"]));
+    expect(p.groups.map((g) => g.name)).toEqual(GROUPS);
+    expect(p.timetables[0].blocks.map((b) => [b.name, b.start])).toEqual([
+      ["9:00-9:45", at(9)],
+      ["10:00-10:45", at(10)],
+      ["1:00-1:45", at(13)],
+      ["Lunch", null]
+    ]);
+    // The afternoon stays with its groups.
+    const afternoon = p.activities
+      .map((a) => a.name)
+      .filter((n) => ["Swim", "Archery", "Drama"].includes(n));
+    expect(afternoon.sort()).toEqual(["Archery", "Drama", "Swim"]);
+    expect(importNotes(p, terms).map((n) => n.text)).toContain(
+      "Lunch has no times in the file, so it is left out with what is in it. Add it on the Time blocks screen."
+    );
+  });
+
+  it("INGEST-2.37 counter-case: a row naming different things is the next grid's heading, as before", () => {
+    const p = read([
+      ...grid(["", "", "", ""]).filter((r) => r.some(Boolean)),
+      ["Time", "Oak", "Pine", "Elm"],
+      ["2:00-2:45", "Swim", "Archery", "Drama"]
+    ]);
+    expect(p.groups.map((g) => g.name)).toEqual([
+      ...GROUPS,
+      "Oak",
+      "Pine",
+      "Elm"
+    ]);
+  });
+});

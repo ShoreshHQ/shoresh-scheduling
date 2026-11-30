@@ -561,8 +561,9 @@ export function withLunchFilled(decision) {
     // record, never two alike.
     // Only a Lunch on exactly those days: one on more would give its groups a second Lunch
     // on a day they have one elsewhere.
+    // Compared as sets of days: a pattern keeps its days in the order the files were read.
     const alike = patterns.filter(
-      (p) => same(p) && p.days.join() === widened.join()
+      (p) => same(p) && [...p.days].sort().join() === widened.join()
     );
     const into =
       alike.find((p) =>

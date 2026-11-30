@@ -8,10 +8,17 @@ public with sharing class ImportPlan {
   private Map<String, Object> raw;
 
   public ImportPlan(String text) {
+    Boolean readable;
     try {
       raw = (Map<String, Object>) JSON.deserializeUntyped(text);
       seasonId = (Id) (String) raw.get('seasonId');
+      // INGEST-1.12: only what a setup screen would accept is written.
+      readable = ImportPlanCheck.readsAsSent(this);
     } catch (Exception e) {
+      // Not JSON, or a list entry that is not a record's values.
+      readable = false;
+    }
+    if (!readable) {
       throw new ShoreshException(
         'The import could not be read. Start it again.'
       );
@@ -123,6 +130,11 @@ public with sharing class ImportPlan {
 
     public Boolean has(String name) {
       return values.get(name) != null;
+    }
+
+    /** A value as given (ImportPlanCheck reads its kind). */
+    public Object value(String name) {
+      return values.get(name);
     }
 
     public String text(String name) {

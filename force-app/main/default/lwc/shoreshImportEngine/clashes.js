@@ -50,7 +50,7 @@ function holder(name, block, length, earlyDay, earlyBlocks) {
   };
 }
 
-function blockIndexOf(t, key, id) {
+export function blockIndexOf(t, key, id) {
   return t.blocks.findIndex(
     (b, i) => (id && b.id === id) || (key && blockRecordKey(t, i) === key)
   );
@@ -154,8 +154,11 @@ function byDayAndBlock(a, b) {
   );
 }
 
-/** A recurring record without the blocks a fixed activity holds on any of its days. */
-function around(record, fixed) {
+/**
+ * A recurring record without the blocks a fixed activity (or any item, INGEST-3.16) holds on any
+ * of its days.
+ */
+export function around(record, fixed) {
   const held = (b) => record.days.some((d) => fixed.some((f) => f.holds(d, b)));
   const runs = [];
   for (let b = record.block; b < record.block + record.length; b++) {

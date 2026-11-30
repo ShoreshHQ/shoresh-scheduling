@@ -302,11 +302,25 @@ class SectionReader {
       this.skipped.push(row.filter((c) => c !== "").join(" "));
       return;
     }
-    if (looksLikeBlockLabel(label)) {
+    if (looksLikeBlockLabel(label) || this.isUntimedBlock(label, rest)) {
       this.readBlockRow(row, index, label, rest);
       return;
     }
     this.readOtherRow(row);
+  }
+
+  /**
+   * INGEST-2.37: a row inside a grid whose label has no time but whose every filled cell, two or
+   * more, is that label ("Lunch | Lunch | Lunch"): a time block without times, never the next
+   * grid's heading row. A heading never names one thing in every column.
+   */
+  isUntimedBlock(label, rest) {
+    const cells = rest.map(tidy).filter(Boolean);
+    return (
+      this.current.rows.length > 0 &&
+      cells.length >= 2 &&
+      cells.every((c) => looseKey(c) === looseKey(label))
+    );
   }
 
   readBlockRow(row, index, label, rest) {

@@ -25,6 +25,7 @@ import { shortDate } from "c/shoreshTerms";
 import { LEAVE_OUT } from "./reading";
 import { COLOUR_ADD, NO_DIVISION, blocksOf } from "./reading-constants";
 import { AROUND as CLASH_AROUND, SPECIAL as CLASH_SPECIAL } from "./clashes";
+import { AROUND, NO_PLACE, OTHER_DAYS } from "./refusedClashes";
 import { WEEKDAYS, shortClock, weekOrder } from "./text";
 import { compareText } from "./order";
 
@@ -944,8 +945,68 @@ function clashCard(ask, t) {
   };
 }
 
+/**
+ * INGEST-3.16: a new fixed or recurring activity in a clash the save would refuse: another item
+ * with one of its groups at once, a day its program doesn't run, past the last time block, or
+ * more groups at a place than fit. Its answers: recurring around the other item (as INGEST-3.11),
+ * only its days the program runs, without its place, or left out. Nothing is pre-selected: which
+ * of two set times keeps the time is the director's.
+ */
+function refusedCard(ask, t) {
+  const name = quoted(ask.name);
+  const day = ask.day ? dayList([ask.day]) : "";
+  const options = [];
+  let title;
+  let subtitle;
+  if (ask.kind === "SAME_GROUP") {
+    const other = quoted(ask.other);
+    title = `What is ${name} at ${ask.block} on ${day}, where ${other} is?`;
+    subtitle = `${ask.program}: ${other} has ${ask.group} at ${ask.block} on ${day}.`;
+    if (ask.around) {
+      options.push({
+        value: AROUND,
+        label: `${capital(article(t.sIn("RecurringActivity")))}, not at ${ask.block}`,
+        description: `${name} comes in at its other ${t.pIn("TimeBlock")}; ${other} keeps ${ask.block}.`
+      });
+    }
+  } else if (ask.kind === "CLOSED_DAY") {
+    title = `${name} is on ${day}, when ${ask.program} doesn't run`;
+    subtitle = `${ask.program} runs on ${dayList(ask.days)} only.`;
+    if (ask.otherDays) {
+      options.push({
+        value: OTHER_DAYS,
+        label: `Only on ${dayList(ask.days)}`,
+        description: `${name} comes in on the days ${ask.program} runs.`
+      });
+    }
+  } else if (ask.kind === "OVER_LOCATION") {
+    title = `${name} at ${ask.place} puts ${ask.count} ${t.pIn("Group")} there at ${ask.block} on ${day}`;
+    subtitle = `${ask.place} fits ${ask.fits} at once.`;
+    options.push({
+      value: NO_PLACE,
+      label: `Without ${ask.place}`,
+      description: `${name} comes in with no place set.`
+    });
+  } else {
+    title = `${name} runs past the last ${t.sIn("TimeBlock")} of ${ask.program}`;
+    subtitle = `${ask.program}: ${name} at ${ask.block} is longer than the day.`;
+  }
+  options.push(leaveOut(`${name} is not added this time.`));
+  return {
+    id: ask.id,
+    stage: "review",
+    lane: "hold",
+    title,
+    subject: ask.name,
+    subtitle,
+    onlyItsOptions: true,
+    options
+  };
+}
+
 const CARDS = {
   clash: clashCard,
+  refused: refusedCard,
   colour: colourCard,
   week: weekCard,
   specialDayClash: specialDayClashCard,
