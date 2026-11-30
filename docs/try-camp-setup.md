@@ -1379,7 +1379,8 @@ Open **Settings** at the foot of the Shoresh menu.
 - **A send that failed** shows with a warning sign: _Couldn't send … to … : why_. It stays
   there until the same thing goes through to the same place. Shoresh doesn't retry; run your
   Flow again. Shoresh keeps a record of each send for 90 days, then clears it on its
-  own the next time a send goes out, except each season's latest sends and the last send of each
+  own the next time a send goes out, in every season shared with the user your Flow sends as,
+  except each season's latest sends and the last send of each
   thing to each place, so nothing you see here changes. The Error Log behind a support code is
   never cleared.
 - **Each outside system's last batch** shows as **Last from** _system_: _what_, with its own

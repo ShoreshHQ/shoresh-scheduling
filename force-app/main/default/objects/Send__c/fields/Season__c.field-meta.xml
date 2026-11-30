@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Season__c</fullName>
+    <description
+  >The season the send was for. Sharing setting Read Only: whoever can read the season can have Shoresh keep a send there (API-6.3), so a connection shown the season Read Only keeps its sends without edit access to the season. No permission set grants create, edit or delete on sends.</description>
     <label>Season</label>
     <referenceTo>Season__c</referenceTo>
     <relationshipLabel>Sends</relationshipLabel>
@@ -9,5 +11,5 @@
     <reparentableMasterDetail>false</reparentableMasterDetail>
     <trackTrending>false</trackTrending>
     <type>MasterDetail</type>
-    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+    <writeRequiresMasterRead>true</writeRequiresMasterRead>
 </CustomField>

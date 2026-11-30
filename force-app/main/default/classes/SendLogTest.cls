@@ -362,30 +362,14 @@ private class SendLogTest {
     );
   }
 
-  /** The user a camp's Flow sends as (docs/try-camp-setup.md), shown the season at this level. */
-  private static User flowSender(Id seasonId, String level) {
-    User sender = ShoreshTestData.userWith('Read_Group_Schedules');
-    System.runAs(new User(Id = UserInfo.getUserId())) {
-      Database.insert(
-        new Season__Share(
-          ParentId = seasonId,
-          UserOrGroupId = sender.Id,
-          AccessLevel = level
-        ),
-        AccessLevel.SYSTEM_MODE
-      );
-    }
-    return sender;
-  }
-
-  // API-6.10: a camp's Flow, through its real send job, clears old sends in the season it may
-  // edit; a season shared with it read only isn't its to clear (left, no Error Log), and one it
-  // can't see is untouched.
+  // API-6.10, API-6.3: a camp's Flow, through its real send job, as the connection the setup guide
+  // makes (a Read set, the season shared Read Only): its send is kept, and old sends are cleared in
+  // every season it can read; one it can't see is untouched.
   @IsTest
-  static void aFlowSenderClearsOnlyWhereItMayEdit() {
+  static void aFlowSenderClearsWhereItCanRead() {
     IncomingTestData camp = new IncomingTestData();
     Id sentId = camp.season.Id;
-    User sender = flowSender(sentId, 'Edit');
+    User sender = camp.sender('Read_Group_Schedules');
     List<Send__c> old = new List<Send__c>();
     System.runAs(new User(Id = UserInfo.getUserId())) {
       Id readId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2027')
@@ -405,8 +389,8 @@ private class SendLogTest {
         old.add(sentTo(seasonId, 'formstack', 'Week 1'));
         old.add(sentTo(seasonId, 'formstack', 'Week 1'));
       }
-      // In the other two seasons the newer is Week 1's last there, kept.
       keepAgo(old, new List<Integer>{ 100, 120, 100, 120, 100, 120 });
+      // Week 1's last in the other two seasons, so both their old ones are replaced too.
       Database.insert(
         new List<Send__c>{
           sentTo(readId, 'formstack', 'Week 1'),
@@ -421,58 +405,15 @@ private class SendLogTest {
       sent = flowSends();
       Test.stopTest();
     }
-    // The season sent for: the Flow's new send replaces both. The others: all left.
+    // Read Only shared: cleared, the season sent for and the other. Not shared: untouched.
     Assert.areEqual(
-      new Set<Id>{ old[2].Id, old[3].Id, old[4].Id, old[5].Id },
+      new Set<Id>{ old[4].Id, old[5].Id },
       keptOf(old),
       sent[0].message
     );
-    Assert.areEqual(0, logs());
-  }
-
-  // API-6.10: a season shared read only, with more old sends than one go clears and sorting first,
-  // doesn't take up the go: the season the sender may edit is cleared.
-  @IsTest
-  static void aReadOnlySeasonDoesNotHoldUpTheRest() {
-    IncomingTestData camp = new IncomingTestData();
-    // Shared read only, made first so its sends come first.
-    Id readId = camp.season.Id;
-    User sender = flowSender(readId, 'Read');
-    List<Send__c> old = new List<Send__c>();
-    System.runAs(new User(Id = UserInfo.getUserId())) {
-      Id editId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2027')
-        .Id;
-      Database.insert(
-        new Season__Share(
-          ParentId = editId,
-          UserOrGroupId = sender.Id,
-          AccessLevel = 'Edit'
-        ),
-        AccessLevel.SYSTEM_MODE
-      );
-      List<Send__c> latest = new List<Send__c>();
-      for (Id seasonId : new List<Id>{ readId, editId }) {
-        fill(seasonId, 200);
-        latest.add(sentTo(seasonId, 'formstack', 'Week 1'));
-      }
-      Database.insert(latest, AccessLevel.SYSTEM_MODE);
-      // Three replaced in the read-only season (more than one go of two), two in the other.
-      for (Integer i = 0; i < 3; i++) {
-        old.add(sentTo(readId, 'formstack', 'Week 1'));
-      }
-      old.add(sentTo(editId, 'formstack', 'Week 1'));
-      old.add(sentTo(editId, 'formstack', 'Week 1'));
-      keepAgo(old, new List<Integer>{ 100, 110, 120, 100, 110 });
-    }
-    OldSends.mostCleared = 2;
-    System.runAs(sender) {
-      Test.startTest();
-      OldSends.clear();
-      Test.stopTest();
-    }
     Assert.areEqual(
-      new Set<Id>{ old[0].Id, old[1].Id, old[2].Id },
-      keptOf(old)
+      new List<String>{ sent[0].message },
+      SendLog.failedLast(sentId)
     );
     Assert.areEqual(0, logs());
   }
@@ -505,8 +446,8 @@ private class SendLogTest {
   }
 
   // API-6.10: an old send Salesforce refuses to clear is kept for support in one Error Log record
-  // a go, however many are refused; one already cleared, or in a season shared read only, is no
-  // problem. (A lock can't be staged in a test: Salesforce's own answers, made by hand.)
+  // a go, however many are refused; one another job cleared first is no problem. (A lock can't be
+  // staged in a test: Salesforce's own answers, made by hand.)
   @IsTest
   static void refusedClearsAreLoggedOnce() {
     List<Database.DeleteResult> results = new List<Database.DeleteResult>();

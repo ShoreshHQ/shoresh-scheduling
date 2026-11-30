@@ -29,7 +29,7 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 ### Changed
 
 - Shoresh keeps the record of each send to your other systems for 90 days, then clears it on its
-  own the next time a send goes out, in every season the sending user can change. It always keeps each season's latest sends
+  own the next time a send goes out, in every season the sending user can see. It always keeps each season's latest sends
   (all Settings looks at) and the last send of each thing to each place, so Settings shows failed
   sends just as before. Support codes' details are kept for good (2026-11-30).
 - Two groups with the same name are told apart by their division: column headers, the Why list,
@@ -46,6 +46,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- A Flow that sends your schedules as a connection user shown the season Read Only (as the setup
+  guide says) now has its failed sends shown on Settings; before, they were lost
+  (2026-11-30).
 - Generate and Rebuild respect when an activity runs (2026-11-26, #546 in #547), and Generated
   Schedule's Why list, prints and Excel know who leads each activity (2026-11-27, #550 in #551).
 - Every failed read or save tells you in plain words, with a support code, instead of failing

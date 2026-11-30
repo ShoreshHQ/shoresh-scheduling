@@ -43,7 +43,9 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
   /**
    * Every post first, then the sends kept (no post may follow a save). Shoresh's own record of
    * what it did, like an import's, so kept in system mode: whoever made the send need only see
-   * the season (the Flow action found it in user mode).
+   * the season (the Flow action found it in user mode). This class's sharing still holds, and a
+   * send's season link is Read Only (Send__c.Season__c), so a connection shown the season Read
+   * Only keeps its sends, and none is kept where the sender can't see the season (API-6.3).
    */
   public void execute(QueueableContext context) {
     List<Send__c> kept = unsent();
