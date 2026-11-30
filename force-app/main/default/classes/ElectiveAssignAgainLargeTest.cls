@@ -8,8 +8,10 @@
  * Salesforce counts the rows a @TestSetup writes against the test's own first transaction too
  * (measured in shoresh-test, 2026-11-29: a test began at 7,242 rows after a setup that wrote
  * 7,242), and one transaction writes at most 10,000 rows. So setup writes the camp (1,242 rows)
- * and 8,000 seats, and the last 4,000 seats are written after Test.startTest(); each request is
- * measured from just before it.
+ * and 8,000 seats, and the last 4,000 seats are written after Test.startTest() (before it they
+ * would make 13,242). So the window after Test.startTest() is shared on purpose: its 10 s and its
+ * rows cover the fill, the unconfirmed preview and the confirmed request, and each request's own
+ * CPU and queries are measured from just before it.
  */
 @IsTest
 private class ElectiveAssignAgainLargeTest {

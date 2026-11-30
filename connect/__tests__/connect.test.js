@@ -2403,6 +2403,98 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(JSON.parse(moved[0].stdin)).toEqual(move);
   });
 
+  // API-1.67, CORE-6.22: the body Assign sends is the one Shoresh reads typed in one pass
+  // (AssignSeatsBody): exactly its fields, each seat's and each dropped offering's, and the very
+  // body AssignSeatsBodyTest reads, so a field added on either side fails here.
+  it("assignBodyIsTheOneShoreshReadsTyped: the body the connector sends has exactly the fields AssignSeatsBody reads typed, as AssignSeatsBodyTest's body", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const { runView } = require(
+      `${LWC}/shoreshElectiveSeats/__tests__/data/run.js`
+    );
+    // The screens' made-up Ids as Salesforce Ids, so the typed read takes them.
+    const SF_IDS = {
+      r1: "a0B000000000001",
+      e1: "a0C000000000001",
+      w1: "a0D000000000001",
+      s1: "a0E000000000001",
+      b1: "a0F000000000001",
+      d1: "a0G000000000001",
+      g1: "a0H000000000001",
+      g2: "a0H000000000002",
+      o1: "a0J000000000001",
+      o2: "a0J000000000002",
+      o3: "a0J000000000003",
+      o4: "a0J000000000004",
+      a1: "a0K000000000001",
+      a2: "a0K000000000002",
+      a3: "a0K000000000003",
+      a4: "a0K000000000004",
+      c1: "a05000000000001",
+      c2: "a05000000000002",
+      c3: "a05000000000003",
+      c4: "a05000000000004"
+    };
+    const view = JSON.parse(
+      JSON.stringify(runView()).replace(
+        /\b(r1|e1|w1|s1|b1|d1|g[12]|o[1-4]|a[1-4]|c[1-4])\b/g,
+        (id) => SF_IDS[id]
+      )
+    );
+    const asked = {
+      season: "Summer 2026",
+      week: "Week 1",
+      elective_set: "Chugim"
+    };
+    const seen = `${view.run.id}:${view.revision}`;
+    const queue = [
+      `HTTP/1.1 200\n\n${JSON.stringify({ view, labels: [] })}`,
+      `HTTP/1.1 200\n\n${JSON.stringify({ message: "Seats assigned in Chugim in Week 1." })}`,
+      `HTTP/1.1 200\n\n${JSON.stringify({ view: { ...view, revision: 2 }, labels: [] })}`
+    ];
+    const sent = [];
+    await call(
+      "assign_elective_seats",
+      { ...asked, seen, confirm: "t1" },
+      {
+        run: async (args, stdin) => {
+          sent.push(stdin);
+          return queue.shift();
+        },
+        electives: async () => familyModules("electives")
+      }
+    );
+    const body = JSON.parse(sent[1]);
+    const fieldsOf = (source, cls) => {
+      const block = new RegExp(`class ${cls} \\{([\\s\\S]*?)\\n  \\}`).exec(
+        source
+      )[1];
+      return [
+        ...block.matchAll(/^\s+(?:public\s+)?[\w<>.]+\s+(\w+)(?:\s*=[^;]*)?;/gm)
+      ]
+        .map((m) => m[1])
+        .sort();
+    };
+    const read = (file) => fs.readFileSync(path.join(CLASSES, file), "utf8");
+    const saves = read("ElectiveSeatSaves.cls");
+    expect(Object.keys(body).sort()).toEqual(
+      fieldsOf(read("AssignSeatsBody.cls"), "AsSent")
+    );
+    expect(body.seats.length).toBeGreaterThan(0);
+    for (const each of body.seats) {
+      expect(Object.keys(each).sort()).toEqual(fieldsOf(saves, "SeatIn"));
+    }
+    expect(body.seats.some((each) => each.linkedChoiceId === null)).toBe(true);
+    expect(body.dropped.length).toBeGreaterThan(0);
+    for (const each of body.dropped) {
+      expect(Object.keys(each).sort()).toEqual(fieldsOf(saves, "DroppedIn"));
+    }
+    // The very body AssignSeatsBodyTest feeds the typed read.
+    const apex = /String CONNECTOR_BODY = '([^']*)';/.exec(
+      read("AssignSeatsBodyTest.cls")
+    );
+    expect(apex && apex[1]).toBe(JSON.stringify(body));
+  });
+
   // API-1.69, API-1.70, API-1.71, API-1.72
   it("restOfElectiveSeatsWithWhatWasSeen: a lock, a new version and the Clear send what was seen, the Clear's picture is read with the season in the web address, and the Clear says to ask first", async () => {
     expect(byName("clear_electives").description).toMatch(

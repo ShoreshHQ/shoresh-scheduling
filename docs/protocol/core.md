@@ -292,6 +292,7 @@ These never bend for Shoresh.
   2026-11-29, findings 4, 6 and 9; batch #625). Tests: LargeCampLimitsTest (on LargeCampTestData's
   camp); ElectiveLargeCampTest anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits,
   aSaveInPartsRunsAsSalesforceRunsIt; ElectiveAssignAgainLargeTest
-  anAiAssignAgainOverAFullRunIsUnderHalfTheLimits, anAiReadOfAFullRunIsUnderHalfTheLimits;
+  anAiAssignAgainOverAFullRunIsUnderHalfTheLimits, anAiReadOfAFullRunIsUnderHalfTheLimits; AssignSeatsBodyTest (Assign's body read typed, its
+  fallback); connect.test.js assignBodyIsTheOneShoreshReadsTyped;
   AgentAskFirstTest aLargeRequestsConfirmStillBindsEverySeat,
   aLargeRequestIsDoneOnlyWithItsOwnConfirm.
