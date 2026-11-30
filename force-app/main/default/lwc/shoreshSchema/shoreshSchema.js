@@ -151,7 +151,11 @@ import importAnswerKey from "@salesforce/schema/ImportAnswer__c.Key__c";
 import importAnswerQuestionKey from "@salesforce/schema/ImportAnswer__c.QuestionKey__c";
 import importAnswerShape from "@salesforce/schema/ImportAnswer__c.Shape__c";
 import importObject from "@salesforce/schema/Import__c";
+import importChanged2 from "@salesforce/schema/Import__c.Changed2__c";
+import importChanged3 from "@salesforce/schema/Import__c.Changed3__c";
 import importChanged from "@salesforce/schema/Import__c.Changed__c";
+import importCreated2 from "@salesforce/schema/Import__c.Created2__c";
+import importCreated3 from "@salesforce/schema/Import__c.Created3__c";
 import importCreated from "@salesforce/schema/Import__c.Created__c";
 import importFiles from "@salesforce/schema/Import__c.Files__c";
 import importOpen from "@salesforce/schema/Import__c.Open__c";
@@ -561,7 +565,11 @@ export const FIELD = Object.freeze({
     Shape: importAnswerShape.fieldApiName
   }),
   Import: Object.freeze({
+    Changed2: importChanged2.fieldApiName,
+    Changed3: importChanged3.fieldApiName,
     Changed: importChanged.fieldApiName,
+    Created2: importCreated2.fieldApiName,
+    Created3: importCreated3.fieldApiName,
     Created: importCreated.fieldApiName,
     Files: importFiles.fieldApiName,
     Open: importOpen.fieldApiName,
