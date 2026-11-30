@@ -8,7 +8,8 @@
  * Flow action (OutgoingDoors); this only posts them and keeps what happened.
  */
 public with sharing class SendLog implements Queueable, Database.AllowsCallouts {
-  private static final Integer MOST_SHOWN = 200;
+  // Each season's newest sends, which Settings reads (failedLast); OldSends never clears them.
+  public static final Integer MOST_SHOWN = 200;
   // Sends refused before any post (kept as they are), and the posts to make.
   private List<Send__c> sends;
   private List<Delivery> deliveries;
@@ -67,6 +68,7 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
       }
     }
     Database.insert(kept, AccessLevel.SYSTEM_MODE);
+    OldSends.clear();
   }
 
   /**
@@ -110,8 +112,10 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
    * After a send job Salesforce stopped with an error nothing could catch (a limit, or keeping the
    * sends itself failing): the sends kept as far as the job got, each still unanswered post saying
    * it may not have arrived, so the failure shows on Settings, never hidden (API-6.3, API-6.9).
-   * Each is kept on its own, so one that can't be kept doesn't lose the rest. Its state is the
-   * job's as it ended (Salesforce keeps a finalizer's state to the end of its job).
+   * Each is kept on its own, so one that can't be kept doesn't lose the rest. Old sends are not
+   * cleared here (API-6.10): a limit met clearing would lose these too; the next send clears them.
+   * Its state is the job's as it ended (Salesforce keeps a finalizer's state to the end of its
+   * job).
    */
   public with sharing class Unfinished implements Finalizer {
     private List<Send__c> sends;
