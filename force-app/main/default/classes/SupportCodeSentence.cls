@@ -1,7 +1,7 @@
 /**
  * A sentence that ends with a support code ("... For support: K7Q-4MX.", CORE-6.15), cut to fit
  * where it is kept: the middle is cut, marked with an ellipsis, so the code that finds the detail
- * is never lost (CORE-6.22).
+ * is never lost (CORE-6.24).
  */
 public with sharing class SupportCodeSentence {
   private static final String SAID = ' For support: ';

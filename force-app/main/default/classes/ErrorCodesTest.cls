@@ -316,7 +316,7 @@ private class ErrorCodesTest {
     Assert.isTrue(refused, 'Someone without Shoresh reads no Error Log');
   }
 
-  // CORE-6.22: a sentence cut to fit keeps its support code whole at the end (an elective save
+  // CORE-6.24: a sentence cut to fit keeps its support code whole at the end (an elective save
   // that stopped keeps why in 255 characters); one that fits is as it is.
   @IsTest
   static void aSentenceCutToFitKeepsItsSupportCode() {
