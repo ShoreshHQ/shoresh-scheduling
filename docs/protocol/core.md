@@ -280,7 +280,9 @@ These never bend for Shoresh.
   request holds the most: an AI change's body just read, its text still held (AgentFields.sent, or
   Assign's own typed read); an AI read's answer just made with its season said (AgentRequest); the
   seats sent before they are read, once read, and with the run's seats beside them in Assign's
-  preview (AgentAssignElectiveSeats); the run's view and its text for the read before Assign; the
+  preview (AgentAssignElectiveSeats); the run's view and its text for the read before Assign (its
+  seats with only what Assign and its count read, ElectiveSeats.openForAssign; the screen's own view
+  is unchanged); the
   seats checked, and the rows to write worked out (ElectiveSeatSaves); and every run's view built
   (ElectiveSeats.viewOf). The elective tests assert the most of those readings and the heap held
   after; the large-week tests read the heap a request still holds when it returns, its peak bounded

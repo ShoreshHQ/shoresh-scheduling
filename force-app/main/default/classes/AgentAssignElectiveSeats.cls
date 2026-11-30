@@ -36,7 +36,10 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Reads
     AgentRequest.answer(new WhatAssignReads());
   }
 
-  /** The GET: what the screen reads to assign: its run and the camp's words. */
+  /**
+   * The GET: what the screen reads to assign, its run (ElectiveSeats.openForAssign: each seat with
+   * only what Assign and its count read) and the camp's words.
+   */
   private with sharing class WhatAssignReads implements AgentRequest.Read {
     public Set<String> fields() {
       return new Set<String>{ 'season', 'week', 'elective_set' };
@@ -44,11 +47,20 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Reads
 
     public String run(Map<String, Object> asked) {
       AgentElectives.Run run = AgentElectives.committed(asked);
-      ElectiveSeats.RunView view = ElectiveSeatsController.openRun(run.id);
+      Map<String, Object> view;
+      try {
+        view = ElectiveSeats.openForAssign(run.id);
+      } catch (Exception e) {
+        // As the screen's openRun refuses it.
+        throw ScreenErrors.ofLoading(e);
+      }
       ElectiveSet__c electiveSet = [
         SELECT Season__c, Season__r.Name, Season__r.Camp__c
         FROM ElectiveSet__c
-        WHERE Id = :view.run.setId
+        WHERE
+          Id = :Id.valueOf(
+            (String) ((Map<String, Object>) view.get('run')).get('setId')
+          )
         WITH USER_MODE
       ];
       String answer = JSON.serialize(
