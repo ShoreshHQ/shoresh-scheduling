@@ -1528,11 +1528,13 @@ Each of these gives someone more than Shoresh means them to have.
   That copy is the one that matches your Shoresh; never use one from an email, a website or
   another camp.
 - **Connect AI through Shoresh's connector, not a Salesforce-hosted MCP server.** Salesforce lets
-  an administrator offer an installed app's actions to an AI through its own hosted MCP servers.
+  an administrator offer an installed app's actions to an AI through its own hosted MCP servers
+  (Salesforce's guide: https://developer.salesforce.com/docs/platform/hosted-mcp-servers/guide/custom-servers.md).
   Don't do that with Shoresh's: that route skips the Yes the person clicks before a delete, a
   clear or a replacement, and Shoresh's rules for its AI, so the AI could approve its own deletes.
-  It still acts only as the person, with their access, and Salesforce may bill for its use. The
-  connector from **Connect your AI** is the supported way.
+  It still acts only as the person, with their access, and Salesforce says customers may be billed
+  for using those servers. At the time of writing, the connector from **Connect your AI** is the
+  supported way.
 
 ### Look up a support code
 

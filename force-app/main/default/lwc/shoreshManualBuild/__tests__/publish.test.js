@@ -614,6 +614,26 @@ describe("c-shoresh-manual-build: Publish", () => {
     expect(getDraft).toHaveBeenCalledTimes(1);
   });
 
+  // WEEK-6.16
+  it("a focus missed while hidden, shown again while a publish is on its way, reads the week once it is over", async () => {
+    const element = await render(finished());
+    const preview = pending();
+    previewPublish.mockReturnValue(preview.promise);
+    publish.mockResolvedValue(DONE);
+    element.offScreen = true;
+    window.dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    await clickPublish(element);
+    getDraft.mockClear();
+    element.offScreen = false;
+    await flush();
+    expect(getDraft).not.toHaveBeenCalled();
+    preview.resolve(FIRST_PREVIEW);
+    await flush();
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(getDraft).toHaveBeenCalledTimes(1);
+  });
+
   it("WEEK-6.7: a publish answered after another week is shown is still told, for the week published; a refused one is not", async () => {
     const element = await render(finished());
     const heard = [];

@@ -75,10 +75,12 @@ call it outdated.
 Each is used in one place, carries only what is listed, and fails quietly back to the screen's
 ordinary way when the browser refuses it.
 
-- **Session storage** (`c/shoreshPlace`, key `shoresh.place`): where the director is (the camp,
-  season and screen, and on a schedule screen its program, week and version), as record Ids only,
-  so a page reload comes back to the same place instead of Roots. Session storage lasts only for
-  that browser tab and is never sent anywhere; no names, schedules or personal data are kept.
+- **Session storage** (`c/shoreshPlace`, key `shoresh.place`): where the director is, so a page
+  reload comes back to the same place instead of Roots: the camp's and season's record Ids, the
+  screen's name, on a schedule screen its program's, week's and version's record Ids, and the page
+  address's own `c__` parameters already followed (so a reload doesn't follow a link twice).
+  Session storage lasts only for that browser tab and is never sent anywhere; no names,
+  schedules, camp data or personal data are kept.
   Blocked storage (a private window) means a reload starts on Roots. Nothing uses local storage
   or IndexedDB.
 - **Clipboard:** two buttons, each only on the person's click. Settings' **Connect your AI** writes
@@ -189,17 +191,24 @@ the screens do, as that person.
   can't talk an AI into it. Where there is no such dialog (Linux without zenity) nothing is done
   over MCP; the person does it on Shoresh's own screen. An AI that can run commands or control the screen has the
   person's own sign-in and isn't stopped by this.
-- **The connector is the supported AI route.** Salesforce's hosted MCP servers (generally
-  available since April 2026) let a subscriber admin expose an installed package's Apex REST
-  endpoints, `@AuraEnabled` methods and invocable actions to an AI directly; a package can't ship
-  or block that configuration. A camp that exposes Shoresh's actions that way bypasses the
-  connector: the ask-first door hands its confirm back to whoever called, so that AI can confirm
-  its own deletes, clears and replacements without the person's Yes, and it gets none of the
-  skill's golden rules or code mode's limits. It still acts only as the signed-in person, with
-  their access, so it is not a data leak. Shoresh's director guide (section 34) and listing say
-  not to do this. Whether Apex can tell such a call apart, to refuse ask-first changes from it, is
-  not yet known (only an admin-side log field, `API_CLIENT_CATEGORY = SALESFORCE_HOSTED_MCP`, was
-  found).
+- **The connector is the supported AI route.** Salesforce's hosted MCP servers, generally
+  available since April 2026 ([announcement](https://developer.salesforce.com/blogs/2026/04/salesforce-hosted-mcp-servers-are-now-generally-available)),
+  let a subscriber admin build a custom server exposing an installed package's Apex REST endpoints,
+  `@AuraEnabled` methods and invocable actions to an AI; packages "cannot yet include MCP server
+  configurations", so the admin builds it ([custom servers](https://developer.salesforce.com/docs/platform/hosted-mcp-servers/guide/custom-servers.md)),
+  and at the time of writing we found no way for a package to block it. Calls run as the
+  signed-in user ([security best practices](https://developer.salesforce.com/docs/platform/hosted-mcp-servers/guide/security-best-practices.md)),
+  and the servers are meant for customers with Flex Credits, who may be billed for their use
+  ([overview](https://developer.salesforce.com/docs/platform/hosted-mcp-servers/guide/hosted-mcp-servers-overview.md)).
+  A camp that exposes Shoresh's actions that way bypasses the connector: the ask-first door hands
+  its confirm back to whoever called, so that AI can confirm its own deletes, clears and
+  replacements without the person's Yes, and it gets none of the skill's golden rules or code
+  mode's limits. It still acts only as the signed-in person, with their access, so it is not a
+  data leak. Shoresh's director guide (section 34, "Mistakes to avoid") says not to do this.
+  Whether Apex can tell such a call apart, to refuse ask-first changes from it, is not known at
+  the time of writing: the only marker found was an admin-side log value
+  (`API_CLIENT_CATEGORY = SALESFORCE_HOSTED_MCP`), not something Apex can read during a request,
+  and no Salesforce page was found that documents one.
 
 ## Register of system-mode use
 

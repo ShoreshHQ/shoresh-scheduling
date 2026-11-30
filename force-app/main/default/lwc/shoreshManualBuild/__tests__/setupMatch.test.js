@@ -298,6 +298,36 @@ describe("c-shoresh-manual-build: setup changed since the week started", () => {
     expect(whyFor(element, "0-2")).toBeNull();
   });
 
+  // WEEK-6.16
+  it("kept behind another screen, a window focus reads only its setup changes, so its menu item gets the dot", async () => {
+    const element = await render(NOTHING);
+    expect(updatable()).toBe(false);
+    const weekReads = getDraft.mock.calls.length;
+    const setupReads = getSetupChanges.mock.calls.length;
+    element.offScreen = true;
+    getSetupChanges.mockResolvedValue(PREVIEW);
+    window.dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    expect(getSetupChanges).toHaveBeenCalledTimes(setupReads + 1);
+    expect(getDraft).toHaveBeenCalledTimes(weekReads);
+    expect(updatable()).toBe(true);
+  });
+
+  // WEEK-6.16
+  it("a missed focus is used by setup saved on another screen meanwhile: shown again, no second read", async () => {
+    const element = await render(NOTHING);
+    const weekReads = getDraft.mock.calls.length;
+    element.offScreen = true;
+    window.dispatchEvent(new CustomEvent("focus"));
+    await flush();
+    element.setup = nsRecord({ ...SETUP });
+    await flush();
+    expect(getDraft).toHaveBeenCalledTimes(weekReads + 1);
+    element.offScreen = false;
+    await flush();
+    expect(getDraft).toHaveBeenCalledTimes(weekReads + 1);
+  });
+
   it("setup saved on another screen reads the week's setup changes again", async () => {
     const element = await render(NOTHING);
     expect(whyFor(element, "0-1")).toBeNull();

@@ -174,8 +174,10 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
   }
 
   /**
-   * Kept on the page behind another screen of Camp Setup: coming back to the window doesn't read
-   * the week then (at a big camp every read counts), only once this screen is shown again
+   * Kept on the page behind another screen of Camp Setup: coming back to the window reads only
+   * what setup changed (the small read behind its menu item's dot), not the week (at a big camp
+   * every read counts); the week is read once this screen is shown again. A missed focus stays
+   * until a week read runs: one that can't run yet (work under way) runs once that work is done
    * (WEEK-6.16).
    */
   @api
@@ -185,9 +187,8 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
   set offScreen(value) {
     const back = this._offScreen && !value;
     this._offScreen = !!value;
-    if (back && this.focusMissed) {
-      this.focusMissed = false;
-      this.refresh();
+    if (back && this.focusMissed && !this.refresh()) {
+      this.readAfterRun = true;
     }
   }
   _offScreen = false;
@@ -195,10 +196,13 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
 
   connectedCallback() {
     this.onWindowFocus = () => {
-      if (this._offScreen) {
-        this.focusMissed = true;
-      } else {
+      if (!this._offScreen) {
         this.refresh();
+        return;
+      }
+      this.focusMissed = true;
+      if (this.draft) {
+        this.buildWeek.loadSetupChanges();
       }
     };
     window.addEventListener("focus", this.onWindowFocus);
@@ -450,6 +454,7 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
     this.loadTicket += 1;
     const ticket = this.loadTicket;
     this.readAfterRun = false;
+    this.focusMissed = false;
     if (!again) {
       this.draft = null;
       this.loading = true;
