@@ -364,12 +364,19 @@ example, test.
     record "from Period 1 for 2 blocks" would hold Period 1 and Flag, not Period 2. It is set up on
     exactly the blocks the file shows instead, one record for each run of them, and the review says
     so: "Field games is set up at Period 1 and Period 2 in Main, around Flag, which the file
-    doesn't show." An early day's blocks (CORE-3.7) are counted in the program's blocks too. A
-    change the file makes to one of the camp's own set times that such a block sits inside can't
-    be one record: it is not made, and said ("… runs over a time block of Main the file doesn't
-    show, so it stays as it is."). Blocks back to back in the program are as before.
-    Test: `__tests__/refusedClashes.test.js` "INGEST-3.17: …". Code: `refusedClashes.js`
-    `asTheSaveCounts`; `plan.js` `importNotes`.
+    doesn't show." An early day's blocks (CORE-3.7) are counted in the program's blocks too. The
+    file's time for a fixed or recurring activity the camp already has is compared with the camp's
+    the same way, in the program's blocks: the camp's Archery "from Period 1 for 2 blocks" holds
+    Period 1 and Flag, so the file's Archery over Periods 1 and 2 is not the same time (it was read
+    as the same, and nothing was said). A difference is shown as a change, as before (review.md
+    INGEST-5.7); one whose blocks a camp block sits inside can't be one record, so it is not made
+    and the review says so ("Archery's time in the file runs over a time block of Main the file
+    doesn't show, so it stays as it is."). Blocks back to back in the program are as before.
+    Test: `__tests__/refusedClashes.test.js` "INGEST-3.17: …" (a new set time over a camp block;
+    the file against the camp's own recurring and fixed activities, over a camp block, a change
+    shown); counter-case "the camp's Archery in Period 1, the file's too: nothing to change or
+    say". Code: `refusedClashes.js` `asTheSaveCounts`, `spansAsSaved`; `proposal.js` `sameSpan`,
+    `compareFixed`, `compareRecurring`; `plan.js` `importNotes`.
 
 ## Asked, because the grid supports both readings
 

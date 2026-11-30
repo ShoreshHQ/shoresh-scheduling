@@ -159,14 +159,48 @@ function runsOf(indexes) {
 }
 
 /**
+ * INGEST-3.17: the time blocks a span holds as the save counts them, in the program as the import
+ * leaves it: file(t, block, length), a timetable's run of blocks, and camp(t, blockId, length),
+ * one of the camp's own set times; each the program's block indexes, or null when a block isn't
+ * there. many(span): its blocks are not back to back (a camp block sits inside), so it can't be
+ * one record.
+ */
+export function spansAsSaved(input) {
+  let programs = null;
+  const programOf = (t) => {
+    programs = programs || programsAfter(input);
+    return programs.get(t.program ? t.program.id : t.key);
+  };
+  return {
+    file(t, block, length) {
+      const program = programOf(t);
+      return program ? programSpan(program, t, block, length) : null;
+    },
+    camp(t, blockId, length) {
+      const program = programOf(t);
+      const start = program
+        ? program.blocks.findIndex((b) => b.id === blockId)
+        : -1;
+      if (start < 0) {
+        return null;
+      }
+      const to = Math.min(start + (length || 1), program.blocks.length);
+      return Array.from({ length: to - start }, (_, k) => start + k);
+    },
+    many(span) {
+      return !!span && runsOf(span).length > 1;
+    }
+  };
+}
+
+/**
  * INGEST-3.17: the import's set times as the save counts them. A record is saved as its first
  * block and a number of the program's blocks, and a program the camp has may have a block the
  * file doesn't show (a short Flag between Periods 1 and 2). A record whose blocks are back to back
  * in the program stays as it is; one with a camp block inside its span is set up on exactly the
  * blocks the file shows, a record for each run of them, and the review says so. An early day's
- * blocks (CORE-3.7) are counted in the program's blocks too. A change the file makes to one of the
- * camp's own that a camp block sits inside can't be one record: it is not made, and said.
- * Changes ctx.updates and ctx.notes. Returns the records.
+ * blocks (CORE-3.7) are counted in the program's blocks too. Changes input.notes. Returns the
+ * records. (A change the file makes to one of the camp's own: spansAsSaved, in proposal.js.)
  */
 export function asTheSaveCounts(records, input) {
   const programs = programsAfter(input);
@@ -223,27 +257,6 @@ export function asTheSaveCounts(records, input) {
           )
         )
     });
-  }
-  for (const list of [input.updates.fixed, input.updates.recurring]) {
-    for (const u of [...list]) {
-      const t = input.timetables.find(
-        (x) =>
-          !x.leftOut &&
-          x.blocks.some((b, i) => blockRecordKey(x, i) === u.blockKey)
-      );
-      const program = t && programOf(t);
-      const from = t ? blockIndexOf(t, u.blockKey, null) : -1;
-      const span =
-        program && from >= 0 && programSpan(program, t, from, u.length);
-      if (span && runsOf(span).length > 1) {
-        list.splice(list.indexOf(u), 1);
-        input.notes.push({
-          type: "changeOverCampBlock",
-          name: u.name,
-          program: t.name
-        });
-      }
-    }
   }
   return result;
 }

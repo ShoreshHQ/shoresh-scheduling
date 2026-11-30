@@ -642,44 +642,102 @@ describe("INGEST-3.16: every answer leaves nothing for the save to refuse", () =
   });
 
   // INGEST-3.17
-  it("INGEST-3.17: the file's change to a camp set time over a camp block it doesn't show is not made, and said", () => {
-    const camp = existingSetup({
-      weeks: [WEEK1],
-      programs: [
-        {
-          ...CAMP_WITH_FLAG.programs[0],
-          recurringActivities: [
-            {
-              Id: "r1",
-              Name: "Archery",
-              TimeBlock__c: "b1",
-              Length__c: 1,
-              ...Object.fromEntries(FIVE_DAYS.map((d) => [`${d}__c`, true])),
-              Coverages__r: [{ Group__c: "g1" }]
-            }
-          ]
-        }
-      ]
-    });
+  describe("INGEST-3.17: the file against a camp set time, as the save counts them", () => {
+    // The Flag camp, with one set time of the camp's own in place of its Archery.
+    const campWith = (kind, item) =>
+      existingSetup({
+        weeks: [WEEK1],
+        programs: [
+          {
+            ...CAMP_WITH_FLAG.programs[0],
+            fixedActivities:
+              kind === "fixed"
+                ? [item]
+                : CAMP_WITH_FLAG.programs[0].fixedActivities,
+            recurringActivities: kind === "recurring" ? [item] : []
+          }
+        ]
+      });
+    const everyDay = Object.fromEntries(
+      FIVE_DAYS.map((d) => [`${d}__c`, true])
+    );
     // Cedar's Archery written over Periods 1 and 2 every day.
     const longer = (g, d, b) => {
       if (g === 0 && b === 0) return { text: "Archery", span: 2 };
       if (g === 0 && b === 1) return "";
       return rotation(g, d, b);
     };
-    const files = mergedFiles(longer);
-    const first = buildProposal({ files, existing: camp, terms, answers: {} });
-    const change = first.asks.find((a) => a.type === "recurring");
-    const p = buildProposal({
-      files,
-      existing: camp,
-      terms,
-      answers: { [change.id]: "change" }
+    const archery = (blockKey, length) => ({
+      Id: "r1",
+      Name: "Archery",
+      TimeBlock__c: blockKey,
+      Length__c: length,
+      ...everyDay,
+      Coverages__r: [{ Group__c: "g1" }]
     });
-    expect(p.updates.recurring).toEqual([]);
-    expect(importNotes(p, terms).map((n) => n.text)).toContain(
-      "Archery's time in the file runs over a time block of Main the file doesn't show, so it stays as it is."
-    );
+    function archeryInPeriodOne(g, d, b) {
+      return g === 0 && b === 0 ? "Archery" : rotation(g, d, b);
+    }
+    const OVER =
+      "Archery's time in the file runs over a time block of Main the file doesn't show, so it stays as it is.";
+    const read = (camp, cell) =>
+      buildProposal({
+        files: mergedFiles(cell),
+        existing: camp,
+        terms,
+        answers: {}
+      });
+
+    it("INGEST-3.17: the camp's Archery over Period 1 and Flag, the file's over Periods 1 and 2: noticed, and it stays as it is, said", () => {
+      // Read as before, both "from Period 1 for 2 blocks": the same, and nothing was said.
+      const camp = campWith("recurring", archery("b1", 2));
+      const p = read(camp, longer);
+      expect(p.asks.filter((a) => a.type === "recurring")).toEqual([]);
+      expect(p.updates.recurring).toEqual([]);
+      expect(importNotes(p, terms).map((n) => n.text)).toContain(OVER);
+    });
+
+    it("INGEST-3.17: a change the file makes that can't be one record is not asked about, and said", () => {
+      const camp = campWith("recurring", archery("b1", 1));
+      const p = read(camp, longer);
+      expect(p.asks.filter((a) => a.type === "recurring")).toEqual([]);
+      expect(p.updates.recurring).toEqual([]);
+      expect(importNotes(p, terms).map((n) => n.text)).toContain(OVER);
+    });
+
+    it("INGEST-3.17: the camp's Archery over Period 1 and Flag, the file's in Period 1 only: the change is shown", () => {
+      const camp = campWith("recurring", archery("b1", 2));
+      const p = read(camp, archeryInPeriodOne);
+      const [ask] = p.asks.filter((a) => a.type === "recurring");
+      expect([ask.block.name, ask.length]).toEqual(["Period 1", 1]);
+      expect(importNotes(p, terms).map((n) => n.text)).not.toContain(OVER);
+    });
+
+    it("INGEST-3.17: a fixed activity the same way: the camp's Assembly over Period 1 and Flag, the file's over Periods 1 and 2", () => {
+      const camp = campWith("fixed", {
+        Id: "f2",
+        Name: "Assembly",
+        TimeBlock__c: "b1",
+        Length__c: 2
+      });
+      const p = read(camp, (g, d, b) => {
+        if (b === 0) return { text: "Assembly", span: 2 };
+        if (b === 1) return "";
+        return rotation(g, d, b);
+      });
+      expect(p.asks.filter((a) => a.type === "fixed")).toEqual([]);
+      expect(p.updates.fixed).toEqual([]);
+      expect(importNotes(p, terms).map((n) => n.text)).toContain(
+        "Assembly's time in the file runs over a time block of Main the file doesn't show, so it stays as it is."
+      );
+    });
+
+    it("INGEST-3.17 counter-case: the camp's Archery in Period 1, the file's too: nothing to change or say", () => {
+      const camp = campWith("recurring", archery("b1", 1));
+      const p = read(camp, archeryInPeriodOne);
+      expect(p.asks.filter((a) => a.type === "recurring")).toEqual([]);
+      expect(importNotes(p, terms).map((n) => n.text)).not.toContain(OVER);
+    });
   });
 
   it("INGEST-3.16: the file's change to a camp set time that the save would refuse is asked; Leave it out keeps it as it is", () => {
