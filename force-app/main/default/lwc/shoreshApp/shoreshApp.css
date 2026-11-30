@@ -1,0 +1,8 @@
+@import "c/shoreshTokens";
+
+:host {
+  display: block;
+  min-height: 100%;
+  font-family: var(--shoresh-font-sans);
+  font-size: var(--shoresh-font-size);
+}

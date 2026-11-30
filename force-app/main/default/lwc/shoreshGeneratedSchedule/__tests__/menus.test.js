@@ -69,13 +69,17 @@ async function render() {
   return element;
 }
 
-/** Opens a rail menu (c-shoresh-rail-pop) and checks it is open as a menu. */
+/**
+ * Opens a rail menu (c-shoresh-rail-pop) and checks it is open as a menu with items in it: axe
+ * passes a menu with nothing in it, so a check of an empty menu would prove nothing.
+ */
 async function open(pop) {
   pop.shadowRoot.querySelector('[data-id="button"]').click();
   await flush();
   const list = pop.shadowRoot.querySelector('[data-id="pop"]');
   expect(list.hidden).toBe(false);
   expect(list.getAttribute("role")).toBe("menu");
+  expect(pop.querySelectorAll('[role^="menuitem"]').length).toBeGreaterThan(0);
 }
 
 afterEach(() => {

@@ -1,0 +1,299 @@
+/*
+ * The Shoresh tab (c-shoresh-app) is the page's boundary (CORE-6.23): a part that stops working
+ * (while made, drawn, after drawing, or in a click) is said in Shoresh's words, naming the part,
+ * with a support code whose detail is kept; only that part goes, and the line outlives the page
+ * itself. The parts are made to throw as a bug would. Synthetic data only.
+ */
+import ShoreshMenu from "c/shoreshMenu";
+import ShoreshEditableTable from "c/shoreshEditableTable";
+import ShoreshCampSetup from "c/shoreshCampSetup";
+import { partName } from "c/shoreshApp";
+import keepFromScreen from "@salesforce/apex/ErrorCodes.keepFromScreen";
+import { flush } from "shoresh-jest/flush";
+import { inPage, page, partCodes, renderTab, said, spoken } from "./data/page";
+
+const apex = () => ({ default: jest.fn() });
+jest.mock("@salesforce/apex/SeasonSetupController.getCamps", () => apex(), {
+  virtual: true
+});
+jest.mock("@salesforce/apex/SeasonSetupController.getSeasons", () => apex(), {
+  virtual: true
+});
+jest.mock("@salesforce/apex/SeasonSetupController.getLabels", () => apex(), {
+  virtual: true
+});
+jest.mock(
+  "@salesforce/apex/SeasonSetupController.getSeasonSetupInCamp",
+  () => apex(),
+  { virtual: true }
+);
+jest.mock("@salesforce/apex/ErrorCodes.keepFromScreen", () => apex(), {
+  virtual: true
+});
+
+// How parts break in the next render. Set before the tab is made; empty draws them normally.
+const breaking = {
+  menuDraw: null, // the menu's getter throws this message while drawing
+  frozen: false, // ...as a frozen error, which LWC can't mark with where it was thrown
+  menuAfter: false, // the menu's renderedCallback throws once
+  menuClick: false, // a click on a menu entry throws
+  tables: false, // each table throws its own message while drawing
+  pageOnce: false // the page's own getter throws once
+};
+function patchGetter(Ctor, name, wrap) {
+  const real = Object.getOwnPropertyDescriptor(Ctor.prototype, name);
+  Object.defineProperty(Ctor.prototype, name, {
+    configurable: true,
+    get() {
+      return wrap.call(this, () => real.get.call(this));
+    }
+  });
+}
+patchGetter(ShoreshMenu, "view", function view(real) {
+  if (breaking.menuDraw) {
+    const error = new TypeError(breaking.menuDraw);
+    throw breaking.frozen ? Object.freeze(error) : error;
+  }
+  return real();
+});
+ShoreshMenu.prototype.renderedCallback = function renderedCallback() {
+  if (breaking.menuAfter) {
+    breaking.menuAfter = false;
+    throw new Error("The menu broke after drawing.");
+  }
+};
+const realClick = ShoreshMenu.prototype.handleClick;
+ShoreshMenu.prototype.handleClick = function handleClick(event) {
+  if (breaking.menuClick) {
+    throw new Error("The menu's click broke.");
+  }
+  return realClick.call(this, event);
+};
+// Each table its own message (its list), the same one each time it draws.
+patchGetter(ShoreshEditableTable, "sectionClass", function sectionClass(real) {
+  if (breaking.tables) {
+    throw new Error(`Table bug in ${this.getAttribute("data-id")}`);
+  }
+  return real();
+});
+patchGetter(ShoreshCampSetup, "seasonName", function seasonName(real) {
+  if (breaking.pageOnce) {
+    breaking.pageOnce = false;
+    throw new TypeError("Cannot read properties of undefined (reading 'Name')");
+  }
+  return real();
+});
+
+describe("c-shoresh-app: a part of the page that stops working", () => {
+  let consoleError;
+  beforeEach(() => {
+    // The page says each code and its detail in the console too (shoreshErrors supportCode).
+    consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    Object.assign(breaking, {
+      menuDraw: null,
+      frozen: false,
+      menuAfter: false,
+      menuClick: false,
+      tables: false,
+      pageOnce: false
+    });
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+    consoleError.mockRestore();
+    jest.clearAllMocks();
+  });
+
+  // CORE-6.23
+  it("a getter that throws while drawing: the part named, a support code, its detail kept, and only it goes", async () => {
+    breaking.menuDraw = "Cannot read properties of undefined (reading 'x')";
+    const element = await renderTab();
+    const line = spoken(said(element));
+    expect(line).toEqual({ part: "The menu", code: expect.any(String) });
+    // One problem, one code, although the menu fails again each time the page redraws.
+    expect(partCodes()).toHaveLength(1);
+    const { code, detail } = partCodes()[0];
+    expect(code).toBe(line.code);
+    expect(detail).toContain("Cannot read properties of undefined");
+    expect(detail).toContain("c-shoresh-menu");
+    // Only the menu went: the page and its screen are drawn.
+    expect(
+      inPage(element, "c-shoresh-menu").shadowRoot.childNodes
+    ).toHaveLength(0);
+    expect(
+      inPage(element, 'c-shoresh-editable-table[data-id="activities"]')
+    ).not.toBeNull();
+    // Close puts it away.
+    element.shadowRoot.querySelector('[data-id="error-close"]').click();
+    await flush();
+    expect(said(element)).toBeNull();
+  });
+
+  // CORE-6.23
+  it("a lifecycle hook that throws after drawing is said the same way, once", async () => {
+    breaking.menuAfter = true;
+    const element = await renderTab();
+    expect(spoken(said(element)).part).toBe("The menu");
+    expect(partCodes()).toHaveLength(1);
+    expect(partCodes()[0].detail).toContain("The menu broke after drawing.");
+  });
+
+  // CORE-6.23
+  it("a click whose handler throws: LWC empties that part, and it is said as stopped working", async () => {
+    const element = await renderTab();
+    expect(said(element)).toBeNull();
+    breaking.menuClick = true;
+    inPage(element, "c-shoresh-menu")
+      .shadowRoot.querySelector("a[data-item]")
+      .click();
+    await flush();
+    expect(spoken(said(element)).part).toBe("The menu");
+    expect(partCodes()).toHaveLength(1);
+    expect(partCodes()[0].detail).toContain("The menu's click broke.");
+    expect(page(element).shadowRoot.childNodes.length).toBeGreaterThan(0);
+  });
+
+  // CORE-6.23
+  it("the page's own getter throwing: the line outlives the page, and the page is opened again", async () => {
+    const element = await renderTab();
+    const before = page(element);
+    breaking.pageOnce = true;
+    // Choosing another screen draws the page again, reading the season's name.
+    inPage(element, "c-shoresh-menu")
+      .shadowRoot.querySelectorAll("a[data-item]")[1]
+      .click();
+    await flush();
+    await flush();
+    expect(spoken(said(element)).part).toBe("This page");
+    expect(partCodes()).toHaveLength(1);
+    expect(partCodes()[0].detail).toContain("c-shoresh-camp-setup");
+    // Opened again, fresh (a new page), with its menu and screen.
+    await flush();
+    expect(page(element)).not.toBe(before);
+    expect(page(element).isDrawn()).toBe(true);
+    expect(inPage(element, "c-shoresh-menu")).not.toBeNull();
+  });
+
+  // CORE-6.23
+  it("the same part failing again differently is a new problem: said again with a new code", async () => {
+    breaking.menuDraw = "First bug";
+    const element = await renderTab();
+    const first = spoken(said(element));
+    expect(first.part).toBe("The menu");
+    const menuCodes = () =>
+      partCodes().filter((kept) => kept.detail.includes("c-shoresh-menu"));
+    expect(menuCodes()).toHaveLength(1);
+    // Another screen (as the menu itself would ask): the page hands the menu its new place, and
+    // the menu draws again, failing another way.
+    breaking.menuDraw = "Second bug";
+    inPage(element, "c-shoresh-menu").dispatchEvent(
+      new CustomEvent("navigate", { detail: { screen: "weeks" } })
+    );
+    await flush();
+    expect(menuCodes()).toHaveLength(2);
+    expect(menuCodes()[1].detail).toContain("Second bug");
+    const second = spoken(said(element));
+    expect(second.part).toBe("The menu");
+    expect(second.code).not.toBe(first.code);
+  });
+
+  // CORE-6.23
+  it("frozen errors, which carry no place, are still told apart by their words", async () => {
+    breaking.menuDraw = "First bug";
+    breaking.frozen = true;
+    const element = await renderTab();
+    const first = spoken(said(element));
+    expect(first.part).toBe("Part of this screen");
+    // No components named in their detail: found by their words.
+    const bugCodes = () =>
+      keepFromScreen.mock.calls
+        .map(([kept]) => kept)
+        .filter((kept) => /(First|Second) bug/.test(kept.detail));
+    expect(bugCodes()).toHaveLength(1);
+    breaking.menuDraw = "Second bug";
+    inPage(element, "c-shoresh-menu").dispatchEvent(
+      new CustomEvent("navigate", { detail: { screen: "weeks" } })
+    );
+    await flush();
+    expect(bugCodes()).toHaveLength(2);
+    expect(spoken(said(element)).code).not.toBe(first.code);
+  });
+
+  // CORE-6.23
+  it("several tables failing each in its own way are each kept with a code, none silenced", async () => {
+    breaking.tables = true;
+    const element = await renderTab();
+    const lists = [
+      ...page(element).shadowRoot.querySelectorAll("c-shoresh-editable-table")
+    ].map((table) => table.dataset.id);
+    expect(new Set(lists).size).toBeGreaterThan(1);
+    const tableCodes = partCodes().filter((kept) =>
+      kept.detail.includes("Table bug")
+    );
+    // Every list's failure is kept, each under its own code: none hides another.
+    new Set(lists).forEach((list) =>
+      expect(
+        tableCodes.some((kept) => kept.detail.includes(`Table bug in ${list} `))
+      ).toBe(true)
+    );
+    expect(new Set(tableCodes.map((kept) => kept.code)).size).toBe(
+      tableCodes.length
+    );
+    expect(spoken(said(element)).part).toBe("A table");
+  });
+
+  // CORE-6.23
+  it("with nothing failing, nothing is said and nothing is kept", async () => {
+    const element = await renderTab();
+    expect(said(element)).toBeNull();
+    expect(partCodes()).toEqual([]);
+    expect(keepFromScreen).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        detail: expect.stringContaining("c-shoresh-app")
+      })
+    );
+  });
+});
+
+describe("c-shoresh-app: the part's name", () => {
+  const thrownIn = (...tags) => {
+    const error = new Error("bug");
+    error.wcStack = tags.map((tag) => `<${tag}>`).join("\n\t");
+    return error;
+  };
+
+  // CORE-6.23
+  it("is the innermost part with a plain name, the page only when it threw itself, else a part of the screen", () => {
+    const onPage = ["c-shoresh-app", "c-shoresh-camp-setup"];
+    expect(partName(thrownIn(...onPage))).toBe("This page");
+    expect(partName(thrownIn(...onPage, "c-shoresh-menu"))).toBe("The menu");
+    expect(
+      partName(
+        thrownIn(
+          ...onPage,
+          "c-shoresh-program",
+          "c-shoresh-editable-table",
+          "c-shoresh-saved-mark"
+        )
+      )
+    ).toBe("A table");
+    expect(
+      partName(
+        thrownIn(
+          ...onPage,
+          "c-shoresh-generated-schedule",
+          "c-shoresh-week-editor"
+        )
+      )
+    ).toBe("The schedule grid");
+    expect(partName(thrownIn(...onPage, "c-shoresh-saved-mark"))).toBe(
+      "Part of this screen"
+    );
+    // A frozen error carries no components.
+    expect(partName(Object.freeze(new Error("bug")))).toBe(
+      "Part of this screen"
+    );
+  });
+});

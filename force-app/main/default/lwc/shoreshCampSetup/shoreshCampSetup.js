@@ -1,4 +1,4 @@
-import { LightningElement, wire } from "lwc";
+import { LightningElement, api, wire } from "lwc";
 import { CurrentPageReference } from "lightning/navigation";
 import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import { loadStyle } from "lightning/platformResourceLoader";
@@ -241,8 +241,6 @@ export default class ShoreshCampSetup extends LightningElement {
   }
   // A question before saving (c-shoresh-ask): { heading, lines, confirmLabel }.
   ask;
-  // The parts of the page (their components) that failed while drawn and were said (errorCallback).
-  drawFailures = new Set();
 
   // Forms
   newCamp = { Name: "" };
@@ -404,6 +402,15 @@ export default class ShoreshCampSetup extends LightningElement {
       this.previewOpened = true;
       this.openScreen(this.preview);
     }
+  }
+
+  /**
+   * Whether the page is drawn: false once LWC has emptied it because something it was drawing
+   * threw (c-shoresh-app then opens it again; CORE-6.23).
+   */
+  @api
+  isDrawn() {
+    return this.template.querySelector(".app") !== null;
   }
 
   disconnectedCallback() {
@@ -3216,29 +3223,6 @@ export default class ShoreshCampSetup extends LightningElement {
     if (this.mode === "loading") {
       this.mode = "screens";
     }
-  }
-
-  /**
-   * A part of a screen that failed while it was drawn (a getter, its template or a lifecycle
-   * hook in any component below this page). LWC empties only that part; the rest of the page
-   * stays usable, and the person gets Shoresh's sentence with a support code, the detail kept
-   * under it, never Salesforce's own error box (CORE-6.23). A part that fails again each time
-   * the page redraws (the same components, LWC's wcStack) is one problem with one code: said
-   * once, the repeats only in the console, so Close puts it away.
-   */
-  errorCallback(error) {
-    const where = (error && error.wcStack) || "";
-    if (this.drawFailures.has(where)) {
-      console.error("Shoresh: this part of the screen failed again.", error);
-      return;
-    }
-    this.drawFailures.add(where);
-    this.showError(error, this.drawFailed);
-  }
-
-  /** Part of the page failed while it was drawn. */
-  get drawFailed() {
-    return "Part of this screen couldn't be shown.";
   }
 
   toast(message) {

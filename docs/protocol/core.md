@@ -268,12 +268,17 @@ These never bend for Shoresh.
   change is counted between one placement with an area and the next that day with one; a
   placement with no area is passed over. A camp with no areas MUST get no such line (ADR 0031
   piece C).
-- **CORE-6.23** A part of a screen that fails while it is drawn (a script error in a getter, a
-  template or a lifecycle hook of any component on the Shoresh page) MUST be said as any other
-  problem Shoresh can't explain: "Part of this screen couldn't be shown. Try again. For support:
-  K7Q-4MX.", at the window's foot, with its detail (and which components it was drawn in) kept
-  under the code (CORE-6.15), never Salesforce's own error box or a silently blank page. Only the
-  failed part goes; the rest of the page MUST stay usable. The page itself is the boundary
-  (`errorCallback` in c/shoreshCampSetup, the one component a Salesforce page shows); an error in
-  an unawaited promise still needs its own `catch` (Salesforce research 2026-11-29, gap 6).
-  Tests: renderErrors.test.js (shoreshCampSetup) "CORE-6.23".
+- **CORE-6.23** A part of the Shoresh page that stops working (a script error while a component
+  is made, drawn or wired, in its lifecycle hooks, or in a handler a click or key runs) MUST be
+  said as any other problem Shoresh can't explain, naming the part where it has a plain name
+  ("The menu", "A table", "The schedule grid"; otherwise "Part of this screen"): "A table stopped
+  working. Try again. For support: K7Q-4MX.", at the window's foot, with its detail (and the
+  components it was in) kept under the code (CORE-6.15), never Salesforce's own error box or a
+  silently blank tab. Only that part goes (LWC empties the component that threw); the rest of the
+  page MUST stay usable. When the page itself went (it, or a part made while it drew, threw), it
+  MUST be opened again once, where the person was. One problem (the same part, the same error)
+  MUST get one code while its line is up, however often it throws again; another error, or the
+  same part failing another way, MUST get its own. The boundary is c/shoreshApp, the component
+  the Shoresh tab shows, holding only that line and the page, so the line outlives the page; an
+  error in an unawaited promise still needs its own `catch` (Salesforce research 2026-11-29,
+  gap 6). Tests: shoreshApp.test.js, childConstructor.test.js (shoreshApp) "CORE-6.23".

@@ -106,6 +106,8 @@ describe("c-shoresh-camp-setup: the season menu, open", () => {
     const list = pop.shadowRoot.querySelector('[data-id="pop"]');
     expect(list.hidden).toBe(false);
     expect(list.getAttribute("role")).toBe("menu");
+    // axe passes a menu with nothing in it: its items are counted here.
+    expect(pop.querySelectorAll('[role="menuitem"]').length).toBeGreaterThan(2);
     expect(q(element, '[data-id="bring-back-season"]')).not.toBeNull();
     expect(
       q(element, '[data-id="archived-seasons"] [role="menuitem"]')

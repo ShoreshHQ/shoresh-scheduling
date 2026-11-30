@@ -45,6 +45,7 @@
     "eslint-plugin-import": "^2.31.0",
     "eslint-plugin-jest": "^28.14.0",
     "js-yaml": "^4.3.2",
+    "lwc": "9.5.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "4.10.38",
     "playwright-core": "1.63.0",
@@ -55,14 +56,17 @@
   },
   "license": "Apache-2.0",
   "overrides": {
-    "@salesforce/sfdx-lwc-jest": {
-      "@lwc/compiler": "9.5.1",
-      "@lwc/engine-dom": "9.5.1",
-      "@lwc/engine-server": "9.5.1",
-      "@lwc/module-resolver": "9.5.1",
-      "@lwc/synthetic-shadow": "9.5.1",
-      "@lwc/wire-service": "9.5.1",
-      "lwc": "9.5.1"
+    "@lwc/jest-preset": {
+      "@lwc/compiler": "9.3.4",
+      "@lwc/engine-dom": "9.3.4",
+      "@lwc/engine-server": "9.3.4",
+      "@lwc/synthetic-shadow": "9.3.4"
+    },
+    "@lwc/jest-transformer": {
+      "@lwc/compiler": "9.3.4"
+    },
+    "@salesforce/wire-service-jest-util": {
+      "@lwc/engine-dom": "9.3.4"
     }
   }
 }

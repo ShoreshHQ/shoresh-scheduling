@@ -10,9 +10,11 @@ setup();
 // sa11y always drops axe's structure rules from a Jest check, even when a test names them
 // (@sa11y/preset-rules disabledRules), because a component's list or menu items may sit in a
 // parent drawn elsewhere. Shoresh's tests draw whole screens (and open each screen's menus), so
-// these run too, after sa11y's own check: a menu item outside its menu, a menu with no items, a
-// list item outside its list, a list holding something else (WCAG 1.3.1). axe follows slots and
-// shadow roots, so rows a screen slots into c-shoresh-rail-pop's menu count as inside it.
+// these run too, after sa11y's own check: a menu item outside its menu, a menu holding something
+// other than items, a list item outside its list, a list holding something else (WCAG 1.3.1).
+// axe follows slots and shadow roots, so rows a screen slots into c-shoresh-rail-pop's menu count
+// as inside it. axe passes a menu with nothing in it: a test checking a menu open also counts its
+// items (the menus.test.js files).
 // What stays off, and why: color-contrast, audio-caption and video-caption (sa11y: jsdom has no
 // layout and no media), and landmark-one-main (Salesforce's page holds the main landmark, never a
 // component's own tree).

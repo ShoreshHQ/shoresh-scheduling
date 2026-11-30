@@ -1,27 +1,53 @@
-// Jest runs the screens on the project's own LWC engine: the version the connector's views are
-// built with (@lwc/rollup-plugin), never sfdx-lwc-jest's older one (Salesforce research
-// 2026-11-29, gap 10). package.json's `overrides` hold sfdx-lwc-jest's LWC packages there; when
-// one moves without the other, this fails.
-const version = (name) => require(`${name}/package.json`).version;
+// Jest draws the screens on the LWC that camps run: the release line of Salesforce's current
+// release, which is the LWC sfdx-lwc-jest pins for it (sfdx-lwc-jest is published per Salesforce
+// release, its npm dist-tags naming them; 8.0.0 pins LWC 9.3.4, the 9.3 line of Winter '27;
+// docs/ci-setup.md). Never the connector's newer engine (the project's `lwc` package, which only
+// its views bundle). package.json's `overrides` give the Jest packages that engine; when
+// sfdx-lwc-jest moves and they don't, this fails (Salesforce research 2026-11-29, gap 10).
+const fs = require("node:fs");
+const path = require("node:path");
+const { packageDir, VIEW_ENGINE } = require("../../scripts/build-connect");
 
-it("draws components with the engine and compiler the project builds with", () => {
-  const project = version("@lwc/rollup-plugin");
+const ROOT = path.resolve(__dirname, "../..");
+const versionAt = (dir) =>
+  JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")).version;
+const SFDX_LWC_JEST = packageDir("@salesforce/sfdx-lwc-jest", ROOT);
+const RELEASE_LINE = JSON.parse(
+  fs.readFileSync(path.join(SFDX_LWC_JEST, "package.json"), "utf8")
+).dependencies["@lwc/engine-dom"];
+/** The version of a package as one of the Jest packages finds it (Node's lookup). */
+const versionFrom = (user, name) =>
+  versionAt(packageDir(name, packageDir(user, SFDX_LWC_JEST)));
+
+it("draws components with the engine and compiler of Salesforce's release", () => {
   expect({
-    "engine (lwc)": version("@lwc/engine-dom"),
-    compiler: version("@lwc/compiler"),
-    "synthetic shadow": version("@lwc/synthetic-shadow"),
-    "wire service": version("@lwc/wire-service")
+    "engine (lwc)": versionAt(
+      path.join(require("../lwc-resolver")("lwc", {}), "../..")
+    ),
+    "the transformer's compiler": versionFrom(
+      "@lwc/jest-transformer",
+      "@lwc/compiler"
+    ),
+    "the preset's engine": versionFrom("@lwc/jest-preset", "@lwc/engine-dom"),
+    "the preset's synthetic shadow": versionFrom(
+      "@lwc/jest-preset",
+      "@lwc/synthetic-shadow"
+    ),
+    "the wire adapters' engine": versionFrom(
+      "@salesforce/wire-service-jest-util",
+      "@lwc/engine-dom"
+    )
   }).toEqual({
-    "engine (lwc)": project,
-    compiler: project,
-    "synthetic shadow": project,
-    "wire service": project
+    "engine (lwc)": RELEASE_LINE,
+    "the transformer's compiler": RELEASE_LINE,
+    "the preset's engine": RELEASE_LINE,
+    "the preset's synthetic shadow": RELEASE_LINE,
+    "the wire adapters' engine": RELEASE_LINE
   });
 });
 
-it("loads LWC's CommonJS build for `lwc` (jest/lwc-resolver.js)", () => {
-  const resolve = require("../lwc-resolver");
-  expect(resolve("lwc", { basedir: __dirname })).toBe(
-    require.resolve("@lwc/engine-dom/dist/index.cjs")
+it("is not the connector's engine: its views bundle the project's own `lwc`", () => {
+  expect(versionAt(path.join(VIEW_ENGINE, "../.."))).toBe(
+    versionAt(packageDir("lwc", ROOT))
   );
 });

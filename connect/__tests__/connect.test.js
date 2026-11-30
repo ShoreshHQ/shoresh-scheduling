@@ -4711,7 +4711,8 @@ describe("Shoresh for AI tools and the command line", () => {
     const {
       TO,
       LICENSE_FILE,
-      NOTICE_FILE
+      NOTICE_FILE,
+      VIEW_ENGINE
     } = require("../../scripts/build-connect");
     const ROOT = path.resolve(__dirname, "../..");
     const read = (...p) => fs.readFileSync(path.join(...p), "utf8");
@@ -4725,7 +4726,9 @@ describe("Shoresh for AI tools and the command line", () => {
     // engine version the views were built with (each view marks it), so an upgrade can't go stale.
     const { parts } =
       require("../../force-app/main/default/lwc/shoreshAbout/aboutText.js").LEGAL;
-    const { version } = require("@lwc/engine-dom/package.json");
+    const { version } = JSON.parse(
+      fs.readFileSync(path.join(VIEW_ENGINE, "../../package.json"), "utf8")
+    );
     for (const view of ["week-view.html", "print-view.html"]) {
       const text = read(TO, view);
       expect([view, text.includes(`/** version: ${version} */`)]).toEqual([

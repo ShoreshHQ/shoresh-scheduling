@@ -71,7 +71,7 @@ describe("menu and list structure", () => {
     ).rejects.toThrow(/aria-required-parent/);
   });
 
-  it("fails a menu with no items", async () => {
+  it("fails a menu holding something other than items", async () => {
     await expect(
       expect(
         html(
@@ -88,6 +88,14 @@ describe("menu and list structure", () => {
     await expect(
       expect(html("<ul><div>Bunk 1</div></ul>")).toBeAccessible()
     ).rejects.toThrow(/\blist\b/);
+  });
+
+  // What these rules can't see: a menu with nothing in it passes, so a screen's test counts the
+  // items of a menu it checks open.
+  it("passes an empty menu (axe's own limit)", async () => {
+    await expect(
+      html('<div role="menu" aria-label="Bunks"></div>')
+    ).toBeAccessible();
   });
 
   it("passes a menu of items and a list of items", async () => {
