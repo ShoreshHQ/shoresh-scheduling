@@ -17,8 +17,6 @@ const settle = (times) =>
     (done) => done.then(() => flush()),
     Promise.resolve()
   );
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   closeButton,
   inPage,
@@ -287,15 +285,17 @@ describe("c-shoresh-app: a part of the page that stops working", () => {
 
   // CORE-6.23
   it("a part failing a new way every time it draws keeps at most twenty codes in one visit, then is said without one", async () => {
-    let n = 0;
     breaking.menuDraw = "Menu bug 0";
     const element = await renderTab();
-    for (let i = 0; i < 24; i++) {
-      n += 1;
-      breaking.menuDraw = `Menu bug ${n}`;
-      // eslint-disable-next-line no-await-in-loop
-      await chooseScreen(element, i % 2 ? "weeks" : "activities");
-    }
+    // 24 more screens, the menu failing a new way on each.
+    await Array.from({ length: 24 }, (_, i) => i + 1).reduce(
+      (done, n) =>
+        done.then(() => {
+          breaking.menuDraw = `Menu bug ${n}`;
+          return chooseScreen(element, n % 2 ? "weeks" : "activities");
+        }),
+      Promise.resolve()
+    );
     const menuCodes = partCodes().filter((kept) =>
       kept.detail.includes("Menu bug")
     );
@@ -438,7 +438,10 @@ describe("c-shoresh-app: the line's place", () => {
   // CORE-6.23
   it("raises the screens' floating refusals above the tab's line while it is up", () => {
     const css = (name) =>
-      readFileSync(join(__dirname, "..", "..", name, `${name}.css`), "utf8");
+      require("fs").readFileSync(
+        `${__dirname}/../../${name}/${name}.css`,
+        "utf8"
+      );
     expect(css("shoreshTokens")).toMatch(
       /\.shoresh-refusal_float \{[^}]*bottom: calc\(\s*var\(--shoresh-space-page-margin\) \+ var\(--shoresh-float-lift, 0px\)\s*\)/
     );
