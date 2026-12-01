@@ -661,4 +661,44 @@ private class AgentSpecialScheduleTest {
       }
     }
   }
+
+  // API-1.76, API-1.25: a special day or event is found as every name is found (FoundByName):
+  // spelled exactly so wins over a look-alike ("Color War" beside "ColorWar"); a special day and
+  // an event may share a name exactly (each kind's names are its own), and then the AI is asked
+  // which kind, never told "on that day", and kind finds it.
+  @IsTest
+  static void aSpecialIsFoundAsSpelledAndASharedNameIsAskedByKind() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
+      SpecialScheduleTestData.colorWar(ids);
+      SpecialScheduleTestData.addEvent(ids.get('Season'), 'ColorWar');
+      insert as user new SpecialDay__c(
+        Season__c = ids.get('Season'),
+        Name = 'Color War'
+      );
+      String season = seasonName(ids.get('Season'));
+      Test.startTest();
+      List<Object> both = readSchedule(
+        new Map<String, Object>{ 'season' => season, 'special' => 'Color War' }
+      );
+      List<Object> event = readSchedule(
+        new Map<String, Object>{
+          'season' => season,
+          'special' => 'Color War',
+          'kind' => 'special event'
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, both[0], String.valueOf(both[1]));
+      Assert.areEqual(
+        'There are 2 special days or special events called "Color War", so Shoresh can\'t tell which you mean. Say which with kind ("special day" or "special event"). Nothing was changed.',
+        both[1]
+      );
+      Assert.areEqual(200, event[0], String.valueOf(event[1]));
+      Assert.isTrue(
+        String.valueOf(event[1]).startsWith('"Color War" (special event).'),
+        String.valueOf(event[1])
+      );
+    }
+  }
 }

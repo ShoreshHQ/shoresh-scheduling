@@ -32,7 +32,7 @@ global with sharing class AgentCreateSeason implements AgentRequest.Change {
         'Say its name, first day and last day (name, start_date, end_date).'
       );
     }
-    AgentCopySeason.refuseTaken(name);
+    AgentCopySeason.refuseTaken(name, camp.Id, null);
     AgentLinkedChoiceRefs.refuseLongName(name);
     Season__c season = new Season__c(
       Camp__c = camp.Id,
@@ -63,10 +63,12 @@ global with sharing class AgentCreateSeason implements AgentRequest.Change {
     List<Camp__c> camps = SeasonSetupController.getCamps();
     List<String> names = new List<String>();
     for (Camp__c camp : camps) {
-      if (IncomingBatch.fold(camp.Name) == IncomingBatch.fold(asked)) {
-        return camp;
-      }
       names.add(camp.Name);
+    }
+    // As every name is found (FoundByName): two that read the same are asked about, never the first.
+    Integer at = FoundByName.at(names, asked, 'camps');
+    if (at >= 0) {
+      return camps[at];
     }
     if (String.isBlank(asked) && camps.size() == 1) {
       return camps[0];

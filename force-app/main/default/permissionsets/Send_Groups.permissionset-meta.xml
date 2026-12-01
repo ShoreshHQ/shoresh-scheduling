@@ -8,6 +8,11 @@
     </classAccesses>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Division__c.NoDivision__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Group__c.FormerNames__c</field>
         <readable>true</readable>
     </fieldPermissions>

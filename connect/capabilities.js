@@ -21,7 +21,7 @@
 const SEASON = {
   type: "string",
   description:
-    "The season's name, exactly as list_seasons gives it. Leave it out when the person didn't name one: Shoresh then uses the season its screens open on, or, when more than one season hasn't ended yet, asks which. Every answer says which season it used: tell the person."
+    "The season's name, exactly as list_seasons gives it (when two camps have a season of that name, with its camp: Summer 2026 (Camp Willow)). Leave it out when the person didn't name one: Shoresh then uses the season its screens open on, or, when more than one season hasn't ended yet, asks which. Every answer says which season it used: tell the person."
 };
 
 const WEEK = {
@@ -583,7 +583,7 @@ const CAPABILITIES = [
     api: "create_season",
     method: "POST",
     description:
-      "Add a blank season to a camp, as Camp Setup's New season does: nothing is set up in it yet. A name another season already has is refused. Then fill it with import_last_year, import_worksheet, import_list or add_to_setup. It is made as you, with your own access.",
+      "Add a blank season to a camp, as Camp Setup's New season does: nothing is set up in it yet. A name another season of the same camp already has is refused (another camp may have a season of that name: name one with its camp, as list_seasons does, like Summer 2026 (Camp Willow)). Then fill it with import_last_year, import_worksheet, import_list or add_to_setup. It is made as you, with your own access.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1632,7 +1632,7 @@ const CAPABILITIES = [
     api: "change_season",
     method: "POST",
     description:
-      "Change the season itself, as Camp Setup's season form saves it: its name, its first day (start_date), its last day (end_date), or what happens to each activity's weekly minimum in a short week (short_week: keep, the default, or lower to match the days; a schedule already built isn't changed, but its checks then count the lowered minimums, as on screen). A name another season has is refused. Send what list_seasons said for each field you change as seen. It is done as you, with your own access. If someone else changed it since (capitals count in the name), nothing is saved and Shoresh says so; what that form refuses is refused in its words.",
+      "Change the season itself, as Camp Setup's season form saves it: its name, its first day (start_date), its last day (end_date), or what happens to each activity's weekly minimum in a short week (short_week: keep, the default, or lower to match the days; a schedule already built isn't changed, but its checks then count the lowered minimums, as on screen). A name another season of the same camp has is refused. Send what list_seasons said for each field you change as seen. It is done as you, with your own access. If someone else changed it since (capitals count in the name), nothing is saved and Shoresh says so; what that form refuses is refused in its words.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1843,7 +1843,7 @@ const CAPABILITIES = [
         name: {
           type: "string",
           description:
-            "The new season's name, like Summer 2027. A name another season already has is refused."
+            "The new season's name, like Summer 2027. A name another season of the same camp already has is refused."
         },
         start_date: {
           type: "string",

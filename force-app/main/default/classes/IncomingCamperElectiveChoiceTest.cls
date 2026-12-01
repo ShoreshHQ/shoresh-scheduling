@@ -286,6 +286,31 @@ private class IncomingCamperElectiveChoiceTest {
     Assert.areEqual(0, camp.imports().size(), 'Nothing recorded');
   }
 
+  // API-6.3, API-1.25: a record that names a week but no elective set is that record's problem,
+  // said plainly; the rest of the batch is still kept (review of #645, A1).
+  @IsTest
+  static void aRecordWithNoElectiveSetIsRefusedAndTheRestKept() {
+    IncomingTestData camp = new IncomingTestData().withElectives();
+    camp.camper('Maya Cohen', 'SYN-1');
+    camp.camper('Noa Levi', 'SYN-2');
+    Map<String, Object> noSet = record('Swim', null);
+    noSet.remove('elective_set');
+    Map<String, Object> other = record('Swim', null);
+    other.put('camper_id', 'SYN-2');
+    Map<String, Object> answer;
+    System.runAs(camp.sender('Send_Elective_Choices')) {
+      answer = send(new List<Map<String, Object>>{ noSet, other });
+    }
+    Assert.areEqual(
+      'problem: Say which elective set (elective_set) and which week (week).',
+      IncomingTestData.said(answer, 1)
+    );
+    Assert.isTrue(
+      IncomingTestData.said(answer, 2).startsWith('saved'),
+      IncomingTestData.said(answer, 2)
+    );
+  }
+
   // API-6.4: an elective set and week with no choices brought in yet: the refusal says the one step
   // a person takes first, on the Elective seats screen; nothing is saved.
   @IsTest

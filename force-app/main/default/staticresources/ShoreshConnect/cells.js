@@ -12,7 +12,7 @@
  * done here.
  */
 const { locksAfter } = require("./undo");
-const { foldName: fold } = require("./common");
+const { foldName: fold, foundByName, sameNameSaid } = require("./common");
 
 // The most group days a clear's yes dialog names (WEEK-6.15).
 const MOST_ROWS = 20;
@@ -40,22 +40,29 @@ function wordsOf(t, term) {
 }
 
 /**
- * The one that reads as asked, or a refusal naming what there is (never guessed); what: the
- * list's words (wordsOf).
+ * The one found as asked (foundByName: spelled exactly so, else the one that reads the same), or a
+ * refusal: two or more named (sameNameSaid), none naming what there is; never guessed. nameOf:
+ * the names an item answers to (its name first); what: the list's words (wordsOf).
  */
 function onlyOne(list, asked, nameOf, what, where) {
-  if (!fold(asked)) {
+  if (!String(asked ?? "").trim()) {
     throw new Refused(`Say which ${what.one}.`);
   }
-  const found = list.filter((x) =>
-    nameOf(x).some((n) => fold(n) === fold(asked))
+  const named = list.flatMap((x, at) =>
+    nameOf(x).map((name) => ({ at, name }))
   );
+  const found = [
+    ...new Set(foundByName(named, asked, (n) => n.name).map((n) => n.at))
+  ];
   if (found.length === 1) {
-    return list.indexOf(found[0]);
+    return found[0];
   }
   if (found.length > 1) {
     throw new Refused(
-      `Two ${what.many} are called "${String(asked).slice(0, 80)}"${where}. Nothing was changed.`
+      sameNameSaid(
+        found.map((at) => nameOf(list[at])[0]),
+        what.many
+      )
     );
   }
   throw new Refused(
@@ -115,8 +122,7 @@ function groupIn(ctx, d, asked) {
 function blockIn(ctx, d, asked) {
   const blocks = ctx.week[d].blocks;
   const what = wordsOf(ctx.t, "TimeBlock");
-  const byName = blocks.filter((b) => fold(b.name) === fold(asked));
-  if (byName.length) {
+  if (foundByName(blocks, asked, (b) => b.name).length) {
     return onlyOne(blocks, asked, (b) => [b.name], what, " on that day");
   }
   return onlyOne(
@@ -355,37 +361,23 @@ function eventEdit(capability, ctx, m, input, weekName) {
 }
 
 /**
- * The ones spelled exactly as asked when any of the season's names is (exact); otherwise the ones
- * that read the same (AgentNamed.called).
- */
-function called(list, nameOf, asked, exact) {
-  return exact
-    ? list.filter((x) => nameOf(x) === asked)
-    : list.filter((x) => fold(nameOf(x)) === fold(asked));
-}
-
-/** Two or more that read the same, named, in the server's words (AgentNamed.sameNameSaid). */
-function sameNameSaid(names, things) {
-  const quoted = names.map((n) => `"${n}"`);
-  const unsure = ", so Shoresh can't tell which you mean. Nothing was changed.";
-  if (new Set(quoted).size === 1) {
-    return `There are ${quoted.length} ${things} called ${quoted[0]}${unsure}`;
-  }
-  const last = quoted.pop();
-  return `${quoted.join(", ")} and ${last} are ${quoted.length === 1 ? "both" : "all"} ${things} with that name${unsure}`;
-}
-
-/**
  * What an AI names for a cell, as typing it offers (API-1.124): one of the season's activities
  * (as the week editor lists them, with their lengths) or elective sets; a name both have, or
  * neither, is refused, never guessed.
  */
 function typedOf(ctx, m, asked) {
   const all = ctx.draft.activities || [];
-  const exact =
-    all.some((a) => a.name === asked) || ctx.sets.some((e) => e.Name === asked);
-  const activities = called(all, (a) => a.name, asked, exact);
-  const sets = called(ctx.sets, (e) => e.Name, asked, exact);
+  // One list, so a name spelled exactly as one of either wins over look-alikes of both.
+  const found = foundByName(
+    [
+      ...all.map((activity) => ({ activity, name: activity.name })),
+      ...ctx.sets.map((set) => ({ set, name: set.Name }))
+    ],
+    asked,
+    (x) => x.name
+  );
+  const activities = found.filter((x) => x.activity).map((x) => x.activity);
+  const sets = found.filter((x) => x.set).map((x) => x.set);
   const said = String(asked).slice(0, 80);
   const { t } = ctx;
   if (activities.length && sets.length) {
@@ -799,9 +791,7 @@ function draftOf(m, body, input) {
     );
     // Two groups with the name asked for can't be told apart: refused, as a cell edit is.
     read.forEach((day) => {
-      const named = day.groups.filter(
-        (g) => fold(g.name) === fold(input.group)
-      );
+      const named = foundByName(day.groups, input.group, (g) => g.name);
       if (named.length > 1) {
         onlyOne(
           day.groups,
@@ -819,7 +809,7 @@ function draftOf(m, body, input) {
     if (
       read.length &&
       !days.some((day) => day.problem) &&
-      !groups.some((name) => fold(name) === fold(input.group))
+      !foundByName(groups, input.group).length
     ) {
       throw new Refused(
         `There is no ${ctx.t.sIn("Group")} called "${String(input.group).slice(0, 80)}" on ${input.week}. ${namesSaid(ctx.t.pIn("Group"), groups)}`
@@ -843,8 +833,11 @@ function draftOf(m, body, input) {
       unread.push({ date, day: dayName, problem: day.problem });
       return;
     }
+    const asked = input.group
+      ? new Set(foundByName(day.groups, input.group, (x) => x.name))
+      : null;
     day.groups.forEach((group, g) => {
-      if (input.group && fold(group.name) !== fold(input.group)) return;
+      if (asked && !asked.has(group)) return;
       const named = day.groups.filter((x) => fold(x.name) === fold(group.name));
       if (named.length > 1) sameNamed.add(group.name);
       let b = 0;

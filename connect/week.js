@@ -6,7 +6,7 @@
  */
 const { requestFor } = require("./camp");
 const { Refused, lockedCells, draftOf, lockKeysOf } = require("./cells");
-const { foldName } = require("./common");
+const { foundByName, refused, sameNameSaid } = require("./common");
 const undoHeld = require("./undo");
 
 /**
@@ -176,9 +176,16 @@ async function weekChecks(capability, input, at, checks, edits) {
     ...lines.look,
     ...lines.notes
   ].filter(m.acceptable);
-  const line = shown.find(
-    (l) => foldName(m.wordsOf(l)) === foldName(input.line)
-  );
+  // As every name is found (foundByName): spelled exactly so wins; two found that read
+  // differently are asked about. Lines said word for word alike are one line to the AI, so the
+  // first is accepted.
+  const found = foundByName(shown, String(input.line ?? ""), m.wordsOf);
+  if (new Set(found.map(m.wordsOf)).size > 1) {
+    return refused(
+      sameNameSaid(found.map(m.wordsOf), "lines in this week's checks")
+    );
+  }
+  const line = found[0];
   if (!line) {
     return {
       ok: false,

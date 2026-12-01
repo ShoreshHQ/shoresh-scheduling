@@ -218,17 +218,8 @@ public with sharing class IncomingBatch {
     );
   }
 
-  /**
-   * A name as camps type it (API-1.25): lower case, punctuation and spacing aside, "&" and "+" read
-   * as "and". The import's foldName and the connector's foldName are the same rule; all three pass
-   * ShoreshRuleExamples.json's foldedNames (RuleExamplesTest).
-   */
+  /** A name as camps type it (API-1.25): FoundByName.fold, the one rule. */
   public static String fold(String name) {
-    return name == null
-      ? ''
-      : name.toLowerCase()
-          .replace('&', ' and ')
-          .replace('+', ' and ')
-          .replaceAll('[^\\p{L}\\p{N}]+', '');
+    return FoundByName.fold(name);
   }
 }

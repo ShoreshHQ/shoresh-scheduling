@@ -90,7 +90,7 @@ public with sharing class OutgoingPublished {
     Week__c named = OutgoingRows.weekIn(season, week);
     List<Id> published = new List<Id>();
     for (Schedule__c schedule : [
-      SELECT Id, Week__r.Name
+      SELECT Id, Week__c
       FROM Schedule__c
       WHERE
         Program__r.Season__c = :season.Id
@@ -103,7 +103,8 @@ public with sharing class OutgoingPublished {
         Id
       LIMIT 1000
     ]) {
-      if (OutgoingRows.sameWeek(schedule.Week__r.Name, week)) {
+      // The week found, never a look-alike of it (FoundByName).
+      if (schedule.Week__c == named.Id) {
         published.add(schedule.Id);
       }
     }

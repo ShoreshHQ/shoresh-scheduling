@@ -95,14 +95,16 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
     String asked,
     CampLabels words
   ) {
-    List<ElectiveSeats.CamperInfo> found = new List<ElectiveSeats.CamperInfo>();
+    List<String> names = new List<String>();
     for (ElectiveSeats.CamperInfo each : view.campers) {
-      if (
-        IncomingBatch.fold(each.name) == IncomingBatch.fold(asked) ||
-        (String.isNotBlank(each.camperNumber) &&
-        IncomingBatch.fold('#' + each.camperNumber) ==
-        IncomingBatch.fold(asked.startsWith('#') ? asked : '#' + asked))
-      ) {
+      names.add(each.name);
+    }
+    // By name as every name is found (FoundByName), or by number.
+    Set<Integer> named = new Set<Integer>(FoundByName.called(names, asked));
+    List<ElectiveSeats.CamperInfo> found = new List<ElectiveSeats.CamperInfo>();
+    for (Integer i = 0; i < view.campers.size(); i++) {
+      ElectiveSeats.CamperInfo each = view.campers[i];
+      if (named.contains(i) || numbered(each, asked)) {
         found.add(each);
       }
     }
@@ -126,6 +128,13 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
     );
   }
 
+  /** Whether the camper is the one asked by number ("#12" or "12"). */
+  private static Boolean numbered(ElectiveSeats.CamperInfo each, String asked) {
+    return String.isNotBlank(each.camperNumber) &&
+      FoundByName.fold('#' + each.camperNumber) ==
+      FoundByName.fold(asked.startsWith('#') ? asked : '#' + asked);
+  }
+
   /**
    * The time asked by its day (Monday, or 2026-06-29) and time block's name (day, time); refused
    * in the camp's Elective word (words, CORE-1.0).
@@ -138,17 +147,24 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
     String day = AgentFields.text(body, 'day');
     String block = AgentFields.text(body, 'time');
     List<String> said = new List<String>();
+    List<ElectivePeriod> onDay = new List<ElectivePeriod>();
+    List<String> blocks = new List<String>();
     for (ElectivePeriod each : view.times) {
       String weekday = WeekCalendar.weekdayName(each.day);
       if (
-        (IncomingBatch.fold(weekday) == IncomingBatch.fold(day) ||
-        IncomingBatch.fold(DayWords.say(each.day)) == IncomingBatch.fold(day) ||
-        String.valueOf(each.day) == day) &&
-        IncomingBatch.fold(each.blockName) == IncomingBatch.fold(block)
+        FoundByName.fold(weekday) == FoundByName.fold(day) ||
+        FoundByName.fold(DayWords.say(each.day)) == FoundByName.fold(day) ||
+        String.valueOf(each.day) == day
       ) {
-        return each;
+        onDay.add(each);
+        blocks.add(each.blockName);
       }
       said.add(each.words());
+    }
+    // The time block as every name is found (FoundByName): two that read the same are asked.
+    Integer at = FoundByName.at(blocks, block, 'times');
+    if (at >= 0) {
+      return onDay[at];
     }
     throw new ShoreshException(
       'There is no ' +
@@ -171,10 +187,10 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
     for (ElectiveSeats.OfferingInfo each : view.offerings) {
       names.add(each.name);
     }
-    Integer at = AgentFields.onlyOne(
+    Integer at = FoundByName.at(
       names,
       asked,
-      words.withArticle('Elective')
+      words.pluralInSentence('Elective')
     );
     if (at < 0) {
       throw new ShoreshException(
