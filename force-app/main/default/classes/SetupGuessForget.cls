@@ -10,10 +10,13 @@
  * reviewer notes, register row 15): a guess goes with its record, so whoever may change the
  * record forgets the guess, whatever their access to the camp's remembered answers and their
  * history (a camp narrowed to read-only, ADR 0001 point 7). Write deletes only guesses about the
- * records in touched, and only two things add to it: a record trigger running in this request
- * (saving, refused outside a trigger), and Looks right on a record the person can edit
- * (lookedAt, which checks UserRecordAccess itself). picked adds nothing: it forgets only a
- * record already in touched.
+ * records in touched, and only two methods add to it, both public, not global, so only the
+ * package's own code can call them: fromTrigger, refused unless a trigger is running
+ * (Trigger.isExecuting, true for any of the package's code inside any trigger, so it is the
+ * caller's trigger, not the record's, that it proves), and lookedAt, refused unless
+ * UserRecordAccess says the person can edit the record. Both take record Ids from their caller;
+ * those guards are what limit them. picked adds nothing: it forgets only a record already in
+ * touched.
  * One query, and none when nothing it watches changed or every guess it would forget was looked
  * for already in this request and isn't there; then the writes.
  */

@@ -103,11 +103,14 @@ Status: accepted (2026-10-15). Design source: wiki `projects/shoresh-scheduling-
      change, like a record's own week exceptions above. A camp narrowed to read-only (point 7)
      would otherwise refuse, under `with sharing`, a save to a season the person may edit,
      because the guess rows sit under the camp. Scope: it deletes only rows keyed to records in
-     one per-request set, filled two ways only: a record's own trigger running in this request
-     (`Trigger.isExecuting`, otherwise refused) for the activities, places, groups and linked
-     choices that save changes, and Looks right on a record the person can edit (`lookedAt`
-     checks `UserRecordAccess` itself). It never takes a record Id from a caller to act on. The
-     read before it keeps sharing. Register row 15 in `docs/security-review/reviewer-notes.md`.
+     one per-request set, filled by two methods only, both `public`, not `global`, so only the
+     package's own code can call them, and both taking record Ids from that caller:
+     `fromTrigger`, called by the activity, place, group, who-can-do-it and linked choice period
+     triggers with the records their save changes, and refused unless a trigger is running
+     (`Trigger.isExecuting`, which is true for any of the package's code inside any trigger, so
+     it proves a trigger is running, not which record's); and `lookedAt`, Looks right, refused
+     unless `UserRecordAccess` says the person can edit the record. Those guards, not the Ids'
+     source, are what limit it. The read before it keeps sharing. Register row 15 in `docs/security-review/reviewer-notes.md`.
      A test can't narrow Camp's org-wide default, so the read-only camp case is covered by the
      code; the tests cover a scheduler without access to the answers, a read-only scheduler, and
      the guard.
