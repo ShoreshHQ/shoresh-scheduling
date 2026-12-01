@@ -59,10 +59,7 @@ public with sharing class AgentImports {
     Map<String, Object> read = new Map<String, Object>{
       'setup' => setup,
       'answers' => ImportController.getAnswers(season.Camp__c),
-      // The setup read carries the stamp a list or worksheet save compares (CORE-6.29).
-      'seen' => door == LAST_YEAR
-        ? AgentImportStamp.withSchedules(season.Id, season.Camp__c)
-        : setup.seen
+      'seen' => stampOf(season, door)
     };
     if (door == CHOICES) {
       read.put('situation', ChoicesImportController.choicesSetup(season.Id));

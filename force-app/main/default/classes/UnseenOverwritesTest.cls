@@ -228,12 +228,8 @@ private class UnseenOverwritesTest {
           )
         }
       );
-      // What the screen reads with the setup: the stamp the review keeps.
-      String seen = SeasonSetupController.getSeasonSetupInCamp(
-          camp.Id,
-          season.Id
-        )
-        .seen;
+      // What the review reads when it starts: the setup with its stamp.
+      String seen = ImportController.getSetupToReview(season.Id, camp.Id).seen;
       Assert.isNotNull(seen);
       asked.put('seen', seen);
       String plan = JSON.serialize(asked);

@@ -19,7 +19,7 @@ private class ScreenSavesTest {
       };
       for (SObject record : refused) {
         try {
-          SeasonSetupController.saveRecords(new List<SObject>{ record });
+          ScreenSaves.save(new List<SObject>{ record }, null, null);
           Assert.fail('Refused: ' + record);
         } catch (AuraHandledException e) {
           Assert.areEqual('These screens can\'t change that.', e.getMessage());

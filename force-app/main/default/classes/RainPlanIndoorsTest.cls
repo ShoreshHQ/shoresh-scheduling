@@ -38,7 +38,7 @@ private class RainPlanIndoorsTest {
 
   private static String refusal(List<SObject> records) {
     try {
-      SeasonSetupController.saveRecords(records);
+      ScreenSaves.save(records, null, null);
     } catch (AuraHandledException e) {
       return e.getMessage();
     }

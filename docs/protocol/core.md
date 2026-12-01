@@ -393,8 +393,9 @@ These never bend for Shoresh.
   nothing, so the word kept following. Tests: UnseenOverwritesTest
   core628AFollowingWordTypedBackOnAWorksheetIsKept; Jest workbook "CORE-6.28".
 - **CORE-6.29** Import a list and Import worksheet MUST save only while the season's setup is as the
-  review read it: the setup read gives its stamp, the review keeps the stamp of the read it was
-  worked out from, and the save compares it with the season locked. Changed since, nothing is
+  review read it: as it starts, the review reads the setup with its stamp in one request and is
+  worked out from that read, and the save hands the stamp back and compares it with the season
+  locked. Changed since, nothing is
   saved ("Nothing was saved. Changed by someone else since you opened the file: the review now
   shows the setup as it is. Look it over and save again."), the season is read again and the review
   shows the setup as it is now. The AI's import_list and import_worksheet are this same save. Bug:

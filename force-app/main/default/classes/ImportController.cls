@@ -39,6 +39,27 @@ public with sharing class ImportController {
     }
   }
 
+  /**
+   * The season setup a list or worksheet review starts from, with its stamp (seen), read together
+   * so the save can say the setup is still as reviewed (CORE-6.29).
+   */
+  @AuraEnabled
+  public static SeasonSetupReader.SeasonSetup getSetupToReview(
+    Id seasonId,
+    Id campId
+  ) {
+    try {
+      SeasonSetupReader.SeasonSetup setup = SeasonSetupReader.readForScreen(
+        seasonId,
+        campId
+      );
+      setup.seen = AgentImportStamp.of(seasonId, setup.season.Camp__c);
+      return setup;
+    } catch (Exception e) {
+      throw ScreenErrors.ofLoading(e);
+    }
+  }
+
   /** The answers this camp gave before, so a similar file does not ask again. */
   @AuraEnabled
   public static List<ImportAnswers.Answer> getAnswers(Id campId) {

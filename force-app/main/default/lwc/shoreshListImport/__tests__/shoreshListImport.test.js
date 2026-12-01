@@ -1,6 +1,7 @@
 import { createElement } from "lwc";
 import ShoreshListImport from "c/shoreshListImport";
 import saveList from "@salesforce/apex/ImportController.saveList";
+import getSetupToReview from "@salesforce/apex/ImportController.getSetupToReview";
 import saveWorkbook from "@salesforce/apex/ImportController.saveWorkbook";
 import getAnswers from "@salesforce/apex/ImportController.getAnswers";
 import undoImport from "@salesforce/apex/ImportController.undoImport";
@@ -16,6 +17,11 @@ jest.mock(
 );
 jest.mock(
   "@salesforce/apex/ImportController.saveWorkbook",
+  () => ({ default: jest.fn() }),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/ImportController.getSetupToReview",
   () => ({ default: jest.fn() }),
   { virtual: true }
 );
@@ -567,32 +573,52 @@ describe("c-shoresh-list-import", () => {
 
   // CORE-6.29 (architecture review 2026-11-30 #4): a worksheet or list saved over a colleague's
   // edit made after it was opened.
-  it("CORE-6.29: the save carries the setup's stamp its review was read with, and a change since is shown, not saved over", async () => {
+  it("CORE-6.29: the review is worked out from the setup it reads with its stamp, the save carries the stamp, and a change since is shown, not saved over", async () => {
     const message =
       "Changed by someone else since you opened the file: the review now shows the setup as it is. Look it over and save again.";
+    // The page's setup is older: the review reads its own, with its stamp, as it starts.
+    getSetupToReview.mockResolvedValueOnce(
+      nsRecord({
+        ...SETUP,
+        seen: "stamp-1",
+        activities: [
+          ...SETUP.activities,
+          { ...SETUP.activities[0], Id: "a3", Name: "Kayaking" }
+        ]
+      })
+    );
     saveList.mockRejectedValueOnce({ body: { message } });
-    const element = await openWith(["Activity", "Canoeing"].join("\n"), {
-      setup: { ...SETUP, seen: "stamp-1" }
+    const element = await openWith(
+      ["Activity", "Canoeing", "Kayaking"].join("\n")
+    );
+    expect(getSetupToReview).toHaveBeenCalledWith({
+      seasonId: "se1",
+      campId: "c1"
     });
+    expect(rowsOf(element, "new")).toEqual(["Canoeing"]);
     const imported = jest.fn();
     element.addEventListener("imported", imported);
+    // Someone else adds Canoeing meanwhile: read again after the refusal.
+    getSetupToReview.mockResolvedValueOnce(
+      nsRecord({
+        ...SETUP,
+        seen: "stamp-2",
+        activities: [
+          ...SETUP.activities,
+          { ...SETUP.activities[0], Id: "a3", Name: "Kayaking" },
+          { ...SETUP.activities[0], Id: "a2", Name: "Canoeing" }
+        ]
+      })
+    );
     saveOf(element).click();
+    await flush();
     await flush();
     expect(JSON.parse(saveList.mock.calls[0][0].plan).seen).toBe("stamp-1");
     expect($(element, '[data-id="error"]').textContent).toBe(
       `Nothing was saved. ${message}`
     );
-    // The page reads the season again; the review is worked out again from the setup as it is now.
     expect(imported).toHaveBeenCalledTimes(1);
-    element.setup = nsRecord({
-      ...SETUP,
-      seen: "stamp-2",
-      activities: [
-        ...SETUP.activities,
-        { ...SETUP.activities[0], Id: "a2", Name: "Canoeing" }
-      ]
-    });
-    await flush();
+    // The review now shows the setup as it is: nothing new to add.
     expect(rowsOf(element, "new")).toEqual([]);
     expect(saveList).toHaveBeenCalledTimes(1);
   });

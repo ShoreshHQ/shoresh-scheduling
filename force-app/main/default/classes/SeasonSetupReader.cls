@@ -32,8 +32,6 @@ public with sharing class SeasonSetupReader {
         )
       );
     }
-    // What a list or worksheet import reviewed against, handed back with its save (CORE-6.29).
-    setup.seen = AgentImportStamp.of(seasonId, setup.season.Camp__c);
     return setup;
   }
 
@@ -359,8 +357,9 @@ public with sharing class SeasonSetupReader {
     @AuraEnabled
     public Season__c season;
     /**
-     * The setup's stamp as read (AgentImportStamp), for the screen only: a list or worksheet
-     * import sends it back with its save, which is refused if the setup changed since (CORE-6.29).
+     * The setup's stamp as read (AgentImportStamp), only in the read a list or worksheet review
+     * starts from (ImportController.getSetupToReview): its save hands it back, and is refused if
+     * the setup changed since (CORE-6.29).
      */
     @AuraEnabled
     public String seen;

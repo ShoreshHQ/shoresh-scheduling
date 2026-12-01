@@ -49,7 +49,7 @@ private class ActivitiesAndLocationsTest {
 
   private static String saveError(SObject record) {
     try {
-      SeasonSetupController.saveRecords(new List<SObject>{ record });
+      ScreenSaves.save(new List<SObject>{ record }, null, null);
     } catch (AuraHandledException e) {
       return e.getMessage();
     }

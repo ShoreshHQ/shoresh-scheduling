@@ -1,6 +1,8 @@
 import { LightningElement, api } from "lwc";
 import saveList from "@salesforce/apex/ImportController.saveList";
 import saveWorkbook from "@salesforce/apex/ImportController.saveWorkbook";
+import getSetupToReview from "@salesforce/apex/ImportController.getSetupToReview";
+import { FIELD } from "c/shoreshSchema";
 import getAnswers from "@salesforce/apex/ImportController.getAnswers";
 import undoImport from "@salesforce/apex/ImportController.undoImport";
 import {
@@ -106,22 +108,31 @@ function changedSince(error) {
 export default class ShoreshListImport extends LightningElement {
   @api screenKey;
   /**
-   * The season setup. Read again while a file is being reviewed, the review shows it as it is
-   * now, and the save carries that read's stamp (CORE-6.29).
+   * The season setup: the page's, except while a file is read and reviewed, when it is the setup
+   * the review read with its stamp as it started (CORE-6.29), so the review is never worked out
+   * from a setup older than the stamp its save carries.
    */
   @api
   get setup() {
-    return this.setupNow;
+    const reviewing = ["reading", "review", "saving"].includes(this.stage);
+    return reviewing && this.reviewSetup ? this.reviewSetup : this.setupNow;
   }
   set setup(value) {
     this.setupNow = value;
-    if (this.stage === "review" && this.file) {
-      this.recompute();
-    }
   }
   setupNow;
-  // The stamp of the setup the review was worked out from (setup.seen), sent with the save.
+  // The setup the review read, with its stamp (seen), sent back with the save.
+  reviewSetup = null;
   reviewSeen = null;
+
+  /** The setup as it is now, with its stamp: read as a review starts, and after a change since. */
+  async readSetupToReview() {
+    const season = this.setupNow.season;
+    this.reviewSetup = await getSetupToReview({
+      seasonId: season.Id,
+      campId: season[FIELD.Season.Camp]
+    });
+  }
   @api terms;
   @api workbook = false;
   /**
@@ -428,6 +439,7 @@ export default class ShoreshListImport extends LightningElement {
   async read(name, readIt, unread = "That file could not be read.") {
     this.error = null;
     this.choicesFile = null;
+    this.reviewSetup = null;
     // Days and times typed for the last file's new rows are not this file's answers.
     this.drafts = {};
     this.readingName = name;
@@ -442,6 +454,7 @@ export default class ShoreshListImport extends LightningElement {
         this.focusNext = { selector: '[data-id="bring-in-choices"]' };
         return;
       }
+      await this.readSetupToReview();
       this.answers = await this.rememberedAnswers();
       this.sheet = null;
       this.recompute();
@@ -1113,8 +1126,11 @@ export default class ShoreshListImport extends LightningElement {
     } catch (e) {
       this.stage = "review";
       if (changedSince(e)) {
-        // The page reads the season again, as after a save, and the review shows the setup as
-        // it is now (CORE-6.29).
+        // The review is worked out again from the setup as it is now (CORE-6.29), and the page
+        // reads the season again, as after a save.
+        await this.readSetupToReview()
+          .then(() => this.recompute())
+          .catch(() => null);
         this.dispatchEvent(new CustomEvent("imported"));
       }
       this.error = saveFailed("Nothing was saved.", e, {
