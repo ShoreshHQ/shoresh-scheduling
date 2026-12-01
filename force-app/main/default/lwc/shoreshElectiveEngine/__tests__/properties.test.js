@@ -36,11 +36,7 @@ function check(input) {
   }
   expect(out.seats.filter((s) => s.locked).length).toBe(input.locks.length);
 
-  const dropped = new Set(
-    out.findings
-      .filter((f) => f.kind === "BELOW_MINIMUM")
-      .map((f) => at(f.timeId, f.activityId))
-  );
+  const dropped = new Set(out.dropped.map((f) => at(f.timeId, f.activityId)));
   const used = new Map();
   for (const s of out.seats) {
     const k = at(s.timeId, s.activityId);
@@ -71,14 +67,8 @@ function check(input) {
     }
   }
 
-  // Every attending camper is seated or named as unplaced, and unplaced only when every offering
-  // still running at that time is full.
-  const unplaced = new Set();
-  for (const f of out.findings) {
-    if (f.kind === "NO_CAPACITY" || f.kind === "UNPLACED_AFTER_DECLINE") {
-      f.camperIds.forEach((c) => unplaced.add(at(c, f.timeId)));
-    }
-  }
+  // An attending camper is left unplaced only when every offering still running at that time is
+  // full (the seats screen says who couldn't be placed).
   for (const time of input.times) {
     const here = input.offerings.filter((o) => o.timeId === time.id);
     if (!here.length) {
@@ -89,8 +79,7 @@ function check(input) {
         continue;
       }
       const k = at(c.id, time.id);
-      expect(seatOf.has(k) !== unplaced.has(k)).toBe(true);
-      if (unplaced.has(k)) {
+      if (!seatOf.has(k)) {
         for (const o of here) {
           const ok = at(o.timeId, o.activityId);
           if (!dropped.has(ok)) {
@@ -134,7 +123,7 @@ describe("seat assignment properties", () => {
       const out = check(randomElectiveCamp(seed));
       seats += out.seats.length;
       linked += out.seats.filter((s) => s.linkedChoiceId).length;
-      dropped += out.findings.filter((f) => f.kind === "BELOW_MINIMUM").length;
+      dropped += out.dropped.length;
     }
     // Not vacuous: the camps seat people, place linked choices and drop offerings.
     expect(seats).toBeGreaterThan(2500);

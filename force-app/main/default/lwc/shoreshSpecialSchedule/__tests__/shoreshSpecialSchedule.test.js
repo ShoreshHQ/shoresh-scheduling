@@ -406,6 +406,29 @@ describe("c-shoresh-special-schedule", () => {
     });
   });
 
+  it("CORE-6.25: a Clear schedule with no answer says Shoresh can't tell whether it was done", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { element } = await render(dayPlan());
+      editor(element).dispatchEvent(
+        new CustomEvent("editselect", { detail: { value: "clear" } })
+      );
+      await flush();
+      changeFrame.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      q(element, '[data-id="ask"]').dispatchEvent(
+        new CustomEvent("answer", { detail: { yes: true } })
+      );
+      await flush();
+      expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+        /^Shoresh can't tell whether the change to Color War was saved\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   it("Import over entries is refused, as on the desktop; Download saves the grid", async () => {
     const { element } = await render(dayPlan(["2,1", ",1"]));
     q(element, '[data-id="import"]').click();
@@ -505,6 +528,52 @@ describe("c-shoresh-special-schedule", () => {
     await flush();
     expect(q(element, '[data-id="error"]')).toBeNull();
     expect(importPlan).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #641: an import that was done, whose schedule couldn't be read again, said "This
+  // schedule couldn't be opened. Try again."
+  it("CORE-6.25: an import that was done, whose schedule can't be read again, says it was done", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const { element } = await render(dayPlan());
+      q(element, '[data-id="import"]').click();
+      await flush();
+      importPlan.mockResolvedValue({
+        plan: dayPlan(["2,", ","]),
+        added: [],
+        notGroups: [],
+        replaced: [],
+        placed: 1,
+        asks: false,
+        frame: {
+          renamed: [],
+          removed: [],
+          added: [],
+          stationsRemoved: [],
+          stationsAdded: []
+        }
+      });
+      openPlan.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      const input = q(element, '[data-id="import-file"]');
+      Object.defineProperty(input, "files", {
+        value: [
+          {
+            name: "Color War.csv",
+            text: () => Promise.resolve("Time,Cedar\n9:00-9:45,Relay races")
+          }
+        ],
+        configurable: true
+      });
+      input.dispatchEvent(new CustomEvent("change"));
+      await flush();
+      expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+        /^Done, but the screen couldn't show it yet\. Reload the page\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    } finally {
+      console.error.mockRestore();
+    }
   });
 
   it("a special day holding only what it started with is imported into, and says what the file replaced", async () => {

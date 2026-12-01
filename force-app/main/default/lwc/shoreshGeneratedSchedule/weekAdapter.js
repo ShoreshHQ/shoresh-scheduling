@@ -20,25 +20,30 @@ export function generatedWeekAdapter(host) {
     weekKey: () => host.loadedFor,
     busy: () => host.actionsDisabled,
     reading: () => host.reading,
-    previewPublish,
-    publish,
-    unpublish,
-    saveVersion,
-    deleteVersion,
+    // Each call spelled out with the Apex method's own parameter names, so CI-3 checks them.
+    previewPublish: ({ scheduleId }) => previewPublish({ scheduleId }),
+    publish: ({ scheduleId, seenRevisions, seenPublishedId }) =>
+      publish({ scheduleId, seenRevisions, seenPublishedId }),
+    unpublish: ({ scheduleId, seenPublishedId }) =>
+      unpublish({ scheduleId, seenPublishedId }),
+    saveVersion: ({ scheduleId, name }) => saveVersion({ scheduleId, name }),
+    deleteVersion: ({ scheduleId, versionId }) =>
+      deleteVersion({ scheduleId, versionId }),
     // A week not generated yet: the version becomes its Generated Schedule (decision 9). Undo
     // keeps the week first as "Before Undo", Restore as "Before Restore" (word walk W6).
     restoreVersion: async ({ scheduleId, versionId, seenRevisions, undo }) => {
-      const done = scheduleId
-        ? await (undo ? undoBuild : restoreVersion)({
-            scheduleId,
-            versionId,
-            seenRevisions
-          })
-        : await restoreVersionAsNew({
-            programId: host.programId,
-            weekId: host.weekId,
-            versionId
-          });
+      let done;
+      if (!scheduleId) {
+        done = await restoreVersionAsNew({
+          programId: host.programId,
+          weekId: host.weekId,
+          versionId
+        });
+      } else if (undo) {
+        done = await undoBuild({ scheduleId, versionId, seenRevisions });
+      } else {
+        done = await restoreVersion({ scheduleId, versionId, seenRevisions });
+      }
       return { refused: !done };
     },
     showRestored: (result, ticket, restored) =>

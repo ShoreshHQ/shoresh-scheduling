@@ -217,13 +217,26 @@ describe("c-shoresh-apply-weeks (WEEK-6.2)", () => {
 
   it("WEEK-6.2: a week refused says why on its row; the others still go", async () => {
     applyToWeek.mockImplementationOnce(() =>
+      Promise.reject({ body: { message: "Week 2 is published." } })
+    );
+    const element = await render();
+    q(element, '[data-id="yes"]').click();
+    await flush();
+    expect(said(element, "w2")).toBe("Week 2 is published.");
+    expect(said(element, "w3")).toBe("12 cells changed");
+  });
+
+  // Architecture review 2026-11-30 (#3): with no answer the row said "Try again." while the week
+  // may have changed.
+  it("CORE-6.25: a week with no answer says on its row Shoresh can't tell whether it changed; the others still go", async () => {
+    applyToWeek.mockImplementationOnce(() =>
       Promise.reject(new Error("no words of ours"))
     );
     const element = await render();
     q(element, '[data-id="yes"]').click();
     await flush();
     expect(said(element, "w2")).toMatch(
-      /^Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether Week 2 was changed\. Open Week 2 to see whether it went through before applying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     expect(said(element, "w3")).toBe("12 cells changed");
   });

@@ -145,7 +145,9 @@ schedule), decisions 0002 and 0005. Shoresh desktop for look and behaviour:
 10. **Deletes** (data model, Protecting history; desktop `DeleteWeekDialog`):
     - deleting a **week** on the Shoresh screens deletes its drafts and versions with it; the
       confirmation says how many ("That includes 2 saved versions."). Salesforce's own
-      Delete button is refused by the restrict-delete lookup, as elsewhere;
+      Delete button is refused by the restrict-delete lookup, as elsewhere; since 2026-11-30
+      (CLOSE-1.2) the refusal says why and where in plain words ("…it has schedules saved for
+      it. Delete it on Camp Setup, which deletes them with it.");
     - deleting a **program** takes its schedules with it (master-detail); its confirmation
       says so the same way;
     - deleting a **season** clears its schedules first in its before-delete trigger (they

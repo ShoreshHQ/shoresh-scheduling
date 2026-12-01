@@ -2,7 +2,7 @@ import { LightningElement, api } from "lwc";
 import previewCopy from "@salesforce/apex/SeasonSetupController.previewCopy";
 import copySeason from "@salesforce/apex/SeasonSetupController.copySeason";
 import { suggestedCopyName, suggestedCopyStart } from "c/shoreshSetupRules";
-import { failed } from "c/shoreshErrors";
+import { failed, saveFailed } from "c/shoreshErrors";
 import { electiveSeatsTitle } from "c/shoreshTerms";
 import { FIELD } from "c/shoreshSchema";
 import { numberedDay } from "c/shoreshDayNames";
@@ -221,7 +221,11 @@ export default class ShoreshCopySeason extends LightningElement {
       });
       this.dispatchEvent(new CustomEvent("copied", { detail: { seasonId } }));
     } catch (e) {
-      this.error = failed(`${this.terms.s("Season")} not copied.`, e);
+      // CORE-6.25: with no answer the copy may be there; copying again would be refused.
+      this.error = saveFailed(`${this.terms.s("Season")} not copied.`, e, {
+        whether: `"${this.trimmedName}" was made`,
+        look: `Reload the page and look for "${this.trimmedName}" in the ${this.terms.sIn("Season")} list before copying again.`
+      });
     } finally {
       this.busy = false;
     }
