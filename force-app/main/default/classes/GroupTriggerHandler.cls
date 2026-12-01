@@ -15,8 +15,6 @@ public with sharing class GroupTriggerHandler {
     if (operation == System.TriggerOperation.BEFORE_DELETE) {
       // Its own week-off marks go with it, however it is deleted (WeekExceptions.goWith).
       WeekExceptions.goWith(before.keySet());
-      // MEMO-8.3: what an import guessed about it is forgotten with it.
-      SetupGuessForget.records(before.keySet());
       return;
     }
     if (operation == System.TriggerOperation.BEFORE_UPDATE) {

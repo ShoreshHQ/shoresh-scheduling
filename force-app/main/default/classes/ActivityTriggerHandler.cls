@@ -25,11 +25,14 @@ public with sharing class ActivityTriggerHandler {
     List<Activity__c> activities,
     Map<Id, Activity__c> before
   ) {
+    if (operation == System.TriggerOperation.AFTER_INSERT) {
+      // Nothing is guessed about it yet: who can do it, added next, looks for none.
+      SetupGuessForget.made(new Map<Id, Activity__c>(activities).keySet());
+      return;
+    }
     if (operation == System.TriggerOperation.BEFORE_DELETE) {
       // Its own week-off marks go with it, however it is deleted (WeekExceptions.goWith).
       WeekExceptions.goWith(before.keySet());
-      // MEMO-8.3: what an import guessed about it is forgotten with it.
-      SetupGuessForget.records(before.keySet());
       return;
     }
     if (operation == System.TriggerOperation.BEFORE_UPDATE) {

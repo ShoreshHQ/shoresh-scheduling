@@ -14,10 +14,11 @@ public with sharing class LinkedChoiceTriggers {
     List<LinkedChoice__c> choices,
     Map<Id, LinkedChoice__c> oldChoices
   ) {
-    if (operation == System.TriggerOperation.BEFORE_DELETE) {
+    if (operation == System.TriggerOperation.AFTER_INSERT) {
+      // Nothing is guessed about it yet: its periods, added next, look for none.
+      SetupGuessForget.made(new Map<Id, LinkedChoice__c>(choices).keySet());
+    } else if (operation == System.TriggerOperation.BEFORE_DELETE) {
       linkedChoicesDeleting(oldChoices.keySet());
-      // MEMO-8.3: what an import guessed about it is forgotten with it.
-      SetupGuessForget.records(oldChoices.keySet());
     } else {
       linkedChoicesSaving(choices);
     }
@@ -83,6 +84,16 @@ public with sharing class LinkedChoiceTriggers {
   }
 
   /** A linked choice's period must be a time block of the same season. */
+  /** The periods' trigger: before insert, update and delete. */
+  public static void linkedChoiceTimesHandle(
+    List<LinkedChoiceTime__c> times,
+    List<LinkedChoiceTime__c> before
+  ) {
+    linkedChoiceTimesSaving(times);
+    // MEMO-8.2: a linked choice's periods changed are no longer a guess, whoever changed them.
+    SetupGuessForget.linkedChoiceTimesSaved(times, before);
+  }
+
   public static void linkedChoiceTimesSaving(List<LinkedChoiceTime__c> times) {
     // A delete (no new rows) is only checked for an archived season (ArchivedSeasons).
     if (times == null) {

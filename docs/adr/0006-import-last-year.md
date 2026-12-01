@@ -403,9 +403,12 @@ Undo last import, and remembered answers (`ImportAnswer__c`).
       records of one name (two groups called "Cabin A" in one program) each have their own, and
       Looks right on one never clears the other; a camp that imports into two seasons keeps each
       one's marks; a record set up later by hand with the same name, or a copy in another season,
-      is never marked. "What Shoresh has learned" names each guess by its record's name now
-      (`LearnedAnswers` reads the records), and leaves out one whose record is gone or that was
-      kept before guesses named their record (2026-12-01; such rows exist only in the test org).
+      is never marked. Only a record the import's own save made is remembered as guessed, so a
+      later import naming a record it matched never marks it again (MEMO-8.2). "What Shoresh has
+      learned" reads guesses through the camp's records (`LearnedAnswers`,
+      `SetupGuessRecords.readCamp`), so each is named as its record is called now, and one whose
+      record is gone, or kept before guesses named their record (2026-12-01; such rows exist only
+      in the test org), is never read and never takes a live answer's place.
     - **Shown on the setup screens** (`SeasonSetupReader` guesses via `SetupGuessStanding`, one
       query: the camp's guesses about exactly the records shown, however many answers the camp
       has, MEMO-8.4): a guess stands until a person has had their say. **A change anywhere
@@ -416,9 +419,16 @@ Undo last import, and remembered answers (`ImportAnswer__c`).
       guessed stays the director's, never marked again (MEMO-8.2; the desktop's "the last write
       was the director's"; until 2026-12-01 the mark came back, as values were compared). "Same
       location?" forgets the kept place's groups-that-fit guess: the number is the director's
-      pick. Something deleted, by itself or with its division, program or elective set, or by
-      Undo last import, has its guesses forgotten with it (MEMO-8.3). Each guess forgotten is
-      kept as an event, as every answer forgotten is (MEMO-7.3).
+      pick. A guess someone else forgot meanwhile never refuses the save. The forgetting runs in
+      system mode (ADR 0001 point 6; reviewer notes register row 15): a guess goes with a change
+      to its record, whatever the saver's access to the camp's remembered answers. Each guess
+      forgotten is kept as an event, as every answer forgotten is (MEMO-7.3). **Something deleted
+      keeps its guesses** (by itself, with its division, program, elective set or season, or by
+      Undo last import): every read goes through the records there are, so no mark or line shows
+      for it, and brought back (Undo of an import that removed it, INGEST-5.8, or the Recycle
+      Bin) it comes back marked as it was, while a value confirmed before the delete stays
+      confirmed (MEMO-8.3; coordinator 2026-12-01, over undeleting guess rows, which can't tell a
+      guess deleted with its record from one a person had confirmed).
     - **The mark is the design system's needs-a-look corner** (ADR 0015 choice 6; the desktop's
       one bronze dot, owner ruling 2026-10-09: one visible state) in the top right corner of the
       guessed cell: Activities' How often and Who, Locations' groups that fit, and a bunk's name
@@ -434,11 +444,14 @@ Undo last import, and remembered answers (`ImportAnswer__c`).
       are not shown: one mark per guessed cell says which value it is, with fewer words.
     - Checked by `guessed.test.js` (what the plan names), `shoreshGuessMark.test.js`,
       `shoreshEditableTable.test.js` and `shoreshCampSetup.test.js` ("rules Shoresh guessed"),
-      `SetupGuessesTest` (stored with the values saved, shown, cleared by a change anywhere and
-      not back when set back, Looks right, refused fields, a rename, two groups of one name,
-      over 5,000 answers, a merge, a copied season, a delete with or without its division, Undo
-      last import, two seasons of one camp, query bounds), `AgentGuessesTest` (the AI telling
-      two groups of one name apart by the value it read), the large camp in
+      `SetupGuessesTest` (stored with the values saved, shown, cleared by a change anywhere,
+      Looks right, refused fields, two seasons of one camp, query bounds),
+      `SetupGuessesFollowTest` (a rename, two groups of one name, a copied season, over 5,000
+      answers, more dead guesses than the list reads, set back, a second import, a merge, a saver
+      without access to the answers, a guess forgotten meanwhile, deletes with and without what
+      they sit in, a season deleted, a place brought back by Undo, Undo last import),
+      `ImportElectivesTest` (linked periods through a rename, a linked choice or set deleted),
+      `AgentGuessesTest` (the AI telling two groups of one name apart by the value it read), the large camp in
       `ImportSetupSavesTest` (60 activities' guesses inside the same bounds), and in the test org
       by `scripts/a11y-browser-check.mjs` (the mark reached by Tab, opened, Escape, Looks right
       said and the cursor kept).

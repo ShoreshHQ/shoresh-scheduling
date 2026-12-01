@@ -5,6 +5,16 @@ public with sharing class ActivityEligibilityTriggerHandler {
   // changes, so each is read once, not once per 200 (CORE-6.22).
   private static Map<Id, Id> seasonOf = new Map<Id, Id>();
 
+  /** Before insert, update and delete: the season check, and who can do it changed (MEMO-8.2). */
+  public static void handle(
+    List<ActivityEligibility__c> rows,
+    List<ActivityEligibility__c> before
+  ) {
+    beforeSave(rows);
+    // Who can do an activity changed is no longer a guess, whoever changed it.
+    SetupGuessForget.eligibilitiesSaved(rows, before);
+  }
+
   public static void beforeSave(List<ActivityEligibility__c> rows) {
     // A delete (no new rows) is only checked for an archived season (ArchivedSeasons).
     if (rows != null) {

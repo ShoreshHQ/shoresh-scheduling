@@ -1,11 +1,17 @@
 /**
  * Forgets what an import guessed (SetupGuesses, ADR 0006 §21) once a person has had their say:
- * Looks right (SetupGuessConfirm), a change to the field, a merge's choice, or the record gone.
- * The records' triggers call it, so every path counts the same: Camp Setup, Salesforce's record
- * page, a list import, an Undo, the AI (MEMO-8.2, MEMO-8.3). Each guess forgotten is kept as an
- * event, as every answer forgotten is (MEMO-7.3). In user mode, as the person saving.
+ * Looks right (SetupGuessConfirm), a change to the field, or a merge's choice. The records'
+ * triggers call it, so every path counts the same: Camp Setup, Salesforce's record page, a list
+ * import, an Undo, the AI (MEMO-8.2). Each guess forgotten is kept as an event, as every answer
+ * forgotten is (MEMO-7.3). A record deleted keeps its guesses: no read shows a guess about a
+ * record that is gone, and one brought back comes back as it was (MEMO-8.3).
+ *
+ * System mode on purpose (ADR 0001 point 6; reviewer notes, register row 15): a guess goes with
+ * a change to its record, so whoever may change the record forgets the guess, whatever their
+ * access to the camp's remembered answers and their history (a camp narrowed to read-only, ADR
+ * 0001 point 7). It reads and deletes only the guesses about the records being saved.
  * One query, and none when nothing it watches changed or every guess it would forget was looked
- * for already in this request and isn't there; then the write.
+ * for already in this request and isn't there; then the writes.
  */
 public with sharing class SetupGuessForget {
   // Guesses looked for in this request and not there. A large save comes 200 rows at a time (Copy
@@ -17,6 +23,9 @@ public with sharing class SetupGuessForget {
   // have been guessed about them yet, so who can do them and their periods, added after them
   // (an import, Copy season), are looked for not at all.
   private static Set<Id> madeNow = new Set<Id>();
+  // Tests only: someone else forgets the guesses between this read and its delete.
+  @TestVisible
+  private static Boolean goneFirst = false;
 
   /** Answers were saved: what was not there may be now. */
   public static void anew() {
@@ -55,26 +64,48 @@ public with sharing class SetupGuessForget {
         FromSuggestion__c
       FROM ImportAnswer__c
       WHERE Guess__c IN :guesses
-      WITH USER_MODE
+      WITH SYSTEM_MODE
     ];
     Set<String> absent = new Set<String>(guesses);
     for (ImportAnswer__c row : rows) {
       absent.remove(row.Guess__c);
     }
     notGuessed.addAll(absent);
-    ImportAnswers.forgetRows(rows);
+    forget(rows);
   }
 
-  /** Forgets every guess about these records (deleted, or deleted with their parent). */
-  public static void records(Set<Id> recordIds) {
-    Map<Id, Set<String>> fieldsOf = new Map<Id, Set<String>>();
-    for (Id recordId : recordIds) {
-      Set<String> guessable = SetupGuessValues.fieldsFor(recordId);
-      if (!guessable.isEmpty()) {
-        fieldsOf.put(recordId, guessable);
+  /**
+   * Deletes the guesses, each kept as an event. One already gone (someone else's Looks right or
+   * save in the meantime) is simply gone: the save goes on, and only what this deleted is kept.
+   */
+  private static void forget(List<ImportAnswer__c> rows) {
+    if (rows.isEmpty()) {
+      return;
+    }
+    if (goneFirst) {
+      Database.delete(rows, true, AccessLevel.SYSTEM_MODE);
+    }
+    List<Database.DeleteResult> outcomes = Database.delete(
+      rows,
+      false,
+      AccessLevel.SYSTEM_MODE
+    );
+    List<LearnedEvent__c> events = new List<LearnedEvent__c>();
+    for (Integer i = 0; i < outcomes.size(); i++) {
+      if (outcomes[i].isSuccess()) {
+        events.add(LearnedEvents.of(LearnedEvents.FORGOTTEN, rows[i]));
+      } else if (
+        outcomes[i].getErrors()[0].getStatusCode() !=
+        StatusCode.ENTITY_IS_DELETED
+      ) {
+        throw new ShoreshException(
+          ScreenErrors.messageOf(outcomes[i].getErrors()[0])
+        );
       }
     }
-    fields(fieldsOf);
+    if (!events.isEmpty()) {
+      Database.insert(events, AccessLevel.SYSTEM_MODE);
+    }
   }
 
   // ---------- from the records' triggers ----------
@@ -175,40 +206,5 @@ public with sharing class SetupGuessForget {
       }
     }
     fields(changed);
-  }
-
-  /**
-   * Divisions or programs about to be deleted (before delete): their groups go with them, with
-   * no trigger of their own. One query for the groups.
-   */
-  public static void groupsGoWith(Set<Id> divisionOrProgramIds) {
-    records(
-      new Map<Id, Group__c>(
-          [
-            SELECT Id
-            FROM Group__c
-            WHERE
-              Division__c IN :divisionOrProgramIds
-              OR Division__r.Program__c IN :divisionOrProgramIds
-            WITH USER_MODE
-          ]
-        )
-        .keySet()
-    );
-  }
-
-  /** Elective sets about to be deleted (before delete): their linked choices go with them. */
-  public static void linkedChoicesGoWith(Set<Id> setIds) {
-    records(
-      new Map<Id, LinkedChoice__c>(
-          [
-            SELECT Id
-            FROM LinkedChoice__c
-            WHERE ElectiveSet__c IN :setIds
-            WITH USER_MODE
-          ]
-        )
-        .keySet()
-    );
   }
 }

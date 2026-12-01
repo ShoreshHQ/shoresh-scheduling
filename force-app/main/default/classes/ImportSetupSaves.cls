@@ -124,7 +124,7 @@ public with sharing class ImportSetupSaves {
       new ImportRemovals(plan, writer).run();
       ImportAnswers.save(campId, plan);
       // What it guessed rather than read, with the values saved: marked for a look on setup.
-      SetupGuesses.rememberFromPlan(campId, plan, writer.keys);
+      SetupGuesses.rememberFromPlan(campId, plan, writer);
       writer.result.importId = record(plan, writer);
       writer.result.openNotKept = ImportLog.openNotKept;
     }

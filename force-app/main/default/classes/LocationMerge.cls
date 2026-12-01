@@ -78,9 +78,7 @@ public with sharing class LocationMerge {
           keepId => new Set<String>{ SetupGuessValues.FITS }
         }
       );
-      for (Id other : others) {
-        WeekExceptions.deleteWithWeeks(other);
-      }
+      WeekExceptions.deleteWithWeeks(others);
     }
   }
 

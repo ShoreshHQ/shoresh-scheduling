@@ -60,7 +60,9 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     );
     asked.name = AgentFields.text(body, 'name');
     asked.field = field;
-    AgentGuesses.Entry now = lockedAndFound(season.Id, labels, asked, seen);
+    // What the AI read tells two of one name in one place apart (AgentGuessTwins.holding).
+    asked.value = seen;
+    AgentGuesses.Entry now = lockedAndFound(season.Id, labels, asked);
     // "2 to 3 a week" is what was read; capitals count in names (Apex's == ignores case).
     if (!SeenSaves.value(now.value, seen)) {
       throw new AgentWeeks.ConflictException(
@@ -97,19 +99,6 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     List<AgentGuesses.Entry> standing,
     AgentGuesses.Entry asked
   ) {
-    return onlyOne(standing, asked, null);
-  }
-
-  /**
-   * The same, where two of one name in one place (two groups of one name in a program, each in
-   * its own division, MEMO-8.1) are told apart by the value the AI read (seen): the one holding it.
-   */
-  @TestVisible
-  private static AgentGuesses.Entry onlyOne(
-    List<AgentGuesses.Entry> standing,
-    AgentGuesses.Entry asked,
-    String seen
-  ) {
     List<AgentGuesses.Entry> kindAndPlace = new List<AgentGuesses.Entry>();
     List<String> names = new List<String>();
     for (AgentGuesses.Entry entry : standing) {
@@ -136,17 +125,8 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
           ' read_setup_guesses says what is marked.'
       );
     }
-    if (matched.size() > 1 && seen != null) {
-      List<AgentGuesses.Entry> holding = new List<AgentGuesses.Entry>();
-      for (AgentGuesses.Entry entry : matched) {
-        if (SeenSaves.value(entry.value, seen)) {
-          holding.add(entry);
-        }
-      }
-      if (holding.size() == 1) {
-        return holding[0];
-      }
-    }
+    // MEMO-8.1: two groups of one name in one program, each in its own division.
+    matched = AgentGuessTwins.holding(matched, asked.value);
     if (matched.size() > 1) {
       places.sort();
       Boolean bunk = asked.term == 'Group';
@@ -229,20 +209,18 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
   private static AgentGuesses.Entry lockedAndFound(
     Id seasonId,
     CampLabels labels,
-    AgentGuesses.Entry asked,
-    String seen
+    AgentGuesses.Entry asked
   ) {
     Set<Id> locked = AgentGuessLocks.named(asked.term, seasonId, asked.name);
     AgentGuesses.Entry found = onlyOne(
       AgentGuesses.standing(seasonId, labels),
-      asked,
-      seen
+      asked
     );
     if (locked.contains(found.recordId)) {
       return found;
     }
     AgentGuessLocks.record(found.recordId);
     // Read again, it is found by its own name (spelled so, it wins), or it is no longer guessed.
-    return onlyOne(AgentGuesses.standing(seasonId, labels), found, seen);
+    return onlyOne(AgentGuesses.standing(seasonId, labels), found);
   }
 }

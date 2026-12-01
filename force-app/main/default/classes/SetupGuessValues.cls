@@ -34,38 +34,12 @@ public with sharing class SetupGuessValues {
     return fields == null ? new Set<String>() : fields;
   }
 
-  /**
-   * The question a guess is remembered under: the record named as the list shows it, the field,
-   * then the record's Id, so each record's guess is its own.
-   */
-  public static String question(
-    Id seasonId,
-    String kind,
-    String place,
-    String name,
-    String field,
-    Id recordId
-  ) {
-    return PREFIX +
-      seasonId +
-      '|' +
-      kind +
-      '|' +
-      part(place) +
-      '|' +
-      part(name) +
-      '|' +
-      field +
-      '|' +
-      recordId;
-  }
-
   /** What a guess is about: "<record Id>|<field>" (ImportAnswer__c.Guess__c). */
   public static String guessOf(Id recordId, String field) {
     return String.valueOf(recordId) + '|' + field;
   }
 
-  /** What a guess's question is about (question above), or null for any other question. */
+  /** What a guess's question is about (SetupGuessRecords.Now.question), or null for any other question. */
   public static String guessOf(String question) {
     if (question == null || !question.startsWith(PREFIX)) {
       return null;
@@ -87,7 +61,7 @@ public with sharing class SetupGuessValues {
   }
 
   /** One name in a key, as c/shoreshPatterns keyPart writes it: "\" and "|" each after a "\". */
-  private static String part(String value) {
+  public static String part(String value) {
     return value == null ? '' : value.replace('\\', '\\\\').replace('|', '\\|');
   }
 

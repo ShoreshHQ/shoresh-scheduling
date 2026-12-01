@@ -56,13 +56,13 @@ public with sharing class LearnedAnswers {
   }
 
   /**
-   * The camp's remembered answers, newest first. One query, whatever the number, and up to four
-   * more when Shoresh guessed something (SetupGuessRecords.read): a guess names its record as it
-   * is called now, so a rename is followed (MEMO-8.1), and one whose record is gone, or kept
-   * before guesses named their record, is not listed (MEMO-8.3).
+   * The camp's remembered answers, newest first, at most 5,000, with what Shoresh guessed read
+   * through the records it is about (LearnedGuesses: MEMO-8.1, MEMO-8.3). Two queries, five more
+   * when Shoresh guessed something.
    */
   public static List<Learned> forCamp(Id campId) {
-    List<ImportAnswer__c> rows = [
+    Integer most = LearnedGuesses.MAX_ROWS;
+    List<ImportAnswer__c> answers = [
       SELECT
         Id,
         Guess__c,
@@ -78,33 +78,14 @@ public with sharing class LearnedAnswers {
         CreatedBy.IsActive,
         Camp__r.TimeZone__c
       FROM ImportAnswer__c
-      WHERE Camp__c = :campId
+      WHERE Camp__c = :campId AND Guess__c = NULL
       WITH USER_MODE
       ORDER BY CreatedDate DESC, Id DESC
-      LIMIT 5000
+      LIMIT :most
     ];
-    Set<Id> guessedIds = new Set<Id>();
-    for (ImportAnswer__c row : rows) {
-      if (row.Guess__c != null) {
-        guessedIds.add(Id.valueOf(row.Guess__c.substringBefore('|')));
-      }
-    }
-    Map<Id, SetupGuessRecords.Now> named = guessedIds.isEmpty()
-      ? new Map<Id, SetupGuessRecords.Now>()
-      : SetupGuessRecords.read(guessedIds);
     List<Learned> result = new List<Learned>();
-    for (ImportAnswer__c row : rows) {
-      Learned learned = learnedOf(row);
-      if (row.QuestionKey__c?.startsWith(SetupGuessValues.PREFIX) == true) {
-        SetupGuessRecords.Now record = row.Guess__c == null
-          ? null
-          : named.get(Id.valueOf(row.Guess__c.substringBefore('|')));
-        if (record == null) {
-          continue;
-        }
-        learned.question = record.question(row.Guess__c.substringAfter('|'));
-      }
-      result.add(learned);
+    for (ImportAnswer__c row : LearnedGuesses.withGuesses(answers, campId)) {
+      result.add(learnedOf(row));
     }
     return result;
   }

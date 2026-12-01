@@ -13,16 +13,29 @@ public with sharing class SetupGuessRecords {
     public String name;
     public final Map<String, String> values = new Map<String, String>();
 
-    /** The question this field's guess is remembered under (SetupGuessValues.question). */
+    public Now(SObject row, String kind) {
+      this.recordId = row.Id;
+      this.kind = kind;
+      this.name = (String) row.get('Name');
+    }
+
+    /**
+     * The question this field's guess is remembered under (SetupGuessValues): "guessed|<season
+     * Id>|<kind>|<place>|<name>|<field>|<record Id>", names escaped.
+     */
     public String question(String field) {
-      return SetupGuessValues.question(
-        seasonId,
-        kind,
-        place,
-        name,
-        field,
-        recordId
-      );
+      return SetupGuessValues.PREFIX +
+        seasonId +
+        '|' +
+        kind +
+        '|' +
+        SetupGuessValues.part(place) +
+        '|' +
+        SetupGuessValues.part(name) +
+        '|' +
+        field +
+        '|' +
+        recordId;
     }
   }
 
@@ -48,32 +61,37 @@ public with sharing class SetupGuessRecords {
    * person) is left out. Four queries at most, one for each kind there is.
    */
   public static Map<Id, Now> read(Set<Id> recordIds) {
+    return read(recordIds, null);
+  }
+
+  /**
+   * Every record of the camp, in every season, that a guess could be about, as they are now
+   * (What Shoresh has learned reads guesses through them, so one about a record that is gone is
+   * never read, MEMO-8.3). Four queries.
+   */
+  public static Map<Id, Now> readCamp(Id campId) {
+    return read(new Set<Id>(), campId);
+  }
+
+  private static Map<Id, Now> read(Set<Id> recordIds, Id campId) {
     Map<Id, Now> result = new Map<Id, Now>();
-    activitiesNow(recordIds, result);
-    locationsNow(recordIds, result);
-    groupsNow(recordIds, result);
-    linkedChoicesNow(recordIds, result);
+    activitiesNow(idsOf(recordIds, Activity__c.SObjectType), campId, result);
+    locationsNow(idsOf(recordIds, Location__c.SObjectType), campId, result);
+    groupsNow(idsOf(recordIds, Group__c.SObjectType), campId, result);
+    linkedChoicesNow(
+      idsOf(recordIds, LinkedChoice__c.SObjectType),
+      campId,
+      result
+    );
     return result;
   }
 
-  private static Now nowOf(
-    SObject row,
-    Id seasonId,
-    String kind,
-    String place
+  private static void activitiesNow(
+    Set<Id> ids,
+    Id campId,
+    Map<Id, Now> result
   ) {
-    Now record = new Now();
-    record.recordId = row.Id;
-    record.seasonId = seasonId;
-    record.kind = kind;
-    record.place = place;
-    record.name = (String) row.get('Name');
-    return record;
-  }
-
-  private static void activitiesNow(Set<Id> recordIds, Map<Id, Now> result) {
-    Set<Id> ids = idsOf(recordIds, Activity__c.SObjectType);
-    if (ids.isEmpty()) {
+    if (ids.isEmpty() && campId == null) {
       return;
     }
     for (Activity__c row : [
@@ -94,10 +112,11 @@ public with sharing class SetupGuessRecords {
           FROM Eligibilities__r
         )
       FROM Activity__c
-      WHERE Id IN :ids
+      WHERE Id IN :ids OR Season__r.Camp__c = :campId
       WITH USER_MODE
     ]) {
-      Now record = nowOf(row, row.Season__c, 'Activity', null);
+      Now record = new Now(row, 'Activity');
+      record.seasonId = row.Season__c;
       record.values.put(SetupGuessValues.OFTEN, SetupGuessValues.often(row));
       record.values.put(
         SetupGuessValues.WHO,
@@ -125,18 +144,22 @@ public with sharing class SetupGuessRecords {
     return targets;
   }
 
-  private static void locationsNow(Set<Id> recordIds, Map<Id, Now> result) {
-    Set<Id> ids = idsOf(recordIds, Location__c.SObjectType);
-    if (ids.isEmpty()) {
+  private static void locationsNow(
+    Set<Id> ids,
+    Id campId,
+    Map<Id, Now> result
+  ) {
+    if (ids.isEmpty() && campId == null) {
       return;
     }
     for (Location__c row : [
       SELECT Id, Name, Season__c, GroupsThatFit__c
       FROM Location__c
-      WHERE Id IN :ids
+      WHERE Id IN :ids OR Season__r.Camp__c = :campId
       WITH USER_MODE
     ]) {
-      Now record = nowOf(row, row.Season__c, 'Location', null);
+      Now record = new Now(row, 'Location');
+      record.seasonId = row.Season__c;
       record.values.put(
         SetupGuessValues.FITS,
         SetupGuessValues.wholeText(row.GroupsThatFit__c)
@@ -145,9 +168,8 @@ public with sharing class SetupGuessRecords {
     }
   }
 
-  private static void groupsNow(Set<Id> recordIds, Map<Id, Now> result) {
-    Set<Id> ids = idsOf(recordIds, Group__c.SObjectType);
-    if (ids.isEmpty()) {
+  private static void groupsNow(Set<Id> ids, Id campId, Map<Id, Now> result) {
+    if (ids.isEmpty() && campId == null) {
       return;
     }
     for (Group__c row : [
@@ -159,15 +181,12 @@ public with sharing class SetupGuessRecords {
         Division__r.Program__r.Name,
         Division__r.Program__r.Season__c
       FROM Group__c
-      WHERE Id IN :ids
+      WHERE Id IN :ids OR Division__r.Program__r.Season__r.Camp__c = :campId
       WITH USER_MODE
     ]) {
-      Now record = nowOf(
-        row,
-        row.Division__r.Program__r.Season__c,
-        'Group',
-        row.Division__r.Program__r.Name
-      );
+      Now record = new Now(row, 'Group');
+      record.seasonId = row.Division__r.Program__r.Season__c;
+      record.place = row.Division__r.Program__r.Name;
       // DIV-1.1: a holding record is no division; the group is in none.
       record.values.put(
         SetupGuessValues.DIVISION,
@@ -177,9 +196,12 @@ public with sharing class SetupGuessRecords {
     }
   }
 
-  private static void linkedChoicesNow(Set<Id> recordIds, Map<Id, Now> result) {
-    Set<Id> ids = idsOf(recordIds, LinkedChoice__c.SObjectType);
-    if (ids.isEmpty()) {
+  private static void linkedChoicesNow(
+    Set<Id> ids,
+    Id campId,
+    Map<Id, Now> result
+  ) {
+    if (ids.isEmpty() && campId == null) {
       return;
     }
     for (LinkedChoice__c row : [
@@ -190,19 +212,16 @@ public with sharing class SetupGuessRecords {
         ElectiveSet__r.Season__c,
         (SELECT Weekday__c, TimeBlock__c, TimeBlock__r.Name FROM Times__r)
       FROM LinkedChoice__c
-      WHERE Id IN :ids
+      WHERE Id IN :ids OR ElectiveSet__r.Season__r.Camp__c = :campId
       WITH USER_MODE
     ]) {
       Map<Id, String> blockNames = new Map<Id, String>();
       for (LinkedChoiceTime__c period : row.Times__r) {
         blockNames.put(period.TimeBlock__c, period.TimeBlock__r.Name);
       }
-      Now record = nowOf(
-        row,
-        row.ElectiveSet__r.Season__c,
-        'LinkedChoice',
-        row.ElectiveSet__r.Name
-      );
+      Now record = new Now(row, 'LinkedChoice');
+      record.seasonId = row.ElectiveSet__r.Season__c;
+      record.place = row.ElectiveSet__r.Name;
       record.values.put(
         SetupGuessValues.PERIODS,
         SetupGuessValues.periods(row.Times__r, blockNames)

@@ -35,7 +35,9 @@ private class LearnedAnswersTest {
       );
       Integer queries = Limits.getQueries() - before;
       Test.stopTest();
-      Assert.areEqual(1, queries, 'one query, whatever the number');
+      // One for the answers and one for whether Shoresh guessed anything (MEMO-8.3: guesses are
+      // read through their records, so ones about records gone never crowd out live answers).
+      Assert.areEqual(2, queries, 'two queries, whatever the number');
       Assert.areEqual(150, rows.size(), 'only this camp\'s answers');
       Assert.isTrue(rows[0].byYou);
       Assert.areEqual('Scheduler', rows[0].byName);

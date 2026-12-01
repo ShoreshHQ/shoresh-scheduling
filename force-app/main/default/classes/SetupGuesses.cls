@@ -12,11 +12,13 @@
  *
  * A guess is about one field of one record, by the record's Id, so it follows the record through
  * a rename and is never another record's, however alike their names (MEMO-8.1). It is forgotten
- * when a person says it looks right (SetupGuessConfirm), and when the field changes or the record
- * goes, by any path: this screen, Salesforce's record page, a list import, the AI, a merge
- * (SetupGuessForget, from the records' triggers). So a value a person confirmed or changed is
- * never marked as guessed again, even set back to what was guessed (MEMO-8.2, the desktop's "the
- * last write was the director's"), and a mark never stays on something deleted (MEMO-8.3).
+ * when a person says it looks right (SetupGuessConfirm), and when the field changes, by any
+ * path: this screen, Salesforce's record page, a list import, the AI, a merge (SetupGuessForget,
+ * from the records' triggers). So a value a person confirmed or changed is never marked as
+ * guessed again, even set back to what was guessed (MEMO-8.2, the desktop's "the last write was
+ * the director's"). A record deleted keeps its guesses, but every read goes through the records
+ * there are, so no mark or line shows for it; brought back (Undo of an import, the Recycle Bin),
+ * it is marked as it was (MEMO-8.3).
  */
 public with sharing class SetupGuesses {
   /** One field of one record still as Shoresh guessed it, for the setup screens. */
@@ -33,17 +35,22 @@ public with sharing class SetupGuesses {
   // ---------- an import's save ----------
 
   /**
-   * After an import's save (ImportSetupSaves): its plan's "guessed" entries ({ key, fields }),
-   * each a record the import added. Only fields that kind of record can have guessed are kept.
+   * After an import's save (ImportSetupSaves): its plan's "guessed" entries ({ key, fields }).
+   * Only a record this save made is kept, so a value a person confirmed or changed is never
+   * marked again by an import naming it (MEMO-8.2), and only fields that kind of record can have
+   * guessed.
    */
   public static void rememberFromPlan(
     Id campId,
     ImportPlan plan,
-    ImportKeys keys
+    ImportWriter writer
   ) {
     Map<Id, Set<String>> fieldsOf = new Map<Id, Set<String>>();
     for (ImportPlan.Entry entry : plan.entries('guessed')) {
-      Id recordId = keys.of(entry.key());
+      Id recordId = writer.keys.of(entry.key());
+      if (!writer.made(recordId)) {
+        continue;
+      }
       Set<String> fields = new Set<String>(entry.texts('fields'));
       fields.retainAll(SetupGuessValues.fieldsFor(recordId));
       if (!fields.isEmpty()) {
@@ -62,18 +69,7 @@ public with sharing class SetupGuesses {
    */
   public static List<Guess> forSetup(SeasonSetupReader.SeasonSetup setup) {
     SetupGuessStanding standing = new SetupGuessStanding();
-    for (SeasonSetupReader.ProgramSetup entry : setup.programs) {
-      for (SeasonSetupReader.DivisionSetup d : entry.divisions) {
-        for (Group__c g : d.groups) {
-          // The division said beside the mark: none for a holding record (DIV-1.1).
-          standing.add(
-            g.Id,
-            SetupGuessValues.DIVISION,
-            d.division.NoDivision__c ? '' : d.division.Name
-          );
-        }
-      }
-    }
+    addGroups(standing, setup.programs);
     for (Location__c row : setup.locations) {
       standing.add(row.Id, SetupGuessValues.FITS, null);
     }
@@ -81,11 +77,28 @@ public with sharing class SetupGuesses {
       standing.add(row.Id, SetupGuessValues.OFTEN, null);
       standing.add(row.Id, SetupGuessValues.WHO, null);
     }
-    if (setup.electives != null) {
-      for (LinkedChoice__c row : setup.electives.linkedChoices) {
-        standing.add(row.Id, SetupGuessValues.PERIODS, null);
-      }
+    for (
+      LinkedChoice__c row : setup.electives == null
+        ? new List<LinkedChoice__c>()
+        : setup.electives.linkedChoices
+    ) {
+      standing.add(row.Id, SetupGuessValues.PERIODS, null);
     }
     return standing.read(setup.season.Camp__c);
+  }
+
+  /** Each group's division, said beside the mark: none for a holding record (DIV-1.1). */
+  private static void addGroups(
+    SetupGuessStanding standing,
+    List<SeasonSetupReader.ProgramSetup> programs
+  ) {
+    for (SeasonSetupReader.ProgramSetup entry : programs) {
+      for (SeasonSetupReader.DivisionSetup d : entry.divisions) {
+        String division = d.division.NoDivision__c ? '' : d.division.Name;
+        for (Group__c g : d.groups) {
+          standing.add(g.Id, SetupGuessValues.DIVISION, division);
+        }
+      }
+    }
   }
 }

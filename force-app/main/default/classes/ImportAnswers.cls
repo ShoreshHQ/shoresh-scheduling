@@ -249,29 +249,6 @@ public with sharing class ImportAnswers {
     }
   }
 
-  /**
-   * Forgets these answers (read with their camp, question, answer, shape and suggestion), each
-   * kept as an event: a guess looked at, changed or gone (SetupGuessForget). The write only;
-   * none when there are none.
-   */
-  public static void forgetRows(List<ImportAnswer__c> rows) {
-    if (rows.isEmpty()) {
-      return;
-    }
-    List<LearnedEvent__c> events = LearnedEvents.each(
-      LearnedEvents.FORGOTTEN,
-      rows
-    );
-    Savepoint before = Database.setSavepoint();
-    try {
-      Database.delete(rows, true, AccessLevel.USER_MODE);
-      LearnedEvents.save(events);
-    } catch (Exception e) {
-      Database.rollback(before);
-      throw e;
-    }
-  }
-
   /** Camp and question: the camp's Id and a digest of the full question key. */
   public static String keyOf(Id campId, String question) {
     return campId +
