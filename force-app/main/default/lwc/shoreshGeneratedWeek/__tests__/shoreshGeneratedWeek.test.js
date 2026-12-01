@@ -344,7 +344,7 @@ describe("c/shoreshGeneratedWeek", () => {
       option: 1,
       days: [DAY]
     });
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       status: REFUSED,
       message:
         "Fixed activities and recurring activities stay where they are set up."

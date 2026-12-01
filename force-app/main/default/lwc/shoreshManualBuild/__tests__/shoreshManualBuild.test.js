@@ -748,6 +748,25 @@ describe("c-shoresh-manual-build", () => {
     expect(cellText(element, "1-1")).toBe("Soccer");
   });
 
+  it("CORE-6.25: a hand edit with no answer says Shoresh can't tell whether it was saved, and reads the week again", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      getDraft.mockResolvedValue(draft());
+      saveSlots.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      const element = await render();
+      await press(cell(element, "0-1"), "Enter");
+      await press(await type(element, "swim"), "Enter");
+      expect(q(element, '[data-id="build-error"]').textContent).toMatch(
+        /^Shoresh can't tell whether placing Swim for Bunk 1, Monday, Period 2 was saved\. The week is read again: check it before making the change again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+      expect(getDraft).toHaveBeenCalledTimes(2);
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   it("a refused save says why and reloads the week", async () => {
     getDraft.mockResolvedValue(draft());
     saveSlots.mockRejectedValue({

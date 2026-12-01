@@ -559,8 +559,21 @@ describe("c-shoresh-week-checks: the counter", () => {
       ).toMatch(/^Couldn't read what you accepted for this week\./);
     });
 
-    it("CORE-6.9: an Accept that can't be kept says so on screen", async () => {
-      keepAccepted.mockRejectedValue(new Error("no access"));
+    it("CORE-6.9: an Accept Shoresh refused to keep says so with why", async () => {
+      keepAccepted.mockRejectedValue({ body: { message: "No access." } });
+      const element = await open({
+        measure: swimSoccer(["g1", "g2"], ["g1", "g1", "g2", "g2"]),
+        scheduleId: "s1"
+      });
+      q(element, '.accept[data-key^="under|a1|"]').click();
+      await flush();
+      expect(q(element, '[data-id="accept-problem"]').textContent.trim()).toBe(
+        "Couldn't keep this Accept with the week: Swim, 2 short · 2 groups. No access."
+      );
+    });
+
+    it("CORE-6.9, CORE-6.25: an Accept whose keeping had no answer says Shoresh can't tell, on screen", async () => {
+      keepAccepted.mockRejectedValue(new Error("timed out"));
       const element = await open({
         measure: swimSoccer(["g1", "g2"], ["g1", "g1", "g2", "g2"]),
         scheduleId: "s1"
@@ -571,7 +584,7 @@ describe("c-shoresh-week-checks: the counter", () => {
       const problem = q(element, '[data-id="accept-problem"]');
       // Why, with a support code, so support can trace it (WEEK-6.12).
       expect(problem.textContent.trim()).toMatch(
-        /^Couldn't keep this Accept with the week: Swim, 2 short · 2 groups\. Try again\. For support: [\w-]+\.$/
+        /^Shoresh can't tell whether the Accept on Swim, 2 short · 2 groups was kept with the week\. Open this week again to see whether it stayed\. For support: [\w-]+\.$/
       );
       expect(problem.getAttribute("role")).toBe("alert");
       expect(problem.classList.contains("slds-text-color_error")).toBe(true);
@@ -797,7 +810,9 @@ describe("c-shoresh-week-checks: the counter", () => {
       require("path").join(__dirname, "../shoreshWeekChecks.css"),
       "utf8"
     );
-    expect(css).toMatch(/\.line > button:first-child\s*{\s*flex-wrap: wrap;\s*}/);
+    expect(css).toMatch(
+      /\.line > button:first-child\s*{\s*flex-wrap: wrap;\s*}/
+    );
     const name = css.match(/\n\.name\s*{[^}]*}/)[0];
     expect(name).toMatch(/flex: 1 0 auto;/);
     expect(name).toMatch(/max-width: 100%;/);

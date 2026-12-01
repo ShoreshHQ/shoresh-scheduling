@@ -4,7 +4,12 @@ import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import getVersions from "@salesforce/apex/SchedulesController.getSavedSchedules";
 import openSchedule from "@salesforce/apex/SchedulesController.openSchedule";
 import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule";
-import { closeRefusal, failed, floatRefusal } from "c/shoreshErrors";
+import {
+  closeRefusal,
+  failed,
+  floatRefusal,
+  saveFailed
+} from "c/shoreshErrors";
 import { notRenamed } from "c/shoreshVersions";
 import { FIELD } from "c/shoreshSchema";
 import {
@@ -306,7 +311,8 @@ export default class ShoreshSchedules extends LightningElement {
           })
         );
       },
-      notRenamed(was && was.name)
+      notRenamed(was && was.name),
+      true
     );
     onDone(saved);
   }
@@ -754,17 +760,18 @@ export default class ShoreshSchedules extends LightningElement {
   }
 
   /**
-   * Runs a server call; if it fails, says what didn't happen (what), then why. Returns whether
-   * it worked.
+   * Runs a server call; if it fails, says what didn't happen (what), then why; for a save (save),
+   * only when that is known, otherwise that Shoresh can't tell (CORE-6.25). Returns whether it
+   * worked.
    */
-  async run(work, what = "That didn't go through.") {
+  async run(work, what = "That didn't go through.", save = false) {
     this.pending += 1;
     this.error = null;
     try {
       await work();
       return true;
     } catch (e) {
-      this.error = failed(what, e);
+      this.error = save ? saveFailed(what, e) : failed(what, e);
       return false;
     } finally {
       this.pending -= 1;

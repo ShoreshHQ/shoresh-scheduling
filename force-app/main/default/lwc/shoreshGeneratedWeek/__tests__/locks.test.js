@@ -369,7 +369,7 @@ describe("c/shoreshGeneratedWeek locks", () => {
     setLocksOnServer.mockRejectedValue({
       body: { message: "A saved version can't be changed." }
     });
-    expect(await setLocks(LOADED, changes)).toEqual({
+    expect(await setLocks(LOADED, changes)).toMatchObject({
       status: REFUSED,
       message: "A saved version can't be changed."
     });

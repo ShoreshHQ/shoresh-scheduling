@@ -113,6 +113,14 @@ const popButton = (element, id) =>
     '[data-id="button"]'
   );
 
+/** Five reads in a row fail (FAILED_READS), three seconds apart. */
+async function fiveFailedReads(left = 5) {
+  if (!left) return;
+  jest.advanceTimersByTime(3000);
+  await flush();
+  await fiveFailedReads(left - 1);
+}
+
 afterEach(() => {
   while (document.body.firstChild)
     document.body.removeChild(document.body.firstChild);
@@ -885,7 +893,7 @@ describe("Assign seats", () => {
     await flush();
     expect(text($(element, '[data-id="status"]'))).toBe("3 of 4 placed.");
     expect(text($(element, '[data-id="error"]'))).toMatch(
-      /^Done, but the screen couldn't show it yet\. Reload the page\. Try again\. For support: /
+      /^Done, but the screen couldn't show it yet\. Reload the page\. For support: /
     );
     console.error.mockRestore();
   });
@@ -1193,7 +1201,7 @@ describe("Finalize, Final, and a new version", () => {
     await flush();
     expect(startNewVersion).toHaveBeenCalled();
     expect(text($(element, '[data-id="error"]'))).toMatch(
-      /^Done, but the screen couldn't show it yet\. Reload the page\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Done, but the screen couldn't show it yet\. Reload the page\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });
@@ -1201,6 +1209,66 @@ describe("Finalize, Final, and a new version", () => {
 
 // A camper's long name ran out of its cell into the next, and offerings' names went one word a
 // line, in the grid's narrow time column (UI pass, 2026-11-10, seen in Chrome at 1440).
+// Architecture review 2026-11-30 (#3): with no answer, or a background save the screen lost
+// track of, these said "not done" while the save may have gone through (or was still going).
+describe("CORE-6.25: a save with no answer says it can't tell whether it was done", () => {
+  const cantTell = (whether) =>
+    new RegExp(
+      `^Shoresh can't tell whether ${whether}\\. Reload the page to see whether it went through before trying again\\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\\.$`
+    );
+  const ASSIGN = cantTell("Assign seats for Chugim · Week 1 was done");
+  const dropped = { body: { message: "Disconnected or Canceled" } };
+  beforeEach(() => jest.spyOn(console, "error").mockImplementation(() => {}));
+  afterEach(() => console.error.mockRestore());
+
+  it("Assign seats sent with no answer", async () => {
+    const element = await render();
+    assignSeats.mockRejectedValue(dropped);
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    expect(text($(element, '[data-id="error"]'))).toMatch(ASSIGN);
+  });
+
+  it("a large Assign going on in the background, then five reads in a row fail", async () => {
+    jest.useFakeTimers();
+    try {
+      const element = await render();
+      assignSeats.mockResolvedValue(
+        assignedView({ save: { done: 0, total: 8 } })
+      );
+      openRun.mockRejectedValue(dropped);
+      $(element, '[data-id="primary"]').click();
+      await flush();
+      await fiveFailedReads();
+      const said = text($(element, '[data-id="error"]'));
+      expect(said).toMatch(ASSIGN);
+      expect(said).not.toMatch(/weren't assigned/);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("Finalize and a seat changed by hand, sent with no answer", async () => {
+    const element = await render({ view: assignedView() });
+    finalizeRun.mockRejectedValue(dropped);
+    $(element, '[data-id="primary"]').click();
+    await flush();
+    expect(text($(element, '[data-id="error"]'))).toMatch(
+      cantTell("Chugim · Week 1 was finalized")
+    );
+    expect($(element, '[data-id="error-action"]')).toBeNull();
+    $(element, '[data-id="error-close"]').click();
+    $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
+    await flush();
+    changeSeat.mockRejectedValue(dropped);
+    $$(element, ".lock-button")[0].click();
+    await flush();
+    expect(text($(element, '[data-id="error"]'))).toMatch(
+      cantTell("the change to Chugim · Week 1 was saved")
+    );
+  });
+});
+
 describe("c-shoresh-elective-seats: the names' column", () => {
   it("is wide enough for a name, and a long one breaks inside it", () => {
     const css = require("fs").readFileSync(

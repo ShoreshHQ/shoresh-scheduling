@@ -1186,7 +1186,7 @@ describe("c-shoresh-generated-schedule", () => {
     expect(optionShown(element)).toBe("1");
   });
 
-  it("Salesforce's own text never reaches the director: it says what didn't happen, then Try again", async () => {
+  it("CORE-6.25: Salesforce's own text never reaches the director, and with no words of Shoresh's it can't tell whether the week was rebuilt", async () => {
     const element = await render();
     await generate(element);
     saveWeekOnServer.mockRejectedValueOnce({
@@ -1199,7 +1199,25 @@ describe("c-shoresh-generated-schedule", () => {
     action(element, "Rebuild").click();
     await settle(element);
     expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
-      /^Week 1 wasn't rebuilt\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether Week 1 was rebuilt\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+    );
+    console.error.mockRestore();
+  });
+
+  it("CORE-6.25: a rebuild Salesforce's limit stopped says it wasn't rebuilt", async () => {
+    const element = await render();
+    await generate(element);
+    saveWeekOnServer.mockRejectedValueOnce({
+      body: {
+        exceptionType: "System.LimitException",
+        message: "Apex CPU time limit exceeded"
+      }
+    });
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    action(element, "Rebuild").click();
+    await settle(element);
+    expect(q(element, '[data-id="build-error"]').textContent.trim()).toMatch(
+      /^Week 1 wasn't rebuilt\. This camp is bigger than Salesforce/
     );
     console.error.mockRestore();
   });

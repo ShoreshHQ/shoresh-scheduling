@@ -136,7 +136,9 @@ as "all"; two rows with one name, the last wins). So these parts are new work, n
     settled within their program (a "Lunch" in two programs is two items), and the names they
     refer to (a division, a time block) are resolved within that program by `refs.js`.
 13. **What a program list names that doesn't exist** is added, asking only what Shoresh can't
-    create it without (Greg, Q2): a new program's days (Monday to Friday ticks; Save waits), a
+    create it without (Greg, Q2): a new program's days (ticked as the camp's programs run, as Camp
+    Setup's new row starts, Monday to Friday for the first; PROG-1.3, coordinator 2026-11-30,
+    replacing the #20 review's Monday to Friday; Save waits), a
     new time block's start and end, and a 5 or 6 o'clock time's morning or evening (ADR 0006).
     A division is added as it is. A recurring activity on a day its program doesn't run asks:
     add the day to the program, leave the day out of the row, or leave the row out.

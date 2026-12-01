@@ -11,7 +11,7 @@ import {
   isReadable,
   undoImportQuestion,
   undoMessage,
-  MONDAY_TO_FRIDAY,
+  programDays,
   WEEKDAYS,
   readImportFile,
   pastedCells,
@@ -45,10 +45,11 @@ import {
   closeRefusal,
   failed,
   floatRefusal,
-  outcomeKnown,
-  reasonOf
+  reasonOf,
+  saidWithCode,
+  saveFailed
 } from "c/shoreshErrors";
-import { rememberedFor } from "c/shoreshRemembered";
+import { ANSWERS_UNREAD, rememberedFor } from "c/shoreshRemembered";
 import { suggestionsFor, withLearning } from "c/shoreshPatterns";
 import { downloadWorkbook, fileNameOf, loadSheetJs } from "c/shoreshDownload";
 import { ShowToastEvent } from "lightning/platformShowToastEvent";
@@ -92,21 +93,6 @@ function isChoicesFile(file) {
   } catch {
     return false;
   }
-}
-
-const FOR_SUPPORT = "For support: ";
-/**
- * What a save that failed says: "Nothing was saved." only when that is known (never sent, or
- * outcomeKnown). With no answer from the server (a dropped connection, a timeout) it may have
- * saved after all, so only that is said, with where to look and the support code, never "Try
- * again." (desktop writeErrorMessage.js: could not confirm this saved).
- */
-function saveFailed(nothing, unknown, error, sent) {
-  if (!sent || outcomeKnown(error)) {
-    return failed(nothing, error);
-  }
-  const why = reasonOf(error);
-  return `${unknown} ${why.slice(why.lastIndexOf(FOR_SUPPORT))}`;
 }
 
 export default class ShoreshListImport extends LightningElement {
@@ -354,6 +340,8 @@ export default class ShoreshListImport extends LightningElement {
     this.error = null;
     this.result = null;
     this.undone = null;
+    // A new program's typed days belong to the file they answered, never the next one.
+    this.drafts = {};
   }
 
   handleChoose() {
@@ -416,6 +404,8 @@ export default class ShoreshListImport extends LightningElement {
   async read(name, readIt, unread = "That file could not be read.") {
     this.error = null;
     this.choicesFile = null;
+    // Days and times typed for the last file's new rows are not this file's answers.
+    this.drafts = {};
     this.readingName = name;
     this.stage = "reading";
     try {
@@ -440,10 +430,14 @@ export default class ShoreshListImport extends LightningElement {
 
   /** Column choices and answers this camp gave before (Greg: remembered per camp and screen). */
   async rememberedAnswers() {
-    const { answers, notes, rows } = await rememberedFor(
+    const { answers, notes, rows, unread } = await rememberedFor(
       this.setup,
-      getAnswers
+      ({ campId }) => getAnswers({ campId })
     );
+    if (unread) {
+      // Said, never carried on with in silence: every question is asked again (CORE-6.1).
+      this.error = saidWithCode(ANSWERS_UNREAD, unread);
+    }
     this.remembered = { ...answers };
     this.rememberedNotes = notes;
     this.savedRows = rows;
@@ -710,7 +704,8 @@ export default class ShoreshListImport extends LightningElement {
         fromMemory: !!chosen && this.remembered[card.id] === card.answer,
         memoryNote: this.rememberedNotes[card.id] || "Answered as before",
         suggestedText: suggestions[card.id] ? suggestions[card.id].text : "",
-        // A new program starts as Monday to Friday, ticked (coordinator, #20 review).
+        // PROG-1.3: a new program starts on the days the camp's programs run, as Camp Setup's
+        // new row does (Monday to Friday for the first).
         draftDays: this.draftDays(card.id),
         draftProblem: (this.drafts[card.id] || {}).problem || "",
         options: card.options.map((o) => ({
@@ -866,7 +861,7 @@ export default class ShoreshListImport extends LightningElement {
 
   draftDays(id) {
     const days = (this.drafts[id] || {}).days;
-    return days === undefined ? [...MONDAY_TO_FRIDAY] : days;
+    return days === undefined ? [...programDays(this.setup)] : days;
   }
 
   handleDraft(event) {
@@ -1088,12 +1083,11 @@ export default class ShoreshListImport extends LightningElement {
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
       this.stage = "review";
-      this.error = saveFailed(
-        "Nothing was saved.",
-        `Shoresh couldn't confirm ${this.workbook ? "the worksheet" : "the list"} was saved. Look at ${this.workbook ? "Roots" : this.screenName} before saving it again.`,
-        e,
-        sent
-      );
+      this.error = saveFailed("Nothing was saved.", e, {
+        sent,
+        whether: `${this.workbook ? "the worksheet" : "the list"} was saved`,
+        look: `Look at ${this.workbook ? "Roots" : this.screenName} before saving it again.`
+      });
     }
   }
 
@@ -1153,7 +1147,9 @@ export default class ShoreshListImport extends LightningElement {
       this.focusNext = { selector: '[data-id="done"]' };
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
-      this.error = failed("That import could not be undone.", e);
+      this.error = saveFailed("That import could not be undone.", e, {
+        whether: "the import was undone"
+      });
     } finally {
       this.undoing = false;
     }

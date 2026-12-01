@@ -6,10 +6,11 @@
  * a row's delete, and "Same location?" with its merge.
  *
  * Each function takes the page (c/shoreshCampSetup) first. Read: screen, mode, setup, seasonId,
- * campId, terms, template, weeksFollowed, deleting, merging, sameLocation, refreshFailed, rowSaves.
+ * campId, terms, template, weeksFollowed, deleting, merging, sameLocation, rowSaves.
  * Set: error, rowSaves, seasons, seededNote, weeksFollowed, activityDetailsFor, busy,
  * changedOnServer, deleting, merging, sameLocation, sameLocationError. Called: loadSeason(),
- * run(work, what), askFirst(question), notSaved(records), showError(e, what), toast(text).
+ * run(work, what), askFirst(question), notSaved(records), showError(e, what),
+ * showSaveError(e, notDone, whether), showDoneButUnshown(e), toast(text).
  */
 import getSeasons from "@salesforce/apex/SeasonSetupController.getSeasons";
 import saveRecords from "@salesforce/apex/SeasonSetupController.saveRecords";
@@ -26,7 +27,7 @@ import saveWhoLeadsIt from "@salesforce/apex/ActivitiesController.saveWhoLeadsIt
 import saveLinkedChoice from "@salesforce/apex/LinkedChoicesController.saveLinkedChoice";
 import { WEEKDAYS } from "c/shoreshImportEngine";
 import { turnOffQuestion } from "c/shoreshSetupRules";
-import { failed, refusedBecause } from "c/shoreshErrors";
+import { saveFailed, saveRefusedBecause } from "c/shoreshErrors";
 import { seededLines } from "c/shoreshSpecialDetails";
 import { FIELD, OBJECT } from "c/shoreshSchema";
 
@@ -105,6 +106,7 @@ export function saveActivityField(page, event) {
   return saveForm(page, {
     save,
     what: `${page.terms.s("Activity")} details not saved.`,
+    changed: `the ${page.terms.sIn("Activity")}'s details`,
     onSaved,
     onFailure,
     sameRecord: shown
@@ -120,6 +122,7 @@ export function saveLinkedChoiceEdit(page, event) {
   return saveForm(page, {
     save: () => saveLinkedChoice({ edit: JSON.stringify(edit) }),
     what: `${page.terms.s("LinkedChoice")} not saved.`,
+    changed: `the ${page.terms.sIn("LinkedChoice")}`,
     onSaved,
     onFailure
   });
@@ -136,7 +139,17 @@ export function saveLinkedChoiceEdit(page, event) {
  */
 export function saveForm(
   page,
-  { records, save, what, onSaved, onFailure, reloadSeasons, shown, sameRecord }
+  {
+    records,
+    save,
+    what,
+    changed,
+    onSaved,
+    onFailure,
+    reloadSeasons,
+    shown,
+    sameRecord
+  }
 ) {
   // Where the field is: by default the screen it was left on (the click that left it may
   // open another). A refusal the director can't see there is also said at the top.
@@ -144,6 +157,11 @@ export function saveForm(
   const onScreen =
     shown || (() => page.mode === "screens" && page.screen === screen);
   const stillShown = () => onScreen() && (!sameRecord || sameRecord());
+  // changed: what the change was to, mid-sentence ("the season"), for "Shoresh can't tell
+  // whether your change to the season was saved" (CORE-6.25).
+  const whether = changed
+    ? `your change to ${changed} was saved`
+    : "your change was saved";
   page.rowSaves = page.rowSaves
     .then(async () => {
       let saved = false;
@@ -160,15 +178,16 @@ export function saveForm(
         }
       } catch (e) {
         if (saved) {
-          page.showError(e, page.refreshFailed);
+          page.showDoneButUnshown(e);
         } else if (onFailure) {
-          onFailure(refusedBecause(what, e));
+          // CORE-6.25: "not saved" only when that is known; with no answer, can't tell.
+          onFailure(saveRefusedBecause(what, e, { whether }));
           if (!stillShown()) {
             // The row is gone, so the floating message names what failed.
-            page.error = failed(what, e);
+            page.error = saveFailed(what, e, { whether });
           }
         } else {
-          page.showError(e, what);
+          page.showSaveError(e, what, whether);
         }
       }
     })
@@ -210,9 +229,10 @@ async function weeksFollowDays(page, record) {
         : null;
   } catch (e) {
     page.weeksFollowed = null;
-    page.showError(
+    page.showSaveError(
       e,
-      `The ${page.terms.pIn("Week")} didn't follow the new days.`
+      `The ${page.terms.pIn("Week")} didn't follow the new days.`,
+      `the ${page.terms.pIn("Week")} followed the new days`
     );
   }
 }
@@ -222,11 +242,13 @@ export async function weeksBack(page) {
   const moved = page.weeksFollowed ? page.weeksFollowed.moved : [];
   page.weeksFollowed = null;
   await page.run(
-    async () => {
+    async (saved) => {
       await putWeeksBack({ moved: JSON.stringify(moved) });
+      saved();
       await page.loadSeason();
     },
-    `The ${page.terms.pIn("Week")} weren't put back.`
+    `The ${page.terms.pIn("Week")} weren't put back.`,
+    `the ${page.terms.pIn("Week")} were put back`
   );
 }
 
@@ -264,8 +286,17 @@ async function saveOneRow(page, detail) {
     }
     await page.loadSeason();
   } catch (e) {
-    // What didn't happen, then why; a row saved whose screen didn't refresh says so.
-    page.showError(e, answered ? page.refreshFailed : page.notSaved([record]));
+    // What didn't happen, then why (or, with no answer, that Shoresh can't tell: CORE-6.25); a
+    // row saved whose screen didn't refresh says so.
+    if (answered) {
+      page.showDoneButUnshown(e);
+    } else {
+      page.showSaveError(
+        e,
+        page.notSaved([record]),
+        page.changeSaved([record])
+      );
+    }
   }
   try {
     if (!answered) {
@@ -371,16 +402,20 @@ async function askAndDelete(page, { recordId, name, onDeleted }) {
   if (!ok) {
     return;
   }
-  await page.run(async () => {
-    await deleteRecord({ recordId });
-    page.changedOnServer = true;
-    page.toast(`Deleted "${name}".`);
-    await page.loadSeason();
-    // The table says so in its live region and moves the cursor off the gone row.
-    if (onDeleted) {
-      onDeleted();
-    }
-  }, notDeleted);
+  await page.run(
+    async (saved) => {
+      await deleteRecord({ recordId });
+      saved();
+      page.toast(`Deleted "${name}".`);
+      await page.loadSeason();
+      // The table says so in its live region and moves the cursor off the gone row.
+      if (onDeleted) {
+        onDeleted();
+      }
+    },
+    notDeleted,
+    `"${name}" was deleted`
+  );
 }
 
 /** "Same location?" for a place and the places whose names match it (ADR 0012). */
@@ -521,19 +556,23 @@ export async function mergeAsked(page, event) {
     if (merged) {
       // Done, but the screen couldn't read it back: said so (the page's usual words), never
       // shown as a refusal.
-      page.showError(e, page.refreshFailed);
+      page.showDoneButUnshown(e);
       return;
     }
     const notMerged = `Nothing was merged into "${kept.name}".`;
+    const mergedInto = `the places were merged into "${kept.name}"`;
+    // CORE-6.25: with no answer it may have merged; the season read again shows which.
     // The refusal says more than a failed reload would.
     await page.loadSeason().catch(() => null);
     const places = placesFor(page, asked);
     if (places.length >= 2) {
       page.sameLocation = places;
-      page.sameLocationError = refusedBecause(notMerged, e);
+      page.sameLocationError = saveRefusedBecause(notMerged, e, {
+        whether: mergedInto
+      });
     } else {
       page.sameLocation = null;
-      page.error = failed(notMerged, e);
+      page.error = saveFailed(notMerged, e, { whether: mergedInto });
       locationsTable(page, keepId).focusRowOf(keepId);
     }
   } finally {

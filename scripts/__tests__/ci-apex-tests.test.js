@@ -181,6 +181,19 @@ describe("ci-apex-tests", () => {
     });
   });
 
+  // CI-6 (docs/ci-setup.md): a changed class no test reaches is tested by running everything.
+  it("CI-6: a changed class that no test class reaches runs everything, never none", () => {
+    const withNew = {
+      ...CLASSES,
+      BrandNew: "public class BrandNew { }"
+    };
+    const r = select([`${DIR}/BrandNew.cls`, `${DIR}/AgentCell.cls`], withNew);
+    expect(r.tests).toBe("all");
+    expect(r.reason).toContain("no test class reaches BrandNew");
+    // A deleted class (no longer in the pull request) has nothing to test.
+    expect(select([`${DIR}/Gone.cls`], CLASSES).tests).toEqual([]);
+  });
+
   it("no changed files runs everything", () => {
     expect(select([], CLASSES).tests).toBe("all");
   });

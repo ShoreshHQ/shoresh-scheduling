@@ -284,6 +284,33 @@ describe("c-shoresh-copy-season", () => {
     expect(copied).not.toHaveBeenCalled();
   });
 
+  // Architecture review 2026-11-30 part 2 (N7): "not copied" after a copy that may have been
+  // made; copying again was refused with "already a season called…".
+  it("CORE-6.25: a copy with no answer says Shoresh can't tell whether it was done, and where to look", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      previewCopy.mockResolvedValue(SAME_DAYS);
+      copySeason.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      const element = await render();
+      const name = element.shadowRoot.querySelectorAll("lightning-input")[0];
+      name.dispatchEvent(
+        new CustomEvent("change", { detail: { value: "Summer 27" } })
+      );
+      await flush();
+      button(element, "copy").click();
+      await flush();
+      const text = element.shadowRoot.textContent;
+      expect(text).toMatch(
+        /Shoresh can't tell whether "Summer 27" was made\. Reload the page and look for "Summer 27" in the season list before copying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\./
+      );
+      expect(text).not.toMatch(/not copied/);
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   it("cannot copy without a preview, and shows why the preview failed", async () => {
     previewCopy.mockRejectedValue({
       body: { message: "Choose a start date for the new season." }

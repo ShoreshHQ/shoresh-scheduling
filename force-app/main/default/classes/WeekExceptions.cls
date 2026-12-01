@@ -113,6 +113,65 @@ public with sharing class WeekExceptions {
     SetupWrite.run(SetupWrite.Kind.OWN_ROWS, new OwnRows(ids));
   }
 
+  /**
+   * From the division trigger (CLOSE-1.2): a division deleted outside the screens (Salesforce's
+   * own Delete, a Flow, Data Loader) while its groups have weeks off is refused, as the
+   * restrict-delete lookups always refused it (ADR 0004 §16 takes only a record's own marks), but
+   * in words that say why and where it can be deleted with them: Camp Setup, which asks first.
+   * A division another check already refused (an archived season's) says only that; one the
+   * screens are deleting has had its groups' marks cleared already.
+   */
+  public static void refuseDivisionDeletes() {
+    if (!Trigger.isExecuting || !Trigger.isDelete) {
+      return;
+    }
+    Map<Id, SObject> asked = new Map<Id, SObject>();
+    for (SObject division : Trigger.old) {
+      if (!division.hasErrors() && !clearedByScreens.contains(division.Id)) {
+        asked.put(division.Id, division);
+      }
+    }
+    Map<Id, Id> campOf = withWeeksOff(asked.keySet());
+    if (campOf.isEmpty()) {
+      return;
+    }
+    Map<Id, CampLabels> words = CampLabels.forCamps(
+      new Set<Id>(campOf.values())
+    );
+    for (Id divisionId : campOf.keySet()) {
+      SObject division = asked.get(divisionId);
+      division.addError(
+        '"' +
+          division.get('Name') +
+          '" can\'t be deleted here: some of its ' +
+          words.get(campOf.get(divisionId)).pluralInSentence('Group') +
+          ' have weeks off. Delete it on Camp Setup, which deletes those with it.'
+      );
+    }
+  }
+
+  /** Of these divisions, those whose groups have weeks off: division -> its camp. */
+  private static Map<Id, Id> withWeeksOff(Set<Id> divisionIds) {
+    Map<Id, Id> campOf = new Map<Id, Id>();
+    if (divisionIds.isEmpty()) {
+      return campOf;
+    }
+    for (WeekException__c mark : [
+      SELECT
+        Group__r.Division__c,
+        Group__r.Division__r.Program__r.Season__r.Camp__c
+      FROM WeekException__c
+      WHERE Group__r.Division__c IN :divisionIds
+      WITH USER_MODE
+    ]) {
+      campOf.put(
+        mark.Group__r.Division__c,
+        mark.Group__r.Division__r.Program__r.Season__r.Camp__c
+      );
+    }
+    return campOf;
+  }
+
   private inherited sharing class OwnRows implements SetupWrite.Steps {
     private Set<Id> ids;
 
