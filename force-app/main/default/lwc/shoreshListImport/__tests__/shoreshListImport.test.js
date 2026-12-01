@@ -10,6 +10,14 @@ import { buildTerms } from "c/shoreshTerms";
 import { bareRecord, nsRecord } from "shoresh-jest/namespace";
 import { flush } from "shoresh-jest/flush";
 
+/** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
+const written = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.seen;
+    return copy;
+  });
+
 jest.mock(
   "@salesforce/apex/ImportController.saveList",
   () => ({ default: jest.fn() }),
@@ -717,7 +725,7 @@ describe("c-shoresh-list-import", () => {
     saveOf(element).click();
     await flush();
     const plan = bareRecord(JSON.parse(saveList.mock.calls[0][0].plan));
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       { kind: "Activity", id: "a1", fields: { Notes__c: "x" }, refs: {} }
     ]);
   });
@@ -1120,7 +1128,7 @@ describe("laid into the screen's own table (decision 56)", () => {
       saveOf(element).click();
       await flush();
       const plan = bareRecord(JSON.parse(saveList.mock.calls[0][0].plan));
-      expect(plan.records).toEqual([
+      expect(written(plan.records)).toEqual([
         {
           kind: "Group",
           id: "g3",
@@ -1289,7 +1297,7 @@ describe("the Special events list (SPECIAL-2.3)", () => {
     expect(
       $$(element, '[data-id="summary"] li').map((li) => textOf(li))
     ).toContain("Not copied, since they don't run every day: Swim.");
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       {
         kind: "SpecialEvent",
         id: "ev1",
@@ -1579,7 +1587,7 @@ describe("Import worksheet (Roots)", () => {
       $$(element, '[data-id="summary"] li').map((li) => li.textContent)
     ).toEqual(["Added 1 camp word", "Added 2 weeks off", "Changed 1 week"]);
     const plan = bareRecord(JSON.parse(saveWorkbook.mock.calls[0][0].plan));
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       { kind: "Week", id: "w1", fields: { Name: "Opening week" } }
     ]);
     expect($(element, '[data-id="saved"]')).not.toBeNull();

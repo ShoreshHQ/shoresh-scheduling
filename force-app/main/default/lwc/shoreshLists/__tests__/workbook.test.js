@@ -16,6 +16,14 @@ import { CHILDREN, FIELD } from "c/shoreshSchema";
 import { nsRecord } from "shoresh-jest/namespace";
 import { withRecords } from "../workbook";
 
+/** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
+const written = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.seen;
+    return copy;
+  });
+
 // The weeks filled in run as the season's programs do: Monday to Friday here.
 const MON_FRI = "Monday+Tuesday+Wednesday+Thursday+Friday";
 
@@ -280,7 +288,7 @@ describe("a camp's workbook, edited", () => {
       });
     }
     const done = propose(s, workbook(s), answers);
-    expect(workbookPlan(done, answers).records).toEqual([
+    expect(written(workbookPlan(done, answers).records)).toEqual([
       { kind: "Week", id: "w1", fields: { Name: "Opening week" } }
     ]);
   });
@@ -941,7 +949,13 @@ describe("a week set up with no end", () => {
     expect(
       workbookPlan(propose(s, workbook, answers), answers).records
     ).toEqual([
-      { kind: "Week", id: "w1", fields: { EndDate__c: "2027-07-02" } }
+      // CORE-6.29: with what the review showed of it (no end).
+      {
+        kind: "Week",
+        id: "w1",
+        fields: { EndDate__c: "2027-07-02" },
+        seen: { fields: { EndDate__c: null }, refs: {} }
+      }
     ]);
     expect(workbookPlan(p, {}).records).toEqual([]);
   });
@@ -967,7 +981,13 @@ describe("namespace safety: what the workbook reads and writes", () => {
     expect(
       workbookPlan(propose(s, workbook(s), answers), answers).records
     ).toEqual([
-      { kind: "Week", id: "w1", fields: { EndDate__c: "2027-07-01" } }
+      // CORE-6.29: with what the review showed of it.
+      {
+        kind: "Week",
+        id: "w1",
+        fields: { EndDate__c: "2027-07-01" },
+        seen: { fields: { EndDate__c: "2027-07-02" }, refs: {} }
+      }
     ]);
   });
 

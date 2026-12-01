@@ -20,6 +20,8 @@ public with sharing class ImportWriter {
   private Map<Id, String> createdTerms = new Map<Id, String>();
   // Existing records counted as changed, so a later step (a link, a who list) counts each once.
   private Set<Id> countedChanged = new Set<Id>();
+  /** A list or worksheet: each record changed must say what its review showed (CORE-6.29). */
+  public Boolean seenRequired = false;
 
   public ImportWriter(ImportKeys keys) {
     this.keys = keys;
@@ -35,6 +37,10 @@ public with sharing class ImportWriter {
     List<SObject> rows
   ) {
     List<ImportLogEntries.Values> before = ImportLogValues.before(rows);
+    if (seenRequired) {
+      // A list or worksheet changes a record only as its review showed it (CORE-6.29).
+      ImportSeenRows.refuseChanged(entries, rows, before);
+    }
     UserModeWrites.save(rows);
     logValues(ImportLogValues.withAfter(before, rows));
     for (Integer i = 0; i < entries.size(); i++) {

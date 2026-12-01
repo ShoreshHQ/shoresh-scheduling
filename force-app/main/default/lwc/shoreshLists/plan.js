@@ -606,8 +606,20 @@ function programRecords(proposal) {
       if (!entry) {
         return;
       }
+      // Its days as the review showed them (CORE-6.29).
+      const seen = Object.fromEntries(
+        WEEKDAYS.map((d) => [
+          FIELD.Program[d],
+          !!entry.program[FIELD.Program[d]]
+        ])
+      );
       byId.set(programId, {
-        record: { kind: "Program", id: programId, fields: {} },
+        record: {
+          kind: "Program",
+          id: programId,
+          fields: {},
+          seen: { fields: seen, refs: {} }
+        },
         days: new Set(WEEKDAYS.filter((d) => entry.program[FIELD.Program[d]]))
       });
     }
@@ -636,7 +648,8 @@ function recordFor(screen, row, columnKeys) {
   // On the Special events list, each row is the kind its Type says (SPECIAL-2.3).
   const kind = screen.scope === "kind" ? row.programId : screen.kind;
   const record = row.id
-    ? { kind, id: row.id, fields: {}, refs: {} }
+    ? // What the review showed of each field it changes (CORE-6.29): saved only while it holds.
+      { kind, id: row.id, fields: {}, refs: {}, seen: { fields: {}, refs: {} } }
     : {
         kind,
         key: newKey(screen, row),
@@ -671,15 +684,25 @@ function recordFor(screen, row, columnKeys) {
     ) {
       return;
     }
+    const from = row.id
+      ? row.differences.find((d) => d.column === key).from
+      : undefined;
     if (column.refField) {
       // A cleared value has no target; a value kept has the target refs.js resolved.
       record.refs[column.refField] = value
         ? linkOf(column, (row.targets || {})[key], row.programId)
         : null;
+      if (record.seen) {
+        record.seen.refs[column.refField] =
+          (row.record || {})[column.refField] ?? null;
+      }
     } else if (column.type === "list") {
       record.who = value || [];
     } else if (column.write) {
       Object.assign(record.fields, column.write(value, kind));
+      if (record.seen) {
+        Object.assign(record.seen.fields, column.write(from, kind));
+      }
     }
   });
   return record;

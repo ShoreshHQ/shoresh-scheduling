@@ -876,8 +876,15 @@ export default class ShoreshActivityDetails extends LightningElement {
     );
   }
 
-  /** What the fields held when the director saw them, as a record; read when the save's turn comes. */
+  /**
+   * What the fields held when the director saw them, as a record; read when the save's turn comes.
+   * Null once the details no longer show that activity (it was deleted, or the season changed):
+   * the page then says it is no longer there.
+   */
   seenRecord(activityId, fields) {
+    if (activityId !== this.activityId) {
+      return null;
+    }
     const record = {
       sobjectType: OBJECT.Activity,
       Id: activityId,
@@ -887,8 +894,7 @@ export default class ShoreshActivityDetails extends LightningElement {
       .filter((f) => f !== WHO_KEY)
       .forEach((f) => {
         // A field read blank is sent as blank, so the save knows it was seen (CORE-6.26).
-        record[f] =
-          activityId === this.activityId ? (this.seen[f] ?? null) : undefined;
+        record[f] = this.seen[f] ?? null;
       });
     return record;
   }

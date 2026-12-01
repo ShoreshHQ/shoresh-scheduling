@@ -1025,6 +1025,39 @@ describe("c-shoresh-camp-setup", () => {
       expect(onSaved).toHaveBeenCalledWith(answer);
     });
 
+    // CORE-6.26 (review of #648): a save queued while the details closed (the activity deleted,
+    // the season changed) says the activity is no longer there, and sends nothing.
+    it("CORE-6.26: a details save whose activity is no longer shown says it is no longer there", async () => {
+      const element = await renderWith();
+      await openScreen(element, "activities");
+      const details = q(element, "c-shoresh-activity-details");
+      const onFailure = jest.fn();
+      details.dispatchEvent(
+        new CustomEvent("save", {
+          detail: {
+            record: nsRecord({
+              sobjectType: "Activity__c",
+              Id: "a1",
+              Priority__c: "High"
+            }),
+            seen: () => null,
+            onSaved: jest.fn(),
+            onFailure,
+            shown: () => false
+          }
+        })
+      );
+      await flush();
+      await flush();
+      expect(saveRow).not.toHaveBeenCalled();
+      expect(q(element, '[data-id="error"]').textContent).toContain(
+        "That activity is no longer there."
+      );
+      expect(q(element, '[data-id="error"]').textContent).not.toContain(
+        "These screens can't save that."
+      );
+    });
+
     it("an activity's field someone else changed since is asked about in its details, never overwritten", async () => {
       const element = await renderWith();
       await openScreen(element, "activities");
@@ -4719,7 +4752,10 @@ describe("c-shoresh-camp-setup", () => {
           detail: {
             rules: nsRecord({ sobjectType: "Activity__c", Id: "a1" }),
             whoCanDoIt: [],
-            seen: () => ({ seen: null, seenWho: [] }),
+            seen: () => ({
+              seen: nsRecord({ sobjectType: "Activity__c", Id: "a1" }),
+              seenWho: []
+            }),
             onSaved: jest.fn(),
             onFailure
           }
@@ -4755,7 +4791,10 @@ describe("c-shoresh-camp-setup", () => {
           detail: {
             rules: nsRecord({ sobjectType: "Activity__c", Id: "a1" }),
             whoCanDoIt: [],
-            seen: () => ({ seen: null, seenWho: [] }),
+            seen: () => ({
+              seen: nsRecord({ sobjectType: "Activity__c", Id: "a1" }),
+              seenWho: []
+            }),
             onSaved: jest.fn(),
             onFailure,
             // The form shows another activity now.

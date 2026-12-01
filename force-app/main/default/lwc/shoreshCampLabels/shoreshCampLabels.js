@@ -338,14 +338,16 @@ export default class ShoreshCampLabels extends LightningElement {
       return this.saves;
     }
     this.dirty = false;
-    // Its own box left, a word refused earlier may go again; the others refused stay held.
-    this.held.delete(term);
-    const kept = new Set(this.held);
     // The words as they were when the box was left.
     const typed = new Map(this.rows.map((row) => [row.term, wordOf(row)]));
     this.saves = this.saves.then(async () => {
+      // What is held is decided now, after any refusal before it was said: a word held when its
+      // own box was left goes again; one refused since (the director hasn't seen why) stays held.
+      if (goesAgain) {
+        this.held.delete(term);
+      }
       const labels = this.changedWords(typed).filter(
-        (word) => !kept.has(word.term)
+        (word) => !this.held.has(word.term)
       );
       if (!labels.length) {
         return;
@@ -354,11 +356,14 @@ export default class ShoreshCampLabels extends LightningElement {
       try {
         sent = true;
         const now = await saveCampLabels({ campId: this.campId, labels });
-        // Every word went, so an earlier refusal no longer stands.
-        this.fieldError = null;
+        // What went was saved: its refusal no longer stands; a held word's still does, and
+        // nothing says Saved while one waits.
+        if (!this.fieldError || !this.held.has(this.fieldError.term)) {
+          this.fieldError = null;
+        }
         this.takeNow(now, labels);
         const mark = this.template.querySelector("c-shoresh-saved-mark");
-        if (mark) {
+        if (mark && !this.held.size) {
           mark.saved();
         }
         this.dispatchEvent(new CustomEvent("saved"));

@@ -100,20 +100,35 @@ export function saveActivityField(page, event) {
     onFailure,
     shown
   } = event.detail;
+  // The details closed with this save still to go (the activity deleted, the season changed):
+  // what was seen is gone with them, so the page says the activity is no longer there.
+  const gone = () =>
+    refusalOf(`That ${page.terms.sIn("Activity")} is no longer there.`);
   let save;
   if (record) {
-    save = () => saveRow({ record, seen: seen(), extras: null });
+    save = () => {
+      const was = seen();
+      if (!was) {
+        throw gone();
+      }
+      return saveRow({ record, seen: was, extras: null });
+    };
   } else if (offTimes) {
     save = () => saveWhenItRuns({ activityId, offTimes, seen: seen() });
   } else if (leaders) {
     save = () => saveWhoLeadsIt({ activityId, leaders, seen: seen() });
   } else {
-    save = () =>
-      saveActivityDetails({
+    save = () => {
+      const ticket = seen();
+      if (!ticket || !ticket.seen) {
+        throw gone();
+      }
+      return saveActivityDetails({
         rules,
         whoCanDoIt: whoCanDoIt || null,
-        ticket: seen()
+        ticket
       });
+    };
   }
   return saveForm(page, {
     save,

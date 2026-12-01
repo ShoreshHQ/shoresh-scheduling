@@ -88,6 +88,7 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
       CampLabels.forCamp(seasons[0].Camp__c)
     );
     writer = new ImportWriter(keys);
+    writer.seenRequired = true;
     campId = seasons[0].Camp__c;
     SetupWrite.run(SetupWrite.Kind.SAVE, this);
     return writer.result;

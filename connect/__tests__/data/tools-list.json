@@ -29,7 +29,7 @@
     "delete_elective": "ba556e26a938f4d4c854abae81e903b02f159ed9339e20e827e3b1f4e1b918b3",
     "read_linked_choices": "3b24f9a3b1d76d8dc80ea968a522bdad94c595bc8167742a212f116f01442c36",
     "make_linked_choice": "85e53c41b42122b61f95a9ceeae7b59b330d9451c6b719748d67d98ea15a04b5",
-    "change_linked_choice": "d5f53ceac9e0275425abd2e26c4e6c5678fcbc96a17896f1fe47564bf1efb298",
+    "change_linked_choice": "bce3069acb201b1cb95cfcf10e6cf7685a37a8d93b39794be29e9beb3c2909b3",
     "delete_linked_choice": "f3d19ab648058de0d2ff251f216e732def8a3174502663f6c36bba5979b0ec30",
     "read_week_draft": "33f6ffd9c87589c8f9643fa0b273d0ef4d14bf881cb781f859ce70e9125e1f61",
     "read_week_checks": "b0a5ca974be49723383f57b5413b84be701c3c840c371ca82920a23619c2edae",
@@ -101,7 +101,7 @@
     "forget_learned_answer": "8f9d9896599f3fed78c49a4f5ddbfbf743288036d602b0aa32bbfe38405e9409",
     "forget_learned_pattern": "d4c360012cef407cb3e057d23c8f91491c958e89ca18e61078472618d1a6b666",
     "undo_learned_answer": "eaae0a571f0dc7a205c3aaac54ea7157bc975c682b4e6821e492d72d2950e666",
-    "run_shoresh_script": "5bc21dda9942b63cbda962ea0d8b440dbe72d04693748db0085e43d6b659de89"
+    "run_shoresh_script": "faf37937d11778d0c3089dbff1ccddc0668a5f49d16925eee6aaab1b5e17f77d"
   },
   "capabilities": {
     "list_seasons": "fd655c3e619257cdd3c8b005efb4f0190831c875dd5dcaec115fa5f38e06601a",
@@ -133,7 +133,7 @@
     "delete_elective": "d5fa7f899fc2128d899787a7d6ab90aa1eb2cf40c1bf96fc3720f43521d0a681",
     "read_linked_choices": "f85dc30843777fde595818abe026fa757825a981d61efeb2abd18dd0746d9dc1",
     "make_linked_choice": "6573de6013e91fec68371ef3b507dc27f3b9db3206f49b09d0c7bb448c4a52f0",
-    "change_linked_choice": "5e2c2693991bb4ff4158acba8f0e3a4ea2ac439240b04ba9e0b56f92d20b0a93",
+    "change_linked_choice": "15dfda80628c8b672393186520d0b6880b9994e6797a1f0d084a20820c4a3c98",
     "delete_linked_choice": "0646b25bfc64ff4b96ccc8d0d02d759f69c5e6b7baf1fc1344b82db1e4e5c570",
     "read_week_draft": "aab2d3dfb81b6268b5d9bcbc0b9eb0848ec4117372a7ad9e6aa0b5cea6dc8d04",
     "read_week_checks": "5c69ca79cbb7d20d8a728650b5220b59f13c53d467fe47d0e921109487588c76",

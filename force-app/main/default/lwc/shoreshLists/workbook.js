@@ -636,7 +636,14 @@ function readWeeks(sheet, setup, answers, t) {
         result.records.push({
           kind: "Week",
           id: week.Id,
-          fields: Object.fromEntries(chosen.map((d) => [d.field, d.value]))
+          fields: Object.fromEntries(chosen.map((d) => [d.field, d.value])),
+          // What the review showed of each (CORE-6.29).
+          seen: {
+            fields: Object.fromEntries(
+              chosen.map((d) => [d.field, week[d.field] ?? null])
+            ),
+            refs: {}
+          }
         });
       }
     }

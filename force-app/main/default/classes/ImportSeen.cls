@@ -5,6 +5,8 @@
  * nothing saved.
  */
 public with sharing class ImportSeen {
+  /** What a list or worksheet save changed since its review says. */
+  public static final String CHANGED = 'Changed by someone else since you opened the file: the review now shows the setup as it is. Look it over and save again.';
   /** The setup changed since the review was read: nothing was saved. */
   public class ChangedSinceException extends ShoreshException {
   }
@@ -12,9 +14,7 @@ public with sharing class ImportSeen {
   /** Refused unless the season's setup still has the stamp seen (the season already locked). */
   public static void refuseChanged(Id seasonId, Id campId, String seen) {
     if (!SeenSaves.stamp(AgentImportStamp.of(seasonId, campId), seen)) {
-      throw new ChangedSinceException(
-        'Changed by someone else since you opened the file: the review now shows the setup as it is. Look it over and save again.'
-      );
+      throw new ChangedSinceException(CHANGED);
     }
   }
 }

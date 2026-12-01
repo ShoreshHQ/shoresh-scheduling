@@ -697,6 +697,60 @@ describe("c-shoresh-camp-labels", () => {
     expect(input(element, "Group", "singular").value).toBe("Tent");
   });
 
+  // CORE-6.27 (re-review of #648): another word's save never takes away a held word's refusal,
+  // nor says Saved over it.
+  it("CORE-6.27: a held word's refusal stays, with no Saved, when another word is saved", async () => {
+    const element = await render();
+    someoneElse("Group", "Cabin", "Cabins");
+    await type(element, "Group", "singular", "Tent");
+    leave(element, "Group", "singular");
+    await flush();
+    await flush();
+    await type(element, "Division", "singular", "Unit");
+    leave(element, "Division", "singular");
+    await flush();
+    await flush();
+    expect(server.find((r) => r.term === "Division").singular).toBe("Unit");
+    expect(
+      element.shadowRoot
+        .querySelector('[data-error="Group"]')
+        .textContent.trim()
+    ).toBe(
+      'Changed by someone else since you opened it: "Group" is now "Cabin / Cabins".'
+    );
+    expect(savedMark(element).textContent).toBe("");
+    expect(input(element, "Group", "singular").value).toBe("Tent");
+    expect(server.find((r) => r.term === "Group").singular).toBe("Cabin");
+  });
+
+  // CORE-6.27 (re-review of #648): what is held is decided when a save's turn comes, so a box left
+  // before the refusal answered never sends the refused word.
+  it("CORE-6.27: a second box left before a refusal answers never sends the refused word", async () => {
+    const element = await render();
+    someoneElse("Group", "Cabin", "Cabins");
+    input(element, "Group", "singular").value = "Tent";
+    input(element, "Group", "singular").dispatchEvent(new CustomEvent("input"));
+    leave(element, "Group", "singular");
+    input(element, "Division", "singular").value = "Unit";
+    input(element, "Division", "singular").dispatchEvent(
+      new CustomEvent("input")
+    );
+    leave(element, "Division", "singular");
+    await flush();
+    await flush();
+    await flush();
+    const sent = saveCampLabels.mock.calls.map((call) =>
+      call[0].labels.map((r) => r.term)
+    );
+    expect(sent[0]).toContain("Group");
+    expect(sent.slice(1).flat()).not.toContain("Group");
+    expect(server.find((r) => r.term === "Group").singular).toBe("Cabin");
+    expect(server.find((r) => r.term === "Division").singular).toBe("Unit");
+    expect(
+      element.shadowRoot.querySelector('[data-error="Group"]')
+    ).not.toBeNull();
+  });
+
   it("CORE-1.37: a save refused after an earlier one said Saved takes the Saved away", async () => {
     let first;
     const element = await render();

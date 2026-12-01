@@ -44,6 +44,7 @@ public class ImportTestPlans {
         }
       }
     }
+    ImportTestSeen.fill(plan.get('records'));
     return JSON.serialize(plan);
   }
 

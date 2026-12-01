@@ -37,6 +37,63 @@ private class AgentLinkedChoicesTest {
     return [SELECT Id FROM LinkedChoice__c WHERE Name = 'Drama' LIMIT 1].Id;
   }
 
+  // CORE-6.26 (review of #648): who a linked choice applies to is changed only as the AI read
+  // it; a colleague's change since is a conflict, nothing saved; and it must be said.
+  @IsTest
+  static void appliesToChangedSinceTheAiReadItIsAConflict() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      LinkedChoicesMenu menu = new LinkedChoicesMenu();
+      Id choiceId = made(menu);
+      // A colleague makes it Only these after the AI read All.
+      Database.update(
+        new LinkedChoice__c(Id = choiceId, AppliesTo__c = 'OnlyThese'),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      List<Object> stale = LinkedChoicesMenu.sent(
+        new AgentChangeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'name' => 'Drama',
+            'applies_to' => 'All except',
+            'seen' => new Map<String, Object>{ 'applies_to' => 'All' }
+          }
+        )
+      );
+      List<Object> unsaid = LinkedChoicesMenu.sent(
+        new AgentChangeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'name' => 'Drama',
+            'applies_to' => 'All except'
+          }
+        )
+      );
+      Test.stopTest();
+      Assert.areEqual(409, stale[0], String.valueOf(stale[1]));
+      Assert.areEqual(
+        'Changed by someone else since you opened it: "Drama" now applies to Only these. Read it again.',
+        String.valueOf(stale[1])
+      );
+      Assert.areEqual(400, unsaid[0], String.valueOf(unsaid[1]));
+      Assert.isTrue(
+        String.valueOf(unsaid[1])
+          .startsWith('Say who it applied to when you read it'),
+        String.valueOf(unsaid[1])
+      );
+      Assert.areEqual(
+        'OnlyThese',
+        [
+          SELECT AppliesTo__c
+          FROM LinkedChoice__c
+          WHERE Id = :choiceId
+          WITH SYSTEM_MODE
+        ]
+        .AppliesTo__c
+      );
+    }
+  }
+
   // API-1.131
   @IsTest
   static void anAgentReadsWhatTheEditorReads() {
@@ -334,6 +391,8 @@ private class AgentLinkedChoicesTest {
             'name' => 'drama',
             'new_name' => 'Drama double',
             'applies_to' => 'All except',
+            // Who it applied to as the AI read it (CORE-6.26).
+            'seen' => new Map<String, Object>{ 'applies_to' => 'All' },
             'times_on' => LinkedChoicesMenu.periods('Tuesday', 'Lunch'),
             'times_off' => LinkedChoicesMenu.periods('Monday', 'Period 1'),
             'divisions_on' => new List<Object>{ 'Juniors' }

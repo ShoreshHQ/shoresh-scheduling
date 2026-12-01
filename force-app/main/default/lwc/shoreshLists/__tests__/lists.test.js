@@ -23,6 +23,14 @@ import {
   LIST_SCREENS
 } from "./data/lists";
 
+/** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
+const written = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.seen;
+    return copy;
+  });
+
 const terms = buildTerms([]);
 const bunkTerms = buildTerms([
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },
@@ -435,11 +443,20 @@ describe("matching what is set up", () => {
     const answers = { [max.id]: CHANGE, [priority.id]: KEEP };
     const done = read("activities", rows, answers);
     expect(waitingFor(done, terms, answers)).toEqual([]);
-    expect(listPlan(done, answers, "s1", "list.csv").records).toEqual([
+    expect(written(listPlan(done, answers, "s1", "list.csv").records)).toEqual([
       {
         kind: "Activity",
         id: "a2",
         fields: { NoWeeklyMax__c: false, TimesPerWeekMax__c: 3 },
+        refs: {}
+      }
+    ]);
+    // CORE-6.29: each changed record says what the review showed of each field it changes.
+    expect(
+      listPlan(done, answers, "s1", "list.csv").records.map((r) => r.seen)
+    ).toEqual([
+      {
+        fields: { NoWeeklyMax__c: false, TimesPerWeekMax__c: 2 },
         refs: {}
       }
     ]);
@@ -910,7 +927,7 @@ describe("review findings (PR A)", () => {
     const answers = { [location.id]: KEEP, [notes.id]: CHANGE };
     const done = read("activities", rows, answers);
     expect(done.alsoAdd.location).toEqual([]);
-    expect(listPlan(done, answers, "s1", "f").records).toEqual([
+    expect(written(listPlan(done, answers, "s1", "f").records)).toEqual([
       { kind: "Activity", id: "a1", fields: { Notes__c: "x" }, refs: {} }
     ]);
   });

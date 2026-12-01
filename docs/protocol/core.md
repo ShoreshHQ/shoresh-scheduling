@@ -409,9 +409,15 @@ These never bend for Shoresh.
   saved ("Nothing was saved. Changed by someone else since you opened the file: the review now
   shows the setup as it is. Look it over and save again."), the season is read again and the review
   shows the setup as it is now. The stamp is read before the setup, so a change between the two
-  reads is refused needlessly, never missed. The stamp covers every kind a list writes, special
-  days and events and When it runs boxes included, so a box someone else already put back is
-  refused as changed since, never a raw error. A setup that can't be read as the review starts is
+  reads is refused needlessly, never missed. The stamp (how many of each kind, and when the last
+  changed) catches what was added or deleted: it covers every kind a list writes, special days and
+  events and When it runs boxes included, so a box someone else already put back is refused as
+  changed since, never a raw error. Salesforce keeps that time only to the second, so each
+  existing record the save changes also carries what the review showed of every field and link it
+  writes, and is compared with the record as it is (the values read for Undo): changed by someone
+  else since, nothing is saved, whenever it was changed; someone else having made the same change
+  is no refusal; a written field its seen doesn't say is refused. Who can do an activity is
+  covered by the stamp alone. A setup that can't be read as the review starts is
   said as that, never as the file. The AI's import_list and import_worksheet are this same save. Bug:
   a worksheet saved over a colleague's edit made after it was opened. Tests: UnseenOverwritesTest
   core629AListSavedAfterTheSetupChangedIsRefused, core629ASpecialEventEditedSinceRefusesTheList,

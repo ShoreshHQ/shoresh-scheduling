@@ -130,23 +130,13 @@ private class LargeCampLimitsTest {
     }
   }
 
-  // CORE-6.22, CORE-6.29: the setup a list or worksheet review starts from, with its stamp, on a
-  // large camp with 600 campers: one request under half the limits, in bounded queries.
+  // CORE-6.22, CORE-6.29: the setup a list or worksheet review starts from, with its stamp, on the
+  // large camp (40 groups x 10 time blocks x 5 days): one request under half the limits, in
+  // bounded queries. Campers are neither read nor stamped here, so none are made.
   @IsTest
   static void aLargeCampsSetupToReviewIsUnderHalfTheLimits() {
     Map<String, Id> ids = sharedCamp();
     System.runAs(KeptCamp.scheduler(ids)) {
-      List<Camper__c> campers = new List<Camper__c>();
-      for (Integer i = 0; i < 600; i++) {
-        campers.add(
-          new Camper__c(
-            Season__c = ids.get('Season'),
-            Name = 'Synthetic Camper ' + i,
-            CamperNumber__c = 'SYN-' + String.valueOf(i).leftPad(4, '0')
-          )
-        );
-      }
-      Database.insert(campers, AccessLevel.USER_MODE);
       Test.startTest();
       SeasonSetupReader.SeasonSetup setup = ImportController.getSetupToReview(
         ids.get('Season'),

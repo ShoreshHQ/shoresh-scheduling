@@ -6,6 +6,10 @@
  * check: a tick says what the person wants, and ticking twice is the same as once.
  */
 public with sharing class LinkedChoiceSeen {
+  /** Changed by someone else since it was seen: nothing of the gesture was saved. */
+  public class ChangedException extends ShoreshException {
+  }
+
   /** Refused unless what the gesture changes is as seen (choice: held, as it is now). */
   public static void refuseChanged(
     LinkedChoiceSaves.Edit edit,
@@ -30,7 +34,7 @@ public with sharing class LinkedChoiceSeen {
       );
     }
     if (!now.isEmpty()) {
-      throw new ShoreshException(
+      throw new ChangedException(
         'Changed by someone else since you opened it: ' +
           String.join(now, '; ') +
           '.'

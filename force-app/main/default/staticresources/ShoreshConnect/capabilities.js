@@ -1094,7 +1094,20 @@ const CAPABILITIES = [
       ),
       divisions_off: LINKED_DIVISIONS(
         "Divisions to untick, with Only these or All except."
-      )
+      ),
+      seen: {
+        type: "object",
+        properties: {
+          applies_to: {
+            type: "string",
+            description:
+              "Who it applied to as read_linked_choices gave it: All, Only these or All except."
+          }
+        },
+        additionalProperties: false,
+        description:
+          "With applies_to: who it applied to when you read it. If someone changed it since, nothing is changed; read it again."
+      }
     },
     ["name"]
   ),

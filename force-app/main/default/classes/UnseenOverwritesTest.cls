@@ -375,6 +375,21 @@ private class UnseenOverwritesTest {
     }
   }
 
+  /** A changed record of a plan, with what its review showed of the fields it changes. */
+  private static Map<String, Object> seenAs(
+    Map<String, Object> record,
+    Map<String, Object> fields
+  ) {
+    record.put(
+      'seen',
+      new Map<String, Object>{
+        'fields' => fields,
+        'refs' => new Map<String, Object>()
+      }
+    );
+    return record;
+  }
+
   /** A list save's refusal, as the screen hears it; null when it saved. */
   private static String listRefusal(String plan) {
     try {
@@ -385,7 +400,9 @@ private class UnseenOverwritesTest {
     return null;
   }
 
-  // CORE-6.29: a special event a colleague edits after the review is read refuses the list.
+  // CORE-6.29: a special event a colleague edits after the review is read refuses the list: its
+  // record is compared field by field with what the review showed (whether or not the stamp,
+  // kept to the second, has moved).
   @IsTest
   static void core629ASpecialEventEditedSinceRefusesTheList() {
     System.runAs(ShoreshTestData.scheduler()) {
@@ -399,10 +416,13 @@ private class UnseenOverwritesTest {
       Map<String, Object> asked = ImportTestPlans.listPlan(
         season.Id,
         new List<Object>{
-          ImportTestPlans.rec(
-            'SpecialEvent',
-            colorWar.Id,
-            new Map<String, Object>{ 'Notes__c' => 'Bring shirts' }
+          seenAs(
+            ImportTestPlans.rec(
+              'SpecialEvent',
+              colorWar.Id,
+              new Map<String, Object>{ 'Notes__c' => 'Bring shirts' }
+            ),
+            new Map<String, Object>{ 'Notes__c' => null }
           )
         }
       );
@@ -633,8 +653,21 @@ private class UnseenOverwritesTest {
       } catch (AuraHandledException e) {
         refused = e.getMessage();
       }
-      Location__c seenBlank = new Location__c(Id = pool.Id, Name = 'Pool');
-      seenBlank.Notes__c = null;
+      // As a screen sends it: the blank field named, with null (JSON), as Salesforce reads a
+      // screen's record.
+      Location__c seenBlank = (Location__c) JSON.deserialize(
+        JSON.serialize(
+          new Map<String, Object>{
+            'attributes' => new Map<String, Object>{
+              'type' => ShoreshSchema.queryName(Location__c.SObjectType)
+            },
+            'Id' => pool.Id,
+            'Name' => 'Pool',
+            ShoreshSchema.queryName(Location__c.Notes__c) => null
+          }
+        ),
+        Location__c.class
+      );
       RowSaves.Result saved = SetupTablesController.saveRow(
         new Location__c(Id = pool.Id, Name = 'Lake', Notes__c = 'Deep'),
         seenBlank,
