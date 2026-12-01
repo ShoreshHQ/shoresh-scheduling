@@ -727,7 +727,9 @@ taken out; the Apex tests run only in CI.
       changed, so nobody's Lock is removed or covered unseen;
     - **one lock gate** (2026-11-30, LOCK-4.13, `LockGate`): a run that would make a cell locked
       before the edit hold anything else, or make a locked placement longer or shorter, is
-      refused ("… is locked."), even when the screen saw the lock; builds go by the same gate
+      refused ("… is locked."), even when the screen saw the lock (a run that makes the
+      placement just before it longer or shorter names that block's lock too, `previousLock`: seen
+      locked, refused; locked since, a conflict); builds go by the same gate
       (`GeneratedChecks`). Only an Undo or Redo (`locksAfter`) passes. The person unlocks first,
       as the screen already required; every tool leaves locked cells out and says so, and the
       editor (`locks.js lockedChange`) and the connector send nothing the gate would refuse.

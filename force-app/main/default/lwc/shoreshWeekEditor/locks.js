@@ -166,17 +166,17 @@ export function foldRun(locks, run, target) {
 
 /**
  * The time block Id just before a run's first block on its day, from the row noted with the run
- * (noteRows) or else the week's day; null when the run starts the day, and undefined when neither
- * says (the day isn't in the week).
+ * (noteRows) or else the week's day; null when the run starts the day, and undefined when that
+ * can't be told (the day isn't in the week, or doesn't hold the run's first block).
  */
 function blockBefore(run, week) {
   const noted = rowAfter.get(run);
   const day = (week || []).find((d) => d.dateValue === run.day);
   const ids = noted ? noted.ids : day && day.blocks.map((b) => b.id);
-  if (!ids) {
+  const at = ids ? ids.indexOf(run.firstBlockId) : -1;
+  if (at < 0) {
     return undefined;
   }
-  const at = ids.indexOf(run.firstBlockId);
   return at > 0 ? ids[at - 1] : null;
 }
 
@@ -233,7 +233,8 @@ export function lockedChange(locks, runs, week) {
 
 /**
  * Runs as they are sent, each stamped with the locks the director saw when they made them
- * (locksBefore) and, for an Undo or Redo, the locks to leave (locksAfter, from `target`), each
+ * (locksBefore, and previousLock for the block just before a run that makes the placement there
+ * longer or shorter) and, for an Undo or Redo, the locks to leave (locksAfter, from `target`), each
  * run's after the ones before it are made. Never the newest locks: a lock that arrived while
  * the edit waited must come back as a refusal, not be covered.
  */
@@ -241,6 +242,14 @@ export function stampLocks(runs, seen, target) {
   let state = seen;
   return runs.map((run) => {
     const stamped = { ...run, locksBefore: marks(state, run) };
+    // A placement made longer or shorter from the block just before the run: that block's lock as
+    // seen too, so the server tells a lock the director saw (refused) from one since (a conflict).
+    const previous = reachesBack(run) ? blockBefore(run) : null;
+    if (previous) {
+      stamped.previousLock = state.has(lockKey(run.day, run.groupId, previous))
+        ? LOCKED
+        : "";
+    }
     if (target) {
       stamped.locksAfter = marks(target, run);
     }
@@ -274,10 +283,14 @@ export function newlyLocked(locks, runs, week) {
     if (!run.locksBefore) {
       continue;
     }
-    // A placement made longer or shorter from the block just before the run: that block is named
-    // by no lock the run carries, so locked there is locked since (the server's conflict too).
+    // A placement made longer or shorter from the block just before the run: locked there and
+    // not seen locked (previousLock) is locked since (the server's conflict too).
     const previous = reachesBack(run) ? blockBefore(run, week) : null;
-    if (previous && locks.has(lockKey(run.day, run.groupId, previous))) {
+    if (
+      previous &&
+      locks.has(lockKey(run.day, run.groupId, previous)) &&
+      run.previousLock !== LOCKED
+    ) {
       return { run, block: -1, blockId: previous };
     }
     for (let block = 0; block < run.blockIds.length; block++) {
@@ -293,10 +306,13 @@ export function newlyLocked(locks, runs, week) {
 }
 
 /** Whether a tool already left this locked cell out (so working it out again would change nothing). */
-export function alreadySkipped(entry, { run, block }) {
+export function alreadySkipped(
+  entry,
+  { run, block, blockId = run.blockIds[block] }
+) {
   return (
     !!entry.tool.locked &&
-    entry.tool.locked.has(lockKey(run.day, run.groupId, run.blockIds[block]))
+    entry.tool.locked.has(lockKey(run.day, run.groupId, blockId))
   );
 }
 

@@ -50,12 +50,12 @@ public with sharing class SetupMatchPlaced {
     if (expected == null) {
       return null;
     }
-    Id recordId;
     try {
-      recordId = Id.valueOf(owner.substringAfter(':'));
+      Id recordId = Id.valueOf(owner.substringAfter(':'));
+      return recordId.getSObjectType() == expected ? recordId : null;
     } catch (Exception e) {
+      // Not a record Id after all: a name.
       return null;
     }
-    return recordId.getSObjectType() == expected ? recordId : null;
   }
 }

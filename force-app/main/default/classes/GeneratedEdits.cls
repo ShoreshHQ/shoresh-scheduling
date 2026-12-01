@@ -2,7 +2,8 @@
  * What a hand edit on Generated Schedule adds to Manual Build's slot saves (SlotSaves.RunLocks,
  * for GeneratedHandEdit and for Apply to other weeks on a Generated draft): a run is
  * made only if its cells' locks are still as the screen saw them (locksBefore), so nobody's Lock
- * is removed or covered unseen; a run that would change what a lock keeps is refused whatever the
+ * is removed or covered unseen (the block just before a run that makes the placement there longer
+ * or shorter too, previousLock); a run that would change what a lock keeps is refused whatever the
  * screen saw (LockGate, LOCK-4.13: a tool, an AI or anything else sending one), except an Undo or
  * Redo (locksAfter), the person's own step taken back or made again; and every cell an edit changes is locked when it holds something
  * (its whole placement), unlocked when it is left Open (Greg, 2026-10-17: hand edits are locks),
@@ -13,9 +14,9 @@
  */
 public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
   /**
-   * Whether the run's cells are locked now exactly as the screen saw them, and the block just
-   * before it, which a run making a placement longer or shorter reaches, isn't locked; refused
-   * when, as seen, the run would change what a lock keeps (LockGate), unless it is an Undo or Redo.
+   * Whether the run's cells, and the block just before it when the run makes the placement there
+   * longer or shorter (previousLock), are locked now exactly as the screen saw them; refused when,
+   * as seen, the run would change what a lock keeps (LockGate), unless it is an Undo or Redo.
    */
   public Boolean asSeen(SlotSaves.RunAt made, ScheduleGrid grid) {
     SlotEdits.Run run = made.run;
@@ -37,10 +38,15 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
       );
       change.was = made.was;
       change.now = rowAfter(made);
-      // The block just before the run (a placement it makes longer or shorter) has no lock the
-      // screen named: locked there, it was locked since the screen looked, a conflict.
+      // The block just before the run (a placement it makes longer or shorter): locked there and
+      // not seen locked (previousLock), it was locked since the screen looked, a conflict; seen
+      // locked, the run is refused below, as any change a lock keeps.
       Integer kept = LockGate.firstKept(change);
-      if (kept >= 0 && kept < at[1]) {
+      if (
+        kept >= 0 &&
+        kept < at[1] &&
+        !ScheduleGridLocks.LOCKED.equals(run.previousLock)
+      ) {
         return false;
       }
       LockGate.refuseKept(change);

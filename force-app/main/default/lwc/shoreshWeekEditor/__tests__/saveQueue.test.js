@@ -456,6 +456,38 @@ describe("the lock gate", () => {
     expect(editor.conflict).toBeNull();
   });
 
+  it("doesn't work a tool out again for the block before a run it already left out, so it never resends without end", async () => {
+    const editor = new Queue();
+    editor.draft = draft(WITH_SWIM, ["1,2,", "1,,"]);
+    editor.server = editor.draft.schedule;
+    editor.lockBase = new Set();
+    const answer = held();
+    editor.saveRuns.mockReturnValueOnce(answer.promise);
+    const longer = {
+      day: 0,
+      group: 0,
+      first: 2,
+      before: [""],
+      after: ["^A:a1"]
+    };
+    editor.commit([longer], "Swim runs 2 periods", null);
+    // As a tool queues it: Period 2 was already left out as locked.
+    editor.queue[0].tool = { kind: "clear", locked: new Set([P2]) };
+    answer.answer({
+      ...saved(WITH_SWIM, ["1,2,", "1,,"], [0]),
+      locks: [P2]
+    });
+    await flush();
+
+    expect(editor.replanTool).not.toHaveBeenCalled();
+    expect(editor.refuseLocked).toHaveBeenCalledWith({
+      day: 0,
+      group: 0,
+      block: 1
+    });
+    expect(editor.saveRuns).toHaveBeenCalledTimes(1);
+  });
+
   it("lets an Undo take back the director's own step over the lock it made", async () => {
     const editor = new Queue();
     editor.lockBase = new Set();

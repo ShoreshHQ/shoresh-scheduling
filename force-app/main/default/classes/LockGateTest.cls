@@ -84,7 +84,7 @@ private class LockGateTest {
   }
 
   // LOCK-4.13, LOCK-4.4: a placement made longer while someone locked it since the screen looked
-  // is a conflict ("keep theirs or use yours" or the lock named), never a failed save.
+  // (previousLock not locked) is a conflict, so the screen names the lock, never a failed save.
   @IsTest
   static void makingLongerAPlacementLockedSinceIsAConflict() {
     System.runAs(ShoreshTestData.scheduler()) {
@@ -109,6 +109,7 @@ private class LockGateTest {
         )
       };
       longer.runs[0].locksBefore = new List<String>{ '' };
+      longer.runs[0].previousLock = '';
       Test.startTest();
       SlotEdits.Result result = GeneratedTestData.handEdits(
         draftId,
@@ -117,6 +118,48 @@ private class LockGateTest {
       );
       Test.stopTest();
       Assert.areEqual(new List<Integer>{ 0 }, result.conflicts);
+      Assert.areEqual(
+        '',
+        GeneratedTestData.slots(draftId, GeneratedTestData.at(0, 0))[
+          GeneratedTestData.LUNCH
+        ]
+      );
+    }
+  }
+
+  // LOCK-4.13: a placement made longer over a lock the caller saw (previousLock) is refused in the
+  // screen's words, nothing changed: never a conflict that trying again can't clear.
+  @IsTest
+  static void makingLongerAPlacementSeenLockedIsRefused() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      SlotRunsTestData.useBlocks(
+        new List<Id>{
+          ids.get('Period 1'),
+          ids.get('Period 2'),
+          ids.get('Lunch')
+        }
+      );
+      Id draftId = GeneratedTestData.generated();
+      lockMonday(draftId, ids.get('Group A'), ids.get('Period 2'));
+      SlotEdits.Edit longer = new SlotEdits.Edit();
+      longer.runs = new List<SlotEdits.Run>{
+        runAt(
+          ids.get('Lunch'),
+          new List<String>{ '' },
+          new List<String>{ '^' + GeneratedTestData.a('Gym games') }
+        )
+      };
+      longer.runs[0].locksBefore = new List<String>{ '' };
+      longer.runs[0].previousLock = ScheduleGridLocks.LOCKED;
+      Test.startTest();
+      String refused = GeneratedTestData.handEditRefusal(
+        draftId,
+        new List<SlotEdits.Edit>{ longer },
+        WeekTickets.stamp(ScheduleDays.read(draftId))
+      );
+      Test.stopTest();
+      Assert.areEqual('Group A · Monday · Period 2 is locked.', refused);
       Assert.areEqual(
         '',
         GeneratedTestData.slots(draftId, GeneratedTestData.at(0, 0))[
