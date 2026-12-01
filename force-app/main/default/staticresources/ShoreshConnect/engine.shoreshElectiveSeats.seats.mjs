@@ -66,6 +66,22 @@ export function timeWords(time) {
 const slotOf = (day, blockId) => `${day}|${blockId}`;
 
 /**
+ * DIV-1.5: a bunk's name as the elective screens and downloads show it: "Cedar (Juniors)" where
+ * another of the run's bunks has the same name, else its own name. groupId: the bunk the name is
+ * for; a bunk in no division (DIV-1.1), or a name copied at Finalize that is no longer this bunk's,
+ * keeps the name as it is.
+ */
+export function bunkName(run, name, groupId) {
+  const group = groupId ? run.groups.get(groupId) : null;
+  if (!group || !group.divisionName || group.name !== name) return name;
+  let same = 0;
+  run.groups.forEach((g) => {
+    if (g.name === name) same += 1;
+  });
+  return same > 1 ? `${name} (${group.divisionName})` : name;
+}
+
+/**
  * Everything the screen needs about a run, worked out once: its times in order, which time each
  * camper takes at each day and block, each camper's choices with the time they are for.
  */
@@ -679,7 +695,7 @@ function camperSections(rows, run, t) {
     .filter((g) => byGroup.has(g.id))
     .map((g) => ({
       key: g.id,
-      name: g.name,
+      name: bunkName(run, g.name, g.id),
       noBunk: false,
       rows: byGroup.get(g.id).sort(byName)
     }));

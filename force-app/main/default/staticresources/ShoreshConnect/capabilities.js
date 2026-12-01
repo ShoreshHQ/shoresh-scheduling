@@ -1507,8 +1507,9 @@ const CAPABILITIES = [
       "Read what one thing in a season's setup holds in the fields change_in_setup changes, as Camp Setup shows them. For an activity that is its location, length (in time blocks), times_per_week_min and times_per_week_max (how often a week), no_weekly_max, priority, outdoor, rain_plan, groups_at_once, no_group_limit and the weeks it runs in (who can do it and notes are read_activity_details). For a week: start_date, end_date; a program: the days it runs; a group: division, availability, runs_in; a time block: start_time, end_time, part_of_day; a location: location_type, groups_that_fit, area, notes; a staff member: notes; a fixed or recurring activity: its time blocks, length, location and days. Values are said as Camp Setup shows them (dates like 2026-07-06, times like 9:00 AM, yes or no, other things in setup by name, none or (blank) when empty; the weeks it runs in and who a recurring activity covers as lists of names). Read it right before changing it, and send those values back unchanged as seen."
     ),
     method: "GET",
+    family: "setup",
     about:
-      "What it holds now, as Camp Setup shows it. It holds no findings or problems."
+      "What it holds now, as Camp Setup shows it, then what needs a look in the season's setup, as Camp Setup and Roots show it (each with the screen that fixes it). Tell the person about anything that needs a look; never say setup is fine while it lists something."
   },
   {
     // Only for a fixed activity over a recurring one (API-1.147), as Camp Setup asks.

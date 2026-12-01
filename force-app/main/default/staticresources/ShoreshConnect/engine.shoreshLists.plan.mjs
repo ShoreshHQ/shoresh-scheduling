@@ -5,7 +5,7 @@
  * an answer, and the save is all or none.
  */
 import { FIELD } from "./engine.shoreshSchema.shoreshSchema.mjs";
-import { newRow } from "./engine.shoreshNewRows.shoreshNewRows.mjs";
+import { newRow, partOfDay } from "./engine.shoreshNewRows.shoreshNewRows.mjs";
 import { eventWords } from "./engine.shoreshLists.specialScreen.mjs";
 import { LEAVE_OUT, WEEKDAYS, clock } from "./engine.shoreshImportEngine.shoreshImportEngine.mjs";
 import { answeredTimes } from "./engine.shoreshLists.adds.mjs";
@@ -398,8 +398,7 @@ export function listPlan(proposal, answers, seasonId, fileName) {
         Name: add.name,
         [FIELD.TimeBlock.StartTime]: clock(add.start),
         [FIELD.TimeBlock.EndTime]: clock(add.end),
-        [FIELD.TimeBlock.PartOfDay]:
-          add.start >= 12 * 60 ? "Afternoon" : "Morning"
+        [FIELD.TimeBlock.PartOfDay]: partOfDay(add.start)
       },
       refs: { [FIELD.TimeBlock.Program]: add.programId }
     });
