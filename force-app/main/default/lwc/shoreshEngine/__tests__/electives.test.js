@@ -143,7 +143,12 @@ describe("c-shoresh-engine: elective sets", () => {
       input({
         groups: [
           ...spec.groups,
-          { id: "g3", name: "Bunk g3", division: "div2", availability: "AllDay" }
+          {
+            id: "g3",
+            name: "Bunk g3",
+            division: "div2",
+            availability: "AllDay"
+          }
         ],
         locations: [
           { id: "range", name: "Range", fit: 2 },

@@ -270,13 +270,8 @@ describe("the full report", () => {
   // ELECT-2.10
   it("says a camper's choices couldn't be read, never that they made none", () => {
     const view = finalView();
-    view.campers = view.campers.map((c, i) =>
-      i === 0
-        ? { ...c, choices: "Archery, Drama" }
-        : i === 1
-          ? { ...c, choices: "" }
-          : c
-    );
+    view.campers[0] = { ...view.campers[0], choices: "Archery, Drama" };
+    view.campers[1] = { ...view.campers[1], choices: "" };
     const problems = fullReportSheets(reading(finalDownload({ view })))[2].rows;
     expect(problems).toContainEqual([
       "Choices couldn't be read",

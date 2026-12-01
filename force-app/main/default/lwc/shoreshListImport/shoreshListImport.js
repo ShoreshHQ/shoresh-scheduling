@@ -448,7 +448,10 @@ export default class ShoreshListImport extends LightningElement {
     this.stage = "reading";
     try {
       this.file = await readIt();
-      if (this.screenKey === "electives" && isChoicesFile(this.file, this.setup)) {
+      if (
+        this.screenKey === "electives" &&
+        isChoicesFile(this.file, this.setup)
+      ) {
         // Not read as offerings, and nothing saved: the director chooses where it goes.
         this.choicesFile = this.file.name;
         this.file = null;

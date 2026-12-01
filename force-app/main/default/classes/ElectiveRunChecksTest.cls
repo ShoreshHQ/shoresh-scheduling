@@ -150,9 +150,7 @@ private class ElectiveRunChecksTest {
         new Group__c(Id = camp.ids.get('Group B'), Division__c = seniors.Id),
         AccessLevel.USER_MODE
       );
-      ElectiveSeats.RunView moved = ElectiveSeatsController.openRun(
-        camp.runId
-      );
+      ElectiveSeats.RunView moved = ElectiveSeatsController.openRun(camp.runId);
       String refusal = finalizeRefusal(camp.runId, moved.revision);
       Test.stopTest();
 
@@ -183,9 +181,7 @@ private class ElectiveRunChecksTest {
         new Group__c(Id = camp.ids.get('Group B'), Division__c = seniors.Id),
         AccessLevel.USER_MODE
       );
-      ElectiveSeats.RunView after = ElectiveSeatsController.openRun(
-        camp.runId
-      );
+      ElectiveSeats.RunView after = ElectiveSeatsController.openRun(camp.runId);
       Test.stopTest();
 
       Assert.areEqual('Final', view.run.status);

@@ -1040,9 +1040,9 @@ describe("Assign seats", () => {
 // ELECT-2.10
 it("the counter says whose choices couldn't be read, never seating them as if they made none silently", async () => {
   const view = assignedView();
-  view.campers = view.campers.map((c) =>
-    c.id === "c3" ? { ...c, choices: '{"n":"Archery"}' } : c
-  );
+  view.campers = view.campers.map((c) => {
+    return c.id === "c3" ? { ...c, choices: '{"n":"Archery"}' } : c;
+  });
   const element = await render({ view });
   const counter = $(element, 'c-shoresh-rail-pop[data-id="counter"]');
   expect(counter.mark).toBe(true);

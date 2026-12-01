@@ -37,8 +37,8 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     LinkedChoiceSaves.Edit edit = editOf(body, refs, choice);
     try {
       // ELECT-4.12: the name, the All rule and where the set sits are checked by the editor's own
-      // save, in its words; where the set sits as read here, if it was.
-      LinkedChoiceSaves.save(edit, refs.placesIfRead());
+      // save, in its words, with where the set sits as read here.
+      LinkedChoiceSaves.save(edit, refs.places());
     } catch (LinkedChoiceSeen.ChangedException e) {
       // Someone else changed it since the AI read it: a conflict (409), nothing saved.
       throw new AgentWeeks.ConflictException(
@@ -69,16 +69,8 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     Set<String> offered = new AgentLinkedPeriods(refs).placed();
     Set<String> held = AgentLinkedPeriods.heldBy(choice);
     offered.addAll(held);
-    // The periods it held as the AI read it: one may be ticked back where the set has gone
-    // (ELECT-4.12, ADR 0018 choice 42), as the editor's button allows.
-    AgentLinkedPeriods seenPeriods = new AgentLinkedPeriods(refs);
-    seenPeriods.held = held;
-    edit.seenPeriods = seenPeriods.seen(
-      AgentFields.listOf(AgentSetupFields.given(body.get('seen')), 'times')
-    );
-    for (LinkedChoiceSaves.Period each : edit.seenPeriods) {
-      offered.add(each.weekday + '|' + each.blockId);
-    }
+    edit.seenPeriods = seenPeriods(body, refs, held);
+    offered.addAll(AgentLinkedPeriods.keysOf(edit.seenPeriods));
     edit.periodsOn = new AgentLinkedPeriods(refs)
       .of(AgentFields.listOf(body, 'times_on'), offered);
     // Unticking what is already off is the same as once: the save leaves it.
@@ -113,6 +105,22 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     }
     edit.seenAppliesTo = seenAppliesTo(body, edit);
     return edit;
+  }
+
+  /**
+   * The periods it held as the AI read it (seen.times): one may be ticked back where the set has
+   * gone (ELECT-4.12, ADR 0018 choice 42), as the editor's button allows.
+   */
+  private static List<LinkedChoiceSaves.Period> seenPeriods(
+    Map<String, Object> body,
+    AgentLinkedChoiceRefs refs,
+    Set<String> held
+  ) {
+    AgentLinkedPeriods reading = new AgentLinkedPeriods(refs);
+    reading.held = held;
+    return reading.seen(
+      AgentFields.listOf(AgentSetupFields.given(body.get('seen')), 'times')
+    );
   }
 
   /**

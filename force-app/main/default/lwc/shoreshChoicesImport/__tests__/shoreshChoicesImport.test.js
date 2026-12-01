@@ -480,10 +480,11 @@ describe("c-shoresh-choices-import", () => {
         "Maya Fernwood,Aspen,Day 1,Period 1,1,Archery"
       ].join("\n")
     );
-    for (let i = 0; i < 4 && !checkChoices.mock.calls.length; i++) {
-      await click(element, '[data-id="primary"]');
-    }
-    expect(checkChoices).toHaveBeenCalled();
+    // 1 of 3, then 2 of 3 (nothing to settle), then 3 of 3 checks the import.
+    await click(element, '[data-id="primary"]');
+    await click(element, '[data-id="primary"]');
+    await click(element, '[data-id="primary"]');
+    expect(checkChoices).toHaveBeenCalledTimes(1);
     const sent = JSON.parse(checkChoices.mock.calls[0][0].request);
     expect(sent.campers[0].choices[0]).toMatchObject({
       n: "Archery",

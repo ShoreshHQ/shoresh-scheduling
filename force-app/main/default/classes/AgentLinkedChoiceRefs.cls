@@ -39,11 +39,6 @@ public with sharing class AgentLinkedChoiceRefs {
     return placesRead;
   }
 
-  /** Where the set sits, if something has read it already; null otherwise. */
-  public LinkedChoicePlaces.Places placesIfRead() {
-    return placesRead;
-  }
-
   /** The camp's word for a linked choice, in a sentence. */
   public String word() {
     return word;

@@ -4,14 +4,13 @@
  * change_linked_choice), so each refuses the same things in the same words. A name is at most 80
  * characters (what the field holds). A period ticked is where the set sits on a working schedule
  * now (LinkedChoicePlaces, as the editor's small week offers it), one the linked choice already
- * has, or one the caller saw it holding (a mis-clicked untick ticked back, ADR 0018 choice 42). A division ticked is one of the season's where the set sits (every one of the season when
- * it sits nowhere), or one it already names, as the editor's chips offer them. While it applies to
- * All it names no division. Unticking is never refused. Reads only what a gesture ticks, and
- * more only to word a refusal. In user mode.
+ * has, or one the caller saw it holding (a mis-clicked untick ticked back, ADR 0018 choice 42).
+ * Divisions are checked by LinkedChoiceDivisionChecks. Unticking is never refused. Reads only
+ * what a gesture ticks, and more only to word a refusal. In user mode.
  */
 public with sharing class LinkedChoiceChecks {
   public static final Integer LONGEST_NAME = 80;
-  private static final String NOTHING = ' Nothing was changed.';
+  public static final String NOTHING = ' Nothing was changed.';
 
   private ElectiveSet__c electiveSet;
   private LinkedChoice__c choice;
@@ -50,26 +49,14 @@ public with sharing class LinkedChoiceChecks {
 
   /** Refuses what the editor would not offer; returns quietly otherwise. */
   public void refuse(LinkedChoiceSaves.Edit edit) {
-    refuseDivisionsWhileAll(edit);
+    LinkedChoiceDivisionChecks divisions = new LinkedChoiceDivisionChecks(
+      this,
+      electiveSet,
+      choice
+    );
+    divisions.refuseWhileAll(edit);
     refusePeriodsNotThere(edit);
-    refuseDivisionsNotThere(edit);
-  }
-
-  private void refuseDivisionsWhileAll(LinkedChoiceSaves.Edit edit) {
-    String appliesTo =
-      edit.appliesTo ?? (choice == null ? 'All' : choice.AppliesTo__c);
-    if (
-      appliesTo == 'All' &&
-      !(idsOf(edit.divisionsOn).isEmpty() && idsOf(edit.divisionsOff).isEmpty())
-    ) {
-      throw new ShoreshException(
-        (choice == null ? 'It' : '"' + choice.Name + '"') +
-          ' applies to All, so it names no ' +
-          labels().pluralInSentence('Division') +
-          '.' +
-          NOTHING
-      );
-    }
+    divisions.refuseNotThere(edit);
   }
 
   private void refusePeriodsNotThere(LinkedChoiceSaves.Edit edit) {
@@ -87,7 +74,9 @@ public with sharing class LinkedChoiceChecks {
         held.add(seen.weekday + '|' + seen.blockId);
       }
     }
-    for (LinkedChoiceSaves.Period each : LinkedChoiceRows.periodsOf(edit.periodsOn)) {
+    for (
+      LinkedChoiceSaves.Period each : LinkedChoiceRows.periodsOf(edit.periodsOn)
+    ) {
       String key = each.weekday + '|' + each.blockId;
       if (!held.contains(key) && !placed().contains(key)) {
         throw new ShoreshException(
@@ -96,50 +85,6 @@ public with sharing class LinkedChoiceChecks {
             periodWords(each) +
             ' on any schedule.' +
             missing() +
-            NOTHING
-        );
-      }
-    }
-  }
-
-  private void refuseDivisionsNotThere(LinkedChoiceSaves.Edit edit) {
-    Set<Id> asked = new Set<Id>(idsOf(edit.divisionsOn));
-    asked.remove(null);
-    if (choice != null) {
-      for (Coverage__c row : choice.Coverages__r) {
-        asked.remove(row.Division__c);
-      }
-    }
-    if (asked.isEmpty()) {
-      return;
-    }
-    Set<Id> there = new Set<Id>();
-    for (LinkedChoicePlaces.Cell cell : places().cells) {
-      there.addAll(cell.divisionIds);
-    }
-    Map<Id, Division__c> found = new Map<Id, Division__c>(
-      [
-        SELECT Id, Name, NoDivision__c, Program__r.Season__c
-        FROM Division__c
-        WHERE Id IN :asked
-        WITH USER_MODE
-      ]
-    );
-    for (Id divisionId : asked) {
-      Division__c division = found.get(divisionId);
-      Boolean offered =
-        division != null &&
-        division.Program__r.Season__c == electiveSet.Season__c &&
-        // DIV-1.1: a holding record is no division.
-        division.NoDivision__c != true &&
-        (there.isEmpty() || there.contains(divisionId));
-      if (!offered) {
-        throw new ShoreshException(
-          electiveSet.Name +
-            ' has no ' +
-            labels().singularInSentence('Division') +
-            (division == null ? '' : ' "' + division.Name + '"') +
-            ' to choose here.' +
             NOTHING
         );
       }
@@ -157,7 +102,8 @@ public with sharing class LinkedChoiceChecks {
     return placedKeys;
   }
 
-  private LinkedChoicePlaces.Places places() {
+  /** Where the set sits, read once and only when a tick needs it. */
+  public LinkedChoicePlaces.Places places() {
     places = places ?? LinkedChoicePlaces.of(electiveSet.Id);
     return places;
   }
@@ -184,12 +130,9 @@ public with sharing class LinkedChoiceChecks {
         ' sits may be missing.';
   }
 
-  private CampLabels labels() {
+  /** The camp's words, read only for a refusal. */
+  public CampLabels labels() {
     words = words ?? CampLabels.forCamp(electiveSet.Season__r.Camp__c);
     return words;
-  }
-
-  private static List<Id> idsOf(List<Id> ids) {
-    return ids == null ? new List<Id>() : ids;
   }
 }

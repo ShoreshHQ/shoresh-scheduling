@@ -52,6 +52,15 @@ public with sharing class AgentLinkedPeriods {
     return of(asked, anywhere);
   }
 
+  /** Periods as "Monday|<block>". */
+  public static Set<String> keysOf(List<LinkedChoiceSaves.Period> periods) {
+    Set<String> keys = new Set<String>();
+    for (LinkedChoiceSaves.Period each : periods) {
+      keys.add(each.weekday + '|' + each.blockId);
+    }
+    return keys;
+  }
+
   /** A linked choice's own periods, as "Monday|<block>". */
   public static Set<String> heldBy(LinkedChoice__c choice) {
     Set<String> keys = new Set<String>();
