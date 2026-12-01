@@ -211,4 +211,49 @@ private class SetupMatchDayTest {
     Assert.areEqual(1, compared.changes.size());
     Assert.isTrue(compared.goes());
   }
+
+  // LOCK-5.6: the one question of each cell a change takes, a director's choice and its kind. A
+  // locked placement is said "(Locked)", a cell kept empty "Locked empty"; both take a choice.
+  @IsTest
+  static void aChangeSaysTheLockOfEachCellItTakes() {
+    // Rest (recurring) is now set up in Period 2 and Period 4.
+    List<String> rows = new List<String>{ '', '1', '', '1', '', '' };
+    ScheduleGrid target = day(REST, rows);
+    // The draft: Swim locked in Period 2; Period 4 locked empty.
+    ScheduleGrid was = day(SWIM, new List<String>{ '', '1', '', '', '', '' });
+    ScheduleGridLocks.lock(was, new List<Integer>{ 0, 1 });
+    ScheduleGridLocks.lock(was, new List<Integer>{ 0, 3 });
+    SetupMatchDay compared = compare(was, target);
+    Assert.areEqual(
+      2,
+      compared.changes.size(),
+      JSON.serialize(compared.changes)
+    );
+    SetupMatch.Change swim = compared.changes[0];
+    Assert.areEqual('Swim (Locked)', swim.lines[0].before);
+    Assert.areEqual('Rest', swim.lines[0].after);
+    Assert.isTrue(swim.takesChoices);
+    SetupMatch.Change keptEmpty = compared.changes[1];
+    Assert.areEqual('Locked empty', keptEmpty.lines[0].before);
+    Assert.areEqual('Rest', keptEmpty.lines[0].after);
+    Assert.areEqual('Rest goes here', keptEmpty.lines[0].reason);
+    Assert.isTrue(keptEmpty.takesChoices);
+  }
+
+  // LOCK-5.7 (N4): an elective set setup puts at its time in an Open cell is dotted and said.
+  @IsTest
+  static void aSetAtItsTimeInAnOpenCellIsDotted() {
+    ScheduleGrid.Item chugim = new ScheduleGrid.Item(
+      'E',
+      fakeId(ElectiveSet__c.SObjectType, 1),
+      'Chugim'
+    );
+    SetupMatchDay compared = compare(
+      day(SWIM, new List<String>{ '', '', '', '', '', '' }),
+      day(chugim, new List<String>{ '', '', '1', '', '', '' })
+    );
+    Assert.areEqual('Chugim goes here', dotsOf(compared).get('3'));
+    Assert.areEqual('Chugim goes here', compared.changes[0].lines[0].reason);
+    Assert.isFalse(compared.changes[0].takesChoices);
+  }
 }

@@ -24,6 +24,11 @@ public with sharing class SetupMatchLocks {
     }
   }
 
+  /** Whether the draft has the cell ("groupId|blockId") locked. */
+  public Boolean has(String cell) {
+    return locked.contains(cell);
+  }
+
   /** The grid, with the draft's locks on the cells that still hold what they held (before). */
   public ScheduleGrid onto(ScheduleGrid grid, SetupMatchCells before) {
     if (locked.isEmpty() || grid == null) {

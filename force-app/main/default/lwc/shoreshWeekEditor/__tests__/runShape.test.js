@@ -4,7 +4,7 @@
  * and either with its locks (stampLocks). Shoresh reads an AI's runs straight into SlotEdits.Run
  * (RunsBody, CORE-6.22), so a field only one side knows would be dropped there unseen.
  */
-import { serverRunOf } from "../handEdits";
+import { serverRunOf, serverRunsOf } from "../handEdits";
 import { inverse } from "../moves";
 import { stampLocks, lockKey } from "../locks";
 
@@ -27,7 +27,9 @@ const week = [
   {
     dateValue: "2026-06-29",
     groups: [{ id: "g1" }, { id: "g2" }],
-    blocks: [{ id: "b1" }, { id: "b2" }]
+    blocks: [{ id: "b1" }, { id: "b2" }],
+    items: [],
+    rows: [",", ","]
   }
 ];
 
@@ -44,7 +46,8 @@ describe("a run as the editor sends it (CORE-6.22)", () => {
         "firstBlockId",
         "groupId",
         "locksAfter",
-        "locksBefore"
+        "locksBefore",
+        "previousLock"
       ].sort()
     );
   });
@@ -63,7 +66,21 @@ describe("a run as the editor sends it (CORE-6.22)", () => {
         expect(fields.has(key)).toBe(true);
       }
     }
-    // Every field the editor writes is covered here: the two lock lists only Undo sends.
-    expect(Object.keys(stampedBack[0]).sort()).toEqual([...fields].sort());
+    // Every field the editor writes is covered here: the two lock lists only Undo sends, and the
+    // lock of the block before a run that makes the placement there longer (LOCK-4.13).
+    const [longer] = stampLocks(
+      serverRunsOf(
+        [{ day: 0, group: 1, first: 1, before: [""], after: ["^A:x"] }],
+        week
+      ),
+      locked,
+      new Set()
+    );
+    expect(longer.previousLock).toBe("1");
+    expect(
+      [
+        ...new Set([...Object.keys(stampedBack[0]), ...Object.keys(longer)])
+      ].sort()
+    ).toEqual([...fields].sort());
   });
 });

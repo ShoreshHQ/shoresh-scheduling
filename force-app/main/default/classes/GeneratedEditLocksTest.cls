@@ -9,9 +9,31 @@
  * after as slot identities), " / " between runs; an Undo or Redo's locks to restore ("-" for a
  * hand edit); the cells locked after. A cell is its block number, or "g2:" and it for Bunk 2.
  * Synthetic grids only; no records, no queries.
+ *
+ * GATE_CASES do the same for the one lock gate (LockGate.firstKept against locks.js
+ * lockedChange, LOCK-4.13): the same row, locks, runs and Undo column ("-": every case is an
+ * edit; an Undo or Redo is left out by its caller, pinned through the real saves instead:
+ * GeneratedLocksTest undoAndRedoRestoreTheLocksFromBeforeTheirStep, saveQueue.test.js); then the
+ * first locked cell the runs would alter (judged on the locks before the edit), or "-" for none.
  */
 @IsTest
 private class GeneratedEditLocksTest {
+  public static final List<String> GATE_CASES = new List<String>{
+    'changes a locked cell; ,2,; 2; 2|A:a2; -; 2',
+    'clears a locked cell; ,2,; 2; 2|; -; 2',
+    'fills a cell locked empty; ,,; 2; 2|A:a1; -; 2',
+    'puts a fixed activity back where it is locked empty; ,,; 1; 1|F:f1; -; 1',
+    'leaves a locked cell in its run as it is; ,2,; 2; 2|A:a1+A:a2; -; -',
+    'makes a locked placement longer; ,2,; 2; 3|^A:a1; -; 2',
+    'makes a locked placement shorter; ,2,^; 2 3; 3|; -; 3',
+    'cuts the end off a placement locked at its start; ,2,^; 2; 3|; -; 2',
+    'places next to a locked placement; ,2,; 2; 3|A:a2; -; -',
+    'changes a cell nobody locked; ,2,; ; 2|A:a2; -; -',
+    'leaves a lock on another bunk alone; ,,; g2:2; 2|A:a1; -; -',
+    'a second run changes what the first placed; ,,; ; 2|A:a1 / 2|A:a2; -; -',
+    'finds a locked cell in a later run; ,,4; 3; 2|A:a1 / 3|; -; 3'
+  };
+
   public static final List<String> LOCK_CASES = new List<String>{
     'places an activity; ,,; ; 2|A:a1; -; 2',
     'clears a locked cell; ,2,; 2; 2|; -; ',
@@ -55,6 +77,34 @@ private class GeneratedEditLocksTest {
         lockedIn(grid),
         parts[0] + ': the cells locked after'
       );
+    }
+  }
+
+  // LOCK-4.13
+  @IsTest
+  static void theServerKeepsWhatTheEditorsGateKeeps() {
+    for (String spec : GATE_CASES) {
+      List<String> parts = spec.split(';', -1);
+      ScheduleGrid start = gridOf(parts[1].trim(), parts[2].trim());
+      ScheduleGrid working = gridOf(parts[1].trim(), parts[2].trim());
+      String kept = '-';
+      for (String runText : parts[3].trim().split(' / ')) {
+        Integer first = Integer.valueOf(runText.substringBefore('|')) - 1;
+        List<String> after = runText.substringAfter('|').split('\\+', -1);
+        List<String> was = SlotIds.ofRow(working, 0);
+        for (Integer i = 0; i < after.size(); i++) {
+          working.rows[0][first + i] = tokenOf(after[i]);
+        }
+        LockGate.RowChange change = new LockGate.RowChange(start, null, 0);
+        change.was = was;
+        change.now = SlotIds.ofRow(working, 0);
+        Integer b = LockGate.firstKept(change);
+        // An Undo or Redo is not asked (its caller leaves it out).
+        if (kept == '-' && b >= 0 && parts[4].trim() == '-') {
+          kept = String.valueOf(b + 1);
+        }
+      }
+      Assert.areEqual(parts[5].trim(), kept, parts[0]);
     }
   }
 

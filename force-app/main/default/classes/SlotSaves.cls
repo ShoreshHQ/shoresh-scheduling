@@ -13,7 +13,8 @@
  * engine care Q4): a closed activity or place, a group away or not at camp then, or a fixed or
  * recurring activity moved, covered or cleared. Each shows as a reminder in the Why list instead
  * ("Update to match setup", SetupMatch). What is still refused protects the data: a stale or
- * changed cell (a conflict), a Lock the screen didn't see, a record that isn't the season's, a
+ * changed cell (a conflict), a Lock the screen didn't see, a cell a Lock keeps (LockGate: only
+ * an Undo or Redo changes one; a person unlocks it first), a record that isn't the season's, a
  * day or group or time block that isn't the draft's, a run cutting into a placement, and anything
  * but a draft (repo docs/adr/0008-manual-build.md, hand edits are reminders).
  *
@@ -43,17 +44,24 @@ public with sharing class SlotSaves {
 
   /** What a run adds on a draft that keeps locks (Generated Schedule: GeneratedEdits); Manual Build has none. */
   public interface RunLocks {
-    /** Whether the run's cells are locked as the screen saw them; if not, the edit is a conflict. */
+    /**
+     * Whether the run's cells are locked as the screen saw them; if not, the edit is a conflict.
+     * A run that would change what a lock keeps is refused (LockGate, LOCK-4.13).
+     */
     Boolean asSeen(RunAt made, ScheduleGrid grid);
     /** The locks after the run's slots are written. */
     void lock(RunAt made, ScheduleGrid grid);
   }
 
-  /** A run where it is made: its group and first block positions, and what its group held before it. */
+  /**
+   * A run where it is made: its group and first block positions, what its group held before it,
+   * and (start) its day as it stood before the edit the run is part of, locks and all.
+   */
   public class RunAt {
     public SlotEdits.Run run;
     public List<Integer> at;
     public List<String> was;
+    public ScheduleGrid start;
 
     public RunAt(SlotEdits.Run run, List<Integer> at, List<String> was) {
       this.run = run;
@@ -237,7 +245,7 @@ public with sharing class SlotSaves {
       }
       groupIdsOf = idsByDay.get(run.day)[0];
       blockIdsOf = idsByDay.get(run.day)[1];
-      if (!applyRun(run, working.get(run.day))) {
+      if (!applyRun(run, working.get(run.day), day.grid)) {
         return false;
       }
     }
@@ -271,7 +279,12 @@ public with sharing class SlotSaves {
     return read;
   }
 
-  private Boolean applyRun(SlotEdits.Run run, ScheduleGrid grid) {
+  /** start: the run's day before its edit (each edit is worked on a copy of it, grid). */
+  private Boolean applyRun(
+    SlotEdits.Run run,
+    ScheduleGrid grid,
+    ScheduleGrid start
+  ) {
     Integer g = SlotIds.indexOf(groupIdsOf, run.groupId);
     Integer first = SlotIds.indexOf(blockIdsOf, run.firstBlockId);
     if (
@@ -288,6 +301,7 @@ public with sharing class SlotSaves {
       }
     }
     RunAt made = new RunAt(run, new List<Integer>{ g, first }, was);
+    made.start = start;
     if (!locksAsSeen(made, grid)) {
       return false;
     }

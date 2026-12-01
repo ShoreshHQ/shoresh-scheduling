@@ -283,8 +283,8 @@ private class AgentCopyAndMatchTest {
   }
 
   /**
-   * The one change the week shows, and the week as read: [key, seen, whether it replaces a
-   * placement made by hand]. One read: a test camp's setup and week fill most of a test's queries.
+   * The one change the week shows, and the week as read: [key, seen, whether it replaces what
+   * was chosen by hand]. One read: a test camp's setup and week fill most of a test's queries.
    */
   private static List<String> shown(Id draftId) {
     SetupMatch.Preview preview = SetupMatchController.getSetupChanges(draftId);
@@ -356,8 +356,8 @@ private class AgentCopyAndMatchTest {
       Test.stopTest();
       Assert.areEqual(200, done[0], String.valueOf(done[1]));
       Assert.isTrue(matched, 'the week matches setup after the update');
-      // API-1.148: only the version the screen's update keeps, when it keeps one (a placement
-      // made by hand replaced), as the screen keeps it.
+      // API-1.148: only the version the screen's update keeps, when it keeps one (what was chosen
+      // by hand replaced), as the screen keeps it.
       List<Schedule__c> kept = [
         SELECT Name, VersionReason__c
         FROM Schedule__c
@@ -373,7 +373,7 @@ private class AgentCopyAndMatchTest {
     }
   }
 
-  // API-1.106, API-1.64: an update that replaces a placement made by hand asks first, naming the
+  // API-1.106, API-1.64: an update that replaces what was chosen by hand asks first, naming the
   // cell, and changes nothing until the person's yes.
   @IsTest
   static void anUpdateThatReplacesAHandPlacementAsksFirst() {
@@ -403,7 +403,7 @@ private class AgentCopyAndMatchTest {
       Assert.isNotNull(confirm, 'asks first');
       Assert.isTrue(
         preview.contains(
-          'replacing what was placed by hand: Group A · Monday · Lunch: Swim -> Open (Deleted from setup)'
+          'replacing what was chosen by hand: Group A · Monday · Lunch: Swim -> Open (Deleted from setup)'
         ),
         preview
       );
