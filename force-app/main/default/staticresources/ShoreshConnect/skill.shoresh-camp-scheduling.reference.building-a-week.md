@@ -22,7 +22,7 @@ week to follow, use **Update to match setup**, not a rebuild:
 
 1. `read_setup_changes`: each change it can make, cell by cell, with its `seen`.
 2. Tell the person what would change.
-3. `update_to_match_setup` for the changes they want. If one replaces a placement made by hand,
+3. `update_to_match_setup` for the changes they want. If one replaces what was chosen by hand,
    Shoresh asks the person first (API-1.106).
 
 It has no Undo; a version is kept when it replaces hand work (API-1.64). A rebuild instead would

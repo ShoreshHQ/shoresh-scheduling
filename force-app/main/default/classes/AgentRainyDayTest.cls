@@ -253,4 +253,52 @@ private class AgentRainyDayTest {
       Assert.areEqual(1, versionsOf(draftId).size());
     }
   }
+
+  // LOCK-4.13: a rainy day an AI sends over a cell locked on Generated Schedule, even one it saw
+  // locked, is refused by the server, nothing changed and no version kept (the connector's own
+  // rainy day leaves locked cells as they are, LOCK-4.5).
+  @IsTest
+  static void aRainyDayOverALockedCellIsRefusedOnGeneratedSchedule() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      GeneratedWeek.LockChange lock = new GeneratedWeek.LockChange();
+      lock.action = GeneratedWeek.LOCK;
+      lock.dateValue = MONDAY;
+      lock.groupId = ids.get('Group A');
+      lock.blockId = ids.get('Period 2');
+      GeneratedScheduleController.setLocks(
+        draftId,
+        new List<GeneratedWeek.LockChange>{ lock },
+        GeneratedTestData.weekNow()
+      );
+      Map<String, Object> body = rainy(a('Gym games'), new List<Object>());
+      body.put('schedule', 'Generated Schedule');
+      Map<String, Object> run = (Map<String, Object>) ((List<Object>) body.get(
+        'runs'
+      ))[0];
+      run.put('after', new List<Object>{ a('Soccer') });
+      run.put('locksBefore', new List<Object>{ ScheduleGridLocks.LOCKED });
+      body.put(
+        'rain',
+        new List<Object>{
+          new Map<String, Object>{
+            'day' => String.valueOf(MONDAY),
+            'cells' => new List<Object>{
+              mark('Group A', 'Soccer') +
+              '|' +
+              RainMarks.SWITCHED
+            }
+          }
+        }
+      );
+      Test.startTest();
+      List<Object> answer = send(new AgentRainyDay(), body);
+      Test.stopTest();
+      Assert.areEqual(400, answer[0], String.valueOf(answer[1]));
+      Assert.areEqual('Group A · Monday · Period 2 is locked.', answer[1]);
+      Assert.areEqual(a('Gym games'), monday(draftId)[0]);
+      Assert.isTrue(versionsOf(draftId).isEmpty(), 'No version kept');
+    }
+  }
 }

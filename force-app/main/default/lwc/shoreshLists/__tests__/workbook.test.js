@@ -14,7 +14,15 @@ import {
 import { camp } from "./data/camp";
 import { CHILDREN, FIELD } from "c/shoreshSchema";
 import { nsRecord } from "shoresh-jest/namespace";
-import { withRecords } from "../workbook";
+import { combineRecords, withRecords } from "../workbook";
+
+/** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
+const written = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.seen;
+    return copy;
+  });
 
 // The weeks filled in run as the season's programs do: Monday to Friday here.
 const MON_FRI = "Monday+Tuesday+Wednesday+Thursday+Friday";
@@ -164,7 +172,7 @@ function linksResolve(plan) {
 }
 
 describe("rebuilding a camp in a fresh season", () => {
-  it("adds everything, asks only about the camp's words, and every link resolves", () => {
+  it("CORE-6.28: adds everything, asks only about the camp's words (each with what it showed), and every link resolves", () => {
     const from = camp();
     const workbook = file(campWorkbookSheets(from, buildTerms(from.labels)));
     const s = freshSeason();
@@ -220,16 +228,20 @@ describe("rebuilding a camp in a fresh season", () => {
       // A week off of each kind of item.
       WeekException: 5
     });
+    // CORE-6.28: each word with what it showed when the review read it, saved only while it
+    // still does.
     expect(plan.campWords).toEqual([
       {
         kind: "CampLabel",
         term: "Group",
-        fields: { Singular__c: "Bunk", Plural__c: "Bunks" }
+        fields: { Singular__c: "Bunk", Plural__c: "Bunks" },
+        seen: "Group / Groups"
       },
       {
         kind: "CampLabel",
         term: "Division",
-        fields: { Singular__c: "Unit", Plural__c: "Units" }
+        fields: { Singular__c: "Unit", Plural__c: "Units" },
+        seen: "Division / Divisions"
       }
     ]);
     // Board games is off in week 2, as it was (and each other item off its week).
@@ -276,7 +288,7 @@ describe("a camp's workbook, edited", () => {
       });
     }
     const done = propose(s, workbook(s), answers);
-    expect(workbookPlan(done, answers).records).toEqual([
+    expect(written(workbookPlan(done, answers).records)).toEqual([
       { kind: "Week", id: "w1", fields: { Name: "Opening week" } }
     ]);
   });
@@ -937,7 +949,13 @@ describe("a week set up with no end", () => {
     expect(
       workbookPlan(propose(s, workbook, answers), answers).records
     ).toEqual([
-      { kind: "Week", id: "w1", fields: { EndDate__c: "2027-07-02" } }
+      // CORE-6.29: with what the review showed of it (no end).
+      {
+        kind: "Week",
+        id: "w1",
+        fields: { EndDate__c: "2027-07-02" },
+        seen: { fields: { EndDate__c: null }, refs: {} }
+      }
     ]);
     expect(workbookPlan(p, {}).records).toEqual([]);
   });
@@ -963,7 +981,13 @@ describe("namespace safety: what the workbook reads and writes", () => {
     expect(
       workbookPlan(propose(s, workbook(s), answers), answers).records
     ).toEqual([
-      { kind: "Week", id: "w1", fields: { EndDate__c: "2027-07-01" } }
+      // CORE-6.29: with what the review showed of it.
+      {
+        kind: "Week",
+        id: "w1",
+        fields: { EndDate__c: "2027-07-01" },
+        seen: { fields: { EndDate__c: "2027-07-02" }, refs: {} }
+      }
     ]);
   });
 
@@ -1229,5 +1253,30 @@ describe("a workbook naming a place the camp deleted (decision 45)", () => {
       ["Activity", "Canoeing"],
       ["Activity", "Archery"]
     ]);
+  });
+});
+
+// CORE-6.29 (final re-review of #648): a program whose days two lists add to (Fixed activities adds
+// Friday, Recurring activities adds Saturday) is one entry, both days kept, written and compared
+// once: two would undo each other and the second be refused as changed since.
+describe("CORE-6.29: one record changed by two lists", () => {
+  it("CORE-6.29: is one entry with each list's change and what was seen", () => {
+    const days = (friday, saturday) => ({
+      Monday__c: true,
+      Friday__c: friday,
+      Saturday__c: saturday
+    });
+    const seen = { fields: days(false, false), refs: {} };
+    const [one, ...rest] = combineRecords([
+      [{ kind: "Program", id: "p1", fields: days(true, false), seen }],
+      [{ kind: "Program", id: "p1", fields: days(false, true), seen }]
+    ]);
+    expect(rest).toEqual([]);
+    expect(one).toEqual({
+      kind: "Program",
+      id: "p1",
+      fields: days(true, true),
+      seen: { fields: days(false, false), refs: {} }
+    });
   });
 });

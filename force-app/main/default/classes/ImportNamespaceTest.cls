@@ -127,7 +127,9 @@ private class ImportNamespaceTest {
       )
     };
     return ImportController.saveWorkbook(
-      JSON.serialize(ImportTestPlans.packaged(workbook(c, words)))
+      ImportTestPlans.asSeen(
+        JSON.serialize(ImportTestPlans.packaged(workbook(c, words)))
+      )
     );
   }
 
@@ -282,7 +284,9 @@ private class ImportNamespaceTest {
   private static void expectWordRefused(Camp c, Map<String, Object> fields) {
     try {
       ImportController.saveWorkbook(
-        JSON.serialize(workbook(c, new List<Object>{ word(fields) }))
+        ImportTestPlans.asSeen(
+          JSON.serialize(workbook(c, new List<Object>{ word(fields) }))
+        )
       );
       Assert.fail('refused: ' + fields.keySet());
     } catch (AuraHandledException e) {
@@ -331,7 +335,9 @@ private class ImportNamespaceTest {
       ((Map<String, Object>) week.get('fields'))
         .put(PREFIX + 'EndDate__c', '2026-07-03');
       try {
-        ImportController.saveWorkbook(JSON.serialize(plan));
+        ImportController.saveWorkbook(
+          ImportTestPlans.asSeen(JSON.serialize(plan))
+        );
         Assert.fail('a field sent twice must be refused');
       } catch (AuraHandledException e) {
         Assert.isNotNull(e.getMessage(), 'Says why');

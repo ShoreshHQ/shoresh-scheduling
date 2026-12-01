@@ -68,6 +68,21 @@ private class SetupTablesTest {
     return count.schedules;
   }
 
+  /**
+   * The places as the question shows them (CORE-6.32): each place's name, type and groups that
+   * fit as they are now. An Id that isn't a place is left out.
+   */
+  private static List<Location__c> seenOf(Id keepId, List<Id> otherIds) {
+    Set<Id> merged = new Set<Id>(otherIds);
+    merged.add(keepId);
+    return [
+      SELECT Id, Name, LocationType__c, GroupsThatFit__c
+      FROM Location__c
+      WHERE Id IN :merged
+      WITH SYSTEM_MODE
+    ];
+  }
+
   @IsTest
   static void aBunkOrActivityCountsTheSchedulesItIsIn() {
     // The camp is the scheduler's own, as when they set it up (sharing: they see what they own).
@@ -309,13 +324,10 @@ private class SetupTablesTest {
       );
       Database.insert(copy, AccessLevel.SYSTEM_MODE);
       // The merge gets its own limits, apart from setting up the camp, and stays well inside them.
+      List<Location__c> seen = seenOf(ids.get('Pool'), new List<Id>{ other });
       Test.startTest();
       Integer before = Limits.getQueries();
-      SetupTablesController.mergeLocations(
-        ids.get('Pool'),
-        new List<Id>{ other },
-        2
-      );
+      SetupTablesController.mergeLocations(ids.get('Pool'), 2, seen);
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
       Assert.isTrue(used <= 25, 'Queries for the merge: ' + used);
@@ -398,13 +410,13 @@ private class SetupTablesTest {
       flag.Location__c = other.Id;
       SetTimeTestData.save(new List<SObject>{ flag });
       // The merge gets its own limits, apart from setting up the camp, and stays well inside them.
+      List<Location__c> seen = seenOf(
+        ids.get('Pool'),
+        new List<Id>{ other.Id }
+      );
       Test.startTest();
       Integer before = Limits.getQueries();
-      SetupTablesController.mergeLocations(
-        ids.get('Pool'),
-        new List<Id>{ other.Id },
-        3
-      );
+      SetupTablesController.mergeLocations(ids.get('Pool'), 3, seen);
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
       Assert.isTrue(used <= 30, 'Queries for the merge: ' + used);
@@ -443,8 +455,8 @@ private class SetupTablesTest {
       Test.startTest();
       SetupTablesController.mergeLocations(
         ids.get('Pool'),
-        new List<Id>{ other.Id },
-        1
+        1,
+        seenOf(ids.get('Pool'), new List<Id>{ other.Id })
       );
       Test.stopTest();
       Assert.areEqual(
@@ -480,8 +492,8 @@ private class SetupTablesTest {
         try {
           SetupTablesController.mergeLocations(
             ids.get('Pool'),
-            new List<Id>{ nextPool.Id },
-            1
+            1,
+            seenOf(ids.get('Pool'), new List<Id>{ nextPool.Id })
           );
           Assert.fail('Another season');
         } catch (AuraHandledException e) {
@@ -537,8 +549,8 @@ private class SetupTablesTest {
         try {
           SetupTablesController.mergeLocations(
             ids.get('Pool'),
-            new List<Id>{ other },
-            1
+            1,
+            seenOf(ids.get('Pool'), new List<Id>{ other })
           );
           Assert.fail('Two bunks at a place that fits 1');
         } catch (AuraHandledException e) {
@@ -583,15 +595,20 @@ private class SetupTablesTest {
           try {
             SetupTablesController.mergeLocations(
               pair[0],
-              new List<Id>{ pair[1] },
-              1
+              1,
+              seenOf(pair[0], new List<Id>{ pair[1] })
             );
             Assert.fail('Refused: ' + pair);
           } catch (AuraHandledException e) {
             Assert.isNotNull(e.getMessage());
           }
         }
-        // Someone else deletes "pool ": first its activity (Diving) and closed weeks, which
+        List<Location__c> shown = seenOf(
+          ids.get('Pool'),
+          new List<Id>{ other }
+        );
+        // The question showed both places; then someone else deletes "pool ": first its
+        // activity (Diving) and closed weeks, which
         // would otherwise stop the delete, as the screens' own refusal does.
         Database.delete(
           [
@@ -613,11 +630,7 @@ private class SetupTablesTest {
         );
         Database.delete(other, AccessLevel.SYSTEM_MODE);
         try {
-          SetupTablesController.mergeLocations(
-            ids.get('Pool'),
-            new List<Id>{ other },
-            1
-          );
+          SetupTablesController.mergeLocations(ids.get('Pool'), 1, shown);
           Assert.fail('Someone else deleted it');
         } catch (AuraHandledException e) {
           Assert.areEqual(
@@ -656,8 +669,8 @@ private class SetupTablesTest {
       try {
         SetupTablesController.mergeLocations(
           ids.get('Pool'),
-          new List<Id>{ other },
-          2
+          2,
+          seenOf(ids.get('Pool'), new List<Id>{ other })
         );
         Assert.fail('Refused');
       } catch (AuraHandledException e) {

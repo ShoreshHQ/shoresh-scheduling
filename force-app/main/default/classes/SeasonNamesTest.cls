@@ -76,8 +76,10 @@ private class SeasonNamesTest {
       SeasonSetupController.saveRecords(
         new List<SObject>{ newSeason(other.Id, 'Summer 2026') }
       );
-      SeasonSetupController.saveRecords(
-        new List<SObject>{ new Season__c(Id = first, Name = 'SUMMER 2026') }
+      ScreenSaves.save(
+        new List<SObject>{ new Season__c(Id = first, Name = 'SUMMER 2026') },
+        null,
+        null
       );
       Test.stopTest();
       Assert.areEqual(

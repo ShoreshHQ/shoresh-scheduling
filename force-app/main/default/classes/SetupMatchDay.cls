@@ -7,6 +7,9 @@
  * A name changed in setup is shown, not flagged (Greg, round 2 #3): cells are compared by record
  * Id, never by name. A Generated Schedule's locks (the director's own choices, ADR 0010 §33) stay
  * on every cell a change leaves holding what it held; a lock goes only with the placement it kept.
+ * Of every cell a change takes, one question is asked (SetupMatchChoices, LOCK-5.6): does it hold a
+ * director's choice, and of what kind? A change that takes one keeps the week as a version first,
+ * and its line names a lock it takes ("Locked empty", "Swim (Locked)").
  */
 public with sharing class SetupMatchDay {
   public Date day;
@@ -26,6 +29,8 @@ public with sharing class SetupMatchDay {
   private Map<String, String> whyByCell;
   // The draft's locks (a Generated Schedule's; Manual Build's draft has none).
   private SetupMatchLocks locks;
+  // Whether a draft cell holds a director's choice, and of what kind.
+  private SetupMatchChoices choices;
 
   public SetupMatchDay(SetupMatchRules rules, Date day) {
     this.rules = rules;
@@ -38,6 +43,7 @@ public with sharing class SetupMatchDay {
     names = new SetupMatchNames(rules, was, target);
     before = new SetupMatchCells(was);
     locks = new SetupMatchLocks(was);
+    choices = new SetupMatchChoices(before, locks);
     // Why each placement left out of the day now can't go (none when the day goes).
     Map<String, String> carried = new Map<String, String>();
     if (target != null) {
@@ -106,6 +112,7 @@ public with sharing class SetupMatchDay {
 
   private SetupMatch.Line lineOf(SetupMatchLines lines, List<String> cells) {
     SetupMatch.Line line = lines.lineOf(cells, before, after);
+    line.before = lines.withLock(line.before, choices.locksIn(cells));
     for (String cell : cells) {
       if (line.reason == null && whyByCell.containsKey(cell)) {
         line.reason = whyByCell.get(cell);
@@ -127,12 +134,7 @@ public with sharing class SetupMatchDay {
         Blob.valueOf(String.valueOf(day) + '|' + canonical)
       )
     );
-    for (String cell : cells) {
-      String owner = SlotIds.owner(before.at(cell));
-      change.takesChoices =
-        change.takesChoices ||
-        (owner != SlotIds.OPEN && !SlotIds.isSetTime(owner));
-    }
+    change.takesChoices = choices.takesAny(cells);
     cellsByKey.put(change.key, cells);
     changes.add(change);
   }

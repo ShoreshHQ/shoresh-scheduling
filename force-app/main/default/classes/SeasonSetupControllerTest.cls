@@ -105,8 +105,10 @@ private class SeasonSetupControllerTest {
       SeasonSetupController.addWeeksFromSeasonDates(seasonId);
 
       Test.startTest();
-      SeasonSetupController.saveRecords(
-        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) }
+      ScreenSaves.save(
+        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) },
+        null,
+        null
       );
       SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
         seasonId
@@ -161,8 +163,10 @@ private class SeasonSetupControllerTest {
       SeasonSetupController.addWeeksFromSeasonDates(seasonId);
 
       Test.startTest();
-      SeasonSetupController.saveRecords(
-        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) }
+      ScreenSaves.save(
+        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) },
+        null,
+        null
       );
       SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
         seasonId
@@ -294,8 +298,10 @@ private class SeasonSetupControllerTest {
       );
 
       // Edit an existing record.
-      SeasonSetupController.saveRecords(
-        new List<SObject>{ new Program__c(Id = programId, Friday__c = false) }
+      ScreenSaves.save(
+        new List<SObject>{ new Program__c(Id = programId, Friday__c = false) },
+        null,
+        null
       );
 
       SeasonSetupReader.SeasonSetup setup = SeasonSetupController.getSeasonSetup(
@@ -439,6 +445,10 @@ private class SeasonSetupControllerTest {
     String words
   ) {
     for (CampLabels.TermLabel row : labels) {
+      // Each word is sent with what it showed when read (CORE-6.26).
+      if (row.seen == null) {
+        row.seen = CampLabelSaves.shown(row);
+      }
       if (row.term == term) {
         row.singular = words.substringBefore('/');
         row.plural = words.substringAfter('/');
@@ -564,10 +574,12 @@ private class SeasonSetupControllerTest {
           .season.ShrinkShortWeek__c,
         'Keep is the default'
       );
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Season__c(Id = season.Id, ShrinkShortWeek__c = true)
-        }
+        },
+        null,
+        null
       );
       Assert.isTrue(
         SeasonSetupController.getSeasonSetupInCamp(camp.Id, season.Id)
@@ -660,6 +672,57 @@ private class SeasonSetupControllerTest {
       } catch (AuraHandledException e) {
         Assert.isTrue(errorOf(e).contains('to fill in'), errorOf(e));
       }
+    }
+  }
+
+  // WEEK-2.7: a season with no weeks has none to follow; one whose days need another number of
+  // weeks says so and leaves them; one already on its days moves nothing.
+  @IsTest
+  static void theWeeksFollowOnlyWhenThereAreAsManyToMove() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      Season__c empty = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      ShoreshTestData.program(empty.Id, 'Main');
+      Season__c full = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      Program__c main = ShoreshTestData.program(full.Id, 'Main');
+      SeasonSetupController.addWeeksFromSeasonDates(full.Id);
+      Integer weeks = [
+        SELECT COUNT()
+        FROM Week__c
+        WHERE Season__c = :full.Id
+        WITH SYSTEM_MODE
+      ];
+      Test.startTest();
+      SeasonWeeksFollow.Followed none = SeasonSetupController.followProgramDays(
+        empty.Id
+      );
+      SeasonWeeksFollow.Followed same = SeasonSetupController.followProgramDays(
+        full.Id
+      );
+      // One week fewer than the season's days hold: left as they are, and said.
+      Database.delete(
+        [
+          SELECT Id
+          FROM Week__c
+          WHERE Season__c = :full.Id
+          WITH SYSTEM_MODE
+          ORDER BY StartDate__c DESC
+          LIMIT 1
+        ],
+        AccessLevel.USER_MODE
+      );
+      SeasonWeeksFollow.Followed fewer = SeasonSetupController.followProgramDays(
+        full.Id
+      );
+      Test.stopTest();
+      Assert.isTrue(none.moved.isEmpty());
+      Assert.isNull(none.said);
+      Assert.isTrue(same.moved.isEmpty());
+      Assert.isNull(same.said);
+      Assert.isTrue(fewer.moved.isEmpty());
+      Assert.isTrue(fewer.said.contains('were left as they are'), fewer.said);
+      Assert.isTrue(fewer.said.contains(', not ' + (weeks - 1)), fewer.said);
+      Assert.isNotNull(main.Id);
     }
   }
 }

@@ -111,6 +111,8 @@ export default class ShoreshElectiveDetails extends LightningElement {
   status = "";
   // Names being typed, by linked choice, until the field is left.
   typed = {};
+  // What each name showed when typing in it began (CORE-6.26).
+  typedSeen = {};
   // A control that takes the cursor at the next render (a selector).
   focusAfter = null;
   // Periods pressed while these details are open ("choiceId|weekday|blockId"): each keeps its
@@ -629,6 +631,11 @@ export default class ShoreshElectiveDetails extends LightningElement {
       this.draft = { ...this.draft, name: value };
       return;
     }
+    if (!(key in this.typed)) {
+      // What the name showed before typing: the save compares it (CORE-6.26).
+      const shown = this.shownChoices.find((c) => c.id === key);
+      this.typedSeen = { ...this.typedSeen, [key]: shown ? shown.name : "" };
+    }
     this.typed = { ...this.typed, [key]: value };
   }
 
@@ -645,6 +652,7 @@ export default class ShoreshElectiveDetails extends LightningElement {
   commitName(key) {
     if (key === DRAFT || !(key in this.typed)) return;
     const value = (this.typed[key] || "").trim();
+    const seenName = this.typedSeen[key];
     const rest = { ...this.typed };
     delete rest[key];
     this.typed = rest;
@@ -654,7 +662,7 @@ export default class ShoreshElectiveDetails extends LightningElement {
       this.error = `Give the ${this.term("sIn", "LinkedChoice", "linked choice")} a name: it is what a sheet says to choose it.`;
       return;
     }
-    this.send(key, { id: key, name: value });
+    this.send(key, { id: key, name: value, seenName });
   }
 
   handleAppliesTo(event) {
@@ -664,7 +672,13 @@ export default class ShoreshElectiveDetails extends LightningElement {
       this.draft = { ...this.draft, appliesTo: value };
       return;
     }
-    this.send(key, { id: key, appliesTo: value });
+    // What it showed before the choice was made: the save compares it (CORE-6.26).
+    const shown = this.shownChoices.find((c) => c.id === key);
+    this.send(key, {
+      id: key,
+      appliesTo: value,
+      seenAppliesTo: shown ? shown.appliesTo : "All"
+    });
   }
 
   handleDivisions(event) {

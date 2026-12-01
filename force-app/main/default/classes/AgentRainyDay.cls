@@ -77,7 +77,7 @@ global with sharing class AgentRainyDay implements AgentRequest.Change {
     String change
   ) {
     SlotEdits.Edit edit = new SlotEdits.Edit();
-    edit.runs = AgentCells.runsOf(body.get('runs'));
+    edit.runs = AgentCells.editRunsOf(body.get('runs'));
     edit.rain = rainOf(body.get('rain'));
     if (
       String.isBlank(change) ||
