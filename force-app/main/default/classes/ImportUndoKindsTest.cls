@@ -69,18 +69,20 @@ private class ImportUndoKindsTest {
       );
       // A list import, for the record Undo reads.
       Id importId = ImportController.saveList(
-          JSON.serialize(
-            plan(
-              seasonId,
-              new List<Object>{
-                new Map<String, Object>{
-                  'kind' => 'Activity',
-                  'id' => ids.get('Swim'),
-                  'fields' => new Map<String, Object>(),
-                  'refs' => new Map<String, Object>(),
-                  'who' => new List<Object>{ ids.get('Juniors') }
+          ImportTestPlans.asSeen(
+            JSON.serialize(
+              plan(
+                seasonId,
+                new List<Object>{
+                  new Map<String, Object>{
+                    'kind' => 'Activity',
+                    'id' => ids.get('Swim'),
+                    'fields' => new Map<String, Object>(),
+                    'refs' => new Map<String, Object>(),
+                    'who' => new List<Object>{ ids.get('Juniors') }
+                  }
                 }
-              }
+              )
             )
           )
         )

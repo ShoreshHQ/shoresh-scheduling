@@ -21,6 +21,14 @@ import {
   waitingFor
 } from "./data/lists";
 
+/** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
+const written = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.seen;
+    return copy;
+  });
+
 const terms = buildTerms([]);
 
 function csv(rows) {
@@ -270,7 +278,7 @@ describe("the Electives list", () => {
       "s1",
       "offerings.csv"
     );
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       {
         kind: "Offering",
         id: "o1",

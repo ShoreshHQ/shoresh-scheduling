@@ -302,24 +302,26 @@ private class ActivityLeadersTest {
     System.runAs(KeptCamp.scheduler(ids)) {
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(
-          ImportTestPlans.listPlan(
-            ids.get('Season'),
-            new List<Object>{
-              new Map<String, Object>{
-                'kind' => 'StaffMember',
-                'id' => ids.get('Dana'),
-                'fields' => new Map<String, Object>{
-                  'Notes__c' => 'Archery certified'
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.listPlan(
+              ids.get('Season'),
+              new List<Object>{
+                new Map<String, Object>{
+                  'kind' => 'StaffMember',
+                  'id' => ids.get('Dana'),
+                  'fields' => new Map<String, Object>{
+                    'Notes__c' => 'Archery certified'
+                  },
+                  'refs' => new Map<String, Object>()
                 },
-                'refs' => new Map<String, Object>()
-              },
-              new Map<String, Object>{
-                'kind' => 'StaffMember',
-                'key' => 'StaffMember:Noa',
-                'fields' => new Map<String, Object>{ 'Name' => 'Noa' }
+                new Map<String, Object>{
+                  'kind' => 'StaffMember',
+                  'key' => 'StaffMember:Noa',
+                  'fields' => new Map<String, Object>{ 'Name' => 'Noa' }
+                }
               }
-            }
+            )
           )
         )
       );

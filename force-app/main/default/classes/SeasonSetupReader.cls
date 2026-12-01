@@ -356,6 +356,13 @@ public with sharing class SeasonSetupReader {
   public class SeasonSetup {
     @AuraEnabled
     public Season__c season;
+    /**
+     * The setup's stamp as read (AgentImportStamp), only in the read a list or worksheet review
+     * starts from (ImportController.getSetupToReview): its save hands it back, and is refused if
+     * the setup changed since (CORE-6.29).
+     */
+    @AuraEnabled
+    public String seen;
     @AuraEnabled
     public List<Week__c> weeks;
     @AuraEnabled

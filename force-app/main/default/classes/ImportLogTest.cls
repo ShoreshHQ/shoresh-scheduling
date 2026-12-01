@@ -13,26 +13,28 @@ private class ImportLogTest {
   /** A workbook that only adds a week (Jun 29 2026, in the season). */
   private static ImportSetupSaves.Result importAWeek(Id seasonId) {
     return ImportController.saveWorkbook(
-      JSON.serialize(
-        new Map<String, Object>{
-          'seasonId' => seasonId,
-          'files' => 'camp.xlsx',
-          'records' => new List<Object>{
-            new Map<String, Object>{
-              'kind' => 'Week',
-              'key' => 'Week:2026-06-29',
-              'fields' => new Map<String, Object>{
-                'Name' => 'Week 1',
-                'StartDate__c' => '2026-06-29',
-                'EndDate__c' => '2026-07-03'
-              },
-              'refs' => new Map<String, Object>()
-            }
-          },
-          'campWords' => new List<Object>(),
-          'remember' => new List<Object>(),
-          'forget' => new List<Object>()
-        }
+      ImportTestPlans.asSeen(
+        JSON.serialize(
+          new Map<String, Object>{
+            'seasonId' => seasonId,
+            'files' => 'camp.xlsx',
+            'records' => new List<Object>{
+              new Map<String, Object>{
+                'kind' => 'Week',
+                'key' => 'Week:2026-06-29',
+                'fields' => new Map<String, Object>{
+                  'Name' => 'Week 1',
+                  'StartDate__c' => '2026-06-29',
+                  'EndDate__c' => '2026-07-03'
+                },
+                'refs' => new Map<String, Object>()
+              }
+            },
+            'campWords' => new List<Object>(),
+            'remember' => new List<Object>(),
+            'forget' => new List<Object>()
+          }
+        )
       )
     );
   }
@@ -101,19 +103,21 @@ private class ImportLogTest {
       ShoreshTestData.weeks(s.Id, 1);
       try {
         ImportController.saveWorkbook(
-          JSON.serialize(
-            new Map<String, Object>{
-              'seasonId' => s.Id,
-              'files' => 'camp.xlsx',
-              'records' => new List<Object>(),
-              'campWords' => new List<Object>(),
-              'fillWeeks' => new List<Object>{
-                new Map<String, Object>{
-                  'start' => '2026-06-29',
-                  'name' => 'Week 1'
+          ImportTestPlans.asSeen(
+            JSON.serialize(
+              new Map<String, Object>{
+                'seasonId' => s.Id,
+                'files' => 'camp.xlsx',
+                'records' => new List<Object>(),
+                'campWords' => new List<Object>(),
+                'fillWeeks' => new List<Object>{
+                  new Map<String, Object>{
+                    'start' => '2026-06-29',
+                    'name' => 'Week 1'
+                  }
                 }
               }
-            }
+            )
           )
         );
         Assert.fail('weeks added since the preview must be refused');

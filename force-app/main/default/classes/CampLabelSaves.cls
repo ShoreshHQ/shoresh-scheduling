@@ -1,8 +1,28 @@
 /**
  * Who may change a camp's words, and saving them, for CampLabels (moved out to keep it within
- * Code Analyzer's limits; word walk W1).
+ * Code Analyzer's limits; word walk W1). The one save of camp words: the Camp words screen, the
+ * AI's change_camp_words and a worksheet's Camp words sheet all come here (CORE-6.27, CORE-6.28).
+ * Nothing overwritten unseen (CORE-6.26): each word sent carries what it showed when the person
+ * saw it (TermLabel.seen, "Bunk / Bunks"), and with the camp's words locked, a word someone else
+ * changed since is refused, nothing saved, naming what it is now (CampWordsSeen). Each word's
+ * record is the one the camp holds for its term now, never an Id the screen kept (CampWordRecords,
+ * CORE-1.37).
  */
 public with sharing class CampLabelSaves {
+  /** A word someone else changed since it was seen: nothing was saved. */
+  public class ChangedException extends ShoreshException {
+    /** Shoresh's own word for each one changed ("Group"), in the order sent. */
+    public List<String> words = new List<String>();
+  }
+
+  /** What a save of camp words writes: new words, changed words, and words put back. */
+  public class Changes {
+    public List<CampLabel__c> added = new List<CampLabel__c>();
+    public List<CampLabel__c> changed = new List<CampLabel__c>();
+    /** The words removed, as they were (term and words), so Undo can put them back. */
+    public List<CampLabel__c> removed = new List<CampLabel__c>();
+  }
+
   /**
    * Why this person cannot change a camp's labels, or null when they can. Anyone with the
    * Shoresh Scheduler permission set can (Greg, 2026-10-15), unless an admin has narrowed
@@ -31,58 +51,47 @@ public with sharing class CampLabelSaves {
   }
 
   /**
-   * Saves a camp's words from the label editor, all or none. A term with both words blank,
-   * or with exactly the model term's words, goes back to the model term.
+   * Saves the words sent, all or none, and answers the camp's words as they are now. A term
+   * with both words blank, or with exactly the model term's words, goes back to the model term.
    */
-  public static void save(Id campId, List<CampLabels.TermLabel> rows) {
-    CampLabelIds.refuseOthers(campId, rows);
-    List<CampLabel__c> toSave = new List<CampLabel__c>();
-    List<Id> toDelete = new List<Id>();
-    CampLabels now = CampLabels.forCamp(campId);
-    for (CampLabels.TermLabel row : rows) {
-      CampLabel__c label = recordOf(row, campId, now);
-      if (label != null) {
-        toSave.add(label);
-      } else if (row.labelId != null) {
-        toDelete.add(row.labelId);
-      }
-    }
+  public static List<CampLabels.TermLabel> save(
+    Id campId,
+    List<CampLabels.TermLabel> rows
+  ) {
     Savepoint beforeSave = Database.setSavepoint();
     try {
-      Database.delete(toDelete, true, AccessLevel.USER_MODE);
+      Changes changes = checked(campId, rows);
+      List<CampLabel__c> toSave = new List<CampLabel__c>(changes.added);
+      toSave.addAll(changes.changed);
+      Database.delete(changes.removed, true, AccessLevel.USER_MODE);
       UserModeWrites.save(toSave);
       CampLabels.forget();
-    } catch (DmlException e) {
+    } catch (Exception e) {
       Database.rollback(beforeSave);
       throw e;
     }
+    return CampLabels.forCamp(campId).all();
   }
 
   /**
-   * CORE-1.34: a word that follows a camp word (Elective set once Elective is "Chug") stays
-   * following while it is left as shown or blank; its standard word typed in is the camp's
-   * choice and is kept as its own. Every other word: TermLabel.toRecord.
+   * Who may, then, with the camp and its words locked until the request ends, each word sent
+   * compared with what it showed when seen; then what saving them writes (the caller writes it).
    */
-  private static CampLabel__c recordOf(
-    CampLabels.TermLabel row,
-    Id campId,
-    CampLabels now
-  ) {
-    if (row.labelId != null || !now.follows(row.term)) {
-      return row.toRecord(campId);
+  public static Changes checked(Id campId, List<CampLabels.TermLabel> rows) {
+    String why = whyCannotEdit(campId);
+    if (why != null) {
+      throw new CampLabels.LabelException(why);
     }
-    String typed = String.isBlank(row.singular) ? '' : row.singular.trim();
-    if (typed != row.modelSingular) {
-      return typed == '' ||
-        typed == now.singular(row.term)
-        ? null
-        : row.toRecord(campId);
-    }
-    return new CampLabel__c(
-      Camp__c = campId,
-      ModelTerm__c = row.term,
-      Singular__c = row.modelSingular,
-      Plural__c = row.modelPlural
-    );
+    List<CampLabels.TermLabel> sent = rows == null
+      ? new List<CampLabels.TermLabel>()
+      : rows;
+    CampWordRecords records = new CampWordRecords(campId);
+    CampWordsSeen.refuseChanged(sent, records.now);
+    return records.changesOf(sent);
+  }
+
+  /** A word as the screens show it: "Bunk / Bunks". */
+  public static String shown(CampLabels.TermLabel row) {
+    return row.singular + ' / ' + row.plural;
   }
 }
