@@ -137,7 +137,6 @@ private class SpecialItemsTest {
       ) {
         briefs.put(brief.itemId, brief);
       }
-
       Test.stopTest();
 
       Assert.areEqual('planned', briefs.get(rainy).planState);

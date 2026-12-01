@@ -257,4 +257,33 @@ private class AgentRefusalTest {
       );
     }
   }
+
+  // API-1.177: a worksheet saved on a review of the setup someone has changed since (ImportSeen,
+  // the screen's own check) is a conflict to an AI.
+  @IsTest
+  static void aWorksheetOnAnOldReviewIsAConflict() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      String seen = AgentImportStamp.of(season.Id, camp.Id);
+      // Someone else adds a week after the review was read.
+      ShoreshTestData.weeks(season.Id, 1);
+      String request = JSON.serialize(
+        new Map<String, Object>{
+          'seasonId' => season.Id,
+          'seen' => seen,
+          'files' => 'camp.xlsx',
+          'records' => new List<Object>(),
+          'campWords' => new List<Object>()
+        }
+      );
+      Test.startTest();
+      List<Object> answer = post(
+        new Meets('workbook', new Map<String, Object>{ 'request' => request })
+      );
+      Test.stopTest();
+      Assert.areEqual(409, answer[0], String.valueOf(answer[1]));
+      Assert.areEqual(ImportSeen.CHANGED, answer[1]);
+    }
+  }
 }
