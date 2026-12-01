@@ -1942,6 +1942,74 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(conflict.done.text).toMatch(/^Changed by someone else since/);
   });
 
+  // LOCK-4.13
+  it("theConnectorsOwnLockGate: a step that would alter a locked cell is never sent, even when the step's builder didn't check the lock", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const { camp, SMALL } = require(
+      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+    );
+    // Bunk 2's Monday Period 2 (Swim) is locked.
+    const inputs = camp({ ...SMALL, scheduleId: "a0S000000000001AAA" });
+    const [swim, art] = inputs.activities.map((a) => a.Id);
+    inputs.days = inputs.days.map((day) => ({
+      ...day,
+      items: [
+        ...day.items,
+        { id: swim, name: "Swim", kind: "A", gone: false },
+        { id: art, name: "Art", kind: "A", gone: false }
+      ],
+      rows: ["1,2,3,", "1,3,2,"],
+      locks: day.dateValue === "2026-06-29" ? ["", ",,1,"] : ["", ""]
+    }));
+    const real = familyModules("edits");
+    // A builder that forgot its own lock check (a tool to come): Art over the locked Swim.
+    const edits = async () => ({
+      ...real,
+      moveStep: (ctx) => ({
+        runs: [
+          {
+            day: ctx.week.findIndex((d) => d.dateValue === "2026-06-29"),
+            group: 1,
+            first: 2,
+            before: [`A:${swim}`],
+            after: [`A:${art}`]
+          }
+        ],
+        label: "Moved Art to Bunk 2 · Monday · Period 2"
+      })
+    });
+    const seen = [];
+    const done = await call(
+      "move_cell",
+      {
+        season: "Summer 2026",
+        week: "Week 1",
+        program: "Main",
+        day: "Monday",
+        group: "Bunk 1",
+        time: "Period 2",
+        was: "Art",
+        to_day: "Monday",
+        to_group: "Bunk 1",
+        to_time: "Period 3"
+      },
+      {
+        run: async (args, stdin) => {
+          seen.push({ args, stdin });
+          return `HTTP/1.1 200\n\n${JSON.stringify({ inputs, setup: {}, labels: [] })}`;
+        },
+        edits
+      }
+    );
+    expect(done).toEqual({
+      ok: false,
+      status: 400,
+      text: "Bunk 2 · Monday · Period 2 is locked."
+    });
+    // Only the week was read: nothing was sent to be saved.
+    expect(seen).toHaveLength(1);
+  });
+
   // API-1.73, API-1.74
   it("specialDaysWithWhatWasSeen: special days are read by season in the web address, put on and taken off a day with what the day had as seen, and a replace asks the person first", async () => {
     for (const name of ["put_special_day_on_day", "take_special_day_off_day"]) {

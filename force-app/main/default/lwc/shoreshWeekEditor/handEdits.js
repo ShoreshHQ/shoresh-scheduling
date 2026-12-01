@@ -821,8 +821,9 @@ export function withoutReplaced(ctx, tool) {
 
 /**
  * A tool worked out on the week shown: { nothing } (what it says when it changes nothing), or
- * { tool, result, label, said, locked }. A day a special day replaces is left as it is; a paste
- * leaves locked cells (Generated) as they are, and lists them: a Lock beats what is pasted.
+ * { tool, result, label, said, locked }. A day a special day replaces is left as it is; every tool
+ * (paste, clear, copy day) leaves locked cells (Generated) as they are, and lists them: a Lock
+ * beats what a tool would do (LOCK-4.5, LOCK-4.13). A rainy day leaves them by its own locks.
  */
 export function toolStep(ctx, asked) {
   const { tool: found, replacedNote } = withoutReplaced(ctx, asked);
@@ -836,7 +837,7 @@ export function toolStep(ctx, asked) {
   }
   const seen = ctx.week;
   const isAway = ctx.isAwayOn;
-  const locks = tool.kind === "paste" ? ctx.liveLocks : null;
+  const locks = tool.kind === "rain" ? null : ctx.liveLocks;
   const locked = locks && locks.size ? new Set(locks) : null;
   const result = locked
     ? replan(tool, seen, seen, new Set(), isAway, locked)

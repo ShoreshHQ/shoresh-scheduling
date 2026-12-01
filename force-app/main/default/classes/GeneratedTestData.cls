@@ -187,6 +187,21 @@ public class GeneratedTestData {
     return GeneratedScheduleController.saveSlots(request);
   }
 
+  /** The sentence hand edits are refused with; fails the test if they are saved. */
+  public static String handEditRefusal(
+    Id scheduleId,
+    List<SlotEdits.Edit> edits,
+    String revision
+  ) {
+    try {
+      handEdits(scheduleId, edits, revision);
+    } catch (AuraHandledException e) {
+      return e.getMessage();
+    }
+    Assert.fail('Expected the hand edit to be refused');
+    return null;
+  }
+
   public static GeneratedWeek.Result save(GeneratedWeek.Save request) {
     return GeneratedScheduleController.saveWeek(request);
   }

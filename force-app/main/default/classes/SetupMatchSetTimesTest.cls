@@ -167,4 +167,100 @@ private class SetupMatchSetTimesTest {
       );
     }
   }
+
+  // LOCK-5.7 (N4): an elective set setup now puts at its time in an Open cell gets a dot, and its
+  // change says why; it takes no choice of the director's.
+  @IsTest
+  static void aSetGivenATimeInAnOpenCellIsDottedAndSaysWhy() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetupMatchTestData.camp();
+      Id draftId = started(ids);
+      ElectiveSet__c chugim = new ElectiveSet__c(
+        Season__c = ids.get('Season'),
+        Name = 'Chugim',
+        TimeBlock__c = ids.get('Period 2'),
+        Monday__c = true
+      );
+      Database.insert(chugim, AccessLevel.USER_MODE);
+
+      Test.startTest();
+      SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
+        draftId
+      );
+      Test.stopTest();
+
+      String key =
+        String.valueOf(MONDAY) +
+        '|' +
+        ids.get('Group B') +
+        '|' +
+        ids.get('Period 2');
+      Assert.areEqual(
+        'Chugim goes here',
+        SetupMatchTestData.dotsOf(preview).get(key),
+        JSON.serialize(preview.dots)
+      );
+      SetupMatch.Change change = SetupMatchTestData.changeAt(
+        preview,
+        'Group B · Monday · Period 2'
+      );
+      Assert.areEqual('Open', change.lines[0].before);
+      Assert.areEqual('Chugim', change.lines[0].after);
+      Assert.areEqual('Chugim goes here', change.lines[0].reason);
+      Assert.isFalse(change.takesChoices);
+    }
+  }
+
+  // LOCK-5.7: an elective set the director placed, deleted since, is dotted "Deleted from setup"
+  // as a deleted activity is, and Update to match setup takes it out after keeping a version.
+  @IsTest
+  static void aPlacedSetDeletedSinceIsDottedAndTakenOut() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetupMatchTestData.camp();
+      Id draftId = started(ids);
+      ElectiveSet__c chugim = new ElectiveSet__c(
+        Season__c = ids.get('Season'),
+        Name = 'Chugim'
+      );
+      Database.insert(chugim, AccessLevel.USER_MODE);
+      SlotEdits.Result placed = ManualBuildController.saveSlots(
+        draftId,
+        new List<SlotEdits.Edit>{
+          SlotRunsTestData.edit(
+            SlotRunsTestData.at(
+              MONDAY,
+              ids.get('Group B'),
+              ids.get('Period 1')
+            ),
+            new List<String>{ '' },
+            new List<String>{ 'E:' + chugim.Id }
+          )
+        }
+      );
+      Assert.isTrue(placed.conflicts.isEmpty());
+      Database.delete(chugim.Id, AccessLevel.USER_MODE);
+
+      Test.startTest();
+      SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
+        draftId
+      );
+      SetupMatch.Change change = SetupMatchTestData.changeAt(
+        preview,
+        'Group B · Monday · Period 1'
+      );
+      Assert.areEqual('Chugim', change.lines[0].before);
+      Assert.areEqual('Open', change.lines[0].after);
+      Assert.areEqual(SetupMatchRules.DELETED, change.lines[0].reason);
+      Assert.isTrue(change.takesChoices);
+      SetupMatch.Updated updated = updateAll(draftId);
+      Test.stopTest();
+
+      Assert.isNull(updated.refused);
+      Assert.isTrue(updated.kept);
+      Assert.areEqual(
+        '',
+        SetupMatchTestData.mondayAt(updated.view, 'Group B', 'Period 1')
+      );
+    }
+  }
 }
