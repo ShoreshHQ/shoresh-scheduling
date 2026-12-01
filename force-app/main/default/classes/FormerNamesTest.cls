@@ -139,6 +139,57 @@ private class FormerNamesTest {
     );
   }
 
+  // INGEST-2.22, API-4.9: two that had the name as recently are told apart the same way every
+  // time: the first by name, then the first by Id, whichever order they come in.
+  @IsTest
+  static void renamedFromTellsTwoThatHadTheNameAsRecentlyApartTheSameWay() {
+    Id campId = ShoreshTestData.camp('Camp Willow').Id;
+    Id seasonId = ShoreshTestData.season(campId, 'Summer 2026').Id;
+    Id programId = ShoreshTestData.program(seasonId, 'Main').Id;
+    Group__c otters = ShoreshTestData.groupIn(
+      ShoreshTestData.division(programId, 'Juniors').Id,
+      'Bunk 1'
+    );
+    Group__c beavers = ShoreshTestData.groupIn(
+      ShoreshTestData.division(programId, 'Seniors').Id,
+      'Bunk 1'
+    );
+    Group__c alsoOtters = ShoreshTestData.groupIn(
+      ShoreshTestData.division(programId, 'Inters').Id,
+      'Bunk 1'
+    );
+    rename(otters, 'Otters');
+    rename(beavers, 'Beavers');
+    rename(alsoOtters, 'Otters');
+    Map<Id, Group__c> renamed = new Map<Id, Group__c>(
+      [SELECT Id, Name, FormerNames__c FROM Group__c]
+    );
+    Group__c o = renamed.get(otters.Id);
+    Group__c b = renamed.get(beavers.Id);
+    Group__c a = renamed.get(alsoOtters.Id);
+    // By name: Beavers before Otters, either way round.
+    Assert.areEqual(
+      b,
+      FormerNames.renamedFrom('Bunk 1', new List<SObject>{ o, b })
+    );
+    Assert.areEqual(
+      b,
+      FormerNames.renamedFrom('Bunk 1', new List<SObject>{ b, o })
+    );
+    // The same name: the first by Id, either way round.
+    Group__c first = String.valueOf(o.Id).compareTo(String.valueOf(a.Id)) < 0
+      ? o
+      : a;
+    Assert.areEqual(
+      first,
+      FormerNames.renamedFrom('bunk 1', new List<SObject>{ o, a })
+    );
+    Assert.areEqual(
+      first,
+      FormerNames.renamedFrom('bunk 1', new List<SObject>{ a, o })
+    );
+  }
+
   private static void rename(SObject record, String name) {
     SObject renamed = record.getSObjectType().newSObject(record.Id);
     renamed.put('Name', name);

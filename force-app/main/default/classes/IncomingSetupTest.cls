@@ -492,6 +492,46 @@ private class IncomingSetupTest {
     Assert.isTrue(camp.imports()[0].Open__c.contains('Tether'));
   }
 
+  // API-4.9, INGEST-2.22: two activities that both had the old name, as recently, are asked about
+  // as the first by name, the same every time; nothing is added.
+  @IsTest
+  static void anOldNameTwoActivitiesHadIsAskedAboutTheFirstByName() {
+    IncomingTestData camp = new IncomingTestData();
+    System.runAs(camp.sender('Shoresh_Scheduler')) {
+      Activity__c first = new Activity__c(
+        Season__c = camp.season.Id,
+        Name = 'Tetherball'
+      );
+      Database.insert(first, AccessLevel.USER_MODE);
+      Database.update(
+        new Activity__c(Id = first.Id, Name = 'Tether'),
+        AccessLevel.USER_MODE
+      );
+      Activity__c second = new Activity__c(
+        Season__c = camp.season.Id,
+        Name = 'Tetherball'
+      );
+      Database.insert(second, AccessLevel.USER_MODE);
+      Database.update(
+        new Activity__c(Id = second.Id, Name = 'Swingball'),
+        AccessLevel.USER_MODE
+      );
+    }
+    Map<String, Object> answer;
+    System.runAs(camp.sender('Send_Activities')) {
+      answer = send(
+        'activity',
+        new List<Map<String, Object>>{ one('activity_name', 'Tetherball') }
+      );
+    }
+    String body = JSON.serialize(answer);
+    Assert.isTrue(body.contains('to \\"Swingball\\"'), body);
+    Assert.isFalse(
+      namesIn(camp).contains('Tetherball'),
+      String.valueOf(namesIn(camp))
+    );
+  }
+
   // API-2.3: a group a batch added can be undone like any import.
   @IsTest
   static void undoTakesAwayAGroupABatchAdded() {
