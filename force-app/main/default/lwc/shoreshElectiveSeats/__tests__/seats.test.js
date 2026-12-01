@@ -510,6 +510,22 @@ describe("the board", () => {
     expect(bea.cells[1]).toMatchObject({ unplaced: true });
   });
 
+  // DIV-1.5
+  it("two bunks of one name: each section is named with its division", () => {
+    const view = assignedView();
+    view.groups = view.groups.map((g) =>
+      g.id === "g2"
+        ? { ...g, name: "Aspen", divisionId: "d2", divisionName: "Seniors" }
+        : g
+    );
+    const board = buildBoard(readRun(view), t);
+    expect(board.camperSections.map((s) => [s.name, s.count])).toEqual([
+      ["Aspen (Juniors)", 2],
+      ["Aspen (Seniors)", 1],
+      ["No Bunk", 1]
+    ]);
+  });
+
   it("says when a hand move put an offering over its seats", () => {
     const view = assignedView();
     view.seats.push(

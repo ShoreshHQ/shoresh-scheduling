@@ -28,6 +28,7 @@ import {
 import { scheduleOptions } from "c/shoreshElectiveEngine";
 import {
   buildBoard,
+  bunkName,
   moveTargets,
   needsLook,
   planSeats,
@@ -1105,8 +1106,9 @@ export default class ShoreshElectiveSeats extends LightningElement {
         key: placed.seat.id,
         camperId: placed.camper.id,
         name: placed.camper.name,
+        // DIV-1.5: a bunk sharing its name with another, with its division.
         group: placed.camper.group
-          ? placed.camper.group.name
+          ? bunkName(run, placed.camper.group.name, placed.camper.groupId)
           : `No ${this.t.sIn("Group")}`,
         locked: !!placed.seat.locked,
         lockedText: String(!!placed.seat.locked),

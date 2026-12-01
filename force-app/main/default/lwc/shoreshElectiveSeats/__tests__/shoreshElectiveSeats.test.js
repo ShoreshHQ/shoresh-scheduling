@@ -479,6 +479,27 @@ describe("By offering", () => {
     await expect(element).toBeAccessible();
   });
 
+  // DIV-1.5
+  it("a roster names two bunks of one name with their divisions", async () => {
+    const view = assignedView();
+    view.groups = view.groups.map((g) =>
+      g.id === "g2"
+        ? { ...g, name: "Aspen", divisionId: "d2", divisionName: "Seniors" }
+        : g
+    );
+    const element = await render({ view });
+    $(element, 'button[data-cell="2027-07-06|b1|d1|o1"]').click();
+    await flush();
+    expect($$(element, ".person-name").map(text)).toEqual([
+      "Eli Marblecrest",
+      "Maya Fernwood"
+    ]);
+    expect($$(element, ".person-group").map(text)).toEqual([
+      "Aspen (Seniors)",
+      "Aspen (Juniors)"
+    ]);
+  });
+
   it("opens a cell's roster beside, with the cursor on its heading, and Close goes back", async () => {
     const element = await render({ view: assignedView() });
     $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
