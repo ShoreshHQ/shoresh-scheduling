@@ -122,7 +122,7 @@ public with sharing class ScheduleDaySaves {
       ? null
       : before[0].Revision__c.intValue();
     if (current != expectedRevision) {
-      throw new ShoreshException(CHANGED_SINCE);
+      throw new ChangedSinceException(CHANGED_SINCE);
     }
     return current == null ? 1 : current + 1;
   }

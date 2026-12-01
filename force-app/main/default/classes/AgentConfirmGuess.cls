@@ -75,7 +75,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
       // The mark's own Looks right.
       SetupGuessesController.confirmGuess(now.recordId, now.guessField);
     } catch (Exception e) {
-      throw new ShoreshException(ScreenErrors.words(e) + NOTHING);
+      throw AgentRefusal.wrapped('', e, NOTHING);
     }
     return 'Marked Looks right: the ' +
       now.kind +

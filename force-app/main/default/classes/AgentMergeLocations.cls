@@ -63,11 +63,9 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
         plan.fits
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Nothing was merged into "' +
-          plan.keep.row.Name +
-          '". ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        'Nothing was merged into "' + plan.keep.row.Name + '". ',
+        e
       );
     }
     return 'Merged into "' +

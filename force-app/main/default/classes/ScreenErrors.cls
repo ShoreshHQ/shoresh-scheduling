@@ -10,6 +10,8 @@
 public with sharing class ScreenErrors {
   private static final String COULD_NOT_SAVE = 'Shoresh couldn\'t tell why. Try again.';
   private static final String COULD_NOT_OPEN = 'Shoresh couldn\'t tell why. Reload the page to try again.';
+  // What every unexplained failure's words start with, whichever fallback says it.
+  public static final String NOT_TOLD = 'Shoresh couldn\'t tell why.';
   // Two saves at once: a record of the season was held by another save past Salesforce's wait.
   private static final String BUSY = 'Another save in this season is still going. Try again in a moment.';
   // How Salesforce words a held record when a read for a save (FOR UPDATE) waits too long.
@@ -25,9 +27,9 @@ public with sharing class ScreenErrors {
     StatusCode.STRING_TOO_LONG => 'Something typed is too long.',
     StatusCode.UNABLE_TO_LOCK_ROW => BUSY
   };
-  // Whether this request came through a web address; a test sets it, since a test can't be one.
-  @TestVisible
-  private static Boolean overWeb =
+  // Whether this request came through a web address; a test sets it, since a test can't be one,
+  // and the AI's runner sets it for its request (AgentRequest), as Salesforce does for a real one.
+  public static Boolean overWeb =
     Request.getCurrent().getQuiddity() == Quiddity.REST;
 
   /** The plain words; a screen also says what to do next (API-1.105: an AI doesn't). */
@@ -45,7 +47,7 @@ public with sharing class ScreenErrors {
 
   /** For a save or delete that went wrong. */
   public static AuraHandledException of(Exception e) {
-    return of(messageFor(e, COULD_NOT_SAVE));
+    return of(FailureKind.keptOverWeb(e, messageFor(e, COULD_NOT_SAVE)));
   }
 
   /**
@@ -61,7 +63,12 @@ public with sharing class ScreenErrors {
    * reload, so it hears "Try again" (API-1.105).
    */
   public static AuraHandledException ofLoading(Exception e) {
-    return of(messageFor(e, AgentRefusal.say(COULD_NOT_OPEN, COULD_NOT_SAVE)));
+    return of(
+      FailureKind.keptOverWeb(
+        e,
+        messageFor(e, AgentRefusal.say(COULD_NOT_OPEN, COULD_NOT_SAVE))
+      )
+    );
   }
 
   /**
@@ -136,7 +143,7 @@ public with sharing class ScreenErrors {
 
   /** Something Shoresh can't explain: "Shoresh couldn't tell why. Try again.", with a code. */
   public static ShoreshException unexplained(String detail) {
-    return new ShoreshException(ErrorCodes.said(COULD_NOT_SAVE, detail));
+    return new UnexplainedException(ErrorCodes.said(COULD_NOT_SAVE, detail));
   }
 
   /**

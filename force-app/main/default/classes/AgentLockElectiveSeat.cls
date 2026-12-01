@@ -61,11 +61,9 @@ global with sharing class AgentLockElectiveSeat implements AgentRequest.Change {
         )
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'That ' +
-          words.singularInSentence('Seats') +
-          ' wasn\'t changed. ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        'That ' + words.singularInSentence('Seats') + ' wasn\'t changed. ',
+        e
       );
     }
     // The screen's own words for it.

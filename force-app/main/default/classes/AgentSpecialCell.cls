@@ -86,9 +86,7 @@ global with sharing class AgentSpecialCell implements AgentRequest.Change {
         new List<SlotEdits.Edit>{ edit }
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Nothing was changed. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Nothing was changed. ', e);
     }
     if (!result.conflicts.isEmpty()) {
       throw new AgentWeeks.ConflictException(

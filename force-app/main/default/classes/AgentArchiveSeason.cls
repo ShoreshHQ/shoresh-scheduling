@@ -38,11 +38,9 @@ global with sharing class AgentArchiveSeason implements AgentRequest.Change {
     try {
       SeasonArchive.archive(season.Id);
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' +
-          season.Name +
-          '" not archived. Nothing was changed. ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        '"' + season.Name + '" not archived. Nothing was changed. ',
+        e
       );
     }
     return 'Archived "' +

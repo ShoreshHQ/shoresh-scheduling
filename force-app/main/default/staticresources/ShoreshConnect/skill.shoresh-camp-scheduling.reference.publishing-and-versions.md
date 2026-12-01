@@ -31,13 +31,14 @@ the person "you can go back" unless a version exists: check with `list_versions`
 
 ## Undo
 
-- `undo_last_change` takes back the last change made **in this conversation**, one step at a time,
-  as the screen's Undo does (API-1.14). It is gone in a new conversation, or if the AI app
-  restarted the connector.
+- `undo_last_change` takes back the last change made through Shoresh's connector, one step at a
+  time, as the screen's Undo does (API-1.14). Every chat of the AI app shares the connector, so
+  the last change may be from an earlier chat: the person's Yes says what it takes back and when
+  that change was made (API-1.176). It is gone once the AI app is closed.
 - Some actions have no Undo, as on the screen: Generate, Try another, bringing back an option,
   Fill the open cells, Set it up, Update to match setup. Where a version was kept, the answer
   names it; Fill the open cells and a first Generate keep none.
-- Anything from an earlier conversation: `restore_version`.
+- Anything from before the AI app was last opened: `restore_version`.
 - Imports and learned answers have their own: `undo_import`, `undo_learned_answer`.
 
 Undo only what the person asked to undo. If the last change in the week isn't theirs, say so

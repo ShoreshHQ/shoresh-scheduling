@@ -101,6 +101,53 @@ private class SpecialItemsTest {
     }
   }
 
+  // SPECIAL-6.5: one answer to what a plan is. A special day that has only the fixed and recurring
+  // activities it started with is saved but empty (never drawn as planned); one with something
+  // the director put in is planned; nothing saved is none; one that can't be read says so.
+  @IsTest
+  static void eachItemSaysWhatItsPlanIs() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = seasonWithItems();
+      Id rainy = ids.get('Rainy Day');
+      SpecialPlans.Plan started = SpecialPlans.read(rainy);
+      ScheduleGrid grid = started.grid;
+      grid.items.add(new ScheduleGrid.Item('T', '', 'Zoo trip'));
+      List<String> first = new List<String>();
+      for (Integer b = 0; b < grid.blocks.size(); b++) {
+        first.add(b == 0 ? String.valueOf(grid.items.size()) : '');
+      }
+      grid.rows[0] = first;
+      SpecialPlans.write(rainy, grid, started.revision);
+      Id broken = addDay(ids.get('Season'), 'Visiting Day', 3);
+      PlanPart__c part = [
+        SELECT Id
+        FROM PlanPart__c
+        WHERE SpecialDay__c = :broken
+        WITH USER_MODE
+        LIMIT 1
+      ];
+      part.Plan__c = 'not a grid';
+      Database.update(part, AccessLevel.USER_MODE);
+
+      Map<Id, SpecialItems.Brief> briefs = new Map<Id, SpecialItems.Brief>();
+      for (
+        SpecialItems.Brief brief : SpecialItems.forSeason(ids.get('Season'))
+          .briefs
+      ) {
+        briefs.put(brief.itemId, brief);
+      }
+
+      Assert.areEqual('planned', briefs.get(rainy).planState);
+      Assert.areEqual('empty', briefs.get(ids.get('Color War')).planState);
+      Assert.isTrue(
+        briefs.get(ids.get('Color War')).planned,
+        'Its schedule is saved, with Lunch break in it'
+      );
+      Assert.areEqual('none', briefs.get(ids.get('Carnival')).planState);
+      Assert.areEqual('unreadable', briefs.get(broken).planState);
+    }
+  }
+
   @IsTest
   static void aCarriedOnItemIsNamedOnceInEachOfItsTimeBlocks() {
     System.runAs(ShoreshTestData.scheduler()) {

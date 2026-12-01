@@ -80,15 +80,14 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
     return said;
   }
 
-  /** The page's refusal, in its words; saved since is a conflict (409). */
+  /** The page's refusal, in its words; saved since is a conflict (409), told by its kind. */
   private static Exception refused(Exception e) {
-    String words = ScreenErrors.words(e);
-    if (words.startsWith('Someone else changed')) {
+    if (e instanceof ChangedSinceException) {
       return new AgentWeeks.ConflictException(
         'Changed by someone else since you read it. Nothing was imported. Read it again with read_special_schedule.'
       );
     }
-    return new ShoreshException('Nothing was imported. ' + words);
+    return AgentRefusal.wrapped('Nothing was imported. ', e);
   }
 
   /** The blocks and columns the page's module read from the file. */

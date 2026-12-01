@@ -139,20 +139,24 @@ public with sharing class SpecialScheduleImport {
     }
   }
 
-  /** Refused when the plan was saved since the screen read it, or has entries. */
+  /**
+   * Refused when the plan can't be read (SPECIAL-6.4: never replaced unseen, from a screen or an
+   * AI), was saved since the screen read it, or has entries.
+   */
   private static void checkEmpty(
     SpecialSchedule.Owner owner,
     SpecialPlans.Plan plan,
     Integer revision
   ) {
+    SpecialPlanState.refuseUnreadable(plan);
     if (plan.revision != revision) {
-      throw new ShoreshException(
+      throw new ChangedSinceException(
         'Someone else changed this ' +
           CampLabels.forCamp(owner.campId).singularInSentence(owner.term) +
           ' since you opened it. Open it again to see their changes, then make yours.'
       );
     }
-    if (plan.problem == null && SpecialPlanEntries.hasEntries(plan.grid)) {
+    if (SpecialPlanEntries.hasEntries(plan.grid)) {
       throw new ShoreshException(
         owner.name +
         ' already has entries. Clear it first if you want to replace it with an import, or add to it by hand.'

@@ -57,9 +57,9 @@ global with sharing class AgentUndoImport implements AgentRequest.Change, AgentA
     try {
       result = ImportController.undoImport(last ?? lastAsRead(body));
     } catch (Exception e) {
-      throw new ShoreshException(
-        'That import could not be undone. Nothing was changed. ' +
-        ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        'That import could not be undone. Nothing was changed. ',
+        e
       );
     }
     return JSON.serialize(result, true);

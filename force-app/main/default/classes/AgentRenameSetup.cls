@@ -52,7 +52,8 @@ global with sharing class AgentRenameSetup implements AgentRequest.Change {
       );
     } catch (Exception e) {
       // The reason, without the record's name before it: the sentence names it already.
-      throw new ShoreshException(
+      throw AgentRefusal.sameKind(
+        e,
         '"' +
           found.name +
           '" not saved. ' +

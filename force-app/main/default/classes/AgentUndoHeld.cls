@@ -1,10 +1,10 @@
 /**
  * What a change through an agent or the command line leaves for undo_last_change
- * (docs/protocol/api.md API-1.14, API-1.148), answered with it and held by the connector for the
- * rest of the conversation, never saved in Salesforce, as the screen holds its Undo only while
- * its page is open: the schedule (a week's draft, or a special day's or event's plan), the
- * change's label, its kind and what its kind needs (seen: the revision just after it; version and
- * version_name: the version the screen's own action kept). Kinds: "edit" (a hand edit: the
+ * (docs/protocol/api.md API-1.14, API-1.148, API-1.176), answered with it and held by the
+ * connector while it runs (every chat of an AI app shares one connector), never saved in
+ * Salesforce: the schedule (a week's draft, or a special day's or event's plan), the change's
+ * label, when it was made (made), its kind and what its kind needs (seen: the revision just after
+ * it; version and version_name: the version the screen's own action kept). Kinds: "edit" (a hand edit: the
  * connector holds its runs back, as the editor's history does), "build" (Rebuild or Start over:
  * the screen's Undo with the version its save kept), "none" (the screen has no Undo for it),
  * "kept" and "lock" (the screen's history goes on past it), "undone" (Undo's own answer).
@@ -22,8 +22,36 @@ public with sharing class AgentUndoHeld {
     return new Map<String, Object>{
       'schedule' => schedule,
       'kind' => kind,
-      'label' => label
+      'label' => label,
+      'made' => System.now()
     };
+  }
+
+  /**
+   * When the change Undo takes back was made, as its Yes says it (API-1.176), on the camp's
+   * clock: " It was made on Tuesday, Dec 1, 2026 at 3:42 PM." Said too when it can't be told, so
+   * the person never says yes to an Undo without knowing which change it is.
+   */
+  public static String madeSaid(Map<String, Object> change, String zone) {
+    Datetime made = madeOf(change);
+    return made == null
+      ? ' Shoresh can\'t tell when that change was made.'
+      : ' It was made on ' +
+        CampClock.say(made, 'EEEE, MMM d, yyyy \'at\' h:mm a', zone) +
+        '.';
+  }
+
+  /** The moment held with a change, or null when none was held or it can't be read. */
+  private static Datetime madeOf(Map<String, Object> change) {
+    Object made = change?.get('made');
+    if (!(made instanceof String)) {
+      return null;
+    }
+    try {
+      return (Datetime) JSON.deserialize(JSON.serialize(made), Datetime.class);
+    } catch (Exception e) {
+      return null;
+    }
   }
 
   /** What this change leaves for its Undo. */
@@ -50,7 +78,7 @@ public with sharing class AgentUndoHeld {
     return body;
   }
 
-  /** What this conversation holds for a schedule (by its draft, or a special plan's item). */
+  /** What the connector holds for a schedule (by its draft, or a special plan's item). */
   public static Map<String, Object> heldAt(Map<String, Object> body, Id at) {
     Object byScheduled = body.get('held');
     if (!(byScheduled instanceof Map<String, Object>)) {

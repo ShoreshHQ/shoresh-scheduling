@@ -158,17 +158,12 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
         revision,
         change
       );
+    } catch (ChangedSinceException e) {
+      throw new AgentWeeks.ConflictException(
+        'Changed by someone else since you read it. Nothing was changed. Read it again with read_special_schedule.'
+      );
     } catch (Exception e) {
-      String words = ScreenErrors.words(e);
-      if (
-        words.startsWith('Someone else changed') ||
-        words.startsWith('That was changed by someone else')
-      ) {
-        throw new AgentWeeks.ConflictException(
-          'Changed by someone else since you read it. Nothing was changed. Read it again with read_special_schedule.'
-        );
-      }
-      throw new ShoreshException('Nothing was changed. ' + words);
+      throw AgentRefusal.wrapped('Nothing was changed. ', e);
     }
   }
 

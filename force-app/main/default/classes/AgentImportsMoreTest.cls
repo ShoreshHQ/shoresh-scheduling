@@ -331,6 +331,77 @@ private class AgentImportsMoreTest {
     }
   }
 
+  // SPECIAL-6.4: a plan Shoresh can't read is never replaced by an import, through the AI's door
+  // as on the page (which hides Import then): refused in the page's words, the plan kept as it
+  // is, and no activity the file names added.
+  @IsTest
+  static void anImportNeverReplacesAPlanThatCannotBeRead() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
+      Id eventId = SpecialScheduleTestData.colorWar(ids);
+      PlanPart__c part = [
+        SELECT Id
+        FROM PlanPart__c
+        WHERE SpecialEvent__c = :eventId
+        WITH USER_MODE
+        LIMIT 1
+      ];
+      part.Plan__c = 'not a grid';
+      Database.update(part, AccessLevel.USER_MODE);
+      String season = [
+        SELECT Name
+        FROM Season__c
+        WHERE Id = :ids.get('Season')
+        WITH SYSTEM_MODE
+      ]
+      .Name;
+      Map<String, Object> file = new Map<String, Object>{
+        'season' => season,
+        'special' => 'Color War',
+        'file_name' => 'color-war.csv',
+        'seen' => AgentSpecials.revisionOf(SpecialPlans.read(eventId)),
+        'blocks' => new List<Object>{
+          new Map<String, Object>{
+            'name' => '',
+            'startTime' => '09:00',
+            'endTime' => '09:45'
+          }
+        },
+        'columns' => new List<Object>{
+          new Map<String, Object>{
+            'name' => 'Blue',
+            'cells' => new List<Object>{ 'Sack race (made up)' }
+          }
+        },
+        'no_times' => new List<Object>(),
+        'places' => 0,
+        'page_count' => 1
+      };
+      Test.startTest();
+      List<Object> imported = post(new AgentImportSpecialSchedule(), file);
+      Test.stopTest();
+      Assert.areEqual(400, imported[0], String.valueOf(imported[1]));
+      Assert.areEqual(
+        'Nothing was imported. This schedule could not be read: it is not in the grid format.',
+        imported[1]
+      );
+      Assert.areEqual(
+        'not a grid',
+        [SELECT Plan__c FROM PlanPart__c WHERE Id = :part.Id WITH USER_MODE]
+        .Plan__c
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM Activity__c
+          WHERE Name = 'Sack race (made up)'
+          WITH USER_MODE
+        ]
+      );
+    }
+  }
+
   // API-1.106, API-1.85: a file that would replace stations the person made asks first. Without
   // replace_edited it is the page's question; with it, nothing is done until the person's yes.
   @IsTest

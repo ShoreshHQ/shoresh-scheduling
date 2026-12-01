@@ -69,7 +69,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
       // Camp Setup's own season form save.
       SeasonSetupController.saveRecords(new List<SObject>{ record });
     } catch (Exception e) {
-      throw new ShoreshException(notSaved + ScreenErrors.words(e));
+      throw AgentRefusal.wrapped(notSaved, e);
     }
     return 'Changed the ' +
       word +

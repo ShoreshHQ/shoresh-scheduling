@@ -64,7 +64,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
       // Camp Setup's own Camp words save.
       SeasonSetupController.saveCampLabels(season.Camp__c, changed);
     } catch (Exception e) {
-      throw new ShoreshException(NOT_SAVED + ScreenErrors.words(e));
+      throw AgentRefusal.wrapped(NOT_SAVED, e);
     }
     return 'Changed the camp words of "' +
       season.Camp__r.Name +

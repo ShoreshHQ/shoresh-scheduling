@@ -35,7 +35,7 @@ public with sharing class SpecialScheduleEdits {
               'This schedule has no time blocks yet.',
               'Reload the page.'
             )
-          : 'This schedule could not be read: ' + plan.problem + '.'
+          : SpecialPlanState.unreadable(plan.problem)
       );
     }
     SpecialScheduleEdits saver = new SpecialScheduleEdits(owner);

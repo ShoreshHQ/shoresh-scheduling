@@ -64,9 +64,7 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
       // The setup table's own Add: one new row (ADR 0011).
       result = SetupTablesController.saveRow(record, null, put.extras);
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' + name + '" not added. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('"' + name + '" not added. ', e);
     }
     return 'Added the ' +
       found.kind +

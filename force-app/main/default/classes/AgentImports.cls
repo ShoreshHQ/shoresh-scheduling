@@ -106,8 +106,8 @@ public with sharing class AgentImports {
     }
   }
 
-  private static ShoreshException nothingSaved(Exception e) {
-    return new ShoreshException('Nothing was saved. ' + ScreenErrors.words(e));
+  private static Exception nothingSaved(Exception e) {
+    return AgentRefusal.wrapped('Nothing was saved. ', e);
   }
 
   /**

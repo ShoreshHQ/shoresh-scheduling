@@ -42,7 +42,10 @@ global with sharing class AgentDeleteSeason implements AgentRequest.Change, Agen
     try {
       SetupDelete.remove(found.id);
     } catch (Exception e) {
-      throw notDeleted(ScreenErrors.words(e));
+      throw AgentRefusal.wrapped(
+        '"' + found.name + '" not deleted. Nothing was removed. ',
+        e
+      );
     }
     return 'Deleted "' + found.name + '".';
   }

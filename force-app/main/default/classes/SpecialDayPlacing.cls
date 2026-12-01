@@ -158,8 +158,20 @@ public with sharing class SpecialDayPlacing {
   ) {
     Placed result = new Placed();
     result.replaces = other;
-    result.asks =
-      dayText +
+    result.asks = replacing(dayText, other, labels);
+    return result;
+  }
+
+  /**
+   * The screen's question before replacing another special day, in its words; an AI's yes to it
+   * is the person's own, on their screen (API-1.74, API-1.153).
+   */
+  public static String replacing(
+    String dayText,
+    String other,
+    CampLabels labels
+  ) {
+    return dayText +
       ' already has the ' +
       labels.singularInSentence('SpecialDay') +
       ' "' +
@@ -167,7 +179,6 @@ public with sharing class SpecialDayPlacing {
       '". Use this one instead? "' +
       other +
       '" stays saved.';
-    return result;
   }
 
   /** The one there (if any) taken off and this one put on, all or none. */

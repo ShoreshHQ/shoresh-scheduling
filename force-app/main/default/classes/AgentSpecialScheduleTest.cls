@@ -274,7 +274,7 @@ private class AgentSpecialScheduleTest {
       Assert.isTrue(
         String.valueOf(nothing[1])
           .startsWith(
-            'Nothing to undo: this conversation hasn\'t changed "Color War".'
+            'Nothing to undo: no change to "Color War" was made through your AI since it was last started.'
           ),
         String.valueOf(nothing[1])
       );
