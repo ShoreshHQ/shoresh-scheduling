@@ -16,7 +16,7 @@
  * slotName, dayGroupName, nameOf, itemFor, whyRowsNow, whyNews), replanTool for a day or week
  * tool, refuseLocked, focusAfterQuestion and undoAdded.
  */
-import { failed, refusal } from "c/shoreshErrors";
+import { refusal, saveFailed } from "c/shoreshErrors";
 import { applyRun, isSetTime, slotKey } from "./slotEdits";
 import { intentOf, plan, withSeen } from "./conflicts";
 import {
@@ -313,8 +313,8 @@ export const SaveQueue = (Base) =>
         const sent = withLocks(entry);
         const result = await this.saveRuns([sent]);
         if (result.status === "refused") {
-          // The host's reason, as it would read from a server refusal.
-          throw refusal(result.message);
+          // What the host's save met (CORE-6.25: a refusal, or no answer), else its reason.
+          throw result.error || refusal(result.message);
         }
         this.queue = this.queue.slice(1);
         this.server = result.schedule;
@@ -371,9 +371,13 @@ export const SaveQueue = (Base) =>
       } catch (e) {
         const dropped = this.queue.length - 1;
         this.reportError(
-          failed(`Your change wasn't saved: ${entry.label}.`, e) +
+          saveFailed(`Your change wasn't saved: ${entry.label}.`, e, {
+            whether: `${doingOf(entry.label)} was saved`,
+            look: "The week is read again: check it before making the change again."
+          }) +
+            // Never sent: they waited behind this one (CORE-6.25).
             (dropped > 0
-              ? ` ${dropped} more ${dropped === 1 ? "change" : "changes"} after it ${dropped === 1 ? "wasn't" : "weren't"} saved either.`
+              ? ` ${dropped} more ${dropped === 1 ? "change" : "changes"} after it ${dropped === 1 ? "wasn't" : "weren't"} sent.`
               : "")
         );
         this.queue = [];
@@ -605,3 +609,31 @@ export const SaveQueue = (Base) =>
       this.saveNext();
     }
   };
+
+// A step's label begins with what it did ("Placed Swim · Bunk 1 · Monday · Period 2"): said as
+// what was being done, for "Shoresh can't tell whether placing Swim for Bunk 1, Monday, Period 2
+// was saved" (CORE-6.25).
+const DOING = [
+  ["Placed ", "placing "],
+  ["Moved ", "moving "],
+  ["Swapped ", "swapping "],
+  ["Cleared ", "clearing "],
+  ["Set up ", "setting up "],
+  ["Add ", "adding "]
+];
+
+/** A step's label as what was being done; one that starts otherwise is "your change (…)". */
+export function doingOf(label) {
+  const text = String(label || "");
+  const found = DOING.find(([done]) => text.startsWith(done));
+  if (!found) {
+    return `your change (${text.split(" · ").join(", ")})`;
+  }
+  const rest = text.slice(found[0].length);
+  const parts = rest.split(" · ");
+  const what =
+    found[0] === "Placed " && parts.length > 1
+      ? `${parts[0]} for ${parts.slice(1).join(", ")}`
+      : parts.join(", ");
+  return `${found[1]}${what}`;
+}

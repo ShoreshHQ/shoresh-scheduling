@@ -125,6 +125,14 @@ async function render(view) {
   return element;
 }
 
+/** Five reads in a row fail (FAILED_READS), three seconds apart. */
+async function fiveFailedReads(left = 5) {
+  if (!left) return;
+  jest.advanceTimersByTime(3000);
+  await flush();
+  await fiveFailedReads(left - 1);
+}
+
 afterEach(() => {
   while (document.body.firstChild)
     document.body.removeChild(document.body.firstChild);
@@ -395,6 +403,55 @@ describe("end-of-season Clear", () => {
     expect(element.shadowRoot.activeElement).toBe(
       $(element, '[data-id="clear-go"]')
     );
+  });
+
+  // Architecture review 2026-11-30 (#3): about 15 seconds of bad network while a big Clear went
+  // on in the background ended in "Nothing was cleared." as the clear went on.
+  it("CORE-6.25: a large Clear the screen loses track of says it can't tell whether it was done, never that nothing was cleared", async () => {
+    const element = await openClear();
+    jest.useFakeTimers();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      clearElectives.mockResolvedValue({
+        runs: 0,
+        campers: 0,
+        picture: { ...PICTURE, save: { done: 0, total: 91200 } }
+      });
+      clearPicture.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      $(element, '[data-id="clear-go"]').click();
+      await flush();
+      await fiveFailedReads();
+      const said = text($(element, '[data-id="clear-error"]'));
+      expect(said).toMatch(
+        /^Shoresh can't tell whether these seats were cleared\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+      expect(said).not.toMatch(/Nothing was cleared|Couldn't draw/);
+    } finally {
+      console.error.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it("CORE-6.25: a Clear sent with no answer says it can't tell whether it was done", async () => {
+    const element = await openClear();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      clearElectives.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      clearPicture.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      $(element, '[data-id="clear-go"]').click();
+      await flush();
+      expect(text($(element, '[data-id="clear-error"]'))).toMatch(
+        /^Shoresh can't tell whether these seats were cleared\./
+      );
+    } finally {
+      console.error.mockRestore();
+    }
   });
 
   it("a week with nothing can't be cleared", async () => {

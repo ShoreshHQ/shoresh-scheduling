@@ -224,9 +224,13 @@ private class AgentImportsTest {
   static void undoIsTheScreensUndoOfTheLastImportRead() {
     System.runAs(ShoreshTestData.scheduler()) {
       Id seasonId = camp();
-      Id older = ImportController.saveList(activities(seasonId, 'Canoeing'))
+      Id older = ImportController.saveList(
+          ImportTestPlans.asSeen(activities(seasonId, 'Canoeing'))
+        )
         .importId;
-      Id last = ImportController.saveList(activities(seasonId, 'Kayaking'))
+      Id last = ImportController.saveList(
+          ImportTestPlans.asSeen(activities(seasonId, 'Kayaking'))
+        )
         .importId;
       Map<String, Object> asked = new Map<String, Object>{ 'season' => SEASON };
       Test.startTest();
@@ -272,7 +276,9 @@ private class AgentImportsTest {
   @IsTest
   static void anImportsTimeIsSaidMonthFirst() {
     System.runAs(ShoreshTestData.scheduler()) {
-      Id last = ImportController.saveList(activities(camp(), 'Kayaking'))
+      Id last = ImportController.saveList(
+          ImportTestPlans.asSeen(activities(camp(), 'Kayaking'))
+        )
         .importId;
       Test.setCreatedDate(last, Datetime.newInstance(2026, 11, 1, 10, 3, 0));
       RestContext.request = new RestRequest();
@@ -348,7 +354,9 @@ private class AgentImportsTest {
   static void undoRefusesAnIdReadWithOtherCapitals() {
     System.runAs(ShoreshTestData.scheduler()) {
       Id seasonId = camp();
-      Id last = ImportController.saveList(activities(seasonId, 'Kayaking'))
+      Id last = ImportController.saveList(
+          ImportTestPlans.asSeen(activities(seasonId, 'Kayaking'))
+        )
         .importId;
       String other = String.valueOf(last).left(15).swapCase();
       Assert.isFalse(String.valueOf(last).left(15).equals(other));

@@ -433,6 +433,49 @@ private class SetupTablesTest {
     }
   }
 
+  // API-1.58: the question's Merge moves a special event at another place to the kept one too
+  // (a restrict-delete lookup: left behind, it stopped the merge).
+  @IsTest
+  static void aSpecialEventMovesToTheKeptPlace() {
+    // The camp is the scheduler's own, as when they set it up (sharing: they see what they own).
+    ids = KeptCamp.keptIds();
+    System.runAs(scheduler()) {
+      Location__c other = new Location__c(
+        Season__c = ids.get('Season'),
+        Name = 'POOL',
+        GroupsThatFit__c = 1
+      );
+      Database.insert(other, AccessLevel.SYSTEM_MODE);
+      SpecialEvent__c gala = new SpecialEvent__c(
+        Season__c = ids.get('Season'),
+        Name = 'Swim gala',
+        Location__c = other.Id
+      );
+      Database.insert(gala, AccessLevel.USER_MODE);
+      Test.startTest();
+      SetupTablesController.mergeLocations(
+        ids.get('Pool'),
+        1,
+        seenOf(ids.get('Pool'), new List<Id>{ other.Id })
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        ids.get('Pool'),
+        [
+          SELECT Location__c
+          FROM SpecialEvent__c
+          WHERE Id = :gala.Id
+          WITH SYSTEM_MODE
+        ]
+        .Location__c
+      );
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM Location__c WHERE Id = :other.Id WITH SYSTEM_MODE]
+      );
+    }
+  }
+
   @IsTest
   static void placesInAnotherSeasonAreNeverMerged() {
     // The camp is the scheduler's own, as when they set it up (sharing: they see what they own).

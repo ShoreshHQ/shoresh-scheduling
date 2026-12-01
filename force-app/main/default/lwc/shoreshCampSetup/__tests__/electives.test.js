@@ -480,6 +480,115 @@ describe("c-shoresh-camp-setup: Electives", () => {
     );
   });
 
+  // Architecture review 2026-11-30 (#3): Drama was added, the season's read after it failed, and
+  // the screen said "Drama wasn't added", so a second click made a second Drama.
+  it("CORE-6.25: an activity added whose season can't be read again says it was done, and the row still takes it", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const element = await render();
+      const chugim = section(element, "es1");
+      const pick = chugim.shadowRoot.querySelector("c-shoresh-name-pick");
+      saveRecords.mockResolvedValue(["a10"]);
+      getSeasonSetup.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      pick.dispatchEvent(
+        new CustomEvent("addname", { detail: { name: "Drama" } })
+      );
+      await flush();
+      await flush();
+      const said = q(element, '[data-id="error"]').textContent.trim();
+      expect(said).toMatch(
+        /^Done, but the screen couldn't show it yet\. Reload the page\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+      expect(said).not.toMatch(/wasn't added/);
+      expect(chugim.shadowRoot.querySelector("c-shoresh-name-pick").value).toBe(
+        "a10"
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
+  // Review of #641: two saves at once shared one "saved" flag, so the second cleared the first's.
+  it("CORE-6.25: two adds at once each keep their own: the first, saved but not read back, still says it was done", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const element = await render();
+      let failRead;
+      saveRecords
+        .mockResolvedValueOnce(["a10"])
+        .mockImplementationOnce(() => new Promise(() => {}));
+      getSeasonSetup.mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            failRead = reject;
+          })
+      );
+      section(element, "es1")
+        .shadowRoot.querySelector("c-shoresh-name-pick")
+        .dispatchEvent(
+          new CustomEvent("addname", { detail: { name: "Drama" } })
+        );
+      await flush();
+      section(element, "es2")
+        .shadowRoot.querySelector("c-shoresh-name-pick")
+        .dispatchEvent(
+          new CustomEvent("addname", { detail: { name: "Chess" } })
+        );
+      await flush();
+      failRead({ body: { message: "Disconnected or Canceled" } });
+      await flush();
+      await flush();
+      expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+        /^Done, but the screen couldn't show it yet\. Reload the page\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
+  it("CORE-6.25: an activity added with no answer says Shoresh can't tell whether it was done", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const element = await render();
+      const pick = section(element, "es1").shadowRoot.querySelector(
+        "c-shoresh-name-pick"
+      );
+      saveRecords.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      pick.dispatchEvent(
+        new CustomEvent("addname", { detail: { name: "Drama" } })
+      );
+      await flush();
+      await flush();
+      expect(q(element, '[data-id="error"]').textContent.trim()).toMatch(
+        /^Shoresh can't tell whether "Drama" was added\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
+  it("CORE-6.25: an activity Shoresh refused to add says it wasn't added, and why", async () => {
+    const element = await render();
+    const pick = section(element, "es1").shadowRoot.querySelector(
+      "c-shoresh-name-pick"
+    );
+    saveRecords.mockRejectedValue({
+      body: { message: "That name is already used. Pick another." }
+    });
+    pick.dispatchEvent(
+      new CustomEvent("addname", { detail: { name: "Drama" } })
+    );
+    await flush();
+    await flush();
+    expect(q(element, '[data-id="error"]').textContent.trim()).toBe(
+      `"Drama" wasn't added. That name is already used. Pick another.`
+    );
+  });
+
   it("a saved offering given a new name is saved with it at once, even if its row was left meanwhile", async () => {
     const element = await render();
     const chugim = section(element, "es1");

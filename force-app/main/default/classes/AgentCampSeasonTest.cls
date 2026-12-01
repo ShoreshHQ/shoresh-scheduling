@@ -353,7 +353,7 @@ private class AgentCampSeasonTest {
         RestContext.response.statusCode,
         RestContext.response.responseBody.toString()
       );
-      // Bound: measured 34 (2026-11-25).
+      // Bound: measured 37 (2026-11-30, with Delete season counting campers, choices and seats).
       Assert.isTrue(queries < 39, 'Queries: ' + queries);
       Assert.areEqual(0, [SELECT COUNT() FROM Season__c WHERE Name = :name]);
     }

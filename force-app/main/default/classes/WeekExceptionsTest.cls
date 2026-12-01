@@ -278,7 +278,8 @@ private class WeekExceptionsTest {
     Assert.areEqual(1, [SELECT COUNT() FROM WeekException__c WITH SYSTEM_MODE]);
   }
 
-  // A delete from a record page, a Flow or Data Loader: the record's own marks go with it.
+  // CLOSE-1.2: a delete from a record page, a Flow or Data Loader: the record's own marks go
+  // with it (ADR 0004 §16).
   @IsTest
   static void marksGoWithARecordDeletedOutsideTheScreens() {
     System.runAs(ShoreshTestData.scheduler()) {
@@ -316,6 +317,104 @@ private class WeekExceptionsTest {
         [SELECT COUNT() FROM RecurringActivity__c WITH SYSTEM_MODE],
         'Rest went, its who-it-covers rows with it'
       );
+    }
+  }
+
+  // CLOSE-1.2: a division deleted outside the screens while its groups have weeks off is refused,
+  // as it always was (ADR 0004 §16 takes only a record's own marks), now in words that say why and
+  // where; nothing is deleted.
+  @IsTest
+  static void aDivisionDeletedOutsideTheScreensIsRefusedInPlainWords() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = new TestCamp().build();
+      CampLabels.TermLabel bunk = new CampLabels.TermLabel();
+      bunk.term = 'Group';
+      bunk.singular = 'Bunk';
+      bunk.plural = 'Bunks';
+      bunk.seen = 'Group / Groups';
+      SeasonSetupController.saveCampLabels(
+        ids.get('Camp'),
+        new List<CampLabels.TermLabel>{ bunk }
+      );
+      Test.startTest();
+      Database.DeleteResult result = Database.delete(
+        ids.get('Juniors'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Test.stopTest();
+      Assert.isFalse(result.isSuccess());
+      Assert.areEqual(
+        '"Juniors" can\'t be deleted here: some of its Bunks have weeks off. Delete it on Camp Setup, which deletes those with it.',
+        result.getErrors()[0].getMessage()
+      );
+      Assert.areEqual(1, marksLeft(), 'Group A is still off in Week 3');
+      Assert.areEqual(2, [SELECT COUNT() FROM Group__c WITH SYSTEM_MODE]);
+    }
+  }
+
+  // CLOSE-1.2: a week deleted outside the screens while it has schedules saved for it is refused,
+  // as it always was (ADR 0005: only the screens' Delete takes them), now in words that say why
+  // and where; the schedule is kept.
+  @IsTest
+  static void aWeekWithSchedulesDeletedOutsideTheScreensIsRefusedInPlainWords() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = new TestCamp().build();
+      Database.insert(
+        new Schedule__c(
+          Program__c = ids.get('Main'),
+          Week__c = ids.get('Week 2'),
+          Name = 'Week 2',
+          Status__c = 'Draft',
+          Origin__c = 'Manual'
+        ),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      Database.DeleteResult result = Database.delete(
+        ids.get('Week 2'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Test.stopTest();
+      Assert.isFalse(result.isSuccess());
+      Assert.areEqual(
+        '"Week 2" can\'t be deleted here: it has schedules saved for it. Delete it on Camp Setup, which deletes them with it.',
+        result.getErrors()[0].getMessage()
+      );
+      Assert.areEqual(
+        1,
+        [
+          SELECT COUNT()
+          FROM Schedule__c
+          WHERE Week__c = :ids.get('Week 2')
+          WITH SYSTEM_MODE
+        ]
+      );
+    }
+  }
+
+  // CLOSE-1.2, WEEK-1.10: a division in an archived season keeps its marks, and its delete is
+  // refused with the archived season's words alone.
+  @IsTest
+  static void anArchivedDivisionsDeleteSaysOnlyThatItIsArchived() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = new TestCamp().build();
+      SeasonArchive.archive(ids.get('Season'));
+      Test.startTest();
+      Database.DeleteResult result = Database.delete(
+        ids.get('Juniors'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Test.stopTest();
+      Assert.isFalse(result.isSuccess());
+      Assert.areEqual(1, result.getErrors().size(), String.valueOf(result));
+      Assert.areEqual(
+        '"Summer 2026" is archived, so it can\'t be changed. Bring it back first.',
+        result.getErrors()[0].getMessage()
+      );
+      Assert.areEqual(1, marksLeft(), 'Group A is still off in Week 3');
     }
   }
 }

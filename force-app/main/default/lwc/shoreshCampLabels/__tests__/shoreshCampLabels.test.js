@@ -487,6 +487,27 @@ describe("c-shoresh-camp-labels", () => {
     expect(input(element, "ElectiveSet", "plural").placeholder).toBe("Chugs");
   });
 
+  it("CORE-6.25: a save with no answer says under the box Shoresh can't tell whether it was done", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      saveCampLabels.mockRejectedValueOnce({
+        body: { message: "Disconnected or Canceled" }
+      });
+      const element = await render();
+      await type(element, "Division", "singular", "Unit");
+      leave(element, "Division", "singular");
+      await flush();
+      const why = element.shadowRoot.querySelector(
+        '[data-error="Division"][data-field-error="singular"]'
+      );
+      expect(why.textContent.trim()).toMatch(
+        /^Shoresh can't tell whether the camp words were saved\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   it("a refusal shows under the box left, in camp words, and the typing stays to save again", async () => {
     saveCampLabels.mockRejectedValueOnce({
       body: {
