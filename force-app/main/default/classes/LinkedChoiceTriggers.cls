@@ -90,7 +90,7 @@ public with sharing class LinkedChoiceTriggers {
   ) {
     linkedChoiceTimesSaving(times);
     // MEMO-8.2: a linked choice's periods changed are no longer a guess, whoever changed them.
-    SetupGuessForget.linkedChoiceTimesSaved(times, before);
+    SetupGuessTriggers.linkedChoiceTimesSaved(times, before);
   }
 
   /** A linked choice's period must be a time block of the same season. */

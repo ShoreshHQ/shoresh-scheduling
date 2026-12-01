@@ -9,9 +9,11 @@
  * The read is in system mode and the write (Write) without sharing, on purpose (ADR 0001 point 6;
  * reviewer notes, register row 15): a guess goes with its record, so whoever may change the
  * record forgets the guess, whatever their access to the camp's remembered answers and their
- * history (a camp narrowed to read-only, ADR 0001 point 7). Only guesses about records this
- * request saved, or a person who can edit it said looks right on (touched), are ever deleted:
- * never an Id a caller hands in.
+ * history (a camp narrowed to read-only, ADR 0001 point 7). Write deletes only guesses about the
+ * records in touched, and only two things add to it: a record trigger running in this request
+ * (saving, refused outside a trigger), and Looks right on a record the person can edit
+ * (lookedAt, which checks UserRecordAccess itself). picked adds nothing: it forgets only a
+ * record already in touched.
  * One query, and none when nothing it watches changed or every guess it would forget was looked
  * for already in this request and isn't there; then the writes.
  */
@@ -25,9 +27,13 @@ public with sharing class SetupGuessForget {
   // have been guessed about them yet, so who can do them and their periods, added after them
   // (an import, Copy season), are looked for not at all.
   private static Set<Id> madeNow = new Set<Id>();
-  // The records this request saved, or said looks right on with edit access: the only records
-  // whose guesses Write deletes.
+  // The records this request's triggers saved, or Looks right named with edit access: the only
+  // records whose guesses Write deletes.
   private static Set<String> touched = new Set<String>();
+  // As the screens refuse a save without access (ScreenErrors).
+  private static final String NO_ACCESS = 'You don\'t have access to change this. Ask the person who set it up, or a Salesforce admin.';
+  // A caller outside a record's trigger (never a person's words: a bug).
+  private static final String ONLY_A_SAVE = 'Only a record\'s own save forgets what was guessed about it.';
   // Tests only: someone else forgets the guesses between this read and its delete.
   @TestVisible
   private static Boolean goneFirst = false;
@@ -43,8 +49,14 @@ public with sharing class SetupGuessForget {
     madeNow.addAll(recordIds);
   }
 
-  /** Looks right, by a person who can edit the record (SetupGuessConfirm checks first). */
+  /**
+   * Looks right: refused, with the screens' words, unless the person can edit the record
+   * (UserRecordAccess, register row 4).
+   */
   public static void lookedAt(Id recordId, String field) {
+    if (!canEdit(recordId)) {
+      throw new ShoreshException(NO_ACCESS);
+    }
     touched.add(String.valueOf(recordId));
     fields(new Map<Id, Set<String>>{ recordId => new Set<String>{ field } });
   }
@@ -57,8 +69,22 @@ public with sharing class SetupGuessForget {
     fields(new Map<Id, Set<String>>{ recordId => new Set<String>{ field } });
   }
 
-  /** Records a save of this request is changing (from their triggers). */
+  /** The person may edit the record: the platform's answer about them. */
+  private static Boolean canEdit(Id recordId) {
+    List<UserRecordAccess> access = [
+      SELECT RecordId, HasEditAccess
+      FROM UserRecordAccess
+      WHERE UserId = :UserInfo.getUserId() AND RecordId = :recordId
+      WITH SYSTEM_MODE
+    ];
+    return !access.isEmpty() && access[0].HasEditAccess;
+  }
+
+  /** Records a save of this request is changing: only from their triggers. */
   private static void saving(Set<Id> recordIds) {
+    if (!Trigger.isExecuting) {
+      throw new ShoreshException(ONLY_A_SAVE);
+    }
     for (Id recordId : recordIds) {
       touched.add(String.valueOf(recordId));
     }
@@ -160,108 +186,15 @@ public with sharing class SetupGuessForget {
     return events;
   }
 
-  // ---------- from the records' triggers ----------
-
-  /** Activities saved (before update): times a week changed. */
-  public static void activitiesSaved(
-    List<Activity__c> rows,
-    Map<Id, Activity__c> before
+  /**
+   * From a record's trigger (SetupGuessTriggers): the records the save is changing, and the
+   * fields of them changed. Refused outside a trigger.
+   */
+  public static void fromTrigger(
+    Set<Id> savedIds,
+    Map<Id, Set<String>> changed
   ) {
-    saving(before.keySet());
-    Map<Id, Set<String>> changed = new Map<Id, Set<String>>();
-    for (Activity__c row : rows) {
-      if (
-        SetupGuessValues.often(row) !=
-        SetupGuessValues.often(before.get(row.Id))
-      ) {
-        changed.put(row.Id, new Set<String>{ SetupGuessValues.OFTEN });
-      }
-    }
-    fields(changed);
-  }
-
-  /** Places saved (before update): how many groups fit changed. */
-  public static void locationsSaved(
-    List<Location__c> rows,
-    Map<Id, Location__c> before
-  ) {
-    saving(before.keySet());
-    Map<Id, Set<String>> changed = new Map<Id, Set<String>>();
-    for (Location__c row : rows) {
-      if (row.GroupsThatFit__c != before.get(row.Id).GroupsThatFit__c) {
-        changed.put(row.Id, new Set<String>{ SetupGuessValues.FITS });
-      }
-    }
-    fields(changed);
-  }
-
-  /** Groups saved (before update): moved to another division. */
-  public static void groupsSaved(
-    List<Group__c> rows,
-    Map<Id, Group__c> before
-  ) {
-    saving(before.keySet());
-    Map<Id, Set<String>> changed = new Map<Id, Set<String>>();
-    for (Group__c row : rows) {
-      if (row.Division__c != before.get(row.Id).Division__c) {
-        changed.put(row.Id, new Set<String>{ SetupGuessValues.DIVISION });
-      }
-    }
-    fields(changed);
-  }
-
-  /** Who can do an activity added, changed or taken away (rows as saved, and as they were). */
-  public static void eligibilitiesSaved(
-    List<ActivityEligibility__c> rows,
-    List<ActivityEligibility__c> before
-  ) {
-    Map<Id, Set<String>> changed = new Map<Id, Set<String>>();
-    for (
-      List<ActivityEligibility__c> side : new List<List<ActivityEligibility__c>>{
-        rows,
-        before
-      }
-    ) {
-      for (
-        ActivityEligibility__c row : side == null
-          ? new List<ActivityEligibility__c>()
-          : side
-      ) {
-        if (row.Activity__c != null) {
-          changed.put(row.Activity__c, new Set<String>{ SetupGuessValues.WHO });
-        }
-      }
-    }
-    saving(changed.keySet());
-    fields(changed);
-  }
-
-  /** A linked choice's periods added, changed or taken away (rows as saved, and as they were). */
-  public static void linkedChoiceTimesSaved(
-    List<LinkedChoiceTime__c> rows,
-    List<LinkedChoiceTime__c> before
-  ) {
-    Map<Id, Set<String>> changed = new Map<Id, Set<String>>();
-    for (
-      List<LinkedChoiceTime__c> side : new List<List<LinkedChoiceTime__c>>{
-        rows,
-        before
-      }
-    ) {
-      for (
-        LinkedChoiceTime__c row : side == null
-          ? new List<LinkedChoiceTime__c>()
-          : side
-      ) {
-        if (row.LinkedChoice__c != null) {
-          changed.put(
-            row.LinkedChoice__c,
-            new Set<String>{ SetupGuessValues.PERIODS }
-          );
-        }
-      }
-    }
-    saving(changed.keySet());
+    saving(savedIds);
     fields(changed);
   }
 }

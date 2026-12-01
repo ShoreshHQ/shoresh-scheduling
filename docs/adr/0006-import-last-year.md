@@ -419,9 +419,12 @@ Undo last import, and remembered answers (`ImportAnswer__c`).
       guessed stays the director's, never marked again (MEMO-8.2; the desktop's "the last write
       was the director's"; until 2026-12-01 the mark came back, as values were compared). "Same
       location?" forgets the kept place's groups-that-fit guess: the number is the director's
-      pick. A guess someone else forgot meanwhile never refuses the save. The forgetting runs in
-      system mode (ADR 0001 point 6; reviewer notes register row 15): a guess goes with a change
-      to its record, whatever the saver's access to the camp's remembered answers. Each guess
+      pick. A guess someone else forgot meanwhile never refuses the save. The read runs in
+      system mode and the delete in the package's one `without sharing` class,
+      `SetupGuessForget.Write` (ADR 0001 point 6; reviewer notes register row 15): a guess goes
+      with a change to its record, whatever the saver's access to the camp's remembered answers.
+      It acts only on records a trigger of the same request saved, or that the person can edit
+      (Looks right checks `UserRecordAccess`). Each guess
       forgotten is kept as an event, as every answer forgotten is (MEMO-7.3). **Something deleted
       keeps its guesses** (by itself, with its division, program, elective set or season, or by
       Undo last import): every read goes through the records there are, so no mark or line shows
@@ -438,7 +441,7 @@ Undo last import, and remembered answers (`ImportAnswer__c`).
       beside it says "Guessed from your file" (or the unit's reason) and offers **Looks right**,
       the desktop's Confirm, with the cursor on it; Escape or leaving closes it, Escape putting
       the cursor back on the mark. Looks right forgets that one guess
-      (`SetupGuessesController.confirmGuess`, `SetupGuessConfirm`, two queries) and the season is read again; the
+      (`SetupGuessesController.confirmGuess`, `SetupGuessConfirm`, three queries, refused to someone who can't edit the record) and the season is read again; the
       cursor goes to that cell's field (else the row's first) and "<name>: looks right" is said.
       The desktop's per-row popover listing every field, its tier words and "why" sentences
       are not shown: one mark per guessed cell says which value it is, with fewer words.

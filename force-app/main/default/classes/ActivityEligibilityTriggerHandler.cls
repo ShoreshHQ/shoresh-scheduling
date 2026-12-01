@@ -12,7 +12,7 @@ public with sharing class ActivityEligibilityTriggerHandler {
   ) {
     beforeSave(rows);
     // Who can do an activity changed is no longer a guess, whoever changed it.
-    SetupGuessForget.eligibilitiesSaved(rows, before);
+    SetupGuessTriggers.eligibilitiesSaved(rows, before);
   }
 
   public static void beforeSave(List<ActivityEligibility__c> rows) {

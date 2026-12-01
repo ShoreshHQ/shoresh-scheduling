@@ -599,12 +599,13 @@ private class SetupGuessesFollowTest {
       Database.delete(new Division__c(Id = juniors), AccessLevel.USER_MODE);
       Test.stopTest();
 
-      Assert.isFalse(
-        GuessTestCamp.marks(season.Id).contains('Bunk 1|division|Juniors')
-      );
-      Assert.isFalse(
-        GuessTestCamp.learned(camp.Id).contains('Main|Bunk 1|division')
-      );
+      Set<String> shown = GuessTestCamp.marks(season.Id);
+      Set<String> listed = GuessTestCamp.learned(camp.Id);
+      Assert.isFalse(shown.contains('Bunk 1|division|Juniors'), '' + shown);
+      Assert.isTrue(shown.contains('Swim|often'), 'the rest still marked');
+      Assert.isFalse(listed.contains('Main|Bunk 1|division'), '' + listed);
+      Assert.isTrue(listed.contains('|Swim|often'), '' + listed);
+      Assert.areEqual(6, GuessTestCamp.guessRows(), 'Bunk 1\'s guess is kept');
     }
   }
 
@@ -635,6 +636,108 @@ private class SetupGuessesFollowTest {
       refusal
     );
     Assert.areEqual(6, GuessTestCamp.guessRows(), 'nothing forgotten');
+  }
+
+  /** Outside a record's own trigger, nothing can name records for the forget: refused. */
+  // MEMO-8.2
+  @IsTest
+  static void aCallerOutsideASaveCannotForget() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
+      Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
+      String refusal;
+
+      Test.startTest();
+      try {
+        SetupGuessTriggers.activitiesSaved(
+          new List<Activity__c>{
+            new Activity__c(
+              Id = swim,
+              TimesPerWeekMin__c = 1,
+              TimesPerWeekMax__c = 3,
+              NoWeeklyMax__c = false
+            )
+          },
+          new Map<Id, Activity__c>{
+            swim => new Activity__c(
+              Id = swim,
+              TimesPerWeekMin__c = 1,
+              TimesPerWeekMax__c = 2,
+              NoWeeklyMax__c = false
+            )
+          }
+        );
+      } catch (ShoreshException e) {
+        refusal = e.getMessage();
+      }
+      Test.stopTest();
+
+      Assert.areEqual(
+        'Only a record\'s own save forgets what was guessed about it.',
+        refusal
+      );
+      Assert.areEqual(6, GuessTestCamp.guessRows(), 'nothing forgotten');
+    }
+  }
+
+  /** Looks right's own check, at the forget: a record the person can only see is refused. */
+  // MEMO-8.2
+  @IsTest
+  static void lookedAtRefusesARecordThePersonCannotChange() {
+    User readOnly = NarrowedScheduler.readOnlyScheduler();
+    Id swim;
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
+      swim = GuessTestCamp.idOf(season.Id, 'Swim');
+    }
+    String refusal;
+    Test.startTest();
+    System.runAs(readOnly) {
+      try {
+        SetupGuessForget.lookedAt(swim, SetupGuessValues.OFTEN);
+      } catch (ShoreshException e) {
+        refusal = e.getMessage();
+      }
+    }
+    Test.stopTest();
+    Assert.areEqual(
+      'You don\'t have access to change this. Ask the person who set it up, or a Salesforce admin.',
+      refusal
+    );
+    Assert.areEqual(6, GuessTestCamp.guessRows(), 'nothing forgotten');
+  }
+
+  /** The import screen's remembered answers leave what Shoresh guessed out: none of the 5,000. */
+  @IsTest
+  static void theImportScreensAnswersLeaveGuessesOut() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
+      ImportAnswers.rememberEach(
+        camp.Id,
+        new Map<String, String>{ 'kind|Lunch' => 'fixed' }
+      );
+
+      Test.startTest();
+      List<ImportAnswers.Answer> answers = ImportController.getAnswers(camp.Id);
+      Test.stopTest();
+
+      Assert.areEqual(6, GuessTestCamp.guessRows());
+      Set<String> keys = new Set<String>();
+      for (ImportAnswers.Answer answer : answers) {
+        Assert.isFalse(
+          answer.key.startsWith(SetupGuessValues.PREFIX),
+          answer.key
+        );
+        keys.add(answer.key);
+      }
+      Assert.isTrue(keys.contains('kind|Lunch'), '' + keys);
+    }
   }
 
   /**

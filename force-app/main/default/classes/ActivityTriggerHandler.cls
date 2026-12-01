@@ -38,7 +38,7 @@ public with sharing class ActivityTriggerHandler {
     if (operation == System.TriggerOperation.BEFORE_UPDATE) {
       FormerNames.note(activities, before, Activity__c.FormerNames__c);
       // MEMO-8.2: times a week changed are no longer a guess, whoever changed them.
-      SetupGuessForget.activitiesSaved(activities, before);
+      SetupGuessTriggers.activitiesSaved(activities, before);
     }
     beforeSave(activities, before);
   }
