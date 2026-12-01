@@ -5254,8 +5254,12 @@ describe("Shoresh for AI tools and the command line", () => {
     // included, and it is said as no answer.
     await withStandInSf(
       (dir) =>
-        `#!/bin/sh\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\nwait\n`,
+        `#!/bin/sh\n[ "$1" = warm ] && exit 0\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\nwait\n`,
       async (dir) => {
+        // macOS checks a newly written program the first time it starts (here 0.2 to over 0.5
+        // seconds), so a stand-in started cold could be stopped before its first line ran and
+        // never say its number. One start beforehand takes that check out of the half second.
+        require("child_process").execFileSync(path.join(dir, "sf"), ["warm"]);
         const started = Date.now();
         await expect(
           call(
