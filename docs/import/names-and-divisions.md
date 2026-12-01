@@ -589,6 +589,80 @@ Each rule is clue, meaning, example, test.
     `text.js` `weeksNote`, `cellName`; `weeksWritten.js`; `proposal.js`; `plan.js` (`offWeeks`,
     `importNotes`); `ImportItemWrites.cls` `saveWeeksOff`.
 
+35. **A time Excel keeps as a fraction of a day is a time, in both readers** (architecture
+    review, 2026-11-30).
+    Clue: a cell that is only a decimal under 1, as a General-format cell or a CSV saved from Excel
+    shows a time: "0.375" (9:00), "0.4375" (10:30), "0.5" (noon), "0.3854166666666667" (9:15).
+    Meaning: it is that time, read the same by Import last year's schedule reader and by Bring in
+    choices (one module, `cellMeaning.js`, both readers use). Six decimals or more is Excel's
+    rounding of a time, read to the nearest minute, as before; fewer is a time only when it falls
+    exactly on a five-minute mark, so "0.1" (2:24) and "0.3" stay the numbers they are. Only 9:15-style
+    long fractions were read before: a time column of round times stayed numbers, and the sheet
+    was read with no times or not at all.
+    Test: `__tests__/cellMeaning.test.js` "INGEST-2.35: …" (each fraction; the schedule reader's
+    time blocks; the choices reader's periods). Counter-cases: "0.1", "0.3", "0.05", "0.0", "1.5",
+    "12" and a name are not times. Code: `cellMeaning.js` `cellText`; `sheets.js`;
+    `shoreshChoicesReader/cells.js` `cellAt`.
+
+36. **A time block named by its number is a time block, in both readers** (architecture review,
+    2026-11-30).
+    Clue: a row label that starts by naming a block with its number: "Period 2", "Per 2",
+    "Per. 2", "P2", "Period #2", "Block 3a", "Session 4", "Activity 1", "Perek 1", "Chug 2", or
+    the number first, "1st Period", "2nd Block".
+    Meaning: a time block, read the same by both readers (`cellMeaning.js` `numberedBlock`), in a
+    row label or a choices sheet's column heading ("Monday 1st Period" is Monday, Period 1). On a
+    schedule with no times written it is a block with no times, left out with what is in it and
+    said, as "Period 1" always was; a choices planner reads its row as
+    that period ("P1" and "1st Period" are Period 1). Before, the schedule reader knew only
+    "Period 2", "Block 2" and four other words with the number after them, and the choices reader
+    only "Period", "Per", "Block" and "P", so a schedule written "P1, P2, P3" was not read at all.
+    Test: `__tests__/cellMeaning.test.js` "INGEST-2.36: …" (each label; the schedule reader's rows;
+    the choices reader's periods; the choices reader's headings, "Monday 1st Period"). Counter-cases:
+    "P.E.", "Pool", "Periodic table", "Bunk 2" and "2nd" name no block; "1st Session" or "P2"
+    alone in its row, with no time, is a title line naming the grid under it, as before
+    (`reading.test.js` "INGEST-2.36 counter-case: …"). Code: `cellMeaning.js` `numberedBlock`; `text.js` `looksLikeBlockLabel`,
+    `labelStartsWithBlock`; `shoreshChoicesReader/planner.js`, `headings.js` `periodLabel`.
+
+37. **A row of one name across every group, with no time, is a time block** (architecture review,
+    2026-11-30).
+    Clue: inside a grid, after its first time block, a row whose label has no time and whose every
+    filled cell, two or more, is that label ("Lunch | Lunch | Lunch | Lunch"), with a time block
+    after it.
+    Meaning: a time block with no times, left out with what is in it and said ("Lunch has no times
+    in the file, so it is left out with what is in it."), never the next grid's heading row: the
+    groups under it stay the groups above it. Before, it was read as a heading, so the afternoon
+    was filed under a group called "Lunch", without a question. A row naming different things is
+    still the next grid's heading, as before; a "Lunch" written once across a merged row is a title
+    line, as before; and a division written across every column with a heading after it
+    ("Seniors | Seniors | Seniors", then "Time | Oak | Pine") is a banner over the next grid, as
+    before.
+    Test: `__tests__/reading.test.js` "INGEST-2.37: …". Counter-cases: "a row naming different
+    things is the next grid's heading, as before"; "a division written across every column above
+    the next grid is no time block". Code: `sheets.js` `SectionReader.isUntimedBlock`.
+
+38. **One choice written two ways in two lists is one activity** (architecture review,
+    2026-11-30).
+    Clue: two elective lists the director reads as choices name one choice in two spellings that
+    read as one name (rule 2's fold): "Arts & Crafts" in one, "Arts and Crafts" in the other.
+    Meaning: one activity, named as the files first write it, and each list's offering points at
+    it. Before, the second offering pointed at an activity that was never made, and the save
+    refused the whole import.
+    Test: `__tests__/electives.test.js` "INGEST-2.38: …". Code: `electives.js` `electiveRecords`.
+
+39. **A day heading, and a choice written with a slash, read alike in both readers**
+    (architecture review, 2026-11-30, and its review).
+    Clue: a heading cell that names a day and little else ("Monday", "TUESDAY 6/30", "Wed - Rain
+    plan", "Day 3"); a choices cell with a slash and no spaces around it ("Archery/Swim").
+    Meaning: a day heading is up to three words after the day's name, or two after its number, in
+    thirty characters at most, the same on a schedule (the row that starts the next grid) and on a
+    choices planner (its days row); the planner read one word only before. A choices cell
+    "Archery/Swim" is two choices only when every part is one of the camp's activities; else it is
+    one name ("Arts/Crafts"), as before. A schedule cell still splits on "/" as rule 26 says.
+    Test: `__tests__/cellMeaning.test.js` "INGEST-2.39: …". Counter-cases: "Monday Night Live
+    Show" heads no day; "Arts/Crafts" and "Archery/Crafts" stay one name. Code: `text.js`
+    `dayHeadingOf`; `sheets.js` `dayHeading`; `shoreshChoicesReader/planner.js`,
+    `cells.js` `choicesInCell`.
+
 ## With the classification rules
 
 - A division of one is a whole division for classification rule 7: an item only CIT has in one

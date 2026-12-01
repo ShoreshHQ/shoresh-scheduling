@@ -50,7 +50,7 @@ function holder(name, block, length, earlyDay, earlyBlocks) {
   };
 }
 
-function blockIndexOf(t, key, id) {
+export function blockIndexOf(t, key, id) {
   return t.blocks.findIndex(
     (b, i) => (id && b.id === id) || (key && blockRecordKey(t, i) === key)
   );

@@ -12,6 +12,7 @@ import {
   LEAVE_OUT,
   buildProposal,
   planFor,
+  whyAddWaits,
   questionCards
 } from "c/shoreshImportEngine";
 import {
@@ -237,6 +238,17 @@ export function savePlan(input, proposal, answers, memory) {
 function withPlan(review) {
   let plan = null;
   let planError = null;
+  // INGEST-1.12: what the save would refuse holds Add, said in its words (no support code: nothing
+  // failed).
+  const waits = whyAddWaits(review.proposal);
+  if (waits) {
+    return {
+      ...review,
+      plan,
+      planError: waits,
+      kept: keptNow(review.input, review.proposal, review.answers)
+    };
+  }
   try {
     plan = planOrFail(review.input, review.proposal, review.answers);
   } catch (e) {

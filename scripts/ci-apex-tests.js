@@ -57,7 +57,7 @@ const EXAMPLES_READ_BY = {
   ShoreshCellExamples: ["CellExamplesTest"],
   ShoreshFixedOverExamples: ["FixedOverExamplesTest"],
   ShoreshNewRowExamples: ["NewRowExamplesTest"],
-  ShoreshRuleExamples: ["RuleExamplesTest"],
+  ShoreshRuleExamples: ["RuleExamplesTest", "SetTimeClashExamplesTest"],
   ShoreshSeatExamples: ["ElectiveSeatExamplesTest"]
 };
 

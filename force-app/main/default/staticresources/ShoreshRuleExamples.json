@@ -1,5 +1,5 @@
 {
-  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: shoreshImportEngine ruleExamples.test.js and RuleExamplesTest; foldedNames, a name as camps type it, the connector's too (connect common.test.js).",
+  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: shoreshImportEngine ruleExamples.test.js and RuleExamplesTest; setTimeClashes, the import's review asking about every clash the save refuses (INGEST-3.16: setTimeClashes.js beside SetTimeClashes, the Apex side in SetTimeClashExamplesTest); foldedNames, a name as camps type it, the connector's too (connect common.test.js).",
   "foldedNames": [
     {
       "name": "Arts & Crafts",
@@ -176,6 +176,1525 @@
       "availability": "AfternoonOnly",
       "partOfDay": null,
       "atCamp": false
+    }
+  ],
+  "setTimeClashes": [
+    {
+      "about": "Lunch for everyone and Archery for Cedar at another time: nothing to refuse",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Lunch",
+          "kind": "fixed",
+          "block": "Lunch",
+          "length": 1
+        },
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ]
+        }
+      ],
+      "first": null,
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "Past the last time block",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Campfire",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 2,
+          "days": [
+            "Monday"
+          ],
+          "groups": []
+        }
+      ],
+      "first": {
+        "kind": "PAST_END",
+        "item": "Campfire"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "A day the program doesn't run",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Hike",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Saturday"
+          ],
+          "groups": [
+            "Oak"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "CLOSED_DAY",
+        "item": "Hike",
+        "day": "Saturday"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "A recurring activity in a fixed activity's time block (INGEST-3.11)",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Lunch",
+          "kind": "fixed",
+          "block": "Lunch",
+          "length": 1
+        },
+        {
+          "name": "Field day",
+          "kind": "recurring",
+          "block": "Lunch",
+          "length": 1,
+          "days": [
+            "Friday"
+          ],
+          "groups": []
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Field day",
+        "other": "Lunch",
+        "group": "Cedar",
+        "block": "Lunch",
+        "day": "Friday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "Two recurring activities with one group at once",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 2",
+          "length": 1,
+          "days": [
+            "Monday",
+            "Wednesday"
+          ],
+          "groups": [
+            "Cedar",
+            "Birch"
+          ]
+        },
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 2",
+          "length": 1,
+          "days": [
+            "Wednesday"
+          ],
+          "groups": [
+            "Birch"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Swim",
+        "other": "Archery",
+        "group": "Birch",
+        "block": "Period 2",
+        "day": "Wednesday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "The same, in a season with no weeks yet",
+      "weeks": [],
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 2",
+          "length": 1,
+          "days": [
+            "Monday",
+            "Wednesday"
+          ],
+          "groups": [
+            "Cedar",
+            "Birch"
+          ]
+        },
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 2",
+          "length": 1,
+          "days": [
+            "Wednesday"
+          ],
+          "groups": [
+            "Birch"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Swim",
+        "other": "Archery",
+        "group": "Birch",
+        "block": "Period 2",
+        "day": "Wednesday",
+        "week": null
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "A morning-only group is not there in the afternoon, so it takes no afternoon block twice",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Rest",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Maple"
+          ]
+        },
+        {
+          "name": "Art",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Maple"
+          ]
+        }
+      ],
+      "first": null,
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "Two items that never share a week with the group there",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "off": {
+        "Cedar": [
+          "Week 2"
+        ]
+      },
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ],
+          "weeksOff": [
+            "Week 1"
+          ]
+        },
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ]
+        }
+      ],
+      "first": null,
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "locations": {}
+    },
+    {
+      "about": "A fixed activity's early day holds the block before it that day (CORE-3.7)",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Dismissal",
+          "kind": "fixed",
+          "block": "Period 3",
+          "length": 1,
+          "earlyDay": "Friday",
+          "early": 1
+        },
+        {
+          "name": "Pizza",
+          "kind": "recurring",
+          "block": "Lunch",
+          "length": 1,
+          "days": [
+            "Friday"
+          ],
+          "groups": [
+            "Oak"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Pizza",
+        "other": "Dismissal",
+        "group": "Oak",
+        "block": "Lunch",
+        "day": "Friday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "More groups at a place at once than fit",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "locations": {
+        "Archery range": 1
+      },
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ],
+          "location": "Archery range"
+        },
+        {
+          "name": "Target practice",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Birch"
+          ],
+          "location": "Archery range"
+        }
+      ],
+      "first": {
+        "kind": "OVER_LOCATION",
+        "item": "Archery",
+        "location": "Archery range",
+        "count": 2,
+        "block": "Period 1",
+        "day": "Monday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {}
+    },
+    {
+      "about": "A place closed that week counts no one",
+      "weeks": [
+        "Week 1"
+      ],
+      "off": {
+        "Archery range": [
+          "Week 1"
+        ]
+      },
+      "locations": {
+        "Archery range": 1
+      },
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ],
+          "location": "Archery range"
+        },
+        {
+          "name": "Target practice",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Birch"
+          ],
+          "location": "Archery range"
+        }
+      ],
+      "first": null,
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      }
+    },
+    {
+      "about": "Several clashes: past the last time block first, then one group twice, then too many at a place, as the save looks",
+      "weeks": [
+        "Week 1"
+      ],
+      "locations": {
+        "Range": 1
+      },
+      "items": [
+        {
+          "name": "Campfire",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 2,
+          "days": [
+            "Monday"
+          ],
+          "groups": []
+        },
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ],
+          "location": "Range"
+        },
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ]
+        },
+        {
+          "name": "Target practice",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Birch"
+          ],
+          "location": "Range"
+        }
+      ],
+      "first": {
+        "kind": "PAST_END",
+        "item": "Campfire"
+      },
+      "all": [
+        "PAST_END",
+        "SAME_GROUP",
+        "OVER_LOCATION"
+      ],
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {}
+    },
+    {
+      "about": "A place two programs share: their time blocks overlap on the clock",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "programs": {
+        "Teens": {
+          "days": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "blocks": [
+            [
+              "Block A",
+              "09:30",
+              "10:15",
+              "Morning"
+            ],
+            [
+              "Block B",
+              "13:00",
+              "13:45",
+              "Afternoon"
+            ]
+          ],
+          "groups": [
+            [
+              "Pine",
+              "AllDay"
+            ],
+            [
+              "Spruce",
+              "AllDay"
+            ]
+          ]
+        }
+      },
+      "locations": {
+        "Range": 1
+      },
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ],
+          "location": "Range"
+        },
+        {
+          "name": "Target",
+          "kind": "recurring",
+          "block": "Block A",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Pine"
+          ],
+          "location": "Range",
+          "program": "Teens"
+        }
+      ],
+      "first": {
+        "kind": "OVER_LOCATION",
+        "item": "Target",
+        "location": "Range",
+        "count": 2,
+        "block": "Block A",
+        "day": "Monday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {}
+    },
+    {
+      "about": "An afternoon-only group takes no morning block, so two items there for it are no clash; in the afternoon they are",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "programs": {
+        "Main": {
+          "days": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "blocks": [
+            [
+              "Period 1",
+              "09:00",
+              "09:45",
+              "Morning"
+            ],
+            [
+              "Period 3",
+              "13:00",
+              "13:45",
+              "Afternoon"
+            ]
+          ],
+          "groups": [
+            [
+              "Cedar",
+              "AllDay"
+            ],
+            [
+              "Aspen",
+              "AfternoonOnly"
+            ]
+          ]
+        }
+      },
+      "items": [
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Aspen"
+          ]
+        },
+        {
+          "name": "Art",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Aspen"
+          ]
+        },
+        {
+          "name": "Music",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 1,
+          "days": [
+            "Tuesday"
+          ],
+          "groups": [
+            "Aspen"
+          ]
+        },
+        {
+          "name": "Drama",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 1,
+          "days": [
+            "Tuesday"
+          ],
+          "groups": [
+            "Aspen"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Drama",
+        "other": "Music",
+        "group": "Aspen",
+        "block": "Period 3",
+        "day": "Tuesday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "A group away the first week clashes in the next",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "off": {
+        "Cedar": [
+          "Week 1"
+        ]
+      },
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ]
+        },
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Swim",
+        "other": "Archery",
+        "group": "Cedar",
+        "block": "Period 1",
+        "day": "Monday",
+        "week": "Week 2"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "locations": {}
     }
   ]
 }

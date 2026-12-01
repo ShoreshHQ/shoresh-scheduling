@@ -19,7 +19,7 @@ export function availabilityKey(group) {
  * A block's part of the day: the camp's own for a block it has, else the import's (before noon is
  * the morning, plan.js), or null for a block with no time.
  */
-function partOf(timetable, block) {
+export function partOf(timetable, block) {
   if (!block || block.start === null || block.start === undefined) {
     return null;
   }
