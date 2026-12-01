@@ -528,6 +528,8 @@ private class AgentLinkedChoicesTest {
       LinkedChoiceSaves.Edit named = new LinkedChoiceSaves.Edit();
       named.id = choiceId;
       named.appliesTo = 'OnlyThese';
+      // What the editor showed before (CORE-6.26).
+      named.seenAppliesTo = 'All';
       named.divisionsOn.add(menu.ids.get('Juniors'));
       save(named);
       Test.startTest();

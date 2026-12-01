@@ -157,8 +157,8 @@ private class LargeCampLimitsTest {
       Test.stopTest();
       Assert.isNotNull(setup.seen);
       Assert.areEqual(ids.get('Season'), setup.season.Id);
-      // Bound: half of a request's 100 queries, until it is measured in shoresh-test.
-      Assert.isTrue(queries < 50, 'Queries: ' + queries);
+      // Bound: measured 30 (2026-12-01, the setup read and its stamp, main's stamp).
+      Assert.isTrue(queries < 35, 'Queries: ' + queries);
     }
   }
 

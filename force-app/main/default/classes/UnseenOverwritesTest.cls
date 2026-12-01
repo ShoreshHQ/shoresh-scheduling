@@ -576,11 +576,11 @@ private class UnseenOverwritesTest {
         season.Id
       );
       Assert.areEqual(2, followed.moved.size(), followed.said);
-      // A colleague moves Week 2's last day meanwhile.
+      // A colleague moves Week 2's last day meanwhile (to neither its old nor its new last day).
       Database.update(
         new Week__c(
           Id = followed.moved[1].weekId,
-          EndDate__c = Date.newInstance(2026, 7, 10)
+          EndDate__c = Date.newInstance(2026, 7, 9)
         ),
         AccessLevel.USER_MODE
       );
@@ -593,7 +593,7 @@ private class UnseenOverwritesTest {
       }
       Test.stopTest();
       Assert.areEqual(
-        'Changed by someone else since you opened it: "Week 2" now runs Mon, Jul 6, 2026 to Fri, Jul 10, 2026. Nothing was put back.',
+        'Changed by someone else since you opened it: "Week 2" now runs Mon, Jul 6, 2026 to Thu, Jul 9, 2026. Nothing was put back.',
         refused
       );
       // Week 1 stays on the dates following gave it: nothing was put back.
