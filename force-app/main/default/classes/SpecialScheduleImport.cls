@@ -29,6 +29,12 @@ public with sharing class SpecialScheduleImport {
      */
     @AuraEnabled
     public Boolean replaceEdited { get; set; }
+    /**
+     * The director said yes to replacing a plan that can't be read: why, as the question showed it
+     * (an Outcome's unreadable; SpecialPlanState.saidYes, SPECIAL-6.4).
+     */
+    @AuraEnabled
+    public String unreadableSeen { get; set; }
   }
 
   public class ImportedBlock {
@@ -74,6 +80,13 @@ public with sharing class SpecialScheduleImport {
      */
     @AuraEnabled
     public Boolean asks = false;
+    /**
+     * Why the plan there can't be read, when nothing was saved because the file would replace it:
+     * the director is asked first (SpecialPlanState.importingSaid); sent again with
+     * unreadableSeen to go ahead. Null otherwise.
+     */
+    @AuraEnabled
+    public String unreadable;
   }
 
   public static Outcome apply(Id itemId, Integer revision, Imported imported) {
@@ -84,6 +97,14 @@ public with sharing class SpecialScheduleImport {
     SpecialImportShape.Columns columns = against.columns;
     Outcome outcome = new Outcome();
     outcome.frame = against.frame;
+    if (
+      plan.problem != null &&
+      !SpecialPlanState.saidYes(plan, imported.unreadableSeen)
+    ) {
+      outcome.asks = true;
+      outcome.unreadable = plan.problem;
+      return outcome;
+    }
     if (imported.replaceEdited != true && against.asks) {
       outcome.asks = true;
       return outcome;
@@ -140,15 +161,14 @@ public with sharing class SpecialScheduleImport {
   }
 
   /**
-   * Refused when the plan can't be read (SPECIAL-6.4: never replaced unseen, from a screen or an
-   * AI), was saved since the screen read it, or has entries.
+   * Refused when the plan was saved since the screen read it, or has entries. One that can't be
+   * read is asked about before anything is saved over it (apply; SPECIAL-6.4).
    */
   private static void checkEmpty(
     SpecialSchedule.Owner owner,
     SpecialPlans.Plan plan,
     Integer revision
   ) {
-    SpecialPlanState.refuseUnreadable(plan);
     if (plan.revision != revision) {
       throw new ChangedSinceException(
         'Someone else changed this ' +

@@ -296,6 +296,18 @@ export default class ShoreshSpecialSchedule extends LightningElement {
   get controlsDisabled() {
     return this.busy || this.editorBusy || !this.view || !!this.problem;
   }
+  /**
+   * Import and Clear stay open on a plan that can't be read: each asks first, saying so, and
+   * replaces it only on the director's yes (SPECIAL-6.4).
+   */
+  get importDisabled() {
+    return this.busy || this.editorBusy || !this.view;
+  }
+  /** Why the plan can't be read, or null. */
+  get unreadable() {
+    const day = this.view && this.view.schedule.days[0];
+    return day && day.problem ? day.problem : null;
+  }
 
   announce(text) {
     this.announcement = "";
@@ -388,6 +400,26 @@ export default class ShoreshSpecialSchedule extends LightningElement {
         back: '[data-id="add-block"]'
       };
     }
+  }
+
+  /**
+   * Clear beside a schedule that can't be read (the grid can't be shown, so its Edit menu isn't
+   * either): asks first, saying so, and clears only on yes (SPECIAL-6.4).
+   */
+  handleClearUnreadable() {
+    this.ask = {
+      action: "clear",
+      unreadableSeen: this.unreadable,
+      heading: `Clear ${this.name}?`,
+      lines: [
+        `Its schedule can't be read: ${this.unreadable}.`,
+        "Clearing removes it and starts it over empty.",
+        "This can't be undone."
+      ],
+      label: "Clear",
+      said: `${this.name} cleared`,
+      back: '[data-id="import"]'
+    };
   }
 
   // ---------- the rail ----------
@@ -492,12 +524,33 @@ export default class ShoreshSpecialSchedule extends LightningElement {
    * unasked: the server answers asks (nothing saved) with what the file changes, and the question
    * goes to the director; yes sends it again with replaceEdited.
    */
-  async sendImport(pending, replaceEdited) {
+  async sendImport(pending, replaceEdited, unreadableSeen = null) {
     const outcome = await importPlan({
       itemId: this._itemId,
       revision: pending.revision,
-      imported: { ...pending.imported, replaceEdited }
+      imported: {
+        ...pending.imported,
+        replaceEdited,
+        ...(unreadableSeen ? { unreadableSeen } : {})
+      }
     });
+    if (outcome.unreadable) {
+      // SPECIAL-6.4: the plan there can't be read; the file replaces it only on a yes.
+      this.ask = {
+        action: "import",
+        unreadableSeen: outcome.unreadable,
+        pending,
+        heading: `Replace ${this.name}'s schedule?`,
+        lines: [
+          `It can't be read: ${outcome.unreadable}.`,
+          "Importing replaces it with the file's.",
+          "This can't be undone."
+        ],
+        label: "Import",
+        back: '[data-id="import"]'
+      };
+      return;
+    }
     if (outcome.asks) {
       this.ask = {
         action: "import",
@@ -571,7 +624,9 @@ export default class ShoreshSpecialSchedule extends LightningElement {
     }
     this.busy = true;
     try {
-      await this.sendImport(ask.pending, true);
+      await (ask.unreadableSeen
+        ? this.sendImport(ask.pending, false, ask.unreadableSeen)
+        : this.sendImport(ask.pending, true));
     } catch (e) {
       this.error = saveFailed(`${ask.pending.fileName} wasn't imported.`, e);
     } finally {
@@ -894,7 +949,11 @@ export default class ShoreshSpecialSchedule extends LightningElement {
     }
     if (event.detail.yes) {
       await this.frame(
-        { action: ask.action, targetId: ask.targetId || null },
+        {
+          action: ask.action,
+          targetId: ask.targetId || null,
+          ...(ask.unreadableSeen ? { unreadableSeen: ask.unreadableSeen } : {})
+        },
         ask.said
       );
     }

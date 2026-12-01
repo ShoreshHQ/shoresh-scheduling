@@ -32,6 +32,13 @@ public with sharing class SpecialScheduleFrame {
     /** -1 (earlier, or left) or 1 (later, or right). */
     @AuraEnabled
     public Integer direction { get; set; }
+    /**
+     * A Clear the person said yes to after the question that the plan can't be read: why, as the
+     * question showed it (SpecialPlanState.saidYes). It replaces that plan with an empty one
+     * (SPECIAL-6.4).
+     */
+    @AuraEnabled
+    public String unreadableSeen { get; set; }
   }
 
   private SpecialScheduleFrame(SpecialSchedule.Owner owner, ScheduleGrid grid) {
@@ -51,6 +58,13 @@ public with sharing class SpecialScheduleFrame {
     }
     SpecialSchedule.Owner owner = SpecialSchedule.lockedOwnerOf(itemId);
     SpecialPlans.Plan plan = SpecialPlans.read(itemId);
+    // The person's Clear of a plan that can't be read, on their yes: it starts over empty.
+    if (
+      change.action == 'clear' &&
+      SpecialPlanState.saidYes(plan, change.unreadableSeen)
+    ) {
+      plan.grid = null;
+    }
     SpecialScheduleFrame frame = new SpecialScheduleFrame(
       owner,
       plan.grid == null ? SpecialSchedule.emptyGrid(owner, null) : plan.grid

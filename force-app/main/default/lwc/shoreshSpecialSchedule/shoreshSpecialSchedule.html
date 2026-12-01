@@ -52,7 +52,7 @@
             type="button"
             class="shoresh-item"
             data-id="import"
-            disabled={controlsDisabled}
+            disabled={importDisabled}
             onclick={handleImport}
           >
             <svg class="rail-icon" viewBox="0 0 16 16" aria-hidden="true">
@@ -92,6 +92,17 @@
       <template lwc:if={problem}>
         <p slot="status" class="notice" role="alert" data-id="problem">
           {problem}
+          <template lwc:if={editable}>
+            <button
+              type="button"
+              class="shoresh-item"
+              data-id="clear-unreadable"
+              disabled={importDisabled}
+              onclick={handleClearUnreadable}
+            >
+              Clear schedule
+            </button>
+          </template>
         </p>
       </template>
       <div slot="outcome">

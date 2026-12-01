@@ -8,6 +8,9 @@
  */
 @RestResource(urlMapping='/v1/change_special_schedule_frame')
 global with sharing class AgentSpecialFrame implements AgentRequest.Change, AgentAskFirst.Preview {
+  // Why the plan can't be read, when this request's preview asked about replacing it
+  // (SPECIAL-6.4); only then does the change replace it, after the person's yes.
+  private String askedUnreadable;
   private static final Set<String> FIELDS = new Set<String>{
     'season',
     'special',
@@ -63,6 +66,14 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
     }
     AgentSpecials.Found found = AgentSpecials.find(body);
     String target = AgentFields.text(body, 'target');
+    if (asked == 'clear' && found.plan.problem != null) {
+      askedUnreadable = found.plan.problem;
+      AgentAskFirst.stateIs(AgentSpecials.revisionOf(found.plan));
+      return SpecialPlanState.clearingSaid(
+        found.owner.name,
+        found.plan.problem
+      );
+    }
     return asked == 'clear'
       ? 'This clears every cell of "' +
         found.owner.name +
@@ -95,6 +106,7 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
     SpecialScheduleFrame.Change change = new SpecialScheduleFrame.Change();
     change.action = ACTIONS.get(asked);
     change.name = AgentFields.text(body, 'name');
+    change.unreadableSeen = askedUnreadable;
     String target = AgentFields.text(body, 'target');
     aimed(body, found, change);
     SpecialSchedule.PlanView view = changed(

@@ -4,30 +4,74 @@
  * and Roots' brief (SpecialItems) go by.
  */
 public with sharing class SpecialPlanState {
+  // The plans whose person said yes, this request, to replacing what can't be read (saidYes).
+  private static final Set<Id> YES = new Set<Id>();
+
   /**
-   * Refused when the plan saved can't be read (SPECIAL-6.4): nothing is saved over it, by a cell,
-   * a time block or station, a clear or an import, from a screen or an AI, so what is there is
-   * never lost unseen. Every save of a plan goes through it (write), and each save says it first.
+   * The person's yes to the question that said why the plan can't be read (seen: that why, as the
+   * question showed it): true, and kept for the save, only when it is for the plan as it is now.
+   * Only their Clear or import asks it (clearingSaid, importingSaid).
+   */
+  public static Boolean saidYes(SpecialPlans.Plan plan, String seen) {
+    if (plan?.problem == null || seen != plan.problem) {
+      return false;
+    }
+    YES.add(plan.itemId);
+    return true;
+  }
+
+  /**
+   * Refused when the plan saved can't be read (SPECIAL-6.4): nothing is saved over it unasked, by
+   * a cell, a time block or station, a clear or an import, from a screen or an AI, so what is
+   * there is never lost unseen; only after the person's yes (saidYes).
    */
   public static void refuseUnreadable(SpecialPlans.Plan plan) {
-    if (plan?.problem != null) {
+    if (plan?.problem != null && !YES.contains(plan.itemId)) {
       throw new ShoreshException(unreadable(plan.problem));
     }
   }
 
-  /** The same, for a plan's parts as saved now (none: never saved, nothing to lose). */
-  public static void refuseUnreadable(List<ScheduleDay__c> saved) {
-    if (saved.isEmpty()) {
-      return;
+  /**
+   * The plan's parts as saved now, checked under the item's lock before a save (none: never saved,
+   * nothing to lose): one that can't be read is refused unless the person said yes to replacing it;
+   * a yes for one that can be read now is refused too (it changed since they were asked).
+   */
+  public static void require(List<ScheduleDay__c> saved, Id itemId) {
+    String problem = saved.isEmpty()
+      ? null
+      : ScheduleDays.readDay(null, saved).problem;
+    if (YES.remove(itemId)) {
+      if (problem == null) {
+        throw new ChangedSinceException(
+          'This schedule was changed since you were asked about it. Nothing was saved.'
+        );
+      }
+    } else if (problem != null) {
+      throw new ShoreshException(unreadable(problem));
     }
-    SpecialPlans.Plan plan = new SpecialPlans.Plan();
-    plan.problem = ScheduleDays.readDay(null, saved).problem;
-    refuseUnreadable(plan);
   }
 
   /** The refusal's words. */
   public static String unreadable(String problem) {
     return 'This schedule could not be read: ' + problem + '.';
+  }
+
+  /** The question before a Clear replaces a plan that can't be read. */
+  public static String clearingSaid(String name, String problem) {
+    return '"' +
+      name +
+      '"\'s schedule can\'t be read (' +
+      problem +
+      '). Clearing removes it for good and starts it over empty; nothing in it can be brought back.';
+  }
+
+  /** The question before an import replaces a plan that can't be read. */
+  public static String importingSaid(String name, String problem) {
+    return '"' +
+      name +
+      '"\'s schedule can\'t be read (' +
+      problem +
+      '). Importing replaces it for good with the file\'s; nothing in it can be brought back.';
   }
 
   /**

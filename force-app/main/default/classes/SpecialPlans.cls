@@ -50,7 +50,7 @@ public with sharing class SpecialPlans {
   /**
    * Saves a plan, all parts or none. expectedRevision: the revision it was opened at, or null
    * for a plan never saved. Returns the new revision. A plan saved that can't be read is refused
-   * (SpecialPlanState.refuseUnreadable), read here with the item locked.
+   * (SpecialPlanState.require), read here with the item locked.
    */
   public static Integer write(
     Id itemId,
@@ -60,7 +60,7 @@ public with sharing class SpecialPlans {
     // Locking the item makes two saves of its plan run one after the other.
     Item item = locked(itemId);
     List<PlanPart__c> before = partsOf(new Set<Id>{ itemId }).get(itemId);
-    SpecialPlanState.refuseUnreadable(asDayParts(before));
+    SpecialPlanState.require(asDayParts(before), itemId);
     Integer revision = nextRevision(item, before, expectedRevision);
     List<PlanPart__c> toSave = asParts(grid, revision);
     List<PlanPart__c> added = new List<PlanPart__c>();
