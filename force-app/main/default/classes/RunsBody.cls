@@ -139,6 +139,7 @@ public with sharing class RunsBody {
       many(run.blockIds) +
       many(run.locksBefore) +
       many(run.locksAfter) +
+      one(run.previousLock) +
       ')';
   }
 

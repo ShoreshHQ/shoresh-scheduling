@@ -20,6 +20,14 @@ import {
 } from "./data/lists";
 import { camp } from "./data/camp";
 
+/** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
+const written = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.seen;
+    return copy;
+  });
+
 const terms = buildTerms(camp().labels);
 
 /**
@@ -245,7 +253,7 @@ describe("INGEST-1.8: a list's changed weeks and early start are exactly what it
     ]);
     const all = changeAll("fixedActivities", fixed, s);
     const plan = listPlan(all.p, all.answers, "s1", "f");
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       {
         kind: "FixedActivity",
         id: "f1",

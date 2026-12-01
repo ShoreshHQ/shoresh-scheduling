@@ -267,6 +267,8 @@ function readCampWords(sheet, labels, answers) {
       [FIELD.CampLabel.Singular]: singular,
       [FIELD.CampLabel.Plural]: plural
     };
+    // What the word showed when the review read it: saved only while it still does (CORE-6.28).
+    entry.seen = `${original.singular} / ${original.plural}`;
     // The other sheets were written in the workbook's words.
     label.singular = singular;
     label.plural = plural;
@@ -634,7 +636,14 @@ function readWeeks(sheet, setup, answers, t) {
         result.records.push({
           kind: "Week",
           id: week.Id,
-          fields: Object.fromEntries(chosen.map((d) => [d.field, d.value]))
+          fields: Object.fromEntries(chosen.map((d) => [d.field, d.value])),
+          // What the review showed of each (CORE-6.29).
+          seen: {
+            fields: Object.fromEntries(
+              chosen.map((d) => [d.field, week[d.field] ?? null])
+            ),
+            refs: {}
+          }
         });
       }
     }
@@ -875,7 +884,13 @@ export function withRecords(setup, records) {
 export function combineRecords(lists) {
   const records = [];
   const byKey = new Map();
+  const byId = new Map();
   lists.flat().forEach((record) => {
+    const same = record.id && record.seen && byId.get(record.id);
+    if (same) {
+      mergeChanges(same, record);
+      return;
+    }
     const key = record.key || (byKey.has(record.id) ? record.id : null);
     const earlier = key && byKey.get(key);
     if (earlier) {
@@ -895,8 +910,43 @@ export function combineRecords(lists) {
     if (record.key) {
       byKey.set(record.key, copy);
     }
+    if (record.id && record.seen) {
+      copy.seen = {
+        fields: { ...(record.seen.fields || {}) },
+        refs: { ...(record.seen.refs || {}) }
+      };
+      byId.set(record.id, copy);
+    }
   });
   return records;
+}
+
+/**
+ * One existing record two lists change (a program whose days two lists add to): one entry, so it
+ * is written and compared once (CORE-6.29). Each list sends the record's fields from the setup
+ * with its own changes, so a field a later list changes from what was seen is taken, and one it
+ * leaves as seen keeps the earlier list's change ("Add Friday" and "Add Saturday" both kept).
+ */
+function mergeChanges(earlier, record) {
+  const seen = (record.seen && record.seen.fields) || {};
+  Object.entries(record.fields || {}).forEach(([field, value]) => {
+    if (!(field in earlier.fields) || value !== seen[field]) {
+      earlier.fields[field] = value;
+    }
+    if (!(field in earlier.seen.fields)) {
+      earlier.seen.fields[field] = seen[field] ?? null;
+    }
+  });
+  const seenRefs = (record.seen && record.seen.refs) || {};
+  Object.entries(record.refs || {}).forEach(([field, value]) => {
+    earlier.refs = earlier.refs || {};
+    if (!(field in earlier.refs) || value !== seenRefs[field]) {
+      earlier.refs[field] = value;
+    }
+    if (!(field in earlier.seen.refs)) {
+      earlier.seen.refs[field] = seenRefs[field] ?? null;
+    }
+  });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1312,7 +1362,12 @@ export function workbookPlan(proposal, answers, seasonId) {
     .filter(
       (r) => r.term && r.differences.some((d) => answers[d.id] === CHANGE)
     )
-    .map((r) => ({ kind: "CampLabel", term: r.term, fields: r.fields }));
+    .map((r) => ({
+      kind: "CampLabel",
+      term: r.term,
+      fields: r.fields,
+      seen: r.seen
+    }));
   const records = combineRecords([
     proposal.weeks.records,
     ...proposal.lists.map((p) => p.records),

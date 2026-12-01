@@ -30,15 +30,23 @@ public with sharing class SetupTablesController {
     }
   }
 
-  /** "Same location?": keeps one place, moves everything at the others to it, deletes them. */
+  /**
+   * "Same location?": keeps one place, moves everything at the other places the question showed
+   * (seen: each with its Id, name, type and groups that fit) to it, deletes them; only while each
+   * is as seen (LocationMergeSeen, CORE-6.32).
+   */
   @AuraEnabled
   public static void mergeLocations(
     Id keepId,
-    List<Id> otherIds,
-    Decimal groupsThatFit
+    Decimal groupsThatFit,
+    List<Location__c> seen
   ) {
     try {
-      LocationMerge.mergeInto(keepId, otherIds, groupsThatFit);
+      LocationMerge.mergeInto(
+        keepId,
+        LocationMergeSeen.othersAsSeen(keepId, seen),
+        groupsThatFit
+      );
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }

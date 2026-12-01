@@ -165,8 +165,76 @@ export function foldRun(locks, run, target) {
 }
 
 /**
+ * The time block Id just before a run's first block on its day, from the row noted with the run
+ * (noteRows) or else the week's day; null when the run starts the day, and undefined when that
+ * can't be told (the day isn't in the week, or doesn't hold the run's first block).
+ */
+function blockBefore(run, week) {
+  const noted = rowAfter.get(run);
+  const day = (week || []).find((d) => d.dateValue === run.day);
+  const ids = noted ? noted.ids : day && day.blocks.map((b) => b.id);
+  const at = ids ? ids.indexOf(run.firstBlockId) : -1;
+  if (at < 0) {
+    return undefined;
+  }
+  return at > 0 ? ids[at - 1] : null;
+}
+
+/** Whether a run makes the placement just before it longer or shorter (its first cell carries on). */
+function reachesBack(run) {
+  const before = run.before[0];
+  const after = run.after[0];
+  return before !== after && (before.startsWith("^") || after.startsWith("^"));
+}
+
+/**
+ * The one lock gate (LOCK-4.13): the first locked cell runs (as the server takes them) would alter,
+ * as { index, block, blockId } (the run's place in the list, the block's in that run, which is -1
+ * for the block just before it, and its time block's Id), or null. `locks` are the locks the
+ * director saw before the step (null or empty: Manual Build, nothing locked); `week` the days the
+ * runs are on. A locked cell may not come to hold anything else, nor a locked placement be made
+ * longer or shorter (the block after it carrying on into it, or no longer; then the placement's
+ * last block is named). A run whose block before it can't be found in the week is refused
+ * (blockId null), never judged on its own blocks. The server refuses the same (LockGate.firstKept,
+ * on the shared GATE_CASES); an Undo or Redo, the person's own step taken back or made again, is
+ * not asked (its caller leaves it out).
+ */
+export function lockedChange(locks, runs, week) {
+  if (!locks || !locks.size) {
+    return null;
+  }
+  for (let index = 0; index < runs.length; index++) {
+    const run = runs[index];
+    const isLocked = (id) => locks.has(lockKey(run.day, run.groupId, id));
+    for (let block = 0; block < run.blockIds.length; block++) {
+      const before = run.before[block];
+      const after = run.after[block];
+      if (before === after) {
+        continue;
+      }
+      const id = run.blockIds[block];
+      if (isLocked(id)) {
+        return { index, block, blockId: id };
+      }
+      const carries = before.startsWith("^") || after.startsWith("^");
+      // The cell before: inside the run, or the block just before it on its day.
+      const previous =
+        block > 0 ? run.blockIds[block - 1] : blockBefore(run, week);
+      if (carries && previous === undefined) {
+        return { index, block: -1, blockId: null };
+      }
+      if (carries && previous && isLocked(previous)) {
+        return { index, block: block - 1, blockId: previous };
+      }
+    }
+  }
+  return null;
+}
+
+/**
  * Runs as they are sent, each stamped with the locks the director saw when they made them
- * (locksBefore) and, for an Undo or Redo, the locks to leave (locksAfter, from `target`), each
+ * (locksBefore, and previousLock for the block just before a run that makes the placement there
+ * longer or shorter) and, for an Undo or Redo, the locks to leave (locksAfter, from `target`), each
  * run's after the ones before it are made. Never the newest locks: a lock that arrived while
  * the edit waited must come back as a refusal, not be covered.
  */
@@ -174,6 +242,14 @@ export function stampLocks(runs, seen, target) {
   let state = seen;
   return runs.map((run) => {
     const stamped = { ...run, locksBefore: marks(state, run) };
+    // A placement made longer or shorter from the block just before the run: that block's lock as
+    // seen too, so the server tells a lock the director saw (refused) from one since (a conflict).
+    const previous = reachesBack(run) ? blockBefore(run) : null;
+    if (previous) {
+      stamped.previousLock = state.has(lockKey(run.day, run.groupId, previous))
+        ? LOCKED
+        : "";
+    }
     if (target) {
       stamped.locksAfter = marks(target, run);
     }
@@ -199,12 +275,23 @@ export function withLocks(entry) {
 
 /**
  * The first cell a sent edit touches that the server now holds locked and the edit did not see
- * locked (locksBefore): { run, block } (the block's index in the run), or null.
+ * locked (locksBefore), or the block just before a run that makes the placement there longer or
+ * shorter: { run, block, blockId? } (the block's index in the run, -1 for the one before), or null.
  */
-export function newlyLocked(locks, runs) {
+export function newlyLocked(locks, runs, week) {
   for (const run of runs) {
     if (!run.locksBefore) {
       continue;
+    }
+    // A placement made longer or shorter from the block just before the run: locked there and
+    // not seen locked (previousLock) is locked since (the server's conflict too).
+    const previous = reachesBack(run) ? blockBefore(run, week) : null;
+    if (
+      previous &&
+      locks.has(lockKey(run.day, run.groupId, previous)) &&
+      run.previousLock !== LOCKED
+    ) {
+      return { run, block: -1, blockId: previous };
     }
     for (let block = 0; block < run.blockIds.length; block++) {
       if (
@@ -219,10 +306,13 @@ export function newlyLocked(locks, runs) {
 }
 
 /** Whether a tool already left this locked cell out (so working it out again would change nothing). */
-export function alreadySkipped(entry, { run, block }) {
+export function alreadySkipped(
+  entry,
+  { run, block, blockId = run.blockIds[block] }
+) {
   return (
     !!entry.tool.locked &&
-    entry.tool.locked.has(lockKey(run.day, run.groupId, run.blockIds[block]))
+    entry.tool.locked.has(lockKey(run.day, run.groupId, blockId))
   );
 }
 

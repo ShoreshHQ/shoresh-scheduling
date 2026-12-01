@@ -130,6 +130,28 @@ private class LargeCampLimitsTest {
     }
   }
 
+  // CORE-6.22, CORE-6.29: the setup a list or worksheet review starts from, with its stamp, on the
+  // large camp (40 groups x 10 time blocks x 5 days): one request under half the limits, in
+  // bounded queries. Campers are neither read nor stamped here, so none are made.
+  @IsTest
+  static void aLargeCampsSetupToReviewIsUnderHalfTheLimits() {
+    Map<String, Id> ids = sharedCamp();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      Test.startTest();
+      SeasonSetupReader.SeasonSetup setup = ImportController.getSetupToReview(
+        ids.get('Season'),
+        ids.get('Camp')
+      );
+      Integer queries = Limits.getQueries();
+      assertUnderHalf('The setup to review, with its stamp');
+      Test.stopTest();
+      Assert.isNotNull(setup.seen);
+      Assert.areEqual(ids.get('Season'), setup.season.Id);
+      // Bound: measured 31 (2026-12-01, the setup read and its stamp, with #649's stamp).
+      Assert.isTrue(queries < 35, 'Queries: ' + queries);
+    }
+  }
+
   // CORE-6.22: the Generate save of a large week, every cell filled.
   @IsTest
   static void aLargeGenerateSaveIsUnderHalfTheLimits() {
@@ -196,6 +218,66 @@ private class LargeCampLimitsTest {
       Assert.isTrue(done.applied, String.valueOf(done));
       Assert.isTrue(done.cellsChanging > 0, String.valueOf(done));
     }
+  }
+
+  // CORE-6.22, LOCK-5.6: Update to match setup on a large week: setup gains a time block, so each
+  // of the 5 days is one whole-day change carrying all 2,000 cells, with name-only electives (an
+  // import's "not set up yet") among them and Monday locked; every change made at once.
+  @IsTest
+  static void aLargeUpdateToMatchSetupIsUnderHalfTheLimits() {
+    Map<String, Id> ids = sharedCamp();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      Id draftId = generatedWeek();
+      withNameOnlyElectives(draftId);
+      GeneratedWeek.LockChange monday = new GeneratedWeek.LockChange();
+      monday.action = GeneratedWeek.LOCK;
+      monday.dateValue = ScheduleDays.read(draftId)[0].day;
+      GeneratedScheduleController.setLocks(
+        draftId,
+        new List<GeneratedWeek.LockChange>{ monday },
+        WeekTickets.stamp(ScheduleDays.read(draftId))
+      );
+      ShoreshTestData.timeBlock(ids.get('Main'), 'Period 11', 18);
+      SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
+        draftId
+      );
+      SetupMatch.Ask ask = new SetupMatch.Ask();
+      ask.keys = SetupMatchTestData.keysOf(preview);
+      ask.seenRevisions = preview.revisions;
+      ask.versionKept = false;
+      Test.startTest();
+      SetupMatch.Updated updated = SetupMatchController.updateToMatchSetup(
+        draftId,
+        ask
+      );
+      assertUnderHalf('Update to match setup on a large week');
+      Test.stopTest();
+      Assert.areEqual(5, ask.keys.size(), JSON.serialize(preview.problem));
+      Assert.isNull(updated.refused);
+      ScheduleGrid updatedMonday = ScheduleDays.read(draftId)[0].grid;
+      Assert.areEqual(
+        LargeCampTestData.LARGE_BLOCKS + 1,
+        updatedMonday.blocks.size()
+      );
+      // The name-only elective is carried where it was, and Monday's locks stay with what they keep.
+      Assert.areEqual('E:Chug A', SlotIds.ofRow(updatedMonday, 0)[5]);
+      Assert.isTrue(ScheduleGridLocks.isLocked(updatedMonday, 1, 1));
+    }
+  }
+
+  /** Each day, the first 4 groups' Period 6 holds a name-only elective (not set up yet). */
+  private static void withNameOnlyElectives(Id draftId) {
+    List<ScheduleDaySaves.DaySave> saves = new List<ScheduleDaySaves.DaySave>();
+    for (ScheduleDays.DayGrid day : ScheduleDays.read(draftId)) {
+      day.grid.items.add(new ScheduleGrid.Item('E', '', 'Chug A'));
+      String token = String.valueOf(day.grid.items.size());
+      for (Integer g = 0; g < 4; g++) {
+        day.grid.rows[g][5] = token;
+      }
+      day.grid.dropUnusedItems();
+      saves.add(new ScheduleDaySaves.DaySave(day.day, day.grid, day.revision));
+    }
+    ScheduleDaySaves.write(draftId, saves);
   }
 
   // ---------------------------------------------------------------- an AI

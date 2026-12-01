@@ -396,8 +396,31 @@ private class GeneratedLocksTest {
           GeneratedTestData.PERIOD_2
         ]
       );
-      // Naming the lock it saw, it is made, and the cell stays locked.
+      // Naming the lock it saw, it is refused, nothing changed: a lock keeps its cell (LOCK-4.13).
       over.runs[0].locksBefore = new List<String>{ ScheduleGridLocks.LOCKED };
+      Assert.areEqual(
+        'Group A · Monday · Period 2 is locked.',
+        GeneratedTestData.handEditRefusal(
+          draftId,
+          new List<SlotEdits.Edit>{ over },
+          revisionNow(draftId)
+        )
+      );
+      Assert.areEqual(
+        GeneratedTestData.a('Gym games'),
+        GeneratedTestData.slots(draftId, GeneratedTestData.at(0, 0))[
+          GeneratedTestData.PERIOD_2
+        ]
+      );
+      // Unlocked first, as the screen asks, it is made, and the cell is locked again.
+      GeneratedWeek.LockChange unlock = cell(
+        GeneratedTestData.MONDAY,
+        ids.get('Group A'),
+        ids.get('Period 2')
+      );
+      unlock.action = GeneratedWeek.UNLOCK;
+      setLocks(draftId, new List<GeneratedWeek.LockChange>{ unlock });
+      over.runs[0].locksBefore = new List<String>{ '' };
       Assert.isTrue(handEdit(draftId, over).conflicts.isEmpty());
       Assert.areEqual(
         GeneratedTestData.a('Soccer'),
@@ -443,7 +466,15 @@ private class GeneratedLocksTest {
         PERIOD_2,
         locks(draftId, GeneratedTestData.at(0, GeneratedTestData.GROUP_A))
       );
-      // Made two blocks long by hand: both are locked.
+      // Unlocked, then made two blocks long by hand: both are locked (a locked placement is
+      // never made longer, LOCK-4.13).
+      GeneratedWeek.LockChange unlock = cell(
+        GeneratedTestData.MONDAY,
+        ids.get('Group A'),
+        ids.get('Period 2')
+      );
+      unlock.action = GeneratedWeek.UNLOCK;
+      setLocks(draftId, new List<GeneratedWeek.LockChange>{ unlock });
       SlotEdits.Edit longer = SlotRunsTestData.edit(
         SlotRunsTestData.at(
           GeneratedTestData.MONDAY,
@@ -456,10 +487,6 @@ private class GeneratedLocksTest {
           '^' + GeneratedTestData.a('Swim')
         }
       );
-      longer.runs[0].locksBefore = new List<String>{
-        ScheduleGridLocks.LOCKED,
-        ''
-      };
       Assert.isTrue(handEdit(draftId, longer).conflicts.isEmpty());
       Assert.areEqual(
         new List<String>{ '', '1', '1' },

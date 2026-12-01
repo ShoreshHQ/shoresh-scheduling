@@ -57,6 +57,7 @@ public with sharing class RowSaves {
     ScreenSaves.refuseWhatCannotBeSaved(new List<SObject>{ record });
     // Week ticks and who it covers are for this row only.
     RowExtras.refuseOtherRows(record, extras);
+    SeenRequired.refuseUnseen(record, seen);
     // A special day added here starts from the camp's regular day, in the same save.
     Boolean newSpecialDay =
       record.Id == null &&

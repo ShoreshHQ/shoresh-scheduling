@@ -124,7 +124,8 @@ private class SetupMatchGeneratedTest {
       Assert.isTrue(change.takesChoices);
       SetupMatch.Line line = change.lines[0];
       Assert.areEqual('Group A · Monday · Lunch', line.place);
-      Assert.areEqual('Swim', line.before);
+      // A locked placement says its lock (LOCK-5.6).
+      Assert.areEqual('Swim (Locked)', line.before);
       Assert.areEqual('Open', line.after);
       Assert.areEqual('Deleted from setup', line.reason);
       before = Limits.getQueries();
@@ -216,6 +217,84 @@ private class SetupMatchGeneratedTest {
       // Tuesday had no lock and has none.
       Assert.isFalse(
         ScheduleGridLocks.hasAny(ScheduleDays.read(draftId)[1].grid)
+      );
+    }
+  }
+
+  // LOCK-5.6 (N1): a cell the director locked empty is a choice. When setup now puts a recurring
+  // activity there, the change says the lock, and making it keeps the week as a version first.
+  @IsTest
+  static void aCellLockedEmptyThatSetupNowFillsIsAChoiceAndKeepsAVersion() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      GeneratedWeek.LockChange keptEmpty = new GeneratedWeek.LockChange();
+      keptEmpty.action = GeneratedWeek.LOCK;
+      keptEmpty.dateValue = MONDAY;
+      keptEmpty.groupId = ids.get('Group B');
+      keptEmpty.blockId = ids.get('Lunch');
+      GeneratedScheduleController.setLocks(
+        draftId,
+        new List<GeneratedWeek.LockChange>{ keptEmpty },
+        revisionNow(draftId)
+      );
+      // Rest (Monday Lunch) now for Group B too.
+      SetTimeGuard.defer();
+      try {
+        Database.insert(
+          new Coverage__c(
+            RecurringActivity__c = ids.get('Rest'),
+            Group__c = ids.get('Group B'),
+            Season__c = ids.get('Season')
+          ),
+          AccessLevel.SYSTEM_MODE
+        );
+      } finally {
+        SetTimeGuard.resume();
+      }
+      Test.startTest();
+      SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
+        draftId
+      );
+      SetupMatch.Change change = SetupMatchTestData.changeAt(
+        preview,
+        'Group B · Monday · Lunch'
+      );
+      Assert.isTrue(change.takesChoices, JSON.serialize(change));
+      SetupMatch.Line line = change.lines[0];
+      Assert.areEqual('Locked empty', line.before);
+      Assert.areEqual('Rest', line.after);
+      Assert.areEqual('Rest goes here', line.reason);
+      // The AI reads it as the screen says it, never as a placement made by hand.
+      String aiSays = AgentUpdateToMatch.said(change);
+      Assert.isTrue(
+        aiSays.contains(
+          'Group B · Monday · Lunch: Locked empty -> Rest (Rest goes here) (replaces what was chosen by hand)'
+        ),
+        aiSays
+      );
+      Assert.isFalse(aiSays.contains('placement'), aiSays);
+      SetupMatch.Updated updated = SetupMatchController.updateToMatchSetup(
+        draftId,
+        ask(new List<String>{ change.key }, preview.revisions)
+      );
+      Test.stopTest();
+      Assert.isNull(updated.refused);
+      Assert.isTrue(updated.kept, 'The week as it was is kept first');
+      ScheduleGrid monday = ScheduleDays.read(draftId)[0].grid;
+      Assert.areEqual(
+        'R:' + ids.get('Rest'),
+        SlotIds.ofRow(
+          monday,
+          SlotIds.indexOf(monday.groupIds(), ids.get('Group B'))
+        )[
+          GeneratedTestData.LUNCH
+        ]
+      );
+      // A recurring activity is never locked (LOCK-1.3).
+      Assert.areEqual(
+        new List<String>{ '', '', '' },
+        locksOf(monday, ids.get('Group B'))
       );
     }
   }

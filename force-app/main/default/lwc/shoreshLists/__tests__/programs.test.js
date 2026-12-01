@@ -10,6 +10,14 @@ import {
 } from "./data/lists";
 import { dashKey, tueThuKey } from "../adds";
 
+/** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
+const written = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.seen;
+    return copy;
+  });
+
 const terms = buildTerms([]);
 const MS = 60000;
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -211,7 +219,7 @@ describe("groups", () => {
       "s1",
       "f"
     );
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       {
         kind: "Division",
         key: "Division:p1:Middlers",
@@ -464,7 +472,7 @@ describe("fixed and recurring activities", () => {
     });
     const changed = read("recurringActivities", rows, answers);
     const plan = listPlan(changed, answers, "s1", "f");
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       {
         kind: "Program",
         id: "p1",
