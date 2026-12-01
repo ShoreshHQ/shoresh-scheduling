@@ -4,6 +4,9 @@
  * (SeasonWeeks.programDays, WeekCalendar). In user mode.
  */
 public with sharing class SeasonWeeksFollow {
+  /** Weeks saved as they are, in user mode. */
+  public static final SetupWrite.WeekSaves IN_USER_MODE = new InUserMode();
+
   /** A week whose dates followed the programs' days (followProgramDays): now, and before. */
   public class Moved {
     @AuraEnabled
@@ -36,12 +39,18 @@ public with sharing class SeasonWeeksFollow {
    * next build uses its new days.
    */
   public static Followed followProgramDays(Id seasonId) {
-    return followProgramDays(seasonId, null);
+    return followProgramDays(seasonId, IN_USER_MODE);
+  }
+
+  private with sharing class InUserMode implements SetupWrite.WeekSaves {
+    public void saveWeeks(List<Week__c> weeks) {
+      Database.update(weeks, AccessLevel.USER_MODE);
+    }
   }
 
   /**
-   * The same, the weeks saved through saves when given (an import's, so its Undo puts them back;
-   * SetupWrite rule 5), else in user mode.
+   * The same, the weeks saved through saves (an import's, so its Undo puts them back; SetupWrite
+   * rule 5), or IN_USER_MODE.
    */
   public static Followed followProgramDays(
     Id seasonId,
@@ -144,11 +153,7 @@ public with sharing class SeasonWeeksFollow {
         '.';
       return result;
     }
-    if (saves != null) {
-      saves.saveWeeks(changed);
-    } else {
-      Database.update(changed, AccessLevel.USER_MODE);
-    }
+    saves.saveWeeks(changed);
     result.said = saidOf(
       result.moved,
       lastWeek(weeks, ranges, season.EndDate__c),

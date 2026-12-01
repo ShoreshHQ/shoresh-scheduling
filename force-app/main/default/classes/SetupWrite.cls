@@ -57,9 +57,7 @@ public with sharing class SetupWrite {
     SetTimeGuard.defer();
     Boolean outermost = open.isEmpty();
     if (outermost) {
-      daysChanged = new Set<Id>();
-      weeksSet = new Set<Id>();
-      followed = new Map<Id, SeasonWeeksFollow.Followed>();
+      startRule5();
     }
     open.add(writing);
     Savepoint before = writing == Kind.OWN_ROWS
@@ -67,25 +65,37 @@ public with sharing class SetupWrite {
       : Database.setSavepoint();
     try {
       steps.write();
-      if (outermost && writing == Kind.SAVE) {
-        followDays(steps);
-      }
-      if (writing != Kind.OWN_ROWS) {
-        SetTimeGuard.checkPending();
-      }
+      finish(writing, steps, outermost);
     } catch (Exception e) {
       if (before != null) {
         Database.rollback(before);
       }
       if (outermost) {
         // Undone with the rest: nothing followed.
-        followed = new Map<Id, SeasonWeeksFollow.Followed>();
+        startRule5();
       }
       throw e;
     } finally {
       open.remove(open.size() - 1);
       SetTimeGuard.resume();
     }
+  }
+
+  /** Once every step is done: rule 5 for an outermost save, then the clash check (rule 1). */
+  private static void finish(Kind writing, Steps steps, Boolean outermost) {
+    if (outermost && writing == Kind.SAVE) {
+      followDays(steps);
+    }
+    if (writing != Kind.OWN_ROWS) {
+      SetTimeGuard.checkPending();
+    }
+  }
+
+  /** Rule 5: nothing changed, written or followed yet in this write. */
+  private static void startRule5() {
+    daysChanged = new Set<Id>();
+    weeksSet = new Set<Id>();
+    followed = new Map<Id, SeasonWeeksFollow.Followed>();
   }
 
   /** Rule 5: the seasons whose programs' days changed follow them, each as one more step. */
@@ -106,7 +116,10 @@ public with sharing class SetupWrite {
         if (!weeksSet.contains(seasonId) && !followed.containsKey(seasonId)) {
           followed.put(
             seasonId,
-            SeasonWeeksFollow.followProgramDays(seasonId, saves)
+            SeasonWeeksFollow.followProgramDays(
+              seasonId,
+              saves ?? SeasonWeeksFollow.IN_USER_MODE
+            )
           );
         }
       }

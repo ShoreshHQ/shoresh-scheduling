@@ -6,6 +6,7 @@
  */
 @IsTest
 private class WeeksFollowDaysTest {
+  private static final String FOLLOWED = 'Week 1, Week 2, Week 3, Week 4, Week 5 now run Monday to Saturday. Week 6 stops at the season\'s last day.';
   @TestSetup
   static void setup() {
     User scheduler = ShoreshTestData.scheduler();
@@ -32,8 +33,6 @@ private class WeeksFollowDaysTest {
       ORDER BY StartDate__c
     ];
   }
-
-  private static final String FOLLOWED = 'Week 1, Week 2, Week 3, Week 4, Week 5 now run Monday to Saturday. Week 6 stops at the season\'s last day.';
 
   /** Week 1 to Week 5 end on Saturday; Week 6 still ends on Friday 7 August, the season's last day. */
   private static void assertMondayToSaturday(Id seasonId) {
