@@ -2,7 +2,8 @@
  * Answers a camp gave to import questions (Greg: remember exact answers, so a similar file does
  * not ask again). Keyed by the question, which is built from names, never record Ids, so an
  * answer still works after a season is copied. "Leave it out for now" forgets an answer: the next
- * import asks again.
+ * import asks again. What an import guessed is the one exception: it is about one record, by its
+ * Id (SetupGuessValues), and is never copied with a season.
  */
 public with sharing class ImportAnswers {
   // Tests only: the save refused after the old answers were deleted.
@@ -166,7 +167,9 @@ public with sharing class ImportAnswers {
       Camp__c = campId,
       Key__c = keyOf(campId, question),
       QuestionKey__c = question,
-      Answer__c = answer.left(255)
+      Answer__c = answer.left(255),
+      // A guess names its record and field (SetupGuessValues): empty for every other answer.
+      Guess__c = SetupGuessValues.guessOf(question)
     );
   }
 
@@ -174,9 +177,7 @@ public with sharing class ImportAnswers {
    * Saves the wanted answers and forgets the rest, so who answered and when (the record's Created
    * By and date, ADR 0021) stays true: an answer already remembered the same is left as it is;
    * one remembered differently is replaced (deleted first, as the key is unique, then saved new),
-   * never edited. A guess given again the same is the exception: it is saved again unchanged, so
-   * its Last Modified says when it was last guessed, which marks a record made since then
-   * (SetupGuessStanding), and its Created By and date stay. One query, then the writes.
+   * never edited. One query, then the writes.
    */
   private static void write(
     List<ImportAnswer__c> wanted,
@@ -190,7 +191,6 @@ public with sharing class ImportAnswers {
     Set<String> all = new Set<String>(byKey.keySet());
     all.addAll(forget);
     List<ImportAnswer__c> deletes = new List<ImportAnswer__c>();
-    List<ImportAnswer__c> touches = new List<ImportAnswer__c>();
     for (ImportAnswer__c saved : [
       SELECT
         Id,
@@ -207,11 +207,6 @@ public with sharing class ImportAnswers {
       ImportAnswer__c given = byKey.get(saved.Key__c);
       if (given != null && given.Answer__c.equals(saved.Answer__c)) {
         byKey.remove(saved.Key__c);
-        if (given.QuestionKey__c.startsWith(SetupGuessValues.PREFIX)) {
-          touches.add(
-            new ImportAnswer__c(Id = saved.Id, Answer__c = saved.Answer__c)
-          );
-        }
       } else if (given != null || forget.contains(saved.Key__c)) {
         deletes.add(saved);
         if (given == null) {
@@ -219,8 +214,7 @@ public with sharing class ImportAnswers {
         }
       }
     }
-    touches.addAll(byKey.values());
-    commitAll(deletes, touches, events);
+    commitAll(deletes, byKey.values(), events);
   }
 
   /**
@@ -245,6 +239,8 @@ public with sharing class ImportAnswers {
         throw new ShoreshException('Refused.');
       }
       UserModeWrites.save(saves);
+      // A guess saved is there now (SetupGuessForget).
+      SetupGuessForget.anew();
       events.addAll(LearnedEvents.each(LearnedEvents.ANSWERED, fresh));
       LearnedEvents.save(events);
     } catch (Exception e) {
@@ -253,18 +249,15 @@ public with sharing class ImportAnswers {
     }
   }
 
-  /** Forgets answers for the camp (a guess the director says looks right). Two queries at most. */
-  public static void forget(Id campId, Set<String> questions) {
-    Set<String> keys = new Set<String>();
-    for (String question : questions) {
-      keys.add(keyOf(campId, question));
+  /**
+   * Forgets these answers (read with their camp, question, answer, shape and suggestion), each
+   * kept as an event: a guess looked at, changed or gone (SetupGuessForget). The write only;
+   * none when there are none.
+   */
+  public static void forgetRows(List<ImportAnswer__c> rows) {
+    if (rows.isEmpty()) {
+      return;
     }
-    List<ImportAnswer__c> rows = [
-      SELECT Id, Camp__c, QuestionKey__c, Answer__c, Shape__c, FromSuggestion__c
-      FROM ImportAnswer__c
-      WHERE Key__c IN :keys
-      WITH USER_MODE
-    ];
     List<LearnedEvent__c> events = LearnedEvents.each(
       LearnedEvents.FORGOTTEN,
       rows

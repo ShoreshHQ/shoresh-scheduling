@@ -571,6 +571,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>ImportAnswer__c.Guess__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>LearnedEvent__c.What__c</field>
         <readable>true</readable>
     </fieldPermissions>

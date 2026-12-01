@@ -28,10 +28,14 @@ public with sharing class ActivityTriggerHandler {
     if (operation == System.TriggerOperation.BEFORE_DELETE) {
       // Its own week-off marks go with it, however it is deleted (WeekExceptions.goWith).
       WeekExceptions.goWith(before.keySet());
+      // MEMO-8.3: what an import guessed about it is forgotten with it.
+      SetupGuessForget.records(before.keySet());
       return;
     }
     if (operation == System.TriggerOperation.BEFORE_UPDATE) {
       FormerNames.note(activities, before, Activity__c.FormerNames__c);
+      // MEMO-8.2: times a week changed are no longer a guess, whoever changed them.
+      SetupGuessForget.activitiesSaved(activities, before);
     }
     beforeSave(activities, before);
   }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Guess__c</fullName>
+    <description
+  >For a value an import guessed (ADR 0006 §21): the record and field it is about, "&lt;record Id&gt;|&lt;field&gt;", filled by Shoresh, so the guess follows its record through a rename and is forgotten when the record changes or goes. Empty for every other answer.</description>
+    <caseSensitive>true</caseSensitive>
+    <externalId>false</externalId>
+    <label>Guess</label>
+    <length>40</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

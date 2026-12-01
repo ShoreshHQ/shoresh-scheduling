@@ -1,8 +1,8 @@
 /**
  * Rules Shoresh guessed are marked for a look (Greg, decision 45; ADR 0006 §21): an import
- * remembers, for the camp, what it worked out rather than read, with the value it saved; the
- * setup screens mark it until the director says it looks right or changes it. Made-up camps
- * only; every record is made by the scheduler, inside the same System.runAs.
+ * remembers, for the camp, what it worked out rather than read, about each record by its Id; the
+ * setup screens mark it until the director says it looks right or changes it, by any path.
+ * Made-up camps only; every record is made by the scheduler, inside the same System.runAs.
  */
 @IsTest
 private class SetupGuessesTest {
@@ -44,11 +44,28 @@ private class SetupGuessesTest {
     };
   }
 
+  private static ImportSetupSaves.Result imported(Id seasonId) {
+    return ImportController.saveSetup(JSON.serialize(guessedPlan(seasonId)));
+  }
+
+  /** The camp's guesses as remembered: question -> answer. */
   private static Map<String, String> answersOf(Id campId) {
     Map<String, String> result = new Map<String, String>();
     for (ImportAnswers.Answer answer : ImportController.getAnswers(campId)) {
       if (answer.key.startsWith(SetupGuessValues.PREFIX)) {
         result.put(answer.key, answer.answer);
+      }
+    }
+    return result;
+  }
+
+  /** The guesses on What Shoresh has learned, as "<place>|<name>|<field>". */
+  private static Set<String> learned(Id campId) {
+    Set<String> result = new Set<String>();
+    for (LearnedAnswers.Learned row : LearnedController.getLearned(campId)) {
+      if (row.question.startsWith(SetupGuessValues.PREFIX)) {
+        List<String> parts = row.question.split('\\|');
+        result.add(parts[3] + '|' + parts[4] + '|' + parts[5]);
       }
     }
     return result;
@@ -111,25 +128,70 @@ private class SetupGuessesTest {
     .Id;
   }
 
+  private static Id divisionOf(Id seasonId, String name) {
+    return [
+      SELECT Id
+      FROM Division__c
+      WHERE Program__r.Season__c = :seasonId AND Name = :name
+      WITH USER_MODE
+    ]
+    .Id;
+  }
+
+  /** One setup table row saved as the director leaves it (Camp Setup's own save). */
+  private static void saveRow(SObject record, SObject seen) {
+    RowSaves.Result result = SetupTablesController.saveRow(record, seen, null);
+    Assert.isTrue(result.saved(), 'saved: ' + result.changed);
+  }
+
+  private static Integer guessRows() {
+    Integer result = 0;
+    for (ImportAnswer__c row : [
+      SELECT QuestionKey__c
+      FROM ImportAnswer__c
+      WITH SYSTEM_MODE
+    ]) {
+      if (row.QuestionKey__c.startsWith(SetupGuessValues.PREFIX)) {
+        result++;
+      }
+    }
+    return result;
+  }
+
+  // MEMO-8.1
   @IsTest
   static void anImportRemembersWhatItGuessedAndSetupMarksIt() {
     System.runAs(ShoreshTestData.scheduler()) {
       Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
       Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      ImportController.saveSetup(JSON.serialize(guessedPlan(season.Id)));
+      imported(season.Id);
 
       String inSeason = 'guessed|' + season.Id + '|';
+      Id swim = idOf(season.Id, 'Swim');
+      Id boating = idOf(season.Id, 'Boating');
       Assert.areEqual(
         new Map<String, String>{
-          inSeason + 'Activity||Swim|often' => '1-2',
-          inSeason + 'Activity||Swim|who' => 'everyone',
-          inSeason + 'Activity||Boating|often' => '0-1',
-          inSeason + 'Activity||Boating|who' => 'main/seniors',
-          inSeason + 'Location||Hall|fits' => '4',
-          inSeason + 'Group|Main|Bunk 1|division' => 'Juniors'
+          inSeason +
+          'Activity||Swim|often|' +
+          swim => '1-2',
+          inSeason +
+          'Activity||Swim|who|' +
+          swim => 'everyone',
+          inSeason +
+          'Activity||Boating|often|' +
+          boating => '0-1',
+          inSeason +
+          'Activity||Boating|who|' +
+          boating => 'main/seniors',
+          inSeason +
+          'Location||Hall|fits|' +
+          idOf(season.Id, 'Hall') => '4',
+          inSeason +
+          'Group|Main|Bunk 1|division|' +
+          idOf(season.Id, 'Bunk 1') => 'Juniors'
         },
         answersOf(camp.Id),
-        'each guess with the value saved; the season by Id, the rest by names'
+        'each guess with the value saved, named for the list and ending in its record'
       );
 
       Test.startTest();
@@ -146,30 +208,193 @@ private class SetupGuessesTest {
     }
   }
 
+  /**
+   * N2: a rename of the record, of the division and program around it, or of a division its who
+   * names, keeps every mark, and What Shoresh has learned calls it by its name now.
+   */
+  // MEMO-8.1
+  @IsTest
+  static void aMarkFollowsItsRecordThroughARename() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      imported(season.Id);
+      Id swim = idOf(season.Id, 'Swim');
+      Id hall = idOf(season.Id, 'Hall');
+      Id juniors = divisionOf(season.Id, 'Juniors');
+      Id seniors = divisionOf(season.Id, 'Seniors');
+      Id main = [
+        SELECT Id
+        FROM Program__c
+        WHERE Season__c = :season.Id
+        WITH USER_MODE
+      ]
+      .Id;
+
+      Test.startTest();
+      saveRow(
+        new Activity__c(Id = swim, Name = 'Pool time'),
+        new Activity__c(Id = swim, Name = 'Swim')
+      );
+      saveRow(
+        new Location__c(Id = hall, Name = 'Big hall'),
+        new Location__c(Id = hall, Name = 'Hall')
+      );
+      saveRow(
+        new Division__c(Id = juniors, Name = 'Younger'),
+        new Division__c(Id = juniors, Name = 'Juniors')
+      );
+      saveRow(
+        new Division__c(Id = seniors, Name = 'Older'),
+        new Division__c(Id = seniors, Name = 'Seniors')
+      );
+      saveRow(
+        new Program__c(Id = main, Name = 'Day camp'),
+        new Program__c(Id = main, Name = 'Main')
+      );
+      Set<String> shown = marks(season.Id);
+      Test.stopTest();
+
+      Assert.areEqual(
+        new Set<String>{
+          'Pool time|often',
+          'Pool time|who',
+          'Boating|often',
+          'Boating|who',
+          'Big hall|fits',
+          'Bunk 1|division|Younger'
+        },
+        shown,
+        'every mark stays on its record, renamed'
+      );
+      Assert.areEqual(
+        new Set<String>{
+          '|Pool time|often',
+          '|Pool time|who',
+          '|Boating|often',
+          '|Boating|who',
+          '|Big hall|fits',
+          'Day camp|Bunk 1|division'
+        },
+        learned(camp.Id),
+        'What Shoresh has learned names each by its name now'
+      );
+    }
+  }
+
+  /**
+   * N3: two groups of one name in one program, each in its own division, each guessed: both are
+   * marked, and Looks right on one leaves the other marked.
+   */
+  // MEMO-8.1
+  @IsTest
+  static void twoGroupsOfOneNameEachKeepTheirOwnMark() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      Map<String, Object> plan = guessedPlan(season.Id);
+      List<Object> guesses = (List<Object>) plan.get('guessed');
+      for (String division : new List<String>{ 'Juniors', 'Seniors' }) {
+        ImportTestPlans.add(
+          plan,
+          'groups',
+          ImportTestPlans.entry(
+            new List<Object>{
+              'key',
+              'G|Cabin A ' + division,
+              'divisionKey',
+              'D|P0|' + division,
+              'name',
+              'Cabin A',
+              'sortOrder',
+              9
+            }
+          )
+        );
+        guesses.add(
+          guessed(
+            'Group',
+            'G|Cabin A ' + division,
+            new List<Object>{ 'division' }
+          )
+        );
+      }
+      ImportController.saveSetup(JSON.serialize(plan));
+      Id inJuniors = [
+        SELECT Id
+        FROM Group__c
+        WHERE Name = 'Cabin A' AND Division__r.Name = 'Juniors'
+        WITH USER_MODE
+      ]
+      .Id;
+
+      Test.startTest();
+      Set<String> both = marks(season.Id);
+      SetupGuessesController.confirmGuess(inJuniors, 'division');
+      Set<String> after = marks(season.Id);
+      Test.stopTest();
+
+      Assert.isTrue(both.contains('Cabin A|division|Juniors'), '' + both);
+      Assert.isTrue(both.contains('Cabin A|division|Seniors'), '' + both);
+      Assert.isFalse(after.contains('Cabin A|division|Juniors'), '' + after);
+      Assert.isTrue(
+        after.contains('Cabin A|division|Seniors'),
+        'the other Cabin A is still marked: ' + after
+      );
+    }
+  }
+
+  /** N5: a camp with more than 5,000 answers remembered before still sees every mark. */
+  // MEMO-8.4
+  @IsTest
+  static void everyMarkShowsHoweverManyAnswersTheCampHas() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      // Answers remembered before (saved straight, as an import's would be, without their events).
+      List<ImportAnswer__c> earlier = new List<ImportAnswer__c>();
+      for (Integer i = 0; i < 5001; i++) {
+        String question = 'kind|Made-up activity ' + i;
+        earlier.add(
+          new ImportAnswer__c(
+            Camp__c = camp.Id,
+            Key__c = ImportAnswers.keyOf(camp.Id, question),
+            QuestionKey__c = question,
+            Answer__c = 'activity'
+          )
+        );
+      }
+      Database.insert(earlier, AccessLevel.USER_MODE);
+      imported(season.Id);
+      // The guesses are the newest answers: made after the 5,001 before them.
+      for (ImportAnswer__c row : [
+        SELECT Id, QuestionKey__c
+        FROM ImportAnswer__c
+        WHERE Camp__c = :camp.Id AND Guess__c != NULL
+        WITH USER_MODE
+      ]) {
+        Test.setCreatedDate(row.Id, Datetime.now().addMinutes(5));
+      }
+
+      Test.startTest();
+      Set<String> shown = marks(season.Id);
+      Test.stopTest();
+      Assert.areEqual(ALL_MARKS, shown);
+    }
+  }
+
   @IsTest
   static void aChangeAnywhereClearsTheMark() {
     System.runAs(ShoreshTestData.scheduler()) {
       Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
       Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      ImportController.saveSetup(JSON.serialize(guessedPlan(season.Id)));
+      imported(season.Id);
       Id swim = idOf(season.Id, 'Swim');
       Id boating = idOf(season.Id, 'Boating');
       Id hall = idOf(season.Id, 'Hall');
       Id bunk = idOf(season.Id, 'Bunk 1');
-      Id juniors = [
-        SELECT Id
-        FROM Division__c
-        WHERE Program__r.Season__c = :season.Id AND Name = 'Juniors'
-        WITH USER_MODE
-      ]
-      .Id;
-      Id seniors = [
-        SELECT Id
-        FROM Division__c
-        WHERE Program__r.Season__c = :season.Id AND Name = 'Seniors'
-        WITH USER_MODE
-      ]
-      .Id;
+      Id juniors = divisionOf(season.Id, 'Juniors');
+      Id seniors = divisionOf(season.Id, 'Seniors');
 
       Test.startTest();
       // Edited as Salesforce's own record page would: no screen involved.
@@ -194,8 +419,98 @@ private class SetupGuessesTest {
       Assert.areEqual(
         new Set<String>{ 'Swim|who', 'Boating|often' },
         shown,
-        'only what still holds the value guessed is marked'
+        'only what no one changed is marked'
       );
+    }
+  }
+
+  /**
+   * A value changed and set back to exactly what was guessed is the director's: never marked
+   * again (the desktop's "the last write was the director's").
+   */
+  // MEMO-8.2
+  @IsTest
+  static void aValueChangedThenSetBackIsNotMarkedAgain() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      imported(season.Id);
+      Id swim = idOf(season.Id, 'Swim');
+      Id hall = idOf(season.Id, 'Hall');
+      Id bunk = idOf(season.Id, 'Bunk 1');
+      Id boating = idOf(season.Id, 'Boating');
+      Id juniors = divisionOf(season.Id, 'Juniors');
+      Id seniors = divisionOf(season.Id, 'Seniors');
+
+      Test.startTest();
+      saveRow(
+        new Activity__c(Id = swim, TimesPerWeekMax__c = 3),
+        new Activity__c(Id = swim, TimesPerWeekMax__c = 2)
+      );
+      saveRow(
+        new Activity__c(Id = swim, TimesPerWeekMax__c = 2),
+        new Activity__c(Id = swim, TimesPerWeekMax__c = 3)
+      );
+      saveRow(
+        new Location__c(Id = hall, GroupsThatFit__c = 5),
+        new Location__c(Id = hall, GroupsThatFit__c = 4)
+      );
+      saveRow(
+        new Location__c(Id = hall, GroupsThatFit__c = 4),
+        new Location__c(Id = hall, GroupsThatFit__c = 5)
+      );
+      Database.update(
+        new Group__c(Id = bunk, Division__c = seniors),
+        AccessLevel.USER_MODE
+      );
+      Database.update(
+        new Group__c(Id = bunk, Division__c = juniors),
+        AccessLevel.USER_MODE
+      );
+      ActivityEligibility__c added = new ActivityEligibility__c(
+        Activity__c = boating,
+        Division__c = juniors
+      );
+      Database.insert(added, AccessLevel.USER_MODE);
+      Database.delete(added, AccessLevel.USER_MODE);
+      Set<String> shown = marks(season.Id);
+      Test.stopTest();
+
+      Assert.areEqual(
+        new Set<String>{ 'Swim|who' },
+        shown,
+        'each value back as guessed, and none of them marked'
+      );
+      Assert.areEqual(
+        new Set<String>{ '|Swim|who' },
+        learned(camp.Id),
+        'forgotten, not kept as guesses'
+      );
+    }
+  }
+
+  /** "Same location?": the number that fits is the director's pick, even the one guessed. */
+  // MEMO-8.2
+  @IsTest
+  static void aMergedPlaceIsTheDirectors() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      imported(season.Id);
+      Id hall = idOf(season.Id, 'Hall');
+      Location__c twin = new Location__c(
+        Season__c = season.Id,
+        Name = 'hall',
+        GroupsThatFit__c = 2
+      );
+      Database.insert(twin, AccessLevel.USER_MODE);
+
+      Test.startTest();
+      SetupTablesController.mergeLocations(hall, new List<Id>{ twin.Id }, 4);
+      Set<String> shown = marks(season.Id);
+      Test.stopTest();
+
+      Assert.isFalse(shown.contains('Hall|fits'), '' + shown);
     }
   }
 
@@ -204,7 +519,7 @@ private class SetupGuessesTest {
     System.runAs(ShoreshTestData.scheduler()) {
       Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
       Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      ImportController.saveSetup(JSON.serialize(guessedPlan(season.Id)));
+      imported(season.Id);
       Id swim = idOf(season.Id, 'Swim');
       Id bunk = idOf(season.Id, 'Bunk 1');
 
@@ -222,7 +537,9 @@ private class SetupGuessesTest {
       Assert.areEqual(expected, marks(season.Id));
       Assert.isFalse(
         answersOf(camp.Id)
-          .containsKey('guessed|' + season.Id + '|Activity||Swim|often'),
+          .containsKey(
+            'guessed|' + season.Id + '|Activity||Swim|often|' + swim
+          ),
         'forgotten, not kept as an answer'
       );
     }
@@ -239,7 +556,7 @@ private class SetupGuessesTest {
       Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
       Season__c first = ShoreshTestData.season(camp.Id, 'Summer 2027');
       Season__c second = ShoreshTestData.season(camp.Id, 'Summer 2028');
-      ImportController.saveSetup(JSON.serialize(guessedPlan(first.Id)));
+      imported(first.Id);
       SetupGuessesController.confirmGuess(idOf(first.Id, 'Hall'), 'fits');
       // The second import guesses Swim differently: 1 to 3 times a week.
       Map<String, Object> plan = guessedPlan(second.Id);
@@ -272,12 +589,140 @@ private class SetupGuessesTest {
       Map<String, String> answers = answersOf(camp.Id);
       Assert.areEqual(
         '1-2',
-        answers.get('guessed|' + first.Id + '|Activity||Swim|often')
+        answers.get(
+          'guessed|' +
+            first.Id +
+            '|Activity||Swim|often|' +
+            idOf(first.Id, 'Swim')
+        )
       );
       Assert.areEqual(
         '1-3',
-        answers.get('guessed|' + second.Id + '|Activity||Swim|often')
+        answers.get(
+          'guessed|' +
+            second.Id +
+            '|Activity||Swim|often|' +
+            idOf(second.Id, 'Swim')
+        )
       );
+    }
+  }
+
+  /** Copy season: the copies are the director's, and the season copied keeps its marks. */
+  // MEMO-8.1
+  @IsTest
+  static void aCopiedSeasonIsNotMarked() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      imported(season.Id);
+
+      Test.startTest();
+      Id copyId = SeasonSetupController.copySeason(
+        season.Id,
+        'Summer 2028',
+        Date.newInstance(2027, 6, 28)
+      );
+      Test.stopTest();
+
+      Assert.areEqual(new Set<String>(), marks(copyId));
+      Assert.areEqual(ALL_MARKS, marks(season.Id));
+    }
+  }
+
+  /**
+   * Deleted on Camp Setup, or with its program: its guesses are forgotten (kept as events), not
+   * listed on What Shoresh has learned, and the same name set up again by hand is the director's.
+   */
+  // MEMO-8.3
+  @IsTest
+  static void aDeletedThingKeepsNoMark() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      imported(season.Id);
+      Id swim = idOf(season.Id, 'Swim');
+
+      Test.startTest();
+      SeasonSetupController.deleteRecord(swim);
+      Activity__c again = ShoreshTestData.activity(season.Id, 'Swim', null);
+      again.TimesPerWeekMin__c = 1;
+      again.TimesPerWeekMax__c = 2;
+      Database.insert(again, AccessLevel.USER_MODE);
+      Set<String> shown = marks(season.Id);
+      Test.stopTest();
+
+      Set<String> expected = new Set<String>(ALL_MARKS);
+      expected.remove('Swim|often');
+      expected.remove('Swim|who');
+      Assert.areEqual(expected, shown, 'Swim set up again is not marked');
+      Assert.areEqual(4, guessRows(), 'Swim\'s two guesses are forgotten');
+      Assert.isFalse(learned(camp.Id).contains('|Swim|often'));
+      Integer kept = 0;
+      for (
+        LearnedEvents.Event event : LearnedController.getLearnedHistory(camp.Id)
+      ) {
+        if (
+          event.what == LearnedEvents.FORGOTTEN &&
+          event.question.startsWith(SetupGuessValues.PREFIX)
+        ) {
+          kept++;
+        }
+      }
+      Assert.areEqual(2, kept, 'each guess forgotten is kept as an event');
+    }
+  }
+
+  /**
+   * A division deleted on Salesforce's record page takes its groups with it, whose own trigger
+   * never runs, and their guesses with them.
+   */
+  // MEMO-8.3
+  @IsTest
+  static void aDivisionDeletedTakesItsGroupsGuesses() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      imported(season.Id);
+      Id juniors = divisionOf(season.Id, 'Juniors');
+      // Library covers Juniors, which would hold the division back (Restrict).
+      Database.delete(
+        [
+          SELECT Id
+          FROM Coverage__c
+          WHERE Division__c = :juniors
+          WITH USER_MODE
+        ],
+        AccessLevel.USER_MODE
+      );
+
+      Test.startTest();
+      Database.delete(new Division__c(Id = juniors), AccessLevel.USER_MODE);
+      Test.stopTest();
+
+      Assert.isFalse(
+        learned(camp.Id).contains('Main|Bunk 1|division'),
+        '' + learned(camp.Id)
+      );
+      Assert.areEqual(5, guessRows(), 'only Bunk 1\'s guess goes');
+    }
+  }
+
+  /** Undo last import takes away what it added, and what it guessed about them. */
+  // MEMO-8.3
+  @IsTest
+  static void undoingTheImportForgetsItsGuesses() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      ImportSetupSaves.Result result = imported(season.Id);
+
+      Test.startTest();
+      ImportController.undoImport(result.importId);
+      Test.stopTest();
+
+      Assert.areEqual(0, guessRows());
+      Assert.areEqual(new Set<String>(), learned(camp.Id));
     }
   }
 
@@ -315,54 +760,6 @@ private class SetupGuessesTest {
   }
 
   @IsTest
-  static void anItemDeletedAndImportedAgainIsMarkedAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      ImportController.saveSetup(JSON.serialize(guessedPlan(season.Id)));
-      // A later second, then Swim made again (deleted, then imported again: made after the first
-      // guess) and the import guessing the same values again.
-      Long first = Datetime.now().getTime() / 1000;
-      while (Datetime.now().getTime() / 1000 == first) {
-        Datetime.now();
-      }
-      Test.setCreatedDate(idOf(season.Id, 'Swim'), Datetime.now());
-      Map<String, String> again = new Map<String, String>();
-      String swim = 'guessed|' + season.Id + '|Activity||Swim|';
-      Map<String, String> remembered = answersOf(camp.Id);
-      again.put(swim + 'often', remembered.get(swim + 'often'));
-      again.put(swim + 'who', remembered.get(swim + 'who'));
-      ImportAnswers.rememberEach(camp.Id, again);
-
-      Test.startTest();
-      Set<String> shown = marks(season.Id);
-      Test.stopTest();
-      Assert.areEqual(ALL_MARKS, shown, 'Swim is marked again');
-    }
-  }
-
-  @IsTest
-  static void anItemSetUpAgainByHandIsTheDirectors() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      ImportController.saveSetup(JSON.serialize(guessedPlan(season.Id)));
-      // Swim added again after the import (an Undo, a delete, a copied season): same name, same
-      // values, made later than the guess.
-      Test.setCreatedDate(idOf(season.Id, 'Swim'), Datetime.now().addDays(1));
-
-      Test.startTest();
-      Set<String> shown = marks(season.Id);
-      Test.stopTest();
-
-      Set<String> expected = new Set<String>(ALL_MARKS);
-      expected.remove('Swim|often');
-      expected.remove('Swim|who');
-      Assert.areEqual(expected, shown);
-    }
-  }
-
-  @IsTest
   static void aLongWhoListIsKeptAsItsDigest() {
     List<String> targets = new List<String>();
     for (Integer i = 0; i < 40; i++) {
@@ -381,6 +778,31 @@ private class SetupGuessesTest {
       'the same who in any order'
     );
     Assert.areEqual('everyone', SetupGuessValues.who(new List<String>()));
+  }
+
+  @IsTest
+  static void aNameWithABarIsKeptWholeInItsQuestion() {
+    Id recordId = Id.valueOf(
+      Group__c.SObjectType.getDescribe().getKeyPrefix() + '000000000001'
+    );
+    String question = SetupGuessValues.question(
+      recordId,
+      'Group',
+      'Main | East',
+      'Bunk\\1',
+      SetupGuessValues.DIVISION,
+      recordId
+    );
+    Assert.isTrue(
+      question.contains('|Main \\| East|Bunk\\\\1|division|'),
+      question
+    );
+    Assert.areEqual(
+      SetupGuessValues.guessOf(recordId, SetupGuessValues.DIVISION),
+      SetupGuessValues.guessOf(question)
+    );
+    Assert.isNull(SetupGuessValues.guessOf('kind|Lunch'));
+    Assert.isNull(SetupGuessValues.guessOf('guessed|s|Activity||Swim|often'));
   }
 
   @IsTest

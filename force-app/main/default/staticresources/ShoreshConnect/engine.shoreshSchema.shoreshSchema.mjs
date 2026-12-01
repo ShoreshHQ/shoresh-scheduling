@@ -148,6 +148,7 @@ const importAnswerAnswer = schemaName("ImportAnswer__c.Answer__c");
 const importAnswerCamp = schemaName("ImportAnswer__c.Camp__c");
 const importAnswerFromLearned = schemaName("ImportAnswer__c.FromLearned__c");
 const importAnswerFromSuggestion = schemaName("ImportAnswer__c.FromSuggestion__c");
+const importAnswerGuess = schemaName("ImportAnswer__c.Guess__c");
 const importAnswerKey = schemaName("ImportAnswer__c.Key__c");
 const importAnswerQuestionKey = schemaName("ImportAnswer__c.QuestionKey__c");
 const importAnswerShape = schemaName("ImportAnswer__c.Shape__c");
@@ -561,6 +562,7 @@ export const FIELD = Object.freeze({
     Camp: importAnswerCamp.fieldApiName,
     FromLearned: importAnswerFromLearned.fieldApiName,
     FromSuggestion: importAnswerFromSuggestion.fieldApiName,
+    Guess: importAnswerGuess.fieldApiName,
     Key: importAnswerKey.fieldApiName,
     QuestionKey: importAnswerQuestionKey.fieldApiName,
     Shape: importAnswerShape.fieldApiName

@@ -35,5 +35,7 @@ public with sharing class ProgramTriggerHandler {
 
   public static void beforeDelete(Map<Id, Program__c> oldPrograms) {
     PublishedHistory.refuseDeletes(oldPrograms.values());
+    // MEMO-8.3: its groups go with it, and what an import guessed about them.
+    SetupGuessForget.groupsGoWith(oldPrograms.keySet());
   }
 }

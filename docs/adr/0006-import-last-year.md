@@ -390,23 +390,35 @@ Undo last import, and remembered answers (`ImportAnswer__c`).
       has no division then). Nothing an import matches or changes is marked; only what it adds.
     - **Stored with the import answers.** The plan names them (`guessed`: kind, key, fields;
       `c/shoreshImportEngine` plan.js), and the save (`SetupGuesses`, `SetupGuessRecords`, with keys and values in `SetupGuessValues`; same all-or-none step)
-      remembers each in `ImportAnswer__c` with the key
-      `guessed|<season Id>|<kind>|<program, for a group>|<name>|<field>` (fields `often`, `who`, `fits`,
-      `division`) answered with the value saved: "2-3" (or "2-none" for no weekly maximum),
-      who as each division or group by program and name in order ("everyone" when empty; a list
-      longer than an answer holds as its SHA-256 digest), the number that fits, the division's
-      name. Names, as every remembered answer, except the season: a guess belongs to the season
-      it was made in, by Id, so a camp that imports into two seasons keeps each one's marks (a
-      second import guessing differently, or Looks right in one season, never clears the other's,
-      and a guess looked at stays looked at), and a season renamed keeps its marks.
-    - **Shown on the setup screens** (`SeasonSetupReader` guesses via `SetupGuessStanding`, one query: the camp's
-      answers): a guess stands while the record still holds the value saved and was there when
-      it was guessed. So **a change anywhere clears it** (this screen, Salesforce's record page,
-      a list import), as the desktop's "the last write was the director's", with no hook in each
-      save path; and an item set up again later by hand with the same name (after Undo last
-      import, a delete, or in a copied season) is the director's, not marked. A value set back
-      by hand to exactly what was guessed shows the mark again (the desktop would keep it
-      confirmed); comparing values keeps this exact and testable, as Undo does (item 18).
+      remembers each in `ImportAnswer__c`, **about its record by Id** (`Guess__c`,
+      `<record Id>|<field>`, fields `often`, `who`, `fits`, `division`, `periods`), under the
+      question `guessed|<season Id>|<kind>|<program, for a group; set, for a linked choice>|<name>|<field>|<record Id>`
+      (names escaped as every key part is), answered with the value saved: "2-3" (or "2-none" for
+      no weekly maximum), who as each division or group by program and name in order
+      ("everyone" when empty; a list longer than an answer holds as its SHA-256 digest), the
+      number that fits, the division's name, the periods. The names and value are for "What
+      Shoresh has learned" and its history only; nothing is matched by them. So a guess follows
+      its record (MEMO-8.1; architecture review 2026-11-30, P1): a rename of it, or of the
+      program, division, group, elective set or time block around it, keeps the mark; two
+      records of one name (two groups called "Cabin A" in one program) each have their own, and
+      Looks right on one never clears the other; a camp that imports into two seasons keeps each
+      one's marks; a record set up later by hand with the same name, or a copy in another season,
+      is never marked. "What Shoresh has learned" names each guess by its record's name now
+      (`LearnedAnswers` reads the records), and leaves out one whose record is gone or that was
+      kept before guesses named their record (2026-12-01; such rows exist only in the test org).
+    - **Shown on the setup screens** (`SeasonSetupReader` guesses via `SetupGuessStanding`, one
+      query: the camp's guesses about exactly the records shown, however many answers the camp
+      has, MEMO-8.4): a guess stands until a person has had their say. **A change anywhere
+      forgets it** (this screen, Salesforce's record page, a list import, the AI, an Undo), by
+      the records' own triggers (`SetupGuessForget`): times a week changed on the activity, who
+      can do it added, changed or taken away, groups that fit changed, a group moved to another
+      division, a linked choice's periods changed. A value set back by hand to exactly what was
+      guessed stays the director's, never marked again (MEMO-8.2; the desktop's "the last write
+      was the director's"; until 2026-12-01 the mark came back, as values were compared). "Same
+      location?" forgets the kept place's groups-that-fit guess: the number is the director's
+      pick. Something deleted, by itself or with its division, program or elective set, or by
+      Undo last import, has its guesses forgotten with it (MEMO-8.3). Each guess forgotten is
+      kept as an event, as every answer forgotten is (MEMO-7.3).
     - **The mark is the design system's needs-a-look corner** (ADR 0015 choice 6; the desktop's
       one bronze dot, owner ruling 2026-10-09: one visible state) in the top right corner of the
       guessed cell: Activities' How often and Who, Locations' groups that fit, and a bunk's name
@@ -422,8 +434,11 @@ Undo last import, and remembered answers (`ImportAnswer__c`).
       are not shown: one mark per guessed cell says which value it is, with fewer words.
     - Checked by `guessed.test.js` (what the plan names), `shoreshGuessMark.test.js`,
       `shoreshEditableTable.test.js` and `shoreshCampSetup.test.js` ("rules Shoresh guessed"),
-      `SetupGuessesTest` (stored with the values saved, shown, cleared by a change anywhere,
-      Looks right, refused fields, a record made later, two seasons of one camp, query bounds), the large camp in
+      `SetupGuessesTest` (stored with the values saved, shown, cleared by a change anywhere and
+      not back when set back, Looks right, refused fields, a rename, two groups of one name,
+      over 5,000 answers, a merge, a copied season, a delete with or without its division, Undo
+      last import, two seasons of one camp, query bounds), `AgentGuessesTest` (the AI telling
+      two groups of one name apart by the value it read), the large camp in
       `ImportSetupSavesTest` (60 activities' guesses inside the same bounds), and in the test org
       by `scripts/a11y-browser-check.mjs` (the mark reached by Tab, opened, Escape, Looks right
       said and the cursor kept).

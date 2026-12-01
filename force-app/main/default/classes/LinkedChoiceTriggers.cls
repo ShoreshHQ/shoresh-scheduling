@@ -16,6 +16,8 @@ public with sharing class LinkedChoiceTriggers {
   ) {
     if (operation == System.TriggerOperation.BEFORE_DELETE) {
       linkedChoicesDeleting(oldChoices.keySet());
+      // MEMO-8.3: what an import guessed about it is forgotten with it.
+      SetupGuessForget.records(oldChoices.keySet());
     } else {
       linkedChoicesSaving(choices);
     }

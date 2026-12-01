@@ -85,6 +85,8 @@ public with sharing class LearnedUndo {
     if (refuseUndelete) {
       return false;
     }
+    // A guess brought back is there again (SetupGuessForget).
+    SetupGuessForget.anew();
     return Database.undelete(
         new List<Id>{ answerId },
         false,

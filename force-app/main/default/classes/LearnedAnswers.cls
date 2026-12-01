@@ -55,12 +55,17 @@ public with sharing class LearnedAnswers {
     public Boolean fromLearned;
   }
 
-  /** The camp's remembered answers, newest first. One query, whatever the number. */
+  /**
+   * The camp's remembered answers, newest first. One query, whatever the number, and up to four
+   * more when Shoresh guessed something (SetupGuessRecords.read): a guess names its record as it
+   * is called now, so a rename is followed (MEMO-8.1), and one whose record is gone, or kept
+   * before guesses named their record, is not listed (MEMO-8.3).
+   */
   public static List<Learned> forCamp(Id campId) {
-    List<Learned> result = new List<Learned>();
-    for (ImportAnswer__c row : [
+    List<ImportAnswer__c> rows = [
       SELECT
         Id,
+        Guess__c,
         QuestionKey__c,
         Answer__c,
         Shape__c,
@@ -77,8 +82,29 @@ public with sharing class LearnedAnswers {
       WITH USER_MODE
       ORDER BY CreatedDate DESC, Id DESC
       LIMIT 5000
-    ]) {
-      result.add(learnedOf(row));
+    ];
+    Set<Id> guessedIds = new Set<Id>();
+    for (ImportAnswer__c row : rows) {
+      if (row.Guess__c != null) {
+        guessedIds.add(Id.valueOf(row.Guess__c.substringBefore('|')));
+      }
+    }
+    Map<Id, SetupGuessRecords.Now> named = guessedIds.isEmpty()
+      ? new Map<Id, SetupGuessRecords.Now>()
+      : SetupGuessRecords.read(guessedIds);
+    List<Learned> result = new List<Learned>();
+    for (ImportAnswer__c row : rows) {
+      Learned learned = learnedOf(row);
+      if (row.QuestionKey__c?.startsWith(SetupGuessValues.PREFIX) == true) {
+        SetupGuessRecords.Now record = row.Guess__c == null
+          ? null
+          : named.get(Id.valueOf(row.Guess__c.substringBefore('|')));
+        if (record == null) {
+          continue;
+        }
+        learned.question = record.question(row.Guess__c.substringAfter('|'));
+      }
+      result.add(learned);
     }
     return result;
   }

@@ -82,6 +82,8 @@ public with sharing class ElectiveSetupTriggers {
   /** A set's delete (ElectiveSetDeletes): refused while it has seats, else its rows go first. */
   public static void setsDeleting(Map<Id, ElectiveSet__c> oldSets) {
     ElectiveSetDeletes.prepare(oldSets);
+    // MEMO-8.3: its linked choices go with it, and what an import guessed about them.
+    SetupGuessForget.linkedChoicesGoWith(oldSets.keySet());
   }
 
   /** Season and name, ignoring spaces and capitals: "Chugim" and "chu gim" are one name. */

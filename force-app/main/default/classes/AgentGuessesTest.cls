@@ -241,7 +241,76 @@ private class AgentGuessesTest {
       Assert.areEqual(400, noSeen[0], String.valueOf(noSeen[1]));
       Assert.areEqual(409, stale[0], String.valueOf(stale[1]));
       Assert.areEqual(409, changed[0], String.valueOf(changed[1]));
-      Assert.areEqual(6, remembered(), 'a refusal forgets no guess');
+      // MEMO-8.2: Hall's guess went with the change itself; no refusal forgot one.
+      Assert.areEqual(5, remembered(), 'a refusal forgets no guess');
+    }
+  }
+
+  // API-1.60, MEMO-8.1: two groups of one name in one program (each in its own division), both
+  // guessed, are told apart by the value the AI read; the other stays marked.
+  @IsTest
+  static void twoGroupsOfOneNameInAProgramAreToldApartByTheValueSeen() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
+      List<Object> guesses = new List<Object>();
+      for (String division : new List<String>{ 'Juniors', 'Seniors' }) {
+        ImportTestPlans.add(
+          plan,
+          'groups',
+          ImportTestPlans.entry(
+            new List<Object>{
+              'key',
+              'G|Cabin A ' + division,
+              'divisionKey',
+              'D|P0|' + division,
+              'name',
+              'Cabin A',
+              'sortOrder',
+              9
+            }
+          )
+        );
+        guesses.add(
+          guessed(
+            'Group',
+            'G|Cabin A ' + division,
+            new List<Object>{ 'division' }
+          )
+        );
+      }
+      plan.put('guessed', guesses);
+      ImportController.saveSetup(JSON.serialize(plan));
+      Id inJuniors = [
+        SELECT Id
+        FROM Group__c
+        WHERE Name = 'Cabin A' AND Division__r.Name = 'Juniors'
+        WITH USER_MODE
+      ]
+      .Id;
+
+      Test.startTest();
+      List<Object> done = ask(
+        new AgentConfirmGuess(),
+        'POST',
+        confirm(new List<String>{ 'group', 'Cabin A', 'division', 'Seniors' })
+      );
+      Test.stopTest();
+
+      Assert.areEqual(200, done[0], String.valueOf(done[1]));
+      List<ImportAnswer__c> left = [
+        SELECT Guess__c
+        FROM ImportAnswer__c
+        WHERE Guess__c != NULL
+        WITH SYSTEM_MODE
+      ];
+      Assert.areEqual(1, left.size());
+      Assert.areEqual(
+        SetupGuessValues.guessOf(inJuniors, SetupGuessValues.DIVISION),
+        left[0].Guess__c,
+        'the Juniors Cabin A is still marked'
+      );
     }
   }
 
