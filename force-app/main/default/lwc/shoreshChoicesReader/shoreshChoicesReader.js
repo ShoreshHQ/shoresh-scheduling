@@ -17,6 +17,7 @@
  * with one name and no camper number is which: those rows are set aside (cantTellApart).
  */
 import { dayNumberOf, dayOf, foldName, tidy } from "c/shoreshImportEngine";
+import { countingDaysFrom } from "c/shoreshDayNames";
 import {
   CHOICE_KINDS,
   cellAt,
@@ -527,8 +528,17 @@ function newNames(campers, activities) {
  * - toCheck: what was read but deserves a look: listInOneCell, sameRankTwice, rankNotRead,
  *   numberOnSomeRows, oneNumberTwoNames, differs, nameFromSheet, nameFromFile.
  * - newNames: [{ name, campers }], choices naming no activity the camp has.
+ *
+ * `firstDay` (1 Monday ... 7 Sunday; Monday when not given) is the camp's first day of the week,
+ * where a sheet's "Day 1" lands (WEEK-2.6): passed with each read, never taken from whichever
+ * season was read last (ELECT-2.11; c/shoreshImportEngine campFirstDay). The reader reads no
+ * clock time, so the camp's time zone plays no part.
  */
-export function readChoices(file, { activities } = {}) {
+export function readChoices(file, { activities, firstDay } = {}) {
+  return countingDaysFrom(firstDay, () => readWith(file, activities));
+}
+
+function readWith(file, activities) {
   const out = {
     rows: [],
     known: activities

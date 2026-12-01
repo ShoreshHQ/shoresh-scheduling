@@ -8,6 +8,15 @@ public with sharing class AgentLinkedPeriods {
   private AgentLinkedChoiceRefs refs;
   // Its own periods: one of them settles a name two programs share.
   public Set<String> held = new Set<String>();
+  private static final List<String> WEEKDAYS = new List<String>{
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday'
+  };
 
   public AgentLinkedPeriods(AgentLinkedChoiceRefs refs) {
     this.refs = refs;
@@ -20,6 +29,27 @@ public with sharing class AgentLinkedPeriods {
       keys.add(cell.weekday + '|' + cell.blockId);
     }
     return keys;
+  }
+
+  /**
+   * The periods an AI read a linked choice holding (seen.times), wherever the set sits now: any
+   * weekday and time block of the season. One may be ticked back (ELECT-4.12).
+   */
+  public List<LinkedChoiceSaves.Period> seen(List<Object> asked) {
+    Set<String> anywhere = new Set<String>();
+    if (!asked.isEmpty()) {
+      for (TimeBlock__c block : [
+        SELECT Id
+        FROM TimeBlock__c
+        WHERE Program__r.Season__c = :refs.season.Id
+        WITH USER_MODE
+      ]) {
+        for (String weekday : WEEKDAYS) {
+          anywhere.add(weekday + '|' + block.Id);
+        }
+      }
+    }
+    return of(asked, anywhere);
   }
 
   /** A linked choice's own periods, as "Monday|<block>". */

@@ -302,7 +302,8 @@ async function importFile(capability, given, { read, send, answer, load }) {
     // The Electives list doesn't read camper choices (plan §6.2): they are brought in elsewhere.
     let choices = false;
     try {
-      const reading = m.readChoices(file);
+      // ELECT-2.11: "Day 3" from this camp's first day, whatever camp was read before.
+      const reading = m.readChoices(file, { firstDay: m.campFirstDay(setup) });
       choices = reading.campers.length > 0 || reading.cantTellApart.length > 0;
     } catch {
       choices = false;

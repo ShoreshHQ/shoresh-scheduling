@@ -119,6 +119,10 @@ export default class ShoreshElectiveDetails extends LightningElement {
   // button, even unticked where the set doesn't sit, so the cursor stays on it and it can be
   // ticked again. Forgotten when the details close or show another offering.
   pressed = new Set();
+  // "<choice>|<weekday>|<block>" for every period shown held while the details are open: the
+  // save takes one ticked back where the set no longer sits only when it was seen held
+  // (ELECT-4.12, ADR 0018 choice 42). Forgotten as pressed is.
+  seenHeld = new Set();
 
   /** The season setup from SeasonSetupController (electives, activities, programs). */
   @api
@@ -127,6 +131,7 @@ export default class ShoreshElectiveDetails extends LightningElement {
   }
   set setup(value) {
     this._setup = value;
+    this.noteSeenHeld();
     // The season read after a save shows it: what was laid over it goes.
     this.pending = this.pending.filter((p) => !p.saved);
     if (
@@ -161,8 +166,10 @@ export default class ShoreshElectiveDetails extends LightningElement {
       this.draft = null;
       this.error = null;
       this.pressed = new Set();
+      this.seenHeld = new Set();
     }
     this.offeringId = offeringId;
+    this.noteSeenHeld();
     this.focusHeadingNext = true;
     this.focusHeading();
     this.readPlaces();
@@ -220,7 +227,18 @@ export default class ShoreshElectiveDetails extends LightningElement {
     this.offeringId = null;
     this.draft = null;
     this.pressed = new Set();
+    this.seenHeld = new Set();
     this.dispatchEvent(new CustomEvent("close", { detail: { offeringId } }));
+  }
+
+  /** Every period the open offering's linked choices are shown holding now, kept as seen. */
+  noteSeenHeld() {
+    if (!this.offeringId) return;
+    this.savedChoices
+      .filter((c) => c.offeringId === this.offeringId)
+      .forEach((c) =>
+        c.periods.forEach((k) => this.seenHeld.add(`${c.id}|${k}`))
+      );
   }
 
   // ---------- what is shown ----------
@@ -591,7 +609,12 @@ export default class ShoreshElectiveDetails extends LightningElement {
     this.send(key, {
       id: key,
       periodsOn: on ? [period] : [],
-      periodsOff: on ? [] : [period]
+      periodsOff: on ? [] : [period],
+      // Ticked back after an untick, where the set may no longer sit: it was shown held.
+      seenPeriods:
+        on && this.seenHeld.has(`${key}|${periodKey(weekday, block)}`)
+          ? [period]
+          : []
     });
   }
 

@@ -462,10 +462,12 @@ private class LinkedChoicesTest {
   }
 
   // ELECT-4.12: a period or division the linked choice already has is never refused, though the
-  // set has gone from it (the editor keeps it shown, marked, so it can be ticked back); and
-  // unticking is never refused.
+  // set has gone from it, and unticking is never refused. Once unticked and saved, a period where
+  // the set no longer sits may be ticked back only by a caller that saw it held (ADR 0018 choice
+  // 42: a mis-clicked untick stays fixable while the details are open), the same at both doors:
+  // the editor sends the periods it showed held, an AI the times it read (seen.times).
   @IsTest
-  static void whatALinkedChoiceAlreadyHasIsNeverRefused() {
+  static void aPeriodSeenHeldMayBeTickedBackAtEitherDoorAndOnlyThen() {
     System.runAs(ShoreshTestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       LinkedChoiceSaves.Edit first = new LinkedChoiceSaves.Edit();
@@ -498,22 +500,62 @@ private class LinkedChoicesTest {
       off.periodsOff.add(menu.period('Tuesday', 'Lunch'));
       off.periodsOff.add(menu.period('Friday', 'Period 1'));
       save(off);
+
+      // The screen: not seen held, refused; seen held, ticked back.
+      LinkedChoiceSaves.Edit unseen = new LinkedChoiceSaves.Edit();
+      unseen.id = choiceId;
+      unseen.periodsOn.add(menu.period('Tuesday', 'Lunch'));
+      String unseenSaid = refusalOf(unseen);
       LinkedChoiceSaves.Edit back = new LinkedChoiceSaves.Edit();
       back.id = choiceId;
       back.periodsOn.add(menu.period('Tuesday', 'Lunch'));
-      String backSaid = refusalOf(back);
+      back.seenPeriods.add(menu.period('Tuesday', 'Lunch'));
+      save(back);
+      Integer afterScreen = saved(choiceId).Times__r.size();
+
+      // An AI: unticked again, then ticked back without and with what it read.
+      List<Object> untick = LinkedChoicesMenu.sent(
+        new AgentChangeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'name' => 'Drama',
+            'times_off' => LinkedChoicesMenu.periods('Tuesday', 'Lunch')
+          }
+        )
+      );
+      List<Object> aiUnseen = LinkedChoicesMenu.sent(
+        new AgentChangeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'name' => 'Drama',
+            'times_on' => LinkedChoicesMenu.periods('Tuesday', 'Lunch')
+          }
+        )
+      );
+      List<Object> aiSeen = LinkedChoicesMenu.sent(
+        new AgentChangeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'name' => 'Drama',
+            'times_on' => LinkedChoicesMenu.periods('Tuesday', 'Lunch'),
+            'seen' => new Map<String, Object>{
+              'times' => LinkedChoicesMenu.periods('Tuesday', 'Lunch')
+            }
+          }
+        )
+      );
       Test.stopTest();
 
+      String refused = 'Chugim isn\'t at Tuesday Lunch on any schedule. Nothing was changed.';
+      Assert.areEqual(refused, unseenSaid);
+      Assert.areEqual(2, afterScreen, 'Ticked back on the screen');
+      Assert.areEqual(200, untick[0], String.valueOf(untick[1]));
+      Assert.areEqual(400, aiUnseen[0]);
+      Assert.areEqual(refused, aiUnseen[1]);
+      Assert.areEqual(200, aiSeen[0], String.valueOf(aiSeen[1]));
       LinkedChoice__c choice = saved(choiceId);
-      Assert.areEqual(1, choice.Times__r.size());
-      Assert.areEqual('Monday', choice.Times__r[0].Weekday__c);
+      Assert.areEqual(2, choice.Times__r.size(), 'Ticked back by the AI');
       Assert.areEqual(1, choice.Coverages__r.size());
-      // Once unticked and saved, it is no longer the linked choice's: ticking it back is refused,
-      // as an AI's is, since the set isn't there.
-      Assert.areEqual(
-        'Chugim isn\'t at Tuesday Lunch on any schedule. Nothing was changed.',
-        backSaid
-      );
     }
   }
 }

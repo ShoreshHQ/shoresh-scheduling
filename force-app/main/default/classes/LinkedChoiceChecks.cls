@@ -3,8 +3,8 @@
  * uses (LinkedChoiceSaves: the Electives screen's editor and an AI's make_linked_choice and
  * change_linked_choice), so each refuses the same things in the same words. A name is at most 80
  * characters (what the field holds). A period ticked is where the set sits on a working schedule
- * now (LinkedChoicePlaces, as the editor's small week offers it), or one the linked choice already
- * has. A division ticked is one of the season's where the set sits (every one of the season when
+ * now (LinkedChoicePlaces, as the editor's small week offers it), one the linked choice already
+ * has, or one the caller saw it holding (a mis-clicked untick ticked back, ADR 0018 choice 42). A division ticked is one of the season's where the set sits (every one of the season when
  * it sits nowhere), or one it already names, as the editor's chips offer them. While it applies to
  * All it names no division. Unticking is never refused. Reads only what a gesture ticks, and
  * more only to word a refusal. In user mode.
@@ -77,6 +77,14 @@ public with sharing class LinkedChoiceChecks {
     if (choice != null) {
       for (LinkedChoiceTime__c row : choice.Times__r) {
         held.add(row.Weekday__c + '|' + row.TimeBlock__c);
+      }
+      // Seen held by the caller: only of a linked choice there is.
+      for (
+        LinkedChoiceSaves.Period seen : LinkedChoiceRows.periodsOf(
+          edit.seenPeriods
+        )
+      ) {
+        held.add(seen.weekday + '|' + seen.blockId);
       }
     }
     for (LinkedChoiceSaves.Period each : LinkedChoiceRows.periodsOf(edit.periodsOn)) {

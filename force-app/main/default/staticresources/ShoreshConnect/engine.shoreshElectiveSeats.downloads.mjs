@@ -22,6 +22,7 @@ import { dayLabel, shortClock } from "./engine.shoreshScheduleViews.shoreshSched
 import {
   buildBoard,
   parseChoices,
+  CHOICES_READ,
   readRun,
   splitWords,
   timeWords,
@@ -425,7 +426,11 @@ function exceptionRows(d) {
         ""
       ]);
     }
-    if (!parseChoices(camper.choices).length) {
+    // ELECT-2.10: choices that can't be read are never "No choices".
+    const read = parseChoices(camper.choices);
+    if (read.outcome === CHOICES_READ.UNREADABLE) {
+      body.push(["Choices couldn't be read", camper.name, "", ""]);
+    } else if (read.outcome === CHOICES_READ.NONE) {
       body.push(["No choices", camper.name, "", ""]);
     }
   });
@@ -576,7 +581,7 @@ export function campersRows(d, activityNames = new Map()) {
         ) || compareText(a.id, b.id)
     )
     .forEach((camper) => {
-      parseChoices(camper.choices).forEach((choice) => {
+      parseChoices(camper.choices).choices.forEach((choice) => {
         body.push([
           camper.camperNumber || "",
           camper.name,

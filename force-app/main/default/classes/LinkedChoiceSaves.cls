@@ -36,6 +36,10 @@ public with sharing class LinkedChoiceSaves {
     public String seenAppliesTo;
     public List<Period> periodsOn = new List<Period>();
     public List<Period> periodsOff = new List<Period>();
+    // Periods the person saw it holding (the editor while its details are open; an AI as it
+    // read it): one may be ticked back where the set no longer sits (ELECT-4.12, ADR 0018
+    // choice 42).
+    public List<Period> seenPeriods = new List<Period>();
     public List<Id> divisionsOn = new List<Id>();
     public List<Id> divisionsOff = new List<Id>();
   }

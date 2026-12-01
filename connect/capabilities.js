@@ -1102,6 +1102,13 @@ const CAPABILITIES = [
             type: "string",
             description:
               "Who it applied to as read_linked_choices gave it: All, Only these or All except."
+          },
+          times: {
+            ...LINKED_TIMES(
+              "The time blocks it had as read_linked_choices gave them."
+            ),
+            description:
+              "The time blocks it had as read_linked_choices gave them: one of these may be ticked back with times_on where the set no longer sits."
           }
         },
         additionalProperties: false,

@@ -8,6 +8,7 @@ import undoImport from "@salesforce/apex/ImportController.undoImport";
 import {
   BRING_BACK,
   LEAVE_OUT,
+  campFirstDay,
   clockText,
   FILE_TYPES,
   isReadable,
@@ -88,9 +89,10 @@ const OWN_WORDS = {
  * ElectiveSetDetail.jsx runImport, "That file is camper preferences, not offerings."). A file
  * the reader can't make sense of is not, so the list reads it as usual.
  */
-function isChoicesFile(file) {
+function isChoicesFile(file, setup) {
   try {
-    const reading = readChoices(file);
+    // ELECT-2.11: "Day 3" from this camp's first day, whatever season was read before.
+    const reading = readChoices(file, { firstDay: campFirstDay(setup) });
     return reading.campers.length > 0 || reading.cantTellApart.length > 0;
   } catch {
     return false;
@@ -446,7 +448,7 @@ export default class ShoreshListImport extends LightningElement {
     this.stage = "reading";
     try {
       this.file = await readIt();
-      if (this.screenKey === "electives" && isChoicesFile(this.file)) {
+      if (this.screenKey === "electives" && isChoicesFile(this.file, this.setup)) {
         // Not read as offerings, and nothing saved: the director chooses where it goes.
         this.choicesFile = this.file.name;
         this.file = null;

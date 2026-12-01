@@ -247,7 +247,9 @@ describe("c-shoresh-elective-details", () => {
       {
         id: "lc1",
         periodsOn: [{ weekday: "Thursday", blockId: "t1" }],
-        periodsOff: []
+        periodsOff: [],
+        // Not one it was seen holding: the set sitting there is what lets it be ticked.
+        seenPeriods: []
       }
     ]);
     expect(
@@ -259,13 +261,15 @@ describe("c-shoresh-elective-details", () => {
     expect(sent[1].edit).toEqual({
       id: "lc1",
       periodsOn: [],
-      periodsOff: [{ weekday: "Tuesday", blockId: "t2" }]
+      periodsOff: [{ weekday: "Tuesday", blockId: "t2" }],
+      seenPeriods: []
     });
     expect(
       cell(choiceAt(element, 0), "lc1|Tuesday|t2").getAttribute("aria-pressed")
     ).toBe("false");
   });
 
+  // ELECT-4.12: ticked back, it is sent as seen held, which the save takes (ADR 0018 choice 42).
   it("a period unticked where the set isn't keeps its button, so it can be ticked again", async () => {
     // A brand-new set no schedule holds yet: every period shown is one the choice has.
     linkedChoicePlaces.mockResolvedValue({ complete: true, cells: [] });
@@ -278,7 +282,8 @@ describe("c-shoresh-elective-details", () => {
     expect(sent[0].edit).toEqual({
       id: "lc1",
       periodsOn: [],
-      periodsOff: [{ weekday: "Tuesday", blockId: "t1" }]
+      periodsOff: [{ weekday: "Tuesday", blockId: "t1" }],
+      seenPeriods: []
     });
     const unticked = cell(choiceAt(element, 0), id);
     expect(unticked).not.toBeNull();
@@ -299,7 +304,8 @@ describe("c-shoresh-elective-details", () => {
     expect(sent[1].edit).toEqual({
       id: "lc1",
       periodsOn: [{ weekday: "Tuesday", blockId: "t1" }],
-      periodsOff: []
+      periodsOff: [],
+      seenPeriods: [{ weekday: "Tuesday", blockId: "t1" }]
     });
     // That one refused; closed and opened again, only the periods it has are shown.
     sent[1].onFailure("Linked choice not saved.");

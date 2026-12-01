@@ -69,6 +69,16 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     Set<String> offered = new AgentLinkedPeriods(refs).placed();
     Set<String> held = AgentLinkedPeriods.heldBy(choice);
     offered.addAll(held);
+    // The periods it held as the AI read it: one may be ticked back where the set has gone
+    // (ELECT-4.12, ADR 0018 choice 42), as the editor's button allows.
+    AgentLinkedPeriods seenPeriods = new AgentLinkedPeriods(refs);
+    seenPeriods.held = held;
+    edit.seenPeriods = seenPeriods.seen(
+      AgentFields.listOf(AgentSetupFields.given(body.get('seen')), 'times')
+    );
+    for (LinkedChoiceSaves.Period each : edit.seenPeriods) {
+      offered.add(each.weekday + '|' + each.blockId);
+    }
     edit.periodsOn = new AgentLinkedPeriods(refs)
       .of(AgentFields.listOf(body, 'times_on'), offered);
     // Unticking what is already off is the same as once: the save leaves it.
