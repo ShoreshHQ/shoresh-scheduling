@@ -60,6 +60,8 @@ public with sharing class AgentRequest {
     AgentAskFirst.asked = null;
     SeasonAsked.forget();
     AgentRefusal.forAgent = true;
+    // A screen's refusal keeps its kind while this request is answered (FailureKind).
+    FailureKind.answerStarted();
     try {
       if (RestContext.request.httpMethod != 'GET') {
         AgentWeeks.requireScheduler();
@@ -79,6 +81,7 @@ public with sharing class AgentRequest {
       message = refused(e, response);
     } finally {
       AgentRefusal.forAgent = false;
+      FailureKind.answerEnded();
     }
     Map<String, Object> answered = AgentUndoHeld.answered(
       change instanceof SeasonlessChange
@@ -104,6 +107,7 @@ public with sharing class AgentRequest {
     response.addHeader('Content-Type', 'application/json');
     Boolean seasonal = read.fields().contains('season');
     AgentRefusal.forAgent = true;
+    FailureKind.answerStarted();
     try {
       String answered = read.run(AgentFields.query(read.fields()));
       if (read instanceof SentenceRead) {
@@ -127,22 +131,31 @@ public with sharing class AgentRequest {
       );
     } finally {
       AgentRefusal.forAgent = false;
+      FailureKind.answerEnded();
     }
   }
 
   /**
-   * A refusal's words, its status set: 409 for someone else's change, 400 for a refusal in
-   * Shoresh's or the screen's words, 500 for anything else (in Shoresh's words too).
+   * A refusal's words, its status set by its kind alone, here and nowhere else (API-1.177): 409
+   * for someone else's change (ChangedSinceException), 400 for a refusal in Shoresh's or the
+   * screen's words, 500 for anything else (in Shoresh's words too, with a support code). A door
+   * that says a failure in its own words keeps its kind (AgentRefusal.wrapped).
    */
-  private static String refused(Exception e, RestResponse response) {
-    if (e instanceof AgentWeeks.ConflictException) {
+  private static String refused(Exception given, RestResponse response) {
+    Exception e = given instanceof ShoreshException ||
+      given instanceof AuraHandledException
+      ? given
+      : FailureKind.of(given, ScreenErrors.words(given));
+    if (e instanceof ChangedSinceException) {
       response.statusCode = 409;
       return e.getMessage();
     }
-    Boolean ours =
-      e instanceof ShoreshException || e instanceof AuraHandledException;
-    response.statusCode = ours ? 400 : 500;
-    return ours ? e.getMessage() : ScreenErrors.words(e);
+    if (e instanceof UnexplainedException) {
+      response.statusCode = 500;
+      return e.getMessage();
+    }
+    response.statusCode = 400;
+    return e.getMessage();
   }
 
   /**

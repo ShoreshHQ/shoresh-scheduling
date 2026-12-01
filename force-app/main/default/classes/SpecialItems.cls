@@ -22,6 +22,12 @@ public with sharing class SpecialItems {
     /** Whether a plan is saved. */
     @AuraEnabled
     public Boolean planned = false;
+    /**
+     * What the plan is, the one answer Roots draws from (SPECIAL-6.5, SpecialPlanState.stateOf):
+     * "none", "empty" (nothing the director put in it), "planned" or "unreadable".
+     */
+    @AuraEnabled
+    public String planState = 'none';
     /** Its rows: a special day's groups, an event's stations or teams. */
     @AuraEnabled
     public Integer rows = 0;
@@ -117,6 +123,7 @@ public with sharing class SpecialItems {
     if (plan == null) {
       return;
     }
+    brief.planState = SpecialPlanState.stateOf(plan);
     if (plan.problem != null) {
       brief.problem = plan.problem;
       brief.planned = true;

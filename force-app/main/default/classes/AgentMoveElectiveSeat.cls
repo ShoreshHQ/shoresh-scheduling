@@ -64,7 +64,8 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
       if (words == ElectiveSeatChange.alreadyIn(camper.name, offering.name)) {
         return words;
       }
-      throw new ShoreshException(
+      throw AgentRefusal.sameKind(
+        e,
         words.endsWith('; nothing changed.')
           ? words
           : 'That ' +

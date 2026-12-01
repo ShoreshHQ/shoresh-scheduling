@@ -242,7 +242,7 @@ async function act(
  * Files the person said yes to Shoresh reading, while this connector runs (API-1.160): each place
  * as written, with the file it was when read (pdf.js: real place, size, last change, which file),
  * so a review and its save don't ask twice, but a file changed or swapped since is asked about
- * again. The connector can't tell one conversation from another, so a yes lasts while it runs.
+ * again. The connector can't tell one chat from another, so a yes lasts while it runs.
  */
 const approvals = new Map();
 

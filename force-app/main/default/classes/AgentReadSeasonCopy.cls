@@ -26,7 +26,7 @@ global with sharing class AgentReadSeasonCopy implements AgentRequest.SentenceRe
       // The Copy season page's own preview.
       preview = SeasonSetupController.previewCopy(season.Id, start);
     } catch (Exception e) {
-      throw new ShoreshException(ScreenErrors.words(e));
+      throw AgentRefusal.wrapped('', e);
     }
     CampLabels labels = CampLabels.forCamp(season.Camp__c);
     Map<String, String> seen = AgentCopySeason.seenOf(preview);

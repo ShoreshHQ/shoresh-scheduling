@@ -712,6 +712,115 @@ describe("c-shoresh-special-schedule", () => {
     );
   });
 
+  /** A special day whose saved schedule can't be read. */
+  const unreadablePlan = () => {
+    const plan = dayPlan([], { problem: "what was saved for it is damaged" });
+    plan.schedule.days[0] = {
+      ...plan.schedule.days[0],
+      problem: "what was saved for it is damaged",
+      blocks: [],
+      groups: [],
+      items: [],
+      rows: []
+    };
+    return plan;
+  };
+
+  // SPECIAL-6.4
+  it("Clear over a schedule that can't be read asks, saying so, and clears it only on yes", async () => {
+    const { element } = await render(unreadablePlan());
+    // The grid can't be shown, so Clear is beside what says so.
+    const clear = q(element, '[data-id="clear-unreadable"]');
+    expect(clear.disabled).toBe(false);
+    const asked = async () => {
+      clear.click();
+      await flush();
+      return q(element, '[data-id="ask"]');
+    };
+    let ask = await asked();
+    expect(ask.heading).toBe("Clear Color War?");
+    expect(ask.lines).toEqual([
+      "Its schedule can't be read: what was saved for it is damaged.",
+      "Clearing removes it and starts it over empty.",
+      "This can't be undone."
+    ]);
+    ask.dispatchEvent(new CustomEvent("answer", { detail: { yes: false } }));
+    await flush();
+    expect(changeFrame).not.toHaveBeenCalled();
+    // Focus is back on Clear schedule, which sits outside the notice read out as an alert.
+    expect(element.shadowRoot.activeElement).toBe(clear);
+    expect(q(element, '[data-id="problem"]').contains(clear)).toBe(false);
+
+    ask = await asked();
+    changeFrame.mockResolvedValue(dayPlan([",", ","]));
+    ask.dispatchEvent(new CustomEvent("answer", { detail: { yes: true } }));
+    await flush();
+    expect(changeFrame.mock.calls[0][0]).toEqual({
+      itemId: "sd1",
+      revision: 1,
+      change: {
+        action: "clear",
+        targetId: null,
+        unreadableSeen: "what was saved for it is damaged"
+      }
+    });
+  });
+
+  // SPECIAL-6.4
+  it("an import over a schedule that can't be read asks, saying so, and replaces it only on yes", async () => {
+    const { element } = await render(unreadablePlan());
+    expect(q(element, '[data-id="import"]').disabled).toBe(false);
+    const UNREADABLE = {
+      ...ASKS,
+      frame: null,
+      unreadable: "what was saved for it is damaged"
+    };
+    importPlan.mockResolvedValueOnce(UNREADABLE).mockResolvedValueOnce({
+      ...UNREADABLE,
+      asks: false,
+      unreadable: null,
+      plan: dayPlan([",", ","]),
+      placed: 1
+    });
+    await chooseFile(element, "Color War.csv", "Time,Cedar\n9:00-9:45,Relay");
+    const ask = q(element, '[data-id="ask"]');
+    expect(ask.heading).toBe("Replace Color War's schedule?");
+    expect(ask.lines).toEqual([
+      "It can't be read: what was saved for it is damaged.",
+      "Importing replaces it with the file's.",
+      "This can't be undone."
+    ]);
+    expect(importPlan.mock.calls[0][0].imported.unreadableSeen).toBeUndefined();
+    ask.dispatchEvent(new CustomEvent("answer", { detail: { yes: true } }));
+    await flush();
+    const [first, second] = importPlan.mock.calls.map((call) => call[0]);
+    expect(second).toEqual({
+      ...first,
+      imported: {
+        ...first.imported,
+        replaceEdited: false,
+        unreadableSeen: "what was saved for it is damaged"
+      }
+    });
+  });
+
+  // SPECIAL-6.4
+  it("no to replacing a schedule that can't be read imports nothing", async () => {
+    const { element } = await render(unreadablePlan());
+    importPlan.mockResolvedValueOnce({
+      ...ASKS,
+      frame: null,
+      unreadable: "what was saved for it is damaged"
+    });
+    await chooseFile(element, "Color War.csv", "Time,Cedar\n9:00-9:45,Relay");
+    q(element, '[data-id="ask"]').dispatchEvent(
+      new CustomEvent("answer", { detail: { yes: false } })
+    );
+    await flush();
+    expect(importPlan).toHaveBeenCalledTimes(1);
+    expect(q(element, '[data-id="import-lines"]')).toBeNull();
+  });
+
   it("an event's schedule is imported from a file, and what it did is said", async () => {
     const { element } = await render(emptyEvent());
     const done = dayPlan([",", ","]);

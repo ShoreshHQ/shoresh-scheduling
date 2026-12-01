@@ -69,9 +69,7 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
         )
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Nothing was cleared. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Nothing was cleared. ', e);
     }
     if (result.picture.save != null) {
       return 'Clearing these: ' + AgentSaveProgress.stillSaving();

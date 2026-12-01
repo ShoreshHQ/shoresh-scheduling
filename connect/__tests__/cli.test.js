@@ -68,7 +68,8 @@ describe("Command line", () => {
       season: "Summer 2026"
     });
     expect(
-      parse(["put_special_day_on_day", "--replace", "true"]).input.replace
+      parse(["import_special_schedule", "--replace_edited", "true"]).input
+        .replace_edited
     ).toBe(true);
     expect(
       parse(["change_in_setup", "--fields", '{"place": "Pool"}']).input

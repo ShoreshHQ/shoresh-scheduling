@@ -8,7 +8,7 @@
  * file): the same commands, moves, swaps, pastes, refusals and words. Its runs then go to the screen's own save
  * (POST /v1/schedule_cell, /v1/move_cell, /v1/take_out_cell, /v1/copy_cells or
  * /v1/rainy_day), and, as the screen's history does, its runs back are held for Undo
- * for the rest of the conversation (undo.js, API-1.14). Only finding the cells by their names is
+ * while the connector runs (undo.js, API-1.14). Only finding the cells by their names is
  * done here.
  */
 const { locksAfter } = require("./undo");
@@ -628,7 +628,7 @@ async function editCells(
     ...(input.confirm === undefined ? {} : { confirm: input.confirm })
   });
   if (saved.undo && saved.undo.kind === "edit") {
-    // Its Undo, as the editor's history holds it: the runs back, for this conversation only.
+    // Its Undo, as the editor's history holds it: the runs back, while the connector runs.
     hold(saved.undo, {
       sent,
       before: ctx.liveLocks,
@@ -677,7 +677,7 @@ function specialContextOf(m, body) {
  * change_special_schedule_cell (API-1.77) as typing in a cell on its page does: the page types
  * through the same week editor as the week screens (typedIn), so the runs are its steps'; they go
  * to the page's own save (POST /v1/change_special_schedule_cell), and, as the page's history does,
- * their runs back are held for Undo for the conversation (undo.js, API-1.14).
+ * their runs back are held for Undo while the connector runs (undo.js, API-1.14).
  */
 async function specialCell(
   capability,

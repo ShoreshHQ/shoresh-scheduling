@@ -118,12 +118,14 @@ const MESSY = {
       {
         itemId: "sd1",
         planned: false,
+        planState: "none",
         days: [{ weekId: "w2", day: "Wednesday" }],
         periods: []
       },
       {
         itemId: "se1",
         planned: true,
+        planState: "planned",
         days: [{ weekId: "w1", day: "Tuesday" }],
         periods: [{ name: "Period 1", items: ["Relay"] }]
       }
@@ -253,6 +255,7 @@ describe("c/shoreshRootsLooks: what needs a look", () => {
     });
     // Color War is planned, with something in it.
     expect(byId(cards, "eventNoPlan|se1")).toBeUndefined();
+    expect(byId(cards, "eventUnreadable|se1")).toBeUndefined();
 
     expect(byId(cards, "seatsShort|")).toMatchObject({
       screen: "electiveSeats",
@@ -542,6 +545,58 @@ describe("c/shoreshRootsLooks: what needs a look", () => {
     expect(
       looksOf({ problems: [], setup: null, table: null, terms: t })
     ).toEqual([]);
+  });
+
+  // SPECIAL-6.5
+  it("an empty or unreadable special plan needs a look, never done", () => {
+    const special = {
+      specialDays: [
+        { Id: "sd1", Name: "Carnival Night" },
+        { Id: "sd2", Name: "Visiting Day" }
+      ],
+      specialEvents: [{ Id: "se1", Name: "Color War" }],
+      briefs: [
+        {
+          itemId: "sd1",
+          planned: true,
+          planState: "empty",
+          days: [{ weekId: "w2", day: "Wednesday" }],
+          // Only the fixed activity it started with: nothing the director put in.
+          periods: [{ name: "Lunch", items: ["Lunch break"] }]
+        },
+        {
+          itemId: "sd2",
+          planned: true,
+          planState: "unreadable",
+          problem: "it is not in the grid format",
+          days: [],
+          periods: []
+        },
+        {
+          itemId: "se1",
+          planned: true,
+          planState: "planned",
+          days: [{ weekId: "w1", day: "Tuesday" }],
+          periods: [{ name: "Period 1", items: ["Relay"] }]
+        }
+      ]
+    };
+    const cards = hand({ ...MESSY, special });
+    expect(byId(cards, "eventNoPlan|sd1")).toMatchObject({
+      screen: "specialEvents",
+      off: "no activities"
+    });
+    expect(byId(cards, "eventUnreadable|sd2")).toMatchObject({
+      screen: "specialEvents",
+      name: "Visiting Day",
+      small: "SPECIAL DAY",
+      off: "can't be read",
+      label: "Visiting Day's schedule can't be read.",
+      nav: { specialItemId: "sd2" }
+    });
+    expect(byId(cards, "eventNoPlan|sd2")).toBeUndefined();
+    expect(byId(cards, "eventNoPlan|se1")).toBeUndefined();
+    expect(byId(cards, "eventUnreadable|se1")).toBeUndefined();
   });
 });
 

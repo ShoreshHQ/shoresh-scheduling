@@ -41,8 +41,9 @@ global with sharing class AgentStartNewElectiveVersion implements AgentRequest.C
       // The screen's own Change seats.
       ElectiveSeatsController.startNewVersion(run.id);
     } catch (Exception e) {
-      throw new ShoreshException(
-        run.labels().plural('Seats') + ' not reopened. ' + ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        run.labels().plural('Seats') + ' not reopened. ',
+        e
       );
     }
     // The screen's own words for it.
