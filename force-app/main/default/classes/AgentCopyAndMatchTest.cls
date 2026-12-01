@@ -403,7 +403,7 @@ private class AgentCopyAndMatchTest {
       Assert.isNotNull(confirm, 'asks first');
       Assert.isTrue(
         preview.contains(
-          'replacing what was placed by hand: Group A · Monday · Lunch: Swim -> Open (Deleted from setup)'
+          'replacing what was chosen by hand: Group A · Monday · Lunch: Swim -> Open (Deleted from setup)'
         ),
         preview
       );

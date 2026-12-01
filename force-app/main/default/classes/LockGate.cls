@@ -6,7 +6,12 @@
  * only Undo and Redo, which take back or make again the person's own step and name the locks
  * they leave, are not asked (the caller leaves them out). The week editor asks the same before it
  * sends anything (locks.js lockedChange), on the same cases (GeneratedEditLocksTest GATE_CASES).
- * Pure: no records, no queries.
+ * Deliberately outside it, each a whole action the director chooses and sees: Update to match
+ * setup (LOCK-5.6), Restore of a version and Undo of a build (the week kept as a version first),
+ * Set it up (a named cell bound to its record, what it holds unchanged) and undo_last_change (an
+ * AI's Undo of its own change). A product rule, not a permission boundary: the Undo door trusts
+ * the runs a direct caller holds, an accepted limit, since the same user may unlock through
+ * setLocks anyway. Pure: no records, no queries.
  */
 public with sharing class LockGate {
   /** A change to one group's row of a day: what it held (was) and will hold (now), as SlotIds.ofRow writes them. */

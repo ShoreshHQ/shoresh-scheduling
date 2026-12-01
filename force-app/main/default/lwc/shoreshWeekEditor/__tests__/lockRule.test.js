@@ -69,7 +69,7 @@ function gateAnswer(row, locked, runTexts, target) {
   // An Undo or Redo is not asked (the save queue leaves it out).
   const kept =
     target === "-"
-      ? lockedChange(new Set(words(locked).map(keyOf)), runs)
+      ? lockedChange(new Set(words(locked).map(keyOf)), runs, week)
       : null;
   return kept ? kept.blockId.slice(1) : "-";
 }
@@ -77,25 +77,7 @@ function gateAnswer(row, locked, runTexts, target) {
 /** The cells locked after the runs, by the editor's rule, written as the Apex test writes them. */
 function editorAnswer(row, locked, runTexts, target) {
   const week = [day(DAY, ITEMS, [row, ",,"])];
-  const now = slots(week[0], 0);
-  const runs = runTexts.map((text) => {
-    const [at, rest] = text.split("|");
-    const first = Number(at) - 1;
-    const after = rest.split("+");
-    const run = {
-      day: DAY,
-      groupId: "g1",
-      firstBlockId: `t${first + 1}`,
-      before: now.slice(first, first + after.length),
-      after,
-      blockIds: after.map((_, i) => `t${first + i + 1}`)
-    };
-    after.forEach((slot, i) => {
-      now[first + i] = slot;
-    });
-    return run;
-  });
-  noteRows(week, runs);
+  const runs = runsOf(week, runTexts);
   const restore =
     target === "-" ? undefined : new Set(words(target).map(keyOf));
   const after = runs.reduce(
@@ -132,7 +114,7 @@ describe("the editor's lock rule is the server's (GeneratedEditLocksTest)", () =
 // LOCK-4.13
 describe("the editor's lock gate is the server's (GeneratedEditLocksTest GATE_CASES)", () => {
   it("reads the server's cases", () => {
-    expect(cases("GATE_CASES").length).toBeGreaterThanOrEqual(14);
+    expect(cases("GATE_CASES").length).toBeGreaterThanOrEqual(13);
   });
 
   it.each(cases("GATE_CASES").map((line) => [line.split(";")[0], line]))(

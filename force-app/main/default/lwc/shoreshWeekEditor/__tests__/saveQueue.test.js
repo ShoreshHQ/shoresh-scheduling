@@ -424,6 +424,38 @@ describe("the lock gate", () => {
     expect(editor.history.canUndo).toBe(false);
   });
 
+  // LOCK-4.4: the server answers a conflict (GeneratedEdits) when the placement a run makes longer
+  // was locked since; the lock is named and nothing else is lost.
+  it("names a lock someone put on the placement being made longer, and keeps the rest", async () => {
+    const editor = new Queue();
+    editor.draft = draft(WITH_SWIM, ["1,2,", "1,,"]);
+    editor.server = editor.draft.schedule;
+    editor.lockBase = new Set();
+    editor.saveRuns.mockResolvedValueOnce({
+      ...saved(WITH_SWIM, ["1,2,", "1,,"], [0]),
+      locks: [P2]
+    });
+    const longer = {
+      day: 0,
+      group: 0,
+      first: 2,
+      before: [""],
+      after: ["^A:a1"]
+    };
+
+    expect(editor.commit([longer], "Swim runs 2 periods", null)).toBe(true);
+    await flush();
+
+    expect(editor.refuseLocked).toHaveBeenCalledWith({
+      day: 0,
+      group: 0,
+      block: 1
+    });
+    expect(editor.errors.filter(Boolean)).toEqual([]);
+    expect(editor.events).not.toContain("reload");
+    expect(editor.conflict).toBeNull();
+  });
+
   it("lets an Undo take back the director's own step over the lock it made", async () => {
     const editor = new Queue();
     editor.lockBase = new Set();

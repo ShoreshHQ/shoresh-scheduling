@@ -13,8 +13,9 @@
  */
 public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
   /**
-   * Whether the run's cells are locked now exactly as the screen saw them; refused when, as seen,
-   * the run would change what a lock keeps (LockGate), unless it is an Undo or Redo.
+   * Whether the run's cells are locked now exactly as the screen saw them, and the block just
+   * before it, which a run making a placement longer or shorter reaches, isn't locked; refused
+   * when, as seen, the run would change what a lock keeps (LockGate), unless it is an Undo or Redo.
    */
   public Boolean asSeen(SlotSaves.RunAt made, ScheduleGrid grid) {
     SlotEdits.Run run = made.run;
@@ -36,6 +37,12 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
       );
       change.was = made.was;
       change.now = rowAfter(made);
+      // The block just before the run (a placement it makes longer or shorter) has no lock the
+      // screen named: locked there, it was locked since the screen looked, a conflict.
+      Integer kept = LockGate.firstKept(change);
+      if (kept >= 0 && kept < at[1]) {
+        return false;
+      }
       LockGate.refuseKept(change);
     }
     return true;

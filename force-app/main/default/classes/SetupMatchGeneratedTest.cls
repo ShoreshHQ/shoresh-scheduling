@@ -265,6 +265,15 @@ private class SetupMatchGeneratedTest {
       Assert.areEqual('Locked empty', line.before);
       Assert.areEqual('Rest', line.after);
       Assert.areEqual('Rest goes here', line.reason);
+      // The AI reads it as the screen says it, never as a placement made by hand.
+      String aiSays = AgentUpdateToMatch.said(change);
+      Assert.isTrue(
+        aiSays.contains(
+          'Group B · Monday · Lunch: Locked empty -> Rest (Rest goes here) (replaces what was chosen by hand)'
+        ),
+        aiSays
+      );
+      Assert.isFalse(aiSays.contains('placement'), aiSays);
       SetupMatch.Updated updated = SetupMatchController.updateToMatchSetup(
         draftId,
         ask(new List<String>{ change.key }, preview.revisions)

@@ -1876,13 +1876,13 @@ const CAPABILITIES = [
     }
   },
   {
-    // Only when it replaces a placement made by hand.
+    // Only when it replaces what was chosen by hand.
     asksFirst: true,
     name: "update_to_match_setup",
     api: "update_to_match_setup",
     method: "POST",
     description:
-      'Update a week to match setup, as Generated Schedule\'s or Manual Build\'s "Update to match setup" does, for the changes named by key. Read them first with read_setup_changes and send its seen. A change marked as replacing a placement made by hand takes away the person\'s own choice, locked or not, so Shoresh asks before it (and only then). It is done as you, with your own access. As on the screen, it keeps the week as it was in Versions ("Before Update to match setup") only when a change replaces a placement made by hand, and there is no Undo: restore that version to go back. If someone changed the week or setup since, nothing is updated and Shoresh says so.',
+      'Update a week to match setup, as Generated Schedule\'s or Manual Build\'s "Update to match setup" does, for the changes named by key. Read them first with read_setup_changes and send its seen. A change marked as replacing what was chosen by hand (a placement, locked or not, or a cell locked empty) takes away the person\'s own choice, so Shoresh asks before it (and only then). It is done as you, with your own access. As on the screen, it keeps the week as it was in Versions ("Before Update to match setup") only when a change replaces what was chosen by hand, and there is no Undo: restore that version to go back. If someone changed the week or setup since, nothing is updated and Shoresh says so.',
     inputSchema: {
       type: "object",
       properties: {

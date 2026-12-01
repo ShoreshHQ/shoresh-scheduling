@@ -730,7 +730,12 @@ taken out; the Apex tests run only in CI.
       refused ("… is locked."), even when the screen saw the lock; builds go by the same gate
       (`GeneratedChecks`). Only an Undo or Redo (`locksAfter`) passes. The person unlocks first,
       as the screen already required; every tool leaves locked cells out and says so, and the
-      editor (`locks.js lockedChange`) and the connector send nothing the gate would refuse;
+      editor (`locks.js lockedChange`) and the connector send nothing the gate would refuse.
+      Deliberately outside it, each a whole action the director chooses and sees: Update to match
+      setup (LOCK-5.6), Restore of a version and Undo of a build (the week kept as a version
+      first), Set it up (a named cell bound to its record) and `undo_last_change`. It is a product
+      rule, not a permission boundary: the Undo door trusts the runs a direct caller holds, an
+      accepted limit, since the same user may unlock through `setLocks` anyway;
     - **Undo and Redo reverse their step's own locks** (Greg confirmed, 2026-10-18; matching
       the desktop's Undo, which leaves no trace), and **Undo keeps a Lock the director chose**
       (Greg, 2026-10-18). The rule, for each cell an Undo or Redo touches: its lock changes

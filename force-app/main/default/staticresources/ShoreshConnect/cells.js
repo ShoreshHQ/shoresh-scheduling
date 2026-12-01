@@ -607,7 +607,7 @@ async function editCells(
   const sent = m.serverRunsOf(step.runs, ctx.week);
   // The one lock gate (LOCK-4.13), as the screen's save queue asks it: nothing that would alter a
   // locked cell is sent, whichever tool worked it out (the server refuses it too).
-  const kept = m.lockedChange(ctx.liveLocks, sent);
+  const kept = m.lockedChange(ctx.liveLocks, sent, ctx.week);
   if (kept) {
     const run = step.runs[kept.index];
     return {

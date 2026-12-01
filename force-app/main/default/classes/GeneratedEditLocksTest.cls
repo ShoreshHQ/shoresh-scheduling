@@ -11,8 +11,10 @@
  * Synthetic grids only; no records, no queries.
  *
  * GATE_CASES do the same for the one lock gate (LockGate.firstKept against locks.js
- * lockedChange, LOCK-4.13): the same row, locks, runs and Undo column; then the first locked
- * cell the runs would alter (judged on the locks before the edit), or "-" for none.
+ * lockedChange, LOCK-4.13): the same row, locks, runs and Undo column ("-": every case is an
+ * edit; an Undo or Redo is left out by its caller, pinned through the real saves instead:
+ * GeneratedLocksTest undoAndRedoRestoreTheLocksFromBeforeTheirStep, saveQueue.test.js); then the
+ * first locked cell the runs would alter (judged on the locks before the edit), or "-" for none.
  */
 @IsTest
 private class GeneratedEditLocksTest {
@@ -29,8 +31,7 @@ private class GeneratedEditLocksTest {
     'changes a cell nobody locked; ,2,; ; 2|A:a2; -; -',
     'leaves a lock on another bunk alone; ,,; g2:2; 2|A:a1; -; -',
     'a second run changes what the first placed; ,,; ; 2|A:a1 / 2|A:a2; -; -',
-    'finds a locked cell in a later run; ,,4; 3; 2|A:a1 / 3|; -; 3',
-    'an Undo takes back the persons own step; ,2,; 2; 2|; ; -'
+    'finds a locked cell in a later run; ,,4; 3; 2|A:a1 / 3|; -; 3'
   };
 
   public static final List<String> LOCK_CASES = new List<String>{

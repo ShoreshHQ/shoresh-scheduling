@@ -96,7 +96,7 @@ export const SaveQueue = (Base) =>
         return false;
       }
       const serverRuns = this.toServerRuns(runs);
-      const kept = lockedChange(this.liveLocks, serverRuns);
+      const kept = lockedChange(this.liveLocks, serverRuns, this.schedule.days);
       if (kept) {
         const run = runs[kept.index];
         this.refuseLocked({
@@ -325,7 +325,7 @@ export const SaveQueue = (Base) =>
       const [entry] = this.queue;
       const kept =
         entry.kind === "edit" && entry.seen
-          ? lockedChange(entry.seen, entry.edit.runs)
+          ? lockedChange(entry.seen, entry.edit.runs, this.server.days)
           : null;
       if (kept) {
         // Never sent over a lock the director saw (LOCK-4.13): dropped, and the lock named.
@@ -363,7 +363,11 @@ export const SaveQueue = (Base) =>
         if (result.conflicts.length) {
           // A cell this edit touches that someone locked meanwhile is never sent again over their
           // lock: it is said, and the edit is dropped.
-          const locked = newlyLocked(this.lockBase, sent.runs);
+          const locked = newlyLocked(
+            this.lockBase,
+            sent.runs,
+            this.server.days
+          );
           if (locked && entry.tool && !alreadySkipped(entry, locked)) {
             // A tool does what it can: the locked cells are left out and the rest is made.
             this.replanTool(entry);
