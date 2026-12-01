@@ -422,14 +422,14 @@ describe("what never goes into a download", () => {
 /** The final run with Willow renamed Aspen in another division: two bunks called Aspen. */
 function twinAspens(seniors = "Seniors") {
   const view = finalView();
-  view.groups = view.groups.map((g) =>
-    g.id === "g2"
+  view.groups = view.groups.map((g) => {
+    return g.id === "g2"
       ? { ...g, name: "Aspen", divisionId: "d2", divisionName: seniors }
-      : g
-  );
-  view.seats = view.seats.map((s) =>
-    s.groupName === "Willow" ? { ...s, groupName: "Aspen" } : s
-  );
+      : g;
+  });
+  view.seats = view.seats.map((s) => {
+    return s.groupName === "Willow" ? { ...s, groupName: "Aspen" } : s;
+  });
   return finalDownload({ view });
 }
 

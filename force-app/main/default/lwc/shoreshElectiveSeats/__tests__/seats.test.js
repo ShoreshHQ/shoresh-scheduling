@@ -513,11 +513,11 @@ describe("the board", () => {
   // DIV-1.5
   it("two bunks of one name: each section is named with its division", () => {
     const view = assignedView();
-    view.groups = view.groups.map((g) =>
-      g.id === "g2"
+    view.groups = view.groups.map((g) => {
+      return g.id === "g2"
         ? { ...g, name: "Aspen", divisionId: "d2", divisionName: "Seniors" }
-        : g
-    );
+        : g;
+    });
     const board = buildBoard(readRun(view), t);
     expect(board.camperSections.map((s) => [s.name, s.count])).toEqual([
       ["Aspen (Juniors)", 2],

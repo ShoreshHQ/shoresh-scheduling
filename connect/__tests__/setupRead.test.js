@@ -109,9 +109,7 @@ describe("read_from_setup says what needs a look, as Camp Setup and Roots show i
 
   it("says when nothing needs a look", async () => {
     const m = await setupModules();
-    expect(
-      needsLookWords([], m.buildTerms([]), m)
-    ).toBe(
+    expect(needsLookWords([], m.buildTerms([]), m)).toBe(
       "Needs a look: nothing in this season's setup, as Camp Setup and Roots show it."
     );
   });

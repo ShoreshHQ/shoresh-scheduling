@@ -25,7 +25,8 @@ function needsLookWords(problems, t, m) {
   }
   const screens = m.screenLabels(t);
   const lines = problems.map(
-    (p) => `${p.name}: ${p.why}${screens[p.screen] ? ` (${screens[p.screen]})` : ""}`
+    (p) =>
+      `${p.name}: ${p.why}${screens[p.screen] ? ` (${screens[p.screen]})` : ""}`
   );
   return `Needs a look in this ${season}'s setup, as Camp Setup and Roots show it (each with the screen that fixes it): ${lines.join("; ")}`;
 }

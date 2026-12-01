@@ -22,8 +22,9 @@ const ORDINALS = ["first", "second", "third", "fourth", "fifth"];
  * (AgentSameLocations.keptByDefault), held to it by ShoreshRuleExamples' sameLocationKept. API-1.178.
  */
 export function keptByDefault(places) {
-  const orderOf = (place, i) =>
-    typeof place.order === "number" ? place.order : i;
+  const orderOf = (place, i) => {
+    return typeof place.order === "number" ? place.order : i;
+  };
   let keep = null;
   let keptAt = 0;
   (places || []).forEach((place, i) => {
