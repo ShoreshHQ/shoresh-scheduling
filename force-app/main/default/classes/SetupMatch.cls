@@ -286,7 +286,7 @@ public with sharing class SetupMatch {
       plan.preview.problem = e.getMessage();
       return plan;
     }
-    SetupMatchRules rules = new SetupMatchRules(setup);
+    SetupMatchRules rules = new SetupMatchRules(setup).withPlaced(draftDays);
     plan.preview.closedActivityIds.addAll(rules.closed);
     plan.preview.awayGroupIds.addAll(setup.away());
     Map<Date, ScheduleGrid> targetByDay = new Map<Date, ScheduleGrid>();

@@ -1,6 +1,8 @@
 import { LightningElement, api } from "lwc";
 import saveList from "@salesforce/apex/ImportController.saveList";
 import saveWorkbook from "@salesforce/apex/ImportController.saveWorkbook";
+import getSetupToReview from "@salesforce/apex/ImportController.getSetupToReview";
+import { FIELD } from "c/shoreshSchema";
 import getAnswers from "@salesforce/apex/ImportController.getAnswers";
 import undoImport from "@salesforce/apex/ImportController.undoImport";
 import {
@@ -95,9 +97,42 @@ function isChoicesFile(file) {
   }
 }
 
+/** The save was refused because someone else changed the setup since the review (CORE-6.29). */
+function changedSince(error) {
+  const body = error && error.body;
+  return /^Changed by someone else since you opened/.test(
+    (body && body.message) || ""
+  );
+}
+
 export default class ShoreshListImport extends LightningElement {
   @api screenKey;
-  @api setup;
+  /**
+   * The season setup: the page's, except while a file is read and reviewed, when it is the setup
+   * the review read with its stamp as it started (CORE-6.29), so the review is never worked out
+   * from a setup older than the stamp its save carries.
+   */
+  @api
+  get setup() {
+    const reviewing = ["reading", "review", "saving"].includes(this.stage);
+    return reviewing && this.reviewSetup ? this.reviewSetup : this.setupNow;
+  }
+  set setup(value) {
+    this.setupNow = value;
+  }
+  setupNow;
+  // The setup the review read, with its stamp (seen), sent back with the save.
+  reviewSetup = null;
+  reviewSeen = null;
+
+  /** The setup as it is now, with its stamp: read as a review starts, and after a change since. */
+  async readSetupToReview() {
+    const season = this.setupNow.season;
+    this.reviewSetup = await getSetupToReview({
+      seasonId: season.Id,
+      campId: season[FIELD.Season.Camp]
+    });
+  }
   @api terms;
   @api workbook = false;
   /**
@@ -404,6 +439,7 @@ export default class ShoreshListImport extends LightningElement {
   async read(name, readIt, unread = "That file could not be read.") {
     this.error = null;
     this.choicesFile = null;
+    this.reviewSetup = null;
     // Days and times typed for the last file's new rows are not this file's answers.
     this.drafts = {};
     this.readingName = name;
@@ -416,6 +452,17 @@ export default class ShoreshListImport extends LightningElement {
         this.file = null;
         this.stage = "pick";
         this.focusNext = { selector: '[data-id="bring-in-choices"]' };
+        return;
+      }
+      try {
+        await this.readSetupToReview();
+      } catch (e) {
+        // A read, not the file: said as what couldn't be read.
+        this.stage = "pick";
+        this.error = failed(
+          `This ${this.terms.sIn("Season")}'s setup couldn't be read.`,
+          e
+        );
         return;
       }
       this.answers = await this.rememberedAnswers();
@@ -445,6 +492,7 @@ export default class ShoreshListImport extends LightningElement {
   }
 
   recompute() {
+    this.reviewSeen = (this.setup && this.setup.seen) || null;
     if (this.workbook) {
       this.proposal = workbookProposal({
         file: this.file,
@@ -1061,7 +1109,9 @@ export default class ShoreshListImport extends LightningElement {
           this.setup.season.Id
         );
         sent = true;
-        this.result = await saveWorkbook({ plan: JSON.stringify(plan) });
+        this.result = await saveWorkbook({
+          plan: JSON.stringify({ ...plan, seen: this.reviewSeen })
+        });
       } else {
         const plan = listPlan(
           this.proposal,
@@ -1076,13 +1126,23 @@ export default class ShoreshListImport extends LightningElement {
           this.suggestionsOf(cards)
         );
         sent = true;
-        this.result = await saveList({ plan: JSON.stringify(plan) });
+        this.result = await saveList({
+          plan: JSON.stringify({ ...plan, seen: this.reviewSeen })
+        });
       }
       this.stage = "done";
       this.focusNext = { selector: '[data-id="saved"]' };
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
       this.stage = "review";
+      if (changedSince(e)) {
+        // The review is worked out again from the setup as it is now (CORE-6.29), and the page
+        // reads the season again, as after a save.
+        await this.readSetupToReview()
+          .then(() => this.recompute())
+          .catch(() => null);
+        this.dispatchEvent(new CustomEvent("imported"));
+      }
       this.error = saveFailed("Nothing was saved.", e, {
         sent,
         whether: `${this.workbook ? "the worksheet" : "the list"} was saved`,

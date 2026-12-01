@@ -20,6 +20,14 @@ import {
   waitingFor
 } from "./data/lists";
 
+/** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
+const written = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.seen;
+    return copy;
+  });
+
 const terms = buildTerms([]);
 
 function csv(rows) {
@@ -190,7 +198,7 @@ describe("the Special events list", () => {
       "s1",
       "special.csv"
     );
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       {
         kind: "SpecialEvent",
         id: "se1",
@@ -198,6 +206,11 @@ describe("the Special events list", () => {
         refs: { Location__c: null }
       }
     ]);
+    // CORE-6.29: with what the review showed: no notes, at the Field.
+    expect(plan.records[0].seen).toEqual({
+      fields: { Notes__c: null },
+      refs: { Location__c: "l2" }
+    });
   });
 
   it("SPECIAL-2.3: a name like one of its own kind is asked about in the screen's words", () => {

@@ -33,6 +33,8 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
     AgentSameLocations.Place keep;
     Decimal fits;
     List<Id> others = new List<Id>();
+    // The places as compared with what the AI saw, handed to the merge's own compare.
+    List<Location__c> seen = new List<Location__c>();
     List<String> gone = new List<String>();
     Integer moved = 0;
   }
@@ -59,8 +61,8 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
       // The question's own Merge.
       SetupTablesController.mergeLocations(
         plan.keep.row.Id,
-        plan.others,
-        plan.fits
+        plan.fits,
+        plan.seen
       );
     } catch (Exception e) {
       throw AgentRefusal.wrapped(
@@ -107,6 +109,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
     result.keep = kept(now, body.get('keep'));
     result.fits = fitsAsked(body.get('groups_that_fit'), now, labels);
     for (AgentSameLocations.Place place : now) {
+      result.seen.add(place.row);
       if (place !== result.keep) {
         result.others.add(place.row.Id);
         result.gone.add('"' + place.row.Name + '"');

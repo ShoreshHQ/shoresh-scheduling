@@ -331,6 +331,7 @@ private class WeekExceptionsTest {
       bunk.term = 'Group';
       bunk.singular = 'Bunk';
       bunk.plural = 'Bunks';
+      bunk.seen = 'Group / Groups';
       SeasonSetupController.saveCampLabels(
         ids.get('Camp'),
         new List<CampLabels.TermLabel>{ bunk }

@@ -41,7 +41,7 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
   public String run(Map<String, Object> body) {
     AgentWeeks.Week week = AgentSchedules.eitherOf(body);
     String change = AgentFields.text(body, 'change');
-    List<SlotEdits.Run> runs = runsOf(body.get('runs'));
+    List<SlotEdits.Run> runs = editRunsOf(body.get('runs'));
     if (String.isBlank(change) || runs.isEmpty()) {
       throw new ShoreshException(
         'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
@@ -103,6 +103,23 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
     request.edits = new List<SlotEdits.Edit>{ edit };
     request.engineNotes = notesWithout(week.draft.EngineNotes__c, edit.runs);
     return GeneratedHandEdit.save(request);
+  }
+
+  /**
+   * A change's runs (runsOf), never an Undo's: one naming the locks it leaves (locksAfter, which
+   * only an Undo or Redo sends, AgentUndo) is refused, so a change an AI sends never passes the
+   * lock gate as an Undo would (LockGate, LOCK-4.13).
+   */
+  public static List<SlotEdits.Run> editRunsOf(Object sent) {
+    List<SlotEdits.Run> runs = runsOf(sent);
+    for (SlotEdits.Run run : runs) {
+      if (run.locksAfter != null) {
+        throw new ShoreshException(
+          'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
+        );
+      }
+    }
+    return runs;
   }
 
   /**

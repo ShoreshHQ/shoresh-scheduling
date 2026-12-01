@@ -29,6 +29,9 @@ public with sharing class LinkedChoiceSaves {
     public Id offeringId;
     public String name;
     public String appliesTo;
+    // What the name and who it applies to showed when the person changed them (CORE-6.26).
+    public String seenName;
+    public String seenAppliesTo;
     public List<Period> periodsOn = new List<Period>();
     public List<Period> periodsOff = new List<Period>();
     public List<Id> divisionsOn = new List<Id>();
@@ -120,6 +123,7 @@ public with sharing class LinkedChoiceSaves {
   /** The linked choice with its name and who it applies to as the gesture says. */
   private static LinkedChoice__c changed(Edit edit) {
     LinkedChoice__c choice = held(edit.id);
+    LinkedChoiceSeen.refuseChanged(edit, choice);
     LinkedChoice__c changes = new LinkedChoice__c(Id = choice.Id);
     Boolean changing = false;
     if (edit.name != null) {
@@ -164,6 +168,8 @@ public with sharing class LinkedChoiceSaves {
     return [
       SELECT
         Id,
+        Name,
+        AppliesTo__c,
         ElectiveSet__r.Season__c,
         ElectiveSet__r.Season__r.Camp__c,
         (SELECT Id, Weekday__c, TimeBlock__c FROM Times__r),

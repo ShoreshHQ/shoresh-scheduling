@@ -3,7 +3,7 @@
  * as Camp Setup's season form saves it, through an agent or the command line (docs/protocol/api.md
  * API-1.57, API-1.142). Web address /v1/change_season, POST {season, fields: {name, start_date,
  * end_date, short_week}, seen}. It is the
- * form's own save (SeasonSetupController.saveRecords), the two dates sent together as the form
+ * season box's own save (SetupTablesController.saveRow, with what was seen), the two dates sent together as the form
  * sends them, done only while each field changed still holds what the AI read in list_seasons
  * (the name with its capitals), with the season locked; otherwise refused (409), nothing saved.
  */
@@ -66,8 +66,13 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
     }
     AgentSeasonDates.together(record, given, now);
     try {
-      // Camp Setup's own season form save.
-      SeasonSetupController.saveRecords(new List<SObject>{ record });
+      // Camp Setup's own season box save: a row save with the fields as the AI saw them, as
+      // they are now that the season is locked (CORE-6.26).
+      SetupTablesController.saveRow(
+        record,
+        SeenRequired.asNow(record, now),
+        null
+      );
     } catch (Exception e) {
       throw AgentRefusal.wrapped(notSaved, e);
     }

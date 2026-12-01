@@ -18,7 +18,8 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     'times_on',
     'times_off',
     'divisions_on',
-    'divisions_off'
+    'divisions_off',
+    'seen'
   };
 
   @HttpPost
@@ -34,7 +35,14 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     AgentLinkedChoiceRefs refs = new AgentLinkedChoiceRefs(body);
     LinkedChoice__c choice = refs.choiceOf(body);
     LinkedChoiceSaves.Edit edit = editOf(body, refs, choice);
-    LinkedChoiceSaves.save(edit);
+    try {
+      LinkedChoiceSaves.save(edit);
+    } catch (LinkedChoiceSeen.ChangedException e) {
+      // Someone else changed it since the AI read it: a conflict (409), nothing saved.
+      throw new AgentWeeks.ConflictException(
+        e.getMessage() + ' Read it again.'
+      );
+    }
     return 'Changed the ' +
       refs.word() +
       ' "' +
@@ -55,6 +63,8 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
       : null;
     AgentLinkedChoiceRefs.refuseLongName(edit.name);
     edit.appliesTo = AgentLinkedChoiceRefs.appliesToOf(body);
+    // The name the AI found it by (CORE-6.26); who it applied to as the AI read it (seen).
+    edit.seenName = choice.Name;
     Set<String> offered = new AgentLinkedPeriods(refs).placed();
     Set<String> held = AgentLinkedPeriods.heldBy(choice);
     offered.addAll(held);
@@ -90,7 +100,30 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
         'Say what changes: new_name, applies_to, times_on, times_off, divisions_on or divisions_off.'
       );
     }
+    edit.seenAppliesTo = seenAppliesTo(body, edit);
     return edit;
+  }
+
+  /**
+   * Who it applied to as the AI read it (read_linked_choices), compared by the save with the
+   * linked choice held: a change someone made since is refused, never overwritten (CORE-6.26).
+   */
+  private static String seenAppliesTo(
+    Map<String, Object> body,
+    LinkedChoiceSaves.Edit edit
+  ) {
+    if (edit.appliesTo == null) {
+      return null;
+    }
+    Map<String, Object> seen = AgentSetupFields.given(body.get('seen'));
+    if (String.isBlank(AgentFields.text(seen, 'applies_to'))) {
+      throw new ShoreshException(
+        'Say who it applied to when you read it (seen: {"applies_to": "All"}), so a change someone made since isn\'t lost.'
+      );
+    }
+    return AgentLinkedChoiceRefs.appliesToOf(
+      new Map<String, Object>{ 'applies_to' => seen.get('applies_to') }
+    );
   }
 
   /** The divisions to tick, after refusing either list while it applies to All. */

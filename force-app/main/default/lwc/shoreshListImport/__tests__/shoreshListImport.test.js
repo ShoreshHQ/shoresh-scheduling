@@ -1,6 +1,7 @@
 import { createElement } from "lwc";
 import ShoreshListImport from "c/shoreshListImport";
 import saveList from "@salesforce/apex/ImportController.saveList";
+import getSetupToReview from "@salesforce/apex/ImportController.getSetupToReview";
 import saveWorkbook from "@salesforce/apex/ImportController.saveWorkbook";
 import getAnswers from "@salesforce/apex/ImportController.getAnswers";
 import undoImport from "@salesforce/apex/ImportController.undoImport";
@@ -9,6 +10,14 @@ import { buildTerms } from "c/shoreshTerms";
 import { bareRecord, nsRecord } from "shoresh-jest/namespace";
 import { flush } from "shoresh-jest/flush";
 
+/** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
+const written = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.seen;
+    return copy;
+  });
+
 jest.mock(
   "@salesforce/apex/ImportController.saveList",
   () => ({ default: jest.fn() }),
@@ -16,6 +25,11 @@ jest.mock(
 );
 jest.mock(
   "@salesforce/apex/ImportController.saveWorkbook",
+  () => ({ default: jest.fn() }),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/ImportController.getSetupToReview",
   () => ({ default: jest.fn() }),
   { virtual: true }
 );
@@ -565,6 +579,71 @@ describe("c-shoresh-list-import", () => {
     );
   });
 
+  // CORE-6.29 (architecture review 2026-11-30 #4): a worksheet or list saved over a colleague's
+  // edit made after it was opened.
+  it("CORE-6.29: the review is worked out from the setup it reads with its stamp, the save carries the stamp, and a change since is shown, not saved over", async () => {
+    const message =
+      "Changed by someone else since you opened the file: the review now shows the setup as it is. Look it over and save again.";
+    // The page's setup is older: the review reads its own, with its stamp, as it starts.
+    getSetupToReview.mockResolvedValueOnce(
+      nsRecord({
+        ...SETUP,
+        seen: "stamp-1",
+        activities: [
+          ...SETUP.activities,
+          { ...SETUP.activities[0], Id: "a3", Name: "Kayaking" }
+        ]
+      })
+    );
+    saveList.mockRejectedValueOnce({ body: { message } });
+    const element = await openWith(
+      ["Activity", "Canoeing", "Kayaking"].join("\n")
+    );
+    expect(getSetupToReview).toHaveBeenCalledWith({
+      seasonId: "se1",
+      campId: "c1"
+    });
+    expect(rowsOf(element, "new")).toEqual(["Canoeing"]);
+    const imported = jest.fn();
+    element.addEventListener("imported", imported);
+    // Someone else adds Canoeing meanwhile: read again after the refusal.
+    getSetupToReview.mockResolvedValueOnce(
+      nsRecord({
+        ...SETUP,
+        seen: "stamp-2",
+        activities: [
+          ...SETUP.activities,
+          { ...SETUP.activities[0], Id: "a3", Name: "Kayaking" },
+          { ...SETUP.activities[0], Id: "a2", Name: "Canoeing" }
+        ]
+      })
+    );
+    saveOf(element).click();
+    await flush();
+    await flush();
+    expect(JSON.parse(saveList.mock.calls[0][0].plan).seen).toBe("stamp-1");
+    expect($(element, '[data-id="error"]').textContent).toBe(
+      `Nothing was saved. ${message}`
+    );
+    expect(imported).toHaveBeenCalledTimes(1);
+    // The review now shows the setup as it is: nothing new to add.
+    expect(rowsOf(element, "new")).toEqual([]);
+    expect(saveList).toHaveBeenCalledTimes(1);
+  });
+
+  // CORE-6.29 (review of #648): the setup the review starts from that can't be read is said as
+  // that, never as the file.
+  it("CORE-6.29: a setup that can't be read as the review starts says so, not that the file couldn't be read", async () => {
+    getSetupToReview.mockRejectedValueOnce({
+      body: { message: "Couldn't open this. Reload the page." }
+    });
+    const element = await openWith(["Activity", "Canoeing"].join("\n"));
+    const said = $(element, '[data-id="error"]').textContent;
+    expect(said).toMatch(/^This season's setup couldn't be read\./);
+    expect(said).not.toContain("file");
+    expect(saveList).not.toHaveBeenCalled();
+  });
+
   // Word walk W4 review: Close puts the cursor back on what was refused, never at the page's top.
   it("Close on a refusal puts the cursor back on the button that caused it", async () => {
     saveList.mockRejectedValue({
@@ -646,7 +725,7 @@ describe("c-shoresh-list-import", () => {
     saveOf(element).click();
     await flush();
     const plan = bareRecord(JSON.parse(saveList.mock.calls[0][0].plan));
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       { kind: "Activity", id: "a1", fields: { Notes__c: "x" }, refs: {} }
     ]);
   });
@@ -1049,7 +1128,7 @@ describe("laid into the screen's own table (decision 56)", () => {
       saveOf(element).click();
       await flush();
       const plan = bareRecord(JSON.parse(saveList.mock.calls[0][0].plan));
-      expect(plan.records).toEqual([
+      expect(written(plan.records)).toEqual([
         {
           kind: "Group",
           id: "g3",
@@ -1218,7 +1297,7 @@ describe("the Special events list (SPECIAL-2.3)", () => {
     expect(
       $$(element, '[data-id="summary"] li').map((li) => textOf(li))
     ).toContain("Not copied, since they don't run every day: Swim.");
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       {
         kind: "SpecialEvent",
         id: "ev1",
@@ -1508,7 +1587,7 @@ describe("Import worksheet (Roots)", () => {
       $$(element, '[data-id="summary"] li').map((li) => li.textContent)
     ).toEqual(["Added 1 camp word", "Added 2 weeks off", "Changed 1 week"]);
     const plan = bareRecord(JSON.parse(saveWorkbook.mock.calls[0][0].plan));
-    expect(plan.records).toEqual([
+    expect(written(plan.records)).toEqual([
       { kind: "Week", id: "w1", fields: { Name: "Opening week" } }
     ]);
     expect($(element, '[data-id="saved"]')).not.toBeNull();

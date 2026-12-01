@@ -74,7 +74,9 @@ private class ImportListOfferingsTest {
   }
 
   private static ImportSetupSaves.Result save(Map<String, Object> sent) {
-    return ImportController.saveList(JSON.serialize(sent));
+    return ImportController.saveList(
+      ImportTestPlans.asSeen(JSON.serialize(sent))
+    );
   }
 
   private static String refusal(Map<String, Object> sent) {
@@ -107,14 +109,19 @@ private class ImportListOfferingsTest {
       }
       // An activity the season has, offered in a set the season has, with no seat limit.
       records.add(newOffering(c.chugim.Id, c.drama.Id, null));
+      // The review's stamp is read before the save, as the screen reads it with the setup.
+      String sent = ImportTestPlans.asSeen(
+        JSON.serialize(plan(c.season.Id, records))
+      );
       Test.startTest();
       Integer before = Limits.getQueries();
-      ImportSetupSaves.Result result = save(plan(c.season.Id, records));
+      ImportSetupSaves.Result result = ImportController.saveList(sent);
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
 
-      // Bound: measured 16 (2026-11-25).
-      Assert.isTrue(used < 21, 'Queries for a 261-offering list: ' + used);
+      // Bound: measured 24 (2026-12-01, with #649's stamp; 16 before the save compared the setup
+      // with what the review read, CORE-6.29).
+      Assert.isTrue(used < 28, 'Queries for a 261-offering list: ' + used);
       Assert.areEqual(1, result.added.get('ElectiveSet'));
       Assert.areEqual(260, result.added.get('Activity'));
       Assert.areEqual(261, result.added.get('Offering'));

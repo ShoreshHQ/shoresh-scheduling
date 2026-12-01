@@ -5,6 +5,7 @@ import {
   alreadySkipped,
   foldRun,
   lockKey,
+  lockedChange,
   lockedSince,
   locksAfterSave,
   locksOfWeek,
@@ -353,5 +354,64 @@ describe("around a save", () => {
     expect(locksAfterSave(locked(2), entry, { conflicts: [] })).toEqual(
       new Set()
     );
+  });
+});
+
+// LOCK-4.13
+describe("the gate on the block just before a run (lockedChange, newlyLocked)", () => {
+  // Bunk 1's Lunch made part of Swim (Period 2), as a run that starts at Lunch sends it, not noted.
+  const longer = () => ({
+    day: DAY,
+    groupId: "g1",
+    firstBlockId: "t3",
+    blockIds: ["t3"],
+    before: [""],
+    after: ["^A:a1"]
+  });
+  const week = [day(DAY, ITEMS, ["1,2,", ",,"])];
+
+  it("names Swim's lock when the week says which block is before the run", () => {
+    expect(lockedChange(new Set([key(2)]), [longer()], week)).toEqual({
+      index: 0,
+      block: -1,
+      blockId: "t2"
+    });
+    expect(lockedChange(new Set([key(1)]), [longer()], week)).toBeNull();
+  });
+
+  it("refuses a run whose block before it can't be told, never judging it on its own blocks", () => {
+    const elsewhere = [day("2026-06-30", ITEMS, ["1,2,", ",,"])];
+    expect(lockedChange(new Set([key(2)]), [longer()], elsewhere)).toEqual({
+      index: 0,
+      block: -1,
+      blockId: null
+    });
+    // The day is there, but without the run's first block: that is not "the run starts the day".
+    const withoutLunch = [
+      { ...week[0], blocks: week[0].blocks.filter((b) => b.id !== "t3") }
+    ];
+    expect(lockedChange(new Set([key(2)]), [longer()], withoutLunch)).toEqual({
+      index: 0,
+      block: -1,
+      blockId: null
+    });
+  });
+
+  it("calls the lock new only when the run didn't see it (previousLock)", () => {
+    const sent = { ...longer(), locksBefore: [""] };
+    expect(newlyLocked(new Set([key(2)]), [sent], week)).toEqual({
+      run: sent,
+      block: -1,
+      blockId: "t2"
+    });
+    const saw = { ...sent, previousLock: "1" };
+    expect(newlyLocked(new Set([key(2)]), [saw], week)).toBeNull();
+  });
+
+  it("knows a cell a tool left out by the block before the run too, so it isn't worked out again", () => {
+    const entry = { tool: { locked: new Set([key(2)]) } };
+    expect(
+      alreadySkipped(entry, { run: longer(), block: -1, blockId: "t2" })
+    ).toBe(true);
   });
 });

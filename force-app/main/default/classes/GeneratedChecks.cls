@@ -9,8 +9,9 @@
  *   When it runs leaves that day and time block out (ADR 0031 piece A);
  * - something not set up yet (an elective, a trip) stays where it is, and is never newly placed;
  * - Fill the open cells changes only cells that were Open;
- * - a locked cell is never changed (ScheduleGridLocks): its lock is the director's, and the
- *   server keeps the stored locks whatever the screen sends. Start over clears them all;
+ * - a locked cell is never changed, nor a locked placement made longer or shorter (LockGate,
+ *   LOCK-4.13): its lock is the director's, and the server keeps the stored locks whatever the
+ *   screen sends. Start over clears them all;
  * - Start over leaves no activity on a day it clears (every day but those a special day replaces;
  *   not checked when the special days can't be read): the screen clears every activity and builds
  *   nothing (ADR 0010, Start over).
@@ -121,31 +122,26 @@ public with sharing class GeneratedChecks {
     }
   }
 
-  /** Every cell of a group's row that changed must be one the rules allow. */
+  /**
+   * Every cell of a group's row that changed must be one the rules allow, and none a lock keeps
+   * (LockGate: a locked cell, or a locked placement made longer or shorter).
+   */
   private void checkRow(List<String> was, ScheduleGrid now, Integer g) {
     List<String> slots = SlotIds.ofRow(now, g);
+    if (keepLocks) {
+      LockGate.RowChange change = new LockGate.RowChange(day.grid, day.day, g);
+      change.was = was;
+      change.now = slots;
+      LockGate.refuseKept(change);
+    }
     for (Integer b = 0; b < slots.size(); b++) {
       if (!slots[b].equals(was[b])) {
-        checkNotLocked(now, g, b);
         checkCell(
           was[b],
           slots[b],
           new List<String>{ now.groups[g].id, now.blocks[b].id }
         );
       }
-    }
-  }
-
-  /** A locked cell keeps what it holds (Bunk 1 · Monday · Period 2 is locked.). */
-  private void checkNotLocked(ScheduleGrid now, Integer g, Integer b) {
-    if (keepLocks && ScheduleGridLocks.isLocked(day.grid, g, b)) {
-      throw new ShoreshException(
-        ScheduleGridLocks.lockedWords(
-          now.groups[g].name,
-          DayWords.say(day.day),
-          now.blocks[b].name
-        )
-      );
     }
   }
 

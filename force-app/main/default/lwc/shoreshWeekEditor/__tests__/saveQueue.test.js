@@ -351,6 +351,181 @@ describe("someone else changed it", () => {
   });
 });
 
+// LOCK-4.13: the one lock gate, whatever step or tool made the change (a step builder that forgot
+// its own check, a tool to come, Use yours, a tool worked out again).
+describe("the lock gate", () => {
+  it("refuses a new change that would alter a locked cell, and names the lock", () => {
+    const editor = new Queue();
+    editor.lockBase = new Set([P2]);
+
+    expect(editor.commit([SOCCER_AT_P2], "Soccer", null)).toBe(false);
+
+    expect(editor.refuseLocked).toHaveBeenCalledWith({
+      day: 0,
+      group: 0,
+      block: 1
+    });
+    expect(editor.saveRuns).not.toHaveBeenCalled();
+    expect(editor.history.canUndo).toBe(false);
+    expect(mondayOf(editor)).toEqual(["F:f1", "", ""]);
+  });
+
+  it("never makes a locked placement longer, and names the placement's lock", () => {
+    const editor = new Queue();
+    editor.draft = draft(WITH_SWIM, ["1,2,", "1,,"]);
+    editor.server = editor.draft.schedule;
+    editor.lockBase = new Set([P2]);
+    const longer = {
+      day: 0,
+      group: 0,
+      first: 2,
+      before: [""],
+      after: ["^A:a1"]
+    };
+
+    expect(editor.commit([longer], "Swim runs 2 periods", null)).toBe(false);
+
+    expect(editor.refuseLocked).toHaveBeenCalledWith({
+      day: 0,
+      group: 0,
+      block: 1
+    });
+    expect(editor.saveRuns).not.toHaveBeenCalled();
+  });
+
+  it("never sends a waiting edit over a lock the director saw, whatever queued it", async () => {
+    const editor = new Queue();
+    editor.lockBase = new Set();
+    const runs = editor.toServerRuns([SOCCER_AT_P2]);
+    editor.stepSeq = 1;
+    editor.history.record({ id: 1, runs, label: "Soccer" });
+    editor.queue = [
+      {
+        edit: { runs },
+        key: null,
+        label: "Soccer",
+        stepId: 1,
+        kind: "edit",
+        baseLabel: "Soccer",
+        seen: new Set([P2])
+      }
+    ];
+
+    editor.saveNext();
+    await flush();
+
+    expect(editor.saveRuns).not.toHaveBeenCalled();
+    expect(editor.refuseLocked).toHaveBeenCalledWith({
+      day: 0,
+      group: 0,
+      block: 1
+    });
+    expect(editor.queue).toEqual([]);
+    expect(editor.history.canUndo).toBe(false);
+  });
+
+  // LOCK-4.4: the server answers a conflict (GeneratedEdits) when the placement a run makes longer
+  // was locked since; the lock is named and nothing else is lost.
+  it("names a lock someone put on the placement being made longer, and keeps the rest", async () => {
+    const editor = new Queue();
+    editor.draft = draft(WITH_SWIM, ["1,2,", "1,,"]);
+    editor.server = editor.draft.schedule;
+    editor.lockBase = new Set();
+    editor.saveRuns.mockResolvedValueOnce({
+      ...saved(WITH_SWIM, ["1,2,", "1,,"], [0]),
+      locks: [P2]
+    });
+    const longer = {
+      day: 0,
+      group: 0,
+      first: 2,
+      before: [""],
+      after: ["^A:a1"]
+    };
+
+    expect(editor.commit([longer], "Swim runs 2 periods", null)).toBe(true);
+    await flush();
+
+    expect(editor.refuseLocked).toHaveBeenCalledWith({
+      day: 0,
+      group: 0,
+      block: 1
+    });
+    expect(editor.errors.filter(Boolean)).toEqual([]);
+    expect(editor.events).not.toContain("reload");
+    expect(editor.conflict).toBeNull();
+  });
+
+  it("doesn't work a tool out again for the block before a run it already left out, so it never resends without end", async () => {
+    const editor = new Queue();
+    editor.draft = draft(WITH_SWIM, ["1,2,", "1,,"]);
+    editor.server = editor.draft.schedule;
+    editor.lockBase = new Set();
+    const answer = held();
+    editor.saveRuns.mockReturnValueOnce(answer.promise);
+    const longer = {
+      day: 0,
+      group: 0,
+      first: 2,
+      before: [""],
+      after: ["^A:a1"]
+    };
+    editor.commit([longer], "Swim runs 2 periods", null);
+    // As a tool queues it: Period 2 was already left out as locked.
+    editor.queue[0].tool = { kind: "clear", locked: new Set([P2]) };
+    answer.answer({
+      ...saved(WITH_SWIM, ["1,2,", "1,,"], [0]),
+      locks: [P2]
+    });
+    await flush();
+
+    expect(editor.replanTool).not.toHaveBeenCalled();
+    expect(editor.refuseLocked).toHaveBeenCalledWith({
+      day: 0,
+      group: 0,
+      block: 1
+    });
+    expect(editor.saveRuns).toHaveBeenCalledTimes(1);
+  });
+
+  it("lets an Undo take back the director's own step over the lock it made", async () => {
+    const editor = new Queue();
+    editor.lockBase = new Set();
+    editor.saveRuns
+      .mockResolvedValueOnce({
+        ...saved(WITH_SOCCER, ["1,2,", "1,,"]),
+        locks: [P2]
+      })
+      .mockResolvedValueOnce({
+        ...saved(undefined, ["1,,", "1,,"]),
+        locks: []
+      });
+    editor.commit([SOCCER_AT_P2], "Soccer", null);
+    await flush();
+    expect(editor.liveLocks).toEqual(new Set([P2]));
+
+    const { step, runs } = editor.history.undo();
+    editor.send(
+      runs,
+      `Undone: ${step.label}`,
+      null,
+      step.id,
+      null,
+      "undo",
+      step.label
+    );
+    await flush();
+
+    expect(editor.saveRuns).toHaveBeenCalledTimes(2);
+    expect(editor.saveRuns.mock.calls[1][0][0].runs[0]).toMatchObject({
+      after: [""],
+      locksBefore: ["1"],
+      locksAfter: [""]
+    });
+    expect(editor.refuseLocked).not.toHaveBeenCalled();
+  });
+});
+
 // Review of #641: the step is said as what was being done, in the editor's words (CORE-6.25).
 describe("doingOf (CORE-6.25)", () => {
   it("CORE-6.25: a step's label reads as what was being done", () => {

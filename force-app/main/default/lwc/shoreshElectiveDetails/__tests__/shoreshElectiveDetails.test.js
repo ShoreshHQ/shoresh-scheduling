@@ -365,7 +365,7 @@ describe("c-shoresh-elective-details", () => {
     ).toBe("true");
   });
 
-  it("the name is saved when the field is left or Enter pressed; a blank name is refused", async () => {
+  it("CORE-6.26: the name is saved when the field is left or Enter pressed, with what it showed; a blank name is refused", async () => {
     const element = await opened();
     const sent = saves(element);
     const name = all(element, '[data-id="choice-name"]')[0];
@@ -376,8 +376,9 @@ describe("c-shoresh-elective-details", () => {
     expect(sent).toEqual([]);
     name.dispatchEvent(new CustomEvent("focusout"));
     await flush();
+    // CORE-6.26: with what the name showed before typing.
     expect(sent.map((s) => s.edit)).toEqual([
-      { id: "lc1", name: "Pottery wheel double" }
+      { id: "lc1", name: "Pottery wheel double", seenName: "Pottery double" }
     ]);
     // Leaving again without typing sends nothing more.
     name.dispatchEvent(new CustomEvent("focusout"));
@@ -391,7 +392,7 @@ describe("c-shoresh-elective-details", () => {
     );
   });
 
-  it("Applies to and its divisions are saved as they are chosen", async () => {
+  it("CORE-6.26: Applies to (with what it showed) and its divisions are saved as they are chosen", async () => {
     const element = await opened();
     const sent = saves(element);
     const applies = all(element, '[data-id="applies-to"]');
@@ -399,7 +400,12 @@ describe("c-shoresh-elective-details", () => {
       new CustomEvent("change", { detail: { value: "AllExcept" } })
     );
     await flush();
-    expect(sent[0].edit).toEqual({ id: "lc1", appliesTo: "AllExcept" });
+    // CORE-6.26: with what it showed before the choice.
+    expect(sent[0].edit).toEqual({
+      id: "lc1",
+      appliesTo: "AllExcept",
+      seenAppliesTo: "All"
+    });
     // All except shows its divisions to pick.
     const divisions = all(element, '[data-id="divisions"]');
     expect(divisions.map((d) => d.label)).toEqual([

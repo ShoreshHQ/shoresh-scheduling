@@ -12,6 +12,12 @@ private class LinkedChoicesTest {
     return LinkedChoicesController.saveLinkedChoice(JSON.serialize(edit));
   }
 
+  /** What the editor showed of a linked choice just made, as its gesture sends it (CORE-6.26). */
+  private static void seenAsMade(LinkedChoiceSaves.Edit edit) {
+    edit.seenName = 'Drama double';
+    edit.seenAppliesTo = 'All';
+  }
+
   private static String refusalOf(LinkedChoiceSaves.Edit edit) {
     try {
       save(edit);
@@ -155,6 +161,7 @@ private class LinkedChoicesTest {
       scope.id = choiceId;
       scope.name = 'Drama twice';
       scope.appliesTo = 'OnlyThese';
+      seenAsMade(scope);
       scope.divisionsOn.add(menu.ids.get('Juniors'));
       scope.divisionsOn.add(menu.ids.get('Juniors'));
       save(scope);
@@ -314,6 +321,7 @@ private class LinkedChoicesTest {
       word.term = 'LinkedChoice';
       word.singular = 'Double';
       word.plural = 'Doubles';
+      word.seen = 'Linked choice / Linked choices';
       SeasonSetupController.saveCampLabels(
         [SELECT Camp__c FROM Season__c WHERE Id = :menu.ids.get('Season')]
         .Camp__c,

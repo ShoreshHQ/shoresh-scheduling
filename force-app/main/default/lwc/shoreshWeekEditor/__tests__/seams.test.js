@@ -291,39 +291,44 @@ describe("c-shoresh-week-editor seams for Generated Schedule", () => {
     };
     const bySent = (saveRuns, n) => saveRuns.mock.calls[n][0][0].runs[0];
 
-    it("a locked cell cleared by a tool, then Undo and Redo, restores its lock exactly", async () => {
-      const saveRuns = jest
-        .fn()
-        .mockResolvedValueOnce(saved(undefined, ["1,,", "1,,"]))
-        .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2))
-        .mockResolvedValueOnce(saved(undefined, ["1,,", "1,,"]));
-      const { element } = await render(saveRuns, {
+    // LOCK-4.5, LOCK-4.13
+    it("a tool leaves a locked cell as it is and says so; Undo and Redo of a hand edit restore its lock exactly", async () => {
+      const untouched = jest.fn();
+      const locked = await render(untouched, {
         items: WITH_SWIM,
         rows: SWIM_AT_P2,
         locks: [P2]
       });
-      element.runTool(CLEAR_MONDAY);
+      locked.element.runTool(CLEAR_MONDAY);
       await flush();
-      // The clear names the lock the screen saw and carries nothing to restore.
-      expect(bySent(saveRuns, 0).locksBefore).toEqual(["1"]);
-      expect(bySent(saveRuns, 0).locksAfter).toBeUndefined();
-      // Cleared: the lock went with it.
-      expect(lockText(element, "0-1")).toBeNull();
+      expect(untouched).not.toHaveBeenCalled();
+      expect(cellText(locked.element, "0-1")).toBe("Swim");
+      expect(lockText(locked.element, "0-1")).toBe("Locked");
+      expect(q(locked.element, '[data-id="undo"]').disabled).toBe(true);
+
+      const saveRuns = jest
+        .fn()
+        .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2))
+        .mockResolvedValueOnce(saved(undefined, ["1,,", "1,,"]))
+        .mockResolvedValueOnce(saved(WITH_SWIM, SWIM_AT_P2));
+      const { element } = await render(saveRuns, { locks: [] });
+      await placeSwim(element);
+      expect(lockText(element, "0-1")).toBe("Locked");
 
       q(element, '[data-id="undo"]').click();
       await flush();
-      // Undo: the cell is unlocked on the server now; it must be locked again.
-      expect(bySent(saveRuns, 1).locksBefore).toEqual([""]);
-      expect(bySent(saveRuns, 1).locksAfter).toEqual(["1"]);
-      expect(bySent(saveRuns, 1).after).toEqual(["A:a1"]);
-      // The lock is back on screen.
-      expect(lockText(element, "0-1")).toBe("Locked");
+      // Undo: the edit's lock goes with it.
+      expect(bySent(saveRuns, 1).locksBefore).toEqual(["1"]);
+      expect(bySent(saveRuns, 1).locksAfter).toEqual([""]);
+      expect(lockText(element, "0-1")).toBeNull();
 
       q(element, '[data-id="redo"]').click();
       await flush();
-      expect(bySent(saveRuns, 2).locksBefore).toEqual(["1"]);
-      expect(bySent(saveRuns, 2).locksAfter).toEqual([""]);
-      expect(lockText(element, "0-1")).toBeNull();
+      // Redo: the cell is unlocked on the server now; it must be locked again.
+      expect(bySent(saveRuns, 2).locksBefore).toEqual([""]);
+      expect(bySent(saveRuns, 2).locksAfter).toEqual(["1"]);
+      expect(bySent(saveRuns, 2).after).toEqual(["A:a1"]);
+      expect(lockText(element, "0-1")).toBe("Locked");
     });
 
     it("a hand edit names the locks the screen saw, and Undo puts back the ones from before it", async () => {
@@ -389,7 +394,7 @@ describe("c-shoresh-week-editor seams for Generated Schedule", () => {
         expect(lockText(element, "0-1")).toBe("Locked empty");
       });
 
-      it("a Lock set again on a cell a tool cleared and unlocked stays through Undo and Redo", async () => {
+      it("a Lock set on a cell a tool cleared stays through Undo and Redo", async () => {
         const saveRuns = jest
           .fn()
           .mockResolvedValueOnce(saved(undefined, EMPTY))
@@ -398,7 +403,7 @@ describe("c-shoresh-week-editor seams for Generated Schedule", () => {
         const { element } = await render(saveRuns, {
           items: WITH_SWIM,
           rows: SWIM_AT_P2,
-          locks: [P2]
+          locks: []
         });
         element.runTool(CLEAR_MONDAY);
         await flush();
@@ -407,6 +412,7 @@ describe("c-shoresh-week-editor seams for Generated Schedule", () => {
 
         q(element, '[data-id="undo"]').click();
         await flush();
+        // Undo would leave the cell unlocked, as before the clear; the director's Lock stays.
         expect(bySent(saveRuns, 1).locksAfter).toEqual(["1"]);
         q(element, '[data-id="redo"]').click();
         await flush();
@@ -1200,14 +1206,13 @@ describe("c-shoresh-week-editor seams for Generated Schedule", () => {
     });
 
     it("Redo after Use yours restores the locks of what Use yours made, not of the first try", async () => {
-      // Lunch was locked empty on screen; theirs is a two-block Boating over Period 2 and Lunch,
-      // so Use yours clears Lunch too, and Redo must unlock it.
-      const LUNCH = "2026-06-29|g1|t3";
+      // Theirs is a two-block Boating over Period 2 and Lunch, so Use yours clears Lunch too:
+      // Redo locks Swim and leaves Lunch unlocked, as Use yours left them.
       const saveRuns = jest
         .fn()
         .mockResolvedValueOnce(saved(BOATING, ["1,2,^", "1,,"], [0]))
         .mockResolvedValue(saved(WITH_SWIM, SWIM_AT_P2));
-      const { element } = await render(saveRuns, { locks: [LUNCH] });
+      const { element } = await render(saveRuns, { locks: [] });
       await placeSwim(element);
       await clickUseYours(element);
       expect(saveRuns).toHaveBeenCalledTimes(2);
@@ -1217,6 +1222,23 @@ describe("c-shoresh-week-editor seams for Generated Schedule", () => {
       q(element, '[data-id="redo"]').click();
       await flush();
       expect(bySent(saveRuns, 3).locksAfter).toEqual(["1", ""]);
+    });
+
+    // LOCK-4.13
+    it("Use yours that would clear a cell the director saw locked is never sent: the lock is named", async () => {
+      // Lunch was locked empty on screen; theirs is a two-block Boating over Period 2 and Lunch.
+      const LUNCH = "2026-06-29|g1|t3";
+      const saveRuns = jest
+        .fn()
+        .mockResolvedValueOnce(saved(BOATING, ["1,2,^", "1,,"], [0]));
+      const { element } = await render(saveRuns, { locks: [LUNCH] });
+      await placeSwim(element);
+      await clickUseYours(element);
+      expect(saveRuns).toHaveBeenCalledTimes(1);
+      expect(q(element, '[data-id="notice"]').textContent).toBe(
+        "Bunk 1 · Monday · Lunch is locked."
+      );
+      expect(q(element, '[data-id="undo"]').disabled).toBe(true);
     });
   });
 
@@ -1699,46 +1721,39 @@ describe("c-shoresh-week-editor seams for Generated Schedule", () => {
       it("a Redo is sent again once naming the cell unlocked, and is made", async () => {
         const saveRuns = jest
           .fn()
-          // Delete clears Swim (and its lock); Undo puts both back.
-          .mockResolvedValueOnce(
-            savedLocked(undefined, ["1,,", "1,,"], ["", ""])
-          )
+          // Swim placed (and locked by the edit); Undo takes both off.
           .mockResolvedValueOnce(
             savedLocked(WITH_SWIM, SWIM_AT_P2, [",1,", ""])
           )
-          .mockResolvedValueOnce(unlockedSince())
-          .mockResolvedValue(savedLocked(undefined, ["1,,", "1,,"], ["", ""]));
-        const { element } = await render(saveRuns, {
-          items: WITH_SWIM,
-          rows: SWIM_AT_P2,
-          locks: [P2]
-        });
-        element.runTool({
-          kind: "clear",
-          dates: ["2026-06-29"],
-          name: "Monday"
-        });
-        await flush();
+          .mockResolvedValueOnce(
+            savedLocked(undefined, ["1,,", "1,,"], ["", ""])
+          )
+          // The director locks the emptied cell; someone unlocks it while Redo is sent.
+          .mockResolvedValueOnce(
+            savedLocked(undefined, ["1,,", "1,,"], ["", ""], [0])
+          )
+          .mockResolvedValue(savedLocked(WITH_SWIM, SWIM_AT_P2, [",1,", ""]));
+        const { element } = await render(saveRuns, { locks: [] });
+        await placeSwim(element);
         q(element, '[data-id="undo"]').click();
         await flush();
-        expect(lockText(element, "0-1")).toBe("Locked");
+        element.lockChosen([P2]);
+        element.locks = [P2];
+        await flush();
         q(element, '[data-id="redo"]').click();
         await flush();
         expect(saveRuns).toHaveBeenCalledTimes(4);
         expect(bySent(saveRuns, 2).locksBefore).toEqual(["1"]);
         expect(bySent(saveRuns, 3).locksBefore).toEqual([""]);
-        expect(bySent(saveRuns, 3).after).toEqual([""]);
-        expect(cellText(element, "0-1")).toBe("Open");
+        expect(bySent(saveRuns, 3).after).toEqual(["A:a1"]);
+        expect(cellText(element, "0-1")).toBe("Swim");
         expect(q(element, '[data-id="notice"]')).toBeNull();
         expect(q(element, '[data-id="undo"]').disabled).toBe(false);
       });
 
-      it("an edit (here Clear day, which clears a cell the director saw locked) is sent again once naming it unlocked, and is made", async () => {
-        const resend = slow();
-        const saveRuns = jest
-          .fn()
-          .mockResolvedValueOnce(unlockedSince())
-          .mockReturnValueOnce(resend.promise);
+      // LOCK-4.5, LOCK-4.13
+      it("Clear day leaves a cell the director saw locked as it is, and sends nothing for it", async () => {
+        const saveRuns = jest.fn();
         const { element } = await render(saveRuns, {
           items: WITH_SWIM,
           rows: SWIM_AT_P2,
@@ -1750,51 +1765,39 @@ describe("c-shoresh-week-editor seams for Generated Schedule", () => {
           name: "Monday"
         });
         await flush();
-        expect(saveRuns).toHaveBeenCalledTimes(2);
-        // While it is sent again, the grid still shows it made.
-        expect(cellText(element, "0-1")).toBe("Open");
-        resend.answer(savedLocked(undefined, ["1,,", "1,,"], ["", ""]));
-        await flush();
-        expect(bySent(saveRuns, 0).locksBefore).toEqual(["1"]);
-        expect(bySent(saveRuns, 1).locksBefore).toEqual([""]);
-        expect(bySent(saveRuns, 1).after).toEqual([""]);
-        expect(cellText(element, "0-1")).toBe("Open");
-        expect(toolNoticeOf(element)).not.toMatch(/except/);
-        expect(q(element, '[data-id="notice"]')).toBeNull();
+        expect(saveRuns).not.toHaveBeenCalled();
+        expect(cellText(element, "0-1")).toBe("Swim");
+        expect(lockText(element, "0-1")).toBe("Locked");
         expect(q(element, '[data-id="conflict"]')).toBeNull();
       });
 
       it("an edit waiting behind one sent again keeps its place and is saved after it", async () => {
-        const first = slow();
+        const undoing = slow();
         const saveRuns = jest
           .fn()
-          .mockReturnValueOnce(first.promise)
+          .mockResolvedValueOnce(
+            savedLocked(WITH_SWIM, SWIM_AT_P2, [",1,", ""])
+          )
+          .mockReturnValueOnce(undoing.promise)
           .mockResolvedValueOnce(
             savedLocked(undefined, ["1,,", "1,,"], ["", ""])
           )
           .mockResolvedValue(
             savedLocked(WITH_SOCCER, ["1,,", "1,2,"], ["", ""])
           );
-        const { element } = await render(saveRuns, {
-          items: WITH_SWIM,
-          rows: SWIM_AT_P2,
-          locks: [P2]
-        });
-        element.runTool({
-          kind: "clear",
-          dates: ["2026-06-29"],
-          name: "Monday"
-        });
+        const { element } = await render(saveRuns, { locks: [] });
+        await placeSwim(element);
+        q(element, '[data-id="undo"]').click();
         await flush();
-        // Bunk 2's Period 2 gets Soccer while the clear is still saving.
+        // Bunk 2's Period 2 gets Soccer while the Undo is still saving.
         await typeInto(element, "1-1", "soccer");
-        expect(saveRuns).toHaveBeenCalledTimes(1);
-        first.answer(unlockedSince());
+        expect(saveRuns).toHaveBeenCalledTimes(2);
+        undoing.answer(unlockedSince());
         await flush();
-        // The clear, the clear sent again, then the edit that waited: none lost, in order.
-        expect(saveRuns).toHaveBeenCalledTimes(3);
+        // The Undo, the Undo sent again, then the edit that waited: none lost, in order.
+        expect(saveRuns).toHaveBeenCalledTimes(4);
         expect(
-          [0, 1, 2].map((n) => [
+          [1, 2, 3].map((n) => [
             bySent(saveRuns, n).groupId,
             bySent(saveRuns, n).after
           ])
@@ -1803,25 +1806,28 @@ describe("c-shoresh-week-editor seams for Generated Schedule", () => {
           ["g1", [""]],
           ["g2", ["A:a3"]]
         ]);
-        expect(bySent(saveRuns, 1).locksBefore).toEqual([""]);
+        expect(bySent(saveRuns, 2).locksBefore).toEqual([""]);
         expect(q(element, '[data-id="notice"]')).toBeNull();
       });
 
       it("a lock still held on the server is still named when another one was taken off", async () => {
-        // Both bunks have Swim in Period 2, both locked when the director cleared Monday; someone
-        // unlocked Bunk 1's only.
+        // Both bunks had Swim in Period 2; the director cleared Monday, then locked both cells
+        // empty, then pressed Undo. Someone unlocked Bunk 1's only.
         const both = ["1,2,", "1,2,"];
         const BUNK2_P2 = "2026-06-29|g2|t2";
         const saveRuns = jest
           .fn()
-          .mockResolvedValueOnce(savedLocked(WITH_SWIM, both, ["", ",1,"], [0]))
-          .mockResolvedValue(
-            savedLocked(WITH_SWIM, ["1,,", "1,2,"], ["", ",1,"])
-          );
+          .mockResolvedValueOnce(
+            savedLocked(undefined, ["1,,", "1,,"], ["", ""])
+          )
+          .mockResolvedValueOnce(
+            savedLocked(undefined, ["1,,", "1,,"], ["", ",1,"], [0])
+          )
+          .mockResolvedValue(savedLocked(WITH_SWIM, both, ["", ",1,"]));
         const { element } = await render(saveRuns, {
           items: WITH_SWIM,
           rows: both,
-          locks: [P2, BUNK2_P2]
+          locks: []
         });
         element.runTool({
           kind: "clear",
@@ -1829,8 +1835,13 @@ describe("c-shoresh-week-editor seams for Generated Schedule", () => {
           name: "Monday"
         });
         await flush();
-        expect(saveRuns).toHaveBeenCalledTimes(2);
-        const resent = saveRuns.mock.calls[1][0][0].runs;
+        element.lockChosen([P2, BUNK2_P2]);
+        element.locks = [P2, BUNK2_P2];
+        await flush();
+        q(element, '[data-id="undo"]').click();
+        await flush();
+        expect(saveRuns).toHaveBeenCalledTimes(3);
+        const resent = saveRuns.mock.calls[2][0][0].runs;
         const named = (groupId) =>
           resent.find((run) => run.groupId === groupId).locksBefore;
         // Bunk 1's lock is gone on the server: named unlocked. Bunk 2's is still there: named

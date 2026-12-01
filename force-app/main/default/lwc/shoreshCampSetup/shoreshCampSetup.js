@@ -71,6 +71,7 @@ import {
   openActivityDetails,
   saveActivityField,
   saveLinkedChoiceEdit,
+  saveProblemFix,
   saveTableRow,
   showSameLocation,
   turnOffAnyway,
@@ -259,6 +260,8 @@ export default class ShoreshCampSetup extends LightningElement {
   // Season fields changed and not sent yet; and those sent, not yet answered (field -> count).
   seasonDirty = new Set();
   seasonSending = new Map();
+  // What each season field changed showed when the director saw it, before typing (CORE-6.30).
+  seasonSeen = new Map();
   // Why a season field's last save was refused: data-field -> message, shown under it.
   seasonErrors = {};
   // A screen whose heading takes the cursor once it shows (after the menu or a "next" button).
@@ -621,6 +624,7 @@ export default class ShoreshCampSetup extends LightningElement {
     } else {
       this.seasonDirty = new Set();
       this.seasonSending = new Map();
+      this.seasonSeen = new Map();
       this.seasonErrors = {};
     }
     // Before the screens draw this season: they say its days as it does (WEEK-1.5).
@@ -1387,17 +1391,15 @@ export default class ShoreshCampSetup extends LightningElement {
       }));
   }
 
-  /** A fix offered on a needs-a-look item (a changed fixed or recurring activity): saves it. */
-  async handleProblemAction(event) {
+  /**
+   * A fix offered on a needs-a-look item (a changed fixed or recurring activity): saved as its
+   * row is, in turn with the rows and with what the item showed (CORE-6.31).
+   */
+  handleProblemAction(event) {
     const { problem, action } = event.currentTarget.dataset;
     const found = this.problems.find((p) => p.key === problem);
     const chosen = found.actions.find((a) => a.key === action);
-    await this.saveAndReload(
-      () => saveRecords({ records: [chosen.record] }),
-      null,
-      this.notSaved([chosen.record]),
-      this.changeSaved([chosen.record])
-    );
+    return saveProblemFix(this, found, chosen);
   }
   get hasScreenProblems() {
     return this.screenProblems.length > 0;
@@ -2899,6 +2901,10 @@ export default class ShoreshCampSetup extends LightningElement {
     if (!field) {
       return;
     }
+    if (!this.seasonSeen.has(field)) {
+      // What it showed before the director changed it (CORE-6.30).
+      this.seasonSeen.set(field, this.seasonForm[field]);
+    }
     this.seasonForm = { ...this.seasonForm, [field]: event.detail.value };
     this.seasonDirty.add(field);
     if (this.seasonErrors[input]) {
@@ -3200,26 +3206,6 @@ export default class ShoreshCampSetup extends LightningElement {
   }
 
   // ---------- helpers ----------
-
-  /** A save, then the season again. what: what didn't happen if the save fails. */
-  async saveAndReload(save, onFailure, what = this.notSaved(), whether) {
-    let done = false;
-    await this.run(
-      async (saved) => {
-        await save();
-        saved();
-        done = true;
-        this.toast("Saved.");
-        await this.loadSeason();
-        this.seasons = await getSeasons({ campId: this.campId });
-      },
-      what,
-      whether
-    );
-    if (!done && onFailure) {
-      onFailure();
-    }
-  }
 
   /**
    * Runs a server call; if it fails, says so. notDone, for a save, is what didn't happen: said
