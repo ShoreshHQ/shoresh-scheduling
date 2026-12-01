@@ -786,6 +786,43 @@ describe("c-shoresh-camp-labels", () => {
     expect(server.find((r) => r.term === "Group").singular).toBe("Cabin");
   });
 
+  /** Lets every queued save and read answer, one after another. */
+  async function settle() {
+    await flush();
+    await flush();
+    await flush();
+    await flush();
+    await flush();
+    await flush();
+  }
+
+  // CORE-6.27 (final re-review of #648): with two words refused, saving the first again keeps the
+  // refusal said for the second, which still waits.
+  it("CORE-6.27: a second refused word keeps its refusal when the first goes again", async () => {
+    const element = await render();
+    saveCampLabels.mockRejectedValueOnce(new Error("offline"));
+    await type(element, "Group", "singular", "Tent");
+    await type(element, "Division", "singular", "Unit");
+    leave(element, "Division", "singular");
+    await flush();
+    await flush();
+    someoneElse("Group", "Cabin", "Cabins");
+    someoneElse("Division", "Village", "Villages");
+    await type(element, "Elective", "singular", "Chug");
+    leave(element, "Elective", "singular");
+    await settle();
+    // Group's own box left again: it goes over what was said.
+    leave(element, "Group", "singular");
+    await settle();
+    expect(server.find((r) => r.term === "Group").singular).toBe("Tent");
+    expect(server.find((r) => r.term === "Division").singular).toBe("Village");
+    expect(input(element, "Division", "singular").value).toBe("Unit");
+    const why = element.shadowRoot.querySelector('[data-error="Division"]');
+    expect(why).not.toBeNull();
+    expect(why.textContent).toContain("Changed by someone else");
+    expect(savedMark(element).textContent).toBe("");
+  });
+
   it("CORE-1.37: a save refused after an earlier one said Saved takes the Saved away", async () => {
     let first;
     const element = await render();

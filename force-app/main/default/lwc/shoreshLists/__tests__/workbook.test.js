@@ -14,7 +14,7 @@ import {
 import { camp } from "./data/camp";
 import { CHILDREN, FIELD } from "c/shoreshSchema";
 import { nsRecord } from "shoresh-jest/namespace";
-import { withRecords } from "../workbook";
+import { combineRecords, withRecords } from "../workbook";
 
 /** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
 const written = (records) =>
@@ -1253,5 +1253,30 @@ describe("a workbook naming a place the camp deleted (decision 45)", () => {
       ["Activity", "Canoeing"],
       ["Activity", "Archery"]
     ]);
+  });
+});
+
+// CORE-6.29 (final re-review of #648): a program whose days two lists add to (Fixed activities adds
+// Friday, Recurring activities adds Saturday) is one entry, both days kept, written and compared
+// once: two would undo each other and the second be refused as changed since.
+describe("CORE-6.29: one record changed by two lists", () => {
+  it("CORE-6.29: is one entry with each list's change and what was seen", () => {
+    const days = (friday, saturday) => ({
+      Monday__c: true,
+      Friday__c: friday,
+      Saturday__c: saturday
+    });
+    const seen = { fields: days(false, false), refs: {} };
+    const [one, ...rest] = combineRecords([
+      [{ kind: "Program", id: "p1", fields: days(true, false), seen }],
+      [{ kind: "Program", id: "p1", fields: days(false, true), seen }]
+    ]);
+    expect(rest).toEqual([]);
+    expect(one).toEqual({
+      kind: "Program",
+      id: "p1",
+      fields: days(true, true),
+      seen: { fields: days(false, false), refs: {} }
+    });
   });
 });

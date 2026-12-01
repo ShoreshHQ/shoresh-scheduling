@@ -165,6 +165,8 @@ export default class ShoreshCampLabels extends LightningElement {
   // Words refused because someone else changed them since: each goes again only when its own box
   // is left again, never because another box was left (CORE-6.27, as the season box).
   held = new Set();
+  // What the refusal that held them said (it names each word and what it is now).
+  heldMessage = null;
   // Why the last save was refused, under the box that was left: { term, field, message }.
   fieldError = null;
 
@@ -359,7 +361,11 @@ export default class ShoreshCampLabels extends LightningElement {
         // What went was saved: its refusal no longer stands; a held word's still does, and
         // nothing says Saved while one waits.
         if (!this.fieldError || !this.held.has(this.fieldError.term)) {
-          this.fieldError = null;
+          // A word still held keeps the refusal said, under it, until it goes again.
+          const still = [...this.held][0];
+          this.fieldError = still
+            ? { term: still, field: "singular", message: this.heldMessage }
+            : null;
         }
         this.takeNow(now, labels);
         const mark = this.template.querySelector("c-shoresh-saved-mark");
@@ -395,6 +401,7 @@ export default class ShoreshCampLabels extends LightningElement {
           );
           changed.forEach((word) => this.held.add(word.term));
           if (changed.length) {
+            this.heldMessage = message;
             // Said under the word someone else changed, not the box that was left, so it stays
             // until that word goes again (another word's save never takes it away).
             this.fieldError = {
