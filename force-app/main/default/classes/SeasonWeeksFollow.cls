@@ -163,19 +163,12 @@ public with sharing class SeasonWeeksFollow {
     return null;
   }
 
-  /** Undo of followProgramDays: each week back on the dates it had. */
+  /**
+   * Undo of followProgramDays: each week back on the dates it had, only while it still has the
+   * dates the following gave it (WeeksPutBack, CORE-6.26).
+   */
   public static void putBack(List<Moved> moved) {
-    List<Week__c> back = new List<Week__c>();
-    for (Moved week : moved) {
-      back.add(
-        new Week__c(
-          Id = week.weekId,
-          StartDate__c = week.wasStart,
-          EndDate__c = week.wasEnd
-        )
-      );
-    }
-    Database.update(back, AccessLevel.USER_MODE);
+    WeeksPutBack.putBack(moved);
   }
 
   /**

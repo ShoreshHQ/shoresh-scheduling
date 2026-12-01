@@ -454,7 +454,17 @@ export default class ShoreshListImport extends LightningElement {
         this.focusNext = { selector: '[data-id="bring-in-choices"]' };
         return;
       }
-      await this.readSetupToReview();
+      try {
+        await this.readSetupToReview();
+      } catch (e) {
+        // A read, not the file: said as what couldn't be read.
+        this.stage = "pick";
+        this.error = failed(
+          `This ${this.terms.sIn("Season")}'s setup couldn't be read.`,
+          e
+        );
+        return;
+      }
       this.answers = await this.rememberedAnswers();
       this.sheet = null;
       this.recompute();

@@ -2408,6 +2408,52 @@ describe("c-shoresh-camp-setup", () => {
       expect(q(element, '[data-error="season-name"]')).toBeNull();
     });
 
+    // CORE-6.30 (review of #648): a refusal that answers after another season is shown never
+    // changes what that season's box compares with.
+    it("CORE-6.30: a late refusal for one season doesn't change what the next season's box saw", async () => {
+      const element = await renderSeason();
+      let answer;
+      saveRow.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+      );
+      typeSeason(element, "name", "Day camp 2026");
+      leaveSeason(element, "name");
+      await flush();
+      getSeasonSetup.mockResolvedValue(
+        nsRecord(
+          setupWith({ season: { ...SEASON, Id: "s2", Name: "Winter 2027" } })
+        )
+      );
+      q(element, '[data-id="season-picker"]').dispatchEvent(
+        new CustomEvent("change", { detail: { value: "s2" } })
+      );
+      await flush();
+      answer(
+        nsRecord({
+          id: null,
+          changed: ["Name"],
+          theirs: { Name: "Summer 2027" }
+        })
+      );
+      await flush();
+      element.shadowRoot
+        .querySelectorAll('lightning-input[data-form="season"]')
+        .forEach((input) => {
+          input.reportValidity = () => true;
+        });
+      typeSeason(element, "name", "Winter camp");
+      leaveSeason(element, "name");
+      await flush();
+      expect(bareRecord(saveRow.mock.calls.at(-1)[0]).seen).toEqual({
+        sobjectType: "Season__c",
+        Id: "s2",
+        Name: "Winter 2027"
+      });
+    });
+
     it("typing in one field survives the reload after another field's save", async () => {
       const element = await renderSeason();
       getSeasonSetup.mockResolvedValue(

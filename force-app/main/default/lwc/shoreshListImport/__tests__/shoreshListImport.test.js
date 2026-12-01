@@ -623,6 +623,19 @@ describe("c-shoresh-list-import", () => {
     expect(saveList).toHaveBeenCalledTimes(1);
   });
 
+  // CORE-6.29 (review of #648): the setup the review starts from that can't be read is said as
+  // that, never as the file.
+  it("CORE-6.29: a setup that can't be read as the review starts says so, not that the file couldn't be read", async () => {
+    getSetupToReview.mockRejectedValueOnce({
+      body: { message: "Couldn't open this. Reload the page." }
+    });
+    const element = await openWith(["Activity", "Canoeing"].join("\n"));
+    const said = $(element, '[data-id="error"]').textContent;
+    expect(said).toMatch(/^This season's setup couldn't be read\./);
+    expect(said).not.toContain("file");
+    expect(saveList).not.toHaveBeenCalled();
+  });
+
   // Word walk W4 review: Close puts the cursor back on what was refused, never at the page's top.
   it("Close on a refusal puts the cursor back on the button that caused it", async () => {
     saveList.mockRejectedValue({

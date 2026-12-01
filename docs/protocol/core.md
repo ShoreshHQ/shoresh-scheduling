@@ -371,21 +371,31 @@ These never bend for Shoresh.
   the person saw, and the shared save itself (not each door to it) MUST compare it, with what it
   changes locked: changed by someone else since, nothing of that save is written and the refusal
   says so in plain words, "Changed by someone else since you opened it:", then what it is now.
-  Someone else having made the same change is no refusal. A save that says nothing of what was seen
-  MUST be refused ("These screens can't save that."): the setup screens' create-only save
-  (SeasonSetupController.saveRecords) refuses a saved record, a row save of a saved row with a
-  change refuses one with no seen, and a camp word, a list or worksheet import and a merge each
-  refuse one without it. The AI's doors hand what they read to the same saves (ADR 0011, reopened
-  2026-11-30). Tests: UnseenOverwritesTest core626ASavedRecordIsNeverChangedBlind,
-  core626ARowChangeWithNothingSeenIsRefused.
+  Someone else having made the same change is no refusal. A save that doesn't say what was seen
+  of each field it changes MUST be refused ("These screens can't save that."; a field read blank
+  is said as blank): the setup screens' create-only save (SeasonSetupController.saveRecords)
+  refuses a saved record; a row save of a saved row refuses a changed field its seen doesn't say;
+  a camp word, a list or worksheet import, a merge, a linked choice's name or who it applies to,
+  and the weeks' Undo after they followed a program's days each refuse one without it. Ticks
+  (weeks, periods, divisions) need no seen: a tick says what the person wants, and ticking twice
+  is the same as once. The AI's doors hand what they read to the same saves (ADR 0011, reopened
+  2026-11-30). One known gap until its own piece lands: the screen's Import last year carries no
+  stamp (the AI's last-year door compares one). Tests: UnseenOverwritesTest
+  core626ASavedRecordIsNeverChangedBlind, core626ARowChangeWithNothingSeenIsRefused,
+  core626ARowFieldWithNothingSeenIsRefused, core626ALinkedChoiceChangedSinceIsRefusedNamingItNow,
+  core626AWeekMovedSinceStopsTheWeeksUndo; Jest shoreshElectiveDetails "CORE-6.26".
 - **CORE-6.27** The Camp words screen MUST send only the words changed on it, each with the word as
   it showed then ("Bunk / Bunks"), so a word another person or the AI changed meanwhile stays, and
   shows once the save answers. A word changed by someone else since is refused, naming what it is
   now ('"Group" is now "Cabin / Cabins"'); the words not typed show as they are now and the typing
-  stays, compared with what was said, so leaving the box again saves it. The AI's
+  stays, compared with what was said, so leaving that box again saves it (never another box:
+  a refused word goes only when its own box is left again). The standard words typed when someone
+  already put the word back are the same change; a word that follows another is said as it reads
+  ('"Elective set" is now "Chug / Chugim"'), never as Shoresh's own. The AI's
   change_camp_words is this same save. Bug: an AI's camp word went back to the screen's when the
   director next left any box. Tests: Jest shoreshCampLabels "CORE-6.27"; UnseenOverwritesTest
-  core627AWordChangedSinceIsRefusedNamingItNow, core627AWordNotSentIsNeverSavedOver.
+  core627AWordChangedSinceIsRefusedNamingItNow, core627AWordNotSentIsNeverSavedOver,
+  core627SameWordsAreNoRefusalAndAFollowingWordIsSaidAsItReads.
 - **CORE-6.28** A worksheet's Camp words sheet MUST be saved by the camp words' own save, with the
   word as the review read it: one rule for what a word saves. A word that follows another (Elective
   set once Elective is "Chug") typed back to its standard word is kept as the camp's own
@@ -398,20 +408,29 @@ These never bend for Shoresh.
   locked. Changed since, nothing is
   saved ("Nothing was saved. Changed by someone else since you opened the file: the review now
   shows the setup as it is. Look it over and save again."), the season is read again and the review
-  shows the setup as it is now. The AI's import_list and import_worksheet are this same save. Bug:
+  shows the setup as it is now. The stamp is read before the setup, so a change between the two
+  reads is refused needlessly, never missed. The stamp covers every kind a list writes, special
+  days and events and When it runs boxes included, so a box someone else already put back is
+  refused as changed since, never a raw error. A setup that can't be read as the review starts is
+  said as that, never as the file. The AI's import_list and import_worksheet are this same save. Bug:
   a worksheet saved over a colleague's edit made after it was opened. Tests: UnseenOverwritesTest
-  core629AListSavedAfterTheSetupChangedIsRefused; Jest shoreshListImport "CORE-6.29".
+  core629AListSavedAfterTheSetupChangedIsRefused, core629ASpecialEventEditedSinceRefusesTheList,
+  core629AnOffTimeBoxRemovedSinceRefusesTheList; LargeCampLimitsTest
+  aLargeCampsSetupToReviewIsUnderHalfTheLimits; Jest shoreshListImport "CORE-6.29".
 - **CORE-6.30** The season box MUST save each field with what it showed before the director changed
   it. Changed by someone else since, nothing is saved and the refusal under the field says what it
   holds now ("the name is now "Summer 2027""); the typing stays and leaving the field again saves
-  it. The AI's change_season is this same save. Tests: UnseenOverwritesTest
+  it. A refusal that answers after another season is shown never changes what that season's box
+  compares with. The AI's change_season is this same save. Tests: UnseenOverwritesTest
   core630TheSeasonBoxIsARowSaveWithWhatItShowed; Jest shoreshCampSetup "CORE-6.30".
 - **CORE-6.31** A fix offered on a Needs-a-look item MUST be saved as its row is: in turn with the
   row saves, with what the item showed. Changed by someone else since, nothing is saved, the season
   is read again so the item shows as it is now, and the page says so. Tests: Jest shoreshCampSetup
   "CORE-6.31".
 - **CORE-6.32** "Same location?" MUST merge only the places as the question showed them: each
-  place's exact name, type and groups that fit. Changed by someone else since, nothing is merged
+  place's exact name, type and groups that fit, the one kept among them. Changed by someone else
+  since, nothing is merged
   and the question shows them as they are now. The AI's merge_locations is this same save. Tests:
-  UnseenOverwritesTest core632AMergeOfAPlaceChangedSinceIsRefused; SetupTablesTest (every merge
+  UnseenOverwritesTest core632AMergeOfAPlaceChangedSinceIsRefused,
+  core632AMergeKeepingAPlaceNotShownIsRefused; SetupTablesTest (every merge
   with what it saw).

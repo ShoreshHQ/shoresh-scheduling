@@ -52,14 +52,16 @@ public with sharing class AgentImports {
 
   /** The screen's own reads, and the stamp a save carries back as seen. */
   public static Map<String, Object> readOf(Season__c season, String door) {
-    SeasonSetupReader.SeasonSetup setup = SeasonSetupController.getSeasonSetupInCamp(
-      season.Camp__c,
-      season.Id
-    );
+    // The stamp first, then what it covers: a change between the two is refused needlessly,
+    // never missed.
+    String seen = stampOf(season, door);
     Map<String, Object> read = new Map<String, Object>{
-      'setup' => setup,
+      'setup' => SeasonSetupController.getSeasonSetupInCamp(
+        season.Camp__c,
+        season.Id
+      ),
       'answers' => ImportController.getAnswers(season.Camp__c),
-      'seen' => stampOf(season, door)
+      'seen' => seen
     };
     if (door == CHOICES) {
       read.put('situation', ChoicesImportController.choicesSetup(season.Id));
@@ -108,6 +110,9 @@ public with sharing class AgentImports {
         true
       );
     } catch (ImportSeen.ChangedSinceException e) {
+      throw changedSince(season);
+    } catch (CampLabelSaves.ChangedException e) {
+      // A worksheet's camp word changed since: the same conflict as the setup's (CORE-6.28).
       throw changedSince(season);
     } catch (Exception e) {
       throw nothingSaved(e);

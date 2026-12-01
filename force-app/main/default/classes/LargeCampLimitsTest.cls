@@ -130,6 +130,38 @@ private class LargeCampLimitsTest {
     }
   }
 
+  // CORE-6.22, CORE-6.29: the setup a list or worksheet review starts from, with its stamp, on a
+  // large camp with 600 campers: one request under half the limits, in bounded queries.
+  @IsTest
+  static void aLargeCampsSetupToReviewIsUnderHalfTheLimits() {
+    Map<String, Id> ids = sharedCamp();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      List<Camper__c> campers = new List<Camper__c>();
+      for (Integer i = 0; i < 600; i++) {
+        campers.add(
+          new Camper__c(
+            Season__c = ids.get('Season'),
+            Name = 'Synthetic Camper ' + i,
+            CamperNumber__c = 'SYN-' + String.valueOf(i).leftPad(4, '0')
+          )
+        );
+      }
+      Database.insert(campers, AccessLevel.USER_MODE);
+      Test.startTest();
+      SeasonSetupReader.SeasonSetup setup = ImportController.getSetupToReview(
+        ids.get('Season'),
+        ids.get('Camp')
+      );
+      Integer queries = Limits.getQueries();
+      assertUnderHalf('The setup to review, with its stamp');
+      Test.stopTest();
+      Assert.isNotNull(setup.seen);
+      Assert.areEqual(ids.get('Season'), setup.season.Id);
+      // Bound: half of a request's 100 queries, until it is measured in shoresh-test.
+      Assert.isTrue(queries < 50, 'Queries: ' + queries);
+    }
+  }
+
   // CORE-6.22: the Generate save of a large week, every cell filled.
   @IsTest
   static void aLargeGenerateSaveIsUnderHalfTheLimits() {

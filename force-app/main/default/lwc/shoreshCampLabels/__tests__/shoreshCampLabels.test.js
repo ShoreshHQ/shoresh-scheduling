@@ -663,12 +663,38 @@ describe("c-shoresh-camp-labels", () => {
     leave(element, "Division", "singular");
     await flush();
     expect(saveCampLabels).toHaveBeenCalledTimes(2);
+    expect(server.find((r) => r.term === "Division").singular).toBe("Unit");
+    // Its own box left again, the word goes, over what was said.
+    leave(element, "ElectiveSet", "singular");
+    await flush();
+    expect(saveCampLabels).toHaveBeenCalledTimes(3);
     expect(element.shadowRoot.querySelector("[data-error]")).toBeNull();
     expect(server.find((r) => r.term === "ElectiveSet")).toMatchObject({
       singular: "Chugi",
       plural: "Chugim"
     });
-    expect(server.find((r) => r.term === "Division").singular).toBe("Unit");
+  });
+
+  // CORE-6.27 (review of #648): as the season box, a word refused because someone else changed
+  // it goes again only when its own box is left again, never because another box was left.
+  it("CORE-6.27: a refused word is not sent when another box is left, only its own", async () => {
+    const element = await render();
+    someoneElse("Group", "Cabin", "Cabins");
+    await type(element, "Group", "singular", "Tent");
+    leave(element, "Group", "singular");
+    await flush();
+    await flush();
+    expect(
+      element.shadowRoot.querySelector('[data-error="Group"]')
+    ).not.toBeNull();
+    await type(element, "Division", "singular", "Unit");
+    leave(element, "Division", "singular");
+    await flush();
+    expect(saveCampLabels.mock.calls[1][0].labels.map((r) => r.term)).toEqual([
+      "Division"
+    ]);
+    expect(server.find((r) => r.term === "Group").singular).toBe("Cabin");
+    expect(input(element, "Group", "singular").value).toBe("Tent");
   });
 
   it("CORE-1.37: a save refused after an earlier one said Saved takes the Saved away", async () => {

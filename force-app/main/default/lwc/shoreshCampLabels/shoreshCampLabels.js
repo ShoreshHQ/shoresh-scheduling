@@ -162,6 +162,9 @@ export default class ShoreshCampLabels extends LightningElement {
   dirty = false;
   // Saves go one at a time, in order.
   saves = Promise.resolve();
+  // Words refused because someone else changed them since: each goes again only when its own box
+  // is left again, never because another box was left (CORE-6.27, as the season box).
+  held = new Set();
   // Why the last save was refused, under the box that was left: { term, field, message }.
   fieldError = null;
 
@@ -329,14 +332,21 @@ export default class ShoreshCampLabels extends LightningElement {
 
   /** Sends the words changed, after any save still under way. */
   save({ term, field }) {
-    if (!this.dirty || this.readOnly || !this.loaded) {
+    // A word held after a refusal goes when its own box is left, typed in again or not.
+    const goesAgain = this.held.has(term);
+    if ((!this.dirty && !goesAgain) || this.readOnly || !this.loaded) {
       return this.saves;
     }
     this.dirty = false;
+    // Its own box left, a word refused earlier may go again; the others refused stay held.
+    this.held.delete(term);
+    const kept = new Set(this.held);
     // The words as they were when the box was left.
     const typed = new Map(this.rows.map((row) => [row.term, wordOf(row)]));
     this.saves = this.saves.then(async () => {
-      const labels = this.changedWords(typed);
+      const labels = this.changedWords(typed).filter(
+        (word) => !kept.has(word.term)
+      );
       if (!labels.length) {
         return;
       }
@@ -372,6 +382,12 @@ export default class ShoreshCampLabels extends LightningElement {
         // save again, now over what was said (never stuck on what the screen read first).
         try {
           this.takeNow(await getLabels({ campId: this.campId }), []);
+          // A word that now shows something else was changed by someone else: held until its
+          // own box is left again.
+          const nowSeen = new Map(this.rows.map((row) => [row.term, row.seen]));
+          labels
+            .filter((word) => nowSeen.get(word.term) !== word.seen)
+            .forEach((word) => this.held.add(word.term));
         } catch {
           // Not read: the next save is compared with what was read before, and says so again.
         }

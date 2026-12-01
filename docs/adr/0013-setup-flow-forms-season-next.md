@@ -258,4 +258,6 @@ there.
   _Closed 2026-11-30 (architecture review #4; protocol CORE-6.30): the season box saves each
   field with what it showed, as a table row does, and a field someone else changed since is
   refused saying what it holds now. Programs are a table and activity details already compared
-  (ADR 0011 choice 5), so no form saves last write wins now._
+  (ADR 0011 choice 5), so no form saves last write wins now. One known gap remains until its own
+  piece lands: the screen's Import last year carries no stamp, so its save can still replace a
+  colleague's change made after its review was read (the AI's last-year door compares one)._

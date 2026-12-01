@@ -55,6 +55,10 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
       : null;
     AgentLinkedChoiceRefs.refuseLongName(edit.name);
     edit.appliesTo = AgentLinkedChoiceRefs.appliesToOf(body);
+    // What the AI named it by, and who it applied to as read here: the save compares them again
+    // with the linked choice held (CORE-6.26).
+    edit.seenName = choice.Name;
+    edit.seenAppliesTo = choice.AppliesTo__c;
     Set<String> offered = new AgentLinkedPeriods(refs).placed();
     Set<String> held = AgentLinkedPeriods.heldBy(choice);
     offered.addAll(held);

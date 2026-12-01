@@ -34,6 +34,14 @@ const LOCATION = FIELD.Location;
 const ACTIVITY = FIELD.Activity;
 
 /** The element with focus, looking inside components (their shadow roots). */
+/** A save refused because someone else changed it since it was shown (CORE-6.26). */
+function changedSince(error) {
+  const body = error && error.body;
+  return /^Changed by someone else since you opened/.test(
+    (body && body.message) || ""
+  );
+}
+
 /** A refusal in Shoresh's own words, said as any other (c/shoreshErrors reads its body). */
 function refusalOf(message) {
   return Object.assign(new Error(message), { body: { message } });
@@ -124,7 +132,17 @@ export function saveActivityField(page, event) {
 export function saveLinkedChoiceEdit(page, event) {
   const { edit, onSaved, onFailure } = event.detail;
   return saveForm(page, {
-    save: () => saveLinkedChoice({ edit: JSON.stringify(edit) }),
+    save: async () => {
+      try {
+        return await saveLinkedChoice({ edit: JSON.stringify(edit) });
+      } catch (e) {
+        if (changedSince(e)) {
+          // Read again, so the editor shows it as it is now (CORE-6.26).
+          await page.loadSeason().catch(() => null);
+        }
+        throw e;
+      }
+    },
     what: `${page.terms.s("LinkedChoice")} not saved.`,
     changed: `the ${page.terms.sIn("LinkedChoice")}`,
     onSaved,

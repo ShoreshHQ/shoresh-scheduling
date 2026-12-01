@@ -6,6 +6,7 @@
  */
 @IsTest
 private class UnseenOverwritesTest {
+  private static final String LIST_CHANGED = 'Changed by someone else since you opened the file: the review now shows the setup as it is. Look it over and save again.';
   /** words: "Tent/Tents"; seen: the word as it showed, "Group / Groups". */
   private static CampLabels.TermLabel word(
     String term,
@@ -370,6 +371,367 @@ private class UnseenOverwritesTest {
           WITH SYSTEM_MODE
         ]
         .GroupsThatFit__c
+      );
+    }
+  }
+
+  /** A list save's refusal, as the screen hears it; null when it saved. */
+  private static String listRefusal(String plan) {
+    try {
+      ImportController.saveList(plan);
+    } catch (AuraHandledException e) {
+      return e.getMessage();
+    }
+    return null;
+  }
+
+  // CORE-6.29: a special event a colleague edits after the review is read refuses the list.
+  @IsTest
+  static void core629ASpecialEventEditedSinceRefusesTheList() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      SpecialEvent__c colorWar = new SpecialEvent__c(
+        Season__c = season.Id,
+        Name = 'Color War'
+      );
+      Database.insert(colorWar, AccessLevel.USER_MODE);
+      Map<String, Object> asked = ImportTestPlans.listPlan(
+        season.Id,
+        new List<Object>{
+          ImportTestPlans.rec(
+            'SpecialEvent',
+            colorWar.Id,
+            new Map<String, Object>{ 'Notes__c' => 'Bring shirts' }
+          )
+        }
+      );
+      asked.put(
+        'seen',
+        ImportController.getSetupToReview(season.Id, camp.Id).seen
+      );
+      // A colleague edits it meanwhile.
+      Database.update(
+        new SpecialEvent__c(Id = colorWar.Id, Notes__c = 'Two teams'),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      String refused = listRefusal(JSON.serialize(asked));
+      Test.stopTest();
+      Assert.areEqual(LIST_CHANGED, refused);
+      Assert.areEqual(
+        'Two teams',
+        [
+          SELECT Notes__c
+          FROM SpecialEvent__c
+          WHERE Id = :colorWar.Id
+          WITH SYSTEM_MODE
+        ]
+        .Notes__c
+      );
+    }
+  }
+
+  // CORE-6.29: a When it runs box a colleague already removed is refused as changed since, never
+  // a raw error.
+  @IsTest
+  static void core629AnOffTimeBoxRemovedSinceRefusesTheList() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      Program__c program = ShoreshTestData.program(season.Id, 'Main');
+      TimeBlock__c block = ShoreshTestData.timeBlock(program.Id, 'Period 1', 9);
+      Location__c gym = new Location__c(
+        Season__c = season.Id,
+        Name = 'Gym',
+        GroupsThatFit__c = 2
+      );
+      Database.insert(gym, AccessLevel.USER_MODE);
+      Activity__c archery = ShoreshTestData.activity(
+        season.Id,
+        'Archery',
+        gym.Id
+      );
+      Database.insert(archery, AccessLevel.USER_MODE);
+      ActivityOffTime__c tuesday = new ActivityOffTime__c(
+        Activity__c = archery.Id,
+        TimeBlock__c = block.Id,
+        Day__c = 'Tuesday'
+      );
+      Database.insert(tuesday, AccessLevel.USER_MODE);
+      Map<String, Object> asked = ImportTestPlans.listPlan(
+        season.Id,
+        new List<Object>{
+          new Map<String, Object>{
+            'kind' => 'ActivityOffTime',
+            'id' => tuesday.Id,
+            'remove' => true,
+            'fields' => new Map<String, Object>()
+          }
+        }
+      );
+      asked.put(
+        'seen',
+        ImportController.getSetupToReview(season.Id, camp.Id).seen
+      );
+      // A colleague puts the box back on first.
+      Database.delete(tuesday, AccessLevel.USER_MODE);
+      Test.startTest();
+      String refused = listRefusal(JSON.serialize(asked));
+      Test.stopTest();
+      Assert.areEqual(LIST_CHANGED, refused);
+    }
+  }
+
+  // CORE-6.26: a linked choice's name and who it applies to are saved only as seen.
+  @IsTest
+  static void core626ALinkedChoiceChangedSinceIsRefusedNamingItNow() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      LinkedChoicesMenu menu = new LinkedChoicesMenu();
+      LinkedChoiceSaves.Edit first = new LinkedChoiceSaves.Edit();
+      first.offeringId = menu.dramaId;
+      first.name = 'Drama';
+      first.periodsOn.add(menu.period('Monday', 'Period 1'));
+      Id choiceId = LinkedChoicesController.saveLinkedChoice(
+        JSON.serialize(first)
+      );
+      // A colleague renames it meanwhile.
+      Database.update(
+        new LinkedChoice__c(Id = choiceId, Name = 'Drama double'),
+        AccessLevel.USER_MODE
+      );
+      LinkedChoiceSaves.Edit rename = new LinkedChoiceSaves.Edit();
+      rename.id = choiceId;
+      rename.name = 'Drama twice';
+      rename.seenName = 'Drama';
+      LinkedChoiceSaves.Edit unseen = new LinkedChoiceSaves.Edit();
+      unseen.id = choiceId;
+      unseen.appliesTo = 'OnlyThese';
+      LinkedChoiceSaves.Edit same = new LinkedChoiceSaves.Edit();
+      same.id = choiceId;
+      same.name = 'Drama double';
+      same.seenName = 'Drama';
+      Test.startTest();
+      List<String> refused = new List<String>();
+      for (
+        LinkedChoiceSaves.Edit edit : new List<LinkedChoiceSaves.Edit>{
+          rename,
+          unseen
+        }
+      ) {
+        try {
+          LinkedChoicesController.saveLinkedChoice(JSON.serialize(edit));
+          refused.add(null);
+        } catch (AuraHandledException e) {
+          refused.add(e.getMessage());
+        }
+      }
+      // Someone else having made the same change is no refusal.
+      LinkedChoicesController.saveLinkedChoice(JSON.serialize(same));
+      Test.stopTest();
+      Assert.areEqual(
+        'Changed by someone else since you opened it: it is now called "Drama double".',
+        refused[0]
+      );
+      Assert.areEqual('These screens can\'t save that.', refused[1]);
+      LinkedChoice__c now = [
+        SELECT Name, AppliesTo__c
+        FROM LinkedChoice__c
+        WHERE Id = :choiceId
+        WITH SYSTEM_MODE
+      ];
+      Assert.areEqual('Drama double', now.Name);
+      Assert.areEqual('All', now.AppliesTo__c);
+    }
+  }
+
+  // CORE-6.26: the weeks' Undo puts them back only while they have the dates following gave them.
+  @IsTest
+  static void core626AWeekMovedSinceStopsTheWeeksUndo() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      Season__c season = new Season__c(
+        Name = 'Summer 2026',
+        Camp__c = camp.Id,
+        StartDate__c = Date.newInstance(2026, 6, 29),
+        EndDate__c = Date.newInstance(2026, 7, 11)
+      );
+      Database.insert(season, AccessLevel.USER_MODE);
+      Program__c main = new Program__c(
+        Season__c = season.Id,
+        Name = 'Main',
+        Monday__c = true,
+        Tuesday__c = true,
+        Wednesday__c = true,
+        Thursday__c = true,
+        Friday__c = true
+      );
+      Database.insert(main, AccessLevel.USER_MODE);
+      SeasonSetupController.addWeeksFromSeasonDates(season.Id);
+      Database.update(
+        new Program__c(Id = main.Id, Saturday__c = true),
+        AccessLevel.USER_MODE
+      );
+      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
+        season.Id
+      );
+      Assert.areEqual(2, followed.moved.size(), followed.said);
+      // A colleague moves Week 2's last day meanwhile.
+      Database.update(
+        new Week__c(
+          Id = followed.moved[1].weekId,
+          EndDate__c = Date.newInstance(2026, 7, 10)
+        ),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      String refused;
+      try {
+        SeasonSetupController.putWeeksBack(JSON.serialize(followed.moved));
+      } catch (AuraHandledException e) {
+        refused = e.getMessage();
+      }
+      Test.stopTest();
+      Assert.areEqual(
+        'Changed by someone else since you opened it: "Week 2" now runs Mon, Jul 6, 2026 to Fri, Jul 10, 2026. Nothing was put back.',
+        refused
+      );
+      // Week 1 stays on the dates following gave it: nothing was put back.
+      Assert.areEqual(
+        Date.newInstance(2026, 7, 4),
+        [
+          SELECT EndDate__c
+          FROM Week__c
+          WHERE Id = :followed.moved[0].weekId
+          WITH SYSTEM_MODE
+        ]
+        .EndDate__c
+      );
+    }
+  }
+
+  // CORE-6.26: a row save refuses a field its seen doesn't say; a field seen blank is said.
+  @IsTest
+  static void core626ARowFieldWithNothingSeenIsRefused() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      Location__c pool = new Location__c(
+        Season__c = season.Id,
+        Name = 'Pool',
+        GroupsThatFit__c = 1
+      );
+      Database.insert(pool, AccessLevel.USER_MODE);
+      Test.startTest();
+      String refused;
+      try {
+        SetupTablesController.saveRow(
+          new Location__c(Id = pool.Id, Name = 'Lake', Notes__c = 'Deep'),
+          new Location__c(Id = pool.Id, Name = 'Pool'),
+          null
+        );
+      } catch (AuraHandledException e) {
+        refused = e.getMessage();
+      }
+      Location__c seenBlank = new Location__c(Id = pool.Id, Name = 'Pool');
+      seenBlank.Notes__c = null;
+      RowSaves.Result saved = SetupTablesController.saveRow(
+        new Location__c(Id = pool.Id, Name = 'Lake', Notes__c = 'Deep'),
+        seenBlank,
+        null
+      );
+      Test.stopTest();
+      Assert.areEqual('These screens can\'t save that.', refused);
+      Assert.isTrue(saved.saved());
+      Assert.areEqual(
+        'Deep',
+        [SELECT Notes__c FROM Location__c WHERE Id = :pool.Id WITH SYSTEM_MODE]
+        .Notes__c
+      );
+    }
+  }
+
+  // CORE-6.32: a merge must keep one of the places the question showed.
+  @IsTest
+  static void core632AMergeKeepingAPlaceNotShownIsRefused() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      Location__c pool = new Location__c(
+        Season__c = season.Id,
+        Name = 'Pool',
+        GroupsThatFit__c = 1
+      );
+      Location__c other = new Location__c(
+        Season__c = season.Id,
+        Name = 'pool',
+        GroupsThatFit__c = 1
+      );
+      Database.insert(
+        new List<Location__c>{ pool, other },
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      String refused;
+      try {
+        SetupTablesController.mergeLocations(
+          pool.Id,
+          1,
+          new List<Location__c>{
+            new Location__c(Id = other.Id, Name = 'pool', GroupsThatFit__c = 1)
+          }
+        );
+      } catch (AuraHandledException e) {
+        refused = e.getMessage();
+      }
+      Test.stopTest();
+      Assert.areEqual('These screens can\'t save that.', refused);
+      Assert.areEqual(
+        2,
+        [
+          SELECT COUNT()
+          FROM Location__c
+          WHERE Season__c = :season.Id
+          WITH SYSTEM_MODE
+        ]
+      );
+    }
+  }
+
+  // CORE-6.27: the standard words typed when someone already put the word back are the same
+  // change; a following word changed since is said as it reads, never as Shoresh's own.
+  @IsTest
+  static void core627SameWordsAreNoRefusalAndAFollowingWordIsSaidAsItReads() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      // Group was put back by someone else; Elective set follows Elective's Chug.
+      someoneElsesWord(camp.Id, 'Elective', 'Chug/Chugim');
+      Test.startTest();
+      SeasonSetupController.saveCampLabels(
+        camp.Id,
+        new List<CampLabels.TermLabel>{
+          word('Group', 'Group/Groups', 'Cabin / Cabins')
+        }
+      );
+      String refused = refusal(
+        camp.Id,
+        new List<CampLabels.TermLabel>{
+          word('ElectiveSet', 'Club/Clubs', 'Elective set / Elective sets')
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        'Changed by someone else since you opened it: "Elective set" is now "Chug / Chugim".',
+        refused
+      );
+      Assert.areEqual(
+        1,
+        [
+          SELECT COUNT()
+          FROM CampLabel__c
+          WHERE Camp__c = :camp.Id
+          WITH SYSTEM_MODE
+        ]
       );
     }
   }

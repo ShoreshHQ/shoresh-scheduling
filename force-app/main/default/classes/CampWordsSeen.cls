@@ -21,7 +21,7 @@ public with sharing class CampWordsSeen {
       CampLabels.TermLabel nowRow = taken(row, nowByTerm, terms);
       if (!asSeen(row, nowRow)) {
         changedSince.words.add(nowRow.modelSingular);
-        said.add(nowSaid(nowRow));
+        said.add(nowSaid(nowRow, now.follows(row.term)));
       }
     }
     if (!said.isEmpty()) {
@@ -72,15 +72,20 @@ public with sharing class CampWordsSeen {
       // Put back to Shoresh's own: someone else did so too.
       return !nowRow.isCustom;
     }
-    return nowRow.isCustom && SeenSaves.value(shownNow, one + ' / ' + many);
+    // The words wanted are already what it shows (someone else typed them, or put it back to
+    // the standard words typed here).
+    return SeenSaves.value(shownNow, one + ' / ' + many);
   }
 
-  /** What a word changed by someone else is now: "Group" is now "Cabin / Cabins". */
-  private static String nowSaid(CampLabels.TermLabel nowRow) {
+  /**
+   * What a word changed by someone else is now: "Group" is now "Cabin / Cabins", or Shoresh's own
+   * words; a word that follows another (CORE-1.34) is said as it reads, never as Shoresh's own.
+   */
+  private static String nowSaid(CampLabels.TermLabel nowRow, Boolean follows) {
     String words = '"' + CampLabelSaves.shown(nowRow) + '"';
     return '"' +
       nowRow.modelSingular +
       '" is now ' +
-      (nowRow.isCustom ? words : 'Shoresh\'s own, ' + words);
+      (nowRow.isCustom || follows ? words : 'Shoresh\'s own, ' + words);
   }
 }

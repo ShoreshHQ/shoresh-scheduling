@@ -10,6 +10,9 @@ public with sharing class LocationMergeSeen {
   /** The places merged into the one kept (every place seen but it); refused unless as seen. */
   public static List<Id> othersAsSeen(Id keepId, List<Location__c> seen) {
     Map<Id, Location__c> asSeen = seenById(seen);
+    if (!asSeen.containsKey(keepId)) {
+      throw new ShoreshException('These screens can\'t save that.');
+    }
     List<String> changed = new List<String>();
     Id campId;
     for (Location__c place : [

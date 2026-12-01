@@ -886,7 +886,9 @@ export default class ShoreshActivityDetails extends LightningElement {
     fields
       .filter((f) => f !== WHO_KEY)
       .forEach((f) => {
-        record[f] = activityId === this.activityId ? this.seen[f] : undefined;
+        // A field read blank is sent as blank, so the save knows it was seen (CORE-6.26).
+        record[f] =
+          activityId === this.activityId ? (this.seen[f] ?? null) : undefined;
       });
     return record;
   }

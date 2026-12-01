@@ -13,14 +13,21 @@ public with sharing class SeenRequired {
     }
   }
 
-  /** A saved row's change with nothing seen; week ticks or who it covers alone need none. */
+  /**
+   * A saved row's change with a field the person's seen doesn't say (a field read blank is said
+   * as blank); week ticks or who it covers alone need none.
+   */
   public static void refuseUnseen(SObject record, SObject seen) {
-    if (
-      record.Id != null &&
-      seen == null &&
-      record.getPopulatedFieldsAsMap().size() > 1
-    ) {
-      throw ScreenErrors.of('These screens can\'t save that.');
+    if (record.Id == null) {
+      return;
+    }
+    Set<String> said = seen == null
+      ? new Set<String>()
+      : seen.getPopulatedFieldsAsMap().keySet();
+    for (String field : record.getPopulatedFieldsAsMap().keySet()) {
+      if (field != 'Id' && !said.contains(field)) {
+        throw ScreenErrors.of('These screens can\'t save that.');
+      }
     }
   }
 

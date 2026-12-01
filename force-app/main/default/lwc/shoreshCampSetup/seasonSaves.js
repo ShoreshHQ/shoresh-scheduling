@@ -79,7 +79,10 @@ function seasonSave(page, record, seen) {
       return result;
     }
     const theirs = result.theirs || {};
-    changed.forEach((field) => page.seasonSeen.set(field, theirs[field]));
+    if (page.seasonForm.Id === record.Id) {
+      // Said, so what was seen is theirs now; never for a season no longer shown.
+      changed.forEach((field) => page.seasonSeen.set(field, theirs[field]));
+    }
     const now = changed.map((field) => heldNow(page, field, theirs[field]));
     throw refusalOf(
       `Changed by someone else since you opened it: ${now.join("; ")}.`
@@ -89,9 +92,12 @@ function seasonSave(page, record, seen) {
 
 /** What a season field showed when the director saw it: before it was first changed. */
 function seenOf(page, field) {
-  return page.seasonSeen.has(field)
-    ? page.seasonSeen.get(field)
-    : page.seasonForm[field];
+  // A field read blank is sent as blank, so the save knows it was seen.
+  return (
+    (page.seasonSeen.has(field)
+      ? page.seasonSeen.get(field)
+      : page.seasonForm[field]) ?? null
+  );
 }
 
 /**

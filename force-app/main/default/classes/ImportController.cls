@@ -49,15 +49,34 @@ public with sharing class ImportController {
     Id campId
   ) {
     try {
+      // The stamp first, then the setup: a change between the two is refused needlessly, never
+      // missed (the setup read would show it, the stamp would not).
+      String seen = AgentImportStamp.of(seasonId, campOf(seasonId, campId));
       SeasonSetupReader.SeasonSetup setup = SeasonSetupReader.readForScreen(
         seasonId,
         campId
       );
-      setup.seen = AgentImportStamp.of(seasonId, setup.season.Camp__c);
+      setup.seen = seen;
       return setup;
     } catch (Exception e) {
       throw ScreenErrors.ofLoading(e);
     }
+  }
+
+  /** The camp the screen shows, or (none said) the season's own. */
+  private static Id campOf(Id seasonId, Id campId) {
+    if (campId != null) {
+      return campId;
+    }
+    for (Season__c season : [
+      SELECT Camp__c
+      FROM Season__c
+      WHERE Id = :seasonId
+      WITH USER_MODE
+    ]) {
+      return season.Camp__c;
+    }
+    return null;
   }
 
   /** The answers this camp gave before, so a similar file does not ask again. */
