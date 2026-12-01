@@ -617,4 +617,58 @@ private class AgentSetupChangeTest {
       );
     }
   }
+
+  // API-1.25, API-1.47: the program a new record goes in is found as every name is found
+  // (FoundByName): spelled exactly so wins over one that only reads the same, and with neither
+  // spelled so both are named, never the first taken.
+  @IsTest
+  static void aNewRecordsProgramIsTheOneSpelledSoOrAsked() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      Program__c shouty = new Program__c(
+        Season__c = GeneratedTestData.ids.get('Season'),
+        Name = 'MAIN!',
+        SortOrder__c = 9
+      );
+      insert as user shouty;
+      Test.startTest();
+      List<Object> exact = post(
+        'add',
+        new Map<String, Object>{
+          'kind' => 'division',
+          'name' => 'Teens',
+          'program' => 'MAIN!'
+        }
+      );
+      List<Object> neither = post(
+        'add',
+        new Map<String, Object>{
+          'kind' => 'division',
+          'name' => 'Look-alike check',
+          'program' => 'main'
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(200, exact[0], String.valueOf(exact[1]));
+      Assert.areEqual(
+        shouty.Id,
+        [SELECT Program__c FROM Division__c WHERE Name = 'Teens' WITH USER_MODE]
+        .Program__c
+      );
+      Assert.areEqual(400, neither[0], String.valueOf(neither[1]));
+      Assert.areEqual(
+        '"Main" and "MAIN!" are both programs with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
+        neither[1]
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM Division__c
+          WHERE Name = 'Look-alike check'
+          WITH USER_MODE
+        ]
+      );
+    }
+  }
 }

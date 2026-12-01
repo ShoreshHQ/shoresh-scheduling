@@ -61,7 +61,7 @@ public with sharing class IncomingStaffPlan {
       WHERE Season__c = :seasonId AND OutsideMatch__c IN :keys
       WITH SYSTEM_MODE
     ]) {
-      // Only one the sender can see; the key itself stays off the record (ImportFields.WRITTEN).
+      // Only one the sender can see; the key itself stays off the record (ImportKind).
       if (current.containsKey(hidden.Id)) {
         byOutside.put(hidden.OutsideMatch__c, current.get(hidden.Id));
       }

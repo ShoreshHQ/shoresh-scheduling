@@ -149,23 +149,18 @@ public with sharing class AgentActivityWho {
     String name,
     AgentSetupRecords.Found found
   ) {
-    List<Integer> at = new List<Integer>();
-    for (Integer i = 0; i < names.size(); i++) {
-      if (IncomingBatch.fold(names[i]) == IncomingBatch.fold(name)) {
-        at.add(i);
-      }
-    }
-    if (at.size() == 1) {
-      return at[0];
-    }
-    if (at.size() > 1) {
-      throw new ShoreshException(
-        'More than one is called "' +
-          name.left(80) +
-          '", so Shoresh can\'t tell which you mean. Nothing was changed.'
-      );
-    }
     CampLabels labels = found.labels;
+    // As every name is found (FoundByName): two found are asked about naming each.
+    Integer at = FoundByName.at(
+      names,
+      name,
+      labels.pluralInSentence('Division') +
+        ' or ' +
+        labels.pluralInSentence('Group')
+    );
+    if (at >= 0) {
+      return at;
+    }
     throw new ShoreshException(
       'There is no ' +
         labels.singularInSentence('Division') +

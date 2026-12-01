@@ -51,4 +51,41 @@ function foldName(name) {
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
-module.exports = { changedSince, refused, asTheScreenReads, foldName };
+/**
+ * The one way a name finds what it names (API-1.25; Apex's FoundByName, its twin): the items
+ * spelled exactly as asked; with none spelled so, the ones that read the same (foldName); else
+ * none. One found is the one; two or more are asked about (sameNameSaid), never one picked.
+ * nameOf: an item's name (the item itself by default). Both pass ShoreshRuleExamples.json's
+ * foundByName.
+ */
+function foundByName(items, asked, nameOf = (item) => item) {
+  const list = items || [];
+  if (!String(asked ?? "").trim()) return [];
+  const exact = list.filter((item) => nameOf(item) === asked);
+  if (exact.length) return exact;
+  const folded = foldName(asked);
+  return folded ? list.filter((item) => foldName(nameOf(item)) === folded) : [];
+}
+
+/**
+ * The question two or more found for one name ask, in the server's words
+ * (FoundByName.sameNameSaid); things: what they are, plural, in the camp's words.
+ */
+function sameNameSaid(names, things) {
+  const quoted = names.map((n) => `"${n}"`);
+  const unsure = ", so Shoresh can't tell which you mean. Nothing was changed.";
+  if (new Set(quoted).size === 1) {
+    return `There are ${quoted.length} ${things} called ${quoted[0]}${unsure}`;
+  }
+  const last = quoted.pop();
+  return `${quoted.join(", ")} and ${last} are ${quoted.length === 1 ? "both" : "all"} ${things} with that name${unsure}`;
+}
+
+module.exports = {
+  changedSince,
+  refused,
+  asTheScreenReads,
+  foldName,
+  foundByName,
+  sameNameSaid
+};

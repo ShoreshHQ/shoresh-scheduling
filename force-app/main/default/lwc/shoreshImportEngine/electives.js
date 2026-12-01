@@ -515,7 +515,16 @@ export function electiveRecords(electives, ctx) {
       if (camp && set.camp && set.camp.offered.has(fold)) {
         continue;
       }
-      const activityName = camp ? camp.Name : own ? own.name : choice;
+      // INGEST-2.38: a choice spelled otherwise in another list ("Arts and Crafts" beside "Arts &
+      // Crafts") is the one activity made for its first spelling, never one that isn't made.
+      const made = choiceCells.get(fold);
+      const activityName = camp
+        ? camp.Name
+        : own
+          ? own.name
+          : made
+            ? made.name
+            : choice;
       if (!camp && !own) {
         // Deleted on Activities before: not added again for a choice (ADR 0018 choice 19).
         const gone = deletedAs(ctx.deletions, "Activity", "", choice);

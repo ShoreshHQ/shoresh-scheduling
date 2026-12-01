@@ -11,11 +11,12 @@
 import {
   cellText,
   dayInTitle,
-  dayNumberIn,
+  dayHeadingOf,
   dayOf,
   hasClockTime,
   looseKey,
   looksLikeBlockLabel,
+  numberedBlock,
   readsAsNote,
   tidy,
   timeRange,
@@ -202,20 +203,7 @@ function labelOf(row, labelColumns) {
  */
 function dayHeading(row) {
   const texts = row.filter((c) => c !== "");
-  if (texts.length !== 1 || texts[0].length > 30) {
-    return null;
-  }
-  // WEEK-2.6: a leading "Day 3" first, before its number is lost with the other non-letters.
-  const numbered = dayNumberIn(texts[0]);
-  if (numbered && numbered.at === 0) {
-    return numbered.rest.split(/[^A-Za-z]+/).filter(Boolean).length <= 2
-      ? texts[0]
-      : null;
-  }
-  const words = texts[0].split(/[^A-Za-z]+/).filter(Boolean);
-  return words.length >= 1 && words.length <= 3 && dayOf(words[0])
-    ? texts[0]
-    : null;
+  return texts.length === 1 && dayHeadingOf(texts[0]) ? texts[0] : null;
 }
 
 /** The text over each column of a heading row, carried across the blank (merged) cells after it. */
@@ -302,11 +290,45 @@ class SectionReader {
       this.skipped.push(row.filter((c) => c !== "").join(" "));
       return;
     }
-    if (looksLikeBlockLabel(label)) {
+    if (
+      !this.isTitleLine(label, rest) &&
+      (looksLikeBlockLabel(label) || this.isUntimedBlock(label, rest, index))
+    ) {
       this.readBlockRow(row, index, label, rest);
       return;
     }
     this.readOtherRow(row);
+  }
+
+  /**
+   * INGEST-2.36: "1st Session" or "P2" alone in its row, with no time, is a title line naming the
+   * grid under it, as it was before these forms were read as blocks; "Session 2" alone stays a
+   * block, as before.
+   */
+  isTitleLine(label, rest) {
+    const numbered = numberedBlock(label);
+    return (
+      filled(rest) === 0 && !!numbered && numbered.short && !timeRange(label)
+    );
+  }
+
+  /**
+   * INGEST-2.37: a row inside a grid whose label has no time but whose every filled cell, two or
+   * more, is that label ("Lunch | Lunch | Lunch"), with a time block after it: a time block
+   * without times, never the next grid's heading row. Followed by a heading instead, it is a
+   * banner over the next grid ("Seniors" across every column), as before.
+   */
+  isUntimedBlock(label, rest, index) {
+    const cells = rest.map(tidy).filter(Boolean);
+    if (
+      this.current.rows.length === 0 ||
+      cells.length < 2 ||
+      !cells.every((c) => looseKey(c) === looseKey(label))
+    ) {
+      return false;
+    }
+    const next = this.table.slice(index + 1).find((row) => filled(row) > 0);
+    return !!next && looksLikeBlockLabel(labelOf(next, this.labelColumns));
   }
 
   readBlockRow(row, index, label, rest) {

@@ -101,12 +101,13 @@ global with sharing class IncomingDivision implements IncomingBatch.Capability {
     ]) {
       IncomingNamedPlan.parent(kind, program.Id, program.Name);
     }
+    // A holding "No division" record is no division a screen shows (DIV-1.1, API-4.12).
     IncomingNamedPlan.have(
       kind,
       [
-        SELECT Id, Name, Program__c
+        SELECT Id, Name, Program__c, FormerNames__c
         FROM Division__c
-        WHERE Program__r.Season__c = :seasonId
+        WHERE Program__r.Season__c = :seasonId AND NoDivision__c = FALSE
         WITH USER_MODE
       ]
     );

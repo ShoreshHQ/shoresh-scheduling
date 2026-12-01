@@ -15,6 +15,7 @@ import {
   notedNames,
   setTimeRecords,
   usablePlacements,
+  withDistinctKeys,
   withLunchFilled
 } from "./items";
 import { readAvailability } from "./availability";
@@ -31,6 +32,7 @@ import { WEEKDAYS, looseKey } from "./text";
 import { versionsFor } from "./version";
 import { weeksWritten } from "./weeksWritten";
 import { settleClashes, specialByAnswer } from "./clashes";
+import { asTheSaveCounts, settleRefused, spansAsSaved } from "./refusedClashes";
 import { compareNames, compareText } from "./order";
 
 const MS_PER_MINUTE = 60000;
@@ -115,7 +117,6 @@ function compareFixed(decision, record, ctx) {
     });
     return;
   }
-  const blockId = t.blocks[p.block].id;
   const fixed = FIELD.FixedActivity;
   // INGEST-4.13: a day ending early in the file is its early day (CORE-3.7); a file without one
   // leaves the director's own as it is.
@@ -124,11 +125,8 @@ function compareFixed(decision, record, ctx) {
     !early.earlyDay ||
     (early.earlyDay === record[fixed.EarlyDay] &&
       early.earlyBlocks === record[fixed.EarlyBlocks]);
-  if (
-    blockId === record[fixed.TimeBlock] &&
-    p.length === record[fixed.Length] &&
-    sameEarly
-  ) {
+  const same = sameSpan(t, p, record, "FixedActivity", null, decision, ctx);
+  if (same === "many" || (same && sameEarly)) {
     return;
   }
   const earlyWords = early.earlyDay
@@ -158,6 +156,45 @@ function compareFixed(decision, record, ctx) {
   }
 }
 
+/**
+ * INGEST-3.17: whether the file's run of blocks is the camp item's, as the save counts them (a
+ * camp block the file doesn't show counts). When the file's run can't be one record (a camp block
+ * sits inside it): "many", and nothing changes; the review says so only when the camp's records of
+ * that name don't already hold exactly the file's blocks on its days (as one an earlier import of
+ * the same file set up, a record per run). days: the file's (a recurring activity), else null.
+ */
+function sameSpan(t, p, record, kind, days, decision, ctx) {
+  const f = FIELD[kind];
+  const file = ctx.spans.file(t, p.block, p.length);
+  if (ctx.spans.many(file)) {
+    const list =
+      kind === "FixedActivity" ? "fixedActivities" : "recurringActivities";
+    const mine = ((t.program.entry || {})[list] || []).filter(
+      (r) => r.Name === record.Name
+    );
+    const held = new Set(
+      mine.flatMap((r) => ctx.spans.camp(t, r[f.TimeBlock], r[f.Length]) || [])
+    );
+    const asTheFile =
+      held.size === file.length &&
+      file.every((b) => held.has(b)) &&
+      (!days || mine.every((r) => sameDays(r, days)));
+    if (!asTheFile) {
+      ctx.notes.push({
+        type: "changeOverCampBlock",
+        name: decision.name,
+        program: t.name
+      });
+    }
+    return "many";
+  }
+  const camp = ctx.spans.camp(t, record[f.TimeBlock], record[f.Length]);
+  return file && camp
+    ? file.join() === camp.join()
+    : t.blocks[p.block].id === record[f.TimeBlock] &&
+        p.length === record[f.Length];
+}
+
 function sameDays(record, days) {
   return WEEKDAYS.every(
     (d) => !!record[FIELD.RecurringActivity[d]] === days.includes(d)
@@ -178,12 +215,16 @@ function compareRecurring(decision, record, ctx) {
     return;
   }
   const p = patterns[0];
-  const blockId = t.blocks[p.block].id;
-  if (
-    blockId === record[FIELD.RecurringActivity.TimeBlock] &&
-    p.length === record[FIELD.RecurringActivity.Length] &&
-    sameDays(record, p.days)
-  ) {
+  const same = sameSpan(
+    t,
+    p,
+    record,
+    "RecurringActivity",
+    p.days,
+    decision,
+    ctx
+  );
+  if (same === "many" || (same && sameDays(record, p.days))) {
     return;
   }
   const days = WEEKDAYS.filter((d) => p.days.includes(d));
@@ -672,10 +713,17 @@ export function buildProposal(input) {
       ...answers
     })
   };
+  // INGEST-3.17: spans as the save counts them, for comparing the file with the camp's own.
+  ctx.spans = spansAsSaved({
+    existing: input.existing,
+    timetables: programs.timetables,
+    groups: people.groups,
+    availability
+  });
   const decisions = decideKinds(usable, ctx);
   const keyOf = keysFor(people.groups, input.existing, reading.identities);
   // INGEST-3.11: a new recurring activity in a fixed activity's time block is asked about.
-  const setTime = settleClashes(
+  let setTime = settleClashes(
     setTimeFrom(decisions, ctx, keyOf),
     decisions,
     usable,
@@ -708,6 +756,28 @@ export function buildProposal(input) {
     answers,
     usable
   );
+  // INGEST-3.17: each set time on exactly the blocks the file shows, as the save counts them.
+  setTime = asTheSaveCounts(setTime, {
+    existing: input.existing,
+    timetables: programs.timetables,
+    groups: people.groups,
+    availability,
+    updates: ctx.updates,
+    notes: ctx.notes
+  });
+  // INGEST-3.16: every other clash the save would refuse is asked too, its answer applied.
+  const refused = settleRefused(setTime, {
+    existing: input.existing,
+    timetables: programs.timetables,
+    groups: people.groups,
+    availability,
+    updates: ctx.updates,
+    locations: places.locations,
+    decisions,
+    answers,
+    asked: new Set(ctx.asks.map((a) => a.id))
+  });
+  setTime = withDistinctKeys(refused.records);
   const proposal = {
     reading,
     usable,
@@ -738,6 +808,7 @@ export function buildProposal(input) {
       ...people.asks,
       ...electives.asks,
       ...ctx.asks,
+      ...refused.asks,
       ...places.asks
     ],
     decisions,

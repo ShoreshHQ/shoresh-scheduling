@@ -1,6 +1,8 @@
 // docs/import/classification.md INGEST-3.13: a group at camp on a day the file shows no Lunch for
 // it has its division's Lunch that day, or its own of another day. Made-up camp only.
 import { buildProposal, importNotes } from "./data/engine";
+import * as XLSX from "xlsx";
+import { workbookFile } from "c/shoreshImportEngine";
 import { csv, existingSetup, program, terms } from "./data/samples";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
@@ -199,5 +201,44 @@ describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
       return plain(g, d, b);
     };
     expect(filled(propose(cookout))).toEqual([]);
+  });
+});
+
+describe("INGEST-3.13: the files read in any order", () => {
+  // One workbook, its sheets Monday to Friday in reading order (the CSVs above sort
+  // alphabetically, Friday first, and hid it).
+  function workbookWeek(cell) {
+    const wb = XLSX.utils.book_new();
+    DAYS.forEach((day, d) =>
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.aoa_to_sheet([
+          ["", ...DIVISIONS],
+          ["Time", ...GROUPS],
+          ...TIMES.map((t, b) => [t, ...GROUPS.map((_, g) => cell(g, d, b))])
+        ]),
+        day
+      )
+    );
+    const data = XLSX.write(wb, { type: "array", bookType: "xlsx" });
+    return workbookFile(XLSX, "Camp Willow Bend.xlsx", new Uint8Array(data));
+  }
+
+  it("INGEST-3.13: a Monday-to-Friday workbook joins a trip day to its division's Lunch, never a second Lunch", () => {
+    const trip = (g, d, b) => {
+      return g === 1 && d === 1 && b >= 1 && b <= 3
+        ? "Field Trip"
+        : plain(g, d, b);
+    };
+    const p = buildProposal({
+      files: [workbookWeek(trip)],
+      existing: null,
+      terms,
+      answers: { "kind|Lunch": "recurring" }
+    });
+    expect(filled(p)).toEqual([
+      ["Bunk 2", 2, "Monday,Tuesday,Wednesday,Thursday,Friday"]
+    ]);
+    expect(p.recurring.filter((r) => r.name === "Lunch")).toHaveLength(2);
   });
 });

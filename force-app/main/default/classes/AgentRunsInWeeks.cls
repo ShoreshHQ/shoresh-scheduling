@@ -61,27 +61,23 @@ public with sharing class AgentRunsInWeeks {
       if (String.isBlank(name)) {
         continue;
       }
-      List<Id> called = new List<Id>();
-      for (Week__c week : weeks) {
-        if (IncomingBatch.fold(week.Name) == IncomingBatch.fold(name)) {
-          called.add(week.Id);
-        }
-      }
-      if (called.size() != 1) {
+      // As every name is found (FoundByName): two found are asked about naming each.
+      Integer at = FoundByName.at(
+        names,
+        name.trim(),
+        found.labels.pluralInSentence('Week')
+      );
+      if (at < 0) {
         throw new ShoreshException(
-          called.isEmpty()
-            ? 'There is no ' +
-              found.labels.singularInSentence('Week') +
-              ' called "' +
-              name.trim().left(80) +
-              '" in this season. ' +
-              AgentWeeks.namesSaid(found.labels.pluralInSentence('Week'), names)
-            : 'More than one is called "' +
-              name.trim().left(80) +
-              '", so Shoresh can\'t tell which you mean. Nothing was changed.'
+          'There is no ' +
+            found.labels.singularInSentence('Week') +
+            ' called "' +
+            name.trim().left(80) +
+            '" in this season. ' +
+            AgentWeeks.namesSaid(found.labels.pluralInSentence('Week'), names)
         );
       }
-      result.add(called[0]);
+      result.add(weeks[at].Id);
     }
     return result;
   }

@@ -663,7 +663,9 @@ export function classifyName(cells, timetable) {
   const weeks = timetable.weeks.filter((w) => byWeek.has(w));
   const facts = { ...timetable, name: cells[0].text };
   const sorted = sortWeeks(byWeek, weeks, facts);
-  const first = sorted[0];
+  // Ask A's set time is the first week that has one (INGEST-3.15): a first week with the name
+  // only at other times has none to offer or to set up.
+  const first = sorted.find((w) => w.held.length > 0) || sorted[0];
   const decided = verdictOf(sorted, facts);
   const fixed = decided.verdict === "fixed" || decided.reason === "nearFixed";
   const { moved, rest } =
@@ -678,6 +680,6 @@ export function classifyName(cells, timetable) {
       fixed || first.held.some((p) => isEveryone(p, facts, first.week)),
     week: first.week,
     // Other weeks have the name elsewhere: the card says so (INGEST-3.14).
-    elsewhereLater: sorted.slice(1).some((w) => w.strays.length > 0)
+    elsewhereLater: sorted.some((w) => w !== first && w.strays.length > 0)
   };
 }

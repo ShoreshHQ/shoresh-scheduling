@@ -12,7 +12,7 @@
  * Headings, never cell contents, decide what a column is (as in ADR 0007 §2). A heading this file
  * does not know is "not used": the reader names it and never copies what the column holds.
  */
-import { dayNumberIn, dayOf, tidy } from "./engine.shoreshImportEngine.shoreshImportEngine.mjs";
+import { dayNumberIn, dayOf, numberedBlock, tidy } from "./engine.shoreshImportEngine.shoreshImportEngine.mjs";
 
 const ORDINALS = [
   "first",
@@ -108,12 +108,18 @@ function normal(heading) {
 }
 
 const PERIOD = /\b(period|per|block|p)\s*#?\s*(\d{1,2})\b/;
+const PERIOD_NUMBER_FIRST = /\b(\d{1,2})(?:st|nd|rd|th)\s+(period|block)\b/;
 
-/** "P2", "per 2", "Period 2" as "Period 2"; "Block 2" stays a block. */
+/** "P2", "per 2", "Period 2", "1st Period" as "Period 2"; "Block 2" stays a block. */
 export function periodLabel(text) {
   const match = PERIOD.exec(normal(text));
   if (match) {
     return `${match[1] === "block" ? "Block" : "Period"} ${Number(match[2])}`;
+  }
+  // INGEST-2.36: the number written first, as the schedule reader reads it.
+  const numbered = numberedBlock(text);
+  if (numbered && (numbered.word === "period" || numbered.word === "block")) {
+    return `${numbered.word === "block" ? "Block" : "Period"} ${numbered.number}`;
   }
   const bare = tidy(text);
   return /^\d{1,2}$/.test(bare) ? `Period ${Number(bare)}` : bare;
@@ -152,9 +158,14 @@ function choiceHeading(text) {
   }
   let period = null;
   const p = PERIOD.exec(rest);
+  // INGEST-2.36: the number written first ("1st Period"), as the schedule reader reads it.
+  const first = p ? null : PERIOD_NUMBER_FIRST.exec(rest);
   if (p) {
     period = `${p[1] === "block" ? "Block" : "Period"} ${Number(p[2])}`;
     rest = rest.replace(p[0], " ");
+  } else if (first) {
+    period = `${first[2] === "block" ? "Block" : "Period"} ${Number(first[1])}`;
+    rest = rest.replace(first[0], " ");
   }
   let rank = null;
   for (const pattern of RANK_IN_HEADING) {

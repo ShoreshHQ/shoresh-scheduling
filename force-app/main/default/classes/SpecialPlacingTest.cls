@@ -277,6 +277,52 @@ private class SpecialPlacingTest {
     return draftId;
   }
 
+  // SPECIAL-1.4, API-1.25: "Set it up" finds the season's special event as every name is found
+  // (FoundByName): "Color War" and "ColorWar" may both be there (each kind's names are unique only
+  // with capitals and spaces at either end aside), so the one spelled so is the one, and with
+  // neither spelled so both are named, never one picked by whichever comes first.
+  @IsTest
+  static void setItUpTakesTheOneSpelledSoAndAsksAboutTwoLookAlikes() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      List<SpecialEvent__c> events = new List<SpecialEvent__c>{
+        new SpecialEvent__c(Season__c = ids.get('Season'), Name = 'ColorWar'),
+        new SpecialEvent__c(Season__c = ids.get('Season'), Name = 'Color War')
+      };
+      insert as user events;
+      Test.startTest();
+      SpecialNamed.Named exact = SpecialPlacingController.setUpNamed(
+        ids.get('Season'),
+        'S',
+        'Color War'
+      );
+      String refusal;
+      try {
+        SpecialPlacingController.setUpNamed(
+          ids.get('Season'),
+          'S',
+          'color war'
+        );
+      } catch (AuraHandledException e) {
+        refusal = e.getMessage();
+      }
+      Test.stopTest();
+      Assert.areEqual(events[1].Id, exact.itemId);
+      Assert.areEqual(
+        '"Color War" and "ColorWar" are both special events with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
+        refusal
+      );
+      Assert.areEqual(
+        2,
+        [
+          SELECT COUNT()
+          FROM SpecialEvent__c
+          WHERE Season__c = :ids.get('Season')
+        ]
+      );
+    }
+  }
+
   // SPECIAL-1.4
   @IsTest
   static void rootsListsWhatLastYearsScheduleNamedUntilItIsSetUpByName() {

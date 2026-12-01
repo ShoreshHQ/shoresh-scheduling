@@ -514,31 +514,36 @@ private class AgentChangesTest {
     }
   }
 
-  // API-1.13
+  // API-1.13, API-1.25: a group, time block or station named in a cell is found as every name is
+  // (FoundByName): spelled exactly so wins over a look-alike; two look-alikes are asked about.
   @IsTest
   static void lookAlikeNamesAreRefusedNamingBoth() {
     Assert.areEqual(
       1,
-      AgentFields.onlyOne(
-        new List<String>{ 'Bunk 1', 'Bunk 2' },
-        'bunk 2',
-        'a group'
-      )
+      FoundByName.at(new List<String>{ 'Bunk 1', 'Bunk 2' }, 'bunk 2', 'groups')
     );
     Assert.areEqual(
       -1,
-      AgentFields.onlyOne(new List<String>{ 'Bunk 1' }, '', 'a group')
+      FoundByName.at(new List<String>{ 'Bunk 1' }, '', 'groups')
     );
-    try {
-      AgentFields.onlyOne(
+    Assert.areEqual(
+      0,
+      FoundByName.at(
         new List<String>{ 'Bunk 1', 'bunk  1' },
         'Bunk 1',
-        'a group'
+        'groups'
+      )
+    );
+    try {
+      FoundByName.at(
+        new List<String>{ 'Bunk 1', 'bunk  1' },
+        'BUNK-1',
+        'groups'
       );
       Assert.fail('Expected look-alike names to be refused');
     } catch (ShoreshException e) {
       Assert.areEqual(
-        '"Bunk 1" and "bunk  1" are both a group called that on that day, so Shoresh can\'t tell which you mean. Nothing was changed.',
+        '"Bunk 1" and "bunk  1" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
         e.getMessage()
       );
     }

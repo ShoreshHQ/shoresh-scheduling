@@ -331,21 +331,47 @@ public class ImportTestPlans {
   }
 
   /**
+   * The imports with Created__c and Changed__c each holding the whole of their half, read back
+   * from all its fields (ImportLogged), for tests that read a log.
+   */
+  public static List<Import__c> wholeLogs(List<Import__c> imports) {
+    for (Import__c done : imports) {
+      String created = ImportLogged.createdOf(done);
+      String changed = ImportLogged.changedOf(done);
+      done.Created__c = created;
+      done.Changed__c = changed;
+    }
+    return imports;
+  }
+
+  /**
    * Rewrites an import's log (in system mode: schedulers can't edit it) as the namespaced package
    * would report its fields, so Undo can be shown to read it the same.
    */
   public static Import__c packageLog(Id importId) {
     Import__c done = [
-      SELECT Id, Created__c, Changed__c
+      SELECT
+        Id,
+        Created__c,
+        Created2__c,
+        Created3__c,
+        Changed__c,
+        Changed2__c,
+        Changed3__c
       FROM Import__c
       WHERE Id = :importId
     ];
-    done.Created__c = JSON.serialize(
-      packaged(JSON.deserializeUntyped(done.Created__c))
-    );
-    done.Changed__c = JSON.serialize(
-      packaged(JSON.deserializeUntyped(done.Changed__c))
-    );
+    // Read back whole and kept again across the fields as an import keeps it (ImportLogged).
+    ImportLogged.fitting(
+        JSON.serialize(
+          packaged(JSON.deserializeUntyped(ImportLogged.createdOf(done)))
+        ),
+        JSON.serialize(
+          packaged(JSON.deserializeUntyped(ImportLogged.changedOf(done)))
+        ),
+        'too big'
+      )
+      .putInto(done);
     Database.update(done, AccessLevel.SYSTEM_MODE);
     return done;
   }

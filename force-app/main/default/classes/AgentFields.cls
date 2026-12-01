@@ -78,49 +78,4 @@ public with sharing class AgentFields {
     }
     return ((String) value).normalizeSpace();
   }
-
-  /** Whether two or more of the names read as asked (as camps type names). */
-  public static Boolean twoReadAs(List<String> names, String asked) {
-    Integer alike = 0;
-    for (String name : names) {
-      if (IncomingBatch.fold(name) == IncomingBatch.fold(asked)) {
-        alike++;
-      }
-    }
-    return alike > 1;
-  }
-
-  /**
-   * Where the one name that reads as asked is (as camps type names), or -1 when none does. Two
-   * that read the same are refused, naming both: Shoresh never picks one silently. aWhat: what
-   * they are, with its article, in the camp's words ("a group", "an Edah": CORE-1.0).
-   */
-  public static Integer onlyOne(
-    List<String> names,
-    String asked,
-    String aWhat
-  ) {
-    Integer found = -1;
-    if (String.isBlank(asked)) {
-      return found;
-    }
-    for (Integer i = 0; i < names.size(); i++) {
-      if (IncomingBatch.fold(names[i]) != IncomingBatch.fold(asked)) {
-        continue;
-      }
-      if (found >= 0) {
-        throw new ShoreshException(
-          '"' +
-            names[found] +
-            '" and "' +
-            names[i] +
-            '" are both ' +
-            aWhat +
-            ' called that on that day, so Shoresh can\'t tell which you mean. Nothing was changed.'
-        );
-      }
-      found = i;
-    }
-    return found;
-  }
 }

@@ -340,8 +340,9 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       },
       sfAnswering([READ])
     );
+    // A name of punctuation only is a name, found as Apex finds it (FoundByName): none here.
     expect(punctuation.ok).toBe(false);
-    expect(punctuation.text).toMatch(/^Say which/);
+    expect(punctuation.text).toMatch(/^There is no time block called "-"/);
   });
 
   // API-1.14
