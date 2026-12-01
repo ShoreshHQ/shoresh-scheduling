@@ -36,6 +36,17 @@ public with sharing class SeasonWeeksFollow {
    * next build uses its new days.
    */
   public static Followed followProgramDays(Id seasonId) {
+    return followProgramDays(seasonId, null);
+  }
+
+  /**
+   * The same, the weeks saved through saves when given (an import's, so its Undo puts them back;
+   * SetupWrite rule 5), else in user mode.
+   */
+  public static Followed followProgramDays(
+    Id seasonId,
+    SetupWrite.WeekSaves saves
+  ) {
     Season__c season = [
       SELECT
         Id,
@@ -133,7 +144,11 @@ public with sharing class SeasonWeeksFollow {
         '.';
       return result;
     }
-    Database.update(changed, AccessLevel.USER_MODE);
+    if (saves != null) {
+      saves.saveWeeks(changed);
+    } else {
+      Database.update(changed, AccessLevel.USER_MODE);
+    }
     result.said = saidOf(
       result.moved,
       lastWeek(weeks, ranges, season.EndDate__c),

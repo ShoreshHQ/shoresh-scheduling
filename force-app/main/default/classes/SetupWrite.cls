@@ -17,6 +17,13 @@
  *      activity's who-it-covers rows (WeekExceptions.goWith). Nothing left behind can clash, so
  *      nothing is checked, and the delete itself is the platform's, all or none. Not inside a
  *      RESTORE (rule 3), nor inside a season's delete, which has cleared them already.
+ *   5. A SAVE that changes a program's days (a screen's row, an AI's change, Import a list, Import
+ *      last year) ends with the season's weeks following the days its programs run, as Fill in
+ *      weeks lays them (SeasonWeeksFollow; WEEK-2.7, repo ADR 0028), inside the same write: the
+ *      days and the weeks are saved together or not at all. Not when the save wrote that season's
+ *      weeks itself (a worksheet's Weeks), which are as it wrote them. A write whose steps keep
+ *      what they change for Undo (WeekSaves: an import) saves the weeks through that, so its Undo
+ *      puts them back too. What followed is the write's answer (weeksFollowed).
  *
  * Writes inside another take part in the outer one: it checks once, when it is done.
  */
@@ -33,16 +40,36 @@ public with sharing class SetupWrite {
     void write();
   }
 
+  /** Rule 5: steps that save the weeks that follow themselves, kept for their Undo. */
+  public interface WeekSaves {
+    void saveWeeks(List<Week__c> weeks);
+  }
+
   private static List<Kind> open = new List<Kind>();
+  // Rule 5, for the outermost write under way: seasons whose programs' days changed, seasons whose
+  // weeks it wrote itself, and what followed (by season) once it is done.
+  private static Set<Id> daysChanged = new Set<Id>();
+  private static Set<Id> weeksSet = new Set<Id>();
+  private static Boolean following = false;
+  private static Map<Id, SeasonWeeksFollow.Followed> followed = new Map<Id, SeasonWeeksFollow.Followed>();
 
   public static void run(Kind writing, Steps steps) {
     SetTimeGuard.defer();
+    Boolean outermost = open.isEmpty();
+    if (outermost) {
+      daysChanged = new Set<Id>();
+      weeksSet = new Set<Id>();
+      followed = new Map<Id, SeasonWeeksFollow.Followed>();
+    }
     open.add(writing);
     Savepoint before = writing == Kind.OWN_ROWS
       ? null
       : Database.setSavepoint();
     try {
       steps.write();
+      if (outermost && writing == Kind.SAVE) {
+        followDays(steps);
+      }
       if (writing != Kind.OWN_ROWS) {
         SetTimeGuard.checkPending();
       }
@@ -50,11 +77,64 @@ public with sharing class SetupWrite {
       if (before != null) {
         Database.rollback(before);
       }
+      if (outermost) {
+        // Undone with the rest: nothing followed.
+        followed = new Map<Id, SeasonWeeksFollow.Followed>();
+      }
       throw e;
     } finally {
       open.remove(open.size() - 1);
       SetTimeGuard.resume();
     }
+  }
+
+  /** Rule 5: the seasons whose programs' days changed follow them, each as one more step. */
+  private static void followDays(Steps steps) {
+    followProgramDays(steps instanceof WeekSaves ? (WeekSaves) steps : null);
+  }
+
+  /**
+   * Rule 5, now, inside the write: for steps that keep what they changed before they end (an
+   * import's record of what it did, for its Undo), so the weeks are kept with the rest. A season
+   * already followed in this write isn't followed again. saves: how the weeks are saved (null:
+   * in user mode, as they are).
+   */
+  public static void followProgramDays(WeekSaves saves) {
+    following = true;
+    try {
+      for (Id seasonId : daysChanged) {
+        if (!weeksSet.contains(seasonId) && !followed.containsKey(seasonId)) {
+          followed.put(
+            seasonId,
+            SeasonWeeksFollow.followProgramDays(seasonId, saves)
+          );
+        }
+      }
+    } finally {
+      following = false;
+    }
+  }
+
+  /** Rule 5: a save changed these seasons' programs' days (ProgramTriggerHandler). */
+  public static void programDaysChanged(Set<Id> seasonIds) {
+    if (open.contains(Kind.SAVE)) {
+      daysChanged.addAll(seasonIds);
+    }
+  }
+
+  /** Rule 5: a save wrote these seasons' weeks itself (WeekTriggerHandler). */
+  public static void weeksWritten(Set<Id> seasonIds) {
+    if (!following && !open.isEmpty()) {
+      weeksSet.addAll(seasonIds);
+    }
+  }
+
+  /**
+   * Rule 5: what the last write's weeks did following its season's program days (moved, and the
+   * sentence saying so or why not); null when nothing needed to follow. A save is in one season.
+   */
+  public static SeasonWeeksFollow.Followed weeksFollowed() {
+    return followed.isEmpty() ? null : followed.values()[0];
   }
 
   /** Rules 2 and 3: rain plans are put back as they were, not checked again. */

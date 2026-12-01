@@ -452,9 +452,10 @@ private class AgentSetupChangeTest {
     }
   }
 
-  // API-1.49: the weeks not following a program's new days leaves the days saved, said apart.
+  // API-1.49, WEEK-2.7: weeks that can't follow a program's new days (another number of weeks)
+  // stay as they are; the days are saved and the answer says why.
   @IsTest
-  static void theWeeksNotFollowingLeaveTheNewDaysSavedAndSaySo() {
+  static void weeksThatCantFollowLeaveTheNewDaysSavedAndSayWhy() {
     System.runAs(ShoreshTestData.scheduler()) {
       GeneratedTestData.camp();
       Date weekOneEnd = [
@@ -464,18 +465,24 @@ private class AgentSetupChangeTest {
         WITH SYSTEM_MODE
       ]
       .EndDate__c;
-      AgentChangeSetup.weeksRefusedForTest = new ShoreshException(
-        'The weeks are busy.'
+      // One week fewer than the season's days would hold.
+      Database.delete(
+        [
+          SELECT Id
+          FROM Week__c
+          WHERE Season__c = :GeneratedTestData.ids.get('Season')
+          WITH SYSTEM_MODE
+          ORDER BY StartDate__c DESC
+          LIMIT 1
+        ],
+        AccessLevel.SYSTEM_MODE
       );
       Test.startTest();
       List<Object> saturday = saturdayOnMain();
       Test.stopTest();
       String said = String.valueOf(saturday[1]);
       Assert.areEqual(200, saturday[0], said);
-      Assert.isTrue(
-        said.contains(' The weeks didn\'t follow the new days. '),
-        said
-      );
+      Assert.isTrue(said.contains(' were left as they are'), said);
       Assert.isTrue(
         [
           SELECT Saturday__c
@@ -484,7 +491,7 @@ private class AgentSetupChangeTest {
           WITH SYSTEM_MODE
         ]
         .Saturday__c,
-        'The new day stays saved, as on the screen'
+        'The new day is saved'
       );
       Assert.areEqual(
         weekOneEnd,

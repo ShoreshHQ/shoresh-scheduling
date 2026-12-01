@@ -761,6 +761,26 @@ describe("c-shoresh-import", () => {
       );
     });
 
+    // WEEK-2.7
+    it("after Add, says how the weeks followed a program's new days, or why they couldn't", async () => {
+      saveSetup.mockResolvedValue({
+        added: {},
+        changed: { Program: 1, Week: 2 },
+        removed: {},
+        leftAsIs: [],
+        openNotKept: 0,
+        weeksFollowed: "Week 1 and Week 2 now run Monday to Saturday."
+      });
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      add(element).click();
+      await flush();
+      await flush();
+      expect($(element, '[data-id="weeks-followed"]').textContent.trim()).toBe(
+        "Week 1 and Week 2 now run Monday to Saturday."
+      );
+    });
+
     it("INGEST-5.8: says when what earlier imports brought in couldn't be read, and still opens the review", async () => {
       jest.spyOn(console, "error").mockImplementation(() => {});
       getImported.mockRejectedValue(new Error("timed out"));

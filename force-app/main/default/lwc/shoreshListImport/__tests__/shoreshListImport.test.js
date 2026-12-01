@@ -456,6 +456,24 @@ describe("c-shoresh-list-import", () => {
     );
   });
 
+  // WEEK-2.7
+  it("says under what it saved how the weeks followed a program's new days", async () => {
+    saveList.mockResolvedValue({
+      added: { Activity: 1 },
+      changed: { Week: 2 },
+      importId: "imp1",
+      weeksFollowed: "Week 1 and Week 2 now run Monday to Saturday."
+    });
+    const element = await openWith(
+      ["Activity,Location,Notes", "Canoeing,Lake,"].join("\n")
+    );
+    saveOf(element).click();
+    await flush();
+    expect(
+      $$(element, '[data-id="summary"] li').map((li) => li.textContent)
+    ).toContain("Week 1 and Week 2 now run Monday to Saturday.");
+  });
+
   it("INGEST-5.10: saves the list once every difference is answered, then its Undo names what it removes and puts back", async () => {
     const element = await openWith(
       ["Activity,Location,Notes", "Archery,Gym,", "Canoeing,Lake,"].join("\n")

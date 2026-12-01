@@ -592,7 +592,7 @@ private class UnseenOverwritesTest {
         new Program__c(Id = main.Id, Saturday__c = true),
         AccessLevel.USER_MODE
       );
-      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
+      SeasonWeeksFollow.Followed followed = SeasonWeeksFollow.followProgramDays(
         season.Id
       );
       Assert.areEqual(2, followed.moved.size(), followed.said);

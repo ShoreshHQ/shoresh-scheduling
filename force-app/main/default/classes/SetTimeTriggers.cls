@@ -144,7 +144,8 @@ public with sharing class SetTimeTriggers {
     SetTimeGuard.changed(seasonIds, changed, SetTimeMessages.Side.OTHER);
   }
 
-  private static Boolean daysChanged(Program__c now, Program__c was) {
+  /** Whether a program's days changed in this save (also SetupWrite's rule 5). */
+  public static Boolean daysChanged(Program__c now, Program__c was) {
     for (String day : SetTimePlan.WEEKDAYS) {
       Schema.SObjectField field = SetTimePlan.dayField(
         Program__c.SObjectType,

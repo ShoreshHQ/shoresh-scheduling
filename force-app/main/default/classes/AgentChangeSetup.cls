@@ -28,10 +28,6 @@ global with sharing class AgentChangeSetup implements AgentRequest.Change, Agent
   private AgentSetupFields.Put put;
   private AgentFixedOver.Ask ask;
 
-  // For tests: the weeks' following refused, as trouble there would be (API-1.49).
-  @TestVisible
-  private static Exception weeksRefusedForTest;
-
   @HttpPost
   global static void post() {
     AgentRequest.answer(new AgentChangeSetup());
@@ -102,47 +98,17 @@ global with sharing class AgentChangeSetup implements AgentRequest.Change, Agent
   }
 
   /**
-   * A program's days changed: the weeks follow them, as on the Programs screen, and the answer
-   * says so (WEEK-2.7, ADR 0028); nothing more when no week moved. As on the screen, a separate
-   * step after the save: if the weeks can't follow, the new days stay saved and the answer says
-   * the weeks didn't follow, with why (API-1.49).
+   * A program's days changed: the weeks followed them in the same save, as on the Programs screen
+   * (SetupWrite rule 5; WEEK-2.7, ADR 0028), and the answer says so, or why they couldn't (the new
+   * days stay saved then); nothing more when no week moved. A week that can't be saved refuses the
+   * whole change, days and all (API-1.49).
    */
   private static String weeksFollow(SObject record, CampLabels labels) {
     if (record.getSObjectType() != Program__c.SObjectType) {
       return '';
     }
-    Boolean daysChanged = false;
-    for (String day : SetTimePlan.WEEKDAYS) {
-      Schema.SObjectField field = SetTimePlan.dayField(
-        Program__c.SObjectType,
-        day
-      );
-      daysChanged |= record.isSet(field);
-    }
-    if (!daysChanged) {
-      return '';
-    }
-    Program__c program = [
-      SELECT Season__c
-      FROM Program__c
-      WHERE Id = :record.Id
-      WITH USER_MODE
-    ];
-    Savepoint before = Database.setSavepoint();
-    SeasonWeeksFollow.Followed followed;
-    try {
-      if (weeksRefusedForTest != null) {
-        throw weeksRefusedForTest;
-      }
-      followed = SeasonWeeksFollow.followProgramDays(program.Season__c);
-    } catch (Exception e) {
-      Database.rollback(before);
-      return ' The ' +
-        labels.pluralInSentence('Week') +
-        ' didn\'t follow the new days. ' +
-        ScreenErrors.words(e);
-    }
-    return followed.said == null ? '' : ' ' + followed.said;
+    SeasonWeeksFollow.Followed followed = SetupWrite.weeksFollowed();
+    return followed == null || followed.said == null ? '' : ' ' + followed.said;
   }
 
   /** Nothing to change is refused naming the fields it has. */
