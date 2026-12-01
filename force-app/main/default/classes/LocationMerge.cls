@@ -73,11 +73,7 @@ public with sharing class LocationMerge {
       );
       // MEMO-8.2: how many groups fit is the director's pick now, even the number guessed; the
       // others' guesses go with them (their triggers).
-      SetupGuessForget.fields(
-        new Map<Id, Set<String>>{
-          keepId => new Set<String>{ SetupGuessValues.FITS }
-        }
-      );
+      SetupGuessForget.picked(keepId, SetupGuessValues.FITS);
       WeekExceptions.deleteWithWeeks(others);
     }
   }

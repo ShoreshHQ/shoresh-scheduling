@@ -83,7 +83,6 @@ public with sharing class LinkedChoiceTriggers {
     );
   }
 
-  /** A linked choice's period must be a time block of the same season. */
   /** The periods' trigger: before insert, update and delete. */
   public static void linkedChoiceTimesHandle(
     List<LinkedChoiceTime__c> times,
@@ -94,6 +93,7 @@ public with sharing class LinkedChoiceTriggers {
     SetupGuessForget.linkedChoiceTimesSaved(times, before);
   }
 
+  /** A linked choice's period must be a time block of the same season. */
   public static void linkedChoiceTimesSaving(List<LinkedChoiceTime__c> times) {
     // A delete (no new rows) is only checked for an archived season (ArchivedSeasons).
     if (times == null) {

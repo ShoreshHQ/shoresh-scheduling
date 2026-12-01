@@ -292,12 +292,12 @@ private class SetupGuessesFollowTest {
       Test.stopTest();
 
       Assert.areEqual(
-        new Set<String>{ 'Swim|who' },
+        new Set<String>{ 'Swim|who', 'Boating|often' },
         shown,
-        'each value back as guessed, and none of them marked'
+        'each value back as guessed, and none of them marked; the others as they were'
       );
       Assert.areEqual(
-        new Set<String>{ '|Swim|who' },
+        new Set<String>{ '|Swim|who', '|Boating|often' },
         GuessTestCamp.learned(camp.Id),
         'forgotten, not kept as guesses'
       );
@@ -371,7 +371,7 @@ private class SetupGuessesFollowTest {
   // MEMO-8.2
   @IsTest
   static void aGuessGoesWithAChangeWhateverTheSaversAccess() {
-    User narrowed = GuessTestCamp.schedulerWithoutAnswers();
+    User narrowed = NarrowedScheduler.schedulerWithoutAnswers();
     Season__c season;
     Camp__c camp;
     System.runAs(ShoreshTestData.scheduler()) {
@@ -510,22 +510,22 @@ private class SetupGuessesFollowTest {
   }
 
   /**
-   * INGEST-5.8: an import that removes a guessed place, then Undo of that import: the place
-   * comes back marked as it was.
+   * INGEST-5.8: an import that removes a guessed activity (only activities, fixed and recurring
+   * activities can be removed), then Undo of that import: it comes back marked as it was.
    */
   // MEMO-8.3
   @IsTest
-  static void aPlaceBroughtBackIsMarkedAsItWas() {
+  static void anActivityBroughtBackByUndoIsMarkedAsItWas() {
     System.runAs(ShoreshTestData.scheduler()) {
       Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
       Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.deletablePlan(season.Id));
-      Id hall = GuessTestCamp.idOf(season.Id, 'Hall');
+      Id boating = GuessTestCamp.idOf(season.Id, 'Boating');
       Map<String, Object> second = ImportTestPlans.emptyPlan(season.Id);
       second.put(
         'removals',
         new List<Object>{
-          new Map<String, Object>{ 'id' => hall, 'name' => 'Hall' }
+          new Map<String, Object>{ 'id' => boating, 'name' => 'Boating' }
         }
       );
       ImportSetupSaves.Result removed = GuessTestCamp.imported(second);
@@ -535,12 +535,127 @@ private class SetupGuessesFollowTest {
       ImportController.undoImport(removed.importId);
       Test.stopTest();
 
-      Assert.isFalse(whileGone.contains('Hall|fits'), '' + whileGone);
-      Assert.isTrue(
-        GuessTestCamp.marks(season.Id).contains('Hall|fits'),
-        'Hall is back, still marked'
+      Assert.isFalse(whileGone.contains('Boating|often'), '' + whileGone);
+      Assert.areEqual(GuessTestCamp.ALL_MARKS, GuessTestCamp.marks(season.Id));
+      Assert.isTrue(GuessTestCamp.learned(camp.Id).contains('|Boating|often'));
+    }
+  }
+
+  /** The Recycle Bin brings a deleted activity back: marked as it was. */
+  // MEMO-8.3
+  @IsTest
+  static void anActivityFromTheRecycleBinIsMarkedAsItWas() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      GuessTestCamp.imported(GuessTestCamp.deletablePlan(season.Id));
+      Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
+      SeasonSetupController.deleteRecord(swim);
+
+      Test.startTest();
+      Database.undelete(new List<Id>{ swim }, true, AccessLevel.USER_MODE);
+      Test.stopTest();
+
+      Assert.areEqual(GuessTestCamp.ALL_MARKS, GuessTestCamp.marks(season.Id));
+    }
+  }
+
+  /** A value said to look right, then its record deleted and brought back: still not marked. */
+  // MEMO-8.2, MEMO-8.3
+  @IsTest
+  static void aConfirmedValueStaysConfirmedThroughADeleteAndBack() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      GuessTestCamp.imported(GuessTestCamp.deletablePlan(season.Id));
+      Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
+      SetupGuessesController.confirmGuess(swim, 'often');
+      SeasonSetupController.deleteRecord(swim);
+
+      Test.startTest();
+      Database.undelete(new List<Id>{ swim }, true, AccessLevel.USER_MODE);
+      Test.stopTest();
+
+      Set<String> shown = GuessTestCamp.marks(season.Id);
+      Assert.isFalse(shown.contains('Swim|often'), '' + shown);
+      Assert.isTrue(shown.contains('Swim|who'), '' + shown);
+    }
+  }
+
+  /**
+   * A division deleted on Salesforce's record page takes its groups with it, whose own trigger
+   * never runs: no mark and no line for them.
+   */
+  // MEMO-8.3
+  @IsTest
+  static void aDivisionDeletedTakesItsGroupsMarks() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      GuessTestCamp.imported(GuessTestCamp.deletablePlan(season.Id));
+      Id juniors = GuessTestCamp.divisionOf(season.Id, 'Juniors');
+
+      Test.startTest();
+      Database.delete(new Division__c(Id = juniors), AccessLevel.USER_MODE);
+      Test.stopTest();
+
+      Assert.isFalse(
+        GuessTestCamp.marks(season.Id).contains('Bunk 1|division|Juniors')
       );
-      Assert.isTrue(GuessTestCamp.learned(camp.Id).contains('|Hall|fits'));
+      Assert.isFalse(
+        GuessTestCamp.learned(camp.Id).contains('Main|Bunk 1|division')
+      );
+    }
+  }
+
+  /** Looks right by someone who can see the record but not change it is refused. */
+  // MEMO-8.2
+  @IsTest
+  static void looksRightNeedsAccessToChangeTheRecord() {
+    User readOnly = NarrowedScheduler.readOnlyScheduler();
+    Id swim;
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
+      swim = GuessTestCamp.idOf(season.Id, 'Swim');
+    }
+    String refusal;
+    Test.startTest();
+    System.runAs(readOnly) {
+      try {
+        SetupGuessesController.confirmGuess(swim, 'often');
+      } catch (AuraHandledException e) {
+        refusal = e.getMessage();
+      }
+    }
+    Test.stopTest();
+    Assert.areEqual(
+      'You don\'t have access to change this. Ask the person who set it up, or a Salesforce admin.',
+      refusal
+    );
+    Assert.areEqual(6, GuessTestCamp.guessRows(), 'nothing forgotten');
+  }
+
+  /**
+   * The forget is scoped to what this request saved: a merge's pick naming a record no save of
+   * this request touched forgets nothing.
+   */
+  // MEMO-8.2
+  @IsTest
+  static void onlyARecordThisRequestSavedLosesItsGuess() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
+      Id hall = GuessTestCamp.idOf(season.Id, 'Hall');
+
+      Test.startTest();
+      SetupGuessForget.picked(hall, SetupGuessValues.FITS);
+      Test.stopTest();
+
+      Assert.isTrue(GuessTestCamp.marks(season.Id).contains('Hall|fits'));
+      Assert.areEqual(6, GuessTestCamp.guessRows());
     }
   }
 

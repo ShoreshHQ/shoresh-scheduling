@@ -6,10 +6,12 @@
  * forgotten is (MEMO-7.3). A record deleted keeps its guesses: no read shows a guess about a
  * record that is gone, and one brought back comes back as it was (MEMO-8.3).
  *
- * System mode on purpose (ADR 0001 point 6; reviewer notes, register row 15): a guess goes with
- * a change to its record, so whoever may change the record forgets the guess, whatever their
- * access to the camp's remembered answers and their history (a camp narrowed to read-only, ADR
- * 0001 point 7). It reads and deletes only the guesses about the records being saved.
+ * The read is in system mode and the write (Write) without sharing, on purpose (ADR 0001 point 6;
+ * reviewer notes, register row 15): a guess goes with its record, so whoever may change the
+ * record forgets the guess, whatever their access to the camp's remembered answers and their
+ * history (a camp narrowed to read-only, ADR 0001 point 7). Only guesses about records this
+ * request saved, or a person who can edit it said looks right on (touched), are ever deleted:
+ * never an Id a caller hands in.
  * One query, and none when nothing it watches changed or every guess it would forget was looked
  * for already in this request and isn't there; then the writes.
  */
@@ -23,6 +25,9 @@ public with sharing class SetupGuessForget {
   // have been guessed about them yet, so who can do them and their periods, added after them
   // (an import, Copy season), are looked for not at all.
   private static Set<Id> madeNow = new Set<Id>();
+  // The records this request saved, or said looks right on with edit access: the only records
+  // whose guesses Write deletes.
+  private static Set<String> touched = new Set<String>();
   // Tests only: someone else forgets the guesses between this read and its delete.
   @TestVisible
   private static Boolean goneFirst = false;
@@ -38,8 +43,29 @@ public with sharing class SetupGuessForget {
     madeNow.addAll(recordIds);
   }
 
+  /** Looks right, by a person who can edit the record (SetupGuessConfirm checks first). */
+  public static void lookedAt(Id recordId, String field) {
+    touched.add(String.valueOf(recordId));
+    fields(new Map<Id, Set<String>>{ recordId => new Set<String>{ field } });
+  }
+
+  /**
+   * A field a person picked in a save of this request, even to the value guessed ("Same
+   * location?"'s number that fits). Only a record this request saved is forgotten.
+   */
+  public static void picked(Id recordId, String field) {
+    fields(new Map<Id, Set<String>>{ recordId => new Set<String>{ field } });
+  }
+
+  /** Records a save of this request is changing (from their triggers). */
+  private static void saving(Set<Id> recordIds) {
+    for (Id recordId : recordIds) {
+      touched.add(String.valueOf(recordId));
+    }
+  }
+
   /** Forgets these fields' guesses: record Id -> the fields a person has had their say on. */
-  public static void fields(Map<Id, Set<String>> fieldsOf) {
+  private static void fields(Map<Id, Set<String>> fieldsOf) {
     Set<String> guesses = new Set<String>();
     for (Id recordId : fieldsOf.keySet()) {
       if (madeNow.contains(recordId)) {
@@ -71,25 +97,53 @@ public with sharing class SetupGuessForget {
       absent.remove(row.Guess__c);
     }
     notGuessed.addAll(absent);
-    forget(rows);
+    new Write().forget(rows);
   }
 
   /**
-   * Deletes the guesses, each kept as an event. One already gone (someone else's Looks right or
-   * save in the meantime) is simply gone: the save goes on, and only what this deleted is kept.
+   * Deletes the guesses about records this request touched, each kept as an event. One already
+   * gone (someone else's Looks right or save in the meantime) is simply gone: the save goes on,
+   * and only what this deleted is kept. Without sharing on purpose (register row 15): a camp
+   * narrowed to read-only still lets its schedulers change their records. Only this write.
    */
-  private static void forget(List<ImportAnswer__c> rows) {
-    if (rows.isEmpty()) {
-      return;
+  private without sharing class Write {
+    void forget(List<ImportAnswer__c> rows) {
+      List<ImportAnswer__c> mine = touchedOnly(rows);
+      if (mine.isEmpty()) {
+        return;
+      }
+      if (goneFirst) {
+        Database.delete(mine, true, AccessLevel.SYSTEM_MODE);
+      }
+      List<LearnedEvent__c> events = eventsFor(
+        mine,
+        Database.delete(mine, false, AccessLevel.SYSTEM_MODE)
+      );
+      if (!events.isEmpty()) {
+        Database.insert(events, AccessLevel.SYSTEM_MODE);
+      }
     }
-    if (goneFirst) {
-      Database.delete(rows, true, AccessLevel.SYSTEM_MODE);
+  }
+
+  /** The guesses about records this request touched; never any other. */
+  private static List<ImportAnswer__c> touchedOnly(List<ImportAnswer__c> rows) {
+    List<ImportAnswer__c> result = new List<ImportAnswer__c>();
+    for (ImportAnswer__c row : rows) {
+      if (touched.contains(row.Guess__c.substringBefore('|'))) {
+        result.add(row);
+      }
     }
-    List<Database.DeleteResult> outcomes = Database.delete(
-      rows,
-      false,
-      AccessLevel.SYSTEM_MODE
-    );
+    return result;
+  }
+
+  /**
+   * An event for each guess deleted; one already gone is simply gone, and anything else refuses
+   * the save in the screens' words.
+   */
+  private static List<LearnedEvent__c> eventsFor(
+    List<ImportAnswer__c> rows,
+    List<Database.DeleteResult> outcomes
+  ) {
     List<LearnedEvent__c> events = new List<LearnedEvent__c>();
     for (Integer i = 0; i < outcomes.size(); i++) {
       if (outcomes[i].isSuccess()) {
@@ -103,9 +157,7 @@ public with sharing class SetupGuessForget {
         );
       }
     }
-    if (!events.isEmpty()) {
-      Database.insert(events, AccessLevel.SYSTEM_MODE);
-    }
+    return events;
   }
 
   // ---------- from the records' triggers ----------
@@ -115,6 +167,7 @@ public with sharing class SetupGuessForget {
     List<Activity__c> rows,
     Map<Id, Activity__c> before
   ) {
+    saving(before.keySet());
     Map<Id, Set<String>> changed = new Map<Id, Set<String>>();
     for (Activity__c row : rows) {
       if (
@@ -132,6 +185,7 @@ public with sharing class SetupGuessForget {
     List<Location__c> rows,
     Map<Id, Location__c> before
   ) {
+    saving(before.keySet());
     Map<Id, Set<String>> changed = new Map<Id, Set<String>>();
     for (Location__c row : rows) {
       if (row.GroupsThatFit__c != before.get(row.Id).GroupsThatFit__c) {
@@ -146,6 +200,7 @@ public with sharing class SetupGuessForget {
     List<Group__c> rows,
     Map<Id, Group__c> before
   ) {
+    saving(before.keySet());
     Map<Id, Set<String>> changed = new Map<Id, Set<String>>();
     for (Group__c row : rows) {
       if (row.Division__c != before.get(row.Id).Division__c) {
@@ -177,6 +232,7 @@ public with sharing class SetupGuessForget {
         }
       }
     }
+    saving(changed.keySet());
     fields(changed);
   }
 
@@ -205,6 +261,7 @@ public with sharing class SetupGuessForget {
         }
       }
     }
+    saving(changed.keySet());
     fields(changed);
   }
 }

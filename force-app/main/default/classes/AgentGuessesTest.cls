@@ -254,6 +254,8 @@ private class AgentGuessesTest {
       Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
       Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
+      // Six groups would be too many for Lunch in Hall: Lunch in no place.
+      plan.put('fixedActivities', new List<Object>());
       List<Object> guesses = new List<Object>();
       for (String division : new List<String>{ 'Juniors', 'Seniors' }) {
         ImportTestPlans.add(

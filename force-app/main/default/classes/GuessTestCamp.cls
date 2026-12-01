@@ -34,24 +34,23 @@ public class GuessTestCamp {
   }
 
   /**
-   * The same with nothing holding a place, division or group back from a delete: Lunch in no
-   * place, Boating for everyone, no recurring activity (Restrict lookups).
+   * The same with nothing holding a place, division, group or program back from a delete or a
+   * move: no fixed or recurring activity, Boating for everyone (Restrict lookups, set-time
+   * clashes).
    */
   public static Map<String, Object> deletablePlan(Id seasonId) {
     Map<String, Object> plan = guessedPlan(seasonId);
-    for (Object row : (List<Object>) plan.get('fixedActivities')) {
-      ((Map<String, Object>) row).remove('locationKey');
-    }
     for (Object row : (List<Object>) plan.get('activities')) {
       ((Map<String, Object>) row).put('who', new List<Object>());
     }
+    plan.put('fixedActivities', new List<Object>());
     plan.put('recurringActivities', new List<Object>());
     return plan;
   }
 
   /** Two groups called "Cabin A" in program Main, one in each division, both guessed. */
   public static Map<String, Object> cabinsPlan(Id seasonId) {
-    Map<String, Object> plan = guessedPlan(seasonId);
+    Map<String, Object> plan = deletablePlan(seasonId);
     List<Object> guesses = (List<Object>) plan.get('guessed');
     for (String division : new List<String>{ 'Juniors', 'Seniors' }) {
       ImportTestPlans.add(
@@ -100,10 +99,13 @@ public class GuessTestCamp {
   /** The camp's guesses as remembered: question -> answer. */
   public static Map<String, String> answersOf(Id campId) {
     Map<String, String> result = new Map<String, String>();
-    for (ImportAnswers.Answer answer : ImportController.getAnswers(campId)) {
-      if (answer.key.startsWith(SetupGuessValues.PREFIX)) {
-        result.put(answer.key, answer.answer);
-      }
+    for (ImportAnswer__c row : [
+      SELECT QuestionKey__c, Answer__c
+      FROM ImportAnswer__c
+      WHERE Camp__c = :campId AND Guess__c != NULL
+      WITH SYSTEM_MODE
+    ]) {
+      result.put(row.QuestionKey__c, row.Answer__c);
     }
     return result;
   }
@@ -230,69 +232,5 @@ public class GuessTestCamp {
       }
     }
     return result;
-  }
-
-  /**
-   * A scheduler without access to the camp's remembered answers or their history: Shoresh
-   * Scheduler's permissions but those two objects' (as an admin might narrow them).
-   */
-  public static User schedulerWithoutAnswers() {
-    User user = ShoreshTestData.userWith(null);
-    Set<String> left = new Set<String>{
-      ImportAnswer__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
-        .getName(),
-      LearnedEvent__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
-        .getName()
-    };
-    System.runAs(new User(Id = UserInfo.getUserId())) {
-      PermissionSet narrowed = new PermissionSet(
-        Name = 'Scheduler_without_answers',
-        Label = 'Scheduler without answers'
-      );
-      Database.insert(narrowed, AccessLevel.SYSTEM_MODE);
-      List<SObject> grants = new List<SObject>();
-      for (ObjectPermissions row : [
-        SELECT
-          SobjectType,
-          PermissionsCreate,
-          PermissionsRead,
-          PermissionsEdit,
-          PermissionsDelete,
-          PermissionsViewAllRecords,
-          PermissionsModifyAllRecords
-        FROM ObjectPermissions
-        WHERE Parent.Name = 'Shoresh_Scheduler'
-        WITH SYSTEM_MODE
-      ]) {
-        if (!left.contains(row.SobjectType)) {
-          ObjectPermissions copy = row.clone(false, true);
-          copy.ParentId = narrowed.Id;
-          grants.add(copy);
-        }
-      }
-      Database.insert(grants, AccessLevel.SYSTEM_MODE);
-      List<FieldPermissions> fields = new List<FieldPermissions>();
-      for (FieldPermissions row : [
-        SELECT SobjectType, Field, PermissionsRead, PermissionsEdit
-        FROM FieldPermissions
-        WHERE Parent.Name = 'Shoresh_Scheduler'
-        WITH SYSTEM_MODE
-      ]) {
-        if (!left.contains(row.SobjectType)) {
-          FieldPermissions copy = row.clone(false, true);
-          copy.ParentId = narrowed.Id;
-          fields.add(copy);
-        }
-      }
-      Database.insert(fields, AccessLevel.SYSTEM_MODE);
-      Database.insert(
-        new PermissionSetAssignment(
-          AssigneeId = user.Id,
-          PermissionSetId = narrowed.Id
-        ),
-        AccessLevel.SYSTEM_MODE
-      );
-    }
-    return user;
   }
 }

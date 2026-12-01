@@ -41,8 +41,9 @@ public with sharing class ImportAnswers {
 
   /**
    * The camp's remembered answers, newest first (as LearnedAnswers reads them), so past 5000 the
-   * oldest are the ones left out, never a recent answer or a forgotten pattern's marker. One
-   * query, whatever the number.
+   * oldest are the ones left out, never a recent answer or a forgotten pattern's marker. What
+   * Shoresh guessed is no answer an import reads, so it never counts toward them. One query,
+   * whatever the number.
    */
   public static List<Answer> forCamp(Id campId) {
     List<Answer> result = new List<Answer>();
@@ -60,7 +61,7 @@ public with sharing class ImportAnswers {
         CreatedBy.IsActive,
         Camp__r.TimeZone__c
       FROM ImportAnswer__c
-      WHERE Camp__c = :campId
+      WHERE Camp__c = :campId AND Guess__c = NULL
       WITH USER_MODE
       ORDER BY CreatedDate DESC, Id DESC
       LIMIT 5000
