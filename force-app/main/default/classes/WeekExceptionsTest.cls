@@ -278,7 +278,8 @@ private class WeekExceptionsTest {
     Assert.areEqual(1, [SELECT COUNT() FROM WeekException__c WITH SYSTEM_MODE]);
   }
 
-  // A delete from a record page, a Flow or Data Loader: the record's own marks go with it.
+  // CLOSE-1.2: a delete from a record page, a Flow or Data Loader: the record's own marks go
+  // with it (ADR 0004 §16).
   @IsTest
   static void marksGoWithARecordDeletedOutsideTheScreens() {
     System.runAs(ShoreshTestData.scheduler()) {
@@ -319,13 +320,21 @@ private class WeekExceptionsTest {
     }
   }
 
-  // CLOSE-1.2: a division deleted outside the screens (a record page, a Flow, Data Loader) takes
-  // its groups' week-off marks with it; they never refuse the delete.
+  // CLOSE-1.2: a division deleted outside the screens while its groups have weeks off is refused,
+  // as it always was (ADR 0004 §16 takes only a record's own marks), now in words that say why and
+  // where; nothing is deleted.
   @IsTest
-  static void aDivisionDeletedOutsideTheScreensTakesItsGroupsMarks() {
+  static void aDivisionDeletedOutsideTheScreensIsRefusedInPlainWords() {
     System.runAs(ShoreshTestData.scheduler()) {
       Map<String, Id> ids = new TestCamp().build();
-      Assert.areEqual(1, marksLeft(), 'Group A is off in Week 3');
+      CampLabels.TermLabel bunk = new CampLabels.TermLabel();
+      bunk.term = 'Group';
+      bunk.singular = 'Bunk';
+      bunk.plural = 'Bunks';
+      SeasonSetupController.saveCampLabels(
+        ids.get('Camp'),
+        new List<CampLabels.TermLabel>{ bunk }
+      );
       Test.startTest();
       Database.DeleteResult result = Database.delete(
         ids.get('Juniors'),
@@ -333,42 +342,21 @@ private class WeekExceptionsTest {
         AccessLevel.USER_MODE
       );
       Test.stopTest();
-      Assert.isTrue(result.isSuccess(), String.valueOf(result.getErrors()));
-      Assert.areEqual(0, marksLeft());
-      Assert.areEqual(0, [SELECT COUNT() FROM Group__c WITH SYSTEM_MODE]);
+      Assert.isFalse(result.isSuccess());
+      Assert.areEqual(
+        '"Juniors" can\'t be deleted here: some of its Bunks have weeks off. Delete it on Camp Setup, which deletes those with it.',
+        result.getErrors()[0].getMessage()
+      );
+      Assert.areEqual(1, marksLeft(), 'Group A is still off in Week 3');
+      Assert.areEqual(2, [SELECT COUNT() FROM Group__c WITH SYSTEM_MODE]);
     }
   }
 
-  // CLOSE-1.2: a program deleted outside the screens takes its groups' week-off marks with it.
+  // CLOSE-1.2: a week deleted outside the screens while it has schedules saved for it is refused,
+  // as it always was (ADR 0005: only the screens' Delete takes them), now in words that say why
+  // and where; the schedule is kept.
   @IsTest
-  static void aProgramDeletedOutsideTheScreensTakesItsGroupsMarks() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Map<String, Id> ids = new TestCamp().build();
-      Database.insert(
-        new WeekException__c(
-          Week__c = ids.get('Week 2'),
-          Group__c = ids.get('Group B')
-        ),
-        AccessLevel.USER_MODE
-      );
-      Assert.areEqual(2, marksLeft());
-      Test.startTest();
-      Database.DeleteResult result = Database.delete(
-        ids.get('Main'),
-        false,
-        AccessLevel.USER_MODE
-      );
-      Test.stopTest();
-      Assert.isTrue(result.isSuccess(), String.valueOf(result.getErrors()));
-      Assert.areEqual(0, marksLeft());
-      Assert.areEqual(0, [SELECT COUNT() FROM Group__c WITH SYSTEM_MODE]);
-    }
-  }
-
-  // CLOSE-1.2: a week deleted outside the screens takes its drafts with it, as the screens' delete
-  // does; one with published history is still refused.
-  @IsTest
-  static void aWeekDeletedOutsideTheScreensTakesItsDrafts() {
+  static void aWeekWithSchedulesDeletedOutsideTheScreensIsRefusedInPlainWords() {
     System.runAs(ShoreshTestData.scheduler()) {
       Map<String, Id> ids = new TestCamp().build();
       Database.insert(
@@ -381,22 +369,20 @@ private class WeekExceptionsTest {
         ),
         AccessLevel.USER_MODE
       );
-      PublishedTestData.schedule(ids.get('Main'), ids.get('Week 4'));
       Test.startTest();
-      Database.DeleteResult drafted = Database.delete(
+      Database.DeleteResult result = Database.delete(
         ids.get('Week 2'),
         false,
         AccessLevel.USER_MODE
       );
-      Database.DeleteResult published = Database.delete(
-        ids.get('Week 4'),
-        false,
-        AccessLevel.USER_MODE
-      );
       Test.stopTest();
-      Assert.isTrue(drafted.isSuccess(), String.valueOf(drafted.getErrors()));
+      Assert.isFalse(result.isSuccess());
       Assert.areEqual(
-        0,
+        '"Week 2" can\'t be deleted here: it has schedules saved for it. Delete it on Camp Setup, which deletes them with it.',
+        result.getErrors()[0].getMessage()
+      );
+      Assert.areEqual(
+        1,
         [
           SELECT COUNT()
           FROM Schedule__c
@@ -404,7 +390,6 @@ private class WeekExceptionsTest {
           WITH SYSTEM_MODE
         ]
       );
-      Assert.isFalse(published.isSuccess(), 'Published history is kept');
     }
   }
 
