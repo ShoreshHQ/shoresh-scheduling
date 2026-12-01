@@ -165,3 +165,38 @@ describe("the import review", () => {
     expect(fixed.planError).toBeNull();
   });
 });
+
+// INGEST-1.12
+describe("INGEST-1.12: a block ending at midnight holds Add", () => {
+  const evening = (last) =>
+    reviewStarted(
+      {
+        ...input(),
+        files: [
+          csvFile(
+            "Evening Monday.csv",
+            [
+              "Time,Bunk 1,Bunk 2",
+              "22:30-23:00,Campfire,Stars",
+              `${last},Stars,Campfire`
+            ].join("\n")
+          )
+        ]
+      },
+      { savedRows: [], remembered: {} }
+    );
+
+  it("INGEST-1.12: Add is off, saying what the save would refuse, before Add", () => {
+    const review = evening("23:30-24:00");
+    expect(review.plan).toBeNull();
+    expect(review.planError).toBe(
+      "“23:30-24:00” ends at midnight, and a time block ends by 11:59 PM. Nothing can be imported until it ends earlier in the file."
+    );
+  });
+
+  it("INGEST-1.12 counter-case: a block ending before midnight leaves Add on", () => {
+    const review = evening("23:00-23:45");
+    expect(review.plan).not.toBeNull();
+    expect(review.planError).toBeNull();
+  });
+});

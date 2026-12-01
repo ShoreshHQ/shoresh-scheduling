@@ -717,7 +717,7 @@ private class ImportListSavesTest {
     Camp c = camp();
     System.runAs(new User(Id = c.scheduler)) {
       List<Location__c> places = new List<Location__c>();
-      for (Integer i = 0; i < 5; i++) {
+      for (Integer i = 0; i < 14; i++) {
         places.add(
           new Location__c(
             Season__c = c.season.Id,
@@ -727,7 +727,8 @@ private class ImportListSavesTest {
         );
       }
       insert as user places;
-      // Five notes of 30,000 characters each: what Undo would keep is over 131,072.
+      // Fourteen notes of 30,000 characters each (420,000): what Undo would keep is over all
+      // three of the import's fields for it (3 x 131,072, ImportLogged).
       String longNote = 'x'.repeat(30000);
       List<Object> records = new List<Object>();
       for (Location__c place : places) {

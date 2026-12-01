@@ -61,11 +61,17 @@ public with sharing class AgentLinkedChoiceRefs {
     if (String.isBlank(asked) && sets.size() == 1) {
       return sets[0];
     }
+    // As every name is found (FoundByName): two that read the same are asked about, never the first.
+    ElectiveSet__c named = (ElectiveSet__c) FoundByName.oneOrNone(
+      sets,
+      asked,
+      labels.pluralInSentence('ElectiveSet')
+    );
+    if (named != null) {
+      return named;
+    }
     List<String> names = new List<String>();
     for (ElectiveSet__c each : sets) {
-      if (IncomingBatch.fold(each.Name) == IncomingBatch.fold(asked)) {
-        return each;
-      }
       names.add(each.Name);
     }
     throw new ShoreshException(
@@ -80,21 +86,25 @@ public with sharing class AgentLinkedChoiceRefs {
 
   /** The set's offering of this activity. */
   public Offering__c offeringOf(String activity) {
-    List<String> names = new List<String>();
-    for (Offering__c each : [
+    List<Offering__c> offerings = [
       SELECT Id, NoSeatLimit__c, Activity__r.Name
       FROM Offering__c
       WHERE ElectiveSet__c = :electiveSet.Id
       WITH USER_MODE
       ORDER BY Activity__r.Name, Id
-    ]) {
-      if (
-        IncomingBatch.fold(each.Activity__r.Name) ==
-        IncomingBatch.fold(activity)
-      ) {
-        return each;
-      }
+    ];
+    List<String> names = new List<String>();
+    for (Offering__c each : offerings) {
       names.add(each.Activity__r.Name);
+    }
+    // As every name is found (FoundByName): two that read the same are asked about, never the first.
+    Integer at = FoundByName.at(
+      names,
+      activity,
+      labels.pluralInSentence('Activity')
+    );
+    if (at >= 0) {
+      return offerings[at];
     }
     throw new ShoreshException(
       (String.isBlank(activity)
@@ -112,11 +122,7 @@ public with sharing class AgentLinkedChoiceRefs {
   public LinkedChoice__c choiceOf(Map<String, Object> body) {
     String name = AgentFields.text(body, 'name');
     String activity = AgentFields.text(body, 'activity');
-    List<LinkedChoice__c> found = new List<LinkedChoice__c>();
-    List<String> names = new List<String>();
-    // Those of this name under another activity than the one asked for.
-    List<LinkedChoice__c> others = new List<LinkedChoice__c>();
-    for (LinkedChoice__c each : [
+    List<LinkedChoice__c> rows = [
       SELECT
         Id,
         Name,
@@ -128,15 +134,22 @@ public with sharing class AgentLinkedChoiceRefs {
       WHERE ElectiveSet__c = :electiveSet.Id
       WITH USER_MODE
       ORDER BY SortOrder__c NULLS LAST, Name, Id
-    ]) {
+    ];
+    List<String> names = new List<String>();
+    for (LinkedChoice__c each : rows) {
       names.add(each.Name);
+    }
+    List<LinkedChoice__c> found = new List<LinkedChoice__c>();
+    // Those of this name under another activity than the one asked for.
+    List<LinkedChoice__c> others = new List<LinkedChoice__c>();
+    // As every name is found (FoundByName): spelled exactly so wins over a look-alike.
+    for (Integer i : FoundByName.called(names, name)) {
+      LinkedChoice__c each = rows[i];
       Boolean ofIt =
         String.isBlank(activity) ||
-        IncomingBatch.fold(each.Offering__r.Activity__r.Name) ==
-        IncomingBatch.fold(activity);
-      if (IncomingBatch.fold(each.Name) == IncomingBatch.fold(name)) {
-        (ofIt ? found : others).add(each);
-      }
+        FoundByName.fold(each.Offering__r.Activity__r.Name) ==
+        FoundByName.fold(activity);
+      (ofIt ? found : others).add(each);
     }
     if (found.size() == 1) {
       return found[0];
@@ -144,9 +157,8 @@ public with sharing class AgentLinkedChoiceRefs {
     if (found.isEmpty()) {
       throw new ShoreshException(
         others.isEmpty()
-          ? noSuch(name, names)
-          : // There, but under another activity: '"Drama" is linked to Drama, not "Archery".'
-            '"' +
+          ? noSuch(name, names) // There, but under another activity: '"Drama" is linked to Drama, not "Archery".'
+          : '"' +
             others[0].Name +
             '" is linked to ' +
             others[0].Offering__r.Activity__r.Name +

@@ -113,6 +113,83 @@ private class FormerNamesTest {
     );
   }
 
+  // INGEST-2.22, API-4.9: the one answer to "was this renamed?": names match as imports match
+  // them (capitals, spacing and punctuation aside); of two that had the name, the one that had it
+  // most recently; a name no one had is no rename.
+  @IsTest
+  static void renamedFromFindsWhoHadTheNameMostRecently() {
+    Activity__c gaga = new Activity__c(
+      Name = 'Gaga',
+      FormerNames__c = 'Gym games'
+    );
+    Activity__c dodgeball = new Activity__c(
+      Name = 'Dodgeball',
+      FormerNames__c = 'Ball games\nGym games'
+    );
+    List<SObject> both = new List<SObject>{ dodgeball, gaga };
+    Assert.areEqual(gaga, FormerNames.renamedFrom('GYM-GAMES', both));
+    Assert.areEqual(dodgeball, FormerNames.renamedFrom('ball games', both));
+    Assert.isNull(FormerNames.renamedFrom('Archery', both));
+    Assert.isNull(FormerNames.renamedFrom('  ', both));
+    Assert.isNull(
+      FormerNames.renamedFrom(
+        'Gym games',
+        new List<SObject>{ new Activity__c(Name = 'Gym games') }
+      )
+    );
+  }
+
+  // INGEST-2.22, API-4.9: two that had the name as recently are told apart the same way every
+  // time: the first by name, then the first by Id, whichever order they come in.
+  @IsTest
+  static void renamedFromTellsTwoThatHadTheNameAsRecentlyApartTheSameWay() {
+    Id campId = ShoreshTestData.camp('Camp Willow').Id;
+    Id seasonId = ShoreshTestData.season(campId, 'Summer 2026').Id;
+    Id programId = ShoreshTestData.program(seasonId, 'Main').Id;
+    Group__c otters = ShoreshTestData.groupIn(
+      ShoreshTestData.division(programId, 'Juniors').Id,
+      'Bunk 1'
+    );
+    Group__c beavers = ShoreshTestData.groupIn(
+      ShoreshTestData.division(programId, 'Seniors').Id,
+      'Bunk 1'
+    );
+    Group__c alsoOtters = ShoreshTestData.groupIn(
+      ShoreshTestData.division(programId, 'Inters').Id,
+      'Bunk 1'
+    );
+    rename(otters, 'Otters');
+    rename(beavers, 'Beavers');
+    rename(alsoOtters, 'Otters');
+    Map<Id, Group__c> renamed = new Map<Id, Group__c>(
+      [SELECT Id, Name, FormerNames__c FROM Group__c]
+    );
+    Group__c o = renamed.get(otters.Id);
+    Group__c b = renamed.get(beavers.Id);
+    Group__c a = renamed.get(alsoOtters.Id);
+    // By name: Beavers before Otters, either way round.
+    Assert.areEqual(
+      b,
+      FormerNames.renamedFrom('Bunk 1', new List<SObject>{ o, b })
+    );
+    Assert.areEqual(
+      b,
+      FormerNames.renamedFrom('Bunk 1', new List<SObject>{ b, o })
+    );
+    // The same name: the first by Id, either way round.
+    Group__c first = String.valueOf(o.Id).compareTo(String.valueOf(a.Id)) < 0
+      ? o
+      : a;
+    Assert.areEqual(
+      first,
+      FormerNames.renamedFrom('bunk 1', new List<SObject>{ o, a })
+    );
+    Assert.areEqual(
+      first,
+      FormerNames.renamedFrom('bunk 1', new List<SObject>{ a, o })
+    );
+  }
+
   private static void rename(SObject record, String name) {
     SObject renamed = record.getSObjectType().newSObject(record.Id);
     renamed.put('Name', name);

@@ -36,6 +36,7 @@ public with sharing class ImportWriter {
     List<ImportPlan.Entry> entries,
     List<SObject> rows
   ) {
+    ImportKind.checkWritten(rows);
     List<ImportLogEntries.Values> before = ImportLogValues.before(rows);
     // A list or worksheet changes a record only as its review showed it (CORE-6.29).
     seen.refuseChanged(entries, rows, before);
@@ -54,6 +55,7 @@ public with sharing class ImportWriter {
 
   /** Rows saved without a count of their own (who rows, versions): kept for Undo. */
   public void saveTracked(String term, List<SObject> rows) {
+    ImportKind.checkWritten(rows);
     UserModeWrites.save(rows);
     for (SObject row : rows) {
       track(term, row);
@@ -74,6 +76,7 @@ public with sharing class ImportWriter {
    * review showed (entries, one for each row; CORE-6.29).
    */
   public void amend(List<SObject> rows, List<ImportPlan.Entry> entries) {
+    ImportKind.checkWritten(rows);
     List<SObject> existing = new List<SObject>();
     for (SObject row : rows) {
       if (!createdRows.containsKey(row.Id)) {
@@ -134,6 +137,7 @@ public with sharing class ImportWriter {
     List<SObject> added,
     List<SObject> existing
   ) {
+    ImportKind.checkWritten(existing);
     List<ImportLogEntries.Values> before = ImportLogValues.before(existing);
     if (!existing.isEmpty()) {
       UserModeWrites.save(existing);
@@ -201,6 +205,19 @@ public with sharing class ImportWriter {
     Id ownerId = change.ownerId();
     countChange(ImportFields.termOf(ownerId.getSObjectType()), ownerId);
     changed.add(change.toLog());
+  }
+
+  /**
+   * What Undo needs, as the import's record keeps it: the only way to it, checked to fit
+   * (ImportLogged.fitting), so nothing is saved when it can't (INGEST-5.10), whichever import or copy
+   * it is.
+   */
+  public ImportLogged logged(String tooBig) {
+    return ImportLogged.fitting(
+      JSON.serialize(created),
+      JSON.serialize(changed),
+      tooBig
+    );
   }
 
   private void countChange(String term, Id recordId) {

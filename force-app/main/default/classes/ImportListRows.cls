@@ -6,6 +6,7 @@
 public with sharing class ImportListRows {
   // Kinds that are children of the season itself, with the field naming it (the others are
   // inside a program).
+  @TestVisible
   private static final Map<String, Schema.SObjectField> SEASON_FIELD = new Map<String, Schema.SObjectField>{
     'Week' => Week__c.Season__c,
     'Program' => Program__c.Season__c,
@@ -18,6 +19,7 @@ public with sharing class ImportListRows {
     'SpecialEvent' => SpecialEvent__c.Season__c
   };
   // What a list may write, per kind: plain fields...
+  @TestVisible
   private static final Map<String, Set<Schema.SObjectField>> PLAIN_FIELDS = new Map<String, Set<Schema.SObjectField>>{
     'Program' => new Set<Schema.SObjectField>{
       Program__c.Name,
@@ -121,6 +123,7 @@ public with sharing class ImportListRows {
     }
   };
   // ...and fields naming another record.
+  @TestVisible
   private static final Map<String, Set<Schema.SObjectField>> LINK_FIELDS = new Map<String, Set<Schema.SObjectField>>{
     'Program' => new Set<Schema.SObjectField>(),
     'LocationType' => new Set<Schema.SObjectField>(),

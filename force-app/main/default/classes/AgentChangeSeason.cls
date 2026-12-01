@@ -24,6 +24,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
   // The season's word in the camp's words, and the refusal's start, once the season is read.
   private String word;
   private String notSaved;
+  private Id campId;
 
   @HttpPost
   global static void post() {
@@ -47,6 +48,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
       WITH USER_MODE
       FOR UPDATE
     ];
+    campId = now.Camp__c;
     word = CampLabels.forCamp(now.Camp__c).singularInSentence('Season');
     notSaved = '"' + now.Name + '" not saved. ';
     refuseUnknown(given);
@@ -167,8 +169,9 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
       );
     }
     if (key == 'name') {
-      // An AI finds a season by name: a second of one name would lock it out of both (API-1.57).
-      AgentCopySeason.refuseTaken(asked, record.Id);
+      // A name another season of the camp has is refused, as the screens refuse it (WEEK-1.8,
+      // API-1.57); another camp's season of that name is told apart by its camp (API-1.175).
+      AgentCopySeason.refuseTaken(asked, campId, record.Id);
       record.Name = asked;
       return;
     }

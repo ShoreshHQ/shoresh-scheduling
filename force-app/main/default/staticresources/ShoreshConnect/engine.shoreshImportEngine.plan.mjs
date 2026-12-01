@@ -18,6 +18,37 @@ function maxSort(records, sortOrder) {
   return Math.max(0, ...(records || []).map((r) => r[sortOrder] || 0));
 }
 
+// A block ending at midnight ends at 24:00 (minutes after midnight).
+const MIDNIGHT = 24 * 60;
+
+/** INGEST-1.12: a program's blocks this import would save ending at midnight (24:00). */
+function endingAtMidnight(t) {
+  return t.blocks.filter(
+    (b) =>
+      !b.leftOut &&
+      !b.untimed &&
+      ((b.isNew && b.end >= MIDNIGHT) || (b.change && b.change.end >= MIDNIGHT))
+  );
+}
+
+function midnightText(b) {
+  return `“${b.name}” ends at midnight, and a time block ends by 11:59 PM. Nothing can be imported until it ends earlier in the file.`;
+}
+
+/**
+ * INGEST-1.12: why Add stays off for this proposal though nothing failed, in the review's words,
+ * or null: a block ending at midnight, which the save would refuse.
+ */
+export function whyAddWaits(proposal) {
+  for (const t of usedTimetables(proposal)) {
+    const [b] = endingAtMidnight(t);
+    if (b) {
+      return midnightText(b);
+    }
+  }
+  return null;
+}
+
 function partOfDay(minutes) {
   return minutes < 12 * 60 ? "Morning" : "Afternoon";
 }
@@ -677,6 +708,13 @@ export function importNotes(proposal, t) {
           text: `${b.name} has no times in the file, so it is left out with what is in it. Add it on the ${t.p("TimeBlock")} screen.`
         })
       );
+    // INGEST-1.12: a block ending at midnight can't be saved; said before Add, as the save says it.
+    endingAtMidnight(x).forEach((b) =>
+      notes.push({
+        key: `midnight|${x.key}|${b.fileKey}`,
+        text: midnightText(b)
+      })
+    );
     x.blocks
       .filter((b) => b.isNew && b.readAsMorning)
       .forEach((b) =>
@@ -743,6 +781,23 @@ export function importNotes(proposal, t) {
       notes.push({
         key: `oneDay|${n.files.join("|")}`,
         text: `${n.files.join(", ")} looks like a single-day schedule, so it comes in as ${article(t.sIn("SpecialDay"))} on ${n.day}, with its own times.`
+      })
+    );
+  // INGEST-3.17: a set time on the blocks the file shows, around the camp's own block between.
+  proposal.notes
+    .filter((n) => n.type === "aroundCampBlock")
+    .forEach((n) =>
+      notes.push({
+        key: `aroundCamp|${n.program}|${n.name}`,
+        text: `${n.name} is set up at ${nameList(n.at)} in ${n.program}, around ${nameList(n.camp)}, which the file doesn't show.`
+      })
+    );
+  proposal.notes
+    .filter((n) => n.type === "changeOverCampBlock")
+    .forEach((n) =>
+      notes.push({
+        key: `changeOverCamp|${n.program}|${n.name}`,
+        text: `${n.name}'s time in the file runs over a ${t.sIn("TimeBlock")} of ${n.program} the file doesn't show, so it stays as it is.`
       })
     );
   proposal.notes

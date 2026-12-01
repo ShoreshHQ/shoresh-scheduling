@@ -280,7 +280,9 @@ public with sharing class OutgoingDoors {
             ' at a time. Send this one again.'
         );
       }
-      String key = season.Id + '|' + IncomingBatch.fold(week);
+      // The week as sent, spelled so (a map's keys keep capitals): "week 1" and "Week 1" are each
+      // found as every name is (OutgoingRows.weekIn), never given the other's rows.
+      String key = season.Id + '|' + (week ?? '').normalizeSpace();
       if (!rows.containsKey(key)) {
         rows.put(key, rowsOf(capability, season, week));
       }

@@ -94,7 +94,7 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
       );
     }
     lock(season.Id);
-    refuseTaken(name);
+    refuseTaken(name, season.Camp__c, null);
     Map<String, String> now;
     try {
       now = seenOf(SeasonSetupController.previewCopy(season.Id, start));
@@ -157,33 +157,19 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
   }
 
   /**
-   * A name a season the person sees already has is refused: the AI, and every season named
-   * after it, could no longer tell the two apart (OutgoingRows.seasonCalled).
+   * A name another season of the camp already has is refused, in the camp's word, as the screens
+   * refuse it (SeasonNames, WEEK-1.8): a season's name is its camp's own, and an AI names another
+   * camp's season with its camp (API-1.175). itself: the season being renamed, whose capitals may
+   * change.
    */
-  public static void refuseTaken(String name) {
-    refuseTaken(name, null);
-  }
-
-  /** The same, but for the season being renamed itself, whose capitals may change. */
-  public static void refuseTaken(String name, Id itself) {
+  public static void refuseTaken(String name, Id campId, Id itself) {
     if (String.isBlank(name)) {
       return; // The page's own Copy says to give it a name.
     }
-    if (
-      ![
-          SELECT Id
-          FROM Season__c
-          WHERE Name = :name AND Id != :itself
-          WITH USER_MODE
-          LIMIT 1
-        ]
-        .isEmpty()
-    ) {
-      throw new ShoreshException(
-        'There is already a season called "' +
-          name.left(80) +
-          '". Nothing was changed.'
-      );
+    try {
+      SeasonNames.refuseTaken(name, campId, itself);
+    } catch (ShoreshException e) {
+      throw new ShoreshException(e.getMessage() + ' Nothing was changed.');
     }
   }
 

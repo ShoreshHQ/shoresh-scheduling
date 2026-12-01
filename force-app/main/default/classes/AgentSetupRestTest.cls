@@ -284,6 +284,63 @@ private class AgentSetupRestTest {
     }
   }
 
+  // API-1.51, API-1.25: a box of When it runs is found as every name is found (FoundByName): with
+  // a time block "Lunch!" beside "Lunch", "Lunch, Monday" is the one spelled so, and a name both
+  // read as is asked about, naming both, never the last one read (review of #645, A8).
+  @IsTest
+  static void aBoxNamedLikeAnotherIsTheOneSpelledSoOrAsked() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      ShoreshTestData.timeBlock(
+        GeneratedTestData.ids.get('Main'),
+        'Lunch!',
+        15
+      );
+      String season = seasonName();
+      Test.startTest();
+      List<Object> exact = ask(
+        new AgentChangeActivityRules(),
+        'POST',
+        new Map<String, Object>{
+          'season' => season,
+          'name' => 'Swim',
+          'fields' => new Map<String, Object>{
+            'when_it_runs' => new List<String>{ 'Lunch, Monday' }
+          },
+          'seen' => new Map<String, Object>{ 'when_it_runs' => 'whenever' }
+        }
+      );
+      List<Object> both = ask(
+        new AgentChangeActivityRules(),
+        'POST',
+        new Map<String, Object>{
+          'season' => season,
+          'name' => 'Swim',
+          'fields' => new Map<String, Object>{
+            'when_it_runs' => new List<String>{ 'LUNCH, monday' }
+          },
+          'seen' => new Map<String, Object>{
+            'when_it_runs' => '["Lunch, Monday"]'
+          }
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(200, exact[0], String.valueOf(exact[1]));
+      Assert.areEqual(
+        'Changed the activity "Swim": when it runs ["Lunch, Monday"].',
+        exact[1]
+      );
+      Assert.areEqual(400, both[0], String.valueOf(both[1]));
+      Assert.isTrue(
+        String.valueOf(both[1])
+          .contains(
+            '"Lunch!, Monday" and "Lunch, Monday" are both boxes of When it runs with that name, so Shoresh can\'t tell which you mean.'
+          ),
+        String.valueOf(both[1])
+      );
+    }
+  }
+
   // API-1.51 (ADR 0031 piece A): when it runs, read and changed as the panel's grid has it.
   @IsTest
   static void whenItRunsIsTheDetailsPanelsGrid() {

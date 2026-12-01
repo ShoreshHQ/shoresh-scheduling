@@ -277,7 +277,9 @@ These never bend for Shoresh.
   a week (12,000 seats). Opening a week, its draft and checks, the Generate save, Publish, Apply to
   other weeks, the AI's week view, the AI's read of a run before Assign, its Assign seats and
   Assign again (over a run already holding all 12,000 seats), and its clear_week of a full Manual
-  Build week (1,800 runs, confirmed) and that clear's Undo MUST each stay under half of
+  Build week (1,800 runs, confirmed) and that clear's Undo, and Copy season of a large camp fully
+  set up (70 activities each open to 35 groups, staff, leaders, electives), that copy's Undo and the
+  import screens' read of it (LargeCampCopyTest) MUST each stay under half of
   Salesforce's limits for one request in CPU time and in heap, each proved by a test at that size;
   a save too big for one request is written in parts (ELECT-5.8), and that save MUST be run once in
   a test as Salesforce runs it (Database.executeBatch), not only part by part. Apex gives only the

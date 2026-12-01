@@ -31,8 +31,6 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
     'SpecialEvent',
     'WeekException'
   };
-  // What Undo needs must fit in the import's record (Import__c long text fields).
-  private static final Integer LOG_LIMIT = 131072;
 
   private ImportPlan plan;
   private ImportKeys keys;
@@ -226,16 +224,14 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
 
   /** The import's own record: its file, and what it created and changed (for Undo). */
   private Id record() {
-    String created = JSON.serialize(writer.created);
-    String changed = JSON.serialize(writer.changed);
-    if (created.length() > LOG_LIMIT || changed.length() > LOG_LIMIT) {
-      throw new ShoreshException(
+    return ImportLog.record(
+      plan,
+      writer.logged(
         workbook
           ? 'This worksheet is too big to be undone later, so nothing was saved. Import its sheets on their own screens.'
           : 'This list is too long to be undone later, so nothing was saved. Split it into two files and import each one.'
-      );
-    }
-    return ImportLog.record(plan, created, changed);
+      )
+    );
   }
 
   public static ShoreshException unreadable() {

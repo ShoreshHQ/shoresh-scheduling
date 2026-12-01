@@ -2,7 +2,7 @@
  * Cells of a choices sheet: what one cell holds, and the kinds of choice. Shared by the table
  * reader (shoreshChoicesReader.js) and the planner reader (planner.js).
  */
-import { foldName, tidy } from "./engine.shoreshImportEngine.shoreshImportEngine.mjs";
+import { cellText, foldName, tidy } from "./engine.shoreshImportEngine.shoreshImportEngine.mjs";
 
 /** How a choice was stated. */
 export const CHOICE_KINDS = {
@@ -32,7 +32,8 @@ export function columnLetter(index) {
   return out;
 }
 
-export const cellAt = (row, index) => tidy((row || [])[index]);
+// A cell as both readers read it: a bare Excel time as "9:00" (INGEST-2.35).
+export const cellAt = (row, index) => cellText((row || [])[index]);
 export const isBlankRow = (row) => (row || []).every((v) => tidy(v) === "");
 const partsOf = (text) =>
   text
@@ -55,6 +56,23 @@ export function choicesInCell(
   if (!text || NOTHING.test(text)) return [];
   if (known && known.has(foldName(text))) {
     return [{ name: text, rank, kind, day, period }];
+  }
+  // INGEST-2.39: "Archery/Swim" with no spaces is two choices only when each part is one of the
+  // camp's activities; else it is one name, as it always was ("Arts/Crafts").
+  const halves = /\S\/\S/.test(text) ? text.split("/").map((h) => tidy(h)) : [];
+  if (
+    known &&
+    halves.length > 1 &&
+    halves.every((h) => known.has(foldName(h)))
+  ) {
+    if (kind !== UNORDERED) report("toCheck", { kind: "listInOneCell", text });
+    return halves.map((name) => ({
+      name,
+      rank: null,
+      kind: UNORDERED,
+      day,
+      period
+    }));
   }
   if (NOT_A_NAME.test(text)) {
     report("notRead", { kind: "notAChoice", text });

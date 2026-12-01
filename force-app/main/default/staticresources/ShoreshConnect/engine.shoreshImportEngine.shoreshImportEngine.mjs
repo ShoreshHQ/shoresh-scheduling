@@ -291,7 +291,8 @@ export {
   importNotes,
   unplacedLines,
   undoImportQuestion,
-  undoMessage
+  undoMessage,
+  whyAddWaits
 } from "./engine.shoreshImportEngine.plan.mjs";
 export { versionName } from "./engine.shoreshImportEngine.version.mjs";
 export { readAsGroups } from "./engine.shoreshImportEngine.review.mjs";
@@ -325,6 +326,7 @@ export {
   tidy,
   looseKey,
   dayOf,
+  dayHeadingOf,
   dayNumberIn,
   dayNumberOf,
   timeRange,
@@ -340,3 +342,5 @@ export {
   shownDivisionName
 } from "./engine.shoreshImportEngine.noDivision.mjs";
 export { compareNames } from "./engine.shoreshImportEngine.order.mjs";
+// What one cell means, shared with the choices reader (c/shoreshChoicesReader, INGEST-2.35/2.36).
+export { cellText, numberedBlock } from "./engine.shoreshImportEngine.cellMeaning.mjs";
