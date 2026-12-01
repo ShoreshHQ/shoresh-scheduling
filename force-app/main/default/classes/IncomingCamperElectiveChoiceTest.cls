@@ -311,6 +311,54 @@ private class IncomingCamperElectiveChoiceTest {
     );
   }
 
+  // API-6.3, API-1.25: a choice is found among what the set offers as every name is found
+  // (FoundByName): "Archery" spelled so is Archery beside "ARCHERY!"; a name both read as is that
+  // record's problem, naming both, never one picked; the rest of the batch is kept.
+  @IsTest
+  static void aChoiceTwoOfferingsReadAsIsAskedNamingBoth() {
+    IncomingTestData camp = new IncomingTestData().withElectives();
+    Camper__c maya = camp.camper('Maya Cohen', 'SYN-1');
+    camp.camper('Noa Levi', 'SYN-2');
+    Activity__c shouty = ShoreshTestData.activity(
+      camp.season.Id,
+      'ARCHERY!',
+      null
+    );
+    Database.insert(shouty, AccessLevel.SYSTEM_MODE);
+    Database.insert(
+      new Offering__c(
+        ElectiveSet__c = camp.run.ElectiveSet__c,
+        Activity__c = shouty.Id,
+        Seats__c = 10
+      ),
+      AccessLevel.SYSTEM_MODE
+    );
+    Map<String, Object> other = record('archery', null);
+    other.put('camper_id', 'SYN-2');
+    Map<String, Object> answer;
+    System.runAs(camp.sender('Send_Elective_Choices')) {
+      answer = send(
+        new List<Map<String, Object>>{ record('Archery', 'Swim'), other }
+      );
+    }
+    Assert.isTrue(
+      IncomingTestData.said(answer, 1).startsWith('saved'),
+      IncomingTestData.said(answer, 1)
+    );
+    Assert.areEqual(
+      'problem: "Archery" and "ARCHERY!" are both activities with that name, so Shoresh can\'t tell which you mean. Use the activity\'s name exactly as Shoresh has it.',
+      IncomingTestData.said(answer, 2)
+    );
+    Assert.areEqual(
+      camp.ids.get('Archery'),
+      ((List<ChoicesImport.SheetChoice>) JSON.deserialize(
+          saved(maya.Id).Choices__c,
+          List<ChoicesImport.SheetChoice>.class
+        ))[0]
+        .a
+    );
+  }
+
   // API-6.4: an elective set and week with no choices brought in yet: the refusal says the one step
   // a person takes first, on the Elective seats screen; nothing is saved.
   @IsTest

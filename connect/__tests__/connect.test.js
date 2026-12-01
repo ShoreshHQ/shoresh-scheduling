@@ -5197,9 +5197,23 @@ describe("Shoresh for AI tools and the command line", () => {
           )
         ).rejects.toThrow(NO_ANSWER);
         expect(Date.now() - started).toBeLessThan(10000);
-        await new Promise((r) => setTimeout(r, 200));
+        // Both were stopped; the system clears a stopped program away in its own time (an orphan
+        // is cleared by the system's first process, later on a busy machine), so this waits for
+        // that, up to 5 seconds, rather than a fixed 200 ms.
+        const gone = (pid) => {
+          try {
+            process.kill(pid, 0);
+            return false;
+          } catch (e) {
+            return e.code === "ESRCH";
+          }
+        };
         for (const f of ["pid", "child"]) {
           const pid = Number(fs.readFileSync(path.join(dir, f), "utf8"));
+          const until = Date.now() + 5000;
+          while (!gone(pid) && Date.now() < until) {
+            await new Promise((r) => setTimeout(r, 50));
+          }
           expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
         }
       }
