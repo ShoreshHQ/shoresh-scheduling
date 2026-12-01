@@ -7,6 +7,11 @@
 @IsTest
 private class ElectiveRunChecksTest {
   private static final Date MONDAY = Date.newInstance(2026, 6, 29);
+  // Half of Salesforce's limits for one request (CORE-6.22), as ElectiveLargeCampTest holds a
+  // large camp's saves to: queries under 50 of 100, CPU under 5 of 10 s, heap under 3 of 6 MB.
+  private static final Integer HALF_QUERIES = 50;
+  private static final Integer HALF_CPU_MS = 5000;
+  private static final Integer HALF_HEAP = 3 * 1024 * 1024;
 
   private static String finalizeRefusal(Id runId, Decimal revision) {
     try {
@@ -187,6 +192,187 @@ private class ElectiveRunChecksTest {
       Assert.areEqual('Final', view.run.status);
       Assert.isFalse(view.scheduleChanged, 'Not before the move');
       Assert.isTrue(after.scheduleChanged, 'Out of date: said on the screen');
+    }
+  }
+
+  /**
+   * Teens at a large camp's size (LargeCampTestData: 40 groups), published for Week 1 in four
+   * time blocks at Main's own clock times (Periods 1 to 4), Monday to Friday: 800 cells, each at
+   * one of 20 activities' places, Chugim's three among them. Every place fits 50, so nothing is
+   * double-booked and Finalize goes all the way.
+   */
+  private class LargeTeens {
+    ElectiveSeatsCamp camp;
+    Id seasonId;
+    Id teensId;
+    List<Id> activityIds = new List<Id>();
+    List<TimeBlock__c> blocks = new List<TimeBlock__c>();
+    List<Group__c> groups = new List<Group__c>();
+
+    LargeTeens(ElectiveSeatsCamp camp) {
+      this.camp = camp;
+      seasonId = camp.ids.get('Season');
+      SetTimeGuard.defer();
+      try {
+        placeActivities();
+        makeProgram();
+        SetTimeGuard.checkPending();
+      } finally {
+        SetTimeGuard.resume();
+      }
+      publishWeek();
+    }
+
+    /** Chugim's three activities and 17 more, each at its own place that fits 50. */
+    void placeActivities() {
+      List<Activity__c> more = new List<Activity__c>();
+      for (Integer a = 4; a <= 20; a++) {
+        more.add(
+          ShoreshTestData.activity(seasonId, 'Teen activity ' + a, null)
+        );
+      }
+      Database.insert(more, AccessLevel.SYSTEM_MODE);
+      activityIds.add(camp.ids.get('Archery'));
+      activityIds.add(camp.ids.get('Drama'));
+      activityIds.add(camp.ids.get('Pottery'));
+      for (Activity__c each : more) {
+        activityIds.add(each.Id);
+      }
+      List<Location__c> places = new List<Location__c>();
+      for (Integer a = 0; a < activityIds.size(); a++) {
+        places.add(
+          new Location__c(
+            Season__c = seasonId,
+            Name = 'Place ' + (a + 1),
+            GroupsThatFit__c = 50
+          )
+        );
+      }
+      Database.insert(places, AccessLevel.SYSTEM_MODE);
+      List<Activity__c> placed = new List<Activity__c>();
+      for (Integer a = 0; a < activityIds.size(); a++) {
+        placed.add(
+          new Activity__c(Id = activityIds[a], Location__c = places[a].Id)
+        );
+      }
+      Database.update(placed, AccessLevel.SYSTEM_MODE);
+    }
+
+    /** Teens: four time blocks at Main's Periods 1 to 4, and 40 groups in one division. */
+    void makeProgram() {
+      teensId = ShoreshTestData.program(seasonId, 'Teens').Id;
+      for (Integer b = 1; b <= 4; b++) {
+        blocks.add(
+          new TimeBlock__c(
+            Program__c = teensId,
+            Name = 'Teen period ' + b,
+            StartTime__c = Time.newInstance(8 + b, 0, 0, 0),
+            EndTime__c = Time.newInstance(8 + b, 45, 0, 0),
+            PartOfDay__c = 'Morning',
+            SortOrder__c = b
+          )
+        );
+      }
+      Database.insert(blocks, AccessLevel.SYSTEM_MODE);
+      Id divisionId = ShoreshTestData.division(teensId, 'Teen groups').Id;
+      for (Integer g = 0; g < LargeCampTestData.LARGE_GROUPS; g++) {
+        groups.add(
+          new Group__c(
+            Division__c = divisionId,
+            Name = 'Teen ' + (g + 1),
+            Availability__c = 'AllDay',
+            SortOrder__c = g
+          )
+        );
+      }
+      Database.insert(groups, AccessLevel.SYSTEM_MODE);
+    }
+
+    /** Week 1 published, Monday to Friday, every group busy in every block. */
+    void publishWeek() {
+      Schedule__c published = new Schedule__c(
+        Program__c = teensId,
+        Week__c = camp.ids.get('Week 1'),
+        Name = 'Teens Week 1',
+        Status__c = 'Published',
+        Origin__c = 'Manual'
+      );
+      List<ScheduleDaySaves.DaySave> days = new List<ScheduleDaySaves.DaySave>();
+      for (Integer d = 0; d < 5; d++) {
+        days.add(
+          new ScheduleDaySaves.DaySave(MONDAY.addDays(d), dayOf(d), null)
+        );
+      }
+      PublishedGuard.allow();
+      try {
+        Database.insert(published, AccessLevel.SYSTEM_MODE);
+        ScheduleDaySaves.write(published.Id, days);
+      } finally {
+        PublishedGuard.done();
+      }
+    }
+
+    /** One day's grid: each group's place moves on block by block and day by day. */
+    ScheduleGrid dayOf(Integer d) {
+      ScheduleGrid grid = new ScheduleGrid();
+      for (TimeBlock__c block : blocks) {
+        String hour = String.valueOf(block.StartTime__c.hour()).leftPad(2, '0');
+        grid.blocks.add(
+          new ScheduleGrid.Block(block.Id, block.Name)
+            .at(hour + ':00', hour + ':45')
+        );
+      }
+      for (Integer a = 0; a < activityIds.size(); a++) {
+        grid.items.add(
+          new ScheduleGrid.Item('A', activityIds[a], 'Activity ' + a)
+        );
+      }
+      for (Integer g = 0; g < groups.size(); g++) {
+        grid.groups.add(
+          new ScheduleGrid.GroupRef(groups[g].Id, groups[g].Name)
+        );
+        List<String> row = new List<String>();
+        for (Integer b = 0; b < blocks.size(); b++) {
+          // Item numbers start at 1.
+          row.add(String.valueOf(Math.mod(g + b + d, activityIds.size()) + 1));
+        }
+        grid.rows.add(row);
+      }
+      return grid;
+    }
+  }
+
+  // ELECT-5.13, CORE-6.22: Finalize at a large camp's size, with a second program at the same
+  // places all week (40 groups, 800 published cells), stays under half the limits for one
+  // request: other programs are read once and looked up by day, never once per seat or cell.
+  @IsTest
+  static void finalizeWithALargeSecondProgramIsUnderHalfTheLimits() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      // Chugim in Periods 1 to 4, Monday to Friday, for both bunks: 20 elective times, 100
+      // campers, 2,000 seats, saved in one request.
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(100).wholeWeek();
+      LargeTeens teens = new LargeTeens(camp);
+      Assert.areEqual(LargeCampTestData.LARGE_GROUPS, teens.groups.size());
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDramaAllWeek(1));
+      CampLabels.forget();
+
+      Test.startTest();
+      view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
+      Integer queries = Limits.getQueries();
+      Integer cpu = Limits.getCpuTime();
+      Integer heap = Limits.getHeapSize();
+      Test.stopTest();
+
+      Assert.areEqual('Final', view.run.status);
+      Assert.isTrue(
+        queries < HALF_QUERIES,
+        'Finalize used ' + queries + ' queries'
+      );
+      Assert.isTrue(cpu < HALF_CPU_MS, 'Finalize used ' + cpu + ' ms of CPU');
+      Assert.isTrue(
+        heap < HALF_HEAP,
+        'Finalize held ' + heap + ' bytes of heap'
+      );
     }
   }
 }
