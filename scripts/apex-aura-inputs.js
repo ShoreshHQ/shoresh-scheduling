@@ -18,7 +18,12 @@
  * an Apex method it imports (`getDraft({ programId, weekId })`, or `@wire`'s parameters) must send
  * exactly the method's parameter names, or the parameter arrives empty with no error. A call
  * whose Apex function is handed on (an adapter, a helper) or given a variable can't be read, nor
- * what a `...spread` holds; the check lists those for review. Opt out the same way, above the call.
+ * what a `...spread` holds; none may be left in a screen (a test fails on any), so each is spelled
+ * out where it is handed on, or a comment above it says why it is right as it is (opt out the same
+ * way, above the call). And the step before an adapter's wrapper (`weekAdapter.js`:
+ * `publish: ({ scheduleId, seenRevisions, seenPublishedId }) => publish({...})`) is checked too:
+ * every `adapter.publish({...})` call must send each name a wrapper of that name takes, and no
+ * name none of them takes.
  *
  * Usage: node scripts/apex-aura-inputs.js   (exit 1, listing each one, if any is found)
  */
@@ -498,6 +503,88 @@ function scanCalls(apexFiles, jsFiles) {
   return { mismatches, unchecked };
 }
 
+const ADAPTER_FILE = /(^|\/)weekAdapter\.js$/;
+
+/**
+ * An adapter file's wrappers, `name: ({ a, b }) =>` or `name: async ({ a, b }) =>`: Map name ->
+ * the names it takes (a renamed one, `{ versionId: id }`, by the name sent).
+ */
+function wrappersIn(source) {
+  const code = jsCode(source);
+  const wrappers = new Map();
+  const head = /([A-Za-z_$][\w$]*)\s*:\s*(?:async\s*)?\(\s*\{/g;
+  for (const m of code.matchAll(head)) {
+    const open = m.index + m[0].length - 1;
+    const close = closingBracket(code, open);
+    if (close < 0 || !/^\s*\)\s*=>/.test(code.slice(close + 1))) continue;
+    const found = objectKeys(code, source, open);
+    if (found) wrappers.set(m[1], found.keys);
+  }
+  return wrappers;
+}
+
+/** Each `adapter.name({ ... })` call in a file: [{ name, line, keys, spread }]. */
+function adapterCallsIn(source) {
+  const code = jsCode(source);
+  const calls = [];
+  const call = /(?<![\w$])adapter\s*\.\s*([A-Za-z_$][\w$]*)\s*\(\s*\{/g;
+  for (const m of code.matchAll(call)) {
+    const found = objectKeys(code, source, m.index + m[0].length - 1);
+    if (found) {
+      calls.push({ name: m[1], line: lineAt(code, m.index), ...found });
+    }
+  }
+  return calls;
+}
+
+/**
+ * CI-3, the step before the wrappers: what a screen sends an adapter's wrapper. Returns
+ * { rel: [{ line, apex, why }] } for every call that leaves out a name a wrapper of that name
+ * takes (it would reach Apex empty) or sends one none of them takes.
+ */
+function scanAdapters(jsFiles) {
+  const wrappers = new Map();
+  for (const { rel, source } of jsFiles.filter((f) =>
+    ADAPTER_FILE.test(f.rel)
+  )) {
+    for (const [name, keys] of wrappersIn(source)) {
+      if (!wrappers.has(name)) wrappers.set(name, []);
+      wrappers.get(name).push({ rel, keys });
+    }
+  }
+  const mismatches = {};
+  for (const { rel, source } of jsFiles) {
+    if (ADAPTER_FILE.test(rel)) continue;
+    for (const call of adapterCallsIn(source)) {
+      const takers = wrappers.get(call.name);
+      if (!takers) continue;
+      const add = (why) =>
+        (mismatches[rel] = mismatches[rel] || []).push({
+          line: call.line,
+          apex: `adapter.${call.name}`,
+          why
+        });
+      const taken = new Set(takers.flatMap((w) => w.keys));
+      const unknown = call.keys.filter((k) => !taken.has(k));
+      if (unknown.length) {
+        add(
+          `sends ${unknown.join(", ")}, which no adapter's ${call.name} takes`
+        );
+      }
+      if (call.spread) continue;
+      for (const w of takers) {
+        const missing = w.keys.filter((k) => !call.keys.includes(k));
+        if (missing.length) {
+          add(
+            `doesn't send ${missing.join(", ")}, which ${w.rel}'s ${call.name} takes`
+          );
+        }
+      }
+    }
+  }
+  return mismatches;
+}
+
 function readSources(root, dir, test) {
   return walk(path.join(root, dir))
     .filter(test)
@@ -508,16 +595,20 @@ function readSources(root, dir, test) {
     }));
 }
 
-/** scanCalls over this repository's classes and screens (not their tests). */
+/** scanCalls and scanAdapters over this repository's classes and screens (not their tests). */
 function scanScreens(root = ROOT) {
-  return scanCalls(
-    readSources(root, SOURCE, (f) => f.endsWith(".cls")),
-    readSources(
-      root,
-      path.join(SOURCE, "main/default/lwc"),
-      (f) => f.endsWith(".js") && !/[\\/]__tests__[\\/]/.test(f)
-    )
+  const screens = readSources(
+    root,
+    path.join(SOURCE, "main/default/lwc"),
+    (f) => f.endsWith(".js") && !/[\\/]__tests__[\\/]/.test(f)
   );
+  return {
+    ...scanCalls(
+      readSources(root, SOURCE, (f) => f.endsWith(".cls")),
+      screens
+    ),
+    adapterMismatches: scanAdapters(screens)
+  };
 }
 
 function scan(root = ROOT) {
@@ -551,7 +642,10 @@ function main() {
       "Lightning-input check passed: every class a screen sends to Apex has properties, not plain fields."
     );
   }
-  const { mismatches, unchecked } = scanScreens();
+  const { mismatches, unchecked, adapterMismatches } = scanScreens();
+  for (const [rel, list] of Object.entries(adapterMismatches)) {
+    (mismatches[rel] = mismatches[rel] || []).push(...list);
+  }
   const callFiles = Object.keys(mismatches);
   if (callFiles.length) {
     console.error(
@@ -570,12 +664,13 @@ function main() {
     );
   }
   if (unchecked.length) {
-    console.log(
-      "Not checked here (the Apex function is handed on or called with a variable, or the call sends a ...spread; review reads these):"
+    console.error(
+      "Screen-to-Apex names check failed (CI-3): these calls can't be read (the Apex function is handed on or called with a variable, or the call sends a ...spread). Spell each out with the method's parameter names where it is handed on, or say above it why it is right as it is (// apex-aura-inputs-ok: <why>):"
     );
     for (const u of unchecked) {
-      console.log(`  ${u.rel} line ${u.line}: ${u.apex} (${u.why})`);
+      console.error(`  ${u.rel} line ${u.line}: ${u.apex} (${u.why})`);
     }
+    failed = 1;
   }
   return failed;
 }
@@ -586,6 +681,7 @@ module.exports = {
   classesOf,
   scanCalls,
   scanScreens,
+  scanAdapters,
   callsIn,
   jsCode
 };

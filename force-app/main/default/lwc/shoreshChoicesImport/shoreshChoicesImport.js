@@ -16,8 +16,7 @@ import {
   closeRefusal,
   failed,
   floatRefusal,
-  outcomeKnown,
-  reasonOf
+  saveFailed
 } from "c/shoreshErrors";
 import { buildTerms, electiveSeatsTitle } from "c/shoreshTerms";
 import {
@@ -42,21 +41,6 @@ import {
 import { loadSheetJs } from "c/shoreshDownload";
 
 const STEPS = 3;
-
-const FOR_SUPPORT = "For support: ";
-/**
- * What a save that failed says: "Nothing was imported." only when that is known (never sent, or
- * outcomeKnown). With no answer from the server (a dropped connection, a timeout) it may have
- * saved after all, so only that is said, with where to look and the support code, never "Try
- * again." (desktop writeErrorMessage.js: could not confirm this saved).
- */
-function saveFailed(nothing, unknown, error, sent) {
-  if (!sent || outcomeKnown(error)) {
-    return failed(nothing, error);
-  }
-  const why = reasonOf(error);
-  return `${unknown} ${why.slice(why.lastIndexOf(FOR_SUPPORT))}`;
-}
 
 /**
  * Bring in choices (electives slice E6; ADR 0017): a camp's own choices sheet, read in the browser
@@ -194,7 +178,8 @@ export default class ShoreshChoicesImport extends LightningElement {
 
   // ---------- the start: which set, week and schedule ----------
 
-  async loadSituation() {
+  /** notRead: what a read that fails says (after an import: it was done, CORE-6.25). */
+  async loadSituation(notRead = "Couldn't open Import choices.") {
     const seasonId = this._setup && this._setup.season && this._setup.season.Id;
     if (!seasonId) return;
     try {
@@ -211,7 +196,7 @@ export default class ShoreshChoicesImport extends LightningElement {
       }
       this.pickSchedule();
     } catch (e) {
-      this.error = failed("Couldn't open Import choices.", e);
+      this.error = failed(notRead, e);
     }
   }
 
@@ -824,15 +809,16 @@ export default class ShoreshChoicesImport extends LightningElement {
       // An activity added here is in the season now: Camp Setup reads it again, so the
       // Activities screen, the "Same as" lists and the next sheet all know it.
       this.dispatchEvent(new CustomEvent("seasonchanged"));
-      await this.loadSituation();
+      await this.loadSituation(
+        "Done, but the screen couldn't show it yet. Reload the page."
+      );
     } catch (e) {
       this.phase = "card";
-      this.error = saveFailed(
-        "Nothing was imported.",
-        `Shoresh couldn't confirm the choices were imported. Look at ${electiveSeatsTitle(this.t)} before importing them again.`,
-        e,
-        sent
-      );
+      this.error = saveFailed("Nothing was imported.", e, {
+        sent,
+        whether: "the choices were imported",
+        look: `Look at ${electiveSeatsTitle(this.t)} before importing them again.`
+      });
     }
   }
 

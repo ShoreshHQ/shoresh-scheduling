@@ -55,6 +55,17 @@ const SETUP = {
   programs: []
 };
 
+/** A program that runs Sunday to Thursday. */
+const SUNDAY_TO_THURSDAY = {
+  Id: "p1",
+  Name: "Main",
+  Sunday__c: true,
+  Monday__c: true,
+  Tuesday__c: true,
+  Wednesday__c: true,
+  Thursday__c: true
+};
+
 function file(name, text) {
   return { name, text: () => Promise.resolve(text) };
 }
@@ -481,6 +492,41 @@ describe("c-shoresh-list-import", () => {
     );
   });
 
+  // Architecture review 2026-11-30 part 2 (N10): every question was asked again with no word.
+  it("CORE-6.1: says when the camp's earlier answers couldn't be read, and still opens the review", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      getAnswers.mockRejectedValue(new Error("timed out"));
+      const element = await openWith(["Activity", "Canoeing"].join("\n"));
+      expect($(element, '[data-id="error"]').textContent).toMatch(
+        /^Earlier answers couldn't be read, so every question is asked\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+      expect(saveOf(element)).not.toBeNull();
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
+  // Architecture review 2026-11-30 part 2 (N8): "could not be undone" while it may have been.
+  it("CORE-6.25: an Undo with no answer says Shoresh can't tell whether it was done", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const element = await openWith(["Activity", "Canoeing"].join("\n"));
+      saveOf(element).click();
+      await flush();
+      undoImport.mockRejectedValue(new Error("timed out"));
+      $(element, 'button[data-id="undo"]').click();
+      await flush();
+      await answerAsk(element, true);
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toMatch(
+        /^Shoresh can't tell whether the import was undone\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   it("INGEST-1.9: never says nothing was saved when the save's outcome is unknown", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     saveList.mockRejectedValue(new Error("timed out"));
@@ -488,7 +534,7 @@ describe("c-shoresh-list-import", () => {
     saveOf(element).click();
     await flush();
     expect($(element, '[data-id="error"]').textContent).toMatch(
-      /^Shoresh couldn't confirm the list was saved\. Look at Activities before saving it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether the list was saved\. Look at Activities before saving it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });
@@ -605,6 +651,8 @@ describe("c-shoresh-list-import", () => {
     ]);
   });
 
+  // PROG-1.3: a new program starts on the days the camp's programs run (here Sunday to Thursday),
+  // as Camp Setup's new row does.
   it("a new program's days and a new time block's times are answered in the card", async () => {
     const element = createElement("c-shoresh-list-import", {
       is: ShoreshListImport
@@ -614,7 +662,7 @@ describe("c-shoresh-list-import", () => {
       ...SETUP,
       programs: [
         {
-          program: { Id: "p1", Name: "Main", Monday__c: true },
+          program: SUNDAY_TO_THURSDAY,
           timeBlocks: [],
           divisions: [],
           fixedActivities: [],
@@ -638,13 +686,13 @@ describe("c-shoresh-list-import", () => {
     input.dispatchEvent(new CustomEvent("change"));
     await flush();
     const days = $(element, "lightning-checkbox-group");
-    // Monday to Friday, ticked to start with.
+    // The camp's days, ticked to start with.
     expect(days.value).toEqual([
       "Monday",
       "Tuesday",
       "Wednesday",
       "Thursday",
-      "Friday"
+      "Sunday"
     ]);
     days.dispatchEvent(
       new CustomEvent("change", { detail: { value: ["Monday", "Friday"] } })
@@ -672,6 +720,63 @@ describe("c-shoresh-list-import", () => {
     expect(textOf(saveOf(element))).toBe(
       "Add 1 fixed activity, 1 program and 1 time block"
     );
+  });
+
+  // PROG-1.3: days typed for a new program in one file are not carried to the next file opened.
+  it("a new program's typed days are left behind when the list is cancelled", async () => {
+    const element = createElement("c-shoresh-list-import", {
+      is: ShoreshListImport
+    });
+    element.screenKey = "fixedActivities";
+    element.setup = nsRecord({
+      ...SETUP,
+      programs: [
+        {
+          program: SUNDAY_TO_THURSDAY,
+          timeBlocks: [],
+          divisions: [],
+          fixedActivities: [],
+          recurringActivities: []
+        }
+      ]
+    });
+    element.terms = buildTerms([]);
+    document.body.appendChild(element);
+    const choose = async () => {
+      $(element, 'lightning-button[data-id="open"]').click();
+      await flush();
+      const input = $(element, 'input[data-id="file"]');
+      Object.defineProperty(input, "files", {
+        value: [
+          file(
+            "fixed.csv",
+            ["Program,Fixed activity,Time block", "Teens,Snack,Break"].join(
+              "\n"
+            )
+          )
+        ],
+        configurable: true
+      });
+      input.dispatchEvent(new CustomEvent("change"));
+      await flush();
+      return $(element, "lightning-checkbox-group");
+    };
+    const first = await choose();
+    first.dispatchEvent(
+      new CustomEvent("change", { detail: { value: ["Saturday"] } })
+    );
+    await flush();
+    expect($(element, "lightning-checkbox-group").value).toEqual(["Saturday"]);
+    $(element, 'button[data-id="close"]').click();
+    await flush();
+    const again = await choose();
+    expect(again.value).toEqual([
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Sunday"
+    ]);
   });
 
   it("keeps the cursor on the way: heading, next question, Save, Saved, then back to the button", async () => {
@@ -1340,7 +1445,7 @@ describe("Import worksheet (Roots)", () => {
     saveOf(element).click();
     await flush();
     expect($(element, '[data-id="error"]').textContent).toMatch(
-      /^Shoresh couldn't confirm the worksheet was saved\. Look at Roots before saving it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      /^Shoresh can't tell whether the worksheet was saved\. Look at Roots before saving it again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
     );
     console.error.mockRestore();
   });

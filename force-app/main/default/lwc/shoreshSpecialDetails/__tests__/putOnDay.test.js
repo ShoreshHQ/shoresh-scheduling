@@ -125,6 +125,28 @@ describe("c-shoresh-special-details: put on a day", () => {
     expect(q(element, "place-week")).toBeNull();
   });
 
+  // Architecture review 2026-11-30 (#3): "wasn't put on a day" while it may have been.
+  it("CORE-6.25: with no answer it says Shoresh can't tell whether it was put on the day", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      putOnDay.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      const element = await render();
+      element.open("sd1");
+      await flush();
+      q(element, "put-on-day").click();
+      await flush();
+      q(element, "put").click();
+      await flush();
+      expect(q(element, "place-said").textContent.trim()).toMatch(
+        /^Shoresh can't tell whether Visiting Day was put on a day\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   // SPECIAL-4.1
   it("asks before replacing another special day, and replaces it on Use", async () => {
     putOnDay

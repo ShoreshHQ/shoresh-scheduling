@@ -457,11 +457,20 @@ describe("c/shoreshBuildWeek: setup changed and Update to match setup", () => {
 
     it("an update that fails closes the list and says what didn't happen", async () => {
       const { week, screen } = await opened();
-      updateToMatchSetup.mockRejectedValue(new Error("offline"));
+      updateToMatchSetup.mockRejectedValue({ body: { message: "No access." } });
       await week.updateToMatchSetup(["k1"]);
       expect(screen.setupAsk).toBeNull();
-      expect(screen.error).toMatch(/^Week 1 was not updated\./);
+      expect(screen.error).toBe("Week 1 was not updated. No access.");
       expect(screen.setupWorking).toBe(false);
+    });
+
+    it("CORE-6.25: an update with no answer says Shoresh can't tell whether it was done", async () => {
+      const { week, screen } = await opened();
+      updateToMatchSetup.mockRejectedValue(new Error("offline"));
+      await week.updateToMatchSetup(["k1"]);
+      expect(screen.error).toMatch(
+        /^Shoresh can't tell whether Week 1 was updated\./
+      );
     });
 
     it("does nothing with no list open, no rows chosen, or an update already on its way", async () => {
@@ -725,10 +734,21 @@ describe("c/shoreshBuildWeek: Publish and Unpublish", () => {
       expect(fake.screen.publishing).toBe(false);
       expect(fake.screen.focusOn).toBe("publish");
       fake = await asked();
+      fake.adapter.publish.mockRejectedValue({
+        body: { message: "No access." }
+      });
+      await fake.week.answerPublish(true);
+      expect(fake.screen.error).toBe("Week 1 was not published. No access.");
+      expect(fake.screen.publishing).toBe(false);
+    });
+
+    it("CORE-6.25: a publish sent with no answer says Shoresh can't tell whether it was done; a preview with none, that it wasn't published", async () => {
+      const fake = await asked();
       fake.adapter.publish.mockRejectedValue(new Error("offline"));
       await fake.week.answerPublish(true);
-      expect(fake.screen.error).toMatch(/^Week 1 was not published\./);
-      expect(fake.screen.publishing).toBe(false);
+      expect(fake.screen.error).toMatch(
+        /^Shoresh can't tell whether Week 1 was published\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
     });
 
     it("a preview answered once another week is shown asks nothing, says nothing and leaves that week's Publish as it is", async () => {
@@ -862,7 +882,7 @@ describe("c/shoreshBuildWeek: Publish and Unpublish", () => {
 
     it("a failure says the week was not unpublished and keeps it as published", async () => {
       const { week, screen, adapter } = askedUnpublish();
-      adapter.unpublish.mockRejectedValue(new Error("offline"));
+      adapter.unpublish.mockRejectedValue({ body: { message: "No access." } });
       await week.answerUnpublish(true);
       expect(screen.error).toMatch(/^Week 1 was not unpublished\./);
       expect(screen.publishState).not.toBeNull();
@@ -1133,7 +1153,7 @@ describe("c/shoreshBuildWeek: Versions", () => {
       expect(onDone).toHaveBeenCalledWith(true);
       expect(getVersions).toHaveBeenCalled();
       expect(screen.tellSchedulesChanged).toHaveBeenCalledTimes(1);
-      renameSchedule.mockRejectedValueOnce(new Error("offline"));
+      renameSchedule.mockRejectedValueOnce({ body: { message: "No access." } });
       await week.renameVersion("v1", "Trip", onDone);
       expect(screen.error).toMatch(/^Before the trip wasn't renamed\./);
       expect(onDone).toHaveBeenLastCalledWith(false);
@@ -1148,7 +1168,9 @@ describe("c/shoreshBuildWeek: Versions", () => {
       });
       expect(said).toEqual(["Deleted Before the trip."]);
       expect(screen.tellSchedulesChanged).toHaveBeenCalledWith(false, "p1|w1");
-      adapter.deleteVersion.mockRejectedValueOnce(new Error("offline"));
+      adapter.deleteVersion.mockRejectedValueOnce({
+        body: { message: "No access." }
+      });
       await week.deleteVersion("v1");
       expect(screen.error).toMatch(/^Before the trip wasn't deleted\./);
       expect(said).toEqual(["Deleted Before the trip."]);
@@ -1261,7 +1283,9 @@ describe("c/shoreshBuildWeek: Versions", () => {
         expect.anything(),
         { id: "v2", said: "Undone: Start over.", focus: "[data-id=build]" }
       );
-      adapter.restoreVersion.mockRejectedValueOnce(new Error("offline"));
+      adapter.restoreVersion.mockRejectedValueOnce({
+        body: { message: "No access." }
+      });
       await week.restore("v2", "Undone: Start over.", {
         name: "Start over",
         undo: true
@@ -1271,10 +1295,21 @@ describe("c/shoreshBuildWeek: Versions", () => {
 
     it("a Restore that fails says the version wasn't restored", async () => {
       const { week, screen, adapter } = listed();
-      adapter.restoreVersion.mockRejectedValue(new Error("offline"));
+      adapter.restoreVersion.mockRejectedValue({
+        body: { message: "No access." }
+      });
       await week.restoreVersion("v1");
       expect(screen.error).toMatch(/^Before the trip wasn't restored\./);
       expect(screen.tellSchedulesChanged).not.toHaveBeenCalled();
+    });
+
+    it("CORE-6.25: a Restore with no answer says Shoresh can't tell whether it was done", async () => {
+      const { week, screen, adapter } = listed();
+      adapter.restoreVersion.mockRejectedValue(new Error("offline"));
+      await week.restoreVersion("v1");
+      expect(screen.error).toMatch(
+        /^Shoresh can't tell whether Before the trip was restored\./
+      );
     });
 
     it("restored but not shown just now (the screen says so): still told to every screen (WEEK-6.7)", async () => {

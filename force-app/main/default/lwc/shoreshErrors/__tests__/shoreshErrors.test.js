@@ -7,6 +7,10 @@ import {
   refusedBecause,
   reasonOf,
   refusal,
+  doneButUnshown,
+  saidWithCode,
+  saveFailed,
+  saveRefusedBecause,
   SUPPORT_EMAIL
 } from "c/shoreshErrors";
 import keepFromScreen from "@salesforce/apex/ErrorCodes.keepFromScreen";
@@ -271,7 +275,209 @@ describe("outcomeKnown (INGEST-1.9)", () => {
     expect(
       outcomeKnown({ body: { message: "Disconnected or Canceled" } })
     ).toBe(false);
-    expect(outcomeKnown(uncaught)).toBe(false);
+  });
+
+  it("CORE-6.25: any exception Apex answered with is known: it threw, so all of it was undone", () => {
+    expect(outcomeKnown(uncaught)).toBe(true);
+    for (const exceptionType of [
+      "System.DmlException",
+      "System.NullPointerException",
+      "System.QueryException",
+      "System.ListException",
+      "System.JSONException",
+      "MyNamespace.CustomException"
+    ]) {
+      expect(
+        outcomeKnown({
+          status: 500,
+          body: { exceptionType, message: "Script-thrown exception" }
+        })
+      ).toBe(true);
+    }
+    expect(
+      outcomeKnown({
+        body: [
+          { exceptionType: "System.DmlException", message: "x" },
+          { exceptionType: "System.QueryException", message: "y" }
+        ]
+      })
+    ).toBe(true);
+  });
+
+  it("CORE-6.25: an Apex method the server doesn't have is known: nothing ran", () => {
+    expect(
+      outcomeKnown({
+        body: {
+          message:
+            "No apex action available for ElectiveSeatsController.clearElectives"
+        }
+      })
+    ).toBe(true);
+  });
+
+  it("CORE-6.25: no answer, a script error, or a sign-in that ended is unknown", () => {
+    expect(outcomeKnown(new Error("timed out"))).toBe(false);
+    expect(outcomeKnown(new TypeError("x is not a function"))).toBe(false);
+    expect(
+      outcomeKnown({ body: { message: "Disconnected or Canceled" } })
+    ).toBe(false);
+    expect(outcomeKnown({ status: 0, body: { message: "" } })).toBe(false);
+    expect(outcomeKnown({ body: { exceptionType: "" } })).toBe(false);
+    expect(
+      outcomeKnown({
+        status: 401,
+        body: {
+          exceptionType: "System.SecurityException",
+          message: "Session expired or invalid"
+        }
+      })
+    ).toBe(false);
+    expect(
+      outcomeKnown({ body: { message: "INVALID_SESSION_ID: Session expired" } })
+    ).toBe(false);
+  });
+});
+
+describe("saveFailed (CORE-6.25)", () => {
+  const dropped = () => ({ body: { message: "Disconnected or Canceled" } });
+
+  it("CORE-6.25: with no answer a save may have been done, so it says it can't tell, never that it wasn't", () => {
+    for (const error of [dropped(), new Error("timed out")]) {
+      const said = saveFailed("Seats weren't assigned.", error);
+      expect(withoutCode(said)).toBe(
+        "Shoresh can't tell whether Seats were assigned. Reload the page to see whether it went through before trying again."
+      );
+      expect(said).not.toMatch(/weren't assigned|Try again\./);
+    }
+    expect(
+      withoutCode(
+        saveFailed("Seats weren't assigned.", dropped(), {
+          whether: "Assign seats for Chugim · Week 1 was done"
+        })
+      )
+    ).toBe(
+      "Shoresh can't tell whether Assign seats for Chugim · Week 1 was done. Reload the page to see whether it went through before trying again."
+    );
+    expect(
+      withoutCode(
+        saveFailed("Nothing was saved.", dropped(), {
+          look: "Look at Roots before adding these files again."
+        })
+      )
+    ).toBe(
+      "Shoresh can't tell whether this was done. Look at Roots before adding these files again."
+    );
+  });
+
+  it("CORE-6.25: it names what may have been done, from what didn't happen when that says it plainly", () => {
+    const named = (notDone) =>
+      withoutCode(saveFailed(notDone, dropped())).replace(
+        / Reload the page.*$/,
+        ""
+      );
+    expect(named("Week 1 wasn't rebuilt.")).toBe(
+      "Shoresh can't tell whether Week 1 was rebuilt."
+    );
+    expect(named("Week 1 was not published.")).toBe(
+      "Shoresh can't tell whether Week 1 was published."
+    );
+    expect(named("The open cells weren't filled.")).toBe(
+      "Shoresh can't tell whether the open cells were filled."
+    );
+    expect(named('"Dr. Seuss Day" wasn\'t put on a day.')).toBe(
+      'Shoresh can\'t tell whether "Dr. Seuss Day" was put on a day.'
+    );
+    // A generic phrase's opening word goes to lower case; a name keeps its own (review of #641).
+    expect(named("That version wasn't deleted.")).toBe(
+      "Shoresh can't tell whether that version was deleted."
+    );
+    expect(named("This change wasn't kept.")).toBe(
+      "Shoresh can't tell whether this change was kept."
+    );
+    expect(named("The Big Hike wasn't put on a day.")).toBe(
+      "Shoresh can't tell whether The Big Hike was put on a day."
+    );
+    expect(named('"The camp fair" wasn\'t set up.')).toBe(
+      'Shoresh can\'t tell whether "The camp fair" was set up.'
+    );
+    expect(named("Not finalized.")).toBe(
+      "Shoresh can't tell whether this was done."
+    );
+  });
+
+  it("CORE-6.25: a refusal, Salesforce's limit, or a save never sent says what didn't happen, then why", () => {
+    expect(saveFailed("Not finalized.", ours("Assign again first."))).toBe(
+      "Not finalized. Assign again first."
+    );
+    expect(
+      saveFailed("Not finalized.", refusal("That cell can't hold it."))
+    ).toBe("Not finalized. That cell can't hold it.");
+    expect(withoutCode(saveFailed("Not finalized.", uncaught))).toBe(
+      "Not finalized. Try again."
+    );
+    expect(
+      saveFailed("Nothing was saved.", {
+        body: {
+          exceptionType: "System.LimitException",
+          message: "Apex CPU time limit exceeded"
+        }
+      })
+    ).toMatch(/^Nothing was saved\. This camp is bigger than Salesforce/);
+    expect(
+      withoutCode(saveFailed("Nothing was saved.", dropped(), { sent: false }))
+    ).toBe("Nothing was saved. Try again.");
+  });
+
+  it("CORE-6.25: a save the server took to go on in the background can't be told, whatever stopped the following", () => {
+    expect(
+      saveFailed("Nothing was cleared.", ours("You can't open this."), {
+        accepted: true
+      })
+    ).toBe(
+      "Shoresh can't tell whether this was done. Reload the page to see whether it went through before trying again."
+    );
+  });
+
+  it("CORE-6.25: one error keeps one support code, and the in-place why follows the same rule", () => {
+    const error = dropped();
+    const first = saveFailed("Bunks not saved.", error);
+    expect(saveRefusedBecause("Bunks not saved.", error)).toBe(first);
+    expect(keepFromScreen).toHaveBeenCalledTimes(0);
+    expect(
+      saveRefusedBecause(
+        "Bunks not saved.",
+        ours('"Bunk 3": That name is already used. Pick another.')
+      )
+    ).toBe('"Bunk 3": That name is already used. Pick another.');
+  });
+});
+
+describe("doneButUnshown and saidWithCode (CORE-6.25)", () => {
+  it("CORE-6.25: a save done whose screen couldn't be read again says it was done, with only the support code", () => {
+    const said = doneButUnshown({
+      body: { message: "Disconnected or Canceled" }
+    });
+    expect(withoutCode(said)).toBe(
+      "Done, but the screen couldn't show it yet. Reload the page."
+    );
+    expect(said).not.toMatch(/Try again/);
+    expect(doneButUnshown(ours("Offline."))).toBe(
+      "Done, but the screen couldn't show it yet. Reload the page."
+    );
+    expect(
+      withoutCode(
+        doneButUnshown(
+          new Error("x"),
+          "Week 1 was updated, but couldn't be shown just now."
+        )
+      )
+    ).toBe("Week 1 was updated, but couldn't be shown just now.");
+  });
+
+  it("a plain statement keeps only the support code, never Try again", () => {
+    expect(withoutCode(saidWithCode("Those couldn't be read.", uncaught))).toBe(
+      "Those couldn't be read."
+    );
   });
 });
 

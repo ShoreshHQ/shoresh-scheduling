@@ -509,6 +509,30 @@ describe("c-shoresh-learned: one row per answer", () => {
     );
   });
 
+  // Architecture review 2026-11-30 part 2 (N6): with no answer, Try again sent the Forget again;
+  // the server took it as stale and said "Someone else changed this", and no Undo was offered.
+  it("CORE-6.25: a Forget with no answer says Shoresh can't tell whether it was done, offers no Try again, and shows the latest", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const element = await mount([answer("1", "kind|Lunch", "fixed")]);
+      forgetLearned.mockRejectedValueOnce({
+        body: { message: "Disconnected or Canceled" }
+      });
+      const reads = getLearned.mock.calls.length;
+      $(element, '[data-id="forget"]').click();
+      await flush();
+      expect($(element, '[data-id="notice"]').textContent.trim()).toMatch(
+        /^Shoresh can't tell whether your change was saved\. The list shows what Shoresh knows now: look at it before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+      expect($(element, '[data-id="retry"]')).toBeNull();
+      expect($(element, '[data-id="row-error"]')).toBeNull();
+      expect(getLearned.mock.calls.length).toBeGreaterThan(reads);
+      expect(forgetLearned).toHaveBeenCalledTimes(1);
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   it("shows the latest when the answer was changed somewhere else", async () => {
     const element = await mount([answer("1", "kind|Lunch", "fixed")]);
     forgetLearned.mockResolvedValue(false);

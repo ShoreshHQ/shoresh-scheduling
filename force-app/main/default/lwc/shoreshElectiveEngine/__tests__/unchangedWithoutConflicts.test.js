@@ -3,7 +3,7 @@
  * choice has a period this run can't give it (not in the run, or its offering not offered then),
  * shares a period's seats with another linked choice of the same offering, or a limited offering
  * has blank or 0 seats (now no limit, said). Everywhere else
- * the seats and findings are exactly what they were: the random camps without either case are
+ * the seats and what was dropped are exactly what they were: the random camps without either case are
  * pinned to one hash, captured from the engine before that change.
  */
 import { assignSeats } from "c/shoreshElectiveEngine";
@@ -57,11 +57,12 @@ describe("seats without a linked-choice conflict", () => {
       camps += 1;
       h = fnv(JSON.stringify(assignSeats(input)), h);
     }
-    // The hash covers the findings' words too: Greg's picked words (2026-11-12, "these seats",
-    // the camp's Elective word, "assign again") changed it from a7c2317e; the seats did not.
+    // The hash once covered the findings' words too (Greg's picked words, 2026-11-12, changed it
+    // from a7c2317e; the seats did not). Since 2026-11-30 (21e) the engine returns seats and
+    // what was dropped, no words: 81f0a5af became 23117d25, the seats' own hash unchanged.
     expect({ camps, hash: h.toString(16) }).toEqual({
       camps: 89,
-      hash: "81f0a5af"
+      hash: "23117d25"
     });
   }, 60000);
 });

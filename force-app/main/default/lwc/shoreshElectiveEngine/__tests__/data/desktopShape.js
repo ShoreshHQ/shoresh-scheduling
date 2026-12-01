@@ -5,7 +5,9 @@
  * (the desktop engine closes an offering whose capacity is missing, so missing becomes 0; the
  * blank-seats refusal lives in its buildOfferings and is tested in refusals.test.js), preference
  * -> choice, choice/choiceOffering -> linked choice/linked choice time, lockedAssignment -> lock.
- * Nothing here decides anything.
+ * Nothing here decides anything. The desktop's findings are not the engine's any more: what didn't
+ * run comes back as `dropped`, and what a director is told is the seats screen's (problemSections,
+ * architecture review 2026-11-30 21e), so the assertions on findings' words were taken out.
  */
 import { assignSeats } from "c/shoreshElectiveEngine";
 
@@ -57,7 +59,7 @@ export function buildElectiveAssignments({
   });
   return {
     assignments: out.seats.map(toDesktopSeat),
-    findings: out.findings.map(toDesktopFinding)
+    dropped: out.dropped.map(toDesktopDropped)
   };
 }
 
@@ -76,19 +78,11 @@ function toDesktopSeat(s) {
   };
 }
 
-const FINDING_FIELDS = {
-  timeId: "occurrence_id",
-  timeIds: "occurrence_ids",
-  activityId: "activity_id",
-  key: "labelKey",
-  camperIds: "camper_ids",
-  linkedChoiceIds: "choice_ids"
-};
-
-function toDesktopFinding(f) {
-  const out = {};
-  for (const [name, value] of Object.entries(f)) {
-    out[FINDING_FIELDS[name] || name] = value;
-  }
-  return out;
+function toDesktopDropped(d) {
+  return {
+    occurrence_id: d.timeId,
+    activity_id: d.activityId,
+    enrolled: d.enrolled,
+    minimum: d.minimum
+  };
 }

@@ -8,7 +8,7 @@
  * setUpOffer, setUpWith, settingUp, focusKey. Set: takingOff, focusPillAfterRender, settingUp,
  * focusAfterSetUp. Called: refuse, announce, commit, sayOnce, reportError.
  */
-import { failed } from "c/shoreshErrors";
+import { saveFailed } from "c/shoreshErrors";
 import { mergedWith } from "./specials";
 import { placeOver } from "./commands";
 
@@ -33,7 +33,7 @@ export async function handleTakeOffSpecial(page) {
     page.focusPillAfterRender = { index };
   } catch (e) {
     page.reportError(
-      failed(`${shown.name} wasn't taken off ${page.shownDayName}.`, e)
+      saveFailed(`${shown.name} wasn't taken off ${page.shownDayName}.`, e)
     );
   } finally {
     page.takingOff = false;
@@ -126,7 +126,7 @@ export async function handleSetUp(page) {
     // The button goes with the offer: keyboard focus goes back where the director was.
     page.focusAfterSetUp = { key };
   } catch (e) {
-    page.reportError(failed(`${offer.name} wasn't set up.`, e));
+    page.reportError(saveFailed(`${offer.name} wasn't set up.`, e));
   } finally {
     page.settingUp = false;
   }

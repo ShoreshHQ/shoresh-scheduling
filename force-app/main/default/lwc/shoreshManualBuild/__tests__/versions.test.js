@@ -358,7 +358,7 @@ describe("c-shoresh-manual-build: versions and Start from another week", () => {
     await flush();
   });
 
-  it("a Save version that fails for a reason Shoresh didn't write never shows Salesforce's text", async () => {
+  it("CORE-6.25: a Save version Apex refused with its own exception never shows Salesforce's text, and says it wasn't saved", async () => {
     const element = await render(draft(WITH_SWIM, ["1,2,", "1,,"]));
     const consoleError = jest
       .spyOn(console, "error")

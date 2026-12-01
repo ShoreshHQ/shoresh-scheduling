@@ -23,7 +23,7 @@
  */
 
 import { linkedSetPlan } from "./engine.shoreshElectiveEngine.shoreshElectiveEngine.mjs";
-import { numberedWeekday, spokenWeekday } from "./engine.shoreshDayNames.shoreshDayNames.mjs";
+import { spokenWeekday } from "./engine.shoreshDayNames.shoreshDayNames.mjs";
 
 const WEEKDAYS = [
   "Sunday",
@@ -162,8 +162,7 @@ export function linkedOf(run) {
           linkedChoiceId: id,
           timeId,
           activityId: offering.activityId,
-          offeringId: offering.id,
-          ...(time ? {} : { name: missingName(run, p) })
+          offeringId: offering.id
         });
       });
     });
@@ -204,15 +203,6 @@ export function linkedOf(run) {
 
 function timeWordsOf(time) {
   return `${spokenWeekday(weekdayOf(time.day))} ${time.startTime || time.blockName}`;
-}
-
-/** "Thu 12:30": a period this run doesn't have, as findings say it. */
-function missingName(run, period) {
-  const block = run.times.find((t) => t.blockId === period.blockId);
-  const when = block ? block.startTime || block.blockName : "";
-  const day =
-    numberedWeekday(period.weekday) || String(period.weekday).slice(0, 3);
-  return `${day} ${when}`.trim();
 }
 
 /** "at Thursday 12:30 for Seniors": a period by its weekday and its block's start or name. */
