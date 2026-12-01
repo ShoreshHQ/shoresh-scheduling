@@ -8,11 +8,39 @@ import { LightningElement, api } from "lwc";
  * defaultWinner); groups that fit start at the most any of them fits. Merge moves everything to
  * the kept place and removes the others; Keep separate (or Escape) leaves them as they are.
  *
- * places: [{ id, name, fits, activities }]; terms: the camp's words; title: "Same location?" in
+ * places: [{ id, name, fits, activities, order }] (order: its place in the Locations table, which
+ * breaks a tie); terms: the camp's words; title: "Same location?" in
  * the camp's word; busy: a merge is being made; error: why the last Merge was refused.
  * Fires merge { keepId, otherIds, groupsThatFit } and close.
  */
 const ORDINALS = ["first", "second", "third", "fourth", "fifth"];
+
+/**
+ * The place the question starts on: the most activities, then the most that fit (desktop
+ * defaultWinner; blank fits none), then the first in the Locations table's order (order; else its
+ * place in the list), whichever row's button opened it. The AI's read_same_locations says the same
+ * (AgentSameLocations.keptByDefault), held to it by ShoreshRuleExamples' sameLocationKept. API-1.178.
+ */
+export function keptByDefault(places) {
+  const orderOf = (place, i) =>
+    typeof place.order === "number" ? place.order : i;
+  let keep = null;
+  let keptAt = 0;
+  (places || []).forEach((place, i) => {
+    const better =
+      !keep ||
+      place.activities > keep.activities ||
+      (place.activities === keep.activities &&
+        ((place.fits || 0) > (keep.fits || 0) ||
+          ((place.fits || 0) === (keep.fits || 0) &&
+            orderOf(place, i) < keptAt)));
+    if (better) {
+      keep = place;
+      keptAt = orderOf(place, i);
+    }
+  });
+  return keep;
+}
 
 export default class ShoreshSameLocation extends LightningElement {
   @api terms;
@@ -34,13 +62,7 @@ export default class ShoreshSameLocation extends LightningElement {
     this._places = value || [];
     // Shown again after a refusal: the director's choice and number stay if they still can.
     if (!this._places.some((place) => place.id === this.chosen)) {
-      // Most activities first, then the most that fit (desktop defaultWinner).
-      const better = (a, b) =>
-        b.activities > a.activities ||
-        (b.activities === a.activities && (b.fits || 0) > (a.fits || 0));
-      const best = this._places.reduce((a, b) => {
-        return !a || better(a, b) ? b : a;
-      }, null);
+      const best = keptByDefault(this._places);
       this.chosen = best ? best.id : null;
     }
     if (first) {

@@ -42,12 +42,14 @@ const SCREEN_ONLY = [
 //   shoreshProgram,
 //   shoreshNewRows
 //   shoreshErrors       AgentVersions.failed (failed())
+//   shoreshSameLocation AgentSameLocations.keptByDefault (the place the question starts on)
 const MIRRORED_SCREENS = [
   "shoreshWeekEditor",
   "shoreshCampSetup",
   "shoreshProgram",
   "shoreshNewRows",
-  "shoreshErrors"
+  "shoreshErrors",
+  "shoreshSameLocation"
 ];
 const MIRRORED_PATHS = MIRRORED_SCREENS.map(
   (name) => new RegExp(`^force-app/main/default/lwc/${name}/`)

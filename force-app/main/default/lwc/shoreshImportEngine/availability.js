@@ -6,8 +6,8 @@
  * then not a gap. Listed under "Shoresh read these as" with All day (review.md INGEST-5.9).
  */
 import { blocksOf } from "./reading-constants";
+import { partOfDay } from "c/shoreshNewRows";
 
-const NOON = 12 * 60;
 const PARTS = { Morning: "MorningOnly", Afternoon: "AfternoonOnly" };
 
 /** The answer key for one group's part of the day. */
@@ -34,7 +34,7 @@ export function partOf(timetable, block) {
   if (block.isNew && block.partOfDay) {
     return block.partOfDay;
   }
-  return block.start < NOON ? "Morning" : "Afternoon";
+  return partOfDay(block.start);
 }
 
 /** The parts of the day a placement covers. */
