@@ -1,8 +1,9 @@
 /**
  * ELECT-4.12: the divisions one gesture on a linked choice ticks, as the editor's chips offer
  * them (LinkedChoiceChecks for the rest): one of the season's where the set sits (every one of
- * the season when it sits nowhere), or one it already names; none while it applies to All.
- * Unticking is never refused. In user mode.
+ * the season when it sits nowhere), or one it already names; none ticked or unticked while it
+ * applies to All (the editor shows no divisions then). Otherwise unticking is never refused. In
+ * user mode.
  */
 public with sharing class LinkedChoiceDivisionChecks {
   private LinkedChoiceChecks checks;
@@ -77,6 +78,7 @@ public with sharing class LinkedChoiceDivisionChecks {
             checks.labels().singularInSentence('Division') +
             (division == null ? '' : ' "' + division.Name + '"') +
             ' to choose here.' +
+            checks.missing() +
             LinkedChoiceChecks.NOTHING
         );
       }

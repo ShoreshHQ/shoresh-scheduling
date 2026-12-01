@@ -1038,7 +1038,7 @@ describe("Assign seats", () => {
 });
 
 // ELECT-2.10
-it("the counter says whose choices couldn't be read, never seating them as if they made none silently", async () => {
+it("the counter says how many campers' choices couldn't be read, and leads to the first of them", async () => {
   const view = assignedView();
   view.campers = view.campers.map((c) => {
     return c.id === "c3" ? { ...c, choices: '{"n":"Archery"}' } : c;
@@ -1049,6 +1049,14 @@ it("the counter says whose choices couldn't be read, never seating them as if th
   const row = counter.querySelector('[data-key="x|unreadable"]');
   expect(text(row)).toContain("Choices couldn't be read");
   expect(text(row)).toContain("1");
+  row.click();
+  await flush();
+  expect(
+    $(element, 'button[data-view="camper"]').getAttribute("aria-pressed")
+  ).toBe("true");
+  expect(element.shadowRoot.activeElement).toBe(
+    $(element, '[data-camper-row="c3"]')
+  );
 });
 
 describe("Finalize, Final, and a new version", () => {

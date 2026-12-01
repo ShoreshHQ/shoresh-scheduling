@@ -99,7 +99,7 @@ public class LinkedChoicesMenu {
   }
 
   /** A day with Chugim where a row says '1' (Period 1, Lunch). */
-  ScheduleGrid grid(List<String> rows) {
+  public ScheduleGrid grid(List<String> rows) {
     ScheduleGrid result = new ScheduleGrid();
     result.blocks.add(
       new ScheduleGrid.Block(ids.get('Period 1'), 'Period 1')

@@ -549,7 +549,8 @@ division's time, and the server allows its other bunks' campers in it.
     its button (and the cursor) while the details stay open, so it can be ticked back; the next
     time they open it is gone, as the set isn't there. The save takes it back only because the
     editor sends it as seen held while the details were open (ELECT-4.12; an AI the same with the
-    times it read, `seen.times`); anything else where the set isn't is refused. The desktop warns
+    times it read, `seen.times`); anything else where the set isn't is refused. What was seen is
+    the caller's word, kept so both doors behave alike; it guards nothing user mode doesn't. The desktop warns
     only for two bundles of one activity; the seat engine refused any two linked choices sharing a
     time, whatever their activity, so the mark did too. _Slice E9:_ only two of one offering
     (activity) are refused now (ADR 0016 choice 2): two offerings' linked choices take their own

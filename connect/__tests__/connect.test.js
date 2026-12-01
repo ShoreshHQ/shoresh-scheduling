@@ -3869,6 +3869,114 @@ describe("Shoresh for AI tools and the command line", () => {
     });
   });
 
+  // ELECT-2.11
+  it("importChoicesCountsDayOneFromThisCamp: a sheet's Day 1 is this camp's first day, whatever camp was read before", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const choices = async () => ({
+      ...require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
+      ...require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
+      ...require(`${LWC}/shoreshChoicesImport/review.js`),
+      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`),
+      ...require(`${LWC}/shoreshSchema/shoreshSchema.js`)
+    });
+    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
+    const { countDaysFrom } = require(
+      `${LWC}/shoreshDayNames/shoreshDayNames.js`
+    );
+    const P = FIELD.Program;
+    const S = FIELD.Schedule;
+    // A camp running Sunday to Thursday: its Day 1 is Sunday.
+    const read = {
+      season: "Summer 2027",
+      setup: {
+        season: { Id: "s1" },
+        labels: [],
+        weeks: [{ Id: "w2", Name: "Week 2" }],
+        programs: [
+          {
+            program: {
+              Id: "p1",
+              Name: "Main",
+              [P.Sunday]: true,
+              [P.Monday]: true,
+              [P.Tuesday]: true,
+              [P.Wednesday]: true,
+              [P.Thursday]: true
+            },
+            divisions: [
+              {
+                division: { Id: "d1", Name: "Juniors" },
+                groups: [{ Id: "g1", Name: "Bunk 1" }]
+              }
+            ]
+          }
+        ],
+        schedules: [
+          {
+            Id: "m2",
+            [S.Week]: "w2",
+            [S.Status]: "Draft",
+            [S.Origin]: "Manual",
+            [S.Program]: "p1"
+          }
+        ],
+        activities: [{ Id: "a1", Name: "Swim" }],
+        electives: {}
+      },
+      situation: {
+        sets: [{ id: "e1", name: "Chugim", activityIds: ["a1"] }],
+        runs: [],
+        answers: []
+      }
+    };
+    const ok = (body) =>
+      `HTTP/1.1 200\ncontent-type: application/json\n\n${body}`;
+    const check = {
+      runId: null,
+      runName: null,
+      runRevision: null,
+      isFinal: false,
+      known: 0,
+      added: 1,
+      handChanged: [],
+      differs: [],
+      renamed: [],
+      notOnSheet: 0
+    };
+    const seen = [];
+    const answers = [
+      ok(JSON.stringify(read)),
+      ok(JSON.stringify({ message: JSON.stringify(check) }))
+    ];
+    // Another camp, read before in this process, starts on Monday.
+    countDaysFrom(1);
+    const review = await call(
+      "import_choices",
+      {
+        season: "Summer 2027",
+        elective_set: "Chugim",
+        week: "Week 2",
+        file_name: "days.csv",
+        csv_text:
+          "Camper,Bunk,Day,Period,Rank,Activity\nAvery Madeup,Bunk 1,Day 1,Period 1,1,Swim\n"
+      },
+      {
+        run: async (args, stdin) => {
+          seen.push({ args, stdin });
+          return answers.shift();
+        },
+        choices
+      }
+    );
+    expect(review.ok).toBe(true);
+    const asked = JSON.parse(seen[1].stdin);
+    expect(asked.request.campers[0].choices[0]).toMatchObject({
+      n: "Swim",
+      d: "Sunday",
+      p: "Period 1"
+    });
+  });
+
   // ELECT-2.7 (Greg 2026-11-21): two campers may share a name; the AI answers as the screen.
   it("twoCampersMayShareAName: rows the person calls different campers come in as two, and a name two campers have is asked by row", async () => {
     const LWC = "../../force-app/main/default/lwc";

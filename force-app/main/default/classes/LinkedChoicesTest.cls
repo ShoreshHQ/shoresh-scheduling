@@ -287,7 +287,8 @@ private class LinkedChoicesTest {
           .replaceAll(' For support: [A-Z0-9]{3}-[A-Z0-9]{3}\\.$', '')
       );
 
-      // Another season's time block: refused by the trigger, and the linked choice is not made.
+      // Another season's time block: refused (where the set sits, ELECT-4.12; the trigger keeps
+      // rows inside the season too), and the linked choice is not made.
       LinkedChoiceSaves.Edit elsewhere = new LinkedChoiceSaves.Edit();
       elsewhere.offeringId = menu.dramaId;
       elsewhere.name = 'Drama';

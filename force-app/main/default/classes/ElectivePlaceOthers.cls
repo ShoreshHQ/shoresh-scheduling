@@ -49,14 +49,17 @@ public with sharing class ElectivePlaceOthers {
       return;
     }
     Id weekId = run.Schedule__r.Week__c;
-    Week__c week = [
+    List<Week__c> weeks = [
       SELECT Id, StartDate__c, EndDate__c
       FROM Week__c
       WHERE Id = :weekId
       WITH USER_MODE
     ];
+    if (weeks.isEmpty()) {
+      return;
+    }
     List<OtherProgramUse.Entry> entries = new OtherProgramUse(
-        week,
+        weeks[0],
         OtherProgramUse.exceptionsOf(weekId)
       )
       .read(
@@ -68,8 +71,19 @@ public with sharing class ElectivePlaceOthers {
           WITH USER_MODE
         ]
       );
+    // By day, so each of the set's times looks only at its own day's entries.
+    Map<Date, List<OtherProgramUse.Entry>> byDay = new Map<Date, List<OtherProgramUse.Entry>>();
+    for (OtherProgramUse.Entry entry : entries) {
+      if (!byDay.containsKey(entry.dateValue)) {
+        byDay.put(entry.dateValue, new List<OtherProgramUse.Entry>());
+      }
+      byDay.get(entry.dateValue).add(entry);
+    }
     for (String slot : counts.keySet()) {
-      addAt(slot, counts.get(slot), entries);
+      List<OtherProgramUse.Entry> sameDay = byDay.get(dayBySlot.get(slot));
+      if (sameDay != null) {
+        addAt(slot, counts.get(slot), sameDay);
+      }
     }
   }
 
@@ -87,11 +101,7 @@ public with sharing class ElectivePlaceOthers {
     Map<Id, Set<String>> named = new Map<Id, Set<String>>();
     for (OtherProgramUse.Entry entry : entries) {
       List<Integer> span = spanIn(entry, block);
-      if (
-        span == null ||
-        !here.containsKey(entry.locationId) ||
-        entry.dateValue != dayBySlot.get(slot)
-      ) {
+      if (span == null || !here.containsKey(entry.locationId)) {
         continue;
       }
       if (!spans.containsKey(entry.locationId)) {

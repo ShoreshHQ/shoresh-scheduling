@@ -54,7 +54,8 @@ export const CHOICES_READ = {
  * { outcome, choices }: the choices that name an activity.
  */
 export function parseChoices(text) {
-  if (text === null || text === undefined || text === "") {
+  // Blank, as Apex's CamperChoices.read reads it (String.isBlank).
+  if (text === null || text === undefined || !String(text).trim()) {
     return { outcome: CHOICES_READ.NONE, choices: [] };
   }
   let list;
@@ -63,13 +64,14 @@ export function parseChoices(text) {
   } catch {
     list = null;
   }
+  // A list whose entries are choices (an empty entry names nothing, as Apex reads it).
   if (
     !Array.isArray(list) ||
-    list.some((c) => !c || typeof c !== "object" || Array.isArray(c))
+    list.some((c) => c !== null && (typeof c !== "object" || Array.isArray(c)))
   ) {
     return { outcome: CHOICES_READ.UNREADABLE, choices: [] };
   }
-  const choices = list.filter((c) => c.a);
+  const choices = list.filter((c) => c && c.a);
   return {
     outcome: choices.length ? CHOICES_READ.SOME : CHOICES_READ.NONE,
     choices
@@ -907,7 +909,8 @@ export function problemSections(board, t) {
       key: "x|unreadable",
       text: "Choices couldn't be read",
       aside: String(p.unreadable.length),
-      target: null
+      // The first of them in By camper, as a camper who couldn't be placed is shown.
+      target: { view: "camper", camperId: p.unreadable[0].id }
     });
   }
   const seen = new Set();

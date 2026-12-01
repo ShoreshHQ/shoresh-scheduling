@@ -5,7 +5,7 @@
  * characters (what the field holds). A period ticked is where the set sits on a working schedule
  * now (LinkedChoicePlaces, as the editor's small week offers it), one the linked choice already
  * has, or one the caller saw it holding (a mis-clicked untick ticked back, ADR 0018 choice 42).
- * Divisions are checked by LinkedChoiceDivisionChecks. Unticking is never refused. Reads only
+ * Divisions are checked by LinkedChoiceDivisionChecks. Unticking a period is never refused. Reads only
  * what a gesture ticks, and more only to word a refusal. In user mode.
  */
 public with sharing class LinkedChoiceChecks {
@@ -122,7 +122,7 @@ public with sharing class LinkedChoiceChecks {
   }
 
   /** " Not every schedule could be read…", when that's so. */
-  private String missing() {
+  public String missing() {
     return places().complete
       ? ''
       : ' Not every schedule could be read, so some places ' +
