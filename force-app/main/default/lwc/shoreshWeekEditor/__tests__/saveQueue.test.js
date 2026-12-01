@@ -350,3 +350,114 @@ describe("someone else changed it", () => {
     expect(mondayOf(editor)).toEqual(["F:f1", "A:a1", ""]);
   });
 });
+
+// LOCK-4.13: the one lock gate, whatever step or tool made the change (a step builder that forgot
+// its own check, a tool to come, Use yours, a tool worked out again).
+describe("the lock gate", () => {
+  it("refuses a new change that would alter a locked cell, and names the lock", () => {
+    const editor = new Queue();
+    editor.lockBase = new Set([P2]);
+
+    expect(editor.commit([SOCCER_AT_P2], "Soccer", null)).toBe(false);
+
+    expect(editor.refuseLocked).toHaveBeenCalledWith({
+      day: 0,
+      group: 0,
+      block: 1
+    });
+    expect(editor.saveRuns).not.toHaveBeenCalled();
+    expect(editor.history.canUndo).toBe(false);
+    expect(mondayOf(editor)).toEqual(["F:f1", "", ""]);
+  });
+
+  it("never makes a locked placement longer, and names the placement's lock", () => {
+    const editor = new Queue();
+    editor.draft = draft(WITH_SWIM, ["1,2,", "1,,"]);
+    editor.server = editor.draft.schedule;
+    editor.lockBase = new Set([P2]);
+    const longer = {
+      day: 0,
+      group: 0,
+      first: 2,
+      before: [""],
+      after: ["^A:a1"]
+    };
+
+    expect(editor.commit([longer], "Swim runs 2 periods", null)).toBe(false);
+
+    expect(editor.refuseLocked).toHaveBeenCalledWith({
+      day: 0,
+      group: 0,
+      block: 1
+    });
+    expect(editor.saveRuns).not.toHaveBeenCalled();
+  });
+
+  it("never sends a waiting edit over a lock the director saw, whatever queued it", async () => {
+    const editor = new Queue();
+    editor.lockBase = new Set();
+    const runs = editor.toServerRuns([SOCCER_AT_P2]);
+    editor.stepSeq = 1;
+    editor.history.record({ id: 1, runs, label: "Soccer" });
+    editor.queue = [
+      {
+        edit: { runs },
+        key: null,
+        label: "Soccer",
+        stepId: 1,
+        kind: "edit",
+        baseLabel: "Soccer",
+        seen: new Set([P2])
+      }
+    ];
+
+    editor.saveNext();
+    await flush();
+
+    expect(editor.saveRuns).not.toHaveBeenCalled();
+    expect(editor.refuseLocked).toHaveBeenCalledWith({
+      day: 0,
+      group: 0,
+      block: 1
+    });
+    expect(editor.queue).toEqual([]);
+    expect(editor.history.canUndo).toBe(false);
+  });
+
+  it("lets an Undo take back the director's own step over the lock it made", async () => {
+    const editor = new Queue();
+    editor.lockBase = new Set();
+    editor.saveRuns
+      .mockResolvedValueOnce({
+        ...saved(WITH_SOCCER, ["1,2,", "1,,"]),
+        locks: [P2]
+      })
+      .mockResolvedValueOnce({
+        ...saved(undefined, ["1,,", "1,,"]),
+        locks: []
+      });
+    editor.commit([SOCCER_AT_P2], "Soccer", null);
+    await flush();
+    expect(editor.liveLocks).toEqual(new Set([P2]));
+
+    const { step, runs } = editor.history.undo();
+    editor.send(
+      runs,
+      `Undone: ${step.label}`,
+      null,
+      step.id,
+      null,
+      "undo",
+      step.label
+    );
+    await flush();
+
+    expect(editor.saveRuns).toHaveBeenCalledTimes(2);
+    expect(editor.saveRuns.mock.calls[1][0][0].runs[0]).toMatchObject({
+      after: [""],
+      locksBefore: ["1"],
+      locksAfter: [""]
+    });
+    expect(editor.refuseLocked).not.toHaveBeenCalled();
+  });
+});

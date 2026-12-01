@@ -5,7 +5,10 @@
  * for an Undo or Redo, the locks to leave (locksAfter: lockTargetOf). When the server's week
  * changed under an edit, the question "keep theirs or use yours" is asked from one plan
  * (conflicts.js); an edit with nothing of anyone's to replace is sent again (at most MAX_RESENDS
- * times), and one over a cell locked since is dropped and said.
+ * times), and one over a cell locked since is dropped and said. Nothing is sent that would alter
+ * a locked cell (locks.js lockedChange, the one lock gate, LOCK-4.13, which the server holds too):
+ * a new change is refused at once, whatever step or tool made it, and an edit waiting to be sent
+ * is checked again on the locks the director saw; only an Undo or Redo passes.
  *
  * SaveQueue(Base) adds this to the editor. Its state stays on the editor, where the screen
  * watches it. It reads and writes: queue and saving (setters that tell the host), draft, server
@@ -22,6 +25,7 @@ import { intentOf, plan, withSeen } from "./conflicts";
 import {
   alreadySkipped,
   foldRun,
+  lockedChange,
   locksAfterSave,
   newlyLocked,
   noteRows,
@@ -84,13 +88,24 @@ export const SaveQueue = (Base) =>
 
     /**
      * A new change ({ day, group, first, before, after } runs): saved, and one Undo step. False
-     * when it was refused (edits wait while the host restores or publishes): nothing was made.
+     * when it was refused (edits wait while the host restores or publishes; a lock keeps a cell
+     * it would alter, LOCK-4.13): nothing was made.
      */
     commit(runs, label, key, rain = null, added = null) {
       if (this.refuseWhileRestoring()) {
         return false;
       }
       const serverRuns = this.toServerRuns(runs);
+      const kept = lockedChange(this.liveLocks, serverRuns);
+      if (kept) {
+        const run = runs[kept.index];
+        this.refuseLocked({
+          day: run.day,
+          group: run.group,
+          block: run.first + kept.block
+        });
+        return false;
+      }
       this.stepSeq += 1;
       const step = { id: this.stepSeq, runs: serverRuns, label, added };
       this.history.record(step);
@@ -307,8 +322,21 @@ export const SaveQueue = (Base) =>
       if (this.saving || this.conflict || !this.queue.length) {
         return;
       }
-      this.saving = true;
       const [entry] = this.queue;
+      const kept =
+        entry.kind === "edit" && entry.seen
+          ? lockedChange(entry.seen, entry.edit.runs)
+          : null;
+      if (kept) {
+        // Never sent over a lock the director saw (LOCK-4.13): dropped, and the lock named.
+        this.refuseNewlyLocked(entry, {
+          run: entry.edit.runs[kept.index],
+          blockId: kept.blockId
+        });
+        this.saveNext();
+        return;
+      }
+      this.saving = true;
       try {
         const sent = withLocks(entry);
         const result = await this.saveRuns([sent]);
@@ -387,13 +415,11 @@ export const SaveQueue = (Base) =>
       this.saveNext();
     }
 
-    /** Someone locked a cell this edit touches: the edit is dropped and the lock is named. */
-    refuseNewlyLocked(entry, { run, block }) {
+    /** A lock keeps a cell this edit touches: the edit is dropped and the lock is named. */
+    refuseNewlyLocked(entry, { run, block, blockId = run.blockIds[block] }) {
       this.abandon(entry);
       const at = this.locate(run);
-      const index = at
-        ? at.day.blocks.findIndex((b) => b.id === run.blockIds[block])
-        : -1;
+      const index = at ? at.day.blocks.findIndex((b) => b.id === blockId) : -1;
       if (index < 0) {
         this.askAboutConflict(entry);
         return;

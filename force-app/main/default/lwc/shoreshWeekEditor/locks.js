@@ -165,6 +165,49 @@ export function foldRun(locks, run, target) {
 }
 
 /**
+ * The one lock gate (LOCK-4.13): the first locked cell runs (as the server takes them) would alter,
+ * as { index, block, blockId } (the run's place in the list, the block's in that run, which is -1
+ * for the block just before it, and its time block's Id), or null. `locks`
+ * are the locks the director saw before the step (null or empty: Manual Build, nothing locked). A
+ * locked cell may not come to hold anything else, nor a locked placement be made longer or shorter
+ * (the block after it carrying on into it, or no longer; then the placement's last block is
+ * named). The server refuses the same (LockGate.firstKept, on the shared GATE_CASES); an Undo or
+ * Redo, the person's own step taken back or made again, is not asked (its caller leaves it out).
+ */
+export function lockedChange(locks, runs) {
+  if (!locks || !locks.size) {
+    return null;
+  }
+  for (let index = 0; index < runs.length; index++) {
+    const run = runs[index];
+    const noted = rowAfter.get(run);
+    const ids = noted ? noted.ids : run.blockIds;
+    const isLocked = (id) => locks.has(lockKey(run.day, run.groupId, id));
+    for (let block = 0; block < run.blockIds.length; block++) {
+      const before = run.before[block];
+      const after = run.after[block];
+      if (before === after) {
+        continue;
+      }
+      const id = run.blockIds[block];
+      if (isLocked(id)) {
+        return { index, block, blockId: id };
+      }
+      const at = ids.indexOf(id);
+      if (
+        (before.startsWith("^") || after.startsWith("^")) &&
+        at > 0 &&
+        isLocked(ids[at - 1])
+      ) {
+        // The cell before is outside the run when the run starts here.
+        return { index, block: block - 1, blockId: ids[at - 1] };
+      }
+    }
+  }
+  return null;
+}
+
+/**
  * Runs as they are sent, each stamped with the locks the director saw when they made them
  * (locksBefore) and, for an Undo or Redo, the locks to leave (locksAfter, from `target`), each
  * run's after the ones before it are made. Never the newest locks: a lock that arrived while

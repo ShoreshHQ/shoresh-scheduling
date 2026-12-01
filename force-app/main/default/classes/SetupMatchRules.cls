@@ -19,6 +19,9 @@ public with sharing class SetupMatchRules {
   private Map<Id, Group__c> groups;
   private Set<Id> away;
   private Map<Id, TimeBlock__c> blocks;
+  // The draft's placed special events, special days and elective sets (withPlaced); null when
+  // not looked for.
+  private SetupMatchPlaced placed;
 
   public SetupMatchRules(GeneratedSetup setup) {
     this.setup = setup;
@@ -51,11 +54,19 @@ public with sharing class SetupMatchRules {
     return setup.program.Name;
   }
 
-  /** Why an activity's placement can't stay this week, or null when it can. */
+  /** The draft's placed records, so one deleted since is said (SetupMatchPlaced). */
+  public SetupMatchRules withPlaced(List<ScheduleDays.DayGrid> days) {
+    placed = new SetupMatchPlaced(days);
+    return this;
+  }
+
+  /**
+   * Why a placement can't stay this week, or null when it can: an activity deleted from setup or
+   * closed this week; a placed special event, special day or elective set deleted since.
+   */
   public String whyNotActivity(String owner) {
     if (!owner.startsWith(SlotIds.ACTIVITY)) {
-      // Not set up in Shoresh yet (an imported elective): nothing in setup to compare it with.
-      return null;
+      return placed != null && placed.isGone(owner) ? DELETED : null;
     }
     Id activityId = SlotIds.activityIn(owner);
     if (activityId == null || !activities.containsKey(activityId)) {

@@ -220,6 +220,75 @@ private class SetupMatchGeneratedTest {
     }
   }
 
+  // LOCK-5.6 (N1): a cell the director locked empty is a choice. When setup now puts a recurring
+  // activity there, the change says the lock, and making it keeps the week as a version first.
+  @IsTest
+  static void aCellLockedEmptyThatSetupNowFillsIsAChoiceAndKeepsAVersion() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      GeneratedWeek.LockChange keptEmpty = new GeneratedWeek.LockChange();
+      keptEmpty.action = GeneratedWeek.LOCK;
+      keptEmpty.dateValue = MONDAY;
+      keptEmpty.groupId = ids.get('Group B');
+      keptEmpty.blockId = ids.get('Lunch');
+      GeneratedScheduleController.setLocks(
+        draftId,
+        new List<GeneratedWeek.LockChange>{ keptEmpty },
+        revisionNow(draftId)
+      );
+      // Rest (Monday Lunch) now for Group B too.
+      SetTimeGuard.defer();
+      try {
+        Database.insert(
+          new Coverage__c(
+            RecurringActivity__c = ids.get('Rest'),
+            Group__c = ids.get('Group B'),
+            Season__c = ids.get('Season')
+          ),
+          AccessLevel.SYSTEM_MODE
+        );
+      } finally {
+        SetTimeGuard.resume();
+      }
+      Test.startTest();
+      SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
+        draftId
+      );
+      SetupMatch.Change change = SetupMatchTestData.changeAt(
+        preview,
+        'Group B · Monday · Lunch'
+      );
+      Assert.isTrue(change.takesChoices, JSON.serialize(change));
+      SetupMatch.Line line = change.lines[0];
+      Assert.areEqual('Locked empty', line.before);
+      Assert.areEqual('Rest', line.after);
+      Assert.areEqual('Rest goes here', line.reason);
+      SetupMatch.Updated updated = SetupMatchController.updateToMatchSetup(
+        draftId,
+        ask(new List<String>{ change.key }, preview.revisions)
+      );
+      Test.stopTest();
+      Assert.isNull(updated.refused);
+      Assert.isTrue(updated.kept, 'The week as it was is kept first');
+      ScheduleGrid monday = ScheduleDays.read(draftId)[0].grid;
+      Assert.areEqual(
+        'R:' + ids.get('Rest'),
+        SlotIds.ofRow(
+          monday,
+          SlotIds.indexOf(monday.groupIds(), ids.get('Group B'))
+        )[
+          GeneratedTestData.LUNCH
+        ]
+      );
+      // A recurring activity is never locked (LOCK-1.3).
+      Assert.areEqual(
+        new List<String>{ '', '', '' },
+        locksOf(monday, ids.get('Group B'))
+      );
+    }
+  }
+
   @IsTest
   static void aGeneratedVersionIsNotComparedOrUpdated() {
     System.runAs(ShoreshTestData.scheduler()) {

@@ -1,0 +1,71 @@
+/**
+ * The one gate for "locks beat anything generated" (LOCK-4.13): what a person locked keeps what
+ * it holds through every save of a generated week, whoever or whatever sends it (a build, a hand
+ * edit, a tool such as paste or rainy day, Apply to other weeks, an AI's cell change). A person
+ * changes a locked cell by unlocking it first (the screen's Lock menu, an AI's unlock_cells);
+ * only Undo and Redo, which take back or make again the person's own step and name the locks
+ * they leave, are not asked (the caller leaves them out). The week editor asks the same before it
+ * sends anything (locks.js lockedChange), on the same cases (GeneratedEditLocksTest GATE_CASES).
+ * Pure: no records, no queries.
+ */
+public with sharing class LockGate {
+  /** A change to one group's row of a day: what it held (was) and will hold (now), as SlotIds.ofRow writes them. */
+  public class RowChange {
+    // The day's grid as it stood before the change: its frame and its locks.
+    public ScheduleGrid locked;
+    public Date day;
+    public Integer g;
+    public List<String> was;
+    public List<String> now;
+
+    public RowChange(ScheduleGrid locked, Date day, Integer g) {
+      this.locked = locked;
+      this.day = day;
+      this.g = g;
+    }
+  }
+
+  /**
+   * The first locked cell (its time block's position) the change would alter, or -1 when none:
+   * locked before the change and holding anything else after it, or the last block of a locked
+   * placement the change would make longer or shorter (the block after it carrying on into it,
+   * or no longer).
+   */
+  public static Integer firstKept(RowChange change) {
+    for (Integer b = 0; b < change.now.size(); b++) {
+      if (change.now[b].equals(change.was[b])) {
+        continue;
+      }
+      if (ScheduleGridLocks.isLocked(change.locked, change.g, b)) {
+        return b;
+      }
+      Boolean carries =
+        SlotIds.isCarryOn(change.now[b]) || SlotIds.isCarryOn(change.was[b]);
+      if (
+        carries &&
+        b > 0 &&
+        ScheduleGridLocks.isLocked(change.locked, change.g, b - 1)
+      ) {
+        return b - 1;
+      }
+    }
+    return -1;
+  }
+
+  /**
+   * Refuses a change a lock keeps, in the screen's words ("Bunk 1 · Monday · Period 2 is
+   * locked.", ScheduleGridLocks.lockedWords).
+   */
+  public static void refuseKept(RowChange change) {
+    Integer b = firstKept(change);
+    if (b >= 0) {
+      throw new ShoreshException(
+        ScheduleGridLocks.lockedWords(
+          change.locked.groups[change.g].name,
+          DayWords.say(change.day),
+          change.locked.blocks[b].name
+        )
+      );
+    }
+  }
+}

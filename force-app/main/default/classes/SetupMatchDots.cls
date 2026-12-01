@@ -1,8 +1,9 @@
 /**
  * The dots of "Update to match setup" (SetupMatchDay): every cell of a draft placement that would
  * not stay as it is, with why (deleted from setup, not running this week, not at camp then, a
- * fixed activity set up there now, …), and every Open cell a fixed or recurring activity is now
- * set up in ("Lunch is set up here now"). A placement setup still has where it is gets none.
+ * fixed activity set up there now, …), and every Open cell setup now puts something in: a fixed or
+ * recurring activity, or an elective set at its time ("Lunch goes here", LOCK-5.7). A placement
+ * setup still has where it is gets none.
  */
 public with sharing class SetupMatchDots {
   private SetupMatchRules rules;
@@ -57,8 +58,10 @@ public with sharing class SetupMatchDots {
   private String whyFor(String first, List<String> placement) {
     String owner = before.at(first);
     if (owner == SlotIds.OPEN) {
+      // Only setup puts something in a cell the draft has Open: the director's placements are
+      // carried where they were (SetupMatchCarry).
       String there = after.at(first);
-      return SlotIds.isSetTime(there) ? arrived(first, there) : null;
+      return there == SlotIds.OPEN ? null : arrived(first, there);
     }
     if (dayGoes) {
       return rules.notADay();
@@ -70,7 +73,8 @@ public with sharing class SetupMatchDots {
   }
 
   /**
-   * A fixed or recurring activity setup now puts in an Open cell, named with its change: "Morning
+   * What setup now puts in an Open cell (a fixed or recurring activity, an elective set at its
+   * time), named with its change: "Morning
    * meeting moved to Period 2" when it moved here from elsewhere in the group's day (every cell
    * of its placement says so), else "Lunch goes here" (coordinator's wording for Greg, 2026-11-12).
    */

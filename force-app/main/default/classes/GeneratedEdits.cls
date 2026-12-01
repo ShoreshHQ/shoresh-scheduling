@@ -2,7 +2,9 @@
  * What a hand edit on Generated Schedule adds to Manual Build's slot saves (SlotSaves.RunLocks,
  * for GeneratedHandEdit and for Apply to other weeks on a Generated draft): a run is
  * made only if its cells' locks are still as the screen saw them (locksBefore), so nobody's Lock
- * is removed or covered unseen; and every cell an edit changes is locked when it holds something
+ * is removed or covered unseen; a run that would change what a lock keeps is refused whatever the
+ * screen saw (LockGate, LOCK-4.13: a tool, an AI or anything else sending one), except an Undo or
+ * Redo (locksAfter), the person's own step taken back or made again; and every cell an edit changes is locked when it holds something
  * (its whole placement), unlocked when it is left Open (Greg, 2026-10-17: hand edits are locks),
  * except a cell a fixed or recurring activity is cleared from, which is locked empty (Greg,
  * 2026-10-26: a set time the director cleared by hand is never filled by a build);
@@ -10,7 +12,10 @@
  * own locks taken back or made again, a Lock set or removed since kept; Greg, 2026-10-18).
  */
 public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
-  /** Whether the run's cells are locked now exactly as the screen saw them. */
+  /**
+   * Whether the run's cells are locked now exactly as the screen saw them; refused when, as seen,
+   * the run would change what a lock keeps (LockGate), unless it is an Undo or Redo.
+   */
   public Boolean asSeen(SlotSaves.RunAt made, ScheduleGrid grid) {
     SlotEdits.Run run = made.run;
     List<Integer> at = made.at;
@@ -23,7 +28,26 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
         return false;
       }
     }
+    if (run.locksAfter == null) {
+      LockGate.RowChange change = new LockGate.RowChange(
+        made.start ?? grid,
+        run.day,
+        at[0]
+      );
+      change.was = made.was;
+      change.now = rowAfter(made);
+      LockGate.refuseKept(change);
+    }
     return true;
+  }
+
+  /** The run's group's row once the run is made (as SlotSaves writes it). */
+  private static List<String> rowAfter(SlotSaves.RunAt made) {
+    List<String> row = new List<String>(made.was);
+    for (Integer i = 0; i < made.run.after.size(); i++) {
+      row[made.at[1] + i] = SlotIds.normal(made.run.after[i]);
+    }
+    return row;
   }
 
   /**

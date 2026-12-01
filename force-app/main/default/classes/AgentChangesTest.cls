@@ -244,6 +244,54 @@ private class AgentChangesTest {
     }
   }
 
+  // LOCK-4.13: the lock gate is the server's too. A change an AI sends over a lock it saw, or
+  // naming the locks to leave as only an Undo does, is refused, nothing changed: the person unlocks
+  // first (unlock_cells), as on the screen.
+  @IsTest
+  static void anAiChangeNeverOverwritesALockedCellEvenOneItSaw() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Test.startTest();
+      Id draftId = GeneratedTestData.generated();
+      GeneratedWeek.LockChange lock = new GeneratedWeek.LockChange();
+      lock.action = GeneratedWeek.LOCK;
+      lock.dateValue = GeneratedTestData.MONDAY;
+      lock.groupId = ids.get('Group A');
+      lock.blockId = ids.get('Period 2');
+      GeneratedScheduleController.setLocks(
+        draftId,
+        new List<GeneratedWeek.LockChange>{ lock },
+        WeekTickets.stamp(ScheduleDays.read(draftId))
+      );
+      Map<String, Object> sawIt = cell('Gym games', 'Soccer');
+      Map<String, Object> run = (Map<String, Object>) ((List<Object>) sawIt.get(
+        'runs'
+      ))[0];
+      run.put('locksBefore', new List<Object>{ ScheduleGridLocks.LOCKED });
+      List<Object> answer = send('schedule_cell', sawIt);
+      Assert.areEqual(400, answer[0], String.valueOf(answer[1]));
+      Assert.areEqual(WHERE_A + ' is locked.', answer[1]);
+      Map<String, Object> asUndo = cell('Gym games', 'Soccer');
+      Map<String, Object> undoRun = (Map<String, Object>) ((List<Object>) asUndo.get(
+        'runs'
+      ))[0];
+      undoRun.put('locksBefore', new List<Object>{ ScheduleGridLocks.LOCKED });
+      undoRun.put('locksAfter', new List<Object>{ '' });
+      answer = send('schedule_cell', asUndo);
+      Test.stopTest();
+      Assert.areEqual(400, answer[0], String.valueOf(answer[1]));
+      Assert.isTrue(
+        String.valueOf(answer[1]).startsWith('That change could not be read.'),
+        String.valueOf(answer[1])
+      );
+      Assert.areEqual(GeneratedTestData.a('Gym games'), periodTwo(draftId));
+      Assert.isTrue(
+        ScheduleGridLocks.isLocked(ScheduleDays.read(draftId)[0].grid, 0, 1)
+      );
+      Assert.areEqual(0, GeneratedTestData.versions());
+    }
+  }
+
   // API-1.14: Undo is the screen's: the runs back through the same save, no version kept, once.
   @IsTest
   static void undoSendsTheRunsBackAndKeepsNoVersion() {
