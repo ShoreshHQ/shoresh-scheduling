@@ -4,7 +4,13 @@ import getSetupChanges from "@salesforce/apex/SetupMatchController.getSetupChang
 import updateToMatchSetup from "@salesforce/apex/SetupMatchController.updateToMatchSetup";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule";
-import { BuildWeek, CHANGED_SINCE, SETUP_CHANGED } from "c/shoreshBuildWeek";
+import {
+  BuildWeek,
+  CHANGED_SINCE,
+  SETUP_CHANGED,
+  runsRefused,
+  savedRuns
+} from "c/shoreshBuildWeek";
 import { buildTerms } from "c/shoreshTerms";
 import { flush } from "shoresh-jest/flush";
 
@@ -136,7 +142,8 @@ function fakeScreen() {
     isCurrent: (ticket) => ticket === state.ticket,
     showUpdated: jest.fn(async () => true),
     readAfterWork: jest.fn(),
-    readIfAsked: jest.fn()
+    readIfAsked: jest.fn(),
+    edited: jest.fn()
   };
   return { week: new BuildWeek(adapter), screen, adapter, state, said };
 }
@@ -1341,6 +1348,99 @@ describe("c/shoreshBuildWeek: Versions", () => {
       await week.restoreVersion("v1");
       expect(adapter.refuseRestore).not.toHaveBeenCalled();
       expect(screen.announce).not.toHaveBeenCalled();
+    });
+  });
+});
+
+// WEEK-6.18
+describe("c/shoreshBuildWeek: a hand edit's save, one rule for both build screens", () => {
+  afterEach(() => {
+    jest.resetAllMocks();
+  });
+
+  it("reads what setup changed again after a save while the week differs from setup, and not once it matches", async () => {
+    const { week, screen } = fakeScreen();
+    screen.setupPreview = PREVIEW;
+    getSetupChanges.mockResolvedValue(NOTHING);
+    expect(week.saved()).toBe(true);
+    await flush();
+    expect(getSetupChanges).toHaveBeenCalledTimes(1);
+    expect(screen.setupPreview.changes).toEqual([]);
+    expect(week.saved()).toBe(false);
+    expect(getSetupChanges).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads again, though the week matched, for the hand edit's reminder, a closed activity or a group away", async () => {
+    const { week, screen } = fakeScreen();
+    getSetupChanges.mockResolvedValue(NOTHING);
+    screen.setupPreview = NOTHING;
+    expect(week.saved(true)).toBe(true);
+    screen.setupPreview = { ...NOTHING, closedActivityIds: ["a1"] };
+    expect(week.saved()).toBe(true);
+    screen.setupPreview = { ...NOTHING, awayGroupIds: ["g1"] };
+    expect(week.saved()).toBe(true);
+    // A list the server left out reads as empty, on either screen.
+    screen.setupPreview = { revisions: "r3", problem: null };
+    expect(week.saved()).toBe(false);
+    await flush();
+    expect(getSetupChanges).toHaveBeenCalledTimes(3);
+  });
+
+  it("with no answer yet, reads for a week that has a schedule, and not for one that has none", async () => {
+    const { week, screen, state } = fakeScreen();
+    getSetupChanges.mockResolvedValue(PREVIEW);
+    expect(week.saved()).toBe(true);
+    await flush();
+    expect(screen.setupPreview.changes).toHaveLength(2);
+    screen.setupPreview = null;
+    state.scheduleId = null;
+    expect(week.saved()).toBe(false);
+    expect(getSetupChanges).toHaveBeenCalledTimes(1);
+  });
+
+  it("an edit tells the screen to drop a read on its way, and marks Published as changed since once", () => {
+    const { week, screen, adapter } = fakeScreen();
+    week.edited();
+    expect(adapter.edited).toHaveBeenCalledTimes(1);
+    expect(screen.publishState).toBeNull();
+    const published = { publishedBy: "Dana", changedSince: false };
+    screen.publishState = published;
+    week.edited();
+    expect(screen.publishState).toEqual({
+      publishedBy: "Dana",
+      changedSince: true
+    });
+    const marked = screen.publishState;
+    week.edited();
+    expect(screen.publishState).toBe(marked);
+    expect(published.changedSince).toBe(false);
+  });
+
+  it("the editor's answer to a save: what the server sent, or a refusal saying why with nothing saved", async () => {
+    const sent = { conflicts: [{ key: "c1" }], schedule: { days: [] }, x: 1 };
+    await expect(savedRuns(async () => sent)).resolves.toEqual({
+      status: "saved",
+      conflicts: sent.conflicts,
+      schedule: sent.schedule
+    });
+    const error = { body: { message: "Swim is closed this week." } };
+    await expect(
+      savedRuns(async () => {
+        throw error;
+      })
+    ).resolves.toEqual({
+      status: "refused",
+      conflicts: [],
+      schedule: null,
+      message: "Swim is closed this week.",
+      error
+    });
+    expect(runsRefused(error, "Said here.")).toEqual({
+      status: "refused",
+      conflicts: [],
+      schedule: null,
+      message: "Said here.",
+      error
     });
   });
 });

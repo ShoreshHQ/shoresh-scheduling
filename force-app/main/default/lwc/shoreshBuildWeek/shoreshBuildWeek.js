@@ -34,18 +34,48 @@
  *   week is still the one updated.
  * - showUpdated(result, ticket): shows the week as the update left it; false when it can't now.
  * - readAfterWork(): the week is read again once this is over; readIfAsked(): now, if asked.
+ * - edited(): a hand edit was made: the screen drops a read of the week already on its way (it
+ *   is older than the edit) and what it held about a version just restored.
+ *
+ * Also written once here for both screens (and, for the editor's saves, Special events' day):
+ * after a hand edit saves, whether what setup changed is read again (saved), what a hand edit
+ * does to Published (edited), and the answer the week editor takes from a save (runsSaved,
+ * runsRefused, savedRuns).
  */
 import getSetupChanges from "@salesforce/apex/SetupMatchController.getSetupChanges";
 import updateToMatchSetupOnServer from "@salesforce/apex/SetupMatchController.updateToMatchSetup";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule";
-import { failed, saveFailed } from "c/shoreshErrors";
+import { failed, reasonOf, saveFailed } from "c/shoreshErrors";
 import { notRenamed } from "c/shoreshVersions";
 import { publishQuestion } from "c/shoreshPublish";
 
 /** Why "Update to match setup" was refused, with nothing changed (SetupMatch.cls). */
 export const CHANGED_SINCE = "changedSince";
 export const SETUP_CHANGED = "setupChanged";
+
+/** The week editor's answer for a save that worked: { conflicts, schedule } from the server. */
+export function runsSaved(result) {
+  return {
+    status: "saved",
+    conflicts: result.conflicts,
+    schedule: result.schedule
+  };
+}
+
+/** The week editor's answer for a refused save: nothing saved, said in message. */
+export function runsRefused(error, message = reasonOf(error)) {
+  return { status: "refused", conflicts: [], schedule: null, message, error };
+}
+
+/** A screen's save of the editor's edits (save: the server call), as the week editor takes it. */
+export async function savedRuns(save) {
+  try {
+    return runsSaved(await save());
+  } catch (e) {
+    return runsRefused(e);
+  }
+}
 
 /** SetupMatch.Preview with every list there. */
 function previewOf(preview) {
@@ -120,6 +150,40 @@ export class BuildWeek {
         this.adapter.showError(this.setupError);
       }
       return null;
+    }
+  }
+
+  /**
+   * A hand edit saved. What setup changed is read again when the week differed from setup (an
+   * edit may have settled a difference), an activity is closed or a group away this week, or the
+   * edit touched a fixed or recurring activity or a time a group isn't at camp (remind: any of
+   * these makes a new difference, the hand edit's reminder in the Why list, Greg 2026-10-26), or
+   * when no read has answered yet for a week that has a schedule (the one on its way read the
+   * week before this edit). WEEK-6.17.
+   */
+  saved(remind = false) {
+    const preview = this.adapter.screen.setupPreview;
+    const again = preview
+      ? remind ||
+        (preview.changes || []).length > 0 ||
+        (preview.closedActivityIds || []).length > 0 ||
+        (preview.awayGroupIds || []).length > 0
+      : !!this.adapter.scheduleId();
+    if (again) {
+      this.loadSetupChanges();
+    }
+    return again;
+  }
+
+  /**
+   * A hand edit was made: a read of the week already on its way is older than it (the screen
+   * drops it), and the week is no longer what was published (the next read says exactly).
+   */
+  edited() {
+    const { screen } = this.adapter;
+    this.adapter.edited();
+    if (screen.publishState && !screen.publishState.changedSince) {
+      screen.publishState = { ...screen.publishState, changedSince: true };
     }
   }
 

@@ -63,6 +63,7 @@ export function manualWeekAdapter(host) {
       host.showUpdated(result.view);
       return true;
     },
+    edited: () => host.forgetReadsForEdit(),
     readAfterWork: () => {
       host.readAfterRun = true;
     },

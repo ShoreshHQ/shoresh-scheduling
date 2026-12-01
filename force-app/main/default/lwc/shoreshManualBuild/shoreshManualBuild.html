@@ -151,7 +151,7 @@
       <!-- Setup changed since the week started: the cells carry their marks and the menu's foot
            says so, with Update to match setup (ADR 0015 §9). Here only when it can't be
            compared, so that is never hidden. -->
-      <template lwc:if={setupProblem}>
+      <template lwc:if={showSetupProblem}>
         <p class="notice" slot="status" data-id="setup-problem">
           {setupProblem}
         </p>
