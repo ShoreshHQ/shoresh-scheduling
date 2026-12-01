@@ -54,7 +54,8 @@ private class SeasonRecordsTest {
     Set<Schema.SObjectType> allowed = SeasonRecords.kinds();
     allowed.add(Season__c.SObjectType);
     allowed.add(CampLabel__c.SObjectType);
-    for (Schema.SObjectType written : ImportFields.TERMS.values()) {
+    for (ImportKind kind : ImportFields.kinds()) {
+      Schema.SObjectType written = kind.type;
       Assert.isTrue(
         allowed.contains(written),
         written + ' is written by imports but is not in a season'

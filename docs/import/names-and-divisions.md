@@ -101,10 +101,10 @@ Each rule is clue, meaning, example, test.
    its lines are kept as before, so one group's own title repeated in a file per week ("Otters")
    stays its name. A date in a dropped note ("June 2") is not read as the page's week.
    Every line read as no page's name or schedule (a dropped note, a title line the page is not
-   named by, a title line with no grid under it, a footnote starting "*") is listed once in the
+   named by, a title line with no grid under it, a footnote starting "\*") is listed once in the
    import's notes ("Good to know"): "“DRAFT v3” was left out." (Greg, 2026-11-04, build log
    decision 69; the desktop drops them quietly). A special day's or event's import says them in
-   its own lines: "Left out: “DRAFT v3”, “* Bring water”." A sheet with no schedule is said as
+   its own lines: "Left out: “DRAFT v3”, “\* Bring water”." A sheet with no schedule is said as
    before, its lines not listed.
    Example: a sheet per group, each starting "Questions? Ask the head counselor": the groups are
    named by their sheets; days stacked on one sheet, "DRAFT v3" under each day's title: each
@@ -316,14 +316,18 @@ Each rule is clue, meaning, example, test.
     renamed." "Same" reads it as Gaga; "Different" adds Gym games; or leave it out. Never added
     again unasked. A rename keeps the old name (the record's Former Names, newest first, ten at
     most); capitals or spacing alone are no new name, a name given back is no longer a former
-    one, and a copied season keeps them. A group's or division's old name is asked about in
+    one, and a copied season keeps them: Undo of that copy, and the import screens in the new
+    season, read the copy's record as any other (an import's record names every field it wrote,
+    former names too). A group's or division's old name is asked about in
     Import last year only when it can mean one (one name now had it, and none has it now), since
-    that import pairs bare names. Outside systems have their own rule (API-4.9).
+    that import pairs bare names. An outside system sending an old name gets the same answer
+    under its own rule (API-4.9).
     Test: `weird.test.js` "INGEST-2.22: …"; `lists.test.js` "asks about a name the camp has
-    renamed since"; `FormerNamesTest`. Counter-cases: a name no one renamed is added as before;
-    a name the camp still has (a second "Gym games" set up) is that one, not asked; "Bunk 1"
+    renamed since"; `FormerNamesTest`; `ImportUndoAsItWasTest`
+    `ingest510ACopyAfterARenameIsReadAndUndoneWhole`. Counter-cases: a name no one renamed is
+    added as before; a name the camp still has (a second "Gym games" set up) is that one, not asked; "Bunk 1"
     renamed in two divisions, or kept in another, is read as before. Code:
-    `names.js` `formerNamesOf`, `similarPairs`; `FormerNames.cls`.
+    `names.js` `formerNamesOf`, `similarPairs`; `FormerNames.cls` (`renamedFrom`, the Apex answer).
 
 23. **A note line under a grid that mentions a time** (import battle test, 2026-11-27).
     Clue: a line alone in its row, in the time column, that has a time in it but does not start

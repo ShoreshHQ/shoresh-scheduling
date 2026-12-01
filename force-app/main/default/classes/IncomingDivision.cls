@@ -104,7 +104,7 @@ global with sharing class IncomingDivision implements IncomingBatch.Capability {
     IncomingNamedPlan.have(
       kind,
       [
-        SELECT Id, Name, Program__c
+        SELECT Id, Name, Program__c, FormerNames__c
         FROM Division__c
         WHERE Program__r.Season__c = :seasonId
         WITH USER_MODE

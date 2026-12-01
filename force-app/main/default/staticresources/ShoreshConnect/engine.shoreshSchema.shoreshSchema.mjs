@@ -152,7 +152,11 @@ const importAnswerKey = schemaName("ImportAnswer__c.Key__c");
 const importAnswerQuestionKey = schemaName("ImportAnswer__c.QuestionKey__c");
 const importAnswerShape = schemaName("ImportAnswer__c.Shape__c");
 const importObject = schemaName("Import__c");
+const importChanged2 = schemaName("Import__c.Changed2__c");
+const importChanged3 = schemaName("Import__c.Changed3__c");
 const importChanged = schemaName("Import__c.Changed__c");
+const importCreated2 = schemaName("Import__c.Created2__c");
+const importCreated3 = schemaName("Import__c.Created3__c");
 const importCreated = schemaName("Import__c.Created__c");
 const importFiles = schemaName("Import__c.Files__c");
 const importOpen = schemaName("Import__c.Open__c");
@@ -562,7 +566,11 @@ export const FIELD = Object.freeze({
     Shape: importAnswerShape.fieldApiName
   }),
   Import: Object.freeze({
+    Changed2: importChanged2.fieldApiName,
+    Changed3: importChanged3.fieldApiName,
     Changed: importChanged.fieldApiName,
+    Created2: importCreated2.fieldApiName,
+    Created3: importCreated3.fieldApiName,
     Created: importCreated.fieldApiName,
     Files: importFiles.fieldApiName,
     Open: importOpen.fieldApiName,
