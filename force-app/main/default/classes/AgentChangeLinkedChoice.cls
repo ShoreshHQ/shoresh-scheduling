@@ -116,7 +116,7 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
       return null;
     }
     Map<String, Object> seen = AgentSetupFields.given(body.get('seen'));
-    if (!seen.containsKey('applies_to')) {
+    if (String.isBlank(AgentFields.text(seen, 'applies_to'))) {
       throw new ShoreshException(
         'Say who it applied to when you read it (seen: {"applies_to": "All"}), so a change someone made since isn\'t lost.'
       );

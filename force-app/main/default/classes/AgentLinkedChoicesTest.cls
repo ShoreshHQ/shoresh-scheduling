@@ -69,18 +69,30 @@ private class AgentLinkedChoicesTest {
           }
         )
       );
+      List<Object> blank = LinkedChoicesMenu.sent(
+        new AgentChangeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'name' => 'Drama',
+            'applies_to' => 'All except',
+            'seen' => new Map<String, Object>{ 'applies_to' => '' }
+          }
+        )
+      );
       Test.stopTest();
       Assert.areEqual(409, stale[0], String.valueOf(stale[1]));
       Assert.areEqual(
         'Changed by someone else since you opened it: "Drama" now applies to Only these. Read it again.',
         String.valueOf(stale[1])
       );
-      Assert.areEqual(400, unsaid[0], String.valueOf(unsaid[1]));
-      Assert.isTrue(
-        String.valueOf(unsaid[1])
-          .startsWith('Say who it applied to when you read it'),
-        String.valueOf(unsaid[1])
-      );
+      for (List<Object> refused : new List<List<Object>>{ unsaid, blank }) {
+        Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+        Assert.isTrue(
+          String.valueOf(refused[1])
+            .startsWith('Say who it applied to when you read it'),
+          String.valueOf(refused[1])
+        );
+      }
       Assert.areEqual(
         'OnlyThese',
         [

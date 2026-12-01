@@ -88,7 +88,7 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
       CampLabels.forCamp(seasons[0].Camp__c)
     );
     writer = new ImportWriter(keys);
-    writer.seenRequired = true;
+    writer.seen = new ImportSeenRows().forListsAndWorksheets();
     campId = seasons[0].Camp__c;
     SetupWrite.run(SetupWrite.Kind.SAVE, this);
     return writer.result;
@@ -160,7 +160,6 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
     if (entries == null) {
       return;
     }
-    Schema.SObjectType type = ImportFields.ofTerm(kind);
     List<SObject> rows = new List<SObject>();
     // Links to records of the same kind added in this save: written once those exist.
     List<List<Object>> later = new List<List<Object>>();
@@ -173,7 +172,7 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
       rows.add(row);
     }
     writeChanged(kind, entries, rows);
-    writeLater(type, rows, later);
+    writeLater(entries, rows, later);
     // SPECIAL-2.6: a special day the list adds starts from the regular day, as one by hand.
     new ImportListSeeds(writer.result).seed(kind, entries, rows);
     if (kind == 'Activity' || kind == 'RecurringActivity') {
@@ -201,8 +200,12 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
     writer.write(kind, writing, written);
   }
 
+  /**
+   * Links to records of the same kind added in this save, written once those exist; an existing
+   * record's compared with what its review showed (its entry, CORE-6.29).
+   */
   private void writeLater(
-    Schema.SObjectType type,
+    List<ImportPlan.Entry> entries,
     List<SObject> rows,
     List<List<Object>> later
   ) {
@@ -210,12 +213,15 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
       return;
     }
     List<SObject> linked = new List<SObject>();
+    List<ImportPlan.Entry> linkedEntries = new List<ImportPlan.Entry>();
     for (List<Object> link : later) {
-      SObject row = type.newSObject(rows[(Integer) link[0]].Id);
+      Integer i = (Integer) link[0];
+      SObject row = rows[i].getSObjectType().newSObject(rows[i].Id);
       row.put((Schema.SObjectField) link[1], keys.of((String) link[2]));
       linked.add(row);
+      linkedEntries.add(entries[i]);
     }
-    writer.amend(linked);
+    writer.amend(linked, linkedEntries);
   }
 
   /** The import's own record: its file, and what it created and changed (for Undo). */

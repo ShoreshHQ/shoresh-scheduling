@@ -1442,3 +1442,49 @@ describe("the last guard before saving", () => {
     expect(waitingFor(p, terms, {})).toEqual(["Needs a look: Swim"]);
   });
 });
+
+// CORE-6.29 (second re-review of #648): what a changed record says was seen is what it holds,
+// never the screen's reading of it, so a save nobody else touched is never refused: "No limit"
+// over a kept number, a blank priority, and a count early in the week with no day.
+describe("CORE-6.29: seen is the record as it is", () => {
+  it("CORE-6.29: No limit with a number kept, a blank priority, a count with no day", () => {
+    const s = setup();
+    Object.assign(s.activities[1], {
+      NoGroupLimit__c: true,
+      GroupsAtOnce__c: 3,
+      Priority__c: null,
+      EarlyWeekCount__c: 2,
+      EarlyWeekByDay__c: null
+    });
+    const rows = [
+      ["Activity", "Groups at once", "Priority", "Early in the week"],
+      ["Music", "4", "High", "1 by Wednesday"]
+    ];
+    const first = read("activities", rows, {}, terms, s);
+    const answers = {};
+    rowNamed(first, "Music").differences.forEach((d) => {
+      answers[d.id] = CHANGE;
+    });
+    const plan = listPlan(
+      read("activities", rows, answers, terms, s),
+      answers,
+      "s1",
+      "list.csv"
+    );
+    const music = plan.records.find((r) => r.id === "a2");
+    expect(music.seen).toEqual({
+      fields: {
+        NoGroupLimit__c: true,
+        GroupsAtOnce__c: 3,
+        Priority__c: null,
+        EarlyWeekCount__c: 2,
+        EarlyWeekByDay__c: null
+      },
+      refs: {}
+    });
+    // Every field written is said.
+    expect(Object.keys(music.seen.fields).sort()).toEqual(
+      Object.keys(music.fields).sort()
+    );
+  });
+});

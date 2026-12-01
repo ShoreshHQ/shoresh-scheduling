@@ -684,9 +684,6 @@ function recordFor(screen, row, columnKeys) {
     ) {
       return;
     }
-    const from = row.id
-      ? row.differences.find((d) => d.column === key).from
-      : undefined;
     if (column.refField) {
       // A cleared value has no target; a value kept has the target refs.js resolved.
       record.refs[column.refField] = value
@@ -699,9 +696,14 @@ function recordFor(screen, row, columnKeys) {
     } else if (column.type === "list") {
       record.who = value || [];
     } else if (column.write) {
-      Object.assign(record.fields, column.write(value, kind));
+      const written = column.write(value, kind);
+      Object.assign(record.fields, written);
       if (record.seen) {
-        Object.assign(record.seen.fields, column.write(from, kind));
+        // Each field written, as the record holds it (never the screen's reading of it: "No
+        // limit" over a kept number, a blank priority, a count with no day).
+        Object.keys(written).forEach((field) => {
+          record.seen.fields[field] = (row.record || {})[field] ?? null;
+        });
       }
     }
   });

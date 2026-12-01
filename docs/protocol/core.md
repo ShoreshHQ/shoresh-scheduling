@@ -413,15 +413,17 @@ These never bend for Shoresh.
   changed) catches what was added or deleted: it covers every kind a list writes, special days and
   events and When it runs boxes included, so a box someone else already put back is refused as
   changed since, never a raw error. Salesforce keeps that time only to the second, so each
-  existing record the save changes also carries what the review showed of every field and link it
-  writes, and is compared with the record as it is (the values read for Undo): changed by someone
+  existing record the save changes also carries what the review read of every field and link it
+  writes, as the record held it (never the screen's reading of it, such as No limit over a kept
+  number), links written after a record new in the same save included, and is compared with the
+  record as it is (the values read for Undo): changed by someone
   else since, nothing is saved, whenever it was changed; someone else having made the same change
   is no refusal; a written field its seen doesn't say is refused. Who can do an activity is
   covered by the stamp alone. A setup that can't be read as the review starts is
   said as that, never as the file. The AI's import_list and import_worksheet are this same save. Bug:
   a worksheet saved over a colleague's edit made after it was opened. Tests: UnseenOverwritesTest
   core629AListSavedAfterTheSetupChangedIsRefused, core629ASpecialEventEditedSinceRefusesTheList,
-  core629AnOffTimeBoxRemovedSinceRefusesTheList; LargeCampLimitsTest
+  core629AnOffTimeBoxRemovedSinceRefusesTheList; ImportSeenRowsTest aSeenThatIsNotTheRecordIsRefused, someoneElsesSameChangeIsNoRefusal, aWrittenFieldItsSeenDoesNotSayIsRefused, tickBoxesAndLinksAreCompared, timesAreCompared, datesAreCompared, aLinkWrittenLaterIsCompared; Jest shoreshLists "CORE-6.29"; LargeCampLimitsTest
   aLargeCampsSetupToReviewIsUnderHalfTheLimits; Jest shoreshListImport "CORE-6.29".
 - **CORE-6.30** The season box MUST save each field with what it showed before the director changed
   it. Changed by someone else since, nothing is saved and the refusal under the field says what it

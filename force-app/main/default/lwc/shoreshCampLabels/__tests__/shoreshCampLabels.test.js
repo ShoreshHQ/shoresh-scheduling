@@ -751,6 +751,41 @@ describe("c-shoresh-camp-labels", () => {
     ).not.toBeNull();
   });
 
+  // CORE-6.27 (second re-review of #648): a conflict found while another box was left is said
+  // under the word someone else changed, so a later save of another word never takes it away.
+  it("CORE-6.27: a refusal is kept under the changed word, whichever box was left", async () => {
+    const element = await render();
+    // No answer for Group's save; then someone else changes Group.
+    saveCampLabels.mockRejectedValueOnce(new Error("offline"));
+    await type(element, "Group", "singular", "Tent");
+    leave(element, "Group", "singular");
+    await flush();
+    await flush();
+    someoneElse("Group", "Cabin", "Cabins");
+    // Division left: Group goes with it and is refused as changed since.
+    await type(element, "Division", "singular", "Unit");
+    leave(element, "Division", "singular");
+    await flush();
+    await flush();
+    await flush();
+    // Elective left: it saves; Group's refusal stays, under Group.
+    await type(element, "Elective", "singular", "Chug");
+    leave(element, "Elective", "singular");
+    await flush();
+    await flush();
+    expect(server.find((r) => r.term === "Elective").singular).toBe("Chug");
+    expect(
+      element.shadowRoot
+        .querySelector('[data-error="Group"]')
+        .textContent.trim()
+    ).toBe(
+      'Changed by someone else since you opened it: "Group" is now "Cabin / Cabins".'
+    );
+    expect(savedMark(element).textContent).toBe("");
+    expect(input(element, "Group", "singular").value).toBe("Tent");
+    expect(server.find((r) => r.term === "Group").singular).toBe("Cabin");
+  });
+
   it("CORE-1.37: a save refused after an earlier one said Saved takes the Saved away", async () => {
     let first;
     const element = await render();

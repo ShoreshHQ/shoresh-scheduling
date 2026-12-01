@@ -390,9 +390,19 @@ export default class ShoreshCampLabels extends LightningElement {
           // A word that now shows something else was changed by someone else: held until its
           // own box is left again.
           const nowSeen = new Map(this.rows.map((row) => [row.term, row.seen]));
-          labels
-            .filter((word) => nowSeen.get(word.term) !== word.seen)
-            .forEach((word) => this.held.add(word.term));
+          const changed = labels.filter(
+            (word) => nowSeen.get(word.term) !== word.seen
+          );
+          changed.forEach((word) => this.held.add(word.term));
+          if (changed.length) {
+            // Said under the word someone else changed, not the box that was left, so it stays
+            // until that word goes again (another word's save never takes it away).
+            this.fieldError = {
+              term: changed[0].term,
+              field: "singular",
+              message
+            };
+          }
         } catch {
           // Not read: the next save is compared with what was read before, and says so again.
         }

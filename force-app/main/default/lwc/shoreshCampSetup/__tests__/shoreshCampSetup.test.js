@@ -1058,6 +1058,31 @@ describe("c-shoresh-camp-setup", () => {
       );
     });
 
+    // CORE-6.26 (second re-review of #648): the same for a rule of the details, whose ticket
+    // says nothing seen once its activity is gone.
+    it("CORE-6.26: a details rule whose activity is no longer shown says it is no longer there", async () => {
+      const element = await renderWith();
+      await openScreen(element, "activities");
+      q(element, "c-shoresh-activity-details").dispatchEvent(
+        new CustomEvent("save", {
+          detail: {
+            rules: nsRecord({ sobjectType: "Activity__c", Id: "a1" }),
+            whoCanDoIt: [],
+            seen: () => ({ seen: null, seenWho: [] }),
+            onSaved: jest.fn(),
+            onFailure: jest.fn(),
+            shown: () => false
+          }
+        })
+      );
+      await flush();
+      await flush();
+      expect(saveActivityDetails).not.toHaveBeenCalled();
+      expect(q(element, '[data-id="error"]').textContent).toContain(
+        "That activity is no longer there."
+      );
+    });
+
     it("an activity's field someone else changed since is asked about in its details, never overwritten", async () => {
       const element = await renderWith();
       await openScreen(element, "activities");

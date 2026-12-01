@@ -21,7 +21,7 @@ public with sharing class ImportWriter {
   // Existing records counted as changed, so a later step (a link, a who list) counts each once.
   private Set<Id> countedChanged = new Set<Id>();
   /** A list or worksheet: each record changed must say what its review showed (CORE-6.29). */
-  public Boolean seenRequired = false;
+  public ImportSeenRows seen = new ImportSeenRows();
 
   public ImportWriter(ImportKeys keys) {
     this.keys = keys;
@@ -37,10 +37,8 @@ public with sharing class ImportWriter {
     List<SObject> rows
   ) {
     List<ImportLogEntries.Values> before = ImportLogValues.before(rows);
-    if (seenRequired) {
-      // A list or worksheet changes a record only as its review showed it (CORE-6.29).
-      ImportSeenRows.refuseChanged(entries, rows, before);
-    }
+    // A list or worksheet changes a record only as its review showed it (CORE-6.29).
+    seen.refuseChanged(entries, rows, before);
     UserModeWrites.save(rows);
     logValues(ImportLogValues.withAfter(before, rows));
     for (Integer i = 0; i < entries.size(); i++) {
@@ -68,6 +66,14 @@ public with sharing class ImportWriter {
    * existing ones are logged for Undo like any change.
    */
   public void amend(List<SObject> rows) {
+    amend(rows, null);
+  }
+
+  /**
+   * The same, for a list or worksheet: each existing record's links compared first with what its
+   * review showed (entries, one for each row; CORE-6.29).
+   */
+  public void amend(List<SObject> rows, List<ImportPlan.Entry> entries) {
     List<SObject> existing = new List<SObject>();
     for (SObject row : rows) {
       if (!createdRows.containsKey(row.Id)) {
@@ -75,6 +81,8 @@ public with sharing class ImportWriter {
       }
     }
     List<ImportLogEntries.Values> before = ImportLogValues.before(existing);
+    // A record new in this save has a new entry, so only existing ones are compared.
+    seen.refuseChanged(entries, rows, before);
     UserModeWrites.save(rows);
     mergeChanges(ImportLogValues.withAfter(before, existing));
     for (SObject row : rows) {

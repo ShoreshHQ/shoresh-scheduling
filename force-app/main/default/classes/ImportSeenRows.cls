@@ -8,12 +8,26 @@
  * is no refusal; a written field the entry's seen doesn't say is refused.
  */
 public with sharing class ImportSeenRows {
-  /** before: the rows' values as they are (ImportLogValues.before), by record. */
-  public static void refuseChanged(
+  private Boolean compares = false;
+
+  /** For a list or worksheet: every other writer saves as it always has. */
+  public ImportSeenRows forListsAndWorksheets() {
+    compares = true;
+    return this;
+  }
+
+  /**
+   * entries: one for each row (none: nothing to compare); before: the rows' values as they are
+   * (ImportLogValues.before), by record.
+   */
+  public void refuseChanged(
     List<ImportPlan.Entry> entries,
     List<SObject> rows,
     List<ImportLogEntries.Values> before
   ) {
+    if (!compares || entries == null) {
+      return;
+    }
     Map<Id, Map<String, Object>> nowById = new Map<Id, Map<String, Object>>();
     for (ImportLogEntries.Values values : before) {
       nowById.put(values.recordId(), values.before());
@@ -44,9 +58,7 @@ public with sharing class ImportSeenRows {
       if (!seen.containsKey(local)) {
         throw new ShoreshException('These screens can\'t save that.');
       }
-      String was = ImportUndoValues.normalized(
-        ImportUndoValues.asField(field, seen.get(local))
-      );
+      String was = ImportUndoValues.normalized(asRead(field, seen.get(local)));
       String held = ImportUndoValues.normalized(now.get(local));
       String wanted = ImportUndoValues.normalized(row.get(field));
       if (!was.equals(held) && !wanted.equals(held)) {
@@ -54,6 +66,24 @@ public with sharing class ImportSeenRows {
       }
     }
     return false;
+  }
+
+  /**
+   * A value as the review read it from the record: a time comes as the screens hold one
+   * (milliseconds since midnight) or as "HH:mm"; anything else in the plan's own form.
+   */
+  private static Object asRead(Schema.SObjectField field, Object value) {
+    Boolean isTime = field.getDescribe().getType() == Schema.DisplayType.TIME;
+    if (
+      isTime &&
+      (value instanceof Long ||
+      value instanceof Integer ||
+      value instanceof Decimal)
+    ) {
+      return Time.newInstance(0, 0, 0, 0)
+        .addMilliseconds(Integer.valueOf(String.valueOf(value)));
+    }
+    return ImportUndoValues.asField(field, value);
   }
 
   /** The entry's seen fields and links, by local field name. */
