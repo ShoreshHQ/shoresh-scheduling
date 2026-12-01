@@ -124,7 +124,8 @@ private class SetupMatchGeneratedTest {
       Assert.isTrue(change.takesChoices);
       SetupMatch.Line line = change.lines[0];
       Assert.areEqual('Group A · Monday · Lunch', line.place);
-      Assert.areEqual('Swim', line.before);
+      // A locked placement says its lock (LOCK-5.6).
+      Assert.areEqual('Swim (Locked)', line.before);
       Assert.areEqual('Open', line.after);
       Assert.areEqual('Deleted from setup', line.reason);
       before = Limits.getQueries();
