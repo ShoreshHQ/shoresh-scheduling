@@ -4702,7 +4702,7 @@ describe("Shoresh for AI tools and the command line", () => {
   it("everyToolNamesItsFamily: a tool done by a family names one there is, and a does it has", () => {
     const { FAMILIES } = require("../families");
     const families = CAPABILITIES.filter((c) => c.family);
-    expect(families.length).toBe(43);
+    expect(families.length).toBe(44);
     for (const c of families) {
       const { handle } = FAMILIES[c.family] ?? {};
       expect([c.name, typeof handle]).toEqual([c.name, "function"]);
