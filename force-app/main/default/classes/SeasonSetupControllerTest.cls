@@ -674,4 +674,55 @@ private class SeasonSetupControllerTest {
       }
     }
   }
+
+  // WEEK-2.7: a season with no weeks has none to follow; one whose days need another number of
+  // weeks says so and leaves them; one already on its days moves nothing.
+  @IsTest
+  static void theWeeksFollowOnlyWhenThereAreAsManyToMove() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      Season__c empty = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      ShoreshTestData.program(empty.Id, 'Main');
+      Season__c full = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      Program__c main = ShoreshTestData.program(full.Id, 'Main');
+      SeasonSetupController.addWeeksFromSeasonDates(full.Id);
+      Integer weeks = [
+        SELECT COUNT()
+        FROM Week__c
+        WHERE Season__c = :full.Id
+        WITH SYSTEM_MODE
+      ];
+      Test.startTest();
+      SeasonWeeksFollow.Followed none = SeasonSetupController.followProgramDays(
+        empty.Id
+      );
+      SeasonWeeksFollow.Followed same = SeasonSetupController.followProgramDays(
+        full.Id
+      );
+      // One week fewer than the season's days hold: left as they are, and said.
+      Database.delete(
+        [
+          SELECT Id
+          FROM Week__c
+          WHERE Season__c = :full.Id
+          WITH SYSTEM_MODE
+          ORDER BY StartDate__c DESC
+          LIMIT 1
+        ],
+        AccessLevel.USER_MODE
+      );
+      SeasonWeeksFollow.Followed fewer = SeasonSetupController.followProgramDays(
+        full.Id
+      );
+      Test.stopTest();
+      Assert.isTrue(none.moved.isEmpty());
+      Assert.isNull(none.said);
+      Assert.isTrue(same.moved.isEmpty());
+      Assert.isNull(same.said);
+      Assert.isTrue(fewer.moved.isEmpty());
+      Assert.isTrue(fewer.said.contains('were left as they are'), fewer.said);
+      Assert.isTrue(fewer.said.contains(', not ' + (weeks - 1)), fewer.said);
+      Assert.isNotNull(main.Id);
+    }
+  }
 }

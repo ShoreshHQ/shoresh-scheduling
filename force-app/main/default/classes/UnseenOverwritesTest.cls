@@ -768,4 +768,36 @@ private class UnseenOverwritesTest {
       );
     }
   }
+
+  // CORE-6.29: the setup a review starts from, read without the camp said (the season's own),
+  // gives the same stamp; a season that is gone is said as a read that failed.
+  @IsTest
+  static void core629TheSetupToReviewIsTheSeasonsOwnOrSaidAsNotRead() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      Season__c gone = ShoreshTestData.season(camp.Id, 'Summer 2025');
+      Database.delete(gone, AccessLevel.USER_MODE);
+      Test.startTest();
+      SeasonSetupReader.SeasonSetup withCamp = ImportController.getSetupToReview(
+        season.Id,
+        camp.Id
+      );
+      SeasonSetupReader.SeasonSetup ownCamp = ImportController.getSetupToReview(
+        season.Id,
+        null
+      );
+      String notRead;
+      try {
+        ImportController.getSetupToReview(gone.Id, null);
+      } catch (AuraHandledException e) {
+        notRead = e.getMessage();
+      }
+      Test.stopTest();
+      Assert.isNotNull(withCamp.seen);
+      Assert.areEqual(withCamp.seen, ownCamp.seen);
+      Assert.areEqual(season.Id, ownCamp.season.Id);
+      Assert.isNotNull(notRead, 'A season that is gone is said, never read');
+    }
+  }
 }
