@@ -29,3 +29,11 @@ nothing said why. The desktop has no dated weeks to compare with.
    mark it.
 6. **An AI** changing a program's days (change_in_setup) gets the same: the weeks follow, and
    its answer says what moved.
+7. **Every save, one save** (architecture review 2026-11-30 #16, wave K): the weeks follow inside
+   the save that changes the days (`SetupWrite` rule 5), whoever makes it: Programs' row, an AI,
+   Import a list and Import last year. The days and the weeks are saved together or not at all;
+   before, the screen asked for the weeks in a second request, which could be left half done.
+   An import saves the weeks as its own change, so its Undo puts them back with the days, and its
+   summary says how they followed. A save that writes the season's weeks itself (a worksheet's
+   Weeks, Fill in weeks) keeps them as written. A record page, a Flow or Data Loader changing a
+   program's days is not one of Shoresh's saves, and the weeks don't follow there.
