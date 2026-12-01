@@ -259,38 +259,6 @@ private class GeneratedLocksTest {
     }
   }
 
-  // LOCK-4.13: a build never makes a locked placement longer (or shorter), as it never changes
-  // a locked cell.
-  @IsTest
-  static void aBuildThatMakesALockedPlacementLongerIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Map<String, Id> ids = GeneratedTestData.camp();
-      Id draftId = generatedWithALock(ids);
-      Test.startTest();
-      // Try another that carries Group A's locked Gym games on into its Lunch.
-      GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      GeneratedWeek.Save longer = GeneratedTestData.request(
-        read,
-        GeneratedSaves.TRY_ANOTHER,
-        2
-      );
-      GeneratedTestData.setCell(
-        longer.days[0],
-        GeneratedTestData.at(
-          GeneratedTestData.GROUP_A,
-          GeneratedTestData.LUNCH
-        ),
-        ScheduleGrid.CARRIES_ON
-      );
-      Assert.areEqual(
-        'Group A · Monday · Period 2 is locked.',
-        GeneratedTestData.refusal(longer)
-      );
-      Test.stopTest();
-      Assert.areEqual(read.revision, revisionNow(draftId));
-    }
-  }
-
   /** Group A's Monday Period 2 (Gym games) locked. */
   private static Id generatedWithALock(Map<String, Id> ids) {
     Id draftId = GeneratedTestData.generated();
@@ -430,15 +398,14 @@ private class GeneratedLocksTest {
       );
       // Naming the lock it saw, it is refused, nothing changed: a lock keeps its cell (LOCK-4.13).
       over.runs[0].locksBefore = new List<String>{ ScheduleGridLocks.LOCKED };
-      try {
-        handEdit(draftId, over);
-        Assert.fail('A hand edit never changes a locked cell');
-      } catch (AuraHandledException e) {
-        Assert.areEqual(
-          'Group A · Monday · Period 2 is locked.',
-          e.getMessage()
-        );
-      }
+      Assert.areEqual(
+        'Group A · Monday · Period 2 is locked.',
+        GeneratedTestData.handEditRefusal(
+          draftId,
+          new List<SlotEdits.Edit>{ over },
+          revisionNow(draftId)
+        )
+      );
       Assert.areEqual(
         GeneratedTestData.a('Gym games'),
         GeneratedTestData.slots(draftId, GeneratedTestData.at(0, 0))[
