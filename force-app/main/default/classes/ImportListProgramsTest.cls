@@ -136,7 +136,9 @@ private class ImportListProgramsTest {
   }
 
   private static ImportSetupSaves.Result save(Map<String, Object> plan) {
-    return ImportController.saveList(JSON.serialize(plan));
+    return ImportController.saveList(
+      ImportTestPlans.asSeen(JSON.serialize(plan))
+    );
   }
 
   @IsTest

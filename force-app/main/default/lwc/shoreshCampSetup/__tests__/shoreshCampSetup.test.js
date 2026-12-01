@@ -1025,6 +1025,64 @@ describe("c-shoresh-camp-setup", () => {
       expect(onSaved).toHaveBeenCalledWith(answer);
     });
 
+    // CORE-6.26 (review of #648): a save queued while the details closed (the activity deleted,
+    // the season changed) says the activity is no longer there, and sends nothing.
+    it("CORE-6.26: a details save whose activity is no longer shown says it is no longer there", async () => {
+      const element = await renderWith();
+      await openScreen(element, "activities");
+      const details = q(element, "c-shoresh-activity-details");
+      const onFailure = jest.fn();
+      details.dispatchEvent(
+        new CustomEvent("save", {
+          detail: {
+            record: nsRecord({
+              sobjectType: "Activity__c",
+              Id: "a1",
+              Priority__c: "High"
+            }),
+            seen: () => null,
+            onSaved: jest.fn(),
+            onFailure,
+            shown: () => false
+          }
+        })
+      );
+      await flush();
+      await flush();
+      expect(saveRow).not.toHaveBeenCalled();
+      expect(q(element, '[data-id="error"]').textContent).toContain(
+        "That activity is no longer there."
+      );
+      expect(q(element, '[data-id="error"]').textContent).not.toContain(
+        "These screens can't save that."
+      );
+    });
+
+    // CORE-6.26 (second re-review of #648): the same for a rule of the details, whose ticket
+    // says nothing seen once its activity is gone.
+    it("CORE-6.26: a details rule whose activity is no longer shown says it is no longer there", async () => {
+      const element = await renderWith();
+      await openScreen(element, "activities");
+      q(element, "c-shoresh-activity-details").dispatchEvent(
+        new CustomEvent("save", {
+          detail: {
+            rules: nsRecord({ sobjectType: "Activity__c", Id: "a1" }),
+            whoCanDoIt: [],
+            seen: () => ({ seen: null, seenWho: [] }),
+            onSaved: jest.fn(),
+            onFailure: jest.fn(),
+            shown: () => false
+          }
+        })
+      );
+      await flush();
+      await flush();
+      expect(saveActivityDetails).not.toHaveBeenCalled();
+      expect(q(element, '[data-id="error"]').textContent).toContain(
+        "That activity is no longer there."
+      );
+    });
+
     it("an activity's field someone else changed since is asked about in its details, never overwritten", async () => {
       const element = await renderWith();
       await openScreen(element, "activities");
@@ -1961,7 +2019,7 @@ describe("c-shoresh-camp-setup", () => {
       getCamps.mockResolvedValue(nsRecord([CAMP]));
       getSeasons.mockResolvedValue(nsRecord([SEASON]));
       getSeasonSetup.mockResolvedValue(nsRecord(setup));
-      saveRecords.mockResolvedValue(nsRecord(["s1"]));
+      saveRow.mockResolvedValue({ id: "s1", changed: [] });
       const element = await render();
       q(element, '[data-id="edit-season"]').click();
       await flush();
@@ -1993,7 +2051,7 @@ describe("c-shoresh-camp-setup", () => {
       getCamps.mockResolvedValue(nsRecord([CAMP]));
       getSeasons.mockResolvedValue(nsRecord([SEASON]));
       getSeasonSetup.mockResolvedValue(nsRecord(setupWith()));
-      saveRecords.mockResolvedValue([]);
+      saveRow.mockResolvedValue({ id: "s1", changed: [] });
       const element = await render();
       q(element, '[data-id="edit-season"]').click();
       await flush();
@@ -2017,7 +2075,7 @@ describe("c-shoresh-camp-setup", () => {
         new CustomEvent("change", { detail: { value: "numbered" } })
       );
       await flush();
-      expect(saveRecords.mock.calls.at(-1)[0].records[0]).toMatchObject({
+      expect(saveRow.mock.calls.at(-1)[0].record).toMatchObject({
         Id: SEASON.Id,
         [SCHEMA_FIELD.Season.NumberedDays]: true
       });
@@ -2186,10 +2244,10 @@ describe("c-shoresh-camp-setup", () => {
       element.addEventListener("lightning__showtoast", (e) => toasts.push(e));
       typeSeason(element, "end", "2026-08-14");
       await flush();
-      expect(saveRecords).not.toHaveBeenCalled();
+      expect(saveRow).not.toHaveBeenCalled();
       leaveSeason(element, "end");
       await flush();
-      expect(bareRecord(saveRecords.mock.calls[0][0].records)).toEqual([
+      expect(bareRecord([saveRow.mock.calls[0][0].record])).toEqual([
         {
           sobjectType: "Season__c",
           Id: "s1",
@@ -2212,7 +2270,7 @@ describe("c-shoresh-camp-setup", () => {
         new KeyboardEvent("keydown", { key: "Enter" })
       );
       await flush();
-      expect(bareRecord(saveRecords.mock.calls[0][0].records)).toEqual([
+      expect(bareRecord([saveRow.mock.calls[0][0].record])).toEqual([
         { sobjectType: "Season__c", Id: "s1", Name: "Summer 2026 (day camp)" }
       ]);
       expect(
@@ -2221,7 +2279,7 @@ describe("c-shoresh-camp-setup", () => {
       // Leaving it afterwards, unchanged, sends nothing more.
       leaveSeason(element, "name");
       await flush();
-      expect(saveRecords).toHaveBeenCalledTimes(1);
+      expect(saveRow).toHaveBeenCalledTimes(1);
     });
 
     it("a blank or impossible value is not sent", async () => {
@@ -2230,12 +2288,12 @@ describe("c-shoresh-camp-setup", () => {
       seasonInput(element, "name").reportValidity = () => false;
       leaveSeason(element, "name");
       await flush();
-      expect(saveRecords).not.toHaveBeenCalled();
+      expect(saveRow).not.toHaveBeenCalled();
     });
 
     it("a refusal shows under the field in camp words, keeps the typing, and leaving again retries", async () => {
       const element = await renderSeason();
-      saveRecords.mockRejectedValueOnce({
+      saveRow.mockRejectedValueOnce({
         body: { message: "The last day can't be before the first day." }
       });
       typeSeason(element, "end", "2026-06-01");
@@ -2257,7 +2315,7 @@ describe("c-shoresh-camp-setup", () => {
       expect(seasonMark(element).textContent).toBe("");
       leaveSeason(element, "end");
       await flush();
-      expect(saveRecords).toHaveBeenCalledTimes(2);
+      expect(saveRow).toHaveBeenCalledTimes(2);
     });
 
     // Review of #641: the thing is said as the camp says it mid-sentence, never "Season" or
@@ -2266,7 +2324,7 @@ describe("c-shoresh-camp-setup", () => {
       jest.spyOn(console, "error").mockImplementation(() => {});
       try {
         const element = await renderSeason();
-        saveRecords.mockRejectedValueOnce({
+        saveRow.mockRejectedValueOnce({
           body: { message: "Disconnected or Canceled" }
         });
         typeSeason(element, "end", "2026-06-01");
@@ -2285,7 +2343,7 @@ describe("c-shoresh-camp-setup", () => {
     it("a refusal that comes after the box was closed with its pencil is said at the top", async () => {
       const element = await renderSeason();
       let refuse;
-      saveRecords.mockImplementationOnce(
+      saveRow.mockImplementationOnce(
         () =>
           new Promise((resolve, reject) => {
             refuse = reject;
@@ -2315,7 +2373,7 @@ describe("c-shoresh-camp-setup", () => {
     it("a refusal that comes after the director picked another season is said at the top", async () => {
       const element = await renderSeason();
       let refuse;
-      saveRecords.mockImplementationOnce(
+      saveRow.mockImplementationOnce(
         () =>
           new Promise((resolve, reject) => {
             refuse = reject;
@@ -2346,7 +2404,7 @@ describe("c-shoresh-camp-setup", () => {
 
     it("moving the season later works whichever date is changed first", async () => {
       const element = await renderSeason();
-      saveRecords.mockRejectedValueOnce({
+      saveRow.mockRejectedValueOnce({
         body: { message: "Last day is before First day." }
       });
       typeSeason(element, "start", "2026-08-17");
@@ -2359,7 +2417,7 @@ describe("c-shoresh-camp-setup", () => {
       typeSeason(element, "end", "2026-09-04");
       leaveSeason(element, "end");
       await flush();
-      expect(bareRecord(saveRecords.mock.calls[1][0].records)).toEqual([
+      expect(bareRecord([saveRow.mock.calls[1][0].record])).toEqual([
         {
           sobjectType: "Season__c",
           Id: "s1",
@@ -2373,7 +2431,85 @@ describe("c-shoresh-camp-setup", () => {
       expect(seasonMark(element).textContent).toContain("Saved");
       leaveSeason(element, "start");
       await flush();
-      expect(saveRecords).toHaveBeenCalledTimes(2);
+      expect(saveRow).toHaveBeenCalledTimes(2);
+    });
+
+    // CORE-6.30 (architecture review 2026-11-30 #4): the season box saved last write wins.
+    it("CORE-6.30: a field changed by someone else since is refused saying what it holds, then saved over what was said", async () => {
+      const element = await renderSeason();
+      saveRow.mockResolvedValueOnce(
+        nsRecord({
+          id: null,
+          changed: ["Name"],
+          theirs: { Name: "Summer 2027" }
+        })
+      );
+      typeSeason(element, "name", "Day camp 2026");
+      leaveSeason(element, "name");
+      await flush();
+      expect(bareRecord(saveRow.mock.calls[0][0])).toEqual({
+        record: { sobjectType: "Season__c", Id: "s1", Name: "Day camp 2026" },
+        seen: { sobjectType: "Season__c", Id: "s1", Name: "Summer 2026" },
+        extras: null
+      });
+      expect(q(element, '[data-error="season-name"]').textContent.trim()).toBe(
+        'Changed by someone else since you opened it: the name is now "Summer 2027".'
+      );
+      expect(seasonInput(element, "name").value).toBe("Day camp 2026");
+      leaveSeason(element, "name");
+      await flush();
+      expect(bareRecord(saveRow.mock.calls[1][0]).seen).toEqual({
+        sobjectType: "Season__c",
+        Id: "s1",
+        Name: "Summer 2027"
+      });
+      expect(q(element, '[data-error="season-name"]')).toBeNull();
+    });
+
+    // CORE-6.30 (review of #648): a refusal that answers after another season is shown never
+    // changes what that season's box compares with.
+    it("CORE-6.30: a late refusal for one season doesn't change what the next season's box saw", async () => {
+      const element = await renderSeason();
+      let answer;
+      saveRow.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          })
+      );
+      typeSeason(element, "name", "Day camp 2026");
+      leaveSeason(element, "name");
+      await flush();
+      getSeasonSetup.mockResolvedValue(
+        nsRecord(
+          setupWith({ season: { ...SEASON, Id: "s2", Name: "Winter 2027" } })
+        )
+      );
+      q(element, '[data-id="season-picker"]').dispatchEvent(
+        new CustomEvent("change", { detail: { value: "s2" } })
+      );
+      await flush();
+      answer(
+        nsRecord({
+          id: null,
+          changed: ["Name"],
+          theirs: { Name: "Summer 2027" }
+        })
+      );
+      await flush();
+      element.shadowRoot
+        .querySelectorAll('lightning-input[data-form="season"]')
+        .forEach((input) => {
+          input.reportValidity = () => true;
+        });
+      typeSeason(element, "name", "Winter camp");
+      leaveSeason(element, "name");
+      await flush();
+      expect(bareRecord(saveRow.mock.calls.at(-1)[0]).seen).toEqual({
+        sobjectType: "Season__c",
+        Id: "s2",
+        Name: "Winter 2027"
+      });
     });
 
     it("typing in one field survives the reload after another field's save", async () => {
@@ -3930,7 +4066,7 @@ describe("c-shoresh-camp-setup", () => {
         })
       )
     );
-    saveRecords.mockResolvedValue(nsRecord(["f1"]));
+    saveRow.mockResolvedValue({ id: "f1", changed: [] });
     const element = await render();
     await openScreen(element, "fixedActivities");
     const buttons = [
@@ -3942,9 +4078,62 @@ describe("c-shoresh-camp-setup", () => {
     ]);
     buttons[1].click();
     await flush();
-    expect(sentTo(saveRecords)).toContainEqual({
-      records: [{ sobjectType: "FixedActivity__c", Id: "f1", Length__c: 3 }]
+    // CORE-6.31: saved as its row is, with what the item showed.
+    expect(sentTo(saveRow)).toContainEqual({
+      record: { sobjectType: "FixedActivity__c", Id: "f1", Length__c: 3 },
+      seen: { sobjectType: "FixedActivity__c", Id: "f1", Length__c: 2 },
+      extras: null
     });
+  });
+
+  // CORE-6.31 (architecture review 2026-11-30 #4): the fix saved last write wins, outside the row
+  // queue.
+  it("CORE-6.31: a Needs a look fix changed by someone else since saves nothing and says so", async () => {
+    getCamps.mockResolvedValue(nsRecord([CAMP]));
+    getSeasons.mockResolvedValue(nsRecord([SEASON]));
+    getSeasonSetup.mockResolvedValue(
+      nsRecord(
+        setupWith({
+          programs: [
+            {
+              program: { Id: "p1", Name: "Main", Monday__c: true },
+              timeBlocks: [
+                { Id: "t1", Name: "Period 1" },
+                { Id: "t9", Name: "Snack" },
+                { Id: "t2", Name: "Period 2" }
+              ],
+              divisions: [],
+              fixedActivities: [
+                {
+                  Id: "f1",
+                  Name: "Rest",
+                  TimeBlock__c: "t1",
+                  Length__c: 2,
+                  LastTimeBlock__c: "t2"
+                }
+              ]
+            }
+          ]
+        })
+      )
+    );
+    saveRow.mockResolvedValue(
+      nsRecord({ id: null, changed: ["Length__c"], theirs: { Length__c: 1 } })
+    );
+    const element = await render();
+    await openScreen(element, "fixedActivities");
+    getSeasonSetup.mockClear();
+    element.shadowRoot
+      .querySelectorAll('[data-id="problem-action"]')[1]
+      .click();
+    await flush();
+    await flush();
+    expect(saveRow).toHaveBeenCalledTimes(1);
+    // Read again, so the item shows as it is now; and said.
+    expect(getSeasonSetup).toHaveBeenCalled();
+    expect(q(element, '[data-id="error"]').textContent).toContain(
+      'Changed by someone else since you opened it: "Rest" shows as it is now.'
+    );
   });
 
   describe("Same location?", () => {
@@ -3985,8 +4174,8 @@ describe("c-shoresh-camp-setup", () => {
     it("asks about the matching places, with what fits and happens at each", async () => {
       const element = await asked();
       expect(bareRecord(q(element, "c-shoresh-same-location").places)).toEqual([
-        { id: "l2", name: "pool", fits: 2, activities: 1 },
-        { id: "l1", name: "Pool", fits: 1, activities: 2 }
+        { id: "l2", name: "pool", typeId: null, fits: 2, activities: 1 },
+        { id: "l1", name: "Pool", typeId: null, fits: 1, activities: 2 }
       ]);
       // A place deleted meanwhile is left out of the question.
       q(element, 'c-shoresh-editable-table[data-id="locations"]').dispatchEvent(
@@ -4026,10 +4215,26 @@ describe("c-shoresh-camp-setup", () => {
         })
       );
       await flush();
-      expect(mergeLocations).toHaveBeenCalledWith({
+      // CORE-6.32: each place as the question showed it.
+      expect(bareRecord(mergeLocations.mock.calls[0][0])).toEqual({
         keepId: "l1",
-        otherIds: ["l2"],
-        groupsThatFit: 2
+        groupsThatFit: 2,
+        seen: [
+          {
+            sobjectType: "Location__c",
+            Id: "l2",
+            Name: "pool",
+            LocationType__c: null,
+            GroupsThatFit__c: 2
+          },
+          {
+            sobjectType: "Location__c",
+            Id: "l1",
+            Name: "Pool",
+            LocationType__c: null,
+            GroupsThatFit__c: 1
+          }
+        ]
       });
       expect(getSeasonSetup).toHaveBeenCalledTimes(1);
       expect(q(element, "c-shoresh-same-location")).toBeNull();
@@ -4572,7 +4777,10 @@ describe("c-shoresh-camp-setup", () => {
           detail: {
             rules: nsRecord({ sobjectType: "Activity__c", Id: "a1" }),
             whoCanDoIt: [],
-            seen: () => ({ seen: null, seenWho: [] }),
+            seen: () => ({
+              seen: nsRecord({ sobjectType: "Activity__c", Id: "a1" }),
+              seenWho: []
+            }),
             onSaved: jest.fn(),
             onFailure
           }
@@ -4608,7 +4816,10 @@ describe("c-shoresh-camp-setup", () => {
           detail: {
             rules: nsRecord({ sobjectType: "Activity__c", Id: "a1" }),
             whoCanDoIt: [],
-            seen: () => ({ seen: null, seenWho: [] }),
+            seen: () => ({
+              seen: nsRecord({ sobjectType: "Activity__c", Id: "a1" }),
+              seenWho: []
+            }),
             onSaved: jest.fn(),
             onFailure,
             // The form shows another activity now.

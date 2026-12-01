@@ -131,7 +131,7 @@ private class TimeBlockTriggerHandlerTest {
           )
         }
       );
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new TimeBlock__c(
             Id = ids[0],
@@ -141,7 +141,9 @@ private class TimeBlockTriggerHandlerTest {
             Id = ids[1],
             EndTime__c = Time.newInstance(10, 50, 0, 0)
           )
-        }
+        },
+        null,
+        null
       );
       Assert.areEqual('9:00 AM – 9:50 AM', saved(ids[0]).Name);
       Assert.areEqual('Swim time', saved(ids[1]).Name);

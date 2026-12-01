@@ -57,7 +57,9 @@ private class ImportListSpecialTest {
   }
 
   private static ImportSetupSaves.Result save(Map<String, Object> sent) {
-    return ImportController.saveList(JSON.serialize(sent));
+    return ImportController.saveList(
+      ImportTestPlans.asSeen(JSON.serialize(sent))
+    );
   }
 
   private static String refusal(Map<String, Object> sent) {
@@ -118,14 +120,19 @@ private class ImportListSpecialTest {
         );
       }
 
+      // The review's stamp is read before the save, as the screen reads it with the setup.
+      String sent = ImportTestPlans.asSeen(
+        JSON.serialize(plan(seasonId, records))
+      );
       Test.startTest();
       Integer before = Limits.getQueries();
-      ImportSetupSaves.Result result = save(plan(seasonId, records));
+      ImportSetupSaves.Result result = ImportController.saveList(sent);
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
 
-      // Bound: measured 23 (2026-11-25).
-      Assert.isTrue(used < 28, 'Queries for a 60-item list: ' + used);
+      // Bound: measured 31 (2026-12-01, with #649's stamp; 23 before the save compared the setup
+      // with what the review read, CORE-6.29).
+      Assert.isTrue(used < 35, 'Queries for a 60-item list: ' + used);
       Assert.areEqual(30, result.added.get('SpecialDay'));
       Assert.areEqual(30, result.added.get('SpecialEvent'));
       Assert.areEqual(1, result.added.get('Location'));

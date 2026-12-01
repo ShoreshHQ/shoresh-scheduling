@@ -747,6 +747,38 @@ describe("c-shoresh-camp-setup: Electives", () => {
     );
   });
 
+  // CORE-6.26 (re-review of #648): a linked choice changed by someone else since is refused in
+  // the editor, and the season is read again so it shows the linked choice as it is now.
+  it("CORE-6.26: a linked choice changed since is refused and the season read again", async () => {
+    const element = await render();
+    section(element, "es1").dispatchEvent(
+      new CustomEvent("details", { detail: { recordId: "o4" } })
+    );
+    await flush();
+    const details = q(element, "c-shoresh-elective-details");
+    const said =
+      'Changed by someone else since you opened it: "Pottery double" now applies to Only these.';
+    saveLinkedChoice.mockRejectedValue({
+      body: { message: said }
+    });
+    getSeasonSetup.mockClear();
+    const onFailure = jest.fn();
+    details.dispatchEvent(
+      new CustomEvent("save", {
+        detail: {
+          edit: { id: "lc1", appliesTo: "AllExcept", seenAppliesTo: "All" },
+          onSaved: jest.fn(),
+          onFailure
+        }
+      })
+    );
+    await flush();
+    await flush();
+    expect(onFailure.mock.calls[0][0]).toContain(said);
+    // Read again, so the editor shows what someone else made it.
+    expect(getSeasonSetup).toHaveBeenCalledTimes(1);
+  });
+
   it("deleting a linked choice asks first, saying what a sheet that names it then counts as", async () => {
     const element = await render();
     deletePreview.mockResolvedValue({

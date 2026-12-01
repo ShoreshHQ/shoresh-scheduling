@@ -23,6 +23,14 @@ import {
   LIST_SCREENS
 } from "./data/lists";
 
+/** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
+const written = (records) =>
+  records.map((record) => {
+    const copy = { ...record };
+    delete copy.seen;
+    return copy;
+  });
+
 const terms = buildTerms([]);
 const bunkTerms = buildTerms([
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },
@@ -435,11 +443,20 @@ describe("matching what is set up", () => {
     const answers = { [max.id]: CHANGE, [priority.id]: KEEP };
     const done = read("activities", rows, answers);
     expect(waitingFor(done, terms, answers)).toEqual([]);
-    expect(listPlan(done, answers, "s1", "list.csv").records).toEqual([
+    expect(written(listPlan(done, answers, "s1", "list.csv").records)).toEqual([
       {
         kind: "Activity",
         id: "a2",
         fields: { NoWeeklyMax__c: false, TimesPerWeekMax__c: 3 },
+        refs: {}
+      }
+    ]);
+    // CORE-6.29: each changed record says what the review showed of each field it changes.
+    expect(
+      listPlan(done, answers, "s1", "list.csv").records.map((r) => r.seen)
+    ).toEqual([
+      {
+        fields: { NoWeeklyMax__c: false, TimesPerWeekMax__c: 2 },
         refs: {}
       }
     ]);
@@ -910,7 +927,7 @@ describe("review findings (PR A)", () => {
     const answers = { [location.id]: KEEP, [notes.id]: CHANGE };
     const done = read("activities", rows, answers);
     expect(done.alsoAdd.location).toEqual([]);
-    expect(listPlan(done, answers, "s1", "f").records).toEqual([
+    expect(written(listPlan(done, answers, "s1", "f").records)).toEqual([
       { kind: "Activity", id: "a1", fields: { Notes__c: "x" }, refs: {} }
     ]);
   });
@@ -1423,5 +1440,51 @@ describe("the last guard before saving", () => {
     swim.values.rainPlan = "Ghost";
     swim.targets = { rainPlan: { key: "Activity:Ghost", name: "Ghost" } };
     expect(waitingFor(p, terms, {})).toEqual(["Needs a look: Swim"]);
+  });
+});
+
+// CORE-6.29 (second re-review of #648): what a changed record says was seen is what it holds,
+// never the screen's reading of it, so a save nobody else touched is never refused: "No limit"
+// over a kept number, a blank priority, and a count early in the week with no day.
+describe("CORE-6.29: seen is the record as it is", () => {
+  it("CORE-6.29: No limit with a number kept, a blank priority, a count with no day", () => {
+    const s = setup();
+    Object.assign(s.activities[1], {
+      NoGroupLimit__c: true,
+      GroupsAtOnce__c: 3,
+      Priority__c: null,
+      EarlyWeekCount__c: 2,
+      EarlyWeekByDay__c: null
+    });
+    const rows = [
+      ["Activity", "Groups at once", "Priority", "Early in the week"],
+      ["Music", "4", "High", "1 by Wednesday"]
+    ];
+    const first = read("activities", rows, {}, terms, s);
+    const answers = {};
+    rowNamed(first, "Music").differences.forEach((d) => {
+      answers[d.id] = CHANGE;
+    });
+    const plan = listPlan(
+      read("activities", rows, answers, terms, s),
+      answers,
+      "s1",
+      "list.csv"
+    );
+    const music = plan.records.find((r) => r.id === "a2");
+    expect(music.seen).toEqual({
+      fields: {
+        NoGroupLimit__c: true,
+        GroupsAtOnce__c: 3,
+        Priority__c: null,
+        EarlyWeekCount__c: 2,
+        EarlyWeekByDay__c: null
+      },
+      refs: {}
+    });
+    // Every field written is said.
+    expect(Object.keys(music.seen.fields).sort()).toEqual(
+      Object.keys(music.fields).sort()
+    );
   });
 });

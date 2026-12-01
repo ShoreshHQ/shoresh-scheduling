@@ -20,7 +20,7 @@ public with sharing class ImportController {
   @AuraEnabled
   public static ImportSetupSaves.Result saveList(String plan) {
     try {
-      return ImportListSaves.save(plan);
+      return ImportListSaves.save(plan, null);
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }
@@ -33,10 +33,50 @@ public with sharing class ImportController {
   @AuraEnabled
   public static ImportSetupSaves.Result saveWorkbook(String plan) {
     try {
-      return ImportListSaves.saveWorkbook(plan);
+      return ImportListSaves.saveWorkbook(plan, null);
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }
+  }
+
+  /**
+   * The season setup a list or worksheet review starts from, with its stamp (seen), read together
+   * so the save can say the setup is still as reviewed (CORE-6.29).
+   */
+  @AuraEnabled
+  public static SeasonSetupReader.SeasonSetup getSetupToReview(
+    Id seasonId,
+    Id campId
+  ) {
+    try {
+      // The stamp first, then the setup: a change between the two is refused needlessly, never
+      // missed (the setup read would show it, the stamp would not).
+      String seen = AgentImportStamp.of(seasonId, campOf(seasonId, campId));
+      SeasonSetupReader.SeasonSetup setup = SeasonSetupReader.readForScreen(
+        seasonId,
+        campId
+      );
+      setup.seen = seen;
+      return setup;
+    } catch (Exception e) {
+      throw ScreenErrors.ofLoading(e);
+    }
+  }
+
+  /** The camp the screen shows, or (none said) the season's own. */
+  private static Id campOf(Id seasonId, Id campId) {
+    if (campId != null) {
+      return campId;
+    }
+    for (Season__c season : [
+      SELECT Camp__c
+      FROM Season__c
+      WHERE Id = :seasonId
+      WITH USER_MODE
+    ]) {
+      return season.Camp__c;
+    }
+    return null;
   }
 
   /** The answers this camp gave before, so a similar file does not ask again. */

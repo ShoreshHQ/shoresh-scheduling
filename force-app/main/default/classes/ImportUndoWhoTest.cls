@@ -50,7 +50,9 @@ private class ImportUndoWhoTest {
   }
 
   private static ImportSetupSaves.Result save(Map<String, Object> plan) {
-    return ImportController.saveList(JSON.serialize(plan));
+    return ImportController.saveList(
+      ImportTestPlans.asSeen(JSON.serialize(plan))
+    );
   }
 
   private static Map<String, Object> plan(Id seasonId, List<Object> records) {

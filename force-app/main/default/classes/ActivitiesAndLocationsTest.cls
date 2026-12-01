@@ -49,7 +49,7 @@ private class ActivitiesAndLocationsTest {
 
   private static String saveError(SObject record) {
     try {
-      SeasonSetupController.saveRecords(new List<SObject>{ record });
+      ScreenSaves.save(new List<SObject>{ record }, null, null);
     } catch (AuraHandledException e) {
       return e.getMessage();
     }
@@ -393,11 +393,13 @@ private class ActivitiesAndLocationsTest {
           new LocationType__c(Season__c = season.Id, Name = 'Court')
         }
       );
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new LocationType__c(Id = ids.get('Field'), Name = 'Court'),
           new LocationType__c(Id = courtIds[0], Name = 'Field')
-        }
+        },
+        null,
+        null
       );
       Assert.areEqual(
         'Court',
