@@ -237,7 +237,9 @@ function savedWords(result, t, m) {
   };
   add(result.added, "Added");
   add(result.changed, "Changed");
-  const said = lines.length ? `${lines.join(", ")}.` : "Saved.";
+  let said = lines.length ? `${lines.join(", ")}.` : "Saved.";
+  // WEEK-2.7: a program's new days moved the weeks with them (or why they couldn't).
+  if (result.weeksFollowed) said = `${said} ${result.weeksFollowed}`;
   // SPECIAL-2.6: what new special days left out of the regular day, as the screen's summary says.
   const seed = result.seeded;
   if (!(seed && seed.program)) {

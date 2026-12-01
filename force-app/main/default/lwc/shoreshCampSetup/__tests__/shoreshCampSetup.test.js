@@ -23,7 +23,6 @@ import saveWhenItRuns from "@salesforce/apex/ActivitiesController.saveWhenItRuns
 import saveWhoLeadsIt from "@salesforce/apex/ActivitiesController.saveWhoLeadsIt";
 import confirmGuess from "@salesforce/apex/SetupGuessesController.confirmGuess";
 import openPlan from "@salesforce/apex/SpecialScheduleController.openPlan";
-import followProgramDays from "@salesforce/apex/SeasonSetupController.followProgramDays";
 import putWeeksBack from "@salesforce/apex/SeasonSetupController.putWeeksBack";
 import setUpNamed from "@salesforce/apex/SpecialPlacingController.setUpNamed";
 import choicesSetup from "@salesforce/apex/ChoicesImportController.choicesSetup";
@@ -105,11 +104,6 @@ jest.mock("@salesforce/apex/ElectiveSeatsController.seatsSetup", () => apex(), {
 jest.mock("@salesforce/apex/ElectiveSeatsController.openRun", () => apex(), {
   virtual: true
 });
-jest.mock(
-  "@salesforce/apex/SeasonSetupController.followProgramDays",
-  () => apex(),
-  { virtual: true }
-);
 jest.mock("@salesforce/apex/SeasonSetupController.putWeeksBack", () => apex(), {
   virtual: true
 });
@@ -4174,8 +4168,22 @@ describe("c-shoresh-camp-setup", () => {
     it("asks about the matching places, with what fits and happens at each", async () => {
       const element = await asked();
       expect(bareRecord(q(element, "c-shoresh-same-location").places)).toEqual([
-        { id: "l2", name: "pool", typeId: null, fits: 2, activities: 1 },
-        { id: "l1", name: "Pool", typeId: null, fits: 1, activities: 2 }
+        {
+          id: "l2",
+          name: "pool",
+          typeId: null,
+          fits: 2,
+          activities: 1,
+          order: 1
+        },
+        {
+          id: "l1",
+          name: "Pool",
+          typeId: null,
+          fits: 1,
+          activities: 2,
+          order: 0
+        }
       ]);
       // A place deleted meanwhile is left out of the question.
       q(element, 'c-shoresh-editable-table[data-id="locations"]').dispatchEvent(
@@ -4199,6 +4207,33 @@ describe("c-shoresh-camp-setup", () => {
       await flush();
       expect(q(element, "c-shoresh-same-location")).toBeNull();
       expect(table.focusRowOf).toHaveBeenCalledWith("l2");
+    });
+
+    // API-1.178: as read_same_locations says, whichever row's button opened it.
+    it("starts on the first in the Locations table when the places are alike", async () => {
+      getCamps.mockResolvedValue(nsRecord([CAMP]));
+      getSeasons.mockResolvedValue(nsRecord([SEASON]));
+      getSeasonSetup.mockResolvedValue(
+        nsRecord(
+          setupWith({
+            locations: [
+              { Id: "l1", Name: "Pool", GroupsThatFit__c: 2 },
+              { Id: "l2", Name: "pool", GroupsThatFit__c: 2 }
+            ],
+            activities: []
+          })
+        )
+      );
+      const element = await render();
+      await openScreen(element, "locations");
+      q(element, 'c-shoresh-editable-table[data-id="locations"]').dispatchEvent(
+        new CustomEvent("merge", { detail: { recordIds: ["l2", "l1"] } })
+      );
+      await flush();
+      const question = q(element, "c-shoresh-same-location");
+      expect(question.shadowRoot.querySelector('[data-id="keep"]').value).toBe(
+        "l1"
+      );
     });
 
     it("Merge keeps the chosen place, then reads the season again", async () => {
@@ -4456,7 +4491,7 @@ describe("c-shoresh-camp-setup", () => {
     });
 
     // WEEK-2.7
-    it("a program's days saved: the weeks follow them, Programs says so, and Undo puts them back", async () => {
+    it("a program's days saved: the weeks follow in the same save, Programs says so, and Undo puts them back", async () => {
       const moved = [
         {
           weekId: "w1",
@@ -4467,14 +4502,11 @@ describe("c-shoresh-camp-setup", () => {
           wasEnd: "2026-07-03"
         }
       ];
-      followProgramDays.mockResolvedValue({
-        said: "Week 1 now runs Monday to Saturday.",
-        moved
-      });
-      saveRow.mockResolvedValue(nsRecord({ id: "p1", changed: [] }));
       const element = await renderWith();
-      // A name alone moves no week.
-      q(element, 'c-shoresh-editable-table[data-id="programs"]').dispatchEvent(
+      const table = q(element, 'c-shoresh-editable-table[data-id="programs"]');
+      // A name alone moves no week, whatever the answer says.
+      saveRow.mockResolvedValue(nsRecord({ id: "p1", changed: [] }));
+      table.dispatchEvent(
         new CustomEvent("save", {
           detail: nsRecord(
             rowSave({
@@ -4484,8 +4516,18 @@ describe("c-shoresh-camp-setup", () => {
         })
       );
       await flush();
-      expect(followProgramDays).not.toHaveBeenCalled();
-      q(element, 'c-shoresh-editable-table[data-id="programs"]').dispatchEvent(
+      expect(q(element, '[data-id="weeks-followed"]').textContent.trim()).toBe(
+        ""
+      );
+      // One request: the row save's own answer says how the weeks followed.
+      saveRow.mockResolvedValue(
+        nsRecord({
+          id: "p1",
+          changed: [],
+          weeksFollowed: { said: "Week 1 now runs Monday to Saturday.", moved }
+        })
+      );
+      table.dispatchEvent(
         new CustomEvent("save", {
           detail: nsRecord(
             rowSave({
@@ -4496,7 +4538,7 @@ describe("c-shoresh-camp-setup", () => {
       );
       await flush();
       await flush();
-      expect(followProgramDays).toHaveBeenCalledWith({ seasonId: SEASON.Id });
+      expect(saveRow).toHaveBeenCalledTimes(2);
       const line = q(element, '[data-id="weeks-followed"]');
       expect(line.textContent).toContain("Week 1 now runs Monday to Saturday.");
       q(element, '[data-id="weeks-back"]').click();

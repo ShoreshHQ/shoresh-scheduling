@@ -2984,6 +2984,18 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(saved.done.text).toMatch(
       /^Added 1 activity, Changed 1 activity\. To undo this import, use undo_import/
     );
+    // WEEK-2.7: a program's new days moved the weeks with them: said after what was saved.
+    const followed = await send(
+      { ...file, answers, save: true, seen: "s1" },
+      JSON.stringify({
+        added: { Activity: 1 },
+        changed: { Week: 2 },
+        weeksFollowed: "Week 1 and Week 2 now run Monday to Saturday."
+      })
+    );
+    expect(followed.done.text).toMatch(
+      /^Added 1 activity, Changed 2 weeks\. Week 1 and Week 2 now run Monday to Saturday\. To undo this import/
+    );
     // Someone changed it while it saved: Shoresh's own refusal.
     const conflict = await send(
       { ...file, answers, save: true, seen: "s1" },
@@ -4538,7 +4550,7 @@ describe("Shoresh for AI tools and the command line", () => {
       const sent = [];
       const queue = [
         `HTTP/1.1 200\n\n${read}`,
-        `HTTP/1.1 200\n\n${JSON.stringify({ message: JSON.stringify({ added: { Group: 2 }, changed: {}, removed: {}, leftAsIs: [], openNotKept: 0 }) })}`
+        `HTTP/1.1 200\n\n${JSON.stringify({ message: JSON.stringify({ added: { Group: 2 }, changed: {}, removed: {}, leftAsIs: [], openNotKept: 0, weeksFollowed: "Week 1 and Week 2 now run Monday to Saturday." }) })}`
       ];
       const done = await call("import_last_year", input, {
         run: async (args, stdin) => {
@@ -4572,6 +4584,10 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(saved.sent[1].args[3]).toBe(
       "/services/apexrest/v1/import_last_year"
+    );
+    // WEEK-2.7: how the weeks followed a program's new days is said with what was saved.
+    expect(saved.done.text).toContain(
+      "Week 1 and Week 2 now run Monday to Saturday."
     );
     // The screen's own plan, from its own steps.
     const m = await imports();
@@ -4810,7 +4826,7 @@ describe("Shoresh for AI tools and the command line", () => {
   it("everyToolNamesItsFamily: a tool done by a family names one there is, and a does it has", () => {
     const { FAMILIES } = require("../families");
     const families = CAPABILITIES.filter((c) => c.family);
-    expect(families.length).toBe(43);
+    expect(families.length).toBe(44);
     for (const c of families) {
       const { handle } = FAMILIES[c.family] ?? {};
       expect([c.name, typeof handle]).toEqual([c.name, "function"]);

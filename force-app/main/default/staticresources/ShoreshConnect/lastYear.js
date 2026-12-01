@@ -232,6 +232,8 @@ function savedText(m, t, result, plan) {
     said(result.removed, "Removed")
   ].filter((x) => x);
   if (!lines.length) lines.push("Saved.");
+  // WEEK-2.7: a program's new days moved the weeks with them (or why they couldn't).
+  if (result.weeksFollowed) lines.push(result.weeksFollowed);
   (result.leftAsIs || []).forEach((name) =>
     lines.push(
       `${name} was changed since you opened the files; it was left as it is.`

@@ -1,6 +1,6 @@
 import { LightningElement, api } from "lwc";
 import { BuildScreen } from "c/shoreshBuildScreen";
-import { BuildWeek } from "c/shoreshBuildWeek";
+import { BuildWeek, runsRefused, runsSaved } from "c/shoreshBuildWeek";
 import setUpItem from "@salesforce/apex/SpecialPlacingController.setUpItem";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import keepWeekBeforeRain from "@salesforce/apex/RainyDayController.keepGeneratedWeek";
@@ -1594,13 +1594,7 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
       dropped ? this.engineNotes : undefined
     );
     if (result.status !== SAVED) {
-      return {
-        status: "refused",
-        conflicts: [],
-        schedule: null,
-        message: result.message,
-        error: result.error
-      };
+      return runsRefused(result.error, result.message);
     }
     if (ticket === this.weekTicket) {
       // Shown when the editor says it is saved (saved): the week to go on with.
@@ -1615,11 +1609,7 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
         notPlaced: []
       };
     }
-    return {
-      status: "saved",
-      conflicts: result.conflicts,
-      schedule: result.schedule
-    };
+    return runsSaved(result);
   };
 
   /** "Add <name> to activities" on this week's Generated draft; its record joins the week's. */
@@ -1660,29 +1650,15 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
   };
 
   /**
-   * A hand edit saved: the week to go on with is the one the server sent (never patched). Setup
-   * changes are read again when the week differed from setup (an edit may have settled a
-   * difference), an activity is closed or a group away this week, or the edit touched a fixed or
-   * recurring activity or a time a group isn't at camp (any of these makes a new difference: the
-   * hand edit's reminder in the Why list, Greg 2026-10-26), or when no read has answered yet (the
-   * one on its way read the week before this edit).
+   * A hand edit saved: the week to go on with is the one the server sent (never patched); then
+   * what setup changed is read again as on Manual Build (c/shoreshBuildScreen).
    */
   handleSaved(event) {
     if (this.lastSaved) {
       this.loaded = this.lastSaved;
       this.lastSaved = null;
     }
-    const preview = this.setupPreview;
-    const remind = !!(event && event.detail && event.detail.remind);
-    const again = preview
-      ? remind ||
-        preview.changes.length > 0 ||
-        preview.closedActivityIds.length > 0 ||
-        (preview.awayGroupIds || []).length > 0
-      : this.isGenerated;
-    if (again) {
-      this.buildWeek.loadSetupChanges();
-    }
+    super.handleSaved(event);
   }
 
   /** What the editor shows (view, day, bunk): Lock offers what is on screen. */
@@ -1721,19 +1697,13 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
     }
   }
 
-  /**
-   * A hand edit was made: a read of the week already on its way is older than it, and the week
-   * is no longer what was published (the next read says exactly).
-   */
-  handleEdited() {
+  /** A hand edit was made (c/shoreshBuildWeek edited): a read on its way is older than it. */
+  forgetReadsForEdit() {
     this.loadTicket += 1;
     // No longer the version just restored.
     this.restored = null;
     this.reading = false;
     this.loading = false;
-    if (this.publishState && !this.publishState.changedSince) {
-      this.publishState = { ...this.publishState, changedSince: true };
-    }
   }
 
   handleEditorError(event) {
@@ -1757,45 +1727,19 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
 
   // ---------- setup changed since the week was built (as Manual Build: ADR 0008 part 6) ----------
 
-  /** Setup changed (the menu's foot says so), or it can't be compared (said under the rail). */
-  get showSetupChanged() {
-    return (
-      this.showWeek && (this.setupChanges.length > 0 || !!this.setupProblem)
-    );
+  /** A generated week with days is shown: what setup changed is said for it (c/shoreshBuildScreen). */
+  get showsBuiltWeek() {
+    return this.showWeek;
   }
-  get showSetupProblem() {
-    return this.showWeek && !!this.setupProblem;
-  }
-  /**
-   * Tells the page the week shown and whether the week picker waits on work under way, when
-   * either changes: the Schedules doorway holds its other weeks for this screen meanwhile, as
-   * the picker does (openWeek). Fires: weekstate { weekId, programId, locked }.
-   */
-  tellWeekState() {
-    const weekId = this.weekId || null;
-    const programId = this.programId || null;
-    const locked = !!this.pickerDisabled;
-    const told = this.weekStateTold;
-    if (
-      told &&
-      told.weekId === weekId &&
-      told.programId === programId &&
-      told.locked === locked
-    ) {
-      return;
-    }
-    this.weekStateTold = { weekId, programId, locked };
-    this.dispatchEvent(
-      new CustomEvent("weekstate", { detail: { weekId, programId, locked } })
-    );
+  /** The week picker waits on work under way (c/shoreshBuildScreen tellWeekState). */
+  get weekPickerHeld() {
+    return this.pickerDisabled;
   }
 
   /** The menu's Update to match setup (ADR 0015 §9): the list of what setup changed. */
   @api
   updateToMatchSetup() {
-    if (this.showSetupChanged && this.canUpdateToMatch && !this.versionsBusy) {
-      this.handleSetupMatch();
-    }
+    this.askToMatchSetup();
   }
 
   /**

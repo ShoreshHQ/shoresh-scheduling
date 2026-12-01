@@ -4,7 +4,8 @@ import saveCells from "@salesforce/apex/SpecialScheduleController.saveCells";
 import changeFrame from "@salesforce/apex/SpecialScheduleController.changeFrame";
 import addActivity from "@salesforce/apex/SpecialScheduleController.addActivity";
 import importPlan from "@salesforce/apex/SpecialScheduleController.importPlan";
-import { doneButUnshown, failed, reasonOf, saveFailed } from "c/shoreshErrors";
+import { doneButUnshown, failed, saveFailed } from "c/shoreshErrors";
+import { savedRuns } from "c/shoreshBuildWeek";
 import { article } from "c/shoreshTerms";
 import { downloadWorkbook, fileNameOf, loadSheetJs } from "c/shoreshDownload";
 import { offeringNames } from "c/shoreshElectiveDetails";
@@ -315,9 +316,12 @@ export default class ShoreshSpecialSchedule extends LightningElement {
 
   noChecks = () => NO_CHECKS;
 
-  /** The editor saves through here, with a refusal turned into an answer. */
-  saveRuns = async (edits) => {
-    try {
+  /**
+   * The editor saves through here, with a refusal turned into an answer, as on the build screens
+   * (c/shoreshBuildWeek savedRuns).
+   */
+  saveRuns = (edits) =>
+    savedRuns(async () => {
       const result = await saveCells({ itemId: this._itemId, edits });
       this.view = {
         ...this.view,
@@ -325,21 +329,8 @@ export default class ShoreshSpecialSchedule extends LightningElement {
         revision: Number(result.revision),
         hasEntries: hasTyped(result.schedule.days[0])
       };
-      return {
-        status: "saved",
-        conflicts: result.conflicts,
-        schedule: result.schedule
-      };
-    } catch (e) {
-      return {
-        status: "refused",
-        conflicts: [],
-        schedule: null,
-        message: reasonOf(e),
-        error: e
-      };
-    }
-  };
+      return result;
+    });
 
   /** "Add <name>" from a cell: the season's activity of that name, or a new one. */
   addActivityWith = ({ name }) => addActivity({ itemId: this._itemId, name });

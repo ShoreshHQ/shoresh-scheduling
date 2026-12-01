@@ -1022,6 +1022,10 @@ export default class ShoreshImport extends LightningElement {
   get changedTiles() {
     return countTiles(this.result && this.result.changed, this.terms);
   }
+  /** WEEK-2.7: how the weeks followed a program's new days, or why they couldn't. */
+  get weeksFollowed() {
+    return (this.result && this.result.weeksFollowed) || null;
+  }
   get changedTotal() {
     return total(this.changedTiles);
   }

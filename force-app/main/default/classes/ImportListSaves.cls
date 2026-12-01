@@ -8,7 +8,7 @@
  * the key of one added in the same save, or an Id); only the fields ImportListRows lists are
  * written.
  */
-public with sharing class ImportListSaves implements SetupWrite.Steps {
+public with sharing class ImportListSaves implements SetupWrite.Steps, SetupWrite.WeekSaves {
   // Kinds in the order they depend on each other.
   private static final List<String> ORDER = new List<String>{
     // A camp workbook's weeks first, and the weeks items are off last (part D, INGEST-1.8).
@@ -117,7 +117,14 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
       extras.campWords(plan.entries('campWords'));
     }
     ImportAnswers.save(campId, plan);
+    // A program's new days: the weeks follow, kept with the rest for Undo (SetupWrite rule 5).
+    writer.result.weeksFollowed = ImportSetupSaves.followDays(this);
     writer.result.importId = record();
+  }
+
+  /** Rule 5's weeks, saved as this import's change so its Undo puts them back. */
+  public void saveWeeks(List<Week__c> weeks) {
+    writer.amend(weeks);
   }
 
   private Map<String, List<ImportPlan.Entry>> byKind() {

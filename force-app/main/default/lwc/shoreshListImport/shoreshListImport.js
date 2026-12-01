@@ -1171,6 +1171,10 @@ export default class ShoreshListImport extends LightningElement {
     };
     add(this.result && this.result.added, "Added");
     add(this.result && this.result.changed, "Changed");
+    // WEEK-2.7: a program's new days moved the weeks with them (or why they couldn't).
+    if (this.result && this.result.weeksFollowed) {
+      lines.push({ key: "weeks-followed", text: this.result.weeksFollowed });
+    }
     // SPECIAL-2.6: what the special days added left out of the regular day, as a special day
     // added in its blank row says it.
     const seed = this.result && this.result.seeded;

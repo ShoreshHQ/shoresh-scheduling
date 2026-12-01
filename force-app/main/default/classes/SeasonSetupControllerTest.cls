@@ -110,9 +110,8 @@ private class SeasonSetupControllerTest {
         null,
         null
       );
-      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
-        seasonId
-      );
+      // The weeks followed in the same save (SetupWrite rule 5).
+      SeasonWeeksFollow.Followed followed = SetupWrite.weeksFollowed();
       List<Week__c> after = weeksOf(seasonId);
       SeasonSetupController.putWeeksBack(JSON.serialize(followed.moved));
       Test.stopTest();
@@ -168,9 +167,8 @@ private class SeasonSetupControllerTest {
         null,
         null
       );
-      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
-        seasonId
-      );
+      // The weeks followed in the same save (SetupWrite rule 5).
+      SeasonWeeksFollow.Followed followed = SetupWrite.weeksFollowed();
       Test.stopTest();
 
       Assert.areEqual(
@@ -207,7 +205,7 @@ private class SeasonSetupControllerTest {
       }
 
       Test.startTest();
-      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
+      SeasonWeeksFollow.Followed followed = SeasonWeeksFollow.followProgramDays(
         ids.get('Season')
       );
       Test.stopTest();
@@ -693,10 +691,10 @@ private class SeasonSetupControllerTest {
         WITH SYSTEM_MODE
       ];
       Test.startTest();
-      SeasonWeeksFollow.Followed none = SeasonSetupController.followProgramDays(
+      SeasonWeeksFollow.Followed none = SeasonWeeksFollow.followProgramDays(
         empty.Id
       );
-      SeasonWeeksFollow.Followed same = SeasonSetupController.followProgramDays(
+      SeasonWeeksFollow.Followed same = SeasonWeeksFollow.followProgramDays(
         full.Id
       );
       // One week fewer than the season's days hold: left as they are, and said.
@@ -711,7 +709,7 @@ private class SeasonSetupControllerTest {
         ],
         AccessLevel.USER_MODE
       );
-      SeasonWeeksFollow.Followed fewer = SeasonSetupController.followProgramDays(
+      SeasonWeeksFollow.Followed fewer = SeasonWeeksFollow.followProgramDays(
         full.Id
       );
       Test.stopTest();

@@ -25,6 +25,9 @@ Season details (name, dates, short weeks): `change_season`.
 
 ## What needs the person
 
+- **Needs a look.** `read_from_setup` ends with the season's "Needs a look" list, as Camp Setup and
+  Roots show it, each with the screen that fixes it. Tell the person what it lists; never say
+  setup is fine while it lists something (API-1.179).
 - **Guesses.** What Shoresh guessed from a file is marked until a person says it looks right
   (`read_setup_guesses`). Show the guesses; call `mark_looks_right` only for the ones the person
   confirmed (API-1.60).

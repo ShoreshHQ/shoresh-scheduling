@@ -245,3 +245,47 @@ describe("c-shoresh-same-location", () => {
     );
   });
 });
+
+const { sameLocationKept } = JSON.parse(
+  require("fs").readFileSync(
+    require("path").join(
+      __dirname,
+      "../../../staticresources/ShoreshRuleExamples.json"
+    ),
+    "utf8"
+  )
+);
+
+// API-1.178: the place the question starts on is the one the AI's read_same_locations says Camp
+// Setup would keep (AgentSameLocations.keptByDefault passes the same examples).
+describe("c-shoresh-same-location: the shared examples of the place it starts on", () => {
+  afterEach(() => {
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  it.each(sameLocationKept.map((c) => [c.name, c]))(
+    "%s",
+    async (name, example) => {
+      // As Camp Setup gives them: the place whose button opened it first, then the others in the
+      // table's order, each with its place in the table.
+      const inTable = example.places.map((place, order) => ({
+        id: `l${order}`,
+        name: place.name,
+        fits: place.fits,
+        activities: place.activities,
+        order
+      }));
+      const opened = inTable[example.opened];
+      const element = render({
+        places: [opened, ...inTable.filter((place) => place !== opened)]
+      });
+      await flush();
+      const kept = inTable.find(
+        (place) => place.id === $(element, "keep").value
+      );
+      expect(kept.name).toBe(example.kept);
+    }
+  );
+});

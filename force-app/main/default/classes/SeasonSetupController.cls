@@ -125,17 +125,10 @@ public with sharing class SeasonSetupController {
     }
   }
 
-  /** A program's days changed: the weeks follow them (repo ADR 0028; WEEK-2.7). */
-  @AuraEnabled
-  public static SeasonWeeksFollow.Followed followProgramDays(Id seasonId) {
-    try {
-      return SeasonWeeksFollow.followProgramDays(seasonId);
-    } catch (Exception e) {
-      throw ScreenErrors.of(e);
-    }
-  }
-
-  /** Undo of followProgramDays: the weeks back on their dates (moved: its answer's moved). */
+  /**
+   * Undo of the weeks following a program's new days, which its row save did in the same save
+   * (SetupWrite rule 5): the weeks back on their dates (moved: its answer's moved).
+   */
   @AuraEnabled
   public static void putWeeksBack(String moved) {
     try {

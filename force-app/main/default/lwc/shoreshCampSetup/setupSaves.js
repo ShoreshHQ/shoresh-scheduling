@@ -13,7 +13,6 @@
  * showSaveError(e, notDone, whether), showDoneButUnshown(e), toast(text).
  */
 import getSeasons from "@salesforce/apex/SeasonSetupController.getSeasons";
-import followProgramDays from "@salesforce/apex/SeasonSetupController.followProgramDays";
 import putWeeksBack from "@salesforce/apex/SeasonSetupController.putWeeksBack";
 import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
 import deletePreview from "@salesforce/apex/SeasonSetupController.deletePreview";
@@ -263,31 +262,22 @@ export function saveTableRow(page, detail) {
 }
 
 /**
- * A program's days saved (Saturday added): the weeks follow them, as the director means, and
- * Programs says so with Undo (repo ADR 0028; WEEK-2.7). Nothing to say when no week moved.
+ * A program's days saved (Saturday added): the weeks followed them in the same save, as the
+ * director means (SetupWrite rule 5), and Programs says so with Undo (repo ADR 0028; WEEK-2.7).
+ * Nothing to say when no week moved. result: the row save's answer.
  */
-async function weeksFollowDays(page, record) {
+function weeksFollowDays(page, record, result) {
   const days = WEEKDAYS.map((day) => FIELD.Program[day]);
   const isProgram =
     record && record.sobjectType === OBJECT.Program && !!record.Id;
   if (!isProgram || !days.some((field) => field in record)) {
     return;
   }
-  // The program is saved by now: trouble here is said on its own, and the season still reads.
-  try {
-    const followed = await followProgramDays({ seasonId: page.seasonId });
-    page.weeksFollowed =
-      followed && followed.said
-        ? { said: followed.said, moved: followed.moved || [] }
-        : null;
-  } catch (e) {
-    page.weeksFollowed = null;
-    page.showSaveError(
-      e,
-      `The ${page.terms.pIn("Week")} didn't follow the new days.`,
-      `the ${page.terms.pIn("Week")} followed the new days`
-    );
-  }
+  const followed = result && result.weeksFollowed;
+  page.weeksFollowed =
+    followed && followed.said
+      ? { said: followed.said, moved: followed.moved || [] }
+      : null;
 }
 
 /** Undo: the weeks back on the dates they had. */
@@ -335,7 +325,7 @@ async function saveOneRow(page, detail) {
       ((result.changed && result.changed.length > 0) || !!result.theirWho);
     if (!asked) {
       railSaved(page, screen, true);
-      await weeksFollowDays(page, record);
+      weeksFollowDays(page, record, result);
     }
     await page.loadSeason();
   } catch (e) {
@@ -496,7 +486,9 @@ function placesFor(page, recordIds) {
       typeId: location[LOCATION.LocationType] || null,
       fits: location[LOCATION.GroupsThatFit],
       activities: activities.filter((a) => a[ACTIVITY.Location] === location.Id)
-        .length
+        .length,
+      // Its place in the Locations table (the season's order), which breaks a tie (API-1.178).
+      order: locations.indexOf(location)
     }));
 }
 

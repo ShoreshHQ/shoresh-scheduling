@@ -76,6 +76,7 @@ export function generatedWeekAdapter(host) {
     },
     isCurrent: (ticket) => ticket === host.loadTicket,
     showUpdated: (result, ticket) => host.showUpdated(ticket),
+    edited: () => host.forgetReadsForEdit(),
     readAfterWork: () => {
       host.readAfterRun = true;
     },

@@ -61,7 +61,9 @@ at 69dbd34): `docs/adr/2026-07-30-deleting-a-record-a-schedule-uses.md` §1,
    one choice per place, _Pool · Bunks that fit: 2 · 3 activities here_, in the camp's words
    (one word for the idea: the number box below is labelled the same; the desktop says "at
    once" in both; a place with no number shows "—"); the place with the most
-   activities is chosen first, then the one that fits the most (desktop `defaultWinner`); the
+   activities is chosen first, then the one that fits the most (desktop `defaultWinner`), then
+   the first in the Locations table's order, whichever row's button opened it, as an AI's
+   `read_same_locations` says it (API-1.178, shared examples in `ShoreshRuleExamples`); the
    camp's "groups that fit" starts at the most any of them fits; **Merge** and **Keep
    separate**. Escape is Keep separate. While a merge is being made the buttons wait (they stay
    focusable, so the focus never leaves the question). A refused merge reads the season again

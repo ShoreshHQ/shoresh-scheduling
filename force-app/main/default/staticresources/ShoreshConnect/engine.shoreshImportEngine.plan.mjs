@@ -12,6 +12,7 @@ import { clock, hasClockTime, shortClock } from "./engine.shoreshImportEngine.te
 import { programDays } from "./engine.shoreshImportEngine.weeks.mjs";
 import { dayList, nameList } from "./engine.shoreshImportEngine.questions.mjs";
 import { compareNames, compareText } from "./engine.shoreshImportEngine.order.mjs";
+import { partOfDay } from "./engine.shoreshNewRows.shoreshNewRows.mjs";
 
 /** The highest place in order among records, by the records' own sort-order field. */
 function maxSort(records, sortOrder) {
@@ -47,10 +48,6 @@ export function whyAddWaits(proposal) {
     }
   }
   return null;
-}
-
-function partOfDay(minutes) {
-  return minutes < 12 * 60 ? "Morning" : "Afternoon";
 }
 
 function usedTimetables(proposal) {
