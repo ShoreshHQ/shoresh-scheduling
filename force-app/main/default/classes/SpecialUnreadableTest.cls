@@ -397,4 +397,30 @@ private class SpecialUnreadableTest {
       Assert.areEqual('not a grid', savedText(eventId));
     }
   }
+
+  // SPECIAL-6.4: an import reaching the save with no question asked (a plan that became unreadable
+  // between the question and the save) replaces nothing and says why, so the person is asked.
+  @IsTest
+  static void anImportThatWasNotAskedReplacesNothing() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id eventId = unreadableColorWar(ids);
+      Map<String, Object> body = aiFile(
+        seasonName(ids.get('Season')),
+        String.valueOf(SpecialPlans.read(eventId).revision)
+      );
+      Test.startTest();
+      // The change without its preview: nobody was asked.
+      String said = new AgentImportSpecialSchedule().run(body);
+      Test.stopTest();
+      Assert.areEqual(
+        'Nothing was imported. ' +
+          SpecialPlanState.importingSaid('Color War', WHY) +
+          ' Send the same file again; Shoresh then asks the person.',
+        said
+      );
+      Assert.areEqual('not a grid', savedText(eventId));
+      Assert.areEqual(0, madeUpActivities());
+    }
+  }
 }

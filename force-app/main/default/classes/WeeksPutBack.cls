@@ -42,7 +42,7 @@ public with sharing class WeeksPutBack {
       }
     }
     if (!changed.isEmpty()) {
-      throw new ShoreshException(
+      throw new ChangedSinceException(
         'Changed by someone else since you opened it: ' +
           String.join(changed, '; ') +
           '. Nothing was put back.'

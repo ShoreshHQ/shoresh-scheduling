@@ -200,6 +200,8 @@ private class AgentRefusalTest {
       String request = JSON.serialize(
         new Map<String, Object>{
           'seasonId' => season.Id,
+          // The setup as reviewed, so the save reaches the weeks it would fill in.
+          'seen' => AgentImportStamp.of(season.Id, camp.Id),
           'files' => 'camp.xlsx',
           'records' => new List<Object>(),
           'campWords' => new List<Object>(),

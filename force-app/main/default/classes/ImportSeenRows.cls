@@ -34,7 +34,7 @@ public with sharing class ImportSeenRows {
     }
     for (Integer i = 0; i < entries.size(); i++) {
       if (!entries[i].isNew() && changedSince(entries[i], rows[i], nowById)) {
-        throw new ImportSeen.ChangedSinceException(ImportSeen.CHANGED);
+        throw new ImportSeen.ChangedException(ImportSeen.CHANGED);
       }
     }
   }

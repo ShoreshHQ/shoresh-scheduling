@@ -129,6 +129,7 @@ private class SpecialItemsTest {
       part.Plan__c = 'not a grid';
       Database.update(part, AccessLevel.USER_MODE);
 
+      Test.startTest();
       Map<Id, SpecialItems.Brief> briefs = new Map<Id, SpecialItems.Brief>();
       for (
         SpecialItems.Brief brief : SpecialItems.forSeason(ids.get('Season'))
@@ -136,6 +137,8 @@ private class SpecialItemsTest {
       ) {
         briefs.put(brief.itemId, brief);
       }
+
+      Test.stopTest();
 
       Assert.areEqual('planned', briefs.get(rainy).planState);
       Assert.areEqual('empty', briefs.get(ids.get('Color War')).planState);

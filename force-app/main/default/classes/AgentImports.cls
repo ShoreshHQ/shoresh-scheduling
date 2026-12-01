@@ -109,7 +109,7 @@ public with sharing class AgentImports {
           : ImportListSaves.save(plan, seen),
         true
       );
-    } catch (ImportSeen.ChangedSinceException e) {
+    } catch (ImportSeen.ChangedException e) {
       throw changedSince(season);
     } catch (CampLabelSaves.ChangedException e) {
       // A worksheet's camp word changed since: the same conflict as the setup's (CORE-6.28).

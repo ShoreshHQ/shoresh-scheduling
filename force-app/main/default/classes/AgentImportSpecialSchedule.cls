@@ -15,6 +15,8 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
   // Why the plan can't be read, when this request's preview asked about replacing it
   // (SPECIAL-6.4); only then does the change replace it, after the person's yes.
   private String askedUnreadable;
+  // The special day or event the preview found: the change finds it once per request.
+  private AgentSpecials.Found found;
   private static final Set<String> FIELDS = new Set<String>{
     'season',
     'special',
@@ -44,7 +46,7 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
    * changed: the page's question. Otherwise nothing of theirs is replaced.
    */
   public String preview(Map<String, Object> body) {
-    AgentSpecials.Found found = AgentSpecials.find(body);
+    found = AgentSpecials.find(body);
     if (found.plan.problem != null) {
       askedUnreadable = found.plan.problem;
       AgentAskFirst.stateIs(AgentSpecials.revisionOf(found.plan));
@@ -71,7 +73,7 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
   }
 
   public String run(Map<String, Object> body) {
-    AgentSpecials.Found found = AgentSpecials.find(body);
+    AgentSpecials.Found found = this.found ?? AgentSpecials.find(body);
     Integer seen = AgentSpecials.seenOf(body, 'imported');
     SpecialScheduleImport.Imported imported = importedOf(body);
     imported.unreadableSeen = askedUnreadable;
