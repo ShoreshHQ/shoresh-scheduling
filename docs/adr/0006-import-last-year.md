@@ -448,7 +448,7 @@ Undo last import, and remembered answers (`ImportAnswer__c`).
     - Checked by `guessed.test.js` (what the plan names), `shoreshGuessMark.test.js`,
       `shoreshEditableTable.test.js` and `shoreshCampSetup.test.js` ("rules Shoresh guessed"),
       `SetupGuessesTest` (stored with the values saved, shown, cleared by a change anywhere,
-      Looks right, refused fields, two seasons of one camp, query bounds),
+      Looks right, refused fields, a record deleted, two seasons of one camp, query bounds),
       `SetupGuessesFollowTest` (a rename, two groups of one name, a copied season, over 5,000
       answers, more dead guesses than the list reads, set back, a second import, a merge, a saver
       without access to the answers, a guess forgotten meanwhile, deletes with and without what

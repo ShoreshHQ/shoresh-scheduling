@@ -238,6 +238,26 @@ private class SetupGuessesTest {
   }
 
   @IsTest
+  static void looksRightOnSomethingDeletedSaysSo() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
+      Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
+      Database.delete(swim, AccessLevel.USER_MODE);
+      String refusal;
+      Test.startTest();
+      try {
+        SetupGuessesController.confirmGuess(swim, 'often');
+      } catch (AuraHandledException e) {
+        refusal = e.getMessage();
+      }
+      Test.stopTest();
+      Assert.areEqual('That was not found. It may have been deleted.', refusal);
+    }
+  }
+
+  @IsTest
   static void aLongWhoListIsKeptAsItsDigest() {
     List<String> targets = new List<String>();
     for (Integer i = 0; i < 40; i++) {
