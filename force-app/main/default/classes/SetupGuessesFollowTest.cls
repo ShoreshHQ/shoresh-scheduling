@@ -355,8 +355,16 @@ private class SetupGuessesFollowTest {
       );
       Database.insert(twin, AccessLevel.USER_MODE);
 
+      // The places as the merge's question showed them.
+      List<Location__c> seen = [
+        SELECT Id, Name, LocationType__c, GroupsThatFit__c
+        FROM Location__c
+        WHERE Id IN :new Set<Id>{ hall, twin.Id }
+        WITH USER_MODE
+      ];
+
       Test.startTest();
-      SetupTablesController.mergeLocations(hall, new List<Id>{ twin.Id }, 4);
+      SetupTablesController.mergeLocations(hall, 4, seen);
       Set<String> shown = GuessTestCamp.marks(season.Id);
       Test.stopTest();
 
