@@ -39,6 +39,10 @@ global with sharing class AgentPublish implements AgentRequest.Change {
     } catch (Exception e) {
       throw AgentRefusal.wrapped(week.name + ' was not published. ', e);
     }
+    if (result.draftChanged) {
+      // Can't happen on the draft locked for this request; never answered as published.
+      throw ScreenErrors.unexplained('publish_week: the locked draft changed');
+    }
     if (result.publishedChanged) {
       throw new AgentWeeks.ConflictException(
         'Someone else published this ' +

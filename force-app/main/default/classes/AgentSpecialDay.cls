@@ -76,6 +76,8 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change, AgentA
     );
     Week__c week = AgentWeeks.weekIn(season, AgentFields.text(body, 'week'));
     String day = weekdayOf(AgentFields.text(body, 'day'));
+    // Locked for the whole request: the day the question names is the day the change finds.
+    lock(week.Id);
     String now = onDayNow(week.Id, day);
     // Changed since it was read: nothing to ask; the change itself refuses it (409).
     if (!seen.equals(now) || NONE.equals(now) || now.equals(specialDay.Name)) {

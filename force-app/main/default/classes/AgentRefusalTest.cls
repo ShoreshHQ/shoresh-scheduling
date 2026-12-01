@@ -58,6 +58,10 @@ private class AgentRefusalTest {
       );
       Exception refusal = new ShoreshException('That name is taken.');
       Exception unknown = new OddException('A platform failure');
+      // The platform's own failure Shoresh has plain words for: a refusal, from every door.
+      Exception busy = new QueryException(
+        'Record Currently Unavailable: another save holds it'
+      );
       Test.startTest();
       List<Object> sinceAsIs = post(new Saves(since, false));
       List<Object> sinceWrapped = post(new Saves(since, true));
@@ -65,6 +69,8 @@ private class AgentRefusalTest {
       List<Object> refusalWrapped = post(new Saves(refusal, true));
       List<Object> unknownAsIs = post(new Saves(unknown, false));
       List<Object> unknownWrapped = post(new Saves(unknown, true));
+      List<Object> busyAsIs = post(new Saves(busy, false));
+      List<Object> busyWrapped = post(new Saves(busy, true));
       Test.stopTest();
 
       Assert.areEqual(409, sinceAsIs[0]);
@@ -91,6 +97,12 @@ private class AgentRefusalTest {
         'At most one support code: ' + wrapped
       );
       Assert.isFalse(wrapped.contains('A platform failure'), wrapped);
+      Assert.areEqual(400, busyAsIs[0], String.valueOf(busyAsIs[1]));
+      Assert.areEqual(400, busyWrapped[0], String.valueOf(busyWrapped[1]));
+      Assert.areEqual(
+        '"Archery" not saved. ' + String.valueOf(busyAsIs[1]),
+        busyWrapped[1]
+      );
       // An AI's conflict is the same kind as a screen's.
       Assert.isInstanceOfType(
         new AgentWeeks.ConflictException('x'),

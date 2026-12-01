@@ -143,7 +143,11 @@ public with sharing class AgentRequest {
    * screen's words, 500 for anything else (in Shoresh's words too, with a support code). A door
    * that says a failure in its own words keeps its kind (AgentRefusal.wrapped).
    */
-  private static String refused(Exception e, RestResponse response) {
+  private static String refused(Exception given, RestResponse response) {
+    Exception e = given instanceof ShoreshException ||
+      given instanceof AuraHandledException
+      ? given
+      : FailureKind.of(given, ScreenErrors.words(given));
     if (e instanceof ChangedSinceException) {
       response.statusCode = 409;
       return e.getMessage();
@@ -152,10 +156,8 @@ public with sharing class AgentRequest {
       response.statusCode = 500;
       return e.getMessage();
     }
-    Boolean ours =
-      e instanceof ShoreshException || e instanceof AuraHandledException;
-    response.statusCode = ours ? 400 : 500;
-    return ours ? e.getMessage() : ScreenErrors.words(e);
+    response.statusCode = 400;
+    return e.getMessage();
   }
 
   /**

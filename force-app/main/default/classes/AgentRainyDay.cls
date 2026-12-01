@@ -10,7 +10,7 @@
  * the agent saw, and only while the day's marks are still the ones it read (seen), with the week
  * locked; otherwise refused (409), nothing changed. As on the screen, the week is kept first as
  * the version the screen keeps (RainyDayController: "Before rainy <day>", Auto-saved), and the
- * switch is one hand edit the connector can undo for the rest of the conversation, its marks too
+ * switch is one hand edit the connector can undo while the connector runs, its marks too
  * (AgentUndo, API-1.14).
  */
 @RestResource(urlMapping='/v1/rainy_day')

@@ -6,7 +6,7 @@
 public with sharing class ScreenRequests {
   /** The refusal for a request that can't be used. what: "The seats", "That change". */
   public static ShoreshException notSent(String what, String detail) {
-    return new ShoreshException(
+    return new UnexplainedException(
       ErrorCodes.said(what + ' could not be sent. Try again.', detail)
     );
   }
