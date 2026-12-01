@@ -142,12 +142,15 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
     List<String> names = new List<String>();
     for (Program__c program : programs) {
       names.add(program.Name);
-      if (
-        String.isNotBlank(asked) &&
-        IncomingBatch.fold(program.Name) == IncomingBatch.fold(asked)
-      ) {
-        return program.Id;
-      }
+    }
+    // As every name is found (FoundByName): two that read the same are asked about, never the first.
+    Integer at = FoundByName.at(
+      names,
+      asked,
+      found.labels.pluralInSentence('Program')
+    );
+    if (at >= 0) {
+      return programs[at].Id;
     }
     if (String.isBlank(asked) && programs.size() == 1) {
       return programs[0].Id;

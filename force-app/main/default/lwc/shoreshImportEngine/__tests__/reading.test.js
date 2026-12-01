@@ -13,6 +13,7 @@ import {
   listedNames
 } from "../text";
 import { parseCsv, sheetToPages, distinctName, sharedPrefix } from "../sheets";
+import { filesToPages } from "c/shoreshImportEngine";
 import { csv, samples, terms, findSamplesFrom } from "./data/samples";
 
 findSamplesFrom(__dirname);
@@ -1748,5 +1749,138 @@ describe("times the review found misread (PR 15 review, finding 4)", () => {
   it("Periods 1-2 and Period 1-2 are not times", () => {
     expect(timeRange("Periods 1-2")).toBeNull();
     expect(timeRange("Period 1-2")).toBeNull();
+  });
+});
+
+describe("INGEST-2.37: a row of one name across every group, with no time", () => {
+  const GROUPS = ["Cedar", "Birch", "Maple"];
+  const read = (rows) =>
+    buildProposal({
+      files: [csv("Camp Willow Bend Monday.csv", rows)],
+      existing: null,
+      terms,
+      answers: {}
+    });
+  const grid = (lunch) => [
+    ["Time", ...GROUPS],
+    ["9:00-9:45", "Swim", "Archery", "Drama"],
+    ["10:00-10:45", "Archery", "Drama", "Swim"],
+    lunch,
+    ["1:00-1:45", "Drama", "Swim", "Archery"]
+  ];
+
+  it("INGEST-2.37: an untimed Lunch row is a time block left out with a note, never the afternoon's heading", () => {
+    const p = read(grid(["Lunch", "Lunch", "Lunch", "Lunch"]));
+    expect(p.groups.map((g) => g.name)).toEqual(GROUPS);
+    expect(p.timetables[0].blocks.map((b) => [b.name, b.start])).toEqual([
+      ["9:00-9:45", at(9)],
+      ["10:00-10:45", at(10)],
+      ["1:00-1:45", at(13)],
+      ["Lunch", null]
+    ]);
+    // The afternoon stays with its groups.
+    const afternoon = p.activities
+      .map((a) => a.name)
+      .filter((n) => ["Swim", "Archery", "Drama"].includes(n));
+    expect(afternoon.sort()).toEqual(["Archery", "Drama", "Swim"]);
+    expect(importNotes(p, terms).map((n) => n.text)).toContain(
+      "Lunch has no times in the file, so it is left out with what is in it. Add it on the Time blocks screen."
+    );
+  });
+
+  it("INGEST-2.37 counter-case: a row naming different things is the next grid's heading, as before", () => {
+    const p = read([
+      ...grid(["", "", "", ""]).filter((r) => r.some(Boolean)),
+      ["Time", "Oak", "Pine", "Elm"],
+      ["2:00-2:45", "Swim", "Archery", "Drama"]
+    ]);
+    expect(p.groups.map((g) => g.name)).toEqual([
+      ...GROUPS,
+      "Oak",
+      "Pine",
+      "Elm"
+    ]);
+  });
+});
+
+describe("INGEST-2.36 and 2.37: titles and banners between stacked grids stay as they were", () => {
+  const GROUPS = ["Cedar", "Birch", "Maple"];
+  const grid = [
+    ["Time", ...GROUPS],
+    ["9:00-9:45", "Swim", "Archery", "Drama"],
+    ["10:00-10:45", "Archery", "Drama", "Swim"]
+  ];
+  const pagesOf = (rows) =>
+    filesToPages([csv("Camp Willow Bend Monday.csv", rows)]).pages.map((p) => [
+      p.title,
+      p.columns,
+      p.rows.map((r) => r.label)
+    ]);
+
+  it('INGEST-2.36 counter-case: a "1st Session" alone in its row names the grid under it, as before', () => {
+    expect(
+      pagesOf([
+        ["1st Session", "", "", ""],
+        ...grid,
+        ["2nd Session", "", "", ""],
+        ...grid
+      ])
+    ).toEqual([
+      ["1st Session", GROUPS, ["9:00-9:45", "10:00-10:45"]],
+      ["2nd Session", GROUPS, ["9:00-9:45", "10:00-10:45"]]
+    ]);
+  });
+
+  it("INGEST-2.37 counter-case: a division written across every column above the next grid is no time block", () => {
+    expect(
+      pagesOf([
+        ...grid,
+        ["Seniors", "Seniors", "Seniors", "Seniors"],
+        ["Time", "Oak", "Pine", "Elm"],
+        ["9:00-9:45", "Swim", "Archery", "Drama"]
+      ])
+    ).toEqual([
+      ["", GROUPS, ["9:00-9:45", "10:00-10:45"]],
+      ["", ["Oak", "Pine", "Elm"], ["9:00-9:45"]]
+    ]);
+  });
+});
+
+// INGEST-1.12
+describe("INGEST-1.12: a block ending at midnight is said before Add", () => {
+  it("INGEST-1.12: the review says what the save would say, before Add", () => {
+    const p = buildProposal({
+      files: [
+        csv("Camp Willow Bend Evening Monday.csv", [
+          ["Time", "Cedar", "Birch"],
+          ["22:30-23:00", "Campfire", "Stars"],
+          ["23:30-24:00", "Stars", "Campfire"]
+        ])
+      ],
+      existing: null,
+      terms,
+      answers: {}
+    });
+    expect(importNotes(p, terms).map((n) => n.text)).toContain(
+      "“23:30-24:00” ends at midnight, and a time block ends by 11:59 PM. Nothing can be imported until it ends earlier in the file."
+    );
+  });
+
+  it("INGEST-1.12 counter-case: a block ending before midnight says nothing of it", () => {
+    const p = buildProposal({
+      files: [
+        csv("Camp Willow Bend Evening Monday.csv", [
+          ["Time", "Cedar", "Birch"],
+          ["22:30-23:00", "Campfire", "Stars"],
+          ["23:00-23:45", "Stars", "Campfire"]
+        ])
+      ],
+      existing: null,
+      terms,
+      answers: {}
+    });
+    expect(
+      importNotes(p, terms).filter((n) => n.text.includes("midnight"))
+    ).toEqual([]);
   });
 });

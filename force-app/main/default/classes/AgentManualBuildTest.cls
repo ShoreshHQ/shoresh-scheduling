@@ -599,4 +599,43 @@ private class AgentManualBuildTest {
       );
     }
   }
+
+  // API-1.46, API-1.25: what a week starts from is found by its week, then its name, each as every
+  // name is found (FoundByName): "MANUAL-BUILD" reads as Manual Build; a name the week doesn't
+  // have is refused naming what there is.
+  @IsTest
+  static void whatAWeekStartsFromIsFoundByWeekAndName() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      post('start', new Map<String, Object>());
+      Test.startTest();
+      List<Object> noSuch = post(
+        'start',
+        new Map<String, Object>{
+          'week' => 'Week 2',
+          'from_week' => 'Week 1',
+          'from' => 'Last summer'
+        }
+      );
+      List<Object> named = post(
+        'start',
+        new Map<String, Object>{
+          'week' => 'Week 2',
+          'from_week' => 'Week 1',
+          'from' => 'MANUAL-BUILD'
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, noSuch[0], String.valueOf(noSuch[1]));
+      Assert.isTrue(
+        ((String) noSuch[1]).contains('Week 1 · Manual Build'),
+        String.valueOf(noSuch[1])
+      );
+      Assert.areEqual(200, named[0], String.valueOf(named[1]));
+      Assert.isTrue(
+        ((String) named[1]).startsWith('Started Week 2 from Week 1.'),
+        String.valueOf(named[1])
+      );
+    }
+  }
 }

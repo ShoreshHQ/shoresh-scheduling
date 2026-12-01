@@ -709,4 +709,61 @@ private class AgentLinkedChoicesTest {
       Assert.areEqual('Drama', saved(choiceId).Name);
     }
   }
+
+  // API-1.25, API-1.132: the elective set is found as every name is found (FoundByName): spelled
+  // exactly so wins over a look-alike earlier by name, never the first that reads the same; with
+  // none spelled so, two look-alikes are asked about naming both, nothing changed.
+  @IsTest
+  static void aLookAlikeSetIsNeverTakenForTheOneNamed() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      LinkedChoicesMenu menu = new LinkedChoicesMenu();
+      Database.insert(
+        new ElectiveSet__c(
+          Season__c = menu.ids.get('Season'),
+          Name = 'Chug-im'
+        ),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      List<Object> exact = LinkedChoicesMenu.sent(
+        new AgentMakeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'activity' => 'Drama',
+            'name' => 'Drama',
+            'times' => LinkedChoicesMenu.periods('Monday', 'Period 1')
+          }
+        )
+      );
+      List<Object> neither = LinkedChoicesMenu.sent(
+        new AgentMakeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'elective_set' => 'CHUG-IM',
+            'activity' => 'Drama',
+            'name' => 'Drama 2',
+            'times' => LinkedChoicesMenu.periods('Monday', 'Period 1')
+          }
+        )
+      );
+      Test.stopTest();
+      Assert.areEqual(200, exact[0], String.valueOf(exact[1]));
+      Assert.areEqual(
+        menu.setId,
+        [SELECT ElectiveSet__c FROM LinkedChoice__c WHERE Name = 'Drama']
+        .ElectiveSet__c
+      );
+      Assert.areEqual(400, neither[0], String.valueOf(neither[1]));
+      String both = ' are both elective sets with that name, so Shoresh can\'t tell which you mean. Nothing was changed.';
+      Assert.isTrue(
+        neither[1] == '"Chug-im" and "Chugim"' + both ||
+          neither[1] == '"Chugim" and "Chug-im"' + both,
+        String.valueOf(neither[1])
+      );
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM LinkedChoice__c WHERE Name = 'Drama 2']
+      );
+    }
+  }
 }

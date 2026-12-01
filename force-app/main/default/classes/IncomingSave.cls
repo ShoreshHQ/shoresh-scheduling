@@ -15,8 +15,8 @@ public with sharing class IncomingSave {
     'Camper',
     'Preference'
   };
-  // What Undo needs must fit in the import's record (Import__c long text fields).
-  private static final Integer LOG_LIMIT = 131072;
+  // A batch whose Undo can't fit in its import's record (ImportWriter.logged).
+  private static final String TOO_BIG = 'This batch is too big to be undone later, so nothing was saved. Send it in smaller batches.';
   // Records the platform may refuse: each is left out and it tries again; past this, none is saved.
   private static final Integer MOST_LEFT_OUT = 5;
 
@@ -158,25 +158,22 @@ public with sharing class IncomingSave {
     if (batch.staged.isEmpty() && IncomingQuestions.joinLastBatch(batch)) {
       return;
     }
+    ImportLogged logged;
+    try {
+      logged = writer.logged(TOO_BIG);
+    } catch (ImportLogged.TooBigException e) {
+      // Refused as a batch is: the whole batch, nothing saved.
+      throw new IncomingBatch.RefusedException(TOO_BIG);
+    }
     Import__c done = new Import__c(
       Season__c = batch.season.Id,
-      Created__c = JSON.serialize(writer.created),
-      Changed__c = JSON.serialize(writer.changed),
       Open__c = IncomingQuestions.fitting(batch.questions)
     );
-    if (
-      done.Created__c.length() > LOG_LIMIT ||
-      done.Changed__c.length() > LOG_LIMIT
-    ) {
-      throw new IncomingBatch.RefusedException(
-        'This batch is too big to be undone later, so nothing was saved. Send it in smaller batches.'
-      );
-    }
     done.Source__c = sourceOf(batch);
     done.Files__c = (batch.capability.what() +
       ' from ' +
       done.Source__c)
       .left(255);
-    ImportLog.recordIncoming(done);
+    ImportLog.recordIncoming(done, logged);
   }
 }

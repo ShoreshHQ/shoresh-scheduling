@@ -129,13 +129,13 @@ public with sharing class AgentSetupNames {
     String asked,
     List<String> words
   ) {
-    List<SObject> found = AgentNamed.called(rows, asked);
+    List<SObject> found = FoundByName.called(rows, asked);
     if (found.size() == 1) {
       return found[0].Id;
     }
     if (!found.isEmpty()) {
-      throw new ShoreshException(AgentNamed.sameNameSaid(found, words[1]));
+      throw new ShoreshException(FoundByName.sameNameSaid(found, words[1]));
     }
-    throw new ShoreshException(AgentNamed.noneSaid(words, asked, rows));
+    throw new ShoreshException(FoundByName.noneSaid(words, asked, rows));
   }
 }

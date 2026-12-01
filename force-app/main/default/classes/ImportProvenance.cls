@@ -143,7 +143,14 @@ public with sharing class ImportProvenance {
     Map<Id, Datetime> attached
   ) {
     List<Import__c> newestFirst = [
-      SELECT Created__c, Changed__c, CreatedDate
+      SELECT
+        Created__c,
+        Created2__c,
+        Created3__c,
+        Changed__c,
+        Changed2__c,
+        Changed3__c,
+        CreatedDate
       FROM Import__c
       WHERE Season__c = :seasonId AND UndoneAt__c = NULL
       WITH USER_MODE
@@ -153,19 +160,17 @@ public with sharing class ImportProvenance {
     Map<Id, Written> written = new Map<Id, Written>();
     for (Integer i = newestFirst.size() - 1; i >= 0; i--) {
       Import__c done = newestFirst[i];
-      if (String.isBlank(done.Created__c) || String.isBlank(done.Changed__c)) {
+      String createdLog = ImportLogged.createdOf(done);
+      String changedLog = ImportLogged.changedOf(done);
+      if (String.isBlank(createdLog) || String.isBlank(changedLog)) {
         continue;
       }
       Map<String, Object> created = (Map<String, Object>) JSON.deserializeUntyped(
-        done.Created__c
+        createdLog
       );
       readCreated(created, written, done.CreatedDate);
       ImportProvenanceAttached.read(created, attached, done.CreatedDate);
-      readChanged(
-        ImportLogEntries.read(done.Changed__c),
-        written,
-        done.CreatedDate
-      );
+      readChanged(ImportLogEntries.read(changedLog), written, done.CreatedDate);
     }
     return written;
   }

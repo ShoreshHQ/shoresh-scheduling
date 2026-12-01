@@ -4,11 +4,14 @@
  * Parts adapted from Shoresh desktop (https://github.com/gfeitel1-maker/Scheduling-Project-,
  * Apache-2.0): src/ingest/orderTimeBlocks.js (the camp-day rule for times without AM or PM),
  * src/ingest/extractEntities.js (cleanCellValue, splitUnitAndGroup, splitDivisionWord),
- * src/ingest/workbookToSource.js (Excel fractions of a day), src/ingest/scheduleShape.js
- * (day abbreviations). See the NOTICE file at the repository root.
+ * src/ingest/scheduleShape.js (day abbreviations). See the NOTICE file at the repository root.
  */
 
 import { weekdayNumbered } from "./engine.shoreshDayNames.shoreshDayNames.mjs";
+import { cellText, numberedBlock } from "./engine.shoreshImportEngine.cellMeaning.mjs";
+
+// One cell as text (a bare Excel time as "9:15"): the cell meaning both readers share.
+export { cellText, numberedBlock };
 
 // Every day Shoresh plans, Monday first: the order keys and saved records use.
 export const WEEKDAYS = [
@@ -107,6 +110,28 @@ export function dayOf(text) {
 }
 
 /**
+ * INGEST-2.39: the day a heading cell names when it is a day and little else: "Monday",
+ * "TUESDAY 6/30", "Wed - Rain plan", "Day 3", "Day 3 (Field)": up to three words after a day's
+ * name, or two after its number, thirty characters at most. The day, or null. Both readers read a
+ * day heading so (the schedule reader's row that starts the next grid, the choices planner's days).
+ */
+export function dayHeadingOf(text) {
+  const cell = tidy(text);
+  if (!cell || cell.length > 30) {
+    return null;
+  }
+  // WEEK-2.6: a leading "Day 3" first, before its number is lost with the other non-letters.
+  const numbered = dayNumberIn(cell);
+  if (numbered && numbered.at === 0) {
+    return numbered.rest.split(/[^A-Za-z]+/).filter(Boolean).length <= 2
+      ? weekdayNumbered(numbered.number)
+      : null;
+  }
+  const words = cell.split(/[^A-Za-z]+/).filter(Boolean);
+  return words.length >= 1 && words.length <= 3 ? dayOf(words[0]) : null;
+}
+
+/**
  * Where a week of these days starts (0 = Monday ... 6 = Sunday): the first day after the longest
  * run of days off, so Sunday to Thursday starts on Sunday. Every day of the week: allDays.
  * WeekCalendar.firstDayOf does the same for the save.
@@ -157,19 +182,6 @@ export function titleDayNumber(title) {
 export function dayInTitle(title) {
   const number = titleDayNumber(title);
   return number ? weekdayNumbered(number) : namedDayInTitle(title);
-}
-
-// Excel stores a time as a fraction of a day: 9:15am is 0.3854166666666667.
-const FRACTION_OF_A_DAY = /^0?\.\d{6,}$/;
-
-/** One cell as text. A bare Excel time (a fraction of a day) becomes "9:15". */
-export function cellText(value) {
-  const text = tidy(value);
-  if (!FRACTION_OF_A_DAY.test(text)) {
-    return text;
-  }
-  const minutes = Math.round(Number(text) * 24 * 60);
-  return `${Math.floor(minutes / 60) % 24}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
 // ---------- times ----------
@@ -359,13 +371,13 @@ export function shortClock(minutes) {
   return `${hours}:${String(minutes % 60).padStart(2, "0")}`;
 }
 
-const NAMED_BLOCK =
-  /^(period|block|session|activity|perek|chug)\s*\d+[a-z]?\b/i;
-
-/** Whether a row label names a time block: it holds a time, or reads "Period 3", "Block 2". */
+/**
+ * Whether a row label names a time block: it holds a time, or starts with a numbered block
+ * ("Period 3", "Block 2", "P1", "1st Period": INGEST-2.36).
+ */
 export function looksLikeBlockLabel(text) {
   const label = tidy(text);
-  return !!label && (!!timeRange(label) || NAMED_BLOCK.test(label));
+  return !!label && (!!timeRange(label) || !!numberedBlock(label));
 }
 
 // Marks that may sit before a label's time: invisible direction marks (cells pasted from a
@@ -384,7 +396,7 @@ export function labelStartsWithBlock(text) {
   if (!label) {
     return false;
   }
-  if (NAMED_BLOCK.test(label)) {
+  if (numberedBlock(label)) {
     return true;
   }
   const tokens = timeTokens(label);

@@ -21,13 +21,8 @@ public with sharing class IncomingSeason {
     if (name == null) {
       return null;
     }
-    List<Season__c> found = [
-      SELECT Id, Name
-      FROM Season__c
-      WHERE Name = :name
-      WITH USER_MODE
-      LIMIT 2
-    ];
+    // As every season name is found, its camp's own (SeasonsNamed.found, API-1.175).
+    List<Season__c> found = SeasonsNamed.found(name);
     if (found.size() == 1) {
       return found[0];
     }
@@ -39,10 +34,7 @@ public with sharing class IncomingSeason {
           '" that this connection can see.',
           '" that you can see.'
         )
-      : AgentRefusal.withFix(
-          'More than one season is called "' + name.left(80) + '".',
-          'Rename one in Shoresh, then send this again.'
-        );
+      : SeasonsNamed.sameSaid(found, name);
     for (Integer i = 0; i < records.size(); i++) {
       batch.problem(i, why);
     }

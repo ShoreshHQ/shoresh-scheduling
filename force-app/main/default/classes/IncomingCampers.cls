@@ -71,7 +71,7 @@ public with sharing class IncomingCampers {
       WHERE Id IN :ids
       WITH USER_MODE
     ]) {
-      // The hidden key stays off the record, which Undo's log may copy (ImportFields.WRITTEN).
+      // The hidden key stays off the record, which Undo's log may copy (ImportKind).
       byOutside.put(hidden.get(camper.Id).OutsideMatch__c, camper);
     }
   }

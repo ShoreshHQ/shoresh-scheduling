@@ -1419,3 +1419,38 @@ describe("what Shoresh already knew never changes the reading", () => {
     }
   });
 });
+
+describe("INGEST-3.15: ask A when only a later week has the set time", () => {
+  // Week 1: Archery once, for Juniors - Bunk 1 on Monday in Period 1. Week 2: Archery for every
+  // group in Period 3 every day.
+  const files = [1, 2].flatMap((n) =>
+    byGroupFiles(GROUPS, (g, d, b) => {
+      if (b === 2) return "Lunch";
+      if (n === 1)
+        return g === 0 && d === 0 && b === 0 ? "Archery" : rotation(g, d, b);
+      return b === 3 ? "Archery" : rotation(g, d, b);
+    }).map((f) => ({ ...f, name: `Week ${n} - ${f.name}` }))
+  );
+  const proposeWeeks = (answers = {}) =>
+    buildProposal({ files, existing: null, terms, answers });
+
+  it("INGEST-3.15: the card offers the later week's set time, and Recurring sets it up and saves", () => {
+    const p = proposeWeeks();
+    const card = questionCards(p, terms, {}).find(
+      (c) => c.id === "kind|Archery"
+    );
+    expect(card.subtitle).toBe(
+      "At a set time (every group at Period 3 on Monday to Friday), and at other times in another week."
+    );
+    const answered = proposeWeeks({ "kind|Archery": "recurring" });
+    expect(
+      answered.recurring
+        .filter((r) => r.name === "Archery")
+        .map((r) => [r.block, r.days.length])
+    ).toEqual([[3, 5]]);
+    const plan = planFor(answered, null, "season1");
+    expect(
+      plan.recurringActivities.filter((r) => r.name === "Archery")
+    ).toHaveLength(1);
+  });
+});

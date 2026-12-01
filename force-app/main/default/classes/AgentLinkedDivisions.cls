@@ -79,13 +79,20 @@ public with sharing class AgentLinkedDivisions {
         };
     String name = AgentFields.text(said, 'name');
     String program = AgentFields.text(said, 'program');
+    List<Division__c> inProgram = new List<Division__c>();
+    List<String> names = new List<String>();
+    for (Division__c each : offered) {
+      if (inProgram(each.Program__r.Name, program, offered)) {
+        inProgram.add(each);
+        names.add(each.Name);
+      }
+    }
+    // As every name is found (FoundByName): spelled exactly so wins over a look-alike.
     List<Division__c> found = new List<Division__c>();
     List<String> programs = new List<String>();
-    for (Division__c each : offered) {
-      if (isNamed(each, name, program)) {
-        found.add(each);
-        programs.add(each.Program__r.Name);
-      }
+    for (Integer i : FoundByName.called(names, name)) {
+      found.add(inProgram[i]);
+      programs.add(inProgram[i].Program__r.Name);
     }
     settle(found);
     if (found.size() == 1) {
@@ -125,14 +132,24 @@ public with sharing class AgentLinkedDivisions {
     }
   }
 
-  private static Boolean isNamed(
-    Division__c division,
-    String name,
-    String program
+  /** Whether a division's program is the one asked (any, when none is), found as names are. */
+  private static Boolean inProgram(
+    String its,
+    String program,
+    List<Division__c> offered
   ) {
-    return IncomingBatch.fold(division.Name) == IncomingBatch.fold(name) &&
-      (String.isBlank(program) ||
-      IncomingBatch.fold(division.Program__r.Name) ==
-      IncomingBatch.fold(program));
+    if (String.isBlank(program)) {
+      return true;
+    }
+    List<String> programs = new List<String>();
+    for (Division__c each : offered) {
+      programs.add(each.Program__r.Name);
+    }
+    for (Integer i : FoundByName.called(programs, program)) {
+      if (programs[i].equals(its)) {
+        return true;
+      }
+    }
+    return false;
   }
 }

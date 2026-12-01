@@ -740,3 +740,35 @@ describe("a set's time: who it is for and a double period (ELECT-7.4, ELECT-7.5)
     expect(set.blockKey).toBeUndefined();
   });
 });
+
+describe("INGEST-2.38: one choice written two ways in two lists", () => {
+  // Thursday Periods 1 and 2 list "Arts & Crafts"; Tuesday Period 3 lists "Arts and Crafts".
+  const twoLists = (g, d, b) => {
+    if (d === 3 && b <= 1) return '"Arts & Crafts, Archery, Drama"';
+    if (d === 1 && b === 3) return '"Arts and Crafts, Hiking, Fishing"';
+    return rotation(g, d, b);
+  };
+  const answers = {
+    "list|Arts & Crafts, Archery, Drama": "several",
+    "list|Arts and Crafts, Hiking, Fishing": "several"
+  };
+
+  it("INGEST-2.38: both offerings name the one activity that is made, so the save has nothing to refuse", () => {
+    const p = propose(twoLists, answers);
+    const made = new Set(p.activities.map((a) => `A|${a.name}`));
+    const offerings = p.electives.sets.flatMap((s) => s.offerings);
+    expect(offerings.map((o) => o.activityKey).sort()).toEqual([
+      "A|Archery",
+      "A|Arts & Crafts",
+      "A|Arts & Crafts",
+      "A|Drama",
+      "A|Fishing",
+      "A|Hiking"
+    ]);
+    expect(offerings.every((o) => made.has(o.activityKey))).toBe(true);
+    expect(p.activities.filter((a) => /^arts/i.test(a.name))).toHaveLength(1);
+    const plan = planFor(p, existingSetup({ weeks: [WEEK1] }), "season1");
+    const planned = new Set(plan.activities.map((a) => a.key));
+    expect(plan.offerings.every((o) => planned.has(o.activityKey))).toBe(true);
+  });
+});

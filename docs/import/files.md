@@ -301,3 +301,32 @@ Each rule is clue, meaning, example, test.
     round the page are not the table, and words beside it are said"; "INGEST-1.11: Hebrew is read
     in its own direction, right to left". Not tested: a PDF locked with a password (the test
     library can't make one).
+
+12. **A plan the screen would never send writes nothing** (architecture review, 2026-11-30).
+    Clue: Import last year's Add (or an AI's `import_last_year`) sends a plan with a value no
+    setup screen would accept: a length, times a week, groups at once, groups that fit, an early
+    day's blocks or a sort order that is not a whole number in its field's range; a new program,
+    time block, division, group, location, activity, fixed or recurring activity, elective set,
+    version or special day with no name; a key twice in one list; a day that is not a day of the
+    week; a time block whose times are not clock times or whose end is not after its start; a
+    remembered answer with no question or no answer; or an entry that is not a record's values.
+    Meaning: the server reads nothing of it and says "The import could not be read. Start it
+    again.", as for a plan that is not JSON at all; nothing is written. A screen bug or a
+    hand-made call can't write odd setup, and a blank name or a missing answer is that refusal,
+    never a crash. A plan as the screen builds it reads as before. A time block ending at midnight
+    ("24:00") can't be saved (a block's end is a time of day: midnight would be 00:00, before it
+    starts), so it is said plainly: "“Evening” ends at midnight, and a time block ends by 11:59
+    PM. Nothing was imported."; nothing is written. The review says it before Add, in the same
+    words: "“23:30-24:00” ends at midnight, and a time block ends by 11:59 PM. Nothing can be
+    imported until it ends earlier in the file.", and Add stays off while it does, the
+    sentence where the counts would be (shoreshImport `flow.js` `withPlan`, engine `whyAddWaits`), so
+    the director is never sent to the server's refusal.
+    Example: a plan whose Swim has length 0, or whose Main runs on "Funday".
+    Test: Apex `ImportPlanCheckTest` (a plan as sent reads; a block ending at midnight is refused
+    plainly and nothing is saved; `reading.test.js` "INGEST-1.12: the review says
+    what the save would say, before Add"; shoreshImport `review.test.js` "INGEST-1.12: Add is off,
+    saying what the save would refuse, before Add";
+    numbers out of range or not whole; a
+    new record with no name, a key twice; a day or time no screen would save; a remembered answer
+    without an answer, an entry that is no record; a refused plan writes nothing). Code:
+    `ImportPlanCheck.cls` `readsAsSent`, called by `ImportPlan.cls`.

@@ -6,16 +6,6 @@
  * with its last group (GroupTriggerHandler) before Undo reaches it, still is.
  */
 public with sharing class ImportUndoCount {
-  private static final Set<String> UNCOUNTED = new Set<String>{
-    'SpecialDate',
-    'Schedule',
-    'Coverage',
-    'ActivityEligibility',
-    'ActivityOffTime',
-    'ActivityLeader',
-    'LinkedChoiceTime'
-  };
-
   // The import's holding records, there when Undo began.
   private Set<Id> holders;
 
@@ -33,7 +23,7 @@ public with sharing class ImportUndoCount {
 
   /** What one record of this kind removed adds to the count: 1, or 0 for an uncounted kind. */
   public static Integer each(String term) {
-    return UNCOUNTED.contains(term) ? 0 : 1;
+    return ImportFields.ofKind(term).counted ? 1 : 0;
   }
 
   /** The import's holding records among those logged that are gone now (removed by Undo). */

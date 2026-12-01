@@ -177,6 +177,222 @@ private class IncomingSetupTest {
     Assert.areEqual(0, camp.imports().size());
   }
 
+  // API-1.175: a season name two camps share is a problem naming each with its camp, never one
+  // picked; said with its camp, the batch goes to that camp's season.
+  @IsTest
+  static void aSeasonNameTwoCampsShareIsAskedThenFoundWithItsCamp() {
+    IncomingTestData camp = new IncomingTestData();
+    Season__c birch = ShoreshTestData.season(
+      ShoreshTestData.camp('Camp Birch').Id,
+      'Summer 2026'
+    );
+    ShoreshTestData.program(birch.Id, 'Main');
+    Map<String, Object> both;
+    Map<String, Object> named;
+    System.runAs(camp.sender('Shoresh_Scheduler')) {
+      both = send(
+        'division',
+        new List<Map<String, Object>>{ one('division_name', 'Seniors') }
+      );
+      named = IncomingTestData.post(
+        'division',
+        JSON.serialize(
+          new Map<String, Object>{
+            'records' => new List<Object>{
+              new Map<String, Object>{
+                'division_name' => 'Seniors',
+                'season' => 'Summer 2026 (Camp Birch)',
+                'source_system' => IncomingTestData.SYSTEM_NAME
+              }
+            }
+          }
+        )
+      );
+    }
+    Assert.areEqual(
+      'problem: "Summer 2026 (Camp Willow)" and "Summer 2026 (Camp Birch)" are both seasons with that name, so Shoresh can\'t tell which you mean. Say which, as written here.',
+      IncomingTestData.said(both, 1)
+    );
+    Assert.areEqual('saved: Added.', IncomingTestData.said(named, 1));
+    Assert.areEqual(
+      birch.Id,
+      [
+        SELECT Program__r.Season__c
+        FROM Division__c
+        WHERE Name = 'Seniors'
+        WITH SYSTEM_MODE
+      ]
+      .Program__r.Season__c
+    );
+  }
+
+  // API-1.175: a connection that can't read camps hears how many camps have the name as it sent
+  // it, never a camp's name, and the way forward; it can't name one by its camp (review of #645).
+  @IsTest
+  static void aKeyIsNeverToldACampsName() {
+    IncomingTestData camp = new IncomingTestData();
+    Season__c birch = ShoreshTestData.season(
+      ShoreshTestData.camp('Camp Birch').Id,
+      'Summer 2026'
+    );
+    User key = camp.sender('Send_Divisions');
+    System.runAs(new User(Id = UserInfo.getUserId())) {
+      Database.insert(
+        new Season__Share(
+          ParentId = birch.Id,
+          UserOrGroupId = key.Id,
+          AccessLevel = 'Edit'
+        ),
+        AccessLevel.SYSTEM_MODE
+      );
+    }
+    Map<String, Object> both;
+    Map<String, Object> named;
+    System.runAs(key) {
+      both = IncomingTestData.post(
+        'division',
+        JSON.serialize(
+          new Map<String, Object>{
+            'records' => new List<Object>{
+              new Map<String, Object>{
+                'division_name' => 'Seniors',
+                'season' => 'SUMMER 2026',
+                'source_system' => IncomingTestData.SYSTEM_NAME
+              }
+            }
+          }
+        )
+      );
+      named = IncomingTestData.post(
+        'division',
+        JSON.serialize(
+          new Map<String, Object>{
+            'records' => new List<Object>{
+              new Map<String, Object>{
+                'division_name' => 'Seniors',
+                'season' => 'Summer 2026 (Camp Birch)',
+                'source_system' => IncomingTestData.SYSTEM_NAME
+              }
+            }
+          }
+        )
+      );
+    }
+    Assert.areEqual(
+      'problem: "SUMMER 2026" is the name of a season in 2 camps, so Shoresh can\'t tell which you mean. Rename one in Shoresh, or share only one with this connection, then send this again.',
+      IncomingTestData.said(both, 1)
+    );
+    Assert.areEqual(
+      'problem: There is no season called "Summer 2026 (Camp Birch)" that this connection can see.',
+      IncomingTestData.said(named, 1)
+    );
+  }
+
+  // API-4.12, DIV-1.1: a holding "No division" record (a group in no division, CIT alone) is no
+  // division an outside system can match: a division sent by its name is added, and a group sent
+  // to "CIT" goes in the real CIT, never in the holding record or refused as one of two.
+  @IsTest
+  static void aHoldingNoDivisionRecordIsNeverMatched() {
+    IncomingTestData camp = new IncomingTestData();
+    Division__c holding = ShoreshTestData.division(camp.ids.get('Main'), 'CIT');
+    holding.NoDivision__c = true;
+    Database.update(holding, AccessLevel.SYSTEM_MODE);
+    ShoreshTestData.groupIn(holding.Id, 'CIT');
+    Map<String, Object> division;
+    Map<String, Object> toCit;
+    System.runAs(camp.sender('Send_Divisions')) {
+      division = send(
+        'division',
+        new List<Map<String, Object>>{ one('division_name', 'CIT') }
+      );
+    }
+    System.runAs(camp.sender('Send_Groups')) {
+      Map<String, Object> record = one('group_name', 'CIT Bunk');
+      record.put('division', 'CIT');
+      toCit = send('group', new List<Map<String, Object>>{ record });
+    }
+    Assert.areEqual('saved: Added.', IncomingTestData.said(division, 1));
+    Assert.areEqual('saved: Added.', IncomingTestData.said(toCit, 1));
+    Assert.areEqual(
+      [
+        SELECT Id
+        FROM Division__c
+        WHERE Name = 'CIT' AND NoDivision__c = FALSE
+        WITH SYSTEM_MODE
+      ]
+      .Id,
+      [
+        SELECT Division__c
+        FROM Group__c
+        WHERE Name = 'CIT Bunk'
+        WITH SYSTEM_MODE
+      ]
+      .Division__c
+    );
+  }
+
+  // API-4.12: a group sent with no division goes in the season's only division only while no
+  // program holds groups in no division; with Day Camp's groups in none and Main's one division
+  // Juniors, it is asked, never put in another program's division (review of #645, A2).
+  @IsTest
+  static void aGroupWithNoDivisionIsAskedWhenAProgramHoldsNoDivisionGroups() {
+    IncomingTestData camp = new IncomingTestData();
+    Map<String, Object> before;
+    System.runAs(camp.sender('Send_Groups')) {
+      before = send(
+        'group',
+        new List<Map<String, Object>>{ one('group_name', 'Bunk 8') }
+      );
+    }
+    Program__c dayCamp = ShoreshTestData.program(
+      camp.ids.get('Season'),
+      'Day Camp'
+    );
+    Division__c holding = ShoreshTestData.division(dayCamp.Id, 'Minnows');
+    holding.NoDivision__c = true;
+    Database.update(holding, AccessLevel.SYSTEM_MODE);
+    ShoreshTestData.groupIn(holding.Id, 'Minnows');
+    Map<String, Object> after;
+    System.runAs(camp.sender('Send_Groups')) {
+      after = send(
+        'group',
+        new List<Map<String, Object>>{ one('group_name', 'Bunk 9') }
+      );
+    }
+    Assert.areEqual('saved: Added.', IncomingTestData.said(before, 1));
+    Assert.areEqual(
+      'problem: Say which division (division).',
+      IncomingTestData.said(after, 1)
+    );
+    Assert.areEqual(
+      0,
+      [SELECT COUNT() FROM Group__c WHERE Name = 'Bunk 9' WITH SYSTEM_MODE]
+    );
+  }
+
+  // API-4.12, API-1.25: a group is found inside the division it is sent for first: "bunk a" in
+  // Seniors sent as "Group A" for Seniors is already there, though Juniors has "Group A" spelled
+  // so (review of #645, A4).
+  @IsTest
+  static void aNameInAnotherDivisionIsNotTheOneInItsOwn() {
+    IncomingTestData camp = new IncomingTestData();
+    Division__c seniors = ShoreshTestData.division(
+      camp.ids.get('Main'),
+      'Seniors'
+    );
+    ShoreshTestData.groupIn(seniors.Id, 'group a');
+    Map<String, Object> answer;
+    System.runAs(camp.sender('Send_Groups')) {
+      Map<String, Object> record = one('group_name', 'Group A');
+      record.put('division', 'Seniors');
+      answer = send('group', new List<Map<String, Object>>{ record });
+    }
+    Assert.areEqual(
+      'unchanged: Already in Shoresh.',
+      IncomingTestData.said(answer, 1)
+    );
+  }
+
   // API-2.3, 4.3: Undo last import takes away what a batch added; nothing is deleted otherwise.
   @IsTest
   static void undoTakesAwayWhatABatchAdded() {
@@ -242,6 +458,78 @@ private class IncomingSetupTest {
       'Kayaking stands, no second Kayak; Canoe is new'
     );
     Assert.isTrue(camp.imports()[0].Open__c.contains('Kayaking'));
+  }
+
+  // API-4.9, INGEST-2.22: an old name is a conflict whoever first named the record: an activity
+  // added on the screen and renamed there is not added again when a system sends its old name.
+  @IsTest
+  static void anOldNameOfARecordAddedByHandIsAConflictNeverASecondRecord() {
+    IncomingTestData camp = new IncomingTestData();
+    System.runAs(camp.sender('Shoresh_Scheduler')) {
+      Activity__c byHand = new Activity__c(
+        Season__c = camp.season.Id,
+        Name = 'Tetherball'
+      );
+      Database.insert(byHand, AccessLevel.USER_MODE);
+      Database.update(
+        new Activity__c(Id = byHand.Id, Name = 'Tether'),
+        AccessLevel.USER_MODE
+      );
+    }
+    Map<String, Object> answer;
+    System.runAs(camp.sender('Send_Activities')) {
+      answer = send(
+        'activity',
+        new List<Map<String, Object>>{ one('activity_name', 'TETHER-BALL') }
+      );
+    }
+    String body = JSON.serialize(answer);
+    Assert.isTrue(body.contains('A person renamed'), body);
+    Assert.isFalse(
+      namesIn(camp).contains('TETHER-BALL'),
+      'no second activity: ' + namesIn(camp)
+    );
+    Assert.isTrue(camp.imports()[0].Open__c.contains('Tether'));
+  }
+
+  // API-4.9, INGEST-2.22: two activities that both had the old name, as recently, are asked about
+  // as the first by name, the same every time; nothing is added.
+  @IsTest
+  static void anOldNameTwoActivitiesHadIsAskedAboutTheFirstByName() {
+    IncomingTestData camp = new IncomingTestData();
+    System.runAs(camp.sender('Shoresh_Scheduler')) {
+      Activity__c first = new Activity__c(
+        Season__c = camp.season.Id,
+        Name = 'Tetherball'
+      );
+      Database.insert(first, AccessLevel.USER_MODE);
+      Database.update(
+        new Activity__c(Id = first.Id, Name = 'Tether'),
+        AccessLevel.USER_MODE
+      );
+      Activity__c second = new Activity__c(
+        Season__c = camp.season.Id,
+        Name = 'Tetherball'
+      );
+      Database.insert(second, AccessLevel.USER_MODE);
+      Database.update(
+        new Activity__c(Id = second.Id, Name = 'Swingball'),
+        AccessLevel.USER_MODE
+      );
+    }
+    Map<String, Object> answer;
+    System.runAs(camp.sender('Send_Activities')) {
+      answer = send(
+        'activity',
+        new List<Map<String, Object>>{ one('activity_name', 'Tetherball') }
+      );
+    }
+    String body = JSON.serialize(answer);
+    Assert.isTrue(body.contains('to \\"Swingball\\"'), body);
+    Assert.isFalse(
+      namesIn(camp).contains('Tetherball'),
+      String.valueOf(namesIn(camp))
+    );
   }
 
   // API-2.3: a group a batch added can be undone like any import.

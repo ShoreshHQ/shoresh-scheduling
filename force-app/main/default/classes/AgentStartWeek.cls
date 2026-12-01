@@ -150,17 +150,24 @@ global with sharing class AgentStartWeek implements AgentRequest.Change {
   ) {
     String fromWeek = AgentFields.text(body, 'from_week');
     String fromName = AgentFields.text(body, 'from');
-    List<ManualBuildViews.WeekSource> found = new List<ManualBuildViews.WeekSource>();
     List<String> offered = new List<String>();
+    List<String> weeks = new List<String>();
     for (ManualBuildViews.WeekSource source : sources) {
-      String name = nameOf(source, labels);
-      offered.add(labelOf(source, name, labels));
-      if (
-        IncomingBatch.fold(source.weekName) == IncomingBatch.fold(fromWeek) &&
-        (String.isBlank(fromName) ||
-        IncomingBatch.fold(name) == IncomingBatch.fold(fromName))
-      ) {
-        found.add(source);
+      offered.add(labelOf(source, nameOf(source, labels), labels));
+      weeks.add(source.weekName);
+    }
+    // The week, then the source in it, each as every name is found (FoundByName).
+    List<ManualBuildViews.WeekSource> inWeek = new List<ManualBuildViews.WeekSource>();
+    List<String> names = new List<String>();
+    for (Integer i : FoundByName.called(weeks, fromWeek)) {
+      inWeek.add(sources[i]);
+      names.add(nameOf(sources[i], labels));
+    }
+    List<ManualBuildViews.WeekSource> found = inWeek;
+    if (String.isNotBlank(fromName)) {
+      found = new List<ManualBuildViews.WeekSource>();
+      for (Integer i : FoundByName.called(names, fromName)) {
+        found.add(inWeek[i]);
       }
     }
     if (found.size() == 1) {

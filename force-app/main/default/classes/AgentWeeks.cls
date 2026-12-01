@@ -121,10 +121,10 @@ public with sharing class AgentWeeks {
 
   /**
    * The one record of that name (as camps type names), or refused in plain words, never one
-   * picked silently (API-1.25): AgentNamed.
+   * picked silently (API-1.25): FoundByName.
    */
   public static SObject named(List<SObject> rows, String name, String term) {
-    return AgentNamed.one(rows, name, term);
+    return FoundByName.one(rows, name, term);
   }
 
   /** "The programs: Main, Teens." or "There are no programs yet." (things: the plural). */
