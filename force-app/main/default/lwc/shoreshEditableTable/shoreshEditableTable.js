@@ -1711,7 +1711,10 @@ export default class ShoreshEditableTable extends LightningElement {
     return [...own, ...kept];
   }
 
-  /** Names for these choices; with `known`, only those on screen (never a record Id). */
+  /**
+   * Names for these choices, never a record Id (CORE-6.6): one this column doesn't offer (another
+   * program's, say) is counted, "and 1 other"; with `known`, only those on screen.
+   */
   whoNames(column, ids, known) {
     if (ids.length === 0) {
       return column.everyone || "Everyone";
@@ -1719,10 +1722,13 @@ export default class ShoreshEditableTable extends LightningElement {
     const names = new Map(
       (column.options || []).map((option) => [option.value, option.label])
     );
-    return ids
-      .map((id) => names.get(id) || (known ? null : id))
-      .filter((name) => name)
-      .join(", ");
+    const shown = ids.map((id) => names.get(id)).filter((name) => name);
+    const others = ids.length - shown.length;
+    if (known || others === 0) {
+      return shown.join(", ");
+    }
+    const counted = `${others} ${others === 1 ? "other" : "others"}`;
+    return shown.length ? `${shown.join(", ")} and ${counted}` : counted;
   }
 
   // ---------- typing ----------

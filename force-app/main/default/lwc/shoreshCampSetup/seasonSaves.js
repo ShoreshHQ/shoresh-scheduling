@@ -85,6 +85,7 @@ export function saveSeasonField(page, input) {
   saveForm(page, {
     records: [record],
     what: `${page.terms.s("Season")} not saved.`,
+    changed: `the ${page.terms.sIn("Season")}`,
     onSaved: () => {
       if (!current()) {
         return;
@@ -135,6 +136,7 @@ export function saveSeasonChoice(page, field, value, errorKey) {
       }
     ],
     what: `${page.terms.s("Season")} not saved.`,
+    changed: `the ${page.terms.sIn("Season")}`,
     onSaved: () => {
       if (current()) {
         showError(null);
@@ -209,15 +211,19 @@ async function askAndDeleteSeason(page, seasonId, name) {
   if (!ok) {
     return;
   }
-  await page.run(async () => {
-    await deleteRecord({ recordId: seasonId });
-    page.changedOnServer = true;
-    page.toast(`Deleted "${name}".`);
-    page.seasonId = null;
-    page.seasonOpen = false;
-    page.screen = "roots";
-    await page.loadCamp();
-  }, notDeleted);
+  await page.run(
+    async (saved) => {
+      await deleteRecord({ recordId: seasonId });
+      saved();
+      page.toast(`Deleted "${name}".`);
+      page.seasonId = null;
+      page.seasonOpen = false;
+      page.screen = "roots";
+      await page.loadCamp();
+    },
+    notDeleted,
+    `"${name}" was deleted`
+  );
 }
 
 /**
@@ -233,25 +239,33 @@ async function offerArchive(page, seasonId, name, refusal) {
   if (!ok) {
     return;
   }
-  await page.run(async () => {
-    await archiveSeason({ seasonId });
-    page.changedOnServer = true;
-    page.toast(`Archived "${name}".`);
-    page.seasonId = null;
-    page.seasonOpen = false;
-    page.screen = "roots";
-    await page.loadCamp();
-  }, `"${name}" not archived.`);
+  await page.run(
+    async (saved) => {
+      await archiveSeason({ seasonId });
+      saved();
+      page.toast(`Archived "${name}".`);
+      page.seasonId = null;
+      page.seasonOpen = false;
+      page.screen = "roots";
+      await page.loadCamp();
+    },
+    `"${name}" not archived.`,
+    `"${name}" was archived`
+  );
 }
 
 /** WEEK-1.12: the archived season shown comes back, and stays open. */
 export async function bringBack(page) {
   const name = page.seasonName;
   const seasonId = page.seasonId;
-  await page.run(async () => {
-    await bringBackSeason({ seasonId });
-    page.changedOnServer = true;
-    page.toast(`Brought back "${name}".`);
-    await page.loadCamp(seasonId);
-  }, `"${name}" not brought back.`);
+  await page.run(
+    async (saved) => {
+      await bringBackSeason({ seasonId });
+      saved();
+      page.toast(`Brought back "${name}".`);
+      await page.loadCamp(seasonId);
+    },
+    `"${name}" not brought back.`,
+    `"${name}" was brought back`
+  );
 }

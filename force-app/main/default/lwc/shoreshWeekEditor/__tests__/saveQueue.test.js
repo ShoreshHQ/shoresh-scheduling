@@ -3,6 +3,7 @@
 import {
   MAX_RESENDS,
   SaveQueue,
+  doingOf,
   lockTargetOf,
   locksWithWaiting
 } from "../saveQueue";
@@ -215,7 +216,7 @@ describe("the save queue", () => {
     expect(editor.history.canUndo).toBe(true);
   });
 
-  it("on a failed save, says the change and how many after it were lost, and reads the week again", async () => {
+  it("CORE-6.25: on a save with no answer, says it can't tell whether it was done, how many after it weren't sent, and reads the week again", async () => {
     // The failure's support code is kept (shoreshErrors logs it): quiet here.
     const logged = jest.spyOn(console, "error").mockImplementation(() => {});
     const editor = new Queue();
@@ -224,9 +225,8 @@ describe("the save queue", () => {
     editor.commit([SWIM_AT_LUNCH], "Swim", null);
     await flush();
 
-    expect(editor.errors[0]).toMatch(/^Your change wasn't saved: Soccer\./);
     expect(editor.errors[0]).toMatch(
-      /1 more change after it wasn't saved either\.$/
+      /^Shoresh can't tell whether your change \(Soccer\) was saved\. The week is read again: check it before making the change again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\. 1 more change after it wasn't sent\.$/
     );
     expect(editor.queue).toEqual([]);
     expect(editor.saveRuns).toHaveBeenCalledTimes(1);
@@ -348,5 +348,24 @@ describe("someone else changed it", () => {
     expect(editor.conflict).toBeNull();
     expect(editor.history.canUndo).toBe(false);
     expect(mondayOf(editor)).toEqual(["F:f1", "A:a1", ""]);
+  });
+});
+
+// Review of #641: the step is said as what was being done, in the editor's words (CORE-6.25).
+describe("doingOf (CORE-6.25)", () => {
+  it("CORE-6.25: a step's label reads as what was being done", () => {
+    expect(doingOf("Placed Swim · Bunk 1 · Monday · Period 2")).toBe(
+      "placing Swim for Bunk 1, Monday, Period 2"
+    );
+    expect(doingOf("Moved Swim to Bunk 1 · Tuesday · Period 3")).toBe(
+      "moving Swim to Bunk 1, Tuesday, Period 3"
+    );
+    expect(doingOf("Cleared Swim · Bunk 1 · Monday")).toBe(
+      "clearing Swim, Bunk 1, Monday"
+    );
+    expect(doingOf('Add "Drama" to activities')).toBe(
+      'adding "Drama" to activities'
+    );
+    expect(doingOf("Rainy Monday")).toBe("your change (Rainy Monday)");
   });
 });

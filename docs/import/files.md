@@ -201,13 +201,14 @@ Each rule is clue, meaning, example, test.
    choices).
    Meaning: "Nothing was saved." (Bring in choices: "Nothing was imported.") only when it is
    known: the save was never sent; Shoresh's server answered (its own words, with or without its
-   support code, CORE-6.15: the save threw, so all of it was undone); or Salesforce's limit
-   stopped the whole request (`c/shoreshErrors` `outcomeKnown`). With no answer from the server
-   (a dropped connection, a timeout) it may have saved after all, so it says Shoresh couldn't
-   confirm it and where to look before doing it again (Roots, the list's own screen, Elective
-   seats), with a support code, never "Try again." (desktop `writeErrorMessage.js`: "could not
-   confirm this saved").
-   Example: the connection drops while a whole season imports: "Shoresh couldn't confirm the
+   support code, CORE-6.15, or any other exception from Apex: the save threw, so all of it was
+   undone); or Salesforce's limit stopped the whole request (`c/shoreshErrors` `outcomeKnown`). With no answer from the server
+   (a dropped connection, a timeout) it may have saved after all, so it says Shoresh can't tell
+   whether it was done and where to look before doing it again (Roots, the list's own screen,
+   Elective seats), with a support code, never "Try again." (desktop `writeErrorMessage.js`:
+   "could not confirm this saved"). The screens' one rule for every save, Undo of an import
+   included, is CORE-6.25 (`saveFailed`).
+   Example: the connection drops while a whole season imports: "Shoresh can't tell whether the
    import was saved. Look at Roots before adding these files again. For support: K7Q-4MX.", never
    an invitation to bring the files in twice.
    Test: "INGEST-1.9: never says nothing was saved when the save's outcome is unknown" (Import

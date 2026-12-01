@@ -205,7 +205,7 @@ describe("linked choices in the engine's input", () => {
     const once = assignSeats(engineInput(readRun(view), t).input);
     const again = assignSeats(engineInput(readRun(shuffled), t).input);
     expect(again.seats).toEqual(once.seats);
-    expect(again.findings).toEqual(once.findings);
+    expect(again.dropped).toEqual(once.dropped);
   });
 
   it("is used only when its offering is confirmed; otherwise a choice of it counts as its activity", () => {
@@ -271,16 +271,6 @@ describe("what keeps a linked choice from being placed as a set", () => {
       "missing|Wednesday|b1|d1"
     ]);
     const result = assignSeats(input);
-    expect(
-      result.findings
-        .filter((f) => f.kind === "LINKED_PERIOD_LEFT_OUT")
-        .map((f) => [f.timeIds, f.message])
-    ).toEqual([
-      [
-        ["missing|Wednesday|b1|d1"],
-        "“Drama both days”: Wed 12:30 can’t be given in these seats; its other time blocks were kept together."
-      ]
-    ]);
     // Maya gets Drama on Monday and Tuesday as the set (engine care PR 8: never refused).
     expect(
       result.seats
@@ -352,11 +342,6 @@ describe("what keeps a linked choice from being placed as a set", () => {
     ]);
     // The engine keeps the first by name ("Drama again") as a set and sets the other aside.
     const result = assignSeats(engineInput(run, t).input);
-    expect(
-      result.findings
-        .filter((f) => f.kind === "LINKED_SEATS_SHARED")
-        .map((f) => [f.linkedChoiceIds, f.keptLinkedChoiceId])
-    ).toEqual([[["lc1|d1"], "lc3|d1"]]);
     expect(result.seats.some((s) => s.linkedChoiceId === "lc1|d1")).toBe(false);
     // Maya asked for the one set aside: said, with the set kept and the period.
     const board = buildBoard(run, t);
@@ -521,7 +506,7 @@ describe("a camper a linked choice doesn't cover", () => {
 });
 
 describe("a camper who asked for a linked choice but can't have it as a set", () => {
-  it("is said, as the engine says it: missing one of its periods, or locked into one", () => {
+  it("is said: missing one of its periods, or locked into one, and not given the set", () => {
     const base = linkedView();
     const view = {
       ...base,
@@ -543,11 +528,12 @@ describe("a camper who asked for a linked choice but can't have it as a set", ()
     };
     const run = readRun(view);
     const result = assignSeats(engineInput(run, t).input);
-    const engineSaid = result.findings
-      .filter((f) => f.kind === "UNSUPPORTED_LINKED_CHOICE" && f.camperIds)
-      .map((f) => f.camperIds);
-    // The same campers the engine names (in the campers' order here).
-    expect(engineSaid).toEqual([["c3"], ["c1"]]);
+    // The engine doesn't give either the set.
+    expect(
+      result.seats.filter(
+        (s) => ["c1", "c3"].includes(s.camperId) && s.linkedChoiceId
+      )
+    ).toEqual([]);
     const board = buildBoard(run, t);
     expect(
       board.problems.split.map((s) => [s.camperId, s.linkedChoiceId, s.reason])

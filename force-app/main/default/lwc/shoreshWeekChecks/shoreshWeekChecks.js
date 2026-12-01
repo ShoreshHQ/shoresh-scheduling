@@ -9,7 +9,7 @@ import {
   saidOf,
   spreadOf
 } from "./lines";
-import { reasonOf } from "c/shoreshErrors";
+import { reasonOf, saveFailed } from "c/shoreshErrors";
 
 // The counter's lines, for Publish's question (c/shoreshPublish), in the same words.
 export { checkLines } from "./lines";
@@ -289,7 +289,15 @@ export default class ShoreshWeekChecks extends LightningElement {
     } catch (e) {
       // Shown in the dropdown, where role="alert" also says it: the live line stays quiet.
       this.acceptSaid = "";
-      this.acceptProblem = `Couldn't keep this Accept with the week: ${said}. ${reasonOf(e)}`;
+      // CORE-6.25: with no answer it may have been kept.
+      this.acceptProblem = saveFailed(
+        `Couldn't keep this Accept with the week: ${said}.`,
+        e,
+        {
+          whether: `the Accept on ${said} was kept with the week`,
+          look: "Open this week again to see whether it stayed."
+        }
+      );
     } finally {
       this.saving = this.saving.filter((e) => e !== entry);
     }

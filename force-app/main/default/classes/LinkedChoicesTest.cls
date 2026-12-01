@@ -305,6 +305,36 @@ private class LinkedChoicesTest {
     }
   }
 
+  // CORE-1.0: a change to a linked choice deleted since is refused in the camp's word for one.
+  @IsTest
+  static void aLinkedChoiceGoneSinceIsSaidInTheCampsWord() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      LinkedChoicesMenu menu = new LinkedChoicesMenu();
+      CampLabels.TermLabel word = new CampLabels.TermLabel();
+      word.term = 'LinkedChoice';
+      word.singular = 'Double';
+      word.plural = 'Doubles';
+      SeasonSetupController.saveCampLabels(
+        [SELECT Camp__c FROM Season__c WHERE Id = :menu.ids.get('Season')]
+        .Camp__c,
+        new List<CampLabels.TermLabel>{ word }
+      );
+      LinkedChoiceSaves.Edit first = new LinkedChoiceSaves.Edit();
+      first.offeringId = menu.dramaId;
+      first.name = 'Drama';
+      first.periodsOn.add(menu.period('Monday', 'Period 1'));
+      Id choiceId = save(first);
+      SeasonSetupController.deleteRecord(choiceId);
+      LinkedChoiceSaves.Edit rename = new LinkedChoiceSaves.Edit();
+      rename.id = choiceId;
+      rename.name = 'Drama double';
+      Test.startTest();
+      String said = refusalOf(rename);
+      Test.stopTest();
+      Assert.areEqual('That Double is no longer there. Reload the page.', said);
+    }
+  }
+
   @IsTest
   static void aLinkedChoiceIsDeletedWithItsPeriodsAndDivisions() {
     System.runAs(ShoreshTestData.scheduler()) {

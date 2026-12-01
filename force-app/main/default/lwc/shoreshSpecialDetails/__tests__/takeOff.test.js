@@ -182,6 +182,21 @@ describe("c-shoresh-special-details: take off a day", () => {
     expect(q(element, "place-day").value).toBe("Tuesday");
   });
 
+  it("CORE-6.25: with no answer it says Shoresh can't tell whether it was taken off", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      takeOffDay.mockRejectedValue(new Error("timed out"));
+      const element = await render();
+      all(element, "take-off")[0].click();
+      await flush();
+      expect(q(element, "place-said").textContent).toMatch(
+        /^Shoresh can't tell whether Visiting Day was taken off Friday of Week 1\./
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   it("says so when it couldn't be taken off, and keeps the day", async () => {
     takeOffDay.mockRejectedValue({ body: { message: "No access." } });
     const element = await render();

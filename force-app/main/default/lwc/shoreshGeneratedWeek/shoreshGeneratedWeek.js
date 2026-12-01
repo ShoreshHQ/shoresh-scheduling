@@ -65,8 +65,9 @@ export async function loadWeek(programId, weekId) {
  *     versionId is the version Rebuild, Try another or Start over kept first, or null;
  *     published is the week's published schedule beside the week as saved now, or null
  *   { status: CONFLICT, message }: someone else saved the week since; nothing was written
- *   { status: REFUSED, message }: the server refused it; message is why, in Shoresh's own words
- *     or "Try again." (reasonOf), for the screen to put after what didn't happen (failed())
+ *   { status: REFUSED, message, error }: the server refused it, or didn't answer; message is why,
+ *     in Shoresh's own words or "Try again." (reasonOf); error is what came back, for the screen
+ *     to say with saveFailed() (CORE-6.25: with no answer, it can't tell whether it was done)
  */
 export async function saveWeek(
   loaded,
@@ -83,7 +84,7 @@ export async function saveWeek(
   try {
     result = await saveWeekOnServer({ request });
   } catch (e) {
-    return { status: REFUSED, message: reasonOf(e) };
+    return { status: REFUSED, message: reasonOf(e), error: e };
   }
   if (result.conflict) {
     return { status: CONFLICT, message: result.message };
@@ -167,7 +168,7 @@ function withLocksSeen(loaded, edits) {
  *     loaded is the week to go on with (its days and locks as saved now). When someone else
  *     saved the week meanwhile its revision is empty, so a whole-week save from it is a
  *     conflict: loadWeek again before Rebuild, while hand edits can go on from it
- *   { status: REFUSED, message }
+ *   { status: REFUSED, message, error }: as saveWeek's (error for saveFailed, CORE-6.25)
  * engineNotes, when given: the engine's notes without the reasons of the cells these edits change
  * (notesWithout), kept with the week when nobody else saved it since; left out, they stay as kept.
  */
@@ -188,7 +189,7 @@ export async function saveEdits(loaded, edits, engineNotes) {
       loaded: withWeek(loaded, result.schedule, result.revision || "")
     };
   } catch (e) {
-    return { status: REFUSED, message: reasonOf(e) };
+    return { status: REFUSED, message: reasonOf(e), error: e };
   }
 }
 
@@ -214,7 +215,7 @@ export function removeAddedActivity({ scheduleId, activityId }) {
  *   { status: SAVED, schedule, loaded }: loaded is the week to go on with
  *   { status: CONFLICT, message }: someone else saved the week since it was loaded; nothing
  *     changed
- *   { status: REFUSED, message }
+ *   { status: REFUSED, message, error }: as saveWeek's (error for saveFailed, CORE-6.25)
  */
 export async function setLocks(loaded, changes) {
   try {
@@ -232,6 +233,6 @@ export async function setLocks(loaded, changes) {
       loaded: withWeek(loaded, result.schedule, result.revision)
     };
   } catch (e) {
-    return { status: REFUSED, message: reasonOf(e) };
+    return { status: REFUSED, message: reasonOf(e), error: e };
   }
 }

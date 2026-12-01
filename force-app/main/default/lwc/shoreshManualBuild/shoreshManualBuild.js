@@ -11,7 +11,7 @@ import removeAddedActivity from "@salesforce/apex/AddedActivityController.remove
 import keepWeekBeforeRain from "@salesforce/apex/RainyDayController.keepManualWeek";
 import getWeekSources from "@salesforce/apex/ManualBuildController.getWeekSources";
 import startFromWeek from "@salesforce/apex/ManualBuildController.startFromWeek";
-import { failed, reasonOf } from "c/shoreshErrors";
+import { failed, reasonOf, saveFailed } from "c/shoreshErrors";
 import {
   dayLabel,
   days,
@@ -327,7 +327,8 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
         status: "refused",
         conflicts: [],
         schedule: null,
-        message: reasonOf(e)
+        message: reasonOf(e),
+        error: e
       };
     }
   };
@@ -521,7 +522,8 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
   }
 
   /** Undo of "Add <name>": the activity taken off again while unused (LOCK-5.5). */
-  removeActivityWith = (request) => removeAddedActivity(request);
+  removeActivityWith = ({ scheduleId, activityId }) =>
+    removeAddedActivity({ scheduleId, activityId });
 
   /**
    * "Set it up" on a cell noted from a file as a special event or day (ADR 0014 slice 4): made
@@ -646,7 +648,9 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
       return draft;
     } catch (e) {
       if (ticket === this.loadTicket) {
-        this.error = failed(`${this.weekName} not started.`, e);
+        this.error = saveFailed(`${this.weekName} not started.`, e, {
+          whether: `${this.weekName} was started`
+        });
       }
       return null;
     } finally {

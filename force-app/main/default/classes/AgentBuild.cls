@@ -212,8 +212,22 @@ global with sharing class AgentBuild implements AgentRequest.Change {
     request.action = action;
     request.option = optionOf(body);
     request.days = daysOf(body);
-    request.engineNotes = (String) body.get('engine_notes');
+    request.engineNotes = notesOf(body);
     return request;
+  }
+
+  /**
+   * The engine's notes, as the text the build gave; anything else is refused in plain words with
+   * nothing changed, never a support code (API-1.172).
+   */
+  private static String notesOf(Map<String, Object> body) {
+    Object notes = body.get('engine_notes');
+    if (notes == null || notes instanceof String) {
+      return (String) notes;
+    }
+    throw new ShoreshException(
+      'The engine_notes must be the text the build gave. Nothing was changed.'
+    );
   }
 
   /** The screen's own save; what it saved, or a conflict or refusal in its words. */

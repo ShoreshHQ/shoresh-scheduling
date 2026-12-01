@@ -279,6 +279,26 @@ describe("c-shoresh-week-editor: special days and events", () => {
     expect(q(element, '[data-id="special-line"]')).not.toBeNull();
   });
 
+  it("CORE-6.25: with no answer it says Shoresh can't tell whether the special day was taken off", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const takeOffWith = jest
+        .fn()
+        .mockRejectedValue({ body: { message: "Disconnected or Canceled" } });
+      const { element } = await render(undefined, undefined, { takeOffWith });
+      const errors = jest.fn();
+      element.addEventListener("errorchange", errors);
+      await showTuesday(element);
+      q(element, '[data-id="take-off-special"]').click();
+      await flush();
+      expect(errors.mock.calls[0][0].detail.message).toMatch(
+        /^Shoresh can't tell whether Visiting Day was taken off Tuesday\./
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
   // SPECIAL-6.2
   it("leaves a replaced day out of the checks and counts", async () => {
     // Swim twice on Tuesday in Bunk 1 would be over its weekly limit of 2 with Monday's.

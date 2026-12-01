@@ -1,7 +1,10 @@
 // Ported from the desktop's src/engine/electiveMinimumToRun.test.js
-// (Scheduling-Project- 69dbd34, Apache-2.0) with the test bodies unchanged. Only the imports and
-// the formatting differ: Jest's globals replace vitest's, and the engine is reached through
-// ./data/desktopShape.js, which renames the desktop's fields to assignSeats's.
+// (Scheduling-Project- 69dbd34, Apache-2.0) with the test bodies unchanged but for findings. Only
+// the imports and the formatting differ: Jest's globals replace vitest's, and the engine is
+// reached through ./data/desktopShape.js, which renames the desktop's fields to assignSeats's.
+// Findings are no longer the engine's (2026-11-30, 21e): what didn't run is `dropped`, and who
+// couldn't be placed or was kept below a minimum is the seats screen's to say (problemSections,
+// tested in shoreshElectiveSeats seats.test.js); those assertions read the seats instead.
 // T265 — an offering that does not make its minimum does not run, and its
 // campers cascade to their next available ranked choice.
 //
@@ -36,10 +39,7 @@ const placedIn = (out, activityId) =>
     .filter((a) => a.activity_id === activityId)
     .map((a) => a.camper_id)
     .sort();
-const declined = (out) =>
-  out.findings
-    .filter((f) => f.kind === "BELOW_MINIMUM")
-    .map((f) => f.activity_id);
+const declined = (out) => out.dropped.map((f) => f.activity_id);
 
 describe("minimum headcount to run an offering", () => {
   // NON-VACUITY, and the ticket names it as the required negative: a guard that
@@ -96,17 +96,9 @@ describe("minimum headcount to run an offering", () => {
         pref(c, "swim", 2)
       ])
     });
-    const f = out.findings.find((x) => x.kind === "BELOW_MINIMUM");
-    expect(f).toMatchObject({
-      kind: "BELOW_MINIMUM",
-      occurrence_id: "o1",
-      activity_id: "a-arch",
-      labelKey: "archery",
-      enrolled: 3,
-      minimum: 5,
-      shortfall: 2
-    });
-    expect(f.message).toContain("3 of the 5");
+    expect(out.dropped).toEqual([
+      { occurrence_id: "o1", activity_id: "a-arch", enrolled: 3, minimum: 5 }
+    ]);
   });
 
   // A minimum of null is not a minimum of 0. An offering with one camper and no
@@ -120,7 +112,7 @@ describe("minimum headcount to run an offering", () => {
       preferences: [pref("c1", "archery", 1)]
     });
     expect(placedIn(out, "a-arch")).toEqual(["c1"]);
-    expect(out.findings.filter((f) => f.kind === "BELOW_MINIMUM")).toEqual([]);
+    expect(out.dropped).toEqual([]);
   });
 
   // THE DISTINGUISHING FIXTURE, named in the ticket. Archery is 4 of 6
@@ -195,7 +187,7 @@ describe("minimum headcount to run an offering", () => {
   });
 
   // A camper with no next available ranked choice is a real case. They are not
-  // placed, and a finding says so rather than dropping them silently.
+  // placed (the seats screen says who couldn't be), never seated somewhere silently.
   it("reports campers left with nowhere to go when their only offering does not run", () => {
     const out = buildElectiveAssignments({
       campers: campers("c1", "c2"),
@@ -205,9 +197,6 @@ describe("minimum headcount to run an offering", () => {
     });
     expect(out.assignments).toEqual([]);
     expect(declined(out)).toEqual(["a-arch"]);
-    const f = out.findings.find((x) => x.kind === "UNPLACED_AFTER_DECLINE");
-    expect(f).toMatchObject({ occurrence_id: "o1", camper_ids: ["c1", "c2"] });
-    expect(f.message).toMatch(/did not run/i);
   });
 
   // A cascade can push a surviving offering over its capacity — the displaced
@@ -227,9 +216,8 @@ describe("minimum headcount to run an offering", () => {
       ])
     });
     expect(placedIn(out, "a-swim")).toHaveLength(2);
-    expect(out.findings.some((f) => f.kind === "UNPLACED_AFTER_DECLINE")).toBe(
-      true
-    );
+    // The third has nowhere left: not seated past Swim's capacity.
+    expect(out.assignments).toHaveLength(2);
   });
 
   // DETERMINISM. buildSchedule.js's seeded-PRNG property must hold here too: a
@@ -264,7 +252,7 @@ describe("minimum headcount to run an offering", () => {
       preferences: [...base.preferences].reverse()
     });
     expect(reversed.assignments).toEqual(forward.assignments);
-    expect(reversed.findings).toEqual(forward.findings);
+    expect(reversed.dropped).toEqual(forward.dropped);
   });
 
   // Ties on shortfall resolve by a stable identifier, never by input order.
@@ -321,7 +309,7 @@ describe("minimum headcount to run an offering", () => {
         }))
       ]
     });
-    const short = out.findings.filter((f) => f.kind === "BELOW_MINIMUM");
+    const short = out.dropped;
     expect(short).toHaveLength(1);
     expect(short[0]).toMatchObject({
       occurrence_id: "o2",
@@ -372,14 +360,6 @@ describe("minimum headcount to run an offering", () => {
     });
     expect(declined(out)).toEqual([]);
     expect(placedIn(out, "a-arch")).toEqual(["c1", "c2"]);
-    const f = out.findings.find((x) => x.kind === "KEPT_BELOW_MINIMUM");
-    expect(f).toMatchObject({
-      activity_id: "a-arch",
-      enrolled: 2,
-      minimum: 5,
-      shortfall: 3
-    });
-    expect(f.message).toMatch(/set by hand/i);
   });
 
   // An offering kept for holding a hand-set seat is STILL OPEN, so a cascade can
@@ -422,8 +402,5 @@ describe("minimum headcount to run an offering", () => {
       "c5",
       "c6"
     ]);
-    expect(out.findings.filter((f) => f.kind === "KEPT_BELOW_MINIMUM")).toEqual(
-      []
-    );
   });
 });
