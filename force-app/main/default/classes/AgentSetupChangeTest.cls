@@ -452,6 +452,42 @@ private class AgentSetupChangeTest {
     }
   }
 
+  /** A week that can't be saved, as a validation rule or someone's lock would refuse it. */
+  private class WeeksRefused implements SetupWrite.WeekSaves {
+    public void saveWeeks(List<Week__c> weeks) {
+      throw new DmlException('Week 2 is being changed by someone else.');
+    }
+  }
+
+  // API-1.49, WEEK-2.7: the days and the weeks are one save: a week that can't be saved refuses
+  // the change, days included, saying so.
+  @IsTest
+  static void aWeekThatCantBeSavedRefusesTheWholeChange() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      SetupWrite.weekSavesForTest = new WeeksRefused();
+      Test.startTest();
+      List<Object> saturday = saturdayOnMain();
+      Test.stopTest();
+      String said = String.valueOf(saturday[1]);
+      Assert.areNotEqual(200, saturday[0], said);
+      Assert.isTrue(
+        said.contains('couldn\'t follow the new days, so nothing was saved.'),
+        said
+      );
+      Assert.isFalse(
+        [
+          SELECT Saturday__c
+          FROM Program__c
+          WHERE Id = :GeneratedTestData.ids.get('Main')
+          WITH SYSTEM_MODE
+        ]
+        .Saturday__c,
+        'Nothing is saved, the new day included'
+      );
+    }
+  }
+
   // API-1.49, WEEK-2.7: weeks that can't follow a program's new days (another number of weeks)
   // stay as they are; the days are saved and the answer says why.
   @IsTest

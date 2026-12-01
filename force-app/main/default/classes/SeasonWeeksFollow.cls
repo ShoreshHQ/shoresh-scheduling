@@ -5,7 +5,7 @@
  */
 public with sharing class SeasonWeeksFollow {
   /** Weeks saved as they are, in user mode. */
-  public static final SetupWrite.WeekSaves IN_USER_MODE = new InUserMode();
+  public static final SetupWrite.WeekSaves IN_USER_MODE = new WeeksFollowSave.InUserMode();
 
   /** A week whose dates followed the programs' days (followProgramDays): now, and before. */
   public class Moved {
@@ -40,12 +40,6 @@ public with sharing class SeasonWeeksFollow {
    */
   public static Followed followProgramDays(Id seasonId) {
     return followProgramDays(seasonId, IN_USER_MODE);
-  }
-
-  private with sharing class InUserMode implements SetupWrite.WeekSaves {
-    public void saveWeeks(List<Week__c> weeks) {
-      Database.update(weeks, AccessLevel.USER_MODE);
-    }
   }
 
   /**
@@ -153,7 +147,7 @@ public with sharing class SeasonWeeksFollow {
         '.';
       return result;
     }
-    saves.saveWeeks(changed);
+    WeeksFollowSave.save(changed, saves, labels);
     result.said = saidOf(
       result.moved,
       lastWeek(weeks, ranges, season.EndDate__c),

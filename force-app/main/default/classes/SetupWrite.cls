@@ -51,6 +51,9 @@ public with sharing class SetupWrite {
   private static Set<Id> daysChanged = new Set<Id>();
   private static Set<Id> weeksSet = new Set<Id>();
   private static Boolean following = false;
+  // For tests: how rule 5 saves a screen's weeks, as a week that can't be saved would.
+  @TestVisible
+  private static WeekSaves weekSavesForTest;
   private static Map<Id, SeasonWeeksFollow.Followed> followed = new Map<Id, SeasonWeeksFollow.Followed>();
 
   public static void run(Kind writing, Steps steps) {
@@ -107,25 +110,26 @@ public with sharing class SetupWrite {
    * Rule 5, now, inside the write: for steps that keep what they changed before they end (an
    * import's record of what it did, for its Undo), so the weeks are kept with the rest. A season
    * already followed in this write isn't followed again. saves: how the weeks are saved (null:
-   * in user mode, as they are).
+   * in user mode, as they are). Returns what followed now (a save is in one season), or null.
    */
-  public static void followProgramDays(WeekSaves saves) {
+  public static SeasonWeeksFollow.Followed followProgramDays(WeekSaves saves) {
+    SeasonWeeksFollow.Followed now;
     following = true;
     try {
-      for (Id seasonId : daysChanged) {
+      // A copy: a subscriber's automation on weeks may change days again meanwhile.
+      for (Id seasonId : new Set<Id>(daysChanged)) {
         if (!weeksSet.contains(seasonId) && !followed.containsKey(seasonId)) {
-          followed.put(
+          now = SeasonWeeksFollow.followProgramDays(
             seasonId,
-            SeasonWeeksFollow.followProgramDays(
-              seasonId,
-              saves ?? SeasonWeeksFollow.IN_USER_MODE
-            )
+            saves ?? weekSavesForTest ?? SeasonWeeksFollow.IN_USER_MODE
           );
+          followed.put(seasonId, now);
         }
       }
     } finally {
       following = false;
     }
+    return now;
   }
 
   /** Rule 5: a save changed these seasons' programs' days (ProgramTriggerHandler). */
@@ -147,7 +151,8 @@ public with sharing class SetupWrite {
    * sentence saying so or why not); null when nothing needed to follow. A save is in one season.
    */
   public static SeasonWeeksFollow.Followed weeksFollowed() {
-    return followed.isEmpty() ? null : followed.values()[0];
+    // Inside another write the weeks follow only once it is done: nothing to say yet.
+    return followed.isEmpty() || !open.isEmpty() ? null : followed.values()[0];
   }
 
   /** Rules 2 and 3: rain plans are put back as they were, not checked again. */

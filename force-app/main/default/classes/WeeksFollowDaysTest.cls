@@ -164,6 +164,68 @@ private class WeeksFollowDaysTest {
     }
   }
 
+  /** A week that can't be saved, as a validation rule or someone's lock would refuse it. */
+  private class WeeksRefused implements SetupWrite.WeekSaves {
+    public void saveWeeks(List<Week__c> weeks) {
+      throw new DmlException('Week 2 is being changed by someone else.');
+    }
+  }
+
+  // WEEK-2.7, API-1.49: the days and the weeks are one save: a week that can't be saved saves
+  // nothing, days included, and says so before why.
+  @IsTest
+  static void aWeekThatCantBeSavedSavesNothing() {
+    Map<String, Id> ids = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      SetupWrite.weekSavesForTest = new WeeksRefused();
+      String refused;
+      try {
+        SetupTablesController.saveRow(
+          new Program__c(Id = ids.get('Main'), Saturday__c = true),
+          new Program__c(Id = ids.get('Main'), Saturday__c = false),
+          new ScreenSaves.Extras()
+        );
+      } catch (AuraHandledException e) {
+        refused = e.getMessage();
+      }
+      Assert.isNotNull(refused, 'The save is refused');
+      Assert.isTrue(
+        refused.contains(
+          'The weeks couldn\'t follow the new days, so nothing was saved.'
+        ),
+        refused
+      );
+      Assert.isFalse(
+        [SELECT Saturday__c FROM Program__c WHERE Id = :ids.get('Main')]
+        .Saturday__c
+      );
+      assertMondayToFriday(ids.get('Season'));
+    }
+  }
+
+  // WEEK-2.7: a save that writes the season's weeks itself keeps them as it wrote them.
+  @IsTest
+  static void aSaveThatWritesTheWeeksItselfKeepsThem() {
+    Map<String, Id> ids = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      ScreenSaves.save(
+        new List<SObject>{
+          new Program__c(Id = ids.get('Main'), Saturday__c = true),
+          new Week__c(
+            Id = ids.get('Week 1'),
+            EndDate__c = Date.newInstance(2026, 7, 2)
+          )
+        },
+        null,
+        null
+      );
+      Assert.isNull(SetupWrite.weeksFollowed());
+      List<Week__c> weeks = weeksOf(ids.get('Season'));
+      Assert.areEqual(Date.newInstance(2026, 7, 2), weeks[0].EndDate__c);
+      Assert.areEqual(Date.newInstance(2026, 7, 10), weeks[1].EndDate__c);
+    }
+  }
+
   // WEEK-2.7: weeks that can't follow (another number of weeks) stay; the new days are saved.
   @IsTest
   static void weeksThatCantFollowStayAndTheDaysAreSaved() {

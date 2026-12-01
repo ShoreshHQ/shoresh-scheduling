@@ -103,8 +103,7 @@ public with sharing class ImportSetupSaves {
    * (saves) so its Undo puts them back (SetupWrite rule 5, WEEK-2.7); what it says, or null.
    */
   public static String followDays(SetupWrite.WeekSaves saves) {
-    SetupWrite.followProgramDays(saves);
-    SeasonWeeksFollow.Followed followed = SetupWrite.weeksFollowed();
+    SeasonWeeksFollow.Followed followed = SetupWrite.followProgramDays(saves);
     return followed == null ? null : followed.said;
   }
 
