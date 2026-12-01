@@ -45,10 +45,11 @@ public with sharing class SetupGuesses {
     ImportPlan plan,
     ImportWriter writer
   ) {
+    Set<Id> made = madeBy(writer);
     Map<Id, Set<String>> fieldsOf = new Map<Id, Set<String>>();
     for (ImportPlan.Entry entry : plan.entries('guessed')) {
       Id recordId = writer.keys.of(entry.key());
-      if (!writer.made(recordId)) {
+      if (!made.contains(recordId)) {
         continue;
       }
       Set<String> fields = new Set<String>(entry.texts('fields'));
@@ -58,6 +59,17 @@ public with sharing class SetupGuesses {
       }
     }
     SetupGuessRecords.remember(campId, fieldsOf);
+  }
+
+  /** The records this save made: each created row's Id, as kept for Undo (ImportWriter.created). */
+  private static Set<Id> madeBy(ImportWriter writer) {
+    Set<Id> result = new Set<Id>();
+    for (Map<String, Object> ofKind : writer.created.values()) {
+      for (Object row : (List<Object>) ofKind.get('rows')) {
+        result.add((Id) ((List<Object>) row)[0]);
+      }
+    }
+    return result;
   }
 
   // ---------- the setup screens ----------

@@ -53,11 +53,6 @@ public with sharing class ImportWriter {
     }
   }
 
-  /** This import made the record: it was not there before this save. */
-  public Boolean made(Id recordId) {
-    return recordId != null && createdRows.containsKey(recordId);
-  }
-
   /** Rows saved without a count of their own (who rows, versions): kept for Undo. */
   public void saveTracked(String term, List<SObject> rows) {
     ImportKind.checkWritten(rows);
