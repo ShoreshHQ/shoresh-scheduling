@@ -83,42 +83,44 @@ private class ImportWorkbookTest {
       'fields' => new Map<String, Object>()
     };
     return ImportController.saveWorkbook(
-      JSON.serialize(
-        ImportTestPlans.workbookPlan(
-          c.season.Id,
-          new List<Object>{
-            ImportTestPlans.rec(
-              'Week',
-              'Week:2026-07-20',
-              new Map<String, Object>{
-                'Name' => 'Week 4',
-                'StartDate__c' => '2026-07-20',
-                'EndDate__c' => '2026-07-24'
-              }
-            ),
-            ImportTestPlans.rec(
-              'Week',
-              c.weeks[0].Id,
-              new Map<String, Object>{
-                'Name' => 'Opening week',
-                'EndDate__c' => '2026-07-02'
-              }
-            ),
-            archery,
-            ImportTestPlans.linked(
+      ImportTestPlans.asSeen(
+        JSON.serialize(
+          ImportTestPlans.workbookPlan(
+            c.season.Id,
+            new List<Object>{
               ImportTestPlans.rec(
-                'WeekException',
-                'WeekException:Activity:Archery:Week:2026-07-20',
-                new Map<String, Object>()
+                'Week',
+                'Week:2026-07-20',
+                new Map<String, Object>{
+                  'Name' => 'Week 4',
+                  'StartDate__c' => '2026-07-20',
+                  'EndDate__c' => '2026-07-24'
+                }
               ),
-              new Map<String, Object>{
-                'Week__c' => 'Week:2026-07-20',
-                'Activity__c' => 'Activity:Archery'
-              }
-            ),
-            backOn
-          },
-          new List<Object>{ ImportTestPlans.word('Group', 'Cabin', 'Cabins') }
+              ImportTestPlans.rec(
+                'Week',
+                c.weeks[0].Id,
+                new Map<String, Object>{
+                  'Name' => 'Opening week',
+                  'EndDate__c' => '2026-07-02'
+                }
+              ),
+              archery,
+              ImportTestPlans.linked(
+                ImportTestPlans.rec(
+                  'WeekException',
+                  'WeekException:Activity:Archery:Week:2026-07-20',
+                  new Map<String, Object>()
+                ),
+                new Map<String, Object>{
+                  'Week__c' => 'Week:2026-07-20',
+                  'Activity__c' => 'Activity:Archery'
+                }
+              ),
+              backOn
+            },
+            new List<Object>{ ImportTestPlans.word('Group', 'Cabin', 'Cabins') }
+          )
         )
       )
     );
@@ -213,13 +215,15 @@ private class ImportWorkbookTest {
         Plural__c = 'Units'
       );
       ImportSetupSaves.Result result = ImportController.saveWorkbook(
-        JSON.serialize(
-          ImportTestPlans.workbookPlan(
-            c.season.Id,
-            new List<Object>(),
-            new List<Object>{
-              ImportTestPlans.word('Division', 'Village', 'Villages')
-            }
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.workbookPlan(
+              c.season.Id,
+              new List<Object>(),
+              new List<Object>{
+                ImportTestPlans.word('Division', 'Village', 'Villages')
+              }
+            )
           )
         )
       );
@@ -247,20 +251,22 @@ private class ImportWorkbookTest {
     System.runAs(c.scheduler) {
       try {
         ImportController.saveList(
-          JSON.serialize(
-            ImportTestPlans.listPlan(
-              c.season.Id,
-              new List<Object>{
-                ImportTestPlans.rec(
-                  'Week',
-                  'Week:2026-07-20',
-                  new Map<String, Object>{
-                    'Name' => 'Week 4',
-                    'StartDate__c' => '2026-07-20',
-                    'EndDate__c' => '2026-07-24'
-                  }
-                )
-              }
+          ImportTestPlans.asSeen(
+            JSON.serialize(
+              ImportTestPlans.listPlan(
+                c.season.Id,
+                new List<Object>{
+                  ImportTestPlans.rec(
+                    'Week',
+                    'Week:2026-07-20',
+                    new Map<String, Object>{
+                      'Name' => 'Week 4',
+                      'StartDate__c' => '2026-07-20',
+                      'EndDate__c' => '2026-07-24'
+                    }
+                  )
+                }
+              )
             )
           )
         );
@@ -281,28 +287,30 @@ private class ImportWorkbookTest {
     Camp c = camp();
     System.runAs(c.scheduler) {
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(
-          ImportTestPlans.listPlan(
-            c.season.Id,
-            new List<Object>{
-              ImportTestPlans.linked(
-                ImportTestPlans.rec(
-                  'WeekException',
-                  'WeekException:' + c.swim.Id + ':' + c.weeks[0].Id,
-                  new Map<String, Object>()
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.listPlan(
+              c.season.Id,
+              new List<Object>{
+                ImportTestPlans.linked(
+                  ImportTestPlans.rec(
+                    'WeekException',
+                    'WeekException:' + c.swim.Id + ':' + c.weeks[0].Id,
+                    new Map<String, Object>()
+                  ),
+                  new Map<String, Object>{
+                    'Week__c' => c.weeks[0].Id,
+                    'Activity__c' => c.swim.Id
+                  }
                 ),
                 new Map<String, Object>{
-                  'Week__c' => c.weeks[0].Id,
-                  'Activity__c' => c.swim.Id
+                  'kind' => 'WeekException',
+                  'id' => c.swimOffWeek2.Id,
+                  'remove' => true,
+                  'fields' => new Map<String, Object>()
                 }
-              ),
-              new Map<String, Object>{
-                'kind' => 'WeekException',
-                'id' => c.swimOffWeek2.Id,
-                'remove' => true,
-                'fields' => new Map<String, Object>()
               }
-            }
+            )
           )
         )
       );
@@ -352,11 +360,13 @@ private class ImportWorkbookTest {
       for (Object record : refused) {
         try {
           ImportController.saveWorkbook(
-            JSON.serialize(
-              ImportTestPlans.workbookPlan(
-                c.season.Id,
-                new List<Object>{ record },
-                new List<Object>()
+            ImportTestPlans.asSeen(
+              JSON.serialize(
+                ImportTestPlans.workbookPlan(
+                  c.season.Id,
+                  new List<Object>{ record },
+                  new List<Object>()
+                )
               )
             )
           );
@@ -564,7 +574,9 @@ private class ImportWorkbookTest {
       new List<Object>()
     );
     p.put('fillWeeks', fillWeeks);
-    return ImportController.saveWorkbook(JSON.serialize(p));
+    return ImportController.saveWorkbook(
+      ImportTestPlans.asSeen(JSON.serialize(p))
+    );
   }
 
   @IsTest
@@ -724,14 +736,16 @@ private class ImportWorkbookTest {
         Plural__c = 'Units'
       );
       ImportSetupSaves.Result result = ImportController.saveWorkbook(
-        JSON.serialize(
-          ImportTestPlans.workbookPlan(
-            c.season.Id,
-            new List<Object>(),
-            new List<Object>{
-              ImportTestPlans.word('Division', 'Division', 'Divisions'),
-              ImportTestPlans.word('Group', 'Group', 'Groups')
-            }
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.workbookPlan(
+              c.season.Id,
+              new List<Object>(),
+              new List<Object>{
+                ImportTestPlans.word('Division', 'Division', 'Divisions'),
+                ImportTestPlans.word('Group', 'Group', 'Groups')
+              }
+            )
           )
         )
       );
@@ -761,13 +775,15 @@ private class ImportWorkbookTest {
         Plural__c = 'Units'
       );
       ImportSetupSaves.Result result = ImportController.saveWorkbook(
-        JSON.serialize(
-          ImportTestPlans.workbookPlan(
-            c.season.Id,
-            new List<Object>(),
-            new List<Object>{
-              ImportTestPlans.word('Division', 'Division', 'Divisions')
-            }
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.workbookPlan(
+              c.season.Id,
+              new List<Object>(),
+              new List<Object>{
+                ImportTestPlans.word('Division', 'Division', 'Divisions')
+              }
+            )
           )
         )
       );

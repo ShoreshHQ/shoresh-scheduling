@@ -69,8 +69,56 @@ const LABELS = [
   }
 ];
 
+/**
+ * A camp words server, as CampLabelSaves saves (CORE-6.26): each word sent is saved only while it
+ * still shows what was seen, and the answer is the words as they are now. someoneElse(term,
+ * singular, plural) changes a word as another person or the AI would.
+ */
+let server;
+function serve() {
+  server = LABELS.map((row) => ({ ...row }));
+  getLabels.mockImplementation(() =>
+    Promise.resolve(server.map((row) => ({ ...row })))
+  );
+  saveCampLabels.mockImplementation(({ labels }) => {
+    const shown = (row) => `${row.singular} / ${row.plural}`;
+    const changed = labels.filter((sent) => {
+      const now = server.find((row) => row.term === sent.term);
+      return shown(now) !== sent.seen;
+    });
+    if (changed.length) {
+      const now = server.find((row) => row.term === changed[0].term);
+      return Promise.reject({
+        body: {
+          message: `Changed by someone else since you opened it: "${now.modelSingular}" is now "${shown(now)}".`
+        }
+      });
+    }
+    labels.forEach((sent) =>
+      someoneElse(sent.term, sent.singular, sent.plural)
+    );
+    return Promise.resolve(server.map((row) => ({ ...row })));
+  });
+}
+function someoneElse(term, singular, plural) {
+  server = server.map((row) => {
+    if (row.term !== term) {
+      return row;
+    }
+    return singular
+      ? { ...row, singular, plural, isCustom: true, labelId: "new" }
+      : {
+          ...row,
+          singular: row.modelSingular,
+          plural: row.modelPlural,
+          isCustom: false,
+          labelId: null
+        };
+  });
+}
+
 async function render(blockedReason = null) {
-  getLabels.mockResolvedValue(LABELS);
+  serve();
   campWordsBlockedReason.mockResolvedValue(blockedReason);
   const element = createElement("c-shoresh-camp-labels", {
     is: ShoreshCampLabels
@@ -148,7 +196,7 @@ describe("c-shoresh-camp-labels", () => {
   });
 
   it("a plural typed beside a standard word is saved with the standard word (word walk W1)", async () => {
-    saveCampLabels.mockResolvedValue();
+    serve();
     const element = await render();
     await type(element, "Division", "plural", "Divisionim");
     leave(element, "Division", "plural");
@@ -274,7 +322,7 @@ describe("c-shoresh-camp-labels", () => {
   });
 
   it("saves what the scheduler typed when they leave the box, and says Saved quietly", async () => {
-    saveCampLabels.mockResolvedValue();
+    serve();
     const element = await render();
     const saved = jest.fn();
     element.addEventListener("saved", saved);
@@ -283,24 +331,33 @@ describe("c-shoresh-camp-labels", () => {
     // Moving between boxes of one word saves each time something changed.
     leave(element, "Division", "singular");
     await flush();
-    await type(element, "Division", "plural", "Units");
+    await type(element, "Division", "plural", "Unitim");
     await flush();
     expect(savedMark(element).textContent).toBe("");
     leave(element, "Division", "plural");
     await flush();
 
     expect(saveCampLabels).toHaveBeenCalledTimes(2);
-    const sent = saveCampLabels.mock.calls[1][0];
-    expect(sent.campId).toBe("camp1");
-    expect(sent.labels.find((r) => r.term === "Division")).toMatchObject({
-      singular: "Unit",
-      plural: "Units"
+    // CORE-6.27: only the word changed goes, with what it showed when it was changed.
+    expect(saveCampLabels.mock.calls[0][0]).toEqual({
+      campId: "camp1",
+      labels: [
+        {
+          term: "Division",
+          singular: "Unit",
+          plural: "Units",
+          seen: "Division / Divisions"
+        }
+      ]
     });
-    expect(sent.labels.find((r) => r.term === "Group")).toMatchObject({
-      singular: "Bunk",
-      plural: "Bunks",
-      labelId: "a01"
-    });
+    expect(saveCampLabels.mock.calls[1][0].labels).toEqual([
+      {
+        term: "Division",
+        singular: "Unit",
+        plural: "Unitim",
+        seen: "Unit / Units"
+      }
+    ]);
     expect(saved).toHaveBeenCalledTimes(2);
     const mark = savedMark(element);
     expect(mark.getAttribute("role")).toBe("status");
@@ -308,7 +365,7 @@ describe("c-shoresh-camp-labels", () => {
   });
 
   it("leaving a box with nothing changed sends nothing; Enter saves too", async () => {
-    saveCampLabels.mockResolvedValue();
+    serve();
     const element = await render();
     leave(element, "Group", "singular");
     await flush();
@@ -329,7 +386,7 @@ describe("c-shoresh-camp-labels", () => {
           finish = resolve;
         })
     );
-    saveCampLabels.mockResolvedValue();
+    serve();
     const element = await render();
     await type(element, "Group", "singular", "Cabin");
     leave(element, "Group", "singular");
@@ -348,7 +405,7 @@ describe("c-shoresh-camp-labels", () => {
   });
 
   it("guesses as the word is typed, and sends the guess when no plural is typed", async () => {
-    saveCampLabels.mockResolvedValue();
+    serve();
     const element = await render();
     await type(element, "Division", "singular", "Unit");
     expect(input(element, "Division", "plural").placeholder).toBe("Units");
@@ -364,24 +421,19 @@ describe("c-shoresh-camp-labels", () => {
       singular: "Edah",
       plural: "Edahs"
     });
-    // A word left standard goes as blank: the server keeps the standard word.
-    expect(sent.find((r) => r.term === "Version")).toMatchObject({
-      singular: "",
-      plural: ""
-    });
-    // Only what the server reads is sent.
+    // A word left as it was isn't sent (CORE-6.27).
+    expect(sent.find((r) => r.term === "Version")).toBeUndefined();
+    // Only what the server reads is sent: never a record of the screen's own (CORE-1.37).
     expect(Object.keys(sent[0]).sort()).toEqual([
-      "labelId",
-      "modelPlural",
-      "modelSingular",
       "plural",
+      "seen",
       "singular",
       "term"
     ]);
   });
 
   it("electives are a camp word too, the plural guessed and typed over (wiki decision 66)", async () => {
-    saveCampLabels.mockResolvedValue();
+    serve();
     const element = await render();
     expect(input(element, "Elective", "singular").placeholder).toBe("Elective");
     await type(element, "Elective", "singular", "Chug");
@@ -397,7 +449,7 @@ describe("c-shoresh-camp-labels", () => {
   });
 
   it("keeps a plural typed over the guess when the word changes after", async () => {
-    saveCampLabels.mockResolvedValue();
+    serve();
     const element = await render();
     await type(element, "ElectiveSet", "singular", "Chugi");
     expect(input(element, "ElectiveSet", "plural").value).toBe("Chugim");
@@ -407,11 +459,15 @@ describe("c-shoresh-camp-labels", () => {
       saveCampLabels.mock.calls[0][0].labels.find(
         (r) => r.term === "ElectiveSet"
       )
-    ).toMatchObject({ singular: "Chugi", plural: "Chugim", labelId: "a02" });
+    ).toMatchObject({
+      singular: "Chugi",
+      plural: "Chugim",
+      seen: "Chug / Chugim"
+    });
   });
 
   it("clearing the word puts the standard word back, its plural with it", async () => {
-    saveCampLabels.mockResolvedValue();
+    serve();
     const element = await render();
     await type(element, "ElectiveSet", "singular", "");
     expect(input(element, "ElectiveSet", "plural").value).toBe("");
@@ -424,7 +480,7 @@ describe("c-shoresh-camp-labels", () => {
       saveCampLabels.mock.calls[0][0].labels.find(
         (r) => r.term === "ElectiveSet"
       )
-    ).toMatchObject({ singular: "", plural: "", labelId: "a02" });
+    ).toMatchObject({ singular: "", plural: "", seen: "Chug / Chugim" });
     // Typed again, the plural is the guess, not the one cleared.
     await type(element, "ElectiveSet", "singular", "Chug");
     expect(input(element, "ElectiveSet", "plural").value).toBe("");
@@ -438,7 +494,7 @@ describe("c-shoresh-camp-labels", () => {
           'Give "Division" both a singular and a plural word, or clear both.'
       }
     });
-    saveCampLabels.mockResolvedValue();
+    serve();
     const element = await render();
     const saved = jest.fn();
     const failed = jest.fn();
@@ -479,24 +535,8 @@ describe("c-shoresh-camp-labels", () => {
     expect(saveCampLabels).not.toHaveBeenCalled();
   });
 
-  it("a word typed for the first time and then put back is removed: its new record is sent", async () => {
-    saveCampLabels.mockResolvedValue();
+  it("CORE-1.37: a word typed for the first time and then put back is removed, the screen keeping no record", async () => {
     const element = await render();
-    // Saved, the server now holds Unit as Division's record a03.
-    getLabels.mockResolvedValue(
-      LABELS.map((row) => {
-        if (row.term !== "Division") {
-          return row;
-        }
-        return {
-          ...row,
-          singular: "Unit",
-          plural: "Units",
-          isCustom: true,
-          labelId: "a03"
-        };
-      })
-    );
     await type(element, "Division", "singular", "Unit");
     leave(element, "Division", "singular");
     await flush();
@@ -507,87 +547,130 @@ describe("c-shoresh-camp-labels", () => {
       saveCampLabels.mock.calls[call][0].labels.find(
         (r) => r.term === "Division"
       );
-    expect(division(0)).toMatchObject({ singular: "Unit", labelId: null });
-    expect(division(1)).toMatchObject({
+    expect(division(0)).toEqual({
+      term: "Division",
+      singular: "Unit",
+      plural: "Units",
+      seen: "Division / Divisions"
+    });
+    // Put back, with what the save's answer showed: the server finds Unit's record itself.
+    expect(division(1)).toEqual({
+      term: "Division",
       singular: "",
       plural: "",
-      labelId: "a03"
+      seen: "Unit / Units"
     });
+    expect(server.find((r) => r.term === "Division").isCustom).toBe(false);
     // What is on screen stays as typed.
     expect(input(element, "Division", "singular").value).toBe("");
   });
 
-  // CORE-1.37 (review 2026-11-25 wave 2): a clear sent without the record deleted nothing on the
-  // server while the screen showed the standard word.
-  it("CORE-1.37: saved, but its record not read back, the next save reads it first, or says it can't", async () => {
-    saveCampLabels.mockResolvedValue();
+  // CORE-6.27 (architecture review 2026-11-30 #4): the screen sent every word on each save, so an
+  // AI's change to another word went back to what the screen showed when the director next left
+  // a box.
+  it("CORE-6.27: a word the AI changed while the screen was open stays, and shows once a save answers", async () => {
     const element = await render();
-    const saved = jest.fn();
-    element.addEventListener("saved", saved);
-    getLabels.mockRejectedValueOnce(new Error("offline"));
+    someoneElse("Group", "Cabin", "Cabins");
     await type(element, "Division", "singular", "Unit");
     leave(element, "Division", "singular");
     await flush();
-    // The word itself was saved: said so.
-    expect(saved).toHaveBeenCalledTimes(1);
-    // Cleared while its record still can't be read: nothing sent, and said why.
-    getLabels.mockRejectedValueOnce(new Error("offline"));
-    await type(element, "Division", "singular", "");
-    leave(element, "Division", "singular");
+    expect(saveCampLabels.mock.calls[0][0].labels.map((r) => r.term)).toEqual([
+      "Division"
+    ]);
+    expect(server.find((r) => r.term === "Group").singular).toBe("Cabin");
+    expect(input(element, "Group", "singular").value).toBe("Cabin");
+    expect(input(element, "Division", "singular").value).toBe("Unit");
+  });
+
+  // CORE-6.27: a word someone else changed since it showed is refused, saying what it is now; the
+  // other words show as they are, and the typing stays to save again.
+  it("CORE-6.27: a word changed by someone else since is refused, naming what it is now", async () => {
+    const element = await render();
+    const failed = jest.fn();
+    element.addEventListener("failed", failed);
+    someoneElse("Group", "Cabin", "Cabins");
+    someoneElse("Division", "Unit", "Units");
+    await type(element, "Group", "singular", "Tent");
+    leave(element, "Group", "singular");
     await flush();
-    expect(saveCampLabels).toHaveBeenCalledTimes(1);
+    await flush();
     const why = element.shadowRoot.querySelector(
-      '[data-error="Division"][data-field-error="singular"]'
+      '[data-error="Group"][data-field-error="singular"]'
     );
-    expect(why.textContent.trim()).toMatch(
-      /^Camp words not saved\. Try again\. For support: [\w-]+\.$/
+    expect(why.textContent.trim()).toBe(
+      'Changed by someone else since you opened it: "Group" is now "Cabin / Cabins".'
     );
-    expect(savedMark(element).textContent).toBe("");
-    expect(saved).toHaveBeenCalledTimes(1);
-    // Read now: the clear goes with the record, so the server's Unit is removed.
-    getLabels.mockResolvedValue(
-      LABELS.map((row) => {
-        if (row.term !== "Division") {
-          return row;
-        }
-        return {
-          ...row,
-          singular: "Unit",
-          plural: "Units",
-          isCustom: true,
-          labelId: "a03"
-        };
-      })
+    expect(failed.mock.calls[0][0].detail.message).toBe(why.textContent.trim());
+    expect(server.find((r) => r.term === "Group").singular).toBe("Cabin");
+    // The word not typed shows what someone else made it; the typing stays.
+    expect(input(element, "Division", "singular").value).toBe("Unit");
+    expect(input(element, "Group", "singular").value).toBe("Tent");
+    // Left again, it is saved over the word now said, with what it showed now.
+    leave(element, "Group", "singular");
+    await flush();
+    expect(saveCampLabels).toHaveBeenCalledTimes(2);
+    expect(saveCampLabels.mock.calls[1][0].labels).toEqual([
+      {
+        term: "Group",
+        singular: "Tent",
+        plural: "Tents",
+        seen: "Cabin / Cabins"
+      }
+    ]);
+    expect(server.find((r) => r.term === "Group").singular).toBe("Tent");
+    expect(element.shadowRoot.querySelector("[data-error]")).toBeNull();
+  });
+
+  // CORE-1.37 (architecture review 2026-11-30, part 2): a word removed somewhere else left the
+  // screen sending its old record after a refusal, so every later save was refused until the
+  // director left the screen.
+  it("CORE-1.37: a word put back somewhere else is said once, and the next save goes", async () => {
+    const element = await render();
+    someoneElse("ElectiveSet", "", "");
+    await type(element, "ElectiveSet", "singular", "Chugi");
+    leave(element, "ElectiveSet", "singular");
+    await flush();
+    await flush();
+    expect(
+      element.shadowRoot
+        .querySelector('[data-error="ElectiveSet"]')
+        .textContent.trim()
+    ).toBe(
+      'Changed by someone else since you opened it: "Elective set" is now "Elective set / Elective sets".'
     );
+    await type(element, "Division", "singular", "Unit");
     leave(element, "Division", "singular");
     await flush();
     expect(saveCampLabels).toHaveBeenCalledTimes(2);
-    expect(
-      saveCampLabels.mock.calls[1][0].labels.find((r) => r.term === "Division")
-    ).toMatchObject({ singular: "", plural: "", labelId: "a03" });
     expect(element.shadowRoot.querySelector("[data-error]")).toBeNull();
+    expect(server.find((r) => r.term === "ElectiveSet")).toMatchObject({
+      singular: "Chugi",
+      plural: "Chugim"
+    });
+    expect(server.find((r) => r.term === "Division").singular).toBe("Unit");
   });
 
   it("CORE-1.37: a save refused after an earlier one said Saved takes the Saved away", async () => {
     let first;
-    saveCampLabels.mockReturnValueOnce(
-      new Promise((resolve) => {
-        first = resolve;
-      })
-    );
-    saveCampLabels.mockResolvedValue();
     const element = await render();
+    const served = saveCampLabels.getMockImplementation();
+    saveCampLabels.mockImplementationOnce(
+      (sent) =>
+        new Promise((resolve) => {
+          first = () => resolve(served(sent));
+        })
+    );
     await type(element, "Division", "singular", "Unit");
     leave(element, "Division", "singular");
     await flush();
     // A second word left while the first is still saving; then the connection drops.
     await type(element, "Group", "singular", "Cabin");
     leave(element, "Group", "singular");
-    getLabels.mockRejectedValue(new Error("offline"));
+    saveCampLabels.mockRejectedValueOnce(new Error("offline"));
     first();
     await flush();
     await flush();
-    expect(saveCampLabels).toHaveBeenCalledTimes(1);
+    expect(saveCampLabels).toHaveBeenCalledTimes(2);
     expect(
       element.shadowRoot.querySelector('[data-error="Group"]')
     ).not.toBeNull();

@@ -70,6 +70,58 @@ function standardWord(term) {
   return words.charAt(0) + words.slice(1).toLowerCase();
 }
 
+/** A word as the server shows it, "Bunk / Bunks": what a save says was seen (CORE-6.26). */
+function shownOf(row) {
+  return `${row.singular} / ${row.plural}`;
+}
+
+/** One word as the server takes it: a plural not typed is the guess; the standard word is blank. */
+function wordOf(row) {
+  // A plural typed beside the standard word keeps the standard word with it.
+  const plural = row.plural.trim();
+  const singular = row.singular.trim() || (plural ? row.modelSingular : "");
+  return {
+    singular,
+    plural: singular
+      ? plural || guessPlural(singular, row.modelSingular, row.modelPlural)
+      : ""
+  };
+}
+
+function keyOf(word) {
+  return `${word.singular}\u0000${word.plural}`;
+}
+
+/**
+ * A word as the server holds it, for the screen: the box empty for the standard word, a saved
+ * plural the guess would give shown as the guess; what it showed (seen), and what saving it
+ * unchanged would send (base), so only a word changed on screen is sent.
+ */
+function rowOf(row) {
+  const singular = row.isCustom ? row.singular || "" : "";
+  // A saved plural the guess would give is shown as the guess, so it follows the word.
+  const guessed = guessPlural(singular, row.modelSingular, row.modelPlural);
+  const plural =
+    row.isCustom && row.plural && row.plural !== guessed ? row.plural : "";
+  const result = {
+    term: row.term,
+    // The server always names the standard words; the term itself only stands in.
+    modelSingular: row.modelSingular || standardWord(row.term),
+    // An empty box shows the word the screens use: the standard one, or the camp word
+    // it follows (CORE-1.34: "Chug" for Elective set once Elective is "Chug").
+    shown:
+      (!row.isCustom && row.singular) ||
+      row.modelSingular ||
+      standardWord(row.term),
+    modelPlural: row.modelPlural || "",
+    singular,
+    plural,
+    seen: shownOf(row)
+  };
+  result.base = keyOf(wordOf(result));
+  return result;
+}
+
 /**
  * The camp's own words for each term (decision 0006), one box per word (wiki decision 56,
  * camp-words-b): the standard word quiet in the box until the camp types its own; beside a word
@@ -77,8 +129,9 @@ function standardWord(term) {
  * (Chug -> Chugim). A plural typed stays, even when the word changes after.
  *
  * Saved as you go, like the setup tables (ADR 0011, decision 26 (4)): a word is saved when the
- * director leaves its box (or presses Enter), one save at a time, each with every word as it is
- * on screen then, a guessed plural sent as guessed. The rail says how many words are the camp's
+ * director leaves its box (or presses Enter), one save at a time, each with the words changed on
+ * screen then, a guessed plural sent as guessed, and each with what it showed (CORE-6.27): a
+ * word someone else changed since is refused, saying what it is now. The rail says how many words are the camp's
  * own and shows "Saved" quietly; a refusal shows under the box that was left, with the typing
  * kept. There is no Save button.
  *
@@ -89,8 +142,9 @@ export default class ShoreshCampLabels extends LightningElement {
   @api campId;
   @api campName;
 
-  // Each term: { term, modelSingular, modelPlural, labelId, singular (the camp's word, "" for the
-  // standard one), plural (typed, "" for the guess) }.
+  // Each term: { term, modelSingular, modelPlural, singular (the camp's word, "" for the
+  // standard one), plural (typed, "" for the guess), seen (the word as the server last showed
+  // it), base (what it would send unchanged) }.
   rows = [];
   // The floating refusal at the window's foot: one at a time on the page, and Close puts the
   // cursor back where it was (shoreshErrors floatRefusal).
@@ -108,8 +162,6 @@ export default class ShoreshCampLabels extends LightningElement {
   dirty = false;
   // Saves go one at a time, in order.
   saves = Promise.resolve();
-  // The words' records couldn't be read back after a save: read before the next one (CORE-1.37).
-  idsUnread = false;
   // Why the last save was refused, under the box that was left: { term, field, message }.
   fieldError = null;
 
@@ -126,36 +178,7 @@ export default class ShoreshCampLabels extends LightningElement {
       this.blockedReason = blockedReason;
       this.loaded = true;
       const unshown = new Set(UNSHOWN_TERMS);
-      this.rows = labels
-        .filter((row) => !unshown.has(row.term))
-        .map((row) => {
-          const singular = row.isCustom ? row.singular || "" : "";
-          // A saved plural the guess would give is shown as the guess, so it follows the word.
-          const guessed = guessPlural(
-            singular,
-            row.modelSingular,
-            row.modelPlural
-          );
-          const plural =
-            row.isCustom && row.plural && row.plural !== guessed
-              ? row.plural
-              : "";
-          return {
-            term: row.term,
-            // The server always names the standard words; the term itself only stands in.
-            modelSingular: row.modelSingular || standardWord(row.term),
-            // An empty box shows the word the screens use: the standard one, or the camp word
-            // it follows (CORE-1.34: "Chug" for Elective set once Elective is "Chug").
-            shown:
-              (!row.isCustom && row.singular) ||
-              row.modelSingular ||
-              standardWord(row.term),
-            modelPlural: row.modelPlural || "",
-            labelId: row.labelId,
-            singular,
-            plural
-          };
-        });
+      this.rows = labels.filter((row) => !unshown.has(row.term)).map(rowOf);
     } catch (e) {
       this.error = failed("Couldn't open the camp words.", e);
     }
@@ -266,71 +289,62 @@ export default class ShoreshCampLabels extends LightningElement {
     }
   }
 
-  /** Every word as the server takes it: a plural not typed is the guess; the standard word is blank. */
-  sent() {
-    return this.rows.map((row) => {
-      // A plural typed beside the standard word keeps the standard word with it.
-      const plural = row.plural.trim();
-      const singular = row.singular.trim() || (plural ? row.modelSingular : "");
-      return {
+  /**
+   * The words as typed when the box was left (typed: term -> word) that differ from what the
+   * server last showed, each with what it showed (seen, CORE-6.26), read when the save's turn
+   * comes, so a save never compares with what an earlier one of its own replaced. A word not changed is never sent, so a change someone else (or the
+   * AI) made to it stays (CORE-6.27).
+   */
+  changedWords(typed) {
+    return this.rows
+      .filter((row) => keyOf(typed.get(row.term)) !== row.base)
+      .map((row) => ({
         term: row.term,
-        modelSingular: row.modelSingular,
-        modelPlural: row.modelPlural,
-        labelId: row.labelId,
-        singular,
-        plural: singular
-          ? plural || guessPlural(singular, row.modelSingular, row.modelPlural)
-          : ""
-      };
-    });
+        ...typed.get(row.term),
+        seen: row.seen
+      }));
   }
 
   /**
-   * After a save, which word has a saved record of its own: a word typed for the first time
-   * gets one, a word put back loses it. Without this, putting back a word just typed would send
-   * no record to remove, and the camp's word would stay. Only the records are read: what is on
-   * screen stays as typed. If they can't be read, the next save reads them first and isn't sent
-   * until they are (CORE-1.37).
+   * The camp's words as the server holds them now (a save's answer, or read again after a
+   * refusal). A word left as it was, or as it was just sent, shows the server's; one typed since
+   * keeps its typing, now compared with what the server holds. The server finds each word's
+   * record itself, so the screen keeps none (CORE-1.37).
    */
-  async readIds() {
-    const saved = await getLabels({ campId: this.campId });
-    const ids = new Map(
-      (saved || []).map((row) => [row.term, row.labelId || null])
-    );
-    this.rows = this.rows.map((row) => ({
-      ...row,
-      labelId: ids.has(row.term) ? ids.get(row.term) : row.labelId
-    }));
-    this.idsUnread = false;
+  takeNow(labels, sent) {
+    const now = new Map((labels || []).map((row) => [row.term, row]));
+    const sentKeys = new Map(sent.map((word) => [word.term, keyOf(word)]));
+    this.rows = this.rows.map((row) => {
+      if (!now.has(row.term)) {
+        return row;
+      }
+      const fresh = rowOf(now.get(row.term));
+      const typed = keyOf(wordOf(row));
+      if (typed === row.base || typed === sentKeys.get(row.term)) {
+        return fresh;
+      }
+      return { ...row, seen: fresh.seen, base: fresh.base, shown: fresh.shown };
+    });
   }
 
-  /** Sends every word as it is now, after any save still under way. */
+  /** Sends the words changed, after any save still under way. */
   save({ term, field }) {
     if (!this.dirty || this.readOnly || !this.loaded) {
       return this.saves;
     }
     this.dirty = false;
-    const words = this.sent();
+    // The words as they were when the box was left.
+    const typed = new Map(this.rows.map((row) => [row.term, wordOf(row)]));
     this.saves = this.saves.then(async () => {
+      const labels = this.changedWords(typed);
+      if (!labels.length) {
+        return;
+      }
       try {
-        if (this.idsUnread) {
-          // Sent without them, a word cleared would leave the saved one on the server (CORE-1.37).
-          await this.readIds();
-        }
-        // The words as they were when the box was left; each word's saved record as it is now
-        // (a save before this one may have made it).
-        const ids = new Map(this.rows.map((row) => [row.term, row.labelId]));
-        const labels = words.map((word) => ({
-          ...word,
-          labelId: ids.get(word.term) || null
-        }));
-        await saveCampLabels({ campId: this.campId, labels });
+        const now = await saveCampLabels({ campId: this.campId, labels });
         // Every word went, so an earlier refusal no longer stands.
         this.fieldError = null;
-        // The words were saved whether or not their records can be read back now.
-        await this.readIds().catch(() => {
-          this.idsUnread = true;
-        });
+        this.takeNow(now, labels);
         const mark = this.template.querySelector("c-shoresh-saved-mark");
         if (mark) {
           mark.saved();
@@ -343,10 +357,18 @@ export default class ShoreshCampLabels extends LightningElement {
         if (mark) {
           mark.clear();
         }
+        // Changed by someone else, it says what the word is now (CORE-6.27).
         const message = refusedBecause(NOT_SAVED, e);
         this.fieldError = { term, field, message };
         // The setup page says it at the top too if this screen is no longer showing.
         this.dispatchEvent(new CustomEvent("failed", { detail: { message } }));
+        // The words as they are now: what someone else changed shows, and the typing stays to
+        // save again, now over what was said (never stuck on what the screen read first).
+        try {
+          this.takeNow(await getLabels({ campId: this.campId }), []);
+        } catch {
+          // Not read: the next save is compared with what was read before, and says so again.
+        }
       }
     });
     return this.saves;

@@ -8,7 +8,8 @@
  *        (ImportController.getAnswers), and the setup's stamp as read (seen)
  *   POST {season, seen, plan}  the screen's own save (ImportController.saveList or saveWorkbook),
  *        made only while the season's setup still has the stamp seen, compared with the season
- *        locked as imports and Undos lock it (ImportUndo.lockSeason)
+ *        locked as imports and Undos lock it (ImportUndo.lockSeason); a list's and a worksheet's
+ *        save compares it itself (ImportListSaves, CORE-6.29)
  */
 public with sharing class AgentImports {
   /** Import last year: it also reads what earlier imports brought in, and saves weeks' versions. */
@@ -51,13 +52,17 @@ public with sharing class AgentImports {
 
   /** The screen's own reads, and the stamp a save carries back as seen. */
   public static Map<String, Object> readOf(Season__c season, String door) {
+    SeasonSetupReader.SeasonSetup setup = SeasonSetupController.getSeasonSetupInCamp(
+      season.Camp__c,
+      season.Id
+    );
     Map<String, Object> read = new Map<String, Object>{
-      'setup' => SeasonSetupController.getSeasonSetupInCamp(
-        season.Camp__c,
-        season.Id
-      ),
+      'setup' => setup,
       'answers' => ImportController.getAnswers(season.Camp__c),
-      'seen' => stampOf(season, door)
+      // The setup read carries the stamp a list or worksheet save compares (CORE-6.29).
+      'seen' => door == LAST_YEAR
+        ? AgentImportStamp.withSchedules(season.Id, season.Camp__c)
+        : setup.seen
     };
     if (door == CHOICES) {
       read.put('situation', ChoicesImportController.choicesSetup(season.Id));
@@ -76,21 +81,37 @@ public with sharing class AgentImports {
       : AgentImportStamp.of(season.Id, season.Camp__c);
   }
 
-  /** Import a list's own save (ImportController.saveList), only while the setup is as read. */
+  /**
+   * Import a list's own save (ImportListSaves, as ImportController.saveList), which compares the
+   * setup with what was read itself (CORE-6.29).
+   */
   public static String saveList(Map<String, Object> body) {
-    String plan = checkedPlan(body, SCREEN_LIST);
-    try {
-      return JSON.serialize(ImportController.saveList(plan), true);
-    } catch (Exception e) {
-      throw nothingSaved(e);
-    }
+    return listSaved(body, false);
   }
 
-  /** Import worksheet's own save (ImportController.saveWorkbook), only while the setup is as read. */
+  /**
+   * Import worksheet's own save (ImportListSaves, as ImportController.saveWorkbook), which compares
+   * the setup with what was read itself (CORE-6.29).
+   */
   public static String saveWorkbook(Map<String, Object> body) {
-    String plan = checkedPlan(body, SCREEN_LIST);
+    return listSaved(body, true);
+  }
+
+  private static String listSaved(Map<String, Object> body, Boolean workbook) {
+    Season__c season = AgentChangeCampWords.seasonOf(
+      AgentFields.text(body, 'season')
+    );
+    String seen = seenOf(body);
+    String plan = planOf(body, season);
     try {
-      return JSON.serialize(ImportController.saveWorkbook(plan), true);
+      return JSON.serialize(
+        workbook
+          ? ImportListSaves.saveWorkbook(plan, seen)
+          : ImportListSaves.save(plan, seen),
+        true
+      );
+    } catch (ImportSeen.ChangedSinceException e) {
+      throw changedSince(season);
     } catch (Exception e) {
       throw nothingSaved(e);
     }
@@ -119,13 +140,28 @@ public with sharing class AgentImports {
     Season__c season = AgentChangeCampWords.seasonOf(
       AgentFields.text(body, 'season')
     );
+    String seen = seenOf(body);
+    String plan = planOf(body, season);
+    // Imports and Undos in one season take turns; the setup is compared once it is ours.
+    ImportUndo.lockSeason(season.Id);
+    if (!SeenSaves.stamp(stampOf(season, door), seen)) {
+      throw changedSince(season);
+    }
+    return plan;
+  }
+
+  private static String seenOf(Map<String, Object> body) {
     String seen = AgentFields.text(body, 'seen');
     if (String.isBlank(seen)) {
       throw new ShoreshException(
         'Send the seen the review gave, so a change someone made since isn\'t replaced unseen.'
       );
     }
-    // The plan as the connector sent it: never respaced (a name's own spaces are kept).
+    return seen;
+  }
+
+  /** The plan as the connector sent it: never respaced (a name's own spaces are kept). */
+  private static String planOf(Map<String, Object> body, Season__c season) {
     Object sent = body.get('plan');
     String plan = sent instanceof String ? (String) sent : null;
     if (planSeason(plan) != season.Id) {
@@ -133,16 +169,15 @@ public with sharing class AgentImports {
         'The import could not be read. Start it again.'
       );
     }
-    // Imports and Undos in one season take turns; the setup is compared once it is ours.
-    ImportUndo.lockSeason(season.Id);
-    if (!SeenSaves.stamp(stampOf(season, door), seen)) {
-      throw new AgentWeeks.ConflictException(
-        'Someone changed the setup of "' +
-          season.Name +
-          '" since the file was reviewed, so nothing was saved. Review the file again.'
-      );
-    }
     return plan;
+  }
+
+  private static AgentWeeks.ConflictException changedSince(Season__c season) {
+    return new AgentWeeks.ConflictException(
+      'Someone changed the setup of "' +
+        season.Name +
+        '" since the file was reviewed, so nothing was saved. Review the file again.'
+    );
   }
 
   /** The season a plan is for; null when it can't be read. */

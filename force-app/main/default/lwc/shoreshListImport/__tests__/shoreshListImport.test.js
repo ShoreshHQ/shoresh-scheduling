@@ -519,6 +519,38 @@ describe("c-shoresh-list-import", () => {
     );
   });
 
+  // CORE-6.29 (architecture review 2026-11-30 #4): a worksheet or list saved over a colleague's
+  // edit made after it was opened.
+  it("CORE-6.29: the save carries the setup's stamp its review was read with, and a change since is shown, not saved over", async () => {
+    const message =
+      "Changed by someone else since you opened the file: the review now shows the setup as it is. Look it over and save again.";
+    saveList.mockRejectedValueOnce({ body: { message } });
+    const element = await openWith(["Activity", "Canoeing"].join("\n"), {
+      setup: { ...SETUP, seen: "stamp-1" }
+    });
+    const imported = jest.fn();
+    element.addEventListener("imported", imported);
+    saveOf(element).click();
+    await flush();
+    expect(JSON.parse(saveList.mock.calls[0][0].plan).seen).toBe("stamp-1");
+    expect($(element, '[data-id="error"]').textContent).toBe(
+      `Nothing was saved. ${message}`
+    );
+    // The page reads the season again; the review is worked out again from the setup as it is now.
+    expect(imported).toHaveBeenCalledTimes(1);
+    element.setup = nsRecord({
+      ...SETUP,
+      seen: "stamp-2",
+      activities: [
+        ...SETUP.activities,
+        { ...SETUP.activities[0], Id: "a2", Name: "Canoeing" }
+      ]
+    });
+    await flush();
+    expect(rowsOf(element, "new")).toEqual([]);
+    expect(saveList).toHaveBeenCalledTimes(1);
+  });
+
   // Word walk W4 review: Close puts the cursor back on what was refused, never at the page's top.
   it("Close on a refusal puts the cursor back on the button that caused it", async () => {
     saveList.mockRejectedValue({

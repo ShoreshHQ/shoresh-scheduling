@@ -5,12 +5,13 @@
  * season (or Archive, when it can't be deleted) and Bring back.
  *
  * Each function takes the page (c/shoreshCampSetup) first. Read: seasonForm, seasonDirty,
- * seasonSending, seasonErrors, seasonId, setup, seasonName, showSeasonForm, deleting, terms,
- * labels, template. Set: seasonForm, seasonErrors, seasonId, seasonOpen, screen, deleting,
- * changedOnServer. Called: loadCamp(seasonId), run(work, what), askFirst(question),
+ * seasonSending, seasonSeen, seasonErrors, seasonId, setup, seasonName, showSeasonForm, deleting,
+ * terms, labels, template. Set: seasonForm, seasonErrors, seasonSeen, seasonId, seasonOpen, screen,
+ * deleting, changedOnServer. Called: loadCamp(seasonId), run(work, what), askFirst(question),
  * showError(e, what), toast(text); and saveForm (./setupSaves).
  */
 import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
+import saveRow from "@salesforce/apex/SetupTablesController.saveRow";
 import deletePreview from "@salesforce/apex/SeasonSetupController.deletePreview";
 import archiveSeason from "@salesforce/apex/SeasonArchive.archive";
 import bringBackSeason from "@salesforce/apex/SeasonArchive.bringBack";
@@ -20,6 +21,11 @@ import { saveForm } from "./setupSaves";
 const SEASON = FIELD.Season;
 // The season forms' inputs (their data-field) and the season fields they hold. A season's Status
 // stays in the data but is not shown: it changed nothing a director could see (decision 26 (5)).
+/** A refusal in Shoresh's own words, said as any other (c/shoreshErrors reads its body). */
+function refusalOf(message) {
+  return Object.assign(new Error(message), { body: { message } });
+}
+
 export const SEASON_INPUTS = {
   name: "Name",
   start: SEASON.StartDate,
@@ -27,6 +33,66 @@ export const SEASON_INPUTS = {
 };
 // The two dates, saved together (see saveSeasonField).
 const SEASON_DATES = ["start", "end"];
+
+/** "Sat, Jul 3, 2027", as a camp director reads a date. */
+function dateWords(value) {
+  const [y, m, d] = String(value || "")
+    .split("-")
+    .map(Number);
+  return y
+    ? new Date(y, m - 1, d).toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+      })
+    : "blank";
+}
+
+/** What a season field holds now, as the season box shows it. */
+function heldNow(page, field, value) {
+  if (field === "Name") {
+    return `the name is now "${value || ""}"`;
+  }
+  if (field === SEASON.StartDate) {
+    return `the first day is now ${dateWords(value)}`;
+  }
+  if (field === SEASON.EndDate) {
+    return `the last day is now ${dateWords(value)}`;
+  }
+  if (field === SEASON.ShrinkShortWeek) {
+    return `a short week now ${value ? "lowers each minimum to match the days" : `keeps each ${page.terms.sIn("Activity")}'s minimum`}`;
+  }
+  return `days are now said ${value ? "by number" : "by name"}`;
+}
+
+/**
+ * The season box's save (CORE-6.26, CORE-6.30): a row save with what each field showed when the
+ * director saw it (seen). Changed by someone else since, nothing is saved, and the refusal says
+ * what it holds now; what was seen becomes that, so leaving the field again saves the typing.
+ */
+function seasonSave(page, record, seen) {
+  return async () => {
+    const result = await saveRow({ record, seen, extras: null });
+    const changed = (result && result.changed) || [];
+    if (!changed.length) {
+      return result;
+    }
+    const theirs = result.theirs || {};
+    changed.forEach((field) => page.seasonSeen.set(field, theirs[field]));
+    const now = changed.map((field) => heldNow(page, field, theirs[field]));
+    throw refusalOf(
+      `Changed by someone else since you opened it: ${now.join("; ")}.`
+    );
+  };
+}
+
+/** What a season field showed when the director saw it: before it was first changed. */
+function seenOf(page, field) {
+  return page.seasonSeen.has(field)
+    ? page.seasonSeen.get(field)
+    : page.seasonForm[field];
+}
 
 /**
  * Saves the season field left (input), if it changed. The name is sent alone; the two dates
@@ -57,7 +123,10 @@ export function saveSeasonField(page, input) {
     return;
   }
   const record = { sobjectType: OBJECT.Season, Id: page.seasonForm.Id };
+  const seen = { sobjectType: OBJECT.Season, Id: page.seasonForm.Id };
   fields.forEach((f) => {
+    seen[f] = seenOf(page, f);
+    page.seasonSeen.delete(f);
     page.seasonDirty.delete(f);
     page.seasonSending.set(f, (page.seasonSending.get(f) || 0) + 1);
     record[f] = page.seasonForm[f];
@@ -83,7 +152,7 @@ export function saveSeasonField(page, input) {
   };
   const current = () => page.seasonForm.Id === seasonId;
   saveForm(page, {
-    records: [record],
+    save: seasonSave(page, record, seen),
     what: `${page.terms.s("Season")} not saved.`,
     onSaved: () => {
       if (!current()) {
@@ -121,19 +190,23 @@ export function saveSeasonField(page, input) {
 
 export function saveSeasonChoice(page, field, value, errorKey) {
   const seasonId = page.seasonForm.Id;
+  const seen = {
+    sobjectType: OBJECT.Season,
+    Id: seasonId,
+    [field]: seenOf(page, field)
+  };
+  page.seasonSeen.delete(field);
   page.seasonForm = { ...page.seasonForm, [field]: value };
   const current = () => page.seasonForm.Id === seasonId;
   const showError = (message) => {
     page.seasonErrors = { ...page.seasonErrors, [errorKey]: message };
   };
   saveForm(page, {
-    records: [
-      {
-        sobjectType: OBJECT.Season,
-        Id: seasonId,
-        [field]: value
-      }
-    ],
+    save: seasonSave(
+      page,
+      { sobjectType: OBJECT.Season, Id: seasonId, [field]: value },
+      seen
+    ),
     what: `${page.terms.s("Season")} not saved.`,
     onSaved: () => {
       if (current()) {

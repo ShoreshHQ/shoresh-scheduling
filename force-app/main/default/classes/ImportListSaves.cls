@@ -41,19 +41,28 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
   private List<ImportPlan.Entry> weeksBackOn = new List<ImportPlan.Entry>();
   private Id campId;
 
-  /** One screen's list. */
-  public static ImportSetupSaves.Result save(String planText) {
-    return new ImportListSaves(new ImportPlan(planText), false).run();
+  private String seen;
+
+  /**
+   * One screen's list, with the setup's stamp its review was read with: seen, or (null) its
+   * plan's own (CORE-6.29).
+   */
+  public static ImportSetupSaves.Result save(String planText, String seen) {
+    return new ImportListSaves(new ImportPlan(planText), false, seen).run();
   }
 
   /** A camp workbook (part D): every list, the weeks, the weeks items run, the camp's words. */
-  public static ImportSetupSaves.Result saveWorkbook(String planText) {
-    return new ImportListSaves(new ImportPlan(planText), true).run();
+  public static ImportSetupSaves.Result saveWorkbook(
+    String planText,
+    String seen
+  ) {
+    return new ImportListSaves(new ImportPlan(planText), true, seen).run();
   }
 
-  private ImportListSaves(ImportPlan plan, Boolean workbook) {
+  private ImportListSaves(ImportPlan plan, Boolean workbook, String seen) {
     this.plan = plan;
     this.workbook = workbook;
+    this.seen = seen ?? plan.text('seen');
   }
 
   private ImportSetupSaves.Result run() {
@@ -72,6 +81,8 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
           ' was not found, or you do not have access to it.'
       );
     }
+    // Nothing overwritten unseen: the setup still as the review read it, once the season is ours.
+    ImportSeen.refuseChanged(plan.seasonId, seasons[0].Camp__c, seen);
     keys = new ImportKeys(
       plan.seasonId,
       CampLabels.forCamp(seasons[0].Camp__c)

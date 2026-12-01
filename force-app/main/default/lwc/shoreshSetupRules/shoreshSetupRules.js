@@ -671,7 +671,15 @@ function setTimeProblems(setup, terms) {
             actions: moved.actions.map((action) => ({
               key: action.key,
               label: action.label,
-              record: { sobjectType: object, Id: item.Id, ...action.changes }
+              record: { sobjectType: object, Id: item.Id, ...action.changes },
+              // What those fields held as the item was shown (CORE-6.31).
+              seen: {
+                sobjectType: object,
+                Id: item.Id,
+                ...Object.fromEntries(
+                  Object.keys(action.changes).map((f) => [f, item[f] ?? null])
+                )
+              }
             }))
           });
         }

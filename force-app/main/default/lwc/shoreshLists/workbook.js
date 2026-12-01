@@ -267,6 +267,8 @@ function readCampWords(sheet, labels, answers) {
       [FIELD.CampLabel.Singular]: singular,
       [FIELD.CampLabel.Plural]: plural
     };
+    // What the word showed when the review read it: saved only while it still does (CORE-6.28).
+    entry.seen = `${original.singular} / ${original.plural}`;
     // The other sheets were written in the workbook's words.
     label.singular = singular;
     label.plural = plural;
@@ -1312,7 +1314,12 @@ export function workbookPlan(proposal, answers, seasonId) {
     .filter(
       (r) => r.term && r.differences.some((d) => answers[d.id] === CHANGE)
     )
-    .map((r) => ({ kind: "CampLabel", term: r.term, fields: r.fields }));
+    .map((r) => ({
+      kind: "CampLabel",
+      term: r.term,
+      fields: r.fields,
+      seen: r.seen
+    }));
   const records = combineRecords([
     proposal.weeks.records,
     ...proposal.lists.map((p) => p.records),

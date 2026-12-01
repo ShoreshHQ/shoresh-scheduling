@@ -12,6 +12,41 @@ public class ImportTestPlans {
     'Friday'
   };
 
+  /**
+   * A plan as the screen sends it once its review is read (CORE-6.29): the setup's stamp as it is
+   * now (seen), and each camp word with what it shows now, unless the test said otherwise.
+   */
+  public static String asSeen(String planText) {
+    Map<String, Object> plan = (Map<String, Object>) JSON.deserializeUntyped(
+      planText
+    );
+    Id seasonId = (Id) (String) plan.get('seasonId');
+    Id campId = [
+      SELECT Camp__c
+      FROM Season__c
+      WHERE Id = :seasonId
+      WITH SYSTEM_MODE
+    ]
+    .Camp__c;
+    if (!plan.containsKey('seen')) {
+      plan.put('seen', AgentImportStamp.of(seasonId, campId));
+    }
+    Object words = plan.get('campWords');
+    if (words instanceof List<Object>) {
+      Map<String, String> shown = new Map<String, String>();
+      for (CampLabels.TermLabel row : CampLabels.forCamp(campId).all()) {
+        shown.put(row.term, CampLabelSaves.shown(row));
+      }
+      for (Object word : (List<Object>) words) {
+        Map<String, Object> entry = (Map<String, Object>) word;
+        if (!entry.containsKey('seen')) {
+          entry.put('seen', shown.get((String) entry.get('term')));
+        }
+      }
+    }
+    return JSON.serialize(plan);
+  }
+
   public static Map<String, Object> entry(List<Object> pairs) {
     Map<String, Object> result = new Map<String, Object>();
     for (Integer i = 0; i < pairs.size(); i += 2) {

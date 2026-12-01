@@ -111,10 +111,12 @@ private class RainPlanIndoorsTest {
     // The scheduler made the camp in setup, so it is theirs to see under sharing.
     User scheduler = scheduler(ids);
     System.runAs(scheduler) {
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Activity__c(Id = ids.get('Soccer'), RainPlan__c = ids.get('Swim'))
-        }
+        },
+        null,
+        null
       );
     }
     Assert.areEqual(
@@ -131,10 +133,12 @@ private class RainPlanIndoorsTest {
     User scheduler = scheduler(ids);
     System.runAs(scheduler) {
       // Making Gym games outdoors is allowed, though it is Soccer's rain plan (as on the desktop).
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Activity__c(Id = ids.get('Gym games'), Outdoor__c = true)
-        }
+        },
+        null,
+        null
       );
       // Then any save of Soccer is refused until its rain plan changes (desktop save()).
       String message = refusal(
@@ -144,14 +148,16 @@ private class RainPlanIndoorsTest {
         }
       );
       Assert.isTrue(message.contains('has to be indoors'), message);
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Activity__c(
             Id = ids.get('Soccer'),
             Length__c = 2,
             RainPlan__c = ids.get('Swim')
           )
-        }
+        },
+        null,
+        null
       );
     }
     Assert.areEqual(
@@ -167,10 +173,12 @@ private class RainPlanIndoorsTest {
     // The scheduler made the camp in setup, so it is theirs to see under sharing.
     User scheduler = scheduler(ids);
     System.runAs(scheduler) {
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Activity__c(Id = ids.get('Gym games'), Outdoor__c = true)
-        }
+        },
+        null,
+        null
       );
       Id week = [
         SELECT Id
@@ -212,10 +220,12 @@ private class RainPlanIndoorsTest {
     // The scheduler made the camp in setup, so it is theirs to see under sharing.
     User scheduler = scheduler(ids);
     System.runAs(scheduler) {
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Activity__c(Id = ids.get('Gym games'), Outdoor__c = true)
-        }
+        },
+        null,
+        null
       );
       Test.startTest();
       Id copyId = SeasonSetupController.copySeason(
@@ -257,7 +267,7 @@ private class RainPlanIndoorsTest {
         'forget' => new List<Object>()
       };
       try {
-        ImportController.saveList(JSON.serialize(plan));
+        ImportController.saveList(ImportTestPlans.asSeen(JSON.serialize(plan)));
         Assert.fail('An outdoor rain plan was imported.');
       } catch (AuraHandledException e) {
         Assert.isTrue(

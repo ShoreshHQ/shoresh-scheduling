@@ -164,7 +164,7 @@ function linksResolve(plan) {
 }
 
 describe("rebuilding a camp in a fresh season", () => {
-  it("adds everything, asks only about the camp's words, and every link resolves", () => {
+  it("CORE-6.28: adds everything, asks only about the camp's words (each with what it showed), and every link resolves", () => {
     const from = camp();
     const workbook = file(campWorkbookSheets(from, buildTerms(from.labels)));
     const s = freshSeason();
@@ -220,16 +220,20 @@ describe("rebuilding a camp in a fresh season", () => {
       // A week off of each kind of item.
       WeekException: 5
     });
+    // CORE-6.28: each word with what it showed when the review read it, saved only while it
+    // still does.
     expect(plan.campWords).toEqual([
       {
         kind: "CampLabel",
         term: "Group",
-        fields: { Singular__c: "Bunk", Plural__c: "Bunks" }
+        fields: { Singular__c: "Bunk", Plural__c: "Bunks" },
+        seen: "Group / Groups"
       },
       {
         kind: "CampLabel",
         term: "Division",
-        fields: { Singular__c: "Unit", Plural__c: "Units" }
+        fields: { Singular__c: "Unit", Plural__c: "Units" },
+        seen: "Division / Divisions"
       }
     ]);
     // Board games is off in week 2, as it was (and each other item off its week).

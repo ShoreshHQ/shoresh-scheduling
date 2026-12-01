@@ -12,7 +12,6 @@
  * run(work, what), askFirst(question), notSaved(records), showError(e, what), toast(text).
  */
 import getSeasons from "@salesforce/apex/SeasonSetupController.getSeasons";
-import saveRecords from "@salesforce/apex/SeasonSetupController.saveRecords";
 import followProgramDays from "@salesforce/apex/SeasonSetupController.followProgramDays";
 import putWeeksBack from "@salesforce/apex/SeasonSetupController.putWeeksBack";
 import deleteRecord from "@salesforce/apex/SeasonSetupController.deleteRecord";
@@ -34,6 +33,11 @@ const LOCATION = FIELD.Location;
 const ACTIVITY = FIELD.Activity;
 
 /** The element with focus, looking inside components (their shadow roots). */
+/** A refusal in Shoresh's own words, said as any other (c/shoreshErrors reads its body). */
+function refusalOf(message) {
+  return Object.assign(new Error(message), { body: { message } });
+}
+
 export function focusedElement() {
   let element = document.activeElement;
   while (element && element.shadowRoot && element.shadowRoot.activeElement) {
@@ -136,7 +140,7 @@ export function saveLinkedChoiceEdit(page, event) {
  */
 export function saveForm(
   page,
-  { records, save, what, onSaved, onFailure, reloadSeasons, shown, sameRecord }
+  { save, what, onSaved, onFailure, reloadSeasons, shown, sameRecord }
 ) {
   // Where the field is: by default the screen it was left on (the click that left it may
   // open another). A refusal the director can't see there is also said at the top.
@@ -149,7 +153,8 @@ export function saveForm(
       let saved = false;
       page.error = null;
       try {
-        const result = await (save ? save() : saveRecords({ records }));
+        // Each save says what was seen (CORE-6.26): none writes a saved record blind.
+        const result = await save();
         saved = true;
         if (onSaved) {
           onSaved(result);
@@ -174,6 +179,30 @@ export function saveForm(
     })
     .catch((e) => page.showError(e));
   return page.rowSaves;
+}
+
+/**
+ * A fix offered on a needs-a-look item (Keep, Stretch, Shorter): saved as its row is, waiting its
+ * turn with the rows (so it never races a row save of the same item), with what the item showed
+ * (chosen.seen; CORE-6.26, CORE-6.31). Changed by someone else since, nothing is saved, the
+ * season is read again so the item shows as it is now, and the page says so.
+ */
+export function saveProblemFix(page, problem, chosen) {
+  const { record, seen } = chosen;
+  return saveForm(page, {
+    save: async () => {
+      const result = await saveRow({ record, seen, extras: null });
+      if (result && result.changed && result.changed.length) {
+        await page.loadSeason().catch(() => null);
+        throw refusalOf(
+          `Changed by someone else since you opened it: "${problem.name}" shows as it is now.`
+        );
+      }
+      return result;
+    },
+    what: page.notSaved([record]),
+    onSaved: () => page.toast("Saved.")
+  });
 }
 
 /**
@@ -405,6 +434,7 @@ function placesFor(page, recordIds) {
       kind: (
         types.find((type) => type.Id === location[LOCATION.LocationType]) || {}
       ).Name,
+      typeId: location[LOCATION.LocationType] || null,
       fits: location[LOCATION.GroupsThatFit],
       activities: activities.filter((a) => a[ACTIVITY.Location] === location.Id)
         .length
@@ -504,14 +534,25 @@ export async function mergeAsked(page, event) {
   if (page.merging) {
     return;
   }
-  const { keepId, otherIds, groupsThatFit } = event.detail;
+  // The others are every other place the question shows (seen).
+  const { keepId, groupsThatFit } = event.detail;
   const kept = page.sameLocation.find((place) => place.id === keepId);
   const asked = page.sameLocation.map((place) => place.id);
   page.merging = true;
   page.sameLocationError = null;
   let merged = false;
   try {
-    await mergeLocations({ keepId, otherIds, groupsThatFit });
+    // Each place as the question shows it (CORE-6.32): the kept one and the others merged into
+    // it. Changed by someone else since, nothing is merged and the question shows them as they
+    // are now.
+    const seen = page.sameLocation.map((place) => ({
+      sobjectType: OBJECT.Location,
+      Id: place.id,
+      Name: place.name,
+      [LOCATION.LocationType]: place.typeId || null,
+      [LOCATION.GroupsThatFit]: place.fits ?? null
+    }));
+    await mergeLocations({ keepId, groupsThatFit, seen });
     merged = true;
     page.sameLocation = null;
     page.toast(`Merged into "${kept.name}".`);

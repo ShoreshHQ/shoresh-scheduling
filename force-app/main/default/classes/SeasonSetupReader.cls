@@ -32,6 +32,8 @@ public with sharing class SeasonSetupReader {
         )
       );
     }
+    // What a list or worksheet import reviewed against, handed back with its save (CORE-6.29).
+    setup.seen = AgentImportStamp.of(seasonId, setup.season.Camp__c);
     return setup;
   }
 
@@ -356,6 +358,12 @@ public with sharing class SeasonSetupReader {
   public class SeasonSetup {
     @AuraEnabled
     public Season__c season;
+    /**
+     * The setup's stamp as read (AgentImportStamp), for the screen only: a list or worksheet
+     * import sends it back with its save, which is refused if the setup changed since (CORE-6.29).
+     */
+    @AuraEnabled
+    public String seen;
     @AuraEnabled
     public List<Week__c> weeks;
     @AuraEnabled

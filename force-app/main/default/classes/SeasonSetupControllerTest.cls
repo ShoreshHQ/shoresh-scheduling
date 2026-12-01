@@ -105,8 +105,10 @@ private class SeasonSetupControllerTest {
       SeasonSetupController.addWeeksFromSeasonDates(seasonId);
 
       Test.startTest();
-      SeasonSetupController.saveRecords(
-        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) }
+      ScreenSaves.save(
+        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) },
+        null,
+        null
       );
       SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
         seasonId
@@ -161,8 +163,10 @@ private class SeasonSetupControllerTest {
       SeasonSetupController.addWeeksFromSeasonDates(seasonId);
 
       Test.startTest();
-      SeasonSetupController.saveRecords(
-        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) }
+      ScreenSaves.save(
+        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) },
+        null,
+        null
       );
       SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
         seasonId
@@ -294,8 +298,10 @@ private class SeasonSetupControllerTest {
       );
 
       // Edit an existing record.
-      SeasonSetupController.saveRecords(
-        new List<SObject>{ new Program__c(Id = programId, Friday__c = false) }
+      ScreenSaves.save(
+        new List<SObject>{ new Program__c(Id = programId, Friday__c = false) },
+        null,
+        null
       );
 
       SeasonSetupReader.SeasonSetup setup = SeasonSetupController.getSeasonSetup(
@@ -439,6 +445,10 @@ private class SeasonSetupControllerTest {
     String words
   ) {
     for (CampLabels.TermLabel row : labels) {
+      // Each word is sent with what it showed when read (CORE-6.26).
+      if (row.seen == null) {
+        row.seen = CampLabelSaves.shown(row);
+      }
       if (row.term == term) {
         row.singular = words.substringBefore('/');
         row.plural = words.substringAfter('/');
@@ -564,10 +574,12 @@ private class SeasonSetupControllerTest {
           .season.ShrinkShortWeek__c,
         'Keep is the default'
       );
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Season__c(Id = season.Id, ShrinkShortWeek__c = true)
-        }
+        },
+        null,
+        null
       );
       Assert.isTrue(
         SeasonSetupController.getSeasonSetupInCamp(camp.Id, season.Id)

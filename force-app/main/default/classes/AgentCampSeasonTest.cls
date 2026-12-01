@@ -299,6 +299,7 @@ private class AgentCampSeasonTest {
       bunk.term = 'Group';
       bunk.singular = 'Bunk';
       bunk.plural = 'Bunks';
+      bunk.seen = 'Group / Groups';
       SeasonSetupController.saveCampLabels(
         camp.Id,
         new List<CampLabels.TermLabel>{ bunk }

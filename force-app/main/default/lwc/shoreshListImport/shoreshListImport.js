@@ -109,9 +109,33 @@ function saveFailed(nothing, unknown, error, sent) {
   return `${unknown} ${why.slice(why.lastIndexOf(FOR_SUPPORT))}`;
 }
 
+/** The save was refused because someone else changed the setup since the review (CORE-6.29). */
+function changedSince(error) {
+  const body = error && error.body;
+  return /^Changed by someone else since you opened/.test(
+    (body && body.message) || ""
+  );
+}
+
 export default class ShoreshListImport extends LightningElement {
   @api screenKey;
-  @api setup;
+  /**
+   * The season setup. Read again while a file is being reviewed, the review shows it as it is
+   * now, and the save carries that read's stamp (CORE-6.29).
+   */
+  @api
+  get setup() {
+    return this.setupNow;
+  }
+  set setup(value) {
+    this.setupNow = value;
+    if (this.stage === "review" && this.file) {
+      this.recompute();
+    }
+  }
+  setupNow;
+  // The stamp of the setup the review was worked out from (setup.seen), sent with the save.
+  reviewSeen = null;
   @api terms;
   @api workbook = false;
   /**
@@ -451,6 +475,7 @@ export default class ShoreshListImport extends LightningElement {
   }
 
   recompute() {
+    this.reviewSeen = (this.setup && this.setup.seen) || null;
     if (this.workbook) {
       this.proposal = workbookProposal({
         file: this.file,
@@ -1066,7 +1091,9 @@ export default class ShoreshListImport extends LightningElement {
           this.setup.season.Id
         );
         sent = true;
-        this.result = await saveWorkbook({ plan: JSON.stringify(plan) });
+        this.result = await saveWorkbook({
+          plan: JSON.stringify({ ...plan, seen: this.reviewSeen })
+        });
       } else {
         const plan = listPlan(
           this.proposal,
@@ -1081,13 +1108,20 @@ export default class ShoreshListImport extends LightningElement {
           this.suggestionsOf(cards)
         );
         sent = true;
-        this.result = await saveList({ plan: JSON.stringify(plan) });
+        this.result = await saveList({
+          plan: JSON.stringify({ ...plan, seen: this.reviewSeen })
+        });
       }
       this.stage = "done";
       this.focusNext = { selector: '[data-id="saved"]' };
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
       this.stage = "review";
+      if (changedSince(e)) {
+        // The page reads the season again, as after a save, and the review shows the setup as
+        // it is now (CORE-6.29).
+        this.dispatchEvent(new CustomEvent("imported"));
+      }
       this.error = saveFailed(
         "Nothing was saved.",
         `Shoresh couldn't confirm ${this.workbook ? "the worksheet" : "the list"} was saved. Look at ${this.workbook ? "Roots" : this.screenName} before saving it again.`,

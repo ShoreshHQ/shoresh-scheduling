@@ -40,7 +40,7 @@ private class ScreenSavesTest {
         .CopiedFrom__c
       );
       // A new row names its parent; an existing one keeps it.
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Program__c(
             Season__c = season.Id,
@@ -48,7 +48,9 @@ private class ScreenSavesTest {
             SortOrder__c = 3
           ),
           new Program__c(Id = main.Id, Name = 'Main camp', Monday__c = true)
-        }
+        },
+        null,
+        null
       );
       Assert.areEqual(3, [SELECT COUNT() FROM Program__c WITH SYSTEM_MODE]);
     }
@@ -66,10 +68,12 @@ private class ScreenSavesTest {
       Division__c elsewhere = ShoreshTestData.division(other.Id, 'Elsewhere');
       Group__c bunk = ShoreshTestData.groupIn(juniors.Id, 'Bunk 3');
 
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Group__c(Id = bunk.Id, Division__c = seniors.Id)
-        }
+        },
+        null,
+        null
       );
       Assert.areEqual(
         seniors.Id,
@@ -78,10 +82,12 @@ private class ScreenSavesTest {
       );
 
       try {
-        SeasonSetupController.saveRecords(
+        ScreenSaves.save(
           new List<SObject>{
             new Group__c(Id = bunk.Id, Division__c = elsewhere.Id)
-          }
+          },
+          null,
+          null
         );
         Assert.fail('Another program\'s division is refused');
       } catch (AuraHandledException e) {
@@ -106,8 +112,10 @@ private class ScreenSavesTest {
           ),
           AccessLevel.SYSTEM_MODE
         );
-        SeasonSetupController.saveRecords(
-          new List<SObject>{ new Group__c(Id = bunk.Id, Division__c = null) }
+        ScreenSaves.save(
+          new List<SObject>{ new Group__c(Id = bunk.Id, Division__c = null) },
+          null,
+          null
         );
         Assert.fail('A bunk without a division is refused');
       } catch (AuraHandledException e) {

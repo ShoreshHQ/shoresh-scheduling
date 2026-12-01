@@ -20,7 +20,7 @@ public with sharing class ImportController {
   @AuraEnabled
   public static ImportSetupSaves.Result saveList(String plan) {
     try {
-      return ImportListSaves.save(plan);
+      return ImportListSaves.save(plan, null);
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }
@@ -33,7 +33,7 @@ public with sharing class ImportController {
   @AuraEnabled
   public static ImportSetupSaves.Result saveWorkbook(String plan) {
     try {
-      return ImportListSaves.saveWorkbook(plan);
+      return ImportListSaves.saveWorkbook(plan, null);
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }

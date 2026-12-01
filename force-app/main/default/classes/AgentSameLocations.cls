@@ -97,7 +97,7 @@ global with sharing class AgentSameLocations implements AgentRequest.SentenceRea
       );
     }
     List<Location__c> rows = [
-      SELECT Id, Name, GroupsThatFit__c
+      SELECT Id, Name, GroupsThatFit__c, LocationType__c
       FROM Location__c
       WHERE Season__c = :seasonId
       WITH USER_MODE

@@ -26,12 +26,16 @@ Each term has one meaning. The words in "Avoid" do not appear on screens.
 - **CORE-1.36** An offering (an elective on its set) MUST be said in the camp's Elective words
   on every screen and to an AI ("Added 3 electives", "Added 3 chugim"), never "offering" (word
   walk W2; Hermes test 2026-11-14, where importing an Electives list said "Added 3 offerings").
-- **CORE-1.37** A camp word MUST be saved, changed or cleared as the screen shows it: when its
-  record couldn't be read back after a save, the next save MUST read it first and, while it still
-  can't, MUST NOT be sent and MUST say so ("Camp words not saved. Try again.", with a support
-  code), and any Saved shown goes (review 2026-11-25 wave 2, lwc-screens-b finding 2; the screen
-  reads rather than the server guessing the record, which could undo a word saved elsewhere
-  meanwhile). Jest shoreshCampLabels "CORE-1.37".
+- **CORE-1.37** A camp word MUST be saved, changed or cleared as the screen shows it. The save
+  MUST find each word's record itself, by its term, with the camp's words locked; the screen
+  MUST keep no record of its own, and the save's answer gives the words as they are now (review
+  2026-11-25 wave 2, lwc-screens-b finding 2: a clear sent without its record left the word on
+  the server). _Changed 2026-11-30 (architecture review #4, part 2):_ the screen used to keep each
+  word's record and read it back after every save; after a refusal it kept sending a record that
+  had been removed elsewhere, so every later save was refused until the director left the
+  screen. Now nothing of the screen's own is sent, and a word put back elsewhere is said once
+  (CORE-6.27) and the next save goes. Jest shoreshCampLabels "CORE-1.37"; CampLabelsTest
+  aSentRecordIsNeverTheOneSaved.
 - **CORE-1.40** Who leads it MUST be saved whole, and only while it is as the person saw it:
   someone else's change since MUST be asked about (theirs and yours, by name), never overwritten;
   someone else having chosen the same is no question (ADR 0031 piece B).
@@ -330,3 +334,53 @@ These never bend for Shoresh.
 - **CORE-6.24** A sentence cut to fit where it is kept (a stopped elective save's why, 255
   characters) MUST keep its support code whole at its end: the middle is cut, marked "…", never
   the code (quality review 2026-11-29). Tests: ErrorCodesTest aSentenceCutToFitKeepsItsSupportCode.
+
+### Nothing overwritten unseen (architecture review 2026-11-30, #4)
+
+- **CORE-6.26** Every save of something another person or the AI may have changed MUST carry what
+  the person saw, and the shared save itself (not each door to it) MUST compare it, with what it
+  changes locked: changed by someone else since, nothing of that save is written and the refusal
+  says so in plain words, "Changed by someone else since you opened it:", then what it is now.
+  Someone else having made the same change is no refusal. A save that says nothing of what was seen
+  MUST be refused ("These screens can't save that."): the setup screens' create-only save
+  (SeasonSetupController.saveRecords) refuses a saved record, a row save of a saved row with a
+  change refuses one with no seen, and a camp word, a list or worksheet import and a merge each
+  refuse one without it. The AI's doors hand what they read to the same saves (ADR 0011, reopened
+  2026-11-30). Tests: UnseenOverwritesTest core626ASavedRecordIsNeverChangedBlind,
+  core626ARowChangeWithNothingSeenIsRefused.
+- **CORE-6.27** The Camp words screen MUST send only the words changed on it, each with the word as
+  it showed then ("Bunk / Bunks"), so a word another person or the AI changed meanwhile stays, and
+  shows once the save answers. A word changed by someone else since is refused, naming what it is
+  now ('"Group" is now "Cabin / Cabins"'); the words not typed show as they are now and the typing
+  stays, compared with what was said, so leaving the box again saves it. The AI's
+  change_camp_words is this same save. Bug: an AI's camp word went back to the screen's when the
+  director next left any box. Tests: Jest shoreshCampLabels "CORE-6.27"; UnseenOverwritesTest
+  core627AWordChangedSinceIsRefusedNamingItNow, core627AWordNotSentIsNeverSavedOver.
+- **CORE-6.28** A worksheet's Camp words sheet MUST be saved by the camp words' own save, with the
+  word as the review read it: one rule for what a word saves. A word that follows another (Elective
+  set once Elective is "Chug") typed back to its standard word is kept as the camp's own
+  (CORE-1.34), as on the Camp words screen. Bug: the worksheet's own copy of the rule saved
+  nothing, so the word kept following. Tests: UnseenOverwritesTest
+  core628AFollowingWordTypedBackOnAWorksheetIsKept; Jest workbook "CORE-6.28".
+- **CORE-6.29** Import a list and Import worksheet MUST save only while the season's setup is as the
+  review read it: the setup read gives its stamp, the review keeps the stamp of the read it was
+  worked out from, and the save compares it with the season locked. Changed since, nothing is
+  saved ("Nothing was saved. Changed by someone else since you opened the file: the review now
+  shows the setup as it is. Look it over and save again."), the season is read again and the review
+  shows the setup as it is now. The AI's import_list and import_worksheet are this same save. Bug:
+  a worksheet saved over a colleague's edit made after it was opened. Tests: UnseenOverwritesTest
+  core629AListSavedAfterTheSetupChangedIsRefused; Jest shoreshListImport "CORE-6.29".
+- **CORE-6.30** The season box MUST save each field with what it showed before the director changed
+  it. Changed by someone else since, nothing is saved and the refusal under the field says what it
+  holds now ("the name is now "Summer 2027""); the typing stays and leaving the field again saves
+  it. The AI's change_season is this same save. Tests: UnseenOverwritesTest
+  core630TheSeasonBoxIsARowSaveWithWhatItShowed; Jest shoreshCampSetup "CORE-6.30".
+- **CORE-6.31** A fix offered on a Needs-a-look item MUST be saved as its row is: in turn with the
+  row saves, with what the item showed. Changed by someone else since, nothing is saved, the season
+  is read again so the item shows as it is now, and the page says so. Tests: Jest shoreshCampSetup
+  "CORE-6.31".
+- **CORE-6.32** "Same location?" MUST merge only the places as the question showed them: each
+  place's exact name, type and groups that fit. Changed by someone else since, nothing is merged
+  and the question shows them as they are now. The AI's merge_locations is this same save. Tests:
+  UnseenOverwritesTest core632AMergeOfAPlaceChangedSinceIsRefused; SetupTablesTest (every merge
+  with what it saw).

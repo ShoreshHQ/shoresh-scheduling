@@ -73,32 +73,34 @@ private class ImportListSavesTest {
     System.runAs(new User(Id = c.scheduler)) {
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(
-          ImportTestPlans.listPlan(
-            c.season.Id,
-            new List<Object>{
-              new Map<String, Object>{
-                'kind' => 'Location',
-                'key' => 'Location:Lake',
-                'fields' => new Map<String, Object>{
-                  'Name' => 'Lake',
-                  'GroupsThatFit__c' => 1
-                }
-              },
-              ImportTestPlans.newActivity(
-                'Canoeing',
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.listPlan(
+              c.season.Id,
+              new List<Object>{
                 new Map<String, Object>{
-                  'Location__c' => 'Location:Lake',
-                  'RainPlan__c' => 'Activity:Board games'
+                  'kind' => 'Location',
+                  'key' => 'Location:Lake',
+                  'fields' => new Map<String, Object>{
+                    'Name' => 'Lake',
+                    'GroupsThatFit__c' => 1
+                  }
                 },
-                new List<Object>{ c.seniors, c.bunk1 }
-              ),
-              ImportTestPlans.newActivity(
-                'Board games',
-                new Map<String, Object>{ 'Location__c' => c.gym.Id },
-                new List<Object>()
-              )
-            }
+                ImportTestPlans.newActivity(
+                  'Canoeing',
+                  new Map<String, Object>{
+                    'Location__c' => 'Location:Lake',
+                    'RainPlan__c' => 'Activity:Board games'
+                  },
+                  new List<Object>{ c.seniors, c.bunk1 }
+                ),
+                ImportTestPlans.newActivity(
+                  'Board games',
+                  new Map<String, Object>{ 'Location__c' => c.gym.Id },
+                  new List<Object>()
+                )
+              }
+            )
           )
         )
       );
@@ -134,23 +136,25 @@ private class ImportListSavesTest {
     Camp c = camp();
     System.runAs(new User(Id = c.scheduler)) {
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(
-          ImportTestPlans.listPlan(
-            c.season.Id,
-            new List<Object>{
-              ImportTestPlans.newActivity(
-                'Canoeing',
-                new Map<String, Object>{
-                  'RainPlan__c' => 'Activity:Board games'
-                },
-                new List<Object>{ c.seniors }
-              ),
-              ImportTestPlans.newActivity(
-                'Board games',
-                new Map<String, Object>(),
-                new List<Object>()
-              )
-            }
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.listPlan(
+              c.season.Id,
+              new List<Object>{
+                ImportTestPlans.newActivity(
+                  'Canoeing',
+                  new Map<String, Object>{
+                    'RainPlan__c' => 'Activity:Board games'
+                  },
+                  new List<Object>{ c.seniors }
+                ),
+                ImportTestPlans.newActivity(
+                  'Board games',
+                  new Map<String, Object>(),
+                  new List<Object>()
+                )
+              }
+            )
           )
         )
       );
@@ -178,22 +182,24 @@ private class ImportListSavesTest {
     Camp c = camp();
     System.runAs(new User(Id = c.scheduler)) {
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(
-          ImportTestPlans.listPlan(
-            c.season.Id,
-            new List<Object>{
-              new Map<String, Object>{
-                'kind' => 'Activity',
-                'id' => c.archery.Id,
-                'fields' => new Map<String, Object>{
-                  'TimesPerWeekMin__c' => 2,
-                  'NoWeeklyMax__c' => true,
-                  'TimesPerWeekMax__c' => null
-                },
-                'refs' => new Map<String, Object>{ 'Location__c' => null },
-                'who' => new List<Object>{ c.seniors, c.bunk1 }
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.listPlan(
+              c.season.Id,
+              new List<Object>{
+                new Map<String, Object>{
+                  'kind' => 'Activity',
+                  'id' => c.archery.Id,
+                  'fields' => new Map<String, Object>{
+                    'TimesPerWeekMin__c' => 2,
+                    'NoWeeklyMax__c' => true,
+                    'TimesPerWeekMax__c' => null
+                  },
+                  'refs' => new Map<String, Object>{ 'Location__c' => null },
+                  'who' => new List<Object>{ c.seniors, c.bunk1 }
+                }
               }
-            }
+            )
           )
         )
       );
@@ -242,18 +248,20 @@ private class ImportListSavesTest {
     Camp c = camp();
     System.runAs(new User(Id = c.scheduler)) {
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(
-          ImportTestPlans.listPlan(
-            c.season.Id,
-            new List<Object>{
-              new Map<String, Object>{
-                'kind' => 'Activity',
-                'id' => c.archery.Id,
-                'fields' => new Map<String, Object>(),
-                'refs' => new Map<String, Object>(),
-                'who' => new List<Object>{ c.seniors }
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.listPlan(
+              c.season.Id,
+              new List<Object>{
+                new Map<String, Object>{
+                  'kind' => 'Activity',
+                  'id' => c.archery.Id,
+                  'fields' => new Map<String, Object>(),
+                  'refs' => new Map<String, Object>(),
+                  'who' => new List<Object>{ c.seniors }
+                }
               }
-            }
+            )
           )
         )
       );
@@ -281,29 +289,31 @@ private class ImportListSavesTest {
     Camp c = camp();
     System.runAs(new User(Id = c.scheduler)) {
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(
-          new Map<String, Object>{
-            'seasonId' => c.season.Id,
-            'files' => 'locations.csv',
-            'records' => new List<Object>{
-              new Map<String, Object>{
-                'kind' => 'LocationType',
-                'key' => 'LocationType:Indoors',
-                'fields' => new Map<String, Object>{ 'Name' => 'Indoors' }
-              },
-              new Map<String, Object>{
-                'kind' => 'Location',
-                'key' => 'Location:Barn',
-                'fields' => new Map<String, Object>{
-                  'Name' => 'Barn',
-                  'GroupsThatFit__c' => 2
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            new Map<String, Object>{
+              'seasonId' => c.season.Id,
+              'files' => 'locations.csv',
+              'records' => new List<Object>{
+                new Map<String, Object>{
+                  'kind' => 'LocationType',
+                  'key' => 'LocationType:Indoors',
+                  'fields' => new Map<String, Object>{ 'Name' => 'Indoors' }
                 },
-                'refs' => new Map<String, Object>{
-                  'LocationType__c' => 'LocationType:Indoors'
+                new Map<String, Object>{
+                  'kind' => 'Location',
+                  'key' => 'Location:Barn',
+                  'fields' => new Map<String, Object>{
+                    'Name' => 'Barn',
+                    'GroupsThatFit__c' => 2
+                  },
+                  'refs' => new Map<String, Object>{
+                    'LocationType__c' => 'LocationType:Indoors'
+                  }
                 }
               }
             }
-          }
+          )
         )
       );
       Id indoors = [SELECT Id FROM LocationType__c WHERE Name = 'Indoors'].Id;
@@ -329,17 +339,19 @@ private class ImportListSavesTest {
       Test.startTest();
       try {
         ImportController.saveList(
-          JSON.serialize(
-            ImportTestPlans.listPlan(
-              c.season.Id,
-              new List<Object>{
-                ImportTestPlans.newActivity(
-                  'Hiking',
-                  new Map<String, Object>(),
-                  new List<Object>()
-                ),
-                bad
-              }
+          ImportTestPlans.asSeen(
+            JSON.serialize(
+              ImportTestPlans.listPlan(
+                c.season.Id,
+                new List<Object>{
+                  ImportTestPlans.newActivity(
+                    'Hiking',
+                    new Map<String, Object>(),
+                    new List<Object>()
+                  ),
+                  bad
+                }
+              )
             )
           )
         );
@@ -387,8 +399,13 @@ private class ImportListSavesTest {
       for (Map<String, Object> attempt : attempts) {
         try {
           ImportController.saveList(
-            JSON.serialize(
-              ImportTestPlans.listPlan(c.season.Id, new List<Object>{ attempt })
+            ImportTestPlans.asSeen(
+              JSON.serialize(
+                ImportTestPlans.listPlan(
+                  c.season.Id,
+                  new List<Object>{ attempt }
+                )
+              )
             )
           );
           Assert.fail('refused: ' + JSON.serialize(attempt));
@@ -458,7 +475,9 @@ private class ImportListSavesTest {
       }
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(ImportTestPlans.listPlan(c.season.Id, records))
+        ImportTestPlans.asSeen(
+          JSON.serialize(ImportTestPlans.listPlan(c.season.Id, records))
+        )
       );
       ImportUndo.Result undone = ImportController.undoImport(result.importId);
       Test.stopTest();
@@ -486,25 +505,29 @@ private class ImportListSavesTest {
     System.runAs(new User(Id = c.scheduler)) {
       String key = 'Group:' + c.seniors + ':Middlers';
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(
-          ImportTestPlans.listPlan(
-            c.season.Id,
-            new List<Object>{
-              new Map<String, Object>{
-                'kind' => 'Group',
-                'key' => key,
-                'fields' => new Map<String, Object>{
-                  'Name' => 'Middlers',
-                  'Availability__c' => 'AllDay'
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.listPlan(
+              c.season.Id,
+              new List<Object>{
+                new Map<String, Object>{
+                  'kind' => 'Group',
+                  'key' => key,
+                  'fields' => new Map<String, Object>{
+                    'Name' => 'Middlers',
+                    'Availability__c' => 'AllDay'
+                  },
+                  'refs' => new Map<String, Object>{
+                    'Division__c' => c.seniors
+                  }
                 },
-                'refs' => new Map<String, Object>{ 'Division__c' => c.seniors }
-              },
-              ImportTestPlans.newActivity(
-                'Pottery',
-                new Map<String, Object>(),
-                new List<Object>{ key }
-              )
-            }
+                ImportTestPlans.newActivity(
+                  'Pottery',
+                  new Map<String, Object>(),
+                  new List<Object>{ key }
+                )
+              }
+            )
           )
         )
       );
@@ -543,31 +566,33 @@ private class ImportListSavesTest {
       String holder = 'NoDivision:' + programId + ':Tent 1';
       Test.startTest();
       ImportController.saveList(
-        JSON.serialize(
-          ImportTestPlans.listPlan(
-            c.season.Id,
-            new List<Object>{
-              new Map<String, Object>{
-                'kind' => 'Division',
-                'key' => holder,
-                'fields' => new Map<String, Object>{
-                  'Name' => 'Tent 1',
-                  'NoDivision__c' => true
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.listPlan(
+              c.season.Id,
+              new List<Object>{
+                new Map<String, Object>{
+                  'kind' => 'Division',
+                  'key' => holder,
+                  'fields' => new Map<String, Object>{
+                    'Name' => 'Tent 1',
+                    'NoDivision__c' => true
+                  },
+                  'refs' => new Map<String, Object>{ 'Program__c' => programId }
                 },
-                'refs' => new Map<String, Object>{ 'Program__c' => programId }
-              },
-              new Map<String, Object>{
-                'kind' => 'Group',
-                'key' => 'Group:' +
-                programId +
-                '::Tent 1',
-                'fields' => new Map<String, Object>{
-                  'Name' => 'Tent 1',
-                  'Availability__c' => 'AllDay'
-                },
-                'refs' => new Map<String, Object>{ 'Division__c' => holder }
+                new Map<String, Object>{
+                  'kind' => 'Group',
+                  'key' => 'Group:' +
+                  programId +
+                  '::Tent 1',
+                  'fields' => new Map<String, Object>{
+                    'Name' => 'Tent 1',
+                    'Availability__c' => 'AllDay'
+                  },
+                  'refs' => new Map<String, Object>{ 'Division__c' => holder }
+                }
               }
-            }
+            )
           )
         )
       );
@@ -587,26 +612,28 @@ private class ImportListSavesTest {
     Camp c = camp();
     System.runAs(new User(Id = c.scheduler)) {
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(
-          ImportTestPlans.listPlan(
-            c.season.Id,
-            new List<Object>{
-              new Map<String, Object>{
-                'kind' => 'Activity',
-                'id' => c.archery.Id,
-                'fields' => new Map<String, Object>{
-                  'Notes__c' => 'Arm guards'
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.listPlan(
+              c.season.Id,
+              new List<Object>{
+                new Map<String, Object>{
+                  'kind' => 'Activity',
+                  'id' => c.archery.Id,
+                  'fields' => new Map<String, Object>{
+                    'Notes__c' => 'Arm guards'
+                  },
+                  'refs' => new Map<String, Object>{
+                    'RainPlan__c' => 'Activity:Board games'
+                  }
                 },
-                'refs' => new Map<String, Object>{
-                  'RainPlan__c' => 'Activity:Board games'
-                }
-              },
-              ImportTestPlans.newActivity(
-                'Board games',
-                new Map<String, Object>(),
-                new List<Object>()
-              )
-            }
+                ImportTestPlans.newActivity(
+                  'Board games',
+                  new Map<String, Object>(),
+                  new List<Object>()
+                )
+              }
+            )
           )
         )
       );
@@ -656,8 +683,13 @@ private class ImportListSavesTest {
       for (Map<String, Object> attempt : attempts) {
         try {
           ImportController.saveList(
-            JSON.serialize(
-              ImportTestPlans.listPlan(c.season.Id, new List<Object>{ attempt })
+            ImportTestPlans.asSeen(
+              JSON.serialize(
+                ImportTestPlans.listPlan(
+                  c.season.Id,
+                  new List<Object>{ attempt }
+                )
+              )
             )
           );
           Assert.fail('refused: ' + JSON.serialize(attempt));
@@ -710,7 +742,9 @@ private class ImportListSavesTest {
       Test.startTest();
       try {
         ImportController.saveList(
-          JSON.serialize(ImportTestPlans.listPlan(c.season.Id, records))
+          ImportTestPlans.asSeen(
+            JSON.serialize(ImportTestPlans.listPlan(c.season.Id, records))
+          )
         );
         Assert.fail('too long to undo');
       } catch (AuraHandledException e) {
@@ -767,8 +801,13 @@ private class ImportListSavesTest {
       for (Map<String, Object> attempt : attempts) {
         try {
           ImportController.saveList(
-            JSON.serialize(
-              ImportTestPlans.listPlan(c.season.Id, new List<Object>{ attempt })
+            ImportTestPlans.asSeen(
+              JSON.serialize(
+                ImportTestPlans.listPlan(
+                  c.season.Id,
+                  new List<Object>{ attempt }
+                )
+              )
             )
           );
           Assert.fail('refused: ' + JSON.serialize(attempt));
@@ -794,16 +833,18 @@ private class ImportListSavesTest {
       Test.startTest();
       try {
         ImportController.saveList(
-          JSON.serialize(
-            ImportTestPlans.listPlan(
-              c.season.Id,
-              new List<Object>{
-                new Map<String, Object>{
-                  'kind' => 'Location',
-                  'id' => c.archery.Id,
-                  'fields' => new Map<String, Object>{ 'Notes__c' => 'x' }
+          ImportTestPlans.asSeen(
+            JSON.serialize(
+              ImportTestPlans.listPlan(
+                c.season.Id,
+                new List<Object>{
+                  new Map<String, Object>{
+                    'kind' => 'Location',
+                    'id' => c.archery.Id,
+                    'fields' => new Map<String, Object>{ 'Notes__c' => 'x' }
+                  }
                 }
-              }
+              )
             )
           )
         );
@@ -841,28 +882,30 @@ private class ImportListSavesTest {
       insert as user tuesday;
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(
-          ImportTestPlans.listPlan(
-            c.season.Id,
-            new List<Object>{
-              new Map<String, Object>{
-                'kind' => 'ActivityOffTime',
-                'key' => 'ActivityOffTime:' +
-                c.archery.Id +
-                ':Monday',
-                'fields' => new Map<String, Object>{ 'Day__c' => 'Monday' },
-                'refs' => new Map<String, Object>{
-                  'TimeBlock__c' => block.Id,
-                  'Activity__c' => c.archery.Id
+        ImportTestPlans.asSeen(
+          JSON.serialize(
+            ImportTestPlans.listPlan(
+              c.season.Id,
+              new List<Object>{
+                new Map<String, Object>{
+                  'kind' => 'ActivityOffTime',
+                  'key' => 'ActivityOffTime:' +
+                  c.archery.Id +
+                  ':Monday',
+                  'fields' => new Map<String, Object>{ 'Day__c' => 'Monday' },
+                  'refs' => new Map<String, Object>{
+                    'TimeBlock__c' => block.Id,
+                    'Activity__c' => c.archery.Id
+                  }
+                },
+                new Map<String, Object>{
+                  'kind' => 'ActivityOffTime',
+                  'id' => tuesday.Id,
+                  'remove' => true,
+                  'fields' => new Map<String, Object>()
                 }
-              },
-              new Map<String, Object>{
-                'kind' => 'ActivityOffTime',
-                'id' => tuesday.Id,
-                'remove' => true,
-                'fields' => new Map<String, Object>()
               }
-            }
+            )
           )
         )
       );
@@ -915,7 +958,7 @@ private class ImportListSavesTest {
         }
       );
       ImportSetupSaves.Result result = ImportController.saveList(
-        JSON.serialize(ImportTestPlans.packaged(sent))
+        ImportTestPlans.asSeen(JSON.serialize(ImportTestPlans.packaged(sent)))
       );
       Assert.areEqual(1, result.changed.get('Activity'));
       Assert.areEqual(1, result.added.get('Activity'));
