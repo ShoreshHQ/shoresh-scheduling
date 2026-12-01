@@ -13,9 +13,8 @@
  *      deletes keeps its week-off marks: one marked since is kept as in use (ImportUndoDeletes).
  *   4. OWN_ROWS: a season's or a record's own rows going with it as it is deleted, however it is
  *      deleted (a screen, a record page, a Flow, Data Loader): a season's setup, or a group's,
- *      activity's, location's, fixed or recurring activity's, division's or program's week-off
- *      marks, a recurring activity's who-it-covers rows and a week's drafts
- *      (WeekExceptions.goWith, CLOSE-1.2). Nothing left behind can clash, so
+ *      activity's, location's, or fixed or recurring activity's week-off marks and a recurring
+ *      activity's who-it-covers rows (WeekExceptions.goWith). Nothing left behind can clash, so
  *      nothing is checked, and the delete itself is the platform's, all or none. Not inside a
  *      RESTORE (rule 3), nor inside a season's delete, which has cleared them already.
  *
