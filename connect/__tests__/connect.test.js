@@ -5378,8 +5378,12 @@ describe("Shoresh for AI tools and the command line", () => {
     // included, and it is said as no answer.
     await withStandInSf(
       (dir) =>
-        `#!/bin/sh\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\nwait\n`,
+        `#!/bin/sh\n[ "$1" = warm ] && exit 0\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\nwait\n`,
       async (dir) => {
+        // macOS checks a newly written program the first time it starts (here 0.2 to over 0.5
+        // seconds), so a stand-in started cold could be stopped before its first line ran and
+        // never say its number. One start beforehand takes that check out of the half second.
+        require("child_process").execFileSync(path.join(dir, "sf"), ["warm"]);
         const started = Date.now();
         await expect(
           call(
@@ -5410,6 +5414,133 @@ describe("Shoresh for AI tools and the command line", () => {
         }
       }
     );
+  });
+
+  // API-1.168
+  it("API-1.168: past the time limit nothing sf started is left running, even one started late by a helper that has already ended", async () => {
+    const { runSf, NO_ANSWER } = require("../client");
+    if (process.platform === "win32") return;
+    // The stand-in starts a second program late, through a helper that ends at once: that program
+    // is no longer under sf (the system takes it over), so a reading of what sf started misses it.
+    await withStandInSf(
+      (dir) =>
+        `#!/bin/sh\n[ "$1" = warm ] && exit 0\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\n( sleep 0.1; sleep 30 & echo $! > "${dir}/late" ) &\nwait\n`,
+      async (dir) => {
+        // macOS's first-start check kept out of the half second (as above).
+        require("child_process").execFileSync(path.join(dir, "sf"), ["warm"]);
+        const alive = (pid) => {
+          try {
+            process.kill(pid, 0);
+            return true;
+          } catch (e) {
+            return e.code !== "ESRCH";
+          }
+        };
+        const pids = [];
+        try {
+          // One left running would keep sf's output open, so the person would hear nothing until
+          // it ended: waited for 5 seconds at most.
+          const heard = await Promise.race([
+            call(
+              "publish_week",
+              { season: "Summer 2026", week: "Week 1" },
+              { run: (args, stdin) => runSf(args, stdin, 500) }
+            ).then(
+              () => "an answer",
+              (e) => e.message
+            ),
+            new Promise((r) => setTimeout(() => r("nothing in 5 seconds"), 5000))
+          ]);
+          expect(heard).toBe(NO_ANSWER);
+          for (const f of ["pid", "child", "late"]) {
+            pids.push(Number(fs.readFileSync(path.join(dir, f), "utf8")));
+          }
+          // Cleared away by the system in its own time, up to 5 seconds (as above).
+          for (const pid of pids) {
+            const until = Date.now() + 5000;
+            while (alive(pid) && Date.now() < until) {
+              await new Promise((r) => setTimeout(r, 50));
+            }
+            expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
+          }
+        } finally {
+          // Only the programs this stand-in said it started, if any is still running.
+          for (const f of ["pid", "child", "late"]) {
+            const file = path.join(dir, f);
+            const pid = fs.existsSync(file) && Number(fs.readFileSync(file, "utf8"));
+            if (pid && alive(pid)) process.kill(pid, "SIGKILL");
+          }
+        }
+      }
+    );
+  });
+
+  // API-1.168
+  it("API-1.168: stopping sf freezes all it started before stopping any, reading again until nothing new turns up", () => {
+    const { stopTree } = require("../client");
+    const said = [];
+    // What ps answers each time it is read: sf (100) started 101; 101, before it was frozen,
+    // started 102; then nothing new. 7 is someone else's.
+    const readings = [
+      "  100     1\n  101   100\n    7     1\n",
+      "  100     1\n  101   100\n  102   101\n    7     1\n",
+      "  100     1\n  101   100\n  102   101\n    7     1\n"
+    ];
+    stopTree(100, "darwin", {
+      exists: () => true,
+      kill: (pid, sig) => said.push(`${sig} ${pid}`),
+      execFile: (file, args, ...rest) => {
+        said.push("ps");
+        rest[rest.length - 1](null, readings.shift());
+      }
+    });
+    expect(said).toEqual([
+      "SIGSTOP -100",
+      "SIGSTOP 100",
+      "ps",
+      "SIGSTOP 101",
+      "ps",
+      "SIGSTOP 102",
+      "ps",
+      "SIGKILL -100",
+      "SIGKILL 100",
+      "SIGKILL 101",
+      "SIGKILL 102"
+    ]);
+  });
+
+  // API-1.168
+  it("API-1.168: on Windows, one that outlived its starter is stopped too, and never one whose starter is running", () => {
+    const { stopTree } = require("../client");
+    const stopped = [];
+    // Before: sf (100) started 101. After taskkill: 102, started by 101 after that reading, outlived
+    // it; 104's starter 103 was never sf's. Then 102 is gone and nothing new is left.
+    const readings = [
+      "100 50\r\n101 100\r\n103 1\r\n",
+      "102 101\r\n103 1\r\n104 103\r\n",
+      "103 1\r\n104 103\r\n"
+    ];
+    const run = (file, args, opts, done) => {
+      if (file === "taskkill") stopped.push(Number(args[1]));
+      done(null, file === "taskkill" ? "" : readings.shift());
+    };
+    stopTree(100, "win32", { execFile: run });
+    expect(stopped).toEqual([100, 102]);
+    expect(readings).toEqual([]);
+
+    // A number used again: 101 is someone else's running program now, so what it started stays.
+    const again = [
+      "100 50\r\n101 100\r\n",
+      "101 60\r\n102 101\r\n"
+    ];
+    stopped.length = 0;
+    stopTree(100, "win32", {
+      execFile: (file, args, opts, done) => {
+        if (file === "taskkill") stopped.push(Number(args[1]));
+        done(null, file === "taskkill" ? "" : again.shift());
+      }
+    });
+    expect(stopped).toEqual([100]);
   });
 
   // API-1.168
