@@ -119,8 +119,8 @@ private class ImportListOfferingsTest {
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
 
-      // Bound: measured 23 (2026-11-30; 16 before the save compared the setup with what the
-      // review read, CORE-6.29).
+      // Bound: measured 24 (2026-12-01, with #649's stamp; 16 before the save compared the setup
+      // with what the review read, CORE-6.29).
       Assert.isTrue(used < 28, 'Queries for a 261-offering list: ' + used);
       Assert.areEqual(1, result.added.get('ElectiveSet'));
       Assert.areEqual(260, result.added.get('Activity'));

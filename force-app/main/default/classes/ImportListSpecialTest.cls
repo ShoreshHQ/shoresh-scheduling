@@ -130,8 +130,8 @@ private class ImportListSpecialTest {
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
 
-      // Bound: measured 30 (2026-11-30; 23 before the save compared the setup with what the
-      // review read, CORE-6.29).
+      // Bound: measured 31 (2026-12-01, with #649's stamp; 23 before the save compared the setup
+      // with what the review read, CORE-6.29).
       Assert.isTrue(used < 35, 'Queries for a 60-item list: ' + used);
       Assert.areEqual(30, result.added.get('SpecialDay'));
       Assert.areEqual(30, result.added.get('SpecialEvent'));

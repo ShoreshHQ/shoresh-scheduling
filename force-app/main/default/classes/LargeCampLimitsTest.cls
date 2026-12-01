@@ -147,7 +147,7 @@ private class LargeCampLimitsTest {
       Test.stopTest();
       Assert.isNotNull(setup.seen);
       Assert.areEqual(ids.get('Season'), setup.season.Id);
-      // Bound: measured 30 (2026-12-01, the setup read and its stamp, main's stamp).
+      // Bound: measured 31 (2026-12-01, the setup read and its stamp, with #649's stamp).
       Assert.isTrue(queries < 35, 'Queries: ' + queries);
     }
   }

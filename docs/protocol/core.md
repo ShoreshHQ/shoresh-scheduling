@@ -425,7 +425,7 @@ These never bend for Shoresh.
   said as that, never as the file. The AI's import_list and import_worksheet are this same save. Bug:
   a worksheet saved over a colleague's edit made after it was opened. Tests: UnseenOverwritesTest
   core629AListSavedAfterTheSetupChangedIsRefused, core629ASpecialEventEditedSinceRefusesTheList,
-  core629AnOffTimeBoxRemovedSinceRefusesTheList; ImportSeenRowsTest aSeenThatIsNotTheRecordIsRefused, someoneElsesSameChangeIsNoRefusal, aWrittenFieldItsSeenDoesNotSayIsRefused, tickBoxesAndLinksAreCompared, timesAreCompared, datesAreCompared, aLinkWrittenLaterIsCompared; Jest shoreshLists "CORE-6.29"; LargeCampLimitsTest
+  core629AnOffTimeBoxRemovedSinceRefusesTheList; ImportSeenRowsTest aSeenThatIsNotTheRecordIsRefused, someoneElsesSameChangeIsNoRefusal, aWrittenFieldItsSeenDoesNotSayIsRefused, tickBoxesAndLinksAsTheRecordHoldsThemAreSaved, aTickBoxOrALinkChangedIsRefused, timesAreCompared, aTimeSeenInMillisecondsIsCompared, datesAreCompared, aLinkWrittenLaterIsCompared; Jest shoreshLists "CORE-6.29"; LargeCampLimitsTest
   aLargeCampsSetupToReviewIsUnderHalfTheLimits; Jest shoreshListImport "CORE-6.29".
 - **CORE-6.30** The season box MUST save each field with what it showed before the director changed
   it. Changed by someone else since, nothing is saved and the refusal under the field says what it

@@ -77,10 +77,8 @@ private class ImportSeenRowsTest {
     Map<String, Object> plan = workbook
       ? ImportTestPlans.workbookPlan(c.season.Id, records, new List<Object>())
       : ImportTestPlans.listPlan(c.season.Id, records);
-    plan.put(
-      'seen',
-      ImportController.getSetupToReview(c.season.Id, c.campId).seen
-    );
+    // The stamp as it is: only the record's own compare can refuse.
+    plan.put('seen', AgentImportStamp.of(c.season.Id, c.campId));
     try {
       if (workbook) {
         ImportController.saveWorkbook(JSON.serialize(plan));
@@ -180,9 +178,9 @@ private class ImportSeenRowsTest {
     }
   }
 
-  // CORE-6.29: tick boxes and links are compared: as the record holds them saves, else refused.
+  // CORE-6.29: tick boxes and links as the record holds them are saved.
   @IsTest
-  static void tickBoxesAndLinksAreCompared() {
+  static void tickBoxesAndLinksAsTheRecordHoldsThemAreSaved() {
     System.runAs(ShoreshTestData.scheduler()) {
       Camp c = camp();
       Map<String, Object> asSeen = changed(
@@ -194,13 +192,41 @@ private class ImportSeenRowsTest {
         }
       );
       asSeen.put('refs', new Map<String, Object>{ 'Location__c' => c.pool.Id });
-      // Seen off, though the save before made it on.
-      Map<String, Object> wrongTick = changed(
+      Test.startTest();
+      String saved = refusal(c, new List<Object>{ asSeen }, false);
+      Test.stopTest();
+      Assert.isNull(saved);
+      Activity__c now = [
+        SELECT Outdoor__c, Location__c
+        FROM Activity__c
+        WHERE Id = :c.archery.Id
+        WITH SYSTEM_MODE
+      ];
+      Assert.isTrue(now.Outdoor__c);
+      Assert.areEqual(c.pool.Id, now.Location__c);
+    }
+  }
+
+  // CORE-6.29: a tick box or a link someone else changed before the stamp was read is refused.
+  @IsTest
+  static void aTickBoxOrALinkChangedIsRefused() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp c = camp();
+      // Someone else makes it outdoors at the pool.
+      Database.update(
+        new Activity__c(
+          Id = c.archery.Id,
+          Outdoor__c = true,
+          Location__c = c.pool.Id
+        ),
+        AccessLevel.USER_MODE
+      );
+      Map<String, Object> staleTick = changed(
         c.archery.Id,
         new Map<String, Object>{ 'Outdoor__c' => false },
         seenOf(new Map<String, Object>{ 'Outdoor__c' => false })
       );
-      Map<String, Object> wrongLink = changed(
+      Map<String, Object> staleLink = changed(
         c.archery.Id,
         new Map<String, Object>(),
         new Map<String, Object>{
@@ -208,17 +234,14 @@ private class ImportSeenRowsTest {
           'refs' => new Map<String, Object>{ 'Location__c' => c.gym.Id }
         }
       );
-      wrongLink.put(
+      staleLink.put(
         'refs',
         new Map<String, Object>{ 'Location__c' => c.gym.Id }
       );
       Test.startTest();
-      String saved = refusal(c, new List<Object>{ asSeen }, false);
-      // Now outdoors at the pool: a tick seen off and a link seen at the gym are refused.
-      String tick = refusal(c, new List<Object>{ wrongTick }, false);
-      String link = refusal(c, new List<Object>{ wrongLink }, false);
+      String tick = refusal(c, new List<Object>{ staleTick }, false);
+      String link = refusal(c, new List<Object>{ staleLink }, false);
       Test.stopTest();
-      Assert.isNull(saved);
       Assert.areEqual(CHANGED, tick);
       Assert.areEqual(CHANGED, link);
       Activity__c now = [
@@ -232,19 +255,12 @@ private class ImportSeenRowsTest {
     }
   }
 
-  // CORE-6.29: times are compared, seen as "HH:mm" or as the screens hold them (milliseconds).
+  // CORE-6.29: times are compared, seen as "HH:mm".
   @IsTest
   static void timesAreCompared() {
     System.runAs(ShoreshTestData.scheduler()) {
       Camp c = camp();
-      Time nine = [
-        SELECT StartTime__c
-        FROM TimeBlock__c
-        WHERE Id = :c.period1.Id
-        WITH SYSTEM_MODE
-      ]
-      .StartTime__c;
-      String nineText = String.valueOf(nine).left(5);
+      String nine = String.valueOf(startOf(c.period1.Id)).left(5);
       Test.startTest();
       String wrong = refusal(
         c,
@@ -263,20 +279,7 @@ private class ImportSeenRowsTest {
           changed(
             c.period1.Id,
             new Map<String, Object>{ 'StartTime__c' => '08:30' },
-            seenOf(new Map<String, Object>{ 'StartTime__c' => nineText })
-          )
-        },
-        false
-      );
-      String asMilliseconds = refusal(
-        c,
-        new List<Object>{
-          changed(
-            c.period1.Id,
-            new Map<String, Object>{ 'StartTime__c' => nineText },
-            seenOf(
-              new Map<String, Object>{ 'StartTime__c' => 8 * 3600000 + 1800000 }
-            )
+            seenOf(new Map<String, Object>{ 'StartTime__c' => nine })
           )
         },
         false
@@ -284,8 +287,42 @@ private class ImportSeenRowsTest {
       Test.stopTest();
       Assert.areEqual(CHANGED, wrong);
       Assert.isNull(asText);
-      Assert.isNull(asMilliseconds, 'Seen as the screen holds 8:30');
     }
+  }
+
+  // CORE-6.29: a time seen as the screens hold it (milliseconds since midnight) is read as one.
+  @IsTest
+  static void aTimeSeenInMillisecondsIsCompared() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp c = camp();
+      Time start = startOf(c.period1.Id);
+      Integer ms = (start.hour() * 60 + start.minute()) * 60 * 1000;
+      Test.startTest();
+      String asMilliseconds = refusal(
+        c,
+        new List<Object>{
+          changed(
+            c.period1.Id,
+            new Map<String, Object>{ 'StartTime__c' => '08:30' },
+            seenOf(new Map<String, Object>{ 'StartTime__c' => ms })
+          )
+        },
+        false
+      );
+      Test.stopTest();
+      Assert.isNull(asMilliseconds);
+      Assert.areEqual('08:30', String.valueOf(startOf(c.period1.Id)).left(5));
+    }
+  }
+
+  private static Time startOf(Id blockId) {
+    return [
+      SELECT StartTime__c
+      FROM TimeBlock__c
+      WHERE Id = :blockId
+      WITH SYSTEM_MODE
+    ]
+    .StartTime__c;
   }
 
   // CORE-6.29: a worksheet's week dates are compared.
