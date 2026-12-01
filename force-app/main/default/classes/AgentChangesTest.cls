@@ -305,6 +305,37 @@ private class AgentChangesTest {
     }
   }
 
+  // API-1.176: a Rebuild's Undo question names the version it brings back and when it was made.
+  @IsTest
+  static void aRebuildsUndoQuestionSaysWhenItWasMade() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      Map<String, Object> entry = new Map<String, Object>{
+        'schedule' => String.valueOf(draftId),
+        'kind' => AgentUndo.BUILD,
+        'label' => 'Rebuild',
+        'seen' => 'after',
+        'version' => String.valueOf(draftId),
+        'version_name' => 'Before Rebuild',
+        'made' => '2026-07-07T18:42:00.000Z'
+      };
+      Test.startTest();
+      String said = undoAsked(
+        week(
+          new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(entry) }
+        )
+      );
+      Test.stopTest();
+      Assert.isTrue(said.startsWith('This undoes "Rebuild" in Week 1'), said);
+      Assert.isTrue(said.contains('goes back to "Before Rebuild"'), said);
+      Assert.isTrue(
+        said.endsWith(' It was made on Tuesday, Jul 7, 2026 at 2:42 PM.'),
+        said
+      );
+    }
+  }
+
   // API-1.14: Undo is the screen's: the runs back through the same save, no version kept, once.
   @IsTest
   static void undoSendsTheRunsBackAndKeepsNoVersion() {
@@ -338,7 +369,7 @@ private class AgentChangesTest {
       Assert.isTrue(
         String.valueOf(again[1])
           .startsWith(
-            'Nothing to undo: no change to Week 1 (Generated Schedule) was made through your AI since it was last started.'
+            'Nothing to undo: no change to Week 1 (Generated Schedule) made through your AI is held.'
           ),
         String.valueOf(again[1])
       );

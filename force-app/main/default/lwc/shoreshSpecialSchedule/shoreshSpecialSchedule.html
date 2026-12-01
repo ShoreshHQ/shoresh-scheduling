@@ -90,8 +90,8 @@
         </p>
       </template>
       <template lwc:if={problem}>
-        <p slot="status" class="notice" role="alert" data-id="problem">
-          {problem}
+        <div slot="status" class="problem-row">
+          <p class="notice" role="alert" data-id="problem">{problem}</p>
           <template lwc:if={editable}>
             <button
               type="button"
@@ -103,7 +103,7 @@
               Clear schedule
             </button>
           </template>
-        </p>
+        </div>
       </template>
       <div slot="outcome">
         <template lwc:if={hasImportLines}>

@@ -90,37 +90,42 @@ public with sharing class SpecialScheduleImport {
   }
 
   public static Outcome apply(Id itemId, Integer revision, Imported imported) {
-    FileAgainstPlan against = new FileAgainstPlan(itemId, revision, imported);
-    SpecialSchedule.Owner owner = against.owner;
-    SpecialPlans.Plan plan = against.plan;
-    ScheduleGrid grid = against.grid;
-    SpecialImportShape.Columns columns = against.columns;
-    Outcome outcome = new Outcome();
-    outcome.frame = against.frame;
-    if (
-      plan.problem != null &&
-      !SpecialPlanState.saidYes(plan, imported.unreadableSeen)
-    ) {
-      outcome.asks = true;
-      outcome.unreadable = plan.problem;
+    try {
+      FileAgainstPlan against = new FileAgainstPlan(itemId, revision, imported);
+      SpecialSchedule.Owner owner = against.owner;
+      SpecialPlans.Plan plan = against.plan;
+      ScheduleGrid grid = against.grid;
+      SpecialImportShape.Columns columns = against.columns;
+      Outcome outcome = new Outcome();
+      outcome.frame = against.frame;
+      if (
+        plan.problem != null &&
+        !SpecialPlanState.saidYes(plan, imported.unreadableSeen)
+      ) {
+        outcome.asks = true;
+        outcome.unreadable = plan.problem;
+        return outcome;
+      }
+      if (imported.replaceEdited != true && against.asks) {
+        outcome.asks = true;
+        return outcome;
+      }
+      outcome.notGroups = columns.notGroups;
+      outcome.replaced = SpecialPlanEntries.setTimesIn(plan.grid);
+      SpecialActivities.Named found = activitiesFor(owner, columns.filling);
+      outcome.added = found.added;
+      for (ImportedColumn column : columns.filling) {
+        grid.rows.add(rowOf(column, grid, found));
+      }
+      outcome.placed = placedIn(grid);
+      grid.dropUnusedItems();
+      SpecialPlans.write(itemId, grid, plan.revision);
+      outcome.plan = SpecialSchedule.reread(owner);
       return outcome;
+    } finally {
+      // A yes to replacing a plan that can't be read lasts only for this save.
+      SpecialPlanState.forget(itemId);
     }
-    if (imported.replaceEdited != true && against.asks) {
-      outcome.asks = true;
-      return outcome;
-    }
-    outcome.notGroups = columns.notGroups;
-    outcome.replaced = SpecialPlanEntries.setTimesIn(plan.grid);
-    SpecialActivities.Named found = activitiesFor(owner, columns.filling);
-    outcome.added = found.added;
-    for (ImportedColumn column : columns.filling) {
-      grid.rows.add(rowOf(column, grid, found));
-    }
-    outcome.placed = placedIn(grid);
-    grid.dropUnusedItems();
-    SpecialPlans.write(itemId, grid, plan.revision);
-    outcome.plan = SpecialSchedule.reread(owner);
-    return outcome;
   }
 
   /**

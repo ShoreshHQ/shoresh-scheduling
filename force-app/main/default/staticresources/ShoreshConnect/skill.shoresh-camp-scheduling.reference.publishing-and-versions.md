@@ -38,7 +38,7 @@ the person "you can go back" unless a version exists: check with `list_versions`
 - Some actions have no Undo, as on the screen: Generate, Try another, bringing back an option,
   Fill the open cells, Set it up, Update to match setup. Where a version was kept, the answer
   names it; Fill the open cells and a first Generate keep none.
-- Anything from before the AI app was last opened: `restore_version`.
+- Anything from before the AI app was last closed: `restore_version`.
 - Imports and learned answers have their own: `undo_import`, `undo_learned_answer`.
 
 Undo only what the person asked to undo. If the last change in the week isn't theirs, say so

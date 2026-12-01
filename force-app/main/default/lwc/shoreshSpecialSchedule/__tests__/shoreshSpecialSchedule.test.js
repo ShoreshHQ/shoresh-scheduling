@@ -714,10 +714,10 @@ describe("c-shoresh-special-schedule", () => {
 
   /** A special day whose saved schedule can't be read. */
   const unreadablePlan = () => {
-    const plan = dayPlan([], { problem: "it is not in the grid format" });
+    const plan = dayPlan([], { problem: "what was saved for it is damaged" });
     plan.schedule.days[0] = {
       ...plan.schedule.days[0],
-      problem: "it is not in the grid format",
+      problem: "what was saved for it is damaged",
       blocks: [],
       groups: [],
       items: [],
@@ -740,13 +740,16 @@ describe("c-shoresh-special-schedule", () => {
     let ask = await asked();
     expect(ask.heading).toBe("Clear Color War?");
     expect(ask.lines).toEqual([
-      "Its schedule can't be read: it is not in the grid format.",
+      "Its schedule can't be read: what was saved for it is damaged.",
       "Clearing removes it and starts it over empty.",
       "This can't be undone."
     ]);
     ask.dispatchEvent(new CustomEvent("answer", { detail: { yes: false } }));
     await flush();
     expect(changeFrame).not.toHaveBeenCalled();
+    // Focus is back on Clear schedule, which sits outside the notice read out as an alert.
+    expect(element.shadowRoot.activeElement).toBe(clear);
+    expect(q(element, '[data-id="problem"]').contains(clear)).toBe(false);
 
     ask = await asked();
     changeFrame.mockResolvedValue(dayPlan([",", ","]));
@@ -758,7 +761,7 @@ describe("c-shoresh-special-schedule", () => {
       change: {
         action: "clear",
         targetId: null,
-        unreadableSeen: "it is not in the grid format"
+        unreadableSeen: "what was saved for it is damaged"
       }
     });
   });
@@ -770,7 +773,7 @@ describe("c-shoresh-special-schedule", () => {
     const UNREADABLE = {
       ...ASKS,
       frame: null,
-      unreadable: "it is not in the grid format"
+      unreadable: "what was saved for it is damaged"
     };
     importPlan.mockResolvedValueOnce(UNREADABLE).mockResolvedValueOnce({
       ...UNREADABLE,
@@ -783,7 +786,7 @@ describe("c-shoresh-special-schedule", () => {
     const ask = q(element, '[data-id="ask"]');
     expect(ask.heading).toBe("Replace Color War's schedule?");
     expect(ask.lines).toEqual([
-      "It can't be read: it is not in the grid format.",
+      "It can't be read: what was saved for it is damaged.",
       "Importing replaces it with the file's.",
       "This can't be undone."
     ]);
@@ -796,7 +799,7 @@ describe("c-shoresh-special-schedule", () => {
       imported: {
         ...first.imported,
         replaceEdited: false,
-        unreadableSeen: "it is not in the grid format"
+        unreadableSeen: "what was saved for it is damaged"
       }
     });
   });
@@ -807,7 +810,7 @@ describe("c-shoresh-special-schedule", () => {
     importPlan.mockResolvedValueOnce({
       ...ASKS,
       frame: null,
-      unreadable: "it is not in the grid format"
+      unreadable: "what was saved for it is damaged"
     });
     await chooseFile(element, "Color War.csv", "Time,Cedar\n9:00-9:45,Relay");
     q(element, '[data-id="ask"]').dispatchEvent(

@@ -58,7 +58,7 @@ public with sharing class AgentUndoSpecial {
       throw new ShoreshException(
         'Nothing to undo: no change to "' +
           found.owner.name +
-          '" was made through your AI since it was last started. Its page\'s Undo lasts only while the page is open, and Undo here only while the AI app that made the change stays open.'
+          '" made through your AI is held. Undo here lasts until the AI app is closed, as its page\'s lasts only while the page is open.'
       );
     }
     if (AgentUndoHeld.kindOf(held) != AgentUndo.EDIT) {

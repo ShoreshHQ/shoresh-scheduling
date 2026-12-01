@@ -213,7 +213,7 @@ async function forgetAnswer(capability, input, at) {
 const undos = new Set();
 const UNDO_GIVEN = /use undo_learned_answer with undo "([^"]+)"/;
 const NOTHING_TO_UNDO =
-  "There's nothing to undo: Undo on What Shoresh has learned is only for a change, forget or forget pattern made through your AI since the AI app was opened, as the screen offers Undo only while its page is open. Nothing was changed.";
+  "There's nothing to undo: Undo on What Shoresh has learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";
 
 // The command line runs one command per process, so it holds no Undo, as a closed page holds none.
 let oneCommand = false;

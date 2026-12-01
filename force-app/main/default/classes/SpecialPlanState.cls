@@ -13,11 +13,16 @@ public with sharing class SpecialPlanState {
    * Only their Clear or import asks it (clearingSaid, importingSaid).
    */
   public static Boolean saidYes(SpecialPlans.Plan plan, String seen) {
-    if (plan?.problem == null || seen != plan.problem) {
+    if (plan?.problem == null || !plan.problem.equals(seen)) {
       return false;
     }
     YES.add(plan.itemId);
     return true;
+  }
+
+  /** The save is over, done or not: no yes is kept past it (each save's own finally). */
+  public static void forget(Id itemId) {
+    YES.remove(itemId);
   }
 
   /**
@@ -56,22 +61,28 @@ public with sharing class SpecialPlanState {
     return 'This schedule could not be read: ' + problem + '.';
   }
 
-  /** The question before a Clear replaces a plan that can't be read. */
+  /**
+   * The question before a Clear replaces a plan that can't be read, in the screen's own words
+   * (shoreshSpecialSchedule handleClearUnreadable: its heading, then its lines).
+   */
   public static String clearingSaid(String name, String problem) {
-    return '"' +
+    return 'Clear ' +
       name +
-      '"\'s schedule can\'t be read (' +
+      '? Its schedule can\'t be read: ' +
       problem +
-      '). Clearing removes it for good and starts it over empty; nothing in it can be brought back.';
+      '. Clearing removes it and starts it over empty. This can\'t be undone.';
   }
 
-  /** The question before an import replaces a plan that can't be read. */
+  /**
+   * The question before an import replaces a plan that can't be read, in the screen's own words
+   * (shoreshSpecialSchedule sendImport: its heading, then its lines).
+   */
   public static String importingSaid(String name, String problem) {
-    return '"' +
+    return 'Replace ' +
       name +
-      '"\'s schedule can\'t be read (' +
+      '\'s schedule? It can\'t be read: ' +
       problem +
-      '). Importing replaces it for good with the file\'s; nothing in it can be brought back.';
+      '. Importing replaces it with the file\'s. This can\'t be undone.';
   }
 
   /**

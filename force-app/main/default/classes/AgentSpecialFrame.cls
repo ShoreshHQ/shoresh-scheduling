@@ -66,6 +66,14 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
     }
     AgentSpecials.Found found = AgentSpecials.find(body);
     String target = AgentFields.text(body, 'target');
+    // A plan that can't be read can only be cleared (or replaced by an import): anything else is
+    // refused before a question, so no Yes is ever asked for and then refused (SPECIAL-6.4).
+    if (asked != 'clear' && found.plan.problem != null) {
+      throw new ShoreshException(
+        SpecialPlanState.unreadable(found.plan.problem) +
+        ' Only clearing it, or importing a file into it, can replace it.'
+      );
+    }
     if (asked == 'clear' && found.plan.problem != null) {
       askedUnreadable = found.plan.problem;
       AgentAskFirst.stateIs(AgentSpecials.revisionOf(found.plan));

@@ -150,7 +150,7 @@ global with sharing class AgentUndo implements AgentRequest.ReadsItsOwnBody, Age
       week.name +
       ' (' +
       AgentSchedules.screenOf(week) +
-      ') was made through your AI since it was last started. The screen\'s Undo lasts only while its page is open, and Undo here only while the AI app that made the change stays open. Versions has the versions kept; restore_version brings one back.';
+      ') made through your AI is held. Undo here lasts until the AI app is closed, as the screen\'s lasts only while its page is open. Versions has the versions kept; restore_version brings one back.';
   }
 
   /** What the screen offers no Undo for: said, with the version it kept, if it kept one. */

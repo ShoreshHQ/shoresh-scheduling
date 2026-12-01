@@ -206,9 +206,11 @@ private class AgentSpecialDaysTest {
       String season = seasonName(ids.get('Season'));
       Id week = ids.get('Week 1');
       Test.startTest();
+      Integer before = Limits.getQueries();
       List<Object> asked = unanswered(
         tuesday(season, 'Visiting Day', 'Field Day')
       );
+      Integer askedUsed = Limits.getQueries() - before;
       Map<String, Object> aisOwnYes = tuesday(
         season,
         'Visiting Day',
@@ -219,7 +221,9 @@ private class AgentSpecialDaysTest {
       List<String> afterAsking = onTuesday(week);
       Map<String, Object> yes = tuesday(season, 'Visiting Day', 'Field Day');
       yes.put('confirm', asked[2]);
+      before = Limits.getQueries();
       List<Object> replaced = unanswered(yes);
+      Integer replacedUsed = Limits.getQueries() - before;
       Test.stopTest();
 
       Assert.areEqual(200, asked[0], String.valueOf(asked[1]));
@@ -228,6 +232,15 @@ private class AgentSpecialDaysTest {
         asked[1]
       );
       Assert.isNotNull(asked[2], 'The question comes with its confirm');
+      // One request each: the question alone, and the yes (its question read again, then the put).
+      Assert.isTrue(
+        askedUsed < 30,
+        'The question used ' + askedUsed + ' queries'
+      );
+      Assert.isTrue(
+        replacedUsed < 30,
+        'The yes used ' + replacedUsed + ' queries'
+      );
       Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
       Assert.areEqual(
         'Shoresh doesn\'t know the field "replace". The fields are: day, season, seen, special_day, week.',

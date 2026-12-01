@@ -360,7 +360,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       answer(
         {
           message:
-            "Nothing to undo: no change to Week 1 was made through your AI since it was last started."
+            "Nothing to undo: no change to Week 1 made through your AI is held."
         },
         400
       )
@@ -970,7 +970,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
         return {
           ok: false,
           status: 400,
-          text: "Nothing to undo: no change to Week 1 was made through your AI since it was last started.",
+          text: "Nothing to undo: no change to Week 1 made through your AI is held.",
           season: "Summer 2026"
         };
       }

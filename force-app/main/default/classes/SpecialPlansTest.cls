@@ -156,7 +156,7 @@ public class SpecialPlansTest {
 
       SpecialPlans.Plan read = SpecialPlans.read(fieldDay);
       Assert.isNull(read.grid);
-      Assert.areEqual('it is not in the grid format', read.problem);
+      Assert.areEqual(ScheduleDays.DAMAGED, read.problem);
     }
   }
 
@@ -188,7 +188,7 @@ public class SpecialPlansTest {
           Assert.fail('Saved over a plan that can\'t be read');
         } catch (ShoreshException e) {
           Assert.areEqual(
-            'This schedule could not be read: it is not in the grid format.',
+            'This schedule could not be read: ' + ScheduleDays.DAMAGED + '.',
             e.getMessage()
           );
         }

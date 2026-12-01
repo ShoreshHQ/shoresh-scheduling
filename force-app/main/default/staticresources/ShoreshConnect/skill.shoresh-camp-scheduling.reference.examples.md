@@ -56,4 +56,4 @@ would have stopped and asked.
    plan and every other indoor activity are full then. What should Bunk 3 do instead?"
 
 Not done: choosing Bunk 3's activity itself. If the director wants the day back, `undo_last_change`
-does it while the AI app stays open; later, `restore_version` with "Before rainy Tuesday".
+does it until the AI app is closed; later, `restore_version` with "Before rainy Tuesday".

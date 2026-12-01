@@ -3223,7 +3223,7 @@ describe("Shoresh for AI tools and the command line", () => {
 
   it("learnedUndoLastsWhileTheConnectorRuns: only a change or forget made while this connector runs can be undone, each once; anything else is nothing to undo, with nothing asked", async () => {
     const nothing =
-      "There's nothing to undo: Undo on What Shoresh has learned is only for a change, forget or forget pattern made through your AI since the AI app was opened, as the screen offers Undo only while its page is open. Nothing was changed.";
+      "There's nothing to undo: Undo on What Shoresh has learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";
     // An undo the connector didn't give (made before it started): refused, nothing sent.
     const before = [];
     const earlier = await call(

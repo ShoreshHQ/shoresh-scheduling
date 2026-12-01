@@ -274,9 +274,60 @@ private class AgentSpecialScheduleTest {
       Assert.isTrue(
         String.valueOf(nothing[1])
           .startsWith(
-            'Nothing to undo: no change to "Color War" was made through your AI since it was last started.'
+            'Nothing to undo: no change to "Color War" made through your AI is held.'
           ),
         String.valueOf(nothing[1])
+      );
+    }
+  }
+
+  // API-1.176: a special schedule's Undo question names the change and when it was made.
+  @IsTest
+  static void aSpecialCellsUndoQuestionSaysWhenItWasMade() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
+      SpecialScheduleTestData.colorWar(ids);
+      String season = seasonName(ids.get('Season'));
+      Map<String, Object> placing = typed(
+        at(season, 0, 'Relays'),
+        'Placed Swim · Blue · Color War · Relays',
+        new List<Object>{ 'A:' + ids.get('Swim') }
+      );
+      Test.startTest();
+      ask(new AgentSpecialCell(), 'POST', placing);
+      Map<String, Object> held = AgentUndoTestCalls.manualHeld(
+        AgentUndoTestCalls.undoIn(RestContext.response),
+        (List<Object>) placing.get('runs')
+      );
+      Object made = held.get('made');
+      held.put('made', '2026-07-07T18:42:00.000Z');
+      RestContext.request = new RestRequest();
+      RestContext.request.httpMethod = 'POST';
+      RestContext.request.requestBody = Blob.valueOf(
+        JSON.serialize(
+          colorWar(
+            season,
+            new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(held) }
+          )
+        )
+      );
+      RestContext.response = new RestResponse();
+      AgentRequest.answer(new AgentUndo());
+      String said = (String) ((Map<String, Object>) JSON.deserializeUntyped(
+          RestContext.response.responseBody.toString()
+        ))
+        .get('preview');
+      Test.stopTest();
+      Assert.isInstanceOfType(made, String.class, 'The change says when');
+      Assert.isTrue(
+        said.startsWith(
+          'This undoes "Placed Swim · Blue · Color War · Relays" in "Color War"'
+        ),
+        said
+      );
+      Assert.isTrue(
+        said.endsWith(' It was made on Tuesday, Jul 7, 2026 at 2:42 PM.'),
+        said
       );
     }
   }

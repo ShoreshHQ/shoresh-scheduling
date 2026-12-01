@@ -58,20 +58,24 @@ public with sharing class SpecialScheduleFrame {
     }
     SpecialSchedule.Owner owner = SpecialSchedule.lockedOwnerOf(itemId);
     SpecialPlans.Plan plan = SpecialPlans.read(itemId);
-    // The person's Clear of a plan that can't be read, on their yes: it starts over empty.
-    if (
-      change.action == 'clear' &&
-      SpecialPlanState.saidYes(plan, change.unreadableSeen)
-    ) {
-      plan.grid = null;
+    try {
+      // The person's Clear of a plan that can't be read, on their yes: it starts over empty.
+      if (
+        change.action == 'clear' &&
+        SpecialPlanState.saidYes(plan, change.unreadableSeen)
+      ) {
+        plan.grid = null;
+      }
+      SpecialScheduleFrame frame = new SpecialScheduleFrame(
+        owner,
+        plan.grid == null ? SpecialSchedule.emptyGrid(owner, null) : plan.grid
+      );
+      frame.checkCurrent(plan, revision);
+      frame.make(change);
+      SpecialPlans.write(itemId, frame.shape.finish(), plan.revision);
+    } finally {
+      SpecialPlanState.forget(itemId);
     }
-    SpecialScheduleFrame frame = new SpecialScheduleFrame(
-      owner,
-      plan.grid == null ? SpecialSchedule.emptyGrid(owner, null) : plan.grid
-    );
-    frame.checkCurrent(plan, revision);
-    frame.make(change);
-    SpecialPlans.write(itemId, frame.shape.finish(), plan.revision);
     return SpecialSchedule.reread(owner);
   }
 

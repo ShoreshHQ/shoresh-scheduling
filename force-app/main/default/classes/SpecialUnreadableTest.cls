@@ -6,7 +6,7 @@
  */
 @IsTest
 private class SpecialUnreadableTest {
-  private static final String WHY = 'it is not in the grid format';
+  private static final String WHY = ScheduleDays.DAMAGED;
 
   /** Color War (an event) whose saved schedule can't be read; answers its id. */
   private static Id unreadableColorWar(Map<String, Id> ids) {
@@ -285,6 +285,116 @@ private class SpecialUnreadableTest {
         'planned',
         SpecialPlanState.stateOf(SpecialPlans.read(eventId))
       );
+    }
+  }
+
+  // SPECIAL-6.4: a yes counts only for the reason the question showed, exactly: one tied to
+  // another reason (capitals counting) saves nothing, on the screen's Clear or its import.
+  @IsTest
+  static void aYesForAnotherReasonSavesNothing() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id eventId = unreadableColorWar(ids);
+      Integer revision = SpecialPlans.read(eventId).revision;
+      SpecialScheduleImport.Imported other = file();
+      other.unreadableSeen = 'it was saved by a newer version of Shoresh';
+      Test.startTest();
+      String cleared;
+      try {
+        SpecialScheduleController.changeFrame(
+          eventId,
+          revision,
+          clear(WHY.toUpperCase())
+        );
+      } catch (AuraHandledException e) {
+        cleared = e.getMessage();
+      }
+      SpecialScheduleImport.Outcome imported = SpecialScheduleController.importPlan(
+        eventId,
+        revision,
+        other
+      );
+      Test.stopTest();
+      Assert.areEqual('This schedule could not be read: ' + WHY + '.', cleared);
+      Assert.isTrue(imported.asks);
+      Assert.areEqual(WHY, imported.unreadable);
+      Assert.areEqual('not a grid', savedText(eventId));
+      Assert.areEqual(0, madeUpActivities());
+    }
+  }
+
+  // SPECIAL-6.4: a yes given, then the plan mended before the save holds it: the yes was for a plan
+  // that can't be read, so nothing is saved over the one that can now (a conflict, 409 to an AI).
+  @IsTest
+  static void aYesForAPlanMendedSinceSavesNothing() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id eventId = SpecialScheduleTestData.colorWar(ids);
+      PlanPart__c part = [
+        SELECT Id, Plan__c
+        FROM PlanPart__c
+        WHERE SpecialEvent__c = :eventId
+        WITH USER_MODE
+        LIMIT 1
+      ];
+      String mended = part.Plan__c;
+      Database.update(
+        new PlanPart__c(Id = part.Id, Plan__c = 'not a grid'),
+        AccessLevel.USER_MODE
+      );
+      SpecialPlans.Plan asked = SpecialPlans.read(eventId);
+      Test.startTest();
+      Assert.isTrue(SpecialPlanState.saidYes(asked, WHY));
+      // Someone mends it before the save holds the plan.
+      Database.update(
+        new PlanPart__c(Id = part.Id, Plan__c = mended),
+        AccessLevel.USER_MODE
+      );
+      String refused;
+      try {
+        SpecialPlans.write(eventId, new ScheduleGrid(), asked.revision);
+      } catch (ChangedSinceException e) {
+        refused = e.getMessage();
+      } finally {
+        SpecialPlanState.forget(eventId);
+      }
+      Test.stopTest();
+      Assert.areEqual(
+        'This schedule was changed since you were asked about it. Nothing was saved.',
+        refused
+      );
+      Assert.areEqual(mended, savedText(eventId));
+    }
+  }
+
+  // SPECIAL-6.4: an AI's removal of a time block from a plan that can't be read is refused in
+  // plain words before any question, so no Yes is asked for and then refused.
+  @IsTest
+  static void anAisRemovalIsRefusedBeforeAnyQuestion() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id eventId = unreadableColorWar(ids);
+      Test.startTest();
+      List<Object> removed = post(
+        new AgentSpecialFrame(),
+        new Map<String, Object>{
+          'season' => seasonName(ids.get('Season')),
+          'special' => 'Color War',
+          'action' => 'remove_time_block',
+          'target' => 'Relays',
+          'seen' => String.valueOf(SpecialPlans.read(eventId).revision)
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, removed[0], String.valueOf(removed[1]));
+      Assert.isNull(removed[3], 'No question, so no confirm');
+      Assert.areEqual(
+        'This schedule could not be read: ' +
+          WHY +
+          '. Only clearing it, or importing a file into it, can replace it.',
+        removed[1]
+      );
+      Assert.areEqual('not a grid', savedText(eventId));
     }
   }
 }

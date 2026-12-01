@@ -19,7 +19,7 @@
   than one time block, a locked cell and a group away from camp stay as they are; one that nothing
   indoors fits keeps its activity, and if it has an indoor rain plan it is marked "Rain plan full:
   choose another". "Rain plan full" lines are for the person to decide; tell them, don't move things yourself.
-  `undo_last_change` switches the day back while the AI app stays open.
+  `undo_last_change` switches the day back until the AI app is closed.
 
 A schedule read names the days a special day took over (API-1.149). Say "Tuesday is the Zoo trip",
 not just the trip's few rows.

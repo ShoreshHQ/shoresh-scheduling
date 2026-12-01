@@ -27,9 +27,9 @@ public with sharing class ScreenErrors {
     StatusCode.STRING_TOO_LONG => 'Something typed is too long.',
     StatusCode.UNABLE_TO_LOCK_ROW => BUSY
   };
-  // Whether this request came through a web address; a test sets it, since a test can't be one,
-  // and the AI's runner sets it for its request (AgentRequest), as Salesforce does for a real one.
-  public static Boolean overWeb =
+  // Whether this request came through a web address; a test sets it, since a test can't be one.
+  @TestVisible
+  private static Boolean overWeb =
     Request.getCurrent().getQuiddity() == Quiddity.REST;
 
   /** The plain words; a screen also says what to do next (API-1.105: an AI doesn't). */

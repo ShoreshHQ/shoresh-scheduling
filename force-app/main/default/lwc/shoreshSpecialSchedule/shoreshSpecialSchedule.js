@@ -418,7 +418,8 @@ export default class ShoreshSpecialSchedule extends LightningElement {
       ],
       label: "Clear",
       said: `${this.name} cleared`,
-      back: '[data-id="import"]'
+      // Back to Clear schedule when it is still there (a no); after a yes, to Import.
+      back: ['[data-id="clear-unreadable"]', '[data-id="import"]']
     };
   }
 

@@ -697,7 +697,7 @@ const CAPABILITIES = [
     ...change(
       "change_schedule_cell",
       "schedule_cell",
-      'Change one cell of a week\'s Generated Schedule (the draft Shoresh builds, not the published week) or Manual Build, as typing in it on the screen does: put an activity there (it goes in for its full length, from the first time block of what the cell is part of, into Open cells after it; the answer says "(2 of 3)" when it runs out of room), an elective set (it holds each time block of what was there), or Open to clear what the cell is part of. A cell of a longer placement is replaced whole, as on the screen. As on the screen, undo_last_change takes it back while the AI app stays open. The draft can differ from the published week that read_group_schedule shows: read it with read_week_draft. If the answer says the cell was changed by someone else (it holds something else now), never send it again over that: tell the person what it holds now and ask what they want.',
+      'Change one cell of a week\'s Generated Schedule (the draft Shoresh builds, not the published week) or Manual Build, as typing in it on the screen does: put an activity there (it goes in for its full length, from the first time block of what the cell is part of, into Open cells after it; the answer says "(2 of 3)" when it runs out of room), an elective set (it holds each time block of what was there), or Open to clear what the cell is part of. A cell of a longer placement is replaced whole, as on the screen. As on the screen, undo_last_change takes it back until the AI app is closed. The draft can differ from the published week that read_group_schedule shows: read it with read_week_draft. If the answer says the cell was changed by someone else (it holds something else now), never send it again over that: tell the person what it holds now and ask what they want.',
       {
         group: {
           type: "string",
@@ -736,7 +736,7 @@ const CAPABILITIES = [
     ...change(
       "move_cell",
       "move_cell",
-      "Move what a cell of a week's Generated Schedule or Manual Build holds to another cell, as dragging it there on the screen does: onto an Open cell it moves (keeping its length; refused where it doesn't fit), onto a filled cell the two swap. Longer activities, electives and events don't swap, and a fixed or recurring activity can be moved by hand. As on the screen, undo_last_change takes it back while the AI app stays open.",
+      "Move what a cell of a week's Generated Schedule or Manual Build holds to another cell, as dragging it there on the screen does: onto an Open cell it moves (keeping its length; refused where it doesn't fit), onto a filled cell the two swap. Longer activities, electives and events don't swap, and a fixed or recurring activity can be moved by hand. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: CELL.group,
@@ -758,7 +758,7 @@ const CAPABILITIES = [
     ...change(
       "change_cell_length",
       "move_cell",
-      "Make what a cell of a week's Generated Schedule or Manual Build holds longer or shorter, as dragging its bottom handle on the screen does: it stays where it starts and ends at the time you name, from any cell of it. Longer needs Open cells: anything already there refuses it, and nothing is moved aside. A cell you have locked refuses it, on the placement or in the way; a fixed or recurring activity changes as on the screen, though the draft marks it locked. A special event or elective set has no handle. On Generated Schedule, what is left of an activity is then locked, so changing it again takes unlock_cells first, and cells it frees are Open; a fixed or recurring activity isn't locked, and a cell it frees is locked empty. Manual Build has no locks. As on the screen, undo_last_change takes it back while the AI app stays open.",
+      "Make what a cell of a week's Generated Schedule or Manual Build holds longer or shorter, as dragging its bottom handle on the screen does: it stays where it starts and ends at the time you name, from any cell of it. Longer needs Open cells: anything already there refuses it, and nothing is moved aside. A cell you have locked refuses it, on the placement or in the way; a fixed or recurring activity changes as on the screen, though the draft marks it locked. A special event or elective set has no handle. On Generated Schedule, what is left of an activity is then locked, so changing it again takes unlock_cells first, and cells it frees are Open; a fixed or recurring activity isn't locked, and a cell it frees is locked empty. Manual Build has no locks. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: CELL.group,
@@ -782,7 +782,7 @@ const CAPABILITIES = [
     ...change(
       "take_out_cell",
       "take_out_cell",
-      "Take what a cell of a week's Generated Schedule or Manual Build holds out of the week, as dragging it back to the activity list on the screen does: the whole placement goes, every time block it runs, leaving Open. A special event or elective set, which isn't dragged, goes as Delete takes it out on the screen's Daily View: from every group side by side it is drawn across as one cell. To take only one group out of it, change that group's cell to Open with change_schedule_cell. As on the screen, undo_last_change takes it back while the AI app stays open.",
+      "Take what a cell of a week's Generated Schedule or Manual Build holds out of the week, as dragging it back to the activity list on the screen does: the whole placement goes, every time block it runs, leaving Open. A special event or elective set, which isn't dragged, goes as Delete takes it out on the screen's Daily View: from every group side by side it is drawn across as one cell. To take only one group out of it, change that group's cell to Open with change_schedule_cell. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: CELL.group,
@@ -801,7 +801,7 @@ const CAPABILITIES = [
     ...change(
       "copy_cells",
       "copy_cells",
-      "Copy cells of a week's Generated Schedule or Manual Build and paste them elsewhere, as Copy and Paste on the screen's Daily View do: the cells are one or more groups side by side (in the order the day shows them) from one time through another on one day, and they are pasted with their top left at another day, group and time. Everything copied goes in whole, an Open cell copied clears what is there, a locked cell is left as it is, and what can't go is left out and said. As on the screen, undo_last_change takes it back while the AI app stays open.",
+      "Copy cells of a week's Generated Schedule or Manual Build and paste them elsewhere, as Copy and Paste on the screen's Daily View do: the cells are one or more groups side by side (in the order the day shows them) from one time through another on one day, and they are pasted with their top left at another day, group and time. Everything copied goes in whole, an Open cell copied clears what is there, a locked cell is left as it is, and what can't go is left out and said. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         groups: {
@@ -840,7 +840,7 @@ const CAPABILITIES = [
     ...change(
       "clear_day",
       "clear_cells",
-      "Clear a day of a week's Manual Build, as Clear day in its Edit menu does: every activity, special event and elective set that day is taken out, for every group, or for one group; fixed and recurring activities and a group's away times stay. Manual Build only. As on the screen, it shows what it takes off first, the week as it was is kept in Versions as \"Before Clear <day>\", and undo_last_change takes it back while the AI app stays open.",
+      "Clear a day of a week's Manual Build, as Clear day in its Edit menu does: every activity, special event and elective set that day is taken out, for every group, or for one group; fixed and recurring activities and a group's away times stay. Manual Build only. As on the screen, it shows what it takes off first, the week as it was is kept in Versions as \"Before Clear <day>\", and undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: {
@@ -863,7 +863,7 @@ const CAPABILITIES = [
     ...change(
       "clear_week",
       "clear_cells",
-      'Clear a week\'s Manual Build, as Clear week in its Edit menu does: every activity, special event and elective set of the week is taken out, for every group; fixed and recurring activities and away times stay. Manual Build only. As on the screen, it shows what it takes off first, the week as it was is kept in Versions as "Before Clear <week>", and undo_last_change takes it back while the AI app stays open.',
+      'Clear a week\'s Manual Build, as Clear week in its Edit menu does: every activity, special event and elective set of the week is taken out, for every group; fixed and recurring activities and away times stay. Manual Build only. As on the screen, it shows what it takes off first, the week as it was is kept in Versions as "Before Clear <week>", and undo_last_change takes it back until the AI app is closed.',
       { seen: CELL.seen },
       [],
       ON_EITHER,
@@ -877,7 +877,7 @@ const CAPABILITIES = [
     ...change(
       "rainy_day",
       "rainy_day",
-      'Switch one day of a week\'s Generated Schedule or Manual Build to its rain plans, as Edit > Rainy day… on the screen does. Each one-block outdoor activity on that day switches indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities screen\'s order, that fits (one block long, set up for the group, runs then, not closed this week nor at a location closed this week, has room, and not already the group\'s that day). One longer than one time block, a locked cell and a group away from camp stay as they are; one that nothing indoors fits keeps its activity, and if it has an indoor rain plan it is marked "Rain plan full: choose another". The answer says how many of each. As on the screen, the week as it was is kept first in Versions as "Before rainy <day>", and undo_last_change switches the day back while the AI app stays open.',
+      'Switch one day of a week\'s Generated Schedule or Manual Build to its rain plans, as Edit > Rainy day… on the screen does. Each one-block outdoor activity on that day switches indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities screen\'s order, that fits (one block long, set up for the group, runs then, not closed this week nor at a location closed this week, has room, and not already the group\'s that day). One longer than one time block, a locked cell and a group away from camp stay as they are; one that nothing indoors fits keeps its activity, and if it has an indoor rain plan it is marked "Rain plan full: choose another". The answer says how many of each. As on the screen, the week as it was is kept first in Versions as "Before rainy <day>", and undo_last_change switches the day back until the AI app is closed.',
       {
         day: {
           ...CELL.day,
@@ -900,7 +900,7 @@ const CAPABILITIES = [
       change(
         "undo_last_change",
         "undo_last_change",
-        "Undo the last change made through Shoresh's connector in a week's Generated Schedule or Manual Build, as the screen's Undo does: a cell change, an edit of several cells, a clear, rain plans or a special event put over cells goes back cell by cell (each Undo takes back the one before, as on the screen), and Rebuild or Start over brings back the week it replaced (keeping the week as it is now in Versions as \"Before Undo\"). As on the screen, there is no Undo for Generate, Try another, bringing back an option, Fill the open cells, Set it up or Update to match setup: the answer names the version to restore, if one was kept. The connector holds what Undo takes back until the AI app is closed, as the screen holds its Undo only while its page is open, and every chat of the app shares it: so the person's Yes names the change it takes back and when it was made, which may be in an earlier chat. Once the app was closed there is nothing to undo, and restore_version brings back any version, as a person can. On Generated Schedule it is refused if anyone saved the week since; on Manual Build, as its own Undo, only if a cell it would change back was changed since. A Lock, an Unlock or Set it up doesn't end it, as on the screen: Undo goes on past it to the edit before, and a cell you locked or unlocked since keeps that lock. For a special day's or event's own schedule, send special (and kind) instead of the week: its page's Undo, for a cell changed with change_special_schedule_cell (a change to its time blocks or stations, or an import, has none).",
+        "Undo the last change made through Shoresh's connector in a week's Generated Schedule or Manual Build, as the screen's Undo does: a cell change, an edit of several cells, a clear, rain plans or a special event put over cells goes back cell by cell (each Undo takes back the one before, as on the screen), and Rebuild or Start over brings back the week it replaced (keeping the week as it is now in Versions as \"Before Undo\"). As on the screen, there is no Undo for Generate, Try another, bringing back an option, Fill the open cells, Set it up or Update to match setup: the answer names the version to restore, if one was kept. The connector holds what Undo takes back until the AI app is closed, as the screen holds its Undo only while its page is open, and every chat of the app shares it: so the person's Yes names the change it takes back and when it was made, which may be in an earlier chat. Once the AI app is closed there is nothing to undo, and restore_version brings back any version, as a person can. On Generated Schedule it is refused if anyone saved the week since; on Manual Build, as its own Undo, only if a cell it would change back was changed since. A Lock, an Unlock or Set it up doesn't end it, as on the screen: Undo goes on past it to the edit before, and a cell you locked or unlocked since keeps that lock. For a special day's or event's own schedule, send special (and kind) instead of the week: its page's Undo, for a cell changed with change_special_schedule_cell (a change to its time blocks or stations, or an import, has none).",
         {
           special: {
             ...SPECIAL_ITEM.special,
@@ -922,7 +922,7 @@ const CAPABILITIES = [
     ...change(
       "build_week",
       "build_week",
-      'Build a week\'s Generated Schedule, as its Generate button does (or Rebuild, once the week has been built: the week is built fresh, the same as Generate on the option it was built with). Locked cells and hand edits are kept; nothing else carries over. As on the screen, a Rebuild keeps the week as it was in Versions first ("Before Rebuild") and undo_last_change brings it back while the AI app stays open; a first Generate keeps no version and has no Undo. The build runs here, on this computer, with the same engine as the screen, so the same week gives the same schedule.'
+      'Build a week\'s Generated Schedule, as its Generate button does (or Rebuild, once the week has been built: the week is built fresh, the same as Generate on the option it was built with). Locked cells and hand edits are kept; nothing else carries over. As on the screen, a Rebuild keeps the week as it was in Versions first ("Before Rebuild") and undo_last_change brings it back until the AI app is closed; a first Generate keeps no version and has no Undo. The build runs here, on this computer, with the same engine as the screen, so the same week gives the same schedule.'
     ),
     family: "build"
   },
@@ -952,7 +952,7 @@ const CAPABILITIES = [
   buildMenuAction(
     "start_over_week",
     "StartOver",
-    'Start a built week over, as Start over in Generated Schedule\'s Build menu does: every activity is cleared and every lock lifted; everything else in a cell stays (fixed and recurring activities, elective sets, special events, things not set up yet), and a day a special day replaces stays as it is. As on the screen, the week as it was is kept in Versions first ("Before Start over"), and undo_last_change brings it back while the AI app stays open.'
+    'Start a built week over, as Start over in Generated Schedule\'s Build menu does: every activity is cleared and every lock lifted; everything else in a cell stays (fixed and recurring activities, elective sets, special events, things not set up yet), and a day a special day replaces stays as it is. As on the screen, the week as it was is kept in Versions first ("Before Start over"), and undo_last_change brings it back until the AI app is closed.'
   ),
   {
     name: "read_electives_list",
@@ -1227,7 +1227,7 @@ const CAPABILITIES = [
   act(
     "restore_version",
     "restore_version",
-    "Restore one of a week's versions, as the Versions panel's Restore on Generated Schedule or Manual Build does, without asking first: the week as it is now is kept first as a version called Before Restore (restore that to go back), then the version's cells, locks and option become the week's. It is how to take back anything undo_last_change can't: a change made before the AI app was last opened, or one the screen has no Undo for. It is done as you, with your own access.",
+    "Restore one of a week's versions, as the Versions panel's Restore on Generated Schedule or Manual Build does, without asking first: the week as it is now is kept first as a version called Before Restore (restore that to go back), then the version's cells, locks and option become the week's. It is how to take back anything undo_last_change can't: a change from before the AI app was last closed, or one the screen has no Undo for. It is done as you, with your own access.",
     { ...VERSION_FIELDS, schedule: EITHER_WEEK.schedule },
     ["version"]
   ),
@@ -1935,7 +1935,7 @@ const CAPABILITIES = [
     ...change(
       "place_special_event",
       "place_special_event",
-      "Put a special event over cells of a week's Generated Schedule or Manual Build, as choosing it from the screen's Special events list does: one or more groups side by side (in the order the day shows them) from one time through another on one day, each group's cells holding the event. Whatever was there goes, whole (a fixed or recurring activity too, as a hand edit may); a locked cell refuses it. Read the week first so you know what will be replaced, and say it to the person. As on the screen, undo_last_change takes it back while the AI app stays open.",
+      "Put a special event over cells of a week's Generated Schedule or Manual Build, as choosing it from the screen's Special events list does: one or more groups side by side (in the order the day shows them) from one time through another on one day, each group's cells holding the event. Whatever was there goes, whole (a fixed or recurring activity too, as a hand edit may); a locked cell refuses it. Read the week first so you know what will be replaced, and say it to the person. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         event: {
           type: "string",
@@ -1989,7 +1989,7 @@ const CAPABILITIES = [
     family: "edits",
     does: "specialCell",
     description:
-      "Change one cell of a special day's or special event's own schedule, as typing in it on its page does: put one of the season's activities there, in a special day also one of its elective sets (its seats are then assigned on Elective seats for that week, like any other elective time), or Open to clear it. An event's columns are stations, so it takes no elective set. Read it first with read_special_schedule and send what the cell holds as was. It is done as you, with your own access. If someone else changed that cell since, nothing is changed and Shoresh says so. As typing does, an activity goes in for its full length and a cell of a longer placement is replaced whole. As on its page, undo_last_change (with special) takes it back while the AI app stays open.",
+      "Change one cell of a special day's or special event's own schedule, as typing in it on its page does: put one of the season's activities there, in a special day also one of its elective sets (its seats are then assigned on Elective seats for that week, like any other elective time), or Open to clear it. An event's columns are stations, so it takes no elective set. Read it first with read_special_schedule and send what the cell holds as was. It is done as you, with your own access. If someone else changed that cell since, nothing is changed and Shoresh says so. As typing does, an activity goes in for its full length and a cell of a longer placement is replaced whole. As on its page, undo_last_change (with special) takes it back until the AI app is closed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2567,7 +2567,7 @@ const CAPABILITIES = [
     family: "learned",
     does: "undo",
     description:
-      "Undo a change, forget or forget pattern you made on \"What Shoresh has learned\" since the AI app was opened, as its Undo does: the answer or pattern comes back as it was, with who answered it and when. Send the undo that action's answer gave. As the screen offers Undo only while its page is open, only what you did through Shoresh's connector since the AI app was opened can be undone, each once, while nothing has happened to that answer since; never over a newer answer. It is done as you, with your own access.",
+      "Undo a change, forget or forget pattern you made on \"What Shoresh has learned\" through Shoresh's connector, as its Undo does: the answer or pattern comes back as it was, with who answered it and when. Send the undo that action's answer gave. As the screen offers Undo only while its page is open, only what you did through Shoresh's connector can be undone, until the AI app is closed, each once, while nothing has happened to that answer since; never over a newer answer. It is done as you, with your own access.",
     inputSchema: {
       type: "object",
       properties: {

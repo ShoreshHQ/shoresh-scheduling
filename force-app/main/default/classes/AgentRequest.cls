@@ -60,9 +60,8 @@ public with sharing class AgentRequest {
     AgentAskFirst.asked = null;
     SeasonAsked.forget();
     AgentRefusal.forAgent = true;
-    // A web address's request, so a screen's refusal keeps its kind (FailureKind).
-    Boolean wasWeb = ScreenErrors.overWeb;
-    ScreenErrors.overWeb = true;
+    // A screen's refusal keeps its kind while this request is answered (FailureKind).
+    FailureKind.answerStarted();
     try {
       if (RestContext.request.httpMethod != 'GET') {
         AgentWeeks.requireScheduler();
@@ -82,7 +81,7 @@ public with sharing class AgentRequest {
       message = refused(e, response);
     } finally {
       AgentRefusal.forAgent = false;
-      ScreenErrors.overWeb = wasWeb;
+      FailureKind.answerEnded();
     }
     Map<String, Object> answered = AgentUndoHeld.answered(
       change instanceof SeasonlessChange
@@ -108,8 +107,7 @@ public with sharing class AgentRequest {
     response.addHeader('Content-Type', 'application/json');
     Boolean seasonal = read.fields().contains('season');
     AgentRefusal.forAgent = true;
-    Boolean wasWeb = ScreenErrors.overWeb;
-    ScreenErrors.overWeb = true;
+    FailureKind.answerStarted();
     try {
       String answered = read.run(AgentFields.query(read.fields()));
       if (read instanceof SentenceRead) {
@@ -133,7 +131,7 @@ public with sharing class AgentRequest {
       );
     } finally {
       AgentRefusal.forAgent = false;
-      ScreenErrors.overWeb = wasWeb;
+      FailureKind.answerEnded();
     }
   }
 
