@@ -36,7 +36,9 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     LinkedChoice__c choice = refs.choiceOf(body);
     LinkedChoiceSaves.Edit edit = editOf(body, refs, choice);
     try {
-      LinkedChoiceSaves.save(edit);
+      // ELECT-4.12: the name, the All rule and where the set sits are checked by the editor's own
+      // save, in its words; where the set sits as read here, if it was.
+      LinkedChoiceSaves.save(edit, refs.placesIfRead());
     } catch (LinkedChoiceSeen.ChangedException e) {
       // Someone else changed it since the AI read it: a conflict (409), nothing saved.
       throw new AgentWeeks.ConflictException(
@@ -61,7 +63,6 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     edit.name = body.containsKey('new_name')
       ? AgentFields.text(body, 'new_name')
       : null;
-    AgentLinkedChoiceRefs.refuseLongName(edit.name);
     edit.appliesTo = AgentLinkedChoiceRefs.appliesToOf(body);
     // The name the AI found it by (CORE-6.26); who it applied to as the AI read it (seen).
     edit.seenName = choice.Name;
@@ -78,7 +79,7 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
       offered
     );
     edit.divisionsOn = new AgentLinkedDivisions(refs)
-      .idsOf(ticked(body, refs, choice), offeredTo(refs, choice));
+      .idsOf(AgentFields.listOf(body, 'divisions_on'), offeredTo(refs, choice));
     AgentLinkedDivisions untickingDivisions = new AgentLinkedDivisions(refs);
     untickingDivisions.held = new Map<Id, Division__c>(
         untickingDivisions.namedBy(choice)
@@ -124,30 +125,6 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     return AgentLinkedChoiceRefs.appliesToOf(
       new Map<String, Object>{ 'applies_to' => seen.get('applies_to') }
     );
-  }
-
-  /** The divisions to tick, after refusing either list while it applies to All. */
-  private static List<Object> ticked(
-    Map<String, Object> body,
-    AgentLinkedChoiceRefs refs,
-    LinkedChoice__c choice
-  ) {
-    List<Object> ticks = AgentFields.listOf(body, 'divisions_on');
-    // The editor has no divisions to tick while it applies to All.
-    if (
-      (AgentLinkedChoiceRefs.appliesToOf(body) ?? choice.AppliesTo__c) ==
-      'All' &&
-      !(ticks.isEmpty() && AgentFields.listOf(body, 'divisions_off').isEmpty())
-    ) {
-      throw new ShoreshException(
-        '"' +
-          choice.Name +
-          '" applies to All, so it names no ' +
-          refs.labels.pluralInSentence('Division') +
-          '. Nothing was changed.'
-      );
-    }
-    return ticks;
   }
 
   /** The divisions offered, once each: one it names is usually one the set sits in. */

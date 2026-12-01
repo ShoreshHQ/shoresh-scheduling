@@ -4,8 +4,9 @@
  * days each time they are needed, never stored. One time per day, time block and division, as the
  * desktop's deriveOccurrences.js makes them: the bunks of one division (or all those in No
  * division, Greg 2026-11-11) holding the set in one block share its seats. Also the fingerprint of where it sits (ElectiveRun__c.TimesFingerprint__c),
- * so a change to the schedule after seats were assigned is noticed, and which of the set's
- * offerings each time offers.
+ * so a change to the schedule after seats were assigned is noticed, or to who shares a session
+ * (a bunk moved to another division, ELECT-5.14), and which of the set's offerings each time
+ * offers.
  *
  * Reads nothing itself: the caller hands in the days (ScheduleDays.read), the program's groups
  * and the set's offerings with who can take them, so a request reads each once.
@@ -14,7 +15,8 @@ public with sharing class ElectiveTimes {
   public static final String ELECTIVE = 'E';
 
   public List<ElectivePeriod> periods = new List<ElectivePeriod>();
-  // Every cell holding the set, "2027-07-06|<block>|<group>", sorted: what the fingerprint hashes.
+  // Every cell holding the set, "2027-07-06|<block>|<division>|<group>" (its time's key and the
+  // bunk), sorted: what the fingerprint hashes.
   public List<String> cells = new List<String>();
   // Days that could not be read ("Tuesday: it was saved by a newer version of Shoresh").
   public List<String> unreadable = new List<String>();
@@ -67,10 +69,11 @@ public with sharing class ElectiveTimes {
       for (Integer b = 0; b < grid.blocks.size(); b++) {
         ScheduleGrid.Item item = ScheduleGridCells.itemAt(grid, g, b);
         if (item != null && item.kind == ELECTIVE && item.id == setId) {
-          cells.add(
-            String.valueOf(day) + '|' + grid.blocks[b].id + '|' + grp.Id
-          );
-          periodFor(b, grp).groupIds.add(grp.Id);
+          ElectivePeriod at = periodFor(b, grp);
+          at.groupIds.add(grp.Id);
+          // ELECT-5.14: with the time it takes (its division's), so a bunk that changes division
+          // changes who shares a session, and the run notices.
+          cells.add(at.key + '|' + grp.Id);
         }
       }
     }

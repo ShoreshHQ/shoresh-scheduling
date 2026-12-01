@@ -222,6 +222,9 @@ private class LinkedChoicesTest {
   static void aLinkedChoiceCanSpanTheWeekend() {
     System.runAs(ShoreshTestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
+      // Week 1 runs to Sunday, with Chugim on Saturday and Sunday (ELECT-4.12: a period ticked is
+      // one where the set sits).
+      menu.onTheWeekend();
       LinkedChoiceSaves.Edit edit = new LinkedChoiceSaves.Edit();
       edit.offeringId = menu.dramaId;
       edit.name = 'Drama weekend';
@@ -374,6 +377,142 @@ private class LinkedChoicesTest {
       Assert.areEqual(
         0,
         [SELECT COUNT() FROM Coverage__c WHERE LinkedChoice__c = :choiceId]
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------- one check for every door
+
+  // ELECT-4.12: the screen's save refuses what the editor doesn't offer, as an AI's does: a
+  // period where the set isn't, a division it isn't placed for, divisions while it applies to
+  // All, and a name longer than the field. Before, only the AI refused them: the screen saved a
+  // period or division the set has nowhere, and a long name ended in "Something typed is too
+  // long" instead of the AI's words.
+  @IsTest
+  static void theScreensSaveRefusesWhatTheEditorDoesntOfferInTheAisWords() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      LinkedChoicesMenu menu = new LinkedChoicesMenu();
+      Division__c seniors = ShoreshTestData.division(
+        menu.ids.get('Main'),
+        'Seniors'
+      );
+      Test.startTest();
+      LinkedChoiceSaves.Edit friday = new LinkedChoiceSaves.Edit();
+      friday.offeringId = menu.dramaId;
+      friday.name = 'Drama';
+      friday.periodsOn.add(menu.period('Friday', 'Period 1'));
+      String fridaySaid = refusalOf(friday);
+
+      LinkedChoiceSaves.Edit notPlaced = new LinkedChoiceSaves.Edit();
+      notPlaced.offeringId = menu.dramaId;
+      notPlaced.name = 'Drama';
+      notPlaced.appliesTo = 'OnlyThese';
+      notPlaced.periodsOn.add(menu.period('Monday', 'Period 1'));
+      notPlaced.divisionsOn.add(seniors.Id);
+      String seniorsSaid = refusalOf(notPlaced);
+
+      LinkedChoiceSaves.Edit whileAll = new LinkedChoiceSaves.Edit();
+      whileAll.offeringId = menu.dramaId;
+      whileAll.name = 'Drama';
+      whileAll.periodsOn.add(menu.period('Monday', 'Period 1'));
+      whileAll.divisionsOn.add(menu.ids.get('Juniors'));
+      String allSaid = refusalOf(whileAll);
+
+      LinkedChoiceSaves.Edit tooLong = new LinkedChoiceSaves.Edit();
+      tooLong.offeringId = menu.dramaId;
+      tooLong.name = 'x'.repeat(81);
+      tooLong.periodsOn.add(menu.period('Monday', 'Period 1'));
+      String longSaid = refusalOf(tooLong);
+      List<Object> aiLong = LinkedChoicesMenu.sent(
+        new AgentMakeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'activity' => 'Drama',
+            'name' => 'x'.repeat(81),
+            'times' => LinkedChoicesMenu.periods('Monday', 'Period 1')
+          }
+        )
+      );
+      Test.stopTest();
+
+      Assert.areEqual(
+        'Chugim isn\'t at Friday Period 1 on any schedule. Nothing was changed.',
+        fridaySaid
+      );
+      Assert.areEqual(
+        'Chugim has no division "Seniors" to choose here. Nothing was changed.',
+        seniorsSaid
+      );
+      Assert.areEqual(
+        'It applies to All, so it names no divisions. Nothing was changed.',
+        allSaid
+      );
+      Assert.areEqual(
+        '"' + 'x'.repeat(80) + '…" is longer than 80 characters. Nothing was changed.',
+        longSaid
+      );
+      // The same words through an AI's make_linked_choice.
+      Assert.areEqual(400, aiLong[0]);
+      Assert.areEqual(longSaid, aiLong[1]);
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM LinkedChoice__c WHERE ElectiveSet__c = :menu.setId]
+      );
+    }
+  }
+
+  // ELECT-4.12: a period or division the linked choice already has is never refused, though the
+  // set has gone from it (the editor keeps it shown, marked, so it can be ticked back); and
+  // unticking is never refused.
+  @IsTest
+  static void whatALinkedChoiceAlreadyHasIsNeverRefused() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      LinkedChoicesMenu menu = new LinkedChoicesMenu();
+      LinkedChoiceSaves.Edit first = new LinkedChoiceSaves.Edit();
+      first.offeringId = menu.dramaId;
+      first.name = 'Drama';
+      first.appliesTo = 'OnlyThese';
+      first.periodsOn.add(menu.period('Tuesday', 'Lunch'));
+      first.divisionsOn.add(menu.ids.get('Juniors'));
+      Id choiceId = save(first);
+      // Chugim taken off Tuesday's Lunch: the linked choice still has that period.
+      ScheduleDaySaves.write(
+        menu.manualId,
+        new List<ScheduleDaySaves.DaySave>{
+          new ScheduleDaySaves.DaySave(
+            Date.newInstance(2026, 6, 30),
+            menu.grid(new List<String>{ '1,', ',' }),
+            1
+          )
+        }
+      );
+      Test.startTest();
+      LinkedChoiceSaves.Edit again = new LinkedChoiceSaves.Edit();
+      again.id = choiceId;
+      again.periodsOn.add(menu.period('Tuesday', 'Lunch'));
+      again.periodsOn.add(menu.period('Monday', 'Period 1'));
+      again.divisionsOn.add(menu.ids.get('Juniors'));
+      save(again);
+      LinkedChoiceSaves.Edit off = new LinkedChoiceSaves.Edit();
+      off.id = choiceId;
+      off.periodsOff.add(menu.period('Tuesday', 'Lunch'));
+      off.periodsOff.add(menu.period('Friday', 'Period 1'));
+      save(off);
+      LinkedChoiceSaves.Edit back = new LinkedChoiceSaves.Edit();
+      back.id = choiceId;
+      back.periodsOn.add(menu.period('Tuesday', 'Lunch'));
+      String backSaid = refusalOf(back);
+      Test.stopTest();
+
+      LinkedChoice__c choice = saved(choiceId);
+      Assert.areEqual(1, choice.Times__r.size());
+      Assert.areEqual('Monday', choice.Times__r[0].Weekday__c);
+      Assert.areEqual(1, choice.Coverages__r.size());
+      // Once unticked and saved, it is no longer the linked choice's: ticking it back is refused,
+      // as an AI's is, since the set isn't there.
+      Assert.areEqual(
+        'Chugim isn\'t at Tuesday Lunch on any schedule. Nothing was changed.',
+        backSaid
       );
     }
   }

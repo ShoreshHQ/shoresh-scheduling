@@ -9,6 +9,8 @@ public class LinkedChoicesMenu {
   public Map<String, Id> ids;
   public Id setId;
   public Id dramaId;
+  // Week 1's Manual Build, where Chugim sits.
+  public Id manualId;
 
   public LinkedChoicesMenu() {
     Camp__c camp = ShoreshTestData.camp('Camp Willow');
@@ -40,6 +42,7 @@ public class LinkedChoicesMenu {
       Origin__c = 'Manual'
     );
     Database.insert(manual, AccessLevel.USER_MODE);
+    manualId = manual.Id;
     Schedule__c kept = ShoreshTestData.savedVersion(
       ids.get('Main'),
       ids.get('Week 1'),
@@ -66,6 +69,29 @@ public class LinkedChoicesMenu {
         new ScheduleDaySaves.DaySave(
           MONDAY.addDays(2),
           grid(new List<String>{ '1,', '1,' }),
+          null
+        )
+      }
+    );
+  }
+
+  /** Week 1 runs to Sunday, with Chugim in Saturday's and Sunday's Period 1 for Group A. */
+  public void onTheWeekend() {
+    Database.update(
+      new Week__c(Id = ids.get('Week 1'), EndDate__c = MONDAY.addDays(6)),
+      AccessLevel.SYSTEM_MODE
+    );
+    ScheduleDaySaves.write(
+      manualId,
+      new List<ScheduleDaySaves.DaySave>{
+        new ScheduleDaySaves.DaySave(
+          MONDAY.addDays(5),
+          grid(new List<String>{ '1,', ',' }),
+          null
+        ),
+        new ScheduleDaySaves.DaySave(
+          MONDAY.addDays(6),
+          grid(new List<String>{ '1,', ',' }),
           null
         )
       }

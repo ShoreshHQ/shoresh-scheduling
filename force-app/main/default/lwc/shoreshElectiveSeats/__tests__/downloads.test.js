@@ -267,6 +267,38 @@ describe("the full report", () => {
     );
   });
 
+  // ELECT-2.10
+  it("says a camper's choices couldn't be read, never that they made none", () => {
+    const view = finalView();
+    view.campers = view.campers.map((c, i) =>
+      i === 0
+        ? { ...c, choices: "Archery, Drama" }
+        : i === 1
+          ? { ...c, choices: "" }
+          : c
+    );
+    const problems = fullReportSheets(reading(finalDownload({ view })))[2].rows;
+    expect(problems).toContainEqual([
+      "Choices couldn't be read",
+      view.campers[0].name,
+      "",
+      ""
+    ]);
+    expect(problems).not.toContainEqual([
+      "No choices",
+      view.campers[0].name,
+      "",
+      ""
+    ]);
+    // Blank is none, as before.
+    expect(problems).toContainEqual([
+      "No choices",
+      view.campers[1].name,
+      "",
+      ""
+    ]);
+  });
+
   it("final seats whose schedule changed say Changed since (Greg's pick, 2026-11-12)", () => {
     const d = reading(
       finalDownload({ view: finalView({ scheduleChanged: true }) })
