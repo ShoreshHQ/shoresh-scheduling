@@ -255,6 +255,7 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
       if (ended) return;
       ended = true;
       clearTimeout(timer);
+      // Only once output closes: very rarely, an ended group's number may go to a stranger before.
       if (apart) letGo(child.pid);
       if (why === "time") return resolve(NO_TIME);
       if (why === "size") return resolve(TOO_MUCH);
