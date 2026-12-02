@@ -633,4 +633,75 @@ private class AgentSetupTest {
       );
     }
   }
+
+  // API-1.48, API-1.177: a delete Camp Setup's question allows but its save refuses (deleting
+  // Lunch would leave a fixed activity running past the end of the day) is refused in the save's
+  // words, nothing removed, as a refusal (400), not a conflict or a failure Shoresh can't explain.
+  @IsTest
+  static void aDeleteTheSaveRefusesIsSaidInItsWordsWithNothingRemoved() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      FixedActivity__c rest = SetTimeTestData.fixed(ids, 'Rest', 'Period 2');
+      rest.Length__c = 2;
+      SetTimeTestData.save(new List<SObject>{ rest });
+      String season = [
+        SELECT Name
+        FROM Season__c
+        WHERE Id = :ids.get('Season')
+        WITH SYSTEM_MODE
+      ]
+      .Name;
+      Test.startTest();
+      List<Object> refused = post(
+        'delete',
+        new Map<String, Object>{
+          'season' => season,
+          'kind' => 'time_block',
+          'name' => 'Lunch'
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.isTrue(
+        String.valueOf(refused[1])
+          .startsWith(
+            '"Lunch" not deleted. Nothing was removed. "Rest" takes 2 time blocks, which would run past the last time block of Main.'
+          ),
+        String.valueOf(refused[1])
+      );
+      Assert.areEqual(
+        1,
+        [
+          SELECT COUNT()
+          FROM TimeBlock__c
+          WHERE Id = :ids.get('Lunch')
+          WITH SYSTEM_MODE
+        ]
+      );
+    }
+  }
+
+  // API-1.48: a bunk deleted from setup through an AI says, as Camp Setup's Delete does, how many
+  // schedules it was in, which keep its name.
+  @IsTest
+  static void aDeletedBunkSaysTheSchedulesItWasIn() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      GeneratedTestData.generated();
+      Test.startTest();
+      List<Object> deleted = post(
+        'delete',
+        new Map<String, Object>{ 'kind' => 'group', 'name' => 'Group B' }
+      );
+      Test.stopTest();
+      Assert.areEqual(200, deleted[0], String.valueOf(deleted[1]));
+      Assert.isTrue(
+        Pattern.matches(
+          'Deleted "Group B"\\. It was in \\d+ schedules?; they keep its name\\.',
+          String.valueOf(deleted[1])
+        ),
+        String.valueOf(deleted[1])
+      );
+    }
+  }
 }

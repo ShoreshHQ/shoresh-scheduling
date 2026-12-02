@@ -1,8 +1,8 @@
 /**
  * An AI's change leaves exactly what the same action on the screen leaves, and its Undo is the
  * screen's Undo (docs/protocol/api.md API-1.14, API-1.148; Greg 2026-11-15): typing in a cell places
- * an activity for its full length, as the week editor does; Undo is held by the connector for
- * this conversation only (connect/undo.js), sending a hand edit's runs back or a Rebuild's or
+ * an activity for its full length, as the week editor does; Undo is held by the connector while it
+ * runs, across an AI app's chats (connect/undo.js), sending a hand edit's runs back or a Rebuild's or
  * Start over's version, and saying plainly what the screen has no Undo for. No Salesforce here:
  * the sf command line is a stand-in.
  */
@@ -25,7 +25,8 @@ const edits = async () =>
       "shoreshWeekEditor/locks.js",
       "shoreshWeekEditor/handEdits.js",
       "shoreshWeekEditor/rain.js",
-      "shoreshWeekEditor/moves.js"
+      "shoreshWeekEditor/moves.js",
+      "shoreshWeekEditor/saveQueue.js"
     ].map((f) => require(`${LWC}/${f}`))
   );
 const { camp, SMALL } = require(
@@ -358,7 +359,8 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       }),
       answer(
         {
-          message: "Nothing to undo: this conversation hasn't changed Week 1."
+          message:
+            "Nothing to undo: no change to Week 1 made through your AI is held."
         },
         400
       )
@@ -897,7 +899,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       }),
       answer({ message: "Nothing to undo." }, 400)
     ]);
-    // Another week was changed in this conversation, so the Lock's week is read first.
+    // Another week was changed through the connector, so the Lock's week is read first.
     await call(
       "change_schedule_cell",
       {
@@ -920,7 +922,38 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(Object.keys(sf.seen[4].body.held)).toEqual([OTHER]);
   });
 
-  it("aNewConversationHoldsNothing: and the command line says it can't undo", async () => {
+  // API-1.176: one connector serves every chat of an AI app, so a change made in an earlier chat is
+  // still held; what Undo sends keeps when that change was made, for the person's Yes to say.
+  it("anEarlierChatsChangeIsHeldWithWhenItWasMade: and Undo sends that time for its question", async () => {
+    const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
+    const made = "2026-07-06T14:05:00.000Z";
+    const sf = sfAnswering([
+      READ,
+      answer({ message: `${label}.`, undo: undoOf("edit", label, { made }) }),
+      answer(ASKS)
+    ]);
+    await call(
+      "change_schedule_cell",
+      {
+        ...WEEK,
+        day: "Monday",
+        group: "Bunk 1",
+        time: "Period 2",
+        was: "Art",
+        activity: "Soccer",
+        seen: "before"
+      },
+      sf
+    );
+    // A new chat, the same connector: nothing is forgotten in between.
+    const asked = await call("undo_last_change", WEEK, sf);
+    expect(asked.asksFirst).toBe(true);
+    expect(sf.seen[2].body.held[SCHEDULE]).toEqual(
+      expect.objectContaining({ kind: "edit", label, made })
+    );
+  });
+
+  it("aConnectorStartedAgainHoldsNothing: and the command line says it can't undo", async () => {
     const sf = sfAnswering([answer({ message: "Nothing to undo." }, 400)]);
     await call("undo_last_change", WEEK, sf);
     expect(sf.seen[0].body).toEqual({ ...WEEK, held: {} });
@@ -937,7 +970,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
         return {
           ok: false,
           status: 400,
-          text: "Nothing to undo: this conversation hasn't changed Week 1.",
+          text: "Nothing to undo: no change to Week 1 made through your AI is held.",
           season: "Summer 2026"
         };
       }

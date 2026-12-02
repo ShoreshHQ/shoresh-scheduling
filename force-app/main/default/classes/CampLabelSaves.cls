@@ -10,7 +10,7 @@
  */
 public with sharing class CampLabelSaves {
   /** A word someone else changed since it was seen: nothing was saved. */
-  public class ChangedException extends ShoreshException {
+  public class ChangedException extends ChangedSinceException {
     /** Shoresh's own word for each one changed ("Group"), in the order sent. */
     public List<String> words = new List<String>();
   }

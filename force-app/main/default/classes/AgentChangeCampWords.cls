@@ -84,7 +84,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
           '" since, so nothing was saved. Read it again in Shoresh.'
       );
     } catch (Exception e) {
-      throw new ShoreshException(NOT_SAVED + ScreenErrors.words(e));
+      throw AgentRefusal.wrapped(NOT_SAVED, e);
     }
   }
 

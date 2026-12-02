@@ -126,9 +126,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
     try {
       result = SetupMatchController.updateToMatchSetup(week.draft.Id, ask);
     } catch (Exception e) {
-      throw new ShoreshException(
-        week.name + ' was not updated. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped(week.name + ' was not updated. ', e);
     }
     if (result.refused != null) {
       throw conflict(week);

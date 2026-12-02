@@ -25,6 +25,11 @@ public with sharing class ActivityTriggerHandler {
     List<Activity__c> activities,
     Map<Id, Activity__c> before
   ) {
+    if (operation == System.TriggerOperation.AFTER_INSERT) {
+      // Nothing is guessed about it yet: who can do it, added next, looks for none.
+      SetupGuessForget.made(new Map<Id, Activity__c>(activities).keySet());
+      return;
+    }
     if (operation == System.TriggerOperation.BEFORE_DELETE) {
       // Its own week-off marks go with it, however it is deleted (WeekExceptions.goWith).
       WeekExceptions.goWith(before.keySet());
@@ -32,6 +37,8 @@ public with sharing class ActivityTriggerHandler {
     }
     if (operation == System.TriggerOperation.BEFORE_UPDATE) {
       FormerNames.note(activities, before, Activity__c.FormerNames__c);
+      // MEMO-8.2: times a week changed are no longer a guess, whoever changed them.
+      SetupGuessTriggers.activitiesSaved(activities, before);
     }
     beforeSave(activities, before);
   }

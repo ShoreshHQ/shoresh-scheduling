@@ -8,6 +8,9 @@
  */
 @RestResource(urlMapping='/v1/change_special_schedule_frame')
 global with sharing class AgentSpecialFrame implements AgentRequest.Change, AgentAskFirst.Preview {
+  // Why the plan can't be read, when this request's preview asked about replacing it
+  // (SPECIAL-6.4); only then does the change replace it, after the person's yes.
+  private String askedUnreadable;
   private static final Set<String> FIELDS = new Set<String>{
     'season',
     'special',
@@ -63,6 +66,22 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
     }
     AgentSpecials.Found found = AgentSpecials.find(body);
     String target = AgentFields.text(body, 'target');
+    // A plan that can't be read can only be cleared (or replaced by an import): anything else is
+    // refused before a question, so no Yes is ever asked for and then refused (SPECIAL-6.4).
+    if (asked != 'clear' && found.plan.problem != null) {
+      throw new ShoreshException(
+        SpecialPlanState.unreadable(found.plan.problem) +
+        ' Only clearing it, or importing a file into it, can replace it.'
+      );
+    }
+    if (asked == 'clear' && found.plan.problem != null) {
+      askedUnreadable = found.plan.problem;
+      AgentAskFirst.stateIs(AgentSpecials.revisionOf(found.plan));
+      return SpecialPlanState.clearingSaid(
+        found.owner.name,
+        found.plan.problem
+      );
+    }
     return asked == 'clear'
       ? 'This clears every cell of "' +
         found.owner.name +
@@ -95,6 +114,7 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
     SpecialScheduleFrame.Change change = new SpecialScheduleFrame.Change();
     change.action = ACTIONS.get(asked);
     change.name = AgentFields.text(body, 'name');
+    change.unreadableSeen = askedUnreadable;
     String target = AgentFields.text(body, 'target');
     aimed(body, found, change);
     SpecialSchedule.PlanView view = changed(
@@ -158,17 +178,12 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
         revision,
         change
       );
+    } catch (ChangedSinceException e) {
+      throw new AgentWeeks.ConflictException(
+        'Changed by someone else since you read it. Nothing was changed. Read it again with read_special_schedule.'
+      );
     } catch (Exception e) {
-      String words = ScreenErrors.words(e);
-      if (
-        words.startsWith('Someone else changed') ||
-        words.startsWith('That was changed by someone else')
-      ) {
-        throw new AgentWeeks.ConflictException(
-          'Changed by someone else since you read it. Nothing was changed. Read it again with read_special_schedule.'
-        );
-      }
-      throw new ShoreshException('Nothing was changed. ' + words);
+      throw AgentRefusal.wrapped('Nothing was changed. ', e);
     }
   }
 

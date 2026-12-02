@@ -71,7 +71,7 @@ global with sharing class AgentConfirmProposed implements AgentRequest.Change {
         null
       );
     } catch (Exception e) {
-      throw new ShoreshException(ScreenErrors.words(e) + NOTHING);
+      throw AgentRefusal.wrapped('', e, NOTHING);
     }
     if (!result.saved()) {
       throw new AgentWeeks.ConflictException(

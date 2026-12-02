@@ -107,7 +107,7 @@ public with sharing class PlacedInWeeks {
     public override void take(List<ScheduleDay__c> parts) {
       ScheduleDays.DayGrid day = gridOf(parts);
       if (day.grid == null) {
-        throw new ShoreshException(
+        throw new UnexplainedException(
           ErrorCodes.said(
             'Shoresh couldn\'t read a day of ' +
               parts[0].Schedule__r.Week__r.Name +

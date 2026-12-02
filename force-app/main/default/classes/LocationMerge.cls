@@ -71,9 +71,10 @@ public with sharing class LocationMerge {
         new Location__c(Id = keepId, GroupsThatFit__c = groupsThatFit),
         AccessLevel.USER_MODE
       );
-      for (Id other : others) {
-        WeekExceptions.deleteWithWeeks(other);
-      }
+      // MEMO-8.2: how many groups fit is the director's pick now, even the number guessed; the
+      // others' guesses go with them (their triggers).
+      SetupGuessForget.picked(keepId, SetupGuessValues.FITS);
+      WeekExceptions.deleteWithWeeks(others);
     }
   }
 

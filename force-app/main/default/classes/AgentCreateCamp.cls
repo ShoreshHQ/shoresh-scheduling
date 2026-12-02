@@ -39,9 +39,7 @@ global with sharing class AgentCreateCamp implements AgentRequest.Change {
         new List<SObject>{ new Camp__c(Name = name) }
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Camp not created. Nothing was saved. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Camp not created. Nothing was saved. ', e);
     }
     return 'Created the camp "' + name + '".';
   }

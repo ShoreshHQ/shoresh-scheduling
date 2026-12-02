@@ -446,7 +446,7 @@ async function importFile(capability, given, { read, send, answer, load }) {
   return {
     ok: true,
     status: 200,
-    text: `${savedWords(result, t, m)} To undo this import, use undo_import (read_last_imports gives its seen), after asking the person.`
+    text: `${savedWords(result, t, m)} To undo this import, use undo_import (read_last_imports gives its seen): Shoresh asks the person first.`
   };
 }
 

@@ -5,7 +5,9 @@
  * (GeneratedScheduleController or ManualBuildController unpublish,
  * naming the published schedule the screen would show), without the question the screen asks
  * first: the week then has nothing published, and the schedule it had is kept as a version marked
- * Published. Its answers are the screen's own sentences.
+ * Published. Its answers are the screen's own sentences. What is published is read and unpublished
+ * in this one request; only a publish or unpublish of the same week from its other screen at the
+ * same moment can come between them, and then nothing is unpublished.
  */
 @RestResource(urlMapping='/v1/unpublish_week')
 global with sharing class AgentUnpublish implements AgentRequest.Change {
@@ -40,15 +42,13 @@ global with sharing class AgentUnpublish implements AgentRequest.Change {
       // Each screen's own Unpublish (API-1.43).
       result = AgentSchedules.unpublish(week, seen.published.id);
     } catch (Exception e) {
-      throw new ShoreshException(
-        week.name + ' was not unpublished. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped(week.name + ' was not unpublished. ', e);
     }
     if (result.publishedChanged) {
       throw new AgentWeeks.ConflictException(
         'Someone else published or unpublished this ' +
           weekWord +
-          ' since, so nothing was unpublished.'
+          ' at the same moment, so nothing was unpublished.'
       );
     }
     return 'Unpublished ' + week.name + '.';

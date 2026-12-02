@@ -583,7 +583,7 @@ describe("Shoresh for AI tools and the command line", () => {
       "--method",
       "POST"
     ]);
-    // Nothing held in this conversation: Salesforce keeps nothing for Undo (API-1.14).
+    // Nothing held by the connector yet: Salesforce keeps nothing for Undo (API-1.14).
     expect(JSON.parse(seen[1].stdin)).toEqual({
       season: "Summer 2026",
       week: "Week 1",
@@ -1411,13 +1411,13 @@ describe("Shoresh for AI tools and the command line", () => {
         409,
         JSON.stringify({
           message:
-            "Someone else published or unpublished this week since, so nothing was unpublished."
+            "Someone else published or unpublished this week at the same moment, so nothing was unpublished."
         })
       )
     });
     expect(conflict.ok).toBe(false);
     expect(conflict.text).toBe(
-      "Someone else published or unpublished this week since, so nothing was unpublished."
+      "Someone else published or unpublished this week at the same moment, so nothing was unpublished."
     );
   });
 
@@ -2011,7 +2011,7 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // API-1.73, API-1.74
-  it("specialDaysWithWhatWasSeen: special days are read by season in the web address, put on and taken off a day with what the day had as seen, and a replace asks the person first", async () => {
+  it("specialDaysWithWhatWasSeen: special days are read by season in the web address, put on and taken off a day with what the day had as seen, and a replace is asked by Shoresh, never given by the AI", async () => {
     for (const name of ["put_special_day_on_day", "take_special_day_off_day"]) {
       expect(byName(name).inputSchema.required).toEqual([
         "special_day",
@@ -2020,9 +2020,12 @@ describe("Shoresh for AI tools and the command line", () => {
         "seen"
       ]);
     }
-    expect(byName("put_special_day_on_day").description).toMatch(
-      /ask the person, and only if they say yes send it again with replace: true/
-    );
+    const put = byName("put_special_day_on_day");
+    expect(put.asksFirst).toBe(true);
+    expect(put.description).toMatch(/Use this one instead\?/);
+    expect(put.inputSchema.properties.replace).toBeUndefined();
+    expect(put.inputSchema.properties.confirm).toBeDefined();
+    expect(byName("take_special_day_off_day").asksFirst).toBeUndefined();
     const read = [];
     await call(
       "read_special_days",
@@ -2038,7 +2041,6 @@ describe("Shoresh for AI tools and the command line", () => {
         special_day: "Visiting Day",
         week: "Week 1",
         day: "Tuesday",
-        replace: true,
         seen: "Field Day"
       },
       take_special_day_off_day: {
@@ -2313,8 +2315,10 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(
       byName("change_special_schedule_frame").inputSchema.required
     ).toEqual(["special", "action", "seen"]);
-    expect(byName("change_special_schedule_frame").description).toMatch(
-      /ask the person first/
+    // API-1.153: Shoresh asks, once; the description never has the AI ask as well.
+    expect(byName("change_special_schedule_frame").asksFirst).toBe(true);
+    expect(byName("change_special_schedule_frame").description).not.toMatch(
+      /ask the person/i
     );
     expect(
       byName("change_special_schedule_cell").inputSchema.required
@@ -2585,9 +2589,10 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // API-1.69, API-1.70, API-1.71, API-1.72
-  it("restOfElectiveSeatsWithWhatWasSeen: a lock, a new version and the Clear send what was seen, the Clear's picture is read with the season in the web address, and the Clear says to ask first", async () => {
-    expect(byName("clear_electives").description).toMatch(
-      /ask the person first/
+  it("restOfElectiveSeatsWithWhatWasSeen: a lock, a new version and the Clear send what was seen, the Clear's picture is read with the season in the web address, and the Clear asks first through Shoresh alone", async () => {
+    expect(byName("clear_electives").asksFirst).toBe(true);
+    expect(byName("clear_electives").description).not.toMatch(
+      /ask the person/i
     );
     const read = [];
     await call(
@@ -3018,7 +3023,8 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(last[0].args[3]).toBe(
       "/services/apexrest/v1/read_last_imports?season=Summer+2026"
     );
-    expect(byName("undo_import").description).toMatch(/ask the person first/);
+    expect(byName("undo_import").asksFirst).toBe(true);
+    expect(byName("undo_import").description).not.toMatch(/ask the person/i);
     expect(byName("undo_import").inputSchema.required).toEqual(["seen"]);
     const undone = [];
     const result = {
@@ -3229,10 +3235,12 @@ describe("Shoresh for AI tools and the command line", () => {
     ]) {
       expect(byName(name).inputSchema.required).toContain("seen");
     }
-    expect(byName("forget_learned_answer").description).toContain(
+    expect(byName("forget_learned_answer").asksFirst).toBe(true);
+    expect(byName("forget_learned_answer").description).not.toContain(
       "Ask the person first"
     );
-    expect(byName("forget_learned_pattern").description).toContain(
+    expect(byName("forget_learned_pattern").asksFirst).toBe(true);
+    expect(byName("forget_learned_pattern").description).not.toContain(
       "Ask the person first"
     );
     expect(byName("undo_learned_answer").inputSchema.required).toEqual([
@@ -3278,13 +3286,13 @@ describe("Shoresh for AI tools and the command line", () => {
       { run: sfAnswering(200, "{}") }
     );
     expect(after.ok).toBe(false);
-    expect(after.text).toMatch(/^There's nothing to undo in this conversation/);
+    expect(after.text).toMatch(/^There's nothing to undo:/);
   });
 
-  it("learnedUndoLastsTheConversation: only a change or forget made while this connector runs can be undone, each once; anything else is nothing to undo, with nothing asked", async () => {
+  it("learnedUndoLastsWhileTheConnectorRuns: only a change or forget made while this connector runs can be undone, each once; anything else is nothing to undo, with nothing asked", async () => {
     const nothing =
-      "There's nothing to undo in this conversation: Undo on What Shoresh has learned is only for a change, forget or forget pattern made in it, as the screen offers Undo only while its page is open. Nothing was changed.";
-    // An undo from another conversation (the connector didn't make it): refused, nothing sent.
+      "There's nothing to undo: Undo on What Shoresh has learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";
+    // An undo the connector didn't give (made before it started): refused, nothing sent.
     const before = [];
     const earlier = await call(
       "undo_learned_answer",
@@ -3294,7 +3302,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(earlier).toEqual({ ok: false, status: 400, text: nothing });
     expect(before).toEqual([]);
 
-    // A forget made now gives its undo, held for this conversation.
+    // A forget made now gives its undo, held while the connector runs.
     await call(
       "forget_learned_answer",
       { season: "Summer 2031", line: LUNCH, seen: "fixed" },
@@ -5673,8 +5681,12 @@ describe("Shoresh for AI tools and the command line", () => {
       );
       expect(schema.properties.week).toBeUndefined();
     }
+    // API-1.153: Shoresh asks, once; the description never has the AI ask as well.
     expect(byName("delete_from_setup").description).toMatch(
-      /Ask the person first/
+      /When Shoresh asks first/
+    );
+    expect(byName("delete_from_setup").description).not.toMatch(
+      /ask the person/i
     );
     const asked = {
       season: "Summer 2026",
@@ -5873,8 +5885,9 @@ describe("Shoresh for AI tools and the command line", () => {
       "name",
       "seen"
     ]);
-    expect(byName("merge_locations").description).toMatch(
-      /ask the person first/
+    expect(byName("merge_locations").asksFirst).toBe(true);
+    expect(byName("merge_locations").description).not.toMatch(
+      /ask the person/i
     );
     const read = [];
     await call(

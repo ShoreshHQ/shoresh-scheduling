@@ -1,16 +1,18 @@
 /**
- * undo: take back the last change made through this conversation to a program's Generated
+ * undo: take back the last change made through the AI's connector to a program's Generated
  * Schedule or Manual Build week, as the screen's Undo takes back what was just done
- * (docs/protocol/api.md API-1.14, API-1.41, API-1.148). Web address /v1/undo_last_change,
- * POST {season, week, program, schedule, held}. Salesforce keeps nothing for it: the connector
- * holds, for this conversation only, what each change's answer left for its Undo (AgentUndoHeld),
- * as the screen holds its Undo only while the page is open, and sends it here as held (by the
- * week's draft). What it takes back is the screen's own Undo:
+ * (docs/protocol/api.md API-1.14, API-1.41, API-1.148, API-1.176). Web address
+ * /v1/undo_last_change, POST {season, week, program, schedule, held}. Salesforce keeps nothing for
+ * it: the connector holds, while it runs, what each change's answer left for its Undo
+ * (AgentUndoHeld), and sends it here as held (by the week's draft). One connector serves every
+ * chat of an AI app, so a change from an earlier chat may be the one held: the question the
+ * person says yes to names the change and when it was made. What it takes back is the screen's
+ * own Undo:
  *   - a hand edit (a cell, several cells, a clear, rain plans, a special event): its runs sent
  *     back through the same hand-edit save, as the editor's history does; no version is kept;
  *   - Rebuild or Start over: GeneratedUndoController.undoBuild with the version the save kept,
  *     which keeps the week first as "Before Undo".
- * What the screen has no Undo for, and a week this conversation hasn't changed, is refused in
+ * What the screen has no Undo for, and a week the connector holds no change for, is refused in
  * plain words naming the way back (Versions' Restore). A newer change is never taken back
  * unseen: on Generated Schedule it is refused, nothing changed, when anyone has saved the week
  * since (the week's revision); on Manual Build, as its own save checks every edit, cell by cell:
@@ -71,7 +73,8 @@ global with sharing class AgentUndo implements AgentRequest.ReadsItsOwnBody, Age
         ? 'the cells it changed go back to what they held before it.'
         : 'the week goes back to "' +
           held.get('version_name') +
-          '", and the week as it is now is kept in Versions as "Before Undo".');
+          '", and the week as it is now is kept in Versions as "Before Undo".') +
+      AgentUndoHeld.madeSaid(held, CampClock.zoneOfProgram(week.program.Id));
   }
 
   public String run(Map<String, Object> body) {
@@ -141,13 +144,13 @@ global with sharing class AgentUndo implements AgentRequest.ReadsItsOwnBody, Age
     return 'Undone: ' + label + '.';
   }
 
-  /** Nothing changed through this conversation: as a page opened again, which has no Undo. */
+  /** Nothing changed through the connector since it started: as a page opened again, with no Undo. */
   private static String nothingHeld(AgentWeeks.Week week) {
-    return 'Nothing to undo: this conversation hasn\'t changed ' +
+    return 'Nothing to undo: no change to ' +
       week.name +
       ' (' +
       AgentSchedules.screenOf(week) +
-      '). The screen\'s Undo lasts only while its page is open, and Undo here only for the conversation that made the change. Versions has the versions kept; restore_version brings one back.';
+      ') made through your AI is held. Undo here lasts until the AI app is closed, as the screen\'s lasts only while its page is open. Versions has the versions kept; restore_version brings one back.';
   }
 
   /** What the screen offers no Undo for: said, with the version it kept, if it kept one. */

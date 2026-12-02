@@ -239,9 +239,9 @@ global with sharing class AgentBuild implements AgentRequest.Change {
     try {
       result = GeneratedScheduleController.saveWeek(request);
     } catch (Exception e) {
-      throw new ShoreshException(
-        failedOf(request.action, request.option, week.name) +
-        ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        failedOf(request.action, request.option, week.name),
+        e
       );
     }
     if (result.conflict) {

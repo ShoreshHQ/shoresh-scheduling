@@ -697,7 +697,7 @@ const CAPABILITIES = [
     ...change(
       "change_schedule_cell",
       "schedule_cell",
-      'Change one cell of a week\'s Generated Schedule (the draft Shoresh builds, not the published week) or Manual Build, as typing in it on the screen does: put an activity there (it goes in for its full length, from the first time block of what the cell is part of, into Open cells after it; the answer says "(2 of 3)" when it runs out of room), an elective set (it holds each time block of what was there), or Open to clear what the cell is part of. A cell of a longer placement is replaced whole, as on the screen. As on the screen, undo_last_change takes it back while this conversation lasts. The draft can differ from the published week that read_group_schedule shows: read it with read_week_draft. If the answer says the cell was changed by someone else (it holds something else now), never send it again over that: tell the person what it holds now and ask what they want.',
+      'Change one cell of a week\'s Generated Schedule (the draft Shoresh builds, not the published week) or Manual Build, as typing in it on the screen does: put an activity there (it goes in for its full length, from the first time block of what the cell is part of, into Open cells after it; the answer says "(2 of 3)" when it runs out of room), an elective set (it holds each time block of what was there), or Open to clear what the cell is part of. A cell of a longer placement is replaced whole, as on the screen. As on the screen, undo_last_change takes it back until the AI app is closed. The draft can differ from the published week that read_group_schedule shows: read it with read_week_draft. If the answer says the cell was changed by someone else (it holds something else now), never send it again over that: tell the person what it holds now and ask what they want.',
       {
         group: {
           type: "string",
@@ -736,7 +736,7 @@ const CAPABILITIES = [
     ...change(
       "move_cell",
       "move_cell",
-      "Move what a cell of a week's Generated Schedule or Manual Build holds to another cell, as dragging it there on the screen does: onto an Open cell it moves (keeping its length; refused where it doesn't fit), onto a filled cell the two swap. Longer activities, electives and events don't swap, and a fixed or recurring activity can be moved by hand. As on the screen, undo_last_change takes it back while this conversation lasts.",
+      "Move what a cell of a week's Generated Schedule or Manual Build holds to another cell, as dragging it there on the screen does: onto an Open cell it moves (keeping its length; refused where it doesn't fit), onto a filled cell the two swap. Longer activities, electives and events don't swap, and a fixed or recurring activity can be moved by hand. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: CELL.group,
@@ -758,7 +758,7 @@ const CAPABILITIES = [
     ...change(
       "change_cell_length",
       "move_cell",
-      "Make what a cell of a week's Generated Schedule or Manual Build holds longer or shorter, as dragging its bottom handle on the screen does: it stays where it starts and ends at the time you name, from any cell of it. Longer needs Open cells: anything already there refuses it, and nothing is moved aside. A cell you have locked refuses it, on the placement or in the way; a fixed or recurring activity changes as on the screen, though the draft marks it locked. A special event or elective set has no handle. On Generated Schedule, what is left of an activity is then locked, so changing it again takes unlock_cells first, and cells it frees are Open; a fixed or recurring activity isn't locked, and a cell it frees is locked empty. Manual Build has no locks. As on the screen, undo_last_change takes it back while this conversation lasts.",
+      "Make what a cell of a week's Generated Schedule or Manual Build holds longer or shorter, as dragging its bottom handle on the screen does: it stays where it starts and ends at the time you name, from any cell of it. Longer needs Open cells: anything already there refuses it, and nothing is moved aside. A cell you have locked refuses it, on the placement or in the way; a fixed or recurring activity changes as on the screen, though the draft marks it locked. A special event or elective set has no handle. On Generated Schedule, what is left of an activity is then locked, so changing it again takes unlock_cells first, and cells it frees are Open; a fixed or recurring activity isn't locked, and a cell it frees is locked empty. Manual Build has no locks. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: CELL.group,
@@ -782,7 +782,7 @@ const CAPABILITIES = [
     ...change(
       "take_out_cell",
       "take_out_cell",
-      "Take what a cell of a week's Generated Schedule or Manual Build holds out of the week, as dragging it back to the activity list on the screen does: the whole placement goes, every time block it runs, leaving Open. A special event or elective set, which isn't dragged, goes as Delete takes it out on the screen's Daily View: from every group side by side it is drawn across as one cell. To take only one group out of it, change that group's cell to Open with change_schedule_cell. As on the screen, undo_last_change takes it back while this conversation lasts.",
+      "Take what a cell of a week's Generated Schedule or Manual Build holds out of the week, as dragging it back to the activity list on the screen does: the whole placement goes, every time block it runs, leaving Open. A special event or elective set, which isn't dragged, goes as Delete takes it out on the screen's Daily View: from every group side by side it is drawn across as one cell. To take only one group out of it, change that group's cell to Open with change_schedule_cell. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: CELL.group,
@@ -801,7 +801,7 @@ const CAPABILITIES = [
     ...change(
       "copy_cells",
       "copy_cells",
-      "Copy cells of a week's Generated Schedule or Manual Build and paste them elsewhere, as Copy and Paste on the screen's Daily View do: the cells are one or more groups side by side (in the order the day shows them) from one time through another on one day, and they are pasted with their top left at another day, group and time. Everything copied goes in whole, an Open cell copied clears what is there, a locked cell is left as it is, and what can't go is left out and said. As on the screen, undo_last_change takes it back while this conversation lasts.",
+      "Copy cells of a week's Generated Schedule or Manual Build and paste them elsewhere, as Copy and Paste on the screen's Daily View do: the cells are one or more groups side by side (in the order the day shows them) from one time through another on one day, and they are pasted with their top left at another day, group and time. Everything copied goes in whole, an Open cell copied clears what is there, a locked cell is left as it is, and what can't go is left out and said. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         groups: {
@@ -840,7 +840,7 @@ const CAPABILITIES = [
     ...change(
       "clear_day",
       "clear_cells",
-      "Clear a day of a week's Manual Build, as Clear day in its Edit menu does: every activity, special event and elective set that day is taken out, for every group, or for one group; fixed and recurring activities and a group's away times stay. Manual Build only. As on the screen, it shows what it takes off first, the week as it was is kept in Versions as \"Before Clear <day>\", and undo_last_change takes it back while this conversation lasts.",
+      "Clear a day of a week's Manual Build, as Clear day in its Edit menu does: every activity, special event and elective set that day is taken out, for every group, or for one group; fixed and recurring activities and a group's away times stay. Manual Build only. As on the screen, it shows what it takes off first, the week as it was is kept in Versions as \"Before Clear <day>\", and undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: {
@@ -863,7 +863,7 @@ const CAPABILITIES = [
     ...change(
       "clear_week",
       "clear_cells",
-      'Clear a week\'s Manual Build, as Clear week in its Edit menu does: every activity, special event and elective set of the week is taken out, for every group; fixed and recurring activities and away times stay. Manual Build only. As on the screen, it shows what it takes off first, the week as it was is kept in Versions as "Before Clear <week>", and undo_last_change takes it back while this conversation lasts.',
+      'Clear a week\'s Manual Build, as Clear week in its Edit menu does: every activity, special event and elective set of the week is taken out, for every group; fixed and recurring activities and away times stay. Manual Build only. As on the screen, it shows what it takes off first, the week as it was is kept in Versions as "Before Clear <week>", and undo_last_change takes it back until the AI app is closed.',
       { seen: CELL.seen },
       [],
       ON_EITHER,
@@ -877,7 +877,7 @@ const CAPABILITIES = [
     ...change(
       "rainy_day",
       "rainy_day",
-      'Switch one day of a week\'s Generated Schedule or Manual Build to its rain plans, as Edit > Rainy day… on the screen does. Each one-block outdoor activity on that day switches indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities screen\'s order, that fits (one block long, set up for the group, runs then, not closed this week nor at a location closed this week, has room, and not already the group\'s that day). One longer than one time block, a locked cell and a group away from camp stay as they are; one that nothing indoors fits keeps its activity, and if it has an indoor rain plan it is marked "Rain plan full: choose another". The answer says how many of each. As on the screen, the week as it was is kept first in Versions as "Before rainy <day>", and undo_last_change switches the day back while this conversation lasts.',
+      'Switch one day of a week\'s Generated Schedule or Manual Build to its rain plans, as Edit > Rainy day… on the screen does. Each one-block outdoor activity on that day switches indoors, to its rain plan when that fits, or else to the first indoor activity, in the Activities screen\'s order, that fits (one block long, set up for the group, runs then, not closed this week nor at a location closed this week, has room, and not already the group\'s that day). One longer than one time block, a locked cell and a group away from camp stay as they are; one that nothing indoors fits keeps its activity, and if it has an indoor rain plan it is marked "Rain plan full: choose another". The answer says how many of each. As on the screen, the week as it was is kept first in Versions as "Before rainy <day>", and undo_last_change switches the day back until the AI app is closed.',
       {
         day: {
           ...CELL.day,
@@ -900,7 +900,7 @@ const CAPABILITIES = [
       change(
         "undo_last_change",
         "undo_last_change",
-        "Undo the last change made through this conversation in a week's Generated Schedule or Manual Build, as the screen's Undo does: a cell change, an edit of several cells, a clear, rain plans or a special event put over cells goes back cell by cell (each Undo takes back the one before, as on the screen), and Rebuild or Start over brings back the week it replaced (keeping the week as it is now in Versions as \"Before Undo\"). As on the screen, there is no Undo for Generate, Try another, bringing back an option, Fill the open cells, Set it up or Update to match setup: the answer names the version to restore, if one was kept. Undo lasts only while this conversation does, as the screen's lasts only while its page is open: in a new conversation there is nothing to undo, and restore_version brings back any version, as a person can. On Generated Schedule it is refused if anyone saved the week since; on Manual Build, as its own Undo, only if a cell it would change back was changed since. A Lock, an Unlock or Set it up doesn't end it, as on the screen: Undo goes on past it to the edit before, and a cell you locked or unlocked since keeps that lock. For a special day's or event's own schedule, send special (and kind) instead of the week: its page's Undo, for a cell changed with change_special_schedule_cell (a change to its time blocks or stations, or an import, has none).",
+        "Undo the last change made through Shoresh's connector in a week's Generated Schedule or Manual Build, as the screen's Undo does: a cell change, an edit of several cells, a clear, rain plans or a special event put over cells goes back cell by cell (each Undo takes back the one before, as on the screen), and Rebuild or Start over brings back the week it replaced (keeping the week as it is now in Versions as \"Before Undo\"). As on the screen, there is no Undo for Generate, Try another, bringing back an option, Fill the open cells, Set it up or Update to match setup: the answer names the version to restore, if one was kept. The connector holds what Undo takes back until the AI app is closed, as the screen holds its Undo only while its page is open, and every chat of the app shares it: so the person's Yes names the change it takes back and when it was made, which may be in an earlier chat. Once the AI app is closed there is nothing to undo, and restore_version brings back any version, as a person can. On Generated Schedule it is refused if anyone saved the week since; on Manual Build, as its own Undo, only if a cell it would change back was changed since. A Lock, an Unlock or Set it up doesn't end it, as on the screen: Undo goes on past it to the edit before, and a cell you locked or unlocked since keeps that lock. For a special day's or event's own schedule, send special (and kind) instead of the week: its page's Undo, for a cell changed with change_special_schedule_cell (a change to its time blocks or stations, or an import, has none).",
         {
           special: {
             ...SPECIAL_ITEM.special,
@@ -914,7 +914,7 @@ const CAPABILITIES = [
         EITHER_WEEK
       )
     ),
-    // Undo as the screen's, held by the connector for this conversation (connect/undo.js).
+    // Undo as the screen's, held by the connector while it runs (connect/undo.js).
     family: "edits",
     does: "undo"
   },
@@ -922,7 +922,7 @@ const CAPABILITIES = [
     ...change(
       "build_week",
       "build_week",
-      'Build a week\'s Generated Schedule, as its Generate button does (or Rebuild, once the week has been built: the week is built fresh, the same as Generate on the option it was built with). Locked cells and hand edits are kept; nothing else carries over. As on the screen, a Rebuild keeps the week as it was in Versions first ("Before Rebuild") and undo_last_change brings it back while this conversation lasts; a first Generate keeps no version and has no Undo. The build runs here, on this computer, with the same engine as the screen, so the same week gives the same schedule.'
+      'Build a week\'s Generated Schedule, as its Generate button does (or Rebuild, once the week has been built: the week is built fresh, the same as Generate on the option it was built with). Locked cells and hand edits are kept; nothing else carries over. As on the screen, a Rebuild keeps the week as it was in Versions first ("Before Rebuild") and undo_last_change brings it back until the AI app is closed; a first Generate keeps no version and has no Undo. The build runs here, on this computer, with the same engine as the screen, so the same week gives the same schedule.'
     ),
     family: "build"
   },
@@ -952,7 +952,7 @@ const CAPABILITIES = [
   buildMenuAction(
     "start_over_week",
     "StartOver",
-    'Start a built week over, as Start over in Generated Schedule\'s Build menu does: every activity is cleared and every lock lifted; everything else in a cell stays (fixed and recurring activities, elective sets, special events, things not set up yet), and a day a special day replaces stays as it is. As on the screen, the week as it was is kept in Versions first ("Before Start over"), and undo_last_change brings it back while this conversation lasts.'
+    'Start a built week over, as Start over in Generated Schedule\'s Build menu does: every activity is cleared and every lock lifted; everything else in a cell stays (fixed and recurring activities, elective sets, special events, things not set up yet), and a day a special day replaces stays as it is. As on the screen, the week as it was is kept in Versions first ("Before Start over"), and undo_last_change brings it back until the AI app is closed.'
   ),
   {
     name: "read_electives_list",
@@ -1240,7 +1240,7 @@ const CAPABILITIES = [
   act(
     "restore_version",
     "restore_version",
-    "Restore one of a week's versions, as the Versions panel's Restore on Generated Schedule or Manual Build does, without asking first: the week as it is now is kept first as a version called Before Restore (restore that to go back), then the version's cells, locks and option become the week's. It is how to take back anything undo_last_change can't: a change from an earlier conversation, or one the screen has no Undo for. It is done as you, with your own access.",
+    "Restore one of a week's versions, as the Versions panel's Restore on Generated Schedule or Manual Build does, without asking first: the week as it is now is kept first as a version called Before Restore (restore that to go back), then the version's cells, locks and option become the week's. It is how to take back anything undo_last_change can't: a change from before the AI app was last closed, or one the screen has no Undo for. It is done as you, with your own access.",
     { ...VERSION_FIELDS, schedule: EITHER_WEEK.schedule },
     ["version"]
   ),
@@ -1283,13 +1283,13 @@ const CAPABILITIES = [
   act(
     "publish_week",
     "publish_week",
-    "Publish a week's Generated Schedule or Manual Build, as that screen's Publish button does, without asking first. It is done as you, with your own access. If someone else changed or published the week since, nothing is published and Shoresh says why in one sentence: pass that on to the person.",
+    "Publish a week's Generated Schedule or Manual Build, as that screen's Publish button does, without asking first. It publishes the week as it is at that moment, edits made since you read it included, so read its checks right before (read_week_checks). It is done as you, with your own access. If the week is published from its other screen at the same moment, nothing is published and Shoresh says why in one sentence: pass that on to the person.",
     EITHER_WEEK
   ),
   act(
     "unpublish_week",
     "unpublish_week",
-    "Unpublish a week's Generated Schedule or Manual Build, as that screen's Unpublish does, without asking first: nothing is published for the week then, and the schedule it had is kept as a version marked Published (republish with publish_week). It is done as you, with your own access. If someone else published or unpublished the week since, nothing is changed and Shoresh says why in one sentence: pass that on to the person.",
+    "Unpublish a week's Generated Schedule or Manual Build, as that screen's Unpublish does, without asking first: nothing is published for the week then, and the schedule it had is kept as a version marked Published (republish with publish_week). It is done as you, with your own access. If the week is published or unpublished from its other screen at the same moment, nothing is changed and Shoresh says why in one sentence: pass that on to the person.",
     EITHER_WEEK
   ),
   {
@@ -1448,7 +1448,7 @@ const CAPABILITIES = [
     api: "clear_electives",
     method: "POST",
     description:
-      "Clear a season's electives at the end of the season, as the Elective seats screen's Clear does, the whole season or one week: each week's seats with their choices go, and every camper no remaining week uses, for good; elective sets, electives and linked choices stay for next summer. It can't be undone: ask the person first. Read it first with read_electives_to_clear and send its seen. Seats still being worked on (not finalized) are refused. It is done as you, with your own access. If anything changed since, nothing is cleared and Shoresh says so.",
+      "Clear a season's electives at the end of the season, as the Elective seats screen's Clear does, the whole season or one week: each week's seats with their choices go, and every camper no remaining week uses, for good; elective sets, electives and linked choices stay for next summer. It can't be undone. Read it first with read_electives_to_clear and send its seen. Seats still being worked on (not finalized) are refused. It is done as you, with your own access. If anything changed since, nothing is cleared and Shoresh says so.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1485,7 +1485,7 @@ const CAPABILITIES = [
     ...setup(
       "delete_from_setup",
       "delete_from_setup",
-      "Delete one thing in a season's setup (the kinds rename_in_setup names), as Camp Setup's Delete does. Ask the person first with Camp Setup's own question, word for word: read it with read_delete_question right before. What Camp Setup refuses to delete (something still uses it) is refused in its words with nothing deleted: pass that on to the person and don't work around it. The answer says how many schedules it was in; they keep its name. It is done as you, with your own access."
+      "Delete one thing in a season's setup (the kinds rename_in_setup names), as Camp Setup's Delete does. Shoresh's question is Camp Setup's own, word for word (read_delete_question reads it without deleting anything). What Camp Setup refuses to delete (something still uses it) is refused in its words with nothing deleted: pass that on to the person and don't work around it. The answer says how many schedules it was in; they keep its name. It is done as you, with your own access."
     )
   },
   {
@@ -1493,7 +1493,7 @@ const CAPABILITIES = [
     ...setup(
       "read_delete_question",
       "delete_from_setup",
-      "Read the question Camp Setup asks before deleting one thing in a season's setup: everything that goes with it (a program's or week's Manual Builds, Generated Schedules and saved versions, the special days a week takes off its days) or how many schedules a bunk or activity is in. Ask the person exactly that before delete_from_setup. What Camp Setup refuses to delete is refused in its words: pass that on and don't delete."
+      "Read the question Camp Setup asks before deleting one thing in a season's setup: everything that goes with it (a program's or week's Manual Builds, Generated Schedules and saved versions, the special days a week takes off its days) or how many schedules a bunk or activity is in. delete_from_setup asks the person this same question itself before deleting, so it needn't be asked again. What Camp Setup refuses to delete is refused in its words: pass that on and don't delete."
     ),
     method: "GET",
     about:
@@ -1690,7 +1690,7 @@ const CAPABILITIES = [
     api: "merge_locations",
     method: "POST",
     description:
-      "Merge locations whose names match (capitals and spacing aside) into one, as Camp Setup's \"Same location?\" Merge does: everything at the others (activities, fixed and recurring activities, the weeks they are closed) moves to the one kept, and the others are deleted. This can't be undone here: ask the person first, naming the one kept, the ones deleted and the groups that fit, as that question does. Read them first with read_same_locations and send each location's exact name and groups_that_fit as seen. It is done as you, with your own access. If someone else changed those locations since, nothing is merged and Shoresh says so.",
+      "Merge locations whose names match (capitals and spacing aside) into one, as Camp Setup's \"Same location?\" Merge does: everything at the others (activities, fixed and recurring activities, the weeks they are closed) moves to the one kept, and the others are deleted. This can't be undone here. Shoresh's question names the one kept, the ones deleted and the groups that fit, as that screen's question does. Read them first with read_same_locations and send each location's exact name and groups_that_fit as seen. It is done as you, with your own access. If someone else changed those locations since, nothing is merged and Shoresh says so.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1931,17 +1931,14 @@ const CAPABILITIES = [
       additionalProperties: false
     }
   },
-  specialDay(
-    "put_special_day_on_day",
-    'Put a special day on a day of a week, as "Put on a day" on the Special events screen does: that day then has the special day\'s own schedule for the whole camp, and the week\'s own cells for it are kept, out of sight, until it is taken off. A day holds one special day: when another is there, Shoresh asks the screen\'s question ("Use this one instead?") and changes nothing; ask the person, and only if they say yes send it again with replace: true (the one replaced stays saved). Read it first with read_special_days and send what that day has as seen. It is done as you, with your own access. If someone else changed that day since, nothing is changed and Shoresh says so. take_special_day_off_day undoes it.',
-    {
-      replace: {
-        type: "boolean",
-        description:
-          "true only after the person said yes to Shoresh's question about replacing the special day already on that day."
-      }
-    }
-  ),
+  {
+    // API-1.74: only when another special day is on that day (the screen's "Use this one instead?").
+    asksFirst: true,
+    ...specialDay(
+      "put_special_day_on_day",
+      'Put a special day on a day of a week, as "Put on a day" on the Special events screen does: that day then has the special day\'s own schedule for the whole camp, and the week\'s own cells for it are kept, out of sight, until it is taken off. A day holds one special day: when another is there, Shoresh asks the screen\'s question ("Use this one instead?") before replacing it (the one replaced stays saved). Read it first with read_special_days and send what that day has as seen. It is done as you, with your own access. If someone else changed that day since, nothing is changed and Shoresh says so. take_special_day_off_day undoes it.'
+    )
+  },
   specialDay(
     "take_special_day_off_day",
     "Take a special day off a day of a week, as \"Take off\" on the Special events screen, Manual Build or Generated Schedule does: the day has its regular schedule again, the week's own cells just as they were, and the special day stays saved. Read it first with read_special_days and send that special day's name as seen. It is done as you, with your own access. If someone else changed that day since, nothing is changed and Shoresh says so. put_special_day_on_day puts it back."
@@ -1951,7 +1948,7 @@ const CAPABILITIES = [
     ...change(
       "place_special_event",
       "place_special_event",
-      "Put a special event over cells of a week's Generated Schedule or Manual Build, as choosing it from the screen's Special events list does: one or more groups side by side (in the order the day shows them) from one time through another on one day, each group's cells holding the event. Whatever was there goes, whole (a fixed or recurring activity too, as a hand edit may); a locked cell refuses it. Read the week first so you know what will be replaced, and say it to the person. As on the screen, undo_last_change takes it back while this conversation lasts.",
+      "Put a special event over cells of a week's Generated Schedule or Manual Build, as choosing it from the screen's Special events list does: one or more groups side by side (in the order the day shows them) from one time through another on one day, each group's cells holding the event. Whatever was there goes, whole (a fixed or recurring activity too, as a hand edit may); a locked cell refuses it. Read the week first so you know what will be replaced, and say it to the person. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         event: {
           type: "string",
@@ -2005,7 +2002,7 @@ const CAPABILITIES = [
     family: "edits",
     does: "specialCell",
     description:
-      "Change one cell of a special day's or special event's own schedule, as typing in it on its page does: put one of the season's activities there, in a special day also one of its elective sets (its seats are then assigned on Elective seats for that week, like any other elective time), or Open to clear it. An event's columns are stations, so it takes no elective set. Read it first with read_special_schedule and send what the cell holds as was. It is done as you, with your own access. If someone else changed that cell since, nothing is changed and Shoresh says so. As typing does, an activity goes in for its full length and a cell of a longer placement is replaced whole. As on its page, undo_last_change (with special) takes it back while this conversation lasts.",
+      "Change one cell of a special day's or special event's own schedule, as typing in it on its page does: put one of the season's activities there, in a special day also one of its elective sets (its seats are then assigned on Elective seats for that week, like any other elective time), or Open to clear it. An event's columns are stations, so it takes no elective set. Read it first with read_special_schedule and send what the cell holds as was. It is done as you, with your own access. If someone else changed that cell since, nothing is changed and Shoresh says so. As typing does, an activity goes in for its full length and a cell of a longer placement is replaced whole. As on its page, undo_last_change (with special) takes it back until the AI app is closed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2039,7 +2036,7 @@ const CAPABILITIES = [
     api: "change_special_schedule_frame",
     method: "POST",
     description:
-      "Change a special day's or special event's own time blocks or an event's stations, or clear every cell, as its page on the Special events screen does: add_time_block (name, start_time, end_time), change_time_block (target; name, start_time or end_time), move_time_block (target, direction earlier or later), remove_time_block (target), add_station (name), rename_station (target, name), move_station (target, direction left or right), remove_station (target), clear. What is in a cell moves with its time block or station. remove_time_block, remove_station and clear take cells away and can't be undone here: ask the person first, naming what goes. A special day's columns are the camp's groups and are changed in setup. Read it first with read_special_schedule and send its seen. It is done as you, with your own access. If someone else changed it since, nothing is changed and Shoresh says so.",
+      "Change a special day's or special event's own time blocks or an event's stations, or clear every cell, as its page on the Special events screen does: add_time_block (name, start_time, end_time), change_time_block (target; name, start_time or end_time), move_time_block (target, direction earlier or later), remove_time_block (target), add_station (name), rename_station (target, name), move_station (target, direction left or right), remove_station (target), clear. What is in a cell moves with its time block or station. remove_time_block, remove_station and clear take cells away and can't be undone here, so Shoresh's question names what goes; the others are done at once. A schedule Shoresh can't read can only be cleared (Shoresh's question says so), never changed otherwise. A special day's columns are the camp's groups and are changed in setup. Read it first with read_special_schedule and send its seen. It is done as you, with your own access. If someone else changed it since, nothing is changed and Shoresh says so.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2210,7 +2207,7 @@ const CAPABILITIES = [
     family: "imports",
     does: "specialSchedule",
     description:
-      "Fill a special day's or event's own schedule from a file, as Import on its page does: the file is read with the same code (times down the side or across the top, its time blocks, and its columns: a special day's groups, an event's stations) and saved as its schedule; activities it names that the season lacks are added. Only a schedule with nothing typed in it can be filled (clear it first with change_special_schedule_frame). Read it first with read_special_schedule and send its seen. If the file renames or removes time blocks or stations the person changed, nothing is saved and the answer is the page's question; to go ahead, send the same file with replace_edited: true, and Shoresh asks before replacing them (and only then). There is no undo. If someone changed it since, nothing is saved.",
+      "Fill a special day's or event's own schedule from a file, as Import on its page does: the file is read with the same code (times down the side or across the top, its time blocks, and its columns: a special day's groups, an event's stations) and saved as its schedule; activities it names that the season lacks are added. Only a schedule with nothing typed in it can be filled (clear it first with change_special_schedule_frame). One Shoresh can't read is replaced only after Shoresh's question saying so. Read it first with read_special_schedule and send its seen. If the file renames or removes time blocks or stations the person changed, nothing is saved and the answer is the page's question; to go ahead, send the same file with replace_edited: true, and Shoresh asks before replacing them (and only then). There is no undo. If someone changed it since, nothing is saved.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2275,7 +2272,7 @@ const CAPABILITIES = [
     family: "imports",
     does: "undo",
     description:
-      "Undo the last import, as Roots' Undo last import (and Settings' Undo of an outside system's last batch) does: what it added is removed, and what it changed goes back to how it was; anything edited since, or still used by something else, stays, and the answer says which. It takes things out of the season's setup, so ask the person first. Read it first with read_last_imports and send its seen (and from, for an outside system's batch). If another import was made, or it was undone, since, nothing is undone.",
+      "Undo the last import, as Roots' Undo last import (and Settings' Undo of an outside system's last batch) does: what it added is removed, and what it changed goes back to how it was; anything edited since, or still used by something else, stays, and the answer says which. It takes things out of the season's setup. Read it first with read_last_imports and send its seen (and from, for an outside system's batch). If another import was made, or it was undone, since, nothing is undone.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2535,7 +2532,7 @@ const CAPABILITIES = [
     family: "learned",
     does: "forget",
     description:
-      'Forget one remembered answer, as Forget on "What Shoresh has learned" does: the next import asks that question again. Ask the person first. Read it first with read_learned_answers and send its line and seen. It is done as you, with your own access, and the answer gives an undo for undo_learned_answer. If someone changed or forgot it since, nothing is changed and Shoresh says so.',
+      'Forget one remembered answer, as Forget on "What Shoresh has learned" does: the next import asks that question again. Read it first with read_learned_answers and send its line and seen. It is done as you, with your own access, and the answer gives an undo for undo_learned_answer. If someone changed or forgot it since, nothing is changed and Shoresh says so.',
     inputSchema: {
       type: "object",
       properties: {
@@ -2558,7 +2555,7 @@ const CAPABILITIES = [
     family: "learned",
     does: "forgetPattern",
     description:
-      'Forget a pattern, as Forget pattern on "What Shoresh has learned" does: the answers saved until now no longer count toward it (they stay remembered), so imports stop suggesting or filling in from it until it is learned again. Ask the person first. Read it first with read_learned_answers and send its pattern and seen. It is done as you, with your own access, and the answer gives an undo for undo_learned_answer. If someone forgot it or undid that since, nothing is changed and Shoresh says so.',
+      'Forget a pattern, as Forget pattern on "What Shoresh has learned" does: the answers saved until now no longer count toward it (they stay remembered), so imports stop suggesting or filling in from it until it is learned again. Read it first with read_learned_answers and send its pattern and seen. It is done as you, with your own access, and the answer gives an undo for undo_learned_answer. If someone forgot it or undid that since, nothing is changed and Shoresh says so.',
     inputSchema: {
       type: "object",
       properties: {
@@ -2583,7 +2580,7 @@ const CAPABILITIES = [
     family: "learned",
     does: "undo",
     description:
-      'Undo a change, forget or forget pattern you made in this conversation on "What Shoresh has learned", as its Undo does: the answer or pattern comes back as it was, with who answered it and when. Send the undo that action\'s answer gave. As the screen offers Undo only while its page is open, only what you did in this conversation can be undone, each once, while nothing has happened to that answer since; never over a newer answer. It is done as you, with your own access.',
+      "Undo a change, forget or forget pattern you made on \"What Shoresh has learned\" through Shoresh's connector, as its Undo does: the answer or pattern comes back as it was, with who answered it and when. Send the undo that action's answer gave. As the screen offers Undo only while its page is open, only what you did through Shoresh's connector can be undone, until the AI app is closed, each once, while nothing has happened to that answer since; never over a newer answer. It is done as you, with your own access.",
     inputSchema: {
       type: "object",
       properties: {
@@ -2606,12 +2603,15 @@ const CAPABILITIES = [
  * Shoresh does it only with the confirm its own first answer gives. connect/__tests__/undo.test.js
  * ties these tools to the Apex classes that ask first, both ways.
  */
-// For the command line and code mode; over MCP the person's own screen asks (onScreen, API-1.153).
+// The one ask each ask-first tool's description makes, written here from its asksFirst flag and
+// never in its own words, so the person is asked once (API-1.153): for the command line and code
+// mode, the AI shows Shoresh's question and waits for the yes; over MCP (onScreen) Shoresh asks the
+// person on their own screen, so the AI asks nothing itself.
 const ASKS_FIRST_SAID =
-  " Shoresh asks first: sent without confirm, nothing is done and the answer says in plain words what it would do, with a confirm. Show the person exactly that and wait for their yes; only then send the same request again with that confirm. Never confirm on your own, and if the answer comes back different, show the person the new one.";
+  " When Shoresh asks first, sent without confirm, nothing is done and the answer says in plain words what it would do, with a confirm. Show the person exactly that and wait for their yes; only then send the same request again with that confirm. Never confirm on your own, and if the answer comes back different, show the person the new one.";
 // What an ask-first tool says over MCP (mcp.js), where it takes no confirm (yes.js).
 const ASKS_ON_SCREEN =
-  " Shoresh asks first, on the person's own screen: it shows them in plain words what this would do, and does it only when they click Yes there. Never ask them to type or say a yes to you instead; if they say no, nothing was done.";
+  " When Shoresh asks first, it does the asking, on the person's own screen: it shows them in plain words what this would do and does it only when they click Yes there. So don't ask them in the chat first (they'd be asked twice): call it when they asked for it. Never ask them to type or say a yes to you; if they don't click Yes, nothing was done.";
 for (const c of CAPABILITIES.filter((each) => each.asksFirst)) {
   c.onScreen = c.description + ASKS_ON_SCREEN;
   c.description += ASKS_FIRST_SAID;
@@ -2632,4 +2632,4 @@ for (const c of CAPABILITIES) {
 
 const byName = (name) => CAPABILITIES.find((c) => c.name === name);
 
-module.exports = { CAPABILITIES, byName };
+module.exports = { CAPABILITIES, byName, ASKS_FIRST_SAID, ASKS_ON_SCREEN };

@@ -32,7 +32,7 @@ global with sharing class AgentSaveVersion implements AgentRequest.Change {
       AgentScreenVersions.saveVersion(week, name);
     } catch (Exception e) {
       if (String.isBlank(name)) {
-        throw new ShoreshException(ScreenErrors.words(e));
+        throw AgentRefusal.wrapped('', e);
       }
       throw AgentVersions.failed(name + ' wasn\'t saved.', e);
     }

@@ -50,6 +50,7 @@
   "SetTimeGuard": 3,
   "SetTimeItemTriggerHandler": 3,
   "SetTimePlanReader": 7,
+  "SetupGuessForget": 6,
   "SetupSeasons": 3,
   "SpecialDates": 1,
   "SpecialDateTriggerHandler": 4,

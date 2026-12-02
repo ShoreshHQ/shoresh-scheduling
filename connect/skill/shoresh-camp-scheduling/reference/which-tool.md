@@ -47,7 +47,7 @@ assistants have got wrong in tests of Shoresh.
 - "Lock Bunk 4's Monday" → `lock_cells` with that group and that day only **(often missed)**
   (API-1.107).
 - "It's raining Tuesday" → `rainy_day`.
-- "Undo that" → `undo_last_change`, this conversation only. From earlier → `restore_version`
+- "Undo that" → `undo_last_change`, until the AI app is closed. From earlier → `restore_version`
   (API-1.14). Undo only what the person meant **(often missed)**.
 
 ## Electives

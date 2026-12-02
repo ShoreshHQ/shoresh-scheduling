@@ -343,7 +343,7 @@ async function callOnce(
 ) {
   const capability = byName(name);
   if (!capability) throw new Error(`Shoresh has no action called "${name}".`);
-  // What a change's answer leaves for its Undo is held here, for this conversation (undo.js);
+  // What a change's answer leaves for its Undo is held here, while the connector runs (undo.js);
   // a hand edit's is held with its runs back by editCells, which knows them.
   // Whether a change Shoresh did in this call answered done (its support code aside), so a script
   // error after it never says nothing happened (API-1.126, API-1.166).

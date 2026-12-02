@@ -56,10 +56,11 @@ global with sharing class AgentBringInChoices implements AgentRequest.Change {
           );
     } catch (Exception e) {
       // The screen's own words for each (shoreshChoicesImport save and runCheck).
-      throw new ShoreshException(
+      throw AgentRefusal.wrapped(
         (save
           ? 'Nothing was imported. '
-          : 'Couldn\'t count what this sheet imports. ') + ScreenErrors.words(e)
+          : 'Couldn\'t count what this sheet imports. '),
+        e
       );
     }
   }

@@ -54,7 +54,8 @@ Status: accepted (2026-10-15). Design source: wiki `projects/shoresh-scheduling-
    activity's length, a recurring activity's day, a special date's weekday) only when the person
    can read that field. (Audit, 2026-10-17; the value is left out otherwise since the 2026-11-20
    audit, #450.)
-   - **Record sharing still applies.** Every class is `with sharing`, and with that keyword system
+   - **Record sharing still applies.** Every class is `with sharing` (one inner class excepted,
+     `SetupGuessForget.Write`, below), and with that keyword system
      mode skips object and field permissions but not sharing. So these checks see only records
      the person can see, not "records the user cannot see" as this point first said. Nothing is
      lost within a season: everything in it is controlled by the season, so anyone saving into
@@ -94,6 +95,25 @@ Status: accepted (2026-10-15). Design source: wiki `projects/shoresh-scheduling-
      member's hidden outside key, matched and kept unique as a camper's is (`StaffMemberTriggerHandler`,
      `IncomingStaffPlan`). CI fails on a class that uses system mode and isn't in the register
      (`scripts/system-mode-register.js`, rule CI-4 in `docs/ci-setup.md`).
+   - **The one `without sharing` class: a guess goes with its record** (coordinator,
+     2026-12-01; repo ADR 0006 §21, MEMO-8.2, PR #650). `SetupGuessForget.Write`, an inner
+     class, deletes what an import guessed about a record (`ImportAnswer__c` rows keyed by
+     `Guess__c`) and writes those guesses' history events (`LearnedEvent__c`), without sharing.
+     Why: a guessed value is forgotten when a person changes it, and that write belongs to the
+     change, like a record's own week exceptions above. A camp narrowed to read-only (point 7)
+     would otherwise refuse, under `with sharing`, a save to a season the person may edit,
+     because the guess rows sit under the camp. Scope: it deletes only rows keyed to records in
+     one per-request set, filled by two methods only, both `public`, not `global`, so only the
+     package's own code can call them, and both taking record Ids from that caller:
+     `fromTrigger`, called by the activity, place, group, who-can-do-it and linked choice period
+     triggers with the records their save changes, and refused unless a trigger is running
+     (`Trigger.isExecuting`, which is true for any of the package's code inside any trigger, so
+     it proves a trigger is running, not which record's); and `lookedAt`, Looks right, refused
+     unless `UserRecordAccess` says the person can edit the record. Those guards, not the Ids'
+     source, are what limit it. The read before it keeps sharing. Register row 15 in `docs/security-review/reviewer-notes.md`.
+     A test can't narrow Camp's org-wide default, so the read-only camp case is covered by the
+     code; the tests cover a scheduler without access to the answers, a read-only scheduler, and
+     the guard.
 7. **Anyone with Shoresh access can change camp labels** (Greg, 2026-10-15). "Shoresh access"
    means the Shoresh Scheduler permission set. Camp records are readable and editable by
    everyone with access (org-wide Read/Write), and camp labels follow their camp. This replaces

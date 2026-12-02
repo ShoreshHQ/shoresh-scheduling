@@ -12,6 +12,11 @@
  */
 @RestResource(urlMapping='/v1/import_special_schedule')
 global with sharing class AgentImportSpecialSchedule implements AgentRequest.Change, AgentAskFirst.Preview {
+  // Why the plan can't be read, when this request's preview asked about replacing it
+  // (SPECIAL-6.4); only then does the change replace it, after the person's yes.
+  private String askedUnreadable;
+  // The special day or event the preview found: the change finds it once per request.
+  private AgentSpecials.Found found;
   private static final Set<String> FIELDS = new Set<String>{
     'season',
     'special',
@@ -36,14 +41,23 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
   }
 
   /**
-   * Asked only when replace_edited is sent and the file would rename or remove time blocks or
-   * stations the person changed: the page's question. Otherwise nothing of theirs is replaced.
+   * Asked when the plan there can't be read (SPECIAL-6.4: the import would replace it), or when
+   * replace_edited is sent and the file would rename or remove time blocks or stations the person
+   * changed: the page's question. Otherwise nothing of theirs is replaced.
    */
   public String preview(Map<String, Object> body) {
+    found = AgentSpecials.find(body);
+    if (found.plan.problem != null) {
+      askedUnreadable = found.plan.problem;
+      AgentAskFirst.stateIs(AgentSpecials.revisionOf(found.plan));
+      return SpecialPlanState.importingSaid(
+        found.owner.name,
+        found.plan.problem
+      );
+    }
     if (body.get('replace_edited') != true) {
       return null;
     }
-    AgentSpecials.Found found = AgentSpecials.find(body);
     Integer seen = AgentSpecials.seenOf(body, 'imported');
     SpecialImportFrame.FrameChanges frame;
     try {
@@ -59,9 +73,10 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
   }
 
   public String run(Map<String, Object> body) {
-    AgentSpecials.Found found = AgentSpecials.find(body);
+    AgentSpecials.Found found = this.found ?? AgentSpecials.find(body);
     Integer seen = AgentSpecials.seenOf(body, 'imported');
     SpecialScheduleImport.Imported imported = importedOf(body);
+    imported.unreadableSeen = askedUnreadable;
     SpecialScheduleImport.Outcome outcome;
     try {
       outcome = SpecialScheduleController.importPlan(
@@ -80,15 +95,14 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
     return said;
   }
 
-  /** The page's refusal, in its words; saved since is a conflict (409). */
+  /** The page's refusal, in its words; saved since is a conflict (409), told by its kind. */
   private static Exception refused(Exception e) {
-    String words = ScreenErrors.words(e);
-    if (words.startsWith('Someone else changed')) {
+    if (e instanceof ChangedSinceException) {
       return new AgentWeeks.ConflictException(
         'Changed by someone else since you read it. Nothing was imported. Read it again with read_special_schedule.'
       );
     }
-    return new ShoreshException('Nothing was imported. ' + words);
+    return AgentRefusal.wrapped('Nothing was imported. ', e);
   }
 
   /** The blocks and columns the page's module read from the file. */
@@ -135,6 +149,11 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
     }
 
     String of(SpecialScheduleImport.Outcome outcome) {
+      if (outcome.unreadable != null) {
+        return 'Nothing was imported. ' +
+          SpecialPlanState.importingSaid(found.owner.name, outcome.unreadable) +
+          ' Send the same file again; Shoresh then asks the person.';
+      }
       if (outcome.asks == true) {
         return 'Nothing was imported yet. The page asks: ' +
           replacing(outcome.frame) +

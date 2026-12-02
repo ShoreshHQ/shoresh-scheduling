@@ -99,7 +99,7 @@ public with sharing class SetTimeAround {
   private static void refuseChanged(RecurringActivity__c item, Piece seen) {
     Integer length = item.Length__c == null ? 1 : item.Length__c.intValue();
     if (item.TimeBlock__c != seen.seenTimeBlock || length != seen.seenLength) {
-      throw ScreenErrors.of(
+      throw FailureKind.conflict(
         AgentRefusal.withFix(
           '"' +
             item.Name +

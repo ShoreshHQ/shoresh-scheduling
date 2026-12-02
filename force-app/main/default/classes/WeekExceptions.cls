@@ -223,6 +223,17 @@ public with sharing class WeekExceptions {
    * delete (restrict-delete lookups). All or none.
    */
   public static void deleteWithWeeks(Id recordId) {
+    deleteWithWeeks(new Set<Id>{ recordId });
+  }
+
+  /** The same for several records of one kind, in one statement each (LocationMerge). */
+  public static void deleteWithWeeks(Set<Id> recordIds) {
+    Set<Id> weekIds = new Set<Id>();
+    for (Id recordId : recordIds) {
+      if (recordId.getSObjectType() == Week__c.SObjectType) {
+        weekIds.add(recordId);
+      }
+    }
     Savepoint beforeDelete = Database.setSavepoint();
     try {
       Database.delete(
@@ -230,13 +241,13 @@ public with sharing class WeekExceptions {
           SELECT Id
           FROM WeekException__c
           WHERE
-            Group__c = :recordId
-            OR Group__r.Division__c = :recordId
-            OR Group__r.Division__r.Program__c = :recordId
-            OR Activity__c = :recordId
-            OR Location__c = :recordId
-            OR FixedActivity__c = :recordId
-            OR RecurringActivity__c = :recordId
+            Group__c IN :recordIds
+            OR Group__r.Division__c IN :recordIds
+            OR Group__r.Division__r.Program__c IN :recordIds
+            OR Activity__c IN :recordIds
+            OR Location__c IN :recordIds
+            OR FixedActivity__c IN :recordIds
+            OR RecurringActivity__c IN :recordIds
           WITH USER_MODE
         ],
         true,
@@ -247,7 +258,7 @@ public with sharing class WeekExceptions {
         [
           SELECT Id
           FROM Coverage__c
-          WHERE RecurringActivity__c = :recordId
+          WHERE RecurringActivity__c IN :recordIds
           WITH USER_MODE
         ],
         true,
@@ -256,13 +267,13 @@ public with sharing class WeekExceptions {
       // A week's drafts and versions go with it, as in Shoresh desktop. A published schedule,
       // and one published once and replaced since, stays, and the week's own delete check
       // refuses the delete (history is kept).
-      if (recordId.getSObjectType() == Week__c.SObjectType) {
+      if (!weekIds.isEmpty()) {
         Database.delete(
           [
             SELECT Id
             FROM Schedule__c
             WHERE
-              Week__c = :recordId
+              Week__c IN :weekIds
               AND Status__c != 'Published'
               AND PublishedAt__c = NULL
             WITH USER_MODE
@@ -271,11 +282,11 @@ public with sharing class WeekExceptions {
           AccessLevel.USER_MODE
         );
       }
-      clearedByScreens.add(recordId);
-      Database.delete(recordId, true, AccessLevel.USER_MODE);
+      clearedByScreens.addAll(recordIds);
+      Database.delete(new List<Id>(recordIds), true, AccessLevel.USER_MODE);
     } catch (Exception e) {
       Database.rollback(beforeDelete);
-      clearedByScreens.remove(recordId);
+      clearedByScreens.removeAll(recordIds);
       throw e;
     }
   }

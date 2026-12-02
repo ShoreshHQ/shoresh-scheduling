@@ -4,5 +4,5 @@ trigger ActivityEligibilityTrigger on ActivityEligibility__c(
   before delete
 ) {
   ArchivedSeasons.refuseChanges();
-  ActivityEligibilityTriggerHandler.beforeSave(Trigger.new);
+  ActivityEligibilityTriggerHandler.handle(Trigger.new, Trigger.old);
 }

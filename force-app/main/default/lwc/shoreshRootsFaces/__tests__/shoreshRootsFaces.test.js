@@ -83,7 +83,14 @@ const SETUP = nsRecord({
   ],
   special: {
     specialEvents: [{ Id: "e1", Name: "Carnival Night" }],
-    briefs: [{ itemId: "e1", planned: false, days: [{ weekId: "w2" }] }]
+    briefs: [
+      {
+        itemId: "e1",
+        planned: false,
+        planState: "none",
+        days: [{ weekId: "w2" }]
+      }
+    ]
   },
   electives: {
     sets: [{ Id: "set1", Name: "Chugim" }],
@@ -347,9 +354,13 @@ describe("c/shoreshRootsFaces", () => {
           weeks: Array.from({ length: 52 }, (_, i) => week(i)),
           special: {
             briefs: [
-              { planned: true, days: [{ weekId: "w10" }] },
-              { planned: false, days: [{ weekId: "w11" }] },
-              { planned: true, days: [{ weekId: "w30" }] }
+              {
+                planned: true,
+                planState: "planned",
+                days: [{ weekId: "w10" }]
+              },
+              { planned: false, planState: "none", days: [{ weekId: "w11" }] },
+              { planned: true, planState: "planned", days: [{ weekId: "w30" }] }
             ]
           }
         }),
@@ -366,6 +377,34 @@ describe("c/shoreshRootsFaces", () => {
           expect(scale * 12).toBeGreaterThan(15.9);
         });
       });
+    });
+
+    // SPECIAL-6.5
+    it("fills a special day's flag only when its plan is planned", () => {
+      const flagsOf = (planState) => {
+        const read = readCamp(
+          nsRecord({
+            ...SETUP,
+            special: {
+              briefs: [
+                {
+                  planned: planState !== "none",
+                  planState,
+                  days: [{ weekId: "w2" }]
+                }
+              ]
+            }
+          }),
+          TABLE
+        );
+        return glimpseOf("specialEvents", read, 0)
+          .shapes.filter((s) => s.path && s.d === "M3 10.5V1.75")
+          .map((s) => s.cls);
+      };
+      expect(flagsOf("planned")).toEqual(["g-flag"]);
+      expect(flagsOf("empty")).toEqual(["g-flag-open"]);
+      expect(flagsOf("unreadable")).toEqual(["g-flag-open"]);
+      expect(flagsOf("none")).toEqual(["g-flag-open"]);
     });
 
     it("Manual Build shows fewer groups before it cuts a name", () => {

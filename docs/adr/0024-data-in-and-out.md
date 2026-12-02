@@ -95,7 +95,11 @@ text was confirmed through search excerpts.
   such a Flow's sends were lost. Chosen over a `without sharing` class (it would be the package's
   first, with its own read-access check doing what the platform's sharing already does) and over
   writing through a platform event as the Error Log does (more moving parts, and Settings would
-  lag the send). It widens nothing a connection can do: no permission set grants create, edit or
+  lag the send). (2026-12-01: the package's first `without sharing` class is now
+  `SetupGuessForget.Write`, ADR 0001 point 6. It differs from the one declined here: it does no
+  read-access check of its own in place of sharing, and acts only on guesses about records the
+  same request's own saves changed, or that the person can edit, so it widens nothing a person
+  can reach.) It widens nothing a connection can do: no permission set grants create, edit or
   delete on sends, so only Shoresh's own code writes them, and never in a season the sender
   can't see. Not yet checked, to confirm before the first release against Salesforce's
   "Editable Properties After Package Promotion or Installation": whether a later package
