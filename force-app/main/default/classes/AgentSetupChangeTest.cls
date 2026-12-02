@@ -452,29 +452,62 @@ private class AgentSetupChangeTest {
     }
   }
 
-  /** A week that can't be saved, as a validation rule or someone's lock would refuse it. */
+  /** A failure Shoresh can't explain, as the platform's own would be. */
+  private class OddException extends Exception {
+  }
+
+  /** A week that can't be saved, failing as given. */
   private class WeeksRefused implements SetupWrite.WeekSaves {
+    private final Exception failure;
+    WeeksRefused(Exception failure) {
+      this.failure = failure;
+    }
     public void saveWeeks(List<Week__c> weeks) {
-      throw new DmlException('Week 2 is being changed by someone else.');
+      throw failure;
     }
   }
 
-  // API-1.49, WEEK-2.7: the days and the weeks are one save: a week that can't be saved refuses
-  // the change, days included, saying so.
+  /** The AI adding Saturday to Main while a week's save fails as given: [status, words]. */
+  private static List<Object> saturdayWhileWeeksFail(Exception failure) {
+    SetupWrite.weekSavesForTest = new WeeksRefused(failure);
+    return saturdayOnMain();
+  }
+
+  // API-1.49, WEEK-2.7, API-1.177: the days and the weeks are one save: a week that can't be saved
+  // refuses the change, days included, saying so first, and keeping the failure's kind: someone
+  // else's change since is a conflict (409), a refusal a refusal (400), and a failure Shoresh
+  // can't explain stays one (500) with one support code.
   @IsTest
-  static void aWeekThatCantBeSavedRefusesTheWholeChange() {
+  static void aWeekThatCantBeSavedRefusesTheWholeChangeAsItsKind() {
     System.runAs(ShoreshTestData.scheduler()) {
       GeneratedTestData.camp();
-      SetupWrite.weekSavesForTest = new WeeksRefused();
+      String first = '"Main" not saved. The weeks couldn\'t follow the new days, so nothing was saved. ';
       Test.startTest();
-      List<Object> saturday = saturdayOnMain();
+      List<Object> since = saturdayWhileWeeksFail(
+        new ChangedSinceException('Week 2 was changed by someone else since.')
+      );
+      List<Object> refused = saturdayWhileWeeksFail(
+        new ShoreshException('Week 2 is archived.')
+      );
+      List<Object> unknown = saturdayWhileWeeksFail(
+        new OddException('A platform failure')
+      );
       Test.stopTest();
-      String said = String.valueOf(saturday[1]);
-      Assert.areNotEqual(200, saturday[0], said);
+      Assert.areEqual(409, since[0], String.valueOf(since[1]));
+      Assert.areEqual(
+        first + 'Week 2 was changed by someone else since.',
+        since[1]
+      );
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.areEqual(first + 'Week 2 is archived.', refused[1]);
+      Assert.areEqual(500, unknown[0], String.valueOf(unknown[1]));
+      String said = (String) unknown[1];
       Assert.isTrue(
-        said.contains('couldn\'t follow the new days, so nothing was saved.'),
+        said.startsWith(first + 'Shoresh couldn\'t tell why.'),
         said
       );
+      Assert.areEqual(1, said.countMatches('For support'), said);
+      Assert.isFalse(said.contains('A platform failure'), said);
       Assert.isFalse(
         [
           SELECT Saturday__c
