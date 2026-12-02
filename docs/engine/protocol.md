@@ -203,8 +203,15 @@ reused.
 
 Rules with no test after PR 1: 1.5, 1.6, 1.8, 1.10, 3.12 for a Sunday or weekend-only week, 6.2,
 7.4, 8.6 on its own, 8.9. PR 2's odd-camp library covers 1.5, 1.6, 1.10 and 3.12 (as known
-failures until PR 3, which fixed them). Still gaps: 1.8, 6.2, 7.4, 8.6 on its own, 8.16 on its own
-(PR 4b's floor tests cover 8.9).
+failures until PR 3, which fixed them). PR 4b's floor tests cover 8.9. Since then (checked
+2026-12-02): 1.8, 6.2 and 8.16 have tests in `__tests__/core.test.js` ("GEN-1.8: a length below 1
+block is 1; a minimum below 0 is 0", "GEN-6.2: the group that has had an activity least gets it
+first; nothing spaces it across days", "GEN-8.16: a gap kept so a minimum is met names the group
+and activity it would leave short"). 8.6 has one in `__tests__/protocolSearch.test.js` ("says it
+moved a session in, and the week bends no more weekly maximums than that leaves"), but its limit of
+4 deep is not pinned. 7.4 is tested for high priority first (`core.test.js`, "GEN-7.4: past every
+weekly limit, high priority goes over first"); that test has one group, so neither "least had" nor
+the tie key is tested under 7.4. Still gaps: 8.6's 4-deep limit; 7.4's "least had" and its tie key.
 
 ## The odd-camp library and the settled rules
 

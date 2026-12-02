@@ -6138,6 +6138,69 @@ describe("a reload stays where you were", () => {
       expect(getSavedSchedules.mock.calls.length).toBe(versionReads + 1);
     });
   });
+
+  // ELECT-6.5 (Greg 2026-12-02; desktop ADR 2026-09-17 D2.7): the schedule picked to assign
+  // against is never kept for a reload. The tab keeps its place (WEEK-6.3) with no schedule in it.
+  it("ELECT-6.5: a reload keeps Elective seats as the place, never the schedule picked there, and the screen starts on the first schedule again", async () => {
+    getSeasonSetup.mockResolvedValue(
+      nsRecord(
+        setupWith({
+          season: CEDAR,
+          weeks: [{ Id: "w1", Name: "Week 1" }],
+          schedules: [
+            {
+              Id: "sc1",
+              Program__c: "p1",
+              Week__c: "w1",
+              Status__c: "Draft",
+              Origin__c: "Manual"
+            },
+            {
+              Id: "sc2",
+              Program__c: "p1",
+              Week__c: "w1",
+              Status__c: "Draft",
+              Origin__c: "Generated"
+            }
+          ],
+          electives: {
+            sets: [{ Id: "es1", Name: "Chugim" }],
+            offerings: [],
+            linkedChoices: []
+          }
+        })
+      )
+    );
+    seatsSetup.mockResolvedValue({ runs: [] });
+    window.sessionStorage.setItem(
+      "shoresh.place",
+      JSON.stringify({ ...PLACE, screen: "groups", weekId: null })
+    );
+    const picker = (element) =>
+      q(element, "c-shoresh-elective-seats").shadowRoot.querySelector(
+        'c-shoresh-rail-picker[data-id="schedule"]'
+      );
+    let element = await open();
+    await openScreen(element, "electiveSeats");
+    await flush();
+    expect(shownScreens(element)).toEqual(["electiveSeats"]);
+    expect(picker(element).value).toBe("sc1");
+    picker(element).dispatchEvent(
+      new CustomEvent("change", { detail: { value: "sc2" } })
+    );
+    await flush();
+    expect(picker(element).value).toBe("sc2");
+    const kept = JSON.parse(window.sessionStorage.getItem("shoresh.place"));
+    expect(kept).toMatchObject({ screen: "electiveSeats", scheduleId: null });
+    expect(JSON.stringify(kept)).not.toContain("sc2");
+    // The reload: the same tab's storage, a new page.
+    document.body.removeChild(element);
+    element = await open();
+    await flush();
+    expect(shownScreens(element)).toEqual(["electiveSeats"]);
+    expect(picker(element).label).toBe("Schedule");
+    expect(picker(element).value).toBe("sc1");
+  });
 });
 
 // WEEK-1.9 to WEEK-1.12 (Greg 2026-11-12, design guide §3): a season that was ever published is

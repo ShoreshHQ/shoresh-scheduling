@@ -43,6 +43,23 @@ jest.mock(
   () => apex(),
   { virtual: true }
 );
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.runDownload",
+  () => apex(),
+  {
+    virtual: true
+  }
+);
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.clearPicture",
+  () => apex(),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.clearElectives",
+  () => apex(),
+  { virtual: true }
+);
 
 const SETUP = {
   season: { Id: "se1", Name: "Summer 2027", Camp__c: "ca1" },
@@ -359,6 +376,90 @@ describe("the start", () => {
     expect($(element, '[data-id="no-run"]').title).toBe(
       "No choices imported for Chugim on Week 1's Manual Build yet."
     );
+  });
+
+  // ELECT-6.5
+  it("ELECT-6.5: the schedule picked to assign against is never remembered: drawn fresh, it starts as on a first visit and asks again, and nothing is written", async () => {
+    const twoSchedules = {
+      ...SETUP,
+      schedules: [
+        ...SETUP.schedules,
+        {
+          Id: "s2",
+          Program__c: "p1",
+          Week__c: "w1",
+          Status__c: "Draft",
+          Origin__c: "Generated"
+        }
+      ]
+    };
+    const stored = jest.spyOn(Storage.prototype, "setItem");
+    const picker = (element) =>
+      $(element, 'c-shoresh-rail-picker[data-id="schedule"]');
+    const noRun = (element) => $(element, '[data-id="no-run"]').title;
+    try {
+      // A first visit: the set is on both of Week 1's schedules, so it asks, starting on the first.
+      let element = await render({
+        setup: twoSchedules,
+        situation: { runs: [] }
+      });
+      expect(picker(element).value).toBe("s1");
+      const firstVisit = noRun(element);
+      expect(firstVisit).toBe(
+        "No choices imported for Chugim on Week 1's Manual Build yet."
+      );
+      // The director picks the second.
+      picker(element).dispatchEvent(
+        new CustomEvent("change", { detail: { value: "s2" } })
+      );
+      await flush();
+      expect(picker(element).value).toBe("s2");
+      expect(noRun(element)).toBe(
+        "No choices imported for Chugim on Week 1's Generated Schedule yet."
+      );
+      // Closed and drawn fresh, as a page reload draws it: the pick is not brought back.
+      document.body.removeChild(element);
+      element = await render({
+        setup: twoSchedules,
+        situation: { runs: [] }
+      });
+      expect(picker(element).label).toBe("Schedule");
+      expect(picker(element).options.map((o) => o.value)).toEqual(["s1", "s2"]);
+      expect(picker(element).value).toBe("s1");
+      expect(noRun(element)).toBe(firstVisit);
+      // Nothing written anywhere: no browser storage, and only reads went to Salesforce.
+      expect(stored).not.toHaveBeenCalled();
+      expect(window.localStorage.length).toBe(0);
+      expect(window.sessionStorage.length).toBe(0);
+      // Every Apex method the screen imports, read from its source so one added later is
+      // covered too: only Seats setup's two reads (one a visit) were called. A method this file
+      // doesn't mock fails here, as it isn't a Jest mock.
+      const source = require("fs").readFileSync(
+        require("path").join(__dirname, "..", "shoreshElectiveSeats.js"),
+        "utf8"
+      );
+      const imported = [
+        ...source.matchAll(/from "(@salesforce\/apex\/[^"]+)"/g)
+      ].map((m) => m[1]);
+      expect(imported).toContain(
+        "@salesforce/apex/ElectiveSeatsController.seatsSetup"
+      );
+      const calls = Object.fromEntries(
+        imported.map((name) => [name, require(name).default.mock.calls])
+      );
+      expect(calls).toEqual(
+        Object.fromEntries(
+          imported.map((name) => [
+            name,
+            name.endsWith(".seatsSetup")
+              ? [[{ seasonId: "se1" }], [{ seasonId: "se1" }]]
+              : []
+          ])
+        )
+      );
+    } finally {
+      stored.mockRestore();
+    }
   });
 
   it("says when no choices are in yet, and when there is no elective set", async () => {
