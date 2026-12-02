@@ -309,7 +309,10 @@ private class SeasonSetupControllerTest {
       Assert.areEqual(6, setup.weeks.size());
       Assert.areEqual('Week 1', setup.weeks[0].Name);
       // Monday 29 June to Thursday 2 July: the week follows the days Main now runs.
-      Assert.areEqual(Date.newInstance(2026, 6, 29), setup.weeks[0].StartDate__c);
+      Assert.areEqual(
+        Date.newInstance(2026, 6, 29),
+        setup.weeks[0].StartDate__c
+      );
       Assert.areEqual(Date.newInstance(2026, 7, 2), setup.weeks[0].EndDate__c);
       Assert.areEqual(
         'Week 1, Week 2, Week 3, Week 4, Week 5, Week 6 now run Monday to Thursday.',
