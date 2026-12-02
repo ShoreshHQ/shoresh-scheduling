@@ -164,10 +164,10 @@ private class WeeksFollowDaysTest {
     }
   }
 
-  /** A week that can't be saved, as a validation rule or someone's lock would refuse it. */
+  /** A week that can't be saved, refused as a rule of Shoresh's would refuse it. */
   private class WeeksRefused implements SetupWrite.WeekSaves {
     public void saveWeeks(List<Week__c> weeks) {
-      throw new DmlException('Week 2 is being changed by someone else.');
+      throw new ShoreshException('Week 2 is archived.');
     }
   }
 

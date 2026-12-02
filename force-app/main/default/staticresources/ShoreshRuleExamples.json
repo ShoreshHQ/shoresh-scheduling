@@ -1,5 +1,5 @@
 {
-  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: shoreshImportEngine ruleExamples.test.js and RuleExamplesTest; setTimeClashes, the import's review asking about every clash the save refuses (INGEST-3.16: setTimeClashes.js beside SetTimeClashes, the Apex side in SetTimeClashExamplesTest); foldedNames, a name as camps type it, the connector's too (connect common.test.js). sameLocationKept: the place Camp Setup's \"Same location?\" starts on and the AI's read_same_locations says it would keep (API-1.178: c/shoreshSameLocation keptByDefault, AgentSameLocations.keptByDefault in SameLocationExamplesTest); places are in the Locations table's order, and opened is the place whose button opened the question (the screen lists it first). Each example's names are its own, so all of them can sit in one season.",
+  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: shoreshImportEngine ruleExamples.test.js and RuleExamplesTest; setTimeClashes, the import's review asking about every clash the save refuses (INGEST-3.16: setTimeClashes.js beside SetTimeClashes, the Apex side in SetTimeClashExamplesTest); foldedNames, a name as camps type it, the connector's too (connect common.test.js). sameLocationKept: the place Camp Setup's \"Same location?\" starts on and the AI's read_same_locations says it would keep (API-1.178: c/shoreshSameLocation keptByDefault, AgentSameLocations.keptByDefault in SameLocationExamplesTest); places are in the Locations table's order, and opened is the place whose button opened the question (the screen lists it first). Each example's names are its own, so all of them can sit in one season; groups that fit is always 1 or more, as a place's own rule keeps it.",
   "foldedNames": [
     {
       "name": "Arts & Crafts",
@@ -1883,23 +1883,6 @@
       "kept": "COURT"
     },
     {
-      "name": "a blank groups that fit fits none",
-      "places": [
-        {
-          "name": "Lake",
-          "fits": null,
-          "activities": 0
-        },
-        {
-          "name": "lake",
-          "fits": 1,
-          "activities": 0
-        }
-      ],
-      "opened": 0,
-      "kept": "lake"
-    },
-    {
       "name": "all alike: the first in the table, opened from the second",
       "places": [
         {
@@ -1917,21 +1900,21 @@
       "kept": "Gym"
     },
     {
-      "name": "all alike, blank fits: the first in the table, opened from the last",
+      "name": "all alike, one group each: the first in the table, opened from the last",
       "places": [
         {
           "name": "Field",
-          "fits": null,
+          "fits": 1,
           "activities": 0
         },
         {
           "name": "field",
-          "fits": null,
+          "fits": 1,
           "activities": 0
         },
         {
           "name": "FIELD",
-          "fits": null,
+          "fits": 1,
           "activities": 0
         }
       ],
