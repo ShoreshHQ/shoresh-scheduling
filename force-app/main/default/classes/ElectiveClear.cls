@@ -144,7 +144,7 @@ public with sharing class ElectiveClear {
     String stamp
   ) {
     if (now.picture.stamp != stamp || now.runs.size() != held) {
-      throw new ShoreshException(
+      throw new ChangedSinceException(
         'Something changed since this was drawn. Look again, then clear.'
       );
     }

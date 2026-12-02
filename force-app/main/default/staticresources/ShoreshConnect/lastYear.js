@@ -251,7 +251,7 @@ function savedText(m, t, result, plan) {
     );
   }
   lines.push(
-    "To undo this import, use undo_import (read_last_imports gives its seen), after asking the person."
+    "To undo this import, use undo_import (read_last_imports gives its seen): Shoresh asks the person first."
   );
   return lines.join(" ");
 }

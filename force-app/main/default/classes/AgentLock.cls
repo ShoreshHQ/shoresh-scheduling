@@ -57,12 +57,9 @@ global with sharing class AgentLock implements AgentRequest.Change {
         seen
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        place +
-          ' wasn\'t ' +
-          (locks ? 'locked' : 'unlocked') +
-          '. ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        place + ' wasn\'t ' + (locks ? 'locked' : 'unlocked') + '. ',
+        e
       );
     }
     if (result.conflict) {

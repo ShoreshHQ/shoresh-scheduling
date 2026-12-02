@@ -71,7 +71,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
         ElectiveSeatsController.openRun(runId).revision
       );
     } catch (Exception e) {
-      throw new ShoreshException('Not finalized. ' + ScreenErrors.words(e));
+      throw AgentRefusal.wrapped('Not finalized. ', e);
     }
     if (view.save != null) {
       return 'Finalizing ' +

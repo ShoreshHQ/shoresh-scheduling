@@ -284,9 +284,10 @@ private class SchedulesTest {
         view.days.size(),
         'one bad day does not hide the rest'
       );
-      Assert.isTrue(view.days[0].problem.contains('grid format'));
+      // In the camp's words, never the grid's own rule (API-1.177 review: no machinery words).
+      Assert.areEqual(ScheduleDays.DAMAGED, view.days[0].problem);
       Assert.isTrue(view.days[1].problem.contains('newer version'));
-      Assert.isTrue(view.days[2].problem.contains('no revision'));
+      Assert.areEqual(ScheduleDays.DAMAGED, view.days[2].problem);
       Assert.areEqual(0, view.days[1].rows.size());
     }
   }

@@ -1,6 +1,7 @@
 /**
  * Saves the weeks that follow a program's new days (SeasonWeeksFollow, SetupWrite rule 5). A week
- * that can't be saved refuses the whole save it is part of, saying so before why (API-1.49).
+ * that can't be saved refuses the whole save it is part of, saying so before why (API-1.49), as
+ * the kind of failure it was (API-1.177).
  */
 public with sharing class WeeksFollowSave {
   /** Weeks saved as they are, in user mode. */
@@ -18,7 +19,10 @@ public with sharing class WeeksFollowSave {
     try {
       saves.saveWeeks(changed);
     } catch (Exception e) {
-      throw new ShoreshException(
+      // Its kind kept (API-1.177): someone else's change since stays a conflict, a failure
+      // Shoresh can't explain keeps its support code.
+      throw FailureKind.of(
+        e,
         'The ' +
           labels.pluralInSentence('Week') +
           ' couldn\'t follow the new days, so nothing was saved. ' +

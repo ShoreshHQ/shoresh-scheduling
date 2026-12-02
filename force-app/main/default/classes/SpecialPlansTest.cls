@@ -156,7 +156,57 @@ public class SpecialPlansTest {
 
       SpecialPlans.Plan read = SpecialPlans.read(fieldDay);
       Assert.isNull(read.grid);
-      Assert.areEqual('it is not in the grid format', read.problem);
+      Assert.areEqual(ScheduleDays.DAMAGED, read.problem);
+    }
+  }
+
+  // SPECIAL-6.4: nothing is saved over a plan that can't be read, at any revision: the one check
+  // every save of a plan goes through (a cell, the frame, a clear, an import; screen or AI).
+  @IsTest
+  static void nothingIsSavedOverAPlanThatCannotBeRead() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Id fieldDay = specialDay(season.Id, 'Field Day');
+      Database.insert(
+        new PlanPart__c(
+          Season__c = season.Id,
+          SpecialDay__c = fieldDay,
+          Plan__c = 'not a grid',
+          Revision__c = 1
+        ),
+        AccessLevel.USER_MODE
+      );
+      ScheduleGrid blank = new ScheduleGrid();
+      blank.blocks.add(
+        new ScheduleGrid.Block('p1', 'Morning').at('09:00', '11:00')
+      );
+
+      for (Integer revision : new List<Integer>{ 1, null }) {
+        try {
+          SpecialPlans.write(fieldDay, blank, revision);
+          Assert.fail('Saved over a plan that can\'t be read');
+        } catch (ShoreshException e) {
+          Assert.areEqual(
+            'This schedule could not be read: ' + ScheduleDays.DAMAGED + '.',
+            e.getMessage()
+          );
+        }
+      }
+      Assert.areEqual(
+        'not a grid',
+        [
+          SELECT Plan__c
+          FROM PlanPart__c
+          WHERE SpecialDay__c = :fieldDay
+          WITH USER_MODE
+        ]
+        .Plan__c
+      );
+      Assert.areEqual(
+        'unreadable',
+        SpecialPlanState.stateOf(SpecialPlans.read(fieldDay))
+      );
     }
   }
 

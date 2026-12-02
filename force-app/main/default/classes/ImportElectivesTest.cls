@@ -431,6 +431,100 @@ private class ImportElectivesTest {
     }
   }
 
+  // MEMO-8.1: a time block or elective set renamed keeps the periods' marks.
+  @IsTest
+  static void linkedPeriodsStayMarkedThroughARename() {
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(scheduler(kept)) {
+      Season__c season = keptSeason(kept);
+      save(planWithElectives(season));
+      List<LinkedChoice__c> linked = linkedChoices(season.Id);
+      TimeBlock__c first = [
+        SELECT Id
+        FROM TimeBlock__c
+        WHERE Program__r.Season__c = :season.Id AND Name = 'Period 1'
+        WITH USER_MODE
+      ];
+      ElectiveSet__c chugim = [
+        SELECT Id
+        FROM ElectiveSet__c
+        WHERE Season__c = :season.Id
+        WITH USER_MODE
+        LIMIT 1
+      ];
+      Test.startTest();
+      for (
+        List<SObject> pair : new List<List<SObject>>{
+          new List<SObject>{
+            new TimeBlock__c(Id = first.Id, Name = 'First period'),
+            new TimeBlock__c(Id = first.Id, Name = 'Period 1')
+          },
+          new List<SObject>{
+            new ElectiveSet__c(Id = chugim.Id, Name = 'Chugim A'),
+            new ElectiveSet__c(Id = chugim.Id, Name = 'Chugim')
+          }
+        }
+      ) {
+        Assert.isTrue(
+          SetupTablesController.saveRow(pair[0], pair[1], null).saved()
+        );
+      }
+      Set<Id> marked = periodMarks(season.Id);
+      Test.stopTest();
+      Assert.areEqual(
+        new Set<Id>{ linked[0].Id, linked[1].Id },
+        marked,
+        'both linked choices still marked'
+      );
+    }
+  }
+
+  // MEMO-8.3: a linked choice deleted, or its elective set, shows no mark and no line.
+  @IsTest
+  static void aDeletedLinkedChoiceOrSetShowsNoMark() {
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(scheduler(kept)) {
+      Season__c season = keptSeason(kept);
+      save(planWithElectives(season));
+      List<LinkedChoice__c> linked = linkedChoices(season.Id);
+      Test.startTest();
+      SeasonSetupController.deleteRecord(linked[0].Id);
+      Set<Id> afterOne = periodMarks(season.Id);
+      Integer listedAfterOne = linkedLines(kept.get('Camp'));
+      SeasonSetupController.deleteRecord(
+        [
+          SELECT Id
+          FROM ElectiveSet__c
+          WHERE Season__c = :season.Id
+          WITH USER_MODE
+          LIMIT 1
+        ]
+        .Id
+      );
+      Set<Id> afterSet = periodMarks(season.Id);
+      Integer listedAfterSet = linkedLines(kept.get('Camp'));
+      Test.stopTest();
+      Assert.areEqual(new Set<Id>{ linked[1].Id }, afterOne);
+      Assert.areEqual(1, listedAfterOne);
+      Assert.isTrue(afterSet.isEmpty(), 'marks left: ' + afterSet);
+      Assert.areEqual(0, listedAfterSet);
+    }
+  }
+
+  /** Linked choices' guesses on What Shoresh has learned. */
+  private static Integer linkedLines(Id campId) {
+    Integer result = 0;
+    for (LearnedAnswers.Learned row : LearnedController.getLearned(campId)) {
+      if (
+        row.question.startsWith(SetupGuessValues.PREFIX) &&
+        row.question.contains('|LinkedChoice|')
+      ) {
+        result++;
+      }
+    }
+    return result;
+  }
+
   private static Set<Id> periodMarks(Id seasonId) {
     Set<Id> result = new Set<Id>();
     for (

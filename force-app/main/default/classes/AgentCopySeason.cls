@@ -63,9 +63,7 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
       // The Copy season page's own Copy.
       SeasonSetupController.copySeason(season.Id, name, start);
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' + season.Name + '" not copied. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('"' + season.Name + '" not copied. ', e);
     }
     return 'Copied "' +
       season.Name +
@@ -99,7 +97,7 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
     try {
       now = seenOf(SeasonSetupController.previewCopy(season.Id, start));
     } catch (Exception e) {
-      throw new ShoreshException(ScreenErrors.words(e));
+      throw AgentRefusal.wrapped('', e);
     }
     if (!sameAs(now, seen)) {
       throw new AgentWeeks.ConflictException(

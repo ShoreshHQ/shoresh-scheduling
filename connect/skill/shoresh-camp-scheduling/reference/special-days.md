@@ -4,7 +4,8 @@
   (SPECIAL-1.1). A trip is set up as a special day (SPECIAL-1.5).
   - Read: `read_special_days` (which days each is on), `read_special_schedule` (its cells).
   - Place: `put_special_day_on_day`, `take_special_day_off_day`. A day holds one special day; when
-    another is there, Shoresh asks and changes nothing. Ask the person (API-1.74).
+    another is there, Shoresh asks the person itself ("Use this one instead?") before replacing it
+    (API-1.74).
   - Its own schedule: `change_special_schedule_cell`, `change_special_schedule_frame`, or from a
     file with `import_special_schedule`.
 - **Special event:** takes over some cells of a regular day: `place_special_event` (API-1.75).
@@ -18,7 +19,7 @@
   than one time block, a locked cell and a group away from camp stay as they are; one that nothing
   indoors fits keeps its activity, and if it has an indoor rain plan it is marked "Rain plan full:
   choose another". "Rain plan full" lines are for the person to decide; tell them, don't move things yourself.
-  `undo_last_change` switches the day back while this conversation lasts.
+  `undo_last_change` switches the day back until the AI app is closed.
 
 A schedule read names the days a special day took over (API-1.149). Say "Tuesday is the Zoo trip",
 not just the trip's few rows.

@@ -38,8 +38,10 @@ known-vulnerable library. Both are explained in the reviewer notes. Since #503 C
 connector's source (`npm run scan:connect`).
 
 **Sharing.** All 461 non-test classes are `with sharing`, except 4 inner classes that are
-`inherited sharing` and are called only from their `with sharing` outer class; none is
-`without sharing`. The 30 triggers only hand off to `with sharing` classes.
+`inherited sharing` and are called only from their `with sharing` outer class. Since PR #650
+(2026-12-01) one inner class is `without sharing`: `SetupGuessForget.Write`, which deletes an
+import's guesses about the records the same request saved, and their history (ADR 0001 point
+6, reviewer notes register row 15). The 30 triggers only hand off to `with sharing` classes.
 
 **CRUD/FLS.** 642 static queries: 531 `WITH USER_MODE`, 111 `WITH SYSTEM_MODE`, none without a
 mode. No plain DML: the 108 writes are all `Database.*` with an access level (94 user mode, 14

@@ -183,7 +183,8 @@ export function readCamp(setup, table) {
     (brief.days || []).forEach((day) => {
       const week = weekIndex.get(day.weekId);
       if (week) {
-        events.push({ n: week.n, done: !!brief.planned });
+        // SPECIAL-6.5: filled only when planned, never for an empty or unreadable plan.
+        events.push({ n: week.n, done: brief.planState === "planned" });
       }
     });
   });

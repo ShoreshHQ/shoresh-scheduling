@@ -47,9 +47,7 @@ global with sharing class AgentCreateSeason implements AgentRequest.Change {
       );
       OutgoingRows.usedIs(new Season__c(Id = made[0], Name = name));
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Season not created. Nothing was saved. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Season not created. Nothing was saved. ', e);
     }
     return 'Created the season "' +
       name +

@@ -244,6 +244,98 @@ private class AgentChangesTest {
     }
   }
 
+  /** Undo's question, as Shoresh asks it with nobody saying yes yet. */
+  private static String undoAsked(Map<String, Object> body) {
+    RestContext.request = new RestRequest();
+    RestContext.request.requestURI = '/services/apexrest/v1/undo_last_change';
+    RestContext.request.httpMethod = 'POST';
+    RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
+    RestContext.response = new RestResponse();
+    AgentRequest.answer(new AgentUndo());
+    return (String) ((Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      ))
+      .get('preview');
+  }
+
+  // API-1.176: one connector serves every chat of an AI app, so Undo's question (the person's
+  // Yes) names the change it takes back and when it was made, on the camp's clock; a change held
+  // with no time says that can't be told.
+  @IsTest
+  static void undosQuestionSaysWhatItTakesBackAndWhenThatWasMade() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      GeneratedTestData.generated();
+      Test.startTest();
+      Map<String, Object> sent = cell('Gym games', 'Soccer');
+      send('schedule_cell', sent);
+      Object made = undo.get('made');
+      Map<String, Object> entry = AgentUndoTestCalls.editHeld(
+        undo,
+        (List<Object>) sent.get('runs')
+      );
+      entry.put('made', '2026-07-07T18:42:00.000Z');
+      String said = undoAsked(
+        week(
+          new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(entry) }
+        )
+      );
+      entry.remove('made');
+      String untimed = undoAsked(
+        week(
+          new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(entry) }
+        )
+      );
+      Test.stopTest();
+      Assert.isInstanceOfType(made, String.class, 'The answer says when');
+      Assert.isTrue(
+        said.startsWith(
+          'This undoes "Placed Soccer · ' + WHERE_A + '" in Week 1'
+        ),
+        said
+      );
+      Assert.isTrue(
+        said.endsWith(' It was made on Tuesday, Jul 7, 2026 at 2:42 PM.'),
+        said
+      );
+      Assert.isTrue(
+        untimed.endsWith(' Shoresh can\'t tell when that change was made.'),
+        untimed
+      );
+    }
+  }
+
+  // API-1.176: a Rebuild's Undo question names the version it brings back and when it was made.
+  @IsTest
+  static void aRebuildsUndoQuestionSaysWhenItWasMade() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      Map<String, Object> entry = new Map<String, Object>{
+        'schedule' => String.valueOf(draftId),
+        'kind' => AgentUndo.BUILD,
+        'label' => 'Rebuild',
+        'seen' => 'after',
+        'version' => String.valueOf(draftId),
+        'version_name' => 'Before Rebuild',
+        'made' => '2026-07-07T18:42:00.000Z'
+      };
+      Test.startTest();
+      String said = undoAsked(
+        week(
+          new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(entry) }
+        )
+      );
+      Test.stopTest();
+      Assert.isTrue(said.startsWith('This undoes "Rebuild" in Week 1'), said);
+      Assert.isTrue(said.contains('goes back to "Before Rebuild"'), said);
+      Assert.isTrue(
+        said.endsWith(' It was made on Tuesday, Jul 7, 2026 at 2:42 PM.'),
+        said
+      );
+    }
+  }
+
   // LOCK-4.13: the lock gate is the server's too. A change an AI sends over a lock it saw, or
   // naming the locks to leave as only an Undo does, is refused, nothing changed: the person unlocks
   // first (unlock_cells), as on the screen.
@@ -292,6 +384,49 @@ private class AgentChangesTest {
     }
   }
 
+  // API-1.176, API-1.14: what the connector held can't be read. A time it can't read is said as
+  // that, never guessed; a hand edit held with no runs back is refused in plain words, with
+  // nothing undone (a refusal, 400), and rain marks it can't read are left out.
+  @IsTest
+  static void undoOfWhatCantBeReadSaysSoAndUndoesNothing() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      Test.startTest();
+      Map<String, Object> sent = cell('Gym games', 'Soccer');
+      send('schedule_cell', sent);
+      Map<String, Object> entry = AgentUndoTestCalls.editHeld(
+        undo,
+        (List<Object>) sent.get('runs')
+      );
+      entry.put('made', 'last Tuesday');
+      String untimed = undoAsked(
+        week(
+          new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(entry) }
+        )
+      );
+      entry.put('runs', new List<Object>());
+      entry.put('rain', new List<Object>{ 'not a day' });
+      List<Object> unread = send(
+        'undo_last_change',
+        week(
+          new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(entry) }
+        )
+      );
+      Test.stopTest();
+      Assert.isTrue(
+        untimed.endsWith(' Shoresh can\'t tell when that change was made.'),
+        untimed
+      );
+      Assert.areEqual(400, unread[0], String.valueOf(unread[1]));
+      Assert.areEqual(
+        'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.',
+        unread[1]
+      );
+      Assert.areEqual(GeneratedTestData.a('Soccer'), periodTwo(draftId));
+    }
+  }
+
   // API-1.14: Undo is the screen's: the runs back through the same save, no version kept, once.
   @IsTest
   static void undoSendsTheRunsBackAndKeepsNoVersion() {
@@ -325,7 +460,7 @@ private class AgentChangesTest {
       Assert.isTrue(
         String.valueOf(again[1])
           .startsWith(
-            'Nothing to undo: this conversation hasn\'t changed Week 1 (Generated Schedule).'
+            'Nothing to undo: no change to Week 1 (Generated Schedule) made through your AI is held.'
           ),
         String.valueOf(again[1])
       );

@@ -7,7 +7,7 @@
  */
 public with sharing class LinkedChoiceSeen {
   /** Changed by someone else since it was seen: nothing of the gesture was saved. */
-  public class ChangedException extends ShoreshException {
+  public class ChangedException extends ChangedSinceException {
   }
 
   /** Refused unless what the gesture changes is as seen (choice: held, as it is now). */

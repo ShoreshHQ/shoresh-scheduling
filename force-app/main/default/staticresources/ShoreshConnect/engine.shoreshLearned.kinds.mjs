@@ -259,7 +259,8 @@ function whoWords(answer, spell) {
     .join(", ");
 }
 
-// "guessed|<season>|<kind>|<program>|<name>|<field>" answered with the value saved.
+// "guessed|<season>|<kind>|<program or set>|<name>|<field>|<record Id>" (SetupGuessValues),
+// named as the record is called now, answered with the value saved.
 function guessedWords(field, answer, t, spell) {
   if (field === "often") {
     return oftenWords(answer);

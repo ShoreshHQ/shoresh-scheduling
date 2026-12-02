@@ -760,7 +760,8 @@ screen, and other programs' electives.
     `LinkedChoice*`, `ElectiveSeatsController`, and `c/shoreshElectiveSeats`,
     `c/shoreshElectiveDetails`, `c/shoreshElectiveEngine`, `c/shoreshChoicesImport`,
     `c/shoreshChoicesReader`, `c/shoreshRosterPrint`). What it found:
-    - **Sharing.** Every class is `with sharing`; every elective object is controlled by its
+    - **Sharing.** Every class is `with sharing` (since 2026-12-01 one inner class outside
+      electives excepted, `SetupGuessForget.Write`: ADR 0001 point 6); every elective object is controlled by its
       season (choice 1), and `WITH SYSTEM_MODE` keeps the class's sharing, so no read, system
       mode included, reaches a season the person can't see: one camp's campers, choices and
       seats never reach another camp's people.

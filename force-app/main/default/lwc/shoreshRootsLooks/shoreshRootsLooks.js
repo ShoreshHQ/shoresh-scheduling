@@ -22,8 +22,9 @@ import { WEEKDAYS } from "c/shoreshImportEngine";
  * - what the table already draws as missing (ADR 0020 choice 2; decision 29, a dashed outline is
  *   what is missing): a week close at hand with no schedule (the Weeks card's outline bars),
  *   activities with no place (the Activities card's dashed tiles; also in a season with no places
- *   at all, which opens Locations: ADR 0020 as amended 2026-11-27), and a special day or event
- *   that is on the calendar with nothing planned in it (its dashed flag);
+ *   at all, which opens Locations: ADR 0020 as amended 2026-11-27), a special day or event
+ *   that is on the calendar with nothing planned in it (its dashed flag), and one whose plan
+ *   can't be read (SPECIAL-6.5: the brief's one planState, never drawn as done);
  * - the Elective seats counter's "kept below minimum" for the run the table shows (ADR 0018
  *   choice 36, the counter's needs-a-look corner).
  *
@@ -520,7 +521,11 @@ function placeCard(setup, t) {
   ];
 }
 
-/** A special day or event on the calendar with nothing planned in it. */
+/**
+ * A special day or event on the calendar with nothing planned in it (its plan none, or empty:
+ * only the fixed and recurring activities it started with), and one whose plan can't be read,
+ * placed or not (SPECIAL-6.5).
+ */
 function eventCards(setup, t) {
   const special = setup.special || {};
   const names = new Map(
@@ -528,15 +533,33 @@ function eventCards(setup, t) {
       (item) => [item.Id, item.Name]
     )
   );
+  const days = new Set((special.specialDays || []).map((item) => item.Id));
   const weeks = new Map((setup.weeks || []).map((w) => [w.Id, w]));
-  return (special.briefs || [])
-    .filter((brief) => names.has(brief.itemId) && !brief.problem)
-    .filter((brief) => (brief.days || []).some((d) => weeks.has(d.weekId)))
+  const briefs = (special.briefs || []).filter((brief) =>
+    names.has(brief.itemId)
+  );
+  const unreadable = briefs
+    .filter((brief) => brief.planState === "unreadable")
+    .map((brief) => {
+      const name = names.get(brief.itemId);
+      return {
+        id: `eventUnreadable|${brief.itemId}`,
+        screen: "specialEvents",
+        name,
+        small: t
+          .s(days.has(brief.itemId) ? "SpecialDay" : "SpecialEvent")
+          .toUpperCase(),
+        off: "can't be read",
+        label: `${name}'s schedule can't be read.`,
+        picture: emptyEvent(),
+        nav: { specialItemId: brief.itemId }
+      };
+    });
+  return briefs
     .filter(
-      (brief) =>
-        !brief.planned ||
-        !(brief.periods || []).some((p) => (p.items || []).length)
+      (brief) => brief.planState === "none" || brief.planState === "empty"
     )
+    .filter((brief) => (brief.days || []).some((d) => weeks.has(d.weekId)))
     .map((brief) => {
       const name = names.get(brief.itemId);
       const week = weeks.get(
@@ -552,7 +575,8 @@ function eventCards(setup, t) {
         picture: emptyEvent(),
         nav: { specialItemId: brief.itemId }
       };
-    });
+    })
+    .concat(unreadable);
 }
 
 /**

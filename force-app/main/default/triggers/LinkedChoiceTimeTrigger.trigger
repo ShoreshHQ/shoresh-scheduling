@@ -4,5 +4,5 @@ trigger LinkedChoiceTimeTrigger on LinkedChoiceTime__c(
   before delete
 ) {
   ArchivedSeasons.refuseChanges();
-  LinkedChoiceTriggers.linkedChoiceTimesSaving(Trigger.new);
+  LinkedChoiceTriggers.linkedChoiceTimesHandle(Trigger.new, Trigger.old);
 }

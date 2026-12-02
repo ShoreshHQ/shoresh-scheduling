@@ -10,10 +10,15 @@
  * - a new group's division ("division"), when only its file's name gave it;
  * - the periods of a linked choice a double period made ("periods", electives slice E9).
  *
- * The answer is the value saved, so a change anywhere (this screen, Salesforce's record page, a
- * list import) clears the mark. A guess marks only a record that was there when it was made: one
- * set up again later by hand, with the same name, is the director's (an Undo, a delete, a copied
- * season).
+ * A guess is about one field of one record, by the record's Id, so it follows the record through
+ * a rename and is never another record's, however alike their names (MEMO-8.1). It is forgotten
+ * when a person says it looks right (SetupGuessConfirm), and when the field changes, by any
+ * path: this screen, Salesforce's record page, a list import, the AI, a merge (SetupGuessForget,
+ * from the records' triggers). So a value a person confirmed or changed is never marked as
+ * guessed again, even set back to what was guessed (MEMO-8.2, the desktop's "the last write was
+ * the director's"). A record deleted keeps its guesses, but every read goes through the records
+ * there are, so no mark or line shows for it; brought back (Undo of an import, the Recycle Bin),
+ * it is marked as it was (MEMO-8.3).
  */
 public with sharing class SetupGuesses {
   /** One field of one record still as Shoresh guessed it, for the setup screens. */
@@ -30,17 +35,23 @@ public with sharing class SetupGuesses {
   // ---------- an import's save ----------
 
   /**
-   * After an import's save (ImportSetupSaves): its plan's "guessed" entries ({ key, fields }),
-   * each a record the import added. Only fields that kind of record can have guessed are kept.
+   * After an import's save (ImportSetupSaves): its plan's "guessed" entries ({ key, fields }).
+   * Only a record this save made is kept, so a value a person confirmed or changed is never
+   * marked again by an import naming it (MEMO-8.2), and only fields that kind of record can have
+   * guessed.
    */
   public static void rememberFromPlan(
     Id campId,
     ImportPlan plan,
-    ImportKeys keys
+    ImportWriter writer
   ) {
+    Set<Id> made = writer.createdIds();
     Map<Id, Set<String>> fieldsOf = new Map<Id, Set<String>>();
     for (ImportPlan.Entry entry : plan.entries('guessed')) {
-      Id recordId = keys.of(entry.key());
+      Id recordId = writer.keys.of(entry.key());
+      if (!made.contains(recordId)) {
+        continue;
+      }
       Set<String> fields = new Set<String>(entry.texts('fields'));
       fields.retainAll(SetupGuessValues.fieldsFor(recordId));
       if (!fields.isEmpty()) {
@@ -53,104 +64,42 @@ public with sharing class SetupGuesses {
   // ---------- the setup screens ----------
 
   /**
-   * The fields of the season's records still as Shoresh guessed them: the value saved then is
-   * the value now, and the record was there when it was guessed. One query (the camp's answers);
-   * the rest comes from what the setup screen already read.
+   * The fields of the season's records Shoresh guessed that no one has looked at or changed
+   * since. One query (the camp's guesses about these records); the rest comes from what the
+   * setup screen already read.
    */
   public static List<Guess> forSetup(SeasonSetupReader.SeasonSetup setup) {
-    SetupGuessStanding standing = new SetupGuessStanding(setup.season.Camp__c);
-    Id seasonId = setup.season.Id;
-    if (standing.isEmpty()) {
-      return standing.result;
-    }
-    // Who can do an activity, by division or group Id: "<program>/<name>".
-    Map<Id, String> targets = new Map<Id, String>();
-    for (SeasonSetupReader.ProgramSetup entry : setup.programs) {
-      for (SeasonSetupReader.DivisionSetup d : entry.divisions) {
-        targets.put(
-          d.division.Id,
-          SetupGuessValues.target(entry.program.Name, d.division.Name)
-        );
-        for (Group__c g : d.groups) {
-          targets.put(
-            g.Id,
-            SetupGuessValues.target(entry.program.Name, g.Name)
-          );
-          standing.check(
-            g,
-            SetupGuessValues.bunk(seasonId, entry.program.Name, g.Name),
-            new Map<String, String>{
-              SetupGuessValues.DIVISION => d.division.Name
-            }
-          );
-        }
-      }
-    }
+    SetupGuessStanding standing = new SetupGuessStanding();
+    addGroups(standing, setup.programs);
     for (Location__c row : setup.locations) {
-      standing.check(
-        row,
-        SetupGuessValues.item(seasonId, 'Location', row.Name),
-        new Map<String, String>{
-          SetupGuessValues.FITS => SetupGuessValues.wholeText(
-            row.GroupsThatFit__c
-          )
-        }
-      );
+      standing.add(row.Id, SetupGuessValues.FITS, null);
     }
     for (Activity__c row : setup.activities) {
-      List<String> names = new List<String>();
-      for (ActivityEligibility__c canDo : row.Eligibilities__r) {
-        names.add(
-          targets.get(
-            canDo.Division__c != null ? canDo.Division__c : canDo.Group__c
-          )
-        );
-      }
-      standing.check(
-        row,
-        SetupGuessValues.item(seasonId, 'Activity', row.Name),
-        new Map<String, String>{
-          SetupGuessValues.OFTEN => SetupGuessValues.often(row),
-          SetupGuessValues.WHO => SetupGuessValues.who(names)
-        }
-      );
+      standing.add(row.Id, SetupGuessValues.OFTEN, null);
+      standing.add(row.Id, SetupGuessValues.WHO, null);
     }
-    checkLinkedChoices(standing, setup);
-    return standing.result;
+    for (
+      LinkedChoice__c row : setup.electives == null
+        ? new List<LinkedChoice__c>()
+        : setup.electives.linkedChoices
+    ) {
+      standing.add(row.Id, SetupGuessValues.PERIODS, null);
+    }
+    return standing.read(setup.season.Camp__c);
   }
 
-  private static void checkLinkedChoices(
+  /** Each group's division, said beside the mark: none for a holding record (DIV-1.1). */
+  private static void addGroups(
     SetupGuessStanding standing,
-    SeasonSetupReader.SeasonSetup setup
+    List<SeasonSetupReader.ProgramSetup> programs
   ) {
-    if (setup.electives == null) {
-      return;
-    }
-    Map<Id, String> blockNames = new Map<Id, String>();
-    for (SeasonSetupReader.ProgramSetup entry : setup.programs) {
-      for (TimeBlock__c block : entry.timeBlocks) {
-        blockNames.put(block.Id, block.Name);
-      }
-    }
-    Map<Id, String> setNames = new Map<Id, String>();
-    for (ElectiveSet__c row : setup.electives.sets) {
-      setNames.put(row.Id, row.Name);
-    }
-    for (LinkedChoice__c row : setup.electives.linkedChoices) {
-      standing.check(
-        row,
-        SetupGuessValues.linkedChoice(
-          setup.season.Id,
-          setNames.get(row.ElectiveSet__c),
-          row.Name
-        ),
-        new Map<String, String>{
-          SetupGuessValues.PERIODS => SetupGuessValues.periods(
-            row.Times__r,
-            blockNames
-          )
+    for (SeasonSetupReader.ProgramSetup entry : programs) {
+      for (SeasonSetupReader.DivisionSetup d : entry.divisions) {
+        String division = d.division.NoDivision__c ? '' : d.division.Name;
+        for (Group__c g : d.groups) {
+          standing.add(g.Id, SetupGuessValues.DIVISION, division);
         }
-      );
+      }
     }
   }
 }

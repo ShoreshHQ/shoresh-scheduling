@@ -3,6 +3,10 @@
  * that cannot be read says why instead. Saving is ScheduleDaySaves. Runs in user mode.
  */
 public with sharing class ScheduleDays {
+  // Why a saved day or plan can't be read, in the camp's words (a newer Shoresh's is said as it is).
+  public static final String DAMAGED = 'what was saved for it is damaged';
+  private static final String NEWER = 'it was saved by a newer version of Shoresh';
+
   /** One day as read: its grid, or why it could not be read. */
   public class DayGrid {
     public Date day;
@@ -92,9 +96,17 @@ public with sharing class ScheduleDays {
       }
       result.grid = ScheduleGridParts.join(texts);
     } catch (ScheduleGridRules.GridException e) {
-      result.problem = e.getMessage();
+      result.problem = plainWhy(e.getMessage());
     }
     return result;
+  }
+
+  /**
+   * The reason as a director or their AI hears it: never the grid's own rule ("item 3 points at
+   * nothing", "its parts were not all saved together").
+   */
+  private static String plainWhy(String rule) {
+    return NEWER.equals(rule) ? NEWER : DAMAGED;
   }
 
   private static void checkPart(
@@ -107,9 +119,7 @@ public with sharing class ScheduleDays {
         part.GridFormatVersion__c?.intValue()
       )
     ) {
-      throw new ScheduleGridRules.GridException(
-        'it was saved by a newer version of Shoresh'
-      );
+      throw new ScheduleGridRules.GridException(NEWER);
     }
     if (part.Part__c != index + 1 || part.Revision__c != revision) {
       throw new ScheduleGridRules.GridException(

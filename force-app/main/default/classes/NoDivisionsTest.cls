@@ -147,9 +147,14 @@ private class NoDivisionsTest {
         }
       );
       Test.stopTest();
-      for (ImportAnswers.Answer answer : ImportController.getAnswers(camp.Id)) {
-        Assert.areNotEqual('Holding record', answer.answer);
-      }
+      List<ImportAnswer__c> guesses = [
+        SELECT Answer__c
+        FROM ImportAnswer__c
+        WHERE Camp__c = :camp.Id AND Guess__c != NULL
+        WITH SYSTEM_MODE
+      ];
+      Assert.areEqual(1, guesses.size());
+      Assert.areNotEqual('Holding record', guesses[0].Answer__c);
     }
   }
 

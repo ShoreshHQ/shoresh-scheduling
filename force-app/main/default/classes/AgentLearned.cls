@@ -103,7 +103,7 @@ global with sharing class AgentLearned implements AgentRequest.Read {
   }
 
   /** A refusal from the screen's own action, in its words: nothing was changed. */
-  public static ShoreshException refused(Exception e) {
-    return new ShoreshException(ScreenErrors.words(e) + NOTHING);
+  public static Exception refused(Exception e) {
+    return AgentRefusal.wrapped('', e, NOTHING);
   }
 }

@@ -88,9 +88,7 @@ global with sharing class AgentChangeActivityRules implements AgentRequest.Chang
         results.add(runs.save(found.id));
       }
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' + found.name + '" not saved. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('"' + found.name + '" not saved. ', e);
     }
     return results;
   }

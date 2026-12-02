@@ -140,7 +140,9 @@ const FAMILIES = {
       "shoreshWeekEditor.handEdits",
       "shoreshWeekEditor.rain",
       "shoreshWeekEditor.moves",
-      "shoreshWeekEditor.commands"
+      "shoreshWeekEditor.commands",
+      // lockTargetOf: the locks an Undo leaves, as the editor's history works them out (undo.js).
+      "shoreshWeekEditor.saveQueue"
     ],
     cant: "can't change several cells",
     handle: byDoes({
@@ -163,7 +165,7 @@ const FAMILIES = {
           org,
           load: () => load()
         }),
-      // What this conversation holds goes with it: Salesforce keeps nothing for Undo (API-1.14).
+      // What the connector holds while it runs goes with it: Salesforce keeps nothing for Undo (API-1.14).
       undo: async (capability, input, { at, asked, request, org, load }) => {
         const body = JSON.parse(request.body);
         const m = undoHeld.needsEditor(org) ? await load() : null;

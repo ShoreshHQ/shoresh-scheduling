@@ -60,6 +60,8 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     );
     asked.name = AgentFields.text(body, 'name');
     asked.field = field;
+    // What the AI read tells two of one name in one place apart (AgentGuessTwins.holding).
+    asked.value = seen;
     AgentGuesses.Entry now = lockedAndFound(season.Id, labels, asked);
     // "2 to 3 a week" is what was read; capitals count in names (Apex's == ignores case).
     if (!SeenSaves.value(now.value, seen)) {
@@ -75,7 +77,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
       // The mark's own Looks right.
       SetupGuessesController.confirmGuess(now.recordId, now.guessField);
     } catch (Exception e) {
-      throw new ShoreshException(ScreenErrors.words(e) + NOTHING);
+      throw AgentRefusal.wrapped('', e, NOTHING);
     }
     return 'Marked Looks right: the ' +
       now.kind +
@@ -123,6 +125,8 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
           ' read_setup_guesses says what is marked.'
       );
     }
+    // MEMO-8.1: two groups of one name in one program, each in its own division.
+    matched = AgentGuessTwins.holding(matched, asked.value);
     if (matched.size() > 1) {
       places.sort();
       Boolean bunk = asked.term == 'Group';
