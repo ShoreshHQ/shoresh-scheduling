@@ -9,9 +9,6 @@ import assignSeats from "@salesforce/apex/ElectiveSeatsController.assignSeats";
 import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
 import finalizeRun from "@salesforce/apex/ElectiveSeatsController.finalizeRun";
 import startNewVersion from "@salesforce/apex/ElectiveSeatsController.startNewVersion";
-import runDownload from "@salesforce/apex/ElectiveSeatsController.runDownload";
-import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
-import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
 import { buildTerms } from "c/shoreshTerms";
 import { nsRecord } from "shoresh-jest/namespace";
 import { MONDAY, TUESDAY, assignedView, runView, seat } from "./data/run";
@@ -434,20 +431,32 @@ describe("the start", () => {
       expect(stored).not.toHaveBeenCalled();
       expect(window.localStorage.length).toBe(0);
       expect(window.sessionStorage.length).toBe(0);
-      [
-        assignSeats,
-        changeSeat,
-        finalizeRun,
-        startNewVersion,
-        runDownload,
-        clearPicture,
-        clearElectives
-      ].forEach((save) => expect(save).not.toHaveBeenCalled());
-      expect(seatsSetup.mock.calls).toEqual([
-        [{ seasonId: "se1" }],
-        [{ seasonId: "se1" }]
-      ]);
-      expect(openRun).not.toHaveBeenCalled();
+      // Every Apex method the screen imports, read from its source so one added later is
+      // covered too: only Seats setup's two reads (one a visit) were called. A method this file
+      // doesn't mock fails here, as it isn't a Jest mock.
+      const source = require("fs").readFileSync(
+        require("path").join(__dirname, "..", "shoreshElectiveSeats.js"),
+        "utf8"
+      );
+      const imported = [
+        ...source.matchAll(/from "(@salesforce\/apex\/[^"]+)"/g)
+      ].map((m) => m[1]);
+      expect(imported).toContain(
+        "@salesforce/apex/ElectiveSeatsController.seatsSetup"
+      );
+      const calls = Object.fromEntries(
+        imported.map((name) => [name, require(name).default.mock.calls])
+      );
+      expect(calls).toEqual(
+        Object.fromEntries(
+          imported.map((name) => [
+            name,
+            name.endsWith(".seatsSetup")
+              ? [[{ seasonId: "se1" }], [{ seasonId: "se1" }]]
+              : []
+          ])
+        )
+      );
     } finally {
       stored.mockRestore();
     }

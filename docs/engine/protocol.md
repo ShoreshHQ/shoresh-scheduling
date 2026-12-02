@@ -209,8 +209,8 @@ first; nothing spaces it across days", "GEN-8.16: a gap kept so a minimum is met
 and activity it would leave short"). 8.6 has one in `__tests__/protocolSearch.test.js` ("says it
 moved a session in, and the week bends no more weekly maximums than that leaves"), but its limit of
 4 deep is not pinned. 7.4 is tested for high priority first (`core.test.js`, "GEN-7.4: past every
-weekly limit, high priority goes over first"), not for the tie key. Still gaps: 8.6's 4-deep limit,
-7.4's tie key.
+weekly limit, high priority goes over first"); that test has one group, so neither "least had" nor
+the tie key is tested under 7.4. Still gaps: 8.6's 4-deep limit; 7.4's "least had" and its tie key.
 
 ## The odd-camp library and the settled rules
 
