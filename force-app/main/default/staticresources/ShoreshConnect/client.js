@@ -180,6 +180,11 @@ function sfEnv(env = process.env, platform = process.platform) {
  */
 const PASSED_ON = ["SIGINT", "SIGTERM", "SIGHUP"];
 const groupsRunning = new Set();
+let holding = 0; // sf runs that have started or are starting: listened for while any
+const listen = (on) =>
+  PASSED_ON.forEach((sig) =>
+    on ? process.on(sig, passOn[sig]) : process.removeListener(sig, passOn[sig])
+  );
 const passOn = Object.fromEntries(
   PASSED_ON.map((sig) => [
     sig,
@@ -192,20 +197,20 @@ const passOn = Object.fromEntries(
         }
       }
       groupsRunning.clear();
-      PASSED_ON.forEach((s) => process.removeListener(s, passOn[s]));
+      holding = 0;
+      listen(false);
       process.kill(process.pid, sig);
     }
   ])
 );
-function holdGroup(pid) {
-  if (groupsRunning.size === 0) {
-    PASSED_ON.forEach((sig) => process.on(sig, passOn[sig]));
-  }
-  groupsRunning.add(pid);
+// Listened for before sf starts, so none comes between its start and the listening; one that
+// comes while it starts is answered after, when its group is known.
+function holdSignals() {
+  if (holding++ === 0) listen(true);
 }
-function letGroupGo(pid) {
-  if (!groupsRunning.delete(pid) || groupsRunning.size > 0) return;
-  PASSED_ON.forEach((sig) => process.removeListener(sig, passOn[sig]));
+function letGo(pid) {
+  groupsRunning.delete(pid);
+  if (holding > 0 && --holding === 0) listen(false);
 }
 
 /**
@@ -213,8 +218,8 @@ function letGroupGo(pid) {
  * (so a sign-in that is gone can be told from Salesforce not answering, API-1.126). Past `timeout`
  * (none when 0) sf and everything it started is stopped and the answer is NO_TIME; past
  * `maxBuffer` of output, the same, and the answer is TOO_MUCH (API-1.168). Everything it started
- * goes too (a wrapper script's node, say): on Windows its process tree, elsewhere every process
- * under it. Stopping it here can't take back a request Salesforce already has.
+ * goes too (a wrapper script's node, say), none left running (stopTree). Ctrl-C and the like reach
+ * it too (above). Stopping it here can't take back a request Salesforce already has.
  */
 function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
   return new Promise((resolve) => {
@@ -228,12 +233,19 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
     // everything sf started, not sf alone.
     const started = Date.now(); // before it starts: what it starts is made after this
     const apart = process.platform !== "win32";
-    const child = spawn(sf.file, sf.args, {
-      env,
-      windowsHide: true,
-      detached: apart
-    });
-    if (apart && child.pid) holdGroup(child.pid);
+    if (apart) holdSignals();
+    let child;
+    try {
+      child = spawn(sf.file, sf.args, {
+        env,
+        windowsHide: true,
+        detached: apart
+      });
+    } catch (e) {
+      if (apart) letGo();
+      throw e;
+    }
+    if (apart && child.pid) groupsRunning.add(child.pid);
     const out = [];
     const err = [];
     let failed = null;
@@ -242,7 +254,7 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
       if (ended) return;
       ended = true;
       clearTimeout(timer);
-      if (apart && child.pid) letGroupGo(child.pid);
+      if (apart) letGo(child.pid);
       if (why === "time") return resolve(NO_TIME);
       if (why === "size") return resolve(TOO_MUCH);
       const stdout = Buffer.concat(out).toString("utf8");
