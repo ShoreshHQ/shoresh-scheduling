@@ -218,7 +218,7 @@ describe("c-shoresh-import", () => {
   });
 
   // INGEST-1.5
-  it("takes a .tsv as the desktop does, and not yet a .txt copied from a PDF", async () => {
+  it("takes a .tsv as the desktop does, and never a .txt copied from a PDF: a PDF comes in through the AI", async () => {
     const element = await render();
     expect($(element, 'input[data-id="files"]').accept).toBe(
       ".xlsx,.xlsm,.xls,.csv,.tsv"

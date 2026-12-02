@@ -123,15 +123,17 @@ Each rule is clue, meaning, example, test.
    `tabSeparated`), so a cell that says "Swim, Archery, Ceramics" stays one cell. Any other file is
    refused with the types the door reads, and nothing is imported. The desktop's .txt on
    Import last year, offerings and a special event is text copied from a PDF, read by its own
-   reader (`src/ingest/textGrid.js`); the screens don't read that kind of file. A schedule PDF
-   comes in another way: a person's AI gives Import last year the PDF itself (rule 11).
+   reader (`src/ingest/textGrid.js`); that way in is dropped for good (Greg, 2026-12-02): a
+   schedule PDF comes in through the AI instead, which gives Import last year the PDF itself
+   (rule 11).
    Example: a choices sheet saved from a form tool as `chugim.tsv` reads as the same sheet saved as
    `.csv`; `camp.txt` on Import last year is refused.
    Test: "INGEST-1.5: each door takes the desktop's file types";
    "INGEST-1.5: a .tsv whose cells hold commas is read on its tabs, as the desktop reads it";
    "INGEST-1.5: a .txt is read as the same text, tab- or comma-separated, as the desktop reads it";
    "takes a .tsv and a .txt, as the desktop's choice sheets do, and reads them as the .csv";
-   "takes a .tsv as the desktop does, and not yet a .txt copied from a PDF".
+   "takes a .tsv as the desktop does, and never a .txt copied from a PDF: a PDF comes in through
+   the AI".
 
 6. **Import a list also takes cells pasted from a spreadsheet, read as a file is.**
    Clue: while Import a list waits for a file, the director presses ⌘V or Ctrl+V anywhere in it,

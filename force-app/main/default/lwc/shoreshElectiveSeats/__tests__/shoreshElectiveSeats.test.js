@@ -9,6 +9,9 @@ import assignSeats from "@salesforce/apex/ElectiveSeatsController.assignSeats";
 import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
 import finalizeRun from "@salesforce/apex/ElectiveSeatsController.finalizeRun";
 import startNewVersion from "@salesforce/apex/ElectiveSeatsController.startNewVersion";
+import runDownload from "@salesforce/apex/ElectiveSeatsController.runDownload";
+import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
+import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
 import { buildTerms } from "c/shoreshTerms";
 import { nsRecord } from "shoresh-jest/namespace";
 import { MONDAY, TUESDAY, assignedView, runView, seat } from "./data/run";
@@ -40,6 +43,23 @@ jest.mock(
 );
 jest.mock(
   "@salesforce/apex/ElectiveSeatsController.startNewVersion",
+  () => apex(),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.runDownload",
+  () => apex(),
+  {
+    virtual: true
+  }
+);
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.clearPicture",
+  () => apex(),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.clearElectives",
   () => apex(),
   { virtual: true }
 );
@@ -359,6 +379,78 @@ describe("the start", () => {
     expect($(element, '[data-id="no-run"]').title).toBe(
       "No choices imported for Chugim on Week 1's Manual Build yet."
     );
+  });
+
+  // ELECT-6.5
+  it("ELECT-6.5: the schedule picked to assign against is never remembered: drawn fresh, it starts as on a first visit and asks again, and nothing is written", async () => {
+    const twoSchedules = {
+      ...SETUP,
+      schedules: [
+        ...SETUP.schedules,
+        {
+          Id: "s2",
+          Program__c: "p1",
+          Week__c: "w1",
+          Status__c: "Draft",
+          Origin__c: "Generated"
+        }
+      ]
+    };
+    const stored = jest.spyOn(Storage.prototype, "setItem");
+    const picker = (element) =>
+      $(element, 'c-shoresh-rail-picker[data-id="schedule"]');
+    const noRun = (element) => $(element, '[data-id="no-run"]').title;
+    try {
+      // A first visit: the set is on both of Week 1's schedules, so it asks, starting on the first.
+      let element = await render({
+        setup: twoSchedules,
+        situation: { runs: [] }
+      });
+      expect(picker(element).value).toBe("s1");
+      const firstVisit = noRun(element);
+      expect(firstVisit).toBe(
+        "No choices imported for Chugim on Week 1's Manual Build yet."
+      );
+      // The director picks the second.
+      picker(element).dispatchEvent(
+        new CustomEvent("change", { detail: { value: "s2" } })
+      );
+      await flush();
+      expect(picker(element).value).toBe("s2");
+      expect(noRun(element)).toBe(
+        "No choices imported for Chugim on Week 1's Generated Schedule yet."
+      );
+      // Closed and drawn fresh, as a page reload draws it: the pick is not brought back.
+      document.body.removeChild(element);
+      element = await render({
+        setup: twoSchedules,
+        situation: { runs: [] }
+      });
+      expect(picker(element).label).toBe("Schedule");
+      expect(picker(element).options.map((o) => o.value)).toEqual(["s1", "s2"]);
+      expect(picker(element).value).toBe("s1");
+      expect(noRun(element)).toBe(firstVisit);
+      // Nothing written anywhere: no browser storage, and only reads went to Salesforce.
+      expect(stored).not.toHaveBeenCalled();
+      expect(window.localStorage.length).toBe(0);
+      expect(window.sessionStorage.length).toBe(0);
+      [
+        assignSeats,
+        changeSeat,
+        finalizeRun,
+        startNewVersion,
+        runDownload,
+        clearPicture,
+        clearElectives
+      ].forEach((save) => expect(save).not.toHaveBeenCalled());
+      expect(seatsSetup.mock.calls).toEqual([
+        [{ seasonId: "se1" }],
+        [{ seasonId: "se1" }]
+      ]);
+      expect(openRun).not.toHaveBeenCalled();
+    } finally {
+      stored.mockRestore();
+    }
   });
 
   it("says when no choices are in yet, and when there is no elective set", async () => {
