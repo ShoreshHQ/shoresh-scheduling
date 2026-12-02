@@ -384,6 +384,49 @@ private class AgentChangesTest {
     }
   }
 
+  // API-1.176, API-1.14: what the connector held can't be read. A time it can't read is said as
+  // that, never guessed; a hand edit held with no runs back is refused in plain words, with
+  // nothing undone (a refusal, 400), and rain marks it can't read are left out.
+  @IsTest
+  static void undoOfWhatCantBeReadSaysSoAndUndoesNothing() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      Test.startTest();
+      Map<String, Object> sent = cell('Gym games', 'Soccer');
+      send('schedule_cell', sent);
+      Map<String, Object> entry = AgentUndoTestCalls.editHeld(
+        undo,
+        (List<Object>) sent.get('runs')
+      );
+      entry.put('made', 'last Tuesday');
+      String untimed = undoAsked(
+        week(
+          new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(entry) }
+        )
+      );
+      entry.put('runs', new List<Object>());
+      entry.put('rain', new List<Object>{ 'not a day' });
+      List<Object> unread = send(
+        'undo_last_change',
+        week(
+          new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(entry) }
+        )
+      );
+      Test.stopTest();
+      Assert.isTrue(
+        untimed.endsWith(' Shoresh can\'t tell when that change was made.'),
+        untimed
+      );
+      Assert.areEqual(400, unread[0], String.valueOf(unread[1]));
+      Assert.areEqual(
+        'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.',
+        unread[1]
+      );
+      Assert.areEqual(GeneratedTestData.a('Soccer'), periodTwo(draftId));
+    }
+  }
+
   // API-1.14: Undo is the screen's: the runs back through the same save, no version kept, once.
   @IsTest
   static void undoSendsTheRunsBackAndKeepsNoVersion() {
