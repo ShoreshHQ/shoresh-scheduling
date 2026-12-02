@@ -173,6 +173,42 @@ function sfEnv(env = process.env, platform = process.platform) {
 }
 
 /**
+ * sf runs in its own process group (runSf), so Ctrl-C, closing the terminal, or the AI app
+ * stopping the connector no longer reaches it by itself. While one runs, those are passed on to
+ * every sf group running, then the connector ends as it would have: its own handler goes and the
+ * same signal is raised again. Not on Windows, where sf isn't started apart.
+ */
+const PASSED_ON = ["SIGINT", "SIGTERM", "SIGHUP"];
+const groupsRunning = new Set();
+const passOn = Object.fromEntries(
+  PASSED_ON.map((sig) => [
+    sig,
+    () => {
+      for (const pid of groupsRunning) {
+        try {
+          process.kill(-pid, sig);
+        } catch {
+          // already gone
+        }
+      }
+      groupsRunning.clear();
+      PASSED_ON.forEach((s) => process.removeListener(s, passOn[s]));
+      process.kill(process.pid, sig);
+    }
+  ])
+);
+function holdGroup(pid) {
+  if (groupsRunning.size === 0) {
+    PASSED_ON.forEach((sig) => process.on(sig, passOn[sig]));
+  }
+  groupsRunning.add(pid);
+}
+function letGroupGo(pid) {
+  if (!groupsRunning.delete(pid) || groupsRunning.size > 0) return;
+  PASSED_ON.forEach((sig) => process.removeListener(sig, passOn[sig]));
+}
+
+/**
  * Runs sf; answers its standard output, or, when that has no answer in it, what sf said went wrong
  * (so a sign-in that is gone can be told from Salesforce not answering, API-1.126). Past `timeout`
  * (none when 0) sf and everything it started is stopped and the answer is NO_TIME; past
@@ -190,11 +226,14 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
     // spawn, not execFile: execFile drops `detached`. Elsewhere than Windows sf leads its own
     // process group, so stopTree can stop all of it. The output limit is kept here, so it stops
     // everything sf started, not sf alone.
+    const started = Date.now(); // before it starts: what it starts is made after this
+    const apart = process.platform !== "win32";
     const child = spawn(sf.file, sf.args, {
       env,
       windowsHide: true,
-      detached: process.platform !== "win32"
+      detached: apart
     });
+    if (apart && child.pid) holdGroup(child.pid);
     const out = [];
     const err = [];
     let failed = null;
@@ -203,16 +242,16 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
       if (ended) return;
       ended = true;
       clearTimeout(timer);
+      if (apart && child.pid) letGroupGo(child.pid);
       if (why === "time") return resolve(NO_TIME);
       if (why === "size") return resolve(TOO_MUCH);
       const stdout = Buffer.concat(out).toString("utf8");
       const stderr = Buffer.concat(err).toString("utf8");
       // As execFile said it: why it couldn't start, the code it ended with, or what stopped it.
-      const said =
-        failed?.code ??
-        (child.exitCode
-          ? child.exitCode
-          : child.signalCode &&
+      const said = failed
+        ? (failed.code ?? failed.message)
+        : child.exitCode ||
+          (child.signalCode &&
             `Command failed: ${[sf.file, ...sf.args].join(" ")}\n${stderr}`);
       resolve(
         /^HTTP\//m.test(stdout)
@@ -230,7 +269,7 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
       why = reason;
       // Already ended: its number may be another program's by now.
       if (child.exitCode !== null || child.signalCode) return;
-      stopTree(child.pid);
+      stopTree(child.pid, process.platform, { started });
     };
     const count = (chunk) => {
       size += chunk.length;
@@ -258,16 +297,23 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
  * frozen at once, so nothing in it can start anything more; then which processes each started is
  * read (ps), and any found under one of them, in the group or not, is frozen too, again until a
  * reading finds no new one (at most STOP_ROUNDS); then the group and every one found is stopped.
+ * If ps can't be read, what is frozen so far is stopped then, never left frozen.
  *
- * On Windows, which can't freeze a process: taskkill /T stops it and what it started; then a
- * reading of which process started which (PowerShell) finds any that its starter, one of these,
- * outlived, and stops it the same way, until a reading finds none (at most STOP_ROUNDS). One whose
- * starter is running is never taken: its number may be another program's by now.
+ * On Windows, which can't freeze a process: sf itself is stopped first, at once, so it starts
+ * nothing more. Then a reading of every process (PowerShell: its number, its starter's, when it
+ * was made) finds those it started, which can start nothing more once stopped in turn, a level a
+ * reading, until a reading finds none (at most STOP_ROUNDS). Windows reuses numbers, so one is
+ * taken only when its starter is one of these, has ended, and was made before it.
  *
- * `sys` stands in for the system in tests: { execFile, kill, exists }.
+ * `started`: when sf was started (ms), for Windows. `sys` stands in for the system in tests:
+ * { execFile, kill, exists }.
  */
 const STOP_ROUNDS = 10;
-function stopTree(pid, platform = process.platform, sys = {}) {
+function stopTree(
+  pid,
+  platform = process.platform,
+  { started = 0, ...sys } = {}
+) {
   if (!pid) return;
   const run = sys.execFile || execFile;
   const signal =
@@ -279,99 +325,113 @@ function stopTree(pid, platform = process.platform, sys = {}) {
         // already gone
       }
     });
-  // "pid ppid" a line, as ps and the PowerShell reading below both answer.
-  const readPairs = (stdout) => {
-    const pairs = [];
-    for (const line of String(stdout ?? "").split(/\r?\n/)) {
-      const [p, parent] = line.trim().split(/\s+/).map(Number);
-      if (p) pairs.push([p, parent]);
-    }
-    return pairs;
-  };
   if (platform === "win32") {
     const taskkill = (p, done) =>
-      run(
-        "taskkill",
-        ["/pid", String(p), "/T", "/F"],
-        { windowsHide: true },
-        () => done && done()
+      run("taskkill", ["/pid", String(p), "/F"], { windowsHide: true }, () =>
+        done()
       );
-    const listing = [
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      "Get-CimInstance Win32_Process | ForEach-Object { \"$($_.ProcessId) $($_.ParentProcessId)\" }"
-    ];
-    const list = (then) =>
-      run("powershell.exe", listing, { windowsHide: true }, (error, stdout) =>
-        then(readPairs(stdout))
-      );
-    const ours = new Set([pid]);
-    // What it has started, read before taskkill, so one that outlives its starter is known.
-    list((first) => {
-      let pairs = first;
-      const under = (set) => {
-        let grew = true;
-        while (grew) {
-          grew = false;
-          for (const [p, parent] of pairs) {
-            if (set.has(parent) && !set.has(p)) {
-              set.add(p);
-              grew = true;
-            }
-          }
-        }
-      };
-      under(ours);
-      let round = 0;
-      const again = () =>
-        list((now) => {
-          const living = new Set(now.map(([p]) => p));
-          const left = now
-            .filter(
-              ([p, parent]) =>
-                ours.has(parent) && !ours.has(p) && !living.has(parent)
-            )
-            .map(([p]) => p);
-          if (left.length === 0 || ++round > STOP_ROUNDS) return;
-          pairs = now;
-          left.forEach((p) => ours.add(p));
-          under(ours);
-          let waiting = left.length;
-          left.forEach((p) => taskkill(p, () => --waiting === 0 && again()));
-        });
-      taskkill(pid, again);
-    });
+    // Each process's maker and when it was made, as Windows has them.
+    const made = new Map([[pid, started]]);
+    let round = 0;
+    const next = () =>
+      listProcesses(run, (now) => {
+        const living = new Set(now.map(({ pid: p }) => p));
+        const left = now.filter(
+          ({ pid: p, parent, created }) =>
+            made.has(parent) &&
+            !made.has(p) &&
+            !living.has(parent) &&
+            created >= made.get(parent)
+        );
+        if (left.length === 0 || ++round > STOP_ROUNDS) return;
+        left.forEach(({ pid: p, created }) => made.set(p, created));
+        let waiting = left.length;
+        left.forEach(({ pid: p }) =>
+          taskkill(p, () => --waiting === 0 && next())
+        );
+      });
+    taskkill(pid, next);
     return;
   }
   const exists = sys.exists || require("fs").existsSync;
   const ps = ["/bin/ps", "/usr/bin/ps"].find((f) => exists(f)) || "/bin/ps";
+  const found = new Set([pid]);
+  const stopAll = () => {
+    signal(-pid, "SIGKILL");
+    found.forEach((p) => signal(p, "SIGKILL"));
+  };
   // Frozen first, all at once: from here nothing in the group can start anything.
   signal(-pid, "SIGSTOP");
   signal(pid, "SIGSTOP");
-  const found = new Set([pid]);
   let round = 0;
-  const read = () =>
-    run(ps, ["-A", "-o", "pid=,ppid="], (error, stdout) => {
-      const pairs = readPairs(stdout);
-      let grew = false;
-      let more = true;
-      while (more) {
-        more = false;
-        for (const [p, parent] of pairs) {
-          if (found.has(parent) && !found.has(p)) {
-            found.add(p);
-            signal(p, "SIGSTOP");
-            grew = more = true;
+  const read = () => {
+    try {
+      run(ps, ["-A", "-o", "pid=,ppid="], (error, stdout) => {
+        try {
+          if (error) return stopAll();
+          let grew = false;
+          let more = true;
+          const pairs = readPairs(stdout);
+          while (more) {
+            more = false;
+            for (const [p, parent] of pairs) {
+              if (found.has(parent) && !found.has(p)) {
+                found.add(p);
+                signal(p, "SIGSTOP");
+                grew = more = true;
+              }
+            }
           }
+          // One frozen after this reading began may have started another first: read again.
+          if (grew && ++round < STOP_ROUNDS) return read();
+          stopAll();
+        } catch {
+          stopAll();
         }
-      }
-      // One frozen after this reading began may have started another first: read again.
-      if (grew && ++round < STOP_ROUNDS) return read();
-      signal(-pid, "SIGKILL");
-      found.forEach((p) => signal(p, "SIGKILL"));
-    });
+      });
+    } catch {
+      // ps couldn't even start (ENOEXEC, say): never leave the group frozen.
+      stopAll();
+    }
+  };
   read();
+}
+
+// "pid ppid" a line, as ps answers it.
+function readPairs(stdout) {
+  const pairs = [];
+  for (const line of String(stdout ?? "").split(/\r?\n/)) {
+    const [p, parent] = line.trim().split(/\s+/).map(Number);
+    if (p) pairs.push([p, parent]);
+  }
+  return pairs;
+}
+
+/**
+ * Windows: every process, as { pid, parent, created } (created: when it was made, ms since 1970;
+ * 0 when Windows doesn't say), read with PowerShell; none when it can't be read.
+ */
+const WINDOWS_LISTING =
+  'Get-CimInstance Win32_Process | ForEach-Object { $c = 0; if ($_.CreationDate) { $c = ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() }; "$($_.ProcessId) $($_.ParentProcessId) $c" }';
+function listProcesses(run, then) {
+  const answered = (error, stdout) => {
+    const all = [];
+    for (const line of String(stdout ?? "").split(/\r?\n/)) {
+      const [p, parent, created] = line.trim().split(/\s+/).map(Number);
+      if (p) all.push({ pid: p, parent, created: created || 0 });
+    }
+    then(all);
+  };
+  try {
+    run(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-Command", WINDOWS_LISTING],
+      { windowsHide: true },
+      answered
+    );
+  } catch {
+    then([]);
+  }
 }
 
 /**
@@ -1329,5 +1389,6 @@ module.exports = {
   sfEnv,
   sfInstalled,
   signIn,
-  stopTree
+  stopTree,
+  listProcesses
 };

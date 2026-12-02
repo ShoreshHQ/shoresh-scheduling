@@ -5315,18 +5315,23 @@ describe("Shoresh for AI tools and the command line", () => {
         const pids = [];
         try {
           // One left running would keep sf's output open, so the person would hear nothing until
-          // it ended: waited for 5 seconds at most.
+          // it ended: waited for 5 seconds at most. The limit (1.5 s) leaves the late one, started
+          // at 0.1 s, time to start first.
+          let waited;
           const heard = await Promise.race([
             call(
               "publish_week",
               { season: "Summer 2026", week: "Week 1" },
-              { run: (args, stdin) => runSf(args, stdin, 500) }
+              { run: (args, stdin) => runSf(args, stdin, 1500) }
             ).then(
               () => "an answer",
               (e) => e.message
             ),
-            new Promise((r) => setTimeout(() => r("nothing in 5 seconds"), 5000))
+            new Promise((r) => {
+              waited = setTimeout(() => r("nothing in 5 seconds"), 5000);
+            })
           ]);
+          clearTimeout(waited);
           expect(heard).toBe(NO_ANSWER);
           for (const f of ["pid", "child", "late"]) {
             pids.push(Number(fs.readFileSync(path.join(dir, f), "utf8")));
@@ -5343,7 +5348,8 @@ describe("Shoresh for AI tools and the command line", () => {
           // Only the programs this stand-in said it started, if any is still running.
           for (const f of ["pid", "child", "late"]) {
             const file = path.join(dir, f);
-            const pid = fs.existsSync(file) && Number(fs.readFileSync(file, "utf8"));
+            const pid =
+              fs.existsSync(file) && Number(fs.readFileSync(file, "utf8"));
             if (pid && alive(pid)) process.kill(pid, "SIGKILL");
           }
         }
@@ -5386,37 +5392,137 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // API-1.168
-  it("API-1.168: on Windows, one that outlived its starter is stopped too, and never one whose starter is running", () => {
+  it("API-1.168: on Windows, sf is stopped first, then what it started a level a reading; never one made before its starter or whose starter is running", () => {
     const { stopTree } = require("../client");
-    const stopped = [];
-    // Before: sf (100) started 101. After taskkill: 102, started by 101 after that reading, outlived
-    // it; 104's starter 103 was never sf's. Then 102 is gone and nothing new is left.
+    const said = [];
+    // sf (100) was started at 1000. Each reading is "pid starter made" a line, as PowerShell's.
     const readings = [
-      "100 50\r\n101 100\r\n103 1\r\n",
-      "102 101\r\n103 1\r\n104 103\r\n",
-      "103 1\r\n104 103\r\n"
+      // 101: sf's. 103: its starter's number is 100's, but it was made before sf (reused number).
+      // 105: its starter, 7, is running.
+      "7 1 10\r\n101 100 1500\r\n103 100 500\r\n105 7 2000\r\n",
+      // 102: 101's, made after it. 106: made before 101, so a reused number's.
+      "7 1 10\r\n102 101 1600\r\n103 100 500\r\n106 101 1400\r\n",
+      // 101's number is another running program's now: what it started (109) stays.
+      "101 50 1700\r\n109 101 1800\r\n103 100 500\r\n106 101 1400\r\n"
     ];
-    const run = (file, args, opts, done) => {
-      if (file === "taskkill") stopped.push(Number(args[1]));
-      done(null, file === "taskkill" ? "" : readings.shift());
-    };
-    stopTree(100, "win32", { execFile: run });
-    expect(stopped).toEqual([100, 102]);
-    expect(readings).toEqual([]);
-
-    // A number used again: 101 is someone else's running program now, so what it started stays.
-    const again = [
-      "100 50\r\n101 100\r\n",
-      "101 60\r\n102 101\r\n"
-    ];
-    stopped.length = 0;
     stopTree(100, "win32", {
+      started: 1000,
       execFile: (file, args, opts, done) => {
-        if (file === "taskkill") stopped.push(Number(args[1]));
-        done(null, file === "taskkill" ? "" : again.shift());
+        said.push(file === "taskkill" ? `stop ${args[1]}` : "read");
+        if (file === "taskkill") expect(args).not.toContain("/T");
+        done(null, file === "taskkill" ? "" : readings.shift());
       }
     });
-    expect(stopped).toEqual([100]);
+    expect(said).toEqual([
+      "stop 100",
+      "read",
+      "stop 101",
+      "read",
+      "stop 102",
+      "read"
+    ]);
+    expect(readings).toEqual([]);
+  });
+
+  // API-1.168
+  it("API-1.168: on Windows, the reading of every process is PowerShell's own, with when each was made", async () => {
+    if (process.platform !== "win32") return;
+    const { listProcesses } = require("../client");
+    const { execFile } = require("child_process");
+    const all = await new Promise((r) => listProcesses(execFile, r));
+    const me = all.find(({ pid }) => pid === process.pid);
+    expect(me).toBeDefined();
+    expect(me.parent).toBe(process.ppid);
+    expect(me.created).toBeGreaterThan(Date.now() - 24 * 60 * 60 * 1000);
+    expect(me.created).toBeLessThanOrEqual(Date.now());
+  });
+
+  // API-1.168
+  it("API-1.168: if ps can't be read, what was frozen is stopped, never left frozen", () => {
+    const { stopTree } = require("../client");
+    for (const ps of [
+      () => {
+        throw Object.assign(new Error("spawn ENOEXEC"), { code: "ENOEXEC" });
+      },
+      (file, args, done) => done(new Error("ps failed"), "")
+    ]) {
+      const said = [];
+      stopTree(100, "linux", {
+        exists: () => true,
+        kill: (pid, sig) => said.push(`${sig} ${pid}`),
+        execFile: ps
+      });
+      expect(said).toEqual([
+        "SIGSTOP -100",
+        "SIGSTOP 100",
+        "SIGKILL -100",
+        "SIGKILL 100"
+      ]);
+    }
+  });
+
+  // API-1.168
+  it("API-1.168: Ctrl-C, closing the terminal, or the AI app stopping the connector stops sf too, and the connector ends as before", async () => {
+    if (process.platform === "win32") return;
+    const { spawn } = require("child_process");
+    const alive = (pid) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch (e) {
+        return e.code !== "ESRCH";
+      }
+    };
+    const until = async (test) => {
+      const end = Date.now() + 5000;
+      while (!test() && Date.now() < end) {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    };
+    for (const sig of ["SIGINT", "SIGHUP", "SIGTERM"]) {
+      await withStandInSf(
+        (dir) =>
+          `#!/bin/sh\n[ "$1" = warm ] && exit 0\necho $$ > "${dir}/pid"\nexec sleep 30\n`,
+        async (dir) => {
+          require("child_process").execFileSync(path.join(dir, "sf"), ["warm"]);
+          // The connector, waiting on sf, run as a terminal runs it: in a group of its own.
+          const connector = path.join(dir, "connector.js");
+          fs.writeFileSync(
+            connector,
+            `require(${JSON.stringify(require.resolve("../client"))}).runSf(["x"], "", 0).then(() => process.exit(0));\n`
+          );
+          const parent = spawn(process.execPath, [connector], {
+            detached: true,
+            stdio: "ignore",
+            env: { ...process.env } // the stand-in first on the PATH, as Jest holds it
+          });
+          const ended = new Promise((r) =>
+            parent.on("exit", (code, signal) => r(signal ?? code))
+          );
+          const pidFile = path.join(dir, "pid");
+          let sf = 0;
+          try {
+            await until(
+              () =>
+                fs.existsSync(pidFile) &&
+                fs.readFileSync(pidFile, "utf8").trim()
+            );
+            sf = Number(fs.readFileSync(pidFile, "utf8"));
+            // As Ctrl-C (or the terminal closing) reaches the connector's group, not sf's.
+            process.kill(-parent.pid, sig);
+            expect(await ended).toBe(sig);
+            await until(() => !alive(sf));
+            expect(() => process.kill(sf, 0)).toThrow(/ESRCH/);
+          } finally {
+            // Only what this test started, if any is still running.
+            if (sf && alive(sf)) process.kill(sf, "SIGKILL");
+            if (parent.exitCode === null && parent.signalCode === null) {
+              parent.kill("SIGKILL");
+            }
+          }
+        }
+      );
+    }
   });
 
   // API-1.168
