@@ -680,4 +680,28 @@ private class AgentSetupTest {
       );
     }
   }
+
+  // API-1.48: a bunk deleted from setup through an AI says, as Camp Setup's Delete does, how many
+  // schedules it was in, which keep its name.
+  @IsTest
+  static void aDeletedBunkSaysTheSchedulesItWasIn() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      GeneratedTestData.camp();
+      GeneratedTestData.generated();
+      Test.startTest();
+      List<Object> deleted = post(
+        'delete',
+        new Map<String, Object>{ 'kind' => 'group', 'name' => 'Group B' }
+      );
+      Test.stopTest();
+      Assert.areEqual(200, deleted[0], String.valueOf(deleted[1]));
+      Assert.isTrue(
+        Pattern.matches(
+          'Deleted "Group B"\\. It was in \\d+ schedules?; they keep its name\\.',
+          String.valueOf(deleted[1])
+        ),
+        String.valueOf(deleted[1])
+      );
+    }
+  }
 }
