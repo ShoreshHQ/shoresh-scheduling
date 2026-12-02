@@ -192,6 +192,8 @@ const passOn = Object.fromEntries(
       for (const pid of groupsRunning) {
         try {
           process.kill(-pid, sig);
+          // A group being frozen by stopTree right now must not stay stopped.
+          process.kill(-pid, "SIGCONT");
         } catch {
           // already gone
         }
@@ -231,7 +233,6 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
     // spawn, not execFile: execFile drops `detached`. Elsewhere than Windows sf leads its own
     // process group, so stopTree can stop all of it. The output limit is kept here, so it stops
     // everything sf started, not sf alone.
-    const started = Date.now(); // before it starts: what it starts is made after this
     const apart = process.platform !== "win32";
     if (apart) holdSignals();
     let child;
@@ -281,7 +282,7 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
       why = reason;
       // Already ended: its number may be another program's by now.
       if (child.exitCode !== null || child.signalCode) return;
-      stopTree(child.pid, process.platform, { started });
+      stopTree(child.pid);
     };
     const count = (chunk) => {
       size += chunk.length;
@@ -311,21 +312,18 @@ function runSf(args, stdin, timeout = 0, maxBuffer = 16 * 1024 * 1024) {
  * reading finds no new one (at most STOP_ROUNDS); then the group and every one found is stopped.
  * If ps can't be read, what is frozen so far is stopped then, never left frozen.
  *
- * On Windows, which can't freeze a process: sf itself is stopped first, at once, so it starts
- * nothing more. Then a reading of every process (PowerShell: its number, its starter's, when it
- * was made) finds those it started, which can start nothing more once stopped in turn, a level a
- * reading, until a reading finds none (at most STOP_ROUNDS). Windows reuses numbers, so one is
- * taken only when its starter is one of these, has ended, and was made before it.
+ * On Windows, which can't freeze a process: every process is read first (PowerShell: its number,
+ * its starter's, when it was made), while sf still runs, since what it started can't be known once
+ * it is stopped; that reading costs a moment before the stop. If it can't be read, or sf isn't in
+ * it, sf's tree is stopped with taskkill /T, as before. Otherwise taskkill /T stops sf's tree, and
+ * readings after it find any that outlived its starter, one of these, and stop it the same way,
+ * until a reading finds none (at most STOP_ROUNDS). Windows reuses numbers, so one is taken only
+ * when its starter is one of these, has ended, and was made before it.
  *
- * `started`: when sf was started (ms), for Windows. `sys` stands in for the system in tests:
- * { execFile, kill, exists }.
+ * `sys` stands in for the system in tests: { execFile, kill, exists }.
  */
 const STOP_ROUNDS = 10;
-function stopTree(
-  pid,
-  platform = process.platform,
-  { started = 0, ...sys } = {}
-) {
+function stopTree(pid, platform = process.platform, sys = {}) {
   if (!pid) return;
   const run = sys.execFile || execFile;
   const signal =
@@ -339,30 +337,57 @@ function stopTree(
     });
   if (platform === "win32") {
     const taskkill = (p, done) =>
-      run("taskkill", ["/pid", String(p), "/F"], { windowsHide: true }, () =>
-        done()
+      run(
+        "taskkill",
+        ["/pid", String(p), "/T", "/F"],
+        { windowsHide: true },
+        () => done && done()
       );
-    // Each process's maker and when it was made, as Windows has them.
-    const made = new Map([[pid, started]]);
-    let round = 0;
-    const next = () =>
-      listProcesses(run, (now) => {
-        const living = new Set(now.map(({ pid: p }) => p));
-        const left = now.filter(
-          ({ pid: p, parent, created }) =>
-            made.has(parent) &&
-            !made.has(p) &&
-            !living.has(parent) &&
-            created >= made.get(parent)
-        );
-        if (left.length === 0 || ++round > STOP_ROUNDS) return;
-        left.forEach(({ pid: p, created }) => made.set(p, created));
-        let waiting = left.length;
-        left.forEach(({ pid: p }) =>
-          taskkill(p, () => --waiting === 0 && next())
-        );
-      });
-    taskkill(pid, next);
+    // Read while sf still runs: what it started can only be known before it is stopped, and when
+    // it can't be read (PowerShell blocked, say) sf's tree is stopped as taskkill /T stops it.
+    listProcesses(run, (first) => {
+      const sf = first.find(({ pid: p }) => p === pid);
+      if (!sf) return taskkill(pid);
+      // Each one of sf's and when it was made: what it had started, by this reading.
+      const made = new Map([[pid, sf.created]]);
+      const under = (all) => {
+        let grew = true;
+        while (grew) {
+          grew = false;
+          for (const { pid: p, parent, created } of all) {
+            if (
+              made.has(parent) &&
+              !made.has(p) &&
+              created >= made.get(parent)
+            ) {
+              made.set(p, created);
+              grew = true;
+            }
+          }
+        }
+      };
+      under(first);
+      let round = 0;
+      const next = () =>
+        listProcesses(run, (now) => {
+          const living = new Set(now.map(({ pid: p }) => p));
+          const left = now.filter(
+            ({ pid: p, parent, created }) =>
+              made.has(parent) &&
+              !made.has(p) &&
+              !living.has(parent) &&
+              created >= made.get(parent)
+          );
+          if (left.length === 0 || ++round > STOP_ROUNDS) return;
+          left.forEach(({ pid: p, created }) => made.set(p, created));
+          under(now);
+          let waiting = left.length;
+          left.forEach(({ pid: p }) =>
+            taskkill(p, () => --waiting === 0 && next())
+          );
+        });
+      taskkill(pid, next);
+    });
     return;
   }
   const exists = sys.exists || require("fs").existsSync;

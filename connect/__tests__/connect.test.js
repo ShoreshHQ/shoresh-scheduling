@@ -5392,36 +5392,67 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // API-1.168
-  it("API-1.168: on Windows, sf is stopped first, then what it started a level a reading; never one made before its starter or whose starter is running", () => {
+  it("API-1.168: on Windows, what sf started is read first, then its tree stopped, then any that outlived its starter; never one made before its starter or whose starter is running", () => {
     const { stopTree } = require("../client");
     const said = [];
-    // sf (100) was started at 1000. Each reading is "pid starter made" a line, as PowerShell's.
+    // sf is 100. Each reading is "pid starter made" a line, as PowerShell's.
     const readings = [
-      // 101: sf's. 103: its starter's number is 100's, but it was made before sf (reused number).
-      // 105: its starter, 7, is running.
-      "7 1 10\r\n101 100 1500\r\n103 100 500\r\n105 7 2000\r\n",
-      // 102: 101's, made after it. 106: made before 101, so a reused number's.
+      // Before: 101 is sf's. 103's starter number is 100's, but it was made before sf (a reused
+      // number). 105's starter, 7, is running.
+      "7 1 10\r\n100 50 1000\r\n101 100 1500\r\n103 100 500\r\n105 7 2000\r\n",
+      // After taskkill /T: 102, started by 101 after the first reading, outlived it. 106 was made
+      // before 101, so a reused number's.
       "7 1 10\r\n102 101 1600\r\n103 100 500\r\n106 101 1400\r\n",
       // 101's number is another running program's now: what it started (109) stays.
       "101 50 1700\r\n109 101 1800\r\n103 100 500\r\n106 101 1400\r\n"
     ];
     stopTree(100, "win32", {
-      started: 1000,
       execFile: (file, args, opts, done) => {
-        said.push(file === "taskkill" ? `stop ${args[1]}` : "read");
-        if (file === "taskkill") expect(args).not.toContain("/T");
+        said.push(
+          file === "taskkill" ? `stop ${args.slice(1).join(" ")}` : "read"
+        );
         done(null, file === "taskkill" ? "" : readings.shift());
       }
     });
     expect(said).toEqual([
-      "stop 100",
       "read",
-      "stop 101",
+      "stop 100 /T /F",
       "read",
-      "stop 102",
+      "stop 102 /T /F",
       "read"
     ]);
     expect(readings).toEqual([]);
+  });
+
+  // API-1.168
+  it("API-1.168: on Windows, when the reading fails or hasn't sf in it, sf's tree is stopped with taskkill /T, as before", () => {
+    const { stopTree } = require("../client");
+    const answers = [
+      // PowerShell blocked: it can't start at all.
+      () => {
+        throw Object.assign(new Error("spawn powershell.exe EACCES"), {
+          code: "EACCES"
+        });
+      },
+      // It starts but fails.
+      (done) => done(new Error("blocked by policy"), ""),
+      // It answers, without sf in it.
+      (done) => done(null, "7 1 10\r\n101 100 1500\r\n")
+    ];
+    for (const answer of answers) {
+      const said = [];
+      stopTree(100, "win32", {
+        execFile: (file, args, opts, done) => {
+          if (file === "taskkill") {
+            said.push(`stop ${args.slice(1).join(" ")}`);
+            return done(null, "");
+          }
+          said.push("read");
+          answer(done);
+        }
+      });
+      expect(said).toEqual(["read", "stop 100 /T /F"]);
+    }
   });
 
   // API-1.168
