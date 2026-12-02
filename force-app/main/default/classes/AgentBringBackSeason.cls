@@ -25,11 +25,9 @@ global with sharing class AgentBringBackSeason implements AgentRequest.Change {
     try {
       SeasonArchive.bringBack(season.Id);
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' +
-          season.Name +
-          '" not brought back. Nothing was changed. ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        '"' + season.Name + '" not brought back. Nothing was changed. ',
+        e
       );
     }
     return 'Brought back "' + season.Name + '". It can be changed again.';

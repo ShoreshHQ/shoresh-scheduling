@@ -150,10 +150,9 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Reads
       // The screen's own Assign seats.
       inBackground = ElectiveSeatSaves.saveAssigned(request);
     } catch (Exception e) {
-      throw new ShoreshException(
-        held.labels().plural('Seats') +
-          ' weren\'t assigned. ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        held.labels().plural('Seats') + ' weren\'t assigned. ',
+        e
       );
     }
     if (inBackground) {

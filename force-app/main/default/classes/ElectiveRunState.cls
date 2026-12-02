@@ -284,7 +284,7 @@ public with sharing class ElectiveRunState {
       );
     }
     if (!SeenSaves.revision(run.Revision__c, seenRevision)) {
-      throw new ShoreshException(
+      throw new ChangedSinceException(
         AgentRefusal.withFix(
           'Someone else changed these ' +
             labels().pluralInSentence('Seats') +

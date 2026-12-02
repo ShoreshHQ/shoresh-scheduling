@@ -15,6 +15,10 @@ public with sharing class LocationTriggerHandler {
       SetTimeTriggers.locationsSaved(locations, before);
     } else {
       beforeSave(locations);
+      if (operation == System.TriggerOperation.BEFORE_UPDATE) {
+        // MEMO-8.2: groups that fit changed are no longer a guess, whoever changed them.
+        SetupGuessTriggers.locationsSaved(locations, before);
+      }
     }
   }
 

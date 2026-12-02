@@ -37,14 +37,10 @@ global with sharing class AgentStartNewElectiveVersion implements AgentRequest.C
       );
     }
     AgentElectives.holdAsSeen(run, seen);
-    try {
-      // The screen's own Change seats.
-      ElectiveSeatsController.startNewVersion(run.id);
-    } catch (Exception e) {
-      throw new ShoreshException(
-        run.labels().plural('Seats') + ' not reopened. ' + ScreenErrors.words(e)
-      );
-    }
+    // The screen's own Change seats. What it refuses (not final, already being changed) is
+    // refused above first, so a failure of its own reaches the runner as it is, keeping its kind
+    // (API-1.177).
+    ElectiveSeatsController.startNewVersion(run.id);
     // The screen's own words for it.
     return 'A new draft of these ' +
       run.labels().pluralInSentence('Seats') +

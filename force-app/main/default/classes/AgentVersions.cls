@@ -148,7 +148,7 @@ global with sharing class AgentVersions implements AgentRequest.Read {
    * The panel's action, refused as the panel says it (shoreshErrors failed()): what didn't
    * happen, then Shoresh's reason.
    */
-  public static ShoreshException failed(String what, Exception e) {
-    return new ShoreshException(what + ' ' + ScreenErrors.words(e));
+  public static Exception failed(String what, Exception e) {
+    return AgentRefusal.wrapped(what + ' ', e);
   }
 }

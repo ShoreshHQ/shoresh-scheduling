@@ -7,7 +7,8 @@
  * away; so is a special schedule's frame, a call that takes nothing away, adding or changing a
  * setup record, which asks only for a fixed activity over a recurring one (API-1.147), and an
  * update to match setup or a special schedule's import, which ask only when they replace the
- * person's hand work.
+ * person's hand work, and putting a special day on a day, which asks only when it replaces
+ * another special day there (API-1.74).
  */
 @IsTest
 public class AgentAskFirstTestCalls {
@@ -45,6 +46,7 @@ public class AgentAskFirstTestCalls {
       !(action instanceof AgentChangeSetup) &&
       !(action instanceof AgentUpdateToMatch) &&
       !(action instanceof AgentImportSpecialSchedule) &&
+      !(action instanceof AgentSpecialDay) &&
       RestContext.request.httpMethod == 'POST' &&
       sent != null &&
       sent.size() > 0 &&

@@ -29,6 +29,45 @@ private class AgentBringInChoicesTest {
     );
   }
 
+  /**
+   * Camp Willow's full season with Archery offered in Chugim and Week 1's Manual Build draft; ids
+   * by name.
+   */
+  private static Map<String, Id> place() {
+    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    Map<String, Id> ids = ShoreshTestData.lastSeasonIds.clone();
+    Activity__c archery = ShoreshTestData.activity(season.Id, 'Archery', null);
+    Database.insert(archery, AccessLevel.USER_MODE);
+    ids.put('Archery', archery.Id);
+    ElectiveSet__c chugim = new ElectiveSet__c(
+      Season__c = season.Id,
+      Name = 'Chugim'
+    );
+    Database.insert(chugim, AccessLevel.USER_MODE);
+    Database.insert(
+      new Offering__c(
+        ElectiveSet__c = chugim.Id,
+        Activity__c = archery.Id,
+        Seats__c = 12
+      ),
+      AccessLevel.USER_MODE
+    );
+    // The week's current schedule, a Manual Build draft: never a saved version (ELECT-2.5).
+    Schedule__c schedule = new Schedule__c(
+      Program__c = ids.get('Main'),
+      Week__c = ids.get('Week 1'),
+      Name = 'Week 1 draft',
+      Status__c = 'Draft',
+      Origin__c = 'Manual'
+    );
+    Database.insert(schedule, AccessLevel.SYSTEM_MODE);
+    ids.put('Season', season.Id);
+    ids.put('Chugim', chugim.Id);
+    ids.put('Schedule', schedule.Id);
+    return ids;
+  }
+
   private static List<Object> send(String method, Map<String, Object> body) {
     RestContext.request = new RestRequest();
     RestContext.request.httpMethod = method;
@@ -58,42 +97,10 @@ private class AgentBringInChoicesTest {
   @IsTest
   static void aChoicesFileStartsTheWeeksElectivesAsTheScreenDoes() {
     System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds.clone();
-      Activity__c archery = ShoreshTestData.activity(
-        season.Id,
-        'Archery',
-        null
-      );
-      Database.insert(archery, AccessLevel.USER_MODE);
-      ids.put('Archery', archery.Id);
-      ElectiveSet__c chugim = new ElectiveSet__c(
-        Season__c = season.Id,
-        Name = 'Chugim'
-      );
-      Database.insert(chugim, AccessLevel.USER_MODE);
-      Database.insert(
-        new Offering__c(
-          ElectiveSet__c = chugim.Id,
-          Activity__c = archery.Id,
-          Seats__c = 12
-        ),
-        AccessLevel.USER_MODE
-      );
-      // The week's current schedule, a Manual Build draft: never a saved version (ELECT-2.5).
-      Schedule__c schedule = new Schedule__c(
-        Program__c = ids.get('Main'),
-        Week__c = ids.get('Week 1'),
-        Name = 'Week 1 draft',
-        Status__c = 'Draft',
-        Origin__c = 'Manual'
-      );
-      Database.insert(schedule, AccessLevel.SYSTEM_MODE);
-      String name = [SELECT Name FROM Season__c WHERE Id = :season.Id].Name;
-      ids.put('Season', season.Id);
-      ids.put('Chugim', chugim.Id);
-      ids.put('Schedule', schedule.Id);
+      Map<String, Id> ids = place();
+      Id chugimId = ids.get('Chugim');
+      String name = [SELECT Name FROM Season__c WHERE Id = :ids.get('Season')]
+      .Name;
       Map<String, Object> asked = request(ids);
 
       Test.startTest();
@@ -108,7 +115,7 @@ private class AgentBringInChoicesTest {
       Integer runsAfterCheck = [
         SELECT COUNT()
         FROM ElectiveRun__c
-        WHERE ElectiveSet__c = :chugim.Id
+        WHERE ElectiveSet__c = :chugimId
       ];
       List<Object> saved = send(
         'POST',
@@ -134,7 +141,7 @@ private class AgentBringInChoicesTest {
       ElectiveRun__c run = [
         SELECT Status__c, Week__c
         FROM ElectiveRun__c
-        WHERE ElectiveSet__c = :chugim.Id
+        WHERE ElectiveSet__c = :chugimId
       ];
       Assert.areEqual('Committed', run.Status__c);
       Assert.areEqual(ids.get('Week 1'), run.Week__c);
@@ -166,6 +173,88 @@ private class AgentBringInChoicesTest {
       Assert.areEqual(
         'That review is for another season.',
         ((Map<String, Object>) refused[1]).get('message')
+      );
+    }
+  }
+
+  // API-1.117, API-1.177: a sheet the screen refuses (no campers on it) is refused in the screen's
+  // words for its check and for its Import, nothing saved, as a refusal (400).
+  @IsTest
+  static void aSheetTheScreenRefusesIsSaidInItsWordsForTheCheckAndTheImport() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = place();
+      String name = [SELECT Name FROM Season__c WHERE Id = :ids.get('Season')]
+      .Name;
+      Map<String, Object> empty = request(ids);
+      empty.put('campers', new List<Object>());
+      Test.startTest();
+      List<Object> checked = send(
+        'POST',
+        new Map<String, Object>{ 'season' => name, 'request' => empty }
+      );
+      List<Object> saved = send(
+        'POST',
+        new Map<String, Object>{
+          'season' => name,
+          'request' => empty,
+          'save' => true
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, checked[0], String.valueOf(checked[1]));
+      Assert.areEqual(
+        'Couldn\'t count what this sheet imports. There are no campers on this sheet.',
+        ((Map<String, Object>) checked[1]).get('message')
+      );
+      Assert.areEqual(400, saved[0], String.valueOf(saved[1]));
+      Assert.areEqual(
+        'Nothing was imported. There are no campers on this sheet.',
+        ((Map<String, Object>) saved[1]).get('message')
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM ElectiveRun__c
+          WHERE ElectiveSet__c = :ids.get('Chugim')
+        ]
+      );
+    }
+  }
+
+  // API-1.117, API-1.177: an Import made on a check from before someone else's import into the
+  // same seats is a conflict (409), in the screen's words, nothing saved.
+  @IsTest
+  static void anImportOnAnOldCheckIsAConflict() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = place();
+      String name = [SELECT Name FROM Season__c WHERE Id = :ids.get('Season')]
+      .Name;
+      Map<String, Object> stale = request(ids);
+      // The check saw a run at revision 3; there is none (or another) now.
+      stale.put('runRevision', 3);
+      Test.startTest();
+      List<Object> saved = send(
+        'POST',
+        new Map<String, Object>{
+          'season' => name,
+          'request' => stale,
+          'save' => true
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(409, saved[0], String.valueOf(saved[1]));
+      Assert.areEqual(
+        'Nothing was imported. Someone else imported choices for these seats since you started. Choose the file again to see them.',
+        ((Map<String, Object>) saved[1]).get('message')
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM ElectiveRun__c
+          WHERE ElectiveSet__c = :ids.get('Chugim')
+        ]
       );
     }
   }

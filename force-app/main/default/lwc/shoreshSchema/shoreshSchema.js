@@ -147,6 +147,7 @@ import importAnswerAnswer from "@salesforce/schema/ImportAnswer__c.Answer__c";
 import importAnswerCamp from "@salesforce/schema/ImportAnswer__c.Camp__c";
 import importAnswerFromLearned from "@salesforce/schema/ImportAnswer__c.FromLearned__c";
 import importAnswerFromSuggestion from "@salesforce/schema/ImportAnswer__c.FromSuggestion__c";
+import importAnswerGuess from "@salesforce/schema/ImportAnswer__c.Guess__c";
 import importAnswerKey from "@salesforce/schema/ImportAnswer__c.Key__c";
 import importAnswerQuestionKey from "@salesforce/schema/ImportAnswer__c.QuestionKey__c";
 import importAnswerShape from "@salesforce/schema/ImportAnswer__c.Shape__c";
@@ -560,6 +561,7 @@ export const FIELD = Object.freeze({
     Camp: importAnswerCamp.fieldApiName,
     FromLearned: importAnswerFromLearned.fieldApiName,
     FromSuggestion: importAnswerFromSuggestion.fieldApiName,
+    Guess: importAnswerGuess.fieldApiName,
     Key: importAnswerKey.fieldApiName,
     QuestionKey: importAnswerQuestionKey.fieldApiName,
     Shape: importAnswerShape.fieldApiName

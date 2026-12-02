@@ -63,9 +63,7 @@ global with sharing class AgentSetUpNoted implements AgentRequest.Change {
         noted.name
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Nothing was changed. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Nothing was changed. ', e);
     }
     Map<String, Object> undo = AgentUndoHeld.entry(
       week.draft.Id,

@@ -1,12 +1,15 @@
 /**
- * undo_last_change (API-1.14, API-1.148): Undo as the screen's Undo, held here and nowhere else.
- * The screen holds its Undo in the page, only while it is open; the connector holds it in this
- * process, only for this conversation, never in Salesforce. Each change's answer says what its
- * Undo needs (AgentUndoHeld: the schedule (a week's draft, or a special day's or event's
- * plan), the change's label, the revision just after it, and its kind). A week's hand edit's runs
- * back are worked out here, when Undo is asked, as the editor's history works them out (history.js,
- * moves.js inverse, locks.js stampLocks and lockTarget): the runs reversed, each cell's lock taken
- * back to what it was before the edit unless a Lock or Unlock chose that cell since (lockChosen).
+ * undo_last_change (API-1.14, API-1.148, API-1.176): Undo as the screen's Undo, held here and
+ * nowhere else. The screen holds its Undo in the page, only while it is open; the connector holds
+ * it in this process, while it runs, never in Salesforce. An AI app runs one connector for all its
+ * chats, so what is held may come from an earlier chat: each step keeps when it was made (made),
+ * and the person's Yes names the change and that time. Each change's answer says what its Undo
+ * needs (AgentUndoHeld: the schedule (a week's draft, or a special day's or event's plan), the
+ * change's label, when it was made, the revision just after it, and its kind). A week's hand
+ * edit's runs back are worked out here, when Undo is asked, with the editor's own working
+ * (history.js, moves.js inverse, locks.js stampLocks, saveQueue.js lockTargetOf): the runs
+ * reversed, each cell's lock taken back to what it was before the edit unless a Lock or Unlock
+ * chose that cell since (lockChosen).
  * A special plan's cell edit is held the same way, without locks (its page has none).
  *
  * As the editor's history, each schedule keeps its hand edits, newest last, up to 50:
@@ -67,6 +70,7 @@ function stepOf(undo, extra = {}) {
   return {
     kind: undo.kind,
     label: undo.label,
+    made: undo.made ?? null,
     seen: undo.seen ?? null,
     version: undo.version ?? null,
     version_name: undo.version_name ?? null,
@@ -146,25 +150,7 @@ function hold(org, undo, back = null) {
 }
 
 /**
- * The locks an Undo of a step leaves (shoreshWeekEditor lockTarget): each cell the step changed
- * the lock of goes back to before it, unless a Lock or Unlock chose it since; every other cell
- * keeps the lock it has now.
- */
-function lockTarget(step, state) {
-  const target = new Set(state.locks);
-  const chosenSince = (key) => (state.chosenAt.get(key) ?? -1) >= step.id;
-  [...step.before, ...step.after]
-    .filter((key) => step.before.has(key) !== step.after.has(key))
-    .filter((key) => !chosenSince(key))
-    .forEach((key) => {
-      if (step.before.has(key)) target.add(key);
-      else target.delete(key);
-    });
-  return target;
-}
-
-/**
- * What Undo would take back in each schedule this conversation changed, by schedule, as the
+ * What Undo would take back in each schedule changed through the connector, by schedule, as the
  * screen's history would send it now. m: the week editor's modules (needed for a week's hand
  * edit; null when none is held).
  */
@@ -177,7 +163,15 @@ function heldNow(org, m = null) {
     if (sent && m) {
       const back = m.inverse(sent);
       if (before && state.locks) {
-        const target = lockTarget(step, state);
+        // The editor's own: each cell the step changed the lock of goes back to before it,
+        // unless a Lock or Unlock chose it since; every other cell keeps the lock it has now.
+        const target = m.lockTargetOf(
+          step,
+          step.id,
+          "undo",
+          state.locks,
+          state.chosenAt
+        );
         said.runs = m.stampLocks(back, state.locks, target);
         step._locksAfterUndo = back.reduce(
           (locks, run) => m.foldRun(locks, run, target),
@@ -202,12 +196,12 @@ function needsEditor(org) {
   return false;
 }
 
-/** Nothing held anywhere (a new conversation, or the command line's one command). */
+/** Nothing held anywhere (the AI app just opened, or the command line's one command). */
 function nothingHeld(org) {
   return [...schedulesOf(org).values()].every((state) => !state.steps.length);
 }
 
-/** Forgets everything held (a test's new conversation). */
+/** Forgets everything held (a test's connector started again). */
 function forgetAll() {
   held.clear();
 }

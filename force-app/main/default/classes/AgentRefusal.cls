@@ -16,4 +16,24 @@ public with sharing class AgentRefusal {
   public static String withFix(String problem, String fix) {
     return forAgent ? problem : problem + ' ' + fix;
   }
+
+  /**
+   * A failure an AI door says in its own words (before, then the failure's own words, then
+   * after), keeping its kind, so it is answered the same from every door (API-1.177): someone
+   * else's change stays a conflict (409), Shoresh's or the screen's refusal stays a refusal (400),
+   * and anything else stays Shoresh not knowing why (500), with its one support code.
+   */
+  public static Exception wrapped(String before, Exception e, String after) {
+    return sameKind(e, (before ?? '') + ScreenErrors.words(e) + (after ?? ''));
+  }
+
+  /** wrapped(before, e, after) with nothing after. */
+  public static Exception wrapped(String before, Exception e) {
+    return wrapped(before, e, null);
+  }
+
+  /** The door's own sentence for e (made from ScreenErrors.words(e) once), as e's kind. */
+  public static Exception sameKind(Exception e, String said) {
+    return FailureKind.of(e, said);
+  }
 }

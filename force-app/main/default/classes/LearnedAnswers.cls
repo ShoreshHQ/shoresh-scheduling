@@ -55,12 +55,17 @@ public with sharing class LearnedAnswers {
     public Boolean fromLearned;
   }
 
-  /** The camp's remembered answers, newest first. One query, whatever the number. */
+  /**
+   * The camp's remembered answers, newest first, at most 5,000, with what Shoresh guessed read
+   * through the records it is about (LearnedGuesses: MEMO-8.1, MEMO-8.3). Two queries, five more
+   * when Shoresh guessed something.
+   */
   public static List<Learned> forCamp(Id campId) {
-    List<Learned> result = new List<Learned>();
-    for (ImportAnswer__c row : [
+    Integer most = LearnedGuesses.MAX_ROWS;
+    List<ImportAnswer__c> answers = [
       SELECT
         Id,
+        Guess__c,
         QuestionKey__c,
         Answer__c,
         Shape__c,
@@ -73,11 +78,13 @@ public with sharing class LearnedAnswers {
         CreatedBy.IsActive,
         Camp__r.TimeZone__c
       FROM ImportAnswer__c
-      WHERE Camp__c = :campId
+      WHERE Camp__c = :campId AND Guess__c = NULL
       WITH USER_MODE
       ORDER BY CreatedDate DESC, Id DESC
-      LIMIT 5000
-    ]) {
+      LIMIT :most
+    ];
+    List<Learned> result = new List<Learned>();
+    for (ImportAnswer__c row : LearnedGuesses.withGuesses(answers, campId)) {
       result.add(learnedOf(row));
     }
     return result;

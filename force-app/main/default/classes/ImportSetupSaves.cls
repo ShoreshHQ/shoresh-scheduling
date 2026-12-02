@@ -136,7 +136,7 @@ public with sharing class ImportSetupSaves {
       new ImportRemovals(plan, writer).run();
       ImportAnswers.save(campId, plan);
       // What it guessed rather than read, with the values saved: marked for a look on setup.
-      SetupGuesses.rememberFromPlan(campId, plan, writer.keys);
+      SetupGuesses.rememberFromPlan(campId, plan, writer);
       // A program's new days: the weeks follow, kept with the rest for Undo (SetupWrite rule 5).
       writer.result.weeksFollowed = ImportSetupSaves.followDays(this);
       writer.result.importId = record(plan, writer);

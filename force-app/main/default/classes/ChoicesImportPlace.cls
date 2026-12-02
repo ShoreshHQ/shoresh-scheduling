@@ -160,7 +160,7 @@ public with sharing class ChoicesImportPlace {
   public void checkRevision() {
     Decimal now = run?.Revision__c;
     if (now != request.runRevision) {
-      throw new ShoreshException(
+      throw new ChangedSinceException(
         'Someone else imported choices for these seats since you started. Choose the file again to see them.'
       );
     }

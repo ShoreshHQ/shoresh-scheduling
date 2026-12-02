@@ -49,11 +49,9 @@ global with sharing class AgentFillWeeks implements AgentRequest.Change {
       // Camp Setup's own "Fill in weeks".
       SeasonSetupController.addWeeksFromSeasonDates(seasonId);
     } catch (Exception e) {
-      throw new ShoreshException(
-        'No ' +
-          labels.pluralInSentence('Week') +
-          ' added. ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        'No ' + labels.pluralInSentence('Week') + ' added. ',
+        e
       );
     }
     return added(season, labels);

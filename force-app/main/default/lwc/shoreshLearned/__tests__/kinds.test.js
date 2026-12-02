@@ -121,6 +121,22 @@ describe("each remembered question in camp words", () => {
       "Swim: Who: Everyone",
       0
     ],
+    // A guess names its record last, by its Id (MEMO-8.1), and each name is escaped as every
+    // key part is: the list reads it as before.
+    [
+      "guessed|a0S|Activity||Swim|often|a01000000000001AAA",
+      "2-3",
+      "guessed",
+      "Swim: 2–3 a week",
+      0
+    ],
+    [
+      "guessed|a0S|Group|Main \\| East|Bunk\\\\1|division|a02000000000001AAA",
+      "Juniors",
+      "guessed",
+      "Bunk\\1 (Main | East): Division: Juniors",
+      0
+    ],
     // A cell two files disagree about: no leading comma when the file named no week.
     [
       "cross||Bunk 3|Tuesday|name:period 2",

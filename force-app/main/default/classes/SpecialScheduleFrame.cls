@@ -32,6 +32,13 @@ public with sharing class SpecialScheduleFrame {
     /** -1 (earlier, or left) or 1 (later, or right). */
     @AuraEnabled
     public Integer direction { get; set; }
+    /**
+     * A Clear the person said yes to after the question that the plan can't be read: why, as the
+     * question showed it (SpecialPlanState.saidYes). It replaces that plan with an empty one
+     * (SPECIAL-6.4).
+     */
+    @AuraEnabled
+    public String unreadableSeen { get; set; }
   }
 
   private SpecialScheduleFrame(SpecialSchedule.Owner owner, ScheduleGrid grid) {
@@ -51,25 +58,32 @@ public with sharing class SpecialScheduleFrame {
     }
     SpecialSchedule.Owner owner = SpecialSchedule.lockedOwnerOf(itemId);
     SpecialPlans.Plan plan = SpecialPlans.read(itemId);
-    SpecialScheduleFrame frame = new SpecialScheduleFrame(
-      owner,
-      plan.grid == null ? SpecialSchedule.emptyGrid(owner, null) : plan.grid
-    );
-    frame.checkCurrent(plan, revision);
-    frame.make(change);
-    SpecialPlans.write(itemId, frame.shape.finish(), plan.revision);
+    try {
+      // The person's Clear of a plan that can't be read, on their yes: it starts over empty.
+      if (
+        change.action == 'clear' &&
+        SpecialPlanState.saidYes(plan, change.unreadableSeen)
+      ) {
+        plan.grid = null;
+      }
+      SpecialScheduleFrame frame = new SpecialScheduleFrame(
+        owner,
+        plan.grid == null ? SpecialSchedule.emptyGrid(owner, null) : plan.grid
+      );
+      frame.checkCurrent(plan, revision);
+      frame.make(change);
+      SpecialPlans.write(itemId, frame.shape.finish(), plan.revision);
+    } finally {
+      SpecialPlanState.forget(itemId);
+    }
     return SpecialSchedule.reread(owner);
   }
 
   /** Refused when the plan can't be read, or was saved since the screen read it. */
   private void checkCurrent(SpecialPlans.Plan plan, Integer revision) {
-    if (plan.problem != null) {
-      throw new ShoreshException(
-        'This schedule could not be read: ' + plan.problem + '.'
-      );
-    }
+    SpecialPlanState.refuseUnreadable(plan);
     if (plan.revision != revision) {
-      throw new ShoreshException(
+      throw new ChangedSinceException(
         'Someone else changed this ' +
           labels.singularInSentence(owner.term) +
           ' since you opened it. Open it again to see their changes, then make yours.'
@@ -196,8 +210,8 @@ public with sharing class SpecialScheduleFrame {
     return new ShoreshException('That change could not be read.');
   }
 
-  private static ShoreshException changedSince() {
-    return new ShoreshException(
+  private static ChangedSinceException changedSince() {
+    return new ChangedSinceException(
       AgentRefusal.withFix(
         'That was changed by someone else since.',
         'Reload the page.'

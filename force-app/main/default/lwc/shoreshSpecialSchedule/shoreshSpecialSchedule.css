@@ -64,6 +64,13 @@
 }
 
 /* A line on the message row, as on Manual Build. */
+.problem-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--shoresh-space-in-group);
+}
+
 .notice {
   margin: 0;
   font-size: 13px;

@@ -9,7 +9,7 @@ public with sharing class AgentWeeks {
   public static final String NO_ACCESS = 'You can\'t change schedules in Shoresh. A Salesforce admin can give you the "Shoresh Scheduler" permission set.';
 
   /** Someone else's change got in the way: nothing was changed (answered 409). */
-  public class ConflictException extends Exception {
+  public class ConflictException extends ChangedSinceException {
   }
 
   /** Someone saved the week since the AI read it (LOCK-4.8). */

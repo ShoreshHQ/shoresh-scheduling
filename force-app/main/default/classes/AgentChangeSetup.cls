@@ -75,9 +75,7 @@ global with sharing class AgentChangeSetup implements AgentRequest.Change, Agent
       // The setup table's own save of one row (ADR 0011).
       result = SetupTablesController.saveRow(record, seen, put.extras);
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' + found.name + '" not saved. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('"' + found.name + '" not saved. ', e);
     }
     if (!result.saved()) {
       throw new AgentWeeks.ConflictException(

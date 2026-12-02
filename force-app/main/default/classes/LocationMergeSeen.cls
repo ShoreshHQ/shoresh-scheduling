@@ -28,7 +28,7 @@ public with sharing class LocationMergeSeen {
       }
     }
     if (!changed.isEmpty()) {
-      throw new ShoreshException(
+      throw new ChangedSinceException(
         'Changed by someone else since you opened it: ' +
           String.join(changed, ', ') +
           '. These ' +

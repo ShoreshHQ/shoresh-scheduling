@@ -38,12 +38,12 @@ global with sharing class AgentDeleteSeason implements AgentRequest.Change, Agen
     return asked.message;
   }
 
+  /**
+   * The screen's own delete. Everything it refuses, its question (preview) refused first, so a
+   * failure of the delete itself reaches the runner as it is, keeping its kind (API-1.177).
+   */
   public String run(Map<String, Object> body) {
-    try {
-      SetupDelete.remove(found.id);
-    } catch (Exception e) {
-      throw notDeleted(ScreenErrors.words(e));
-    }
+    SetupDelete.remove(found.id);
     return 'Deleted "' + found.name + '".';
   }
 

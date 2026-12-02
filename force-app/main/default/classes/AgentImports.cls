@@ -109,7 +109,7 @@ public with sharing class AgentImports {
           : ImportListSaves.save(plan, seen),
         true
       );
-    } catch (ImportSeen.ChangedSinceException e) {
+    } catch (ImportSeen.ChangedException e) {
       throw changedSince(season);
     } catch (CampLabelSaves.ChangedException e) {
       // A worksheet's camp word changed since: the same conflict as the setup's (CORE-6.28).
@@ -129,8 +129,8 @@ public with sharing class AgentImports {
     }
   }
 
-  private static ShoreshException nothingSaved(Exception e) {
-    return new ShoreshException('Nothing was saved. ' + ScreenErrors.words(e));
+  private static Exception nothingSaved(Exception e) {
+    return AgentRefusal.wrapped('Nothing was saved. ', e);
   }
 
   /**

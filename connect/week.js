@@ -10,7 +10,7 @@ const { foundByName, refused, sameNameSaid } = require("./common");
 const undoHeld = require("./undo");
 
 /**
- * lock_cells and unlock_cells (API-1.37), the Lock menu's own save. While this conversation holds
+ * lock_cells and unlock_cells (API-1.37), the Lock menu's own save. While the connector holds
  * an Undo, the week is read first, as the screen's menu has it, so the cells the choice reaches
  * are known (lockKeysOf): an Undo of an earlier step leaves them as chosen, and goes on past the
  * Lock, as the screen's does (API-1.14).

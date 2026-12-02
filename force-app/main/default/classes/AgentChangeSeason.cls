@@ -74,7 +74,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
         null
       );
     } catch (Exception e) {
-      throw new ShoreshException(notSaved + ScreenErrors.words(e));
+      throw AgentRefusal.wrapped(notSaved, e);
     }
     return 'Changed the ' +
       word +

@@ -46,11 +46,12 @@ camp scheduling would.
    decide on, not a puzzle for you to work around. Pass it on in Shoresh's words.
 2. **The person's choices beat anything generated:** locks, hand edits and their answers stay
    (LOCK-4.3, CORE-4.8).
-3. **The yes is the person's.** When Shoresh asks first over the connector (MCP), it asks the
-   person on their own screen, and a script run through the connector does the same; there is no
-   `confirm` to send. On the command line, its first answer says what it would do and gives a
-   `confirm`: show the person exactly that, and send the `confirm` only after they said yes. Never
-   give their yes yourself (API-1.106, API-1.153).
+3. **The yes is the person's, asked once.** When Shoresh asks first over the connector (MCP), it
+   asks the person itself, on their own screen; there is no `confirm` to send, so don't ask them in
+   the chat first as well. In a script run through the connector nobody is asked: the answer says
+   what it would do, and you call that tool on its own. On the command line, its first answer says what
+   it would do and gives a `confirm`: show the person exactly that, and send the `confirm` only
+   after they said yes. Never give their yes yourself (API-1.106, API-1.153).
 4. **Never answer an import's questions, say "Looks right", or invent campers or choices** for the
    person. Show each question and wait (CORE-2.3, MEMO-6.1, API-1.98).
 5. **Do only what was asked.** No extra week, rebuild, publish, merge or setup change (API-1.148,
