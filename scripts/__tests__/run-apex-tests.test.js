@@ -603,6 +603,7 @@ describe("run-apex-tests.mjs", () => {
     ["not JSON", "{ Widget: 80"],
     ["a floor that isn't a number", JSON.stringify({ Widget: "eighty" })],
     ["a floor of 90 or more", JSON.stringify({ Widget: 90 })],
+    ["a floor that isn't a whole number", JSON.stringify({ Widget: 80.5 })],
     ["not a list of classes", "null"]
   ])("stops on a floors file with %s", async (_, text) => {
     fs.writeFileSync(

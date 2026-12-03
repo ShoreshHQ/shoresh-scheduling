@@ -12,6 +12,11 @@
  * with) can be names, so they are not checked. Enum values are checked; methods are not. Declarations are found
  * as in scripts/apex-name-clash.js (regular expressions, not a parser).
  *
+ * It also fails an Apex test (a class marked @IsTest) that builds a DmlException by hand
+ * (`new DmlException(...)`): calling getNumDml() on one throws an UnexpectedException that no
+ * catch can stop, and only a run in the org shows it. Such a test forces a real refusal (a DML
+ * that fails) or throws a ShoreshException instead.
+ *
  * Usage: node scripts/apex-reserved-words.js   (exit 1, listing each one, if any is found)
  */
 const fs = require("node:fs");
@@ -70,25 +75,51 @@ function scanApex(source, isTrigger = false) {
   return hits.sort((a, b) => a.line - b.line);
 }
 
+// `new DmlException(`, `new System.DmlException (` in any case; comments and strings are blanked.
+const NEW_DML_EXCEPTION = /\bnew\s+(?:System\s*\.\s*)?DmlException\s*\(/gi;
+
+/** Lines where an Apex test builds a DmlException by hand: [{ line }]. None outside tests. */
+function scanTestDml(source) {
+  const code = codeOf(source, false);
+  if (!/@IsTest\b/i.test(code)) return [];
+  return [...code.matchAll(NEW_DML_EXCEPTION)].map((m) => ({
+    line: lineAt(code, m.index)
+  }));
+}
+
+function apexFiles(root) {
+  return walk(path.join(root, SOURCE))
+    .filter((f) => /\.(cls|trigger)$/.test(f))
+    .sort()
+    .map((full) => ({
+      rel: path.relative(root, full).split(path.sep).join("/"),
+      source: fs.readFileSync(full, "utf8")
+    }));
+}
+
 /** { "force-app/...": [hits] } for every class and trigger with at least one hit. */
 function scan(root = ROOT) {
   const result = {};
-  const files = walk(path.join(root, SOURCE))
-    .filter((f) => /\.(cls|trigger)$/.test(f))
-    .sort();
-  for (const full of files) {
-    const rel = path.relative(root, full).split(path.sep).join("/");
-    const hits = scanApex(
-      fs.readFileSync(full, "utf8"),
-      rel.endsWith(".trigger")
-    );
+  for (const { rel, source } of apexFiles(root)) {
+    const hits = scanApex(source, rel.endsWith(".trigger"));
     if (hits.length) result[rel] = hits;
   }
   return result;
 }
 
-function main() {
-  const hits = scan();
+/** { "force-app/...": [{ line }] } for every test class that builds a DmlException by hand. */
+function scanDml(root = ROOT) {
+  const result = {};
+  for (const { rel, source } of apexFiles(root)) {
+    if (!rel.endsWith(".cls")) continue;
+    const hits = scanTestDml(source);
+    if (hits.length) result[rel] = hits;
+  }
+  return result;
+}
+
+function main(root = ROOT) {
+  const hits = scan(root);
   const files = Object.keys(hits);
   if (files.length) {
     console.error(
@@ -100,15 +131,28 @@ function main() {
         console.error(`    line ${h.line}: ${h.kind} ${h.name}`);
       }
     }
-    return 1;
   }
+  const dml = scanDml(root);
+  const dmlFiles = Object.keys(dml);
+  if (dmlFiles.length) {
+    console.error(
+      "Apex test check failed: these tests build a DmlException by hand. getNumDml() on one throws an UnexpectedException no catch can stop. Force a real refusal (a DML that fails) or throw a ShoreshException instead."
+    );
+    for (const file of dmlFiles) {
+      console.error(`  ${file}`);
+      for (const h of dml[file]) {
+        console.error(`    line ${h.line}: new DmlException(...)`);
+      }
+    }
+  }
+  if (files.length || dmlFiles.length) return 1;
   console.log(
-    "Apex reserved-word check passed: no name is an Apex reserved keyword."
+    "Apex reserved-word check passed: no name is an Apex reserved keyword, and no test builds a DmlException by hand."
   );
   return 0;
 }
 
-module.exports = { scan, scanApex, RESERVED };
+module.exports = { scan, scanApex, scanDml, scanTestDml, main, RESERVED };
 
 if (require.main === module) {
   process.exitCode = main();

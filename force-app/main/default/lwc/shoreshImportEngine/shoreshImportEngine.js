@@ -264,8 +264,10 @@ function cellRange(XLSX, ws) {
 /**
  * The files each way in takes (INGEST-1.5), as the desktop's pickers: Import last year as
  * ImportScreen.jsx, camper choice sheets as AssignmentPanel.jsx (camps export CSV and TSV). A .txt
- * is tab- or comma-separated text here; Import last year's, offerings' and a special event's .txt
- * (text copied from a PDF on the desktop, src/ingest/textGrid.js) is not read yet.
+ * is tab- or comma-separated text here. Import last year, offerings and special events take no
+ * .txt: the desktop's text copied from a PDF (src/ingest/textGrid.js) is dropped for good (Greg,
+ * 2026-12-02); a schedule PDF comes in through the camp's AI, which reads the PDF itself
+ * (docs/adr/0032-reading-a-schedule-pdf.md, INGEST-1.11).
  */
 export const FILE_TYPES = {
   schedule: [".xlsx", ".xlsm", ".xls", ".csv", ".tsv"],

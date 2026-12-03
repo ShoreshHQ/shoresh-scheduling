@@ -70,6 +70,9 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
 - **Test setup goes before `Test.startTest()`**, so the code under test gets its own limits; read
   `Limits.getQueries()` (or the bound you care about) before `Test.stopTest()`, and assert async
   results after it.
+- **Never build a DmlException by hand in a test** (`new DmlException(...)`): calling `getNumDml()`
+  on it throws an UnexpectedException that no catch can stop (2026-12-01). Force a real refusal (a
+  DML that fails) or throw a `ShoreshException` instead. `npm run check:reserved-words` fails on one.
 - **Every PR also gets the `salesforce-reviewer` agent** (`.claude/agents/salesforce-reviewer.md`,
   read-only) alongside the general review: AppExchange security items, user mode and system-mode
   justification, package hygiene, accessibility, design-guide wording.
