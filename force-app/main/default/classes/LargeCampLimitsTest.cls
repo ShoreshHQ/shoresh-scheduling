@@ -152,6 +152,27 @@ private class LargeCampLimitsTest {
     }
   }
 
+  // CORE-6.22, CORE-6.33: the setup Import last year's review starts from, with its stamp (which
+  // also covers the weeks' schedules), on the large camp: one request under half the limits.
+  @IsTest
+  static void aLargeCampsLastYearToReviewIsUnderHalfTheLimits() {
+    Map<String, Id> ids = sharedCamp();
+    System.runAs(KeptCamp.scheduler(ids)) {
+      Test.startTest();
+      SeasonSetupReader.SeasonSetup setup = ImportController.getLastYearToReview(
+        ids.get('Season'),
+        ids.get('Camp')
+      );
+      Integer queries = Limits.getQueries();
+      assertUnderHalf('Import last year\'s setup to review, with its stamp');
+      Test.stopTest();
+      Assert.isNotNull(setup.seen);
+      Assert.areEqual(ids.get('Season'), setup.season.Id);
+      // Bound: measured 32 (2026-12-03, the setup read and Import last year's stamp).
+      Assert.isTrue(queries < 36, 'Queries: ' + queries);
+    }
+  }
+
   // CORE-6.22: the Generate save of a large week, every cell filled.
   @IsTest
   static void aLargeGenerateSaveIsUnderHalfTheLimits() {

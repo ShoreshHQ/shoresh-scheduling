@@ -4,6 +4,7 @@ import getAnswers from "@salesforce/apex/ImportController.getAnswers";
 import undoImport from "@salesforce/apex/ImportController.undoImport";
 import getImported from "@salesforce/apex/ImportController.getImported";
 import getOpenFiles from "@salesforce/apex/ImportController.getOpenFiles";
+import getLastYearToReview from "@salesforce/apex/ImportController.getLastYearToReview";
 import {
   BRING_BACK,
   LAYOUTS,
@@ -23,6 +24,7 @@ import {
   nextKeyOf
 } from "c/shoreshImportEngine";
 import {
+  changedSinceOpened,
   closeRefusal,
   failed,
   floatRefusal,
@@ -49,6 +51,7 @@ import {
   reviewStarted
 } from "./flow";
 import { loadSheetJs } from "c/shoreshDownload";
+import { FIELD } from "c/shoreshSchema";
 
 /**
  * Import last year (slice 4b; ADR 0006), drawn as Greg's approved mock-ups
@@ -62,7 +65,45 @@ import { loadSheetJs } from "c/shoreshDownload";
  * Fires: imported (after a save, so the page reloads the season), close.
  */
 export default class ShoreshImport extends LightningElement {
-  @api setup;
+  /**
+   * The season setup: the page's, except while files are read and reviewed, when it is the setup
+   * the review read with its stamp (CORE-6.33), so the review is never worked out from a setup
+   * older than the stamp its save carries.
+   */
+  @api
+  get setup() {
+    const reviewing = ["reading", "review", "saving"].includes(this.stage);
+    return reviewing && this.reviewSetup ? this.reviewSetup : this.setupNow;
+  }
+  set setup(value) {
+    this.setupNow = value;
+    if (this.stage === "reading") {
+      // A read under way is of the setup before: the review starts from the one read after it.
+      this.reviewRead++;
+    } else if (this.stage === "review" && this.reviewSetup) {
+      // The page read the season again (or another one): the review is read again with it, so
+      // it shows what Add would save over (CORE-6.33).
+      this.reviewedAgain().catch((e) => {
+        if (!e.overtaken) {
+          this.error = e.said || failed("This file can't be added yet.", e);
+        }
+      });
+    }
+  }
+  setupNow;
+  // The setup the review read, with its stamp (seen), sent back with the save.
+  reviewSetup = null;
+  // Each read of what the review is worked out from is numbered; only the latest is used.
+  reviewRead = 0;
+  // Reads of it under way: Add waits for them (CORE-6.33).
+  rereads = 0;
+  // Each start of a review is numbered: a later one (other files, or Resume) answers instead.
+  reviewStarts = 0;
+  // What a failed read said, taken away once a read succeeds; the refusal it followed, if any.
+  unreadSaid = null;
+  refusedSaid = null;
+  // The last read of it failed: Add waits for one that doesn't.
+  setupUnread = false;
   @api terms;
 
   stage = "pick"; // pick | reading | review | saving | done
@@ -233,7 +274,9 @@ export default class ShoreshImport extends LightningElement {
     this.stage = "reading";
     try {
       this.files = await Promise.all(chosen.map((f) => this.readOne(f)));
-      await this.startReview();
+      if (!(await this.startReview())) {
+        return;
+      }
       this.stage = this.foundNothing ? "pick" : "review";
       if (this.foundNothing) {
         this.files = [];
@@ -246,17 +289,151 @@ export default class ShoreshImport extends LightningElement {
     } catch (e) {
       this.stage = "pick";
       this.files = [];
-      this.error = refusedFile(e) || failed("That file could not be read.", e);
+      this.error =
+        e.said || refusedFile(e) || failed("That file could not be read.", e);
     }
   }
 
-  /** The files read: what the camp answered before, what earlier imports brought in, the page. */
-  async startReview() {
-    await this.rememberedAnswers();
-    const before = await this.importedBefore();
+  /**
+   * The setup as it is now, with Import last year's stamp. A setup that can't be read is said as
+   * that, never as the files.
+   */
+  async setupToReview() {
+    const season = this.setupNow && this.setupNow.season;
+    try {
+      return season
+        ? await getLastYearToReview({
+            seasonId: season.Id,
+            campId: season[FIELD.Season.Camp]
+          })
+        : null;
+    } catch (e) {
+      throw this.setupUnreadError(e);
+    }
+  }
+
+  /** A setup that couldn't be read, said as that (CORE-6.33, as Import a list says it). */
+  setupUnreadError(e) {
+    const unread = new Error("setup unread");
+    unread.said = failed(
+      `This ${this.terms.sIn("Season")}'s setup couldn't be read.`,
+      e
+    );
+    return unread;
+  }
+
+  /**
+   * Everything the review is worked out from, read in one go (CORE-6.33): the setup with its
+   * stamp first, so a change made between the reads is refused needlessly, never missed; then
+   * what the caller reads (between), the camp's remembered answers and what earlier imports
+   * brought in. Null when a newer read began meanwhile: only the latest is used.
+   */
+  async reviewInputs(between) {
+    const ticket = ++this.reviewRead;
+    let setup;
+    try {
+      setup = await this.setupToReview();
+    } catch (e) {
+      // Overtaken by a newer read: that one is said instead (CORE-6.33).
+      e.overtaken = ticket !== this.reviewRead;
+      throw e;
+    }
+    if (between) {
+      await between();
+    }
+    const from = setup || this.setupNow;
+    const memory = await rememberedFor(from, ({ campId }) =>
+      getAnswers({ campId })
+    );
+    const before = await this.importedBefore(from && from.season);
+    return ticket === this.reviewRead ? { setup, memory, before } : null;
+  }
+
+  /** What one read gave, taken in together: the setup, its stamp, answers and earlier imports. */
+  takeInputs({ setup, memory, before }) {
+    this.reviewSetup = setup;
+    this.setupUnread = false;
+    if (this.unreadSaid && this.error === this.unreadSaid) {
+      // Read now: a refusal is said as it was (CORE-6.33), anything else goes.
+      this.error = this.refusedSaid;
+    }
+    this.unreadSaid = null;
+    this.refusedSaid = null;
+    if (memory.unread) {
+      // Said, never carried on with in silence: every question is asked again (CORE-6.1).
+      this.error = saidWithCode(ANSWERS_UNREAD, memory.unread);
+    }
+    this.remembered = { ...memory.answers };
+    this.rememberedNotes = memory.notes;
+    this.savedRows = memory.rows;
     this.imported = before.untouched || [];
     this.inUse = before.inUse || {};
     this.versionUses = before.versionUses || {};
+    if (before.unread) {
+      // Without it, everything the camp has is asked about and nothing is listed: never changed.
+      this.error = failed(
+        "What earlier imports brought in couldn't be read.",
+        before.unread
+      );
+    }
+  }
+
+  /**
+   * The review read again and worked out from what it read, with every answer kept (CORE-6.33).
+   * Add waits meanwhile; a read that fails keeps it waiting, and is thrown.
+   */
+  async reviewedAgain() {
+    this.rereads++;
+    try {
+      const read = await this.reviewInputs();
+      if (read && this.review) {
+        this.takeInputs(read);
+        this.review = {
+          ...this.review,
+          memory: { savedRows: this.savedRows, remembered: this.remembered }
+        };
+        this.change({});
+      }
+    } catch (e) {
+      if (!e.overtaken) {
+        // Not read, or not worked out from what was read: Add waits for a read that is.
+        this.setupUnread = true;
+        this.unreadSaid = e.said || null;
+      }
+      throw e;
+    } finally {
+      this.rereads--;
+    }
+  }
+
+  /**
+   * The files read: what the review is worked out from (read again if the page handed over
+   * another setup meanwhile), then the page. between: what the caller reads after the stamp.
+   */
+  async startReview(between, start = ++this.reviewStarts) {
+    let read;
+    try {
+      read = await this.reviewInputs(between);
+    } catch (e) {
+      if (start !== this.reviewStarts) {
+        // Other files, Resume or Start again meanwhile: that start answers, its failures too.
+        return false;
+      }
+      if (e.overtaken) {
+        // The page handed over another setup while this one was read: read again from that one.
+        return this.startReview(between, start);
+      }
+      throw e;
+    }
+    if (start !== this.reviewStarts) {
+      // Other files were chosen, or Resume pressed, meanwhile: that start answers instead.
+      return false;
+    }
+    if (!read) {
+      // The page handed over another setup meanwhile: the review starts from that one.
+      return this.startReview(between, start);
+    }
+    this.takeInputs(read);
     this.openKind = null;
     this.openReadAs = null;
     this.autoSaid = "";
@@ -270,6 +447,7 @@ export default class ShoreshImport extends LightningElement {
     if (n) {
       this.autoSaid = `${n} ${n === 1 ? "answer" : "answers"} auto-applied from earlier answers.`;
     }
+    return true;
   }
 
   /** The review with the setup and the camp's words as the screen has them now. */
@@ -359,15 +537,20 @@ export default class ShoreshImport extends LightningElement {
     this.handleStartAgain();
     this.stage = "reading";
     try {
-      this.files = JSON.parse(await getOpenFiles({ importId }));
-      await this.startReview();
+      // The import's files are read after the stamp, as the rest of the review is.
+      const started = await this.startReview(async () => {
+        this.files = JSON.parse(await getOpenFiles({ importId }));
+      });
+      if (!started) {
+        return;
+      }
       this.stage = "review";
       const open = this.cards.find((c) => !c.answered);
       this.focusNext = open ? { question: open.id } : { after: null };
     } catch (e) {
       this.stage = "pick";
       this.files = [];
-      this.error = failed("Those questions could not be opened.", e);
+      this.error = e.said || failed("Those questions could not be opened.", e);
     }
   }
 
@@ -375,36 +558,16 @@ export default class ShoreshImport extends LightningElement {
    * What earlier imports brought in and no one changed since; none if it cannot be read, and the
    * screen says so (nothing is then listed as not in these files).
    */
-  async importedBefore() {
-    if (!this.seasonId) {
+  async importedBefore(season) {
+    if (!season) {
       return {};
     }
     try {
-      return (await getImported({ seasonId: this.seasonId })) || {};
+      return (await getImported({ seasonId: season.Id })) || {};
     } catch (e) {
-      // Without it, everything the camp has is asked about and nothing is listed: never changed.
-      this.error = failed(
-        "What earlier imports brought in couldn't be read.",
-        e
-      );
-      return {};
+      // Said by the read that is used (takeInputs), never by one a newer read overtook.
+      return { unread: e };
     }
-  }
-
-  /** The camp's answers from earlier imports (Greg: a similar file does not ask again). */
-  async rememberedAnswers() {
-    const { answers, notes, rows, unread } = await rememberedFor(
-      this.setup,
-      ({ campId }) => getAnswers({ campId })
-    );
-    if (unread) {
-      // Said, never carried on with in silence: every question is asked again (CORE-6.1).
-      this.error = saidWithCode(ANSWERS_UNREAD, unread);
-    }
-    this.remembered = { ...answers };
-    this.rememberedNotes = notes;
-    this.savedRows = rows;
-    return answers;
   }
 
   handleFileInput(event) {
@@ -477,10 +640,6 @@ export default class ShoreshImport extends LightningElement {
   // The proposal as Add saves it, the questions that can wait left out (INGEST-5.5).
   get kept() {
     return this.review ? this.review.kept : null;
-  }
-
-  get seasonId() {
-    return this.setup && this.setup.season ? this.setup.season.Id : null;
   }
 
   get foundNothing() {
@@ -947,7 +1106,13 @@ export default class ShoreshImport extends LightningElement {
     return saveLabel(this.openCount, this.mustAnswerCount, this.addCount);
   }
   get saveDisabled() {
-    return this.isSaving || this.mustAnswerCount > 0 || !this.plan;
+    return (
+      this.isSaving ||
+      this.mustAnswerCount > 0 ||
+      !this.plan ||
+      this.rereads > 0 ||
+      this.setupUnread
+    );
   }
 
   handleStartAgain() {
@@ -961,6 +1126,12 @@ export default class ShoreshImport extends LightningElement {
     this.imported = [];
     this.inUse = {};
     this.versionUses = {};
+    this.reviewSetup = null;
+    this.reviewRead++;
+    this.reviewStarts++;
+    this.setupUnread = false;
+    this.unreadSaid = null;
+    this.refusedSaid = null;
     this.savedOpen = [];
     this.savedPlan = null;
     this.autoSaid = "";
@@ -986,7 +1157,12 @@ export default class ShoreshImport extends LightningElement {
         throw new Error("The plan could not be made.");
       }
       sent = true;
-      this.result = await saveSetup({ plan: JSON.stringify(plan) });
+      this.result = await saveSetup({
+        plan: JSON.stringify({
+          ...plan,
+          seen: (this.reviewSetup && this.reviewSetup.seen) || null
+        })
+      });
       this.savedPlan = plan;
       this.savedOpen = plan.open;
       this.stage = "done";
@@ -994,6 +1170,28 @@ export default class ShoreshImport extends LightningElement {
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
       this.stage = "review";
+      if (changedSinceOpened(e)) {
+        // The review is worked out again from the setup as it is now (CORE-6.33), and the page
+        // reads the season again, as after a save. Not read: said as that, never as shown.
+        const unread = await this.reviewedAgain().then(
+          () => null,
+          (reason) => reason
+        );
+        this.dispatchEvent(new CustomEvent("imported"));
+        if (unread && !unread.overtaken) {
+          // Not shown as it is now, so never said as shown: what couldn't be done instead.
+          this.error = `Nothing was saved. ${unread.said || failed("This file can't be added yet.", unread)}`;
+          if (unread.said) {
+            this.unreadSaid = this.error;
+            this.refusedSaid = saveFailed("Nothing was saved.", e, {
+              sent,
+              whether: "the import was saved",
+              look: "Look at Roots before adding these files again."
+            });
+          }
+          return;
+        }
+      }
       this.error = saveFailed("Nothing was saved.", e, {
         sent,
         whether: "the import was saved",

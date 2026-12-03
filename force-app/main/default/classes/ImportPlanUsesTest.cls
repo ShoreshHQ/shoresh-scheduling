@@ -11,7 +11,9 @@ private class ImportPlanUsesTest {
 
   private static void firstImport(Id seasonId) {
     ImportController.saveSetup(
-      JSON.serialize(ImportTestPlans.newCamp(seasonId))
+      ImportTestStamps.lastYearSeen(
+        JSON.serialize(ImportTestPlans.newCamp(seasonId))
+      )
     );
   }
 
@@ -35,7 +37,9 @@ private class ImportPlanUsesTest {
       }
     );
     try {
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
     } catch (AuraHandledException e) {
       return e.getMessage();
     }

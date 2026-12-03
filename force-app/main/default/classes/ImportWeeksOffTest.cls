@@ -12,7 +12,9 @@ private class ImportWeeksOffTest {
       Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
       Id week = ShoreshTestData.weeks(season.Id, 1)[0].Id;
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(swimOffIn(season.Id, week))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(swimOffIn(season.Id, week))
+        )
       );
       List<WeekException__c> off = [
         SELECT Activity__r.Name

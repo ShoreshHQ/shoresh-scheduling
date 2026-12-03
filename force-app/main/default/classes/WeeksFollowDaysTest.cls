@@ -108,7 +108,7 @@ private class WeeksFollowDaysTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Assert.areEqual(FOLLOWED, result.weeksFollowed);
       Assert.areEqual(5, result.changed.get('Week'));

@@ -206,8 +206,11 @@ describe("the save request matches what the server reads", () => {
   );
 
   it("every top-level value the server reads is in the plan", () => {
+    // Added by the screen itself, not planFor: the stamp its review read the setup with
+    // (shoreshImport handleSave; its test "CORE-6.33: …" checks the save carries it).
+    const screenAdds = ["seen"];
     for (const name of readByApex(/plan\.texts?\('(\w+)'\)/g)) {
-      expect(Object.keys(plan)).toContain(name);
+      expect([...Object.keys(plan), ...screenAdds]).toContain(name);
     }
     expect(plan.versions.length).toBeGreaterThan(0);
     expect(plan.remember.length).toBeGreaterThan(0);

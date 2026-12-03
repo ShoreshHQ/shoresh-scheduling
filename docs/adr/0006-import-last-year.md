@@ -148,7 +148,9 @@ Undo last import, and remembered answers (`ImportAnswer__c`).
     builds; existing ones by Id, and **an Id is refused unless it belongs to the season being
     imported into** (`ImportKeys`). Everything is written in user mode, one list per kind, all
     or none, with the fixed/recurring clash check deferred to the end like a screen save
-    (`SetTimeGuard`); a clash refuses the whole import with the usual message. A 40-group,
+    (`SetTimeGuard`); a clash refuses the whole import with the usual message. The plan carries
+    the stamp its review read the setup with (`getLastYearToReview`), and the save, with the
+    season locked, refuses it whole if anything changed since (CORE-6.33). A 40-group,
     14-block, 60-activity camp saves in one go well inside Salesforce's limits (Apex test).
 13. **Screens follow the desktop.** Roots' **Import last year** opens the import screen (it is
     reached from Roots, not the menu). Steps: a drop area ("Drop schedule here", **Choose
