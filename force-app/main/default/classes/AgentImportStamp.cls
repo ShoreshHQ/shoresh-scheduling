@@ -42,22 +42,23 @@ public with sharing class AgentImportStamp {
 
   /** The stamp: 16 letters and digits. */
   public static String of(Id seasonId, Id campId) {
-    return digest(
-      new Tallies(seasonId, campId).read(ImportKind.StampScope.SETUP, READ_TOO)
-    );
+    return new Tallies(seasonId, campId)
+      .scope(ImportKind.StampScope.SETUP, READ_TOO)
+      .digests()[0];
   }
 
   /**
    * Import last year's stamp (API-1.84): the setup's, and also the weeks' schedules and their
    * days (it keeps last year's schedule as a version and may replace an earlier import's cells)
-   * and the days special days are on and their plans (it puts days of their own on).
+   * and the days special days are on and their plans (it puts days of their own on). Both halves
+   * are read together, each kind of parent once (the season and its programs hold kinds of both).
    */
   public static String withSchedules(Id seasonId, Id campId) {
-    return of(seasonId, campId) +
-      digest(
-        new Tallies(seasonId, campId)
-          .read(ImportKind.StampScope.SCHEDULES, SCHEDULES_READ_TOO)
-      );
+    List<String> halves = new Tallies(seasonId, campId)
+      .scope(ImportKind.StampScope.SETUP, READ_TOO)
+      .scope(ImportKind.StampScope.SCHEDULES, SCHEDULES_READ_TOO)
+      .digests();
+    return halves[0] + halves[1];
   }
 
   /** Tallies as 16 letters and digits. */
@@ -72,43 +73,11 @@ public with sharing class AgentImportStamp {
       .left(16);
   }
 
-  /** The tallies of one stamp, read by what each kind hangs on. */
-  private with sharing class Tallies {
-    private final Id seasonId;
-    private final Id campId;
-    // What the kinds hang on, in the order first named, and the links into each.
+  /** What one stamp counts: the kinds of parent in the order first named, and its links into each. */
+  private class Part {
     private final List<Schema.SObjectType> parents = new List<Schema.SObjectType>();
     private final Map<Schema.SObjectType, List<Schema.SObjectField>> links = new Map<Schema.SObjectType, List<Schema.SObjectField>>();
     private Boolean seasonItself = false;
-
-    private Tallies(Id seasonId, Id campId) {
-      this.seasonId = seasonId;
-      this.campId = campId;
-    }
-
-    private List<Tally> read(
-      ImportKind.StampScope scope,
-      List<Schema.SObjectField> readToo
-    ) {
-      for (ImportKind kind : ImportFields.kinds()) {
-        if (kind.stamp != scope) {
-          continue;
-        }
-        if (kind.under == null) {
-          seasonItself = true;
-        } else {
-          hangs(kind.under);
-        }
-      }
-      for (Schema.SObjectField link : readToo) {
-        hangs(link);
-      }
-      List<Tally> result = new List<Tally>();
-      for (Schema.SObjectType parent : parents) {
-        result.addAll(tallyUnder(parent));
-      }
-      return result;
-    }
 
     private void hangs(Schema.SObjectField link) {
       Schema.SObjectType parent = link.getDescribe().getReferenceTo()[0];
@@ -118,24 +87,108 @@ public with sharing class AgentImportStamp {
       }
       links.get(parent).add(link);
     }
+  }
 
-    /** The season itself (first) and each list on one kind of parent, in order. */
-    private List<Tally> tallyUnder(Schema.SObjectType parent) {
-      Boolean own = seasonItself && parent == Season__c.SObjectType;
+  /** The tallies of one or more stamps, read by what each kind hangs on, each parent once. */
+  private with sharing class Tallies {
+    private final Id seasonId;
+    private final Id campId;
+    private final List<Part> parts = new List<Part>();
+    // Each kind of parent's lists' tallies, in the order its links were asked for; the season's own.
+    private final Map<Schema.SObjectType, List<Tally>> lists = new Map<Schema.SObjectType, List<Tally>>();
+    private final Tally season = new Tally();
+
+    private Tallies(Id seasonId, Id campId) {
+      this.seasonId = seasonId;
+      this.campId = campId;
+    }
+
+    /** One more stamp: the kinds of this scope, and what its review also reads. */
+    private Tallies scope(
+      ImportKind.StampScope scope,
+      List<Schema.SObjectField> readToo
+    ) {
+      Part part = new Part();
+      for (ImportKind kind : ImportFields.kinds()) {
+        if (kind.stamp != scope) {
+          continue;
+        }
+        if (kind.under == null) {
+          part.seasonItself = true;
+        } else {
+          part.hangs(kind.under);
+        }
+      }
+      for (Schema.SObjectField link : readToo) {
+        part.hangs(link);
+      }
+      parts.add(part);
+      return this;
+    }
+
+    /** Each stamp in the order asked, as 16 letters and digits. */
+    private List<String> digests() {
+      // Every kind of parent any stamp hangs on, in the order first named, read once.
+      List<Schema.SObjectType> parents = new List<Schema.SObjectType>();
+      Map<Schema.SObjectType, List<Schema.SObjectField>> links = new Map<Schema.SObjectType, List<Schema.SObjectField>>();
+      Boolean seasonItself = false;
+      for (Part part : parts) {
+        seasonItself = seasonItself || part.seasonItself;
+        for (Schema.SObjectType parent : part.parents) {
+          if (!links.containsKey(parent)) {
+            parents.add(parent);
+            links.put(parent, new List<Schema.SObjectField>());
+          }
+          links.get(parent).addAll(part.links.get(parent));
+        }
+      }
+      for (Schema.SObjectType parent : parents) {
+        tallyUnder(
+          parent,
+          links.get(parent),
+          seasonItself && parent == Season__c.SObjectType
+        );
+      }
+      // Each stamp's links into a parent follow the earlier stamps' there, in the order read.
+      Map<Schema.SObjectType, Integer> taken = new Map<Schema.SObjectType, Integer>();
+      List<String> result = new List<String>();
+      for (Part part : parts) {
+        List<Tally> kinds = new List<Tally>();
+        for (Schema.SObjectType parent : part.parents) {
+          // The season itself (first) and each list on one kind of parent, in order.
+          if (part.seasonItself && parent == Season__c.SObjectType) {
+            kinds.add(season);
+          }
+          Integer first = taken.containsKey(parent) ? taken.get(parent) : 0;
+          Integer count = part.links.get(parent).size();
+          for (Integer i = first; i < first + count; i++) {
+            kinds.add(lists.get(parent)[i]);
+          }
+          taken.put(parent, first + count);
+        }
+        result.add(digest(kinds));
+      }
+      return result;
+    }
+
+    /** Reads one kind of parent with every list on it asked for, tallying each. */
+    private void tallyUnder(
+      Schema.SObjectType parent,
+      List<Schema.SObjectField> under,
+      Boolean own
+    ) {
       List<String> relationships = new List<String>();
+      List<Tally> tallies = new List<Tally>();
+      lists.put(parent, tallies);
       List<String> columns = new List<String>{ 'Id' };
       if (own) {
         columns.add('SystemModstamp');
       }
-      for (Schema.SObjectField link : links.get(parent)) {
+      for (Schema.SObjectField link : under) {
         String relationship = ShoreshSchema.childRelationship(parent, link);
         relationships.add(relationship);
+        tallies.add(new Tally());
         columns.add('(SELECT SystemModstamp FROM ' + relationship + ')');
-      }
-      Tally itself = new Tally();
-      List<Tally> lists = new List<Tally>();
-      for (Integer i = 0; i < relationships.size(); i++) {
-        lists.add(new Tally());
       }
       // Object, field and relationship names are the platform's own references.
       for (
@@ -151,21 +204,15 @@ public with sharing class AgentImportStamp {
         )
       ) {
         if (own) {
-          itself.add(record);
+          season.add(record);
         }
         for (Integer i = 0; i < relationships.size(); i++) {
           // Walked in a loop, never held as a list: a list of any length reads in parts.
           for (SObject child : record.getSObjects(relationships[i])) {
-            lists[i].add(child);
+            tallies[i].add(child);
           }
         }
       }
-      List<Tally> result = new List<Tally>();
-      if (own) {
-        result.add(itself);
-      }
-      result.addAll(lists);
-      return result;
     }
   }
 

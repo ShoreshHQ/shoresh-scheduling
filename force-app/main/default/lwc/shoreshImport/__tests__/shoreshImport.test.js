@@ -8,6 +8,7 @@ import getAnswers from "@salesforce/apex/ImportController.getAnswers";
 import undoImport from "@salesforce/apex/ImportController.undoImport";
 import getImported from "@salesforce/apex/ImportController.getImported";
 import getOpenFiles from "@salesforce/apex/ImportController.getOpenFiles";
+import getLastYearToReview from "@salesforce/apex/ImportController.getLastYearToReview";
 import { answerAsk } from "shoresh-jest/ask";
 import { buildTerms } from "c/shoreshTerms";
 import { comingIn, withoutHolders } from "../summary";
@@ -31,6 +32,11 @@ jest.mock(
 );
 jest.mock(
   "@salesforce/apex/ImportController.getImported",
+  () => ({ default: jest.fn() }),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/ImportController.getLastYearToReview",
   () => ({ default: jest.fn() }),
   { virtual: true }
 );
@@ -507,6 +513,112 @@ describe("c-shoresh-import", () => {
     const plan = JSON.parse(saveSetup.mock.calls[0][0].plan);
     expect(plan.seasonId).toBe("se2");
     expect(plan.activities.map((a) => a.name)).not.toContain("Boating");
+  });
+
+  // CORE-6.33: Import last year saved over a colleague's (or the AI's) change made after the
+  // review was opened; only the AI's door compared what it had read.
+  describe("CORE-6.33: nothing saved over a change made since the review", () => {
+    const CHANGED =
+      "Changed by someone else since you opened the file: the review now shows the setup as it is. Look it over and save again.";
+    // The setup as the server reads it now: Boating is already set up there.
+    const readNow = (seen, extra = {}) => ({
+      ...nsRecord({
+        ...SETUP,
+        activities: [{ Id: "a9", Name: "Boating", Length__c: 1 }],
+        ...extra
+      }),
+      seen
+    });
+    afterEach(() => {
+      getLastYearToReview.mockReset();
+    });
+    const names = (element) => {
+      $$(element, "[data-tile]")
+        .find((x) => x.dataset.tile === "Activity")
+        .click();
+      return flush().then(() => $(element, '[data-id="names"]').textContent);
+    };
+
+    it("CORE-6.33: the review is worked out from the setup it reads with its stamp, the save carries the stamp, and a change since is shown, not saved over", async () => {
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockResolvedValueOnce(readNow("stamp-2"));
+      saveSetup.mockRejectedValueOnce({ body: { message: CHANGED } });
+      const element = await render();
+      const imported = jest.fn();
+      element.addEventListener("imported", imported);
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      // Read first, before what earlier imports brought in, which the review also reads.
+      expect(getLastYearToReview).toHaveBeenCalledWith({
+        seasonId: "se1",
+        campId: undefined
+      });
+      const readAt = getLastYearToReview.mock.invocationCallOrder[0];
+      expect(readAt).toBeLessThan(getImported.mock.invocationCallOrder[0]);
+      // The page's setup has no Boating; the setup the review read does, so it doesn't come in.
+      expect(await names(element)).not.toContain("Boating");
+      await answer(element, similarId(element), "a");
+      add(element).click();
+      await flush();
+      await flush();
+      expect(JSON.parse(saveSetup.mock.calls[0][0].plan).seen).toBe("stamp-1");
+      // Refused: said in the import screens' words, the setup read again, the page told.
+      expect($(element, '[data-id="error"]').textContent).toBe(
+        `Nothing was saved. ${CHANGED}`
+      );
+      expect(getLastYearToReview).toHaveBeenCalledTimes(2);
+      expect(imported).toHaveBeenCalled();
+      // Still the review, with the answer kept; Add now carries the stamp read again.
+      expect(add(element)).not.toBeNull();
+      add(element).click();
+      await flush();
+      await flush();
+      expect(JSON.parse(saveSetup.mock.calls[1][0].plan).seen).toBe("stamp-2");
+    });
+
+    it("CORE-6.33: the page reading the season again during a review reads the review's setup again", async () => {
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1", { activities: [] }))
+        .mockResolvedValueOnce(
+          readNow("stamp-2", { season: { Id: "se2", Name: "Summer 2028" } })
+        );
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      expect(await names(element)).toContain("Boating");
+      element.setup = nsRecord({
+        ...SETUP,
+        season: { Id: "se2", Name: "Summer 2028" }
+      });
+      await flush();
+      await flush();
+      expect(getLastYearToReview).toHaveBeenLastCalledWith({
+        seasonId: "se2",
+        campId: undefined
+      });
+      expect($(element, '[data-id="names"]').textContent).not.toContain(
+        "Boating"
+      );
+      await answer(element, similarId(element), "a");
+      add(element).click();
+      await flush();
+      await flush();
+      const plan = JSON.parse(saveSetup.mock.calls[0][0].plan);
+      expect(plan.seasonId).toBe("se2");
+      expect(plan.seen).toBe("stamp-2");
+    });
+
+    it("CORE-6.33: a setup that can't be read as the review starts says so, not that the file couldn't be read", async () => {
+      getLastYearToReview.mockRejectedValueOnce({
+        body: { message: "Couldn't open this. Reload the page." }
+      });
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      const said = $(element, '[data-id="error"]').textContent;
+      expect(said).toContain("This season's setup couldn't be read.");
+      expect(said).not.toContain("file");
+      expect(saveSetup).not.toHaveBeenCalled();
+      expect($(element, 'input[data-id="files"]')).not.toBeNull();
+    });
   });
 
   it("electives read from the file: counted in Comes in, and Not electives takes the set away", async () => {

@@ -536,10 +536,11 @@ private class SetupGuessesFollowTest {
           new Map<String, Object>{ 'id' => boating, 'name' => 'Boating' }
         }
       );
-      ImportSetupSaves.Result removed = GuessTestCamp.imported(second);
-      Set<String> whileGone = GuessTestCamp.marks(season.Id);
+      String sent = ImportTestPlans.lastYearSeen(JSON.serialize(second));
 
       Test.startTest();
+      ImportSetupSaves.Result removed = ImportController.saveSetup(sent);
+      Set<String> whileGone = GuessTestCamp.marks(season.Id);
       ImportController.undoImport(removed.importId);
       Test.stopTest();
 

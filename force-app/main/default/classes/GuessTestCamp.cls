@@ -93,7 +93,9 @@ public class GuessTestCamp {
   }
 
   public static ImportSetupSaves.Result imported(Map<String, Object> plan) {
-    return ImportController.saveSetup(JSON.serialize(plan));
+    return ImportController.saveSetup(
+      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+    );
   }
 
   /** The camp's guesses as remembered: question -> answer. */

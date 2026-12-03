@@ -3,7 +3,8 @@
  * nothing that depends on them is saved (docs/import/review.md INGEST-5.5):
  * everything is added (and the few changes the director chose are made) all or none, in user
  * mode, and fixed and recurring activities are checked for clashes once everything is written,
- * as a screen save is. Nothing is overwritten that the director did not choose to change.
+ * as a screen save is. Nothing is overwritten that the director did not choose to change, and
+ * nothing at all once someone else changed the setup since the review read it (CORE-6.33).
  */
 public with sharing class ImportSetupSaves {
   // INGEST-5.10: what a director hears when Undo couldn't keep this import. Said without counting
@@ -63,7 +64,11 @@ public with sharing class ImportSetupSaves {
     }
   }
 
-  public static Result save(String planText) {
+  /**
+   * The plan, with the stamp its review read the setup with: seen, or (null) the plan's own
+   * (the screen sends it in the plan, the AI beside it).
+   */
+  public static Result save(String planText, String seen) {
     ImportPlan plan = new ImportPlan(planText);
     // Locked: imports and Undos in one season take turns (ImportUndo.lockSeason).
     List<Season__c> seasons = [
@@ -80,6 +85,13 @@ public with sharing class ImportSetupSaves {
           ' was not found, or you do not have access to it.'
       );
     }
+    // CORE-6.33: nothing overwritten unseen, the setup still as the review read it, compared
+    // once the season is ours.
+    ImportSeen.refuseChangedLastYear(
+      plan.seasonId,
+      seasons[0].Camp__c,
+      seen ?? plan.text('seen')
+    );
     ImportKeys keys = new ImportKeys(
       plan.seasonId,
       CampLabels.forCamp(seasons[0].Camp__c)

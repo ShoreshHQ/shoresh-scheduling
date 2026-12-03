@@ -4,6 +4,7 @@ import getAnswers from "@salesforce/apex/ImportController.getAnswers";
 import undoImport from "@salesforce/apex/ImportController.undoImport";
 import getImported from "@salesforce/apex/ImportController.getImported";
 import getOpenFiles from "@salesforce/apex/ImportController.getOpenFiles";
+import getLastYearToReview from "@salesforce/apex/ImportController.getLastYearToReview";
 import {
   BRING_BACK,
   LAYOUTS,
@@ -23,6 +24,7 @@ import {
   nextKeyOf
 } from "c/shoreshImportEngine";
 import {
+  changedSinceOpened,
   closeRefusal,
   failed,
   floatRefusal,
@@ -49,6 +51,7 @@ import {
   reviewStarted
 } from "./flow";
 import { loadSheetJs } from "c/shoreshDownload";
+import { FIELD } from "c/shoreshSchema";
 
 /**
  * Import last year (slice 4b; ADR 0006), drawn as Greg's approved mock-ups
@@ -62,7 +65,27 @@ import { loadSheetJs } from "c/shoreshDownload";
  * Fires: imported (after a save, so the page reloads the season), close.
  */
 export default class ShoreshImport extends LightningElement {
-  @api setup;
+  /**
+   * The season setup: the page's, except while files are read and reviewed, when it is the setup
+   * the review read with its stamp (CORE-6.33), so the review is never worked out from a setup
+   * older than the stamp its save carries.
+   */
+  @api
+  get setup() {
+    const reviewing = ["reading", "review", "saving"].includes(this.stage);
+    return reviewing && this.reviewSetup ? this.reviewSetup : this.setupNow;
+  }
+  set setup(value) {
+    this.setupNow = value;
+    if (this.stage === "review" && this.reviewSetup) {
+      // The page read the season again (or another one): the review is read again with it, so
+      // it shows what Add would save over (CORE-6.33).
+      this.reviewedAgain().catch(() => null);
+    }
+  }
+  setupNow;
+  // The setup the review read, with its stamp (seen), sent back with the save.
+  reviewSetup = null;
   @api terms;
 
   stage = "pick"; // pick | reading | review | saving | done
@@ -246,12 +269,53 @@ export default class ShoreshImport extends LightningElement {
     } catch (e) {
       this.stage = "pick";
       this.files = [];
-      this.error = refusedFile(e) || failed("That file could not be read.", e);
+      this.error =
+        e.said || refusedFile(e) || failed("That file could not be read.", e);
+    }
+  }
+
+  /**
+   * The setup as it is now, with Import last year's stamp: read before anything else the review
+   * reads (CORE-6.33), so a change made between the reads is refused needlessly, never missed.
+   * A setup that can't be read is said as that, never as the files.
+   */
+  async readSetupToReview() {
+    const season = this.setupNow && this.setupNow.season;
+    try {
+      this.reviewSetup = season
+        ? await getLastYearToReview({
+            seasonId: season.Id,
+            campId: season[FIELD.Season.Camp]
+          })
+        : null;
+    } catch (e) {
+      const unread = new Error("setup unread");
+      unread.said = failed(
+        `This ${this.terms.sIn("Season")}'s setup couldn't be read.`,
+        e
+      );
+      throw unread;
+    }
+  }
+
+  /**
+   * The setup, and what earlier imports brought in, read again and the review worked out from
+   * them, with every answer kept (CORE-6.33).
+   */
+  async reviewedAgain() {
+    await this.readSetupToReview();
+    const before = await this.importedBefore();
+    this.imported = before.untouched || [];
+    this.inUse = before.inUse || {};
+    this.versionUses = before.versionUses || {};
+    if (this.review) {
+      this.change({});
     }
   }
 
   /** The files read: what the camp answered before, what earlier imports brought in, the page. */
   async startReview() {
+    await this.readSetupToReview();
     await this.rememberedAnswers();
     const before = await this.importedBefore();
     this.imported = before.untouched || [];
@@ -367,7 +431,7 @@ export default class ShoreshImport extends LightningElement {
     } catch (e) {
       this.stage = "pick";
       this.files = [];
-      this.error = failed("Those questions could not be opened.", e);
+      this.error = e.said || failed("Those questions could not be opened.", e);
     }
   }
 
@@ -961,6 +1025,7 @@ export default class ShoreshImport extends LightningElement {
     this.imported = [];
     this.inUse = {};
     this.versionUses = {};
+    this.reviewSetup = null;
     this.savedOpen = [];
     this.savedPlan = null;
     this.autoSaid = "";
@@ -986,7 +1051,12 @@ export default class ShoreshImport extends LightningElement {
         throw new Error("The plan could not be made.");
       }
       sent = true;
-      this.result = await saveSetup({ plan: JSON.stringify(plan) });
+      this.result = await saveSetup({
+        plan: JSON.stringify({
+          ...plan,
+          seen: (this.reviewSetup && this.reviewSetup.seen) || null
+        })
+      });
       this.savedPlan = plan;
       this.savedOpen = plan.open;
       this.stage = "done";
@@ -994,6 +1064,12 @@ export default class ShoreshImport extends LightningElement {
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
       this.stage = "review";
+      if (changedSinceOpened(e)) {
+        // The review is worked out again from the setup as it is now (CORE-6.33), and the page
+        // reads the season again, as after a save.
+        await this.reviewedAgain().catch(() => null);
+        this.dispatchEvent(new CustomEvent("imported"));
+      }
       this.error = saveFailed("Nothing was saved.", e, {
         sent,
         whether: "the import was saved",

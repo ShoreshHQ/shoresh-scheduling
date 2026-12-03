@@ -43,7 +43,9 @@ private class AgentImportQuestionsTest {
       }
     );
     plan.put('fileData', OPEN_FILES);
-    ImportController.saveSetup(JSON.serialize(plan));
+    ImportController.saveSetup(
+      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+    );
     String name = [SELECT Name FROM Season__c WHERE Id = :season.Id].Name;
     Test.startTest();
     Map<String, Object> read = asked(name, open);
@@ -80,7 +82,9 @@ private class AgentImportQuestionsTest {
       Season__c season = newSeason();
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       plan.put('fileData', OPEN_FILES);
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+      );
       String name = [SELECT Name FROM Season__c WHERE Id = :season.Id].Name;
       Test.startTest();
       RestContext.request = new RestRequest();

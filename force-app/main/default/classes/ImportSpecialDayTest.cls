@@ -78,7 +78,7 @@ private class ImportSpecialDayTest {
       Integer programBlocks = ((List<Object>) without.get('timeBlocks')).size();
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(planWithSpecialDay(season))
+        ImportTestPlans.lastYearSeen(JSON.serialize(planWithSpecialDay(season)))
       );
       Test.stopTest();
       Assert.areEqual(1, result.added.get('SpecialDay'));
@@ -146,7 +146,7 @@ private class ImportSpecialDayTest {
       day.put('also', also);
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
       );
       Test.stopTest();
       Assert.areEqual(1, result.added.get('SpecialDay'), 'one special day');
@@ -176,7 +176,7 @@ private class ImportSpecialDayTest {
       Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
       ShoreshTestData.weeks(season.Id, 1);
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(planWithSpecialDay(season))
+        ImportTestPlans.lastYearSeen(JSON.serialize(planWithSpecialDay(season)))
       );
       Test.startTest();
       ImportController.undoImport(result.importId);
@@ -206,7 +206,9 @@ private class ImportSpecialDayTest {
 
   private static String refusal(Map<String, Object> plan) {
     try {
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+      );
     } catch (Exception e) {
       return e.getMessage();
     }
@@ -287,7 +289,7 @@ private class ImportSpecialDayTest {
     System.runAs(scheduler) {
       Season__c season = season();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(planWithSpecialDay(season))
+        ImportTestPlans.lastYearSeen(JSON.serialize(planWithSpecialDay(season)))
       );
       SpecialDay__c day = [
         SELECT Id

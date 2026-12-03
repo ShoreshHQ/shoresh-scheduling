@@ -249,7 +249,10 @@ private class ImportUndoAsItWasTest {
       );
       // The import and Undo are each a request: the import gets limits of its own.
       Test.startTest();
-      Id importId = ImportController.saveSetup(JSON.serialize(plan)).importId;
+      Id importId = ImportController.saveSetup(
+          ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        )
+        .importId;
       Test.stopTest();
       TimeBlock__c moved = [
         SELECT Name
@@ -311,7 +314,10 @@ private class ImportUndoAsItWasTest {
       );
       // The import works Flagpole's last block out again (Period 1); Undo is a job of its own.
       Test.startTest();
-      Id importId = ImportController.saveSetup(JSON.serialize(plan)).importId;
+      Id importId = ImportController.saveSetup(
+          ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        )
+        .importId;
       System.enqueueJob(new UndoJob(importId));
       Test.stopTest();
       Assert.areEqual(

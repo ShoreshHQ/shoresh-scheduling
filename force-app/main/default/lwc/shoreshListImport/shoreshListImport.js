@@ -45,6 +45,7 @@ import {
 import { screenLabels } from "c/shoreshScreens";
 import { readChoices } from "c/shoreshChoicesReader";
 import {
+  changedSinceOpened,
   closeRefusal,
   failed,
   floatRefusal,
@@ -97,14 +98,6 @@ function isChoicesFile(file, setup) {
   } catch {
     return false;
   }
-}
-
-/** The save was refused because someone else changed the setup since the review (CORE-6.29). */
-function changedSince(error) {
-  const body = error && error.body;
-  return /^Changed by someone else since you opened/.test(
-    (body && body.message) || ""
-  );
 }
 
 export default class ShoreshListImport extends LightningElement {
@@ -1140,7 +1133,7 @@ export default class ShoreshListImport extends LightningElement {
       this.dispatchEvent(new CustomEvent("imported"));
     } catch (e) {
       this.stage = "review";
-      if (changedSince(e)) {
+      if (changedSinceOpened(e)) {
         // The review is worked out again from the setup as it is now (CORE-6.29), and the page
         // reads the season again, as after a save.
         await this.readSetupToReview()

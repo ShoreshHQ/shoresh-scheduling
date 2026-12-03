@@ -381,8 +381,7 @@ These never bend for Shoresh.
   and the weeks' Undo after they followed a program's days each refuse one without it. Ticks
   (weeks, periods, divisions) need no seen: a tick says what the person wants, and ticking twice
   is the same as once. The AI's doors hand what they read to the same saves (ADR 0011, reopened
-  2026-11-30). One known gap until its own piece lands: the screen's Import last year carries no
-  stamp (the AI's last-year door compares one). Tests: UnseenOverwritesTest
+  2026-11-30). Import last year's save compares its stamp too (CORE-6.33). Tests: UnseenOverwritesTest
   core626ASavedRecordIsNeverChangedBlind, core626ARowChangeWithNothingSeenIsRefused,
   core626ARowFieldWithNothingSeenIsRefused, core626ALinkedChoiceChangedSinceIsRefusedNamingItNow,
   core626AWeekMovedSinceStopsTheWeeksUndo; Jest shoreshElectiveDetails "CORE-6.26".
@@ -444,3 +443,22 @@ These never bend for Shoresh.
   UnseenOverwritesTest core632AMergeOfAPlaceChangedSinceIsRefused,
   core632AMergeKeepingAPlaceNotShownIsRefused; SetupTablesTest (every merge
   with what it saw).
+- **CORE-6.33** Import last year MUST save only while the season's setup, the weeks' schedules and
+  special days' plans are as its review read them: as it starts, the review reads the setup with
+  Import last year's stamp (the one its AI door reads, API-1.84) before anything else it reads,
+  and is worked out from that read; the save hands the stamp back and the save itself compares it
+  with the season locked, for the screen and the AI alike. Changed since, or no stamp sent,
+  nothing is saved ("Nothing was saved. Changed by someone else since you opened the file: the
+  review now shows the setup as it is. Look it over and save again."), the setup and what earlier
+  imports brought in are read again, the review is worked out from them with every answer kept,
+  and the page reads the season again. Two saves from the same look give one save and one
+  refusal. When the page reads the season again during a review (another season chosen, or the
+  page's own reload), the review reads its setup again with a new stamp, so it always shows what
+  Add saves over. A setup that can't be read as the review starts is said as that, never as the
+  files. The desktop held an import whole when what it was reviewed from had changed by commit,
+  writing nothing (desktop ADR 2026-08-08-t73-held-import-resolution-recommit, Context 1 and 3).
+  Bug: the screen's Import last year saved over a colleague's or the AI's change made after its
+  review was opened; only the AI's door compared. Tests: UnseenOverwritesTest
+  core633TwoImportsFromOneLookSaveOnceAndRefuseTheOther, core633AnImportWithNothingSeenIsRefused,
+  core633AVersionSavedSinceTheReviewRefusesTheImport; LargeCampLimitsTest
+  aLargeCampsLastYearToReviewIsUnderHalfTheLimits; Jest shoreshImport "CORE-6.33".

@@ -187,7 +187,9 @@ private class ImportFieldsTest {
       Test.startTest();
       try {
         ImportController.saveSetup(
-          JSON.serialize(ImportTestPlans.newCamp(season.Id))
+          ImportTestPlans.lastYearSeen(
+            JSON.serialize(ImportTestPlans.newCamp(season.Id))
+          )
         );
         Assert.fail('refused');
       } catch (AuraHandledException e) {

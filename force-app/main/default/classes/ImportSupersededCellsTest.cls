@@ -14,7 +14,9 @@ private class ImportSupersededCellsTest {
     List<Week__c> weeks = ShoreshTestData.weeks(season.Id, 1);
     Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
     ImportTestPlans.addVersion(plan, weeks[0]);
-    ImportController.saveSetup(JSON.serialize(plan));
+    ImportController.saveSetup(
+      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+    );
   }
 
   /** The imported week's one day, with its version's name. */

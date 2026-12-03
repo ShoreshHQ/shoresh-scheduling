@@ -46,7 +46,9 @@ private class ImportFillWeeksTest {
       Season__c season = seasonWithoutWeeks();
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(planFillingWeeks(season, 6))
+        ImportTestPlans.lastYearSeen(
+          JSON.serialize(planFillingWeeks(season, 6))
+        )
       );
       Test.stopTest();
       List<Week__c> weeks = [
@@ -74,7 +76,9 @@ private class ImportFillWeeksTest {
     System.runAs(ShoreshTestData.scheduler()) {
       Season__c season = seasonWithoutWeeks();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(planFillingWeeks(season, 6))
+        ImportTestPlans.lastYearSeen(
+          JSON.serialize(planFillingWeeks(season, 6))
+        )
       );
       Test.startTest();
       ImportController.undoImport(result.importId);
@@ -101,7 +105,11 @@ private class ImportFillWeeksTest {
       Season__c season = seasonWithoutWeeks();
       Test.startTest();
       try {
-        ImportController.saveSetup(JSON.serialize(planFillingWeeks(season, 5)));
+        ImportController.saveSetup(
+          ImportTestPlans.lastYearSeen(
+            JSON.serialize(planFillingWeeks(season, 5))
+          )
+        );
         Assert.fail('Weeks the season no longer gives were added.');
       } catch (AuraHandledException e) {
         Assert.isTrue(e.getMessage().contains('dates changed'), e.getMessage());
@@ -126,7 +134,7 @@ private class ImportFillWeeksTest {
       Map<String, Object> plan = planFillingWeeks(season, 6);
       plan.put('numberDays', true);
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
       );
       Assert.isTrue(
         [SELECT NumberedDays__c FROM Season__c WHERE Id = :season.Id]
