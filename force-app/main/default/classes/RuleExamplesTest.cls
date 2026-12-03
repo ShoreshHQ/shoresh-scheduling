@@ -73,30 +73,7 @@ private class RuleExamplesTest {
       Map<String, Object> example = (Map<String, Object>) each;
       List<SObject> records = new List<SObject>();
       for (Object item : (List<Object>) example.get('records')) {
-        Map<String, Object> record = (Map<String, Object>) item;
-        Activity__c activity = new Activity__c(
-          Name = (String) record.get('name'),
-          FormerNames__c = String.join(texts(record.get('formerNames')), '\n')
-        );
-        if (record.get('history') != null) {
-          // The former names are the ones a rename keeps (FormerNames.note), name by name.
-          Activity__c replayed = replay(texts(record.get('history')));
-          Assert.areEqual(
-            activity.Name,
-            replayed.Name,
-            (String) example.get('about')
-          );
-          Assert.areEqual(
-            String.isBlank(activity.FormerNames__c)
-              ? null
-              : activity.FormerNames__c,
-            String.isBlank(replayed.FormerNames__c)
-              ? null
-              : replayed.FormerNames__c,
-            (String) example.get('about')
-          );
-        }
-        records.add(activity);
+        records.add(activityOf((Map<String, Object>) item, example));
       }
       SObject found = FormerNames.renamedFrom(
         (String) example.get('asked'),
@@ -110,10 +87,40 @@ private class RuleExamplesTest {
     }
   }
 
+  /**
+   * An example's record as an activity; with a history, first checks that renaming through it
+   * keeps these former names (FormerNames.note, the trigger's rule).
+   */
+  private static Activity__c activityOf(
+    Map<String, Object> record,
+    Map<String, Object> example
+  ) {
+    Activity__c activity = new Activity__c(
+      Name = (String) record.get('name'),
+      FormerNames__c = String.join(texts(record.get('formerNames')), '\n')
+    );
+    if (record.get('history') != null) {
+      Activity__c replayed = replay(texts(record.get('history')));
+      String about = (String) example.get('about');
+      Assert.areEqual(activity.Name, replayed.Name, about);
+      Assert.areEqual(
+        blankAsNull(activity.FormerNames__c),
+        blankAsNull(replayed.FormerNames__c),
+        about
+      );
+    }
+    return activity;
+  }
+
+  private static String blankAsNull(String text) {
+    return String.isBlank(text) ? null : text;
+  }
+
   /** An activity renamed through these names in turn, as its trigger keeps its former names. */
   private static Activity__c replay(List<String> names) {
     Id fakeId =
-      Activity__c.SObjectType.getDescribe().getKeyPrefix() + '000000000001';
+      Activity__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
+        .getKeyPrefix() + '000000000001';
     Activity__c now = new Activity__c(Id = fakeId, Name = names[0]);
     for (Integer i = 1; i < names.size(); i++) {
       Activity__c next = new Activity__c(
