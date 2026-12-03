@@ -238,9 +238,9 @@ export function similarPairs(kind, fileNames, campNames, formerNames) {
 }
 
 /**
- * The names the camp has now for records once called this name (capitals and spacing aside):
- * none when the camp has a record called it now, the same way (INGEST-2.22), as Apex's
- * FormerNames.renamedFrom (ShoreshRuleExamples.json's renamedFrom).
+ * The names the camp has now for records once called this name (capitals, spacing and
+ * punctuation aside, foldName): none when the camp has a record called it now, the same way
+ * (INGEST-2.22), as Apex's FormerNames.renamedFrom (ShoreshRuleExamples.json's renamedFrom).
  */
 function renamedTo(formerNames, name, campFolded) {
   const key = foldName(name);
