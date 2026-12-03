@@ -99,8 +99,9 @@ export default class ShoreshImport extends LightningElement {
   rereads = 0;
   // Each start of a review is numbered: a later one (other files, or Resume) answers instead.
   reviewStarts = 0;
-  // What a failed read said, taken away once a read succeeds.
+  // What a failed read said, taken away once a read succeeds; the refusal it followed, if any.
   unreadSaid = null;
+  refusedSaid = null;
   // The last read of it failed: Add waits for one that doesn't.
   setupUnread = false;
   @api terms;
@@ -357,9 +358,11 @@ export default class ShoreshImport extends LightningElement {
     this.reviewSetup = setup;
     this.setupUnread = false;
     if (this.unreadSaid && this.error === this.unreadSaid) {
-      this.error = null;
+      // Read now: a refusal is said as it was (CORE-6.33), anything else goes.
+      this.error = this.refusedSaid;
     }
     this.unreadSaid = null;
+    this.refusedSaid = null;
     if (memory.unread) {
       // Said, never carried on with in silence: every question is asked again (CORE-6.1).
       this.error = saidWithCode(ANSWERS_UNREAD, memory.unread);
@@ -370,6 +373,13 @@ export default class ShoreshImport extends LightningElement {
     this.imported = before.untouched || [];
     this.inUse = before.inUse || {};
     this.versionUses = before.versionUses || {};
+    if (before.unread) {
+      // Without it, everything the camp has is asked about and nothing is listed: never changed.
+      this.error = failed(
+        "What earlier imports brought in couldn't be read.",
+        before.unread
+      );
+    }
   }
 
   /**
@@ -405,7 +415,20 @@ export default class ShoreshImport extends LightningElement {
    * another setup meanwhile), then the page. between: what the caller reads after the stamp.
    */
   async startReview(between, start = ++this.reviewStarts) {
-    const read = await this.reviewInputs(between);
+    let read;
+    try {
+      read = await this.reviewInputs(between);
+    } catch (e) {
+      if (start !== this.reviewStarts) {
+        // Other files, Resume or Start again meanwhile: that start answers, its failures too.
+        return false;
+      }
+      if (e.overtaken) {
+        // The page handed over another setup while this one was read: read again from that one.
+        return this.startReview(between, start);
+      }
+      throw e;
+    }
     if (start !== this.reviewStarts) {
       // Other files were chosen, or Resume pressed, meanwhile: that start answers instead.
       return false;
@@ -549,12 +572,8 @@ export default class ShoreshImport extends LightningElement {
     try {
       return (await getImported({ seasonId: season.Id })) || {};
     } catch (e) {
-      // Without it, everything the camp has is asked about and nothing is listed: never changed.
-      this.error = failed(
-        "What earlier imports brought in couldn't be read.",
-        e
-      );
-      return {};
+      // Said by the read that is used (takeInputs), never by one a newer read overtook.
+      return { unread: e };
     }
   }
 
@@ -1119,6 +1138,7 @@ export default class ShoreshImport extends LightningElement {
     this.reviewStarts++;
     this.setupUnread = false;
     this.unreadSaid = null;
+    this.refusedSaid = null;
     this.savedOpen = [];
     this.savedPlan = null;
     this.autoSaid = "";
@@ -1165,9 +1185,17 @@ export default class ShoreshImport extends LightningElement {
           (reason) => reason
         );
         this.dispatchEvent(new CustomEvent("imported"));
-        if (unread && unread.said && !unread.overtaken) {
-          this.error = `Nothing was saved. ${unread.said}`;
-          this.unreadSaid = this.error;
+        if (unread && !unread.overtaken) {
+          // Not shown as it is now, so never said as shown: what couldn't be done instead.
+          this.error = `Nothing was saved. ${unread.said || failed("This file can't be added yet.", unread)}`;
+          if (unread.said) {
+            this.unreadSaid = this.error;
+            this.refusedSaid = saveFailed("Nothing was saved.", e, {
+              sent,
+              whether: "the import was saved",
+              look: "Look at Roots before adding these files again."
+            });
+          }
           return;
         }
       }

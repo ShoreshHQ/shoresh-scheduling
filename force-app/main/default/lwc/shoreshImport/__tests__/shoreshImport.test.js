@@ -714,12 +714,38 @@ describe("c-shoresh-import", () => {
         /^Nothing was saved\. This season's setup couldn't be read\./
       );
       expect(add(element).disabled).toBe(true);
-      // The page reads the season again, as it does after a refusal.
+      // The page reads the season again, as it does after a refusal: now shown as it is, the
+      // refusal is said in its own words again.
       element.setup = nsRecord(SETUP);
       await flush();
       await flush();
-      expect($(element, '[data-id="error"]')).toBeNull();
+      expect($(element, '[data-id="error"]').textContent).toBe(
+        `Nothing was saved. ${CHANGED}`
+      );
       expect(add(element).disabled).toBe(false);
+    });
+
+    it("CORE-6.33: a setup read that fails after the page handed over another one while the files were read is read again, never left reading", async () => {
+      const first = held();
+      getLastYearToReview
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValueOnce(readNow("stamp-2"));
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      element.setup = nsRecord(SETUP);
+      first.release(
+        Promise.reject({ body: { message: "Couldn't open this." } })
+      );
+      await flush();
+      await flush();
+      await flush();
+      expect(getLastYearToReview).toHaveBeenCalledTimes(2);
+      expect($(element, '[data-id="error"]')).toBeNull();
+      await answer(element, similarId(element), "a");
+      add(element).click();
+      await flush();
+      await flush();
+      expect(JSON.parse(saveSetup.mock.calls[0][0].plan).seen).toBe("stamp-2");
     });
 
     it("CORE-6.33: another season chosen while the files are read: the review starts from that season's setup", async () => {
