@@ -671,6 +671,57 @@ describe("c-shoresh-import", () => {
       expect(saveSetup).toHaveBeenCalledTimes(1);
     });
 
+    it("CORE-6.33: an older read that fails after a newer one succeeded neither holds Add nor says the setup couldn't be read", async () => {
+      const slow = held();
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockReturnValueOnce(slow.promise)
+        .mockResolvedValueOnce(readNow("stamp-3"));
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      await answer(element, similarId(element), "a");
+      element.setup = nsRecord(SETUP);
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      slow.release(
+        Promise.reject({ body: { message: "Couldn't open this." } })
+      );
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(add(element).disabled).toBe(false);
+      add(element).click();
+      await flush();
+      await flush();
+      expect(JSON.parse(saveSetup.mock.calls[0][0].plan).seen).toBe("stamp-3");
+    });
+
+    it("CORE-6.33: after a refusal whose read failed, the next read that succeeds takes the message away and lets Add go", async () => {
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockRejectedValueOnce({ body: { message: "Couldn't open this." } })
+        .mockResolvedValueOnce(readNow("stamp-2"));
+      saveSetup.mockRejectedValueOnce({ body: { message: CHANGED } });
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      await answer(element, similarId(element), "a");
+      add(element).click();
+      await flush();
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toMatch(
+        /^Nothing was saved\. This season's setup couldn't be read\./
+      );
+      expect(add(element).disabled).toBe(true);
+      // The page reads the season again, as it does after a refusal.
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(add(element).disabled).toBe(false);
+    });
+
     it("CORE-6.33: another season chosen while the files are read: the review starts from that season's setup", async () => {
       const first = held();
       getLastYearToReview

@@ -457,7 +457,8 @@ These never bend for Shoresh.
   reload), the review reads all of it again with a new stamp, so it always shows what Add saves
   over; only the latest read is used, and Add waits while one is under way. Resuming an import's
   questions reads its files after the stamp too. A setup that can't be read is said as that,
-  never as the files nor as shown, and Add waits until one can be. The desktop held an import whole when what it was reviewed from had changed by commit,
+  never as the files nor as shown, and Add waits until one can be. The desktop held an import
+  whole when what it was reviewed from had changed by commit,
   writing nothing (desktop ADR 2026-08-08-t73-held-import-resolution-recommit, Context 1 and 3).
   Bug: the screen's Import last year saved over a colleague's or the AI's change made after its
   review was opened; only the AI's door compared. Tests: LastYearUnseenTest

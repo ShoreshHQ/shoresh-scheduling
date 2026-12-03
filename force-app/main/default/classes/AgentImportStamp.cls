@@ -3,8 +3,8 @@
  * many there are of each kind an import writes (ImportFields, each kind's stamp), and of what a
  * review also reads (the camp's remembered answers, the season's imports), and when the last of
  * them changed. Any change, addition or deletion since gives another stamp, so a save made from a
- * review of an older setup is refused (ImportSeen, by each import's own save). Built from the description of what imports
- * write, so a kind an import starts writing is in the stamp with it.
+ * review of an older setup is refused (ImportSeen, by each import's own save). Built from the
+ * description of what imports write, so a kind an import starts writing is in the stamp with it.
  * Counted, never kept: each kind is a count and a latest time, read in one query per record the
  * kinds hang on (the season, its programs, divisions, weeks, activities, elective sets, linked
  * choices, the camp), with the lists inside them (a list inside a query is not a query of its own).

@@ -84,7 +84,9 @@ export default class ShoreshImport extends LightningElement {
       // The page read the season again (or another one): the review is read again with it, so
       // it shows what Add would save over (CORE-6.33).
       this.reviewedAgain().catch((e) => {
-        this.error = e.said;
+        if (!e.overtaken) {
+          this.error = e.said || failed("This file can't be added yet.", e);
+        }
       });
     }
   }
@@ -95,6 +97,10 @@ export default class ShoreshImport extends LightningElement {
   reviewRead = 0;
   // Reads of it under way: Add waits for them (CORE-6.33).
   rereads = 0;
+  // Each start of a review is numbered: a later one (other files, or Resume) answers instead.
+  reviewStarts = 0;
+  // What a failed read said, taken away once a read succeeds.
+  unreadSaid = null;
   // The last read of it failed: Add waits for one that doesn't.
   setupUnread = false;
   @api terms;
@@ -267,7 +273,9 @@ export default class ShoreshImport extends LightningElement {
     this.stage = "reading";
     try {
       this.files = await Promise.all(chosen.map((f) => this.readOne(f)));
-      await this.startReview();
+      if (!(await this.startReview())) {
+        return;
+      }
       this.stage = this.foundNothing ? "pick" : "review";
       if (this.foundNothing) {
         this.files = [];
@@ -278,6 +286,10 @@ export default class ShoreshImport extends LightningElement {
         this.focusNext = open ? { question: open.id } : { after: null };
       }
     } catch (e) {
+      if (e.overtaken) {
+        // A later read (other files, or Resume) answers instead.
+        return;
+      }
       this.stage = "pick";
       this.files = [];
       this.error =
@@ -321,7 +333,14 @@ export default class ShoreshImport extends LightningElement {
    */
   async reviewInputs(between) {
     const ticket = ++this.reviewRead;
-    const setup = await this.setupToReview();
+    let setup;
+    try {
+      setup = await this.setupToReview();
+    } catch (e) {
+      // Overtaken by a newer read: that one is said instead (CORE-6.33).
+      e.overtaken = ticket !== this.reviewRead;
+      throw e;
+    }
     if (between) {
       await between();
     }
@@ -337,6 +356,10 @@ export default class ShoreshImport extends LightningElement {
   takeInputs({ setup, memory, before }) {
     this.reviewSetup = setup;
     this.setupUnread = false;
+    if (this.unreadSaid && this.error === this.unreadSaid) {
+      this.error = null;
+    }
+    this.unreadSaid = null;
     if (memory.unread) {
       // Said, never carried on with in silence: every question is asked again (CORE-6.1).
       this.error = saidWithCode(ANSWERS_UNREAD, memory.unread);
@@ -366,8 +389,12 @@ export default class ShoreshImport extends LightningElement {
         this.change({});
       }
     } catch (e) {
-      this.setupUnread = true;
-      throw e.said ? e : this.setupUnreadError(e);
+      if (e.said && !e.overtaken) {
+        // The setup couldn't be read: Add waits for a read that can.
+        this.setupUnread = true;
+        this.unreadSaid = e.said;
+      }
+      throw e;
     } finally {
       this.rereads--;
     }
@@ -377,12 +404,15 @@ export default class ShoreshImport extends LightningElement {
    * The files read: what the review is worked out from (read again if the page handed over
    * another setup meanwhile), then the page. between: what the caller reads after the stamp.
    */
-  async startReview(between) {
+  async startReview(between, start = ++this.reviewStarts) {
     const read = await this.reviewInputs(between);
+    if (start !== this.reviewStarts) {
+      // Other files were chosen, or Resume pressed, meanwhile: that start answers instead.
+      return false;
+    }
     if (!read) {
       // The page handed over another setup meanwhile: the review starts from that one.
-      await this.startReview(between);
-      return;
+      return this.startReview(between, start);
     }
     this.takeInputs(read);
     this.openKind = null;
@@ -398,6 +428,7 @@ export default class ShoreshImport extends LightningElement {
     if (n) {
       this.autoSaid = `${n} ${n === 1 ? "answer" : "answers"} auto-applied from earlier answers.`;
     }
+    return true;
   }
 
   /** The review with the setup and the camp's words as the screen has them now. */
@@ -488,13 +519,19 @@ export default class ShoreshImport extends LightningElement {
     this.stage = "reading";
     try {
       // The import's files are read after the stamp, as the rest of the review is.
-      await this.startReview(async () => {
+      const started = await this.startReview(async () => {
         this.files = JSON.parse(await getOpenFiles({ importId }));
       });
+      if (!started) {
+        return;
+      }
       this.stage = "review";
       const open = this.cards.find((c) => !c.answered);
       this.focusNext = open ? { question: open.id } : { after: null };
     } catch (e) {
+      if (e.overtaken) {
+        return;
+      }
       this.stage = "pick";
       this.files = [];
       this.error = e.said || failed("Those questions could not be opened.", e);
@@ -1079,7 +1116,9 @@ export default class ShoreshImport extends LightningElement {
     this.versionUses = {};
     this.reviewSetup = null;
     this.reviewRead++;
+    this.reviewStarts++;
     this.setupUnread = false;
+    this.unreadSaid = null;
     this.savedOpen = [];
     this.savedPlan = null;
     this.autoSaid = "";
@@ -1126,8 +1165,9 @@ export default class ShoreshImport extends LightningElement {
           (reason) => reason
         );
         this.dispatchEvent(new CustomEvent("imported"));
-        if (unread) {
+        if (unread && unread.said && !unread.overtaken) {
           this.error = `Nothing was saved. ${unread.said}`;
+          this.unreadSaid = this.error;
           return;
         }
       }
