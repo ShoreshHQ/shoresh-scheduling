@@ -51,7 +51,7 @@ private class ImportUndoTest {
       ]
     );
     return ImportController.saveSetup(
-      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
     );
   }
 
@@ -120,10 +120,10 @@ private class ImportUndoTest {
         )
       );
       ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       List<ImportAnswers.Answer> answers = ImportController.getAnswers(
         season.Camp__c
@@ -134,7 +134,7 @@ private class ImportUndoTest {
       Map<String, Object> forget = ImportTestPlans.emptyPlan(season.Id);
       ((List<Object>) forget.get('forget')).add('kind|Library');
       ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(forget))
+        ImportTestStamps.lastYearSeen(JSON.serialize(forget))
       );
       Assert.areEqual(0, ImportController.getAnswers(season.Camp__c).size());
     }
@@ -274,7 +274,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Assert.areEqual(
         Time.newInstance(9, 50, 0, 0),
@@ -297,7 +297,7 @@ private class ImportUndoTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
       ImportSetupSaves.Result first = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(
+        ImportTestStamps.lastYearSeen(
           JSON.serialize(ImportTestPlans.newCamp(season.Id))
         )
       );
@@ -317,7 +317,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result later = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(second))
+        ImportTestStamps.lastYearSeen(JSON.serialize(second))
       );
       // The earlier import is dated before: an undone record can't be dated after its change.
       Test.setCreatedDate(first.importId, Datetime.now().addMinutes(-1));
@@ -454,7 +454,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Test.startTest();
       ImportUndo.Result undone = ImportController.undoImport(result.importId);
@@ -519,7 +519,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Assert.isTrue(
         [SELECT Division__r.NoDivision__c FROM Group__c WHERE Name = 'Tent 1']
@@ -576,7 +576,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Assert.areEqual(
         0,
@@ -649,7 +649,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Test.startTest();
       ImportUndo.Result undone = ImportController.undoImport(result.importId);
@@ -679,7 +679,7 @@ private class ImportUndoTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
       ImportSetupSaves.Result built = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(
+        ImportTestStamps.lastYearSeen(
           JSON.serialize(ImportTestPlans.newCamp(season.Id))
         )
       );
@@ -754,7 +754,7 @@ private class ImportUndoTest {
       }
       ((List<Object>) versionOnly.get('versions')).add(version);
       ImportSetupSaves.Result later = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(versionOnly))
+        ImportTestStamps.lastYearSeen(JSON.serialize(versionOnly))
       );
       Test.setCreatedDate(built.importId, Datetime.now().addMinutes(-1));
       Test.startTest();
@@ -794,7 +794,7 @@ private class ImportUndoTest {
       )
     );
     return ImportController.saveSetup(
-      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
     );
   }
 
@@ -885,7 +885,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result first = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(shed))
+        ImportTestStamps.lastYearSeen(JSON.serialize(shed))
       );
       Map<String, Object> second = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
@@ -903,7 +903,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result later = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(second))
+        ImportTestStamps.lastYearSeen(JSON.serialize(second))
       );
       Datetime sameSecond = Datetime.now().addMinutes(-1);
       Test.setCreatedDate(first.importId, sameSecond);
@@ -929,7 +929,7 @@ private class ImportUndoTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
       ImportSetupSaves.Result first = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(
+        ImportTestStamps.lastYearSeen(
           JSON.serialize(ImportTestPlans.newCamp(season.Id))
         )
       );
@@ -949,7 +949,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result later = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(second))
+        ImportTestStamps.lastYearSeen(JSON.serialize(second))
       );
       Test.setCreatedDate(first.importId, Datetime.now().addMinutes(-1));
       Test.startTest();
@@ -968,7 +968,7 @@ private class ImportUndoTest {
       );
       // The next import brings Undo back, for that import.
       ImportSetupSaves.Result next = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(second))
+        ImportTestStamps.lastYearSeen(JSON.serialize(second))
       );
       Assert.areEqual(
         next.importId,
@@ -984,7 +984,7 @@ private class ImportUndoTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(
+        ImportTestStamps.lastYearSeen(
           JSON.serialize(ImportTestPlans.newCamp(season.Id))
         )
       );

@@ -536,7 +536,7 @@ private class SetupGuessesFollowTest {
           new Map<String, Object>{ 'id' => boating, 'name' => 'Boating' }
         }
       );
-      String sent = ImportTestPlans.lastYearSeen(JSON.serialize(second));
+      String sent = ImportTestStamps.lastYearSeen(JSON.serialize(second));
 
       Test.startTest();
       ImportSetupSaves.Result removed = ImportController.saveSetup(sent);

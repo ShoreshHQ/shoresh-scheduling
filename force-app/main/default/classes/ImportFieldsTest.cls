@@ -187,7 +187,7 @@ private class ImportFieldsTest {
       Test.startTest();
       try {
         ImportController.saveSetup(
-          ImportTestPlans.lastYearSeen(
+          ImportTestStamps.lastYearSeen(
             JSON.serialize(ImportTestPlans.newCamp(season.Id))
           )
         );

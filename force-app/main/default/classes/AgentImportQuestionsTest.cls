@@ -44,7 +44,7 @@ private class AgentImportQuestionsTest {
     );
     plan.put('fileData', OPEN_FILES);
     ImportController.saveSetup(
-      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
     );
     String name = [SELECT Name FROM Season__c WHERE Id = :season.Id].Name;
     Test.startTest();
@@ -83,7 +83,7 @@ private class AgentImportQuestionsTest {
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       plan.put('fileData', OPEN_FILES);
       ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       String name = [SELECT Name FROM Season__c WHERE Id = :season.Id].Name;
       Test.startTest();

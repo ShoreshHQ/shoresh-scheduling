@@ -15,7 +15,7 @@ private class ImportSupersededCellsTest {
     Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
     ImportTestPlans.addVersion(plan, weeks[0]);
     ImportController.saveSetup(
-      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
     );
   }
 

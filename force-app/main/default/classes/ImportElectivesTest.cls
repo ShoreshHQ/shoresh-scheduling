@@ -193,7 +193,7 @@ private class ImportElectivesTest {
 
   private static ImportSetupSaves.Result save(Map<String, Object> plan) {
     return ImportController.saveSetup(
-      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
     );
   }
 
@@ -218,7 +218,7 @@ private class ImportElectivesTest {
     Map<String, Id> kept = KeptCamp.keptIds();
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
-      String sent = ImportTestPlans.lastYearSeen(
+      String sent = ImportTestStamps.lastYearSeen(
         JSON.serialize(planWithElectives(season))
       );
       Test.startTest();
@@ -344,7 +344,7 @@ private class ImportElectivesTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
 
-      String sent = ImportTestPlans.lastYearSeen(
+      String sent = ImportTestStamps.lastYearSeen(
         JSON.serialize(planWithWhoAndDoublePeriod(season))
       );
       Test.startTest();

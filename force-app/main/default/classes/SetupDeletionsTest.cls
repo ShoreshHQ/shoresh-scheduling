@@ -210,7 +210,7 @@ private class SetupDeletionsTest {
       ((List<Object>) plan.get('forget')).add('deleted|Activity||Swim');
       Test.startTest();
       ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Test.stopTest();
       Assert.areEqual(0, answersOf(camp.Id).size());

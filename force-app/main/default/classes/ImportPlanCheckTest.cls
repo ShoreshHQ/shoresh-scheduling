@@ -73,7 +73,7 @@ private class ImportPlanCheckTest {
       Test.startTest();
       try {
         ImportController.saveSetup(
-          ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+          ImportTestStamps.lastYearSeen(JSON.serialize(plan))
         );
       } catch (AuraHandledException e) {
         refusal = e.getMessage();
@@ -191,7 +191,7 @@ private class ImportPlanCheckTest {
       Test.startTest();
       try {
         ImportController.saveSetup(
-          ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+          ImportTestStamps.lastYearSeen(JSON.serialize(plan))
         );
       } catch (AuraHandledException e) {
         refusal = e.getMessage();

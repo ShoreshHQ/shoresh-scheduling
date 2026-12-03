@@ -51,7 +51,7 @@ private class AgentGuessesTest {
       }
     );
     ImportController.saveSetup(
-      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
     );
     return season;
   }
@@ -286,7 +286,7 @@ private class AgentGuessesTest {
       }
       plan.put('guessed', guesses);
       ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Id inJuniors = [
         SELECT Id

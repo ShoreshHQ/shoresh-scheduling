@@ -46,7 +46,7 @@ private class ImportFillWeeksTest {
       Season__c season = seasonWithoutWeeks();
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(
+        ImportTestStamps.lastYearSeen(
           JSON.serialize(planFillingWeeks(season, 6))
         )
       );
@@ -76,7 +76,7 @@ private class ImportFillWeeksTest {
     System.runAs(ShoreshTestData.scheduler()) {
       Season__c season = seasonWithoutWeeks();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(
+        ImportTestStamps.lastYearSeen(
           JSON.serialize(planFillingWeeks(season, 6))
         )
       );
@@ -106,7 +106,7 @@ private class ImportFillWeeksTest {
       Test.startTest();
       try {
         ImportController.saveSetup(
-          ImportTestPlans.lastYearSeen(
+          ImportTestStamps.lastYearSeen(
             JSON.serialize(planFillingWeeks(season, 5))
           )
         );
@@ -134,7 +134,7 @@ private class ImportFillWeeksTest {
       Map<String, Object> plan = planFillingWeeks(season, 6);
       plan.put('numberDays', true);
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Assert.isTrue(
         [SELECT NumberedDays__c FROM Season__c WHERE Id = :season.Id]

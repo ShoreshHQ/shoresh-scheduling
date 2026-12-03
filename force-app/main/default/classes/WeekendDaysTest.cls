@@ -290,7 +290,7 @@ private class WeekendDaysTest {
       );
       Test.startTest();
       ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(
+        ImportTestStamps.lastYearSeen(
           JSON.serialize(importOn(s, SUNDAY_TO_THURSDAY, 2))
         )
       );
@@ -333,7 +333,7 @@ private class WeekendDaysTest {
       );
       Test.startTest();
       ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(importOn(s, EVERY_DAY, 2)))
+        ImportTestStamps.lastYearSeen(JSON.serialize(importOn(s, EVERY_DAY, 2)))
       );
       Test.stopTest();
       List<Week__c> weeks = weeksOf(s.Id);

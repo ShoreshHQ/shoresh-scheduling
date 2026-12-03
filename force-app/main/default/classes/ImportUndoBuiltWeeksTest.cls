@@ -49,7 +49,7 @@ private class ImportUndoBuiltWeeksTest {
       ]
     );
     return ImportController.saveSetup(
-      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
     );
   }
 

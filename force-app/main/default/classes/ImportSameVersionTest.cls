@@ -80,7 +80,7 @@ private class ImportSameVersionTest {
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       ImportTestPlans.addVersion(plan, week);
       ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Schedule__c first = imported(week.Id)[0];
       week = [
@@ -91,12 +91,12 @@ private class ImportSameVersionTest {
       ];
       Test.startTest();
       ImportSetupSaves.Result same = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(
+        ImportTestStamps.lastYearSeen(
           JSON.serialize(againFrom(first, week, null))
         )
       );
       ImportSetupSaves.Result changed = ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(
+        ImportTestStamps.lastYearSeen(
           JSON.serialize(againFrom(first, week, '2,2,'))
         )
       );

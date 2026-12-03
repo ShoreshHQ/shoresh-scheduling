@@ -524,6 +524,7 @@ describe("c-shoresh-import", () => {
     const readNow = (seen, extra = {}) => ({
       ...nsRecord({
         ...SETUP,
+        season: { Id: "se1", Name: "Summer 2027", Camp__c: "c1" },
         activities: [{ Id: "a9", Name: "Boating", Length__c: 1 }],
         ...extra
       }),
@@ -531,7 +532,16 @@ describe("c-shoresh-import", () => {
     });
     afterEach(() => {
       getLastYearToReview.mockReset();
+      getAnswers.mockReset();
     });
+    /** A server answer that waits until let go. */
+    const held = () => {
+      let release;
+      const promise = new Promise((resolve) => {
+        release = resolve;
+      });
+      return { promise, release };
+    };
     const names = (element) => {
       $$(element, "[data-tile]")
         .find((x) => x.dataset.tile === "Activity")
@@ -548,12 +558,13 @@ describe("c-shoresh-import", () => {
       const imported = jest.fn();
       element.addEventListener("imported", imported);
       await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
-      // Read first, before what earlier imports brought in, which the review also reads.
+      // Read first, before the answers and earlier imports the review also reads.
       expect(getLastYearToReview).toHaveBeenCalledWith({
         seasonId: "se1",
         campId: undefined
       });
       const readAt = getLastYearToReview.mock.invocationCallOrder[0];
+      expect(readAt).toBeLessThan(getAnswers.mock.invocationCallOrder[0]);
       expect(readAt).toBeLessThan(getImported.mock.invocationCallOrder[0]);
       // The page's setup has no Boating; the setup the review read does, so it doesn't come in.
       expect(await names(element)).not.toContain("Boating");
@@ -567,6 +578,11 @@ describe("c-shoresh-import", () => {
         `Nothing was saved. ${CHANGED}`
       );
       expect(getLastYearToReview).toHaveBeenCalledTimes(2);
+      // The camp's remembered answers are read again after the new stamp, never kept from before.
+      expect(getAnswers).toHaveBeenCalledTimes(2);
+      expect(getAnswers.mock.invocationCallOrder[1]).toBeGreaterThan(
+        getLastYearToReview.mock.invocationCallOrder[1]
+      );
       expect(imported).toHaveBeenCalled();
       // Still the review, with the answer kept; Add now carries the stamp read again.
       expect(add(element)).not.toBeNull();
@@ -598,6 +614,84 @@ describe("c-shoresh-import", () => {
       expect($(element, '[data-id="names"]').textContent).not.toContain(
         "Boating"
       );
+      await answer(element, similarId(element), "a");
+      add(element).click();
+      await flush();
+      await flush();
+      const plan = JSON.parse(saveSetup.mock.calls[0][0].plan);
+      expect(plan.seasonId).toBe("se2");
+      expect(plan.seen).toBe("stamp-2");
+    });
+
+    it("CORE-6.33: Add waits while the review is read again, and the latest read is the one used", async () => {
+      const slow = held();
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockReturnValueOnce(slow.promise)
+        .mockResolvedValueOnce(readNow("stamp-3"));
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      await answer(element, similarId(element), "a");
+      expect(add(element).disabled).toBe(false);
+      // The page reads the season again twice; the first read answers last.
+      element.setup = nsRecord(SETUP);
+      await flush();
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      expect(add(element).disabled).toBe(true);
+      slow.release(readNow("stamp-2"));
+      await flush();
+      await flush();
+      expect(add(element).disabled).toBe(false);
+      add(element).click();
+      await flush();
+      await flush();
+      expect(JSON.parse(saveSetup.mock.calls[0][0].plan).seen).toBe("stamp-3");
+    });
+
+    it("CORE-6.33: a review read again that can't be read keeps Add waiting, and a refusal says the setup couldn't be read, not that it is shown", async () => {
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockRejectedValueOnce({ body: { message: "Couldn't open this." } });
+      saveSetup.mockRejectedValueOnce({ body: { message: CHANGED } });
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      await answer(element, similarId(element), "a");
+      add(element).click();
+      await flush();
+      await flush();
+      await flush();
+      const said = $(element, '[data-id="error"]').textContent;
+      expect(said).toMatch(
+        /^Nothing was saved\. This season's setup couldn't be read\./
+      );
+      expect(said).not.toContain("now shows");
+      expect(add(element).disabled).toBe(true);
+      expect(saveSetup).toHaveBeenCalledTimes(1);
+    });
+
+    it("CORE-6.33: another season chosen while the files are read: the review starts from that season's setup", async () => {
+      const first = held();
+      getLastYearToReview
+        .mockReturnValueOnce(first.promise)
+        .mockResolvedValueOnce(
+          readNow("stamp-2", { season: { Id: "se2", Name: "Summer 2028" } })
+        );
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      element.setup = nsRecord({
+        ...SETUP,
+        season: { Id: "se2", Name: "Summer 2028" }
+      });
+      first.release(readNow("stamp-1"));
+      await flush();
+      await flush();
+      await flush();
+      expect(getLastYearToReview).toHaveBeenLastCalledWith({
+        seasonId: "se2",
+        campId: undefined
+      });
       await answer(element, similarId(element), "a");
       add(element).click();
       await flush();
@@ -827,6 +921,10 @@ describe("c-shoresh-import", () => {
       await flush();
       await flush();
       expect(getOpenFiles).toHaveBeenCalledWith({ importId: "im1" });
+      // CORE-6.33: the import's files are read after the setup's stamp, as the rest of the review is.
+      expect(getOpenFiles.mock.invocationCallOrder[0]).toBeGreaterThan(
+        getLastYearToReview.mock.invocationCallOrder.at(-1)
+      );
       expect(
         $$(element, '[data-id="questions"] [data-card]').map(
           (r) => r.dataset.card

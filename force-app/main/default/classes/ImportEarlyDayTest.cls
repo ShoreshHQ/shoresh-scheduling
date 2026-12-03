@@ -92,7 +92,7 @@ private class ImportEarlyDayTest {
       );
       Test.startTest();
       ImportController.saveSetup(
-        ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Test.stopTest();
 

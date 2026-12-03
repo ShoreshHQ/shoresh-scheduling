@@ -94,7 +94,7 @@ public class GuessTestCamp {
 
   public static ImportSetupSaves.Result imported(Map<String, Object> plan) {
     return ImportController.saveSetup(
-      ImportTestPlans.lastYearSeen(JSON.serialize(plan))
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
     );
   }
 

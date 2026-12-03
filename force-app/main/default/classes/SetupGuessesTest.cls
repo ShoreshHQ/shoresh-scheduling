@@ -160,7 +160,7 @@ private class SetupGuessesTest {
         }
       }
 
-      String sent = ImportTestPlans.lastYearSeen(JSON.serialize(plan));
+      String sent = ImportTestStamps.lastYearSeen(JSON.serialize(plan));
       Test.startTest();
       ImportController.saveSetup(sent);
       SetupGuessesController.confirmGuess(

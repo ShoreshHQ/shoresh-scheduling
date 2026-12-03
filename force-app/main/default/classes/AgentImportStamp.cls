@@ -3,7 +3,7 @@
  * many there are of each kind an import writes (ImportFields, each kind's stamp), and of what a
  * review also reads (the camp's remembered answers, the season's imports), and when the last of
  * them changed. Any change, addition or deletion since gives another stamp, so a save made from a
- * review of an older setup is refused (AgentImports). Built from the description of what imports
+ * review of an older setup is refused (ImportSeen, by each import's own save). Built from the description of what imports
  * write, so a kind an import starts writing is in the stamp with it.
  * Counted, never kept: each kind is a count and a latest time, read in one query per record the
  * kinds hang on (the season, its programs, divisions, weeks, activities, elective sets, linked
@@ -128,7 +128,18 @@ public with sharing class AgentImportStamp {
 
     /** Each stamp in the order asked, as 16 letters and digits. */
     private List<String> digests() {
-      // Every kind of parent any stamp hangs on, in the order first named, read once.
+      readEachParentOnce();
+      // Each stamp's links into a parent follow the earlier stamps' there, in the order read.
+      Map<Schema.SObjectType, Integer> taken = new Map<Schema.SObjectType, Integer>();
+      List<String> result = new List<String>();
+      for (Part part : parts) {
+        result.add(digest(talliesOf(part, taken)));
+      }
+      return result;
+    }
+
+    /** Every kind of parent any stamp hangs on, in the order first named, read once. */
+    private void readEachParentOnce() {
       List<Schema.SObjectType> parents = new List<Schema.SObjectType>();
       Map<Schema.SObjectType, List<Schema.SObjectField>> links = new Map<Schema.SObjectType, List<Schema.SObjectField>>();
       Boolean seasonItself = false;
@@ -149,26 +160,29 @@ public with sharing class AgentImportStamp {
           seasonItself && parent == Season__c.SObjectType
         );
       }
-      // Each stamp's links into a parent follow the earlier stamps' there, in the order read.
-      Map<Schema.SObjectType, Integer> taken = new Map<Schema.SObjectType, Integer>();
-      List<String> result = new List<String>();
-      for (Part part : parts) {
-        List<Tally> kinds = new List<Tally>();
-        for (Schema.SObjectType parent : part.parents) {
-          // The season itself (first) and each list on one kind of parent, in order.
-          if (part.seasonItself && parent == Season__c.SObjectType) {
-            kinds.add(season);
-          }
-          Integer first = taken.containsKey(parent) ? taken.get(parent) : 0;
-          Integer count = part.links.get(parent).size();
-          for (Integer i = first; i < first + count; i++) {
-            kinds.add(lists.get(parent)[i]);
-          }
-          taken.put(parent, first + count);
+    }
+
+    /**
+     * One stamp's tallies: the season itself (first) and each list on one kind of parent, in
+     * order; taken says how many of each parent's lists earlier stamps had.
+     */
+    private List<Tally> talliesOf(
+      Part part,
+      Map<Schema.SObjectType, Integer> taken
+    ) {
+      List<Tally> kinds = new List<Tally>();
+      for (Schema.SObjectType parent : part.parents) {
+        if (part.seasonItself && parent == Season__c.SObjectType) {
+          kinds.add(season);
         }
-        result.add(digest(kinds));
+        Integer first = taken.containsKey(parent) ? taken.get(parent) : 0;
+        Integer count = part.links.get(parent).size();
+        for (Integer i = first; i < first + count; i++) {
+          kinds.add(lists.get(parent)[i]);
+        }
+        taken.put(parent, first + count);
       }
-      return result;
+      return kinds;
     }
 
     /** Reads one kind of parent with every list on it asked for, tallying each. */
