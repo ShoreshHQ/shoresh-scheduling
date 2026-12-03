@@ -805,6 +805,60 @@ describe("c-shoresh-import", () => {
       expect(add(element).disabled).toBe(false);
     });
 
+    it("CORE-6.33: an older read that fails after its setup was read, once a newer read succeeded, neither holds Add nor says anything", async () => {
+      const slow = held();
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockReturnValueOnce(slow.promise)
+        .mockResolvedValueOnce(readNow("stamp-3"));
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      await answer(element, similarId(element), "a");
+      // The newer read's answers are read first (the older one waits on its setup), then the
+      // older one's, which can't be made sense of.
+      getAnswers.mockResolvedValueOnce([]).mockResolvedValueOnce([null]);
+      element.setup = nsRecord(SETUP);
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      slow.release(readNow("stamp-2"));
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(add(element).disabled).toBe(false);
+      add(element).click();
+      await flush();
+      await flush();
+      expect(JSON.parse(saveSetup.mock.calls[0][0].plan).seen).toBe("stamp-3");
+    });
+
+    it("CORE-6.33: a refusal while Add waits for a newer read that failed says the setup couldn't be read, never that the review shows it", async () => {
+      const slow = held();
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockReturnValueOnce(slow.promise)
+        .mockRejectedValueOnce({ body: { message: "Couldn't open this." } });
+      saveSetup.mockRejectedValueOnce({ body: { message: CHANGED } });
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      await answer(element, similarId(element), "a");
+      add(element).click();
+      await flush();
+      // The refusal's read waits; the page reads the season again meanwhile, and that read fails.
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      slow.release(readNow("stamp-2"));
+      await flush();
+      await flush();
+      const said = $(element, '[data-id="error"]').textContent;
+      expect(said).toMatch(
+        /^Nothing was saved\. This season's setup couldn't be read\./
+      );
+      expect(said).not.toContain("now shows");
+      expect(add(element).disabled).toBe(true);
+    });
+
     it("CORE-6.33: another season chosen while the files are read: the review starts from that season's setup", async () => {
       const first = held();
       getLastYearToReview
