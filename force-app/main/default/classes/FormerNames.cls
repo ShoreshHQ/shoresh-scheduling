@@ -51,14 +51,19 @@ public with sharing class FormerNames {
    * The one answer to "was this renamed?" (INGEST-2.22 for files and lists, API-4.9 for outside
    * systems): of these records (activities, divisions or groups), the one a person renamed from
    * this name, or null. Names match as imports match them, capitals, spacing and punctuation aside
-   * (IncomingBatch.fold, the import screens' foldName). Should two have had it, the one that had it
-   * most recently; then the first by name, then by Id, so the same records always give the same.
+   * (IncomingBatch.fold, the import screens' foldName). A name one of them is called now is no
+   * rename (INGEST-2.22: only when the camp has nothing called that now). Should two have had it,
+   * the one that had it most recently; then the first by name, then by Id, so the same records
+   * always give the same.
    */
   public static SObject renamedFrom(String name, List<SObject> records) {
     String key = IncomingBatch.fold(name);
+    if (String.isBlank(key) || calledNow(key, records)) {
+      return null;
+    }
     SObject found;
     Integer foundAt;
-    for (SObject record : String.isBlank(key) ? new List<SObject>() : records) {
+    for (SObject record : records) {
       Integer at = positionOf(key, record);
       Boolean newer = at != null && (found == null || at < foundAt);
       if (newer || (at != null && at == foundAt && before(record, found))) {
@@ -67,6 +72,16 @@ public with sharing class FormerNames {
       }
     }
     return found;
+  }
+
+  /** Whether one of the records is called this (folded) name now. */
+  private static Boolean calledNow(String key, List<SObject> records) {
+    for (SObject record : records) {
+      if (IncomingBatch.fold((String) record.get('Name')) == key) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Where this name is among the record's former names (0 the newest), or null. */

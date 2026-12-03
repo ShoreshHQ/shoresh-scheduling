@@ -61,7 +61,10 @@ private class RuleExamplesTest {
   }
 
   // INGEST-2.22, API-4.9: one answer to "was this renamed?", the same fold as the import screens'
-  // (shoreshImportEngine renamedExamples.test.js passes these examples through similarPairs).
+  // (shoreshImportEngine renamedExamples.test.js passes these examples through similarPairs): once,
+  // twice, back, capitals and spacing, a name another record has now, an outside system's new item
+  // under an old name. An example's history is replayed through FormerNames.note, the trigger's
+  // rule, to give its former names.
   @IsTest
   static void aRenameIsFoundAsTheImportScreensFindIt() {
     List<Object> cases = (List<Object>) examples().get('renamedFrom');
@@ -71,12 +74,29 @@ private class RuleExamplesTest {
       List<SObject> records = new List<SObject>();
       for (Object item : (List<Object>) example.get('records')) {
         Map<String, Object> record = (Map<String, Object>) item;
-        records.add(
-          new Activity__c(
-            Name = (String) record.get('name'),
-            FormerNames__c = String.join(texts(record.get('formerNames')), '\n')
-          )
+        Activity__c activity = new Activity__c(
+          Name = (String) record.get('name'),
+          FormerNames__c = String.join(texts(record.get('formerNames')), '\n')
         );
+        if (record.get('history') != null) {
+          // The former names are the ones a rename keeps (FormerNames.note), name by name.
+          Activity__c replayed = replay(texts(record.get('history')));
+          Assert.areEqual(
+            activity.Name,
+            replayed.Name,
+            (String) example.get('about')
+          );
+          Assert.areEqual(
+            String.isBlank(activity.FormerNames__c)
+              ? null
+              : activity.FormerNames__c,
+            String.isBlank(replayed.FormerNames__c)
+              ? null
+              : replayed.FormerNames__c,
+            (String) example.get('about')
+          );
+        }
+        records.add(activity);
       }
       SObject found = FormerNames.renamedFrom(
         (String) example.get('asked'),
@@ -88,6 +108,27 @@ private class RuleExamplesTest {
         (String) example.get('about')
       );
     }
+  }
+
+  /** An activity renamed through these names in turn, as its trigger keeps its former names. */
+  private static Activity__c replay(List<String> names) {
+    Id fakeId =
+      Activity__c.SObjectType.getDescribe().getKeyPrefix() + '000000000001';
+    Activity__c now = new Activity__c(Id = fakeId, Name = names[0]);
+    for (Integer i = 1; i < names.size(); i++) {
+      Activity__c next = new Activity__c(
+        Id = fakeId,
+        Name = names[i],
+        FormerNames__c = now.FormerNames__c
+      );
+      FormerNames.note(
+        new List<SObject>{ next },
+        new Map<Id, SObject>{ fakeId => now },
+        Activity__c.FormerNames__c
+      );
+      now = next;
+    }
+    return now;
   }
 
   // MEMO-4.2

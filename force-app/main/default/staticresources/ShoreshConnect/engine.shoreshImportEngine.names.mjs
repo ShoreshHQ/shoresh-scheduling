@@ -190,6 +190,7 @@ export function similarPairs(kind, fileNames, campNames, formerNames) {
     compareNames(x.name, y.name)
   );
   const camp = new Set(campNames || []);
+  const campFolded = new Set([...camp].map(foldName));
   const pairs = [];
   for (let i = 0; i < files.length; i++) {
     for (let j = i + 1; j < files.length; j++) {
@@ -213,7 +214,7 @@ export function similarPairs(kind, fileNames, campNames, formerNames) {
         });
       }
     }
-    const renamed = renamedTo(formerNames, files[i].name);
+    const renamed = renamedTo(formerNames, files[i].name, campFolded);
     for (const existing of [...camp].sort()) {
       const reason = camp.has(files[i].name)
         ? null
@@ -236,12 +237,19 @@ export function similarPairs(kind, fileNames, campNames, formerNames) {
   return pairs.sort((x, y) => compareText(x.id, y.id));
 }
 
-/** The names the camp has now for records once called this name (capitals and spacing aside). */
-function renamedTo(formerNames, name) {
+/**
+ * The names the camp has now for records once called this name (capitals and spacing aside):
+ * none when the camp has a record called it now, the same way (INGEST-2.22), as Apex's
+ * FormerNames.renamedFrom (ShoreshRuleExamples.json's renamedFrom).
+ */
+function renamedTo(formerNames, name, campFolded) {
   const key = foldName(name);
+  if (!key || campFolded.has(key)) {
+    return new Set();
+  }
   return new Set(
     (formerNames || [])
-      .filter((f) => key && foldName(f.former) === key)
+      .filter((f) => foldName(f.former) === key)
       .map((f) => f.name)
   );
 }

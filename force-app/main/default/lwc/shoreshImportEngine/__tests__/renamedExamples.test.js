@@ -32,8 +32,11 @@ describe("a renamed name, as Apex finds it", () => {
         records.map((r) => r.Name),
         formerNamesOf("activity", records)
       ).filter((p) => p.reason === "renamed");
-      expect(pairs.map((p) => p.b)).toEqual(
-        e.renamedTo === null ? [] : [e.renamedTo]
+      // The screens ask about every record that had the name (alsoHadIt too); Apex names the one
+      // that had it most recently (renamedTo).
+      const expected = e.renamedTo === null ? [] : [e.renamedTo];
+      expect(pairs.map((p) => p.b).sort()).toEqual(
+        [...expected, ...(e.alsoHadIt || [])].sort()
       );
     }
   );

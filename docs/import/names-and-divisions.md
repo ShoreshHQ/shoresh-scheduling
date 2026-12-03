@@ -324,8 +324,10 @@ Each rule is clue, meaning, example, test.
     under its own rule (API-4.9).
     Test: `weird.test.js` "INGEST-2.22: …"; `lists.test.js` "asks about a name the camp has
     renamed since"; `FormerNamesTest`; `ImportUndoAsItWasTest`
-    `ingest510ACopyAfterARenameIsReadAndUndoneWhole`. Counter-cases: a name no one renamed is
-    added as before; a name the camp still has (a second "Gym games" set up) is that one, not asked; "Bunk 1"
+    `ingest510ACopyAfterARenameIsReadAndUndoneWhole`; the shared examples
+    (`ShoreshRuleExamples.json` `renamedFrom`: `RuleExamplesTest`
+    `aRenameIsFoundAsTheImportScreensFindIt` and `renamedExamples.test.js`). Counter-cases: a name no one renamed is
+    added as before; a name the camp still has, capitals and spacing aside (a second "Gym Games" set up), is that one, not asked; "Bunk 1"
     renamed in two divisions, or kept in another, is read as before. Code:
     `names.js` `formerNamesOf`, `similarPairs`; `FormerNames.cls` (`renamedFrom`, the Apex answer).
 
