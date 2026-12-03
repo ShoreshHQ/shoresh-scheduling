@@ -615,6 +615,22 @@ describe("run-apex-tests.mjs", () => {
     expect(code).toBe(1);
   });
 
+  it.each([
+    ["90 or more", 90],
+    ["not a whole number (Widget's 80% would clear it)", 79.5]
+  ])(
+    "refuses a floor that is %s, as the floors guard does",
+    async (_, floor) => {
+      writeFloors({ Widget: floor });
+      const { code, out } = await run();
+      expect(out).toContain(
+        `needs a whole number from 0 to 89 for each class: Widget`
+      );
+      expect(out).not.toContain("Apex tests passed");
+      expect(code).toBe(1);
+    }
+  );
+
   it("a class no test ran fails its own check at 0%", async () => {
     fs.writeFileSync(
       path.join(work, "force-app", "main", "default", "classes", "Unrun.cls"),
