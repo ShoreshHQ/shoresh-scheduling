@@ -1,5 +1,5 @@
 {
-  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: shoreshImportEngine ruleExamples.test.js and RuleExamplesTest; setTimeClashes, the import's review asking about every clash the save refuses (INGEST-3.16: setTimeClashes.js beside SetTimeClashes, the Apex side in SetTimeClashExamplesTest); foldedNames, a name as camps type it, the connector's too (connect common.test.js). sameLocationKept: the place Camp Setup's \"Same location?\" starts on and the AI's read_same_locations says it would keep (API-1.178: c/shoreshSameLocation keptByDefault, AgentSameLocations.keptByDefault in SameLocationExamplesTest); places are in the Locations table's order, and opened is the place whose button opened the question (the screen lists it first). Each example's names are its own, so all of them can sit in one season; groups that fit is always 1 or more, as a place's own rule keeps it.",
+  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: shoreshImportEngine ruleExamples.test.js and RuleExamplesTest; setTimeClashes, the import's review asking about every clash the save refuses (INGEST-3.16: setTimeClashes.js beside SetTimeClashes, the Apex side in SetTimeClashExamplesTest); foldedNames, a name as camps type it, the connector's too (connect common.test.js). sameLocationKept: the place Camp Setup's \"Same location?\" starts on and the AI's read_same_locations says it would keep (API-1.178: c/shoreshSameLocation keptByDefault, AgentSameLocations.keptByDefault in SameLocationExamplesTest); places are in the Locations table's order, and opened is the place whose button opened the question (the screen lists it first). Each example's names are its own, so all of them can sit in one season; groups that fit is always 1 or more, as a place's own rule keeps it. renamedFrom: \"was this renamed?\" (INGEST-2.22, API-4.9), FormerNames.renamedFrom (RuleExamplesTest) and the import screens' similarPairs (shoreshImportEngine renamedExamples.test.js); a record's history, oldest name first, is replayed through FormerNames.note to give its formerNames, and alsoHadIt names the other records the screens ask about where Apex names only the one that had it most recently.",
   "foldedNames": [
     {
       "name": "Arts & Crafts",
@@ -177,6 +177,144 @@
         }
       ],
       "asked": "Gym games",
+      "renamedTo": null
+    },
+    {
+      "about": "Renamed twice: the first name finds it by its name now (INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gaga ball",
+          "formerNames": ["Gaga", "Gym games"],
+          "history": ["Gym games", "Gaga", "Gaga ball"]
+        }
+      ],
+      "asked": "Gym games",
+      "renamedTo": "Gaga ball"
+    },
+    {
+      "about": "Renamed twice: the name in between finds it too (INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gaga ball",
+          "formerNames": ["Gaga", "Gym games"],
+          "history": ["Gym games", "Gaga", "Gaga ball"]
+        }
+      ],
+      "asked": "gaga",
+      "renamedTo": "Gaga ball"
+    },
+    {
+      "about": "Renamed back: the name given back is its name now, no rename (INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gym games",
+          "formerNames": ["Gaga"],
+          "history": ["Gym games", "Gaga", "Gym games"]
+        }
+      ],
+      "asked": "GYM GAMES",
+      "renamedTo": null
+    },
+    {
+      "about": "Renamed back: the name it had in between is a former one (INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gym games",
+          "formerNames": ["Gaga"],
+          "history": ["Gym games", "Gaga", "Gym games"]
+        }
+      ],
+      "asked": "Gaga",
+      "renamedTo": "Gym games"
+    },
+    {
+      "about": "A change of capitals or spacing only keeps no former name (INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gym  Games",
+          "formerNames": [],
+          "history": ["Gym games", "Gym  Games"]
+        }
+      ],
+      "asked": "gym games",
+      "renamedTo": null
+    },
+    {
+      "about": "A change of punctuation keeps the old name, but the name now reads as it: no rename (INGEST-2.2, INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gym-games",
+          "formerNames": ["Gym games"],
+          "history": ["Gym games", "Gym-games"]
+        }
+      ],
+      "asked": "Gym games",
+      "renamedTo": null
+    },
+    {
+      "about": "Another record is called it now, capitals aside: that one, no rename (INGEST-2.22: the camp has nothing called that now)",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": ["Gym games"],
+          "history": ["Gym games", "Gaga"]
+        },
+        {
+          "name": "Gym Games",
+          "formerNames": []
+        }
+      ],
+      "asked": "gym games",
+      "renamedTo": null
+    },
+    {
+      "about": "A new item sent under a name a record had before is that record's old name: a question, never a second record (API-4.9)",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": ["Gym games"],
+          "history": ["Gym games", "Gaga"]
+        },
+        {
+          "name": "Archery",
+          "formerNames": []
+        }
+      ],
+      "asked": "Gym games ",
+      "renamedTo": "Gaga"
+    },
+    {
+      "about": "Two had the name: Apex names the one that had it most recently, and the screens ask about each (alsoHadIt) (INGEST-2.22, API-4.9)",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": ["Gym games"]
+        },
+        {
+          "name": "Dodgeball",
+          "formerNames": ["Ball games", "Gym games"],
+          "history": ["Gym games", "Ball games", "Dodgeball"]
+        }
+      ],
+      "asked": "Gym games",
+      "renamedTo": "Gaga",
+      "alsoHadIt": ["Dodgeball"]
+    },
+    {
+      "about": "No records: no rename",
+      "records": [],
+      "asked": "Gym games",
+      "renamedTo": null
+    },
+    {
+      "about": "A blank name is no rename",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": ["Gym games"]
+        }
+      ],
+      "asked": "  ",
       "renamedTo": null
     }
   ],
