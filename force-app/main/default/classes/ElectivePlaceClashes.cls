@@ -3,7 +3,9 @@
  * more groups than fit at a time a run's elective set is on the schedule, the check Finalize makes
  * (desktop finalizeElectiveRun.js step 2, engine/routeConflicts.js). Each bunk's item there counts
  * at its places (ElectivePlaces); a place holds its "groups that fit" (at least 1). Only the times
- * the run's set is placed are looked at. Five queries.
+ * the run's set is placed are looked at. Other programs' groups at the same place and time count
+ * too (ELECT-5.13, ElectivePlaceOthers), so two programs' bunks at one pool are double-booked.
+ * Six queries, thirteen when the season has another program.
  */
 public with sharing class ElectivePlaceClashes {
   private ElectiveRunState state;
@@ -11,6 +13,8 @@ public with sharing class ElectivePlaceClashes {
   // Each bunk's item at those times: slot and item, side by side.
   private List<String> slots = new List<String>();
   private List<ScheduleGrid.Item> items = new List<ScheduleGrid.Item>();
+  // Other programs at those places then (ELECT-5.13).
+  private ElectivePlaceOthers others = new ElectivePlaceOthers();
 
   public ElectivePlaceClashes(ElectiveRunState given) {
     state = given;
@@ -38,6 +42,7 @@ public with sharing class ElectivePlaceClashes {
         here.put(place, (here.containsKey(place) ? here.get(place) : 0) + 1);
       }
     }
+    others.addTo(counts, state.run);
     return over(counts);
   }
 
@@ -47,6 +52,7 @@ public with sharing class ElectivePlaceClashes {
       if (!periodBySlot.containsKey(slot)) {
         continue;
       }
+      others.slotAt(slot, day.day, day.grid.blocks[b]);
       for (Integer g = 0; g < day.grid.groups.size(); g++) {
         ScheduleGrid.Item item = ScheduleGridCells.itemAt(day.grid, g, b);
         if (item != null && GridItems.isId(item.id)) {
@@ -82,22 +88,30 @@ public with sharing class ElectivePlaceClashes {
     return result;
   }
 
-  private static List<String> overAt(
+  private List<String> overAt(
     ElectivePeriod at,
     Map<Id, Integer> here,
     Map<Id, Location__c> places
   ) {
-    List<String> names = new List<String>();
+    Map<String, String> said = new Map<String, String>();
     for (Id place : here.keySet()) {
       Location__c location = places.get(place);
       if (location != null && here.get(place) > fitOf(location)) {
-        names.add(location.Name);
+        // What other programs do there is named, as the dot names it ("in use by Teen swim").
+        said.put(
+          location.Name + '|' + place,
+          location.Name +
+            ', ' +
+            at.words() +
+            others.inUseBy(ElectiveTimes.slotOf(at.day, at.blockId), place)
+        );
       }
     }
+    List<String> names = new List<String>(said.keySet());
     names.sort();
     List<String> result = new List<String>();
     for (String name : names) {
-      result.add(name + ', ' + at.words());
+      result.add(said.get(name));
     }
     return result;
   }

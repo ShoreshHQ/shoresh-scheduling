@@ -218,7 +218,7 @@ describe("c-shoresh-import", () => {
   });
 
   // INGEST-1.5
-  it("takes a .tsv as the desktop does, and not yet a .txt copied from a PDF", async () => {
+  it("takes a .tsv as the desktop does, and never a .txt copied from a PDF: a PDF comes in through the AI", async () => {
     const element = await render();
     expect($(element, 'input[data-id="files"]').accept).toBe(
       ".xlsx,.xlsm,.xls,.csv,.tsv"
@@ -758,6 +758,26 @@ describe("c-shoresh-import", () => {
       );
       expect($(element, '[data-id="not-kept"]').textContent).toBe(
         "12 more questions will be asked next time you import these files."
+      );
+    });
+
+    // WEEK-2.7
+    it("after Add, says how the weeks followed a program's new days, or why they couldn't", async () => {
+      saveSetup.mockResolvedValue({
+        added: {},
+        changed: { Program: 1, Week: 2 },
+        removed: {},
+        leftAsIs: [],
+        openNotKept: 0,
+        weeksFollowed: "Week 1 and Week 2 now run Monday to Saturday."
+      });
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      add(element).click();
+      await flush();
+      await flush();
+      expect($(element, '[data-id="weeks-followed"]').textContent.trim()).toBe(
+        "Week 1 and Week 2 now run Monday to Saturday."
       );
     });
 

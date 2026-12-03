@@ -40,15 +40,42 @@ const RANK_NAMES = {
 
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-/** A camper's saved choices (Preference__c.Choices__c), or none when they can't be read. */
+/** What reading a camper's saved choices found (ELECT-2.10). */
+export const CHOICES_READ = {
+  NONE: "none",
+  SOME: "some",
+  UNREADABLE: "unreadable"
+};
+
+/**
+ * A camper's saved choices (Preference__c.Choices__c), read three ways (ELECT-2.10): none (blank,
+ * or a list naming no activity), some, or can't be read (not a list of choices, as after an edit
+ * outside Shoresh; Apex's CamperChoices.read says the same), which is never taken for none.
+ * { outcome, choices }: the choices that name an activity.
+ */
 export function parseChoices(text) {
-  if (!text) return [];
-  try {
-    const list = JSON.parse(text);
-    return Array.isArray(list) ? list.filter((c) => c && c.a) : [];
-  } catch {
-    return [];
+  // Blank, as Apex's CamperChoices.read reads it (String.isBlank).
+  if (text === null || text === undefined || !String(text).trim()) {
+    return { outcome: CHOICES_READ.NONE, choices: [] };
   }
+  let list;
+  try {
+    list = JSON.parse(text);
+  } catch {
+    list = null;
+  }
+  // A list whose entries are choices (an empty entry names nothing, as Apex reads it).
+  if (
+    !Array.isArray(list) ||
+    list.some((c) => c !== null && (typeof c !== "object" || Array.isArray(c)))
+  ) {
+    return { outcome: CHOICES_READ.UNREADABLE, choices: [] };
+  }
+  const choices = list.filter((c) => c && c.a);
+  return {
+    outcome: choices.length ? CHOICES_READ.SOME : CHOICES_READ.NONE,
+    choices
+  };
 }
 
 /** "Tue 12:30" (or the block's name when it has no time). */
@@ -64,6 +91,22 @@ export function timeWords(time) {
 }
 
 const slotOf = (day, blockId) => `${day}|${blockId}`;
+
+/**
+ * DIV-1.5: a bunk's name as the elective screens and downloads show it: "Cedar (Juniors)" where
+ * another of the run's bunks has the same name, else its own name. groupId: the bunk the name is
+ * for; a bunk in no division (DIV-1.1), or a name copied at Finalize that is no longer this bunk's,
+ * keeps the name as it is.
+ */
+export function bunkName(run, name, groupId) {
+  const group = groupId ? run.groups.get(groupId) : null;
+  if (!group || !group.divisionName || group.name !== name) return name;
+  let same = 0;
+  run.groups.forEach((g) => {
+    if (g.name === name) same += 1;
+  });
+  return same > 1 ? `${name} (${group.divisionName})` : name;
+}
 
 /**
  * Everything the screen needs about a run, worked out once: its times in order, which time each
@@ -182,18 +225,24 @@ export function timeOfChoice(run, camper, choice, terms = buildTerms([])) {
 
 /**
  * Each camper's choices as the engine takes them, the choices whose day and period didn't
- * match ({ camperId, text }), and the choices of a linked choice that doesn't cover the camper,
- * counted as its activity ({ camperId, linkedChoiceId }, once each). Unordered choices are a tie
- * among equals (rank 1, never an order: desktop owner ruling 2026-09-29); a choice "left out" was
- * never saved.
+ * match ({ camperId, text }), the choices of a linked choice that doesn't cover the camper,
+ * counted as its activity ({ camperId, linkedChoiceId }, once each), and the campers whose saved
+ * choices can't be read (camper Ids, ELECT-2.10: seated as having none, and said). Unordered
+ * choices are a tie among equals (rank 1, never an order: desktop owner ruling 2026-09-29); a
+ * choice "left out" was never saved.
  */
 export function choicesOf(run, linked = linkedOf(run), t = buildTerms([])) {
   const choices = [];
   const unmatched = [];
   const uncovered = [];
+  const unreadable = [];
   const saidUncovered = new Set();
   run.campers.forEach((camper) => {
-    parseChoices(camper.choices).forEach((c) => {
+    const read = parseChoices(camper.choices);
+    if (read.outcome === CHOICES_READ.UNREADABLE) {
+      unreadable.push(camper.id);
+    }
+    read.choices.forEach((c) => {
       const where = timeOfChoice(run, camper, c, t);
       if (where.unmatched) {
         unmatched.push({ camperId: camper.id, text: where.unmatched });
@@ -217,7 +266,7 @@ export function choicesOf(run, linked = linkedOf(run), t = buildTerms([])) {
       choices.push(...(fromLinked ? fromLinked.rows : [base]));
     });
   });
-  return { choices, unmatched, uncovered };
+  return { choices, unmatched, uncovered, unreadable };
 }
 
 /**
@@ -445,7 +494,11 @@ function dotsFor(count, seats) {
 export function buildBoard(run, t) {
   const view = run.view;
   const linked = linkedOf(run);
-  const { choices, unmatched, uncovered } = choicesOf(run, linked, t);
+  const { choices, unmatched, uncovered, unreadable } = choicesOf(
+    run,
+    linked,
+    t
+  );
   const { locks, stray } = locksOf(run);
   const strayIds = new Set(stray.map((s) => s.id));
   const dropped = droppedOf(view);
@@ -513,6 +566,8 @@ export function buildBoard(run, t) {
     noBunk: 0,
     notOnSchedule: 0,
     unmatched,
+    // ELECT-2.10: campers whose saved choices can't be read, never counted as having none.
+    unreadable: unreadable.map((id) => run.camperById.get(id)).filter(Boolean),
     noOfferings: [],
     noSeats: run.offerings.filter((o) => !o.proposed && seatsUnset(o)),
     linked: linked.problems,
@@ -679,7 +734,7 @@ function camperSections(rows, run, t) {
     .filter((g) => byGroup.has(g.id))
     .map((g) => ({
       key: g.id,
-      name: g.name,
+      name: bunkName(run, g.name, g.id),
       noBunk: false,
       rows: byGroup.get(g.id).sort(byName)
     }));
@@ -865,6 +920,15 @@ export function problemSections(board, t) {
       target: null
     });
   }
+  if (p.unreadable.length) {
+    others.push({
+      key: "x|unreadable",
+      text: "Choices couldn't be read",
+      aside: String(p.unreadable.length),
+      // The first of them in By camper, as a camper who couldn't be placed is shown.
+      target: { view: "camper", camperId: p.unreadable[0].id }
+    });
+  }
   const seen = new Set();
   p.unmatched.forEach((u) => {
     if (seen.has(u.text)) return;
@@ -909,6 +973,7 @@ export function needsLook(board) {
       p.uncovered.length +
       p.noBunk +
       p.notOnSchedule +
+      p.unreadable.length +
       p.unmatched.length >
     0
   );

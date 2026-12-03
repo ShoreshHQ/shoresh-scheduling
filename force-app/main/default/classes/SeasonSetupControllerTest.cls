@@ -110,9 +110,8 @@ private class SeasonSetupControllerTest {
         null,
         null
       );
-      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
-        seasonId
-      );
+      // The weeks followed in the same save (SetupWrite rule 5).
+      SeasonWeeksFollow.Followed followed = SetupWrite.weeksFollowed();
       List<Week__c> after = weeksOf(seasonId);
       SeasonSetupController.putWeeksBack(JSON.serialize(followed.moved));
       Test.stopTest();
@@ -168,9 +167,8 @@ private class SeasonSetupControllerTest {
         null,
         null
       );
-      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
-        seasonId
-      );
+      // The weeks followed in the same save (SetupWrite rule 5).
+      SeasonWeeksFollow.Followed followed = SetupWrite.weeksFollowed();
       Test.stopTest();
 
       Assert.areEqual(
@@ -207,7 +205,7 @@ private class SeasonSetupControllerTest {
       }
 
       Test.startTest();
-      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
+      SeasonWeeksFollow.Followed followed = SeasonWeeksFollow.followProgramDays(
         ids.get('Season')
       );
       Test.stopTest();
@@ -297,7 +295,8 @@ private class SeasonSetupControllerTest {
         }
       );
 
-      // Edit an existing record.
+      // Edit an existing record: Main no longer runs on Friday, so the weeks follow its days in
+      // the same save, as on Programs (WEEK-2.7, SetupWrite rule 5).
       ScreenSaves.save(
         new List<SObject>{ new Program__c(Id = programId, Friday__c = false) },
         null,
@@ -309,7 +308,16 @@ private class SeasonSetupControllerTest {
       );
       Assert.areEqual(6, setup.weeks.size());
       Assert.areEqual('Week 1', setup.weeks[0].Name);
-      Assert.areEqual(Date.newInstance(2026, 7, 3), setup.weeks[0].EndDate__c);
+      // Monday 29 June to Thursday 2 July: the week follows the days Main now runs.
+      Assert.areEqual(
+        Date.newInstance(2026, 6, 29),
+        setup.weeks[0].StartDate__c
+      );
+      Assert.areEqual(Date.newInstance(2026, 7, 2), setup.weeks[0].EndDate__c);
+      Assert.areEqual(
+        'Week 1, Week 2, Week 3, Week 4, Week 5, Week 6 now run Monday to Thursday.',
+        SetupWrite.weeksFollowed().said
+      );
       Assert.isFalse(setup.programs[0].program.Friday__c);
       Assert.areEqual(2, setup.programs[0].divisions[0].groups.size());
       Assert.areEqual(1, setup.programs[0].timeBlocks.size());
@@ -693,10 +701,10 @@ private class SeasonSetupControllerTest {
         WITH SYSTEM_MODE
       ];
       Test.startTest();
-      SeasonWeeksFollow.Followed none = SeasonSetupController.followProgramDays(
+      SeasonWeeksFollow.Followed none = SeasonWeeksFollow.followProgramDays(
         empty.Id
       );
-      SeasonWeeksFollow.Followed same = SeasonSetupController.followProgramDays(
+      SeasonWeeksFollow.Followed same = SeasonWeeksFollow.followProgramDays(
         full.Id
       );
       // One week fewer than the season's days hold: left as they are, and said.
@@ -711,7 +719,7 @@ private class SeasonSetupControllerTest {
         ],
         AccessLevel.USER_MODE
       );
-      SeasonWeeksFollow.Followed fewer = SeasonSetupController.followProgramDays(
+      SeasonWeeksFollow.Followed fewer = SeasonWeeksFollow.followProgramDays(
         full.Id
       );
       Test.stopTest();

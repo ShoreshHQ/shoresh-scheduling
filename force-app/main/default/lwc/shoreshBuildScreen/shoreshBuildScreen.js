@@ -2,8 +2,10 @@
  * What Generated Schedule and Manual Build show the same way, word for word: choosing a program
  * and week, what's still needed, the setup dots and the menu's Update, applying to other weeks,
  * Publish's buttons and words, and telling the page what changed. Each screen keeps its own
- * fields and what differs. What acts on the week (Update to match setup, publish, the Versions
- * list and its actions) is c/shoreshBuildWeek; reading the week stays on each screen.
+ * fields and what differs, and says it through showsBuiltWeek (a built week with days is shown)
+ * and weekPickerHeld (the week picker waits on work under way). What acts on the week (Update to
+ * match setup, publish, the Versions list and its actions, a hand edit's save) is
+ * c/shoreshBuildWeek; reading the week stays on each screen.
  */
 import { campZone } from "c/shoreshCampClock";
 import { publishedWord } from "c/shoreshPublish";
@@ -160,6 +162,61 @@ export const BuildScreen = (Base) =>
       this.setupStateTold = { changed, busy };
       this.dispatchEvent(
         new CustomEvent("setupstate", { detail: { changed, busy } })
+      );
+    }
+    /**
+     * Setup changed (the menu's foot says so), or it can't be compared (said under the rail): only
+     * while a built week with days is shown (showsBuiltWeek, each screen's own).
+     */
+    get showSetupChanged() {
+      return (
+        this.showsBuiltWeek &&
+        (this.setupChanges.length > 0 || !!this.setupProblem)
+      );
+    }
+    get showSetupProblem() {
+      return this.showsBuiltWeek && !!this.setupProblem;
+    }
+    /** The menu's Update to match setup (ADR 0015 §9): the list of what setup changed. */
+    askToMatchSetup() {
+      if (
+        this.showSetupChanged &&
+        this.canUpdateToMatch &&
+        !this.versionsBusy
+      ) {
+        this.handleSetupMatch();
+      }
+    }
+    /** A hand edit saved (c/shoreshBuildWeek saved: whether what setup changed is read again). */
+    handleSaved(event) {
+      this.buildWeek.saved(!!(event && event.detail && event.detail.remind));
+    }
+    /** A hand edit was made (c/shoreshBuildWeek edited). */
+    handleEdited() {
+      this.buildWeek.edited();
+    }
+    /**
+     * Tells the page the week shown and whether the week picker waits on work under way
+     * (weekPickerHeld, each screen's own), when either changes: the Schedules doorway holds its
+     * other weeks for this screen meanwhile, as the picker does (openWeek). Fires: weekstate
+     * { weekId, programId, locked }.
+     */
+    tellWeekState() {
+      const weekId = this.weekId || null;
+      const programId = this.programId || null;
+      const locked = !!this.weekPickerHeld;
+      const told = this.weekStateTold;
+      if (
+        told &&
+        told.weekId === weekId &&
+        told.programId === programId &&
+        told.locked === locked
+      ) {
+        return;
+      }
+      this.weekStateTold = { weekId, programId, locked };
+      this.dispatchEvent(
+        new CustomEvent("weekstate", { detail: { weekId, programId, locked } })
       );
     }
     get canUpdateToMatch() {

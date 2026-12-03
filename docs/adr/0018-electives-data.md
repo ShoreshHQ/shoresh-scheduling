@@ -334,7 +334,9 @@ desktop's picker can; here an activity is added on Activities first), the linked
     dotted (`checks.js placeCapacity`), and the generator sends a bunk there only by bending that
     rule (`week.js keepRun`). As on the desktop, each bunk in the set counts at every one of its
     places, though its campers spread across them; a camp whose places are set up to fit one bunk
-    will see that. Other programs' published electives are not counted yet.
+    will see that. The same holds for "same division only" (architecture review 2026-11-30, GEN-9.11):
+    a one-division activity at one of those places beside another division's bunk in the set is
+    dotted, as the build already kept it away. Other programs' published electives are not counted yet.
 25. **It is not counted as placed** (desktop: elective cells don't count toward "placed"; the
     mock-up's counter): a placed set is no cell to fill (`checks.js filledCount`), so the counter,
     Filled and Still to place leave it out. A set noted from a file by name counts as before.
@@ -441,15 +443,18 @@ at a place.
     of the set's times ("Double-booked on the schedule (Range, Tuesday, Period 3). Fix it, then
     finalize."): `ElectivePlaceClashes` counts, at those times only, each activity, fixed and
     recurring activity at its place and each elective set at the places of its confirmed, open
-    offerings, for every bunk (as choice 24 and the desktop's `routeConflicts.js`), against the
-    place's groups that fit. Otherwise it keeps a version of the run's schedule (reason Electives
+    offerings, for every bunk (as choice 24 and the desktop's `routeConflicts.js`), and other
+    programs' groups there then as the build screens' dots count them (`OtherProgramUse`; ELECT-5.13,
+    architecture review 2026-11-30: "Double-booked on the schedule (Range, Monday, Period 1, in use
+    by Archery)."), against the place's groups that fit. Otherwise it keeps a version of the run's schedule (reason Electives
     finalized, `ManualVersions.keepWithReason`) and points `FinalSchedule__c` at it, copies the
     activity's, place's and bunk's names onto the seats, and makes the run **Final** with when and
     by whom. A final run never changes: every save to it is refused ('"Chugim · Week 3" is final,
     so its seats can't change. Start a new version first.'). It reads "Final · 14 Oct · Greg".
 34. **Out of date** (desktop ADR 09-23 amendment 2026-09-24: on the run's own screen, never a
     banner): a final run is shown as it was finalized, its times from the version kept; when where
-    the set sits on the live schedule differs from the fingerprint, its state reads **Out of
+    the set sits on the live schedule differs from the fingerprint (each cell with its elective
+    time, so a bunk moved to another division counts as a change, ELECT-5.14), its state reads **Out of
     date** with the corner, its menu says "Schedule changed since it was finalized" and offers
     Start a new version. A committed run in the same case keeps reading Committed with the corner
     ("Schedule changed since seats were assigned"), and Finalize says so.
@@ -519,7 +524,11 @@ division's time, and the server allows its other bunks' campers in it.
     for Applies to is what is kept, as the activity details are (ADR 0011's compare and set is for
     a row's fields; a linked choice is edited a click at a time). The change shows at once and
     stays until the season is read again; a refused one is taken back and said in the panel
-    (`role="alert"`). Saves wait their turn with the setup tables' rows (`saveForm`).
+    (`role="alert"`). Saves wait their turn with the setup tables' rows (`saveForm`). The save
+    checks what the editor offers, the same for the screen and an AI (ELECT-4.12, architecture
+    review 2026-11-30 P3: `LinkedChoiceChecks`): a name of at most 80 characters, a period where
+    the set sits, one the linked choice has or one it was seen holding (choice 42), a division the chips offer or one it names, none
+    while it applies to All, in the AI's words; before, only the AI's door refused them.
 41. **A linked choice is made by picking its first period** (desktop: the first period click mints
     the bundle). "+ Linked choice" opens one with a dashed outline, the cursor in its name; Applies
     to and divisions chosen before a period go with it; the first period saves it. Its name is
@@ -538,7 +547,10 @@ division's time, and the server allows its other bunks' campers in it.
     are filled one at a time'), and a period where the set no longer sits on any schedule stays
     shown, pressed, with the corner ("Chugim isn't here on any schedule now"). Unticked, it keeps
     its button (and the cursor) while the details stay open, so it can be ticked back; the next
-    time they open it is gone, as the set isn't there. The desktop warns
+    time they open it is gone, as the set isn't there. The save takes it back only because the
+    editor sends it as seen held while the details were open (ELECT-4.12; an AI the same with the
+    times it read, `seen.times`); anything else where the set isn't is refused. What was seen is
+    the caller's word, kept so both doors behave alike; it guards nothing user mode doesn't. The desktop warns
     only for two bundles of one activity; the seat engine refused any two linked choices sharing a
     time, whatever their activity, so the mark did too. _Slice E9:_ only two of one offering
     (activity) are refused now (ADR 0016 choice 2): two offerings' linked choices take their own

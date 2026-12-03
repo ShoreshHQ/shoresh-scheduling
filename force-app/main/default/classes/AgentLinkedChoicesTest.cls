@@ -552,15 +552,21 @@ private class AgentLinkedChoicesTest {
         EndTime__c = period.EndTime__c
       );
       Database.insert(block, AccessLevel.USER_MODE);
-      LinkedChoiceSaves.Period teens = new LinkedChoiceSaves.Period();
-      teens.weekday = 'Monday';
-      teens.blockId = block.Id;
       LinkedChoiceSaves.Edit first = new LinkedChoiceSaves.Edit();
       first.offeringId = menu.dramaId;
       first.name = 'Drama';
-      first.periodsOn.add(teens);
       first.periodsOn.add(menu.period('Tuesday', 'Period 1'));
       Id choiceId = save(first);
+      // Teen's Monday Period 1, held although Chugim isn't placed there (as after an import or a
+      // schedule changed since): the editor's save offers only where the set sits (ELECT-4.12).
+      Database.insert(
+        new LinkedChoiceTime__c(
+          LinkedChoice__c = choiceId,
+          Weekday__c = 'Monday',
+          TimeBlock__c = block.Id
+        ),
+        AccessLevel.USER_MODE
+      );
       Test.startTest();
       // Main's Period 1 sits on Monday too, so the name alone is two places.
       List<Object> answer = LinkedChoicesMenu.sent(

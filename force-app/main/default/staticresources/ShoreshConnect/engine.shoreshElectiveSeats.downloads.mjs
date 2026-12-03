@@ -20,8 +20,10 @@ import { sanitizeCell } from "./engine.shoreshLists.shoreshLists.mjs";
 import { shortDate } from "./engine.shoreshTerms.shoreshTerms.mjs";
 import { dayLabel, shortClock } from "./engine.shoreshScheduleViews.shoreshScheduleViews.mjs";
 import {
+  bunkName,
   buildBoard,
   parseChoices,
+  CHOICES_READ,
   readRun,
   splitWords,
   timeWords,
@@ -59,10 +61,17 @@ export function readDownload(download, t) {
     const offering = seat && run.offeringById.get(seat.offeringId);
     return offering ? offering.name : "";
   };
-  /** A camper's bunk as it was finalized on their seats, else as the run has it. */
+  /**
+   * A camper's bunk as it was finalized on their seats, else as the run has it; with its division
+   * where two bunks share the name (DIV-1.5).
+   */
   const bunkOf = (camper, seat) => {
-    if (seat && seat.groupName) return seat.groupName;
-    return camper.group ? camper.group.name : noBunk;
+    if (seat && seat.groupName) {
+      return bunkName(run, seat.groupName, camper.groupId);
+    }
+    return camper.group
+      ? bunkName(run, camper.group.name, camper.groupId)
+      : noBunk;
   };
   // Bunk order, then name: how a counsellor's roster and the camper files list campers.
   const groupOrder = new Map([...run.groups.keys()].map((id, i) => [id, i]));
@@ -425,7 +434,11 @@ function exceptionRows(d) {
         ""
       ]);
     }
-    if (!parseChoices(camper.choices).length) {
+    // ELECT-2.10: choices that can't be read are never "No choices".
+    const read = parseChoices(camper.choices);
+    if (read.outcome === CHOICES_READ.UNREADABLE) {
+      body.push(["Choices couldn't be read", camper.name, "", ""]);
+    } else if (read.outcome === CHOICES_READ.NONE) {
       body.push(["No choices", camper.name, "", ""]);
     }
   });
@@ -576,7 +589,7 @@ export function campersRows(d, activityNames = new Map()) {
         ) || compareText(a.id, b.id)
     )
     .forEach((camper) => {
-      parseChoices(camper.choices).forEach((choice) => {
+      parseChoices(camper.choices).choices.forEach((choice) => {
         body.push([
           camper.camperNumber || "",
           camper.name,

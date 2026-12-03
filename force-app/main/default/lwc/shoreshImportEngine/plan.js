@@ -12,6 +12,7 @@ import { clock, hasClockTime, shortClock } from "./text";
 import { programDays } from "./weeks";
 import { dayList, nameList } from "./questions";
 import { compareNames, compareText } from "./order";
+import { partOfDay } from "c/shoreshNewRows";
 
 /** The highest place in order among records, by the records' own sort-order field. */
 function maxSort(records, sortOrder) {
@@ -47,10 +48,6 @@ export function whyAddWaits(proposal) {
     }
   }
   return null;
-}
-
-function partOfDay(minutes) {
-  return minutes < 12 * 60 ? "Morning" : "Afternoon";
 }
 
 function usedTimetables(proposal) {

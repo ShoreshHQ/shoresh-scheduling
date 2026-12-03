@@ -34,6 +34,21 @@ export function countDaysFrom(first) {
   dayOne = first >= 1 && first <= 7 ? first : 1;
 }
 
+/**
+ * ELECT-2.11: answers read() with a file's "Day 1" on first (1 Monday ... 7 Sunday; Monday when
+ * not given), then puts back what was set. A read told its camp's first day so never depends on
+ * whichever season was read last (the connector serves several camps; two tabs, two seasons).
+ */
+export function countingDaysFrom(first, read) {
+  const before = dayOne;
+  countDaysFrom(first);
+  try {
+    return read();
+  } finally {
+    dayOne = before;
+  }
+}
+
 /** The stored weekday a file's "Day 3" is: the camp's 3rd day of the week (WEEK-2.6). */
 export function weekdayNumbered(number) {
   return WEEKDAYS[(dayOne - 1 + number - 1) % 7];

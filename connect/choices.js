@@ -169,7 +169,9 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
     activities: [
       ...activities.map((a) => a.Name),
       ...[...linked.values()].map((l) => l.name)
-    ]
+    ],
+    // ELECT-2.11: "Day 3" from this camp's first day, whatever camp was read before.
+    firstDay: m.campFirstDay(setup)
   });
   if (reading.campers.length === 0 && reading.cantTellApart.length === 0) {
     return refused(

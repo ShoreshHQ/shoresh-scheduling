@@ -25,6 +25,7 @@ const {
   undoLearned
 } = require("./learned");
 const { bringInChoices } = require("./choices");
+const { readFromSetup } = require("./setupRead");
 const undoHeld = require("./undo");
 const { downloadAgain } = require("./camp");
 const {
@@ -100,6 +101,19 @@ const FAMILIES = {
           () => load("edits")
         )
     })
+  },
+
+  // One thing in a season's setup, read (API-1.49), with the season's Needs a look as Camp Setup
+  // and Roots show it, by their own module (API-1.179).
+  setup: {
+    modules: [
+      "shoreshSetupRules.shoreshSetupRules",
+      "shoreshTerms.shoreshTerms",
+      "shoreshScreens.shoreshScreens",
+      "shoreshImportEngine.weeks"
+    ],
+    cant: "can't say what needs a look in setup",
+    handle: readFromSetup
   },
 
   // A week's versions as its Versions panel words them (API-1.32).

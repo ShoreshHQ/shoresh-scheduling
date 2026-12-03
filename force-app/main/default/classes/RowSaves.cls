@@ -31,6 +31,9 @@ public with sharing class RowSaves {
     /** A special day just added: what it started from (SpecialDaySeed). */
     @AuraEnabled
     public SpecialDaySeed.Seed seeded;
+    /** A program's days changed: what its season's weeks did following them (WEEK-2.7), or null. */
+    @AuraEnabled
+    public SeasonWeeksFollow.Followed weeksFollowed;
 
     public Boolean saved() {
       return changed.isEmpty() &&
@@ -69,6 +72,8 @@ public with sharing class RowSaves {
         : compare(record, seen, extras);
       if (result.saved()) {
         result.id = ScreenSaves.save(new List<SObject>{ record }, extras)[0];
+        // A program's new days: the weeks followed them in the same save (SetupWrite rule 5).
+        result.weeksFollowed = SetupWrite.weeksFollowed();
         if (newSpecialDay) {
           result.seeded = SpecialDaySeed.seed(result.id);
         }

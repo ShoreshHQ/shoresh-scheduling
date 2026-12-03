@@ -2989,6 +2989,18 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(saved.done.text).toMatch(
       /^Added 1 activity, Changed 1 activity\. To undo this import, use undo_import/
     );
+    // WEEK-2.7: a program's new days moved the weeks with them: said after what was saved.
+    const followed = await send(
+      { ...file, answers, save: true, seen: "s1" },
+      JSON.stringify({
+        added: { Activity: 1 },
+        changed: { Week: 2 },
+        weeksFollowed: "Week 1 and Week 2 now run Monday to Saturday."
+      })
+    );
+    expect(followed.done.text).toMatch(
+      /^Added 1 activity, Changed 2 weeks\. Week 1 and Week 2 now run Monday to Saturday\. To undo this import/
+    );
     // Someone changed it while it saved: Shoresh's own refusal.
     const conflict = await send(
       { ...file, answers, save: true, seen: "s1" },
@@ -3877,6 +3889,114 @@ describe("Shoresh for AI tools and the command line", () => {
     });
   });
 
+  // ELECT-2.11
+  it("importChoicesCountsDayOneFromThisCamp: a sheet's Day 1 is this camp's first day, whatever camp was read before", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const choices = async () => ({
+      ...require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
+      ...require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
+      ...require(`${LWC}/shoreshChoicesImport/review.js`),
+      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`),
+      ...require(`${LWC}/shoreshSchema/shoreshSchema.js`)
+    });
+    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
+    const { countDaysFrom } = require(
+      `${LWC}/shoreshDayNames/shoreshDayNames.js`
+    );
+    const P = FIELD.Program;
+    const S = FIELD.Schedule;
+    // A camp running Sunday to Thursday: its Day 1 is Sunday.
+    const read = {
+      season: "Summer 2027",
+      setup: {
+        season: { Id: "s1" },
+        labels: [],
+        weeks: [{ Id: "w2", Name: "Week 2" }],
+        programs: [
+          {
+            program: {
+              Id: "p1",
+              Name: "Main",
+              [P.Sunday]: true,
+              [P.Monday]: true,
+              [P.Tuesday]: true,
+              [P.Wednesday]: true,
+              [P.Thursday]: true
+            },
+            divisions: [
+              {
+                division: { Id: "d1", Name: "Juniors" },
+                groups: [{ Id: "g1", Name: "Bunk 1" }]
+              }
+            ]
+          }
+        ],
+        schedules: [
+          {
+            Id: "m2",
+            [S.Week]: "w2",
+            [S.Status]: "Draft",
+            [S.Origin]: "Manual",
+            [S.Program]: "p1"
+          }
+        ],
+        activities: [{ Id: "a1", Name: "Swim" }],
+        electives: {}
+      },
+      situation: {
+        sets: [{ id: "e1", name: "Chugim", activityIds: ["a1"] }],
+        runs: [],
+        answers: []
+      }
+    };
+    const ok = (body) =>
+      `HTTP/1.1 200\ncontent-type: application/json\n\n${body}`;
+    const check = {
+      runId: null,
+      runName: null,
+      runRevision: null,
+      isFinal: false,
+      known: 0,
+      added: 1,
+      handChanged: [],
+      differs: [],
+      renamed: [],
+      notOnSheet: 0
+    };
+    const seen = [];
+    const answers = [
+      ok(JSON.stringify(read)),
+      ok(JSON.stringify({ message: JSON.stringify(check) }))
+    ];
+    // Another camp, read before in this process, starts on Monday.
+    countDaysFrom(1);
+    const review = await call(
+      "import_choices",
+      {
+        season: "Summer 2027",
+        elective_set: "Chugim",
+        week: "Week 2",
+        file_name: "days.csv",
+        csv_text:
+          "Camper,Bunk,Day,Period,Rank,Activity\nAvery Madeup,Bunk 1,Day 1,Period 1,1,Swim\n"
+      },
+      {
+        run: async (args, stdin) => {
+          seen.push({ args, stdin });
+          return answers.shift();
+        },
+        choices
+      }
+    );
+    expect(review.ok).toBe(true);
+    const asked = JSON.parse(seen[1].stdin);
+    expect(asked.request.campers[0].choices[0]).toMatchObject({
+      n: "Swim",
+      d: "Sunday",
+      p: "Period 1"
+    });
+  });
+
   // ELECT-2.7 (Greg 2026-11-21): two campers may share a name; the AI answers as the screen.
   it("twoCampersMayShareAName: rows the person calls different campers come in as two, and a name two campers have is asked by row", async () => {
     const LWC = "../../force-app/main/default/lwc";
@@ -4438,7 +4558,7 @@ describe("Shoresh for AI tools and the command line", () => {
       const sent = [];
       const queue = [
         `HTTP/1.1 200\n\n${read}`,
-        `HTTP/1.1 200\n\n${JSON.stringify({ message: JSON.stringify({ added: { Group: 2 }, changed: {}, removed: {}, leftAsIs: [], openNotKept: 0 }) })}`
+        `HTTP/1.1 200\n\n${JSON.stringify({ message: JSON.stringify({ added: { Group: 2 }, changed: {}, removed: {}, leftAsIs: [], openNotKept: 0, weeksFollowed: "Week 1 and Week 2 now run Monday to Saturday." }) })}`
       ];
       const done = await call("import_last_year", input, {
         run: async (args, stdin) => {
@@ -4472,6 +4592,10 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(saved.sent[1].args[3]).toBe(
       "/services/apexrest/v1/import_last_year"
+    );
+    // WEEK-2.7: how the weeks followed a program's new days is said with what was saved.
+    expect(saved.done.text).toContain(
+      "Week 1 and Week 2 now run Monday to Saturday."
     );
     // The screen's own plan, from its own steps.
     const m = await imports();
@@ -4710,7 +4834,7 @@ describe("Shoresh for AI tools and the command line", () => {
   it("everyToolNamesItsFamily: a tool done by a family names one there is, and a does it has", () => {
     const { FAMILIES } = require("../families");
     const families = CAPABILITIES.filter((c) => c.family);
-    expect(families.length).toBe(43);
+    expect(families.length).toBe(44);
     for (const c of families) {
       const { handle } = FAMILIES[c.family] ?? {};
       expect([c.name, typeof handle]).toEqual([c.name, "function"]);
@@ -5262,8 +5386,12 @@ describe("Shoresh for AI tools and the command line", () => {
     // included, and it is said as no answer.
     await withStandInSf(
       (dir) =>
-        `#!/bin/sh\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\nwait\n`,
+        `#!/bin/sh\n[ "$1" = warm ] && exit 0\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\nwait\n`,
       async (dir) => {
+        // macOS checks a newly written program the first time it starts (here 0.2 to over 0.5
+        // seconds), so a stand-in started cold could be stopped before its first line ran and
+        // never say its number. One start beforehand takes that check out of the half second.
+        require("child_process").execFileSync(path.join(dir, "sf"), ["warm"]);
         const started = Date.now();
         await expect(
           call(
@@ -5294,6 +5422,270 @@ describe("Shoresh for AI tools and the command line", () => {
         }
       }
     );
+  });
+
+  // API-1.168
+  it("API-1.168: past the time limit nothing sf started is left running, even one started late by a helper that has already ended", async () => {
+    const { runSf, NO_ANSWER } = require("../client");
+    if (process.platform === "win32") return;
+    // The stand-in starts a second program late, through a helper that ends at once: that program
+    // is no longer under sf (the system takes it over), so a reading of what sf started misses it.
+    await withStandInSf(
+      (dir) =>
+        `#!/bin/sh\n[ "$1" = warm ] && exit 0\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\n( sleep 0.1; sleep 30 & echo $! > "${dir}/late" ) &\nwait\n`,
+      async (dir) => {
+        // macOS's first-start check kept out of the half second (as above).
+        require("child_process").execFileSync(path.join(dir, "sf"), ["warm"]);
+        const alive = (pid) => {
+          try {
+            process.kill(pid, 0);
+            return true;
+          } catch (e) {
+            return e.code !== "ESRCH";
+          }
+        };
+        const pids = [];
+        try {
+          // One left running would keep sf's output open, so the person would hear nothing until
+          // it ended: waited for 5 seconds at most. The limit (1.5 s) leaves the late one, started
+          // at 0.1 s, time to start first.
+          let waited;
+          const heard = await Promise.race([
+            call(
+              "publish_week",
+              { season: "Summer 2026", week: "Week 1" },
+              { run: (args, stdin) => runSf(args, stdin, 1500) }
+            ).then(
+              () => "an answer",
+              (e) => e.message
+            ),
+            new Promise((r) => {
+              waited = setTimeout(() => r("nothing in 5 seconds"), 5000);
+            })
+          ]);
+          clearTimeout(waited);
+          expect(heard).toBe(NO_ANSWER);
+          for (const f of ["pid", "child", "late"]) {
+            pids.push(Number(fs.readFileSync(path.join(dir, f), "utf8")));
+          }
+          // Cleared away by the system in its own time, up to 5 seconds (as above).
+          for (const pid of pids) {
+            const until = Date.now() + 5000;
+            while (alive(pid) && Date.now() < until) {
+              await new Promise((r) => setTimeout(r, 50));
+            }
+            expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
+          }
+        } finally {
+          // Only the programs this stand-in said it started, if any is still running.
+          for (const f of ["pid", "child", "late"]) {
+            const file = path.join(dir, f);
+            const pid =
+              fs.existsSync(file) && Number(fs.readFileSync(file, "utf8"));
+            if (pid && alive(pid)) process.kill(pid, "SIGKILL");
+          }
+        }
+      }
+    );
+  });
+
+  // API-1.168
+  it("API-1.168: stopping sf freezes all it started before stopping any, reading again until nothing new turns up", () => {
+    const { stopTree } = require("../client");
+    const said = [];
+    // What ps answers each time it is read: sf (100) started 101; 101, before it was frozen,
+    // started 102; then nothing new. 7 is someone else's.
+    const readings = [
+      "  100     1\n  101   100\n    7     1\n",
+      "  100     1\n  101   100\n  102   101\n    7     1\n",
+      "  100     1\n  101   100\n  102   101\n    7     1\n"
+    ];
+    stopTree(100, "darwin", {
+      exists: () => true,
+      kill: (pid, sig) => said.push(`${sig} ${pid}`),
+      execFile: (file, args, ...rest) => {
+        said.push("ps");
+        rest[rest.length - 1](null, readings.shift());
+      }
+    });
+    expect(said).toEqual([
+      "SIGSTOP -100",
+      "SIGSTOP 100",
+      "ps",
+      "SIGSTOP 101",
+      "ps",
+      "SIGSTOP 102",
+      "ps",
+      "SIGKILL -100",
+      "SIGKILL 100",
+      "SIGKILL 101",
+      "SIGKILL 102"
+    ]);
+  });
+
+  // API-1.168
+  it("API-1.168: on Windows, what sf started is read first, then its tree stopped, then any that outlived its starter; never one made before its starter or whose starter is running", () => {
+    const { stopTree } = require("../client");
+    const said = [];
+    // sf is 100. Each reading is "pid starter made" a line, as PowerShell's.
+    const readings = [
+      // Before: 101 is sf's. 103's starter number is 100's, but it was made before sf (a reused
+      // number). 105's starter, 7, is running.
+      "7 1 10\r\n100 50 1000\r\n101 100 1500\r\n103 100 500\r\n105 7 2000\r\n",
+      // After taskkill /T: 102, started by 101 after the first reading, outlived it. 106 was made
+      // before 101, so a reused number's.
+      "7 1 10\r\n102 101 1600\r\n103 100 500\r\n106 101 1400\r\n",
+      // 101's number is another running program's now: what it started (109) stays.
+      "101 50 1700\r\n109 101 1800\r\n103 100 500\r\n106 101 1400\r\n"
+    ];
+    stopTree(100, "win32", {
+      execFile: (file, args, opts, done) => {
+        said.push(
+          file === "taskkill" ? `stop ${args.slice(1).join(" ")}` : "read"
+        );
+        done(null, file === "taskkill" ? "" : readings.shift());
+      }
+    });
+    expect(said).toEqual([
+      "read",
+      "stop 100 /T /F",
+      "read",
+      "stop 102 /T /F",
+      "read"
+    ]);
+    expect(readings).toEqual([]);
+  });
+
+  // API-1.168
+  it("API-1.168: on Windows, when the reading fails or hasn't sf in it, sf's tree is stopped with taskkill /T, as before", () => {
+    const { stopTree } = require("../client");
+    const answers = [
+      // PowerShell blocked: it can't start at all.
+      () => {
+        throw Object.assign(new Error("spawn powershell.exe EACCES"), {
+          code: "EACCES"
+        });
+      },
+      // It starts but fails.
+      (done) => done(new Error("blocked by policy"), ""),
+      // It answers, without sf in it.
+      (done) => done(null, "7 1 10\r\n101 100 1500\r\n")
+    ];
+    for (const answer of answers) {
+      const said = [];
+      stopTree(100, "win32", {
+        execFile: (file, args, opts, done) => {
+          if (file === "taskkill") {
+            said.push(`stop ${args.slice(1).join(" ")}`);
+            return done(null, "");
+          }
+          said.push("read");
+          answer(done);
+        }
+      });
+      expect(said).toEqual(["read", "stop 100 /T /F"]);
+    }
+  });
+
+  // API-1.168
+  it("API-1.168: on Windows, the reading of every process is PowerShell's own, with when each was made", async () => {
+    if (process.platform !== "win32") return;
+    const { listProcesses } = require("../client");
+    const { execFile } = require("child_process");
+    const all = await new Promise((r) => listProcesses(execFile, r));
+    const me = all.find(({ pid }) => pid === process.pid);
+    expect(me).toBeDefined();
+    expect(me.parent).toBe(process.ppid);
+    expect(me.created).toBeGreaterThan(Date.now() - 24 * 60 * 60 * 1000);
+    expect(me.created).toBeLessThanOrEqual(Date.now());
+  });
+
+  // API-1.168
+  it("API-1.168: if ps can't be read, what was frozen is stopped, never left frozen", () => {
+    const { stopTree } = require("../client");
+    for (const ps of [
+      () => {
+        throw Object.assign(new Error("spawn ENOEXEC"), { code: "ENOEXEC" });
+      },
+      (file, args, done) => done(new Error("ps failed"), "")
+    ]) {
+      const said = [];
+      stopTree(100, "linux", {
+        exists: () => true,
+        kill: (pid, sig) => said.push(`${sig} ${pid}`),
+        execFile: ps
+      });
+      expect(said).toEqual([
+        "SIGSTOP -100",
+        "SIGSTOP 100",
+        "SIGKILL -100",
+        "SIGKILL 100"
+      ]);
+    }
+  });
+
+  // API-1.168
+  it("API-1.168: Ctrl-C, closing the terminal, or the AI app stopping the connector stops sf too, and the connector ends as before", async () => {
+    if (process.platform === "win32") return;
+    const { spawn } = require("child_process");
+    const alive = (pid) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch (e) {
+        return e.code !== "ESRCH";
+      }
+    };
+    const until = async (test) => {
+      const end = Date.now() + 5000;
+      while (!test() && Date.now() < end) {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    };
+    for (const sig of ["SIGINT", "SIGHUP", "SIGTERM"]) {
+      await withStandInSf(
+        (dir) =>
+          `#!/bin/sh\n[ "$1" = warm ] && exit 0\necho $$ > "${dir}/pid"\nexec sleep 30\n`,
+        async (dir) => {
+          require("child_process").execFileSync(path.join(dir, "sf"), ["warm"]);
+          // The connector, waiting on sf, run as a terminal runs it: in a group of its own.
+          const connector = path.join(dir, "connector.js");
+          fs.writeFileSync(
+            connector,
+            `require(${JSON.stringify(require.resolve("../client"))}).runSf(["x"], "", 0).then(() => process.exit(0));\n`
+          );
+          const parent = spawn(process.execPath, [connector], {
+            detached: true,
+            stdio: "ignore",
+            env: { ...process.env } // the stand-in first on the PATH, as Jest holds it
+          });
+          const ended = new Promise((r) =>
+            parent.on("exit", (code, signal) => r(signal ?? code))
+          );
+          const pidFile = path.join(dir, "pid");
+          let sf = 0;
+          try {
+            await until(
+              () =>
+                fs.existsSync(pidFile) &&
+                fs.readFileSync(pidFile, "utf8").trim()
+            );
+            sf = Number(fs.readFileSync(pidFile, "utf8"));
+            // As Ctrl-C (or the terminal closing) reaches the connector's group, not sf's.
+            process.kill(-parent.pid, sig);
+            expect(await ended).toBe(sig);
+            await until(() => !alive(sf));
+            expect(() => process.kill(sf, 0)).toThrow(/ESRCH/);
+          } finally {
+            // Only what this test started, if any is still running.
+            if (sf && alive(sf)) process.kill(sf, "SIGKILL");
+            if (parent.exitCode === null && parent.signalCode === null) {
+              parent.kill("SIGKILL");
+            }
+          }
+        }
+      );
+    }
   });
 
   // API-1.168

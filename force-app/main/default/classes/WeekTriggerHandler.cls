@@ -28,6 +28,8 @@ public with sharing class WeekTriggerHandler {
       week.Key__c = keyOf(week);
       seasonIds.add(week.Season__c);
     }
+    // Weeks a save writes itself are as it writes them: they don't follow its programs' days.
+    SetupWrite.weeksWritten(seasonIds);
 
     // Friendly duplicate check; the unique key is the backstop. Weeks in this save are
     // compared with their new dates, so swapping two weeks' dates in one save is fine.

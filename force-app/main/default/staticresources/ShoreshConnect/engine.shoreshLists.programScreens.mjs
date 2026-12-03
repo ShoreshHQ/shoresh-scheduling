@@ -12,6 +12,7 @@ import {
   shownDivisionName
 } from "./engine.shoreshImportEngine.shoreshImportEngine.mjs";
 import { weeksColumn } from "./engine.shoreshLists.weeks.mjs";
+import { partOfDay } from "./engine.shoreshNewRows.shoreshNewRows.mjs";
 
 const MS_PER_MINUTE = 60000;
 
@@ -271,11 +272,8 @@ export function timeBlocksScreen(t) {
         ],
         requiredValue: true,
         // Not written: from its start, as a block added by hand would be told.
-        newValue: (values) => {
-          return typeof values.start === "number" && values.start >= 12 * 60
-            ? "Afternoon"
-            : "Morning";
-        },
+        newValue: (values) =>
+          partOfDay(typeof values.start === "number" ? values.start : 0),
         fromRecord: (r) => r[FIELD.TimeBlock.PartOfDay],
         write: (v) => ({ [FIELD.TimeBlock.PartOfDay]: v })
       }

@@ -47,7 +47,8 @@ const MIRRORED_SCREENS = {
   shoreshCampSetup: "AgentSetupNewRow",
   shoreshProgram: "AgentSetupNewRow",
   shoreshNewRows: "AgentSetupNewRow",
-  shoreshErrors: "AgentVersions"
+  shoreshErrors: "AgentVersions",
+  shoreshSameLocation: "AgentSameLocations"
 };
 
 // The Apex tests that read each shared-examples static resource: a change to the examples runs
@@ -57,7 +58,11 @@ const EXAMPLES_READ_BY = {
   ShoreshCellExamples: ["CellExamplesTest"],
   ShoreshFixedOverExamples: ["FixedOverExamplesTest"],
   ShoreshNewRowExamples: ["NewRowExamplesTest"],
-  ShoreshRuleExamples: ["RuleExamplesTest", "SetTimeClashExamplesTest"],
+  ShoreshRuleExamples: [
+    "RuleExamplesTest",
+    "SameLocationExamplesTest",
+    "SetTimeClashExamplesTest"
+  ],
   ShoreshSeatExamples: ["ElectiveSeatExamplesTest"]
 };
 

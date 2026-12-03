@@ -1,5 +1,5 @@
 {
-  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: shoreshImportEngine ruleExamples.test.js and RuleExamplesTest; setTimeClashes, the import's review asking about every clash the save refuses (INGEST-3.16: setTimeClashes.js beside SetTimeClashes, the Apex side in SetTimeClashExamplesTest); foldedNames, a name as camps type it, the connector's too (connect common.test.js).",
+  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: shoreshImportEngine ruleExamples.test.js and RuleExamplesTest; setTimeClashes, the import's review asking about every clash the save refuses (INGEST-3.16: setTimeClashes.js beside SetTimeClashes, the Apex side in SetTimeClashExamplesTest); foldedNames, a name as camps type it, the connector's too (connect common.test.js). sameLocationKept: the place Camp Setup's \"Same location?\" starts on and the AI's read_same_locations says it would keep (API-1.178: c/shoreshSameLocation keptByDefault, AgentSameLocations.keptByDefault in SameLocationExamplesTest); places are in the Locations table's order, and opened is the place whose button opened the question (the screen lists it first). Each example's names are its own, so all of them can sit in one season; groups that fit is always 1 or more, as a place's own rule keeps it.",
   "foldedNames": [
     {
       "name": "Arts & Crafts",
@@ -22,7 +22,7 @@
       "fold": "daycamp"
     },
     {
-      "name": "Swim \u2013 Deep End",
+      "name": "Swim – Deep End",
       "fold": "swimdeepend"
     },
     {
@@ -1845,6 +1845,103 @@
         ]
       },
       "locations": {}
+    }
+  ],
+  "sameLocationKept": [
+    {
+      "name": "the most activities",
+      "places": [
+        {
+          "name": "Pool",
+          "fits": 3,
+          "activities": 1
+        },
+        {
+          "name": "pool",
+          "fits": 1,
+          "activities": 2
+        }
+      ],
+      "opened": 0,
+      "kept": "pool"
+    },
+    {
+      "name": "as many activities: the most that fit",
+      "places": [
+        {
+          "name": "Court",
+          "fits": 1,
+          "activities": 2
+        },
+        {
+          "name": "COURT",
+          "fits": 3,
+          "activities": 2
+        }
+      ],
+      "opened": 0,
+      "kept": "COURT"
+    },
+    {
+      "name": "all alike: the first in the table, opened from the second",
+      "places": [
+        {
+          "name": "Gym",
+          "fits": 2,
+          "activities": 1
+        },
+        {
+          "name": "gym",
+          "fits": 2,
+          "activities": 1
+        }
+      ],
+      "opened": 1,
+      "kept": "Gym"
+    },
+    {
+      "name": "all alike, one group each: the first in the table, opened from the last",
+      "places": [
+        {
+          "name": "Field",
+          "fits": 1,
+          "activities": 0
+        },
+        {
+          "name": "field",
+          "fits": 1,
+          "activities": 0
+        },
+        {
+          "name": "FIELD",
+          "fits": 1,
+          "activities": 0
+        }
+      ],
+      "opened": 2,
+      "kept": "Field"
+    },
+    {
+      "name": "a tie after the first: the earlier of the two in the table",
+      "places": [
+        {
+          "name": "Barn",
+          "fits": 1,
+          "activities": 0
+        },
+        {
+          "name": "barn",
+          "fits": 4,
+          "activities": 3
+        },
+        {
+          "name": "BARN",
+          "fits": 4,
+          "activities": 3
+        }
+      ],
+      "opened": 2,
+      "kept": "barn"
     }
   ]
 }

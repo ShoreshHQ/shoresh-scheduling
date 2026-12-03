@@ -237,7 +237,9 @@ function savedWords(result, t, m) {
   };
   add(result.added, "Added");
   add(result.changed, "Changed");
-  const said = lines.length ? `${lines.join(", ")}.` : "Saved.";
+  let said = lines.length ? `${lines.join(", ")}.` : "Saved.";
+  // WEEK-2.7: a program's new days moved the weeks with them (or why they couldn't).
+  if (result.weeksFollowed) said = `${said} ${result.weeksFollowed}`;
   // SPECIAL-2.6: what new special days left out of the regular day, as the screen's summary says.
   const seed = result.seeded;
   if (!(seed && seed.program)) {
@@ -302,7 +304,8 @@ async function importFile(capability, given, { read, send, answer, load }) {
     // The Electives list doesn't read camper choices (plan §6.2): they are brought in elsewhere.
     let choices = false;
     try {
-      const reading = m.readChoices(file);
+      // ELECT-2.11: "Day 3" from this camp's first day, whatever camp was read before.
+      const reading = m.readChoices(file, { firstDay: m.campFirstDay(setup) });
       choices = reading.campers.length > 0 || reading.cantTellApart.length > 0;
     } catch {
       choices = false;

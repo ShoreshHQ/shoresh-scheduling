@@ -1,6 +1,6 @@
 import { LightningElement, api } from "lwc";
 import { BuildScreen } from "c/shoreshBuildScreen";
-import { BuildWeek } from "c/shoreshBuildWeek";
+import { BuildWeek, savedRuns } from "c/shoreshBuildWeek";
 import { campZone } from "c/shoreshCampClock";
 import setUpItem from "@salesforce/apex/SpecialPlacingController.setUpItem";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
@@ -11,7 +11,7 @@ import removeAddedActivity from "@salesforce/apex/AddedActivityController.remove
 import keepWeekBeforeRain from "@salesforce/apex/RainyDayController.keepManualWeek";
 import getWeekSources from "@salesforce/apex/ManualBuildController.getWeekSources";
 import startFromWeek from "@salesforce/apex/ManualBuildController.startFromWeek";
-import { failed, reasonOf, saveFailed } from "c/shoreshErrors";
+import { failed, saveFailed } from "c/shoreshErrors";
 import {
   dayLabel,
   days,
@@ -311,27 +311,10 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
   }
 
   /** The editor saves through here: saveSlots, with a refusal turned into an answer. */
-  saveRuns = async (edits) => {
-    try {
-      const result = await saveSlots({
-        scheduleId: this.schedule.schedule.id,
-        edits
-      });
-      return {
-        status: "saved",
-        conflicts: result.conflicts,
-        schedule: result.schedule
-      };
-    } catch (e) {
-      return {
-        status: "refused",
-        conflicts: [],
-        schedule: null,
-        message: reasonOf(e),
-        error: e
-      };
-    }
-  };
+  saveRuns = (edits) =>
+    savedRuns(() =>
+      saveSlots({ scheduleId: this.schedule.schedule.id, edits })
+    );
 
   // ---------- what the editor says ----------
 
@@ -344,17 +327,16 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
     this.editBusy = busy;
   }
 
-  /** An edit was made: a reload already on its way is older than it and must not replace it. */
-  handleEdited() {
+  /**
+   * An edit was made (c/shoreshBuildWeek edited): a reload already on its way is older than it
+   * and must not replace it.
+   */
+  forgetReadsForEdit() {
     this.loadTicket += 1;
     // The week is no longer the version just restored, and a refused Restore is behind it.
     this.restoredId = null;
     this.restoreRefused = false;
     this.loading = false;
-    // The week is no longer what was published (a reload says exactly).
-    if (this.publishState && !this.publishState.changedSince) {
-      this.publishState = { ...this.publishState, changedSince: true };
-    }
   }
 
   handleEditorError(event) {
@@ -882,65 +864,19 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
   }
   // ---------- setup changed since the week started (ADR 0008 part 6) ----------
 
-  /**
-   * After a save: read again when the week differed from setup (an edit may have settled a
-   * difference), an activity is closed or a group away this week, or the edit touched a fixed or
-   * recurring activity or a time a group isn't at camp (any of these makes a new difference: the
-   * hand edit's reminder in the Why list, Greg 2026-10-26), or when no read has answered yet (the
-   * one on its way read the week before this edit).
-   */
-  handleSaved(event) {
-    const preview = this.setupPreview;
-    const remind = !!(event && event.detail && event.detail.remind);
-    const again = preview
-      ? remind ||
-        (preview.changes || []).length > 0 ||
-        (preview.closedActivityIds || []).length > 0 ||
-        (preview.awayGroupIds || []).length > 0
-      : !!this.schedule;
-    if (again) {
-      this.buildWeek.loadSetupChanges();
-    }
+  /** A started week with days is shown: what setup changed is said for it (c/shoreshBuildScreen). */
+  get showsBuiltWeek() {
+    return !!this.draft && !this.hasNoDays;
   }
-
-  /** Setup changed (the menu's foot says so), or it can't be compared (said under the rail). */
-  get showSetupChanged() {
-    return (
-      !!this.draft &&
-      !this.hasNoDays &&
-      (this.setupChanges.length > 0 || !!this.setupProblem)
-    );
-  }
-  /**
-   * Tells the page the week shown and whether the week picker waits on work under way, when
-   * either changes: the Schedules doorway holds its other weeks for this screen meanwhile, as
-   * the picker does (openWeek). Fires: weekstate { weekId, programId, locked }.
-   */
-  tellWeekState() {
-    const weekId = this.weekId || null;
-    const programId = this.programId || null;
-    const locked = !!this.pickersLocked;
-    const told = this.weekStateTold;
-    if (
-      told &&
-      told.weekId === weekId &&
-      told.programId === programId &&
-      told.locked === locked
-    ) {
-      return;
-    }
-    this.weekStateTold = { weekId, programId, locked };
-    this.dispatchEvent(
-      new CustomEvent("weekstate", { detail: { weekId, programId, locked } })
-    );
+  /** The week pickers wait on work under way (c/shoreshBuildScreen tellWeekState). */
+  get weekPickerHeld() {
+    return this.pickersLocked;
   }
 
   /** The menu's Update to match setup (ADR 0015 §9): the list of what setup changed. */
   @api
   updateToMatchSetup() {
-    if (this.showSetupChanged && this.canUpdateToMatch && !this.versionsBusy) {
-      this.handleSetupMatch();
-    }
+    this.askToMatchSetup();
   }
 
   /**

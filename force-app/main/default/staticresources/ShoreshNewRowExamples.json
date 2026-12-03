@@ -1,7 +1,12 @@
 {
-  "about": "What a new row of each kind starts with (Greg, 2026-10-16), beyond its season and order: the screens (c/shoreshNewRows newRow, used by Camp Setup's Add row and the list import) and the server (AgentSetupNewRow.startsWith, used by an AI tool's new row and Manual Build's new activity). Fields by their local names.",
+  "about": "What a new row of each kind starts with (Greg, 2026-10-16), beyond its season and order: the screens (c/shoreshNewRows newRow, used by Camp Setup's Add row and the list import) and the server (AgentSetupNewRow.startsWith, used by an AI tool's new row and Manual Build's new activity). Fields by their local names. partOfDay: a time block's part of day from its start when none is given (CORE-1.6, PROG-1.4), the same in the screens and list import (c/shoreshNewRows partOfDay) and in Salesforce's own save (TimeBlockTriggerHandler.partOfDayFor); start is a 24-hour clock time.",
   "rows": [
-    { "kind": "Location", "fields": { "GroupsThatFit__c": 1 } },
+    {
+      "kind": "Location",
+      "fields": {
+        "GroupsThatFit__c": 1
+      }
+    },
     {
       "kind": "Activity",
       "fields": {
@@ -14,6 +19,36 @@
         "NoWeeklyMax__c": false,
         "NoGroupLimit__c": false
       }
+    }
+  ],
+  "partOfDay": [
+    {
+      "start": "00:00",
+      "part": "Morning"
+    },
+    {
+      "start": "08:30",
+      "part": "Morning"
+    },
+    {
+      "start": "11:59",
+      "part": "Morning"
+    },
+    {
+      "start": "12:00",
+      "part": "Afternoon"
+    },
+    {
+      "start": "12:01",
+      "part": "Afternoon"
+    },
+    {
+      "start": "13:05",
+      "part": "Afternoon"
+    },
+    {
+      "start": "23:30",
+      "part": "Afternoon"
     }
   ]
 }

@@ -3,6 +3,7 @@ import choicesSetup from "@salesforce/apex/ChoicesImportController.choicesSetup"
 import checkChoices from "@salesforce/apex/ChoicesImportController.checkChoices";
 import bringInChoices from "@salesforce/apex/ChoicesImportController.bringInChoices";
 import {
+  campFirstDay,
   foldName,
   FILE_TYPES,
   isReadable,
@@ -322,7 +323,9 @@ export default class ShoreshChoicesImport extends LightningElement {
         activities: [
           ...activities.map((a) => a.Name),
           ...[...linked.values()].map((l) => l.name)
-        ]
+        ],
+        // ELECT-2.11: "Day 3" from this camp's first day, whatever season was read before.
+        firstDay: campFirstDay(this._setup)
       });
       if (reading.campers.length === 0 && reading.cantTellApart.length === 0) {
         this.phase = "pick";

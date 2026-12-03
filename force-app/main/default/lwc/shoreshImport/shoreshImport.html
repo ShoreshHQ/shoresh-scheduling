@@ -753,6 +753,12 @@
               </div>
             </section>
           </template>
+          <template lwc:if={weeksFollowed}>
+            <!-- WEEK-2.7: the weeks followed a program's new days, or why they couldn't. -->
+            <section class="section" data-id="weeks-followed">
+              <p class="d">{weeksFollowed}</p>
+            </section>
+          </template>
           <template lwc:if={hasLeftAsIs}>
             <!-- review.md INGEST-5.7: changed by hand since the files were read. -->
             <section class="section" data-id="left-as-is">

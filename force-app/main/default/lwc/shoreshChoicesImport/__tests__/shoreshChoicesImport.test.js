@@ -8,6 +8,7 @@ import bringInChoices from "@salesforce/apex/ChoicesImportController.bringInChoi
 import { buildTerms } from "c/shoreshTerms";
 import { nsRecord } from "shoresh-jest/namespace";
 import { flush } from "shoresh-jest/flush";
+import { countDaysFrom } from "c/shoreshDayNames";
 
 jest.mock(
   "@salesforce/apex/ChoicesImportController.choicesSetup",
@@ -119,7 +120,7 @@ const $$ = (element, selector) => [
   ...element.shadowRoot.querySelectorAll(selector)
 ];
 
-async function render(situation = SITUATION) {
+async function render(situation = SITUATION, setup = SETUP) {
   choicesSetup.mockResolvedValue(situation);
   const element = createElement("c-shoresh-choices-import", {
     is: ShoreshChoicesImport
@@ -133,7 +134,7 @@ async function render(situation = SITUATION) {
       isCustom: false
     }
   ]);
-  element.setup = nsRecord(SETUP);
+  element.setup = nsRecord(setup);
   document.body.appendChild(element);
   await flush();
   return element;
@@ -448,6 +449,48 @@ describe("c-shoresh-choices-import", () => {
       "Imported 3 campers"
     );
     expect(choicesSetup).toHaveBeenCalledTimes(2);
+  });
+
+  // ELECT-2.11
+  it("reads a sheet's Day 1 as this camp's first day, whatever season was read before", async () => {
+    // A camp running Sunday to Thursday: its Day 1 is Sunday.
+    const sundayCamp = {
+      ...SETUP,
+      programs: SETUP.programs.map((entry) => ({
+        ...entry,
+        program: {
+          ...entry.program,
+          Sunday__c: true,
+          Monday__c: true,
+          Tuesday__c: true,
+          Wednesday__c: true,
+          Thursday__c: true
+        }
+      }))
+    };
+    const element = await render(SITUATION, sundayCamp);
+    // Another season, read since in this tab (or by the connector for another camp), starts on
+    // Monday.
+    countDaysFrom(1);
+    await choose(
+      element,
+      "days.csv",
+      [
+        "Name,Cabin,Day,Period,Rank,Activity",
+        "Maya Fernwood,Aspen,Day 1,Period 1,1,Archery"
+      ].join("\n")
+    );
+    // 1 of 3, then 2 of 3 (nothing to settle), then 3 of 3 checks the import.
+    await click(element, '[data-id="primary"]');
+    await click(element, '[data-id="primary"]');
+    await click(element, '[data-id="primary"]');
+    expect(checkChoices).toHaveBeenCalledTimes(1);
+    const sent = JSON.parse(checkChoices.mock.calls[0][0].request);
+    expect(sent.campers[0].choices[0]).toMatchObject({
+      n: "Archery",
+      d: "Sunday",
+      p: "Period 1"
+    });
   });
 
   // MEMO-6.1

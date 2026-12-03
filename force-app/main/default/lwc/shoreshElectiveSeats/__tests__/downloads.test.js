@@ -267,6 +267,33 @@ describe("the full report", () => {
     );
   });
 
+  // ELECT-2.10
+  it("says a camper's choices couldn't be read, never that they made none", () => {
+    const view = finalView();
+    view.campers[0] = { ...view.campers[0], choices: "Archery, Drama" };
+    view.campers[1] = { ...view.campers[1], choices: "" };
+    const problems = fullReportSheets(reading(finalDownload({ view })))[2].rows;
+    expect(problems).toContainEqual([
+      "Choices couldn't be read",
+      view.campers[0].name,
+      "",
+      ""
+    ]);
+    expect(problems).not.toContainEqual([
+      "No choices",
+      view.campers[0].name,
+      "",
+      ""
+    ]);
+    // Blank is none, as before.
+    expect(problems).toContainEqual([
+      "No choices",
+      view.campers[1].name,
+      "",
+      ""
+    ]);
+  });
+
   it("final seats whose schedule changed say Changed since (Greg's pick, 2026-11-12)", () => {
     const d = reading(
       finalDownload({ view: finalView({ scheduleChanged: true }) })
@@ -416,5 +443,67 @@ describe("what never goes into a download", () => {
   it("a child's name, in a file name", () => {
     const d = reading();
     expect(downloadTitle(d, "rosters")).toBe("Chugim Week 1 rosters");
+  });
+});
+
+/** The final run with Willow renamed Aspen in another division: two bunks called Aspen. */
+function twinAspens(seniors = "Seniors") {
+  const view = finalView();
+  view.groups = view.groups.map((g) => {
+    return g.id === "g2"
+      ? { ...g, name: "Aspen", divisionId: "d2", divisionName: seniors }
+      : g;
+  });
+  view.seats = view.seats.map((s) => {
+    return s.groupName === "Willow" ? { ...s, groupName: "Aspen" } : s;
+  });
+  return finalDownload({ view });
+}
+
+// DIV-1.5
+describe("two bunks of one name: each named with its division", () => {
+  it("on the rosters, printed and as a file", () => {
+    const d = reading(twinAspens());
+    const archery = rosterPages(d)[0];
+    expect(archery.columns[1].people).toEqual([
+      { key: "x5", name: "Maya Fernwood", bunk: "Aspen (Juniors)" },
+      { key: "x7", name: "Eli Marblecrest", bunk: "Aspen (Seniors)" }
+    ]);
+    expect(rosterPages(d)[1].columns[0].people.map((p) => p.bunk)).toEqual([
+      "Aspen (Seniors)",
+      "No Bunk"
+    ]);
+    expect(cellsOf(rosterSheets(d))).toEqual(
+      expect.arrayContaining(["Aspen (Juniors)", "Aspen (Seniors)"])
+    );
+    expect(cellsOf(rosterSheets(d))).not.toContain("Aspen");
+  });
+
+  it("on each camper's week and in the full report", () => {
+    const d = reading(twinAspens());
+    const rows = camperScheduleRows(d);
+    expect(rows.find((r) => r[0] === "Maya Fernwood")[1]).toBe(
+      "Aspen (Juniors)"
+    );
+    expect(rows.find((r) => r[0] === "Eli Marblecrest")[1]).toBe(
+      "Aspen (Seniors)"
+    );
+    expect(cellsOf(fullReportSheets(d))).not.toContain("Aspen");
+  });
+
+  it("the campers file keeps each bunk's own name beside its division, as Import choices reads it", () => {
+    const rows = campersRows(reading(twinAspens()));
+    const eli = rows.find((r) => r[1] === "Eli Marblecrest");
+    expect([eli[2], eli[3]]).toEqual(["Seniors", "Aspen"]);
+  });
+
+  it("a bunk in no division, and a name no other bunk has, keep their own names", () => {
+    const d = reading(twinAspens(null));
+    const people = rosterPages(d)[0].columns[1].people.map((p) => p.bunk);
+    // Only the bunk in a division is told apart: the other has no division to name.
+    expect(people).toEqual(["Aspen (Juniors)", "Aspen"]);
+    expect(
+      rosterPages(reading())[0].columns[1].people.map((p) => p.bunk)
+    ).toEqual(["Aspen", "Willow"]);
   });
 });

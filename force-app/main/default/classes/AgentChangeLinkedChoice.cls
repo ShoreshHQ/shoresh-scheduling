@@ -36,7 +36,9 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     LinkedChoice__c choice = refs.choiceOf(body);
     LinkedChoiceSaves.Edit edit = editOf(body, refs, choice);
     try {
-      LinkedChoiceSaves.save(edit);
+      // ELECT-4.12: the name, the All rule and where the set sits are checked by the editor's own
+      // save, in its words, with where the set sits as read here.
+      LinkedChoiceSaves.save(edit, refs.places());
     } catch (LinkedChoiceSeen.ChangedException e) {
       // Someone else changed it since the AI read it: a conflict (409), nothing saved.
       throw new AgentWeeks.ConflictException(
@@ -61,13 +63,14 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     edit.name = body.containsKey('new_name')
       ? AgentFields.text(body, 'new_name')
       : null;
-    AgentLinkedChoiceRefs.refuseLongName(edit.name);
     edit.appliesTo = AgentLinkedChoiceRefs.appliesToOf(body);
     // The name the AI found it by (CORE-6.26); who it applied to as the AI read it (seen).
     edit.seenName = choice.Name;
     Set<String> offered = new AgentLinkedPeriods(refs).placed();
     Set<String> held = AgentLinkedPeriods.heldBy(choice);
     offered.addAll(held);
+    edit.seenPeriods = seenPeriods(body, refs, held);
+    offered.addAll(AgentLinkedPeriods.keysOf(edit.seenPeriods));
     edit.periodsOn = new AgentLinkedPeriods(refs)
       .of(AgentFields.listOf(body, 'times_on'), offered);
     // Unticking what is already off is the same as once: the save leaves it.
@@ -78,7 +81,7 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
       offered
     );
     edit.divisionsOn = new AgentLinkedDivisions(refs)
-      .idsOf(ticked(body, refs, choice), offeredTo(refs, choice));
+      .idsOf(AgentFields.listOf(body, 'divisions_on'), offeredTo(refs, choice));
     AgentLinkedDivisions untickingDivisions = new AgentLinkedDivisions(refs);
     untickingDivisions.held = new Map<Id, Division__c>(
         untickingDivisions.namedBy(choice)
@@ -105,6 +108,22 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
   }
 
   /**
+   * The periods it held as the AI read it (seen.times): one may be ticked back where the set has
+   * gone (ELECT-4.12, ADR 0018 choice 42), as the editor's button allows.
+   */
+  private static List<LinkedChoiceSaves.Period> seenPeriods(
+    Map<String, Object> body,
+    AgentLinkedChoiceRefs refs,
+    Set<String> held
+  ) {
+    AgentLinkedPeriods reading = new AgentLinkedPeriods(refs);
+    reading.held = held;
+    return reading.seen(
+      AgentFields.listOf(AgentSetupFields.given(body.get('seen')), 'times')
+    );
+  }
+
+  /**
    * Who it applied to as the AI read it (read_linked_choices), compared by the save with the
    * linked choice held: a change someone made since is refused, never overwritten (CORE-6.26).
    */
@@ -124,30 +143,6 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     return AgentLinkedChoiceRefs.appliesToOf(
       new Map<String, Object>{ 'applies_to' => seen.get('applies_to') }
     );
-  }
-
-  /** The divisions to tick, after refusing either list while it applies to All. */
-  private static List<Object> ticked(
-    Map<String, Object> body,
-    AgentLinkedChoiceRefs refs,
-    LinkedChoice__c choice
-  ) {
-    List<Object> ticks = AgentFields.listOf(body, 'divisions_on');
-    // The editor has no divisions to tick while it applies to All.
-    if (
-      (AgentLinkedChoiceRefs.appliesToOf(body) ?? choice.AppliesTo__c) ==
-      'All' &&
-      !(ticks.isEmpty() && AgentFields.listOf(body, 'divisions_off').isEmpty())
-    ) {
-      throw new ShoreshException(
-        '"' +
-          choice.Name +
-          '" applies to All, so it names no ' +
-          refs.labels.pluralInSentence('Division') +
-          '. Nothing was changed.'
-      );
-    }
-    return ticks;
   }
 
   /** The divisions offered, once each: one it names is usually one the set sits in. */

@@ -135,6 +135,66 @@ describe("c-shoresh-engine: elective sets", () => {
     expect(week.checked.cells).toEqual({ filled: 1, total: 3 });
   });
 
+  // GEN-9.11
+  it("dots a one-division activity beside another division's bunk in the set at one of its places", () => {
+    // The Range fits two, so only the same-division rule can dot Archery here. Chugim (g1,
+    // Juniors) has the Range then; g3 (Seniors) at Archery, one division at a time, shares it.
+    const week = checkGeneratedWeek(
+      input({
+        groups: [
+          ...spec.groups,
+          {
+            id: "g3",
+            name: "Bunk g3",
+            division: "div2",
+            availability: "AllDay"
+          }
+        ],
+        locations: [
+          { id: "range", name: "Range", fit: 2 },
+          { id: "studio", name: "Studio", fit: 1 },
+          { id: "stage", name: "Stage", fit: 1 }
+        ],
+        activities: [
+          activity("archery", { location: "range", sameDivision: true }),
+          activity("pottery", { location: "studio" }),
+          activity("drama", { location: "stage" })
+        ],
+        cells: [
+          ...spec.cells,
+          { day: 0, group: "g3", block: "b1", act: "archery" }
+        ]
+      })
+    );
+    const dotted = week.checked.flags;
+    const date = week.days[0].dateValue;
+    expect(dotted.get(`${date}|g3|b1`)).toBe(
+      "Shares Range with another division"
+    );
+    // The set itself never carries the dot.
+    expect(dotted.has(`${date}|g1|b1`)).toBe(false);
+    // The same bunk of the set's own division beside it is no clash.
+    const same = checkGeneratedWeek(
+      input({
+        locations: [
+          { id: "range", name: "Range", fit: 2 },
+          { id: "studio", name: "Studio", fit: 1 },
+          { id: "stage", name: "Stage", fit: 1 }
+        ],
+        activities: [
+          activity("archery", { location: "range", sameDivision: true }),
+          activity("pottery", { location: "studio" }),
+          activity("drama", { location: "stage" })
+        ],
+        cells: [
+          ...spec.cells,
+          { day: 0, group: "g2", block: "b1", act: "archery" }
+        ]
+      })
+    );
+    expect(same.checked.flags.size).toBe(0);
+  });
+
   it("counts nothing at a place when there are no offerings", () => {
     const week = checkGeneratedWeek({
       ...input({

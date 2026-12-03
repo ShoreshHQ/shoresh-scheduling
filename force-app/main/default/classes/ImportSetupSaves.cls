@@ -29,6 +29,9 @@ public with sharing class ImportSetupSaves {
     /** The import's record, for Undo last import. */
     @AuraEnabled
     public Id importId { get; set; }
+    /** A program's days changed: how the season's weeks followed them, or why not (WEEK-2.7). */
+    @AuraEnabled
+    public String weeksFollowed { get; set; }
     /** What special days a list added started from (SPECIAL-2.6); null when it added none. */
     @AuraEnabled
     public SpecialDaySeed.Seed seeded { get; set; }
@@ -95,8 +98,17 @@ public with sharing class ImportSetupSaves {
     return writer.result;
   }
 
+  /**
+   * An import's program days changed: the season's weeks follow now, saved through the import
+   * (saves) so its Undo puts them back (SetupWrite rule 5, WEEK-2.7); what it says, or null.
+   */
+  public static String followDays(SetupWrite.WeekSaves saves) {
+    SeasonWeeksFollow.Followed followed = SetupWrite.followProgramDays(saves);
+    return followed == null ? null : followed.said;
+  }
+
   /** Everything the plan adds, changes and removes, and the import's record. */
-  private class Writes implements SetupWrite.Steps {
+  private class Writes implements SetupWrite.Steps, SetupWrite.WeekSaves {
     private ImportPlan plan;
     private ImportWriter writer;
     private Id campId;
@@ -125,8 +137,15 @@ public with sharing class ImportSetupSaves {
       ImportAnswers.save(campId, plan);
       // What it guessed rather than read, with the values saved: marked for a look on setup.
       SetupGuesses.rememberFromPlan(campId, plan, writer);
+      // A program's new days: the weeks follow, kept with the rest for Undo (SetupWrite rule 5).
+      writer.result.weeksFollowed = ImportSetupSaves.followDays(this);
       writer.result.importId = record(plan, writer);
       writer.result.openNotKept = ImportLog.openNotKept;
+    }
+
+    /** Rule 5's weeks, saved as this import's change so its Undo puts them back. */
+    public void saveWeeks(List<Week__c> weeks) {
+      writer.amend(weeks);
     }
 
     /**
