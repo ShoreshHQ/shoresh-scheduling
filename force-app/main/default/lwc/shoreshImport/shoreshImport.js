@@ -287,10 +287,6 @@ export default class ShoreshImport extends LightningElement {
         this.focusNext = open ? { question: open.id } : { after: null };
       }
     } catch (e) {
-      if (e.overtaken) {
-        // A later read (other files, or Resume) answers instead.
-        return;
-      }
       this.stage = "pick";
       this.files = [];
       this.error =
@@ -399,10 +395,10 @@ export default class ShoreshImport extends LightningElement {
         this.change({});
       }
     } catch (e) {
-      if (e.said && !e.overtaken) {
-        // The setup couldn't be read: Add waits for a read that can.
+      if (!e.overtaken) {
+        // Not read, or not worked out from what was read: Add waits for a read that is.
         this.setupUnread = true;
-        this.unreadSaid = e.said;
+        this.unreadSaid = e.said || null;
       }
       throw e;
     } finally {
@@ -552,9 +548,6 @@ export default class ShoreshImport extends LightningElement {
       const open = this.cards.find((c) => !c.answered);
       this.focusNext = open ? { question: open.id } : { after: null };
     } catch (e) {
-      if (e.overtaken) {
-        return;
-      }
       this.stage = "pick";
       this.files = [];
       this.error = e.said || failed("Those questions could not be opened.", e);
