@@ -85,7 +85,7 @@ export default class ShoreshImport extends LightningElement {
       // it shows what Add would save over (CORE-6.33).
       this.reviewedAgain().catch((e) => {
         if (!e.overtaken) {
-          this.error = e.said || failed("This file can't be added yet.", e);
+          this.error = e.shown;
         }
       });
     }
@@ -396,9 +396,11 @@ export default class ShoreshImport extends LightningElement {
       }
     } catch (e) {
       if (!e.overtaken) {
-        // Not read, or not worked out from what was read: Add waits for a read that is.
+        // Not read, or not worked out from what was read: Add waits for a read that is, and
+        // what is said (worked out once, one support code) goes when one is (CORE-6.33).
         this.setupUnread = true;
-        this.unreadSaid = e.said || null;
+        e.shown = e.said || failed("This file can't be added yet.", e);
+        this.unreadSaid = e.shown;
       }
       throw e;
     } finally {
@@ -1180,15 +1182,13 @@ export default class ShoreshImport extends LightningElement {
         this.dispatchEvent(new CustomEvent("imported"));
         if (unread && !unread.overtaken) {
           // Not shown as it is now, so never said as shown: what couldn't be done instead.
-          this.error = `Nothing was saved. ${unread.said || failed("This file can't be added yet.", unread)}`;
-          if (unread.said) {
-            this.unreadSaid = this.error;
-            this.refusedSaid = saveFailed("Nothing was saved.", e, {
-              sent,
-              whether: "the import was saved",
-              look: "Look at Roots before adding these files again."
-            });
-          }
+          this.error = `Nothing was saved. ${unread.shown}`;
+          this.unreadSaid = this.error;
+          this.refusedSaid = saveFailed("Nothing was saved.", e, {
+            sent,
+            whether: "the import was saved",
+            look: "Look at Roots before adding these files again."
+          });
           return;
         }
       }

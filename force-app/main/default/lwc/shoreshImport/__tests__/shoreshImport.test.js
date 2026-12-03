@@ -748,6 +748,63 @@ describe("c-shoresh-import", () => {
       expect(JSON.parse(saveSetup.mock.calls[0][0].plan).seen).toBe("stamp-2");
     });
 
+    // A setup the review can't be worked out from: read, but its activities aren't a list.
+    const unworkable = (seen) => ({ ...readNow(seen), activities: {} });
+
+    it("CORE-6.33: a review read again that can't be worked out keeps Add waiting, and the next one that can takes its message away", async () => {
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockResolvedValueOnce(unworkable("stamp-2"))
+        .mockResolvedValueOnce(readNow("stamp-3"));
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      await answer(element, similarId(element), "a");
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toMatch(
+        /^This file can't be added yet\./
+      );
+      expect(add(element).disabled).toBe(true);
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(add(element).disabled).toBe(false);
+      add(element).click();
+      await flush();
+      await flush();
+      expect(JSON.parse(saveSetup.mock.calls[0][0].plan).seen).toBe("stamp-3");
+    });
+
+    it("CORE-6.33: after a refusal whose review can't be worked out again, Add waits, and the next good read says the refusal in its own words", async () => {
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockResolvedValueOnce(unworkable("stamp-2"))
+        .mockResolvedValueOnce(readNow("stamp-3"));
+      saveSetup.mockRejectedValueOnce({ body: { message: CHANGED } });
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      await answer(element, similarId(element), "a");
+      add(element).click();
+      await flush();
+      await flush();
+      await flush();
+      const said = $(element, '[data-id="error"]').textContent;
+      expect(said).toMatch(
+        /^Nothing was saved\. This file can't be added yet\./
+      );
+      expect(said).not.toContain("now shows");
+      expect(add(element).disabled).toBe(true);
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toBe(
+        `Nothing was saved. ${CHANGED}`
+      );
+      expect(add(element).disabled).toBe(false);
+    });
+
     it("CORE-6.33: another season chosen while the files are read: the review starts from that season's setup", async () => {
       const first = held();
       getLastYearToReview
