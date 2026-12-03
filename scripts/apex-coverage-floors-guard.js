@@ -26,11 +26,15 @@ const fs = require("fs");
 
 const FLOORS_FILE = "scripts/apex-coverage-floors.json";
 
-/** { Class: floor } from a file; null if there is no file. Throws on a file that can't be read. */
-function readFloors(file) {
+/** { Class: floor } from a file; null if there is no file (or, for the base, an empty one). Throws
+ * on a file that can't be read, and on an empty pull request file, which the runner can't read. */
+function readFloors(file, emptyIsNone = true) {
   if (!file || !fs.existsSync(file)) return null;
   const text = fs.readFileSync(file, "utf8");
-  if (!text.trim()) return null;
+  if (!text.trim()) {
+    if (emptyIsNone) return null;
+    throw new Error(`${file} is empty: take the file out instead`);
+  }
   const floors = JSON.parse(text);
   if (floors === null || typeof floors !== "object" || Array.isArray(floors)) {
     throw new Error(`${file} is not a list of classes`);
@@ -128,7 +132,7 @@ function main(args) {
   let head;
   try {
     base = readFloors(baseFile);
-    head = readFloors(headFile);
+    head = readFloors(headFile, false);
   } catch (e) {
     console.error(`Coverage floors check failed: ${e.message}`);
     return 1;

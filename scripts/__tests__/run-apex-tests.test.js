@@ -603,7 +603,6 @@ describe("run-apex-tests.mjs", () => {
     ["not JSON", "{ Widget: 80"],
     ["a floor that isn't a number", JSON.stringify({ Widget: "eighty" })],
     ["a floor of 90 or more", JSON.stringify({ Widget: 90 })],
-    ["a floor that isn't a whole number", JSON.stringify({ Widget: 80.5 })],
     ["not a list of classes", "null"]
   ])("stops on a floors file with %s", async (_, text) => {
     fs.writeFileSync(
@@ -615,6 +614,22 @@ describe("run-apex-tests.mjs", () => {
     expect(out).not.toContain("Apex tests passed");
     expect(code).toBe(1);
   });
+
+  it.each([
+    ["90 or more", 90],
+    ["not a whole number (Widget's 80% would clear it)", 79.5]
+  ])(
+    "refuses a floor that is %s, as the floors guard does",
+    async (_, floor) => {
+      writeFloors({ Widget: floor });
+      const { code, out } = await run();
+      expect(out).toContain(
+        `needs a whole number from 0 to 89 for each class: Widget`
+      );
+      expect(out).not.toContain("Apex tests passed");
+      expect(code).toBe(1);
+    }
+  );
 
   it("a class no test ran fails its own check at 0%", async () => {
     fs.writeFileSync(

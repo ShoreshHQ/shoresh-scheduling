@@ -189,9 +189,8 @@ describe("CI-2: coverage floors only go up", () => {
       const r = write("r.mjs", "const MIN_CLASS_COVERAGE = 95;\n");
       const h = write("h.json", '{"AgentChecks": 92}');
       expect(main([b, h, r, r])).toBe(0);
-      expect(
-        main([b, h, r, write("r90.mjs", "const MIN_CLASS_COVERAGE = 90;\n")])
-      ).toBe(1);
+      const r90 = write("r90.mjs", "const MIN_CLASS_COVERAGE = 90;\n");
+      expect(main([b, h, r90, r90])).toBe(1);
     });
 
     it("no base file, or no pull request file, has nothing lowered", () => {
@@ -201,6 +200,11 @@ describe("CI-2: coverage floors only go up", () => {
       expect(
         main([write("b.json", JSON.stringify(base)), path.join(dir, "gone")])
       ).toBe(0);
+    });
+
+    it("an empty pull request file fails, as the runner can't read it", () => {
+      const b = write("base.json", JSON.stringify(base));
+      expect(main([b, write("empty.json", " \n")])).toBe(1);
     });
 
     it("a file that isn't a list of classes fails", () => {
