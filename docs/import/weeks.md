@@ -314,6 +314,20 @@ Each rule is clue, meaning, example, test.
     Week A · Final Oct 14" names no week, and "Chugim · Week 2 · Final Oct 14" names Week 2. Test:
     `weeks.test.js`, "the day an elective file was finalized…".
 
+19. **Where two files disagree about a cell, the answer is the cell** (ADR 0006 §5 and §11;
+    mutation testing, 2026-12-04).
+    Clue: two files describe one cell (the same group, week, day and time block, rule 2)
+    differently: "Art" in the all-camp file, "Soccer" in Bunk 3's own file.
+    Meaning: one question, "the files disagree", naming which file says what, with each version
+    and "Leave out" ("That cell is left out."). A version answered is that cell's only
+    placement; Leave out puts nothing from either file in it, and every other cell is read as
+    before. Cells the files agree on are read once and asked nothing. Leave out is not
+    remembered: the next import of those files asks again (ADR 0006 §11).
+    Test: `reading.test.js` "files that cover the same week" ("asks which is right where they
+    disagree, and uses the answer"; "INGEST-4.19: Leave out puts nothing from either file in that
+    cell, and the rest as read"; counter-case "files that agree raise nothing"). Code:
+    `reading.js` `crossCheck`, `settleCells`; `questions.js` (the card).
+
 ## Known limits
 
 - A day whose blocks differ in some weeks and not others, on several weekdays, still reads as a

@@ -1,6 +1,7 @@
 // docs/import/names-and-divisions.md: a division of one (rule 1), and names read as the same
 // without asking (rules 2 and 3), each with its counter-case.
 import {
+  LEAVE_OUT,
   buildProposal,
   importNotes,
   planFor,
@@ -373,6 +374,78 @@ describe("rule 4: a division spelled like another is asked, never a division of 
   });
 });
 
+// INGEST-2.40: Leave it out on two names leaves both out, a group's or a division's groups too.
+// Made-up camp only.
+describe("INGEST-2.40: Leave it out on two names adds neither", () => {
+  // Robins all week, written Robinns on Wednesday: one group's name, asked.
+  const birds = () =>
+    DAYS.map((day, d) => {
+      const groups = ["Hawks", "Owls", d === 2 ? "Robinns" : "Robins"];
+      return csv(`Camp ${day}.csv`, [
+        ["Time", ...groups],
+        ...BLOCKS.map((b, bi) => [
+          b,
+          ...groups.map((_, g) => ACTIVITIES[(g + d + bi) % 4])
+        ])
+      ]);
+    });
+  const planGroups = (p, answers) =>
+    planFor(p, null, "s1", { answers }).groups.map((g) => g.name);
+
+  it("INGEST-2.40: a group's two names left out: neither group is made, and none of their cells", () => {
+    const first = propose(birds());
+    const pair = first.reading.pairs.find((x) => x.kind === "group");
+    expect([pair.a, pair.b]).toEqual(["Robinns", "Robins"]);
+    const card = unanswered(first).find((c) => c.id === pair.id);
+    expect(card.options.map((o) => o.value)).toContain(LEAVE_OUT);
+    const answers = { [pair.id]: LEAVE_OUT };
+    const left = propose(birds(), answers);
+    expect(left.reading.groups.map((g) => g.name)).toEqual(["Hawks", "Owls"]);
+    expect(left.groups.map((g) => g.name)).toEqual(["Hawks", "Owls"]);
+    expect(planGroups(left, answers)).toEqual(["Hawks", "Owls"]);
+    expect(
+      left.reading.placements.filter((x) => /^Robin/.test(x.group))
+    ).toEqual([]);
+  });
+
+  it("INGEST-2.40: counter-case: answered the same, the group is made once, under the name kept", () => {
+    const first = propose(birds());
+    const pair = first.reading.pairs.find((x) => x.kind === "group");
+    const answers = { [pair.id]: "b" };
+    expect(planGroups(propose(birds(), answers), answers)).toEqual([
+      "Hawks",
+      "Owls",
+      "Robins"
+    ]);
+  });
+
+  it("INGEST-2.40: a division's two names left out: none of its groups is made", () => {
+    const files = campWeek(
+      null,
+      [
+        "Juniors - Bunk 1",
+        "Juniors - Bunk 2",
+        "Junoirs - Bunk 4",
+        "Seniors - Bunk 3"
+      ],
+      rotate
+    );
+    const first = propose(files);
+    const [pair] = first.reading.pairs;
+    expect([pair.kind, pair.a, pair.b]).toEqual([
+      "division",
+      "Juniors",
+      "Junoirs"
+    ]);
+    const answers = { [pair.id]: LEAVE_OUT };
+    const left = propose(files, answers);
+    expect(left.groups.map((g) => [g.name, g.division])).toEqual([
+      ["Bunk 3", "Seniors"]
+    ]);
+    expect(planGroups(left, answers)).toEqual(["Bunk 3"]);
+  });
+});
+
 describe("rules 2 and 3: a question both of whose names are read as one is not asked", () => {
   // INGEST-2.5
   it("lunch 2 and Lunch-2, both read as Lunch 2", () => {
@@ -558,6 +631,43 @@ describe("INGEST-2.31: one card for every spelling of a name", () => {
     expect(spellingCard(two).map((c) => c.id)).toEqual([
       "similar|activity|music|musik|Music|Musik"
     ]);
+  });
+
+  it("INGEST-2.31: counter-case: kept apart, nothing is renamed, also with a capitals slip read as one of them", () => {
+    // "music" on Wednesday is Music by rule 2 (read, not asked); the card still lists it.
+    const slip = (d) => ({ 1: "Musik", 2: "music", 3: "Muzic" })[d] || "Music";
+    const withSlip = DAYS.map((day, d) =>
+      csv(`Camp ${day}.csv`, [
+        ["Time", ...BUNKS],
+        [BLOCKS[0], slip(d), "Art", "Drama"],
+        [BLOCKS[1], "Drama", slip(d), "Art"],
+        [BLOCKS[2], "Art", "Drama", slip(d)]
+      ])
+    );
+    const first = buildProposal({
+      files: withSlip,
+      existing: null,
+      terms,
+      answers: {}
+    });
+    const id = "spellings|activity|Music|Musik|Muzic|music";
+    expect(spellingCard(first).map((c) => c.id)).toEqual([id]);
+    const kept = buildProposal({
+      files: withSlip,
+      existing: null,
+      terms,
+      answers: { [id]: "different" }
+    });
+    expect([...new Set(itemNames(kept))].sort()).toEqual([
+      "Art",
+      "Drama",
+      "Music",
+      "Musik",
+      "Muzic"
+    ]);
+    expect(
+      [...new Set(kept.reading.placements.map((x) => x.text))].sort()
+    ).toEqual(["Art", "Drama", "Music", "Musik", "Muzic"]);
   });
 
   it("INGEST-2.31: counter-case: a spelling paired with a name the camp has, or a pair answered alone, keeps the pairs' questions", () => {

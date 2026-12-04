@@ -131,6 +131,80 @@ describe("seat assignment properties", () => {
     expect(dropped).toBeGreaterThan(25);
   }, 60000);
 
+  it("ELECT-6.6: a seat the camper didn't ask for says why, and the why is true, on 300 random camps", () => {
+    const reasons = new Map();
+    for (let seed = 1; seed <= 300; seed++) {
+      const input = randomElectiveCamp(seed);
+      const out = assignSeats(input);
+      const limit = (o) => (o.noLimit || !o.seats ? Infinity : o.seats);
+      const used = new Map();
+      for (const s of out.seats) {
+        const k = at(s.timeId, s.activityId);
+        used.set(k, (used.get(k) || 0) + 1);
+      }
+      const dropped = new Set(
+        out.dropped.map((f) => at(f.timeId, f.activityId))
+      );
+      // What the camper asked for at a time: a row for that time, else a whole-week row.
+      const askedAt = (camperId, timeId) => {
+        const mine = input.choices.filter((c) => c.camperId === camperId);
+        return new Set(
+          mine
+            .filter(
+              (c) =>
+                c.timeId === timeId ||
+                (c.timeId == null &&
+                  !mine.some((x) => x.key === c.key && x.timeId === timeId))
+            )
+            .map((c) => c.key)
+        );
+      };
+      for (const s of out.seats) {
+        if (
+          s.locked ||
+          s.linkedChoiceId ||
+          !s.flags.includes("NOT_REQUESTED")
+        ) {
+          continue;
+        }
+        const asked = askedAt(s.camperId, s.timeId);
+        const choices = input.offerings.filter(
+          (o) => o.timeId === s.timeId && asked.has(o.key)
+        );
+        const didNotRun = choices.filter((o) =>
+          dropped.has(at(o.timeId, o.activityId))
+        ).length;
+        const full = choices.filter(
+          (o) =>
+            !dropped.has(at(o.timeId, o.activityId)) &&
+            (used.get(at(o.timeId, o.activityId)) || 0) >= limit(o)
+        ).length;
+        // Never seated outside their choices while one of them still had room.
+        expect(didNotRun + full).toBe(choices.length);
+        const expected =
+          choices.length === 0
+            ? "NO_CHOICE_OFFERED"
+            : full === 0
+              ? "CHOICES_DID_NOT_RUN"
+              : didNotRun === 0
+                ? "CHOICES_FULL"
+                : "CHOICES_FULL_OR_DID_NOT_RUN";
+        expect({ seed, reason: s.notRequestedReason }).toEqual({
+          seed,
+          reason: expected
+        });
+        reasons.set(expected, (reasons.get(expected) || 0) + 1);
+      }
+    }
+    // Not vacuous: every reason comes up.
+    expect([...reasons.keys()].sort()).toEqual([
+      "CHOICES_DID_NOT_RUN",
+      "CHOICES_FULL",
+      "CHOICES_FULL_OR_DID_NOT_RUN",
+      "NO_CHOICE_OFFERED"
+    ]);
+  }, 60000);
+
   it("leave the inputs as they were", () => {
     const input = randomElectiveCamp(42);
     const before = JSON.stringify(input);
