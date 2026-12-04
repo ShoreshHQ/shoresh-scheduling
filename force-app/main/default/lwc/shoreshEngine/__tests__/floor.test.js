@@ -136,6 +136,35 @@ describe("never emptier than the imported week (step 8's floor)", () => {
     );
   });
 
+  // GEN-8.20
+  it("doesn't compare an imported week whose set-up has changed on one day only", () => {
+    // Two days: Monday's frame still matches; Tuesday had a third time block when imported.
+    const twoDays = { ...tight, days: 2 };
+    const bothDays = [...fuller, ...fuller.map((c) => ({ ...c, day: 1 }))];
+    const monday = importOf(twoDays, bothDays)[0];
+    const tuesday = importOf(
+      { ...twoDays, blocks: [block(0), block(1), block(2)] },
+      bothDays
+    )[1];
+    expect(tuesday.dateValue).toBe(dateAt(1));
+    const result = generateWeek({
+      ...camp(twoDays),
+      imported: [monday, tuesday],
+      importedName: "Week 1 (imported)"
+    });
+    expect(result.floor.used).toBe("none");
+    expect(result.floor.reason).toBe(
+      "The imported week (\"Week 1 (imported)\") no longer matches this week's days, time blocks or groups, so it wasn't compared."
+    );
+    expect(result.days).toEqual(generateWeek(camp(twoDays)).days);
+    // Counter-case: the same import with Tuesday as it is now is compared, and built from.
+    const matching = generateWeek({
+      ...camp(twoDays),
+      imported: importOf(twoDays, bothDays)
+    });
+    expect(matching.floor.used).toBe("seeded");
+  });
+
   // GEN-8.23
   it("builds the same week with no import as before, and with one no fuller", () => {
     const a = generateWeek(camp(tight));
@@ -218,6 +247,74 @@ describe("never emptier than the imported week (step 8's floor)", () => {
     // Drama only ever goes in as the double period it is now, never a single.
     expect(at(single, 0, "g2", 1)).toBe(at(single, 0, "g2", 0));
     expect(single.flags).toEqual([]);
+  });
+
+  // GEN-8.21
+  it("skips an imported double period that is a single period now: it goes where any build puts it", () => {
+    // Arts was a double in Period 2 and 3 when imported; it is a single now. g1's Swim (three
+    // periods at the pool) leaves g2 Open in the first build, so the imported week is fuller.
+    const spec = {
+      groups: [group("g1"), group("g2")],
+      blocks: [block(0), block(1), block(2)],
+      locations: [{ id: "pool", name: "Pool", fit: 1 }],
+      activities: [
+        activity("swim", {
+          min: 1,
+          span: 3,
+          location: "pool",
+          eligible: ["g1"]
+        }),
+        activity("arts", { location: "pool", eligible: ["g2"] }),
+        activity("canoe", { eligible: ["g1"] }),
+        activity("hike", { eligible: ["g1"] }),
+        activity("climb", { eligible: ["g1"] })
+      ]
+    };
+    const g1Day = [
+      { day: 0, group: "g1", block: "b0", act: "canoe" },
+      { day: 0, group: "g1", block: "b1", act: "hike" },
+      { day: 0, group: "g1", block: "b2", act: "climb" }
+    ];
+    const asImported = (arts, extra = []) =>
+      importOf(
+        {
+          ...spec,
+          activities: [
+            ...spec.activities.filter((a) => a.id !== "arts"),
+            arts,
+            ...extra
+          ]
+        },
+        [
+          ...g1Day,
+          {
+            day: 0,
+            group: "g2",
+            block: "b1",
+            act: arts.id,
+            length: 2
+          }
+        ]
+      );
+    const g2Row = (r) => [0, 1, 2].map((b) => at(r, 0, "g2", b));
+    const result = generateWeek({
+      ...camp(spec),
+      imported: asImported(
+        activity("arts", { span: 2, location: "pool", eligible: ["g2"] })
+      )
+    });
+    expect(result.floor.used).toBe("seeded");
+    // Not put back in Period 2 as the import had it: g2's day is what it is when the imported
+    // cell held an activity that isn't running at all (Pottery, deleted since).
+    expect(at(result, 0, "g2", 1)).not.toBe("arts");
+    const gone = generateWeek({
+      ...camp(spec),
+      imported: asImported(
+        activity("pottery", { span: 2, location: "pool", eligible: ["g2"] })
+      )
+    });
+    expect(gone.floor.used).toBe("seeded");
+    expect(g2Row(result)).toEqual(g2Row(gone));
   });
 
   // GEN-8.22

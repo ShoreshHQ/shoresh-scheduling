@@ -1,4 +1,5 @@
 import {
+  LEAVE_OUT,
   buildProposal,
   foundLists,
   importNotes,
@@ -1572,6 +1573,7 @@ describe("the three layouts", () => {
   });
 });
 
+// INGEST-4.19
 describe("files that cover the same week", () => {
   it("asks which is right where they disagree, and uses the answer", () => {
     const files = [...samples("all-camp"), ...samples("Bunk")];
@@ -1595,6 +1597,24 @@ describe("files that cover the same week", () => {
         p.group === "Bunk 3" && p.day === "Tuesday" && p.blockKey === "590-635"
     );
     expect(cell.map((p) => p.text)).toEqual(["Soccer"]);
+  });
+
+  it("INGEST-4.19: Leave out puts nothing from either file in that cell, and the rest as read", () => {
+    const files = [...samples("all-camp"), ...samples("Bunk")];
+    const first = buildProposal({ files, existing: null, terms, answers: {} });
+    const [d] = first.reading.disagreements;
+    const card = questionCards(first, terms, {}).find((c) => c.id === d.id);
+    expect(card.options.map((o) => o.value)).toContain(LEAVE_OUT);
+    const answers = { [d.id]: LEAVE_OUT };
+    const left = buildProposal({ files, existing: null, terms, answers });
+    const inCell = (p) =>
+      p.group === "Bunk 3" && p.day === "Tuesday" && p.blockKey === "590-635";
+    expect(first.reading.placements.filter(inCell).length).toBeGreaterThan(0);
+    expect(left.reading.placements.filter(inCell)).toEqual([]);
+    // Every other cell is read as before.
+    expect(left.reading.placements).toEqual(
+      first.reading.placements.filter((p) => !inCell(p))
+    );
   });
 
   it("files that agree raise nothing", () => {

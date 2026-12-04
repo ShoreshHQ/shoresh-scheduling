@@ -84,13 +84,6 @@ export function assignSeats({
   const timeIdSet = new Set(timeIds);
 
   const linkedById = new Map(linkedChoices.map((c) => [c.id, c]));
-  // Ties on key go to the lowest id, never to input order.
-  const linkedByKey = new Map();
-  for (const c of [...linkedChoices].sort((a, b) => compareText(a.id, b.id))) {
-    if (!linkedByKey.has(c.key)) {
-      linkedByKey.set(c.key, c);
-    }
-  }
   // Every linked choice sharing a key: a set offered to two divisions arrives as one linked
   // choice per division with the set's one name, and a choice by name must reach each of them
   // (desktop ADR 2026-09-29 D4).
@@ -179,11 +172,7 @@ export function assignSeats({
 
   for (const p of choices) {
     const linked =
-      (p.linkedChoiceId != null
-        ? linkedById.get(p.linkedChoiceId)
-        : undefined) ??
-      (p.key != null ? linkedByKey.get(p.key) : undefined) ??
-      null;
+      p.linkedChoiceId != null ? linkedById.get(p.linkedChoiceId) : undefined;
     const key = p.key ?? linked?.key ?? null;
     const kind = p.rankKind ?? null;
     if (key != null) {
@@ -440,16 +429,6 @@ export function assignSeats({
   // accepted (desktop owner ruling Q6): a camper who ranks both a linked choice and a scarce
   // single offering may not get the best trade between them.
   function placeLinkedChoices() {
-    const membersByLinked = new Map();
-    for (const m of linkedChoiceTimes) {
-      if (!linkedById.has(m.linkedChoiceId)) {
-        continue;
-      }
-      if (!membersByLinked.has(m.linkedChoiceId)) {
-        membersByLinked.set(m.linkedChoiceId, []);
-      }
-      membersByLinked.get(m.linkedChoiceId).push(m);
-    }
     // A set's periods this run can give it (linkedSetPlan), by time.
     let plan = null;
     const membersOf = (id) => plan.sets.get(id).members;
