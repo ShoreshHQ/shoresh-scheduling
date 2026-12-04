@@ -672,9 +672,10 @@ Each rule is clue, meaning, example, test.
     "Leave it out for now".
     Meaning: neither name is added this time, and nothing under either: an activity's cells, a
     group (no group record is made, and none of its cells is read), or a division (none of its
-    groups is made). The card says so ("Neither is added this time."). A name the camp already
-    has stays as it is; only the file's spelling is left out. Answered the same, the names are
-    one, made once under the name kept.
+    groups is made). The card says so ("Neither is added this time."). Beside a name the camp
+    already has, only the file's spelling is left out ("“Robinns” is not added this time.") and
+    the camp's name stays as it is. Answered the same, the names are one, made once under the
+    name kept.
     Test: `names.test.js` "INGEST-2.40: …" (a group's two names; a division's two names;
     counter-case: answered the same, the group is made once); `classify.test.js` "merges only as
     answered, and leave-out leaves both out" (an activity's). Code: `reading.js`

@@ -3,6 +3,7 @@ import {
   buildProposal,
   foundLists,
   importNotes,
+  planFor,
   questionCards
 } from "./data/engine";
 import {
@@ -1615,6 +1616,9 @@ describe("files that cover the same week", () => {
     expect(left.reading.placements).toEqual(
       first.reading.placements.filter((p) => !inCell(p))
     );
+    // Not remembered: the next import of these files asks again (ADR 0006 §11).
+    const plan = planFor(left, null, "s1", { answers });
+    expect(plan.remember.map((r) => r.key)).not.toContain(d.id);
   });
 
   it("files that agree raise nothing", () => {
