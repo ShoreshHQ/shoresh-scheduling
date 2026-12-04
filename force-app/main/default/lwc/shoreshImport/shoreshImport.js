@@ -165,6 +165,8 @@ export default class ShoreshImport extends LightningElement {
 
   /** The floating refusal is put away (the next change takes it away too; word walk W4). */
   handleCloseError() {
+    // Put away: a later read never brings a refusal back (CORE-6.33).
+    this.refusedSaid = null;
     closeRefusal(this, () => this.template.querySelector("[data-heading]"));
   }
 
@@ -1197,6 +1199,10 @@ export default class ShoreshImport extends LightningElement {
           return;
         }
         this.error = this.refusedSaid;
+        if (!this.rereads) {
+          // Said now and shown as it is: nothing left for a later read to bring back.
+          this.refusedSaid = null;
+        }
         return;
       }
       this.error = saveFailed("Nothing was saved.", e, {

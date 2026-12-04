@@ -859,6 +859,71 @@ describe("c-shoresh-import", () => {
       expect(add(element).disabled).toBe(true);
     });
 
+    it("CORE-6.33: a refusal the director closed never comes back with a later read", async () => {
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockResolvedValueOnce(readNow("stamp-2"))
+        .mockRejectedValueOnce({ body: { message: "Couldn't open this." } })
+        .mockResolvedValueOnce(readNow("stamp-3"));
+      saveSetup.mockRejectedValueOnce({ body: { message: CHANGED } });
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      await answer(element, similarId(element), "a");
+      add(element).click();
+      await flush();
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toBe(
+        `Nothing was saved. ${CHANGED}`
+      );
+      $(element, '[data-id="error-close"]').click();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      // The page reads the season again and can't; then again and can. No save since.
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toMatch(
+        /^This season's setup couldn't be read\./
+      );
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(add(element).disabled).toBe(false);
+    });
+
+    it("CORE-6.33: a refusal already said and shown as it is never comes back after a failed read and a good one", async () => {
+      getLastYearToReview
+        .mockResolvedValueOnce(readNow("stamp-1"))
+        .mockResolvedValueOnce(readNow("stamp-2"))
+        .mockRejectedValueOnce({ body: { message: "Couldn't open this." } })
+        .mockResolvedValueOnce(readNow("stamp-3"));
+      saveSetup.mockRejectedValueOnce({ body: { message: CHANGED } });
+      const element = await render();
+      await choose(element, ["maple-grove-2026-all-camp.xlsx"]);
+      await answer(element, similarId(element), "a");
+      add(element).click();
+      await flush();
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toBe(
+        `Nothing was saved. ${CHANGED}`
+      );
+      // The page reads the season again and can't; then again and can. No save since.
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]').textContent).toMatch(
+        /^This season's setup couldn't be read\./
+      );
+      element.setup = nsRecord(SETUP);
+      await flush();
+      await flush();
+      expect($(element, '[data-id="error"]')).toBeNull();
+      expect(add(element).disabled).toBe(false);
+    });
+
     it("CORE-6.33: another season chosen while the files are read: the review starts from that season's setup", async () => {
       const first = held();
       getLastYearToReview
