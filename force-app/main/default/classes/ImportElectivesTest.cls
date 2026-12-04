@@ -192,7 +192,9 @@ private class ImportElectivesTest {
   }
 
   private static ImportSetupSaves.Result save(Map<String, Object> plan) {
-    return ImportController.saveSetup(JSON.serialize(plan));
+    return ImportController.saveSetup(
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+    );
   }
 
   private static List<LinkedChoice__c> linkedChoices(Id seasonId) {
@@ -216,18 +218,20 @@ private class ImportElectivesTest {
     Map<String, Id> kept = KeptCamp.keptIds();
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
-      Map<String, Object> plan = planWithElectives(season);
+      String sent = ImportTestStamps.lastYearSeen(
+        JSON.serialize(planWithElectives(season))
+      );
       Test.startTest();
-      ImportSetupSaves.Result result = save(plan);
+      ImportSetupSaves.Result result = ImportController.saveSetup(sent);
       Integer queries = Limits.getQueries();
       Test.stopTest();
 
       Assert.areEqual(1, result.added.get('ElectiveSet'));
       Assert.areEqual(2, result.added.get('Offering'));
       Assert.areEqual(2, result.added.get('LinkedChoice'));
-      // Bound: the screen's own save of sets, offerings and linked choices: measured 45
-      // (2026-11-25).
-      Assert.isTrue(queries < 50, 'queries: ' + queries);
+      // Bound: the screen's own save of sets, offerings and linked choices: measured 53
+      // (2026-12-03; was 45 before the save compared Import last year's stamp, CORE-6.33).
+      Assert.isTrue(queries < 58, 'queries: ' + queries);
       ElectiveSet__c chugim = [
         SELECT
           Id,
@@ -340,8 +344,11 @@ private class ImportElectivesTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
 
+      String sent = ImportTestStamps.lastYearSeen(
+        JSON.serialize(planWithWhoAndDoublePeriod(season))
+      );
       Test.startTest();
-      ImportSetupSaves.Result result = save(planWithWhoAndDoublePeriod(season));
+      ImportSetupSaves.Result result = ImportController.saveSetup(sent);
       ElectiveSet__c chugim = chugimWithWho(season.Id);
       ImportController.undoImport(result.importId);
       Test.stopTest();

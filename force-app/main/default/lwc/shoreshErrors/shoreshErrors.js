@@ -50,6 +50,17 @@ const MACHINE_WORDS = [
 const QUOTED = /"[^"]*"|“[^”]*”/g;
 
 /**
+ * An import's save refused because someone else changed the setup since its review read it
+ * (ImportSeen.CHANGED; CORE-6.29, CORE-6.33): the review is read again and shown as it is now.
+ */
+export function changedSinceOpened(error) {
+  const body = error && error.body;
+  return /^Changed by someone else since you opened/.test(
+    (body && body.message) || ""
+  );
+}
+
+/**
  * An error these screens raise in their own words (a cell Excel can't hold, a refusal the
  * week editor passes on): its message is shown as it is.
  */

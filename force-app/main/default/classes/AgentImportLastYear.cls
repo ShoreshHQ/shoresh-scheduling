@@ -2,9 +2,9 @@
  * import_last_year: Import last year, through an agent or the command line (docs/protocol/api.md
  * API-1.84). Web address /v1/import_last_year. GET ?season= is what the screen reads before the
  * files (the setup, the camp's remembered answers, what earlier imports brought in); POST
- * {season, seen, plan} is the screen's own save (ImportController.saveSetup) of the plan the
- * connector worked out with the screen's own modules, made only while the setup, the weeks'
- * schedules and the special days are as read (AgentImports).
+ * {season, seen, plan} is the screen's own save (ImportSetupSaves, as ImportController.saveSetup)
+ * of the plan the connector worked out with the screen's own modules, which itself saves only
+ * while the setup, the weeks' schedules and the special days are as read (CORE-6.33).
  */
 @RestResource(urlMapping='/v1/import_last_year')
 global with sharing class AgentImportLastYear implements AgentRequest.Change {

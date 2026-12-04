@@ -50,7 +50,9 @@ private class AgentGuessesTest {
         guessed('Group', 'G|Bunk 1', new List<Object>{ 'division' })
       }
     );
-    ImportController.saveSetup(JSON.serialize(plan));
+    ImportController.saveSetup(
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+    );
     return season;
   }
 
@@ -283,7 +285,9 @@ private class AgentGuessesTest {
         );
       }
       plan.put('guessed', guesses);
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
       Id inJuniors = [
         SELECT Id
         FROM Group__c

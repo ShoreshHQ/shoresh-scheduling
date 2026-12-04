@@ -6,10 +6,9 @@
  *   GET  ?season=  what the screen reads: the season's setup (SeasonSetupController.
  *        getSeasonSetupInCamp, the camp's words in it), the camp's remembered answers
  *        (ImportController.getAnswers), and the setup's stamp as read (seen)
- *   POST {season, seen, plan}  the screen's own save (ImportController.saveList or saveWorkbook),
- *        made only while the season's setup still has the stamp seen, compared with the season
- *        locked as imports and Undos lock it (ImportUndo.lockSeason); a list's and a worksheet's
- *        save compares it itself (ImportListSaves, CORE-6.29)
+ *   POST {season, seen, plan}  the screen's own save (ImportSetupSaves, ImportListSaves), made
+ *        only while the season's setup still has the stamp seen, which the save itself compares
+ *        with the season locked as imports and Undos lock it (CORE-6.29, CORE-6.33)
  */
 public with sharing class AgentImports {
   /** Import last year: it also reads what earlier imports brought in, and saves weeks' versions. */
@@ -119,11 +118,20 @@ public with sharing class AgentImports {
     }
   }
 
-  /** Import last year's own save (ImportController.saveSetup), only while the setup is as read. */
+  /**
+   * Import last year's own save (ImportSetupSaves, as ImportController.saveSetup), which compares
+   * the setup with what was read itself (CORE-6.33).
+   */
   public static String saveLastYear(Map<String, Object> body) {
-    String plan = checkedPlan(body, LAST_YEAR);
+    Season__c season = AgentChangeCampWords.seasonOf(
+      AgentFields.text(body, 'season')
+    );
+    String seen = seenOf(body);
+    String plan = planOf(body, season);
     try {
-      return JSON.serialize(ImportController.saveSetup(plan), true);
+      return JSON.serialize(ImportSetupSaves.save(plan, seen), true);
+    } catch (ImportSeen.ChangedException e) {
+      throw changedSince(season);
     } catch (Exception e) {
       throw nothingSaved(e);
     }
@@ -131,25 +139,6 @@ public with sharing class AgentImports {
 
   private static Exception nothingSaved(Exception e) {
     return AgentRefusal.wrapped('Nothing was saved. ', e);
-  }
-
-  /**
-   * The plan sent, for the season named, once the season is locked and its setup is still as
-   * read (seen); refused otherwise. The answer of a save is its result as JSON, which the
-   * connector says in the screen's words.
-   */
-  private static String checkedPlan(Map<String, Object> body, String door) {
-    Season__c season = AgentChangeCampWords.seasonOf(
-      AgentFields.text(body, 'season')
-    );
-    String seen = seenOf(body);
-    String plan = planOf(body, season);
-    // Imports and Undos in one season take turns; the setup is compared once it is ours.
-    ImportUndo.lockSeason(season.Id);
-    if (!SeenSaves.stamp(stampOf(season, door), seen)) {
-      throw changedSince(season);
-    }
-    return plan;
   }
 
   private static String seenOf(Map<String, Object> body) {

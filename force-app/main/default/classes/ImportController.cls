@@ -1,13 +1,15 @@
 /** Server side of Import last year (slice 4b): saving the setup the director reviewed. */
 public with sharing class ImportController {
   /**
-   * Adds the reviewed setup, all or none. plan: the JSON the import screen builds
-   * (c/shoreshImportEngine planFor). Returns how many of each thing were added and changed.
+   * Adds the reviewed setup, all or none, only while the setup is as the review read it
+   * (CORE-6.33). plan: the JSON the import screen builds (c/shoreshImportEngine planFor), with
+   * the stamp getLastYearToReview gave (seen). Returns how many of each thing were added and
+   * changed.
    */
   @AuraEnabled
   public static ImportSetupSaves.Result saveSetup(String plan) {
     try {
-      return ImportSetupSaves.save(plan);
+      return ImportSetupSaves.save(plan, null);
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }
@@ -49,18 +51,45 @@ public with sharing class ImportController {
     Id campId
   ) {
     try {
-      // The stamp first, then the setup: a change between the two is refused needlessly, never
-      // missed (the setup read would show it, the stamp would not).
-      String seen = AgentImportStamp.of(seasonId, campOf(seasonId, campId));
-      SeasonSetupReader.SeasonSetup setup = SeasonSetupReader.readForScreen(
-        seasonId,
-        campId
-      );
-      setup.seen = seen;
-      return setup;
+      return toReview(seasonId, campId, false);
     } catch (Exception e) {
       throw ScreenErrors.ofLoading(e);
     }
+  }
+
+  /**
+   * The season setup Import last year's review starts from, with its stamp (seen), which also
+   * covers the weeks' schedules and special days' plans the review reads (CORE-6.33, API-1.84).
+   */
+  @AuraEnabled
+  public static SeasonSetupReader.SeasonSetup getLastYearToReview(
+    Id seasonId,
+    Id campId
+  ) {
+    try {
+      return toReview(seasonId, campId, true);
+    } catch (Exception e) {
+      throw ScreenErrors.ofLoading(e);
+    }
+  }
+
+  private static SeasonSetupReader.SeasonSetup toReview(
+    Id seasonId,
+    Id campId,
+    Boolean lastYear
+  ) {
+    // The stamp first, then the setup: a change between the two is refused needlessly, never
+    // missed (the setup read would show it, the stamp would not).
+    Id camp = campOf(seasonId, campId);
+    String seen = lastYear
+      ? AgentImportStamp.withSchedules(seasonId, camp)
+      : AgentImportStamp.of(seasonId, camp);
+    SeasonSetupReader.SeasonSetup setup = SeasonSetupReader.readForScreen(
+      seasonId,
+      campId
+    );
+    setup.seen = seen;
+    return setup;
   }
 
   /** The camp the screen shows, or (none said) the season's own. */

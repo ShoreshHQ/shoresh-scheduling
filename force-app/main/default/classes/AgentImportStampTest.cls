@@ -23,9 +23,9 @@ private class AgentImportStampTest {
       Assert.areEqual(32, last.length());
       Assert.areEqual(last, AgentImportStamp.withSchedules(seasonId, camp.Id));
       Assert.isTrue(last.startsWith(first), 'the setup\'s stamp, then more');
-      // Bound: 8 queries for the setup's stamp, 11 for Import last year's: 19 (2026-11-30; was
-      // 16 before the stamp counted every kind an import writes).
-      Assert.isTrue(queries < 21, 'queries: ' + queries);
+      // Bound: 8 queries for the setup's stamp, 9 for Import last year's: 17 (2026-12-03; was 19
+      // before Import last year's read the season and its programs once for both halves).
+      Assert.isTrue(queries < 19, 'queries: ' + queries);
       // A list inside a query counts once against its own limit of 300: 25 for the setup's stamp,
       // 29 for Import last year's: 54 (2026-11-30; was 41 before the stamp counted who leads an
       // activity, when it can't run, linked choices' periods, special days and events).

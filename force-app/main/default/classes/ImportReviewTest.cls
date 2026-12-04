@@ -12,7 +12,9 @@ private class ImportReviewTest {
 
   private static ImportSetupSaves.Result firstImport(Id seasonId) {
     return ImportController.saveSetup(
-      JSON.serialize(ImportTestPlans.newCamp(seasonId))
+      ImportTestStamps.lastYearSeen(
+        JSON.serialize(ImportTestPlans.newCamp(seasonId))
+      )
     );
   }
 
@@ -75,7 +77,9 @@ private class ImportReviewTest {
         }
       );
       Test.startTest();
-      ImportController.saveSetup(JSON.serialize(second));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(second))
+      );
       Set<Id> afterUpdate = untouched(season.Id);
       swim.Length__c = 3;
       update as user swim;
@@ -120,11 +124,10 @@ private class ImportReviewTest {
           }
         }
       );
+      String sent = ImportTestStamps.lastYearSeen(JSON.serialize(second));
       Test.startTest();
       Integer queriesBefore = Limits.getQueries();
-      ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(second)
-      );
+      ImportSetupSaves.Result result = ImportController.saveSetup(sent);
       Integer queries = Limits.getQueries() - queriesBefore;
       Integer leftAfterRemove = [
         SELECT COUNT()
@@ -143,9 +146,10 @@ private class ImportReviewTest {
         'back, with its who list'
       );
       Assert.isTrue(
-        // Bound: measured 28 (2026-11-25).
-        queries < 33,
-        'a second import stays well inside the limits'
+        // Bound: measured 39 (2026-12-03; was 28 on 2026-11-25, before the save compared
+        // Import last year's stamp, CORE-6.33).
+        queries < 44,
+        'a second import stays well inside the limits: ' + queries
       );
     }
   }
@@ -167,11 +171,10 @@ private class ImportReviewTest {
           new Map<String, Object>{ 'id' => swim.Id, 'name' => 'Swim' }
         }
       );
-      ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(second)
-      );
-      Database.emptyRecycleBin(new List<Id>{ boating.Id });
+      String sent = ImportTestStamps.lastYearSeen(JSON.serialize(second));
       Test.startTest();
+      ImportSetupSaves.Result result = ImportController.saveSetup(sent);
+      Database.emptyRecycleBin(new List<Id>{ boating.Id });
       ImportUndo.Result undone = ImportController.undoImport(result.importId);
       Test.stopTest();
       Assert.areEqual(new List<String>{ 'Boating' }, undone.gone);
@@ -201,7 +204,9 @@ private class ImportReviewTest {
       String refusal;
       Test.startTest();
       try {
-        ImportController.saveSetup(JSON.serialize(second));
+        ImportController.saveSetup(
+          ImportTestStamps.lastYearSeen(JSON.serialize(second))
+        );
       } catch (AuraHandledException e) {
         refusal = e.getMessage();
       }
@@ -234,7 +239,7 @@ private class ImportReviewTest {
       plan.put('fileData', files);
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       String read = ImportController.getOpenFiles(result.importId);
       Import__c last = SeasonSetupReader.read(season.Id).lastImport;
@@ -283,7 +288,9 @@ private class ImportReviewTest {
 
   private static String refusalOf(Map<String, Object> plan) {
     try {
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
     } catch (AuraHandledException e) {
       return e.getMessage();
     }
@@ -385,7 +392,9 @@ private class ImportReviewTest {
       List<Week__c> weeks = ShoreshTestData.weeks(season.Id, 1);
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       ImportTestPlans.addVersion(plan, weeks[0]);
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
       Activity__c swim = activityNamed(season.Id, 'Swim');
       Test.startTest();
       ImportProvenance.Standing standing = ImportController.getImported(
@@ -474,7 +483,7 @@ private class ImportReviewTest {
       );
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(second)
+        ImportTestStamps.lastYearSeen(JSON.serialize(second))
       );
       Test.stopTest();
       Assert.areEqual(new List<String>{ 'Swim' }, result.leftAsIs);
@@ -489,7 +498,9 @@ private class ImportReviewTest {
       firstImport(season.Id);
       Activity__c swim = activityNamed(season.Id, 'Swim');
       ImportController.saveSetup(
-        JSON.serialize(ImportTestPlans.emptyPlan(season.Id))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(ImportTestPlans.emptyPlan(season.Id))
+        )
       );
       Test.startTest();
       Set<Id> all = untouched(season.Id);
@@ -539,12 +550,16 @@ private class ImportReviewTest {
     System.runAs(ShoreshTestData.scheduler()) {
       Season__c season = newSeason();
       ImportSetupSaves.Result first = ImportController.saveSetup(
-        JSON.serialize(withOpen(ImportTestPlans.newCamp(season.Id), 1, 40))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(withOpen(ImportTestPlans.newCamp(season.Id), 1, 40))
+        )
       );
       Integer keptAtFirst = filesOf(first.importId);
       Test.startTest();
       ImportSetupSaves.Result second = ImportController.saveSetup(
-        JSON.serialize(withOpen(ImportTestPlans.emptyPlan(season.Id), 1, 40))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(withOpen(ImportTestPlans.emptyPlan(season.Id), 1, 40))
+        )
       );
       Integer firstAfterNewer = filesOf(first.importId);
       String refusal;
@@ -573,7 +588,7 @@ private class ImportReviewTest {
       );
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Import__c last = SeasonSetupReader.read(season.Id).lastImport;
       Test.stopTest();
@@ -589,7 +604,9 @@ private class ImportReviewTest {
     List<Week__c> weeks = ShoreshTestData.weeks(season.Id, 1);
     Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
     ImportTestPlans.addVersion(plan, weeks[0]);
-    ImportController.saveSetup(JSON.serialize(plan));
+    ImportController.saveSetup(
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+    );
     return weeks[0];
   }
 
@@ -644,13 +661,14 @@ private class ImportReviewTest {
       Week__c week = importedWeek(season);
       Activity__c swim = activityNamed(season.Id, 'Swim');
       String gridBefore = firstWeekGrid(season.Id);
+      String sent = ImportTestStamps.lastYearSeen(
+        JSON.serialize(removingSwim(season, week, true))
+      );
       Test.startTest();
       ImportProvenance.Standing standing = ImportController.getImported(
         season.Id
       );
-      ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(removingSwim(season, week, true))
-      );
+      ImportSetupSaves.Result result = ImportController.saveSetup(sent);
       String gridAfter = firstWeekGrid(season.Id);
       ImportController.undoImport(result.importId);
       Test.stopTest();

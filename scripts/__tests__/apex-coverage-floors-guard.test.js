@@ -2,6 +2,8 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const {
+  goodFloor,
+  badFloors,
   lowered,
   runnerLoosened,
   main
@@ -28,10 +30,50 @@ describe("CI-2: coverage floors only go up", () => {
     ]);
   });
 
-  it("fails a floor that isn't a number", () => {
-    expect(lowered(base, { AgentChecks: "80" })).toEqual([
-      'AgentChecks: "80" is not a number'
-    ]);
+  describe("each floor is a whole number from 0 to 89, as the runner accepts", () => {
+    it("accepts 0 to 89", () => {
+      expect(badFloors({ A: 0, B: 62, C: 89 })).toEqual([]);
+      expect(goodFloor(89)).toBe(true);
+    });
+
+    it("fails 90 or more: such a class leaves the file (the 2026-12-01 mistake)", () => {
+      expect(badFloors({ A: 92, B: 99, C: 96, D: 90 })).toEqual([
+        "A: 92 is not a whole number from 0 to 89 (a class at 90% or more leaves the file)",
+        "B: 99 is not a whole number from 0 to 89 (a class at 90% or more leaves the file)",
+        "C: 96 is not a whole number from 0 to 89 (a class at 90% or more leaves the file)",
+        "D: 90 is not a whole number from 0 to 89 (a class at 90% or more leaves the file)"
+      ]);
+    });
+
+    it.each([
+      ["a fraction", 80.5],
+      ["a negative number", -1],
+      ["text", "80"],
+      ["nothing", null],
+      ["a list", [80]]
+    ])("fails %s", (_, value) => {
+      expect(goodFloor(value)).toBe(false);
+      expect(badFloors({ A: value })).toHaveLength(1);
+    });
+
+    it("follows the runner's per-class limit", () => {
+      expect(goodFloor(92, 95)).toBe(true);
+      expect(goodFloor(95, 95)).toBe(false);
+    });
+
+    it("leaves a floor that isn't a number to badFloors, not lowered", () => {
+      expect(lowered(base, { AgentChecks: "80" })).toEqual([]);
+    });
+
+    it("this repository's floors file passes", () => {
+      const floors = JSON.parse(
+        fs.readFileSync(
+          path.join(__dirname, "../apex-coverage-floors.json"),
+          "utf8"
+        )
+      );
+      expect(badFloors(floors)).toEqual([]);
+    });
   });
 
   describe("the runner's limits (scripts/run-apex-tests.mjs)", () => {
@@ -120,6 +162,37 @@ describe("CI-2: coverage floors only go up", () => {
       expect(main([b, b, r, r])).toBe(0);
     });
 
+    it("exits 1 on a raised floor of 90 or more, naming the class", () => {
+      const b = write("base.json", JSON.stringify(base));
+      expect(
+        main([
+          b,
+          write("high.json", '{"AgentChecks": 92, "ElectiveClear": 99}')
+        ])
+      ).toBe(1);
+      expect(console.error).toHaveBeenCalledWith(
+        "  AgentChecks: 92 is not a whole number from 0 to 89 (a class at 90% or more leaves the file)"
+      );
+      expect(console.error).toHaveBeenCalledWith(
+        "  ElectiveClear: 99 is not a whole number from 0 to 89 (a class at 90% or more leaves the file)"
+      );
+    });
+
+    it("exits 1 on a bad floor even with no base file to compare", () => {
+      expect(
+        main([path.join(dir, "none.json"), write("h.json", '{"A": 80.5}')])
+      ).toBe(1);
+    });
+
+    it("reads the per-class limit from the pull request's runner", () => {
+      const b = write("base.json", JSON.stringify(base));
+      const r = write("r.mjs", "const MIN_CLASS_COVERAGE = 95;\n");
+      const h = write("h.json", '{"AgentChecks": 92}');
+      expect(main([b, h, r, r])).toBe(0);
+      const r90 = write("r90.mjs", "const MIN_CLASS_COVERAGE = 90;\n");
+      expect(main([b, h, r90, r90])).toBe(1);
+    });
+
     it("no base file, or no pull request file, has nothing lowered", () => {
       const head = write("head.json", JSON.stringify(base));
       expect(main([path.join(dir, "none.json"), head])).toBe(0);
@@ -127,6 +200,11 @@ describe("CI-2: coverage floors only go up", () => {
       expect(
         main([write("b.json", JSON.stringify(base)), path.join(dir, "gone")])
       ).toBe(0);
+    });
+
+    it("an empty pull request file fails, as the runner can't read it", () => {
+      const b = write("base.json", JSON.stringify(base));
+      expect(main([b, write("empty.json", " \n")])).toBe(1);
     });
 
     it("a file that isn't a list of classes fails", () => {

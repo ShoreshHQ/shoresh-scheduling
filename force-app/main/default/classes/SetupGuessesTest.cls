@@ -160,14 +160,15 @@ private class SetupGuessesTest {
         }
       }
 
+      String sent = ImportTestStamps.lastYearSeen(JSON.serialize(plan));
       Test.startTest();
-      GuessTestCamp.imported(plan);
+      ImportController.saveSetup(sent);
       SetupGuessesController.confirmGuess(
         GuessTestCamp.idOf(second.Id, 'Boating'),
         'often'
       );
-      Test.stopTest();
 
+      // Read back inside the block too: the two imports before it fill the test's own limits.
       Set<String> firstMarks = new Set<String>(GuessTestCamp.ALL_MARKS);
       firstMarks.remove('Hall|fits');
       Assert.areEqual(
@@ -201,6 +202,7 @@ private class SetupGuessesTest {
             GuessTestCamp.idOf(second.Id, 'Swim')
         )
       );
+      Test.stopTest();
     }
   }
 

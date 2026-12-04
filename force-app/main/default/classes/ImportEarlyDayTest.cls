@@ -91,7 +91,9 @@ private class ImportEarlyDayTest {
         )
       );
       Test.startTest();
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
       Test.stopTest();
 
       FixedActivity__c saved = SeasonSetupController.getSeasonSetup(season.Id)

@@ -259,7 +259,7 @@ private class ImportSetupSavesTest {
       Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(newCampPlan(season.Id))
+        ImportTestStamps.lastYearSeen(JSON.serialize(newCampPlan(season.Id)))
       );
       Test.stopTest();
 
@@ -424,7 +424,7 @@ private class ImportSetupSavesTest {
       );
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Test.stopTest();
 
@@ -483,7 +483,9 @@ private class ImportSetupSavesTest {
         )
       );
       try {
-        ImportController.saveSetup(JSON.serialize(plan));
+        ImportController.saveSetup(
+          ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+        );
         Assert.fail('a division in another season must be refused');
       } catch (AuraHandledException e) {
         Assert.isTrue(
@@ -519,7 +521,9 @@ private class ImportSetupSavesTest {
         )
       );
       try {
-        ImportController.saveSetup(JSON.serialize(plan));
+        ImportController.saveSetup(
+          ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+        );
         Assert.fail('a clash must be refused');
       } catch (AuraHandledException e) {
         Assert.isTrue(
@@ -545,7 +549,9 @@ private class ImportSetupSavesTest {
     Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
     System.runAs(ShoreshTestData.outsider()) {
       try {
-        ImportController.saveSetup(JSON.serialize(newCampPlan(season.Id)));
+        ImportController.saveSetup(
+          ImportTestStamps.lastYearSeen(JSON.serialize(newCampPlan(season.Id)))
+        );
         Assert.fail('an outsider must be refused');
       } catch (AuraHandledException e) {
         Assert.isNotNull(e.getMessage());
@@ -749,10 +755,9 @@ private class ImportSetupSavesTest {
         );
       }
       plan.put('guessed', guessed);
+      String sent = ImportTestStamps.lastYearSeen(JSON.serialize(plan));
       Test.startTest();
-      ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
-      );
+      ImportSetupSaves.Result result = ImportController.saveSetup(sent);
       Integer queries = Limits.getQueries();
       Integer dml = Limits.getDmlStatements();
       Integer cpu = Limits.getCpuTime();
@@ -761,8 +766,9 @@ private class ImportSetupSavesTest {
       Assert.areEqual(40, result.added.get('Group'));
       Assert.areEqual(60, result.added.get('Activity'));
       Assert.areEqual(8, result.added.get('RecurringActivity'));
-      // Bound: measured 31 (2026-11-25).
-      Assert.isTrue(queries < 36, 'queries: ' + queries);
+      // Bound: measured 39 (2026-12-03; was 31 before the save compared Import last year's
+      // stamp, CORE-6.33).
+      Assert.isTrue(queries < 44, 'queries: ' + queries);
       Assert.areEqual(
         120,
         [SELECT COUNT() FROM ImportAnswer__c WHERE Camp__c = :camp.Id],
@@ -783,7 +789,9 @@ private class ImportSetupSavesTest {
 
   private static void assertRefused(Map<String, Object> plan) {
     try {
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
       Assert.fail('a record from another season must be refused');
     } catch (AuraHandledException e) {
       Assert.isTrue(
@@ -887,7 +895,9 @@ private class ImportSetupSavesTest {
       List<Object> entries = (List<Object>) plan.get('groups');
       ((Map<String, Object>) entries[0]).put('availability', 'MorningOnly');
       Test.startTest();
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
       Test.stopTest();
       List<Group__c> groups = [
         SELECT Name, Availability__c
@@ -940,7 +950,7 @@ private class ImportSetupSavesTest {
       );
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Test.stopTest();
       Assert.areEqual(1, result.changed.get('Group'));

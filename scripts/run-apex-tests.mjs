@@ -30,6 +30,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import ciApexTests from "./ci-apex-tests.js";
+import floorsGuard from "./apex-coverage-floors-guard.js";
 
 const { hasTestMethods } = ciApexTests;
 
@@ -566,8 +567,9 @@ function coverage(lines) {
 
 /**
  * Class name -> its pinned floor (%), from FLOORS_FILE; none when there is no file. Stops the run
- * on a file that isn't { "Class": a number from 0 to 89 }, so a typo can't switch a class's
- * check off.
+ * on a file that isn't { "Class": a whole number from 0 to 89 }, so a typo can't switch a class's
+ * check off. The floors guard (scripts/apex-coverage-floors-guard.js) holds that rule, so CI's quick
+ * check refuses the same values before any org run.
  */
 function floors() {
   let pinned;
@@ -584,14 +586,11 @@ function floors() {
     pinned === null || typeof pinned !== "object" || Array.isArray(pinned)
       ? ["(not a list of classes)"]
       : Object.keys(pinned).filter(
-          (name) =>
-            !Number.isFinite(pinned[name]) ||
-            pinned[name] < 0 ||
-            pinned[name] >= MIN_CLASS_COVERAGE
+          (name) => !floorsGuard.goodFloor(pinned[name], MIN_CLASS_COVERAGE)
         );
   if (wrong.length > 0) {
     console.log(
-      `${FLOORS_FILE} needs a number from 0 to ${MIN_CLASS_COVERAGE - 1} for each class: ${wrong.join(", ")}`
+      `${FLOORS_FILE} needs a whole number from 0 to ${MIN_CLASS_COVERAGE - 1} for each class: ${wrong.join(", ")}`
     );
     process.exit(1);
   }

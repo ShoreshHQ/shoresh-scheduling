@@ -54,7 +54,7 @@ private class ImportOneDayFileTest {
       Database.update(season, AccessLevel.SYSTEM_MODE);
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        SENT.replace('SEASON', season.Id)
+        ImportTestStamps.lastYearSeen(SENT.replace('SEASON', season.Id))
       );
       Assert.areEqual(1, result.added.get('SpecialDay'), 'one special day');
       Assert.areEqual(

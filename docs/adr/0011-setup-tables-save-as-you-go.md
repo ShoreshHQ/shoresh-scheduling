@@ -171,6 +171,6 @@ row, "no exceptions". The desktop has no undo for row edits either: only Trash f
   worksheet save carries the setup's stamp as its review read it; Merge carries each place as the
   question showed it; a linked choice's name and who it applies to, and the weeks' Undo after they
   followed a program's days, carry what they showed too. The AI's doors hand what they read to
-  the same saves. One known gap until its own piece lands: the screen's Import last year carries
-  no stamp. The choice of the
+  the same saves. The screen's Import last year, the one gap left then, carries its stamp too
+  since 2026-12-03 (CORE-6.33). The choice of the
   time stays as written above.

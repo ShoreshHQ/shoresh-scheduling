@@ -290,7 +290,9 @@ private class WeekendDaysTest {
       );
       Test.startTest();
       ImportController.saveSetup(
-        JSON.serialize(importOn(s, SUNDAY_TO_THURSDAY, 2))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(importOn(s, SUNDAY_TO_THURSDAY, 2))
+        )
       );
       Test.stopTest();
       List<Week__c> weeks = weeksOf(s.Id);
@@ -330,7 +332,9 @@ private class WeekendDaysTest {
         Date.newInstance(2026, 7, 10)
       );
       Test.startTest();
-      ImportController.saveSetup(JSON.serialize(importOn(s, EVERY_DAY, 2)));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(importOn(s, EVERY_DAY, 2)))
+      );
       Test.stopTest();
       List<Week__c> weeks = weeksOf(s.Id);
       Assert.areEqual(2, weeks.size());

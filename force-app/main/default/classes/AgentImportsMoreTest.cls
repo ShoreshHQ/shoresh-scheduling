@@ -82,8 +82,9 @@ private class AgentImportsMoreTest {
         save(seen, ImportTestPlans.newCamp(seasonId))
       );
       Assert.areEqual(200, saved[0], String.valueOf(saved[1]));
-      // Bound: the screen's own save: measured 41 (2026-11-25).
-      Assert.isTrue(saving < 46, 'one save within the limit: ' + saving);
+      // Bound: the screen's own save, which compares the stamp itself: measured 39 (2026-12-03; was
+      // 41 when the door compared it before the save).
+      Assert.isTrue(saving < 44, 'one save within the limit: ' + saving);
       Map<String, Object> result = (Map<String, Object>) JSON.deserializeUntyped(
         (String) saved[1]
       );

@@ -48,7 +48,9 @@ private class ImportUndoBuiltWeeksTest {
         LIMIT 1
       ]
     );
-    return ImportController.saveSetup(JSON.serialize(plan));
+    return ImportController.saveSetup(
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+    );
   }
 
   /** How many of a kind of record (with a Season__c field) the season has. */
