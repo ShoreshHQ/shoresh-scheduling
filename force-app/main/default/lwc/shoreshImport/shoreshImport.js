@@ -85,7 +85,7 @@ export default class ShoreshImport extends LightningElement {
       // it shows what Add would save over (CORE-6.33).
       this.reviewedAgain().catch((e) => {
         if (!e.overtaken) {
-          this.error = e.said || failed("This file can't be added yet.", e);
+          this.error = e.shown;
         }
       });
     }
@@ -165,6 +165,8 @@ export default class ShoreshImport extends LightningElement {
 
   /** The floating refusal is put away (the next change takes it away too; word walk W4). */
   handleCloseError() {
+    // Put away: a later read never brings a refusal back (CORE-6.33).
+    this.refusedSaid = null;
     closeRefusal(this, () => this.template.querySelector("[data-heading]"));
   }
 
@@ -330,23 +332,22 @@ export default class ShoreshImport extends LightningElement {
    */
   async reviewInputs(between) {
     const ticket = ++this.reviewRead;
-    let setup;
     try {
-      setup = await this.setupToReview();
+      const setup = await this.setupToReview();
+      if (between) {
+        await between();
+      }
+      const from = setup || this.setupNow;
+      const memory = await rememberedFor(from, ({ campId }) =>
+        getAnswers({ campId })
+      );
+      const before = await this.importedBefore(from && from.season);
+      return ticket === this.reviewRead ? { setup, memory, before } : null;
     } catch (e) {
-      // Overtaken by a newer read: that one is said instead (CORE-6.33).
+      // Whatever failed, a read a newer one overtook is not said: that one is (CORE-6.33).
       e.overtaken = ticket !== this.reviewRead;
       throw e;
     }
-    if (between) {
-      await between();
-    }
-    const from = setup || this.setupNow;
-    const memory = await rememberedFor(from, ({ campId }) =>
-      getAnswers({ campId })
-    );
-    const before = await this.importedBefore(from && from.season);
-    return ticket === this.reviewRead ? { setup, memory, before } : null;
   }
 
   /** What one read gave, taken in together: the setup, its stamp, answers and earlier imports. */
@@ -396,9 +397,11 @@ export default class ShoreshImport extends LightningElement {
       }
     } catch (e) {
       if (!e.overtaken) {
-        // Not read, or not worked out from what was read: Add waits for a read that is.
+        // Not read, or not worked out from what was read: Add waits for a read that is, and
+        // what is said (worked out once, one support code) goes when one is (CORE-6.33).
         this.setupUnread = true;
-        this.unreadSaid = e.said || null;
+        e.shown = e.said || failed("This file can't be added yet.", e);
+        this.unreadSaid = e.shown;
       }
       throw e;
     } finally {
@@ -1178,19 +1181,29 @@ export default class ShoreshImport extends LightningElement {
           (reason) => reason
         );
         this.dispatchEvent(new CustomEvent("imported"));
-        if (unread && !unread.overtaken) {
-          // Not shown as it is now, so never said as shown: what couldn't be done instead.
-          this.error = `Nothing was saved. ${unread.said || failed("This file can't be added yet.", unread)}`;
-          if (unread.said) {
-            this.unreadSaid = this.error;
-            this.refusedSaid = saveFailed("Nothing was saved.", e, {
-              sent,
-              whether: "the import was saved",
-              look: "Look at Roots before adding these files again."
-            });
-          }
+        // The refusal's own words, said now or once a later read shows the setup as it is.
+        this.refusedSaid = saveFailed("Nothing was saved.", e, {
+          sent,
+          whether: "the import was saved",
+          look: "Look at Roots before adding these files again."
+        });
+        // This read failed, or a newer one did and Add waits for it: not shown as it is now, so
+        // never said as shown; what couldn't be done instead.
+        const notRead =
+          unread && !unread.overtaken
+            ? unread.shown
+            : this.setupUnread && this.unreadSaid;
+        if (notRead) {
+          this.error = `Nothing was saved. ${notRead.replace(/^Nothing was saved\. /, "")}`;
+          this.unreadSaid = this.error;
           return;
         }
+        this.error = this.refusedSaid;
+        if (!this.rereads) {
+          // Said now and shown as it is: nothing left for a later read to bring back.
+          this.refusedSaid = null;
+        }
+        return;
       }
       this.error = saveFailed("Nothing was saved.", e, {
         sent,
