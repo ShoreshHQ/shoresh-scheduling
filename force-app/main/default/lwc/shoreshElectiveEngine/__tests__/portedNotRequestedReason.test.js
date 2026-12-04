@@ -26,6 +26,7 @@ const pref = (camper_id, labelKey, rank) => ({
 const of = (out, camperId) =>
   out.assignments.find((a) => a.camper_id === camperId);
 
+// ELECT-6.6
 describe("NOT_REQUESTED carries the solver's reason (audit E5)", () => {
   it("CHOICES_FULL — every offering the camper asked for was at capacity", () => {
     const out = buildElectiveAssignments({
