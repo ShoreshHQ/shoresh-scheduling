@@ -14,10 +14,9 @@ import {
   notedKind,
   notedNames,
   setTimeRecords,
-  tripCells,
   usablePlacements,
   withDistinctKeys,
-  withLunchFilled
+  withOverlayDays
 } from "./engine.shoreshImportEngine.items.mjs";
 import { readAvailability } from "./engine.shoreshImportEngine.availability.mjs";
 import { deletedAs, deletionsIn } from "./engine.shoreshImportEngine.deleted.mjs";
@@ -204,10 +203,12 @@ function sameDays(record, days) {
 
 function compareRecurring(decision, record, ctx) {
   const t = decision.timetable;
-  // INGEST-3.13: the file's set time, Lunch filled under an event. Compared before trip days are
-  // taken out (INGEST-3.18): the camp's own record is never changed by a trip, so a trip alone is
-  // no difference to say.
-  const patterns = withLunchFilled(decision);
+  // INGEST-3.13, 3.18: the file's set time, nothing filled in; a day a trip or event covers is
+  // no difference from the camp's own record.
+  const patterns = withOverlayDays(
+    decision,
+    WEEKDAYS.filter((d) => !!record[FIELD.RecurringActivity[d]])
+  );
   if (patterns.length !== 1 || decision.strays.length > 0) {
     ctx.notes.push({
       type: "kindDiffers",
@@ -749,9 +750,7 @@ export function buildProposal(input) {
     keyOf,
     divisionOf: new Map(people.groups.map((g) => [g.name, g.division])),
     activities,
-    activityRecord,
-    // INGEST-3.18: a set's time never covers a group on a trip.
-    trips: tripCells(usable, noted)
+    activityRecord
   });
   activities.push(...electiveAdds.activities);
   activities.push(...colourOnly(reading, usable, ctx));

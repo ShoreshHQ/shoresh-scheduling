@@ -28,7 +28,7 @@ import { foldName } from "./engine.shoreshImportEngine.names.mjs";
 import { LEAVE_OUT } from "./engine.shoreshImportEngine.reading.mjs";
 import { blocksOf } from "./engine.shoreshImportEngine.reading-constants.mjs";
 import { WEEKDAYS, shortClock } from "./engine.shoreshImportEngine.text.mjs";
-import { compareNames, compareNumbered } from "./engine.shoreshImportEngine.order.mjs";
+import { compareNames } from "./engine.shoreshImportEngine.order.mjs";
 import { whoOf } from "./engine.shoreshImportEngine.items.mjs";
 
 export const ELECTIVES = "elective";
@@ -618,25 +618,7 @@ function setTime(set, ctx) {
     return null;
   }
   const days = new Set(set.cells.map((c) => c.day));
-  // The week a set time is read from, as a recurring activity's (the first in the files).
-  const week = [...new Set(set.cells.map((c) => c.week))].sort(
-    compareNumbered
-  )[0];
-  // INGEST-3.18 (Greg 2026-12-05): a group the file shows on a trip on one of the set's days, in
-  // its blocks, is left out of who it is for: one time can't skip that group's day, and the set
-  // is never widened onto a trip. Said on the review; none left, the set keeps no time.
-  const onTrip = (g) =>
-    !!ctx.trips &&
-    [...days].some((d) =>
-      run.some((b) => ctx.trips.has(`${week}|${g}|${d}|${b}`))
-    );
-  const all = [...new Set(set.cells.map((c) => c.group))];
-  const groups = all.filter((g) => !onTrip(g));
-  const leftOnTrip = all.filter(onTrip);
-  if (!groups.length) {
-    set.allOnTrip = leftOnTrip;
-    return null;
-  }
+  const groups = [...new Set(set.cells.map((c) => c.group))];
   const facts = {
     groups: ctx.groups
       .filter((g) => !g.leftOut && g.timetable === timetable)
@@ -650,8 +632,7 @@ function setTime(set, ctx) {
       ? { lastBlockKey: blockKeyOf(t, run[run.length - 1]) }
       : {}),
     // ELECT-7.4: no who when every group of the program has it.
-    who: whoOf(groups, facts, ctx.keyOf, t.key).keys,
-    ...(leftOnTrip.length ? { leftOnTrip } : {})
+    who: whoOf(groups, facts, ctx.keyOf, t.key).keys
   };
 }
 

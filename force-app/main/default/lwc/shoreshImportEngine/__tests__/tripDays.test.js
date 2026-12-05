@@ -1,5 +1,7 @@
-// docs/import/classification.md INGEST-3.18 (Greg 2026-12-05): nothing set up is added or widened
-// onto a group's day the file shows it on a trip, and the trip is still noted. Made-up camp only.
+// docs/import/classification.md INGEST-3.18 (Greg 2026-12-05): a trip or event is an overlay of
+// exactly the blocks it covers, for the groups it covers, in its week. The import never fills
+// anything in under it and never takes a set time away for it; the trip is still noted. Made-up
+// camp only.
 import { buildProposal, importNotes, planFor } from "./data/engine";
 import { csv, existingSetup, program, terms } from "./data/samples";
 
@@ -47,10 +49,9 @@ const over = (text) => (g, d, b) => {
   return g === 1 && d === 1 && b >= 1 && b <= 3 ? text : plain(g, d, b);
 };
 
-describe("INGEST-3.18: nothing set up is widened onto a trip", () => {
+describe("INGEST-3.18: a trip or event is an overlay of the time it covers", () => {
   it("INGEST-3.18: a group on a trip over Lunch has no Lunch added that day, and the trip is still noted", () => {
     const p = propose(over("Field Trip"));
-    expect(p.recurring.filter((r) => r.lunchFor)).toEqual([]);
     expect(daysOf(p, "Lunch", "Bunk 2")).not.toContain("Tuesday");
     expect(daysOf(p, "Lunch", "Bunk 2").sort()).toEqual(
       ["Friday", "Monday", "Thursday", "Wednesday"].sort()
@@ -65,15 +66,15 @@ describe("INGEST-3.18: nothing set up is widened onto a trip", () => {
     ]);
   });
 
-  it("INGEST-3.18: counter-case: an event over Lunch still has its division's Lunch (INGEST-3.13)", () => {
+  it("INGEST-3.18: an event over Lunch is the same: no Lunch added that day", () => {
     const p = propose(over("Special Event"));
-    expect(daysOf(p, "Lunch", "Bunk 2")).toContain("Tuesday");
-    expect(importNotes(p, terms).map((n) => n.text)).toContain(
-      "Bunk 2 has no Lunch in the file, so it has its division's Lunch then, or its own of another day."
-    );
+    expect(daysOf(p, "Lunch", "Bunk 2")).not.toContain("Tuesday");
+    expect(
+      importNotes(p, terms).filter((n) => n.key.startsWith("lunchFor|"))
+    ).toEqual([]);
   });
 
-  it("INGEST-3.18: a Lunch read as everyone every day and answered recurring leaves out a group's trip day", () => {
+  it("INGEST-3.18: a Lunch read as everyone every day keeps every group every day: the trip covers only its own time, in its week", () => {
     // Every bunk eats in the same block (rule 9 asks: fixed, recurring or activity); Bunk 2 is on
     // a trip over it on Tuesday.
     const together = (g, d, b) => {
@@ -84,11 +85,8 @@ describe("INGEST-3.18: nothing set up is widened onto a trip", () => {
     expect(
       p.recurring.filter((r) => r.name === "Lunch").length
     ).toBeGreaterThan(0);
-    expect(daysOf(p, "Lunch", "Bunk 2")).not.toContain("Tuesday");
-    expect(daysOf(p, "Lunch", "Bunk 2")).toHaveLength(4);
-    GROUPS.filter((g) => g !== "Bunk 2").forEach((g) =>
-      expect(daysOf(p, "Lunch", g)).toHaveLength(5)
-    );
+    // Never taken away for the trip: in the imported week the trip's own cells win (SPECIAL-1.6).
+    GROUPS.forEach((g) => expect(daysOf(p, "Lunch", g)).toHaveLength(5));
     // Each group is in one Lunch record: no day twice.
     GROUPS.forEach((g) =>
       expect(new Set(daysOf(p, "Lunch", g)).size).toBe(
@@ -143,7 +141,7 @@ describe("INGEST-3.18: nothing set up is widened onto a trip", () => {
     ).toEqual([]);
   });
 
-  it("INGEST-3.18: a division's set time never covers a group on its trip day", () => {
+  it("INGEST-3.18: a division's set time is as the file shows it: nothing filled in on the trip day", () => {
     // The Seniors swim in the first block every day; Bunk 3 is on a trip all Wednesday morning.
     const swim = (g, d, b) => {
       if (g === 2 && d === 2 && b <= 2) return "Field Trip";
@@ -206,53 +204,37 @@ const proposeSet = (cell) => {
   };
 };
 
-// ELECT-7.4
-describe("INGEST-3.18: an elective set's time is never widened onto a trip", () => {
-  it("INGEST-3.18: a bunk on a trip during the set on Thursday is left out of who its time is for, said on the review", () => {
-    // Bunk 2 is out from Lunch on Thursday: its Chugim cell says the trip.
+describe("INGEST-3.18: an elective set keeps its time and groups over a trip", () => {
+  it("INGEST-3.18: a bunk on a trip during the set on Thursday stays in who it is for, and nothing is said", () => {
+    // Bunk 2 is out from Lunch on Thursday: its Chugim cell that day says the trip.
     const { p, set } = proposeSet(
       chugim((g, d, b) => g === 1 && d === 3 && b >= 2)
     );
     expect(set).toMatchObject({
       name: "Chugim",
       days: ["Tuesday", "Thursday"],
-      // ELECT-7.4: by name, as the Juniors are not all in it.
-      who: ["G|Bunk 1", "G|Bunk 3", "G|Bunk 4"]
+      who: []
     });
-    expect(importNotes(p, terms).map((n) => n.text)).toContain(
-      "Bunk 2 is on a trip during Chugim in the file, so Chugim's time leaves it out."
-    );
+    expect(
+      importNotes(p, terms).filter((n) => n.key.startsWith("setTrip|"))
+    ).toEqual([]);
     expect(p.noted).toEqual([
       expect.objectContaining({ name: "Field Trip", kind: "T" })
     ]);
   });
 
-  it("INGEST-3.18: counter-case: a trip at another time of day leaves the set's time for everyone", () => {
-    // Bunk 2 is on a trip on Thursday morning and back for Chugim.
-    const { p, set } = proposeSet(
+  it("INGEST-3.18: a morning trip leaves the afternoon set as it is", () => {
+    const { set } = proposeSet(
       chugim((g, d, b) => g === 1 && d === 3 && b <= 1)
     );
     expect(set).toMatchObject({ days: ["Tuesday", "Thursday"], who: [] });
-    expect(
-      importNotes(p, terms).filter((n) => n.key.startsWith("setTrip|"))
-    ).toEqual([]);
   });
 
-  it("INGEST-3.18: counter-case: every bunk on a trip one day: the set is on its other day, for everyone", () => {
-    const { set } = proposeSet(chugim((g, d, b) => d === 3 && b >= 2));
-    expect(set).toMatchObject({ days: ["Tuesday"], who: [] });
-  });
-
-  it("INGEST-3.18: every bunk on a trip during it on one of its days: the set keeps no time, placed by hand, said on the review", () => {
+  it("INGEST-3.18: every bunk on a trip during it on one of its days still keeps the set's time", () => {
     // The Juniors are out on Tuesday afternoon, the Seniors on Thursday's.
-    const { p, set } = proposeSet(
+    const { set } = proposeSet(
       chugim((g, d, b) => b >= 2 && (g < 2 ? d === 1 : d === 3))
     );
-    expect(set).toMatchObject({ name: "Chugim" });
-    expect(set.days).toBeUndefined();
-    expect(set.blockKey).toBeUndefined();
-    expect(importNotes(p, terms).map((n) => n.text)).toContain(
-      "Bunk 1, Bunk 2, Bunk 3, Bunk 4 are on a trip during Chugim in the file, so Chugim has no time; put it in by hand."
-    );
+    expect(set).toMatchObject({ days: ["Tuesday", "Thursday"], who: [] });
   });
 });

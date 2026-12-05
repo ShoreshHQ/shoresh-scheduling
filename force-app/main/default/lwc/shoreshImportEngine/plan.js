@@ -754,20 +754,6 @@ export function importNotes(proposal, t) {
       text: `${named} is read as morning: ${who.join(", ")} ${who.length === 1 ? "is" : "are"} here for it and then go${who.length === 1 ? "es" : ""} home.`
     });
   }
-  // INGEST-3.13: a group with no Lunch in the file on a day has its division's, or its own.
-  const lunchFor = new Map();
-  proposal.recurring.forEach((item) =>
-    (item.lunchFor || []).forEach((g) =>
-      lunchFor.set(item.name, new Set([...(lunchFor.get(item.name) || []), g]))
-    )
-  );
-  for (const [name, groups] of lunchFor) {
-    const who = [...groups].sort(compareText);
-    notes.push({
-      key: `lunchFor|${name}`,
-      text: `${who.join(", ")} ${who.length === 1 ? "has" : "have"} no ${name} in the file, so ${who.length === 1 ? "it has" : "they have"} ${who.length === 1 ? "its" : "their"} ${t.sIn("Division")}'s ${name} then, or ${who.length === 1 ? "its" : "their"} own of another day.`
-    });
-  }
   proposal.activities
     .filter((a) => a.lengthsVary)
     .forEach((a) =>
@@ -902,20 +888,6 @@ export function importNotes(proposal, t) {
         text: `${set.name} on ${u.day}: different ${t.pIn("Group")} hold it across different ${t.pIn("TimeBlock")}, so Shoresh can't link them. Each ${t.sIn("TimeBlock")} is chosen separately.`
       })
     );
-    // INGEST-3.18: a group on a trip during the set is left out of who its time is for; every
-    // group, and the set keeps no time.
-    const onTrip = (set.time && set.time.leftOnTrip) || set.allOnTrip || [];
-    if (onTrip.length) {
-      const who = [...onTrip].sort(compareText);
-      const one = who.length === 1;
-      const trip = article(t.sIn("Trip"));
-      notes.push({
-        key: `setTrip|${set.name}`,
-        text: set.time
-          ? `${who.join(", ")} ${one ? "is" : "are"} on ${trip} during ${set.name} in the file, so ${set.name}'s time leaves ${one ? "it" : "them"} out.`
-          : `${who.join(", ")} ${one ? "is" : "are"} on ${trip} during ${set.name} in the file, so ${set.name} has no time; put it in by hand.`
-      });
-    }
   }
   // Word walk W4: no explainers ("…added from its dates"): the weeks show on the tiles. What
   // isn't kept or imported is still said, in one factual line each, with what keeps it.
