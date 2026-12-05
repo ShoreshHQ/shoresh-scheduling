@@ -17,7 +17,7 @@ public with sharing class WeekApplyController {
     Id weekId
   ) {
     try {
-      return ManualBuildViews.weekSources(
+      return ScheduleSourceList.of(
         programId,
         weekId,
         GeneratedDrafts.GENERATED

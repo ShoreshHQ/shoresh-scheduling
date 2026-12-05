@@ -410,6 +410,18 @@ describe("Versions on the Generated Schedule screen", () => {
       );
     });
 
+    it("WEEK-6.20: with nothing to copy from, Versions' Copy says so and opens nothing", async () => {
+      getWeekSources.mockResolvedValue([]);
+      const element = await render(week(), TWO_WEEKS);
+      await openList(element);
+      versions(element)
+        .shadowRoot.querySelector('[data-id="copy-weeks"]')
+        .click();
+      await flush();
+      expect(dialog(element)).toBeNull();
+      expect(notice(element)).toBe("There is nothing to copy yet.");
+    });
+
     it("WEEK-6.20: a week not generated yet offers Start from another week beside Generate, and the copy opens on the one chosen", async () => {
       getWeekSources.mockResolvedValue(SOURCES);
       const element = await render(notGenerated(), TWO_WEEKS);

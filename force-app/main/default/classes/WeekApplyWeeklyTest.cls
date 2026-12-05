@@ -257,6 +257,37 @@ private class WeekApplyWeeklyTest {
     }
   }
 
+  // WEEK-6.20: a cell the week already had the same as the source is locked too, without counting
+  // as a change, so a Rebuild keeps the whole repeated week, not only what the copy changed.
+  @IsTest
+  static void aCellAlreadyTheSameIsLockedTooWithoutCountingAsAChange() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      weeklyCamp();
+      Id source = weekOne();
+      Id target = WeekApplyTestData.generatedDraft('Week 2');
+      List<String> same = new List<String>{ 'Group A', 'Period 2' };
+      WeekApplyTestData.put(
+        target,
+        WeekApplyTestData.W2,
+        new List<String>{ 'Swim', 'Group A', 'Period 2' }
+      );
+      Assert.isFalse(
+        WeekApplyTestData.isLocked(target, WeekApplyTestData.W2, same)
+      );
+      Test.startTest();
+      WeekApply.Outcome done = copied(source, 'Week 2');
+      Test.stopTest();
+      Assert.areEqual(1, done.cellsChanging, 'Only Soccer on Wednesday');
+      Assert.areEqual(
+        WeekApplyTestData.a('Swim'),
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2, same)
+      );
+      Assert.isTrue(
+        WeekApplyTestData.isLocked(target, WeekApplyTestData.W2, same)
+      );
+    }
+  }
+
   // WEEK-6.20: an activity not running that week stays Open and is listed in the camp's words,
   // never guessed into another cell; copying a week again changes nothing.
   @IsTest

@@ -13,17 +13,17 @@ public with sharing class WeekApplyPlan {
   private WeekApplyKeep keep;
 
   /**
-   * source: the schedule being applied (its Week__r.Name); manual: onto Manual Build's draft,
-   * else Generated Schedule's.
+   * source: the schedule being applied (its Week__r.Name); screen: the draft it goes onto, Manual
+   * Build's (ManualDrafts.MANUAL) or Generated Schedule's.
    */
   public WeekApplyPlan(
     GeneratedSetup setup,
     Schedule__c source,
-    Boolean manual
+    String screen
   ) {
     this.setup = setup;
     this.source = source;
-    this.manual = manual;
+    manual = screen == ManualDrafts.MANUAL;
     rules = new ManualWeekStart(setup);
     keep = new WeekApplyKeep(setup, source);
   }
@@ -90,6 +90,8 @@ public with sharing class WeekApplyPlan {
     );
     keep.lines.clear();
     WeekApplyClear clear = new WeekApplyClear(rules, keep);
+    // On Generated Schedule what is already the same is locked too (WEEK-6.20).
+    clear.relock = !manual;
     ManualWeekCopy copy = new ManualWeekCopy(rules);
     copy.noSuchDay = 'that week has no such day';
     copy.skipGroups = clear.away();

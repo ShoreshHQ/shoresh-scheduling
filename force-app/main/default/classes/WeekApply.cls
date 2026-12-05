@@ -105,7 +105,11 @@ public with sharing class WeekApply {
         'That is the ' + setup.labels().singularInSentence('Week') + ' itself.'
       );
     }
-    plan = new WeekApplyPlan(setup, source, manual);
+    plan = new WeekApplyPlan(
+      setup,
+      source,
+      manual ? ManualDrafts.MANUAL : GeneratedDrafts.GENERATED
+    );
   }
 
   /**

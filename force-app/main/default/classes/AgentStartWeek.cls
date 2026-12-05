@@ -50,13 +50,15 @@ global with sharing class AgentStartWeek implements AgentRequest.Change {
         '.' +
         linesOf('Not placed: the cell was taken', view.notPlaced);
     }
-    ManualBuildViews.WeekSource source = AgentWeekSources.find(
-      ManualBuildController.getWeekSources(week.program.Id, week.weekId),
-      fromWeek,
-      AgentFields.text(body, 'from'),
-      labels,
-      'start from'
-    );
+    ManualBuildViews.WeekSource source = new AgentWeekSources(
+        labels,
+        'start from'
+      )
+      .find(
+        ManualBuildController.getWeekSources(week.program.Id, week.weekId),
+        fromWeek,
+        AgentFields.text(body, 'from')
+      );
     ManualBuildViews.DraftView view = started(week, source.id);
     if (view.startedBySomeoneElse) {
       return someoneElse(labels, true);

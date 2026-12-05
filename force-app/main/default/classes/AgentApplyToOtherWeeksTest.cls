@@ -221,9 +221,11 @@ private class AgentApplyToOtherWeeksTest {
     System.runAs(ShoreshTestData.scheduler()) {
       weeklyCampWithSwim();
       Test.startTest();
+      Integer before = Limits.getQueries();
       Map<String, Object> first = ask(
         new Map<String, Object>{ 'from' => 'Before the trip' }
       );
+      Integer asking = Limits.getQueries() - before;
       String words = (String) first.get('message');
       Assert.areEqual(200, first.get('status'), words);
       Assert.isTrue(words.startsWith(AgentAskFirst.NOT_YET), words);
@@ -235,13 +237,18 @@ private class AgentApplyToOtherWeeksTest {
       );
       Assert.isTrue(words.contains('gets its first Generated Schedule'), words);
       Assert.areEqual(0, generatedDraftsOfWeek2(), 'Nothing done yet');
+      before = Limits.getQueries();
       Map<String, Object> done = ask(
         new Map<String, Object>{
           'from' => 'Before the trip',
           'confirm' => first.get('confirm')
         }
       );
+      Integer copying = Limits.getQueries() - before;
       Test.stopTest();
+      // A whole request well under the limit of 100 (repo CLAUDE.md).
+      Assert.isTrue(asking <= 60, 'Asking took ' + asking + ' queries');
+      Assert.isTrue(copying <= 75, 'Copying took ' + copying + ' queries');
       Assert.areEqual(200, done.get('status'), (String) done.get('message'));
       Assert.isTrue(
         ((String) done.get('message'))

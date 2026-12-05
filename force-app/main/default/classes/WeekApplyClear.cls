@@ -15,8 +15,15 @@ public with sharing class WeekApplyClear {
   // The target day being worked on, and how it is said.
   private ScheduleDays.DayGrid target;
   private String dayName;
+  // The source day's grid and the group's row there, for the placements being worked on.
+  private ScheduleGrid sourceGrid;
+  private List<String> sourceRow;
   public List<String> kept = new List<String>();
   public List<String> leftOut = new List<String>();
+  // Generated Schedule (WEEK-6.20): a placement already the same as the source's, not locked, is
+  // taken off here and put back by the copy, so it is locked as what the copy fills is, and a
+  // Rebuild keeps the whole repeated week; taken off and put back counts as no change.
+  public Boolean relock = false;
   private Map<Date, SlotEdits.Edit> editByDay = new Map<Date, SlotEdits.Edit>();
 
   public WeekApplyClear(ManualWeekStart rules, WeekApplyKeep keep) {
@@ -56,25 +63,39 @@ public with sharing class WeekApplyClear {
   private void clearGroup(ScheduleGrid source, Integer sg, Integer g) {
     String said = target.grid.groups[g].name + ' · ' + dayName;
     listLockedEmpty(target.grid, g, said);
-    List<String> sourceRow = SlotIds.ofRow(source, sg);
+    sourceGrid = source;
+    sourceRow = SlotIds.ofRow(source, sg);
     for (
       ManualWeekPlacements.Placement p : ManualWeekPlacements.of(target.grid, g)
     ) {
-      String name = ManualWeekPlacements.nameOf(target.grid, p.slot);
-      if (isLocked(p, g)) {
-        kept.add(
-          name + ' · ' + said + ' · ' + target.grid.blocks[p.first].name
-        );
-      } else if (!ManualWeekPlacements.holds(p, source, sourceRow)) {
-        String lacking = blockLacking(p, source);
-        if (lacking != null) {
-          keep.blockMissing(name + ' · ' + said, lacking);
-        } else if (p.slot.startsWith('S:')) {
-          leftOut.add(name + ' · ' + said + ': ' + rules.whyNotItem(p.slot));
-        } else {
-          clear(p, g);
-        }
+      placementOff(p, g, said);
+    }
+  }
+
+  /** One target placement: kept (locked), left (the same), said, or taken off. */
+  private void placementOff(
+    ManualWeekPlacements.Placement p,
+    Integer g,
+    String said
+  ) {
+    String name = ManualWeekPlacements.nameOf(target.grid, p.slot);
+    if (isLocked(p, g)) {
+      kept.add(name + ' · ' + said + ' · ' + target.grid.blocks[p.first].name);
+      return;
+    }
+    if (ManualWeekPlacements.holds(p, sourceGrid, sourceRow)) {
+      if (relock && canGoBack(p, g)) {
+        clear(p, g);
       }
+      return;
+    }
+    String lacking = blockLacking(p, sourceGrid);
+    if (lacking != null) {
+      keep.blockMissing(name + ' · ' + said, lacking);
+    } else if (p.slot.startsWith('S:')) {
+      leftOut.add(name + ' · ' + said + ': ' + rules.whyNotItem(p.slot));
+    } else {
+      clear(p, g);
     }
   }
 
@@ -100,6 +121,23 @@ public with sharing class WeekApplyClear {
       }
     }
     return null;
+  }
+
+  /**
+   * Whether a placement taken off would go back exactly (ManualWeekCopy's checks): still in setup
+   * and running, its group at camp in each of its blocks. Otherwise it is left as it is.
+   */
+  private Boolean canGoBack(ManualWeekPlacements.Placement p, Integer g) {
+    if (rules.whyNotItem(p.slot) != null) {
+      return false;
+    }
+    String groupId = target.grid.groups[g].id;
+    for (Integer i = 0; i < p.length; i++) {
+      if (!rules.atCamp(groupId, target.grid.blocks[p.first + i].id)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /** A lock on any cell of a placement keeps all of it (LOCK-4.1). */

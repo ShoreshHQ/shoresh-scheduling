@@ -407,6 +407,31 @@ describe("c-shoresh-apply-weeks: Copy from another week (WEEK-6.20)", () => {
     expect(q(element, '[data-id="progress"]').textContent).toBe("");
   });
 
+  it("WEEK-6.20: a copy refused because a week changed, or with no answer, asks the screen to read the week again", async () => {
+    applyToWeek.mockImplementationOnce(() =>
+      Promise.resolve({ changedSince: true })
+    );
+    const element = await renderCopy("g2");
+    q(element, '[data-id="yes"]').click();
+    await flush();
+    expect(said(element, "w3")).toBe(
+      "Someone else changed one of these weeks; nothing was changed."
+    );
+    const closed = jest.fn();
+    element.addEventListener("close", closed);
+    q(element, '[data-id="close"]').click();
+    expect(closed.mock.calls[0][0].detail).toEqual({ changed: true });
+    document.body.removeChild(element);
+    applyToWeek.mockImplementationOnce(() => Promise.reject(new Error("gone")));
+    const again = await renderCopy("g2");
+    q(again, '[data-id="yes"]').click();
+    await flush();
+    const closedAgain = jest.fn();
+    again.addEventListener("close", closedAgain);
+    q(again, '[data-id="close"]').click();
+    expect(closedAgain.mock.calls[0][0].detail).toEqual({ changed: true });
+  });
+
   it("WEEK-6.20: Cancel closes with nothing copied", async () => {
     const element = await renderCopy("g2");
     const closed = jest.fn();

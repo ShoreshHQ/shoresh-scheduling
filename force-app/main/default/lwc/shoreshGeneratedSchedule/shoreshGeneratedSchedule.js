@@ -1942,13 +1942,20 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
     };
   }
 
-  /** Versions' Copy from another week: the list read again, then the dialog, nothing chosen. */
+  /**
+   * Versions' Copy from another week: the list read again, then the dialog, nothing chosen; with
+   * nothing to copy, that is said instead.
+   */
   async handleCopy() {
     const heading = this.copyLabel;
-    if (await this.loadWeekSources()) {
+    if (!(await this.loadWeekSources())) {
+      if (this.weekSourcesError) {
+        this.error = this.weekSourcesError;
+      }
+    } else if (this.weekSources.length) {
       this.copying = { sourceId: null, heading };
-    } else if (this.weekSourcesError) {
-      this.error = this.weekSourcesError;
+    } else {
+      this.say("There is nothing to copy yet.");
     }
   }
 

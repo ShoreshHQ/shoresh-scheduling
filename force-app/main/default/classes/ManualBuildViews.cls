@@ -122,57 +122,7 @@ public with sharing class ManualBuildViews {
    * versions (the published schedules replaced since among them), by week, newest first.
    */
   public static List<WeekSource> weekSources(Id programId, Id weekId) {
-    return weekSources(programId, weekId, ManualDrafts.MANUAL);
-  }
-
-  /**
-   * The same list for a screen (origin: Manual or Generated): the other weeks' drafts of that
-   * screen, each week's published schedule and every version. Generated Schedule's Copy from
-   * another week (WEEK-6.20) lists none of this week's own: bringing one of those back is Restore.
-   */
-  public static List<WeekSource> weekSources(
-    Id programId,
-    Id weekId,
-    String origin
-  ) {
-    Boolean otherWeeksOnly = origin != ManualDrafts.MANUAL;
-    List<WeekSource> result = new List<WeekSource>();
-    for (Schedule__c schedule : [
-      SELECT
-        Id,
-        Name,
-        Status__c,
-        Origin__c,
-        Week__c,
-        Week__r.Name,
-        PublishedAt__c,
-        CreatedDate
-      FROM Schedule__c
-      WHERE
-        Program__c = :programId
-        AND (Status__c = 'Version'
-        OR Status__c = :SchedulePublish.PUBLISHED
-        OR (Status__c = 'Draft'
-        AND Origin__c = :origin
-        AND Week__c != :weekId))
-      WITH USER_MODE
-      ORDER BY Week__r.StartDate__c, Status__c, CreatedDate DESC, Id
-      LIMIT 1000
-    ]) {
-      if (otherWeeksOnly && schedule.Week__c == weekId) {
-        continue;
-      }
-      WeekSource source = new WeekSource();
-      source.id = schedule.Id;
-      source.weekName = schedule.Week__r.Name;
-      source.name = schedule.Name;
-      source.isVersion = schedule.Status__c == 'Version';
-      source.isPublished = schedule.Status__c == SchedulePublish.PUBLISHED;
-      source.savedAt = schedule.CreatedDate;
-      source.namedByPublish = PublishedRows.namedByPublish(schedule, programId);
-      result.add(source);
-    }
-    return result;
+    return ScheduleSourceList.of(programId, weekId, ManualDrafts.MANUAL);
   }
 
   /** A group and the time blocks it is not at camp for. */

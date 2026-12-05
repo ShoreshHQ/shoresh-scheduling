@@ -43,7 +43,8 @@ function listed(lines, prefix) {
  * seenRevisions: that week as the screen shows it. weeks: the others ({ value, label }).
  * heading: with sources, the dialog's title (the words of the button that opened it).
  * Fires: close { sourceChanged } (the week on screen was saved by someone since it was read), or
- * with sources close { changed } (the week on screen was copied onto).
+ * with sources close { changed } (the week on screen was copied onto, or may have been: a copy
+ * tried that was refused or got no answer, so the screen reads the week again).
  */
 export default class ShoreshApplyWeeks extends LightningElement {
   @api sourceId;
@@ -225,12 +226,13 @@ export default class ShoreshApplyWeeks extends LightningElement {
       this.update(
         state.weekId,
         outcome.changedSince
-          ? { changedSince: true }
-          : { outcome, applied: outcome.applied }
+          ? { changedSince: true, tried: true }
+          : { outcome, applied: outcome.applied, tried: true }
       );
     } catch (e) {
       // CORE-6.25: with no answer it may have changed the week.
       this.update(state.weekId, {
+        tried: true,
         refused: saveRefusedBecause("", e, {
           whether: `${state.name} was changed`,
           look: `Open ${state.name} to see whether it went through before applying again.`
@@ -248,7 +250,7 @@ export default class ShoreshApplyWeeks extends LightningElement {
     this.dispatchEvent(
       new CustomEvent("close", {
         detail: this.pulling
-          ? { changed: this.states.some((state) => state.applied) }
+          ? { changed: this.states.some((state) => state.tried) }
           : { sourceChanged: this.sourceChanged }
       })
     );
@@ -282,7 +284,7 @@ export default class ShoreshApplyWeeks extends LightningElement {
     return this.terms.sIn("Week");
   }
 
-  get title() {
+  get dialogTitle() {
     return this.pulling
       ? this.heading
       : `Apply ${this.sourceName} to other ${this.terms.pIn("Week")}`;
@@ -331,7 +333,10 @@ export default class ShoreshApplyWeeks extends LightningElement {
       return state.refused;
     }
     if (state.changedSince) {
-      return `Someone else changed this ${this.weekWord}; nothing was changed.`;
+      // Copying, either week may be the one changed.
+      return this.pulling
+        ? `Someone else changed one of these ${this.terms.pIn("Week")}; nothing was changed.`
+        : `Someone else changed this ${this.weekWord}; nothing was changed.`;
     }
     if (outcome.problem) {
       return outcome.problem;

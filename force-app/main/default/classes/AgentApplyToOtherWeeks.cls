@@ -88,10 +88,8 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
   private Week__c copiedFrom(Map<String, Object> body, String fromName) {
     source = AgentWeeks.placeOf(body);
     String asked = AgentFields.text(body, AgentSchedules.SCHEDULE);
-    if (
-      String.isNotBlank(asked) &&
-      IncomingBatch.fold(asked) != IncomingBatch.fold(GeneratedDrafts.NAME)
-    ) {
+    // A name that is neither screen is refused in AgentSchedules' own words.
+    if (String.isNotBlank(asked) && AgentSchedules.isManual(asked)) {
       throw new ShoreshException(
         'Copying another ' +
           labels().singularInSentence('Week') +
@@ -109,17 +107,16 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
       source.season,
       AgentFields.text(body, 'to_week')
     );
-    ManualBuildViews.WeekSource found = AgentWeekSources.find(
-      ManualBuildViews.weekSources(
-        source.program.Id,
-        target.Id,
-        GeneratedDrafts.GENERATED
-      ),
-      source.name,
-      fromName,
-      labels(),
-      'copy'
-    );
+    ManualBuildViews.WeekSource found = new AgentWeekSources(labels(), 'copy')
+      .find(
+        ScheduleSourceList.of(
+          source.program.Id,
+          target.Id,
+          GeneratedDrafts.GENERATED
+        ),
+        source.name,
+        fromName
+      );
     sourceId = found.id;
     sourceSaid =
       AgentWeekSources.labelOf(found, labels()) +

@@ -10,64 +10,49 @@ private class AgentWeekSourcesTest {
   private static Id scheduleId() {
     made++;
     return Id.valueOf(
-      Schedule__c.SObjectType.getDescribe().getKeyPrefix() +
-      String.valueOf(made).leftPad(12, '0')
+      Schedule__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
+        .getKeyPrefix() + String.valueOf(made).leftPad(12, '0')
     );
   }
 
-  private static ManualBuildViews.WeekSource source(
-    String weekName,
-    String name,
-    Boolean isVersion,
-    Boolean isPublished
-  ) {
+  /** kind: 'draft', 'published' or 'version'. */
+  private static ManualBuildViews.WeekSource source(String name, String kind) {
     ManualBuildViews.WeekSource result = new ManualBuildViews.WeekSource();
     result.id = scheduleId();
-    result.weekName = weekName;
+    result.weekName = 'Week 1';
     result.name = name;
-    result.isVersion = isVersion;
-    result.isPublished = isPublished;
+    result.isVersion = kind == 'version';
+    result.isPublished = kind == 'published';
     return result;
   }
 
   private static List<ManualBuildViews.WeekSource> weekOne() {
     return new List<ManualBuildViews.WeekSource>{
-      source('Week 1', 'Generated Schedule', false, false),
-      source('Week 1', 'Published Jun 22, 9:00 AM', false, true),
-      source('Week 1', 'Before the trip', true, false)
+      source('Generated Schedule', 'draft'),
+      source('Published Jun 22, 9:00 AM', 'published'),
+      source('Before the trip', 'version')
     };
+  }
+
+  private static AgentWeekSources finder(String verb) {
+    return new AgentWeekSources(CampLabels.modelTermsOnly(), verb);
   }
 
   // API-1.180: the published schedule by the camp's word, a version by its name.
   @IsTest
   static void oneIsFoundByItsWeekAndName() {
     List<ManualBuildViews.WeekSource> sources = weekOne();
-    CampLabels labels = CampLabels.modelTermsOnly();
     Assert.areEqual(
       sources[1].id,
-      AgentWeekSources.find(
-          sources,
-          'Week 1',
-          'Published schedule',
-          labels,
-          'copy'
-        )
-        .id
+      finder('copy').find(sources, 'Week 1', 'Published schedule').id
     );
     Assert.areEqual(
       sources[2].id,
-      AgentWeekSources.find(
-          sources,
-          'week 1',
-          'before the trip',
-          labels,
-          'copy'
-        )
-        .id
+      finder('copy').find(sources, 'week 1', 'before the trip').id
     );
     Assert.areEqual(
       'Week 1 · Before the trip (version)',
-      AgentWeekSources.labelOf(sources[2], labels)
+      AgentWeekSources.labelOf(sources[2], CampLabels.modelTermsOnly())
     );
   }
 
@@ -75,13 +60,7 @@ private class AgentWeekSourcesTest {
   @IsTest
   static void severalAreRefusedAskingWhich() {
     try {
-      AgentWeekSources.find(
-        weekOne(),
-        'Week 1',
-        null,
-        CampLabels.modelTermsOnly(),
-        'copy'
-      );
+      finder('copy').find(weekOne(), 'Week 1', null);
       Assert.fail('Expected a refusal');
     } catch (ShoreshException e) {
       Assert.areEqual(
@@ -95,13 +74,8 @@ private class AgentWeekSourcesTest {
   @IsTest
   static void noneAtAllSaysThereIsNothing() {
     try {
-      AgentWeekSources.find(
-        new List<ManualBuildViews.WeekSource>(),
-        'Week 1',
-        null,
-        CampLabels.modelTermsOnly(),
-        'start from'
-      );
+      finder('start from')
+        .find(new List<ManualBuildViews.WeekSource>(), 'Week 1', null);
       Assert.fail('Expected a refusal');
     } catch (ShoreshException e) {
       Assert.areEqual(
