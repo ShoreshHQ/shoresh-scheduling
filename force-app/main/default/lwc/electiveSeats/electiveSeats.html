@@ -220,11 +220,7 @@
               onselect={handleRunMenu}
             >
               <template lwc:if={stateNote}>
-                <div
-                  class="scheduler-pop-head"
-                  role="none"
-                  data-id="state-note"
-                >
+                <div class="scheduler-pop-head" role="none" data-id="state-note">
                   {stateNote}
                 </div>
               </template>
@@ -539,10 +535,16 @@
           </template>
 
           <template lwc:if={hasNoSets}>
-            <c-empty-state title={noSetsText} data-id="no-sets"></c-empty-state>
+            <c-empty-state
+              title={noSetsText}
+              data-id="no-sets"
+            ></c-empty-state>
           </template>
           <template lwc:elseif={hasNoRun}>
-            <c-empty-state title={noRunText} data-id="no-run"></c-empty-state>
+            <c-empty-state
+              title={noRunText}
+              data-id="no-run"
+            ></c-empty-state>
           </template>
           <template lwc:elseif={hasNoTimes}>
             <c-empty-state
@@ -629,9 +631,7 @@
                                   <span class="of"> {cell.droppedText}</span>
                                 </template>
                                 <template lwc:elseif={cell.of}>
-                                  <span class="of scheduler-num">
-                                    {cell.of}</span
-                                  >
+                                  <span class="of scheduler-num"> {cell.of}</span>
                                 </template>
                               </span>
                               <span class="dots" aria-hidden="true">
@@ -768,7 +768,9 @@
                               ><span class="rank">{cell.words}</span>
                               <template lwc:if={cell.locked}>
                                 <span class="cell-lock">
-                                  <c-lock label="Locked"></c-lock>
+                                  <c-lock
+                                    label="Locked"
+                                  ></c-lock>
                                 </span>
                               </template>
                             </template>

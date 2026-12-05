@@ -57,7 +57,9 @@
                       ></span
                     >
                     <span class="glimpse">
-                      <c-roots-glimpse glimpse={card.glimpse}></c-roots-glimpse>
+                      <c-roots-glimpse
+                        glimpse={card.glimpse}
+                      ></c-roots-glimpse>
                     </span>
                   </span>
                 </button>
@@ -176,13 +178,13 @@
             <span class="name"
               ><span class="name-text">{travelCard.label}</span
               ><template lwc:if={travelCard.small}
-                ><small class="scheduler-num"
-                  >{travelCard.small}</small
-                ></template
+                ><small class="scheduler-num">{travelCard.small}</small></template
               ></span
             >
             <span class="glimpse">
-              <c-roots-glimpse glimpse={travelCard.glimpse}></c-roots-glimpse>
+              <c-roots-glimpse
+                glimpse={travelCard.glimpse}
+              ></c-roots-glimpse>
             </span>
           </span>
         </div>

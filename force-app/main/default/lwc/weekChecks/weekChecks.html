@@ -47,11 +47,7 @@
       </template>
       <template lwc:if={openRows.length}>
         <div class="scheduler-pop-divider" role="presentation"></div>
-        <p
-          class="scheduler-pop-row scheduler-pop-head"
-          id="open"
-          data-id="open"
-        >
+        <p class="scheduler-pop-row scheduler-pop-head" id="open" data-id="open">
           <span>Open</span>
         </p>
         <ul aria-labelledby="open">
@@ -83,11 +79,7 @@
       </template>
       <template lwc:if={showUnder}>
         <div class="scheduler-pop-divider" role="presentation"></div>
-        <p
-          class="scheduler-pop-row scheduler-pop-head"
-          id="under"
-          data-id="under"
-        >
+        <p class="scheduler-pop-row scheduler-pop-head" id="under" data-id="under">
           <b>{underCount}</b><span>short</span>
         </p>
         <template lwc:if={underRows.length}>
@@ -123,11 +115,7 @@
       </template>
       <template lwc:if={showOver}>
         <div class="scheduler-pop-divider" role="presentation"></div>
-        <p
-          class="scheduler-pop-row scheduler-pop-head"
-          id="over"
-          data-id="over"
-        >
+        <p class="scheduler-pop-row scheduler-pop-head" id="over" data-id="over">
           <b>{overCount}</b><span>over</span>
         </p>
         <template lwc:if={overRows.length}>
@@ -169,11 +157,7 @@
       </template>
       <template lwc:if={lookRows.length}>
         <div class="scheduler-pop-divider" role="presentation"></div>
-        <p
-          class="scheduler-pop-row scheduler-pop-head"
-          id="look"
-          data-id="look"
-        >
+        <p class="scheduler-pop-row scheduler-pop-head" id="look" data-id="look">
           <b>{lookRows.length}</b><span>to look at</span>
         </p>
         <ul aria-labelledby="look">
@@ -207,11 +191,7 @@
       </template>
       <template lwc:if={noteRows.length}>
         <div class="scheduler-pop-divider" role="presentation"></div>
-        <p
-          class="scheduler-pop-row scheduler-pop-head"
-          id="notes"
-          data-id="notes"
-        >
+        <p class="scheduler-pop-row scheduler-pop-head" id="notes" data-id="notes">
           <span>Notes</span>
         </p>
         <ul aria-labelledby="notes">

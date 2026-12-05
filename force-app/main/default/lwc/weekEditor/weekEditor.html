@@ -540,7 +540,10 @@
                 >{option.label}</span
               >
               <template lwc:if={option.tag}>
-                <c-dot label={option.tag} open={option.highlighted}></c-dot>
+                <c-dot
+                  label={option.tag}
+                  open={option.highlighted}
+                ></c-dot>
               </template>
             </li>
           </template>

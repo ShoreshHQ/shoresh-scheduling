@@ -3,7 +3,9 @@
        The screen's name is read out; the menu shows it. -->
   <div class="rail" data-id="rail">
     <h2 class="slds-assistive-text" tabindex="-1" data-heading>Camp words</h2>
-    <c-roots-back onbacktoroots={handleBackToRoots}></c-roots-back>
+    <c-roots-back
+      onbacktoroots={handleBackToRoots}
+    ></c-roots-back>
     <template lwc:if={changedCount}>
       <span class="rail-count" data-id="count"
         ><b class="scheduler-num">{changedCount}</b> changed</span
