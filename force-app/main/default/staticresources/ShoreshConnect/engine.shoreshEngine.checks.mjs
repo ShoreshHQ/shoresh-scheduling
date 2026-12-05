@@ -597,14 +597,15 @@ function stillToPlace(ctx) {
 
 /**
  * Cells filled, of the cells to fill: at camp, not a fixed or recurring activity, not a special
- * event or day (counters and Still to place leave them out, ADR 0014 slice 4), not an elective
+ * event or day (counters and Still to place leave them out, ADR 0014 slice 4), not a trip a file
+ * noted (counted as a special event is, SPECIAL-1.6, Greg 2026-12-05), not an elective
  * set placed on the grid (ADR 0018 slice E5; desktop: elective cells don't count toward placed;
  * one noted from a file by name counts as before), and not a cell
  * the director locked empty (Generated Schedule: a Lock on an Open cell keeps it empty).
  */
 /**
  * Each cell the week's filled count counts, in order: { day, groupId, b, item } (item: the
- * cell's identity, '' for Open). Away cells, fixed and recurring activities, specials, placed
+ * cell's identity, '' for Open). Away cells, fixed and recurring activities, specials, trips, placed
  * electives and cells locked Open aren't counted. ctx: checkWeek's model (isAway, isLockedOpen)
  * and the days.
  */
@@ -630,6 +631,7 @@ export function countedCells(ctx, days) {
           setTime ||
           item.startsWith(`${KIND.EVENT}:`) ||
           item.startsWith(`${KIND.SPECIAL_DAY}:`) ||
+          item.startsWith(`${KIND.TRIP}:`) ||
           PLACED_ELECTIVE.test(item) ||
           (item === OPEN &&
             ctx.isLockedOpen(grp.id, day.dateValue, day.blocks[b].id))

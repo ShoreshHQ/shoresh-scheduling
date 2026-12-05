@@ -112,6 +112,9 @@ public with sharing class ImportItemWrites {
       NoWeeklyMax__c = false,
       GroupsAtOnce__c = entry.whole('groupsAtOnce'),
       NoGroupLimit__c = false,
+      // INGEST-3.19: shared only within one division in the file. Set only on a new activity;
+      // the camp's own keep theirs (changedActivity never writes it).
+      SameDivisionOnly__c = entry.value('sameDivision') == true,
       SortOrder__c = entry.whole('sortOrder')
     );
   }

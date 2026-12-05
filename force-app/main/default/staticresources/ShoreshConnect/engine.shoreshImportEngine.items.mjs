@@ -162,16 +162,19 @@ function timetableFacts(t, usable, ctx) {
     ])
   );
   const busy = busyMap(here, ctx.noted);
-  // INGEST-3.13: where a trip or event written in the file has a group away.
-  const away = new Set(
+  const present = new Set(
+    [...busy.keys()].map((k) => k.split("|").slice(0, 3).join("|"))
+  );
+  // INGEST-3.18 (Greg 2026-12-05): where a trip or event the file shows covers a group, an overlay
+  // of exactly those blocks in its week ("week|group|day|block").
+  const overlay = new Set(
     here
-      .filter((p) => notedKind(ctx.noted, p.timetable, p.text))
+      .filter((p) =>
+        ["T", "S"].includes(notedKind(ctx.noted, p.timetable, p.text))
+      )
       .flatMap((p) =>
         blocksOf(p).map((b) => `${p.week}|${p.group}|${p.day}|${b}`)
       )
-  );
-  const present = new Set(
-    [...busy.keys()].map((k) => k.split("|").slice(0, 3).join("|"))
   );
   return {
     groups,
@@ -180,8 +183,8 @@ function timetableFacts(t, usable, ctx) {
     daysByWeek,
     weeks,
     busy,
-    away,
     present,
+    overlay,
     // INGEST-2.9: a group here for part of the day is away the other part, not a gap.
     atCamp: (group, block) => atCampIn(ctx.availability, t, group, block),
     similar: ctx.similar || new Map()
@@ -490,95 +493,75 @@ export function setTimeRecords(decision, keyOf) {
       ...where
     }));
   }
-  return withLunchFilled(decision).map((p) =>
+  // INGEST-3.18 (Greg 2026-12-05): a trip or event is an overlay of the blocks it covers in its
+  // week, so a set time keeps a group's day it covers: the weekly item stays whole, and in the
+  // imported week the trip's own cells win (SPECIAL-1.6). Nothing else is filled in (INGEST-3.13).
+  // The days of the week it is read from: a day every group of it was on a trip comes back too.
+  const campDays = [
+    ...new Set([
+      ...((decision.facts.daysByWeek &&
+        decision.facts.daysByWeek.get(decision.week)) ||
+        []),
+      ...decision.patterns.flatMap((p) => p.days)
+    ])
+  ];
+  return withOverlayDays(decision, campDays).map((p) =>
     recurringRecord(decision, keyOf, t, where, p)
   );
 }
 
 /**
- * INGEST-3.13 (coordinator's call 2026-11-27, Greg can change): groups at camp on a day the
- * file shows no Lunch for them, a trip or event written over their Lunch's time block, have Lunch
- * that day there: in their division's Lunch there, or with their own Lunch's days widened. Only when
- * each is at camp in that block with nothing else there that day; no record is added. The
- * patterns, the one now having Lunch for them with lunchFor, said on the review. As they are for
- * anything not named Lunch.
+ * INGEST-3.18 (Greg 2026-12-05): a set time's patterns with the days a trip or event covers given
+ * back. A trip or event is an overlay of exactly the blocks it covers, that week: a day of `days`
+ * (the item's own days, or the camp's record's when comparing) that a pattern lacks, where a trip
+ * or event covers the pattern's blocks for each of its groups that day, and none of them has the
+ * name elsewhere that day, is one of the pattern's days; the patterns then alike are one.
  */
-export function withLunchFilled(decision) {
+export function withOverlayDays(decision, days) {
   const facts = decision.facts;
-  if (!/\blunch\b/i.test(decision.name) || !facts.present) {
-    return decision.patterns;
-  }
-  const patterns = decision.patterns.map((p) => ({
-    ...p,
-    days: [...p.days],
-    groups: [...p.groups]
-  }));
   const week = decision.week;
-  // Only a day some group has Lunch: a short Friday or a cookout day has none to fill.
-  const days = [
-    ...new Set([
-      ...patterns.flatMap((p) => p.days),
-      ...decision.cells.filter((c) => c.week === week).map((c) => c.day)
-    ])
-  ];
-  const hasLunch = (g, d) =>
-    patterns.some((p) => p.groups.includes(g) && p.days.includes(d));
-  // The Lunch a group has most days first: its usual time, not a Friday's own.
-  const byDays = [...patterns].sort((a, b) => b.days.length - a.days.length);
-  for (const mine of byDays) {
-    const blocks = Array.from(
-      { length: mine.length },
-      (_, k) => mine.block + k
-    );
-    // Each of its groups is at camp that day with no Lunch read or written, and at camp in its
-    // block with nothing else there.
-    const free = (d) =>
-      mine.groups.every(
-        (g) =>
-          !hasLunch(g, d) &&
-          facts.present.has(`${week}|${g}|${d}`) &&
-          !decision.cells.some(
-            (c) => c.group === g && c.day === d && c.week === week
-          ) &&
-          blocks.every(
-            (b) =>
-              facts.atCamp(g, b) &&
-              !facts.busy.has(`${week}|${g}|${d}|${b}`) &&
-              // A trip or event written over it: a blank block is a group gone home.
-              !!facts.away &&
-              facts.away.has(`${week}|${g}|${d}|${b}`)
-          )
-      );
-    const missing = days.filter(free);
-    if (missing.length === 0) {
-      continue;
-    }
-    const widened = [...mine.days, ...missing].sort();
-    const divisions = new Set(mine.groups.map((g) => facts.divisionOf.get(g)));
-    const same = (p) =>
-      p !== mine && p.block === mine.block && p.length === mine.length;
-    // Its division's Lunch at the same time block on those days, else its own widened; one
-    // record, never two alike.
-    // Only a Lunch on exactly those days: one on more would give its groups a second Lunch
-    // on a day they have one elsewhere.
-    // Compared as sets of days: a pattern keeps its days in the order the files were read.
-    const alike = patterns.filter(
-      (p) => same(p) && [...p.days].sort().join() === widened.join()
-    );
-    const into =
-      alike.find((p) =>
-        p.groups.some((x) => divisions.has(facts.divisionOf.get(x)))
-      ) || alike[0];
-    if (into) {
-      into.groups.push(...mine.groups);
-      patterns.splice(patterns.indexOf(mine), 1);
-    } else {
-      mine.days = widened;
-    }
-    const target = into || mine;
-    target.lunchFor = [...(target.lunchFor || []), ...mine.groups];
+  const all = decision.patterns;
+  if (!facts.overlay || facts.overlay.size === 0) {
+    return all;
   }
-  return patterns;
+  // "group|day" each group has the name on; a day goes back to a group's usual time (the
+  // pattern on the most days) only, never a second time the same day.
+  const has = new Set(
+    all.flatMap((p) => p.groups.flatMap((g) => p.days.map((d) => `${g}|${d}`)))
+  );
+  const usualFirst = all
+    .map((p, i) => ({ p, i }))
+    .sort((x, y) => y.p.days.length - x.p.days.length || x.i - y.i);
+  const ownDays = new Map();
+  for (const { p } of usualFirst) {
+    const blocks = Array.from({ length: p.length }, (_, k) => p.block + k);
+    const covered = (d) =>
+      p.groups.every(
+        (g) =>
+          !has.has(`${g}|${d}`) &&
+          blocks.every((b) => facts.overlay.has(`${week}|${g}|${d}|${b}`))
+      );
+    const added = days.filter((d) => !p.days.includes(d) && covered(d));
+    added.forEach((d) => p.groups.forEach((g) => has.add(`${g}|${d}`)));
+    ownDays.set(p, [...p.days, ...added]);
+  }
+  const merged = [];
+  for (const p of all) {
+    const own = ownDays.get(p);
+    const key = [...own].sort().join();
+    const same = merged.find(
+      (m) =>
+        m.block === p.block &&
+        m.length === p.length &&
+        [...m.days].sort().join() === key
+    );
+    if (same) {
+      same.groups = [...same.groups, ...p.groups];
+    } else {
+      merged.push({ ...p, days: own, groups: [...p.groups] });
+    }
+  }
+  return merged;
 }
 
 /**
@@ -620,16 +603,16 @@ function recurringRecord(decision, keyOf, t, where, p) {
     length: p.length,
     days: WEEKDAYS.filter((d) => p.days.includes(d)),
     who: whoOf(p.groups, decision.facts, keyOf, t.key),
-    ...where,
-    lunchFor: p.lunchFor
+    ...where
   };
 }
 
 /**
  * One activity from every placement of its name: how long it runs (the length it has most
  * often), how many times a week each group had it (fewest and most, counting none for a group
- * that could do it and did not), how many groups at once, who can do it (whole divisions, only
- * when no other group did it), and its place when the file names one place for it.
+ * that could do it and did not), how many groups at once, whether only one division's groups ever
+ * shared it, who can do it (whole divisions, only when no other group did it), and its place when
+ * the file names one place for it.
  */
 /**
  * Who can do an activity, written out whenever it is not everyone in the season: whole divisions
@@ -679,8 +662,20 @@ export function activityRecord(name, cells, allGroups, divisionOf, keyOf) {
   const atOnce = new Map();
   cells.forEach((c) => {
     const key = `${c.week}|${c.day}|${c.timetable}|${c.blockIndex}`;
-    atOnce.set(key, (atOnce.get(key) || 0) + 1);
+    atOnce.set(key, [...(atOnce.get(key) || []), c.group]);
   });
+  // INGEST-3.19 (Greg 2026-12-05): shared only ever within one division, it is "Same division
+  // only". Never shared, or shared once by two divisions or a group in none, it stays off.
+  const shared = [...atOnce.values()].filter((groups) => groups.length > 1);
+  const oneDivision = (groups) =>
+    groups.every(
+      (g) =>
+        // DIV-1.1: a group in no division shares a division with nobody.
+        !!divisionOf.get(g) &&
+        keyOf.divisionOf(g) !== undefined &&
+        keyOf.divisionOf(g) === keyOf.divisionOf(groups[0])
+    );
+  const sameDivision = shared.length > 0 && shared.every(oneDivision);
   const lengths = new Set(cells.map((c) => c.span));
   // "Everyone" only when the files cover every group in the season (review, 2026-10-16):
   // otherwise the groups of other programs, or ones the files do not show, would be included.
@@ -700,7 +695,8 @@ export function activityRecord(name, cells, allGroups, divisionOf, keyOf) {
     lengthsVary: lengths.size > 1,
     min: Math.min(...perGroupWeek),
     max: Math.max(...perGroupWeek),
-    groupsAtOnce: Math.max(...atOnce.values()),
+    groupsAtOnce: Math.max(...[...atOnce.values()].map((g) => g.length)),
+    ...(sameDivision ? { sameDivision: true } : {}),
     who,
     ...placesOf(cells)
   };

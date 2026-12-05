@@ -174,6 +174,8 @@ function activityRecords(proposal, existing) {
     min: a.min,
     max: a.max,
     groupsAtOnce: a.groupsAtOnce,
+    // INGEST-3.19: shared only within one division in the file.
+    ...(a.sameDivision ? { sameDivision: true } : {}),
     locationKey: a.locationKey,
     who: a.who.keys,
     sortOrder: base + i + 1,
@@ -432,7 +434,10 @@ function timesAWeek(a, t) {
     parts.push(`${a.length} ${t.pIn("TimeBlock")} long`);
   }
   if (a.groupsAtOnce > 1) {
-    parts.push(`${a.groupsAtOnce} ${t.pIn("Group")} at once`);
+    // INGEST-3.19: shared only within one division, said as the Activities screen's column says it.
+    parts.push(
+      `${a.groupsAtOnce} ${t.pIn("Group")} at once${a.sameDivision ? `, same ${t.sIn("Division")} only` : ""}`
+    );
   }
   parts.push(a.who.names.length ? `${nameList(a.who.names)} only` : "everyone");
   // INGEST-2.33: only a place that comes in (the camp's, or ticked) is said.
@@ -747,20 +752,6 @@ export function importNotes(proposal, t) {
     notes.push({
       key: `lateMorning|${block.fileKey}|${block.name}`,
       text: `${named} is read as morning: ${who.join(", ")} ${who.length === 1 ? "is" : "are"} here for it and then go${who.length === 1 ? "es" : ""} home.`
-    });
-  }
-  // INGEST-3.13: a group with no Lunch in the file on a day has its division's, or its own.
-  const lunchFor = new Map();
-  proposal.recurring.forEach((item) =>
-    (item.lunchFor || []).forEach((g) =>
-      lunchFor.set(item.name, new Set([...(lunchFor.get(item.name) || []), g]))
-    )
-  );
-  for (const [name, groups] of lunchFor) {
-    const who = [...groups].sort(compareText);
-    notes.push({
-      key: `lunchFor|${name}`,
-      text: `${who.join(", ")} ${who.length === 1 ? "has" : "have"} no ${name} in the file, so ${who.length === 1 ? "it has" : "they have"} ${who.length === 1 ? "its" : "their"} ${t.sIn("Division")}'s ${name} then, or ${who.length === 1 ? "its" : "their"} own of another day.`
     });
   }
   proposal.activities
