@@ -693,7 +693,7 @@ public with sharing class ImportKind {
         )
         .keptWhen(
           new List<Schema.SObjectField>{
-            Send__c.Season__c,
+            Delivery__c.Season__c,
             Season__c.CopiedFrom__c
           }
         )

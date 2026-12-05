@@ -9,7 +9,7 @@
  *   Only a key holding the capability's "Read ..." permission set gets an answer (API-4.4).
  * - Flow action send_<thing>, to_system = the name of a Named Credential the camp made: the same
  *   records are posted there as JSON (or CSV). A camp's own Flow decides when (on publish, on
- *   Finalize, every morning) and where. Each send is kept (Send__c) and a failed one shows on
+ *   Finalize, every morning) and where. Each send is kept (Delivery__c) and a failed one shows on
  *   Settings (API-6.3).
  */
 public with sharing class OutgoingDoors {
@@ -172,9 +172,9 @@ public with sharing class OutgoingDoors {
   ) {
     Sender sender = new Sender(capability);
     List<OutgoingResult> results = new List<OutgoingResult>();
-    List<Send__c> kept = new List<Send__c>();
+    List<Delivery__c> kept = new List<Delivery__c>();
     for (Send each : sends) {
-      Send__c log = new Send__c(
+      Delivery__c log = new Delivery__c(
         System__c = String.isBlank(each.toSystem)
           ? null
           : each.toSystem.left(80),
@@ -205,7 +205,7 @@ public with sharing class OutgoingDoors {
     private Boolean allowed;
     private Integer made = 0;
     private Map<String, Season__c> seasons = new Map<String, Season__c>();
-    public List<SendLog.Delivery> deliveries = new List<SendLog.Delivery>();
+    public List<SendLog.Post> deliveries = new List<SendLog.Post>();
     private Map<String, List<Map<String, Object>>> rows = new Map<String, List<Map<String, Object>>>();
 
     Sender(Capability capability) {
@@ -215,14 +215,14 @@ public with sharing class OutgoingDoors {
     }
 
     /** One send: its records read and made ready to post, or why not (kept on the log). */
-    OutgoingResult send(Send each, Send__c log) {
+    OutgoingResult send(Send each, Delivery__c log) {
       OutgoingResult result = new OutgoingResult();
       try {
         Season__c season = season(each.season);
         log.Season__c = season.Id;
         List<Map<String, Object>> records = records(season, each.week);
         checkDestination(each.toSystem);
-        SendLog.Delivery delivery = new SendLog.Delivery();
+        SendLog.Post delivery = new SendLog.Post();
         delivery.log = log;
         delivery.destination = each.toSystem;
         delivery.body = bodyOf(each, season, records);

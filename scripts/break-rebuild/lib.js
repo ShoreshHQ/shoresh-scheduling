@@ -306,7 +306,7 @@ delete [SELECT Id FROM Camper__c WHERE Season__c IN :s];
 delete [SELECT Id FROM SpecialEvent__c WHERE Season__c IN :s];
 delete [SELECT Id FROM SpecialDay__c WHERE Season__c IN :s];
 delete [SELECT Id FROM Import__c WHERE Season__c IN :s];
-delete [SELECT Id FROM Send__c WHERE Season__c IN :s];
+delete [SELECT Id FROM Delivery__c WHERE Season__c IN :s];
 delete [SELECT Id FROM FixedActivity__c WHERE Program__r.Season__c IN :s];
 delete [SELECT Id FROM RecurringActivity__c WHERE Program__r.Season__c IN :s];
 delete [SELECT Id FROM Activity__c WHERE Season__c IN :s];

@@ -84,6 +84,11 @@ const coverageGroup = schemaName("Coverage__c.Group__c");
 const coverageLinkedChoice = schemaName("Coverage__c.LinkedChoice__c");
 const coverageRecurringActivity = schemaName("Coverage__c.RecurringActivity__c");
 const coverageSeason = schemaName("Coverage__c.Season__c");
+const deliveryObject = schemaName("Delivery__c");
+const deliveryProblem = schemaName("Delivery__c.Problem__c");
+const deliverySeason = schemaName("Delivery__c.Season__c");
+const deliverySystem = schemaName("Delivery__c.System__c");
+const deliveryWhat = schemaName("Delivery__c.What__c");
 const divisionObject = schemaName("Division__c");
 const divisionCopiedFrom = schemaName("Division__c.CopiedFrom__c");
 const divisionFormerNames = schemaName("Division__c.FormerNames__c");
@@ -288,11 +293,6 @@ const seasonNumberedDays = schemaName("Season__c.NumberedDays__c");
 const seasonShrinkShortWeek = schemaName("Season__c.ShrinkShortWeek__c");
 const seasonStartDate = schemaName("Season__c.StartDate__c");
 const seasonStatus = schemaName("Season__c.Status__c");
-const sendObject = schemaName("Send__c");
-const sendProblem = schemaName("Send__c.Problem__c");
-const sendSeason = schemaName("Send__c.Season__c");
-const sendSystem = schemaName("Send__c.System__c");
-const sendWhat = schemaName("Send__c.What__c");
 const specialDateObject = schemaName("SpecialDate__c");
 const specialDateDay = schemaName("SpecialDate__c.Day__c");
 const specialDateKey = schemaName("SpecialDate__c.Key__c");
@@ -377,6 +377,7 @@ export const OBJECT = Object.freeze({
   Camp: campObject.objectApiName,
   Camper: camperObject.objectApiName,
   Coverage: coverageObject.objectApiName,
+  Delivery: deliveryObject.objectApiName,
   Division: divisionObject.objectApiName,
   ElectiveRun: electiveRunObject.objectApiName,
   ElectiveSet: electiveSetObject.objectApiName,
@@ -399,7 +400,6 @@ export const OBJECT = Object.freeze({
   ScheduleDay: scheduleDayObject.objectApiName,
   Schedule: scheduleObject.objectApiName,
   Season: seasonObject.objectApiName,
-  Send: sendObject.objectApiName,
   SpecialDate: specialDateObject.objectApiName,
   SpecialDay: specialDayObject.objectApiName,
   SpecialEvent: specialEventObject.objectApiName,
@@ -491,6 +491,12 @@ export const FIELD = Object.freeze({
     LinkedChoice: coverageLinkedChoice.fieldApiName,
     RecurringActivity: coverageRecurringActivity.fieldApiName,
     Season: coverageSeason.fieldApiName
+  }),
+  Delivery: Object.freeze({
+    Problem: deliveryProblem.fieldApiName,
+    Season: deliverySeason.fieldApiName,
+    System: deliverySystem.fieldApiName,
+    What: deliveryWhat.fieldApiName
   }),
   Division: Object.freeze({
     CopiedFrom: divisionCopiedFrom.fieldApiName,
@@ -718,12 +724,6 @@ export const FIELD = Object.freeze({
     StartDate: seasonStartDate.fieldApiName,
     Status: seasonStatus.fieldApiName
   }),
-  Send: Object.freeze({
-    Problem: sendProblem.fieldApiName,
-    Season: sendSeason.fieldApiName,
-    System: sendSystem.fieldApiName,
-    What: sendWhat.fieldApiName
-  }),
   SpecialDate: Object.freeze({
     Day: specialDateDay.fieldApiName,
     Key: specialDateKey.fieldApiName,
@@ -821,6 +821,9 @@ export const PARENT = Object.freeze({
     LinkedChoice: FIELD.Coverage.LinkedChoice.replace(/__c$/, "__r"),
     RecurringActivity: FIELD.Coverage.RecurringActivity.replace(/__c$/, "__r"),
     Season: FIELD.Coverage.Season.replace(/__c$/, "__r")
+  }),
+  Delivery: Object.freeze({
+    Season: FIELD.Delivery.Season.replace(/__c$/, "__r")
   }),
   Division: Object.freeze({
     CopiedFrom: FIELD.Division.CopiedFrom.replace(/__c$/, "__r"),
@@ -923,9 +926,6 @@ export const PARENT = Object.freeze({
   Season: Object.freeze({
     Camp: FIELD.Season.Camp.replace(/__c$/, "__r"),
     CopiedFrom: FIELD.Season.CopiedFrom.replace(/__c$/, "__r")
-  }),
-  Send: Object.freeze({
-    Season: FIELD.Send.Season.replace(/__c$/, "__r")
   }),
   SpecialDate: Object.freeze({
     Season: FIELD.SpecialDate.Season.replace(/__c$/, "__r"),
@@ -1063,6 +1063,7 @@ export const CHILDREN = Object.freeze({
     Campers: `${NAMESPACE_PREFIX}Campers__r`,
     Copies: `${NAMESPACE_PREFIX}Copies__r`,
     Coverages: `${NAMESPACE_PREFIX}Coverages__r`,
+    Deliveries: `${NAMESPACE_PREFIX}Deliveries__r`,
     ElectiveRuns: `${NAMESPACE_PREFIX}ElectiveRuns__r`,
     ElectiveSets: `${NAMESPACE_PREFIX}ElectiveSets__r`,
     Imports: `${NAMESPACE_PREFIX}Imports__r`,
@@ -1070,7 +1071,6 @@ export const CHILDREN = Object.freeze({
     Locations: `${NAMESPACE_PREFIX}Locations__r`,
     PlanParts: `${NAMESPACE_PREFIX}PlanParts__r`,
     Programs: `${NAMESPACE_PREFIX}Programs__r`,
-    Sends: `${NAMESPACE_PREFIX}Sends__r`,
     SpecialDates: `${NAMESPACE_PREFIX}SpecialDates__r`,
     SpecialDays: `${NAMESPACE_PREFIX}SpecialDays__r`,
     SpecialEvents: `${NAMESPACE_PREFIX}SpecialEvents__r`,

@@ -6,7 +6,7 @@
     <label>Season</label>
     <referenceTo>Season__c</referenceTo>
     <relationshipLabel>Sends</relationshipLabel>
-    <relationshipName>Sends</relationshipName>
+    <relationshipName>Deliveries</relationshipName>
     <relationshipOrder>0</relationshipOrder>
     <reparentableMasterDetail>false</reparentableMasterDetail>
     <trackTrending>false</trackTrending>

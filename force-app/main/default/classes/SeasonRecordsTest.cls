@@ -9,7 +9,7 @@ private class SeasonRecordsTest {
   // (ADR 0029 choice 3).
   private static final Set<Schema.SObjectType> LOGS = new Set<Schema.SObjectType>{
     Import__c.SObjectType,
-    Send__c.SObjectType
+    Delivery__c.SObjectType
   };
 
   // Each kind holding records (the season, and every kind inside it) lists exactly its

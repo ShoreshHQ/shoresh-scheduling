@@ -606,17 +606,17 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
-        <field>Send__c.Problem__c</field>
+        <field>Delivery__c.Problem__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
-        <field>Send__c.System__c</field>
+        <field>Delivery__c.System__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
-        <field>Send__c.What__c</field>
+        <field>Delivery__c.What__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -1625,7 +1625,7 @@
         <allowEdit>false</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
-        <object>Send__c</object>
+        <object>Delivery__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <objectPermissions>
