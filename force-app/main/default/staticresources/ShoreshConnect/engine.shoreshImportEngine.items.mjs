@@ -120,6 +120,20 @@ function notedKind(noted, timetableIndex, text) {
   );
 }
 
+/**
+ * INGEST-3.18 (Greg 2026-12-05): where the file shows a group on a trip, "week|group|day|block",
+ * so nothing set up is widened onto it.
+ */
+function tripCells(usable, noted) {
+  return new Set(
+    usable
+      .filter((p) => notedKind(noted, p.timetable, p.text) === "T")
+      .flatMap((p) =>
+        blocksOf(p).map((b) => `${p.week}|${p.group}|${p.day}|${b}`)
+      )
+  );
+}
+
 /** "Off" and "away" cells: nothing scheduled for that group then. */
 const OFF = /^(off|away|day off|absent|no camp|closed)$/;
 
@@ -162,10 +176,14 @@ function timetableFacts(t, usable, ctx) {
     ])
   );
   const busy = busyMap(here, ctx.noted);
-  // INGEST-3.13: where a trip or event written in the file has a group away.
+  // INGEST-3.13: where an event written in the file has a group away. Never a trip: INGEST-3.18
+  // (Greg 2026-12-05), no Lunch is added on a trip.
   const away = new Set(
     here
-      .filter((p) => notedKind(ctx.noted, p.timetable, p.text))
+      .filter((p) => {
+        const kind = notedKind(ctx.noted, p.timetable, p.text);
+        return kind && kind !== "T";
+      })
       .flatMap((p) =>
         blocksOf(p).map((b) => `${p.week}|${p.group}|${p.day}|${b}`)
       )
@@ -497,8 +515,8 @@ export function setTimeRecords(decision, keyOf) {
 
 /**
  * INGEST-3.13 (coordinator's call 2026-11-27, Greg can change): groups at camp on a day the
- * file shows no Lunch for them, a trip or event written over their Lunch's time block, have Lunch
- * that day there: in their division's Lunch there, or with their own Lunch's days widened. Only when
+ * file shows no Lunch for them, an event written over their Lunch's time block, have Lunch
+ * that day there (never over a trip, INGEST-3.18, Greg 2026-12-05): in their division's Lunch there, or with their own Lunch's days widened. Only when
  * each is at camp in that block with nothing else there that day; no record is added. The
  * patterns, the one now having Lunch for them with lunchFor, said on the review. As they are for
  * anything not named Lunch.
@@ -544,7 +562,8 @@ export function withLunchFilled(decision) {
             (b) =>
               facts.atCamp(g, b) &&
               !facts.busy.has(`${week}|${g}|${d}|${b}`) &&
-              // A trip or event written over it: a blank block is a group gone home.
+              // An event written over it (a trip never, INGEST-3.18): a blank block is a group
+              // gone home.
               !!facts.away &&
               facts.away.has(`${week}|${g}|${d}|${b}`)
           )
@@ -628,8 +647,9 @@ function recurringRecord(decision, keyOf, t, where, p) {
 /**
  * One activity from every placement of its name: how long it runs (the length it has most
  * often), how many times a week each group had it (fewest and most, counting none for a group
- * that could do it and did not), how many groups at once, who can do it (whole divisions, only
- * when no other group did it), and its place when the file names one place for it.
+ * that could do it and did not), how many groups at once, whether only one division's groups ever
+ * shared it, who can do it (whole divisions, only when no other group did it), and its place when
+ * the file names one place for it.
  */
 /**
  * Who can do an activity, written out whenever it is not everyone in the season: whole divisions
@@ -679,8 +699,19 @@ export function activityRecord(name, cells, allGroups, divisionOf, keyOf) {
   const atOnce = new Map();
   cells.forEach((c) => {
     const key = `${c.week}|${c.day}|${c.timetable}|${c.blockIndex}`;
-    atOnce.set(key, (atOnce.get(key) || 0) + 1);
+    atOnce.set(key, [...(atOnce.get(key) || []), c.group]);
   });
+  // INGEST-3.19 (Greg 2026-12-05): shared only ever within one division, it is "Same division
+  // only". Never shared, or shared once by two divisions or a group in none, it stays off.
+  const shared = [...atOnce.values()].filter((groups) => groups.length > 1);
+  const oneDivision = (groups) =>
+    groups.every(
+      (g) =>
+        // DIV-1.1: a group in no division shares a division with nobody.
+        !!divisionOf.get(g) &&
+        keyOf.divisionOf(g) === keyOf.divisionOf(groups[0])
+    );
+  const sameDivision = shared.length > 0 && shared.every(oneDivision);
   const lengths = new Set(cells.map((c) => c.span));
   // "Everyone" only when the files cover every group in the season (review, 2026-10-16):
   // otherwise the groups of other programs, or ones the files do not show, would be included.
@@ -700,10 +731,11 @@ export function activityRecord(name, cells, allGroups, divisionOf, keyOf) {
     lengthsVary: lengths.size > 1,
     min: Math.min(...perGroupWeek),
     max: Math.max(...perGroupWeek),
-    groupsAtOnce: Math.max(...atOnce.values()),
+    groupsAtOnce: Math.max(...[...atOnce.values()].map((g) => g.length)),
+    ...(sameDivision ? { sameDivision: true } : {}),
     who,
     ...placesOf(cells)
   };
 }
 
-export { notedNames, notedKind, campItems };
+export { notedNames, notedKind, campItems, tripCells };

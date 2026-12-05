@@ -45,14 +45,14 @@ const filled = (p) =>
     .map((r) => [r.lunchFor.join(), r.block, r.days.join()]);
 
 describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
-  it("INGEST-3.13: a group on a trip over Lunch has its division's Lunch that day, said on the review", () => {
-    // The trip is over the middle of Tuesday: Bunk 2 is at camp first and last thing.
-    const trip = (g, d, b) => {
+  it("INGEST-3.13: a group at an event over Lunch has its division's Lunch that day, said on the review", () => {
+    // The event is over the middle of Tuesday: Bunk 2 is at camp first and last thing.
+    const event = (g, d, b) => {
       return g === 1 && d === 1 && b >= 1 && b <= 3
-        ? "Field Trip"
+        ? "Special Event"
         : plain(g, d, b);
     };
-    const p = propose(trip);
+    const p = propose(event);
     // Bunk 2 joins Bunk 1's Lunch, which is every day: no record is added.
     expect(filled(p)).toEqual([
       ["Bunk 2", 2, "Monday,Tuesday,Wednesday,Thursday,Friday"]
@@ -63,15 +63,15 @@ describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
     );
   });
 
-  it("INGEST-3.13: a group alone in its division has its own Lunch's time on its trip days", () => {
-    // Bunk 5 is on a trip over Lunch Monday and Tuesday; it eats at 12:00 the other days.
-    const trip = (g, d, b) => {
+  it("INGEST-3.13: a group alone in its division has its own Lunch's time on its event days", () => {
+    // Bunk 5 is at an event over Lunch Monday and Tuesday; it eats at 12:00 the other days.
+    const event = (g, d, b) => {
       return g === 4 && d < 2 && b >= 1 && b <= 3
-        ? "Field Trip"
+        ? "Special Event"
         : plain(g, d, b);
     };
     // Widened, it is the Seniors' very Lunch: one record for all three, never two alike.
-    const p = propose(trip);
+    const p = propose(event);
     expect(filled(p)).toEqual([
       ["Bunk 5", 3, "Monday,Tuesday,Wednesday,Thursday,Friday"]
     ]);
@@ -81,7 +81,7 @@ describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
 
   it("INGEST-3.13: counter-case: a group away all day, or with Lunch at another time, has none added", () => {
     const away = (g, d, b) => {
-      return g === 1 && d === 1 ? "Field Trip" : plain(g, d, b);
+      return g === 1 && d === 1 ? "Special Event" : plain(g, d, b);
     };
     expect(filled(propose(away))).toEqual([]);
     const late = (g, d, b) => {
@@ -92,10 +92,10 @@ describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
   });
 
   it("INGEST-3.13: counter-case: another Lunch name, or a block taken, has nothing added", () => {
-    const trip = (g, d, b) => g === 1 && d === 1 && b >= 1 && b <= 3;
+    const event = (g, d, b) => g === 1 && d === 1 && b >= 1 && b <= 3;
     // Bunk 1 writes its Lunch otherwise: Bunk 2's Lunch is the only "Lunch" of its division.
     const early = (g, d, b) => {
-      if (trip(g, d, b)) return "Field Trip";
+      if (event(g, d, b)) return "Special Event";
       if (g === 0 && b === LUNCH_AT[g]) return "Early Lunch";
       return plain(g, d, b);
     };
@@ -111,14 +111,16 @@ describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
     // Bunk 2 has something else in its Lunch block on Tuesday.
     const taken = (g, d, b) => {
       if (g === 1 && d === 1 && b === LUNCH_AT[g]) return "Archery";
-      return trip(g, d, b) && b !== LUNCH_AT[g] ? "Field Trip" : plain(g, d, b);
+      return event(g, d, b) && b !== LUNCH_AT[g]
+        ? "Special Event"
+        : plain(g, d, b);
     };
     expect(filled(propose(taken))).toEqual([]);
   });
 
   it("INGEST-3.13: counter-case: an activity not named Lunch has nothing added", () => {
     const swim = (g, d, b) => {
-      if (g === 1 && d === 1 && b >= 1 && b <= 3) return "Field Trip";
+      if (g === 1 && d === 1 && b >= 1 && b <= 3) return "Special Event";
       return b === LUNCH_AT[g]
         ? "Swim"
         : ROTATION[(g + d + b) % ROTATION.length];
@@ -127,9 +129,9 @@ describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
   });
 
   it("INGEST-3.13: counter-case: a Lunch at another time one day is never joined to one on more days", () => {
-    // Bunks 1 and 2 at block 2 every day; Bunk 2 at block 3 on Tuesday, on a trip Friday.
+    // Bunks 1 and 2 at block 2 every day; Bunk 2 at block 3 on Tuesday, at an event Friday.
     const moved = (g, d, b) => {
-      if (g === 1 && d === 4 && b >= 1 && b <= 3) return "Field Trip";
+      if (g === 1 && d === 4 && b >= 1 && b <= 3) return "Special Event";
       if (g === 1 && d === 1) return b === 3 ? "Lunch" : ROTATION[b];
       return plain(g, d, b);
     };
@@ -144,10 +146,10 @@ describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
     expect(twice.map((r) => [r.block, r.days])).toEqual([[3, ["Tuesday"]]]);
   });
 
-  it("INGEST-3.13: importing the same file again finds the Lunch it set up, trip day and all", () => {
-    // Bunk 1 has Lunch at block 2, on a trip over it on Tuesday; Bunk 3 at block 3, Tuesday only.
+  it("INGEST-3.13: importing the same file again finds the Lunch it set up, event day and all", () => {
+    // Bunk 1 has Lunch at block 2, at an event over it on Tuesday; Bunk 3 at block 3, Tuesday only.
     const one = (g, d, b) => {
-      if (g === 0 && d === 1 && b >= 1 && b <= 3) return "Field Trip";
+      if (g === 0 && d === 1 && b >= 1 && b <= 3) return "Special Event";
       if (g === 0 && b === 2) return "Lunch";
       if (g === 2 && d === 1 && b === 3) return "Lunch";
       return ROTATION[(g + d + b) % ROTATION.length];
@@ -224,14 +226,14 @@ describe("INGEST-3.13: the files read in any order", () => {
     return workbookFile(XLSX, "Camp Willow Bend.xlsx", new Uint8Array(data));
   }
 
-  it("INGEST-3.13: a Monday-to-Friday workbook joins a trip day to its division's Lunch, never a second Lunch", () => {
-    const trip = (g, d, b) => {
+  it("INGEST-3.13: a Monday-to-Friday workbook joins an event day to its division's Lunch, never a second Lunch", () => {
+    const event = (g, d, b) => {
       return g === 1 && d === 1 && b >= 1 && b <= 3
-        ? "Field Trip"
+        ? "Special Event"
         : plain(g, d, b);
     };
     const p = buildProposal({
-      files: [workbookWeek(trip)],
+      files: [workbookWeek(event)],
       existing: null,
       terms,
       answers: { "kind|Lunch": "recurring" }

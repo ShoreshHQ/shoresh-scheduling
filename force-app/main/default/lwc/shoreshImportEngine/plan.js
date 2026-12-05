@@ -174,6 +174,8 @@ function activityRecords(proposal, existing) {
     min: a.min,
     max: a.max,
     groupsAtOnce: a.groupsAtOnce,
+    // INGEST-3.19: shared only within one division in the file.
+    ...(a.sameDivision ? { sameDivision: true } : {}),
     locationKey: a.locationKey,
     who: a.who.keys,
     sortOrder: base + i + 1,
@@ -432,7 +434,10 @@ function timesAWeek(a, t) {
     parts.push(`${a.length} ${t.pIn("TimeBlock")} long`);
   }
   if (a.groupsAtOnce > 1) {
-    parts.push(`${a.groupsAtOnce} ${t.pIn("Group")} at once`);
+    // INGEST-3.19: shared only within one division, said as the Activities screen's column says it.
+    parts.push(
+      `${a.groupsAtOnce} ${t.pIn("Group")} at once${a.sameDivision ? `, same ${t.sIn("Division")} only` : ""}`
+    );
   }
   parts.push(a.who.names.length ? `${nameList(a.who.names)} only` : "everyone");
   // INGEST-2.33: only a place that comes in (the camp's, or ticked) is said.
@@ -897,6 +902,15 @@ export function importNotes(proposal, t) {
         text: `${set.name} on ${u.day}: different ${t.pIn("Group")} hold it across different ${t.pIn("TimeBlock")}, so Shoresh can't link them. Each ${t.sIn("TimeBlock")} is chosen separately.`
       })
     );
+    // INGEST-3.18: a group on a trip during the set is left out of who its time is for.
+    const onTrip = (set.time && set.time.leftOnTrip) || [];
+    if (onTrip.length) {
+      const who = [...onTrip].sort(compareText);
+      notes.push({
+        key: `setTrip|${set.name}`,
+        text: `${who.join(", ")} ${who.length === 1 ? "is" : "are"} on a trip during ${set.name} in the file, so ${set.name}'s time leaves ${who.length === 1 ? "it" : "them"} out.`
+      });
+    }
   }
   // Word walk W4: no explainers ("…added from its dates"): the weeks show on the tiles. What
   // isn't kept or imported is still said, in one factual line each, with what keeps it.

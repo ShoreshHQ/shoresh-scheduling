@@ -14,6 +14,7 @@ import {
   notedKind,
   notedNames,
   setTimeRecords,
+  tripCells,
   usablePlacements,
   withDistinctKeys,
   withLunchFilled
@@ -203,7 +204,7 @@ function sameDays(record, days) {
 
 function compareRecurring(decision, record, ctx) {
   const t = decision.timetable;
-  // INGEST-3.13: the file's Lunch as the import sets it up, its trip days filled.
+  // INGEST-3.13: the file's Lunch as the import sets it up, its event days filled (INGEST-3.18).
   const patterns = withLunchFilled(decision);
   if (patterns.length !== 1 || decision.strays.length > 0) {
     ctx.notes.push({
@@ -746,7 +747,9 @@ export function buildProposal(input) {
     keyOf,
     divisionOf: new Map(people.groups.map((g) => [g.name, g.division])),
     activities,
-    activityRecord
+    activityRecord,
+    // INGEST-3.18: a set's time never covers a group on a trip.
+    trips: tripCells(usable, noted)
   });
   activities.push(...electiveAdds.activities);
   activities.push(...colourOnly(reading, usable, ctx));

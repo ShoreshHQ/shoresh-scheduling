@@ -245,8 +245,9 @@ example, test.
 13. **A group with no Lunch on a day has Lunch at its usual time that day** (import battle test,
     2026-11-27; coordinator's call 2026-11-27, Greg can change).
     Clue: a Lunch set up as a recurring activity, and groups at camp on a day some group has Lunch
-    (something else scheduled that day) with a trip or event written over their Lunch's time
-    block and no Lunch read or written that day ("Field Trip" over the middle of Tuesday). A blank
+    (something else scheduled that day) with an event written over their Lunch's time
+    block and no Lunch read or written that day ("Special Event" over the middle of Tuesday).
+    Never a trip: a group on a trip over its Lunch has none added (rule 18, Greg 2026-12-05). A blank
     block is a group gone home, not one away at lunch.
     Meaning: they have Lunch that day at their own Lunch's time block (the one they have on the
     most days): in their division's Lunch there when it runs on exactly those days, else with their
@@ -259,15 +260,14 @@ example, test.
     day, no cells), with a Lunch read that day, with its Lunch written another way ("Early
     Lunch"), or with no Lunch of its own set up (a Lunch on two days of five) has none added;
     nothing but a name with the word Lunch is filled in. It was no Lunch on those days. The
-    desktop has no such rule; a trip is noted, not set up (Greg, 2026-10-16), so Shoresh
-    schedules the group at camp then.
-    Test: `__tests__/lunch.test.js` "INGEST-3.13: …". Counter-cases: a group away all day, or with
+    desktop has no such rule.
+    Test: `__tests__/lunch.test.js` "INGEST-3.13: …" (made with an event over Lunch). Counter-cases: a group away all day, or with
     Lunch at another time, has none added; another Lunch name, or a block taken, has nothing
     added; an activity not named Lunch has nothing added; a Lunch at another time one day is never
     joined to one on more days; a day no group has Lunch (a short Friday, a cookout) has none
     added; the same file imported again finds its Lunch unchanged. Code:
     `items.js` `withLunchFilled`, `setTimeRecords`; `proposal.js` `compareRecurring`; `plan.js`
-    `importNotes`. Test also: "INGEST-3.13: a Monday-to-Friday workbook joins a trip day to its
+    `importNotes`. Test also: "INGEST-3.13: a Monday-to-Friday workbook joins an event day to its
     division's Lunch, never a second Lunch".
 
 14. **A group's moved day is set up with its set times** (import battle test re-run,
@@ -380,6 +380,49 @@ example, test.
     file's too: nothing to change or say", "the same file again, the camp's records already a
     record per run, says nothing". Code: `refusedClashes.js` `asTheSaveCounts`, `spansAsSaved`; `proposal.js` `sameSpan`,
     `compareFixed`, `compareRecurring`; `plan.js` `importNotes`.
+
+18. **Nothing set up is widened onto a trip** (Greg 2026-12-05: "do not add lunch on a trip day.
+    trips should be a 'special event' day or treated as such. they do not necessarily count the
+    same way").
+    Clue: the file shows a group on a trip (kind T: trip, outing, excursion, or the camp's word for
+    one) in a time block on a day.
+    Meaning: no fixed-time item the import sets up is added or widened onto that group's block that
+    day. Rule 13 adds no Lunch there. A recurring activity is set up one record per pattern on the
+    exact days each group has it, so a group's trip day is never one of its days. An elective set
+    has one time for every group it is for (ELECT-7.4), so a group on a trip during it on one of its
+    days is left out of who its time is for, and the review says so ("Bunk 2 is on a trip during
+    Chugim in the file, so Chugim's time leaves it out."); the director adds it back on the
+    Electives screen if it has the set the other days. With no group left the set keeps no time,
+    as ELECT-7.2's other shapes. The trip itself is still noted and offered "Set it up"
+    (SPECIAL-1.2, 1.5), never set up silently, and in the imported week its cells count as a
+    special event's (SPECIAL-1.6). A fixed activity is everyone every day (ADR 0004) and is not
+    changed by this rule. An event written over Lunch still has it filled (rule 13).
+    Test: `__tests__/tripDays.test.js` "INGEST-3.18: …" (no Lunch added on a trip, the trip still
+    noted; a division's set time never covers a group on its trip day; an elective set's time
+    leaves out a bunk on a trip during it, said on the review; with no bunk left, no time).
+    Counter-cases: an event over Lunch still has it filled; a trip at another time of day leaves
+    the set's time for everyone; every bunk on a trip one day puts the set on its other day only.
+    Code: `items.js` `tripCells`, `timetableFacts` (`away`); `electives.js` `setTime`; `plan.js`
+    `importNotes`.
+
+19. **An activity shared only within one division is "Same division only"** (Greg 2026-12-05:
+    "if the location can take 2, or the activity, and the import shows that they don't have to be
+    the same age division, then shoresh should reflect that").
+    Clue: a new activity the file shows with two or more groups in the same time block, and every
+    such time the groups are of one division (DIV-1.1: a group in no division shares one with
+    nobody).
+    Meaning: the activity comes in with "Same division only" ticked (DIV-4.1), beside its groups at
+    once, and the review's line for it says so ("2 groups at once, same division only"); the
+    director changes it on the Activities screen like any setting. Shared even once by two
+    divisions, or by a group in no division, it stays off; never shared, it stays off; a camp with
+    no divisions keeps it off. An activity the camp already has keeps its own setting: the import
+    never writes it. A location has no setting of its own for this: "Same division only" on an
+    activity already covers its place (DIV-4.1), so nothing is read for places.
+    Test: `__tests__/sameDivision.test.js` "INGEST-3.19: …" (shared within one division, on the
+    plan and the review); counter-cases (two divisions once, never shared, no divisions, the camp's
+    own activity); Apex `ImportSetupSavesTest`
+    `anActivitySharedWithinOneDivisionIsSavedSameDivisionOnly`. Code: `items.js` `activityRecord`;
+    `plan.js` `activityRecords`, `timesAWeek`; `ImportItemWrites.newActivity`.
 
 ## Asked, because the grid supports both readings
 

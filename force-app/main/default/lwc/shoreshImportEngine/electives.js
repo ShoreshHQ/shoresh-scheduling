@@ -618,7 +618,23 @@ function setTime(set, ctx) {
     return null;
   }
   const days = new Set(set.cells.map((c) => c.day));
-  const groups = [...new Set(set.cells.map((c) => c.group))];
+  const weeks = new Set(set.cells.map((c) => c.week));
+  // INGEST-3.18 (Greg 2026-12-05): a group the file shows on a trip on one of the set's days, in
+  // its blocks, is left out of who it is for: one time can't skip that group's day, and the set
+  // is never widened onto a trip. Said on the review; none left, the set keeps no time.
+  const onTrip = (g) =>
+    !!ctx.trips &&
+    [...weeks].some((w) =>
+      [...days].some((d) =>
+        run.some((b) => ctx.trips.has(`${w}|${g}|${d}|${b}`))
+      )
+    );
+  const all = [...new Set(set.cells.map((c) => c.group))];
+  const groups = all.filter((g) => !onTrip(g));
+  if (!groups.length) {
+    return null;
+  }
+  const leftOnTrip = all.filter(onTrip);
   const facts = {
     groups: ctx.groups
       .filter((g) => !g.leftOut && g.timetable === timetable)
@@ -632,7 +648,8 @@ function setTime(set, ctx) {
       ? { lastBlockKey: blockKeyOf(t, run[run.length - 1]) }
       : {}),
     // ELECT-7.4: no who when every group of the program has it.
-    who: whoOf(groups, facts, ctx.keyOf, t.key).keys
+    who: whoOf(groups, facts, ctx.keyOf, t.key).keys,
+    ...(leftOnTrip.length ? { leftOnTrip } : {})
   };
 }
 
@@ -646,6 +663,7 @@ function choiceActivity(name, cells, ctx) {
   const pool = ctx.groups
     .filter((g) => !g.leftOut && timetables.has(g.timetable))
     .map((g) => g.name);
+  // Never placed, one group at a time: nothing shared to read "Same division only" from.
   const record = ctx.activityRecord(
     name,
     cells,
@@ -653,6 +671,7 @@ function choiceActivity(name, cells, ctx) {
     ctx.divisionOf,
     ctx.keyOf
   );
+  delete record.sameDivision;
   return {
     ...record,
     length: 1,
