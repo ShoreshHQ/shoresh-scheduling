@@ -286,6 +286,27 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(JSON.parse(seen[0].stdin)).toEqual(asked);
   });
 
+  // API-1.180, WEEK-6.20 (Greg 2026-12-05): with from, apply_to_other_weeks is Generated
+  // Schedule's Copy from another week, sent to the same web address as Apply to other weeks.
+  it("API-1.180: apply_to_other_weeks takes from, the week's schedule to copy, and sends it as asked", async () => {
+    const capability = byName("apply_to_other_weeks");
+    expect(capability.inputSchema.properties.from.type).toBe("string");
+    expect(capability.inputSchema.required).toEqual(["week", "to_week"]);
+    expect(capability.description).toMatch(/Copy from another week/);
+    expect(capability.description).not.toMatch(/^In a numbered-days season/);
+    const seen = [];
+    const asked = {
+      week: "Week 1",
+      to_week: "Week 2",
+      from: "Published schedule"
+    };
+    await call("apply_to_other_weeks", asked, {
+      run: sfAnswering(200, JSON.stringify({ message: "Done" }), seen)
+    });
+    expect(seen[0].args[3]).toBe("/services/apexrest/v1/apply_to_other_weeks");
+    expect(JSON.parse(seen[0].stdin)).toEqual(asked);
+  });
+
   // Design guide §2, word picks (Greg, 2026-11-12): the AI connector uses the same words as the screens.
   it("gregsWordPicks: no tool's description, about or input says Bring in, null, a record, a seat run or a place (a quoted answer key aside)", () => {
     const said = JSON.stringify(

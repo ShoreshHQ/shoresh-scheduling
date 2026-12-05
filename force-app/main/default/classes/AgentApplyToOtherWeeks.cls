@@ -1,9 +1,12 @@
 /**
  * apply_to_other_weeks: Apply to other weeks through an agent or the command line
  * (docs/protocol/api.md API-1.125, WEEK-6.2). Web address /v1/apply_to_other_weeks, POST {season,
- * week, program, schedule, to_week}: one week per call, as on the screen (WeekApply). It asks
- * first (API-1.106): the preview says what changes, what locks keep and what can't go; the confirm
- * holds only while both weeks are as that preview read them.
+ * week, program, schedule, to_week, from}: one week per call, as on the screen (WeekApply). With
+ * from, it is Generated Schedule's Copy from another week (API-1.180, WEEK-6.20): that one of the
+ * week's schedules (its Generated Schedule, its published schedule or a version), named as the
+ * screen's list names it (WeekApplyController.getWeekSources), copied onto to_week's Generated
+ * Schedule. It asks first (API-1.106): the preview says what changes, what locks keep and what
+ * can't go; the confirm holds only while both weeks are as that preview read them.
  */
 @RestResource(urlMapping='/v1/apply_to_other_weeks')
 global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change, AgentAskFirst.Preview {
@@ -12,11 +15,16 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
     'week',
     'program',
     'schedule',
-    'to_week'
+    'to_week',
+    'from'
   };
 
   private AgentWeeks.Week source;
+  // The schedule applied, and how the answers name it ("Week 1 (Main, Generated Schedule)").
+  private Id sourceId;
+  private String sourceSaid;
   private WeekApply.Outcome previewed;
+  private CampLabels campWords;
 
   @HttpPost
   global static void post() {
@@ -31,13 +39,27 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
   public String preview(Map<String, Object> body) {
     // Found, not locked: WeekApply takes the program's lock, then the target's, as the screen
     // does, so an AI and a screen applying opposite ways never wait on each other.
-    source = AgentSchedules.placeOfEither(body);
-    AgentSchedules.requireDraft(source);
-    Week__c target = AgentWeeks.weekIn(
-      source.season,
-      AgentFields.text(body, 'to_week')
-    );
-    previewed = WeekApply.preview(source.draft.Id, target.Id, null);
+    String fromName = AgentFields.text(body, 'from');
+    Week__c target;
+    if (String.isBlank(fromName)) {
+      source = AgentSchedules.placeOfEither(body);
+      AgentSchedules.requireDraft(source);
+      target = AgentWeeks.weekIn(
+        source.season,
+        AgentFields.text(body, 'to_week')
+      );
+      sourceId = source.draft.Id;
+      sourceSaid =
+        source.name +
+        ' (' +
+        source.program.Name +
+        ', ' +
+        AgentSchedules.screenOf(source) +
+        ')';
+    } else {
+      target = copiedFrom(body, fromName);
+    }
+    previewed = WeekApply.preview(sourceId, target.Id, null);
     if (previewed.problem != null) {
       throw new ShoreshException(previewed.problem);
     }
@@ -46,12 +68,8 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
       return null;
     }
     return 'This applies ' +
-      source.name +
-      ' (' +
-      source.program.Name +
-      ', ' +
-      AgentSchedules.screenOf(source) +
-      ') to ' +
+      sourceSaid +
+      ' to ' +
       previewed.weekName +
       ': ' +
       cellWords(previewed.cellsChanging) +
@@ -62,9 +80,71 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
       publishedWords();
   }
 
+  /**
+   * Copy from another week (API-1.180): the source, from the screen's own list for the target
+   * week, onto its Generated Schedule. Manual Build starts a week from another one instead
+   * (start_manual_week). Answers the target week.
+   */
+  private Week__c copiedFrom(Map<String, Object> body, String fromName) {
+    source = AgentWeeks.placeOf(body);
+    String asked = AgentFields.text(body, AgentSchedules.SCHEDULE);
+    // A name that is neither screen is refused in AgentSchedules' own words.
+    if (String.isNotBlank(asked) && AgentSchedules.isManual(asked)) {
+      throw new ShoreshException(
+        'Copying another ' +
+          labels().singularInSentence('Week') +
+          '\'s schedule (from) goes onto ' +
+          GeneratedDrafts.NAME +
+          ' only; ' +
+          ManualDrafts.NAME +
+          ' starts a ' +
+          labels().singularInSentence('Week') +
+          ' from another one (start_manual_week).'
+      );
+    }
+    source.manual = false;
+    Week__c target = AgentWeeks.weekIn(
+      source.season,
+      AgentFields.text(body, 'to_week')
+    );
+    ManualBuildViews.WeekSource found = new AgentWeekSources(labels(), 'copy')
+      .find(
+        ScheduleSourceList.of(
+          source.program.Id,
+          target.Id,
+          GeneratedDrafts.GENERATED
+        ),
+        source.name,
+        fromName
+      );
+    sourceId = found.id;
+    sourceSaid =
+      AgentWeekSources.labelOf(found, labels()) +
+      ' (' +
+      source.program.Name +
+      ')';
+    return target;
+  }
+
+  /** The camp's words, read once. */
+  private CampLabels labels() {
+    if (campWords == null) {
+      campWords = CampLabels.forCamp(
+        [
+          SELECT Camp__c
+          FROM Season__c
+          WHERE Id = :source.season.Id
+          WITH USER_MODE
+        ]
+        .Camp__c
+      );
+    }
+    return campWords;
+  }
+
   public String run(Map<String, Object> body) {
     WeekApply.Outcome done = WeekApply.apply(
-      source.draft.Id,
+      sourceId,
       previewed.weekId,
       previewed.seen
     );
@@ -83,12 +163,12 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
     if (!done.applied) {
       return done.weekName +
         ' already matches ' +
-        source.name +
+        sourceSaid +
         '.' +
         lists(done);
     }
     return 'Applied ' +
-      source.name +
+      sourceSaid +
       ' to ' +
       done.weekName +
       ': ' +

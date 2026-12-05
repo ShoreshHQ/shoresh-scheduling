@@ -12,6 +12,24 @@ import { publishedWord } from "c/shoreshPublish";
 import { FIELD } from "c/shoreshSchema";
 import { stillNeeded, stillNeededSentence } from "c/shoreshSetupRules";
 
+/**
+ * " · Jun 29, 9:00 AM": when a version was saved, as Versions shows it, so versions with the same
+ * name can be told apart. Empty when unknown, or when the name already says it (a copy kept when
+ * the week was published again or unpublished: "Published Oct 18, 2:40 PM").
+ */
+function savedWhen(source) {
+  if (!source.savedAt || source.namedByPublish) {
+    return "";
+  }
+  return ` · ${new Date(source.savedAt).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: campZone()
+  })}`;
+}
+
 export const BuildScreen = (Base) =>
   class extends Base {
     /** When it was published, on the camp's clock (CORE-6.11). */
@@ -59,6 +77,20 @@ export const BuildScreen = (Base) =>
         (o) => o.value === this.programId
       );
       return program ? program.label : "";
+    }
+    /**
+     * Another week's schedules to start or copy from (Manual Build's Start from another week,
+     * Generated Schedule's Copy from another week, WEEK-6.20), each said as the list says it:
+     * "Week 2 · Manual Build", "Week 1 · Published schedule" (the week's published schedule now,
+     * in the camp's word), "Week 1 · Before the trip (version)".
+     */
+    get weekSourceItems() {
+      return (this.weekSources || []).map((source) => ({
+        value: source.id,
+        label: source.isPublished
+          ? `${source.weekName} · ${this.t.s("PublishedSchedule")}`
+          : `${source.weekName} · ${source.name}${source.isVersion ? ` (${this.t.sIn("Version")})${savedWhen(source)}` : ""}`
+      }));
     }
     handleProgram(event) {
       this.programId = event.detail.value;

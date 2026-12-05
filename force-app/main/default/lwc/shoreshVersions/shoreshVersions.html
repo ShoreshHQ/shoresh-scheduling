@@ -128,17 +128,30 @@
             </div>
           </template>
         </div>
-        <template lwc:if={showsApply}>
+        <template lwc:if={showsWeekLinks}>
           <div class="panel-foot">
-            <button
-              type="button"
-              class="link"
-              disabled={busy}
-              onclick={handleApply}
-              data-id="apply-weeks"
-            >
-              {applyLabel}
-            </button>
+            <template lwc:if={showsApply}>
+              <button
+                type="button"
+                class="link"
+                disabled={busy}
+                onclick={handleApply}
+                data-id="apply-weeks"
+              >
+                {applyLabel}
+              </button>
+            </template>
+            <template lwc:if={showsCopy}>
+              <button
+                type="button"
+                class="link"
+                disabled={busy}
+                onclick={handleCopy}
+                data-id="copy-weeks"
+              >
+                {copyLabel}
+              </button>
+            </template>
           </div>
         </template>
         <template lwc:if={canSave}>
