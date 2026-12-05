@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Writes force-app/main/default/lwc/shoreshSchema/shoreshSchema.js from the object metadata:
+ * Writes force-app/main/default/lwc/schema/schema.js from the object metadata:
  * one `@salesforce/schema` import per custom object and field, so the screens get every name
  * with the package namespace already on it. Run it after adding or removing an object or field:
  *
  *   node scripts/generate-shoresh-schema.js           write the file
  *   node scripts/generate-shoresh-schema.js --check   exit 1 if the committed file is out of date
  *
- * A Jest test (lwc/shoreshSchema/__tests__) runs --check.
+ * A Jest test (lwc/schema/__tests__) runs --check.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -16,7 +16,7 @@ const ROOT = path.resolve(__dirname, "..");
 const OBJECTS = path.join(ROOT, "force-app/main/default/objects");
 const OUTPUT = path.join(
   ROOT,
-  "force-app/main/default/lwc/shoreshSchema/shoreshSchema.js"
+  "force-app/main/default/lwc/schema/schema.js"
 );
 
 function tag(xml, name) {
@@ -86,7 +86,7 @@ function render(objects = readObjects()) {
     " * saved with them keep working when the namespace arrives. Elsewhere, never spell a name as",
     " * text: scripts/namespace-safety.js fails CI on any one (docs/adr/0009-namespace-safe-names.md).",
     " *",
-    ' *   import { FIELD, OBJECT } from "c/shoreshSchema";',
+    ' *   import { FIELD, OBJECT } from "c/schema";',
     " *   week[FIELD.Week.StartDate]          // not week.StartDate__c",
     ' *   { sobjectType: OBJECT.Week, ... }   // not "Week__c"',
     " */",

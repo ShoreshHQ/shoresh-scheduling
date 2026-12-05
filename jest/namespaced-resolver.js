@@ -7,7 +7,7 @@
  * (jest/lwc-resolver.js).
  *
  * Without this, the LWC Jest transformer falls back to the bare name, so a component that spells
- * `record.StartDate__c` and one that uses c/shoreshSchema look the same in tests. With it, the
+ * `record.StartDate__c` and one that uses c/schema look the same in tests. With it, the
  * first one reads nothing and its tests fail.
  */
 const fs = require("node:fs");

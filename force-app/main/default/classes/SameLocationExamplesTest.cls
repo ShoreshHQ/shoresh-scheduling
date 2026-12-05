@@ -1,6 +1,6 @@
 /**
  * The shared "Same location?" examples (staticresources/RuleExamples.json,
- * sameLocationKept), which Camp Setup's question must also pass (c/shoreshSameLocation): the AI's
+ * sameLocationKept), which Camp Setup's question must also pass (c/sameLocation): the AI's
  * read_same_locations says Camp Setup would keep the place the question starts on. Synthetic camp.
  */
 @IsTest

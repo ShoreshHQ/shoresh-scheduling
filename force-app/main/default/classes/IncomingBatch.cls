@@ -21,7 +21,7 @@ public with sharing class IncomingBatch {
   public static final String SAVED = 'saved';
   public static final String UNCHANGED = 'unchanged';
   public static final String PROBLEM = 'problem';
-  /** What starts the key of every question a batch keeps (c/shoreshRoots shows them itself). */
+  /** What starts the key of every question a batch keeps (c/roots shows them itself). */
   public static final String QUESTION_PREFIX = 'incoming|';
 
   public Season__c season { get; private set; }

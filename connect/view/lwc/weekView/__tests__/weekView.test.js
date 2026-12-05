@@ -7,7 +7,7 @@ import WeekView from "../weekView";
 import {
   LABELS,
   opened
-} from "../../../../../force-app/main/default/lwc/shoreshScheduleViews/__tests__/data/scheduleFixture";
+} from "../../../../../force-app/main/default/lwc/scheduleViews/__tests__/data/scheduleFixture";
 
 /** The week opened with its first two groups both named "Bunk 4", every day. */
 function twoBunkFours() {
@@ -30,7 +30,7 @@ function columns(week) {
   const element = createElement("shoresh-week-view", { is: WeekView });
   element.week = week;
   document.body.appendChild(element);
-  const grid = element.shadowRoot.querySelector("c-shoresh-schedule-grid");
+  const grid = element.shadowRoot.querySelector("c-schedule-grid");
   const out = grid.grid.columns;
   document.body.removeChild(element);
   return out;

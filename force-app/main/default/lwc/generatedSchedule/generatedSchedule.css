@@ -1,0 +1,111 @@
+@import "c/tokens";
+@import "c/scheduleScreen";
+
+/* Generated Schedule (desktop ScheduleScreen.jsx, generated route). The layout it shares with the
+   other schedule screens is in c/scheduleScreen. */
+
+/* While the week is built: a thin bar that follows the build (design guide: a thin bar for a
+   blocking action), "Generating…", one quiet line saying what the build is doing now, and
+   Cancel, all on the editor's one-line message row, so the week below never jumps (Greg
+   2026-11-12: a message never moves the screen). */
+.busy {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.busy-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.busy-now {
+  flex: 2;
+  min-width: 0;
+  font-size: var(--shoresh-font-size);
+  line-height: 20px;
+  color: var(--shoresh-text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.progress {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--slds-g-color-border-base-1, #e5e5e5);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--shoresh-primary);
+  transition: width 140ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress-fill {
+    transition: none;
+  }
+}
+
+.busy-text {
+  font-family: var(--slds-g-font-family-monospace, monospace);
+  font-size: 12px;
+  color: var(--shoresh-text-secondary);
+}
+
+/* Someone else saved the week first: one quiet box, the sentence and Reload. */
+.conflict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  /* The whole width of the editor's message row it sits on. */
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--shoresh-caution);
+  border-radius: 8px;
+  background: var(--shoresh-caution-tint);
+  font-size: 13px;
+}
+
+/* Not generated yet: the title and one button, centred, no card (design guide: empty states). */
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 60px 16px;
+}
+
+.start-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Until a long build says how far it has got: a short stripe that moves along the track
+   (desktop IndeterminateBar). Under reduced motion, a still, half-filled track. */
+.progress_moving .progress-fill {
+  width: 30%;
+  animation: progress-move 1.2s ease-in-out infinite;
+}
+
+@keyframes progress-move {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress_moving .progress-fill {
+    width: 50%;
+    animation: none;
+  }
+}

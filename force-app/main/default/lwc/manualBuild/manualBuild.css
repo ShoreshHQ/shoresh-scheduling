@@ -1,0 +1,17 @@
+@import "c/tokens";
+@import "c/scheduleScreen";
+
+/* Manual Build (desktop ScheduleScreen.jsx). The layout it shares with Generated Schedule is in
+   c/scheduleScreen. */
+
+/* A week not started yet: one button, centred. */
+.start {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 60px 16px;
+  /* Room under the buttons for Start from another week's menu: the zone around it scrolls
+     sideways, so a menu taller than the zone was cut off after its first row (UX pass). */
+  min-height: 60vh;
+  box-sizing: border-box;
+}

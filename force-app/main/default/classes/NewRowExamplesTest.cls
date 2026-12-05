@@ -1,6 +1,6 @@
 /**
  * The shared new-row examples (staticresources/NewRowExamples.json), which the screens must
- * also pass (shoreshNewRows newRowExamples.test.js): the server starts a new location or activity
+ * also pass (newRows newRowExamples.test.js): the server starts a new location or activity
  * with what the screens start it with (Greg, 2026-10-16), and a time block saved with no part of
  * day gets the part the screens give it from its start.
  */

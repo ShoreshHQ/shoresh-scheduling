@@ -1,0 +1,189 @@
+@import "c/tokens";
+
+/*
+ * The drawer (docs/design/manual-build.html, spacing-spec-continuous.md "The grid"): the time
+ * column, then the grid's own columns, so each tile sits exactly under its bunk. The same 3 px
+ * the grid keeps for its outlines, so the columns line up to the pixel.
+ */
+.drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shoresh-space-cell-gap);
+  padding: 0 3px;
+  font-family: var(--shoresh-font-sans);
+  font-size: var(--shoresh-font-size);
+  line-height: 1.25;
+  color: var(--shoresh-text-1);
+}
+
+/* The activities, then the events: each a row of the time column and the grid's columns. */
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--shoresh-space-cell-gap);
+}
+
+/* "7 under", set like a rail total, and the Filter box: in the time column. */
+.head {
+  box-sizing: border-box;
+  flex: none;
+  width: var(--shoresh-head-w);
+  min-height: var(--shoresh-tile-h);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--shoresh-s1);
+  padding-left: var(--shoresh-space-control-x);
+  color: var(--shoresh-text-2);
+}
+
+.under {
+  display: inline-flex;
+  gap: var(--shoresh-space-word);
+  white-space: nowrap;
+}
+
+.under b {
+  color: var(--shoresh-text-1);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter {
+  box-sizing: border-box;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  padding: 0 var(--shoresh-s1);
+  border: 0;
+  border-radius: var(--shoresh-s1);
+  background: var(--shoresh-surface-drawer);
+  box-shadow: var(--shoresh-well-in);
+  color: var(--shoresh-text-1);
+  font: inherit;
+}
+
+.filter::placeholder {
+  color: var(--shoresh-text-2);
+}
+
+.filter:focus-visible {
+  outline: none;
+  box-shadow: var(--shoresh-focus-ring);
+}
+
+.tiles {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: var(--shoresh-space-cell-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A tile: the one raised look, a cell's height, its name only. */
+.tile {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--shoresh-tile-h);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: var(--shoresh-s2) var(--shoresh-space-control-x);
+  margin: 0;
+  border: 0;
+  border-radius: var(--shoresh-radius);
+  background: var(--shoresh-color-primary-50);
+  box-shadow: var(--shoresh-raise);
+  color: var(--shoresh-text-1);
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+}
+
+.tile:hover {
+  background: var(--shoresh-surface-hover);
+}
+
+.tile:focus-visible {
+  outline: none;
+  box-shadow: var(--shoresh-raise), var(--shoresh-focus-ring);
+}
+
+.tile-name {
+  max-width: 100%;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "3 of 4" on hover, focus or hold, at the tile's foot. */
+.tile-words {
+  align-self: flex-end;
+  color: var(--shoresh-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Held: the selection's highlight outline; its numbers in the highlight. */
+.tile_held {
+  outline: 2px solid var(--shoresh-color-highlight);
+  outline-offset: 1px;
+}
+
+.tile_held .tile-words {
+  color: var(--shoresh-color-highlight);
+  font-weight: 500;
+}
+
+/* Over its weekly limit: the needs-a-look corner and the fine edge, as on a cell. */
+.tile_over {
+  box-shadow:
+    inset 0 0 0 1px rgba(38, 35, 27, 0.3),
+    var(--shoresh-raise);
+}
+
+.tile-mark {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.no-matches {
+  margin: 0;
+  align-self: center;
+  color: var(--shoresh-text-2);
+}
+
+/* "Events": the section's word in the time column, quiet as a heading there. */
+.events-head {
+  justify-content: center;
+}
+
+/* An event's quiet flag before its name (decision 47.3), as on its cells. */
+.tile_event .tile-name {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--shoresh-s2);
+}
+
+/* The name beside the flag ends in "…" as a plain tile's does (a flex row's own text can't). */
+.tile-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flag {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--shoresh-text-2);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

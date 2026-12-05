@@ -1,7 +1,7 @@
 /**
  * Turns anything that went wrong into a plain message the scheduler sees on screen: the why.
  * The screen puts what didn't happen in front of it, in the desktop's shape (writeErrorMessage.js:
- * what failed, then the cause; c/shoreshErrors failed()). Shoresh's own messages
+ * what failed, then the cause; c/errors failed()). Shoresh's own messages
  * (SchedulingException, trigger and validation messages) are shown as they are; the platform's own
  * wording never is: it names objects and fields. Unknown problems say Shoresh couldn't tell why,
  * rather than guess, with a support code whose detail is kept in the camp's org (ErrorCodes,

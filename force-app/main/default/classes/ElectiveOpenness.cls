@@ -1,7 +1,7 @@
 /**
  * Who can take an elective's activity at an elective time (electives slice E7; repo ADR 0018
  * choice 30): its eligibility rows, none meaning everyone; open at a time when a row names its
- * division or one of the bunks there (c/shoreshEngine readEligibility's rule, per division).
+ * division or one of the bunks there (c/engine readEligibility's rule, per division).
  */
 public with sharing class ElectiveOpenness {
   private Map<Id, List<ActivityEligibility__c>> rowsByActivity = new Map<Id, List<ActivityEligibility__c>>();

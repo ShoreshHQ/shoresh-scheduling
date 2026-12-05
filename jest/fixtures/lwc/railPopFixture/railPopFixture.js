@@ -1,6 +1,6 @@
 import { LightningElement } from "lwc";
 
-/** A page with one rail menu, for c-shoresh-rail-pop's tests. */
+/** A page with one rail menu, for c-rail-pop's tests. */
 export default class RailPopFixture extends LightningElement {
   chosen = [];
   ones = 0;

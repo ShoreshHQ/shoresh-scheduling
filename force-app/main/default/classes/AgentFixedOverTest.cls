@@ -3,7 +3,7 @@
  * the Fixed activities table's own question first, and on the yes leaves what the screen's yes
  * leaves: the fixed activity saved and the recurring activity kept at its other time blocks. On
  * SetTimeTestData's camp: Period 1 (9:00), Period 2 (10:00), Lunch (12:00); Main runs Monday to
- * Thursday. The screen's side of the same case: shoreshProgram.test.js (CORE-3.9) and
+ * Thursday. The screen's side of the same case: program.test.js (CORE-3.9) and
  * SetTimeAroundTest. The question and pieces themselves: the shared examples
  * (FixedOverExamplesTest), which the screen's fixedOver.js passes too.
  */

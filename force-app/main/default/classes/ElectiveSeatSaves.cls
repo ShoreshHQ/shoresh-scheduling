@@ -1,6 +1,6 @@
 /**
  * Assign seats, and Assign again (electives slice E7; repo ADR 0018 choice 31; plan §5): the seats
- * the browser worked out (c/shoreshElectiveEngine) in place of the run's unlocked ones. The browser
+ * the browser worked out (c/electiveEngine) in place of the run's unlocked ones. The browser
  * does the arithmetic; the server never trusts it blindly, and checks what it saves
  * (ElectiveSeatChecks): the run is committed and at the revision the screen read; every seat's
  * camper is in the run, at a time their bunk holds the set on the run's schedule now, once per
@@ -13,7 +13,7 @@
  */
 public with sharing class ElectiveSeatSaves {
   // What worked the seats out (ElectiveRun__c.EngineVersion__c): ADR 0016's engine.
-  public static final String ENGINE_VERSION = 'shoreshElectiveEngine 1';
+  public static final String ENGINE_VERSION = 'electiveEngine 1';
 
   // Below Salesforce's 10,000 rows a request may write, with room for the run's own update; a
   // save past it is written in the background (ElectiveBigSave).

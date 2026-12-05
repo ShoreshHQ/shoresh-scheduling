@@ -1,5 +1,5 @@
 {
-  "about": "What a cell holds, read the same way by the engine (c/shoreshEngine grid.js, which Manual Build's slotEdits.js uses) and the server (SlotIds); and a locked cell's refusal, worded the same by the screen (shoreshWeekEditor lockedWords) and the server (ScheduleGridLocks.lockedWords). A cell is '' (Open), kind:record Id (or kind:name for things not set up yet) for an item starting there, or '^' and that for one carrying on into it. Ids are made up.",
+  "about": "What a cell holds, read the same way by the engine (c/engine grid.js, which Manual Build's slotEdits.js uses) and the server (SlotIds); and a locked cell's refusal, worded the same by the screen (weekEditor lockedWords) and the server (ScheduleGridLocks.lockedWords). A cell is '' (Open), kind:record Id (or kind:name for things not set up yet) for an item starting there, or '^' and that for one carrying on into it. Ids are made up.",
   "cells": [
     { "name": "Open", "slot": "", "owner": "", "carriesOn": false, "setTime": false, "startsActivity": false },
     { "name": "an activity starting here", "slot": "A:a015g00000AbCdE", "owner": "A:a015g00000AbCdE", "carriesOn": false, "setTime": false, "startsActivity": true },

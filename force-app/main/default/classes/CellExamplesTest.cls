@@ -1,6 +1,6 @@
 /**
  * The shared cell examples (staticresources/CellExamples.json), which the engine and the
- * week editor must also pass (shoreshEngine cellExamples.test.js): the server reads what a cell
+ * week editor must also pass (engine cellExamples.test.js): the server reads what a cell
  * holds, and words a locked cell's refusal, as the screen does.
  */
 @IsTest

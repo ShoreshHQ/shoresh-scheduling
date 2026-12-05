@@ -14,6 +14,10 @@ const fs = require("fs");
 const path = require("path");
 
 const ROOT = path.join(__dirname, "..");
+// The screens' modules by name (force-app/main/default/lwc/<name>), which a Test cell may name.
+const SCREEN_MODULES = new Set(
+  fs.readdirSync(path.join(ROOT, "force-app/main/default/lwc"))
+);
 
 /** Each protocol document, and how its statement IDs are read from it. */
 const DOCUMENTS = [
@@ -269,9 +273,9 @@ function missingTests(cell, tests) {
         if (!tests.some((t) => t.file.endsWith(`/${word}`))) missing.push(word);
         continue;
       }
-      // A screen module's name (shoreshLearned) starts its own tests; another camelCase
+      // A screen module's name (learned) starts its own tests; another camelCase
       // name is a test method, or the start of a Jest title.
-      if (/^shoresh[A-Z]/.test(word)) current = null;
+      if (SCREEN_MODULES.has(word)) current = null;
       else if (current && /^[a-z]+[A-Z]\w*$/.test(word)) check(word);
     }
     function check(word) {
@@ -300,7 +304,7 @@ function proves(test, id) {
 function dataCases(root) {
   const dir = path.join(
     root,
-    "force-app/main/default/lwc/shoreshEngine/__tests__/data"
+    "force-app/main/default/lwc/engine/__tests__/data"
   );
   return fs.readdirSync(dir).flatMap((f) =>
     [

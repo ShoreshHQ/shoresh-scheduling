@@ -1,6 +1,6 @@
 /**
  * Import last year (slice 4b): saving the setup the director reviewed. Every test acts as a
- * scheduler. Plans are built the way the import screen builds them (c/shoreshImportEngine
+ * scheduler. Plans are built the way the import screen builds them (c/importEngine
  * planFor): new records point at each other by key, existing ones by Id. Synthetic data only.
  */
 @IsTest

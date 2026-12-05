@@ -1,0 +1,11 @@
+@import "c/tokens";
+
+.fits {
+  max-width: 12rem;
+}
+
+/* A refused merge: a faint brick box (design guide, inline recoverable error). */
+.refusal {
+  border-color: var(--shoresh-danger);
+  background: var(--shoresh-danger-tint);
+}

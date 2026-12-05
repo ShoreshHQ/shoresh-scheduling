@@ -158,7 +158,7 @@ describe("the Shoresh skill", () => {
 describe("rainy day's plain words", () => {
   const {
     RAINY_DAY_RULE
-  } = require("../../force-app/main/default/lwc/shoreshWeekEditor/rain.js");
+  } = require("../../force-app/main/default/lwc/weekEditor/rain.js");
   const flat = (text) => text.replace(/\s+/g, " ");
 
   it("rainyDayRuleAsTheCodeSaysIt: the rainy_day tool and the skill's special-days note say the rule as rain.js does", () => {

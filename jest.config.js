@@ -21,7 +21,7 @@ module.exports = {
     // An empty session storage for each test (see the file).
     "<rootDir>/jest/session-storage.js",
     // Old pages are let go between tests: slots' observers and nwsapi's kept results (see the
-    // files; shoreshCampSetup's tests reached 4 GB without them, review 2026-11-29).
+    // files; campSetup's tests reached 4 GB without them, review 2026-11-29).
     "<rootDir>/jest/slot-change.js",
     "<rootDir>/jest/selector-results.js"
   ],
@@ -37,7 +37,7 @@ module.exports = {
   // CSS-only modules (shared colours) have no JavaScript for Jest to find.
   moduleNameMapper: {
     ...(jestConfig.moduleNameMapper || {}),
-    "^c/(shoreshTokens|shoreshScheduleScreen|shoreshClicks)$":
+    "^c/(tokens|scheduleScreen|clicks)$":
       "<rootDir>/force-app/main/default/lwc/$1/$1.css",
     // Test helpers shared by suites (jest/namespace.js: namespace-safe fixtures).
     "^shoresh-jest/(.*)$": "<rootDir>/jest/$1.js",
@@ -50,15 +50,15 @@ module.exports = {
   // CI, 2026-11-25: minCostAssign's rare fallback search is untested) is held at that level and may
   // only go up, to 90.
   collectCoverageFrom: [
-    "force-app/main/default/lwc/shoreshEngine/*.js",
-    "force-app/main/default/lwc/shoreshElectiveEngine/*.js",
-    "force-app/main/default/lwc/shoreshImportEngine/*.js"
+    "force-app/main/default/lwc/engine/*.js",
+    "force-app/main/default/lwc/electiveEngine/*.js",
+    "force-app/main/default/lwc/importEngine/*.js"
   ],
   coverageReporters: ["text", "text-summary"],
   coverageThreshold: {
-    "./force-app/main/default/lwc/shoreshEngine/": { branches: 90 },
-    "./force-app/main/default/lwc/shoreshElectiveEngine/": { branches: 89.9 },
-    "./force-app/main/default/lwc/shoreshImportEngine/": { branches: 90 }
+    "./force-app/main/default/lwc/engine/": { branches: 90 },
+    "./force-app/main/default/lwc/electiveEngine/": { branches: 89.9 },
+    "./force-app/main/default/lwc/importEngine/": { branches: 90 }
   },
   // Shared made-up data for tests, not tests themselves.
   testPathIgnorePatterns: [

@@ -19,7 +19,7 @@ They never overlap: one name has one kind in a program. The import tries fixed f
 the activity clue of rule 2, then recurring (rules 3 and 7). Getting this wrong on an ordinary
 camp is a bug, not a question.
 
-Code: `force-app/main/default/lwc/shoreshImportEngine/classify.js` (`classifyName`). Tests:
+Code: `force-app/main/default/lwc/importEngine/classify.js` (`classifyName`). Tests:
 `__tests__/classify.test.js` unless another file is named.
 
 ## What the grid gives
@@ -176,7 +176,7 @@ example, test.
 
 10. **What Shoresh already knew: a tiebreaker on a question, never a rule (Greg 2026-10-28).**
     Shoresh ships knowing some common camp names and their usual kind (fixed activity, recurring
-    activity or activity): the list is `shoreshPatterns/campWords.js`, one reviewable file. It is
+    activity or activity): the list is `patterns/campWords.js`, one reviewable file. It is
     used only where rules 1-9 above already ask (A, B or C below), and only as a Suggestion on
     that card: the usual kind's button is marked and the card says "Suggested from what Shoresh
     already knew". It is never chosen for the director and never applied on its own. The grid
@@ -190,9 +190,9 @@ example, test.
     "Carpool Duty" is not. Each entry may list other spellings ("Busses" for Buses).
     Names that are often more than one kind are left out: Swim, Clean Up, and the meals and rest
     (Lunch, Snack, Rest Hour), whole-camp at some camps and staggered at others.
-    Code: `builtInSuggestion` in `shoreshPatterns.js`. Test: `shoreshPatterns.test.js` "INGEST-3.10:
+    Code: `builtInSuggestion` in `patterns.js`. Test: `patterns.test.js` "INGEST-3.10:
     …"; `classify.test.js` "INGEST-3.10: camp words never change the reading"; the measure on
-    asked cases is `shoreshPatterns/__tests__/campWordsMeasure.test.js`.
+    asked cases is `patterns/__tests__/campWordsMeasure.test.js`.
 
 11. **A recurring activity in a fixed activity's time block → asked in the review (word walk B,
     2026-11-12).**

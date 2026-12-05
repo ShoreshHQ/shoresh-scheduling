@@ -1,5 +1,5 @@
 {
-  "about": "Seat counts both the engine (c/shoreshElectiveEngine) and Assign's save check (ElectiveSeatTally) must give, one offering at one time (docs/protocol/elect.md ELECT-4.1, 4.4, 4.5). seats null is blank. Each camper wants the offering first; placed is how many Assign seats beside the locks.",
+  "about": "Seat counts both the engine (c/electiveEngine) and Assign's save check (ElectiveSeatTally) must give, one offering at one time (docs/protocol/elect.md ELECT-4.1, 4.4, 4.5). seats null is blank. Each camper wants the offering first; placed is how many Assign seats beside the locks.",
   "cases": [
     { "name": "room for everyone", "seats": 5, "noLimit": false, "locked": 0, "wanting": 3, "placed": 3 },
     { "name": "full: the rest are left out", "seats": 2, "noLimit": false, "locked": 0, "wanting": 4, "placed": 2 },
@@ -9,7 +9,7 @@
     { "name": "blank seats are no limit", "seats": null, "noLimit": false, "locked": 0, "wanting": 4, "placed": 4 },
     { "name": "0 seats are no limit", "seats": 0, "noLimit": false, "locked": 1, "wanting": 4, "placed": 4 }
   ],
-  "countsAbout": "Campers counted in one offering at the elective times of one day and block, as the Elective seats screen (c/shoreshElectiveSeats seats.js) and ElectiveSeatCounts (Assign's check, Finalize, Roots, an AI) must both count them (ELECT-4.1, 4.11). times: each time's bunks (a time is a division's). seated: each camper's bunk (null: no bunk, seated at the day and block's first time, as the screen shows them). count and over: per time.",
+  "countsAbout": "Campers counted in one offering at the elective times of one day and block, as the Elective seats screen (c/electiveSeats seats.js) and ElectiveSeatCounts (Assign's check, Finalize, Roots, an AI) must both count them (ELECT-4.1, 4.11). times: each time's bunks (a time is a division's). seated: each camper's bunk (null: no bunk, seated at the day and block's first time, as the screen shows them). count and over: per time.",
   "counts": [
     { "name": "two divisions in one block are two times", "seats": 3, "noLimit": false, "times": [["a"], ["b"]], "seated": ["a", "a", "b", "b"], "count": [2, 2], "over": [false, false] },
     { "name": "over in one division, not the other", "seats": 2, "noLimit": false, "times": [["a"], ["b"]], "seated": ["a", "a", "a", "b"], "count": [3, 1], "over": [true, false] },

@@ -197,7 +197,7 @@ const CAMP = "Keyboard check camp (made up)";
 const SEED = join("scripts", "apex", "sample-version.apex");
 const SEED_NAME = "final String CAMP_NAME = 'Sample Camp (made up)';";
 const TAB_PATH = "/lightning/n/Shoresh_Camp_Setup";
-const APP = "c-shoresh-camp-setup";
+const APP = "c-camp-setup";
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // The fixed activity the check deletes and adds again in its camp, so the run's week no longer
 // matches setup (for Update to match setup). Period 6 is free every day on the made-up camp.
@@ -750,7 +750,7 @@ async function step(screen, name, body) {
 }
 
 const isMenuLink = (re) => (f) =>
-  f.tag === "a" && f.components.includes("c-shoresh-menu") && re.test(f.name);
+  f.tag === "a" && f.components.includes("c-menu") && re.test(f.name);
 
 /** Opens a screen from the Shoresh menu by keyboard; focus should be on its heading. */
 async function openFromMenu(screen, re, heading = new RegExp(`^${screen}$`)) {
@@ -845,7 +845,7 @@ async function chooseOption(re, { max = 30 } = {}) {
 /** Every enabled rail control is reached by Tab, in one pass from the first. */
 async function toolbarReach(screen) {
   const controls = page
-    .locator("c-shoresh-week-editor .rail")
+    .locator("c-week-editor .rail")
     .locator(
       'button, input, select, a[href], [role="combobox"], [tabindex="0"]'
     );
@@ -950,7 +950,7 @@ const grid = (f) => f.inGrid;
 // What Update to match setup says when it ends: done, matches, or refused.
 const UPDATE_SAID =
   /Updated |matches setup|nothing was updated|was not updated/;
-// "✓ Saved" (c-shoresh-saved-mark) or "Saved …", never "… not saved".
+// "✓ Saved" (c-saved-mark) or "Saved …", never "… not saved".
 const SAVED = /^(✓ )?Saved\b/;
 
 // ---------- the screens ----------
@@ -1122,7 +1122,7 @@ async function setupRow() {
   const box = await tabTo(
     (f) =>
       f.tag === "input" &&
-      f.components.includes("c-shoresh-editable-table") &&
+      f.components.includes("c-editable-table") &&
       !/^Add /.test(f.name),
     { max: 30 }
   );
@@ -1194,7 +1194,7 @@ async function bunkMoves() {
   const G = "Groups";
   const BUNK = "Bunk 1";
   await openFromMenu(G, /^Groups\b/);
-  const groups = 'c-shoresh-editable-table[data-id="groups"]';
+  const groups = 'c-editable-table[data-id="groups"]';
   // Which unit's table, and which box, has the cursor (through shadow roots).
   const where = () =>
     page.evaluate(() => {
@@ -1202,7 +1202,7 @@ async function bunkMoves() {
       let division = null;
       let field = null;
       while (el) {
-        if (el.tagName === "C-SHORESH-EDITABLE-TABLE")
+        if (el.tagName === "C-EDITABLE-TABLE")
           division = el.heading || null;
         if (el.dataset && el.dataset.field) field = el.dataset.field;
         if (!el.shadowRoot || !el.shadowRoot.activeElement) break;
@@ -1286,8 +1286,8 @@ async function placeChangesType() {
   const L = "Locations";
   const TYPE = "Check type";
   await openFromMenu(L, /^Locations\b/);
-  const places = 'c-shoresh-editable-table[data-id="locations"]';
-  const types = 'c-shoresh-editable-table[data-id="location-types"]';
+  const places = 'c-editable-table[data-id="locations"]';
+  const types = 'c-editable-table[data-id="location-types"]';
   const typeNames = () =>
     shown(`${types} lightning-input[data-field="Name"] input`).evaluateAll(
       (inputs) => inputs.map((i) => i.value).filter(Boolean)
@@ -1319,7 +1319,7 @@ async function placeChangesType() {
       let section = null;
       let field = null;
       while (el) {
-        if (el.tagName === "C-SHORESH-EDITABLE-TABLE")
+        if (el.tagName === "C-EDITABLE-TABLE")
           section = el.dataset.type;
         if (el.dataset && el.dataset.field) field = el.dataset.field;
         if (!el.shadowRoot || !el.shadowRoot.activeElement) break;
@@ -1412,7 +1412,7 @@ async function listIntoTable() {
     page.locator(APP).locator(`${screen} > [data-id="setup-rail"]`);
   await page
     .locator(APP)
-    .locator(`${screen} c-shoresh-list-import input[data-id="file"]`)
+    .locator(`${screen} c-list-import input[data-id="file"]`)
     .setInputFiles({
       name: "check-bunks.csv",
       mimeType: "text/csv",
@@ -1429,7 +1429,7 @@ async function listIntoTable() {
   await pause(1500);
   const seen = await screenEl().evaluate((rail) => {
     const el = rail.parentElement;
-    const list = el.querySelector("c-shoresh-list-import");
+    const list = el.querySelector("c-list-import");
     const root = list && list.shadowRoot;
     const row = (name) =>
       root &&
@@ -1501,7 +1501,7 @@ async function listIntoTable() {
   });
   const pressed = await screenEl().evaluate((rail) => {
     const el = rail.parentElement;
-    const root = el.querySelector("c-shoresh-list-import").shadowRoot;
+    const root = el.querySelector("c-list-import").shadowRoot;
     const button = root.querySelector("button[data-leave]");
     const tr = button && button.closest("tr");
     return button
@@ -1650,7 +1650,7 @@ async function specialListIntoTable() {
     )
     .join("\n");
   await listEl()
-    .locator('c-shoresh-list-import input[data-id="file"]')
+    .locator('c-list-import input[data-id="file"]')
     .setInputFiles({
       name: "check-special.csv",
       mimeType: "text/csv",
@@ -1658,7 +1658,7 @@ async function specialListIntoTable() {
     });
   await pause(1500);
   const seen = await listEl().evaluate((el, name) => {
-    const root = el.querySelector("c-shoresh-list-import").shadowRoot;
+    const root = el.querySelector("c-list-import").shadowRoot;
     const visible = (node) => !!node && node.getClientRects().length > 0;
     const row = [...root.querySelectorAll("tr[data-row]")].find(
       (tr) => tr.dataset.row === name
@@ -1760,7 +1760,7 @@ async function pasteIntoTable() {
       .locator(`${screen} > [data-id="setup-rail"]`)
       .evaluate((rail) => {
         const root = rail.parentElement.querySelector(
-          "c-shoresh-list-import"
+          "c-list-import"
         ).shadowRoot;
         const tr = [...root.querySelectorAll("tr[data-row]")].find(
           (row) => row.dataset.row === "Check pasted bunk"
@@ -1873,7 +1873,7 @@ async function programsListIntoTable() {
     page.locator(APP).locator(`${screen} > [data-id="setup-rail"]`);
   await page
     .locator(APP)
-    .locator(`${screen} c-shoresh-list-import input[data-id="file"]`)
+    .locator(`${screen} c-list-import input[data-id="file"]`)
     .setInputFiles({
       name: "check-programs.csv",
       mimeType: "text/csv",
@@ -1885,7 +1885,7 @@ async function programsListIntoTable() {
   await pause(1500);
   const seen = await screenEl().evaluate((rail, name) => {
     const el = rail.parentElement;
-    const root = el.querySelector("c-shoresh-list-import").shadowRoot;
+    const root = el.querySelector("c-list-import").shadowRoot;
     const tr = [...root.querySelectorAll("tr[data-row]")].find(
       (row) => row.dataset.row === name
     );
@@ -1972,7 +1972,7 @@ async function setupShots() {
     });
   }
   const row = shown(
-    'c-shoresh-editable-table[data-id="groups"] tr.row:not(.add-row)'
+    'c-editable-table[data-id="groups"] tr.row:not(.add-row)'
   ).nth(1);
   if ((await row.count()) > 0) {
     await row.hover();
@@ -1989,7 +1989,7 @@ async function setupShots() {
  */
 async function dotField() {
   const S = "Roots";
-  const field = shown('[data-screen="roots"] c-shoresh-dot-field').first();
+  const field = shown('[data-screen="roots"] c-dot-field').first();
   const canvas = field.locator('canvas[data-id="dots"]');
   const errors = [];
   const onConsole = (m) => {
@@ -2099,10 +2099,10 @@ async function dotField() {
 
 const isCard = (re) => (f) =>
   f.tag === "button" &&
-  f.components.includes("c-shoresh-roots") &&
+  f.components.includes("c-roots") &&
   re.test(f.name);
 const meldOpen = (key) =>
-  shown(`c-shoresh-roots [data-meld="${key}"]`)
+  shown(`c-roots [data-meld="${key}"]`)
     .first()
     .evaluate((m) => m.hasAttribute("data-open"));
 const clipOf = (screen) =>
@@ -2220,7 +2220,7 @@ async function rootsTable() {
   // The pointer: resting on Activities & Events opens it; leaving closes it.
   await press("Escape", 600);
   const front = shown(
-    'c-shoresh-roots [data-meld="activities"] [data-front]'
+    'c-roots [data-meld="activities"] [data-front]'
   ).first();
   await front.hover();
   await pause(900);
@@ -2344,7 +2344,7 @@ async function framesSince() {
 async function openStack(meldKey) {
   await page.mouse.move(2, 2);
   await pause(600);
-  await shown(`c-shoresh-roots [data-meld="${meldKey}"] [data-front]`)
+  await shown(`c-roots [data-meld="${meldKey}"] [data-front]`)
     .first()
     .hover();
   await pause(1500);
@@ -2361,7 +2361,7 @@ async function faceWords(key) {
   const headed = key === "recurringActivities";
   return page
     .locator(APP)
-    .locator(`c-shoresh-roots [data-card="${key}"] c-shoresh-roots-glimpse`)
+    .locator(`c-roots [data-card="${key}"] c-roots-glimpse`)
     .first()
     .evaluate((glimpse, rowHeads) => {
       const root = glimpse.shadowRoot || glimpse;
@@ -2422,7 +2422,7 @@ async function rootsPolish() {
   // The Weeks card's bars: at most twelve, each wide enough to read as a week.
   const bars = await page
     .locator(APP)
-    .locator('c-shoresh-roots [data-card="weeks"] svg rect')
+    .locator('c-roots [data-card="weeks"] svg rect')
     .evaluateAll((rects) =>
       rects
         .filter((r) => Number(r.getAttribute("height")) > 30)
@@ -2542,13 +2542,13 @@ async function rootsPolish() {
     await page.mouse.move(2, 2);
     await pause(1200);
     const camp = shown(
-      'c-shoresh-roots [data-meld="camp"] [data-front]'
+      'c-roots [data-meld="camp"] [data-front]'
     ).first();
     await camp.hover();
     await pause(1500);
     const geometry = await page
       .locator(APP)
-      .locator("c-shoresh-roots")
+      .locator("c-roots")
       .first()
       .evaluate((roots) => {
         const root = roots.shadowRoot || roots;
@@ -2600,12 +2600,12 @@ async function rootsPolish() {
 
 const isHandCard = (re) => (f) =>
   f.tag === "button" &&
-  f.components.includes("c-shoresh-roots-hand") &&
+  f.components.includes("c-roots-hand") &&
   re.test(f.name);
 const handLabels = () =>
   page
     .locator(APP)
-    .locator("c-shoresh-roots-hand [data-hand]:not([data-gone])")
+    .locator("c-roots-hand [data-hand]:not([data-gone])")
     .evaluateAll((cards) => cards.map((c) => c.getAttribute("aria-label")));
 
 async function handShot(name) {
@@ -2625,7 +2625,7 @@ async function handShot(name) {
  */
 async function restTable() {
   await page.mouse.move(2, 2);
-  const field = shown('c-shoresh-roots [data-id="field"]').first();
+  const field = shown('c-roots [data-id="field"]').first();
   await field.scrollIntoViewIfNeeded();
   const box = await field.boundingBox();
   if (box) await page.mouse.click(box.x + 6, box.y + 6);
@@ -2636,7 +2636,7 @@ async function restTable() {
   const places = () =>
     page
       .locator(APP)
-      .locator("c-shoresh-roots")
+      .locator("c-roots")
       .first()
       .evaluate((roots) =>
         [...(roots.shadowRoot || roots).querySelectorAll("[data-card]")]
@@ -2658,11 +2658,11 @@ async function handProblems() {
   // Measured where they lie on the page (in a short window, partly below the fold).
   return page
     .locator(APP)
-    .locator("c-shoresh-roots")
+    .locator("c-roots")
     .first()
     .evaluate((roots) => {
       const root = roots.shadowRoot || roots;
-      const handHost = root.querySelector("c-shoresh-roots-hand");
+      const handHost = root.querySelector("c-roots-hand");
       const handRoot = handHost.shadowRoot || handHost;
       const hand = handRoot
         .querySelector('[data-id="hand"]')
@@ -2801,7 +2801,7 @@ async function handFits() {
       for (const open of [false, true]) {
         await restTable();
         if (open) {
-          await shown('c-shoresh-roots [data-meld="activities"] [data-front]')
+          await shown('c-roots [data-meld="activities"] [data-front]')
             .first()
             .hover();
           await pause(1500);
@@ -2924,7 +2924,7 @@ async function rootsHand() {
   while (Date.now() < end) {
     const n = await page
       .locator(APP)
-      .locator("c-shoresh-roots-hand [data-hand][data-gone]")
+      .locator("c-roots-hand [data-hand][data-gone]")
       .count();
     if (n && !flying) {
       flying = true;
@@ -2954,7 +2954,7 @@ async function rootsHand() {
   if (!after.length) {
     const calm = await page
       .locator(APP)
-      .locator('c-shoresh-roots-hand [data-id="calm"]')
+      .locator('c-roots-hand [data-id="calm"]')
       .textContent();
     if (calm.trim() === "Nothing needs a look") {
       results.pass(S, "A calm camp is an empty hand, said once", calm.trim());
@@ -2998,7 +2998,7 @@ async function openQuestionIds() {
       .filter(Boolean);
     const find = (roots) => {
       for (const root of roots) {
-        const screen = root.querySelector("c-shoresh-import");
+        const screen = root.querySelector("c-import-screen");
         if (screen) return screen;
         const deeper = [...root.querySelectorAll("*")]
           .map((el) => el.shadowRoot)
@@ -3115,7 +3115,7 @@ async function importLastYear() {
   }
   await page
     .locator(APP)
-    .locator('c-shoresh-import input[data-id="files"]')
+    .locator('c-import-screen input[data-id="files"]')
     .setInputFiles([
       {
         name: "check-last-year-monday.csv",
@@ -3186,7 +3186,7 @@ async function importLastYear() {
   if (tile && (await focusedAttr("data-read-as"))) {
     await press("Enter", 500);
     const lines = await shown(
-      'c-shoresh-import [data-id="read-as-lines"] [data-line]'
+      'c-import-screen [data-id="read-as-lines"] [data-line]'
     ).count();
     if ((await focusedAttr("aria-expanded")) === "true" && lines > 0)
       results.pass(
@@ -3224,7 +3224,7 @@ async function importLastYear() {
       `Focus on ${formatFocus(await focus())}.`
     );
   }
-  const names = await shown('c-shoresh-import [data-id="names"] li').count();
+  const names = await shown('c-import-screen [data-id="names"] li').count();
   if (names > 0)
     results.pass(S, "The count's names are listed", `${names} names.`);
   else results.fail(S, "The count's names are listed", "No names shown.");
@@ -3348,7 +3348,7 @@ async function campSetup() {
     async () => {
       await openFromMenu("Locations", /^Locations\b/);
       const L = "Locations";
-      const table = 'c-shoresh-editable-table[data-id="locations"]';
+      const table = 'c-editable-table[data-id="locations"]';
       const names = () =>
         shown(`${table} lightning-input[data-field="Name"] input`).evaluateAll(
           (inputs) => inputs.map((i) => i.value).filter(Boolean)
@@ -3386,7 +3386,7 @@ async function campSetup() {
       if (
         after.includes("pool") ||
         after.filter((n) => n === "Pool").length !== 1 ||
-        (await exists("c-shoresh-same-location"))
+        (await exists("c-same-location"))
       ) {
         await shot(L, "Merge");
         results.fail(
@@ -3466,7 +3466,7 @@ async function campSetup() {
       await axe("Copy this season");
       // Last season's weeks over the new ones (copy-season-a): as many above as below.
       const cells = (row) =>
-        shown(`c-shoresh-copy-season [data-id="${row}-weeks"] td`).count();
+        shown(`c-copy-season [data-id="${row}-weeks"] td`).count();
       const [old, now] = [await cells("old"), await cells("new")];
       if (old > 0 && old === now) {
         results.pass(
@@ -3578,7 +3578,7 @@ async function specialEvents() {
   const DAY = "Check day";
   await openFromMenu(E, /^Special events/);
   await axe(E);
-  const days = 'c-shoresh-editable-table[data-id="special-days"]';
+  const days = 'c-editable-table[data-id="special-days"]';
   const names = () =>
     shown(`${days} lightning-input[data-field="Name"] input`).evaluateAll(
       (inputs) => inputs.map((i) => i.value).filter(Boolean)
@@ -3766,7 +3766,7 @@ async function programRow() {
   const NAME = "Check program";
   await openFromMenu(P, /^Programs\b/);
   await axe(P);
-  const table = 'c-shoresh-editable-table[data-id="programs"]';
+  const table = 'c-editable-table[data-id="programs"]';
   const inputs = () =>
     shown(`${table} lightning-input[data-field="Name"] input`);
   const names = () =>
@@ -3829,7 +3829,7 @@ async function settingsList() {
   const S = "Settings";
   await openFromMenu(S, /^Settings/, /^Settings$/);
   await axe(S);
-  const list = "c-shoresh-learned";
+  const list = "c-learned";
   const title = await shown(`${list} [data-id="list-title"]`)
     .first()
     .textContent()
@@ -3876,7 +3876,7 @@ async function settingsList() {
  */
 async function aboutLegal() {
   const S = "Settings";
-  const about = "c-shoresh-about";
+  const about = "c-about";
   const refs = await shown(`${about} a.ref`).count();
   const notes = await shown(`${about} li[data-note]`).count();
   if (refs === 5 && notes === 5) {
@@ -3947,7 +3947,7 @@ async function campWord() {
   await axe(W);
   const box = (field) =>
     shown(
-      `c-shoresh-camp-labels input[data-term="Group"][data-field="${field}"]`
+      `c-camp-labels input[data-term="Group"][data-field="${field}"]`
     );
   const before = await box("singular").inputValue();
   const word = before === "Cabin" ? "Hut" : "Cabin";
@@ -3990,7 +3990,7 @@ async function electiveCampWord() {
   const W = "Camp words";
   const box = (field) =>
     shown(
-      `c-shoresh-camp-labels input[data-term="Elective"][data-field="${field}"]`
+      `c-camp-labels input[data-term="Elective"][data-field="${field}"]`
     );
   const before = await box("singular").inputValue();
   const word = before === "Chug" ? "Bechira" : "Chug";
@@ -4002,7 +4002,7 @@ async function electiveCampWord() {
     press("Tab", 200)
   );
   await pause(2000);
-  const menu = page.locator(APP).locator("c-shoresh-menu");
+  const menu = page.locator(APP).locator("c-menu");
   const label = async (key) =>
     ((await menu.locator(`[data-item="${key}"]`).textContent()) || "")
       .replace(/\s+/g, " ")
@@ -4036,7 +4036,7 @@ const rowNameBox = (max = 30) =>
     (f) =>
       f.tag === "input" &&
       f.type !== "checkbox" &&
-      f.components.includes("c-shoresh-editable-table") &&
+      f.components.includes("c-editable-table") &&
       !/^Add /.test(f.name),
     { max }
   );
@@ -4133,7 +4133,7 @@ async function guessedMark() {
     tag: "input",
     name: /: at least$/
   });
-  const left = await shown('c-shoresh-guess-mark[data-id="guess"]').count();
+  const left = await shown('c-guess-mark[data-id="guess"]').count();
   if (left === 0)
     results.pass(A, "Looks right: the mark is gone", "None left.");
   else results.fail(A, "Looks right: the mark is gone", `${left} still shown.`);
@@ -4149,7 +4149,7 @@ async function guessedMark() {
 async function activityChangesPriority() {
   const A = "Activities";
   await openFromMenu(A, /^Activities\b/);
-  const sections = 'c-shoresh-editable-table[data-id="activities"]';
+  const sections = 'c-editable-table[data-id="activities"]';
   // Which section shows the activity (each is its own table), and whether its row is marked
   // open there.
   const sectionOf = (name) =>
@@ -4286,7 +4286,7 @@ async function counterMenu(S) {
     throw new Error("The counter not reached with Tab.");
   const opened = await page
     .locator(APP)
-    .locator("c-shoresh-week-checks >> visible=true")
+    .locator("c-week-checks >> visible=true")
     .first()
     .evaluate((el) => {
       const pop = el.shadowRoot.querySelector('[data-id="counter"]');
@@ -4393,7 +4393,7 @@ async function manualBuild(openManual) {
       );
       // A box keeps its own Ctrl+Z: typing in Filter and undoing it changes no schedule.
       const filter = shown(
-        'c-shoresh-build-palette [data-id="palette-filter"]'
+        'c-build-palette [data-id="palette-filter"]'
       );
       await filter.focus();
       await watchLive();
@@ -4488,7 +4488,7 @@ async function manualBuild(openManual) {
 
 /** The drawer's activity names, in its order (with its elective sets first, withSets). */
 async function drawerNames(withSets = false) {
-  return shown("c-shoresh-build-palette")
+  return shown("c-build-palette")
     .first()
     .evaluate(
       (d, sets) =>
@@ -4673,7 +4673,7 @@ async function copyPasteCells(S) {
  */
 async function stretchByHandle(S) {
   const editGrid = shown(
-    'c-shoresh-schedule-grid[data-id="edit-grid"]'
+    'c-schedule-grid[data-id="edit-grid"]'
   ).first();
   const cellAt = (key) => editGrid.locator(`[data-cell="${key}"]`);
   const [from, open, stop] = ["0-1", "0-2", "0-3"].map(cellAt);
@@ -4780,7 +4780,7 @@ async function stretchByHandle(S) {
  * span is how many time blocks the cell runs.
  */
 async function gridCells() {
-  return shown('c-shoresh-schedule-grid[data-id="edit-grid"]')
+  return shown('c-schedule-grid[data-id="edit-grid"]')
     .first()
     .evaluate((g) =>
       [...(g.shadowRoot || g).querySelectorAll("[data-cell]")].map((c) => {
@@ -4810,7 +4810,7 @@ const isPlaced = (c) =>
 
 /** Puts focus on a grid cell by its key ("bunk-block"), as a click would. */
 async function focusCell(key) {
-  await shown('c-shoresh-schedule-grid[data-id="edit-grid"]')
+  await shown('c-schedule-grid[data-id="edit-grid"]')
     .first()
     .locator(`[data-cell="${key}"]`)
     .focus();
@@ -4889,7 +4889,7 @@ async function holdTile(S) {
   // theirs say how many offerings they have.
   const isTile = (f) =>
     f.tag === "button" &&
-    f.components.includes("c-shoresh-build-palette") &&
+    f.components.includes("c-build-palette") &&
     f.dataId !== "palette-filter" &&
     f.type === "button" &&
     !/\d+ offerings?$/.test(f.name);
@@ -4922,7 +4922,7 @@ async function holdTile(S) {
       `${name}: ${same.length} outlined of ${ofIt.length}; fits on ${fits.map((c) => `${c.key} ${c.classes}`).join("; ") || "none"}.`
     );
   }
-  const pressed = await shown("c-shoresh-build-palette")
+  const pressed = await shown("c-build-palette")
     .first()
     .evaluate(
       (d) =>
@@ -5008,7 +5008,7 @@ async function hoverOutlines(S, { arrange = false } = {}) {
     }
     const target = cells.find((c) => c.name === name);
     const editGrid = shown(
-      'c-shoresh-schedule-grid[data-id="edit-grid"]'
+      'c-schedule-grid[data-id="edit-grid"]'
     ).first();
     const at = editGrid.locator(`[data-cell="${target.key}"]`);
     await at.scrollIntoViewIfNeeded();
@@ -5076,7 +5076,7 @@ async function acceptLine(S) {
   );
   const left = await page
     .locator(APP)
-    .locator("c-shoresh-week-checks >> visible=true")
+    .locator("c-week-checks >> visible=true")
     .first()
     .evaluate(
       (el, said) =>
@@ -5094,7 +5094,7 @@ async function acceptLine(S) {
     name: /\S/
   });
   const f = await focus();
-  if (!f || !f.components.includes("c-shoresh-week-checks")) {
+  if (!f || !f.components.includes("c-week-checks")) {
     results.fail(
       S,
       "Accept: focus stays in the counter",
@@ -5291,7 +5291,7 @@ async function rainyDay(S) {
 
 /**
  * The lock's look (Greg, 2026-10-22; ADR 0015 choice 6): every locked cell on the grid shows the
- * padlock (c-shoresh-lock) inside its bottom-right corner, draws no border or outline for the
+ * padlock (c-lock) inside its bottom-right corner, draws no border or outline for the
  * lock, and the padlock doesn't overlap the cell's name. Nothing from the checks is on the grid
  * (Greg, engine care plan Q18, 2026-10-25): no cell carries a corner mark, so nothing is arranged.
  */
@@ -5304,7 +5304,7 @@ async function lockLook(S) {
 
 /** Every locked cell's box, padlock, name and corner mark, measured on screen, and how many dots the grid has. */
 async function measureLocks() {
-  return shown('c-shoresh-schedule-grid[data-id="edit-grid"]')
+  return shown('c-schedule-grid[data-id="edit-grid"]')
     .first()
     .evaluate((g) => {
       const box = (el) => {
@@ -5329,17 +5329,17 @@ async function measureLocks() {
         );
       };
       const root = g.shadowRoot || g;
-      const dots = root.querySelectorAll("c-shoresh-dot").length;
+      const dots = root.querySelectorAll("c-dot").length;
       const cells = [...root.querySelectorAll(".cell_locked")].map((c) => {
         const inner = c.querySelector(".cell-inner");
         const st = getComputedStyle(inner);
         const outlined = /\bcell_(picked|chosen|same|fits|stretching)\b/.test(
           c.className
         );
-        const lock = c.querySelector(".cell-lock c-shoresh-lock");
+        const lock = c.querySelector(".cell-lock c-lock");
         const svg = lock && (lock.shadowRoot || lock).querySelector("svg");
         const nameEl = c.querySelector(".cell-name:not(.slds-assistive-text)");
-        const corner = c.querySelector(".cell-dot c-shoresh-dot");
+        const corner = c.querySelector(".cell-dot c-dot");
         const mark =
           corner &&
           (corner.shadowRoot || corner).querySelector(
@@ -5469,7 +5469,7 @@ async function versions(S, openScreen) {
     // run published (kept history), so the list grows run after run.
     // The list grows run after run (kept history): the limit is its own focusable stops, counted.
     const listStops = await shown(
-      "c-shoresh-versions button, c-shoresh-versions input"
+      "c-versions button, c-versions input"
     ).count();
     if (
       !(await tabTo((f) => f.dataId === "save-name", {
@@ -5489,7 +5489,7 @@ async function versions(S, openScreen) {
     await expectFocusKept(S, "Save version: focus not lost");
     // Back past every version, as above: the list grows run after run (kept history), so the
     // limit follows the versions shown, three stops each, rather than a fixed number.
-    const versionStops = (await shown("c-shoresh-versions button").count()) * 2;
+    const versionStops = (await shown("c-versions button").count()) * 2;
     const rename = await tabTo(
       named(new RegExp(`rename.*${name}|${name}.*rename`, "i")),
       { back: true, max: Math.max(400, versionStops + 100) }
@@ -5634,7 +5634,7 @@ ScheduleDaySaves.write(version.Id, saves);
 /** Loads the app again (and its camp), so what the check just made by Apex is in what it read. */
 async function reloadApp() {
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.locator(APP).locator("c-shoresh-menu").waitFor({ timeout: 60000 });
+  await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
   await pause(3000);
   if (await exists('lightning-combobox[data-id="camp"]')) {
     if (!(await tabTo(named(/^Camp\b/, { tag: "button" }), { max: 40 })))
@@ -5834,7 +5834,7 @@ async function schedulesPage() {
     const f = await waitFocus({ tag: "button" });
     if (
       f &&
-      f.components.includes("c-shoresh-rail-picker") &&
+      f.components.includes("c-rail-picker") &&
       (await exists('[data-id="activity-grid"]'))
     ) {
       results.pass(
@@ -6011,7 +6011,7 @@ async function scheduleDoor() {
   await step(S, "The menu's Schedules title opens the weeks", async () => {
     const door = (f) =>
       f.tag === "button" &&
-      f.components.includes("c-shoresh-menu") &&
+      f.components.includes("c-menu") &&
       // Its words are set in capitals (innerText reads them so); the name is "Schedules".
       /^Schedules$/i.test(f.name);
     const found =
@@ -6094,12 +6094,12 @@ async function deleteSetupChange(S) {
   await press("Enter", 1200);
   const f = await focus();
   if (f && f.inDialog) {
-    // Shoresh's own question (c-shoresh-ask), or Salesforce's confirm box (OK).
+    // Shoresh's own question (c-ask), or Salesforce's confirm box (OK).
     const own = f.components.includes(APP);
     results.pass(
       S,
       `Delete ${SETUP_CHANGE} asks: focus in the question`,
-      `Focus on ${formatFocus(f)}${own ? "" : ", in Salesforce's own confirm box (lightning-confirm), not c-shoresh-ask"}.`
+      `Focus on ${formatFocus(f)}${own ? "" : ", in Salesforce's own confirm box (lightning-confirm), not c-ask"}.`
     );
     const go = await tabTo(
       (g) =>
@@ -6435,10 +6435,10 @@ async function electives() {
         });
         await page
           .locator(APP)
-          .locator("c-shoresh-menu")
+          .locator("c-menu")
           .waitFor({ timeout: 60000 });
         await pause(3000);
-        const menu = page.locator(APP).locator("c-shoresh-menu");
+        const menu = page.locator(APP).locator("c-menu");
         const coming = [];
         for (const key of ["electives", "electiveSeats"]) {
           const entry = menu.locator(`[data-item="${key}"]`);
@@ -6465,7 +6465,7 @@ async function electives() {
         await openFromMenu(E, /^Electives\b/);
         await page
           .locator(APP)
-          .locator('[data-screen="electives"] c-shoresh-editable-table')
+          .locator('[data-screen="electives"] c-editable-table')
           .first()
           .waitFor({ timeout: 60000 });
         await axe(E);
@@ -6485,7 +6485,7 @@ async function electives() {
         );
         const shownName = await page
           .locator(APP)
-          .locator('c-shoresh-elective-details [data-id="choice-name"] input')
+          .locator('c-elective-details [data-id="choice-name"] input')
           .first()
           .inputValue()
           .catch(() => "");
@@ -6635,7 +6635,7 @@ async function electivesOnGrid(openManual) {
       });
       await page
         .locator(APP)
-        .locator("c-shoresh-menu")
+        .locator("c-menu")
         .waitFor({ timeout: 60000 });
       await pause(3000);
       await openManual();
@@ -6696,7 +6696,7 @@ async function electivesOnGrid(openManual) {
       }
       const marked =
         cell &&
-        (await shown('c-shoresh-schedule-grid[data-id="edit-grid"]')
+        (await shown('c-schedule-grid[data-id="edit-grid"]')
           .first()
           .locator(`[data-cell="${cell.key}"] .flag`)
           .count()) > 0;
@@ -6753,7 +6753,7 @@ async function electivesImport(E, names) {
   });
   await page
     .locator(APP)
-    .locator('[data-screen="electives"] c-shoresh-editable-table')
+    .locator('[data-screen="electives"] c-editable-table')
     .first()
     .waitFor({ timeout: 60000 });
   await pause(3000);
@@ -6803,7 +6803,7 @@ async function electivesImport(E, names) {
   const input = page
     .locator(APP)
     .locator(
-      '[data-screen="electives"] c-shoresh-list-import input[data-id="file"]'
+      '[data-screen="electives"] c-list-import input[data-id="file"]'
     );
   // The download, with one offering's seats changed.
   const edited = rows
@@ -6958,13 +6958,13 @@ async function bringInChoices() {
     });
     await page
       .locator(APP)
-      .locator("c-shoresh-menu")
+      .locator("c-menu")
       .waitFor({ timeout: 60000 });
     await pause(3000);
     await openFromMenu("Elective seats", /^Elective seats\b/);
     await page
       .locator(APP)
-      .locator("c-shoresh-elective-seats")
+      .locator("c-elective-seats")
       .waitFor({ timeout: 60000 });
     await pause(1500);
     // The check's week, then its set, on Elective seats.
@@ -6986,14 +6986,14 @@ async function bringInChoices() {
     });
     const setsShown = await page
       .locator(APP)
-      .locator('c-shoresh-choices-import [data-id="set"]')
+      .locator('c-choices-import [data-id="set"]')
       .first()
       .evaluate(
         (p) => ((p.options || []).find((o) => o.value === p.value) || {}).label
       );
     const weekShown = await page
       .locator(APP)
-      .locator('c-shoresh-choices-import [data-id="week"]')
+      .locator('c-choices-import [data-id="week"]')
       .first()
       .evaluate(
         (p) => ((p.options || []).find((o) => o.value === p.value) || {}).label
@@ -7013,7 +7013,7 @@ async function bringInChoices() {
     await axe(`${S}: the start`);
     await page
       .locator(APP)
-      .locator('c-shoresh-choices-import input[data-id="file"]')
+      .locator('c-choices-import input[data-id="file"]')
       .setInputFiles({
         name: "check-choices.csv",
         mimeType: "text/csv",
@@ -7191,13 +7191,13 @@ async function electiveSeats() {
         });
         await page
           .locator(APP)
-          .locator("c-shoresh-menu")
+          .locator("c-menu")
           .waitFor({ timeout: 60000 });
         await pause(3000);
         await openFromMenu(S, /^Elective seats\b/);
         await page
           .locator(APP)
-          .locator("c-shoresh-elective-seats")
+          .locator("c-elective-seats")
           .waitFor({ timeout: 60000 });
         await pause(1500);
         await pickWeek();
@@ -7278,7 +7278,7 @@ async function electiveSeats() {
  */
 async function seatsDownloadsAndClear(S) {
   await pause(1500);
-  const final = await exists('c-shoresh-rail-pop[data-id="download"]');
+  const final = await exists('c-rail-pop[data-id="download"]');
   const menu = final
     ? await openRailMenu(/^Download$/, { max: 20 })
     : await openRailMenu(/^Committed/, { max: 20 });
@@ -7332,7 +7332,7 @@ async function main() {
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
       await page
         .locator(APP)
-        .locator("c-shoresh-menu")
+        .locator("c-menu")
         .waitFor({ timeout: 60000 });
     } catch {
       throw new Error("Could not open the Shoresh tab in the test org.");

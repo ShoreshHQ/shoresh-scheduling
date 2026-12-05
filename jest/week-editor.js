@@ -1,10 +1,10 @@
-// Tests of Manual Build look through it into the week editor it draws (c-shoresh-week-editor):
+// Tests of Manual Build look through it into the week editor it draws (c-week-editor):
 // the grid, Undo and Redo, the typing box and the "keep theirs or use yours" question sit in
 // the editor's shadow, the pickers, Versions and Start in Manual Build's own.
 
 /** The editor's shadow root inside a Manual Build element, or null before it is drawn. */
 export function editorRoot(element) {
-  const editor = element.shadowRoot.querySelector("c-shoresh-week-editor");
+  const editor = element.shadowRoot.querySelector("c-week-editor");
   return editor ? editor.shadowRoot : null;
 }
 
@@ -29,7 +29,7 @@ export function findAll(element, selector) {
 
 /** The grid cell keyboard focus is on (its key), or null when focus isn't in the editor's grid. */
 export function focusedCellKey(element) {
-  const editor = element.shadowRoot.querySelector("c-shoresh-week-editor");
+  const editor = element.shadowRoot.querySelector("c-week-editor");
   if (!editor || element.shadowRoot.activeElement !== editor) {
     return null;
   }
@@ -47,7 +47,7 @@ export function expectFocusInGrid(element) {
 }
 
 // The rail (ADR 0008 part 7): Edit is the editor's menu; the screens' own rows join it there
-// (Generated's Lock choices), and the counter is c-shoresh-week-checks.
+// (Generated's Lock choices), and the counter is c-week-checks.
 
 /** The Lock choices in the editor's Edit menu (Generated Schedule), as rows. */
 export function lockRows(element) {
@@ -71,7 +71,7 @@ export function chooseLock(element, label) {
 
 /** The rail's counter as read ("2of 9 placed"), or null when it isn't drawn. */
 export function counterText(element) {
-  const checks = element.shadowRoot.querySelector("c-shoresh-week-checks");
+  const checks = element.shadowRoot.querySelector("c-week-checks");
   if (!checks) {
     return null;
   }
@@ -83,11 +83,11 @@ export function counterText(element) {
 }
 
 // The Why list (wiki engine care plan Q18): nothing from the engine or the checks is on the grid;
-// every line is in the counter's dropdown (c-shoresh-week-checks), from its measure.
+// every line is in the counter's dropdown (c-week-checks), from its measure.
 
 /** Every line of the Why list, in order: Open, to look at, then notes. */
 export function whyLines(element) {
-  const checks = element.shadowRoot.querySelector("c-shoresh-week-checks");
+  const checks = element.shadowRoot.querySelector("c-week-checks");
   const m = checks && checks.measure;
   if (!m) {
     return [];
@@ -114,5 +114,5 @@ export function whyAt(element, where) {
 export function expectCleanGrid(element) {
   const root = editorRoot(element);
   const grid = root && root.querySelector('[data-id="edit-grid"]');
-  expect(grid.shadowRoot.querySelectorAll("c-shoresh-dot")).toHaveLength(0);
+  expect(grid.shadowRoot.querySelectorAll("c-dot")).toHaveLength(0);
 }

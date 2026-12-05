@@ -22,7 +22,7 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   say what it does and why it can't.
 - Build choices for this repo: `docs/adr/`. Walkthrough for Greg: `docs/try-camp-setup.md`.
 - **Every screen follows the design system:** the visual spec in `docs/design/` and its tokens in
-  `c/shoreshTokens` (`docs/adr/0015-design-system.md`). Never invent a screen's own look.
+  `c/tokens` (`docs/adr/0015-design-system.md`). Never invent a screen's own look.
 - No namespace, package, or package version without Greg's go-ahead.
 - **Merging is by hand** (Greg, 2026-10-16): a PR is merged (merge commit, never squash) only after both CI checks pass
   on its latest commit and an independent review is done. GitHub auto-merge stays off: on the free
@@ -42,7 +42,7 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   wait until no "Scratch org deploy and Apex tests" job is running.
 - **No field or object names written as text** (`"StartDate__c"`, `record.StartDate__c`, `'Week__c'`,
   `day + '__c'`): once the package has its `HereComesThe` namespace they find nothing. LWC takes names
-  from `c/shoreshSchema` (generated: `node scripts/generate-shoresh-schema.js`); Apex uses typed
+  from `c/schema` (generated: `node scripts/generate-shoresh-schema.js`); Apex uses typed
   references and `PackageSchema`; stored names (import logs, answer keys) are bare local names.
   `npm run check:namespace` fails on any one, and every component's tests also run namespaced (except the engine's seed sweeps listed in `jest.namespaced.config.js`)
   (`npm run test:unit:namespaced`). Rules and guards: `docs/adr/0009-namespace-safe-names.md`.

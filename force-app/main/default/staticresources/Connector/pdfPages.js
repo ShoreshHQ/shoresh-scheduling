@@ -3,7 +3,7 @@
  * it, so a broken or huge PDF never takes the connector down, and the same code runs under Jest).
  * It writes JSON to stdout: pdf.js's numbering of its drawing operations (OPS), the page count, and
  * each page's size and drawing operations as plain data. What they mean is worked out by the import
- * engine's own module, the one the screen uses (shoreshImportEngine/pdfSheets.js). INGEST-1.11.
+ * engine's own module, the one the screen uses (importEngine/pdfSheets.js). INGEST-1.11.
  *
  * node pdfPages.js <file.pdf | - for standard input> <most pages>
  */

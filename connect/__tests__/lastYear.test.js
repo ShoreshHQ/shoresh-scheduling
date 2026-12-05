@@ -1,6 +1,6 @@
 /**
  * import_last_year (connect/lastYear.js) when the plan Add would save can't be worked out: the
- * AI hears why in the screen's sentence (c/shoreshImport flow.js), never a plan quietly missing,
+ * AI hears why in the screen's sentence (c/importScreen flow.js), never a plan quietly missing,
  * with a support code only when the connector kept it in the camp's org (/v1/keep_support_code).
  * No Salesforce here: the sf command line is a stand-in. Made-up camp.
  */
@@ -10,8 +10,8 @@ const { FAMILIES } = require("../families");
 const LWC = "../../force-app/main/default/lwc";
 
 // The plan Add would save is worked out by the engine; here it fails as a bug in it would.
-jest.mock("c/shoreshImportEngine", () => {
-  const actual = jest.requireActual("c/shoreshImportEngine");
+jest.mock("c/importEngine", () => {
+  const actual = jest.requireActual("c/importEngine");
   return { ...actual, planFor: jest.fn(actual.planFor) };
 });
 
@@ -79,7 +79,7 @@ describe("import_last_year: a plan that can't be made", () => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     jest.spyOn(process.stderr, "write").mockImplementation(() => true);
     const { planFor } = require(
-      `${LWC}/shoreshImportEngine/shoreshImportEngine.js`
+      `${LWC}/importEngine/importEngine.js`
     );
     planFor.mockImplementation(() => {
       throw new TypeError("Cannot read properties of undefined");

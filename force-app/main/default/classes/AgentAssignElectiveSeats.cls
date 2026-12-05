@@ -4,7 +4,7 @@
  * /v1/assign_elective_seats. GET ?season=&week=&elective_set= answers what the screen reads to
  * assign (its run, ElectiveSeatsController.openRun, and the camp's words); the seats are worked out
  * where the screen works them out, outside Salesforce (the connector runs the screen's own
- * modules, shoreshElectiveSeats seats.js and shoreshElectiveEngine). POST {season, week,
+ * modules, electiveSeats seats.js and electiveEngine). POST {season, week,
  * elective_set, seen, seats, dropped} then saves them through the screen's own save
  * (ElectiveSeatSaves.saveAssigned, behind ElectiveSeatsController.assignSeats), only while the run is still as the agent read it (seen),
  * with the run locked; otherwise refused (409), nothing changed. It asks first (API-1.106): there is

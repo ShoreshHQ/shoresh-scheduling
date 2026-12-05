@@ -549,7 +549,7 @@ private class LearnedAnswersTest {
       'lunch|day\\|camp\\\\1'
     );
     Test.stopTest();
-    // c/shoreshPatterns shoreshPatterns.test.js expects this same string.
+    // c/patterns patterns.test.js expects this same string.
     Assert.areEqual('pattern|numbered|lunch\\|day\\\\\\|camp\\\\\\\\1', marker);
   }
 

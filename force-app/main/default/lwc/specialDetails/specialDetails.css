@@ -1,0 +1,323 @@
+/*
+ * The values are the design system's (c/tokens), inherited from the camp setup page that
+ * holds this panel, as activityDetails does: the same zone beside the list, one hairline
+ * from it, 288 wide at 1440, sliding in from the row's side. Words at rest are secondary; values
+ * are the text colour; a default reads quietly (ADR 0015 choices 2, 11, 12).
+ */
+:host {
+  display: block;
+  color: var(--shoresh-text-1);
+  font-family: var(--shoresh-font-sans);
+  font-size: var(--shoresh-font-size);
+}
+
+.panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--shoresh-s4);
+  width: calc(var(--shoresh-u) * 72);
+  max-width: 100%;
+  min-height: 100%;
+  padding: var(--shoresh-space-pad);
+  border-left: 1px solid var(--shoresh-rule);
+  animation: slide-in 160ms ease-out;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--shoresh-s4));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--shoresh-s2);
+  height: var(--shoresh-control-h);
+  padding-left: var(--shoresh-space-control-x);
+}
+
+/* Positioned, so its " details" for screen readers is cut off with a long name, not left
+   hanging past the page's edge. */
+.panel-title {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.panel-close {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--shoresh-control-h);
+  height: var(--shoresh-control-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shoresh-radius);
+  background: transparent;
+  color: var(--shoresh-text-2);
+  cursor: pointer;
+}
+
+.panel-close:hover {
+  background: var(--shoresh-surface-hover);
+  color: var(--shoresh-color-highlight);
+}
+
+.panel-close:focus-visible {
+  outline: none;
+  box-shadow: var(--shoresh-focus-ring);
+  color: var(--shoresh-color-highlight);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shoresh-s2);
+  margin: 0;
+  padding: 0 var(--shoresh-space-control-x);
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: calc(var(--shoresh-u) * 20) 1fr;
+  gap: var(--shoresh-s2);
+  align-items: baseline;
+}
+
+.fact dt {
+  color: var(--shoresh-text-2);
+}
+
+.fact dd {
+  margin: 0;
+  min-width: 0;
+}
+
+.value {
+  color: var(--shoresh-text-1);
+}
+
+.quiet {
+  color: var(--shoresh-text-2);
+}
+
+.notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.periods {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shoresh-s2);
+  padding: 0 var(--shoresh-space-control-x);
+}
+
+.periods-title {
+  margin: 0;
+  color: var(--shoresh-text-2);
+  font-family: var(--shoresh-font-mono);
+  font-size: var(--shoresh-font-size-label);
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.periods p {
+  margin: 0;
+}
+
+.period-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shoresh-s1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.period {
+  display: grid;
+  grid-template-columns: calc(var(--shoresh-u) * 24) 1fr;
+  gap: 0 var(--shoresh-s2);
+}
+
+.period-when {
+  grid-row: span 2;
+  color: var(--shoresh-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.period-name {
+  color: var(--shoresh-text-1);
+}
+
+.period-items {
+  grid-column: 2;
+  color: var(--shoresh-text-2);
+}
+
+.door {
+  padding: 0 var(--shoresh-space-control-x);
+}
+
+/* The way into the schedule inside (ADR 0014 choice 14). */
+.open-schedule {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--shoresh-s2);
+  height: var(--shoresh-control-h);
+  margin: 0;
+  padding: 0 var(--shoresh-space-control-x);
+  border: 1px solid var(--shoresh-edge);
+  border-radius: var(--shoresh-radius);
+  background: var(--shoresh-surface-shelf);
+  color: var(--shoresh-text-1);
+  font: inherit;
+  cursor: pointer;
+}
+
+.open-schedule:hover {
+  background: var(--shoresh-surface-hover);
+}
+
+.open-schedule:focus-visible {
+  outline: none;
+  box-shadow: var(--shoresh-focus-ring);
+}
+
+/* Put on a day (ADR 0014 slice 4): the week and the weekday side by side, then the buttons. */
+.place {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shoresh-s2);
+  padding: 0 var(--shoresh-space-control-x);
+}
+
+.place-pick {
+  display: flex;
+  gap: var(--shoresh-s2);
+}
+
+.place-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--shoresh-s1);
+}
+
+.place-label {
+  color: var(--shoresh-text-2);
+}
+
+.place-select {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--shoresh-control-h);
+  padding: 0 var(--shoresh-s2);
+  border: 1px solid var(--shoresh-edge);
+  border-radius: var(--shoresh-radius);
+  background: var(--shoresh-surface-shelf);
+  color: var(--shoresh-text-1);
+  font: inherit;
+}
+
+.place-select:focus-visible {
+  outline: none;
+  box-shadow: var(--shoresh-focus-ring);
+}
+
+.place-actions {
+  display: flex;
+  gap: var(--shoresh-s2);
+}
+
+.place-primary {
+  border-color: var(--shoresh-color-highlight);
+  background: var(--shoresh-color-highlight);
+  color: #fff;
+  font-weight: 500;
+}
+
+.place-primary:hover {
+  background: var(--shoresh-color-highlight-press);
+}
+
+.place-ask {
+  margin: 0;
+}
+
+.place-said {
+  margin: 0;
+  color: var(--shoresh-text-2);
+}
+
+.place-said:empty {
+  display: none;
+}
+
+/* A special day's days under Placed on, each with its Take off (ADR 0014 slice 6; desktop's
+   "Placed on" chips with their x). */
+.placed-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--shoresh-s1) var(--shoresh-s2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.placed-day {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--shoresh-s1);
+}
+
+.placed-off {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shoresh-radius);
+  background: transparent;
+  color: var(--shoresh-text-2);
+  cursor: pointer;
+}
+
+.placed-off:hover {
+  background: var(--shoresh-surface-hover);
+  color: var(--shoresh-text-1);
+}
+
+.placed-off:focus-visible {
+  outline: none;
+  box-shadow: var(--shoresh-focus-ring);
+}

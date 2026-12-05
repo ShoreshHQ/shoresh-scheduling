@@ -157,7 +157,7 @@ const REPO_COPY =
 
 /** The one-line warning for a copy without the screens' modules beside it, else null. */
 function repoCopyWarning(dir = __dirname, exists = require("fs").existsSync) {
-  const views = "engine.shoreshScheduleViews.shoreshScheduleViews.mjs";
+  const views = "engine.scheduleViews.scheduleViews.mjs";
   return exists(require("path").join(dir, views)) ? null : REPO_COPY;
 }
 

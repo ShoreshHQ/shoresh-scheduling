@@ -11,7 +11,7 @@ fixtures/plant-camp.xlsx`): divisions come from each sheet's heading, CIT is its
 in the import's notes, never done silently; anything they do not cover is still asked
 (ADR 0006 §8).
 
-Code: `force-app/main/default/lwc/shoreshImportEngine/` (`structure.js` `ownDivisions`,
+Code: `force-app/main/default/lwc/importEngine/` (`structure.js` `ownDivisions`,
 `names.js` `readWithoutAsking`, applied in `reading.js`, notes in `plan.js` `importNotes`).
 Tests: `__tests__/names.test.js`; Greg's camp in `__tests__/corpus.test.js`.
 
@@ -116,9 +116,9 @@ Each rule is clue, meaning, example, test.
    group's only title, the same in a file per week, or on sheets named for weeks, is still its
    name; a single page's two title lines keep the last, as before (known limit below); a title
    that names its page is not listed; a sheet with no schedule is said once, its lines not
-   listed; `shoreshSpecialSchedule.test.js` "INGEST-2.7: a line read as no schedule's is said as
+   listed; `specialSchedule.test.js` "INGEST-2.7: a line read as no schedule's is said as
    left out". Code: `sheets.js` `notesAboveEveryPage`, `readSheet` (`skipped`); `plan.js`
-   `importNotes`; `shoreshSpecialSchedule` `importSaid`.
+   `importNotes`; `specialSchedule` `importSaid`.
 
 8. **A page whose layout is unsure takes its file's sure layout** (level-3 corpus, 2026-10-28).
    Clue: a page rule 6 leaves unsure (its blocks do not call the full roll: a group gone home
@@ -136,7 +136,7 @@ Each rule is clue, meaning, example, test.
    Clue: a new group (not one the camp has, not left out) whose cells are all in the morning, on
    two days or more, in a timetable where other groups have cells read in both the morning and
    the afternoon: every afternoon cell blank on every day it is in the files. The morning and afternoon are the time blocks' part of
-   the day, as the engine reads it (`shoreshEngine/setup.js` `atCamp`): the camp's own for a
+   the day, as the engine reads it (`engine/setup.js` `atCamp`): the camp's own for a
    block it has, else the import's (a block starting before noon is in the morning, `plan.js`).
    The mirror: all its cells in the afternoon.
    Meaning: the group comes in Morning only (Afternoon only), the same choice as on the Groups
@@ -183,7 +183,7 @@ Each rule is clue, meaning, example, test.
     (L5-001).
     Test: `weird.test.js` "INGEST-2.11: …" (stood upright; a merged cell). Counter-case: an
     upright grid with a time column is read as before. A special day's schedule from a file
-    turns sheets itself and reads them as written (`c/shoreshSpecialSchedule` `fromFile.js`).
+    turns sheets itself and reads them as written (`c/specialSchedule` `fromFile.js`).
     Code: `sheets.js` `standUpright`.
 
 12. **The time written in every cell** (level-5 corpus, 2026-10-28).
@@ -508,7 +508,7 @@ Each rule is clue, meaning, example, test.
     them; two spellings are still one pair; a spelling paired with a name the
     camp has, or a pair answered alone, keeps the pairs' questions. Code: `names.js` `spellingGroups`,
     `spellingAnswers`, `mergesFrom`; `reading.js`; `questions.js` `pairCards`, `spellingCard`;
-    `plan.js` `answersToKeep`; `shoreshLearned/kinds.js` `spellings`.
+    `plan.js` `answersToKeep`; `learned/kinds.js` `spellings`.
 
 32. **A division gone after Lunch still calls a roll** (Greg, 2026-11-27: "Especially if we know
     there is a mistake, why not fix it?").
@@ -561,7 +561,7 @@ Each rule is clue, meaning, example, test.
     nothing; "@" places the same; a set time in two programs is asked in each; a place lists each
     activity once; a split cell's room counts toward the usual place; the review names a room
     only once it comes in); `kinds.test.js` (the usual place in camp words). Code: `items.js` `placesOf`; `proposal.js` `placesFor`; `questions.js`
-    `usualPlaceCard`; `shoreshLearned/kinds.js` `usualPlace`.
+    `usualPlaceCard`; `learned/kinds.js` `usualPlace`.
 
 34. **An activity named with its weeks runs in those weeks** (Greg, 2026-11-27: "Set the
     weeks."; refines rule 26, which kept "Weeks 1, 3, 5-7" as part of the name).
@@ -605,7 +605,7 @@ Each rule is clue, meaning, example, test.
     Test: `__tests__/cellMeaning.test.js` "INGEST-2.35: …" (each fraction; the schedule reader's
     time blocks; the choices reader's periods). Counter-cases: "0.1", "0.3", "0.05", "0.0", "1.5",
     "12" and a name are not times. Code: `cellMeaning.js` `cellText`; `sheets.js`;
-    `shoreshChoicesReader/cells.js` `cellAt`.
+    `choicesReader/cells.js` `cellAt`.
 
 36. **A time block named by its number is a time block, in both readers** (architecture review,
     2026-11-30).
@@ -624,7 +624,7 @@ Each rule is clue, meaning, example, test.
     "P.E.", "Pool", "Periodic table", "Bunk 2" and "2nd" name no block; "1st Session" or "P2"
     alone in its row, with no time, is a title line naming the grid under it, as before
     (`reading.test.js` "INGEST-2.36 counter-case: …"). Code: `cellMeaning.js` `numberedBlock`; `text.js` `looksLikeBlockLabel`,
-    `labelStartsWithBlock`; `shoreshChoicesReader/planner.js`, `headings.js` `periodLabel`.
+    `labelStartsWithBlock`; `choicesReader/planner.js`, `headings.js` `periodLabel`.
 
 37. **A row of one name across every group, with no time, is a time block** (architecture review,
     2026-11-30).
@@ -663,7 +663,7 @@ Each rule is clue, meaning, example, test.
     one name ("Arts/Crafts"), as before. A schedule cell still splits on "/" as rule 26 says.
     Test: `__tests__/cellMeaning.test.js` "INGEST-2.39: …". Counter-cases: "Monday Night Live
     Show" heads no day; "Arts/Crafts" and "Archery/Crafts" stay one name. Code: `text.js`
-    `dayHeadingOf`; `sheets.js` `dayHeading`; `shoreshChoicesReader/planner.js`,
+    `dayHeadingOf`; `sheets.js` `dayHeading`; `choicesReader/planner.js`,
     `cells.js` `choicesInCell`.
 
 40. **Leave it out on two names adds neither** (ADR 0006 §8 and §11; mutation testing,

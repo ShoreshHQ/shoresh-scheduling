@@ -10,7 +10,7 @@
     "test:unit": "sfdx-lwc-jest -- --passWithNoTests",
     "test:apex": "node scripts/run-apex-tests.mjs",
     "test:unit:namespaced": "sfdx-lwc-jest -- --config jest.namespaced.config.js",
-    "test:engine:full": "sfdx-lwc-jest -- --config jest.full.config.js force-app/main/default/lwc/shoreshEngine",
+    "test:engine:full": "sfdx-lwc-jest -- --config jest.full.config.js force-app/main/default/lwc/engine",
     "score:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-corpus-score.mjs",
     "time:engine:browser": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/engine-browser-timing.mjs",
     "test:unit:watch": "sfdx-lwc-jest --watch",

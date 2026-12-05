@@ -42,7 +42,7 @@ module.exports = defineConfig([
   // The living dot field draws its frames with requestAnimationFrame, the browser's own clock
   // for animation (ADR 0015 choice 13). One file, one rule; the same in code-analyzer.yml.
   {
-    files: ["**/lwc/shoreshDotField/shoreshDotField.js"],
+    files: ["**/lwc/dotField/dotField.js"],
     rules: {
       "@lwc/lwc/no-async-operation": "off"
     }
@@ -51,7 +51,7 @@ module.exports = defineConfig([
   // Elective seats follows a large camp's save in the background (repo ADR 0018 choice 59): one
   // pause between reads. One file, one rule; the same in code-analyzer.yml.
   {
-    files: ["**/lwc/shoreshElectiveSeats/shoreshElectiveSeats.js"],
+    files: ["**/lwc/electiveSeats/electiveSeats.js"],
     rules: {
       "@lwc/lwc/no-async-operation": "off"
     }
@@ -60,7 +60,7 @@ module.exports = defineConfig([
   // Shoresh's one model of motion (Roots' table, ADR 0020) draws its frames, and counts its short
   // waits, with requestAnimationFrame. One file, one rule; the same in code-analyzer.yml.
   {
-    files: ["**/lwc/shoreshMotion/shoreshMotion.js"],
+    files: ["**/lwc/motion/motion.js"],
     rules: {
       "@lwc/lwc/no-async-operation": "off"
     }
@@ -173,7 +173,7 @@ module.exports = defineConfig([
 
   // Every test file: no test left focused (`it.only` would run alone, and CI would stay green) or
   // switched off, and every test asserts something: a complete expect(...).toX(...), or one of the
-  // repository's helpers that does (jest/week-editor.js's two, shoreshLists' roundtrip and
+  // repository's helpers that does (jest/week-editor.js's two, lists' roundtrip and
   // noDivision suites', version.test.js's checkGrid). A new helper that asserts goes in this list.
   {
     files: ["**/__tests__/**/*.js"],

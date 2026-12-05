@@ -3,6 +3,7 @@ const path = require("path");
 const {
   select,
   hasTestMethods,
+  MIRRORED_SCREENS,
   EXAMPLES_READ_BY
 } = require("../ci-apex-tests");
 
@@ -54,7 +55,7 @@ describe("ci-apex-tests", () => {
   it("a screen Apex repeats runs its Apex class's tests", () => {
     expect(
       select(
-        ["force-app/main/default/lwc/shoreshWeekEditor/shoreshWeekEditor.js"],
+        ["force-app/main/default/lwc/weekEditor/weekEditor.js"],
         CLASSES
       ).tests
     ).toEqual(["AgentCellTest"]);
@@ -92,6 +93,23 @@ describe("ci-apex-tests", () => {
     }
     expect(Object.keys(read).length).toBeGreaterThan(0);
     expect(read).toEqual(EXAMPLES_READ_BY);
+  });
+
+  // The maps name screens and resources as text, which no compiler checks: a renamed screen or
+  // resource would silently stop choosing its Apex tests.
+  it("every screen and resource the maps name exists", () => {
+    const root = path.join(__dirname, "../../force-app/main/default");
+    const screens = fs.readdirSync(path.join(root, "lwc"));
+    const resources = fs
+      .readdirSync(path.join(root, "staticresources"))
+      .filter((f) => f.endsWith(".resource-meta.xml"))
+      .map((f) => f.replace(".resource-meta.xml", ""));
+    for (const screen of Object.keys(MIRRORED_SCREENS)) {
+      expect(screens).toContain(screen);
+    }
+    for (const resource of Object.keys(EXAMPLES_READ_BY)) {
+      expect(resources).toContain(resource);
+    }
   });
 
   it("a test data builder runs everything", () => {

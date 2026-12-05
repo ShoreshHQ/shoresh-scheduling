@@ -2,7 +2,7 @@
  * A week's versions through an agent or the command line (docs/protocol/api.md API-1.32 to
  * API-1.35): /v1/versions answers the Versions panel's own list, and save, restore, rename and
  * delete are the panel's own server actions, refused in its words, on GeneratedTestData's camp.
- * The list's words are the panel's own module (Jest shoreshVersions, connect.test.js).
+ * The list's words are the panel's own module (Jest versions, connect.test.js).
  */
 @IsTest
 private class AgentVersionsTest {

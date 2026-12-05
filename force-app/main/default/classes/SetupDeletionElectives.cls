@@ -6,7 +6,7 @@
  * A linked choice (electives slice E9) is remembered by what it links, not its name (a name can
  * be changed, and two may share one): "deleted|LinkedChoice|<set>|<activity>|<weekdays>|<time
  * blocks>", weekdays Monday to Sunday and time blocks by start, each joined with "+", as Import
- * last year names one a double period would make again (c/shoreshImportEngine electives.js).
+ * last year names one a double period would make again (c/importEngine electives.js).
  */
 public with sharing class SetupDeletionElectives {
   private static final List<String> WEEKDAYS = new List<String>{
@@ -129,7 +129,7 @@ public with sharing class SetupDeletionElectives {
     return found;
   }
 
-  /** How a deleted linked choice is remembered (c/shoreshImportEngine linkedChoiceName). */
+  /** How a deleted linked choice is remembered (c/importEngine linkedChoiceName). */
   @TestVisible
   private static String linkedChoiceName(
     String activity,

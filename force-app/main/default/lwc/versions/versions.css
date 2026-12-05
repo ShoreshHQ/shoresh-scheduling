@@ -1,0 +1,148 @@
+@import "c/tokens";
+
+/* Shoresh desktop's Versions dropdown (VersionsDropdown.jsx), as a rail menu in the Edit menu's
+   look (docs/design/manual-build.html; ADR 0008 part 7). */
+:host {
+  display: inline-flex;
+}
+
+.versions {
+  position: var(--shoresh-pop-host, relative);
+}
+
+/* A version's long name ("Imported from tamarack-2026-wk3.xlsx") stays one item wide; the
+   whole name is in the button's title and its accessible name. */
+.button-text {
+  max-width: calc(var(--shoresh-u) * 64);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panel {
+  left: var(--shoresh-pop-left, auto);
+  right: var(--shoresh-pop-right, 0);
+  width: var(--shoresh-pop-width, 360px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.panel-head {
+  padding: var(--shoresh-s3) var(--shoresh-s3) var(--shoresh-s2);
+  border-bottom: 1px solid var(--shoresh-rule);
+}
+
+.panel-title {
+  font-size: var(--shoresh-font-size-title);
+  font-weight: 600;
+}
+
+.panel-list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.empty {
+  padding: var(--shoresh-s4) var(--shoresh-s3);
+  color: var(--shoresh-text-2);
+}
+
+.version {
+  display: flex;
+  align-items: center;
+  gap: var(--shoresh-s2);
+  padding: var(--shoresh-s2) var(--shoresh-s3);
+  border-bottom: 1px solid var(--shoresh-rule);
+}
+
+.version-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.version-name {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.version-meta {
+  margin-top: 1px;
+  font-size: 11px;
+  color: var(--shoresh-text-2);
+}
+
+.on-screen {
+  display: inline-block;
+  margin-left: var(--shoresh-s1);
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: var(--shoresh-surface-grid);
+  color: var(--shoresh-color-highlight);
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.link {
+  /* A target at least 24px each way (WCAG 2.5.8). */
+  min-height: 24px;
+  min-width: 24px;
+  padding: 3px 6px;
+  border: none;
+  border-radius: var(--shoresh-radius);
+  background: none;
+  color: var(--shoresh-color-highlight);
+  font-family: var(--shoresh-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.link:hover:not(:disabled) {
+  background: var(--shoresh-surface-grid);
+}
+
+.link:focus-visible {
+  outline: none;
+  box-shadow: var(--shoresh-focus-ring);
+}
+
+.link:disabled {
+  color: var(--shoresh-text-2);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* "Delete?": the second click deletes, so it looks like it (desktop VersionsDropdown). Salesforce's
+   red for a refusal (ADR 0015 §7). */
+.link_danger {
+  color: var(--shoresh-danger-text);
+  background: var(--shoresh-surface-grid);
+}
+
+.link_quiet {
+  font-weight: 400;
+  color: var(--shoresh-text-2);
+}
+
+.rename {
+  display: flex;
+  gap: var(--shoresh-s1);
+  width: 100%;
+}
+
+/* "Name current version…" and Save version (desktop VersionsDropdown). */
+.panel-foot {
+  display: flex;
+  gap: var(--shoresh-s2);
+  align-items: center;
+  padding: var(--shoresh-s2) var(--shoresh-s3);
+}
+
+.panel-foot lightning-button {
+  flex: none;
+}
+
+/* WEEK-6.8: the older automatic copies, folded into one quiet row at the list's end. */
+.fold {
+  padding: var(--shoresh-s1) var(--shoresh-s3);
+}

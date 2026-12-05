@@ -4,7 +4,7 @@
  * (docs/protocol/api.md API-1.65). Web address /v1/rainy_day, POST {season, week,
  * program, schedule, change, said, runs, rain, seen, revision}. The switch is worked out where the screen
  * works it out, outside Salesforce: the connector runs the week editor's own rainy day
- * (c/shoreshWeekEditor rain.js) on the week as it read it and sends the runs and marks the screen
+ * (c/weekEditor rain.js) on the week as it read it and sends the runs and marks the screen
  * would send. They are saved as the screen saves them (Generated Schedule's hand-edit save, or
  * Manual Build's saveSlots, as AgentCells does), each run made only when its cells still hold what
  * the agent saw, and only while the day's marks are still the ones it read (seen), with the week

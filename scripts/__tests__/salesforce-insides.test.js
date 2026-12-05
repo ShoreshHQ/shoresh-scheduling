@@ -35,8 +35,8 @@ describe("salesforce-insides", () => {
     );
     write(`${RES}/Nested/inner.css`, "a > .slds-select { border: 0; }\n");
     expect(findInsides(root)).toEqual([
-      `${RES}/Nested/inner.css:1: a > .slds-select { border: 0; }`,
-      `${RES}/DateBox.css:2: .shoresh-date .slds-button_icon {`
+      `${RES}/DateBox.css:2: .shoresh-date .slds-button_icon {`,
+      `${RES}/Nested/inner.css:1: a > .slds-select { border: 0; }`
     ]);
   });
 

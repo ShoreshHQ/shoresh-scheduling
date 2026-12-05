@@ -66,7 +66,7 @@ describe("the protocol's conformance index", () => {
   it("reads an ID whole: one ID is not found inside a longer one", () => {
     const short = statements.find((s) => s.id === ["CORE", "1.2"].join("-"));
     expect(
-      short.citedBy.every((f) => !f.includes("shoreshCampSetup.test.js"))
+      short.citedBy.every((f) => !f.includes("campSetup.test.js"))
     ).toBe(true);
   });
 

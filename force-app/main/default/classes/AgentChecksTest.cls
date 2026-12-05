@@ -3,7 +3,7 @@
  * /v1/week_checks answers what Generated Schedule's counter reads, and /v1/accept_line keeps an
  * Accept through the counter's own save (WeekAccepts), on GeneratedTestData's camp. The checks
  * themselves are worked out outside Salesforce by the screen's own modules (their tests: Jest
- * shoreshGeneratedSchedule).
+ * generatedSchedule).
  */
 @IsTest
 private class AgentChecksTest {

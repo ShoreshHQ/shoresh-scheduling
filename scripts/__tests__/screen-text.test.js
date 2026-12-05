@@ -78,7 +78,7 @@ describe("CORE-6.6: no record Ids or field names on screen", () => {
 
   it("CORE-6.6: the engine's words show no record Id or field name", () => {
     const words = fs.readFileSync(
-      path.join(LWC, "shoreshEngine/words.js"),
+      path.join(LWC, "engine/words.js"),
       "utf8"
     );
     expect(hits(literals(words))).toEqual([]);

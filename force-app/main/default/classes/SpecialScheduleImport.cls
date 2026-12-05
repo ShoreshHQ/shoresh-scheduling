@@ -1,7 +1,7 @@
 /**
  * Import of one special day's or event's schedule from a file (ADR 0014 choice 17; desktop ADR
  * 2026-08-22-event-schedule-import): the screen reads the file with the import's own reader
- * (c/shoreshImportEngine) and sends one grid, its time blocks down and its columns across; this
+ * (c/importEngine) and sends one grid, its time blocks down and its columns across; this
  * saves it as the item's plan. For an event the columns become its stations; for a special day
  * each column is matched to a group of the camp by name, and a column that names none is left
  * out and said. Each name in a cell is the season's fixed or recurring activity of that name

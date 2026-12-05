@@ -1,0 +1,670 @@
+<template>
+  <template lwc:if={open}>
+    <div class={panelClass} data-id="list-import" onpaste={handlePaste}>
+      <!-- The rail it takes the place of (list-import-a): what this is, the file, then Cancel
+           and the button that says what saving does. -->
+      <div class="import-rail">
+        <h3 class="import-title" tabindex="-1" data-heading>{openLabel}</h3>
+        <template lwc:if={fileName}>
+          <span class="import-file" data-id="file-name">{fileName}</span>
+        </template>
+        <template lwc:if={isPick}>
+          <input
+            type="file"
+            class="slds-hide"
+            aria-label="Choose a file"
+            data-id="file"
+            accept={fileTypes}
+            onchange={handleFileInput}
+          />
+          <button
+            type="button"
+            class="shoresh-item shoresh-item_value"
+            data-id="choose"
+            disabled={isReading}
+            onclick={handleChoose}
+          >
+            <svg
+              class="shoresh-glyph import-glyph"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path d="M8 10V2.5"></path>
+              <path d="M5 5.5 8 2.5l3 3"></path>
+              <path
+                d="M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10"
+              ></path></svg
+            >Choose a file
+          </button>
+          <span class="import-quiet">.xlsx · .xls · .csv</span>
+          <!-- Cells copied from a spreadsheet (INGEST-1.6); ⌘V or Ctrl+V anywhere here does the same -->
+          <button
+            type="button"
+            class="shoresh-item"
+            data-id="paste"
+            disabled={isReading}
+            onclick={handlePasteButton}
+          >
+            <svg
+              class="shoresh-glyph import-glyph"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+            >
+              <path
+                d="M5.5 3H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-1.5"
+              ></path>
+              <path d="M6 2h4v2.5H6z"></path></svg
+            >Paste cells
+          </button>
+        </template>
+        <template lwc:if={showSheetChoice}>
+          <lightning-combobox
+            class="import-sheet-choice"
+            data-id="sheet"
+            label="Sheet"
+            variant="label-hidden"
+            value={currentSheet}
+            options={sheetOptions}
+            onchange={handleSheet}
+          ></lightning-combobox>
+        </template>
+        <span class="import-spacer"></span>
+        <template lwc:if={isReview}>
+          <template lwc:if={hasWaiting}>
+            <ul class="import-waiting" data-id="waiting">
+              <template for:each={waitingLines} for:item="line">
+                <li key={line.key}>{line.text}</li>
+              </template>
+            </ul>
+          </template>
+        </template>
+        <template lwc:if={isDone}>
+          <template lwc:if={canUndo}>
+            <button
+              type="button"
+              class="shoresh-item"
+              data-id="undo"
+              disabled={undoing}
+              onclick={handleUndo}
+            >
+              Undo this import
+            </button>
+          </template>
+        </template>
+        <button
+          type="button"
+          class="shoresh-item"
+          data-id={closeId}
+          onclick={handleClose}
+        >
+          {closeLabel}
+        </button>
+        <template lwc:if={isReview}>
+          <button
+            type="button"
+            class="shoresh-item shoresh-item_primary"
+            data-id="save"
+            disabled={saveDisabled}
+            onclick={handleSave}
+          >
+            {saveLabel}
+          </button>
+        </template>
+      </div>
+
+      <!-- Reading, saving, saved and undone, read out as they happen (WCAG 4.1.3). -->
+      <div class="slds-assistive-text" role="status" data-id="status">
+        {statusText}
+      </div>
+
+      <template lwc:if={error}>
+        <!-- Floats at the foot of the window, never moving the screen (word walk W4). -->
+        <div class="shoresh-refusal_float" role="alert">
+          <p class="shoresh-refusal" data-id="error">{error}</p>
+          <lightning-button-icon
+            icon-name="utility:close"
+            variant="bare"
+            size="small"
+            alternative-text="Close"
+            data-id="error-close"
+            onclick={handleCloseError}
+          ></lightning-button-icon>
+        </div>
+      </template>
+
+      <template lwc:if={isPick}>
+        <template lwc:if={choicesFile}>
+          <div class="import-choices" data-id="choices-file">
+            <span class="shoresh-look-mark" aria-hidden="true"></span>
+            <span role="alert">{choicesFileText}</span>
+            <lightning-button
+              data-id="bring-in-choices"
+              label="Import choices"
+              onclick={handleBringInChoices}
+            ></lightning-button>
+          </div>
+        </template>
+        <template lwc:if={isReading}>
+          <lightning-spinner
+            alternative-text="Reading"
+            size="small"
+          ></lightning-spinner>
+        </template>
+      </template>
+
+      <!-- The file, laid into the screen's own table -->
+      <template lwc:if={isReview}>
+        <div class="import-hair" role="presentation"></div>
+        <div class="import-body">
+          <template lwc:if={hasCards}>
+            <h4 class="import-head">{questionsHeading}</h4>
+            <div class="import-cards">
+              <template for:each={cards} for:item="card">
+                <div key={card.id} class={card.className} data-card={card.id}>
+                  <template lwc:if={card.answered}>
+                    <span class="card-done">✓ {card.answerLabel}</span>
+                    <template lwc:if={card.fromMemory}>
+                      <span class="list-tag">{card.memoryNote}</span>
+                    </template>
+                    <span class="import-quiet">{card.title}</span>
+                    <button
+                      type="button"
+                      class="shoresh-item"
+                      data-id={card.id}
+                      onclick={handleCardChange}
+                    >
+                      Change
+                    </button>
+                  </template>
+                  <template lwc:else>
+                    <span
+                      class="shoresh-look-mark card-mark"
+                      aria-hidden="true"
+                    ></span>
+                    <div class="card-title">{card.title}</div>
+                    <template lwc:if={card.detail}>
+                      <div class="import-quiet">{card.detail}</div>
+                    </template>
+                    <div class="card-options">
+                      <template lwc:if={card.daysQuestion}>
+                        <lightning-checkbox-group
+                          label="Days"
+                          variant="label-hidden"
+                          options={dayOptions}
+                          value={card.draftDays}
+                          data-id={card.id}
+                          data-part="days"
+                          onchange={handleDraft}
+                        ></lightning-checkbox-group>
+                        <lightning-button
+                          label="Use these days"
+                          data-id={card.id}
+                          data-kind="days"
+                          onclick={handleDraftDone}
+                        ></lightning-button>
+                      </template>
+                      <template lwc:if={card.timesQuestion}>
+                        <lightning-input
+                          type="time"
+                          label="Start"
+                          data-id={card.id}
+                          data-part="start"
+                          onchange={handleDraft}
+                        ></lightning-input>
+                        <lightning-input
+                          type="time"
+                          label="End"
+                          data-id={card.id}
+                          data-part="end"
+                          onchange={handleDraft}
+                        ></lightning-input>
+                        <lightning-button
+                          label="Use these times"
+                          data-id={card.id}
+                          data-kind="times"
+                          onclick={handleDraftDone}
+                        ></lightning-button>
+                      </template>
+                      <template lwc:if={card.draftProblem}>
+                        <span class="list-tag list-tag_attention"
+                          >{card.draftProblem}</span
+                        >
+                      </template>
+                      <template for:each={card.options} for:item="option">
+                        <lightning-button
+                          key={option.key}
+                          label={option.label}
+                          variant={option.variant}
+                          data-key={option.key}
+                          onclick={handleCardAnswer}
+                        ></lightning-button>
+                      </template>
+                      <template lwc:if={card.suggestedText}>
+                        <span class="list-tag" data-id="suggested"
+                          >{card.suggestedText}</span
+                        >
+                      </template>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </template>
+
+          <template lwc:if={hasUnanswered}>
+            <button
+              type="button"
+              class="shoresh-item import-change-all"
+              data-id="change-all"
+              onclick={handleChangeAll}
+            >
+              {changeAllLabel}
+            </button>
+          </template>
+
+          <template for:each={sections} for:item="section">
+            <div
+              key={section.key}
+              class="list-sheet"
+              data-section={section.key}
+            >
+              <template lwc:if={section.showLabel}>
+                <h4 class="list-sheet-title">{section.label}</h4>
+              </template>
+
+              <template for:each={section.lists} for:item="list">
+                <div key={list.key} data-list={list.key}>
+                  <div
+                    class="import-head"
+                    role="heading"
+                    aria-level={section.level}
+                  >
+                    {list.heading}
+                  </div>
+                  <ul class="import-lines">
+                    <template for:each={list.lines} for:item="line">
+                      <li key={line.key}>{line.text}</li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+
+              <template lwc:if={section.hasMapping}>
+                <button
+                  type="button"
+                  class="shoresh-item import-columns-toggle"
+                  aria-expanded={section.columnsExpanded}
+                  data-id="columns"
+                  data-list={section.listKey}
+                  onclick={handleColumnsToggle}
+                >
+                  <template lwc:if={section.columnsMark}>
+                    <span class="shoresh-look-mark" aria-hidden="true"></span>
+                  </template>
+                  Columns
+                  <svg
+                    class="shoresh-chevron"
+                    viewBox="0 0 12 12"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 4.5 6 7.5l3-3"></path>
+                  </svg>
+                </button>
+                <template lwc:if={section.columnsOpen}>
+                  <div class="list-headings" data-id="headings">
+                    <template for:each={section.headings} for:item="heading">
+                      <div key={heading.key} class={heading.className}>
+                        <span class="list-heading-text">“{heading.text}”</span>
+                        <lightning-combobox
+                          data-id={heading.key}
+                          label={heading.text}
+                          variant="label-hidden"
+                          value={heading.value}
+                          options={section.columnOptions}
+                          onchange={handleColumn}
+                        ></lightning-combobox>
+                        <template lwc:if={heading.note}>
+                          <span class={heading.tagClass}>{heading.note}</span>
+                        </template>
+                      </div>
+                    </template>
+                  </div>
+                </template>
+              </template>
+
+              <template lwc:if={section.hasTable}>
+                <div class="import-table" data-id="table">
+                  <template for:each={section.table.sections} for:item="part">
+                    <div
+                      key={part.key}
+                      class="part"
+                      data-part-label={part.label}
+                    >
+                      <template lwc:if={part.hasLabel}>
+                        <div
+                          class="part-head"
+                          role="heading"
+                          aria-level={section.level}
+                        >
+                          <span aria-hidden="true">{part.label}</span>
+                          <span
+                            class="part-count shoresh-num"
+                            aria-hidden="true"
+                            >{part.count}</span
+                          >
+                          <span class="slds-assistive-text"
+                            >{part.countSaid}</span
+                          >
+                        </div>
+                      </template>
+                      <div class="scroll">
+                        <table class="rows">
+                          <thead class={part.headClass}>
+                            <tr>
+                              <th class="th th_name" scope="col">
+                                <span class="head-text"
+                                  >{section.table.nameHeading}</span
+                                >
+                              </th>
+                              <template
+                                for:each={section.table.columns}
+                                for:item="column"
+                              >
+                                <th key={column.key} class="th" scope="col">
+                                  <span class="head-text"
+                                    >{column.heading}</span
+                                  >
+                                </th>
+                              </template>
+                              <th class="th th_end" scope="col">
+                                <span class="head-text">From the file</span>
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <template for:each={part.rows} for:item="row">
+                              <tr
+                                key={row.key}
+                                class={row.className}
+                                data-row={row.name}
+                                data-kind={row.kind}
+                              >
+                                <th scope="row" class="cell cell_name">
+                                  <span class="slds-assistive-text"
+                                    >{row.said}</span
+                                  >{row.name}
+                                </th>
+                                <template for:each={row.cells} for:item="cell">
+                                  <td key={cell.key} class={cell.className}>
+                                    <template lwc:if={cell.changed}>
+                                      <span class="old"
+                                        ><span class="slds-assistive-text"
+                                          >{cell.wasSaid}</span
+                                        >{cell.old}</span
+                                      ><span class="slds-assistive-text"
+                                        >{cell.nowSaid}</span
+                                      >
+                                    </template>
+                                    <span class="value">{cell.text}</span>
+                                    <template lwc:if={cell.after}>
+                                      <span class="slds-assistive-text"
+                                        >{cell.after}</span
+                                      >
+                                    </template>
+                                  </td>
+                                </template>
+                                <td class="cell cell_end">
+                                  <div class="end">
+                                    <template lwc:if={row.note}>
+                                      <span class="end-note">{row.note}</span>
+                                    </template>
+                                    <template
+                                      for:each={row.choices}
+                                      for:item="d"
+                                    >
+                                      <span key={d.id} class="choice-pair">
+                                        <template lwc:if={d.text}>
+                                          <span class="choice-text"
+                                            >{d.text}</span
+                                          >
+                                        </template>
+                                        <template lwc:if={d.clears}>
+                                          <span class="list-tag">clears</span>
+                                        </template>
+                                        <button
+                                          type="button"
+                                          class={d.keepClass}
+                                          aria-pressed={d.keepPressed}
+                                          aria-label={d.keepLabel}
+                                          data-id={d.id}
+                                          onclick={handleKeep}
+                                        >
+                                          Keep ours
+                                        </button>
+                                        <button
+                                          type="button"
+                                          class={d.changeClass}
+                                          aria-pressed={d.changePressed}
+                                          aria-label={d.changeLabel}
+                                          data-id={d.id}
+                                          onclick={handleChange}
+                                        >
+                                          Use the file's
+                                        </button>
+                                      </span>
+                                    </template>
+                                    <template lwc:if={row.hasLeaveOut}>
+                                      <button
+                                        type="button"
+                                        class="shoresh-item choice"
+                                        aria-pressed={row.leaveOut.pressed}
+                                        aria-label={row.leaveOut.label}
+                                        data-leave={row.leaveOut.key}
+                                        onclick={handleLeaveOut}
+                                      >
+                                        Leave out
+                                      </button>
+                                    </template>
+                                  </div>
+                                  <template lwc:if={row.look}>
+                                    <!-- The mark explains itself on hover and to a screen reader
+                                         (guide §3; word walk 2026-11-12). -->
+                                    <span
+                                      class="shoresh-look-mark row-mark"
+                                      title="Needs a look"
+                                      aria-hidden="true"
+                                    ></span>
+                                    <span
+                                      class="slds-assistive-text"
+                                      data-id="row-look"
+                                      >Needs a look</span
+                                    >
+                                  </template>
+                                </td>
+                              </tr>
+                            </template>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </template>
+
+              <template lwc:if={section.sameText}>
+                <p class="import-quiet import-same" data-id="unchanged">
+                  {section.sameText}
+                </p>
+              </template>
+
+              <template lwc:if={section.hasUnused}>
+                <div
+                  class="import-head"
+                  role="heading"
+                  aria-level={section.level}
+                >
+                  {section.unusedHeading}
+                </div>
+                <ul class="import-lines" data-id="unreadable">
+                  <template for:each={section.unusedRows} for:item="row">
+                    <li key={row.key}>{row.text}</li>
+                  </template>
+                </ul>
+              </template>
+
+              <template lwc:if={section.hasAlsoAdd}>
+                <div
+                  class="import-head"
+                  role="heading"
+                  aria-level={section.level}
+                >
+                  Also adding
+                </div>
+                <div class="import-also" data-id="also-add">
+                  <template for:each={section.alsoAdd} for:item="item">
+                    <template lwc:if={item.canUntick}>
+                      <lightning-input
+                        key={item.key}
+                        type="checkbox"
+                        label={item.label}
+                        checked={item.checked}
+                        data-rain-plan={item.rainPlan}
+                        onchange={handleAlsoAdd}
+                      ></lightning-input>
+                    </template>
+                    <template lwc:else>
+                      <lightning-input
+                        key={item.key}
+                        type="checkbox"
+                        label={item.label}
+                        checked
+                        disabled
+                      ></lightning-input>
+                    </template>
+                  </template>
+                </div>
+              </template>
+
+              <template lwc:if={section.hasDeleted}>
+                <div class="import-deleted" data-id="deleted">
+                  <span class="import-quiet"
+                    >Deleted before, not brought back</span
+                  >
+                  <ul class="deleted-list">
+                    <template for:each={section.deletedRows} for:item="row">
+                      <li key={row.key} data-deleted={row.key}>
+                        <span class="deleted-name">{row.name}</span>
+                        <span class="slds-assistive-text">{row.detail}</span>
+                        <button
+                          type="button"
+                          class="shoresh-item import-go"
+                          aria-label={row.bringBackLabel}
+                          data-key={row.key}
+                          onclick={handleBringBack}
+                        >
+                          Bring back
+                        </button>
+                      </li>
+                    </template>
+                  </ul>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </template>
+
+      <!-- Saved: what was added and changed; the page's own table shows them where they live. -->
+      <template lwc:if={isDone}>
+        <div class="import-saved">
+          <!-- Undone: the old "Saved" line goes, so only what is true now shows (W4). -->
+          <template lwc:if={undone}>
+            <p class="import-quiet" data-id="undone">{undone}</p>
+          </template>
+          <template lwc:else>
+            <p class="import-saved-head" tabindex="-1" data-id="saved">Saved</p>
+            <ul class="import-summary" data-id="summary">
+              <template for:each={summaryLines} for:item="line">
+                <li key={line.key}>{line.text}</li>
+              </template>
+              <template for:each={droppedPlans} for:item="line">
+                <li key={line.key}>{line.text}</li>
+              </template>
+            </ul>
+          </template>
+        </div>
+      </template>
+    </div>
+  </template>
+  <template lwc:elseif={isRail}>
+    <!-- On a setup screen's rail: two quiet rail items (docs/design/setup/). -->
+    <span class="rail-actions">
+      <template lwc:if={importable}>
+        <button
+          type="button"
+          class="shoresh-item"
+          data-id="open"
+          onclick={handleOpen}
+        >
+          <svg
+            class="shoresh-glyph rail-glyph"
+            viewBox="0 0 16 16"
+            aria-hidden="true"
+          >
+            <path d="M8 10V2.5"></path>
+            <path d="M5 5.5 8 2.5l3 3"></path>
+            <path d="M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10"></path></svg
+          >{openLabel}
+        </button>
+      </template>
+      <button
+        type="button"
+        class="shoresh-item"
+        data-id="download"
+        disabled={downloading}
+        onclick={handleDownload}
+      >
+        <svg
+          class="shoresh-glyph rail-glyph"
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+        >
+          <path d="M8 2.5V10"></path>
+          <path d="M5 7l3 3 3-3"></path>
+          <path d="M2.5 10v2.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V10"></path></svg
+        >Download this list
+      </button>
+    </span>
+  </template>
+  <template lwc:else>
+    <lightning-button-group>
+      <template lwc:if={importable}>
+        <lightning-button
+          data-id="open"
+          label={openLabel}
+          icon-name="utility:upload"
+          onclick={handleOpen}
+        ></lightning-button>
+      </template>
+      <template lwc:if={showDownload}>
+        <lightning-button
+          data-id="download"
+          label="Download this list"
+          icon-name="utility:download"
+          disabled={downloading}
+          onclick={handleDownload}
+        ></lightning-button>
+      </template>
+    </lightning-button-group>
+  </template>
+  <!-- A question before an action, its button naming the action (word walk W4: never "OK"). -->
+  <template lwc:if={ask}>
+    <c-ask
+      heading={ask.heading}
+      lines={ask.lines}
+      confirm-label={ask.confirmLabel}
+      tone={ask.tone}
+      onanswer={handleAskAnswer}
+    ></c-ask>
+  </template>
+</template>

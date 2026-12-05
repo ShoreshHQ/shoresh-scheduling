@@ -1,7 +1,7 @@
 /**
  * CORE-3.9 for an AI (docs/protocol/api.md API-1.147): a fixed activity added or changed over a
  * recurring activity asks what Camp Setup's Fixed activities table asks, and on the yes sends the
- * same pieces. A faithful port of the screen's own working (lwc/shoreshProgram/fixedOver.js), read
+ * same pieces. A faithful port of the screen's own working (lwc/program/fixedOver.js), read
  * from the records the screen reads (SeasonSetupReader's programs, the season's weeks and week-off
  * marks), so the same setup gives the same question and the same pieces. Change both together:
  * both must pass the shared examples (staticresources/FixedOverExamples.json).

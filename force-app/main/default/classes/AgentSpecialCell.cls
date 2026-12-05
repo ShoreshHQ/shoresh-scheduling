@@ -3,7 +3,7 @@
  * typing in it on its page does, through an agent or the command line (docs/protocol/api.md
  * API-1.77). Web address /v1/change_special_schedule_cell, in two halves, as cell edits on a week
  * are (API-1.11): the typing is worked out where the page works it out, outside Salesforce, by the
- * week editor the page types through (c/shoreshWeekEditor handEdits.js placeStep, specials.js
+ * week editor the page types through (c/weekEditor handEdits.js placeStep, specials.js
  * placeOverStep, run by the connector), and saved here by the page's own save:
  *   GET  ?season=&special=&kind=  what the page opens (SpecialScheduleController.openPlan), the
  *        season's setup and the camp's words

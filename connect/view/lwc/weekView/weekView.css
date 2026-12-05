@@ -1,4 +1,4 @@
-@import "c/shoreshTokens";
+@import "c/tokens";
 
 /* The page around the grids: the screen's surface and words, nothing of its own. */
 :host {

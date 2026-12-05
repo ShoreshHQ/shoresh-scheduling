@@ -1,6 +1,6 @@
 /**
  * An elective offering's seat limit, and how many campers sit in it at each elective time, as the
- * Elective seats screen counts them (c/shoreshElectiveSeats seats.js; repo ADR 0018 choices 31,
+ * Elective seats screen counts them (c/electiveSeats seats.js; repo ADR 0018 choices 31,
  * 32 and 36). Assign seats' check, the seats said to an AI, Finalize and Roots all ask this, so
  * none shows an offering over its seats, or kept below its minimum, that the screen does not
  * (ELECT-4.11). Both sides pass staticresources/SeatExamples.json. Reads nothing.

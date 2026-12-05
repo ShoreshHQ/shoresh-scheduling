@@ -2,7 +2,7 @@
  * Versions of a program's Generated Schedule week through an agent or the command line, as the
  * person (docs/protocol/api.md API-1.32 to API-1.35): web address /v1/versions, GET
  * ?season=&week=&program=, answers the Versions panel's own list (SchedulesController.getVersions)
- * for the connector to say in the panel's words (c/shoreshVersions words.js). Save, Restore,
+ * for the connector to say in the panel's words (c/versions words.js). Save, Restore,
  * rename and delete (AgentSaveVersion, AgentRestoreVersion, AgentRenameVersion,
  * AgentDeleteVersion) are the panel's own server actions; a version is found here by its name,
  * and by when it was saved when two share a name, never guessed.
@@ -145,7 +145,7 @@ global with sharing class AgentVersions implements AgentRequest.Read {
   }
 
   /**
-   * The panel's action, refused as the panel says it (shoreshErrors failed()): what didn't
+   * The panel's action, refused as the panel says it (errors failed()): what didn't
    * happen, then Shoresh's reason.
    */
   public static Exception failed(String what, Exception e) {

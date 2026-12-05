@@ -1,7 +1,7 @@
 /**
  * read_from_setup (API-1.49), with what needs a look in the season's setup (API-1.179): what one
  * thing holds, as Shoresh reads it, then the season's "Needs a look" list as Camp Setup and Roots
- * show it, worked out here with their own module (c/shoreshSetupRules setupProblems) on the season
+ * show it, worked out here with their own module (c/setupRules setupProblems) on the season
  * as Camp Setup reads it (GET /v1/import_list's setup). So an AI never says setup is fine while
  * Roots shows a problem (CORE-6.1). A list that can't be read this time is said, never left out.
  */

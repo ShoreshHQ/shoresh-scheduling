@@ -1,5 +1,5 @@
 /*
- * Printing a schedule from the Schedules page (c-shoresh-schedule-print, ADR 0005 part 2): only
+ * Printing a schedule from the Schedules page (c-schedule-print, ADR 0005 part 2): only
  * the printout goes on the paper, not Salesforce's header, the menu or the screen around it. The
  * page loads this once (loadStyle), the first time Print is pressed, as the camp setup page loads
  * Table. Every rule applies only on paper and only while a printout is on the page

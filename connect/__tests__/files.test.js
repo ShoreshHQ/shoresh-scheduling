@@ -21,24 +21,24 @@ const { downloadsFolder } = require("../exports");
 const LWC = path.resolve(__dirname, "../../force-app/main/default/lwc");
 const XLSX = require("../../force-app/main/default/staticresources/SheetJS.js");
 const scheduleExport = require(
-  `${LWC}/shoreshScheduleExport/shoreshScheduleExport.js`
+  `${LWC}/scheduleExport/scheduleExport.js`
 );
-const views = require(`${LWC}/shoreshScheduleViews/shoreshScheduleViews.js`);
-const offerings = require(`${LWC}/shoreshElectiveDetails/offerings.js`);
-const electives = require(`${LWC}/shoreshElectiveSeats/downloads.js`);
-const workbook = require(`${LWC}/shoreshDownload/workbook.js`);
-const lists = require(`${LWC}/shoreshLists/shoreshLists.js`);
-const screens = require(`${LWC}/shoreshScreens/shoreshScreens.js`);
-const terms = require(`${LWC}/shoreshTerms/shoreshTerms.js`);
-const weeks = require(`${LWC}/shoreshImportEngine/weeks.js`);
+const views = require(`${LWC}/scheduleViews/scheduleViews.js`);
+const offerings = require(`${LWC}/electiveDetails/offerings.js`);
+const electives = require(`${LWC}/electiveSeats/downloads.js`);
+const workbook = require(`${LWC}/download/workbook.js`);
+const lists = require(`${LWC}/lists/lists.js`);
+const screens = require(`${LWC}/screens/screens.js`);
+const terms = require(`${LWC}/terms/terms.js`);
+const weeks = require(`${LWC}/importEngine/weeks.js`);
 const { LABELS, opened } = require(
-  `${LWC}/shoreshScheduleViews/__tests__/data/scheduleFixture.js`
+  `${LWC}/scheduleViews/__tests__/data/scheduleFixture.js`
 );
 const { finalDownload } = require(
-  `${LWC}/shoreshElectiveSeats/__tests__/data/download.js`
+  `${LWC}/electiveSeats/__tests__/data/download.js`
 );
 const { camp: listsCamp } = require(
-  `${LWC}/shoreshLists/__tests__/data/camp.js`
+  `${LWC}/lists/__tests__/data/camp.js`
 );
 // The lists' made-up camp, its season named as the screens read it.
 const camp = () => {
@@ -621,7 +621,7 @@ describe("the screens' files, made on this computer", () => {
     expect(
       fs.readFileSync(path.join(__dirname, "../view/print-entry.js"), "utf8")
     ).toMatch(
-      /from "c\/shoreshSchedulePrint";[\s\S]*from "c\/shoreshRosterPrint";/
+      /from "c\/schedulePrint";[\s\S]*from "c\/rosterPrint";/
     );
     expect(built).toContain(
       "window.SHORESH_PRINTOUT = /* SHORESH_PRINTOUT */ null;"
@@ -706,7 +706,7 @@ Promise.all([
       {
         run,
         files: broken(
-          require(`${LWC}/shoreshErrors/shoreshErrors.js`).refusal(
+          require(`${LWC}/errors/errors.js`).refusal(
             "Row 3 of Groups is longer than Excel holds in one cell."
           )
         ),

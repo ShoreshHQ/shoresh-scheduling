@@ -191,7 +191,7 @@ public with sharing class OutgoingRows {
         Object value = row.get(field);
         String text = value == null ? '' : String.valueOf(value);
         // A cell a spreadsheet would run as a formula is kept as text, by the screens' own rule
-        // (c/shoreshLists cells.js FORMULA_START; API-6.8).
+        // (c/lists cells.js FORMULA_START; API-6.8).
         if (text.length() > 0 && '=+-@\t\r\n'.contains(text.left(1))) {
           text = '\'' + text;
         }

@@ -3,8 +3,8 @@
  * place_special_event (API-1.11, API-1.38 to API-1.40, API-1.45, API-1.65, API-1.75): an edit of one or several
  * cells of a Generated Schedule or Manual Build week, worked out here exactly as the screen's grid works it out. The week is
  * read as Generated Schedule reads it (GET /v1/week_checks, the counter's own read), opened as the
- * screen opens it (c/shoreshGeneratedSchedule counter.js), and the edit made with the week
- * editor's own modules (c/shoreshWeekEditor commands.js and handEdits.js, shipped beside this
+ * screen opens it (c/generatedSchedule counter.js), and the edit made with the week
+ * editor's own modules (c/weekEditor commands.js and handEdits.js, shipped beside this
  * file): the same commands, moves, swaps, pastes, refusals and words. Its runs then go to the screen's own save
  * (POST /v1/schedule_cell, /v1/move_cell, /v1/take_out_cell, /v1/copy_cells or
  * /v1/rainy_day), and, as the screen's history does, its runs back are held for Undo
@@ -252,7 +252,7 @@ function copyEdit(capability, ctx, m, input, weekName) {
 }
 
 /**
- * clear_day and clear_week (API-1.143) as Manual Build's Edit menu clears (shoreshManualBuild
+ * clear_day and clear_week (API-1.143) as Manual Build's Edit menu clears (manualBuild
  * handleClearDay, handleClearGroupDay, handleClearWeek): the day for every group, or for one
  * group, or the whole week, by the week editor's own command (commands.js clearCommand), with the
  * screen's own preview for Shoresh to ask first. Generated Schedule has no such tool.
@@ -294,7 +294,7 @@ function clearEdit(capability, ctx, m, input, weekName) {
 }
 
 /**
- * rainy_day as the screen's Edit > Rainy day… does (shoreshWeekEditor runRainyDay, by the
+ * rainy_day as the screen's Edit > Rainy day… does (weekEditor runRainyDay, by the
  * editor's own command, commands.js rainyDay): the day's outdoor activities switched to their rain
  * plans, locked cells (Generated) left as they are. With the marks it leaves on the day ("Rain
  * plan full", switched), and the day's marks as read (seen).
@@ -315,7 +315,7 @@ function rainyEdit(capability, ctx, m, input, weekName) {
 
 /**
  * place_special_event as choosing a special event from the screen's list puts it over the cells
- * chosen (shoreshWeekEditor placeEvent, commands.js placeOverRange): the groups side by side and
+ * chosen (weekEditor placeEvent, commands.js placeOverRange): the groups side by side and
  * times asked for on one day, widened to whole placements, each group's cells holding the event (a
  * fixed or recurring activity is covered, as a hand edit may; a locked cell refuses it), labelled
  * as the screen labels it ("Placed Color War · Bunk 1 to Bunk 2 · Monday · Period 1 to Period 2").
@@ -642,7 +642,7 @@ async function editCells(
 
 /**
  * A special day's or event's own schedule as its page hands it to the week editor
- * (shoreshSpecialSchedule: planName, takesElectives, its activities; no locks, nothing away), from
+ * (specialSchedule: planName, takesElectives, its activities; no locks, nothing away), from
  * what the page opens (GET /v1/change_special_schedule_cell). One day; its columns are the day's
  * groups.
  */
@@ -905,9 +905,9 @@ function draftOf(m, body, input) {
 
 /**
  * The cells a Lock or Unlock reached (change: as setLocks took it), as the screen's Lock menu
- * works them out for the same choice (shoreshGeneratedSchedule locks.js weekCells and
+ * works them out for the same choice (generatedSchedule locks.js weekCells and
  * lockChoices: keys), on the week as read before it: what an Undo of an earlier step leaves as
- * chosen (shoreshWeekEditor lockChosen). Null when the menu offers no such choice.
+ * chosen (weekEditor lockChosen). Null when the menu offers no such choice.
  */
 function lockKeysOf(m, body, change) {
   const ctx = contextOf(m, body);

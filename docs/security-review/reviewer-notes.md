@@ -34,7 +34,7 @@ one file or folder, one rule and a maximum count, so a new hit of the same rule 
 | `pmd:AvoidGlobalModifier` (2)                                                        | `IncomingResult`, `OutgoingResult`                  | A Flow action's answer in a managed package must be `global` for the camp's Flows to read it.                                                     |
 | `pmd:AvoidBooleanMethodParameters` (2)                                               | `SetupMatch`, `SpecialScheduleImport`               | The setter of a Boolean property a screen sends; Salesforce fills only properties. Design rule, not security.                                     |
 | `pmd:TooManyFields` (1)                                                              | `GeneratedInputs`                                   | One answer carrying a week's inputs in one request. Design rule.                                                                                  |
-| `eslint:@lwc/lwc/no-async-operation` (2)                                             | `shoreshDotField`, `shoreshMotion`                  | `requestAnimationFrame` for animation frames, not timers.                                                                                         |
+| `eslint:@lwc/lwc/no-async-operation` (2)                                             | `dotField`, `motion`                  | `requestAnimationFrame` for animation frames, not timers.                                                                                         |
 | `pmd:AvoidLwcBubblesComposedTrue` (6), `eslint:@lwc/lwc-platform/no-process-env` (1) | Jest test folders only                              | Tests fake real browser events (which are composed) or print a table; never shipped.                                                              |
 
 Static resources are left out of the CI scan (`**/staticresources/**`); CI scans the connector's
@@ -75,7 +75,7 @@ call it outdated.
 Each is used in one place, carries only what is listed, and fails quietly back to the screen's
 ordinary way when the browser refuses it.
 
-- **Session storage** (`c/shoreshPlace`, key `shoresh.place`): where the director is, so a page
+- **Session storage** (`c/place`, key `shoresh.place`): where the director is, so a page
   reload comes back to the same place instead of Roots: the camp's and season's record Ids, the
   screen's name, on a schedule screen its program's, week's and version's record Ids, and the page
   address's own `c__` parameters already followed (so a reload doesn't follow a link twice).
@@ -84,19 +84,19 @@ ordinary way when the browser refuses it.
   Blocked storage (a private window) means a reload starts on Roots. Nothing uses local storage
   or IndexedDB.
 - **Clipboard:** two buttons, each only on the person's click. Settings' **Connect your AI** writes
-  its setup prompt (`navigator.clipboard.writeText` in `c/shoreshConnectAi`): fixed text plus the
+  its setup prompt (`navigator.clipboard.writeText` in `c/connectAi`): fixed text plus the
   org's own web address, no camp data. **Paste cells** on Import a list reads what the person
-  copied (`navigator.clipboard.readText` in `c/shoreshListImport`), the same text ⌘V or Ctrl+V
+  copied (`navigator.clipboard.readText` in `c/listImport`), the same text ⌘V or Ctrl+V
   would paste, read as the list being imported and nothing else; if the browser says no, the
   screen asks for ⌘V or Ctrl+V.
-- **MessageChannel** (the browser's own, in `c/shoreshGeneratedSchedule` `pieces.js`; not
+- **MessageChannel** (the browser's own, in `c/generatedSchedule` `pieces.js`; not
   Lightning Message Service, which Shoresh doesn't use, and there is no `lightning/messageService`
   import or message channel metadata): while Generate builds a week in the browser, the page sends
   itself an empty message (`null`) between pieces of the work, so the browser can paint and take
   clicks. Both ends of the channel belong to the same component; nothing leaves the page and no
   other frame or tab can listen.
 - **Download file type:** Excel files are saved through a `blob:` link of type
-  `application/octet-stream` (`c/shoreshDownload`) because Lightning Web Security refuses a Blob
+  `application/octet-stream` (`c/download`) because Lightning Web Security refuses a Blob
   of Excel's own type ("Unsupported MIME type", seen in the test org on 2026-10-23). The bytes are
   a workbook Shoresh made from what is on screen, and the `.xlsx` name tells the computer what it
   is. The sample camp files on Settings and the connector (`Shoresh.mcpb`) are plain `download`

@@ -9,7 +9,7 @@ const base = require("./jest.config");
 const EXCLUDED_SUITES = [];
 
 // The engine's seed sweeps: hundreds of generated camps through the same setup reading
-// (shoreshEngine/setup.js, checkInputs.js) that the engine's other suites and the screens' suites
+// (engine/setup.js, checkInputs.js) that the engine's other suites and the screens' suites
 // already run here. Measured 2026-10-26: without them every field read in those two files is
 // still covered in this run (one `|| null` for a recurring activity without a place is not; that
 // is a value, not a name). They run in full in the normal run. About half this run's time.
@@ -32,7 +32,7 @@ module.exports = {
     ...(base.testPathIgnorePatterns || []),
     ...EXCLUDED_SUITES.map((name) => `/lwc/${name}/`),
     ...ENGINE_SWEEPS.map(
-      (name) => `/lwc/shoreshEngine/__tests__/${name}\\.test\\.js$`
+      (name) => `/lwc/engine/__tests__/${name}\\.test\\.js$`
     )
   ]
 };

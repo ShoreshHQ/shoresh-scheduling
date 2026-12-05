@@ -78,7 +78,7 @@ function describeFocus(doc) {
     dataId: el.getAttribute("data-id"),
     role: el.getAttribute("role"),
     name: name.slice(0, 80),
-    // Our own components on the way down (c-shoresh-...), outermost first.
+    // Our own components on the way down (c-...), outermost first.
     components: hosts
       .concat(ancestors.map((a) => a.tagName.toLowerCase()).reverse())
       .filter((t, i, all) => t.startsWith("c-") && all.indexOf(t) === i),

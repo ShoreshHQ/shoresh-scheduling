@@ -8,9 +8,9 @@
  *   getSeasonSetup.mockResolvedValue(nsRecord(SETUP));
  *   expect(saved).toEqual(nsRecord([{ sobjectType: nsName("Week__c"), StartDate__c: "2026-06-29" }]));
  *
- * The prefix comes from c/shoreshSchema, so the two can never disagree.
+ * The prefix comes from c/schema, so the two can never disagree.
  */
-import { NAMESPACE_PREFIX } from "c/shoreshSchema";
+import { NAMESPACE_PREFIX } from "c/schema";
 
 const CUSTOM = /__(c|r)$/;
 

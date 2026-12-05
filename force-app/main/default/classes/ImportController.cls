@@ -2,7 +2,7 @@
 public with sharing class ImportController {
   /**
    * Adds the reviewed setup, all or none, only while the setup is as the review read it
-   * (CORE-6.33). plan: the JSON the import screen builds (c/shoreshImportEngine planFor), with
+   * (CORE-6.33). plan: the JSON the import screen builds (c/importEngine planFor), with
    * the stamp getLastYearToReview gave (seen). Returns how many of each thing were added and
    * changed.
    */
@@ -17,7 +17,7 @@ public with sharing class ImportController {
 
   /**
    * Adds and changes the setup list a director imported on one screen (slice 4c), all or none.
-   * plan: the JSON the screen builds (c/shoreshLists listPlan).
+   * plan: the JSON the screen builds (c/lists listPlan).
    */
   @AuraEnabled
   public static ImportSetupSaves.Result saveList(String plan) {
@@ -30,7 +30,7 @@ public with sharing class ImportController {
 
   /**
    * Imports a camp workbook on Roots (slice 4c part D): every list, the weeks, the weeks items
-   * run, and the camp's words, all or none, undone together. plan: c/shoreshLists workbookPlan.
+   * run, and the camp's words, all or none, undone together. plan: c/lists workbookPlan.
    */
   @AuraEnabled
   public static ImportSetupSaves.Result saveWorkbook(String plan) {

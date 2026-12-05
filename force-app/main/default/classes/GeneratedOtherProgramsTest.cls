@@ -4,7 +4,7 @@
  * of the season. Its published schedule counts cell by cell, at its own clock times; on a day it
  * has none, its fixed and recurring activities count where setup puts them; drafts never count;
  * a group away, a place closed or an activity off that week doesn't count. The engine's use of
- * them (placing elsewhere, the dots) is tested in Jest (c/shoreshGeneratedWeek, c/shoreshEngine).
+ * them (placing elsewhere, the dots) is tested in Jest (c/generatedWeek, c/engine).
  *
  * Camp: GeneratedTestData's (Main), plus Teens: Teen 1 and Teen 2, all day, with its own time
  * blocks Swim hour (10:30 to 11:15), Afternoon (13:00 to 13:45) and Rest hour (14:00 to 14:45),

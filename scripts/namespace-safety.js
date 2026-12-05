@@ -16,7 +16,7 @@
  * Not caught: a typed reference turned into text (`String.valueOf(Week__c.StartDate__c)`, `'' + token`);
  * reviewers watch for those.
  * Not scanned: tests (`__tests__`, `@IsTest` classes) and the two files that are the one home for
- * these names: `lwc/shoreshSchema` and `classes/PackageSchema.cls`.
+ * these names: `lwc/schema` and `classes/PackageSchema.cls`.
  *
  * Usage: node scripts/namespace-safety.js   (exit 1, listing each one, if any is found)
  */
@@ -31,7 +31,7 @@ const NAME = new RegExp(`__(${SUFFIXES})\\b`, "g");
 // Apex and SOQL ignore case, so `week__C` is the same name there.
 const APEX_NAME = new RegExp(`__(${SUFFIXES})\\b`, "gi");
 const ALLOWED = [
-  `${SOURCE}/lwc/shoreshSchema/`,
+  `${SOURCE}/lwc/schema/`,
   `${SOURCE}/classes/PackageSchema.cls`
 ];
 
@@ -186,7 +186,7 @@ function main() {
   const files = Object.keys(hits);
   if (files.length) {
     console.error(
-      "Namespace-safety check failed: field or object names written as text. Use c/shoreshSchema (LWC) or PackageSchema / typed references (Apex)."
+      "Namespace-safety check failed: field or object names written as text. Use c/schema (LWC) or PackageSchema / typed references (Apex)."
     );
     for (const file of files) {
       console.error(`  ${file}`);

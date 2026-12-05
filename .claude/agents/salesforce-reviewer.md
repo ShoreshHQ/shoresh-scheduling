@@ -62,7 +62,7 @@ must be found even in records the user cannot see).
    input, `eval`/`Function`, `document.write`, script creation, `javascript:` URLs, global `window`
    writes, unsandboxed iframes. Also untrusted data reaching downloads or spreadsheet export
    (formula injection): every file written uses the one guard rule, `FORMULA_START`
-   (`/^[=+\-@\t\r\n]/`) in `shoreshLists/cells.js`, never its own copy.
+   (`/^[=+\-@\t\r\n]/`) in `lists/cells.js`, never its own copy.
 6. **Hardcoded Ids, URLs and namespace safety.** No 15/18-character Id literals, instance URLs or
    profile names. LWCs import fields via `@salesforce/schema`; Apex and LWC avoid string API names
    that break once a namespace prefix is added (dynamic SOQL strings, `Schema.getGlobalDescribe()`

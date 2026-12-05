@@ -37,19 +37,19 @@ const SCREEN_ONLY = [
 
 // Screens whose rules the Agent* Apex classes repeat word for word, promising to act as the screen
 // does: a change to one may need the Apex (and its tests) to change too, so it runs everything.
-//   shoreshWeekEditor   AgentCell's locked-cell refusal (refuseLocked)
-//   shoreshCampSetup,   AgentSetupNewRow's new row (the tables' defaults)
-//   shoreshProgram,
-//   shoreshNewRows
-//   shoreshErrors       AgentVersions.failed (failed())
-//   shoreshSameLocation AgentSameLocations.keptByDefault (the place the question starts on)
+//   weekEditor   AgentCell's locked-cell refusal (refuseLocked)
+//   campSetup,   AgentSetupNewRow's new row (the tables' defaults)
+//   program,
+//   newRows
+//   errors       AgentVersions.failed (failed())
+//   sameLocation AgentSameLocations.keptByDefault (the place the question starts on)
 const MIRRORED_SCREENS = [
-  "shoreshWeekEditor",
-  "shoreshCampSetup",
-  "shoreshProgram",
-  "shoreshNewRows",
-  "shoreshErrors",
-  "shoreshSameLocation"
+  "weekEditor",
+  "campSetup",
+  "program",
+  "newRows",
+  "errors",
+  "sameLocation"
 ];
 const MIRRORED_PATHS = MIRRORED_SCREENS.map(
   (name) => new RegExp(`^force-app/main/default/lwc/${name}/`)

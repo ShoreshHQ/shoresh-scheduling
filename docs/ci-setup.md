@@ -153,7 +153,7 @@ saves). Every such spelling has been replaced; two checks keep it that way
 - **No names written as text** (`npm run check:namespace`, `scripts/namespace-safety.js`): fails
   on any name ending `__c`, `__r`, `__mdt`, `__e`, `__Share`, `__History`, `__x` or `__b` written
   as text in LWC JavaScript or templates, or in an Apex string literal, and on Apex `getName()`.
-  Tests, comments, `c/shoreshSchema` and `PackageSchema.cls` don't count. It allows none.
+  Tests, comments, `c/schema` and `PackageSchema.cls` don't count. It allows none.
 - **Namespaced Jest run** (`npm run test:unit:namespaced`): every component's tests run with every
   `@salesforce/schema` import named `HereComesThe__...`; new components are included automatically.
   Tests hand records in through `nsRecord()` and check what is sent through `bareRecord()`
@@ -271,7 +271,7 @@ sharing and query limits at run time.
 ## Engine branch coverage (in "LWC Jest")
 
 The LWC Jest job runs `npm run test:unit:coverage`: every test, measuring branch coverage of the
-three engines (`shoreshEngine`, `shoreshElectiveEngine`, `shoreshImportEngine`), each folder as a
+three engines (`engine`, `electiveEngine`, `importEngine`), each folder as a
 whole. It fails when one drops under its line in `jest.config.js` (`coverageThreshold`). The code
 review of 2026-11-25 set the bar at 90%. The Generated Schedule and import engines are held at 90%
 (92.2% and 90.2% that day); the elective engine at its level that day, 89.9% (the seat matching's

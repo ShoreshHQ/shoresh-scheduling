@@ -3,7 +3,7 @@
  * times, for Finalize's double-booked check (ElectivePlaceClashes), counted as the build screens'
  * dots count them: OtherProgramUse (their published schedule, else their fixed and recurring
  * activities where setup puts them, at their own clock times), the most there at any one moment
- * of the time block (c/shoreshEngine otherPrograms), with what they do there by name. One query
+ * of the time block (c/engine otherPrograms), with what they do there by name. One query
  * when the season has no other program, else eight. In user mode.
  */
 public with sharing class ElectivePlaceOthers {

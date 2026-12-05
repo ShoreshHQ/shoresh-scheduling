@@ -5,7 +5,7 @@
  */
 @IsTest
 private class ImportOneDayFileTest {
-  // shoreshImportEngine planFor's plan for field-day.csv as the screen sends it (SEASON for the
+  // importEngine planFor's plan for field-day.csv as the screen sends it (SEASON for the
   // season's Id). Its Lunch, at the day's own time, is an activity of the day: nothing in it
   // refers to a time block the save does not add.
   private static final String SENT =

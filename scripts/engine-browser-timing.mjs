@@ -22,7 +22,7 @@ import { createRequire } from "node:module";
 
 const ROOT = resolvePath(dirname(fileURLToPath(import.meta.url)), "..");
 const LWC = join(ROOT, "force-app/main/default/lwc");
-const TESTS = join(LWC, "shoreshEngine/__tests__");
+const TESTS = join(LWC, "engine/__tests__");
 
 /**
  * What @salesforce/schema/<Object>.<Field> gives a component (as Jest's transformer gives it):
@@ -65,7 +65,7 @@ registerHooks({
   }
 });
 
-const { generateWeek } = await import("c/shoreshEngine");
+const { generateWeek } = await import("c/engine");
 const { activity, block, camp, group } = await import(
   pathToFileURL(join(TESTS, "data/camp.js")).href
 );
@@ -171,7 +171,7 @@ const ORIGIN = "http://engine-timing.test";
 const PAGE = `<!doctype html><meta charset="utf-8"><title>Engine timing</title>
 <script type="importmap">${JSON.stringify(importMap())}</script>
 <script type="module">
-  import { buildInPieces } from "/lwc/shoreshGeneratedSchedule/pieces.js";
+  import { buildInPieces } from "/lwc/generatedSchedule/pieces.js";
   window.timeBuild = async (input) => {
     const blocks = [];
     const seen = new PerformanceObserver((list) => {

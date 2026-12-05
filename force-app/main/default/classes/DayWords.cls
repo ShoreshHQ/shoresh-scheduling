@@ -2,7 +2,7 @@
  * Says a day as its season does (WEEK-1.5 to WEEK-1.7, ADR 0025 choice 3): "Monday", or "Day 3" in
  * a numbered-days season, the date's place from the camp's first day of the week, restarting every
  * week. Nothing is stored per date, so a closed date's neighbours keep their numbers, and stored
- * keys stay weekdays: this is only for what a person reads. c/shoreshDayNames does the same for
+ * keys stay weekdays: this is only for what a person reads. c/dayNames does the same for
  * the screens.
  *
  * One request is about one season, so that season is held here rather than passed to every line
@@ -116,7 +116,7 @@ public with sharing class DayWords {
     return said;
   }
 
-  /** What a screen's module is told, c/shoreshDayNames setDayNaming: firstDay 1 Monday ... 7 Sunday. */
+  /** What a screen's module is told, c/dayNames setDayNaming: firstDay 1 Monday ... 7 Sunday. */
   public static Map<String, Object> namingOf(Id seasonId) {
     use(seasonId);
     Integer firstDay = firstDayInUse();
@@ -162,7 +162,7 @@ public with sharing class DayWords {
     return FIRST_DAYS.get(seasonInUse);
   }
 
-  /** As c/shoreshImportEngine campFirstDay: the programs' days, or the first date's if every day. */
+  /** As c/importEngine campFirstDay: the programs' days, or the first date's if every day. */
   private static Integer readFirstDay(Id seasonId) {
     List<Season__c> seasons = [
       SELECT NumberedDays__c, StartDate__c

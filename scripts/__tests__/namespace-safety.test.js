@@ -129,7 +129,7 @@ describe("namespace-safety check", () => {
       [`${src}/classes/Thing.cls`]:
         "public class Thing { String s = 'Week__c'; }",
       [`${src}/lwc/thing/__tests__/thing.test.js`]: 'const a = "Week__c";',
-      [`${src}/lwc/shoreshSchema/shoreshSchema.js`]: 'const a = "Week__c";',
+      [`${src}/lwc/schema/schema.js`]: 'const a = "Week__c";',
       [`${src}/classes/PackageSchema.cls`]:
         "public class PackageSchema { String s = 'Week__c'; }",
       [`${src}/classes/ThingTest.cls`]:

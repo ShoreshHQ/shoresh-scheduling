@@ -12,7 +12,7 @@ public with sharing class LearnedAnswers {
   @TestVisible
   private static Boolean refuseSave = false;
 
-  /** The pattern templates (c/shoreshPatterns TEMPLATES): a forgotten pattern names one. */
+  /** The pattern templates (c/patterns TEMPLATES): a forgotten pattern names one. */
   private static final Set<String> TEMPLATES = new Set<String>{
     'numbered',
     'meal',
@@ -44,7 +44,7 @@ public with sharing class LearnedAnswers {
     /** When it was saved: one import's answers are saved together (the patterns' imports). */
     @AuraEnabled
     public Datetime savedAt;
-    /** The question's shape when it was answered (c/shoreshPatterns), or none. */
+    /** The question's shape when it was answered (c/patterns), or none. */
     @AuraEnabled
     public String shape;
     /** It agreed with the suggestion its question showed (repo ADR 0021 choice 11). */
@@ -219,7 +219,7 @@ public with sharing class LearnedAnswers {
   }
 
   /**
-   * One part of a key, as c/shoreshPatterns keyPart writes it: "\" and "|" each after a "\", so
+   * One part of a key, as c/patterns keyPart writes it: "\" and "|" each after a "\", so
    * the screen reads the part back whole.
    */
   @TestVisible

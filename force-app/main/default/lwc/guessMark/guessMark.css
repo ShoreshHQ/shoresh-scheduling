@@ -1,0 +1,70 @@
+@import "c/tokens";
+
+/* The mark sits in its cell's top right corner (the cell is its containing block). */
+:host {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 2;
+}
+
+.wrap {
+  position: relative;
+  display: block;
+}
+
+/* A touch target bigger than the 8 px corner itself, the corner at its top right. */
+.mark {
+  display: flex;
+  justify-content: flex-end;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 0 var(--shoresh-radius) 0 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* In a table cell (class "fill"), the mark takes the cell's whole height, so nothing is left
+   under it. */
+:host(.fill) {
+  bottom: 0;
+}
+
+:host(.fill) .wrap,
+:host(.fill) .mark {
+  height: 100%;
+}
+
+:host(.fill) .mark {
+  align-items: flex-start;
+}
+
+.mark:focus-visible {
+  outline: none;
+  box-shadow: var(--shoresh-focus-ring);
+}
+
+/* One line under the cell, its right edge at the mark's: the value it asks about stays in
+   sight, its boxes whole to press (word walk W6: the line covered the value). */
+.pop {
+  top: 100%;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--shoresh-space-word);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.words {
+  padding: 0 var(--shoresh-space-control-x);
+  color: var(--shoresh-text-2);
+}
+
+.looks-right {
+  width: auto;
+  font-weight: 500;
+}

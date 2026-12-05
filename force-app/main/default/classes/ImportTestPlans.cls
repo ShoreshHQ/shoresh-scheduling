@@ -1,5 +1,5 @@
 /**
- * Import plans for tests, built the way the import screen builds them (c/shoreshImportEngine
+ * Import plans for tests, built the way the import screen builds them (c/importEngine
  * planFor). Made-up camp only.
  */
 @IsTest

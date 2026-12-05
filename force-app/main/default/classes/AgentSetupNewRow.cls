@@ -38,7 +38,7 @@ public with sharing class AgentSetupNewRow {
 
   /**
    * The table's new row: in its season or program, last in order, with what that table's new row
-   * starts with (shoreshCampSetup and shoreshProgram's defaults).
+   * starts with (campSetup and program's defaults).
    */
   public static SObject of(AgentSetupRecords.Found found) {
     Schema.SObjectField order = ORDER.get(found.term);
@@ -53,7 +53,7 @@ public with sharing class AgentSetupNewRow {
     }
     if (order != null) {
       // A program starts as Camp Setup starts it: one more than how many there are
-      // (shoreshCampSetup programDefaults); every other table, after its last row.
+      // (campSetup programDefaults); every other table, after its last row.
       row.put(
         order,
         found.term == 'Program'
@@ -146,8 +146,8 @@ public with sharing class AgentSetupNewRow {
 
   /**
    * What a new location or activity starts with (Greg, 2026-10-16), as the screens start it
-   * (c/shoreshNewRows): held to it by staticresources/NewRowExamples.json, which both
-   * sides' tests run (NewRowExamplesTest, shoreshNewRows newRowExamples.test.js).
+   * (c/newRows): held to it by staticresources/NewRowExamples.json, which both
+   * sides' tests run (NewRowExamplesTest, newRows newRowExamples.test.js).
    */
   public static void startsWith(String term, SObject row) {
     if (term == 'Location') {

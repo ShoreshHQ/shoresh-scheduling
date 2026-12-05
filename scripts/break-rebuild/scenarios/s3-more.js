@@ -634,7 +634,7 @@ module.exports = [
       await call("build_week", { season: a.season, week: "Week 1" });
       await call("build_week", { season: b.season, week: "Week 1" });
       const [da, db] = [await draft(a.season), await draft(b.season)];
-      // The engine seeds with the records' own Ids (c/shoreshGeneratedWeek build.js), so two camps' weeks differ by design.
+      // The engine seeds with the records' own Ids (c/generatedWeek build.js), so two camps' weeks differ by design.
       rec.note(
         "two camps with the same setup, built apart: the same week?",
         String(da.words === db.words)

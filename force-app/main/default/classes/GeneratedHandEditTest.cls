@@ -7,7 +7,7 @@
  */
 @IsTest
 private class GeneratedHandEditTest {
-  /** Notes as the screen keeps them (c/shoreshEngine notes.js): one Open cell, Group A's Lunch. */
+  /** Notes as the screen keeps them (c/engine notes.js): one Open cell, Group A's Lunch. */
   private static String notes(Map<String, Id> ids, String why) {
     return JSON.serialize(
       new Map<String, Object>{

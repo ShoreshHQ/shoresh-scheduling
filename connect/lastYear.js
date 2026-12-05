@@ -3,10 +3,10 @@
  * out. What the screen reads before the files (GET /v1/import_last_year: the setup and the
  * camp's words, remembered answers, what earlier imports brought in, and the stamp as seen) is
  * read; the files the agent gives as data are reviewed with the screen's own review
- * (c/shoreshImport flow.js reviewStarted and reviewChanged: the proposal, answers filled in on their
+ * (c/importScreen flow.js reviewStarted and reviewChanged: the proposal, answers filled in on their
  * own from steady patterns, the questions that can wait, the plan Add saves or why it can't be
- * made, in the screen's words, with a support code only when the connector kept it) and words (c/shoreshImportEngine
- * questionCards, readAsGroups, foundLists, importNotes; c/shoreshImport summary.js). With save: true, the
+ * made, in the screen's words, with a support code only when the connector kept it) and words (c/importEngine
+ * questionCards, readAsGroups, foundLists, importNotes; c/importScreen summary.js). With save: true, the
  * screen's own save (POST /v1/import_last_year) with the seen, compared while the season is
  * locked. Questions that can wait are left for later, as Add does ("Add 58, 3 for later").
  */
@@ -23,7 +23,7 @@ const { supportSaid, withoutCode } = require("./support");
 function planErrorSaid(state, send) {
   return supportSaid(
     state.planError,
-    `import_last_year: the plan Add would save couldn't be worked out (c/shoreshImport flow.js). The screen's sentence: ${withoutCode(state.planError)} The script error is in this computer's connector log under this code.`,
+    `import_last_year: the plan Add would save couldn't be worked out (c/importScreen flow.js). The screen's sentence: ${withoutCode(state.planError)} The script error is in this computer's connector log under this code.`,
     { send }
   );
 }

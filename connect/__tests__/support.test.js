@@ -35,13 +35,13 @@ describe("the connector's support codes", () => {
   });
 
   // CORE-6.15
-  it("usesTheScreensLetters: the same letters as ErrorCodes.cls and c/shoreshErrors, two threes", () => {
+  it("usesTheScreensLetters: the same letters as ErrorCodes.cls and c/errors, two threes", () => {
     const apex = fs.readFileSync(
       path.join(ROOT, "classes/ErrorCodes.cls"),
       "utf8"
     );
     const lwc = fs.readFileSync(
-      path.join(ROOT, "lwc/shoreshErrors/shoreshErrors.js"),
+      path.join(ROOT, "lwc/errors/errors.js"),
       "utf8"
     );
     expect(/LETTERS = '([A-Z0-9]+)'/.exec(apex)[1]).toBe(CODE_LETTERS);

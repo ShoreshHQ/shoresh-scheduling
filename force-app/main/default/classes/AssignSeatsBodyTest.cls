@@ -8,7 +8,7 @@
  */
 @IsTest
 private class AssignSeatsBodyTest {
-  // What the connector sends for Assign (connect/electives.js with c/shoreshElectiveSeats seats.js),
+  // What the connector sends for Assign (connect/electives.js with c/electiveSeats seats.js),
   // copied verbatim: every seat field, linkedChoiceId null, and what did not run (t, a, h, m).
   private static final String CONNECTOR_BODY = '{"season":"Summer 2026","week":"Week 1","elective_set":"Chugim","seen":"a0B000000000001:1","seats":[{"camperId":"a05000000000001","day":"2027-07-05","blockId":"a0F000000000001","offeringId":"a0J000000000002","linkedChoiceId":null},{"camperId":"a05000000000002","day":"2027-07-05","blockId":"a0F000000000001","offeringId":"a0J000000000001","linkedChoiceId":null},{"camperId":"a05000000000003","day":"2027-07-05","blockId":"a0F000000000001","offeringId":"a0J000000000001","linkedChoiceId":null},{"camperId":"a05000000000004","day":"2027-07-05","blockId":"a0F000000000001","offeringId":"a0J000000000002","linkedChoiceId":null},{"camperId":"a05000000000001","day":"2027-07-06","blockId":"a0F000000000001","offeringId":"a0J000000000002","linkedChoiceId":null},{"camperId":"a05000000000002","day":"2027-07-06","blockId":"a0F000000000001","offeringId":"a0J000000000001","linkedChoiceId":null},{"camperId":"a05000000000003","day":"2027-07-06","blockId":"a0F000000000001","offeringId":"a0J000000000001","linkedChoiceId":null},{"camperId":"a05000000000004","day":"2027-07-06","blockId":"a0F000000000001","offeringId":"a0J000000000002","linkedChoiceId":null}],"dropped":[{"t":"2027-07-05|a0F000000000001|a0G000000000001","a":"a0K000000000003","h":0,"m":3},{"t":"2027-07-06|a0F000000000001|a0G000000000001","a":"a0K000000000003","h":0,"m":3}],"confirm":"t1"}';
 

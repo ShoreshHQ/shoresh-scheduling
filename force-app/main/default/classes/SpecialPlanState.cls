@@ -63,7 +63,7 @@ public with sharing class SpecialPlanState {
 
   /**
    * The question before a Clear replaces a plan that can't be read, in the screen's own words
-   * (shoreshSpecialSchedule handleClearUnreadable: its heading, then its lines).
+   * (specialSchedule handleClearUnreadable: its heading, then its lines).
    */
   public static String clearingSaid(String name, String problem) {
     return 'Clear ' +
@@ -75,7 +75,7 @@ public with sharing class SpecialPlanState {
 
   /**
    * The question before an import replaces a plan that can't be read, in the screen's own words
-   * (shoreshSpecialSchedule sendImport: its heading, then its lines).
+   * (specialSchedule sendImport: its heading, then its lines).
    */
   public static String importingSaid(String name, String problem) {
     return 'Replace ' +

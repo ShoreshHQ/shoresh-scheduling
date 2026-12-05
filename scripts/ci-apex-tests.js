@@ -43,12 +43,12 @@ const NO_APEX_EFFECT = [
 
 // The Apex class that repeats each screen's rules (ci-pr-category.js lists the same screens; a test keeps them so).
 const MIRRORED_SCREENS = {
-  shoreshWeekEditor: "AgentCell",
-  shoreshCampSetup: "AgentSetupNewRow",
-  shoreshProgram: "AgentSetupNewRow",
-  shoreshNewRows: "AgentSetupNewRow",
-  shoreshErrors: "AgentVersions",
-  shoreshSameLocation: "AgentSameLocations"
+  weekEditor: "AgentCell",
+  campSetup: "AgentSetupNewRow",
+  program: "AgentSetupNewRow",
+  newRows: "AgentSetupNewRow",
+  errors: "AgentVersions",
+  sameLocation: "AgentSameLocations"
 };
 
 // The Apex tests that read each shared-examples static resource: a change to the examples runs
