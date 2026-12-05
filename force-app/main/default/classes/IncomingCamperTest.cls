@@ -72,7 +72,7 @@ private class IncomingCamperTest {
   static void aSchedulerBringsInCampersWithoutTheSendPermissionSet() {
     IncomingTestData camp = new IncomingTestData();
     Map<String, Object> answer;
-    System.runAs(camp.sender('Shoresh_Scheduler')) {
+    System.runAs(camp.sender('Camp_Scheduler')) {
       answer = send(
         new List<Map<String, Object>>{
           new Map<String, Object>{
@@ -336,7 +336,7 @@ private class IncomingCamperTest {
       ],
       'Their choices are kept'
     );
-    System.runAs(camp.sender('Shoresh_Scheduler')) {
+    System.runAs(camp.sender('Camp_Scheduler')) {
       Assert.isFalse(
         new ElectiveRunState(camp.run.Id).byCamper.containsKey(maya.Id),
         'Left out of seats'
@@ -364,7 +364,7 @@ private class IncomingCamperTest {
       );
     }
     Id importId = camp.imports()[0].Id;
-    System.runAs(camp.sender('Shoresh_Scheduler')) {
+    System.runAs(camp.sender('Camp_Scheduler')) {
       ImportUndo.Result undone = ImportUndo.undo(importId);
       Assert.areEqual(1, undone.removed);
       Assert.areEqual(1, undone.restored);
@@ -399,7 +399,7 @@ private class IncomingCamperTest {
     }
     Id batchId = camp.imports()[0].Id;
     Assert.areNotEqual(directors.Id, batchId);
-    System.runAs(camp.sender('Shoresh_Scheduler')) {
+    System.runAs(camp.sender('Camp_Scheduler')) {
       Test.startTest();
       SeasonSetupReader.SeasonSetup setup = SeasonSetupReader.read(
         camp.season.Id
@@ -446,7 +446,7 @@ private class IncomingCamperTest {
       ),
       AccessLevel.SYSTEM_MODE
     );
-    System.runAs(camp.sender('Shoresh_Scheduler')) {
+    System.runAs(camp.sender('Camp_Scheduler')) {
       ImportUndo.Result undone = ImportUndo.undo(batchId);
       Assert.areEqual(0, undone.removed);
       Assert.areEqual(1, undone.keptEdited.size());

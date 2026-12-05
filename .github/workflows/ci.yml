@@ -360,7 +360,7 @@ jobs:
             # Tests that run as the org's admin (no runAs) read Shoresh fields through the
             # Shoresh Scheduler permission set: the admin profile gets no access to fields a
             # deploy adds. A fresh test org starts without it (2026-10-20); already having it is fine.
-            if ! out=$(sf org assign permset --name Shoresh_Scheduler --json 2>&1); then
+            if ! out=$(sf org assign permset --name Camp_Scheduler --json 2>&1); then
               if ! grep -q "Duplicate PermissionSetAssignment" <<< "$out"; then
                 echo "::error::Could not give the test org's admin the Shoresh Scheduler permission set."
                 echo "$out"

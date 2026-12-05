@@ -206,7 +206,7 @@ private class IncomingCamperElectiveChoiceTest {
     swim.k = 'ranked';
     row.choices.add(swim);
     sheet.campers.add(row);
-    System.runAs(camp.sender('Shoresh_Scheduler')) {
+    System.runAs(camp.sender('Camp_Scheduler')) {
       ChoicesImport.Check check = ChoicesImportController.checkChoices(
         JSON.serialize(sheet)
       );

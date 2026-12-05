@@ -18,7 +18,7 @@ const PERMISSION_SETS = path.join(
 );
 const SCHEDULER = path.join(
   PERMISSION_SETS,
-  "Shoresh_Scheduler.permissionset-meta.xml"
+  "Camp_Scheduler.permissionset-meta.xml"
 );
 
 const ELECTIVE_OBJECTS = [
@@ -148,7 +148,7 @@ describe("electives data", () => {
     // The others are the API's access pieces, one per capability (api-access.test.js).
     expect(
       fs.readdirSync(PERMISSION_SETS).filter((f) => !/^(Send|Read)_/.test(f))
-    ).toEqual(["Shoresh_Scheduler.permissionset-meta.xml"]);
+    ).toEqual(["Camp_Scheduler.permissionset-meta.xml"]);
   });
 
   it("refuses deleting anything a set, offering, linked choice, run, choice or seat points at", () => {

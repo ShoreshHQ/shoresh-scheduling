@@ -40,7 +40,7 @@ async function run() {
       ORG,
       "--url-only",
       "--path",
-      `/lightning/n/Shoresh_Camp_Setup?c__camp=${campId}`
+      `/lightning/n/Camp_Setup?c__camp=${campId}`
     ]).result.url;
     browser = await chromium.launch({ channel: "chrome", headless: true });
     page = await (
@@ -337,7 +337,7 @@ async function numbered() {
       ORG,
       "--url-only",
       "--path",
-      `/lightning/n/Shoresh_Camp_Setup?c__camp=${campId}`
+      `/lightning/n/Camp_Setup?c__camp=${campId}`
     ]).result.url;
     browser = await chromium.launch({ channel: "chrome", headless: true });
     page = await (
@@ -529,7 +529,7 @@ async function rotating() {
       ORG,
       "--url-only",
       "--path",
-      `/lightning/n/Shoresh_Camp_Setup?c__camp=${campId}`
+      `/lightning/n/Camp_Setup?c__camp=${campId}`
     ]).result.url;
     browser = await chromium.launch({ channel: "chrome", headless: true });
     page = await (

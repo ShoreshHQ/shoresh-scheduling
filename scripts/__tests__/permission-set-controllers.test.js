@@ -12,7 +12,7 @@ const ROOT = path.resolve(__dirname, "../..");
 const CLASSES = path.join(ROOT, "force-app/main/default/classes");
 const PERMISSION_SET = path.join(
   ROOT,
-  "force-app/main/default/permissionsets/Shoresh_Scheduler.permissionset-meta.xml"
+  "force-app/main/default/permissionsets/Camp_Scheduler.permissionset-meta.xml"
 );
 // An @AuraEnabled method (not a property or field): annotation, modifiers, type, name, "(".
 const AURA_METHOD =

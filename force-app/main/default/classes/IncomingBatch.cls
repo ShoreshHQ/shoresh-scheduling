@@ -14,7 +14,7 @@
  */
 public with sharing class IncomingBatch {
   /** The person's own permission set, which reaches every capability (API-4.7). */
-  private static final String SCHEDULER_SET = 'Shoresh_Scheduler';
+  private static final String SCHEDULER_SET = 'Camp_Scheduler';
 
   /** The most records one batch may carry. */
   public static final Integer MOST = 200;

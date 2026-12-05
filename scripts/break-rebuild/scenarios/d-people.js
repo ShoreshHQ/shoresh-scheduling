@@ -201,7 +201,7 @@ module.exports = [
         );
 
         // Scheduler, nothing shared: every season of the organization is theirs (API-4.10).
-        setAccess(person, [season], ["Shoresh_Scheduler"], null);
+        setAccess(person, [season], ["Camp_Scheduler"], null);
         said = await call("list_seasons", {}, as);
         rec.check(
           "API-4.10",
@@ -504,7 +504,7 @@ module.exports = [
         return { out, missing };
       };
       try {
-        setAccess(person, [season], ["Shoresh_Scheduler"], null);
+        setAccess(person, [season], ["Camp_Scheduler"], null);
         let said = await call("list_seasons", {}, as);
         rec.check(
           "API-4.10",

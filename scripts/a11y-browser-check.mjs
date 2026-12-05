@@ -196,7 +196,7 @@ const ORG = "shoresh-test";
 const CAMP = "Keyboard check camp (made up)";
 const SEED = join("scripts", "apex", "sample-version.apex");
 const SEED_NAME = "final String CAMP_NAME = 'Sample Camp (made up)';";
-const TAB_PATH = "/lightning/n/Shoresh_Camp_Setup";
+const TAB_PATH = "/lightning/n/Camp_Setup";
 const APP = "c-camp-setup";
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // The fixed activity the check deletes and adds again in its camp, so the run's week no longer

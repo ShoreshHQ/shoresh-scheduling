@@ -8,6 +8,6 @@
     <formFactors>Large</formFactors>
     <label>Shoresh</label>
     <navType>Standard</navType>
-    <tabs>Shoresh_Camp_Setup</tabs>
+    <tabs>Camp_Setup</tabs>
     <uiType>Lightning</uiType>
 </CustomApplication>

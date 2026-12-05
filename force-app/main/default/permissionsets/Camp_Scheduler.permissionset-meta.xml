@@ -529,7 +529,7 @@
         <enabled>true</enabled>
     </classAccesses>
     <applicationVisibilities>
-        <application>Shoresh</application>
+        <application>Camp_Scheduling</application>
         <visible>true</visible>
     </applicationVisibilities>
     <description
@@ -1953,7 +1953,7 @@
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <tabSettings>
-        <tab>Shoresh_Camp_Setup</tab>
+        <tab>Camp_Setup</tab>
         <visibility>Visible</visibility>
     </tabSettings>
 </PermissionSet>

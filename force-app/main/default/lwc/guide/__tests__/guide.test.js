@@ -96,7 +96,7 @@ describe("c-guide (CORE-6.17)", () => {
     const meta = readFileSync(
       join(
         ROOT,
-        "force-app/main/default/permissionsets/Shoresh_Scheduler.permissionset-meta.xml"
+        "force-app/main/default/permissionsets/Camp_Scheduler.permissionset-meta.xml"
       ),
       "utf8"
     );

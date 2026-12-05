@@ -1101,9 +1101,9 @@ export const CHILDREN = Object.freeze({
     RecurringActivities: `${NAMESPACE_PREFIX}RecurringActivities__r`
   }),
   User: Object.freeze({
+    ErrorLogs: `${NAMESPACE_PREFIX}ErrorLogs__r`,
     FinalizedElectiveRuns: `${NAMESPACE_PREFIX}FinalizedElectiveRuns__r`,
-    PublishedSchedules: `${NAMESPACE_PREFIX}PublishedSchedules__r`,
-    ShoreshErrorLogs: `${NAMESPACE_PREFIX}ShoreshErrorLogs__r`
+    PublishedSchedules: `${NAMESPACE_PREFIX}PublishedSchedules__r`
   }),
   Week: Object.freeze({
     ElectiveRuns: `${NAMESPACE_PREFIX}ElectiveRuns__r`,

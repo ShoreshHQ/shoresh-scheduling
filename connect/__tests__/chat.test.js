@@ -948,7 +948,7 @@ describe("Shoresh in an AI chat", () => {
   // API-1.28
   it("aScheduleReadOpensTheWeekOnTheSchedulesScreen: the answer gives the camp's own link to the week on the Schedules screen, and the tool says to give it", async () => {
     const opens =
-      "https://maple-grove.my.salesforce.com/lightning/n/Shoresh_Camp_Setup?c__preview=schedules&c__camp=a01&c__season=a02&c__program=a03&c__week=a04&c__schedule=a05";
+      "https://maple-grove.my.salesforce.com/lightning/n/Camp_Setup?c__preview=schedules&c__camp=a01&c__season=a02&c__program=a03&c__week=a04&c__schedule=a05";
     const answer = await callTool(
       "read_activity_schedule",
       { week: "Week 1" },

@@ -460,7 +460,7 @@ private class RowSavesTest {
         SELECT COUNT()
         FROM SetupEntityAccess
         WHERE
-          Parent.Name = 'Shoresh_Scheduler'
+          Parent.Name = 'Camp_Scheduler'
           AND SetupEntityId IN (
             SELECT Id
             FROM ApexClass

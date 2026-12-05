@@ -91,7 +91,7 @@ global with sharing class AgentWeekView implements AgentRequest.Read {
     return URL.getOrgDomainUrl().toExternalForm() +
       '/lightning/n/' +
       (ns == null ? '' : ns + '__') +
-      'Shoresh_Camp_Setup?c__preview=schedules&c__camp=' +
+      'Camp_Setup?c__preview=schedules&c__camp=' +
       campId +
       '&c__season=' +
       seasonId +
