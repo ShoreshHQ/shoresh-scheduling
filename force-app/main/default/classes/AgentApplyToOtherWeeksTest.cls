@@ -94,7 +94,8 @@ private class AgentApplyToOtherWeeksTest {
       Test.stopTest();
       Assert.areEqual(200, done.get('status'), (String) done.get('message'));
       Assert.isTrue(
-        ((String) done.get('message')).startsWith('Applied Week 1 to Week 2'),
+        ((String) done.get('message'))
+          .startsWith('Applied Week 1 (Main, Manual Build) to Week 2'),
         (String) done.get('message')
       );
       Assert.areEqual(1, manualDraftsOfWeek2());
