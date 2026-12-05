@@ -78,7 +78,9 @@ const sfAnswering =
  * finds it; the folder is removed after.
  */
 async function withStandInSf(script, fn) {
-  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "connector-sf-"));
+  const dir = fs.mkdtempSync(
+    path.join(require("os").tmpdir(), "connector-sf-")
+  );
   fs.writeFileSync(path.join(dir, "sf"), script(dir), { mode: 0o755 });
   const before = process.env.PATH;
   process.env.PATH = `${dir}${path.delimiter}${before}`;
@@ -689,7 +691,9 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(asked).toEqual([
         { action: buildAction, week: "Week 1", option: input.option }
       ]);
-      expect(seen[1].args[3]).toBe("/services/apexrest/HereComesThe/v1/build_week");
+      expect(seen[1].args[3]).toBe(
+        "/services/apexrest/HereComesThe/v1/build_week"
+      );
       expect(JSON.parse(seen[1].stdin).action).toBe(buildAction);
       expect(done.ok).toBe(true);
       expect(done.text).toBe("Done with Week 1. 3 of 4 placed.");
@@ -2382,9 +2386,7 @@ describe("Shoresh for AI tools and the command line", () => {
   it("electiveSeatsAsTheSeatsScreen: the seats are read with their fields in the web address, assigned with the screen's own modules and the seats seen, and a move sends what was seen", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const electives = async () => familyModules("electives");
-    const { runView } = require(
-      `${LWC}/electiveSeats/__tests__/data/run.js`
-    );
+    const { runView } = require(`${LWC}/electiveSeats/__tests__/data/run.js`);
     expect(byName("assign_elective_seats").inputSchema.required).toEqual([
       "week",
       "seen"
@@ -2522,9 +2524,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // body AssignSeatsBodyTest reads, so a field added on either side fails here.
   it("assignBodyIsTheOneApexReadsTyped: the body the connector sends has exactly the fields AssignSeatsBody reads typed, as AssignSeatsBodyTest's body", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const { runView } = require(
-      `${LWC}/electiveSeats/__tests__/data/run.js`
-    );
+    const { runView } = require(`${LWC}/electiveSeats/__tests__/data/run.js`);
     // The screens' made-up Ids as Salesforce Ids, so the typed read takes them.
     const SF_IDS = {
       r1: "a0B000000000001",
@@ -3921,9 +3921,7 @@ describe("Shoresh for AI tools and the command line", () => {
       ...require(`${LWC}/schema/schema.js`)
     });
     const { FIELD } = require(`${LWC}/schema/schema.js`);
-    const { countDaysFrom } = require(
-      `${LWC}/dayNames/dayNames.js`
-    );
+    const { countDaysFrom } = require(`${LWC}/dayNames/dayNames.js`);
     const P = FIELD.Program;
     const S = FIELD.Schedule;
     // A camp running Sunday to Thursday: its Day 1 is Sunday.
@@ -4787,9 +4785,7 @@ describe("Shoresh for AI tools and the command line", () => {
       TO
     } = require("../../scripts/build-connect");
     const engine = engineFiles();
-    expect(Object.keys(engine)).toContain(
-      flatName("generatedWeek/build.js")
-    );
+    expect(Object.keys(engine)).toContain(flatName("generatedWeek/build.js"));
     expect(
       fs
         .readdirSync(TO)
@@ -5060,8 +5056,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const done = await call("undo_import", { season: "Summer 2026" }, { run });
     expect(done).toEqual({ ok: false, status: 500, text: TOO_BIG });
     expect(TOO_BIG).toBe(
-      require("../../force-app/main/default/lwc/errors/errors.js")
-        .TOO_BIG
+      require("../../force-app/main/default/lwc/errors/errors.js").TOO_BIG
     );
   });
 
@@ -5159,9 +5154,7 @@ describe("Shoresh for AI tools and the command line", () => {
   it("shipsTheSkill: every file of connect/skill ships in the static resource, flat, unchanged, and nothing else named skill.", () => {
     const { skillFiles, TO } = require("../../scripts/build-connect");
     const files = skillFiles();
-    expect(Object.keys(files)).toContain(
-      "skill.camp-scheduling.SKILL.md"
-    );
+    expect(Object.keys(files)).toContain("skill.camp-scheduling.SKILL.md");
     expect(
       fs
         .readdirSync(TO)
@@ -6765,9 +6758,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked).toEqual(["Bunk 2 · Monday · Period 2"]);
 
     // Manual Build: no locks and no seen; Tuesday is a special day, said by its name.
-    const fixture = require(
-      `${LWC}/weekEditor/__tests__/data/draftFixture.js`
-    );
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
     const draft = {
       ...fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]),
       specials: { days: [{ dateValue: "2026-06-30", name: "Color War" }] }
@@ -6815,9 +6806,7 @@ describe("Shoresh for AI tools and the command line", () => {
   /** read_week_draft on a Manual Build week of Bunk 1 and Bunk 2, changed by `change`. */
   const draftAnswer = async (change, extra = {}) => {
     const LWC = "../../force-app/main/default/lwc";
-    const fixture = require(
-      `${LWC}/weekEditor/__tests__/data/draftFixture.js`
-    );
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
     const draft = fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]);
     draft.schedule.days = draft.schedule.days.map(change);
     return call(
@@ -6888,9 +6877,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const checks = async () => familyModules("checks");
     const edits = async () => familyModules("edits");
-    const fixture = require(
-      `${LWC}/weekEditor/__tests__/data/draftFixture.js`
-    );
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
     // Bunk 1: Flagpole, Soccer, Open on Monday; Flagpole, Open, Open on Tuesday.
     const draft = fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]);
     const read = { draft, setup: {}, labels: [], accepted: "[]" };

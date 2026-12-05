@@ -71,7 +71,9 @@ describe("c/schema", () => {
     for (const name of names) {
       expect(name).toMatch(/__(c|r)$/);
       expect(name.startsWith(NAMESPACE_PREFIX)).toBe(true);
-      expect(name.slice(NAMESPACE_PREFIX.length)).not.toContain("HereComesThe__");
+      expect(name.slice(NAMESPACE_PREFIX.length)).not.toContain(
+        "HereComesThe__"
+      );
     }
   });
 

@@ -6,11 +6,7 @@ import {
   readNotes,
   readOtherPrograms
 } from "c/engine";
-import {
-  campFirstDay,
-  campShortWeek,
-  nameDaysFor
-} from "c/importEngine";
+import { campFirstDay, campShortWeek, nameDaysFor } from "c/importEngine";
 import { buildTerms } from "c/terms";
 
 /**

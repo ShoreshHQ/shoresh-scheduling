@@ -198,7 +198,11 @@ private class PackageSchemaTest {
   @IsTest
   static void onlyThisPackagesOwnCustomFieldsCount() {
     Assert.isTrue(
-      PackageSchema.isOwn('HereComesThe__Length__c', 'Length__c', 'HereComesThe__'),
+      PackageSchema.isOwn(
+        'HereComesThe__Length__c',
+        'Length__c',
+        'HereComesThe__'
+      ),
       'Ours, namespaced'
     );
     Assert.isFalse(

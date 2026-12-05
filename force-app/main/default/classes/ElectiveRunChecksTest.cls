@@ -145,10 +145,7 @@ private class ElectiveRunChecksTest {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
-      Division__c seniors = TestData.division(
-        camp.ids.get('Main'),
-        'Seniors'
-      );
+      Division__c seniors = TestData.division(camp.ids.get('Main'), 'Seniors');
 
       Test.startTest();
       Database.update(
@@ -176,10 +173,7 @@ private class ElectiveRunChecksTest {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
-      Division__c seniors = TestData.division(
-        camp.ids.get('Main'),
-        'Seniors'
-      );
+      Division__c seniors = TestData.division(camp.ids.get('Main'), 'Seniors');
 
       Test.startTest();
       Database.update(
@@ -227,9 +221,7 @@ private class ElectiveRunChecksTest {
     void placeActivities() {
       List<Activity__c> more = new List<Activity__c>();
       for (Integer a = 4; a <= 20; a++) {
-        more.add(
-          TestData.activity(seasonId, 'Teen activity ' + a, null)
-        );
+        more.add(TestData.activity(seasonId, 'Teen activity ' + a, null));
       }
       Database.insert(more, AccessLevel.SYSTEM_MODE);
       activityIds.add(camp.ids.get('Archery'));

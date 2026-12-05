@@ -133,7 +133,9 @@ describe("c-schedules", () => {
     const element = await render();
     const back = q(element, '[data-id="rail"] c-roots-back');
     expect(back.parentElement.firstElementChild).toBe(back);
-    expect(back.shadowRoot.querySelector(".scheduler-rail-line")).not.toBeNull();
+    expect(
+      back.shadowRoot.querySelector(".scheduler-rail-line")
+    ).not.toBeNull();
     const heard = jest.fn();
     element.addEventListener("backtoroots", heard);
     back.shadowRoot.querySelector('[data-id="back"]').click();
@@ -185,9 +187,9 @@ describe("c-schedules", () => {
     expect(rail.querySelector('.mid [data-id="day-pills"]')).not.toBeNull();
     const right = rail.querySelector(".side_right");
     expect(
-      [
-        ...right.querySelectorAll("c-versions, c-schedule-out")
-      ].map((el) => el.dataset.id || el.tagName.toLowerCase())
+      [...right.querySelectorAll("c-versions, c-schedule-out")].map(
+        (el) => el.dataset.id || el.tagName.toLowerCase()
+      )
     ).toEqual(["c-versions", "out"]);
     expect(menuOf(element, "print").primary).toBe(true);
     expect(menuOf(element, "export").primary).toBe(false);
@@ -546,9 +548,7 @@ describe("c-schedules", () => {
       name: "Last summer"
     });
     expect(onDone).toHaveBeenCalledWith(true);
-    expect(q(element, "c-versions").versions[0].name).toBe(
-      "Last summer"
-    );
+    expect(q(element, "c-versions").versions[0].name).toBe("Last summer");
     expect(q(element, "c-versions").label).toBe("Last summer");
   });
 
@@ -568,9 +568,7 @@ describe("c-schedules", () => {
     expect(
       q(element, '[data-id="schedules-error"]').textContent.trim()
     ).toMatch(/^Before my changes wasn't renamed\. Give the version a name\./);
-    expect(q(element, "c-versions").versions[0].name).toBe(
-      "Before my changes"
-    );
+    expect(q(element, "c-versions").versions[0].name).toBe("Before my changes");
   });
   it("CORE-6.25: a rename with no answer says Shoresh can't tell whether it was done", async () => {
     jest.spyOn(console, "error").mockImplementation(() => {});

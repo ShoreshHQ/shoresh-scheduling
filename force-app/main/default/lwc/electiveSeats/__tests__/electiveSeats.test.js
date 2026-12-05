@@ -150,7 +150,9 @@ describe("the start", () => {
     const back = $(element, "c-roots-back");
     expect(back.parentElement.firstElementChild).toBe(back);
     expect(back.nextElementSibling.dataset.id).toBe("week");
-    expect(back.shadowRoot.querySelector(".scheduler-rail-line")).not.toBeNull();
+    expect(
+      back.shadowRoot.querySelector(".scheduler-rail-line")
+    ).not.toBeNull();
     const heard = jest.fn();
     element.addEventListener("backtoroots", heard);
     back.shadowRoot.querySelector('[data-id="back"]').click();
@@ -161,9 +163,7 @@ describe("the start", () => {
     const element = await render();
     expect(seatsSetup).toHaveBeenCalledWith({ seasonId: "se1" });
     expect(openRun).toHaveBeenCalledWith({ runId: "r1" });
-    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe(
-      "w1"
-    );
+    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe("w1");
     expect($(element, 'c-rail-picker[data-id="set"]').value).toBe("e1");
     // One schedule this week: nothing asked.
     expect($(element, 'c-rail-picker[data-id="schedule"]')).toBeNull();
@@ -186,22 +186,16 @@ describe("the start", () => {
     const element = await render();
     expect(element.openWeek("w2", "e1")).toBe(true);
     await flush();
-    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe(
-      "w2"
-    );
+    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe("w2");
     // A week it doesn't know leaves it where it is.
     expect(element.openWeek("nope", "e1")).toBe(true);
     await flush();
-    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe(
-      "w2"
-    );
+    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe("w2");
   });
 
   it("drawn fresh from Roots' hand, starts on the week it was opened on, not the latest run's", async () => {
     const element = await render({ opening: { weekId: "w2", setId: "e1" } });
-    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe(
-      "w2"
-    );
+    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe("w2");
     expect($(element, 'c-rail-picker[data-id="set"]').value).toBe("e1");
   });
 
@@ -250,8 +244,7 @@ describe("the start", () => {
           failSlow = fail;
         })
       );
-      const picker = () =>
-        $(element, 'c-rail-picker[data-id="schedule"]');
+      const picker = () => $(element, 'c-rail-picker[data-id="schedule"]');
       picker().dispatchEvent(
         new CustomEvent("change", { detail: { value: "s1" } })
       );
@@ -394,8 +387,7 @@ describe("the start", () => {
       ]
     };
     const stored = jest.spyOn(Storage.prototype, "setItem");
-    const picker = (element) =>
-      $(element, 'c-rail-picker[data-id="schedule"]');
+    const picker = (element) => $(element, 'c-rail-picker[data-id="schedule"]');
     const noRun = (element) => $(element, '[data-id="no-run"]').title;
     try {
       // A first visit: the set is on both of Week 1's schedules, so it asks, starting on the first.
@@ -829,9 +821,7 @@ describe("By camper", () => {
     const ari = [...rows[0].querySelectorAll("td")];
     expect(ari.map(text)).toEqual(["Archery", "Pottery · 2nd"]);
     // His Monday seat is locked: the padlock in the cell's bottom-right.
-    expect(ari[0].querySelector(".cell-lock c-lock").label).toBe(
-      "Locked"
-    );
+    expect(ari[0].querySelector(".cell-lock c-lock").label).toBe("Locked");
     expect(ari[1].querySelector(".cell-lock")).toBeNull();
     // Bea has no seat on Tuesday: an empty slot with the corner.
     const bea = [...rows[3].querySelectorAll("td")];
@@ -1596,9 +1586,7 @@ describe("ELECT-5.12: a save's answer stays with the week it was made on", () =>
       view: weekOne,
       opening: { weekId: "w1", setId: "e1" }
     });
-    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe(
-      "w1"
-    );
+    expect($(element, 'c-rail-picker[data-id="week"]').value).toBe("w1");
     openRun.mockImplementation(({ runId }) =>
       Promise.resolve(runId === "r2" ? weekTwo : weekOne)
     );

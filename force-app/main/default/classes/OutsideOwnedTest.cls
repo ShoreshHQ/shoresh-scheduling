@@ -12,9 +12,7 @@ private class OutsideOwnedTest {
     Preference__c choices;
 
     Camp() {
-      season = TestData.fullSeason(
-        TestData.camp('Camp Willow').Id
-      );
+      season = TestData.fullSeason(TestData.camp('Camp Willow').Id);
       ids = TestData.lastSeasonIds.clone();
       maya = new Camper__c(
         Season__c = season.Id,

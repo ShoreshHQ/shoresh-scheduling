@@ -344,10 +344,7 @@ private class IncomingSetupTest {
         new List<Map<String, Object>>{ one('group_name', 'Bunk 8') }
       );
     }
-    Program__c dayCamp = TestData.program(
-      camp.ids.get('Season'),
-      'Day Camp'
-    );
+    Program__c dayCamp = TestData.program(camp.ids.get('Season'), 'Day Camp');
     Division__c holding = TestData.division(dayCamp.Id, 'Minnows');
     holding.NoDivision__c = true;
     Database.update(holding, AccessLevel.SYSTEM_MODE);
@@ -376,10 +373,7 @@ private class IncomingSetupTest {
   @IsTest
   static void aNameInAnotherDivisionIsNotTheOneInItsOwn() {
     IncomingTestData camp = new IncomingTestData();
-    Division__c seniors = TestData.division(
-      camp.ids.get('Main'),
-      'Seniors'
-    );
+    Division__c seniors = TestData.division(camp.ids.get('Main'), 'Seniors');
     TestData.groupIn(seniors.Id, 'group a');
     Map<String, Object> answer;
     System.runAs(camp.sender('Send_Groups')) {

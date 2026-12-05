@@ -115,9 +115,7 @@ describe("c-guide (CORE-6.17)", () => {
     const camp = $(element, '[data-id="download-sample-camp"]');
     const choices = $(element, '[data-id="download-sample-choices"]');
     expect(camp.getAttribute("download")).toBe("Sample camp (made up).xlsx");
-    expect(camp.getAttribute("href")).toMatch(
-      /SampleCamp\/sample-camp\.xlsx$/
-    );
+    expect(camp.getAttribute("href")).toMatch(/SampleCamp\/sample-camp\.xlsx$/);
     expect(choices.getAttribute("download")).toBe(
       "Sample choices (made up).csv"
     );
@@ -177,28 +175,16 @@ describe("c-guide (CORE-6.17)", () => {
     const read = (file) =>
       readFileSync(join(ROOT, "force-app/main/default/lwc", file), "utf8");
     const has = (file, words) => expect(read(file)).toContain(words);
-    has(
-      "campSetup/campSetup.js",
-      'newSeason: `New ${t.sIn("Season")}`'
-    );
-    has(
-      "campSetup/campSetup.js",
-      'createSeason: `Create ${t.sIn("Season")}`'
-    );
-    has(
-      "campSetup/campSetup.html",
-      "alternative-text={labels.seasonActions}"
-    );
+    has("campSetup/campSetup.js", 'newSeason: `New ${t.sIn("Season")}`');
+    has("campSetup/campSetup.js", 'createSeason: `Create ${t.sIn("Season")}`');
+    has("campSetup/campSetup.html", "alternative-text={labels.seasonActions}");
     has(
       "generatedSchedule/generatedSchedule.js",
       '[ACTION.GENERATE]: "Generate a schedule"'
     );
     has("listImport/listImport.js", '"Import a list"');
     has("electiveSeats/electiveSeats.html", 'label="Build"');
-    has(
-      "electiveSeats/electiveSeats.html",
-      "<span>Import choices</span>"
-    );
+    has("electiveSeats/electiveSeats.html", "<span>Import choices</span>");
     has(
       "electiveSeats/electiveSeats.js",
       '"Finalize" : `Assign ${this.t.pIn("Seats")}`'

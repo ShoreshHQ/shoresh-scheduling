@@ -147,11 +147,7 @@ private class SchedulesTest {
   static void aSaveNamingTheSameDayTwiceIsRefused() {
     System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = TestData.version(
-        c.program.Id,
-        c.weeks[0].Id,
-        'V'
-      );
+      Schedule__c version = TestData.version(c.program.Id, c.weeks[0].Id, 'V');
       try {
         ScheduleDaySaves.write(
           version.Id,
@@ -172,11 +168,7 @@ private class SchedulesTest {
   static void aDayOutsideTheWeekIsRefused() {
     System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = TestData.version(
-        c.program.Id,
-        c.weeks[0].Id,
-        'V'
-      );
+      Schedule__c version = TestData.version(c.program.Id, c.weeks[0].Id, 'V');
       try {
         ScheduleDaySaves.write(
           version.Id,

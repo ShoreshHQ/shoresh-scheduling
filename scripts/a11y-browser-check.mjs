@@ -194,7 +194,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // from Salesforce's.
 const OUR_COMPONENTS = (() => {
   const names = readdirSync(join(ROOT, "force-app/main/default/lwc"));
-  const tags = names.map((n) => n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`));
+  const tags = names.map((n) =>
+    n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+  );
   return new RegExp(`\\bc[-/](${[...tags, ...names].join("|")})\\b`, "i");
 })();
 const ORG = "shoresh-test";
@@ -1210,8 +1212,7 @@ async function bunkMoves() {
       let division = null;
       let field = null;
       while (el) {
-        if (el.tagName === "C-EDITABLE-TABLE")
-          division = el.heading || null;
+        if (el.tagName === "C-EDITABLE-TABLE") division = el.heading || null;
         if (el.dataset && el.dataset.field) field = el.dataset.field;
         if (!el.shadowRoot || !el.shadowRoot.activeElement) break;
         el = el.shadowRoot.activeElement;
@@ -1327,8 +1328,7 @@ async function placeChangesType() {
       let section = null;
       let field = null;
       while (el) {
-        if (el.tagName === "C-EDITABLE-TABLE")
-          section = el.dataset.type;
+        if (el.tagName === "C-EDITABLE-TABLE") section = el.dataset.type;
         if (el.dataset && el.dataset.field) field = el.dataset.field;
         if (!el.shadowRoot || !el.shadowRoot.activeElement) break;
         el = el.shadowRoot.activeElement;
@@ -1767,9 +1767,8 @@ async function pasteIntoTable() {
       .locator(APP)
       .locator(`${screen} > [data-id="setup-rail"]`)
       .evaluate((rail) => {
-        const root = rail.parentElement.querySelector(
-          "c-list-import"
-        ).shadowRoot;
+        const root =
+          rail.parentElement.querySelector("c-list-import").shadowRoot;
         const tr = [...root.querySelectorAll("tr[data-row]")].find(
           (row) => row.dataset.row === "Check pasted bunk"
         );
@@ -2087,7 +2086,9 @@ async function dotField() {
     page.off("pageerror", onError);
   }
   // Salesforce's own page logs its own errors; ours name one of our components or the field.
-  const ours = errors.filter((t) => OUR_COMPONENTS.test(t) || /dot.?field/i.test(t));
+  const ours = errors.filter(
+    (t) => OUR_COMPONENTS.test(t) || /dot.?field/i.test(t)
+  );
   if (ours.length) {
     results.fail(
       S,
@@ -2106,9 +2107,7 @@ async function dotField() {
 // ---------- Roots: the canasta table (ADR 0020, wiki decisions 60 to 68) ----------
 
 const isCard = (re) => (f) =>
-  f.tag === "button" &&
-  f.components.includes("c-roots") &&
-  re.test(f.name);
+  f.tag === "button" && f.components.includes("c-roots") && re.test(f.name);
 const meldOpen = (key) =>
   shown(`c-roots [data-meld="${key}"]`)
     .first()
@@ -2227,9 +2226,7 @@ async function rootsTable() {
   });
   // The pointer: resting on Activities & Events opens it; leaving closes it.
   await press("Escape", 600);
-  const front = shown(
-    'c-roots [data-meld="activities"] [data-front]'
-  ).first();
+  const front = shown('c-roots [data-meld="activities"] [data-front]').first();
   await front.hover();
   await pause(900);
   const opened = await meldOpen("activities");
@@ -2352,9 +2349,7 @@ async function framesSince() {
 async function openStack(meldKey) {
   await page.mouse.move(2, 2);
   await pause(600);
-  await shown(`c-roots [data-meld="${meldKey}"] [data-front]`)
-    .first()
-    .hover();
+  await shown(`c-roots [data-meld="${meldKey}"] [data-front]`).first().hover();
   await pause(1500);
 }
 
@@ -2549,9 +2544,7 @@ async function rootsPolish() {
     await press("Escape", 300);
     await page.mouse.move(2, 2);
     await pause(1200);
-    const camp = shown(
-      'c-roots [data-meld="camp"] [data-front]'
-    ).first();
+    const camp = shown('c-roots [data-meld="camp"] [data-front]').first();
     await camp.hover();
     await pause(1500);
     const geometry = await page
@@ -3954,9 +3947,7 @@ async function campWord() {
   await openFromMenu(W, /^Camp words/, /^Camp words$/);
   await axe(W);
   const box = (field) =>
-    shown(
-      `c-camp-labels input[data-term="Group"][data-field="${field}"]`
-    );
+    shown(`c-camp-labels input[data-term="Group"][data-field="${field}"]`);
   const before = await box("singular").inputValue();
   const word = before === "Cabin" ? "Hut" : "Cabin";
   await box("singular").focus();
@@ -3997,9 +3988,7 @@ async function campWord() {
 async function electiveCampWord() {
   const W = "Camp words";
   const box = (field) =>
-    shown(
-      `c-camp-labels input[data-term="Elective"][data-field="${field}"]`
-    );
+    shown(`c-camp-labels input[data-term="Elective"][data-field="${field}"]`);
   const before = await box("singular").inputValue();
   const word = before === "Chug" ? "Bechira" : "Chug";
   await box("singular").focus();
@@ -4400,9 +4389,7 @@ async function manualBuild(openManual) {
         () => press("ControlOrMeta+Shift+z")
       );
       // A box keeps its own Ctrl+Z: typing in Filter and undoing it changes no schedule.
-      const filter = shown(
-        'c-build-palette [data-id="palette-filter"]'
-      );
+      const filter = shown('c-build-palette [data-id="palette-filter"]');
       await filter.focus();
       await watchLive();
       await type("x");
@@ -4680,9 +4667,7 @@ async function copyPasteCells(S) {
  * after, the placement runs two blocks and that is said. Ctrl+Z puts it back.
  */
 async function stretchByHandle(S) {
-  const editGrid = shown(
-    'c-schedule-grid[data-id="edit-grid"]'
-  ).first();
+  const editGrid = shown('c-schedule-grid[data-id="edit-grid"]').first();
   const cellAt = (key) => editGrid.locator(`[data-cell="${key}"]`);
   const [from, open, stop] = ["0-1", "0-2", "0-3"].map(cellAt);
   const textOf = async (cell) =>
@@ -5015,9 +5000,7 @@ async function hoverOutlines(S, { arrange = false } = {}) {
       return;
     }
     const target = cells.find((c) => c.name === name);
-    const editGrid = shown(
-      'c-schedule-grid[data-id="edit-grid"]'
-    ).first();
+    const editGrid = shown('c-schedule-grid[data-id="edit-grid"]').first();
     const at = editGrid.locator(`[data-cell="${target.key}"]`);
     await at.scrollIntoViewIfNeeded();
     await at.hover();
@@ -6441,10 +6424,7 @@ async function electives() {
           waitUntil: "domcontentloaded",
           timeout: 60000
         });
-        await page
-          .locator(APP)
-          .locator("c-menu")
-          .waitFor({ timeout: 60000 });
+        await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
         await pause(3000);
         const menu = page.locator(APP).locator("c-menu");
         const coming = [];
@@ -6641,10 +6621,7 @@ async function electivesOnGrid(openManual) {
         waitUntil: "domcontentloaded",
         timeout: 60000
       });
-      await page
-        .locator(APP)
-        .locator("c-menu")
-        .waitFor({ timeout: 60000 });
+      await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
       await pause(3000);
       await openManual();
       if (await exists('[data-id="start-week"]')) {
@@ -6810,9 +6787,7 @@ async function electivesImport(E, names) {
   await axe("Electives, Import a list open");
   const input = page
     .locator(APP)
-    .locator(
-      '[data-screen="electives"] c-list-import input[data-id="file"]'
-    );
+    .locator('[data-screen="electives"] c-list-import input[data-id="file"]');
   // The download, with one offering's seats changed.
   const edited = rows
     .map((r) => (r === linked ? [r[0], r[1], 14, r[3], r[4]] : r))
@@ -6964,10 +6939,7 @@ async function bringInChoices() {
       waitUntil: "domcontentloaded",
       timeout: 60000
     });
-    await page
-      .locator(APP)
-      .locator("c-menu")
-      .waitFor({ timeout: 60000 });
+    await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
     await pause(3000);
     await openFromMenu("Elective seats", /^Elective seats\b/);
     await page
@@ -7197,10 +7169,7 @@ async function electiveSeats() {
           waitUntil: "domcontentloaded",
           timeout: 60000
         });
-        await page
-          .locator(APP)
-          .locator("c-menu")
-          .waitFor({ timeout: 60000 });
+        await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
         await pause(3000);
         await openFromMenu(S, /^Elective seats\b/);
         await page
@@ -7338,10 +7307,7 @@ async function main() {
   try {
     try {
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-      await page
-        .locator(APP)
-        .locator("c-menu")
-        .waitFor({ timeout: 60000 });
+      await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
     } catch {
       throw new Error("Could not open the Shoresh tab in the test org.");
     }

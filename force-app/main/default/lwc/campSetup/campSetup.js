@@ -999,9 +999,7 @@ export default class CampSetup extends LightningElement {
       this.readSeasonAgain();
     }
     this.template
-      .querySelectorAll(
-        "c-manual-build, c-generated-schedule, c-schedules"
-      )
+      .querySelectorAll("c-manual-build, c-generated-schedule, c-schedules")
       .forEach((screen) => {
         if (screen === from) {
           return;
@@ -1069,9 +1067,7 @@ export default class CampSetup extends LightningElement {
   openSpecialItem(itemId, detailsOnly) {
     if (itemId) {
       Promise.resolve().then(() => {
-        const details = this.template.querySelector(
-          "c-special-details"
-        );
+        const details = this.template.querySelector("c-special-details");
         if (details && details.open(itemId)) {
           this.specialDetailsFor = itemId;
           // One just set up from Roots is on no day yet: its details, to put it on one.
@@ -2699,9 +2695,7 @@ export default class CampSetup extends LightningElement {
     const { offeringId } = event.detail;
     this.electiveDetailsFor = null;
     const table = [
-      ...this.template.querySelectorAll(
-        'c-editable-table[data-id="offerings"]'
-      )
+      ...this.template.querySelectorAll('c-editable-table[data-id="offerings"]')
     ].find((list) => list.showsRow(offeringId));
     if (table) {
       table.focusDetailsOf(offeringId);

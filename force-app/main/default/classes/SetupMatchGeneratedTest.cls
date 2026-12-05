@@ -193,8 +193,7 @@ private class SetupMatchGeneratedTest {
       Id draftId = GeneratedTestData.generated();
       lockMonday(draftId);
       Test.startTest();
-      Id period3 = TestData.timeBlock(ids.get('Main'), 'Period 3', 11)
-        .Id;
+      Id period3 = TestData.timeBlock(ids.get('Main'), 'Period 3', 11).Id;
       SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
         draftId
       );

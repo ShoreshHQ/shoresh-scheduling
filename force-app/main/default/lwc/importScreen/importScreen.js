@@ -680,7 +680,9 @@ export default class ImportScreen extends LightningElement {
       ...card,
       answered: !!chosen,
       open: !chosen,
-      className: chosen ? "row scheduler-raised" : "row row_look scheduler-raised",
+      className: chosen
+        ? "row scheduler-raised"
+        : "row row_look scheduler-raised",
       fromMemory: !!chosen && this.remembered[card.id] === card.answer,
       memoryNote: this.rememberedNotes[card.id] || "Answered as before",
       autoText: this.autoNote(card),

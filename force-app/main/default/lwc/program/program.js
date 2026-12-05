@@ -815,9 +815,7 @@ export default class Program extends LightningElement {
   sectionTables() {
     const id = this.isGroups ? "groups" : "recurring-activities";
     return [
-      ...this.template.querySelectorAll(
-        `c-editable-table[data-id="${id}"]`
-      )
+      ...this.template.querySelectorAll(`c-editable-table[data-id="${id}"]`)
     ];
   }
 

@@ -84,9 +84,7 @@ describe("c-week-editor: Excel and Print", () => {
     const element = await render();
     let printed;
     window.print = jest.fn(() => {
-      printed = out(element).shadowRoot.querySelector(
-        "c-schedule-print"
-      );
+      printed = out(element).shadowRoot.querySelector("c-schedule-print");
     });
     choose(element, "print", { kind: "week" });
     await flush();

@@ -14,9 +14,7 @@ private class PlacedInWeeksTest {
 
   private static Camp camp() {
     Camp c = new Camp();
-    Season__c season = TestData.fullSeason(
-      TestData.camp('Test Camp').Id
-    );
+    Season__c season = TestData.fullSeason(TestData.camp('Test Camp').Id);
     c.ids = TestData.placesAndActivities(season.Id);
     c.weeks = [
       SELECT Id, StartDate__c

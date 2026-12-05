@@ -959,9 +959,7 @@ describe("c-roots: the melds move", () => {
     element.travel({ ...pose, p: 0.1 }, key);
     await flush();
     const sheet = $(element, '[data-id="sheet"]');
-    expect(sheet.querySelector("c-roots-hand-face").card.name).toBe(
-      "Weeks"
-    );
+    expect(sheet.querySelector("c-roots-hand-face").card.name).toBe("Weeks");
     element.endTravel();
     await flush();
     expect(element.prepareHome(key)).not.toBeNull();

@@ -70,12 +70,7 @@ import { dayNameOf, weekMeasure, withPriority } from "./measure";
 import { checkManualDays } from "./manualChecks";
 import { closeActivities, loose } from "./nearNames";
 import { isLockedAt } from "./locks";
-import {
-  RULE,
-  measureWeek,
-  reasonFor,
-  readElectivePlaces
-} from "c/engine";
+import { RULE, measureWeek, reasonFor, readElectivePlaces } from "c/engine";
 
 // Inputs that take no typing: Ctrl+Z on them is the schedule's Undo.
 const NOT_TYPED = new Set([

@@ -151,9 +151,7 @@ describe("a schedule PDF read as the import's sheets", () => {
   it("INGEST-1.11: the connector as shipped reads a PDF on a computer with nothing else installed", async () => {
     // pdf.js asks for packages the connector doesn't ship and says so; only the pages reach stdout.
     const { execFileSync } = require("child_process");
-    const shipped = fs.mkdtempSync(
-      path.join(os.tmpdir(), "connector-copy-")
-    );
+    const shipped = fs.mkdtempSync(path.join(os.tmpdir(), "connector-copy-"));
     const RESOURCE = path.resolve(
       __dirname,
       "../../force-app/main/default/staticresources/Connector"

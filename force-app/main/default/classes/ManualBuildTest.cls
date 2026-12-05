@@ -817,11 +817,7 @@ private class ManualBuildTest {
     System.runAs(KeptCamp.scheduler(ids)) {
       ManualBuildViews.DraftView view = start(ids, 'Week 1');
       Season__c other = TestData.season(ids.get('Camp'), 'Other summer');
-      Activity__c stranger = TestData.activity(
-        other.Id,
-        'Archery',
-        null
-      );
+      Activity__c stranger = TestData.activity(other.Id, 'Archery', null);
       Database.insert(stranger, AccessLevel.SYSTEM_MODE);
       Test.startTest();
       String refused = refusal(

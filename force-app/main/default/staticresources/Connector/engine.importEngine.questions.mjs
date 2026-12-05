@@ -8,11 +8,7 @@
  * kind something is, which program, files that disagree) come first, as the desktop's hold lane.
  */
 import { article, capital } from "./engine.terms.terms.mjs";
-import {
-  numberedWeekday,
-  spokenWeekday,
-  weekdayNumbered
-} from "./engine.dayNames.dayNames.mjs";
+import { numberedWeekday, spokenWeekday, weekdayNumbered } from "./engine.dayNames.dayNames.mjs";
 import { FIELD } from "./engine.schema.schema.mjs";
 import {
   ELECTIVES,

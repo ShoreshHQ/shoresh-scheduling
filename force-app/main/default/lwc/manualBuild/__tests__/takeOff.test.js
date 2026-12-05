@@ -8,10 +8,7 @@ import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import { buildTerms } from "c/terms";
 import { nsRecord } from "test-support/namespace";
 import { find } from "test-support/week-editor";
-import {
-  GROUPS,
-  draft
-} from "../../weekEditor/__tests__/data/draftFixture";
+import { GROUPS, draft } from "../../weekEditor/__tests__/data/draftFixture";
 import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });

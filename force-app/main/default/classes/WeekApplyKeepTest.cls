@@ -207,17 +207,11 @@ private class WeekApplyKeepTest {
       // Added since Week 1 was started: Week 2's draft has them, Week 1's doesn't.
       WeekApplyTestData.ids.put(
         'Period 3',
-        TestData.timeBlock(
-            WeekApplyTestData.ids.get('Main'),
-            'Period 3',
-            11
-          )
-          .Id
+        TestData.timeBlock(WeekApplyTestData.ids.get('Main'), 'Period 3', 11).Id
       );
       WeekApplyTestData.ids.put(
         'Group D',
-        TestData.groupIn(WeekApplyTestData.ids.get('Juniors'), 'Group D')
-          .Id
+        TestData.groupIn(WeekApplyTestData.ids.get('Juniors'), 'Group D').Id
       );
       Id target = WeekApplyTestData.manualDraft('Week 2');
       WeekApplyTestData.put(

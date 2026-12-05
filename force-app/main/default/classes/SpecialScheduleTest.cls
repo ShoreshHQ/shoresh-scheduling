@@ -256,11 +256,7 @@ private class SpecialScheduleTest {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Season__c other = TestData.season(ids.get('Camp'), 'Other');
-      Activity__c elsewhere = TestData.activity(
-        other.Id,
-        'Archery',
-        null
-      );
+      Activity__c elsewhere = TestData.activity(other.Id, 'Archery', null);
       Database.insert(elsewhere, AccessLevel.USER_MODE);
       try {
         SpecialScheduleController.saveCells(

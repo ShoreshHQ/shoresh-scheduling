@@ -5,12 +5,7 @@ import { failed } from "c/errors";
 import { downloadWorkbook, fileNameOf } from "c/download";
 import { offeringNames } from "c/electiveDetails";
 import { withDivisionNames } from "c/scheduleViews";
-import {
-  fileTitle,
-  pagesFor,
-  printChoices,
-  sheetsFor
-} from "c/scheduleExport";
+import { fileTitle, pagesFor, printChoices, sheetsFor } from "c/scheduleExport";
 
 /**
  * Getting a week out, the same on the Schedules page, Generated Schedule and Manual Build
@@ -147,10 +142,7 @@ export default class ScheduleOut extends LightningElement {
   }
 
   renderedCallback() {
-    if (
-      this.printPending &&
-      this.template.querySelector("c-schedule-print")
-    ) {
+    if (this.printPending && this.template.querySelector("c-schedule-print")) {
       this.printPending = false;
       this.afterPrint = () => this.endPrint();
       window.addEventListener("afterprint", this.afterPrint);

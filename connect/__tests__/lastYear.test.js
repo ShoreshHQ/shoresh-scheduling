@@ -78,9 +78,7 @@ describe("import_last_year: a plan that can't be made", () => {
   beforeEach(() => {
     jest.spyOn(console, "error").mockImplementation(() => {});
     jest.spyOn(process.stderr, "write").mockImplementation(() => true);
-    const { planFor } = require(
-      `${LWC}/importEngine/importEngine.js`
-    );
+    const { planFor } = require(`${LWC}/importEngine/importEngine.js`);
     planFor.mockImplementation(() => {
       throw new TypeError("Cannot read properties of undefined");
     });

@@ -52,7 +52,9 @@ global with sharing class AgentArchiveSeason implements AgentRequest.Change {
   public static Season__c named(Map<String, Object> body, String verb) {
     String name = AgentFields.text(body, 'season');
     if (String.isBlank(name)) {
-      throw new SchedulingException('Say which season to ' + verb + ' (season).');
+      throw new SchedulingException(
+        'Say which season to ' + verb + ' (season).'
+      );
     }
     return OutgoingRows.seasonCalled(name);
   }

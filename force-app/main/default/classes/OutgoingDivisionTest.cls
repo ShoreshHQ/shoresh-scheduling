@@ -85,10 +85,7 @@ private class OutgoingDivisionTest {
    * Answers the day published.
    */
   private static Date publishTwins(IncomingTestData camp) {
-    Division__c seniors = TestData.division(
-      camp.ids.get('Main'),
-      'Seniors'
-    );
+    Division__c seniors = TestData.division(camp.ids.get('Main'), 'Seniors');
     Group__c seniorA = TestData.groupIn(seniors.Id, 'Group A');
     Date day = [
       SELECT StartDate__c

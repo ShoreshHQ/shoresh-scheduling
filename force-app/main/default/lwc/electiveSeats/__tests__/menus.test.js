@@ -98,9 +98,7 @@ describe("Elective seats' menus, open", () => {
     const element = await render(assignedView());
     $(element, 'button[data-cell="2027-07-05|b1|d1|o1"]').click();
     await flush();
-    await open(
-      element.shadowRoot.querySelectorAll("c-rail-pop.move")[1]
-    );
+    await open(element.shadowRoot.querySelectorAll("c-rail-pop.move")[1]);
     await expect(element).toBeAccessible();
   });
 

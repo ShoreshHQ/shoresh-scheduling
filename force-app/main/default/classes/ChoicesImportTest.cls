@@ -734,10 +734,7 @@ private class ChoicesImportTest {
     System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       Division__c boys = TestData.division(camp.ids.get('Main'), 'Boys');
-      Division__c girls = TestData.division(
-        camp.ids.get('Main'),
-        'Girls'
-      );
+      Division__c girls = TestData.division(camp.ids.get('Main'), 'Girls');
       Group__c boysBunk = TestData.groupIn(boys.Id, 'Bunk 1');
       TestData.groupIn(girls.Id, 'Bunk 1');
       ChoicesImport.Request request = camp.request();

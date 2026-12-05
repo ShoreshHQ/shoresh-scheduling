@@ -417,10 +417,7 @@ describe("c-roots-hand", () => {
 describe("c-roots-hand-face: the corner's room", () => {
   it("the name row stays clear of the needs-a-look corner", () => {
     const css = require("fs").readFileSync(
-      require("path").join(
-        __dirname,
-        "../../rootsHandFace/rootsHandFace.css"
-      ),
+      require("path").join(__dirname, "../../rootsHandFace/rootsHandFace.css"),
       "utf8"
     );
     expect(css.match(/\.name\s*{[^}]*}/)[0]).toMatch(/padding-right: 16px;/);

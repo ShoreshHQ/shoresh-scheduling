@@ -40,11 +40,7 @@ private class ImportReviewTest {
       Activity__c swim = activityNamed(season.Id, 'Swim');
       Activity__c boating = activityNamed(season.Id, 'Boating');
       // Made by hand: never the import's.
-      Activity__c pottery = TestData.activity(
-        season.Id,
-        'Pottery',
-        null
-      );
+      Activity__c pottery = TestData.activity(season.Id, 'Pottery', null);
       insert as user pottery;
       Test.startTest();
       Set<Id> before = untouched(season.Id);

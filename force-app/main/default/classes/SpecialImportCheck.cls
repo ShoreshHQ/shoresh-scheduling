@@ -10,7 +10,9 @@ public with sharing class SpecialImportCheck {
   /** Refuses a file read into a shape that can't be a schedule. */
   public static void check(SpecialScheduleImport.Imported imported) {
     if (!hasBoth(imported)) {
-      throw new SchedulingException('No schedule could be read out of that file.');
+      throw new SchedulingException(
+        'No schedule could be read out of that file.'
+      );
     }
     checkSize(imported.blocks.size(), imported.columns.size());
     checkTimes(imported.blocks);
@@ -46,7 +48,9 @@ public with sharing class SpecialImportCheck {
         column.cells == null ||
         column.cells.size() != imported.blocks.size()
       ) {
-        throw new SchedulingException('That file could not be read. Try again.');
+        throw new SchedulingException(
+          'That file could not be read. Try again.'
+        );
       }
     }
   }

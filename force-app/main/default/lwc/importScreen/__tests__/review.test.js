@@ -74,9 +74,7 @@ const started = (rows = STEADY) =>
 describe("the import review", () => {
   afterEach(() => {
     jest.restoreAllMocks();
-    planFor.mockImplementation(
-      jest.requireActual("c/importEngine").planFor
-    );
+    planFor.mockImplementation(jest.requireActual("c/importEngine").planFor);
   });
 
   it("MEMO-5.1: starts with a steady pattern filled in on its own, and the plan Add would save", () => {
@@ -157,9 +155,7 @@ describe("the import review", () => {
     expect(still.planError).toBe(failing.planError);
     expect(console.error.mock.calls.length).toBe(logged);
     // Once it can be made, the reason goes.
-    planFor.mockImplementation(
-      jest.requireActual("c/importEngine").planFor
-    );
+    planFor.mockImplementation(jest.requireActual("c/importEngine").planFor);
     const fixed = reviewChanged(still, { answers: {} });
     expect(fixed.plan).not.toBeNull();
     expect(fixed.planError).toBeNull();

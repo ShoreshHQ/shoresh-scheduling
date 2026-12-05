@@ -14,15 +14,9 @@ private class ChoicesSameNameTest {
     Schedule__c schedule;
 
     Camp() {
-      season = TestData.fullSeason(
-        TestData.camp('Camp Willow').Id
-      );
+      season = TestData.fullSeason(TestData.camp('Camp Willow').Id);
       ids = TestData.lastSeasonIds.clone();
-      Activity__c archery = TestData.activity(
-        season.Id,
-        'Archery',
-        null
-      );
+      Activity__c archery = TestData.activity(season.Id, 'Archery', null);
       Database.insert(archery, AccessLevel.USER_MODE);
       ids.put('Archery', archery.Id);
       chugim = new ElectiveSet__c(Season__c = season.Id, Name = 'Chugim');

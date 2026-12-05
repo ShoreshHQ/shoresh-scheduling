@@ -213,11 +213,7 @@ private class SetupGuessesTest {
       Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Program__c program = TestData.program(season.Id, 'Main');
       TimeBlock__c block = TestData.timeBlock(program.Id, 'Period 1', 9);
-      Activity__c archery = TestData.activity(
-        season.Id,
-        'Archery',
-        null
-      );
+      Activity__c archery = TestData.activity(season.Id, 'Archery', null);
       Database.insert(archery, AccessLevel.SYSTEM_MODE);
       for (
         List<Object> call : new List<List<Object>>{

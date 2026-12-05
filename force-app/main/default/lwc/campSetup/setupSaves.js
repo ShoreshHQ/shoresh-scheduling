@@ -69,9 +69,7 @@ export function closeActivityDetails(page, event) {
   page.activityDetailsFor = null;
   // The section the row is in now: its priority may have moved it while the panel was open.
   const table = [
-    ...page.template.querySelectorAll(
-      'c-editable-table[data-id="activities"]'
-    )
+    ...page.template.querySelectorAll('c-editable-table[data-id="activities"]')
   ].find((section) => section.showsRow(activityId));
   if (table) {
     table.focusDetailsOf(activityId);
@@ -505,9 +503,7 @@ export function closeSameLocation(page) {
  */
 function locationsTable(page, recordId) {
   const tables = [
-    ...page.template.querySelectorAll(
-      'c-editable-table[data-id="locations"]'
-    )
+    ...page.template.querySelectorAll('c-editable-table[data-id="locations"]')
   ];
   return (
     tables.find((table) => table.showsRow(recordId)) ||
@@ -559,9 +555,7 @@ function followMovedLocation(page, held) {
   const named = (page.setup.locationTypes || []).find((t) => t.Id === type);
   const typeName = named ? named.Name : `No ${page.terms.sIn("LocationType")}`;
   const tables = [
-    ...page.template.querySelectorAll(
-      'c-editable-table[data-id="locations"]'
-    )
+    ...page.template.querySelectorAll('c-editable-table[data-id="locations"]')
   ];
   const target =
     tables.find((t) => t.showsRow(recordId)) ||

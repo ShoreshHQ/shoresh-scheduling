@@ -100,10 +100,7 @@ private class ElectiveSeatsTest {
   static void anOfferingClosedToADivisionIsNotOfferedThere() {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
-      Division__c seniors = TestData.division(
-        camp.ids.get('Main'),
-        'Seniors'
-      );
+      Division__c seniors = TestData.division(camp.ids.get('Main'), 'Seniors');
       Database.insert(
         new ActivityEligibility__c(
           Activity__c = camp.ids.get('Archery'),
@@ -599,10 +596,7 @@ private class ElectiveSeatsTest {
   static void aLinkedChoicesSeatsAreChecked() {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
-      Division__c seniors = TestData.division(
-        camp.ids.get('Main'),
-        'Seniors'
-      );
+      Division__c seniors = TestData.division(camp.ids.get('Main'), 'Seniors');
       LinkedChoice__c both = camp.dramaBothDays('All', null);
       String mismatch = 'A seat sent as part of a linked choice doesn\'t match it. Reload the page and assign again.';
 

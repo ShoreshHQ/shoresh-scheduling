@@ -73,11 +73,7 @@ private class RainPlanIndoorsTest {
     // The scheduler made the camp in setup, so it is theirs to see under sharing.
     User scheduler = scheduler(ids);
     System.runAs(scheduler) {
-      Activity__c hike = TestData.activity(
-        ids.get('Season'),
-        'Hike',
-        null
-      );
+      Activity__c hike = TestData.activity(ids.get('Season'), 'Hike', null);
       hike.Outdoor__c = true;
       hike.RainPlan__c = ids.get('Soccer');
       Assert.isTrue(

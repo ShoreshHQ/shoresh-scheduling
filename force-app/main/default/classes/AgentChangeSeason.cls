@@ -156,7 +156,9 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
   private Boolean lowersOf(String asked) {
     String said = asked.toLowerCase();
     if (said != 'keep' && said != 'lower') {
-      throw new SchedulingException(notSaved + 'Say keep or lower (short_week).');
+      throw new SchedulingException(
+        notSaved + 'Say keep or lower (short_week).'
+      );
     }
     return said == 'lower';
   }

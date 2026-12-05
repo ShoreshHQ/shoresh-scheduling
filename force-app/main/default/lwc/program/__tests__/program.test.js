@@ -156,8 +156,7 @@ describe("c-program", () => {
 
   it("a program's own tables are headed with its name only when the camp has several", async () => {
     const element = await render("timeBlocks");
-    const table = () =>
-      element.shadowRoot.querySelector("c-editable-table");
+    const table = () => element.shadowRoot.querySelector("c-editable-table");
     expect(table().heading).toBeUndefined();
     expect(table().showColumns).toBe(true);
     element.sectioned = true;
@@ -1064,9 +1063,9 @@ describe("c-program", () => {
         timeBlocks: []
       });
       expect(table(element)).toBeNull();
-      expect(
-        element.shadowRoot.querySelector("c-empty-state").title
-      ).toBe("No time blocks yet");
+      expect(element.shadowRoot.querySelector("c-empty-state").title).toBe(
+        "No time blocks yet"
+      );
       const go = element.shadowRoot.querySelector('[data-id="go-time-blocks"]');
       expect(go.label).toBe("Time blocks →");
       const handler = jest.fn();

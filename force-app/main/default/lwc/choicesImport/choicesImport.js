@@ -13,12 +13,7 @@ import {
 } from "c/importEngine";
 import { readChoices } from "c/choicesReader";
 import { scheduleOptions } from "c/electiveEngine";
-import {
-  closeRefusal,
-  failed,
-  floatRefusal,
-  saveFailed
-} from "c/errors";
+import { closeRefusal, failed, floatRefusal, saveFailed } from "c/errors";
 import { buildTerms, electiveSeatsTitle } from "c/terms";
 import {
   allSettled,

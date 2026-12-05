@@ -176,9 +176,7 @@ describe("c-app: a part of the page that stops working", () => {
     expect(detail).toContain("Cannot read properties of undefined");
     expect(detail).toContain("c-menu");
     // Only the menu went: the page and its screen are drawn.
-    expect(
-      inPage(element, "c-menu").shadowRoot.childNodes
-    ).toHaveLength(0);
+    expect(inPage(element, "c-menu").shadowRoot.childNodes).toHaveLength(0);
     expect(
       inPage(element, 'c-editable-table[data-id="activities"]')
     ).not.toBeNull();
@@ -449,22 +447,11 @@ describe("c-app: the part's name", () => {
     expect(partName(thrownIn(...onPage, "c-menu"))).toBe("The menu");
     expect(
       partName(
-        thrownIn(
-          ...onPage,
-          "c-program",
-          "c-editable-table",
-          "c-saved-mark"
-        )
+        thrownIn(...onPage, "c-program", "c-editable-table", "c-saved-mark")
       )
     ).toBe("A table");
     expect(
-      partName(
-        thrownIn(
-          ...onPage,
-          "c-generated-schedule",
-          "c-week-editor"
-        )
-      )
+      partName(thrownIn(...onPage, "c-generated-schedule", "c-week-editor"))
     ).toBe("The schedule grid");
     expect(partName(thrownIn(...onPage, "c-saved-mark"))).toBe(
       "Part of this screen"

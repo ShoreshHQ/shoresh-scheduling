@@ -54,10 +54,8 @@ describe("ci-apex-tests", () => {
 
   it("a screen Apex repeats runs its Apex class's tests", () => {
     expect(
-      select(
-        ["force-app/main/default/lwc/weekEditor/weekEditor.js"],
-        CLASSES
-      ).tests
+      select(["force-app/main/default/lwc/weekEditor/weekEditor.js"], CLASSES)
+        .tests
     ).toEqual(["AgentCellTest"]);
   });
 

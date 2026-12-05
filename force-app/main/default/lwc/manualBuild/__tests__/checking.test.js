@@ -130,8 +130,7 @@ const cell = (element, key) =>
     `[data-cell="${key}"]`
   );
 // Nothing from the checks is drawn on a cell (wiki engine care plan Q18).
-const dotIn = (element, key) =>
-  cell(element, key).querySelector("c-dot");
+const dotIn = (element, key) => cell(element, key).querySelector("c-dot");
 const said = (el) => el.textContent.replace(/\s+/g, " ").trim();
 /** The rail's counter (c-week-checks): its word, and what it says ("2of 6 placed"). */
 const counterWord = (element) =>
@@ -279,7 +278,9 @@ describe("c-manual-build: checks and counters", () => {
     const element = await render(start, NO_MINIMUMS);
     await openCounter(element);
     expect(heads(element)).toEqual(["5still needed"]);
-    expect(counterWord(element).querySelector(".scheduler-look-mark")).toBeNull();
+    expect(
+      counterWord(element).querySelector(".scheduler-look-mark")
+    ).toBeNull();
   });
 
   it("one Escape on a cell that breaks a rule lets go of what was picked up", async () => {

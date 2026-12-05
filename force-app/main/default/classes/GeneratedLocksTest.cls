@@ -970,10 +970,7 @@ private class GeneratedLocksTest {
       // Monday's saved day names a group that is still in Salesforce but isn't in Main's setup
       // (another program's), and one that has been deleted. Only the deleted one is marked, on
       // Generated and on the Schedules page alike.
-      Program__c evenings = TestData.program(
-        ids.get('Season'),
-        'Evenings'
-      );
+      Program__c evenings = TestData.program(ids.get('Season'), 'Evenings');
       Group__c stranger = TestData.groupIn(
         TestData.division(evenings.Id, 'Evening campers').Id,
         'Evening bunk'

@@ -149,12 +149,8 @@ private class WeekExceptionsTest {
   @IsTest
   static void deletingADivisionOrProgramClearsItsGroupsUntickedWeeks() {
     System.runAs(TestData.scheduler()) {
-      Season__c first = TestData.fullSeason(
-        TestData.camp('Camp Willow').Id
-      );
-      Season__c second = TestData.fullSeason(
-        TestData.camp('Camp Birch').Id
-      );
+      Season__c first = TestData.fullSeason(TestData.camp('Camp Willow').Id);
+      Season__c second = TestData.fullSeason(TestData.camp('Camp Birch').Id);
       Assert.areEqual(2, marksLeft());
       Division__c division = [
         SELECT Id
@@ -245,10 +241,7 @@ private class WeekExceptionsTest {
         LIMIT 1
       ];
       Database.delete(existing, AccessLevel.SYSTEM_MODE);
-      TestData.saveWeekExceptions(
-        null,
-        new List<Id>{ existing.Id, null }
-      );
+      TestData.saveWeekExceptions(null, new List<Id>{ existing.Id, null });
       Assert.areEqual(
         0,
         [SELECT COUNT() FROM WeekException__c WITH SYSTEM_MODE]

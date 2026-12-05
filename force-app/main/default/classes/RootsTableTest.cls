@@ -488,10 +488,7 @@ private class RootsTableTest {
       Test.startTest();
       RootsTable.Table table = RootsController.getTable(season.Id);
       Test.stopTest();
-      Assert.areEqual(
-        TestData.lastSeasonIds.get('Week 1'),
-        table.shownWeekId
-      );
+      Assert.areEqual(TestData.lastSeasonIds.get('Week 1'), table.shownWeekId);
       Assert.isTrue(table.builtWeekIds.isEmpty());
       Assert.isNull(table.generated);
       Assert.isNull(table.manual);
@@ -510,14 +507,8 @@ private class RootsTableTest {
       Test.startTest();
       RootsTable.Table table = RootsController.getTable(season.Id);
       Test.stopTest();
-      Assert.areEqual(
-        TestData.lastSeasonIds.get('Week 3'),
-        table.thisWeekId
-      );
-      Assert.areEqual(
-        TestData.lastSeasonIds.get('Week 3'),
-        table.shownWeekId
-      );
+      Assert.areEqual(TestData.lastSeasonIds.get('Week 3'), table.thisWeekId);
+      Assert.areEqual(TestData.lastSeasonIds.get('Week 3'), table.shownWeekId);
       // Close at hand: this week, and next week (it starts in five days).
       Assert.areEqual(
         new List<Id>{

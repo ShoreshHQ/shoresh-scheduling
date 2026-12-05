@@ -1,9 +1,4 @@
-import {
-  ACTION,
-  buildWeek,
-  loadedOf,
-  saveRequestOf
-} from "./engine.generatedWeek.generatedWeek.mjs";
+import { ACTION, buildWeek, loadedOf, saveRequestOf } from "./engine.generatedWeek.generatedWeek.mjs";
 import { nameDaysFor } from "./engine.importEngine.importEngine.mjs";
 import { buildTerms } from "./engine.terms.terms.mjs";
 import { counterWeek } from "./engine.generatedSchedule.counter.mjs";

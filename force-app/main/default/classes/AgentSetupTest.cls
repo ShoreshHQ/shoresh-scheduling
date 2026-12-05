@@ -558,10 +558,7 @@ private class AgentSetupTest {
     System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       // Teens: a program nothing else uses (Main's groups are in "Who can do it").
-      Id teens = TestData.program(
-          GeneratedTestData.ids.get('Season'),
-          'Teens'
-        )
+      Id teens = TestData.program(GeneratedTestData.ids.get('Season'), 'Teens')
         .Id;
       Database.insert(
         new Schedule__c(

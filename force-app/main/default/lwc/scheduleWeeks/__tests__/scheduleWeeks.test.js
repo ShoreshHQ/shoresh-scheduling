@@ -130,9 +130,9 @@ describe("c-schedule-weeks (the Schedules doorway, wiki decision 61)", () => {
   it("with no weeks yet, says so in the camp's words and leads to the weeks screen", async () => {
     const element = await render([]);
     expect(rows(element).length).toBe(0);
-    expect(
-      element.shadowRoot.querySelector("c-empty-state").title
-    ).toBe("No Sessions yet");
+    expect(element.shadowRoot.querySelector("c-empty-state").title).toBe(
+      "No Sessions yet"
+    );
     const go = element.shadowRoot.querySelector('[data-id="to-weeks"]');
     expect(go.textContent.trim()).toBe("Sessions →");
     const handler = jest.fn();

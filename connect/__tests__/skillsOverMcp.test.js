@@ -439,10 +439,7 @@ describe("the golden rules at startup (API-1.165)", () => {
   it("theRulesFollowTheSkill: a changed section changes the instructions, and without markers the connector still starts", async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "connector-rules-"));
     const write = (text) =>
-      fs.writeFileSync(
-        path.join(tmp, "skill.camp-scheduling.SKILL.md"),
-        text
-      );
+      fs.writeFileSync(path.join(tmp, "skill.camp-scheduling.SKILL.md"), text);
     try {
       write(skillText().replace("out of sight", "out of view"));
       expect(skills.goldenRules(tmp)).toBe(

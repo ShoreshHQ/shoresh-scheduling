@@ -47,11 +47,7 @@ private class SpecialDayElectivesTest {
         'Archery',
         null
       );
-      Activity__c drama = TestData.activity(
-        ids.get('Season'),
-        'Drama',
-        null
-      );
+      Activity__c drama = TestData.activity(ids.get('Season'), 'Drama', null);
       Database.insert(
         new List<Activity__c>{ archery, drama },
         AccessLevel.USER_MODE

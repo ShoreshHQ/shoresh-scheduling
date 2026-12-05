@@ -78,9 +78,7 @@ const leave = (input) => input.dispatchEvent(new CustomEvent("focusout"));
 const sent = (handler) =>
   handler.mock.calls.map((call) => bareRecord(call[0].detail));
 const savedMark = (element) =>
-  q(element, "c-saved-mark").shadowRoot.querySelector(
-    '[data-id="saved"]'
-  );
+  q(element, "c-saved-mark").shadowRoot.querySelector('[data-id="saved"]');
 
 function change(input, value) {
   if (input.type === "checkbox") {

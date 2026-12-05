@@ -1,9 +1,4 @@
-import {
-  ACTION,
-  buildWeek,
-  loadedOf,
-  saveRequestOf
-} from "c/generatedWeek";
+import { ACTION, buildWeek, loadedOf, saveRequestOf } from "c/generatedWeek";
 import { nameDaysFor } from "c/importEngine";
 import { buildTerms } from "c/terms";
 import { counterWeek } from "./counter";

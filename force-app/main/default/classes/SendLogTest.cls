@@ -122,7 +122,8 @@ private class SendLogTest {
       delivery(sendOf(camp.season.Id, 'Week 1')),
       delivery(sendOf(camp.season.Id, 'Week 2'))
     };
-    List<Delivery__c> kept = SendLog.job(new List<Delivery__c>(), deliveries).unsent();
+    List<Delivery__c> kept = SendLog.job(new List<Delivery__c>(), deliveries)
+      .unsent();
     // The job stops while the first post is under way.
     SendLog.posting(deliveries[0]);
     Test.startTest();
@@ -138,7 +139,11 @@ private class SendLogTest {
   }
 
   /** A send of a week's group schedule to a destination. */
-  private static Delivery__c sentTo(Id seasonId, String destination, String week) {
+  private static Delivery__c sentTo(
+    Id seasonId,
+    String destination,
+    String week
+  ) {
     return new Delivery__c(
       Season__c = seasonId,
       System__c = destination,
@@ -156,7 +161,9 @@ private class SendLogTest {
 
   /** The Ids of the sends still kept, of every season. */
   private static Set<Id> stillKept() {
-    return new Map<Id, Delivery__c>([SELECT Id FROM Delivery__c WITH SYSTEM_MODE])
+    return new Map<Id, Delivery__c>(
+        [SELECT Id FROM Delivery__c WITH SYSTEM_MODE]
+      )
       .keySet();
   }
 
@@ -190,11 +197,7 @@ private class SendLogTest {
   static void oldSendsAreClearedButTheLastOfEachIsKept() {
     IncomingTestData camp = new IncomingTestData();
     Id seasonId = camp.season.Id;
-    Id otherSeasonId = TestData.season(
-        camp.ids.get('Camp'),
-        'Summer 2027'
-      )
-      .Id;
+    Id otherSeasonId = TestData.season(camp.ids.get('Camp'), 'Summer 2027').Id;
     Test.setMock(HttpCalloutMock.class, new Taking());
     // With Week 3's two below, more than Settings reads: the old ones are past it.
     fill(seasonId, 198);
@@ -372,10 +375,8 @@ private class SendLogTest {
     User sender = camp.sender('Read_Group_Schedules');
     List<Delivery__c> old = new List<Delivery__c>();
     System.runAs(new User(Id = UserInfo.getUserId())) {
-      Id readId = TestData.season(camp.ids.get('Camp'), 'Summer 2027')
-        .Id;
-      Id hiddenId = TestData.season(camp.ids.get('Camp'), 'Summer 2028')
-        .Id;
+      Id readId = TestData.season(camp.ids.get('Camp'), 'Summer 2027').Id;
+      Id hiddenId = TestData.season(camp.ids.get('Camp'), 'Summer 2028').Id;
       Database.insert(
         new Season__Share(
           ParentId = readId,

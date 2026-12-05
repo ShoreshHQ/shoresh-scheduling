@@ -326,11 +326,7 @@ private class AgentCampSeasonTest {
       TestData.fullSeason(camp.Id);
       Map<String, Id> ids = TestData.lastSeasonIds;
       for (Integer i = 0; i < 3; i++) {
-        TestData.savedVersion(
-          ids.get('Main'),
-          ids.get('Week 1'),
-          'Kept ' + i
-        );
+        TestData.savedVersion(ids.get('Main'), ids.get('Week 1'), 'Kept ' + i);
       }
       String name = [SELECT Name FROM Season__c WHERE Id = :ids.get('Season')]
       .Name;

@@ -4,11 +4,7 @@
  * moved or counted as placed), and takes up the places of its confirmed, open offerings, so the
  * generator puts nothing else there that would not fit and the check dots what doesn't.
  */
-import {
-  checkGeneratedWeek,
-  generateWeek,
-  readElectivePlaces
-} from "c/engine";
+import { checkGeneratedWeek, generateWeek, readElectivePlaces } from "c/engine";
 import { nsRecord } from "test-support/namespace";
 import { activity, block, camp, cellsOf } from "./data/camp";
 

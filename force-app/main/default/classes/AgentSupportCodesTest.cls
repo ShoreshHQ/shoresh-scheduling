@@ -52,10 +52,7 @@ private class AgentSupportCodesTest {
     Map<String, Object> kept;
     Map<String, Object> refused;
     System.runAs(TestData.scheduler()) {
-      TestData.season(
-        TestData.camp('Camp Willow Bend').Id,
-        'Summer 2026'
-      );
+      TestData.season(TestData.camp('Camp Willow Bend').Id, 'Summer 2026');
       Test.startTest();
       keep(new Map<String, Object>{ 'code' => 'K7Q-4MX', 'detail' => 'x' });
       kept = (Map<String, Object>) JSON.deserializeUntyped(

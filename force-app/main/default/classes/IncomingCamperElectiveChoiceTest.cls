@@ -319,11 +319,7 @@ private class IncomingCamperElectiveChoiceTest {
     IncomingTestData camp = new IncomingTestData().withElectives();
     Camper__c maya = camp.camper('Maya Cohen', 'SYN-1');
     camp.camper('Noa Levi', 'SYN-2');
-    Activity__c shouty = TestData.activity(
-      camp.season.Id,
-      'ARCHERY!',
-      null
-    );
+    Activity__c shouty = TestData.activity(camp.season.Id, 'ARCHERY!', null);
     Database.insert(shouty, AccessLevel.SYSTEM_MODE);
     Database.insert(
       new Offering__c(

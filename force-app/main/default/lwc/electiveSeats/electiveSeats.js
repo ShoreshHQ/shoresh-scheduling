@@ -224,10 +224,7 @@ export default class ElectiveSeats extends LightningElement {
    * in order of preference, the first that is on the screen and can take it.
    */
   renderedCallback() {
-    if (
-      this.printPending &&
-      this.template.querySelector("c-roster-print")
-    ) {
+    if (this.printPending && this.template.querySelector("c-roster-print")) {
       this.startPrint();
     }
     if (!this.focusAfter) return;

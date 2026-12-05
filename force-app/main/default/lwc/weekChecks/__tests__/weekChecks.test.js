@@ -330,7 +330,9 @@ describe("c-week-checks: the counter", () => {
       const element = await open({ measure });
       q(element, '.accept[data-key^="under|"]').click();
       await flush();
-      expect(word(element).querySelector(".scheduler-look-mark")).not.toBeNull();
+      expect(
+        word(element).querySelector(".scheduler-look-mark")
+      ).not.toBeNull();
       q(element, '.accept[data-key^="over|"]').click();
       await flush();
       expect(word(element).querySelector(".scheduler-look-mark")).toBeNull();
@@ -732,7 +734,9 @@ describe("c-week-checks: the counter", () => {
         }
       });
       await flush();
-      expect(word(element).querySelector(".scheduler-look-mark")).not.toBeNull();
+      expect(
+        word(element).querySelector(".scheduler-look-mark")
+      ).not.toBeNull();
     });
   });
 

@@ -25,10 +25,7 @@ describe("salesforce-insides", () => {
   });
 
   it("Table.css may; any other stylesheet naming an SLDS class fails, with its line", () => {
-    write(
-      `${RES}/Table.css`,
-      ".scheduler-cell .slds-input { color: red; }\n"
-    );
+    write(`${RES}/Table.css`, ".scheduler-cell .slds-input { color: red; }\n");
     write(
       `${RES}/DateBox.css`,
       "/* .slds-input in a comment is fine */\n.scheduler-date .slds-button_icon {\n  width: 1.5rem;\n}\n"

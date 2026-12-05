@@ -977,9 +977,7 @@ describe("Versions on the Generated Schedule screen", () => {
     await restore(element);
     expect(q(element, '[data-id="changed-since"]')).not.toBeNull();
     // The counts start over (nothing lit from the week it replaced).
-    expect(q(element, "c-week-checks").resetKey).toBeGreaterThan(
-      before
-    );
+    expect(q(element, "c-week-checks").resetKey).toBeGreaterThan(before);
   });
 
   it("hand edits all saved during a Save version don't read the week until it is over", async () => {

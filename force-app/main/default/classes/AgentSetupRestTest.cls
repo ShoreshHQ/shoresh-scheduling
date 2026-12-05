@@ -291,11 +291,7 @@ private class AgentSetupRestTest {
   static void aBoxNamedLikeAnotherIsTheOneSpelledSoOrAsked() {
     System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
-      TestData.timeBlock(
-        GeneratedTestData.ids.get('Main'),
-        'Lunch!',
-        15
-      );
+      TestData.timeBlock(GeneratedTestData.ids.get('Main'), 'Lunch!', 15);
       String season = seasonName();
       Test.startTest();
       List<Object> exact = ask(

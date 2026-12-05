@@ -554,10 +554,7 @@ describe("the rail's room", () => {
 
   it("keeps the grid's screen-reader words inside what scrolls, not widening the page", () => {
     const css = require("fs").readFileSync(
-      require("path").join(
-        __dirname,
-        "../../scheduleGrid/scheduleGrid.css"
-      ),
+      require("path").join(__dirname, "../../scheduleGrid/scheduleGrid.css"),
       "utf8"
     );
     expect(css.match(/\.frame-scroll\s*{[^}]*}/)[0]).toMatch(

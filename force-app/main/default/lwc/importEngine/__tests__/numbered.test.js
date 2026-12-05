@@ -2,11 +2,7 @@
 // as the camp's days of the week, never as groups on one day, and the review shows what each
 // number became. Everything here is made up.
 import * as XLSX from "xlsx";
-import {
-  countDaysFrom,
-  numberedWeekday,
-  setDayNaming
-} from "c/dayNames";
+import { countDaysFrom, numberedWeekday, setDayNaming } from "c/dayNames";
 import { dayOf, nameDaysFor, workbookFile } from "c/importEngine";
 import { dayInTitle } from "../text";
 import { scheduleSheets } from "c/scheduleExport";

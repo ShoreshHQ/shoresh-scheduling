@@ -154,11 +154,7 @@ private class GeneratedRefusalsTest {
     Map<String, Id> ids = camp();
     System.runAs(KeptCamp.scheduler(ids)) {
       Season__c other = TestData.season(ids.get('Camp'), 'Other summer');
-      Activity__c stranger = TestData.activity(
-        other.Id,
-        'Archery',
-        null
-      );
+      Activity__c stranger = TestData.activity(other.Id, 'Archery', null);
       Database.insert(stranger, AccessLevel.SYSTEM_MODE);
       List<Integer> cell = GeneratedTestData.at(0, GeneratedTestData.PERIOD_2);
       Test.startTest();
@@ -602,10 +598,7 @@ private class GeneratedRefusalsTest {
         ids.get('Week 1'),
         'Imported from last-summer.xlsx (made up)'
       );
-      Program__c evenings = TestData.program(
-        ids.get('Season'),
-        'Evenings'
-      );
+      Program__c evenings = TestData.program(ids.get('Season'), 'Evenings');
       // Manual Build's draft of the same week (made directly: only its kind matters here).
       Schedule__c manual = new Schedule__c(
         Program__c = ids.get('Main'),

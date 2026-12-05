@@ -3,7 +3,11 @@
        The line sits at the foot of the window; the screens' own floating refusals are raised
        above it while it is up (--scheduler-float-lift), so neither covers the other. -->
   <template lwc:if={line}>
-    <div class="scheduler-refusal_float app-line" role="alert" data-id="app-line">
+    <div
+      class="scheduler-refusal_float app-line"
+      role="alert"
+      data-id="app-line"
+    >
       <p class="scheduler-refusal" tabindex="-1" data-id="error">{line.text}</p>
       <template lwc:if={line.openAgain}>
         <button

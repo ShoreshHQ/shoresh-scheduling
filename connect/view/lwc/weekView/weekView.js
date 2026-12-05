@@ -29,17 +29,15 @@ export default class WeekView extends LightningElement {
    * outside Salesforce doesn't have: given here, the same rule, inside each grid.
    */
   renderedCallback() {
-    this.template
-      .querySelectorAll("c-schedule-grid")
-      .forEach((grid) => {
-        const root = grid.shadowRoot;
-        if (root && !root.querySelector("style[data-assistive]")) {
-          const style = document.createElement("style");
-          style.dataset.assistive = "";
-          style.textContent = ASSISTIVE;
-          root.appendChild(style);
-        }
-      });
+    this.template.querySelectorAll("c-schedule-grid").forEach((grid) => {
+      const root = grid.shadowRoot;
+      if (root && !root.querySelector("style[data-assistive]")) {
+        const style = document.createElement("style");
+        style.dataset.assistive = "";
+        style.textContent = ASSISTIVE;
+        root.appendChild(style);
+      }
+    });
   }
 
   get title() {

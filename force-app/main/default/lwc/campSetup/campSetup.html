@@ -341,9 +341,7 @@
                       onclick={handleDeleteSeason}
                       disabled={busy}
                     ></lightning-button>
-                    <c-saved-mark
-                      data-id="season-saved"
-                    ></c-saved-mark>
+                    <c-saved-mark data-id="season-saved"></c-saved-mark>
                   </div>
                 </section>
               </template>
@@ -756,9 +754,7 @@
                     ></c-program>
                   </template>
                   <template lwc:if={hasNoPrograms}>
-                    <c-empty-state
-                      title={labels.noPrograms}
-                    ></c-empty-state>
+                    <c-empty-state title={labels.noPrograms}></c-empty-state>
                   </template>
                   <template lwc:if={next.divisions}>
                     <div class="next">
@@ -832,9 +828,7 @@
                     ></c-program>
                   </template>
                   <template lwc:if={hasNoPrograms}>
-                    <c-empty-state
-                      title={labels.noPrograms}
-                    ></c-empty-state>
+                    <c-empty-state title={labels.noPrograms}></c-empty-state>
                   </template>
                   <template lwc:if={next.groups}>
                     <div class="next">
@@ -902,9 +896,7 @@
                     ></c-program>
                   </template>
                   <template lwc:if={hasNoPrograms}>
-                    <c-empty-state
-                      title={labels.noPrograms}
-                    ></c-empty-state>
+                    <c-empty-state title={labels.noPrograms}></c-empty-state>
                   </template>
                   <template lwc:if={next.timeBlocks}>
                     <div class="next">
@@ -1220,7 +1212,8 @@
                   <c-roots-back></c-roots-back>
                   <template lwc:if={counts.fixedActivities.count}>
                     <span class="rail-count" data-id="count"
-                      ><b class="scheduler-num">{counts.fixedActivities.count}</b
+                      ><b class="scheduler-num"
+                        >{counts.fixedActivities.count}</b
                       >{counts.fixedActivities.noun}</span
                     >
                   </template>
@@ -1266,9 +1259,7 @@
                     ></c-program>
                   </template>
                   <template lwc:if={hasNoPrograms}>
-                    <c-empty-state
-                      title={labels.noPrograms}
-                    ></c-empty-state>
+                    <c-empty-state title={labels.noPrograms}></c-empty-state>
                   </template>
                   <template lwc:if={next.fixedActivities}>
                     <div class="next">
@@ -1343,9 +1334,7 @@
                     ></c-program>
                   </template>
                   <template lwc:if={hasNoPrograms}>
-                    <c-empty-state
-                      title={labels.noPrograms}
-                    ></c-empty-state>
+                    <c-empty-state title={labels.noPrograms}></c-empty-state>
                   </template>
                   <template lwc:if={next.recurringActivities}>
                     <div class="next">
@@ -1402,7 +1391,10 @@
                       data-id="rail-saved"
                       silent
                     ></c-saved-mark>
-                    <span class="scheduler-rail-line" role="presentation"></span>
+                    <span
+                      class="scheduler-rail-line"
+                      role="presentation"
+                    ></span>
                     <c-list-import
                       class="rail-import"
                       data-id="specialEvents-list-import"

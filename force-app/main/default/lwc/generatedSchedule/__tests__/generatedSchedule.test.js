@@ -174,7 +174,9 @@ describe("c-generated-schedule", () => {
     expect(back.getAttribute("slot")).toBe("pickers");
     expect(back.nextElementSibling.dataset.id).toBe("week");
     // A picker follows: its own divider separates them.
-    expect(back.shadowRoot.querySelector(".scheduler-rail-line")).not.toBeNull();
+    expect(
+      back.shadowRoot.querySelector(".scheduler-rail-line")
+    ).not.toBeNull();
     const heard = jest.fn();
     element.addEventListener("backtoroots", heard);
     back.shadowRoot.querySelector('[data-id="back"]').click();

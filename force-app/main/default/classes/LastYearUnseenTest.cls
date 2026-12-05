@@ -89,11 +89,7 @@ private class LastYearUnseenTest {
       );
       // A colleague keeps a version of Week 1 meanwhile: the setup's own stamp is unchanged.
       String setupBefore = AgentImportStamp.of(seasonId, camp.Id);
-      TestData.savedVersion(
-        made.get('Main'),
-        made.get('Week 1'),
-        'Kept'
-      );
+      TestData.savedVersion(made.get('Main'), made.get('Week 1'), 'Kept');
       Assert.areEqual(setupBefore, AgentImportStamp.of(seasonId, camp.Id));
       Test.startTest();
       String said = lastYearRefusal(JSON.serialize(asked));

@@ -6,10 +6,7 @@ private class SeasonAccessTest {
     Camp__c camp = TestData.camp('Camp Maple');
     Season__c season = TestData.season(camp.Id, 'Summer 2026');
     TestData.weeks(season.Id, 1);
-    TestData.division(
-      TestData.program(season.Id, 'Main').Id,
-      'Juniors'
-    );
+    TestData.division(TestData.program(season.Id, 'Main').Id, 'Juniors');
     return season;
   }
 

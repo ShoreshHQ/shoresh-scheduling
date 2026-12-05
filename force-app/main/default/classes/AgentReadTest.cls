@@ -100,10 +100,7 @@ private class AgentReadTest {
     // A scheduler sees every season through the permission set, nothing shared by hand.
     User scheduler = TestData.userWith('Camp_Scheduler');
     System.runAs(scheduler) {
-      Season__c older = TestData.season(
-        camp.season.Camp__c,
-        'Summer 2025'
-      );
+      Season__c older = TestData.season(camp.season.Camp__c, 'Summer 2025');
       older.StartDate__c = Date.newInstance(2025, 6, 30);
       Database.update(older, AccessLevel.SYSTEM_MODE);
       Map<String, Object> answer = get(
@@ -150,10 +147,7 @@ private class AgentReadTest {
       camp.season.StartDate__c = Date.today().addDays(-3);
       camp.season.EndDate__c = Date.today().addDays(30);
       Database.update(camp.season, AccessLevel.SYSTEM_MODE);
-      Season__c copy = TestData.season(
-        camp.season.Camp__c,
-        'Summer 2027'
-      );
+      Season__c copy = TestData.season(camp.season.Camp__c, 'Summer 2027');
       copy.StartDate__c = Date.today().addDays(365);
       copy.EndDate__c = Date.today().addDays(400);
       Database.update(copy, AccessLevel.SYSTEM_MODE);
@@ -268,10 +262,7 @@ private class AgentReadTest {
       noSeason.get('message')
     );
     // A week not published in the season asked for names the seasons where it is.
-    Season__c older = TestData.season(
-      camp.season.Camp__c,
-      'Summer 2025'
-    );
+    Season__c older = TestData.season(camp.season.Camp__c, 'Summer 2025');
     TestData.weeks(older.Id, 1);
     Map<String, Object> notThere = get(
       new OutgoingGroupSchedule(),
@@ -283,16 +274,9 @@ private class AgentReadTest {
     );
     // Never another camp's season, nor an archived one of this camp (AI test 2026-11-17 item 37).
     publishedWeekOne(
-      TestData.season(
-          TestData.camp('Camp Birch').Id,
-          'Birch Summer 2026'
-        )
-        .Id
+      TestData.season(TestData.camp('Camp Birch').Id, 'Birch Summer 2026').Id
     );
-    Season__c archived = TestData.season(
-      camp.season.Camp__c,
-      'Summer 2024'
-    );
+    Season__c archived = TestData.season(camp.season.Camp__c, 'Summer 2024');
     publishedWeekOne(archived.Id);
     archived.Archived__c = true;
     Database.update(archived, AccessLevel.SYSTEM_MODE);
@@ -315,11 +299,7 @@ private class AgentReadTest {
     IncomingTestData camp = new IncomingTestData();
     schedule(camp, 'Published', grid(camp));
     publishedWeekOne(
-      TestData.season(
-          TestData.camp('Camp Birch').Id,
-          'summer 2026'
-        )
-        .Id
+      TestData.season(TestData.camp('Camp Birch').Id, 'summer 2026').Id
     );
     Map<String, Object> both;
     Map<String, Object> willow;

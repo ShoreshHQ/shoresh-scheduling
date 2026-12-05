@@ -14,10 +14,7 @@ const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..");
 const OBJECTS = path.join(ROOT, "force-app/main/default/objects");
-const OUTPUT = path.join(
-  ROOT,
-  "force-app/main/default/lwc/schema/schema.js"
-);
+const OUTPUT = path.join(ROOT, "force-app/main/default/lwc/schema/schema.js");
 
 function tag(xml, name) {
   const m = xml.match(new RegExp(`<${name}>([^<]*)</${name}>`));

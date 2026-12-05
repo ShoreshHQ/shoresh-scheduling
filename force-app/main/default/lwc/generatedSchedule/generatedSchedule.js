@@ -109,9 +109,7 @@ const SAY_MS = 5000;
  *
  * setup: the season (SeasonSetupController.getSeasonSetup). terms: the camp's words.
  */
-export default class GeneratedSchedule extends BuildScreen(
-  LightningElement
-) {
+export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   @api terms;
   /**
    * An archived season's week (WEEK-1.10): shown and looked at, never built, edited, saved as a

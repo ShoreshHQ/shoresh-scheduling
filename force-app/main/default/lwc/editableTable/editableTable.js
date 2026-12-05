@@ -1348,7 +1348,9 @@ export default class EditableTable extends LightningElement {
       hasDetails: !!this.detailsLabel && !draft.isNew,
       detailsName: `${name} details`.trim(),
       detailsOpen: selected ? "true" : "false",
-      detailsGlyphClass: selected ? "scheduler-glyph turned" : "scheduler-glyph",
+      detailsGlyphClass: selected
+        ? "scheduler-glyph turned"
+        : "scheduler-glyph",
       // The row's own details (its more columns), opened from its chevron.
       hasMore,
       moreOpen,
@@ -1957,9 +1959,7 @@ export default class EditableTable extends LightningElement {
     } else if (
       event.key === "Escape" &&
       key !== ADD &&
-      ["LIGHTNING-INPUT", "LIGHTNING-COMBOBOX", "C-NAME-PICK"].includes(
-        from
-      ) &&
+      ["LIGHTNING-INPUT", "LIGHTNING-COMBOBOX", "C-NAME-PICK"].includes(from) &&
       !event.defaultPrevented &&
       // Escape in a date or time field closes its picker; it doesn't undo the row.
       !["date", "time"].includes(event.target.type)

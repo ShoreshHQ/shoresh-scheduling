@@ -205,8 +205,7 @@ private class SetupMatchOverlayTest {
   static void twoTripsOnOneRunLeaveTheRestBetweenThemAsOneRun() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
-      Id period3 = TestData.timeBlock(ids.get('Main'), 'Period 3', 13)
-        .Id;
+      Id period3 = TestData.timeBlock(ids.get('Main'), 'Period 3', 13).Id;
       ids.put('Period 3', period3);
       SlotRunsTestData.useBlocks(
         new List<Id>{

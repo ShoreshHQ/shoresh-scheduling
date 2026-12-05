@@ -11,12 +11,7 @@ import keepWeekBeforeRain from "@salesforce/apex/RainyDayController.keepManualWe
 import getWeekSources from "@salesforce/apex/ManualBuildController.getWeekSources";
 import startFromWeek from "@salesforce/apex/ManualBuildController.startFromWeek";
 import { failed, saveFailed } from "c/errors";
-import {
-  dayLabel,
-  days,
-  divisionsOfGroups,
-  groups
-} from "c/scheduleViews";
+import { dayLabel, days, divisionsOfGroups, groups } from "c/scheduleViews";
 import { manualWeekAdapter } from "./weekAdapter";
 
 /**

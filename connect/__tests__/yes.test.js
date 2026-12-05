@@ -83,9 +83,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
       expect(t.description).toMatch(/on the person's own screen/);
       expect(t.description).not.toMatch(/with that confirm/);
     }
-    const script = listed.result.tools.find(
-      (t) => t.name === "run_script"
-    );
+    const script = listed.result.tools.find((t) => t.name === "run_script");
     expect(script.description).not.toMatch(/confirm\?/);
     // The command line still takes the person's typed confirm (API-1.112).
     expect(

@@ -80,9 +80,9 @@ describe("The camp's Salesforce address", () => {
         `/services/apexrest/HereComesThe/v1/${c.api}`
       );
     }
-    expect(address("HereComesThe", "week_checks", { season: "Summer 2026" })).toBe(
-      "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026"
-    );
+    expect(
+      address("HereComesThe", "week_checks", { season: "Summer 2026" })
+    ).toBe("/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026");
   });
 
   it("everyChangeSendsWhatItDeclares: an action that changes something sends the inputs it declares, as given, and nothing else", () => {
@@ -384,10 +384,7 @@ describe("The camp's Salesforce address", () => {
       "../../force-app/main/default/staticresources"
     );
     const manifest = JSON.parse(
-      fs.readFileSync(
-        path.join(resource, "Connector/manifest.json"),
-        "utf8"
-      )
+      fs.readFileSync(path.join(resource, "Connector/manifest.json"), "utf8")
     );
     expect(
       fs.readFileSync(

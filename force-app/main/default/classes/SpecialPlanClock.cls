@@ -34,7 +34,9 @@ public with sharing class SpecialPlanClock {
       throw new SchedulingException('Give it a start and an end time.');
     }
     if (endTime <= startTime) {
-      throw new SchedulingException('The end time must be after the start time.');
+      throw new SchedulingException(
+        'The end time must be after the start time.'
+      );
     }
     block.startTime = startTime;
     block.endTime = endTime;

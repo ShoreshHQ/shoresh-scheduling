@@ -39,11 +39,7 @@ private class DeleteProtectionTest {
       WITH SYSTEM_MODE
       LIMIT 1
     ];
-    TestData.version(
-      program.Id,
-      week.Id,
-      'Imported from last-summer.xlsx'
-    );
+    TestData.version(program.Id, week.Id, 'Imported from last-summer.xlsx');
 
     Database.delete(season, AccessLevel.SYSTEM_MODE);
 
@@ -154,10 +150,7 @@ private class DeleteProtectionTest {
     Camp__c camp = TestData.camp('Camp Willow');
     Season__c season = TestData.season(camp.Id, 'Summer 2026');
     Program__c program = TestData.program(season.Id, 'Main');
-    PublishedTestData.schedule(
-      program.Id,
-      TestData.weeks(season.Id, 1)[0].Id
-    );
+    PublishedTestData.schedule(program.Id, TestData.weeks(season.Id, 1)[0].Id);
 
     Database.DeleteResult result = Database.delete(
       program.Id,
@@ -207,10 +200,7 @@ private class DeleteProtectionTest {
     Camp__c camp = TestData.camp('Camp Willow');
     Season__c season = TestData.season(camp.Id, 'Summer 2026');
     Week__c week = TestData.weeks(season.Id, 1)[0];
-    PublishedTestData.schedule(
-      TestData.program(season.Id, 'Main').Id,
-      week.Id
-    );
+    PublishedTestData.schedule(TestData.program(season.Id, 'Main').Id, week.Id);
 
     Database.DeleteResult result = Database.delete(
       week.Id,

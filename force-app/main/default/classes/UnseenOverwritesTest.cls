@@ -467,11 +467,7 @@ private class UnseenOverwritesTest {
         GroupsThatFit__c = 2
       );
       Database.insert(gym, AccessLevel.USER_MODE);
-      Activity__c archery = TestData.activity(
-        season.Id,
-        'Archery',
-        gym.Id
-      );
+      Activity__c archery = TestData.activity(season.Id, 'Archery', gym.Id);
       Database.insert(archery, AccessLevel.USER_MODE);
       ActivityOffTime__c tuesday = new ActivityOffTime__c(
         Activity__c = archery.Id,

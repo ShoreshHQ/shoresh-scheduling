@@ -217,7 +217,9 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change, AgentA
         return weekday;
       }
     }
-    throw new SchedulingException('Say which day of the week (day), like Friday.');
+    throw new SchedulingException(
+      'Say which day of the week (day), like Friday.'
+    );
   }
 
   private static void lock(Id weekId) {

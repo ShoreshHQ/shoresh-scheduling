@@ -35,9 +35,7 @@ describe("ci-pr-category", () => {
       expect(category([f])).toBe("full");
     }
     expect(
-      category([
-        "force-app/main/default/staticresources/SeatExamplesX.json"
-      ])
+      category(["force-app/main/default/staticresources/SeatExamplesX.json"])
     ).toBe("screen");
   });
 
@@ -55,9 +53,9 @@ describe("ci-pr-category", () => {
   });
 
   it("screen: LWC bundles and static resources, with or without docs", () => {
-    expect(
-      category(["force-app/main/default/lwc/about/about.js"])
-    ).toBe("screen");
+    expect(category(["force-app/main/default/lwc/about/about.js"])).toBe(
+      "screen"
+    );
     expect(
       category([
         "force-app/main/default/lwc/about/__tests__/about.test.js",
@@ -80,9 +78,9 @@ describe("ci-pr-category", () => {
     ]) {
       expect(category([f])).toBe("full");
     }
-    expect(
-      category(["force-app/main/default/lwc/weekEditorX/a.js"])
-    ).toBe("screen");
+    expect(category(["force-app/main/default/lwc/weekEditorX/a.js"])).toBe(
+      "screen"
+    );
   });
 
   it("full: Apex, objects, fields, permission sets, tabs, apps", () => {

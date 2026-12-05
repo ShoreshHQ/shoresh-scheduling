@@ -1,11 +1,6 @@
 <template>
   <button type="button" data-id="before">Before</button>
-  <c-rail-pop
-    label="Edit"
-    menu
-    onselect={handleSelect}
-    data-id="edit-menu"
-  >
+  <c-rail-pop label="Edit" menu onselect={handleSelect} data-id="edit-menu">
     <button type="button" role="menuitem" data-id="one" onclick={handleOne}>
       One
     </button>

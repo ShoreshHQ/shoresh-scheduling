@@ -358,9 +358,7 @@ describe("c-camp-setup", () => {
         expect.stringMatching(/Fonts\/fonts\.css$/)
       ]);
       // The setup tables' fields at rest (ADR 0015 choice 11).
-      expect(loaded.filter((url) => url.includes("Table"))).toHaveLength(
-        1
-      );
+      expect(loaded.filter((url) => url.includes("Table"))).toHaveLength(1);
       // Date boxes are Salesforce's own: their calendar button keeps Salesforce's size (ADR 0013
       // choice 24, changed 2026-11-13: only what Salesforce supports).
       expect(loadStyle).toHaveBeenCalledTimes(2);
@@ -620,9 +618,9 @@ describe("c-camp-setup", () => {
       expect(leads.textFor({ Id: "s1" })).toBe("Archery, Swim");
       expect(leads.textFor({ Id: "s2" })).toBe("");
       expect(count(element, "staff")).toBe("2 staff members");
-      expect(
-        q(element, '[data-screen="staff"] c-list-import').screenKey
-      ).toBe("staff");
+      expect(q(element, '[data-screen="staff"] c-list-import').screenKey).toBe(
+        "staff"
+      );
     });
 
     it("locations sit in a section per type, then the places with none, each its own table", async () => {
@@ -938,9 +936,9 @@ describe("c-camp-setup", () => {
       expect(
         q(element, '[data-screen="recurringActivities"] c-program').show
       ).toBe("recurringActivities");
-      expect(
-        q(element, '[data-screen="fixedActivities"] c-program').show
-      ).toBe("fixedActivities");
+      expect(q(element, '[data-screen="fixedActivities"] c-program').show).toBe(
+        "fixedActivities"
+      );
       // Their rail, grid and list are the frame's zones, as on the other setup screens.
       expect(q(element, ".body_flush")).not.toBeNull();
     });
@@ -948,10 +946,7 @@ describe("c-camp-setup", () => {
     it("how often is on one scale, the camp's highest weekly count; who is quiet Everyone unless limited", async () => {
       const element = await renderWith();
       await openScreen(element, "activities");
-      const table = q(
-        element,
-        'c-editable-table[data-id="activities"]'
-      );
+      const table = q(element, 'c-editable-table[data-id="activities"]');
       const often = table.columns.find((c) => c.type === "often");
       expect(often.scale).toBe(7);
       expect(often.label).toBe("Times per week");
@@ -1202,9 +1197,9 @@ describe("c-camp-setup", () => {
         expect(only.length).toBe(1);
         expect(only[0].heading).toBeUndefined();
         expect(only[0].title).toBe("Activity catalogue");
-        expect(
-          only[0].shadowRoot.querySelector("c-empty-state").title
-        ).toBe("No activities yet");
+        expect(only[0].shadowRoot.querySelector("c-empty-state").title).toBe(
+          "No activities yet"
+        );
       });
 
       it("a priority changed in the details moves the row to its section, still marked open; Close goes to its chevron there", async () => {
@@ -1738,9 +1733,7 @@ describe("c-camp-setup", () => {
         q(element, '[data-screen="programs"] [data-id="count"]').textContent
       ).toBe("2 programs");
       // Nothing is saved but through the table: no card, no Add program button.
-      expect(
-        q(element, '[data-screen="programs"] c-program')
-      ).toBeNull();
+      expect(q(element, '[data-screen="programs"] c-program')).toBeNull();
       // No button of the screen's own adds one: adding is the table's blank row.
       expect(
         [
@@ -1916,9 +1909,7 @@ describe("c-camp-setup", () => {
     deleteRecord.mockResolvedValue();
     const element = await render();
     const sources = [
-      ...element.shadowRoot.querySelectorAll(
-        "c-editable-table, c-program"
-      )
+      ...element.shadowRoot.querySelectorAll("c-editable-table, c-program")
     ];
     expect(sources.length).toBeGreaterThan(0);
     // One after another: a second delete while one is under way is ignored.
@@ -1944,10 +1935,7 @@ describe("c-camp-setup", () => {
     getSeasonSetup.mockResolvedValue(nsRecord(setupWith()));
     deleteRecord.mockResolvedValue();
     const element = await render();
-    const activities = q(
-      element,
-      'c-editable-table[data-id="activities"]'
-    );
+    const activities = q(element, 'c-editable-table[data-id="activities"]');
     deletePreview.mockResolvedValueOnce({
       label: "Delete Bunk 3 (Juniors)?",
       confirmLabel: "Delete Bunk 3 (Juniors)",
@@ -2541,8 +2529,7 @@ describe("c-camp-setup", () => {
       nsRecord(setupWith({ locationTypes: [], locations: [], activities: [] }))
     );
     const element = await render();
-    const table = (id) =>
-      q(element, `c-editable-table[data-id="${id}"]`);
+    const table = (id) => q(element, `c-editable-table[data-id="${id}"]`);
     const shape = (t) => ({
       object: bareName(t.objectApiName),
       columns: t.columns.map((c) => bareName(c.fieldName)),
@@ -2620,9 +2607,7 @@ describe("c-camp-setup", () => {
       new CustomEvent("navigate", { detail: { screen: "import" } })
     );
     await flush();
-    expect(
-      q(element, '[data-screen="import"] c-import-screen')
-    ).not.toBeNull();
+    expect(q(element, '[data-screen="import"] c-import-screen')).not.toBeNull();
     expect(q(element, ".body_flush")).not.toBeNull();
   });
 
@@ -2714,10 +2699,7 @@ describe("c-camp-setup", () => {
       getSeasonSetup.mockResolvedValue(nsRecord(twoWeeks()));
       const element = await render();
       await openScreen(element, "generatedSchedule");
-      const leave = jest.spyOn(
-        q(element, "c-generated-schedule"),
-        "leave"
-      );
+      const leave = jest.spyOn(q(element, "c-generated-schedule"), "leave");
       await openScreen(element, "manualBuild");
       expect(leave).toHaveBeenCalledTimes(1);
     });
@@ -2748,9 +2730,7 @@ describe("c-camp-setup", () => {
       await flush();
       await flush();
       expect(shownScreens(element)).toEqual(["generatedSchedule"]);
-      expect(weekPicker(element, "c-generated-schedule").value).toBe(
-        "w2"
-      );
+      expect(weekPicker(element, "c-generated-schedule").value).toBe("w2");
       expect(element.shadowRoot.activeElement).toBe(
         q(element, '[data-screen="generatedSchedule"] [data-heading]')
       );
@@ -3106,8 +3086,7 @@ describe("c-camp-setup", () => {
       expect(shownScreens(element)).toEqual(["electiveSeats"]);
       const seats = q(element, "c-elective-seats");
       const picker = (id) =>
-        seats.shadowRoot.querySelector(`c-rail-picker[data-id="${id}"]`)
-          .value;
+        seats.shadowRoot.querySelector(`c-rail-picker[data-id="${id}"]`).value;
       expect(picker("week")).toBe("w2");
       expect(picker("set")).toBe("es2");
       getTable.mockReset();
@@ -3304,9 +3283,7 @@ describe("c-camp-setup", () => {
       expect(focused.pop().dataset.id).toBe("button");
       await seasonAction(element, "Copy this season");
       await flush();
-      q(element, "c-copy-season").dispatchEvent(
-        new CustomEvent("cancel")
-      );
+      q(element, "c-copy-season").dispatchEvent(new CustomEvent("cancel"));
       await flush();
       expect(focused.pop().dataset.id).toBe("button");
     } finally {
@@ -3324,9 +3301,7 @@ describe("c-camp-setup", () => {
     expect(q(element, "c-copy-season")).not.toBeNull();
     expect(shownScreens(element)).toEqual([]);
 
-    q(element, "c-copy-season").dispatchEvent(
-      new CustomEvent("cancel")
-    );
+    q(element, "c-copy-season").dispatchEvent(new CustomEvent("cancel"));
     await flush();
     expect(shownScreens(element)).toEqual(["roots"]);
     await openScreen(element, "campWords");
@@ -3455,10 +3430,7 @@ describe("c-camp-setup", () => {
     );
     saveRow.mockResolvedValue(nsRecord({ id: "l1", changed: [] }));
     const element = await render();
-    const locations = q(
-      element,
-      'c-editable-table[data-id="locations"]'
-    );
+    const locations = q(element, 'c-editable-table[data-id="locations"]');
     expect(locations.weeksHeading).toBe("Weeks");
     // A place is closed in a week, not off.
     expect(locations.weekWords.off).toBe("Closed");
@@ -3527,14 +3499,8 @@ describe("c-camp-setup", () => {
       order.push("reload");
       return Promise.resolve(nsRecord(setupWith()));
     });
-    const types = q(
-      element,
-      'c-editable-table[data-id="location-types"]'
-    );
-    const locations = q(
-      element,
-      'c-editable-table[data-id="locations"]'
-    );
+    const types = q(element, 'c-editable-table[data-id="location-types"]');
+    const locations = q(element, 'c-editable-table[data-id="locations"]');
     const one = rowSave({
       record: { sobjectType: "LocationType__c", Id: "t1", Name: "Fields" }
     });
@@ -3730,10 +3696,7 @@ describe("c-camp-setup", () => {
       '"Flagpole" and "Swim" would both have Bunk 1 in Period 1 on Monday in Week 1.';
     saveRow.mockRejectedValue({ body: { message: refusal } });
     const element = await render();
-    const recurring = q(
-      element,
-      'c-program[data-id="recurring-activities"]'
-    );
+    const recurring = q(element, 'c-program[data-id="recurring-activities"]');
     expect(recurring.show).toBe("recurringActivities");
     const { detail, calls } = rowSave({
       record: { sobjectType: "RecurringActivity__c", Name: "Swim" },
@@ -3769,10 +3732,7 @@ describe("c-camp-setup", () => {
         body: { message: "Disconnected or Canceled" }
       });
       const element = await render();
-      const recurring = q(
-        element,
-        'c-program[data-id="recurring-activities"]'
-      );
+      const recurring = q(element, 'c-program[data-id="recurring-activities"]');
       const { detail, calls } = rowSave({
         record: { sobjectType: "RecurringActivity__c", Name: "Swim" },
         extras: { weeksOff: [], weeksBackOn: [], who: [] }
@@ -3844,12 +3804,10 @@ describe("c-camp-setup", () => {
       const hook = hookOf(element);
       expect(typeof hook).toBe("function");
       expect(
-        q(element, 'c-editable-table[data-id="locations"]')
-          .beforeWeekOff
+        q(element, 'c-editable-table[data-id="locations"]').beforeWeekOff
       ).toBe(hook);
       expect(
-        q(element, 'c-editable-table[data-id="activities"]')
-          .beforeWeekOff
+        q(element, 'c-editable-table[data-id="activities"]').beforeWeekOff
       ).toBe(hook);
     });
 
@@ -4153,10 +4111,7 @@ describe("c-camp-setup", () => {
       getSeasonSetup.mockResolvedValue(places());
       const element = await render();
       await openScreen(element, "locations");
-      const locations = q(
-        element,
-        'c-editable-table[data-id="locations"]'
-      );
+      const locations = q(element, 'c-editable-table[data-id="locations"]');
       expect(locations.mergeLabel).toBe("Same location?");
       locations.dispatchEvent(
         new CustomEvent("merge", { detail: { recordIds: ["l2", "l1"] } })
@@ -4191,9 +4146,7 @@ describe("c-camp-setup", () => {
       );
       await flush();
       expect(
-        bareRecord(q(element, "c-same-location").places).map(
-          (p) => p.id
-        )
+        bareRecord(q(element, "c-same-location").places).map((p) => p.id)
       ).toEqual(["l1"]);
       q(element, 'c-editable-table[data-id="locations"]').dispatchEvent(
         new CustomEvent("merge", { detail: { recordIds: ["l2", "l1"] } })
@@ -4201,9 +4154,7 @@ describe("c-camp-setup", () => {
       await flush();
       const table = q(element, 'c-editable-table[data-id="locations"]');
       table.focusRowOf = jest.fn();
-      q(element, "c-same-location").dispatchEvent(
-        new CustomEvent("close")
-      );
+      q(element, "c-same-location").dispatchEvent(new CustomEvent("close"));
       await flush();
       expect(q(element, "c-same-location")).toBeNull();
       expect(table.focusRowOf).toHaveBeenCalledWith("l2");
@@ -4373,14 +4324,9 @@ describe("c-camp-setup", () => {
 
     it("a second click on Delete while its question is open asks nothing more", async () => {
       const element = await asked();
-      q(element, "c-same-location").dispatchEvent(
-        new CustomEvent("close")
-      );
+      q(element, "c-same-location").dispatchEvent(new CustomEvent("close"));
       await flush();
-      const locations = q(
-        element,
-        'c-editable-table[data-id="locations"]'
-      );
+      const locations = q(element, 'c-editable-table[data-id="locations"]');
       const del = new CustomEvent("delete", {
         detail: { recordId: "l3", name: "Gym" }
       });
@@ -4429,10 +4375,7 @@ describe("c-camp-setup", () => {
       });
       const element = await render();
       await openScreen(element, "locations");
-      const locations = q(
-        element,
-        'c-editable-table[data-id="locations"]'
-      );
+      const locations = q(element, 'c-editable-table[data-id="locations"]');
       expect(locations.mergeLabel).toBe("Same Area?");
       locations.dispatchEvent(
         new CustomEvent("merge", { detail: { recordIds: ["l2", "l1"] } })
@@ -4560,10 +4503,7 @@ describe("c-camp-setup", () => {
         })
       );
       await openScreen(element, "activities");
-      const table = q(
-        element,
-        'c-editable-table[data-id="activities"]'
-      );
+      const table = q(element, 'c-editable-table[data-id="activities"]');
       const details = q(element, "c-activity-details");
       expect(details.openActivityId).toBeNull();
       const swim = table.shadowRoot.querySelector(
@@ -4736,9 +4676,7 @@ describe("c-camp-setup", () => {
       element.addEventListener("lightning__showtoast", (e) => toasts.push(e));
       await openScreen(element, "groups");
       const calls = getLabels.mock.calls.length;
-      q(element, "c-camp-labels").dispatchEvent(
-        new CustomEvent("saved")
-      );
+      q(element, "c-camp-labels").dispatchEvent(new CustomEvent("saved"));
       await flush();
       expect(getLabels.mock.calls.length).toBeGreaterThan(calls);
       expect(shownScreens(element)).toEqual(["groups"]);
@@ -5165,10 +5103,7 @@ describe("c-camp-setup", () => {
         table(element, "locations").guesses.l1[nsName("GroupsThatFit__c")]
       ).toEqual(expect.objectContaining({ field: "fits" }));
       // Why a bunk is in its unit: only the one whose unit came from its file's name.
-      const groups = q(
-        element,
-        '[data-screen="groups"] c-program'
-      ).guesses;
+      const groups = q(element, '[data-screen="groups"] c-program').guesses;
       expect(groups.g1).toEqual({
         Name: {
           field: "division",
@@ -5915,7 +5850,10 @@ describe("a reload stays where you were", () => {
 
   // WEEK-6.3
   it("comes back to the camp, season, screen, program, week and version this tab was on", async () => {
-    window.sessionStorage.setItem("camp-scheduling.place", JSON.stringify(PLACE));
+    window.sessionStorage.setItem(
+      "camp-scheduling.place",
+      JSON.stringify(PLACE)
+    );
     const element = await open();
     expect(getSeasons).toHaveBeenCalledWith({ campId: "c2" });
     expect(shownScreens(element)).toEqual(["schedules"]);
@@ -6190,7 +6128,9 @@ describe("a reload stays where you were", () => {
     );
     await flush();
     expect(picker(element).value).toBe("sc2");
-    const kept = JSON.parse(window.sessionStorage.getItem("camp-scheduling.place"));
+    const kept = JSON.parse(
+      window.sessionStorage.getItem("camp-scheduling.place")
+    );
     expect(kept).toMatchObject({ screen: "electiveSeats", scheduleId: null });
     expect(JSON.stringify(kept)).not.toContain("sc2");
     // The reload: the same tab's storage, a new page.
@@ -6336,9 +6276,7 @@ describe("an archived season", () => {
     screens.forEach((screen) => expect(screen.readOnly).toBe(true));
     // Read-only takes away edits, not downloads: every setup list keeps "Download this list" and
     // Roots its "Download worksheet"; no list offers "Import a list".
-    const lists = [
-      ...element.shadowRoot.querySelectorAll("c-list-import")
-    ];
+    const lists = [...element.shadowRoot.querySelectorAll("c-list-import")];
     expect(lists.map((list) => list.dataset.id).sort()).toEqual(
       [
         "activities",
@@ -6502,10 +6440,9 @@ describe("a change on one screen shows on the others", () => {
     await changedOn(element, "c-generated-schedule", true);
     noMoreSeasonReads();
     await go(element, "electiveSeats");
-    const picker = q(
-      element,
-      "c-elective-seats"
-    ).shadowRoot.querySelector('c-rail-picker[data-id="schedule"]');
+    const picker = q(element, "c-elective-seats").shadowRoot.querySelector(
+      'c-rail-picker[data-id="schedule"]'
+    );
     expect(picker.options.map((o) => o.value)).toEqual(["sc1", "sc2"]);
   });
 

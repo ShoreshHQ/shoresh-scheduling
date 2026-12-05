@@ -1987,9 +1987,8 @@ describe("c-editable-table", () => {
       });
       await flush();
       expect(
-        element.shadowRoot.querySelector(
-          '[data-id="none-shown"] c-empty-state'
-        ).title
+        element.shadowRoot.querySelector('[data-id="none-shown"] c-empty-state')
+          .title
       ).toBe("Nothing to show with this choice.");
     });
   });

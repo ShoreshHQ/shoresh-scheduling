@@ -1,10 +1,6 @@
 // The reader's rules one at a time, on small made-up sheets (docs/adr/0017-reading-a-choices-sheet.md).
 import { csvFile } from "c/importEngine";
-import {
-  headingMeaning,
-  readChoices,
-  sheetLayout
-} from "c/choicesReader";
+import { headingMeaning, readChoices, sheetLayout } from "c/choicesReader";
 import { corpusFrom } from "./data/corpus";
 
 const { sheetFile } = corpusFrom(__dirname);

@@ -4,12 +4,7 @@ import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import getVersions from "@salesforce/apex/SchedulesController.getSavedSchedules";
 import openSchedule from "@salesforce/apex/SchedulesController.openSchedule";
 import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule";
-import {
-  closeRefusal,
-  failed,
-  floatRefusal,
-  saveFailed
-} from "c/errors";
+import { closeRefusal, failed, floatRefusal, saveFailed } from "c/errors";
 import { notRenamed } from "c/versions";
 import { FIELD } from "c/schema";
 import {

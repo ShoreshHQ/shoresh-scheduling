@@ -7,12 +7,7 @@ import restoreLearned from "@salesforce/apex/LearnedController.restoreLearned";
 import undoChangeLearned from "@salesforce/apex/LearnedController.undoChangeLearned";
 import forgetLearnedPattern from "@salesforce/apex/LearnedController.forgetLearnedPattern";
 import installedVersion from "@salesforce/apex/AppVersion.installedVersion";
-import {
-  failed,
-  outcomeKnown,
-  saveFailed,
-  SUPPORT_EMAIL
-} from "c/errors";
+import { failed, outcomeKnown, saveFailed, SUPPORT_EMAIL } from "c/errors";
 import { buildTerms } from "c/terms";
 import { builtInRows } from "./builtIn";
 import { historyLines } from "./history";

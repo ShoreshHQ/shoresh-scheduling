@@ -441,9 +441,7 @@ private class ImportListSavesTest {
       insert as user bunks;
       List<Activity__c> activities = new List<Activity__c>();
       for (Integer i = 0; i < 60; i++) {
-        activities.add(
-          TestData.activity(c.season.Id, 'Activity ' + i, null)
-        );
+        activities.add(TestData.activity(c.season.Id, 'Activity ' + i, null));
       }
       insert as user activities;
       List<ActivityEligibility__c> who = new List<ActivityEligibility__c>();
@@ -773,11 +771,7 @@ private class ImportListSavesTest {
         GroupsThatFit__c = 1
       );
       insert as user theirPlace;
-      Activity__c theirActivity = TestData.activity(
-        other.Id,
-        'Theirs',
-        null
-      );
+      Activity__c theirActivity = TestData.activity(other.Id, 'Theirs', null);
       insert as user theirActivity;
       Program__c theirProgram = TestData.program(other.Id, 'Theirs');
       Id theirDivision = TestData.division(theirProgram.Id, 'Theirs').Id;

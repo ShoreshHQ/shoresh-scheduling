@@ -1,11 +1,6 @@
 import { createElement } from "lwc";
 import Menu from "c/menu";
-import {
-  menuSections,
-  canOpen,
-  nextScreen,
-  previewScreen
-} from "c/screens";
+import { menuSections, canOpen, nextScreen, previewScreen } from "c/screens";
 import { buildTerms } from "c/terms";
 import { flush } from "test-support/flush";
 
@@ -136,7 +131,9 @@ describe("c-menu", () => {
 
   it("the screen shown wears the one raised treatment; the rest don't (ADR 0015)", async () => {
     const element = await render(true, "manualBuild");
-    const raised = [...element.shadowRoot.querySelectorAll(".scheduler-raised")];
+    const raised = [
+      ...element.shadowRoot.querySelectorAll(".scheduler-raised")
+    ];
     expect(raised.map((a) => a.dataset.screen)).toEqual(["manualBuild"]);
     // Roots has its sprout; the entries under a section title sit in from it.
     const roots = element.shadowRoot.querySelector('a[data-screen="roots"]');
@@ -375,7 +372,9 @@ describe("c-menu", () => {
     expect(
       mark("manualBuild").querySelector(".scheduler-changed-mark")
     ).not.toBeNull();
-    expect(mark("manualBuild").querySelector(".scheduler-look-mark")).toBeNull();
+    expect(
+      mark("manualBuild").querySelector(".scheduler-look-mark")
+    ).toBeNull();
     expect(mark("groups").querySelector(".scheduler-changed-mark")).toBeNull();
     expect(mark("manualBuild").title).toBe("Changed since: setup");
     expect(mark("manualBuild").getAttribute("aria-hidden")).toBe("true");

@@ -586,10 +586,7 @@ describe("c-week-editor: special days and events", () => {
     });
     // Generate's progress is one line: what it is doing sits in the bar's row.
     const generated = require("fs").readFileSync(
-      require("path").join(
-        lwc,
-        "generatedSchedule/generatedSchedule.html"
-      ),
+      require("path").join(lwc, "generatedSchedule/generatedSchedule.html"),
       "utf8"
     );
     const at = (text) => generated.indexOf(text);

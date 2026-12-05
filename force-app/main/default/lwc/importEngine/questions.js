@@ -8,11 +8,7 @@
  * kind something is, which program, files that disagree) come first, as the desktop's hold lane.
  */
 import { article, capital } from "c/terms";
-import {
-  numberedWeekday,
-  spokenWeekday,
-  weekdayNumbered
-} from "c/dayNames";
+import { numberedWeekday, spokenWeekday, weekdayNumbered } from "c/dayNames";
 import { FIELD } from "c/schema";
 import {
   ELECTIVES,

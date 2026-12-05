@@ -60,10 +60,7 @@ async function run() {
       await page.waitForTimeout(2500);
     };
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
-    await page
-      .locator("c-app, c-roots")
-      .first()
-      .waitFor({ timeout: 120000 });
+    await page.locator("c-app, c-roots").first().waitFor({ timeout: 120000 });
     await page.waitForTimeout(4000);
 
     await openScreen(/^Special events/);
@@ -345,10 +342,7 @@ async function numbered() {
     ).newPage();
     page.setDefaultTimeout(45000);
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
-    await page
-      .locator("c-app, c-roots")
-      .first()
-      .waitFor({ timeout: 120000 });
+    await page.locator("c-app, c-roots").first().waitFor({ timeout: 120000 });
     await page.waitForTimeout(4000);
 
     // The season form's Days choice: both ways, shown as they read; this season is by number.
@@ -539,10 +533,7 @@ async function rotating() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
-    await page
-      .locator("c-app, c-roots")
-      .first()
-      .waitFor({ timeout: 120000 });
+    await page.locator("c-app, c-roots").first().waitFor({ timeout: 120000 });
     await page.waitForTimeout(4000);
     await page
       .getByRole("link", { name: /^Generated Schedule/ })

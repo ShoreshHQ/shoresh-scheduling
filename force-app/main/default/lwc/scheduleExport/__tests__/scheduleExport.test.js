@@ -1,10 +1,5 @@
 // The schedule's Excel sheets and printed pages, worked out from an opened version (made-up data).
-import {
-  EVERY,
-  blockText,
-  pagesFor,
-  scheduleSheets
-} from "c/scheduleExport";
+import { EVERY, blockText, pagesFor, scheduleSheets } from "c/scheduleExport";
 import { printTable } from "../table";
 import { buildTerms } from "c/terms";
 import { withDivisionNames } from "c/scheduleViews";

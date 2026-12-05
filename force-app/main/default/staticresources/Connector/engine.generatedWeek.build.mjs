@@ -6,11 +6,7 @@ import {
   readNotes,
   readOtherPrograms
 } from "./engine.engine.engine.mjs";
-import {
-  campFirstDay,
-  campShortWeek,
-  nameDaysFor
-} from "./engine.importEngine.importEngine.mjs";
+import { campFirstDay, campShortWeek, nameDaysFor } from "./engine.importEngine.importEngine.mjs";
 import { buildTerms } from "./engine.terms.terms.mjs";
 
 /**

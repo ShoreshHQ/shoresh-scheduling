@@ -181,11 +181,7 @@ private class AgentImportStampTest {
       String setup = AgentImportStamp.of(seasonId, camp.Id);
       String withSchedules = AgentImportStamp.withSchedules(seasonId, camp.Id);
       Test.startTest();
-      TestData.savedVersion(
-        made.get('Main'),
-        made.get('Week 1'),
-        'Kept'
-      );
+      TestData.savedVersion(made.get('Main'), made.get('Week 1'), 'Kept');
       String setupAfter = AgentImportStamp.of(seasonId, camp.Id);
       String withSchedulesAfter = AgentImportStamp.withSchedules(
         seasonId,

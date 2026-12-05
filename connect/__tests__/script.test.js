@@ -99,9 +99,7 @@ describe("Code mode for an AI: run_script", () => {
       id: 1,
       method: "tools/list"
     });
-    const tool = listed.result.tools.find(
-      (t) => t.name === "run_script"
-    );
+    const tool = listed.result.tools.find((t) => t.name === "run_script");
     const forTheAi = CAPABILITIES.map(mcp.forTheAi);
     expect(tool).toEqual(scriptTool(forTheAi));
     for (const action of forTheAi) {
@@ -119,11 +117,7 @@ describe("Code mode for an AI: run_script", () => {
       const b = await camp.unpublish_week({ week: "Week 1" });
       return { a: a.ok, season: a.season, b: b.ok, refused: b.text };`;
     const said = await runs(script);
-    const one = await tool(
-      "read_group_schedule",
-      { week: "Week 1" },
-      camp()
-    );
+    const one = await tool("read_group_schedule", { week: "Week 1" }, camp());
     const two = await tool("unpublish_week", { week: "Week 1" }, camp());
     expect(lines(said)[0]).toBe(
       [

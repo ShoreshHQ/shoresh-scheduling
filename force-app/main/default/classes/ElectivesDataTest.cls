@@ -158,10 +158,7 @@ private class ElectivesDataTest {
         'Another elective set in this season is called "chu gim".',
         message
       );
-      Season__c other = TestData.season(
-        camp.season.Camp__c,
-        'Summer 2027'
-      );
+      Season__c other = TestData.season(camp.season.Camp__c, 'Summer 2027');
       Database.insert(
         new ElectiveSet__c(Season__c = other.Id, Name = 'Chugim'),
         AccessLevel.USER_MODE
@@ -183,15 +180,8 @@ private class ElectivesDataTest {
           )
         )
       );
-      Season__c other = TestData.season(
-        camp.season.Camp__c,
-        'Summer 2027'
-      );
-      Activity__c elsewhere = TestData.activity(
-        other.Id,
-        'Pottery',
-        null
-      );
+      Season__c other = TestData.season(camp.season.Camp__c, 'Summer 2027');
+      Activity__c elsewhere = TestData.activity(other.Id, 'Pottery', null);
       Database.insert(elsewhere, AccessLevel.USER_MODE);
       Assert.areEqual(
         'This activity belongs to a different season than the elective set.',
@@ -211,10 +201,7 @@ private class ElectivesDataTest {
   static void aSetsTimeBlockIsOfItsOwnSeason() {
     System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp();
-      Season__c other = TestData.season(
-        camp.season.Camp__c,
-        'Summer 2027'
-      );
+      Season__c other = TestData.season(camp.season.Camp__c, 'Summer 2027');
       Program__c main = TestData.program(other.Id, 'Main');
       TimeBlock__c elsewhere = new TimeBlock__c(
         Program__c = main.Id,

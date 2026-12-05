@@ -394,10 +394,7 @@ private class LinkedChoicesTest {
   static void theScreensSaveRefusesWhatTheEditorDoesntOfferInTheAisWords() {
     System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
-      Division__c seniors = TestData.division(
-        menu.ids.get('Main'),
-        'Seniors'
-      );
+      Division__c seniors = TestData.division(menu.ids.get('Main'), 'Seniors');
       Test.startTest();
       LinkedChoiceSaves.Edit friday = new LinkedChoiceSaves.Edit();
       friday.offeringId = menu.dramaId;

@@ -293,10 +293,7 @@ private class ElectiveSetWhoTest {
       Id setId = chugim(ids, 'Period 1', null);
       Season__c other = TestData.season(ids.get('Camp'), 'Summer 2027');
       Program__c elsewhere = TestData.program(other.Id, 'Main');
-      Division__c otherDivision = TestData.division(
-        elsewhere.Id,
-        'Juniors'
-      );
+      Division__c otherDivision = TestData.division(elsewhere.Id, 'Juniors');
 
       Test.startTest();
       String both = refusals(
@@ -464,10 +461,7 @@ private class ElectiveSetWhoTest {
   private static void addTeens(Map<String, Id> ids) {
     Program__c teens = TestData.program(ids.get('Season'), 'Teens');
     ids.put('Teens', teens.Id);
-    ids.put(
-      'Teens Period 1',
-      TestData.timeBlock(teens.Id, 'Period 1', 9).Id
-    );
+    ids.put('Teens Period 1', TestData.timeBlock(teens.Id, 'Period 1', 9).Id);
     Division__c leaders = TestData.division(teens.Id, 'Leaders');
     ids.put('Leaders', leaders.Id);
     ids.put('Group T', TestData.groupIn(leaders.Id, 'Group T').Id);

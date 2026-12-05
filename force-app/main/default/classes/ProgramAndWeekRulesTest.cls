@@ -21,10 +21,7 @@ private class ProgramAndWeekRulesTest {
   }
 
   private static Season__c season() {
-    return TestData.season(
-      TestData.camp('Synthetic Camp').Id,
-      'Summer 2026'
-    );
+    return TestData.season(TestData.camp('Synthetic Camp').Id, 'Summer 2026');
   }
 
   // PROG-1.2

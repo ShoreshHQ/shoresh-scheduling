@@ -1,12 +1,7 @@
 // Things you delete stay deleted (Greg, decision 45), on the per-screen list imports and the
 // camp workbook: made-up camps only.
 import { buildTerms } from "c/terms";
-import {
-  BRING_BACK,
-  DELETED,
-  csvFile,
-  deletedKey
-} from "c/importEngine";
+import { BRING_BACK, DELETED, csvFile, deletedKey } from "c/importEngine";
 import {
   listPlan,
   listProposal,

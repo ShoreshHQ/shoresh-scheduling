@@ -1,11 +1,6 @@
 // A special event placed on the grid (ADR 0014 slice 4; decision 47.3): its record, its quiet
 // flag, and one cell across bunks side by side; one noted from a file stays "not set up yet".
-import {
-  dailyGrid,
-  isEventItem,
-  isSetUpItem,
-  itemKey
-} from "c/scheduleViews";
+import { dailyGrid, isEventItem, isSetUpItem, itemKey } from "c/scheduleViews";
 import { buildTerms } from "c/terms";
 
 const t = buildTerms([]);

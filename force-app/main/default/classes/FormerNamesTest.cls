@@ -13,11 +13,7 @@ private class FormerNamesTest {
       'Juniors'
     );
     Group__c grp = TestData.groupIn(division.Id, 'Bunk 1');
-    Activity__c activity = TestData.activity(
-      seasonId,
-      'Gym games',
-      null
-    );
+    Activity__c activity = TestData.activity(seasonId, 'Gym games', null);
     Database.insert(activity, AccessLevel.SYSTEM_MODE);
 
     rename(activity, 'Gaga');

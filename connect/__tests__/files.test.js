@@ -20,9 +20,7 @@ const { downloadsFolder } = require("../exports");
 
 const LWC = path.resolve(__dirname, "../../force-app/main/default/lwc");
 const XLSX = require("../../force-app/main/default/staticresources/SheetJS.js");
-const scheduleExport = require(
-  `${LWC}/scheduleExport/scheduleExport.js`
-);
+const scheduleExport = require(`${LWC}/scheduleExport/scheduleExport.js`);
 const views = require(`${LWC}/scheduleViews/scheduleViews.js`);
 const offerings = require(`${LWC}/electiveDetails/offerings.js`);
 const electives = require(`${LWC}/electiveSeats/downloads.js`);
@@ -37,9 +35,7 @@ const { LABELS, opened } = require(
 const { finalDownload } = require(
   `${LWC}/electiveSeats/__tests__/data/download.js`
 );
-const { camp: listsCamp } = require(
-  `${LWC}/lists/__tests__/data/camp.js`
-);
+const { camp: listsCamp } = require(`${LWC}/lists/__tests__/data/camp.js`);
 // The lists' made-up camp, its season named as the screens read it.
 const camp = () => {
   const setup = listsCamp();
@@ -620,12 +616,8 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(
       fs.readFileSync(path.join(__dirname, "../view/print-entry.js"), "utf8")
-    ).toMatch(
-      /from "c\/schedulePrint";[\s\S]*from "c\/rosterPrint";/
-    );
-    expect(built).toContain(
-      "window.PRINTOUT = /* PRINTOUT */ null;"
-    );
+    ).toMatch(/from "c\/schedulePrint";[\s\S]*from "c\/rosterPrint";/);
+    expect(built).toContain("window.PRINTOUT = /* PRINTOUT */ null;");
     // The shipped connector, as Claude desktop runs it: its own modules, SheetJS and page.
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-files-"));
     const read = JSON.stringify({ setup: camp() });

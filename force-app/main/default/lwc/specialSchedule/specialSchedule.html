@@ -42,11 +42,7 @@
         </h2>
       </div>
       <div slot="end" class="end">
-        <c-saved-mark
-          class="saved"
-          data-id="saved"
-          silent
-        ></c-saved-mark>
+        <c-saved-mark class="saved" data-id="saved" silent></c-saved-mark>
         <template lwc:if={editable}>
           <button
             type="button"
@@ -114,10 +110,7 @@
           </ul>
         </template>
         <template lwc:if={emptyMessage}>
-          <c-empty-state
-            title={emptyMessage}
-            data-id="empty"
-          ></c-empty-state>
+          <c-empty-state title={emptyMessage} data-id="empty"></c-empty-state>
         </template>
       </div>
     </c-week-editor>

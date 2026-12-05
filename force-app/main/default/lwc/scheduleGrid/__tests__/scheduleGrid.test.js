@@ -153,9 +153,7 @@ describe("c-schedule-grid", () => {
       // A placement running two blocks: one padlock, on the one cell that spans them.
       const swim = cell("0-0");
       expect(swim.getAttribute("aria-rowspan")).toBe("2");
-      expect(swim.querySelectorAll(".cell-lock c-lock")).toHaveLength(
-        1
-      );
+      expect(swim.querySelectorAll(".cell-lock c-lock")).toHaveLength(1);
       expect(swim.querySelector(".cell-lock svg")).toBeNull();
       expect(swim.querySelector(".cell-lock").getAttribute("title")).toBe(
         "Locked"
@@ -194,10 +192,7 @@ describe("c-schedule-grid", () => {
       const fs = require("fs");
       const path = require("path");
       const css = fs
-        .readFileSync(
-          path.join(__dirname, "../scheduleGrid.css"),
-          "utf8"
-        )
+        .readFileSync(path.join(__dirname, "../scheduleGrid.css"), "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "");
       const rules = [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => ({
         selector: m[1].trim(),

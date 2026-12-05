@@ -351,10 +351,7 @@ describe("c-camp-setup: Electives", () => {
       )
     ).toEqual(["12", "0", "15", "No limit", "12", "10", ""]);
     // The sets themselves: named, added and deleted under the sections.
-    const sets = q(
-      element,
-      'c-editable-table[data-id="elective-sets"]'
-    );
+    const sets = q(element, 'c-editable-table[data-id="elective-sets"]');
     expect(sets.objectApiName).toBe(nsName("ElectiveSet__c"));
     expect(sets.heading).toBe("Elective sets");
     expect(sets.addLabel).toBe("Add Elective set");
@@ -475,9 +472,7 @@ describe("c-camp-setup: Electives", () => {
       TimesPerWeekMax__c: 0
     });
     expect(getSeasonSetup.mock.calls.length).toBe(reads + 1);
-    expect(chugim.shadowRoot.querySelector("c-name-pick").value).toBe(
-      "a10"
-    );
+    expect(chugim.shadowRoot.querySelector("c-name-pick").value).toBe("a10");
   });
 
   // Architecture review 2026-11-30 (#3): Drama was added, the season's read after it failed, and
@@ -502,9 +497,7 @@ describe("c-camp-setup: Electives", () => {
         /^Done, but the screen couldn't show it yet\. Reload the page\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
       );
       expect(said).not.toMatch(/wasn't added/);
-      expect(chugim.shadowRoot.querySelector("c-name-pick").value).toBe(
-        "a10"
-      );
+      expect(chugim.shadowRoot.querySelector("c-name-pick").value).toBe("a10");
     } finally {
       console.error.mockRestore();
     }
@@ -813,10 +806,7 @@ describe("c-camp-setup: Electives", () => {
   // ELECT-7.3
   it("a set's row has its time, as a recurring activity's: a time block and its days", async () => {
     const element = await render();
-    const sets = q(
-      element,
-      'c-editable-table[data-id="elective-sets"]'
-    );
+    const sets = q(element, 'c-editable-table[data-id="elective-sets"]');
     const [name, block, , days] = sets.columns;
     expect(name.fieldName).toBe("Name");
     expect(block).toMatchObject({
@@ -837,10 +827,7 @@ describe("c-camp-setup: Electives", () => {
   // ELECT-7.5
   it("a set's row has Until: none (its block only), or a later block of the same program", async () => {
     const element = await render();
-    const sets = q(
-      element,
-      'c-editable-table[data-id="elective-sets"]'
-    );
+    const sets = q(element, 'c-editable-table[data-id="elective-sets"]');
     const until = sets.columns[2];
     expect(until).toMatchObject({
       fieldName: nsName("LastTimeBlock__c"),
@@ -899,10 +886,7 @@ describe("c-camp-setup: Electives", () => {
         ]
       })
     );
-    const sets = q(
-      element,
-      'c-editable-table[data-id="elective-sets"]'
-    );
+    const sets = q(element, 'c-editable-table[data-id="elective-sets"]');
     const [, , until, , who] = sets.columns;
     const TIME_BLOCK = nsName("TimeBlock__c");
     // Every program's, named with it, so any saved who reads.
@@ -954,10 +938,7 @@ describe("c-camp-setup: Electives", () => {
         ]
       })
     );
-    const sets = q(
-      element,
-      'c-editable-table[data-id="elective-sets"]'
-    );
+    const sets = q(element, 'c-editable-table[data-id="elective-sets"]');
     const who = sets.columns[4];
     expect(who).toMatchObject({
       fieldName: nsName("Coverages__r"),
@@ -977,10 +958,7 @@ describe("c-camp-setup: Electives", () => {
   it("a set's Until and Who are saved with its row, as a recurring activity's who", async () => {
     const element = await render();
     saveRow.mockResolvedValue(nsRecord({ id: "es1", changed: [] }));
-    const sets = q(
-      element,
-      'c-editable-table[data-id="elective-sets"]'
-    );
+    const sets = q(element, 'c-editable-table[data-id="elective-sets"]');
     const onSaved = jest.fn();
     sets.dispatchEvent(
       new CustomEvent("save", {
@@ -1025,10 +1003,7 @@ describe("c-camp-setup: Electives", () => {
       setupWith({ electives: undefined })
     );
     expect(sections(element)).toEqual([]);
-    const sets = q(
-      element,
-      'c-editable-table[data-id="elective-sets"]'
-    );
+    const sets = q(element, 'c-editable-table[data-id="elective-sets"]');
     expect(sets.emptyMessage).toBe("No elective sets yet");
     // CORE-6.13: no "0 elective sets" beside "No elective sets yet".
     expect(

@@ -114,8 +114,7 @@ private class DayWordsTest {
     Database.update(season, AccessLevel.SYSTEM_MODE);
     Program__c program = TestData.program(season.Id, 'Main');
     Week__c week = TestData.weeks(season.Id, 1)[0];
-    Id scheduleId = TestData.savedVersion(program.Id, week.Id, 'Kept')
-      .Id;
+    Id scheduleId = TestData.savedVersion(program.Id, week.Id, 'Kept').Id;
     return new Map<String, Id>{
       'Season' => season.Id,
       'Program' => program.Id,

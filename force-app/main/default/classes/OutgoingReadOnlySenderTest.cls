@@ -76,8 +76,7 @@ private class OutgoingReadOnlySenderTest {
   static void aSendJobKeepsNoSendInASeasonTheSenderCantSee() {
     IncomingTestData camp = new IncomingTestData();
     User sender = camp.sender('Read_Group_Schedules');
-    Id hiddenId = TestData.season(camp.ids.get('Camp'), 'Summer 2027')
-      .Id;
+    Id hiddenId = TestData.season(camp.ids.get('Camp'), 'Summer 2027').Id;
     Test.setMock(HttpCalloutMock.class, new Refusing());
     List<SendLog.Post> deliveries = new List<SendLog.Post>{
       delivery(camp.season.Id),
@@ -104,7 +103,12 @@ private class OutgoingReadOnlySenderTest {
     );
     Assert.areEqual(
       0,
-      [SELECT COUNT() FROM Delivery__c WHERE Season__c = :hiddenId WITH SYSTEM_MODE]
+      [
+        SELECT COUNT()
+        FROM Delivery__c
+        WHERE Season__c = :hiddenId
+        WITH SYSTEM_MODE
+      ]
     );
   }
 }

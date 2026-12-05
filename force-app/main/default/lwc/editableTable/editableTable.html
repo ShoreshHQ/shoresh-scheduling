@@ -88,9 +88,7 @@
             <template lwc:if={row.isEmptyState}>
               <tr key={row.key} data-id="empty">
                 <td colspan={fullSpan} data-id="none-shown">
-                  <c-empty-state
-                    title={row.message}
-                  ></c-empty-state>
+                  <c-empty-state title={row.message}></c-empty-state>
                 </td>
               </tr>
             </template>

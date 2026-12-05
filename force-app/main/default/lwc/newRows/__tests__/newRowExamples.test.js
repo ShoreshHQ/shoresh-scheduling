@@ -8,10 +8,7 @@ import { newRow, partOfDay } from "c/newRows";
 import { buildTerms } from "c/terms";
 import { csvFile } from "c/importEngine";
 import { bareRecord } from "test-support/namespace";
-import {
-  listPlan,
-  listProposal
-} from "../../lists/__tests__/data/lists";
+import { listPlan, listProposal } from "../../lists/__tests__/data/lists";
 
 const { rows, partOfDay: parts } = JSON.parse(
   require("fs").readFileSync(

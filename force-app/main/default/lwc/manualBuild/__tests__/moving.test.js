@@ -3,10 +3,7 @@ import ManualBuild from "c/manualBuild";
 import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
 import { buildTerms } from "c/terms";
-import {
-  draft,
-  schedule
-} from "../../weekEditor/__tests__/data/draftFixture";
+import { draft, schedule } from "../../weekEditor/__tests__/data/draftFixture";
 import { find } from "test-support/week-editor";
 import { nsRecord } from "test-support/namespace";
 import {

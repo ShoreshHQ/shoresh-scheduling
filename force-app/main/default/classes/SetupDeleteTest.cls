@@ -348,8 +348,7 @@ private class SetupDeleteTest {
   static void theDeleteIsRememberedAndTakesWhatGoesWithIt() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
-      Id timeBlock = TestData.timeBlock(ids.get('Main'), 'Swim time', 15)
-        .Id;
+      Id timeBlock = TestData.timeBlock(ids.get('Main'), 'Swim time', 15).Id;
       Program__c other = TestData.program(ids.get('Season'), 'Teens');
       TestData.savedVersion(other.Id, ids.get('Week 1'), 'V');
       Test.startTest();

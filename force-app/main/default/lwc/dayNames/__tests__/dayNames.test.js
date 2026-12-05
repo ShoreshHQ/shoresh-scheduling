@@ -7,11 +7,7 @@ import { dayNameOf } from "../../weekEditor/measure";
 import { scheduleSheets } from "c/scheduleExport";
 import { buildTerms } from "c/terms";
 import { dayWord } from "../../engine/checks";
-import {
-  timeLabel,
-  timeOfChoice,
-  timeWords
-} from "../../electiveSeats/seats";
+import { timeLabel, timeOfChoice, timeWords } from "../../electiveSeats/seats";
 import { whenOf } from "../../choicesImport/review";
 import {
   numberedDay,

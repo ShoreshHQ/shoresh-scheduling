@@ -39,7 +39,8 @@ function contrast(a, b) {
 describe("c/tokens", () => {
   it("has three colours, exactly: one primary family, one highlight, text (wiki decision 40)", () => {
     const colours = Object.keys(tokens).filter(
-      (name) => name.startsWith("--scheduler-color-") && !name.includes("-press")
+      (name) =>
+        name.startsWith("--scheduler-color-") && !name.includes("-press")
     );
     expect(
       colours.filter((name) => !/^--scheduler-color-primary-\d+$/.test(name))
@@ -62,7 +63,8 @@ describe("c/tokens", () => {
     // No separate accent colour.
     expect(
       Object.keys(tokens).some(
-        (name) => name.includes("color-accent") && name.startsWith("--scheduler")
+        (name) =>
+          name.includes("color-accent") && name.startsWith("--scheduler")
       )
     ).toBe(false);
   });
@@ -176,7 +178,9 @@ describe("c/tokens", () => {
     expect(rule(".scheduler-changed-mark")).toContain(
       "var(--scheduler-caution-mark)"
     );
-    expect(rule(".scheduler-changed-mark")).toContain("background: transparent");
+    expect(rule(".scheduler-changed-mark")).toContain(
+      "background: transparent"
+    );
   });
 
   it("has one red, the guide's muted brick, and Salesforce's error hooks take it", () => {

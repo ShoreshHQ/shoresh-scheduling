@@ -145,9 +145,7 @@ private class RowSavesTest {
       );
       Assert.isNull(result.id);
       Assert.areEqual(
-        new List<String>{
-          TestData.packagedName(Location__c.GroupsThatFit__c)
-        },
+        new List<String>{ TestData.packagedName(Location__c.GroupsThatFit__c) },
         result.changed
       );
       Assert.areEqual(4, result.theirs.get(Location__c.GroupsThatFit__c));

@@ -21,22 +21,14 @@ private class SetupDeletionsTest {
       Program__c program = TestData.program(season.Id, 'Juniors');
       Division__c division = TestData.division(program.Id, 'Main');
       Group__c bunk = TestData.groupIn(division.Id, 'Bunk 3');
-      TimeBlock__c block = TestData.timeBlock(
-        program.Id,
-        'Period 2',
-        10
-      );
+      TimeBlock__c block = TestData.timeBlock(program.Id, 'Period 2', 10);
       Location__c pool = new Location__c(
         Season__c = season.Id,
         Name = 'Pool',
         GroupsThatFit__c = 1
       );
       Database.insert(pool, AccessLevel.SYSTEM_MODE);
-      Activity__c archery = TestData.activity(
-        season.Id,
-        'Archery',
-        null
-      );
+      Activity__c archery = TestData.activity(season.Id, 'Archery', null);
       Database.insert(archery, AccessLevel.SYSTEM_MODE);
       StaffMember__c dana = new StaffMember__c(
         Season__c = season.Id,
