@@ -46,7 +46,7 @@ public with sharing class AgentSchedules {
   }
 
   /** Whether the screen asked for is Manual Build; a name that is neither is refused. */
-  private static Boolean isManual(String asked) {
+  public static Boolean isManual(String asked) {
     String folded = IncomingBatch.fold(asked);
     if (folded == IncomingBatch.fold(ManualDrafts.NAME)) {
       return true;
