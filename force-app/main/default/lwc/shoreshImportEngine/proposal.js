@@ -16,7 +16,7 @@ import {
   setTimeRecords,
   usablePlacements,
   withDistinctKeys,
-  withLunchFilled
+  withOverlayDays
 } from "./items";
 import { readAvailability } from "./availability";
 import { deletedAs, deletionsIn } from "./deleted";
@@ -203,8 +203,12 @@ function sameDays(record, days) {
 
 function compareRecurring(decision, record, ctx) {
   const t = decision.timetable;
-  // INGEST-3.13: the file's Lunch as the import sets it up, its trip days filled.
-  const patterns = withLunchFilled(decision);
+  // INGEST-3.13, 3.18: the file's set time, nothing filled in; a day a trip or event covers is
+  // no difference from the camp's own record.
+  const patterns = withOverlayDays(
+    decision,
+    WEEKDAYS.filter((d) => !!record[FIELD.RecurringActivity[d]])
+  );
   if (patterns.length !== 1 || decision.strays.length > 0) {
     ctx.notes.push({
       type: "kindDiffers",

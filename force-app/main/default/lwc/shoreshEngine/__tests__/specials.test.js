@@ -107,3 +107,54 @@ describe("c-shoresh-engine: special days and events", () => {
     });
   });
 });
+
+// SPECIAL-1.6 (Greg 2026-12-05): a trip a file noted, by name, is a special event to the build.
+describe("c-shoresh-engine: a trip a file noted is treated as a special event", () => {
+  // The same Carnival cells, noted from a file as a trip ("T") instead of an event.
+  const tripSpec = {
+    ...spec,
+    cells: spec.cells.map((c) => ({ ...c, act: "Zoo trip", kind: "T" }))
+  };
+  const tripInput = () => camp(tripSpec);
+
+  it("SPECIAL-1.6: keeps the trip where it is, and builds around it", () => {
+    const result = generateWeek(tripInput());
+    expect(result.ok).toBe(true);
+    const day = cellsOf(result.days)[0];
+    ["g1", "g2"].forEach((g) => {
+      expect(day[g][1]).toEqual({ kind: "T", id: "Zoo trip", head: true });
+      expect(day[g][2]).toEqual({ kind: "T", id: "Zoo trip", head: false });
+      expect(day[g][0].kind).toBe("A");
+    });
+  });
+
+  it("SPECIAL-1.6: leaves the trip out of the cells to fill, as an event's", () => {
+    const trip = checkGeneratedWeek(tripInput());
+    const event = checkGeneratedWeek(withEventName(camp(spec)));
+    // 2 bunks × 3 days × 3 blocks = 18 cells, less the trip's 4.
+    expect(trip.checked.cells.total).toBe(14);
+    expect(trip.checked.cells.filled).toBe(0);
+    expect(trip.checked.cells).toEqual(event.checked.cells);
+  });
+
+  it("SPECIAL-1.6: builds every other cell, weekly minimums and all, as it does around an event", () => {
+    const trip = generateWeek(tripInput());
+    const event = generateWeek(withEventName(camp(spec)));
+    const rest = (days) =>
+      cellsOf(days).map((day) =>
+        Object.fromEntries(
+          Object.entries(day).map(([g, cells]) => [
+            g,
+            cells.map((c) => (c && c.kind === "A" ? c : null))
+          ])
+        )
+      );
+    expect(rest(trip.days)).toEqual(rest(event.days));
+    const built = checkGeneratedWeek({ ...tripInput(), days: trip.days });
+    const fromEvent = checkGeneratedWeek({
+      ...withEventName(camp(spec)),
+      days: event.days
+    });
+    expect(built.checked.cells).toEqual(fromEvent.checked.cells);
+  });
+});

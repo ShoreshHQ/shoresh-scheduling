@@ -1,5 +1,6 @@
-// docs/import/classification.md INGEST-3.13: a group at camp on a day the file shows no Lunch for
-// it has its division's Lunch that day, or its own of another day. Made-up camp only.
+// docs/import/classification.md INGEST-3.13 (Greg 2026-12-05): a group the file shows with no Lunch
+// on a day has none added, unless a trip or event covers its Lunch's time then: an overlay of that
+// time, that week (INGEST-3.18), so its weekly Lunch keeps the day. Made-up camp only.
 import { buildProposal, importNotes } from "./data/engine";
 import * as XLSX from "xlsx";
 import { workbookFile } from "c/shoreshImportEngine";
@@ -39,97 +40,92 @@ const propose = (cell, answers = {}) =>
     terms,
     answers: { "kind|Lunch": "recurring", ...answers }
   });
-const filled = (p) =>
+/** The days each Lunch record gives a group. */
+const lunchDays = (p, group) =>
   p.recurring
-    .filter((r) => r.lunchFor)
-    .map((r) => [r.lunchFor.join(), r.block, r.days.join()]);
+    .filter((r) => r.name === "Lunch" && r.groups.includes(group))
+    .flatMap((r) => r.days);
+const once = (p, group) =>
+  expect(new Set(lunchDays(p, group)).size).toBe(lunchDays(p, group).length);
 
 describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
-  it("INGEST-3.13: a group on a trip over Lunch has its division's Lunch that day, said on the review", () => {
-    // The trip is over the middle of Tuesday: Bunk 2 is at camp first and last thing.
-    const trip = (g, d, b) => {
+  it("INGEST-3.13: a group at an event over Lunch keeps its Lunch that day, one record with its division's, nothing said", () => {
+    // The event is over the middle of Tuesday: Bunk 2 is at camp first and last thing.
+    const event = (g, d, b) => {
       return g === 1 && d === 1 && b >= 1 && b <= 3
-        ? "Field Trip"
+        ? "Special Event"
         : plain(g, d, b);
     };
-    const p = propose(trip);
-    // Bunk 2 joins Bunk 1's Lunch, which is every day: no record is added.
-    expect(filled(p)).toEqual([
-      ["Bunk 2", 2, "Monday,Tuesday,Wednesday,Thursday,Friday"]
-    ]);
+    const p = propose(event);
+    expect(lunchDays(p, "Bunk 2")).toHaveLength(5);
+    once(p, "Bunk 2");
+    // Bunk 2 is in Bunk 1's Lunch, which is every day: no record is added.
     expect(p.recurring.filter((r) => r.name === "Lunch")).toHaveLength(2);
-    expect(importNotes(p, terms).map((n) => n.text)).toContain(
-      "Bunk 2 has no Lunch in the file, so it has its division's Lunch then, or its own of another day."
+    expect(importNotes(p, terms).filter((n) => /Lunch/.test(n.text))).toEqual(
+      []
     );
   });
 
-  it("INGEST-3.13: a group alone in its division has its own Lunch's time on its trip days", () => {
-    // Bunk 5 is on a trip over Lunch Monday and Tuesday; it eats at 12:00 the other days.
-    const trip = (g, d, b) => {
+  it("INGEST-3.13: a group alone in its division keeps its own Lunch's time on its event days, never two alike", () => {
+    // Bunk 5 is at an event over Lunch Monday and Tuesday; it eats at 12:00 the other days.
+    const event = (g, d, b) => {
       return g === 4 && d < 2 && b >= 1 && b <= 3
-        ? "Field Trip"
+        ? "Special Event"
         : plain(g, d, b);
     };
-    // Widened, it is the Seniors' very Lunch: one record for all three, never two alike.
-    const p = propose(trip);
-    expect(filled(p)).toEqual([
-      ["Bunk 5", 3, "Monday,Tuesday,Wednesday,Thursday,Friday"]
-    ]);
+    const p = propose(event);
+    expect(lunchDays(p, "Bunk 5")).toHaveLength(5);
     const keys = p.recurring.map((r) => r.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it("INGEST-3.13: counter-case: a group away all day, or with Lunch at another time, has none added", () => {
+  it("INGEST-3.13: a group at an event all day keeps the day; one with Lunch at another time has no second one", () => {
     const away = (g, d, b) => {
-      return g === 1 && d === 1 ? "Field Trip" : plain(g, d, b);
+      return g === 1 && d === 1 ? "Special Event" : plain(g, d, b);
     };
-    expect(filled(propose(away))).toEqual([]);
+    expect(lunchDays(propose(away), "Bunk 2")).toHaveLength(5);
     const late = (g, d, b) => {
       if (g === 1 && d === 1) return b === 4 ? "Lunch" : ROTATION[b];
       return plain(g, d, b);
     };
-    expect(filled(propose(late))).toEqual([]);
+    once(propose(late), "Bunk 2");
   });
 
-  it("INGEST-3.13: counter-case: another Lunch name, or a block taken, has nothing added", () => {
-    const trip = (g, d, b) => g === 1 && d === 1 && b >= 1 && b <= 3;
-    // Bunk 1 writes its Lunch otherwise: Bunk 2's Lunch is the only "Lunch" of its division.
+  it("INGEST-3.13: counter-case: another Lunch name is never given; a block taken by an activity has nothing added", () => {
+    const event = (g, d, b) => g === 1 && d === 1 && b >= 1 && b <= 3;
+    // Bunk 1 writes its Lunch otherwise: Bunk 2's own Lunch keeps its event day.
     const early = (g, d, b) => {
-      if (trip(g, d, b)) return "Field Trip";
+      if (event(g, d, b)) return "Special Event";
       if (g === 0 && b === LUNCH_AT[g]) return "Early Lunch";
       return plain(g, d, b);
     };
-    // Bunk 2's own Lunch is widened; no one is given the other name's Lunch.
-    expect(filled(propose(early))).toEqual([
-      ["Bunk 2", 2, "Monday,Tuesday,Wednesday,Thursday,Friday"]
-    ]);
+    expect(lunchDays(propose(early), "Bunk 2")).toHaveLength(5);
     expect(
       propose(early).recurring.filter((r) => r.name === "Early Lunch")
-    ).toEqual([
-      expect.objectContaining({ groups: ["Bunk 1"], lunchFor: undefined })
-    ]);
-    // Bunk 2 has something else in its Lunch block on Tuesday.
+    ).toEqual([expect.objectContaining({ groups: ["Bunk 1"] })]);
+    // Bunk 2 has Archery in its Lunch block on Tuesday, the event around it.
     const taken = (g, d, b) => {
       if (g === 1 && d === 1 && b === LUNCH_AT[g]) return "Archery";
-      return trip(g, d, b) && b !== LUNCH_AT[g] ? "Field Trip" : plain(g, d, b);
+      return event(g, d, b) && b !== LUNCH_AT[g]
+        ? "Special Event"
+        : plain(g, d, b);
     };
-    expect(filled(propose(taken))).toEqual([]);
+    expect(lunchDays(propose(taken), "Bunk 2")).not.toContain("Tuesday");
   });
 
-  it("INGEST-3.13: counter-case: an activity not named Lunch has nothing added", () => {
-    const swim = (g, d, b) => {
-      if (g === 1 && d === 1 && b >= 1 && b <= 3) return "Field Trip";
-      return b === LUNCH_AT[g]
-        ? "Swim"
-        : ROTATION[(g + d + b) % ROTATION.length];
+  it("INGEST-3.13: counter-case: a group with no Lunch and nothing over it has none added", () => {
+    // Bunk 2's Lunch block is empty on Tuesday: gone home, or simply none.
+    const none = (g, d, b) => {
+      if (g === 1 && d === 1 && b === LUNCH_AT[g]) return "";
+      return plain(g, d, b);
     };
-    expect(filled(propose(swim, { "kind|Swim": "recurring" }))).toEqual([]);
+    expect(lunchDays(propose(none), "Bunk 2")).not.toContain("Tuesday");
   });
 
   it("INGEST-3.13: counter-case: a Lunch at another time one day is never joined to one on more days", () => {
-    // Bunks 1 and 2 at block 2 every day; Bunk 2 at block 3 on Tuesday, on a trip Friday.
+    // Bunks 1 and 2 at block 2 every day; Bunk 2 at block 3 on Tuesday, at an event Friday.
     const moved = (g, d, b) => {
-      if (g === 1 && d === 4 && b >= 1 && b <= 3) return "Field Trip";
+      if (g === 1 && d === 4 && b >= 1 && b <= 3) return "Special Event";
       if (g === 1 && d === 1) return b === 3 ? "Lunch" : ROTATION[b];
       return plain(g, d, b);
     };
@@ -144,12 +140,11 @@ describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
     expect(twice.map((r) => [r.block, r.days])).toEqual([[3, ["Tuesday"]]]);
   });
 
-  it("INGEST-3.13: importing the same file again finds the Lunch it set up, trip day and all", () => {
-    // Bunk 1 has Lunch at block 2, on a trip over it on Tuesday; Bunk 3 at block 3, Tuesday only.
+  it("INGEST-3.13: the camp's Lunch on every day, the file with an event over it one day: nothing to change", () => {
+    // Bunk 1 has Lunch at block 2, at an event over it on Tuesday.
     const one = (g, d, b) => {
-      if (g === 0 && d === 1 && b >= 1 && b <= 3) return "Field Trip";
+      if (g === 0 && d === 1 && b >= 1 && b <= 3) return "Special Event";
       if (g === 0 && b === 2) return "Lunch";
-      if (g === 2 && d === 1 && b === 3) return "Lunch";
       return ROTATION[(g + d + b) % ROTATION.length];
     };
     const existing = existingSetup({
@@ -186,6 +181,8 @@ describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
     });
     expect(p.asks.map((a) => a.id).join()).not.toContain("change|recurring");
     expect(p.updates.recurring).toEqual([]);
+    // Nothing says the camp's Lunch is at other times in the file.
+    expect(p.notes.filter((n) => n.type === "kindDiffers")).toEqual([]);
   });
 
   it("INGEST-3.13: counter-case: a day no group has Lunch (a short Friday, a cookout) has none added", () => {
@@ -194,13 +191,16 @@ describe("INGEST-3.13: a day the file shows no Lunch for a group", () => {
       if (d === 4 && b >= 3) return "";
       return plain(g, d, b);
     };
-    expect(filled(propose(short))).toEqual([]);
+    // Nothing is over the Seniors' Lunch on Friday: no Friday Lunch for them.
+    expect(lunchDays(propose(short), "Bunk 3")).not.toContain("Friday");
     const cookout = (g, d, b) => {
       if (d === 4 && b === LUNCH_AT[g]) return "";
       if (d === 4 && b === 4) return "Cookout";
       return plain(g, d, b);
     };
-    expect(filled(propose(cookout))).toEqual([]);
+    GROUPS.forEach((g) =>
+      expect(lunchDays(propose(cookout), g)).not.toContain("Friday")
+    );
   });
 });
 
@@ -224,21 +224,20 @@ describe("INGEST-3.13: the files read in any order", () => {
     return workbookFile(XLSX, "Camp Willow Bend.xlsx", new Uint8Array(data));
   }
 
-  it("INGEST-3.13: a Monday-to-Friday workbook joins a trip day to its division's Lunch, never a second Lunch", () => {
-    const trip = (g, d, b) => {
+  it("INGEST-3.13: a Monday-to-Friday workbook keeps the event day in its division's Lunch, never a second Lunch", () => {
+    const event = (g, d, b) => {
       return g === 1 && d === 1 && b >= 1 && b <= 3
-        ? "Field Trip"
+        ? "Special Event"
         : plain(g, d, b);
     };
     const p = buildProposal({
-      files: [workbookWeek(trip)],
+      files: [workbookWeek(event)],
       existing: null,
       terms,
       answers: { "kind|Lunch": "recurring" }
     });
-    expect(filled(p)).toEqual([
-      ["Bunk 2", 2, "Monday,Tuesday,Wednesday,Thursday,Friday"]
-    ]);
+    expect(lunchDays(p, "Bunk 2")).toHaveLength(5);
+    GROUPS.forEach((g) => once(p, g));
     expect(p.recurring.filter((r) => r.name === "Lunch")).toHaveLength(2);
   });
 });
