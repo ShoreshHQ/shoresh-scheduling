@@ -279,3 +279,140 @@ describe("c-shoresh-apply-weeks (WEEK-6.2)", () => {
     );
   });
 });
+
+// WEEK-6.20 (Greg 2026-12-05): Generated Schedule's Copy from another week is this same preview
+// and apply the other way round: the week on screen is the one week it goes onto, and the source
+// is chosen from the program's other weeks' schedules and versions.
+describe("c-shoresh-apply-weeks: Copy from another week (WEEK-6.20)", () => {
+  const SOURCES = [
+    { value: "g2", label: "Week 2 · Generated Schedule" },
+    { value: "p2", label: "Week 2 · Published schedule" },
+    { value: "v2", label: "Week 2 · Before the trip (version)" }
+  ];
+
+  async function renderCopy(sourceId = null) {
+    const element = createElement("c-shoresh-apply-weeks", {
+      is: ShoreshApplyWeeks
+    });
+    element.sourceId = sourceId;
+    element.heading = "Copy from another week";
+    element.sources = SOURCES;
+    element.weeks = [{ value: "w3", label: "Week 3" }];
+    element.terms = buildTerms([]);
+    document.body.appendChild(element);
+    await flush();
+    return element;
+  }
+  const choose = async (element, value) => {
+    const from = q(element, '[data-id="from"]');
+    from.value = value;
+    from.dispatchEvent(new CustomEvent("change"));
+    await flush();
+  };
+
+  beforeEach(() => {
+    previewApply.mockImplementation(({ weekId }) =>
+      Promise.resolve(outcome(weekId))
+    );
+    applyToWeek.mockImplementation(({ weekId }) =>
+      Promise.resolve(outcome(weekId, { applied: true }))
+    );
+  });
+  afterEach(() => {
+    jest.clearAllMocks();
+    while (document.body.firstChild) {
+      document.body.removeChild(document.body.firstChild);
+    }
+  });
+
+  it("WEEK-6.20: nothing is read until a source is chosen; then this week's preview, and nothing changes until Copy", async () => {
+    const element = await renderCopy();
+    expect(q(element, "h2").textContent).toBe("Copy from another week");
+    expect(previewApply).not.toHaveBeenCalled();
+    expect(element.shadowRoot.activeElement).toBe(
+      q(element, '[data-id="from"]')
+    );
+    expect(
+      [...q(element, '[data-id="from"]').querySelectorAll("option")].map(
+        (option) => option.textContent.trim()
+      )
+    ).toEqual(["", ...SOURCES.map((source) => source.label)]);
+    expect(q(element, '[data-id="yes"]').disabled).toBe(true);
+    expect(q(element, '[data-id="yes"]').textContent.trim()).toBe(
+      "Copy to Week 3"
+    );
+    // One week: nothing to tick.
+    expect(row(element, "w3").querySelector("input")).toBeNull();
+    await choose(element, "p2");
+    // The source isn't on screen: no revisions; the apply holds to both weeks as read here.
+    expect(previewApply.mock.calls.map(([args]) => args)).toEqual([
+      { scheduleId: "p2", weekId: "w3", seenRevisions: null }
+    ]);
+    expect(said(element, "w3")).toBe("12 cells change");
+    expect(q(element, '[data-id="progress"]').textContent).toBe(
+      "What it has now goes to Versions first"
+    );
+    expect(applyToWeek).not.toHaveBeenCalled();
+    q(element, '[data-id="yes"]').click();
+    await flush();
+    expect(applyToWeek.mock.calls.map(([args]) => args)).toEqual([
+      { scheduleId: "p2", weekId: "w3", seen: "seen-w3" }
+    ]);
+    expect(said(element, "w3")).toBe("12 cells changed");
+    expect(q(element, '[data-id="from"]').disabled).toBe(true);
+    const closed = jest.fn();
+    element.addEventListener("close", closed);
+    q(element, '[data-id="close"]').click();
+    expect(closed.mock.calls[0][0].detail).toEqual({ changed: true });
+  });
+
+  it("WEEK-6.20: opened on a source, it reads that one; choosing another reads it again and a late answer for the first is dropped", async () => {
+    let answerFirst;
+    previewApply.mockImplementationOnce(
+      ({ weekId }) =>
+        new Promise((resolve) => {
+          answerFirst = () => resolve(outcome(weekId, { cellsChanging: 3 }));
+        })
+    );
+    const element = await renderCopy("g2");
+    expect(element.shadowRoot.activeElement).toBe(q(element, '[data-id="no"]'));
+    expect(previewApply.mock.calls[0][0].scheduleId).toBe("g2");
+    await choose(element, "v2");
+    expect(previewApply.mock.calls[1][0].scheduleId).toBe("v2");
+    answerFirst();
+    await flush();
+    expect(said(element, "w3")).toBe("12 cells change");
+    q(element, '[data-id="yes"]').click();
+    await flush();
+    expect(applyToWeek.mock.calls[0][0].scheduleId).toBe("v2");
+  });
+
+  it("WEEK-6.20: locks kept and what can't go are listed; a week with no schedule yet has nothing to keep first", async () => {
+    previewApply.mockImplementation(({ weekId }) =>
+      Promise.resolve(
+        outcome(weekId, {
+          startsDraft: true,
+          keptLocked: ["Swim · Bunk 1 · Monday · Period 2"],
+          leftOut: ["Archery · Bunk 4 · Tuesday: not running this week"]
+        })
+      )
+    );
+    const element = await renderCopy("g2");
+    expect(lines(element, "w3", "kept")).toEqual([
+      "Swim · Bunk 1 · Monday · Period 2"
+    ]);
+    expect(lines(element, "w3", "cant-go")).toEqual([
+      "Archery · Bunk 4 · Tuesday: not running this week"
+    ]);
+    expect(q(element, '[data-id="progress"]').textContent).toBe("");
+  });
+
+  it("WEEK-6.20: Cancel closes with nothing copied", async () => {
+    const element = await renderCopy("g2");
+    const closed = jest.fn();
+    element.addEventListener("close", closed);
+    q(element, '[data-id="no"]').click();
+    expect(closed.mock.calls[0][0].detail).toEqual({ changed: false });
+    expect(applyToWeek).not.toHaveBeenCalled();
+  });
+});

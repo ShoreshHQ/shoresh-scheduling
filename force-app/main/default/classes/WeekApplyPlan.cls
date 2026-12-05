@@ -12,12 +12,19 @@ public with sharing class WeekApplyPlan {
   private Boolean manual;
   private WeekApplyKeep keep;
 
-  /** source: the draft being applied (its Origin__c and Week__r.Name). */
-  public WeekApplyPlan(GeneratedSetup setup, Schedule__c source) {
+  /**
+   * source: the schedule being applied (its Week__r.Name); manual: onto Manual Build's draft,
+   * else Generated Schedule's.
+   */
+  public WeekApplyPlan(
+    GeneratedSetup setup,
+    Schedule__c source,
+    Boolean manual
+  ) {
     this.setup = setup;
     this.source = source;
+    this.manual = manual;
     rules = new ManualWeekStart(setup);
-    manual = source.Origin__c == ManualDrafts.MANUAL;
     keep = new WeekApplyKeep(setup, source);
   }
 

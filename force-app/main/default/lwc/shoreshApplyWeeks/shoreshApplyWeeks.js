@@ -34,9 +34,16 @@ function listed(lines, prefix) {
  * saying which it is on; a week that fails is said on its row and the others go on, each week
  * whole. Nothing changes until Apply is pressed.
  *
- * sourceId: the draft on screen. seenRevisions: that week as the screen shows it. weeks: the
- * others ({ value, label }).
- * Fires: close { sourceChanged } (the week on screen was saved by someone since it was read).
+ * With sources, it is Generated Schedule's Copy from another week (WEEK-6.20, Greg 2026-12-05):
+ * the same preview and apply the other way round. weeks is then the week on screen alone, and the
+ * source is chosen from sources ({ value, label }); choosing another reads its preview again, and
+ * nothing changes until Copy is pressed.
+ *
+ * sourceId: the draft on screen (or, with sources, the one chosen to start with, if any).
+ * seenRevisions: that week as the screen shows it. weeks: the others ({ value, label }).
+ * heading: with sources, the dialog's title (the words of the button that opened it).
+ * Fires: close { sourceChanged } (the week on screen was saved by someone since it was read), or
+ * with sources close { changed } (the week on screen was copied onto).
  */
 export default class ShoreshApplyWeeks extends LightningElement {
   @api sourceId;
@@ -44,8 +51,14 @@ export default class ShoreshApplyWeeks extends LightningElement {
   @api seenRevisions;
   @api weeks = [];
   @api terms;
+  @api sources;
+  @api heading;
 
   states = [];
+  // The source the previews and the apply are for (with sources: the one chosen).
+  chosenId = null;
+  // Counts each round of previews: one for a source no longer chosen is dropped.
+  round = 0;
   sourceChanged = false;
   // "preview", "ready", "applying", "finished".
   phase = "preview";
@@ -56,12 +69,53 @@ export default class ShoreshApplyWeeks extends LightningElement {
   focusClose = false;
 
   connectedCallback() {
+    this.chosenId = this.sourceId || null;
+    this.resetStates();
+    if (this.chosenId) {
+      this.previewAll();
+    } else {
+      this.phase = "choose";
+    }
+  }
+
+  resetStates() {
     this.states = this.weeks.map((week) => ({
       weekId: week.value,
       name: week.label,
       checked: false
     }));
-    this.previewAll();
+  }
+
+  /** Copy from another week: another source chosen, its preview read (nothing changes). */
+  handleSource(event) {
+    this.chosenId = event.target.value || null;
+    this.round += 1;
+    this.resetStates();
+    if (this.chosenId) {
+      this.phase = "preview";
+      this.previewAll();
+    } else {
+      this.phase = "choose";
+    }
+  }
+
+  get pulling() {
+    return Array.isArray(this.sources);
+  }
+
+  get sourceOptions() {
+    const options = (this.sources || []).map((source) => ({
+      value: source.value,
+      label: source.label,
+      selected: source.value === this.chosenId
+    }));
+    return this.chosenId
+      ? options
+      : [{ value: "", label: "", selected: true }, ...options];
+  }
+
+  get sourceLocked() {
+    return this.phase === "applying" || this.phase === "finished";
   }
 
   disconnectedCallback() {
@@ -71,9 +125,12 @@ export default class ShoreshApplyWeeks extends LightningElement {
   renderedCallback() {
     if (!this.focused) {
       this.focused = true;
-      const no = this.template.querySelector('[data-id="no"]');
-      if (no) {
-        no.focus();
+      // Copy from another week with nothing chosen yet: the choice is the first thing to make.
+      const first = this.template.querySelector(
+        this.chosenId ? '[data-id="no"]' : '[data-id="from"]'
+      );
+      if (first) {
+        first.focus();
       }
     }
     if (this.focusClose) {
@@ -92,8 +149,8 @@ export default class ShoreshApplyWeeks extends LightningElement {
   }
 
   /** One week per request, in order: the next is asked only once this one has answered. */
-  async previewAll(i = 0) {
-    if (this.closed) {
+  async previewAll(i = 0, round = this.round) {
+    if (this.closed || round !== this.round) {
       return;
     }
     if (i === this.states.length) {
@@ -101,19 +158,26 @@ export default class ShoreshApplyWeeks extends LightningElement {
       return;
     }
     this.at = i + 1;
-    if (await this.previewWeek(this.states[i].weekId)) {
-      await this.previewAll(i + 1);
+    if (await this.previewWeek(this.states[i].weekId, round)) {
+      await this.previewAll(i + 1, round);
     }
   }
 
-  /** One week's preview; false when the week on screen is older than the server's. */
-  async previewWeek(weekId) {
+  /**
+   * One week's preview; false when the week on screen is older than the server's, or another
+   * source was chosen meanwhile. Copy from another week sends no revisions: the source isn't on
+   * screen, and the apply holds to both weeks as this preview read them.
+   */
+  async previewWeek(weekId, round) {
     try {
       const outcome = await previewApply({
-        scheduleId: this.sourceId,
+        scheduleId: this.chosenId,
         weekId,
-        seenRevisions: this.seenRevisions
+        seenRevisions: this.pulling ? null : this.seenRevisions
       });
+      if (round !== this.round) {
+        return false;
+      }
       if (outcome.changedSince) {
         this.sourceChanged = true;
         this.phase = "finished";
@@ -125,6 +189,9 @@ export default class ShoreshApplyWeeks extends LightningElement {
         checked: outcome.cellsChanging > 0 && !outcome.problem
       });
     } catch (e) {
+      if (round !== this.round) {
+        return false;
+      }
       this.update(weekId, { refused: failed("", e).trim() });
     }
     return true;
@@ -151,7 +218,7 @@ export default class ShoreshApplyWeeks extends LightningElement {
   async applyWeek(state) {
     try {
       const outcome = await applyToWeek({
-        scheduleId: this.sourceId,
+        scheduleId: this.chosenId,
         weekId: state.weekId,
         seen: state.outcome.seen
       });
@@ -180,7 +247,9 @@ export default class ShoreshApplyWeeks extends LightningElement {
     this.closed = true;
     this.dispatchEvent(
       new CustomEvent("close", {
-        detail: { sourceChanged: this.sourceChanged }
+        detail: this.pulling
+          ? { changed: this.states.some((state) => state.applied) }
+          : { sourceChanged: this.sourceChanged }
       })
     );
   }
@@ -197,7 +266,7 @@ export default class ShoreshApplyWeeks extends LightningElement {
     if (event.key === "Tab") {
       const stops = [
         ...this.template.querySelectorAll(
-          '[data-id="lines"], input:not([disabled]), button:not([disabled])'
+          '[data-id="lines"], select:not([disabled]), input:not([disabled]), button:not([disabled])'
         )
       ];
       const at = stops.indexOf(this.template.activeElement);
@@ -213,8 +282,10 @@ export default class ShoreshApplyWeeks extends LightningElement {
     return this.terms.sIn("Week");
   }
 
-  get heading() {
-    return `Apply ${this.sourceName} to other ${this.terms.pIn("Week")}`;
+  get title() {
+    return this.pulling
+      ? this.heading
+      : `Apply ${this.sourceName} to other ${this.terms.pIn("Week")}`;
   }
 
   get sourceChangedText() {
@@ -244,6 +315,8 @@ export default class ShoreshApplyWeeks extends LightningElement {
           !!outcome.problem ||
           !!state.refused,
         published: !!outcome.published,
+        // One week only when copying onto the week on screen: nothing to tick.
+        showCheck: !this.pulling,
         said: this.saidOf(state, outcome, finished),
         kept,
         cantGo,
@@ -292,12 +365,18 @@ export default class ShoreshApplyWeeks extends LightningElement {
   }
 
   get applyWords() {
+    if (this.pulling) {
+      return `Copy to ${this.weeks.length ? this.weeks[0].label : ""}`;
+    }
     const count = this.chosenCount;
     return `Apply to ${count} ${count === 1 ? this.weekWord : this.terms.pIn("Week")}`;
   }
 
   /** Where it has got to while it works; before Apply, where what each week has now goes. */
   get footWords() {
+    if (this.pulling) {
+      return this.copyFootWords;
+    }
     if (this.phase === "preview") {
       return `${this.at} of ${this.states.length}`;
     }
@@ -306,6 +385,14 @@ export default class ShoreshApplyWeeks extends LightningElement {
     }
     return this.phase === "ready"
       ? `What each has now goes to ${this.terms.p("Version")} first`
+      : "";
+  }
+
+  /** Copying onto the week on screen: once shown, where what it has now goes (if it has any). */
+  get copyFootWords() {
+    const outcome = (this.states[0] && this.states[0].outcome) || {};
+    return this.phase === "ready" && !outcome.startsDraft
+      ? `What it has now goes to ${this.terms.p("Version")} first`
       : "";
   }
 }

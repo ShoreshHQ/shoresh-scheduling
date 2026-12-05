@@ -10,7 +10,7 @@
   >
     <div class="slds-modal__container">
       <div class="slds-modal__header">
-        <h2 id="apply-title" class="slds-modal__title">{heading}</h2>
+        <h2 id="apply-title" class="slds-modal__title">{title}</h2>
       </div>
       <!-- Focusable, so a long list scrolls with the keyboard too (WCAG 2.1.1). -->
       <div
@@ -20,6 +20,34 @@
         tabindex="0"
         data-id="lines"
       >
+        <template lwc:if={pulling}>
+          <div class="slds-form-element from">
+            <label class="slds-form-element__label" for="apply-from"
+              >From</label
+            >
+            <div class="slds-form-element__control">
+              <div class="slds-select_container">
+                <select
+                  id="apply-from"
+                  class="slds-select"
+                  disabled={sourceLocked}
+                  onchange={handleSource}
+                  data-id="from"
+                >
+                  <template for:each={sourceOptions} for:item="option">
+                    <option
+                      key={option.value}
+                      value={option.value}
+                      selected={option.selected}
+                    >
+                      {option.label}
+                    </option>
+                  </template>
+                </select>
+              </div>
+            </div>
+          </div>
+        </template>
         <template lwc:if={sourceChanged}>
           <p role="alert" data-id="source-changed">{sourceChangedText}</p>
         </template>
@@ -28,13 +56,15 @@
             <template for:each={rows} for:item="row">
               <li key={row.weekId} class="week" data-week={row.weekId}>
                 <label class="week-head">
-                  <input
-                    type="checkbox"
-                    checked={row.checked}
-                    disabled={row.fixed}
-                    data-week={row.weekId}
-                    onchange={handleCheck}
-                  />
+                  <template lwc:if={row.showCheck}>
+                    <input
+                      type="checkbox"
+                      checked={row.checked}
+                      disabled={row.fixed}
+                      data-week={row.weekId}
+                      onchange={handleCheck}
+                    />
+                  </template>
                   <span class="week-name">{row.name}</span>
                   <span class="week-said" data-id="said">{row.said}</span>
                   <template lwc:if={row.published}>

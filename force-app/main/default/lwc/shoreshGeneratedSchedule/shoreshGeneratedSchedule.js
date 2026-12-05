@@ -4,6 +4,7 @@ import { BuildWeek, runsRefused, runsSaved } from "c/shoreshBuildWeek";
 import setUpItem from "@salesforce/apex/SpecialPlacingController.setUpItem";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import keepWeekBeforeRain from "@salesforce/apex/RainyDayController.keepGeneratedWeek";
+import getWeekSources from "@salesforce/apex/WeekApplyController.getWeekSources";
 import { doneButUnshown, failed, saveFailed } from "c/shoreshErrors";
 import { notesWithout, whyOf } from "c/shoreshEngine";
 import {
@@ -57,6 +58,7 @@ function statementOf(message) {
 // The rail's Build menu (Rebuild, Try another, Fill the open cells, the options, Start over):
 // focus goes back to it once one of them is done.
 const BUILD_MENU = '[data-id="build-menu"]';
+const VERSIONS = '[data-id="versions"]';
 // While a week is built, the line saying what it is doing changes at most this often (ms), so it
 // can be read; and is said aloud to a screen reader at most this often.
 const LINE_MS = 300;
@@ -199,6 +201,11 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
   versionsWorking = false;
   // Apply to other weeks is open (c-shoresh-apply-weeks).
   applying = false;
+  // Copy from another week (WEEK-6.20): what it can copy from (WeekApplyController rows) for the
+  // week shown, why they couldn't be listed, and the dialog when open ({ sourceId, heading }).
+  weekSources = [];
+  weekSourcesError = null;
+  copying = null;
   // The version just restored and the revision it was restored at: "on screen now" until the
   // week is saved again (an edit, a Lock, a build), as on the desktop.
   restored = null;
@@ -496,6 +503,8 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
       this.sayWhenShown = null;
       // The last week's versions go; a list still on its way is not this one's.
       this.buildWeek.forgetVersions();
+      this.weekSources = [];
+      this.weekSourcesError = null;
       this.restored = null;
       // Another week: a publish question open for the last one goes (nothing was sent).
       this.publishState = null;
@@ -545,8 +554,11 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
     this.useEngineNotes(loaded.engineNotes);
     this.publishState = loaded.published || null;
     // A week not generated yet lists its versions too: any of them can be restored here
-    // (Greg's decision 9).
+    // (Greg's decision 9). And what it can start from (WEEK-6.20).
     this.buildWeek.loadVersions();
+    if (!loaded.scheduleId) {
+      this.loadWeekSources();
+    }
     if (fresh) {
       this.triedUpTo = loaded.option || 1;
       this.view = "day";
@@ -807,7 +819,9 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
    * shows is the week as it is.
    */
   get setupWaits() {
-    return this.setupWorking || !!this.setupAsk || this.applying;
+    return (
+      this.setupWorking || !!this.setupAsk || this.applying || !!this.copying
+    );
   }
   get actionsDisabled() {
     // Also while the week is being read (Reload, coming back to the window): a build started
@@ -1867,6 +1881,111 @@ export default class ShoreshGeneratedSchedule extends BuildScreen(
     return restored && this.loaded && this.loaded.revision === restored.revision
       ? restored.id
       : null;
+  }
+
+  /** Generated Schedule's Apply to other weeks works in every season, by weekday (WEEK-6.19). */
+  get otherWeeks() {
+    return this.weekOptions.filter((o) => o.value !== this.weekId);
+  }
+
+  // ---------- Copy from another week (WEEK-6.20, Greg 2026-12-05) ----------
+
+  get hasWeekSources() {
+    return this.weekSources.length > 0;
+  }
+  get startFromLabel() {
+    return `Start from another ${this.t.sIn("Week")}`;
+  }
+  get copyLabel() {
+    return this.otherWeeks.length
+      ? `Copy from another ${this.t.sIn("Week")}`
+      : null;
+  }
+  get weekKey() {
+    return `${this.programId}|${this.weekId}`;
+  }
+  /** The week shown: the one week the copy goes onto. */
+  get copyWeeks() {
+    return [{ value: this.weekId, label: this.weekName }];
+  }
+
+  /** What the week shown can copy from; true once listed. Said when they can't be listed. */
+  async loadWeekSources() {
+    const key = this.weekKey;
+    this.weekSourcesError = null;
+    try {
+      const sources = await getWeekSources({
+        programId: this.programId,
+        weekId: this.weekId
+      });
+      if (key === this.weekKey) {
+        this.weekSources = sources || [];
+      }
+      return key === this.weekKey;
+    } catch (e) {
+      if (key === this.weekKey) {
+        this.weekSources = [];
+        this.weekSourcesError = failed(
+          `Other ${this.t.pIn("Week")} couldn't be listed.`,
+          e
+        );
+      }
+      return false;
+    }
+  }
+
+  /** The start box's Start from another week: the dialog opens on the one chosen. */
+  handleStartFrom(event) {
+    this.copying = {
+      sourceId: event.detail.value,
+      heading: this.startFromLabel
+    };
+  }
+
+  /** Versions' Copy from another week: the list read again, then the dialog, nothing chosen. */
+  async handleCopy() {
+    const heading = this.copyLabel;
+    if (await this.loadWeekSources()) {
+      this.copying = { sourceId: null, heading };
+    } else if (this.weekSourcesError) {
+      this.error = this.weekSourcesError;
+    }
+  }
+
+  /**
+   * The dialog closed. A copy made replaced the week shown, as a Restore does: it is read again
+   * and shown as a new week (Undo starts over), and the other screens are told (WEEK-6.7).
+   */
+  async handleCopyClose(event) {
+    this.copying = null;
+    const hadSchedule = this.isGenerated;
+    const week = this.weekKey;
+    if (!event.detail.changed) {
+      this.focusCopyStart(hadSchedule);
+      return;
+    }
+    this.tellSchedulesChanged(!hadSchedule, week);
+    if ((await this.load(true)) && week === this.weekKey) {
+      this.startedOver = null;
+      this.resetChecks();
+      this.showInEditor("rebuilt");
+      this.focusAfterRender = {
+        selector: hadSchedule ? VERSIONS : BUILD_MENU
+      };
+    }
+  }
+
+  /** Focus back where the dialog was opened from. */
+  focusCopyStart(hadSchedule) {
+    const versions = this.template.querySelector(VERSIONS);
+    if (hadSchedule && versions) {
+      versions.focusButton();
+      return;
+    }
+    const start = this.template.querySelector('[data-id="start-from"]');
+    if (start) {
+      start.focus();
+    }
   }
 
   get applySourceId() {

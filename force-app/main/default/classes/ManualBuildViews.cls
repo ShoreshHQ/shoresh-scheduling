@@ -122,6 +122,20 @@ public with sharing class ManualBuildViews {
    * versions (the published schedules replaced since among them), by week, newest first.
    */
   public static List<WeekSource> weekSources(Id programId, Id weekId) {
+    return weekSources(programId, weekId, ManualDrafts.MANUAL);
+  }
+
+  /**
+   * The same list for a screen (origin: Manual or Generated): the other weeks' drafts of that
+   * screen, each week's published schedule and every version. Generated Schedule's Copy from
+   * another week (WEEK-6.20) lists none of this week's own: bringing one of those back is Restore.
+   */
+  public static List<WeekSource> weekSources(
+    Id programId,
+    Id weekId,
+    String origin
+  ) {
+    Boolean otherWeeksOnly = origin != ManualDrafts.MANUAL;
     List<WeekSource> result = new List<WeekSource>();
     for (Schedule__c schedule : [
       SELECT
@@ -139,12 +153,15 @@ public with sharing class ManualBuildViews {
         AND (Status__c = 'Version'
         OR Status__c = :SchedulePublish.PUBLISHED
         OR (Status__c = 'Draft'
-        AND Origin__c = 'Manual'
+        AND Origin__c = :origin
         AND Week__c != :weekId))
       WITH USER_MODE
       ORDER BY Week__r.StartDate__c, Status__c, CreatedDate DESC, Id
       LIMIT 1000
     ]) {
+      if (otherWeeksOnly && schedule.Week__c == weekId) {
+        continue;
+      }
       WeekSource source = new WeekSource();
       source.id = schedule.Id;
       source.weekName = schedule.Week__r.Name;

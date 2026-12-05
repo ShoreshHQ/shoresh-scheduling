@@ -1276,12 +1276,17 @@ const CAPABILITIES = [
     ...act(
       "apply_to_other_weeks",
       "apply_to_other_weeks",
-      "In a numbered-days season, repeat a week on another week of the season by Day number, as the Versions panel's Apply to other weeks does: every Day 3 looks the same. Only when the person asked for it; nothing else ever changes another week. One target week per call, so call it once for each week and show the person all the answers together. A locked cell in that week is kept and listed, a cell that can't go (a day that week doesn't have, a group away, a special event) is listed, what that week has now goes to its Versions first, and its published schedule stays as it is until it is published again. It is done as you, with your own access.",
+      "Repeat a week on another week of the season, as the Versions panel's Apply to other weeks does: each day goes onto the day with the same weekday (in a numbered-days season, by Day number: every Day 3 looks the same). Manual Build's only in a numbered-days season; Generated Schedule's in every season. With from, it is Generated Schedule's Copy from another week instead: that one of week's schedules (its Generated Schedule, its published schedule or a version) goes onto to_week's Generated Schedule, to make to_week the same as it. Only when the person asked for it; nothing else ever changes another week. One target week per call, so call it once for each week and show the person all the answers together. A locked cell in that week is kept and listed, a cell that can't go (a day or time that week doesn't have, a group away or not at camp, an activity not running that week, a special event) stays Open and is listed, what that week has now goes to its Versions first, on Generated Schedule the cells it fills are locked so a later build keeps them, and its published schedule stays as it is until it is published again. It is done as you, with your own access.",
       {
         ...EITHER_WEEK,
         to_week: {
           type: "string",
           description: "The week to repeat it on, like Week 3."
+        },
+        from: {
+          type: "string",
+          description:
+            "Which of week's schedules to copy onto to_week's Generated Schedule: Generated Schedule, its published schedule, or a version's name (list_versions). Leave it out to apply week's draft on the screen schedule names."
         }
       },
       ["to_week"]

@@ -1,9 +1,32 @@
 /**
  * Server side of Apply to other weeks (WeekApply), the same on Manual Build and Generated Schedule:
- * the draft named says which screen it is. One week per call; the screen goes through them. Every
- * query runs in user mode and every write uses user-mode DML.
+ * the draft named says which screen it is. One week per call; the screen goes through them. Copy
+ * from another week on Generated Schedule (WEEK-6.20) is the same two calls with the week on
+ * screen as the target and the source chosen from getWeekSources. Every query runs in user mode
+ * and every write uses user-mode DML.
  */
 public with sharing class WeekApplyController {
+  /**
+   * What Generated Schedule's Copy from another week can copy from (WEEK-6.20): the program's
+   * other weeks' Generated Schedule, each week's published schedule and every version, none of
+   * this week's own.
+   */
+  @AuraEnabled
+  public static List<ManualBuildViews.WeekSource> getWeekSources(
+    Id programId,
+    Id weekId
+  ) {
+    try {
+      return ManualBuildViews.weekSources(
+        programId,
+        weekId,
+        GeneratedDrafts.GENERATED
+      );
+    } catch (Exception e) {
+      throw ScreenErrors.ofLoading(e);
+    }
+  }
+
   /** What applying the week on screen to that week would do; nothing changes. */
   @AuraEnabled
   public static WeekApply.Outcome previewApply(
