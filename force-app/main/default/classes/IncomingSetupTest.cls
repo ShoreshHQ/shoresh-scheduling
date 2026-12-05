@@ -189,7 +189,7 @@ private class IncomingSetupTest {
     TestData.program(birch.Id, 'Main');
     Map<String, Object> both;
     Map<String, Object> named;
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       both = send(
         'division',
         new List<Map<String, Object>>{ one('division_name', 'Seniors') }
@@ -397,7 +397,7 @@ private class IncomingSetupTest {
         new List<Map<String, Object>>{ one('activity_name', 'Archery') }
       );
     }
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       Assert.areEqual(1, ImportUndo.undo(camp.imports()[0].Id).removed);
     }
     Assert.areEqual(
@@ -428,7 +428,7 @@ private class IncomingSetupTest {
       WHERE Season__c = :camp.season.Id AND Name = 'Kayak'
       WITH SYSTEM_MODE
     ];
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       Database.update(
         new Activity__c(Id = sent.Id, Name = 'Kayaking'),
         AccessLevel.USER_MODE
@@ -459,7 +459,7 @@ private class IncomingSetupTest {
   @IsTest
   static void anOldNameOfARecordAddedByHandIsAConflictNeverASecondRecord() {
     IncomingTestData camp = new IncomingTestData();
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       Activity__c byHand = new Activity__c(
         Season__c = camp.season.Id,
         Name = 'Tetherball'
@@ -491,7 +491,7 @@ private class IncomingSetupTest {
   @IsTest
   static void anOldNameTwoActivitiesHadIsAskedAboutTheFirstByName() {
     IncomingTestData camp = new IncomingTestData();
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       Activity__c first = new Activity__c(
         Season__c = camp.season.Id,
         Name = 'Tetherball'
@@ -541,7 +541,7 @@ private class IncomingSetupTest {
         }
       );
     }
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       Assert.areEqual(1, ImportUndo.undo(camp.imports()[0].Id).removed);
     }
   }
@@ -568,7 +568,7 @@ private class IncomingSetupTest {
       WHERE Name = 'Cabin 9'
       WITH SYSTEM_MODE
     ];
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       Database.update(
         new Group__c(Id = sent.Id, Name = 'Cabin Nine'),
         AccessLevel.USER_MODE
@@ -725,7 +725,7 @@ private class IncomingSetupTest {
     IncomingTestData camp = new IncomingTestData();
     Assert.areEqual(
       '"Bunk 5" doesn\'t fit in the Dining hall at Lunch.',
-      refusedAs(camp.sender('Camp_Scheduler')).get('message')
+      refusedAs(camp.sender('Scheduler')).get('message')
     );
   }
 

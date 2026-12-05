@@ -65,7 +65,7 @@ function main(argv = process.argv.slice(2), env = process.env) {
   );
   if (added.length) {
     console.error(
-      `Old-name allowlist guard failed: this pull request adds ${added.length} entry(ies) to ${ALLOWLIST}. The list only shrinks; to widen it, say so in the pull request's description, one line each: "Old-name allowlist widened: <path> <text> (why)".`
+      `Old-name allowlist guard failed: this pull request adds ${added.length} entry(ies) to ${ALLOWLIST}. The list only shrinks; to widen it, say so in the pull request's description, one line each: "Old-name allowlist widened: <path> <text> (why)", then push a commit (a re-run reads the description as it was when the run started).`
     );
     for (const a of added) console.error(`  ${a}`);
     return 1;

@@ -162,7 +162,7 @@ private class AgentSupportCodesTest {
 
   // API-1.166: only someone with Shoresh Scheduler adds a log; the door reads none back.
   @IsTest
-  static void withoutCampSchedulerNoCodeIsKept() {
+  static void withoutSchedulerSetNoCodeIsKept() {
     List<Object> refused;
     System.runAs(TestData.outsider()) {
       Test.startTest();
@@ -218,7 +218,7 @@ private class AgentSupportCodesTest {
 
   // API-1.167: without Shoresh Scheduler nothing is read, and the person is told what it needs.
   @IsTest
-  static void withoutCampSchedulerTheCodeIsNotRead() {
+  static void withoutSchedulerSetTheCodeIsNotRead() {
     Test.startTest();
     ErrorCodes.keepFromConnector('K7Q-4MX', 'TypeError in Archery plan');
     Test.stopTest();

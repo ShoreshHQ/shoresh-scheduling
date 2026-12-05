@@ -6,16 +6,21 @@
  * variable, file or folder). This reads every tracked file's text and every tracked path, in any
  * case, and fails on any "shoresh" that is neither:
  *
- * - the visible word on its own: "Shoresh" or "Shoresh's", capital S, with no letter, digit, _,
- *   -, / or \ joined to it on either side (a "." after it only ends a sentence); or
+ * - the visible word in a sentence: "Shoresh" or "Shoresh's", capital S, with no letter, digit,
+ *   _, -, /, \, ., $ or @ joined to it on either side (a "." after it only ends a sentence), and
+ *   not a whole value by itself ('Shoresh', "Shoresh", >Shoresh< outside Markdown, which is how
+ *   the old namespace or app name would be written in code); or
  * - covered by an entry in scripts/old-name-allowlist.json: a path (a glob: * within a folder,
  *   ** across folders), the exact text that may stay there (or anyText: true, for a file kept as
- *   written, such as the decision records), why, and its bucket from the rename inventory (D: must stay, such as the org alias shoresh-test or the GitHub org; C1: the
- *   visible name in a form the rule above can't tell from an internal name; C2: prose).
+ *   written, such as the decision records), why, and its bucket from the rename inventory (D:
+ *   must stay, such as the org alias shoresh-test or the GitHub org; C1: the visible name in a
+ *   form the rule above can't tell from an internal name, such as a label or a dialog title;
+ *   C2: prose).
  *
  * An entry that covers nothing fails too, so the list only shrinks as spots go away. A pull
  * request may not add an entry unless its description says so (scripts/old-name-allowlist-guard.js,
- * run from the base branch in CI).
+ * run from the base branch in CI). This file, its test and the list are exempt from the scan, so
+ * a change to the rule itself is for review to read, like a workflow change.
  *
  * Usage: node scripts/old-name.js   (exit 1, naming each file, line and text, if any is found)
  */
@@ -45,16 +50,23 @@ function globToRegExp(glob) {
   return new RegExp(`^${out}$`);
 }
 
-/** Whether the match at `at` in `text` is the visible word standing alone. */
-function visibleWord(text, at) {
+/**
+ * Whether the match at `at` in `text` is the visible word in a sentence. `wholeValues`: whether a
+ * value that is the word alone ('Shoresh', >Shoresh<) counts against it (everywhere but Markdown).
+ */
+function visibleWord(text, at, wholeValues = true) {
   if (text.slice(at, at + 7) !== "Shoresh") return false;
+  if (wholeValues) {
+    const pair = `${text[at - 1] || ""}${text[at + 7] || ""}`;
+    if (["''", '""', "``", "><"].includes(pair)) return false;
+  }
   // An escape in a string (\n, \t, \r) before it, or (\', \n, \", \t, \r) after it, is
   // the word in a sentence too.
   const escapedBefore = /\\[nrt]$/.test(text.slice(Math.max(0, at - 2), at));
   const before = at > 0 ? text[at - 1] : "";
   // A regular expression's first word (/Shoresh asks first/), not a folder (~/Dev/Shoresh/).
   const startsPattern = before === "/" && text[at + 7] === " ";
-  if (!escapedBefore && !startsPattern && /[A-Za-z0-9_\-/\\]/.test(before))
+  if (!escapedBefore && !startsPattern && /[A-Za-z0-9_\-/\\.$@]/.test(before))
     return false;
   let end = at + 7;
   if (/^(['’]|\\')s(?![A-Za-z0-9])/.test(text.slice(end))) {
@@ -72,10 +84,13 @@ function visibleWord(text, at) {
 function readAllowlist(root = ROOT) {
   const file = path.join(root, ALLOWLIST);
   if (!fs.existsSync(file)) return [];
-  return JSON.parse(fs.readFileSync(file, "utf8")).map((entry) => ({
-    ...entry,
-    pattern: globToRegExp(entry.path)
-  }));
+  return JSON.parse(fs.readFileSync(file, "utf8")).map((entry) => {
+    if (!entry.anyText && !(typeof entry.text === "string" && entry.text))
+      throw new Error(
+        `${ALLOWLIST}: the entry for ${entry.path} needs its text (or anyText: true)`
+      );
+    return { ...entry, pattern: globToRegExp(entry.path) };
+  });
 }
 
 /** [{ start, end, entry }] for each place an entry's text sits in this line. */
@@ -107,10 +122,11 @@ function check(files, readText, allowlist) {
   const used = new Set();
   for (const file of files) {
     const entries = allowlist.filter((e) => e.pattern.test(file));
+    const wholeValues = !file.endsWith(".md");
     const scan = (text, lineNumber) => {
       const spans = covered(text, entries);
       for (const m of text.matchAll(WORD)) {
-        if (lineNumber > 0 && visibleWord(text, m.index)) continue;
+        if (lineNumber > 0 && visibleWord(text, m.index, wholeValues)) continue;
         const span = spans.find(
           (s) => s.start <= m.index && m.index + 7 <= s.end
         );

@@ -50,7 +50,7 @@ public class NarrowedScheduler {
           PermissionsViewAllRecords,
           PermissionsModifyAllRecords
         FROM ObjectPermissions
-        WHERE Parent.Name = 'Camp_Scheduler'
+        WHERE Parent.Name = 'Scheduler'
         WITH SYSTEM_MODE
       ]) {
         if (!left.contains(row.SobjectType)) {
@@ -70,7 +70,7 @@ public class NarrowedScheduler {
       for (FieldPermissions row : [
         SELECT SobjectType, Field, PermissionsRead, PermissionsEdit
         FROM FieldPermissions
-        WHERE Parent.Name = 'Camp_Scheduler'
+        WHERE Parent.Name = 'Scheduler'
         WITH SYSTEM_MODE
       ]) {
         if (!left.contains(row.SobjectType)) {

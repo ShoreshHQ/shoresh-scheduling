@@ -1221,8 +1221,8 @@ export default class EditableTable extends LightningElement {
     };
     const cell = (col) => {
       const value = draft.values[col.fieldName];
-      const className = `cell cell_${col.type || "text"} scheduler-cell${
-        col.fieldName === "Name" ? " scheduler-name" : ""
+      const className = `cell cell_${col.type || "text"} herecomesthe-cell${
+        col.fieldName === "Name" ? " herecomesthe-name" : ""
       }`;
       if (col.type === "readonly") {
         const saved = draft.isNew ? {} : draft.original || {};
@@ -1388,7 +1388,7 @@ export default class EditableTable extends LightningElement {
             ),
       isNew: draft.isNew,
       rowClass: [
-        "row scheduler-row",
+        "row herecomesthe-row",
         draft.isNew
           ? "add-row"
           : (this.rowClasses || {})[draft.original.Id] || "",

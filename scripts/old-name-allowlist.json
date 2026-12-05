@@ -330,6 +330,12 @@
     "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
   },
   {
+    "path": "connect/__tests__/yes.test.js",
+    "text": "30, 'Shoresh'",
+    "bucket": "C1",
+    "reason": "the Windows yes/no dialog title a person sees"
+  },
+  {
     "path": "connect/client.js",
     "text": "imshoresh@gmail.com",
     "bucket": "C1",
@@ -358,6 +364,36 @@
     "text": "Shoresh.mcpb",
     "bucket": "C1",
     "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "connect/view/print.html",
+    "text": "<title>Shoresh</title>",
+    "bucket": "C1",
+    "reason": "the page title of the week view and printout"
+  },
+  {
+    "path": "connect/view/week.html",
+    "text": "<title>Shoresh</title>",
+    "bucket": "C1",
+    "reason": "the page title of the week view and printout"
+  },
+  {
+    "path": "connect/view/week.html",
+    "text": "name: \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the app name the week view gives the chat app (appInfo)"
+  },
+  {
+    "path": "connect/yes.js",
+    "text": "${seconds}, 'Shoresh'",
+    "bucket": "C1",
+    "reason": "the Windows yes/no dialog title a person sees"
+  },
+  {
+    "path": "connect/yes.js",
+    "text": "title \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the Mac yes/no dialog title a person sees"
   },
   {
     "path": "docs/adr/**",
@@ -552,6 +588,12 @@
     "reason": "Greg's local folders"
   },
   {
+    "path": "force-app/main/default/applications/Camp_Scheduling.app-meta.xml",
+    "text": "<label>Shoresh</label>",
+    "bucket": "C1",
+    "reason": "the app label in the App Launcher"
+  },
+  {
     "path": "force-app/main/default/classes/AssignSeatsBody.cls",
     "text": "shoresh-test",
     "bucket": "D",
@@ -570,6 +612,72 @@
     "reason": "the test org alias"
   },
   {
+    "path": "force-app/main/default/classes/IncomingActivity.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingCamper.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingCamperElectiveChoice.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingCamperGroup.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingDivision.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingGroup.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingStaff.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/OutgoingActivitySchedule.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/OutgoingElectiveSeats.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/OutgoingElectivesOffered.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/OutgoingGroupSchedule.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
     "path": "force-app/main/default/classes/RunsBody.cls",
     "text": "shoresh-test",
     "bucket": "D",
@@ -586,6 +694,12 @@
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": "force-app/main/default/lwc/app/app.js-meta.xml",
+    "text": "<masterLabel>Shoresh</masterLabel>",
+    "bucket": "C1",
+    "reason": "the component label in Setup"
   },
   {
     "path": "force-app/main/default/lwc/connectAi/__tests__/connectAi.test.js",
@@ -672,6 +786,12 @@
     "reason": "the MCP server name a person sees in their AI app (visible name)"
   },
   {
+    "path": "force-app/main/default/lwc/download/workbook.js",
+    "text": "|| \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the default download file name (Shoresh.xlsx)"
+  },
+  {
     "path": "force-app/main/default/lwc/engine/__tests__/data/settledRules.js",
     "text": "projects/shoresh-sf-engine-care-plan.md",
     "bucket": "D",
@@ -694,6 +814,12 @@
     "text": "imshoresh@gmail.com",
     "bucket": "C1",
     "reason": "the support email address people are shown"
+  },
+  {
+    "path": "force-app/main/default/lwc/menu/menu.html",
+    "text": "aria-label=\"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the menu name a screen reader says"
   },
   {
     "path": "force-app/main/default/lwc/patterns/campWords.js",
@@ -720,6 +846,12 @@
     "reason": "the sf CLI sign-in alias a camp computer gets (visible name) (generated copy)"
   },
   {
+    "path": "force-app/main/default/staticresources/Connector/engine.download.workbook.mjs",
+    "text": "|| \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the default download file name (Shoresh.xlsx)"
+  },
+  {
     "path": "force-app/main/default/staticresources/Connector/engine.errors.errors.mjs",
     "text": "imshoresh@gmail.com",
     "bucket": "C1",
@@ -736,6 +868,18 @@
     "text": "projects/shoresh-sf-learned-plan.md",
     "bucket": "D",
     "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/manifest.json",
+    "text": "\"display_name\": \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the extension name a person sees when installing it"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/manifest.json",
+    "text": "\"name\": \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the extension author a person sees (also part of its id)"
   },
   {
     "path": "force-app/main/default/staticresources/Connector/manifest.json",
@@ -762,10 +906,46 @@
     "reason": "the desktop extension file a person downloads"
   },
   {
+    "path": "force-app/main/default/staticresources/Connector/print-view.html",
+    "text": "<title>Shoresh</title>",
+    "bucket": "C1",
+    "reason": "the page title of the week view and printout"
+  },
+  {
     "path": "force-app/main/default/staticresources/Connector/skill.camp-scheduling.SKILL.md",
     "text": "Shoresh.mcpb",
     "bucket": "C1",
     "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/week-view.html",
+    "text": "<title>Shoresh</title>",
+    "bucket": "C1",
+    "reason": "the page title of the week view and printout"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/week-view.html",
+    "text": "name: \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the app name the week view gives the chat app (appInfo)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/yes.js",
+    "text": "${seconds}, 'Shoresh'",
+    "bucket": "C1",
+    "reason": "the Windows yes/no dialog title a person sees (generated copy)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/yes.js",
+    "text": "title \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the Mac yes/no dialog title a person sees (generated copy)"
+  },
+  {
+    "path": "force-app/main/default/tabs/Camp_Setup.tab-meta.xml",
+    "text": "<label>Shoresh</label>",
+    "bucket": "C1",
+    "reason": "the tab label"
   },
   {
     "path": "jest/desktop-engine/README.md",

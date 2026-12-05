@@ -110,7 +110,7 @@
   letter-spacing: -0.01em;
 }
 
-/* A picker that reads as words at rest (Table reaches its insides: scheduler-row/-cell). */
+/* A picker that reads as words at rest (Table reaches its insides: herecomesthe-row/-cell). */
 .head-pick {
   flex: 1;
   min-width: 0;

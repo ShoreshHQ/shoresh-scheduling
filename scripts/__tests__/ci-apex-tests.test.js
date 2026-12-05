@@ -122,7 +122,7 @@ describe("ci-apex-tests", () => {
   it.each([
     "force-app/main/default/triggers/WeekTrigger.trigger",
     "force-app/main/default/objects/Week__c/fields/StartDate__c.field-meta.xml",
-    "force-app/main/default/permissionsets/Camp_Scheduler.permissionset-meta.xml",
+    "force-app/main/default/permissionsets/Scheduler.permissionset-meta.xml",
     "sfdx-project.json",
     ".github/workflows/ci.yml",
     "scripts/ci-apex-tests.js",

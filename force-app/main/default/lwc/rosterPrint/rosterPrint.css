@@ -2,12 +2,12 @@
  * A roster on paper (rosters-a): black words on white, one fine rule under the heading, the
  * elective times side by side, one page per offering. On screen it takes no room.
  */
-.scheduler-print {
+.herecomesthe-print {
   display: none;
 }
 
 @media print {
-  .scheduler-print {
+  .herecomesthe-print {
     display: block;
     color: #000;
     background: #fff;

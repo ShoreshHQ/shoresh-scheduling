@@ -58,7 +58,7 @@ private class OutgoingDivisionTest {
       LIMIT 1
     ];
     Map<String, Object> answer;
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       answer = AgentWeekView.answer('Summer 2026', 'Week 1');
     }
     Map<String, Object> divisions = (Map<String, Object>) answer.get(

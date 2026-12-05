@@ -307,7 +307,7 @@ public class TestData {
 
   /** A Standard User with the Shoresh Scheduler permission set. */
   public static User scheduler() {
-    return userWith('Camp_Scheduler');
+    return userWith('Scheduler');
   }
 
   /** A Standard User with no Shoresh permissions at all. */

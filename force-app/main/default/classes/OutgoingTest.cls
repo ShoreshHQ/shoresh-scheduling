@@ -339,7 +339,7 @@ private class OutgoingTest {
     IncomingTestData camp = new IncomingTestData();
     schedule(camp, 'Published', grid(camp));
     Map<String, Object> answer;
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       answer = get(new OutgoingGroupSchedule(), week1());
     }
     Assert.areEqual(200, answer.get('status'), String.valueOf(answer));

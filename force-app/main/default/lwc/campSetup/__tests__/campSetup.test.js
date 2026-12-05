@@ -400,7 +400,7 @@ describe("c-camp-setup", () => {
       rules.forEach((rule) =>
         rule.selectors.forEach((selector) =>
           expect(selector).toMatch(
-            /^(\.scheduler-row\S* )?\.scheduler-(cell|name) /
+            /^(\.herecomesthe-row\S* )?\.herecomesthe-(cell|name) /
           )
         )
       );

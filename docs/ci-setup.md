@@ -247,7 +247,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   GitHub org; C1: the visible name in a form the rule can't tell apart, such as `Shoresh.mcpb`;
   C2: prose). An entry that covers nothing fails too. The list only shrinks: a second step runs the
   base branch's `scripts/old-name-allowlist-guard.js` and refuses a pull request that adds an
-  entry, unless its description has a line "Old-name allowlist widened: <path> <text> (why)".
+  entry, unless its description has a line "Old-name allowlist widened: <path> <text> (why)". The step reads the description as it was when the run started, so after adding the line push a commit; re-running the job is not enough.
 - **Accessibility in Jest** (`@sa11y/jest`, axe-core rules): the main screens' render tests
   (Manual Build, Generated, Schedules, Versions, the setup screen and its tables) end with
   `await expect(element).toBeAccessible()`. jsdom has no layout, so focus loss, contrast and

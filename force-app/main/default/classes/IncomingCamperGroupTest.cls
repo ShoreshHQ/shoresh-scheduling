@@ -98,7 +98,7 @@ private class IncomingCamperGroupTest {
       ),
       AccessLevel.SYSTEM_MODE
     );
-    System.runAs(camp.data.sender('Camp_Scheduler')) {
+    System.runAs(camp.data.sender('Scheduler')) {
       Database.SaveResult byHand = Database.update(
         new Preference__c(
           Id = camp.choices.Id,
@@ -143,7 +143,7 @@ private class IncomingCamperGroupTest {
     System.runAs(camp.data.sender('Send_Camper_Groups')) {
       send('Group B', null);
     }
-    System.runAs(camp.data.sender('Camp_Scheduler')) {
+    System.runAs(camp.data.sender('Scheduler')) {
       ImportUndo.undo(camp.data.imports()[0].Id);
     }
     Assert.areEqual(camp.data.ids.get('Group A'), camp.bunk());

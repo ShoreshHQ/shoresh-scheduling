@@ -38,16 +38,21 @@ Old -> new, by kind:
   `ShoreshLicense` -> `License`, `ShoreshPrint` -> `Print`, `ShoreshTable` -> `Table`,
   `ShoreshSampleCamp` -> `SampleCamp`, `Shoresh{Cell,Rule,Seat,NewRow,FixedOver}Examples` ->
   `{Cell,Rule,Seat,NewRow,FixedOver}Examples`.
-- **Setup:** permission set `Shoresh_Scheduler` -> `Camp_Scheduler`, app `Shoresh` ->
+- **Setup:** permission set `Shoresh_Scheduler` -> `Scheduler`, app `Shoresh` ->
   `Camp_Scheduling`, tab `Shoresh_Camp_Setup` -> `Camp_Setup`, relationship
-  `ShoreshErrorLogs` -> `ErrorLogs`; labels unchanged. The permission set is not plain
-  `Scheduler`: Apex finds it by name without a namespace filter, and a camp's own permission set
-  called Scheduler would match too.
+  `ShoreshErrorLogs` -> `ErrorLogs`; labels unchanged. In a camp's org the permission set is
+  `HereComesThe__Scheduler`, and the one product lookup by name (IncomingBatch) filters on the
+  namespace, so a camp's own set of that name can't be mistaken for it.
 - **Data model:** `Send__c` -> `Delivery__c`, season child relationship `Sends` -> `Deliveries`;
   `SendLog`'s inner class `Delivery` -> `Post`.
 - **CSS:** tokens `--shoresh-*` -> `--scheduler-*`, shared classes `.shoresh-*` -> `.scheduler-*`
   (Greg prefers whole words to a short prefix; dropping the prefix outright collides with names
-  components already use locally, such as `--text`, `.item`, `.row`).
+  components already use locally, such as `--text`, `.item`, `.row`). The five names the
+  page-wide stylesheets reach (the Print and Table static resources, loaded with `loadStyle` for
+  the whole Lightning page) take the namespace word instead: `.herecomesthe-print`,
+  `.herecomesthe-cell`, `.herecomesthe-row`, `.herecomesthe-name` and the printout's named page
+  `herecomesthe-schedule`. `scheduler-print` or `scheduler-row` could be another package's own
+  class on the same page; the registered namespace can't.
 - **Connector:** `connect/shoresh.js` -> `connect/connector.js`; extension manifest name
   `shoresh` -> `camp-scheduling` (display name and author stay "Shoresh"); tool
   `run_shoresh_script` -> `run_script`, the script's object `shoresh.` -> `camp.`; skill

@@ -12,7 +12,7 @@ fi
 echo "Putting Shoresh into the test org..."
 sf project deploy start --source-dir force-app --target-org "$ALIAS" --ignore-conflicts --wait 30 > /dev/null
 # Giving yourself the Shoresh permission set fails harmlessly if you already have it.
-if ! out=$(sf org assign permset --name Camp_Scheduler --target-org "$ALIAS" --json 2>&1); then
+if ! out=$(sf org assign permset --name Scheduler --target-org "$ALIAS" --json 2>&1); then
   if ! grep -q "Duplicate PermissionSetAssignment" <<< "$out"; then
     echo "Could not give you the Shoresh permission set:"
     echo "$out"

@@ -98,7 +98,7 @@ private class AgentReadTest {
     IncomingTestData camp = new IncomingTestData();
     schedule(camp, 'Published', grid(camp));
     // A scheduler sees every season through the permission set, nothing shared by hand.
-    User scheduler = TestData.userWith('Camp_Scheduler');
+    User scheduler = TestData.userWith('Scheduler');
     System.runAs(scheduler) {
       Season__c older = TestData.season(camp.season.Camp__c, 'Summer 2025');
       older.StartDate__c = Date.newInstance(2025, 6, 30);
@@ -138,7 +138,7 @@ private class AgentReadTest {
     IncomingTestData camp = new IncomingTestData();
     schedule(camp, 'Published', grid(camp));
     // A scheduler sees every season through the permission set, nothing shared by hand.
-    User scheduler = TestData.userWith('Camp_Scheduler');
+    User scheduler = TestData.userWith('Scheduler');
     System.runAs(scheduler) {
       Map<String, Object> named = get(
         new OutgoingGroupSchedule(),
@@ -171,7 +171,7 @@ private class AgentReadTest {
   static void aRefusalBeforeTheSeasonIsFoundStillSaysIt() {
     new IncomingTestData();
     // A scheduler sees every season through the permission set, nothing shared by hand.
-    User scheduler = TestData.userWith('Camp_Scheduler');
+    User scheduler = TestData.userWith('Scheduler');
     System.runAs(scheduler) {
       RestRequest request = new RestRequest();
       request.requestURI = '/services/apexrest/v1/update_to_match_setup';
@@ -205,7 +205,7 @@ private class AgentReadTest {
   static void aReadsRefusalSaysTheSeasonItUsed() {
     new IncomingTestData();
     // A scheduler sees every season through the permission set, nothing shared by hand.
-    User scheduler = TestData.userWith('Camp_Scheduler');
+    User scheduler = TestData.userWith('Scheduler');
     System.runAs(scheduler) {
       RestRequest request = new RestRequest();
       request.requestURI = '/services/apexrest/v1/elective_seats_now';
@@ -254,7 +254,7 @@ private class AgentReadTest {
       'There is no season called "Summer 2027" that this connection can see. Seasons this connection can see: Summer 2026.',
       noSeason.get('message')
     );
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       noSeason = get(new OutgoingGroupSchedule(), noSuchSeason);
     }
     Assert.areEqual(
@@ -304,7 +304,7 @@ private class AgentReadTest {
     Map<String, Object> both;
     Map<String, Object> willow;
     Map<String, Object> birch;
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       both = get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{ 'season' => 'Summer 2026', 'week' => 'Week 1' }
@@ -344,7 +344,7 @@ private class AgentReadTest {
     IncomingTestData camp = new IncomingTestData();
     schedule(camp, 'Published', grid(camp));
     Map<String, Object> read;
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       read = get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{ 'season' => 'SUMMER 2026', 'week' => 'Week 1' }
@@ -369,7 +369,7 @@ private class AgentReadTest {
       AccessLevel.SYSTEM_MODE
     );
     Map<String, Object> asked;
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       asked = get(
         new OutgoingGroupSchedule(),
         new Map<String, String>{ 'season' => 'SUMMER_2026', 'week' => 'Week 1' }
@@ -405,7 +405,7 @@ private class AgentReadTest {
   static void listSeasonsGivesEachSeasonWithItsWeeks() {
     IncomingTestData camp = new IncomingTestData();
     Map<String, Object> answer;
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       answer = AgentSeasons.answer();
     }
     Map<String, Object> season = (Map<String, Object>) ((List<Object>) answer.get(
@@ -461,7 +461,7 @@ private class AgentReadTest {
     Schedule__c published = schedule(camp, 'Published', grid(camp));
     schedule(camp, 'Draft', grid(camp));
     Map<String, Object> answer;
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       answer = AgentWeekView.answer(null, 'week 1');
       List<Object> programs = (List<Object>) answer.get('programs');
       Assert.areEqual(1, programs.size());
@@ -496,7 +496,7 @@ private class AgentReadTest {
   static void theWeekViewSaysItsSeason() {
     IncomingTestData camp = new IncomingTestData();
     schedule(camp, 'Published', grid(camp));
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       RestContext.request = new RestRequest();
       RestContext.request.httpMethod = 'GET';
       RestContext.request.params.put('week', 'Week 1');
@@ -520,7 +520,7 @@ private class AgentReadTest {
     Schedule__c published = schedule(camp, 'Published', grid(camp));
     schedule(camp, 'Draft', grid(camp));
     Map<String, Object> answer;
-    System.runAs(camp.sender('Camp_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       answer = AgentWeekView.answer(null, 'week 1');
     }
     published = [

@@ -2,13 +2,13 @@
  * Shoresh's setup tables (c-editable-table): a field in a row reads as words until the
  * pointer or the cursor is on its row (docs/design/setup/groups.html). The edge, the fill and the
  * chevron or calendar of Salesforce's fields live inside Salesforce's components, where a
- * component's own CSS can't reach, so the camp setup page loads this once (loadStyle). Only fields inside cells Shoresh marks scheduler-cell, in rows it marks
- * scheduler-row, change; Salesforce's fields elsewhere stay as they are. ADR 0015 choice 11.
+ * component's own CSS can't reach, so the camp setup page loads this once (loadStyle). Only fields inside cells Shoresh marks herecomesthe-cell, in rows it marks
+ * herecomesthe-row, change; Salesforce's fields elsewhere stay as they are. ADR 0015 choice 11.
  * Colours come from the table's own tokens (c/tokens), with the same values as fallbacks.
  */
-.scheduler-cell .slds-input,
-.scheduler-cell .slds-input_faux,
-.scheduler-cell .slds-combobox__input {
+.herecomesthe-cell .slds-input,
+.herecomesthe-cell .slds-input_faux,
+.herecomesthe-cell .slds-combobox__input {
   border-color: transparent;
   background-color: transparent;
   box-shadow: none;
@@ -16,58 +16,58 @@
 }
 
 /* A name is the row's value: medium weight. */
-.scheduler-name .slds-input {
+.herecomesthe-name .slds-input {
   font-weight: 500;
 }
 
 /* The blank row's placeholder in the secondary words. */
-.scheduler-cell .slds-input::placeholder {
+.herecomesthe-cell .slds-input::placeholder {
   color: var(--scheduler-text-2, #504f47);
   opacity: 1;
 }
 
 /* A field's chevron, clock or calendar: only while the row is being looked at or edited. */
-.scheduler-cell .slds-input__icon,
-.scheduler-cell .slds-input__icon_right,
-.scheduler-cell .slds-input__icon-group,
-.scheduler-cell .slds-input__button {
+.herecomesthe-cell .slds-input__icon,
+.herecomesthe-cell .slds-input__icon_right,
+.herecomesthe-cell .slds-input__icon-group,
+.herecomesthe-cell .slds-input__button {
   opacity: 0;
 }
 
-.scheduler-row:hover .scheduler-cell .slds-input__icon,
-.scheduler-row:hover .scheduler-cell .slds-input__icon_right,
-.scheduler-row:hover .scheduler-cell .slds-input__icon-group,
-.scheduler-row:hover .scheduler-cell .slds-input__button,
-.scheduler-row:focus-within .scheduler-cell .slds-input__icon,
-.scheduler-row:focus-within .scheduler-cell .slds-input__icon_right,
-.scheduler-row:focus-within .scheduler-cell .slds-input__icon-group,
-.scheduler-row:focus-within .scheduler-cell .slds-input__button {
+.herecomesthe-row:hover .herecomesthe-cell .slds-input__icon,
+.herecomesthe-row:hover .herecomesthe-cell .slds-input__icon_right,
+.herecomesthe-row:hover .herecomesthe-cell .slds-input__icon-group,
+.herecomesthe-row:hover .herecomesthe-cell .slds-input__button,
+.herecomesthe-row:focus-within .herecomesthe-cell .slds-input__icon,
+.herecomesthe-row:focus-within .herecomesthe-cell .slds-input__icon_right,
+.herecomesthe-row:focus-within .herecomesthe-cell .slds-input__icon-group,
+.herecomesthe-row:focus-within .herecomesthe-cell .slds-input__button {
   opacity: 1;
 }
 
 /* Under the pointer or being edited: each field shows its edge, on the lightest step. */
-.scheduler-row:hover .scheduler-cell .slds-input,
-.scheduler-row:hover .scheduler-cell .slds-input_faux,
-.scheduler-row:hover .scheduler-cell .slds-combobox__input,
-.scheduler-row:focus-within .scheduler-cell .slds-input,
-.scheduler-row:focus-within .scheduler-cell .slds-input_faux,
-.scheduler-row:focus-within .scheduler-cell .slds-combobox__input {
+.herecomesthe-row:hover .herecomesthe-cell .slds-input,
+.herecomesthe-row:hover .herecomesthe-cell .slds-input_faux,
+.herecomesthe-row:hover .herecomesthe-cell .slds-combobox__input,
+.herecomesthe-row:focus-within .herecomesthe-cell .slds-input,
+.herecomesthe-row:focus-within .herecomesthe-cell .slds-input_faux,
+.herecomesthe-row:focus-within .herecomesthe-cell .slds-combobox__input {
   border-color: var(--scheduler-edge, #d8dcd4);
   background-color: var(--scheduler-color-primary-50, #f6f8f5);
 }
 
 /* The field with the cursor: the highlight edge, as every Shoresh field. */
-.scheduler-row .scheduler-cell .slds-input:focus,
-.scheduler-row .scheduler-cell .slds-input_faux:focus,
-.scheduler-row .scheduler-cell .slds-combobox__input:focus,
-.scheduler-row .scheduler-cell .slds-has-focus .slds-combobox__input {
+.herecomesthe-row .herecomesthe-cell .slds-input:focus,
+.herecomesthe-row .herecomesthe-cell .slds-input_faux:focus,
+.herecomesthe-row .herecomesthe-cell .slds-combobox__input:focus,
+.herecomesthe-row .herecomesthe-cell .slds-has-focus .slds-combobox__input {
   border-color: var(--scheduler-color-highlight, #1f6651);
   box-shadow: 0 0 0 1px var(--scheduler-color-highlight, #1f6651);
 }
 
 /* A field that says what's wrong keeps Salesforce's error edge, at rest too. */
-.scheduler-cell .slds-has-error .slds-input,
-.scheduler-cell .slds-has-error .slds-input_faux,
-.scheduler-cell .slds-has-error .slds-combobox__input {
+.herecomesthe-cell .slds-has-error .slds-input,
+.herecomesthe-cell .slds-has-error .slds-input_faux,
+.herecomesthe-cell .slds-has-error .slds-combobox__input {
   border-color: var(--slds-g-color-error-1, #b60554);
 }

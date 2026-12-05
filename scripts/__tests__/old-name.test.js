@@ -18,7 +18,7 @@ describe("old-name", () => {
       "'Shoresh\\'s plain words'",
       "x\\nShoresh: made-up",
       "expect(x).toMatch(/Shoresh asks first/)",
-      "<label>Shoresh</label>"
+      "<label>Shoresh Scheduler</label>"
     ]) {
       expect([text, visibleWord(text, text.indexOf("Shoresh"))]).toEqual([
         text,
@@ -38,12 +38,40 @@ describe("old-name", () => {
         "SHORESH_ORG",
         "node shoresh.js",
         "Shoresh.mcpb",
-        "~/Dev/Shoresh/x"
+        "~/Dev/Shoresh/x",
+        "WHERE NamespacePrefix = 'Shoresh'",
+        'const ns = "Shoresh";',
+        "window.Shoresh",
+        "$Shoresh",
+        "<namespace>Shoresh</namespace>"
       ].join("\n")
     };
     const { found } = run(files);
-    expect(found.map((f) => f.line)).toEqual([1, 2, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(found.map((f) => f.line)).toEqual([
+      1, 2, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
+    ]);
     expect(found[0]).toMatchObject({ file: "a.js", line: 1 });
+  });
+
+  it("a value that is the word alone fails in code, as the old namespace would be written, but not in Markdown", () => {
+    const line = 'The app is "Shoresh" and its tab is <b>Shoresh</b>.';
+    expect(run({ "a.cls": line }).found).toHaveLength(2);
+    expect(run({ "a.md": line }).found).toEqual([]);
+  });
+
+  it("an allowlist entry needs its text, or anyText", () => {
+    const { readAllowlist } = require("../old-name");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "old-name-list-"));
+    try {
+      fs.mkdirSync(path.join(dir, "scripts"));
+      fs.writeFileSync(
+        path.join(dir, "scripts/old-name-allowlist.json"),
+        JSON.stringify([{ path: "a.js", text: "" }])
+      );
+      expect(() => readAllowlist(dir)).toThrow("needs its text");
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("a path that carries the word fails, even when its text is clean", () => {

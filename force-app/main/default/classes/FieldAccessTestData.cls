@@ -19,7 +19,7 @@ public class FieldAccessTestData {
       Id original = [
         SELECT Id
         FROM PermissionSet
-        WHERE Name = 'Camp_Scheduler'
+        WHERE Name = 'Scheduler'
         LIMIT 1
       ]
       .Id;
