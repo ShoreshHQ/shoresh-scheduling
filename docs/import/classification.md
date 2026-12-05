@@ -385,28 +385,31 @@ example, test.
     Meaning: it replaces only those blocks, for those groups, in that week: part of a day, a whole
     day, or several days. The import never cuts a set time short for it: a recurring activity's
     group keeps a day the trip covers at its usual time (the pattern's blocks all covered, that
-    group with the name nowhere else that day; rule 13 for Lunch), a set time read as everyone
-    every day keeps everyone, a day every group of a set time was on the trip (a whole division, the whole camp) comes back too, from the days of the week it is read from, and a group on a trip during an elective set stays in who the set is
-    for. Blocks the trip doesn't cover are untouched: a morning trip leaves the afternoon's
-    electives and set times as the file has them, and adds nothing there. In the imported week the
-    trip's own cells are kept where the file has them and win over what is set up there: the build
-    never places over them (SPECIAL-1.2, GEN-2.2) and counts them as a special event's
-    (SPECIAL-1.6), so that day shows the trip in the blocks it covers. Weeks without the trip get
-    the set times whole. Comparing with a set time the camp already has, a day the trip or event
-    covers is no difference. The trip is still noted and offered "Set it up" (SPECIAL-1.2, 1.5),
-    never set up silently. The desktop does the same: an accepted trip is a group-scoped event bound
-    to its one week over exactly its blocks (desktop `src/ingest/tripEvents.js` `planTripEvents`,
-    ADR 2026-10-11-import-special-days-and-field-trips), and a week-bound event wins its cells over
-    an every-week one (`buildSchedule.js` `setFixedEventLookup`).
+    group with the name nowhere else that day; rule 13 for Lunch), a set time read as everyone every
+    day keeps everyone, a day every group of a set time was on the trip (a whole division, the whole
+    camp) comes back too, from the days of the week it is read from, and a group on a trip during an
+    elective set stays in who the set is for. Blocks the trip doesn't cover are untouched: a morning
+    trip leaves the afternoon's electives and set times as the file has them, and adds nothing
+    there. In the imported week the trip's own cells are kept where the file has them and win over
+    what is set up there: the build never places over them (SPECIAL-1.2, GEN-2.2) and counts them as
+    a special event's (SPECIAL-1.6), so that day shows the trip in the blocks it covers, and "Update
+    to match setup" keeps it there too (SPECIAL-1.7). Weeks without the trip get the set times
+    whole. Comparing with a set time the camp already has, a day the trip or event covers is no
+    difference. The trip is still noted and offered "Set it up" (SPECIAL-1.2, 1.5), never set up
+    silently. The desktop does the same: an accepted trip is a group-scoped event bound to its one
+    week over exactly its blocks (desktop `src/ingest/tripEvents.js` `planTripEvents`, ADR
+    2026-10-11-import-special-days-and-field-trips), and a week-bound event wins its cells over an
+    every-week one (`buildSchedule.js` `setFixedEventLookup`).
     Test: `__tests__/tripDays.test.js` "INGEST-3.18: …" (a trip over Lunch: the weekly Lunch keeps
-    the day and the imported week's cell is the trip, the trip still noted; an event the same;
-    every set time alike, Swim; a Lunch read as everyone every day keeps everyone; the camp's
-    everyday Lunch and a file with a trip over it: nothing said or changed; only the blocks the trip
-    covers: a morning trip keeps the Swim day, an afternoon trip adds nothing; a whole division on a trip keeps its Swim day, in a one-week and a two-week file; the whole camp on a trip all day keeps every Lunch's day; a bunk on a trip
-    during an elective set stays in who it is for, a morning trip leaves an afternoon set as it is,
-    every bunk on a trip on one of its days still keeps its time). Code: `items.js`
-    `timetableFacts` (`overlay`), `withOverlayDays`, `setTimeRecords`; `proposal.js`
-    `compareRecurring`.
+    the day and the imported week's cell is the trip, the trip still noted; an event the same; every
+    set time alike, Swim; a Lunch read as everyone every day keeps everyone; the camp's everyday
+    Lunch and a file with a trip over it: nothing said or changed; only the blocks the trip covers:
+    a morning trip keeps the Swim day, an afternoon trip adds nothing; a whole division on a trip
+    keeps its Swim day, in a one-week and a two-week file; the whole camp on a trip all day keeps
+    every Lunch's day; a bunk on a trip during an elective set stays in who it is for, a morning
+    trip leaves an afternoon set as it is, every bunk on a trip on one of its days still keeps its
+    time). Code: `items.js` `timetableFacts` (`overlay`), `withOverlayDays`, `setTimeRecords`;
+    `proposal.js` `compareRecurring`.
 
 19. **An activity shared only within one division is "Same division only"** (Greg 2026-12-05:
     "if the location can take 2, or the activity, and the import shows that they don't have to be
