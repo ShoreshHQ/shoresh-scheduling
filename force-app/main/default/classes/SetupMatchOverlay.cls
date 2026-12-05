@@ -66,22 +66,23 @@ public with sharing class SetupMatchOverlay {
   }
 
   /**
-   * The run's cells the trip covers go Open; the others keep the item, each piece starting where
-   * a trip leaves off. Whether any of it is left.
+   * The run's cells the trip covers go Open; the others still holding the item keep it, each piece
+   * starting where a trip (this one's or another's) leaves off. Whether any of it is left.
    */
   private Boolean keepRest(String item, List<String> run, Set<String> covered) {
     Boolean starts = true;
     Boolean kept = false;
     for (String cell : run) {
-      Boolean mine = carry.setUp.at(cell).equals(carry.cells.get(cell));
-      if (mine && !covered.contains(cell)) {
+      String now = carry.cells.get(cell);
+      Boolean holds = !String.isEmpty(now) && SlotIds.owner(now).equals(item);
+      Boolean stays = holds && !covered.contains(cell);
+      if (stays) {
         carry.cells.put(cell, (starts ? '' : ScheduleGrid.CARRIES_ON) + item);
         kept = true;
-      } else if (mine) {
+      } else if (holds) {
         carry.cells.put(cell, SlotIds.OPEN);
       }
-      // After a trip's cell (this one's or another's), what follows starts again.
-      starts = !(mine && !covered.contains(cell));
+      starts = !stays;
     }
     return kept;
   }
