@@ -48,7 +48,7 @@
     "js-yaml": "^4.3.2",
     "lwc": "9.5.1",
     "pdf-lib": "1.17.1",
-    "pdfjs-dist": "4.10.38",
+    "pdfjs-dist": "6.5.438",
     "playwright-core": "1.63.0",
     "prettier": "^3.5.3",
     "prettier-plugin-apex": "^2.2.6",
