@@ -216,6 +216,12 @@
     "reason": "GitHub organisation and repository"
   },
   {
+    "path": ".github/workflows/ci.yml",
+    "text": "\"shoresh\"",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
     "path": "CLAUDE.md",
     "text": "~/Dev/Shoresh/",
     "bucket": "D",
@@ -358,6 +364,42 @@
     "anyText": true,
     "bucket": "D",
     "reason": "decision records are history: they keep the names of their time"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "\"shoresh\"",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "`--shoresh-x`",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "`c/shoreshX`",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "`Shoresh__`",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "`SHORESH_X`",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "`Shoresh.mcpb`",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
   },
   {
     "path": "docs/ci-setup.md",
