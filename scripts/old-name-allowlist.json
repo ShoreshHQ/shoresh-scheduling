@@ -1002,6 +1002,12 @@
     "reason": "the Dev Hub alias"
   },
   {
+    "path": "scripts/__tests__/apex-coverage-floors-guard.test.js",
+    "text": "ShoreshVersion",
+    "bucket": "D",
+    "reason": "the floors guard test of that rename"
+  },
+  {
     "path": "scripts/__tests__/old-name.test.js",
     "anyText": true,
     "bucket": "D",
@@ -1026,10 +1032,10 @@
     "reason": "GitHub organisation and repository"
   },
   {
-    "path": "scripts/apex-coverage-floors.json",
+    "path": "scripts/apex-coverage-floors-renames.json",
     "text": "\"ShoreshVersion\"",
-    "bucket": "pending",
-    "reason": "coverage floor of the renamed AppVersion: needs Greg's decision (inventory decision 5); the floors guard refuses a new class name"
+    "bucket": "D",
+    "reason": "the record of the rename that carries its coverage floor over (Greg, 2026-12-05: \"Yes, carry it over\")"
   },
   {
     "path": "scripts/break-rebuild/lib.js",
