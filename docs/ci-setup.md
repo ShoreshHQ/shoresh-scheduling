@@ -145,8 +145,8 @@ so review reads every workflow change.
 
 ## Namespace-safety checks (in "LWC Jest and Code Analyzer")
 
-The package has the namespace `Shoresh` (registered with a capital S, linked to the Dev Hub
-2026-11-26), so in the packaged app Salesforce names every custom field `Shoresh__Field__c`, so code that writes `StartDate__c` as text finds nothing (blank cells, failed
+The package has the namespace `HereComesThe` (registered in that exact case and linked to the Dev Hub; it replaced `Shoresh`
+on 2026-12-05), so in the packaged app Salesforce names every custom field `HereComesThe__Field__c`, so code that writes `StartDate__c` as text finds nothing (blank cells, failed
 saves). Every such spelling has been replaced; two checks keep it that way
 (`docs/adr/0009-namespace-safe-names.md`):
 
@@ -155,7 +155,7 @@ saves). Every such spelling has been replaced; two checks keep it that way
   as text in LWC JavaScript or templates, or in an Apex string literal, and on Apex `getName()`.
   Tests, comments, `c/shoreshSchema` and `ShoreshSchema.cls` don't count. It allows none.
 - **Namespaced Jest run** (`npm run test:unit:namespaced`): every component's tests run with every
-  `@salesforce/schema` import named `Shoresh__...`; new components are included automatically.
+  `@salesforce/schema` import named `HereComesThe__...`; new components are included automatically.
   Tests hand records in through `nsRecord()` and check what is sent through `bareRecord()`
   (`jest/namespace.js`). The engine's seed sweeps (listed in `jest.namespaced.config.js`) are left
   out of this run only: they read setup through the same code the other suites already cover here.

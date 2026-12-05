@@ -1,8 +1,8 @@
 /**
  * Jest resolver for the namespaced run (jest.namespaced.config.js). It answers every
  * `@salesforce/schema/...` import with the name the package will have once it has its namespace
- * (`Week__c.StartDate__c` -> `Shoresh__Week__c` / `Shoresh__StartDate__c`; capital S, as the prefix
- * was registered), the way Salesforce
+ * (`Week__c.StartDate__c` -> `HereComesThe__Week__c` / `HereComesThe__StartDate__c`; in the exact case the
+ * prefix was registered), the way Salesforce
  * compiles these imports in a namespaced org. Everything else goes to the usual LWC resolver
  * (jest/lwc-resolver.js).
  *
@@ -14,7 +14,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const lwcResolver = require("./lwc-resolver");
 
-const PREFIX = "Shoresh__";
+const PREFIX = "HereComesThe__";
 const SCHEMA = "@salesforce/schema/";
 const CACHE = path.resolve(
   __dirname,

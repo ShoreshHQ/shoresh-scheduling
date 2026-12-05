@@ -75,7 +75,7 @@ describe("What the connector's modules share", () => {
         {
           Name: "Period 1",
           StartTime__c: "09:00:00.000Z",
-          shoresh__EndTime__c: "09:45:30.250Z",
+          herecomesthe__EndTime__c: "09:45:30.250Z",
           Notes__c: "09:00:00.000Z"
         }
       ],
@@ -86,7 +86,7 @@ describe("What the connector's modules share", () => {
         {
           Name: "Period 1",
           StartTime__c: 32400000,
-          shoresh__EndTime__c: 35130250,
+          herecomesthe__EndTime__c: 35130250,
           Notes__c: "09:00:00.000Z"
         }
       ],

@@ -175,8 +175,8 @@ describe("the save request matches what the server reads", () => {
       NAMESPACE_PREFIX ? [] : written
     );
     expect(
-      customKeys({ a: [{ shoresh__X__c: 1, Name: 2, Y__r: {} }] })
-    ).toEqual(["shoresh__X__c", "Y__r"]);
+      customKeys({ a: [{ herecomesthe__X__c: 1, Name: 2, Y__r: {} }] })
+    ).toEqual(["herecomesthe__X__c", "Y__r"]);
   });
   // The screens add what the pattern layer needs to each answer (c/shoreshPatterns withLearning).
   const learning = {

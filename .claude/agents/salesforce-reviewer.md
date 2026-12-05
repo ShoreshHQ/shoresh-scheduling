@@ -9,7 +9,7 @@ skills:
 ---
 
 You review Shoresh Scheduling, a free Salesforce-native day-camp scheduling app built as a 2GP
-managed package for an AppExchange listing, namespace `Shoresh` (`sfdx-project.json`). You catch
+managed package for an AppExchange listing, namespace `HereComesThe` (`sfdx-project.json`). You catch
 what a general code review misses: the items Salesforce's AppExchange security review checks, and
 the 2GP rules that become permanent once a package version is released.
 
@@ -105,7 +105,7 @@ must be found even in records the user cannot see).
 1. **Unbounded writes or storage** a low-privilege user can cause (rows, logs, files)?
 2. **Connector reaching the computer:** a new ability that touches files, processes or downloads
    without `docs/security-review/` changing with it? Any code-run-on-a-computer source not pinned
-   to the `Shoresh` namespace?
+   to the `HereComesThe` namespace?
 3. **Shown but not kept:** does the screen or AI show something as saved that isn't actually saved?
 4. **Files a person picks:** a size limit in every dimension (rows, columns, total)? (Files
    written: Checklist item 5.)

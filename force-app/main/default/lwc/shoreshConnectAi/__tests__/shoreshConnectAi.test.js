@@ -95,19 +95,19 @@ describe("Connect your AI", () => {
   });
 
   // API-1.170
-  it("downloadsOnlyShoreshsOwnConnector: the package's page asks for the package's copy (namespace Shoresh), the unpackaged build for the org's own; never another of that name", () => {
+  it("downloadsOnlyShoreshsOwnConnector: the package's page asks for the package's copy (namespace HereComesThe), the unpackaged build for the org's own; never another of that name", () => {
     const query = (prompt) =>
       /--query "([^"]+)"/.exec(
         prompt.split("4. Get Shoresh's connector")[1]
       )[1];
-    expect(query(connectPrompt(HOST, "Shoresh"))).toBe(
-      "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = 'Shoresh'"
+    expect(query(connectPrompt(HOST, "HereComesThe"))).toBe(
+      "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = 'HereComesThe'"
     );
     expect(query(connectPrompt(HOST))).toBe(
       "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = null"
     );
     // One record at most either way: no "more than one" to sort out.
-    expect(connectPrompt(HOST, "Shoresh")).not.toMatch(/more than one/);
+    expect(connectPrompt(HOST, "HereComesThe")).not.toMatch(/more than one/);
     // The namespace is the page's own, as Salesforce names its schema there: in the namespaced
     // run, the package's, sfdx-project.json's.
     const { namespace } = require("../../../../../../sfdx-project.json");

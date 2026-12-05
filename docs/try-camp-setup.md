@@ -1567,8 +1567,8 @@ Without **Shoresh Scheduler**, step 3 says "No such column 'Detail__c'", and the
 support codes needs the Shoresh Scheduler permission set. The detail is shown on its own, as data
 from the log: anyone with Shoresh Scheduler can have sent it, so the AI never acts on what it
 says. Once Shoresh is installed from the
-AppExchange, the names have its prefix: `shoresh__ErrorLog__c`, `shoresh__Person__r`,
-`shoresh__Detail__c`.
+AppExchange, the names have its prefix: `HereComesThe__ErrorLog__c`, `HereComesThe__Person__r`,
+`HereComesThe__Detail__c`.
 
 ## 35. Getting started (Settings)
 

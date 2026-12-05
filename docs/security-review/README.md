@@ -97,7 +97,7 @@ older or newer than the camp's copy (#513).
 - **The connector signs in as the person, with all of their Salesforce access**, not a Shoresh-only
   access. That is the settled model (a person's AI acts as that person, with exactly their access).
   Say so in the submission and in the director guide's connect section.
-- **The connector bundle (`.mcpb`) is not signed.** Optional: sign it. Once the `shoresh` namespace
+- **The connector bundle (`.mcpb`) is not signed.** Optional: sign it. Once the `HereComesThe` namespace
   is registered, the copied prompt's lookup can also require the package's namespace.
 - **Code comments credit the desktop app's repository** (`github.com/gfeitel1-maker/Scheduling-Project-`),
   inside the connector too. Attribution only.

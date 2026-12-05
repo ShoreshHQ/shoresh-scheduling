@@ -933,7 +933,7 @@ private class ImportListSavesTest {
   static void aListAndLogSpelledWithTheNamespaceAreReadTheSame() {
     Camp c = camp();
     System.runAs(new User(Id = c.scheduler)) {
-      ShoreshSchema.simulatedPrefix = 'Shoresh__';
+      ShoreshSchema.simulatedPrefix = 'HereComesThe__';
       Map<String, Object> sent = ImportTestPlans.listPlan(
         c.season.Id,
         new List<Object>{
@@ -988,12 +988,12 @@ private class ImportListSavesTest {
       Import__c packaged = ImportTestPlans.packageLog(result.importId);
       Assert.isTrue(
         packaged.Changed__c.contains(
-          '"type":"Shoresh__ActivityEligibility__c"'
+          '"type":"HereComesThe__ActivityEligibility__c"'
         ),
         packaged.Changed__c
       );
       Assert.isTrue(
-        packaged.Changed__c.contains('"Shoresh__TimesPerWeekMin__c"'),
+        packaged.Changed__c.contains('"HereComesThe__TimesPerWeekMin__c"'),
         packaged.Changed__c
       );
 

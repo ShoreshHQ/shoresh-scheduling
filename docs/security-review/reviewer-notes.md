@@ -167,7 +167,7 @@ the screens do, as that person.
 - **Integrity:** it comes from the camp's own org over TLS, never from GitHub or npm; a packaged
   static resource can't be edited by the subscriber; it refuses to run when older or newer than the org's copy.
   Both the copied setup prompt and the connector take only the package's own ShoreshConnect
-  (`NamespacePrefix = 'Shoresh'`), never another package's or a subscriber's look-alike; only an
+  (`NamespacePrefix = 'HereComesThe'`), never another package's or a subscriber's look-alike; only an
   org without the package (our unpackaged development build) uses its own unpackaged one.
 - **Dependencies:** Node built-ins only at runtime; bundled SheetJS 0.20.3 and Salesforce's LWC
   engine (MIT).

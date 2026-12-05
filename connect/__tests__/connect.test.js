@@ -21,7 +21,7 @@ const {
 } = require("../client");
 // A camp without a namespace, as the test org is; namespaces are camp.test.js's.
 // A packaged camp: the namespace Salesforce says, handed to the screens' modules.
-const packaged = async () => ({ namespace: "shoresh", version: null });
+const packaged = async () => ({ namespace: "HereComesThe", version: null });
 // What sf prints when the sign-in named isn't there.
 const SIGNED_OUT =
   "Error (NamedOrgNotFoundError): Parsing --target-org\n\tNo authorization information found for nobody.";
@@ -689,7 +689,7 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(asked).toEqual([
         { action: buildAction, week: "Week 1", option: input.option }
       ]);
-      expect(seen[1].args[3]).toBe("/services/apexrest/shoresh/v1/build_week");
+      expect(seen[1].args[3]).toBe("/services/apexrest/HereComesThe/v1/build_week");
       expect(JSON.parse(seen[1].stdin).action).toBe(buildAction);
       expect(done.ok).toBe(true);
       expect(done.text).toBe("Done with Week 1. 3 of 4 placed.");
@@ -752,7 +752,7 @@ describe("Shoresh for AI tools and the command line", () => {
       {},
       { run: runOf(seenRead), offerings, camp: packaged }
     );
-    expect(seenRead[0].args[3]).toContain("/shoresh/v1/electives_list");
+    expect(seenRead[0].args[3]).toContain("/HereComesThe/v1/electives_list");
     expect(JSON.parse(said.text).offerings[0].activity).toBe("Swim");
     const none = await call(
       "read_electives_list",
@@ -812,7 +812,7 @@ describe("Shoresh for AI tools and the command line", () => {
       { season: "Summer 2026", activity: "Pottery" },
       { run: runOf(seenRead), linked, camp: packaged }
     );
-    expect(seenRead[0].args[3]).toContain("/shoresh/v1/linked_choices");
+    expect(seenRead[0].args[3]).toContain("/HereComesThe/v1/linked_choices");
     expect(JSON.parse(said.text).how).toEqual({ activity: "Pottery" });
 
     const seen = [];
@@ -864,7 +864,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const seen = [];
     const answers = [
       `HTTP/1.1 200\ncontent-type: application/json\n\n${JSON.stringify({
-        inputs: { shoresh__Thing__c: 1 },
+        inputs: { herecomesthe__Thing__c: 1 },
         setup: {},
         labels: []
       })}`,
@@ -887,18 +887,18 @@ describe("Shoresh for AI tools and the command line", () => {
       { run, build: engine, camp: packaged }
     );
     expect(seen[0].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/build_week?season=Summer+2026&week=Week+1",
+      "/services/apexrest/HereComesThe/v1/build_week?season=Summer+2026&week=Week+1",
       "--method",
       "GET"
     ]);
     expect(asked).toEqual([
       {
-        namespace: "shoresh",
-        read: { inputs: { shoresh__Thing__c: 1 }, setup: {}, labels: [] }
+        namespace: "HereComesThe",
+        read: { inputs: { herecomesthe__Thing__c: 1 }, setup: {}, labels: [] }
       }
     ]);
     expect(seen[1].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/build_week",
+      "/services/apexrest/HereComesThe/v1/build_week",
       "--method",
       "POST"
     ]);
@@ -963,7 +963,7 @@ describe("Shoresh for AI tools and the command line", () => {
       }
     );
     expect(countedSeen[2].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/week_checks?season=Summer+2026&week=Week+1",
+      "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026&week=Week+1",
       "--method",
       "GET"
     ]);
@@ -1027,7 +1027,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.30, API-1.31
   it("checksHereAcceptThere: read_week_checks reads what the counter reads and answers the counter's words; accept_line keeps only a line it lists, through /v1/accept_line", async () => {
     const read = {
-      inputs: { shoresh__Thing__c: 1 },
+      inputs: { herecomesthe__Thing__c: 1 },
       setup: {},
       labels: [],
       setup_changes: { dots: [{ key: "d|g|b", words: "Setup changed" }] },
@@ -1086,7 +1086,7 @@ describe("Shoresh for AI tools and the command line", () => {
       camp: packaged
     });
     expect(seen[0].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/week_checks?season=Summer+2026&week=Week+1&program=Main",
+      "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026&week=Week+1&program=Main",
       "--method",
       "GET"
     ]);
@@ -1122,7 +1122,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(byName("lock_cells").inputSchema.required).toContain("seen");
     expect(byName("unlock_cells").inputSchema.required).toContain("seen");
     delete read.inputs.revision;
-    expect(handed[0].namespace).toBe("shoresh");
+    expect(handed[0].namespace).toBe("HereComesThe");
     expect([...handed[0].given.setupDots]).toEqual([
       ["d|g|b", "Setup changed"]
     ]);

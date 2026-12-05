@@ -52,8 +52,8 @@ describe("The camp's Salesforce address", () => {
         ]
       })
     });
-    expect(await campOf(asked("shoresh"))).toEqual({
-      namespace: "shoresh",
+    expect(await campOf(asked("HereComesThe"))).toEqual({
+      namespace: "HereComesThe",
       version: "1.0.50"
     });
     expect(await campOf(asked(null))).toEqual({
@@ -76,12 +76,12 @@ describe("The camp's Salesforce address", () => {
   it("everyActionAtItsAddress: each action's address carries the namespace when there is one", () => {
     for (const c of CAPABILITIES) {
       expect(address("", c.api)).toBe(`/services/apexrest/v1/${c.api}`);
-      expect(address("shoresh", c.api)).toBe(
-        `/services/apexrest/shoresh/v1/${c.api}`
+      expect(address("HereComesThe", c.api)).toBe(
+        `/services/apexrest/HereComesThe/v1/${c.api}`
       );
     }
-    expect(address("shoresh", "week_checks", { season: "Summer 2026" })).toBe(
-      "/services/apexrest/shoresh/v1/week_checks?season=Summer+2026"
+    expect(address("HereComesThe", "week_checks", { season: "Summer 2026" })).toBe(
+      "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026"
     );
   });
 
@@ -102,7 +102,7 @@ describe("The camp's Salesforce address", () => {
 
   it("actionsAskTheNamespacedAddress: an action in a packaged camp asks Shoresh at its namespaced address, and one without at the plain one", async () => {
     for (const [namespace, at] of [
-      ["shoresh", "/services/apexrest/shoresh/v1/"],
+      ["HereComesThe", "/services/apexrest/HereComesThe/v1/"],
       [null, "/services/apexrest/v1/"]
     ]) {
       const seen = [];
@@ -124,8 +124,8 @@ describe("The camp's Salesforce address", () => {
     }
     // The setup's test read too.
     const seen = [];
-    await check({ run: campAnswering("shoresh", "1.0.1", seen) });
-    expect(seen[1]).toBe("/services/apexrest/shoresh/v1/group_schedule");
+    await check({ run: campAnswering("HereComesThe", "1.0.1", seen) });
+    expect(seen[1]).toBe("/services/apexrest/HereComesThe/v1/group_schedule");
   });
 
   // API-1.155
@@ -308,7 +308,7 @@ describe("The camp's Salesforce address", () => {
   });
 
   // API-1.170
-  it("API-1.170: the connector works only with Shoresh's own copy: the package's (namespace Shoresh), else the org's unpackaged build, never another package's of that name", async () => {
+  it("API-1.170: the connector works only with Shoresh's own copy: the package's (namespace HereComesThe), else the org's unpackaged build, never another package's of that name", async () => {
     const seen = [];
     await campOf(async (request) => {
       seen.push(request.path);
@@ -317,7 +317,7 @@ describe("The camp's Salesforce address", () => {
     const q = new URLSearchParams(seen[0].split("?")[1]).get("q");
     expect(q).toBe(QUERY);
     expect(q).toBe(
-      "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'ShoreshConnect' AND (NamespacePrefix = 'Shoresh' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1"
+      "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'ShoreshConnect' AND (NamespacePrefix = 'HereComesThe' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1"
     );
     // The test org deploys without a namespace: its unpackaged copy is Shoresh's, at the plain address.
     const plain = [];
