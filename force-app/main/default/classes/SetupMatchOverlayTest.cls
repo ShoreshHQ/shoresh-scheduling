@@ -141,6 +141,167 @@ private class SetupMatchOverlayTest {
         'Carnival',
         SetupMatchTestData.mondayAt(updated.view, 'Group A', 'Period 2')
       );
+      Assert.areEqual(
+        'Rest',
+        SetupMatchTestData.mondayAt(updated.view, 'Group B', 'Period 2')
+      );
+    }
+  }
+
+  // SPECIAL-1.7: a run only partly under the trip keeps the rest, as the imported week has it.
+  @IsTest
+  static void aRunPartlyUnderATripKeepsWhatTheTripDoesNotCover() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetupMatchTestData.camp();
+      Id draftId = noting(ids, new ScheduleGrid.Item('T', '', 'Zoo trip'));
+      RecurringActivity__c swim = SetTimeTestData.recurring(
+        ids,
+        'Long swim',
+        'Period 2'
+      );
+      swim.Length__c = 2;
+      SetTimeGuard.defer();
+      try {
+        Database.insert(swim, AccessLevel.SYSTEM_MODE);
+      } finally {
+        SetTimeGuard.resume();
+      }
+
+      Test.startTest();
+      SetupMatch.Updated updated = updateAll(draftId);
+      Test.stopTest();
+
+      Assert.isNull(updated.refused);
+      Assert.areEqual(
+        'Zoo trip',
+        SetupMatchTestData.mondayAt(updated.view, 'Group A', 'Period 2')
+      );
+      Assert.areEqual(
+        'Long swim',
+        SetupMatchTestData.mondayAt(updated.view, 'Group A', 'Lunch'),
+        'The block the trip leaves keeps its part of the run, starting there'
+      );
+      Assert.areEqual(
+        '^',
+        SetupMatchTestData.mondayAt(updated.view, 'Group B', 'Lunch'),
+        'Group B has the whole run'
+      );
+    }
+  }
+
+  // SPECIAL-1.7: a timed set the trip takes for Group A frees Group A's own placement of it.
+  @IsTest
+  static void aGroupWhoseTimedSetATripTakesKeepsItsOwnPlacementOfIt() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetupMatchTestData.camp();
+      Id draftId = noting(ids, new ScheduleGrid.Item('T', '', 'Zoo trip'));
+      ElectiveSet__c chugim = new ElectiveSet__c(
+        Season__c = ids.get('Season'),
+        Name = 'Chugim'
+      );
+      Database.insert(chugim, AccessLevel.USER_MODE);
+      SlotEdits.Result placed = ManualBuildController.saveSlots(
+        draftId,
+        new List<SlotEdits.Edit>{
+          SlotRunsTestData.edit(
+            SlotRunsTestData.at(
+              MONDAY,
+              ids.get('Group A'),
+              ids.get('Period 1')
+            ),
+            new List<String>{ '' },
+            new List<String>{ 'E:' + chugim.Id }
+          )
+        }
+      );
+      Assert.isTrue(placed.conflicts.isEmpty());
+      Database.update(
+        new ElectiveSet__c(
+          Id = chugim.Id,
+          TimeBlock__c = ids.get('Period 2'),
+          Monday__c = true
+        ),
+        AccessLevel.USER_MODE
+      );
+
+      Test.startTest();
+      SetupMatch.Updated updated = updateAll(draftId);
+      Test.stopTest();
+
+      Assert.isNull(updated.refused);
+      Assert.areEqual(
+        'Zoo trip',
+        SetupMatchTestData.mondayAt(updated.view, 'Group A', 'Period 2')
+      );
+      Assert.areEqual(
+        'Chugim',
+        SetupMatchTestData.mondayAt(updated.view, 'Group A', 'Period 1'),
+        'Kept: the set\'s time is the trip\'s for Group A'
+      );
+    }
+  }
+
+  // SPECIAL-1.7: a placed event is kept on its cells as a noted one is.
+  @IsTest
+  static void aPlacedEventKeepsItsCells() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetupMatchTestData.camp();
+      SpecialEvent__c kept = new SpecialEvent__c(
+        Season__c = ids.get('Season'),
+        Name = 'Carnival'
+      );
+      Database.insert(kept, AccessLevel.USER_MODE);
+      Id keptDraft = noting(
+        ids,
+        new ScheduleGrid.Item('S', kept.Id, 'Carnival')
+      );
+      restInPeriod2(ids);
+
+      Test.startTest();
+      SetupMatch.Updated updated = updateAll(keptDraft);
+      Test.stopTest();
+
+      Assert.isNull(updated.refused);
+      Assert.areEqual(
+        'Carnival',
+        SetupMatchTestData.mondayAt(updated.view, 'Group A', 'Period 2')
+      );
+    }
+  }
+
+  // SPECIAL-1.7: a placed event deleted since is left out with why, and setup comes in there.
+  @IsTest
+  static void aPlacedEventDeletedSinceIsLeftOutWithWhy() {
+    System.runAs(ShoreshTestData.scheduler()) {
+      Map<String, Id> ids = SetupMatchTestData.camp();
+      SpecialEvent__c gone = new SpecialEvent__c(
+        Season__c = ids.get('Season'),
+        Name = 'Fair'
+      );
+      Database.insert(gone, AccessLevel.USER_MODE);
+      Database.delete(gone.Id, AccessLevel.USER_MODE);
+      Id draftId = noting(ids, new ScheduleGrid.Item('S', gone.Id, 'Fair'));
+      restInPeriod2(ids);
+
+      Test.startTest();
+      SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
+        draftId
+      );
+      SetupMatch.Updated updated = updateAll(draftId);
+      Test.stopTest();
+
+      Assert.isNotNull(
+        SetupReminders.at(
+          preview.dots,
+          MONDAY,
+          new List<Id>{ ids.get('Group A'), ids.get('Period 2') }
+        ),
+        'Said why it goes'
+      );
+      Assert.areEqual(
+        'Rest',
+        SetupMatchTestData.mondayAt(updated.view, 'Group A', 'Period 2')
+      );
     }
   }
 }

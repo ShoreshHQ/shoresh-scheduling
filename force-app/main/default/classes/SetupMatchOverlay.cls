@@ -4,7 +4,8 @@
  * of day, or a whole day"). It goes before anything else and wins its cells when its group and
  * blocks are still there and at camp (and a placed event is still in setup); whatever the day as
  * setup makes it has there (a fixed or recurring activity, a timed elective set) gives way in that
- * group's row, its whole run taken out, never left half there.
+ * group's row in those cells only: what is left of its run stays, starting again after the trip,
+ * as an imported week has it (INGEST-3.18).
  */
 public with sharing class SetupMatchOverlay {
   private SetupMatchCarry carry;
@@ -37,28 +38,51 @@ public with sharing class SetupMatchOverlay {
       carry.leaveOut(placement, why);
       return;
     }
+    Set<String> covered = new Set<String>(placement);
     for (String cell : placement) {
-      giveWay(cell);
+      giveWay(cell, covered);
     }
     for (String cell : placement) {
       carry.cells.put(cell, before.at(cell));
     }
   }
 
-  /** What setup has in a cell gives way: its whole run in that row, a timed set's place too. */
-  private void giveWay(String cell) {
+  /**
+   * What setup has in a cell gives way there: the rest of its run in that row stays, each piece
+   * starting where the trip leaves off.
+   */
+  private void giveWay(String cell, Set<String> covered) {
     String under = carry.cells.get(cell);
     if (String.isEmpty(under) || isOverlay(under)) {
       return;
     }
-    Id setId = SlotIds.electiveIn(SlotIds.owner(under));
-    if (setId != null) {
+    String item = SlotIds.owner(under);
+    Boolean kept = keepRest(item, carry.setUp.cellsWith(cell), covered);
+    // A timed set the trip takes all of, for this group: its own placement elsewhere may stay.
+    Id setId = SlotIds.electiveIn(item);
+    if (setId != null && !kept) {
       carry.timedSets.remove(setId + '|' + SetupMatchCells.groupOf(cell));
     }
-    for (String run : carry.setUp.cellsWith(cell)) {
-      if (carry.setUp.at(run).equals(carry.cells.get(run))) {
-        carry.cells.put(run, SlotIds.OPEN);
+  }
+
+  /**
+   * The run's cells the trip covers go Open; the others keep the item, each piece starting where
+   * a trip leaves off. Whether any of it is left.
+   */
+  private Boolean keepRest(String item, List<String> run, Set<String> covered) {
+    Boolean starts = true;
+    Boolean kept = false;
+    for (String cell : run) {
+      Boolean mine = carry.setUp.at(cell).equals(carry.cells.get(cell));
+      if (mine && !covered.contains(cell)) {
+        carry.cells.put(cell, (starts ? '' : ScheduleGrid.CARRIES_ON) + item);
+        kept = true;
+      } else if (mine) {
+        carry.cells.put(cell, SlotIds.OPEN);
       }
+      // After a trip's cell (this one's or another's), what follows starts again.
+      starts = !(mine && !covered.contains(cell));
     }
+    return kept;
   }
 }
