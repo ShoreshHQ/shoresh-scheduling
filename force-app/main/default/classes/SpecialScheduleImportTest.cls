@@ -392,6 +392,92 @@ private class SpecialScheduleImportTest {
     }
   }
 
+  // ADR 0014 choice 17: a file read into a shape that can't be one schedule is refused in plain
+  // words before anything is matched or saved (SpecialImportCheck).
+  @IsTest
+  static void aFileThatCantBeAScheduleIsRefusedInPlainWords() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id eventId = SpecialScheduleTestData.addEvent(
+        ids.get('Season'),
+        'Sports Day'
+      );
+      List<String> twoCells = new List<String>{ 'Swim', '^' };
+      SpecialScheduleImport.Imported noColumns = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>()
+      );
+      SpecialScheduleImport.Imported noBlocks = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column('1st Grade', twoCells)
+        }
+      );
+      noBlocks.blocks.clear();
+      SpecialScheduleImport.Imported shortColumn = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column('1st Grade', twoCells),
+          SpecialScheduleTestData.column('3rd-4th', new List<String>{ 'Swim' })
+        }
+      );
+      SpecialScheduleImport.Imported backwards = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column('1st Grade', twoCells)
+        }
+      );
+      backwards.blocks[1] = SpecialScheduleTestData.importedBlock(
+        'Stations',
+        '11:20',
+        '09:50'
+      );
+      SpecialScheduleImport.Imported tooManyBlocks = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column('1st Grade', twoCells)
+        }
+      );
+      for (Integer i = 0; i < 40; i++) {
+        tooManyBlocks.blocks.add(
+          SpecialScheduleTestData.importedBlock('', '12:00', '12:30')
+        );
+      }
+      List<SpecialScheduleImport.Imported> files = new List<SpecialScheduleImport.Imported>{
+        null,
+        noColumns,
+        noBlocks,
+        shortColumn,
+        backwards,
+        tooManyBlocks
+      };
+
+      Test.startTest();
+      List<String> said = new List<String>();
+      for (SpecialScheduleImport.Imported imported : files) {
+        try {
+          SpecialScheduleController.importPlan(eventId, null, imported);
+          Assert.fail('A file that is no schedule was imported.');
+        } catch (AuraHandledException e) {
+          said.add(e.getMessage());
+        }
+      }
+      Test.stopTest();
+
+      String nothingRead = 'No schedule could be read out of that file.';
+      Assert.areEqual(
+        new List<String>{
+          nothingRead,
+          nothingRead,
+          nothingRead,
+          'That file could not be read. Try again.',
+          'A time in that file could not be read. Check its times and try again.',
+          'That file is too big to be one schedule. Check it is the right file.'
+        },
+        said
+      );
+      Assert.isNull(
+        SpecialPlans.read(eventId).revision,
+        'Nothing was saved from any of them'
+      );
+    }
+  }
+
   private static List<String> renames(SpecialImportFrame.FrameChanges frame) {
     List<String> result = new List<String>();
     for (SpecialImportFrame.BlockRename rename : frame.renamed) {
