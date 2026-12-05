@@ -1,5 +1,5 @@
 /**
- * The shared cell examples (staticresources/ShoreshCellExamples.json), which Apex must also pass
+ * The shared cell examples (staticresources/CellExamples.json), which Apex must also pass
  * (CellExamplesTest): the engine reads what a cell holds, and the week editor words a locked
  * cell's refusal, as the server does.
  */
@@ -10,7 +10,7 @@ const { cells, locked } = JSON.parse(
   require("fs").readFileSync(
     require("path").join(
       __dirname,
-      "../../../staticresources/ShoreshCellExamples.json"
+      "../../../staticresources/CellExamples.json"
     ),
     "utf8"
   )

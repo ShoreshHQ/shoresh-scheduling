@@ -5,7 +5,7 @@ import { CANT_BE_SHOWN } from "c/shoreshScheduleExport";
  * The printout of one opened schedule (parity item 10): the pages of what the Print menu chose
  * (c/shoreshScheduleExport pagesFor), each a plain black-on-white timetable with its title, the
  * week and the version's name. Shown only on paper: on screen it takes no room. The Schedules
- * page renders it just before it asks the browser to print, and loads the ShoreshPrint style,
+ * page renders it just before it asks the browser to print, and loads the Print style,
  * which leaves only this on the paper while it is on the page.
  *
  * A day a special day replaces prints its own schedule with its notes under it (ADR 0014 slice 5).

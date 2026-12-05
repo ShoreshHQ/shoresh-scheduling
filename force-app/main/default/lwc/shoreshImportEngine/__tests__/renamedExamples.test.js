@@ -1,7 +1,7 @@
 /**
  * One answer to "was this renamed?" (INGEST-2.22, API-4.9): the import screens find a name a
  * person renamed as Apex's FormerNames.renamedFrom does, by the same fold. Both pass
- * ShoreshRuleExamples.json's renamedFrom (Apex: RuleExamplesTest
+ * RuleExamples.json's renamedFrom (Apex: RuleExamplesTest
  * aRenameIsFoundAsTheImportScreensFindIt).
  */
 import { FIELD } from "c/shoreshSchema";
@@ -11,7 +11,7 @@ const { renamedFrom } = JSON.parse(
   require("fs").readFileSync(
     require("path").join(
       __dirname,
-      "../../../staticresources/ShoreshRuleExamples.json"
+      "../../../staticresources/RuleExamples.json"
     ),
     "utf8"
   )

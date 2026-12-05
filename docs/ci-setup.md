@@ -73,7 +73,7 @@ The deploy is always whole, so every class still compiles. But a pull request ru
 Apex test classes its change can reach (`scripts/ci-apex-tests.js`, also the base branch's
 copy): a test class runs if it names a changed class, or names a class that names one, and so on.
 A change to a screen Apex repeats counts as a change to the Apex class that repeats it. A change
-to shared examples (`ShoreshCellExamples`, `ShoreshFixedOverExamples`, `ShoreshNewRowExamples`, `ShoreshRuleExamples`, `ShoreshSeatExamples`) runs
+to shared examples (`CellExamples`, `FixedOverExamples`, `NewRowExamples`, `RuleExamples`, `SeatExamples`) runs
 the Apex test that reads them (`EXAMPLES_READ_BY`), never every class; a test keeps that list to every Apex class that
 queries a static resource by name (`FROM StaticResource WHERE Name = '…'`), the way both read them. A pull
 request that touches only electives runs a handful of classes in a few minutes; one that changes
@@ -179,7 +179,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   `QuestionKey__c` lookup keys (`ProtectSensitiveData`: not secrets) and Jest tests that fake
   real browser events (`AvoidLwcBubblesComposedTrue`). Suppression paths are relative to
   `force-app`, the scanned folder. Suppressed findings are not in the reports.
-- **The connector, linted and scanned from its source.** It ships as the `ShoreshConnect` static
+- **The connector, linted and scanned from its source.** It ships as the `Connector` static
   resource, and the scan above skips static resources. So `npm run lint` also covers `connect/`
   and `scripts/` with Node's rules (`eslint.config.js`; the week view's component under
   `connect/view/lwc` gets the screens' rules). In the shipped connector, `child_process` gives only
@@ -228,7 +228,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
 - **Every class that uses system mode is in the security-review register**
   (`npm run check:system-mode`, `scripts/system-mode-register.js`; rule CI-4 below).
 - **Only one stylesheet reaches inside Salesforce's fields** (`npm run check:salesforce-insides`,
-  `scripts/salesforce-insides.js`): any static resource stylesheet other than `ShoreshTable.css`,
+  `scripts/salesforce-insides.js`): any static resource stylesheet other than `Table.css`,
   or a light DOM component's CSS, that names an SLDS class (`.slds-input`) fails. How Salesforce
   builds its fields inside isn't supported and may change (ADR 0015 choice 11).
 - **No component file near Salesforce's size limit** (`npm run check:lwc-size`,

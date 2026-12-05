@@ -1,5 +1,5 @@
 import { LightningElement } from "lwc";
-import CONNECTOR from "@salesforce/resourceUrl/ShoreshConnect";
+import CONNECTOR from "@salesforce/resourceUrl/Connector";
 import { NAMESPACE_PREFIX } from "c/shoreshSchema";
 import { connectPrompt, myDomainHost } from "./prompt";
 

@@ -104,7 +104,7 @@
     0 0 0 2px var(--shoresh-color-primary-50),
     0 0 0 4px var(--shoresh-color-highlight);
 
-  /* ---------- type: Inter (static resource ShoreshFonts), else the system font ---------- */
+  /* ---------- type: Inter (static resource Fonts), else the system font ---------- */
   --shoresh-font-sans:
     "Inter", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto,
     sans-serif;

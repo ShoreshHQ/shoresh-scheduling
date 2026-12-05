@@ -1,5 +1,5 @@
 /**
- * The shared seat examples (staticresources/ShoreshSeatExamples.json), which ElectiveSeatTally
+ * The shared seat examples (staticresources/SeatExamples.json), which ElectiveSeatTally
  * must also pass (ElectiveSeatExamplesTest): the engine seats as many as the examples say.
  */
 import { assignSeats } from "c/shoreshElectiveEngine";
@@ -8,7 +8,7 @@ const { cases } = JSON.parse(
   require("fs").readFileSync(
     require("path").join(
       __dirname,
-      "../../../staticresources/ShoreshSeatExamples.json"
+      "../../../staticresources/SeatExamples.json"
     ),
     "utf8"
   )

@@ -1,6 +1,6 @@
 import { LightningElement, api } from "lwc";
 import { loadStyle } from "lightning/platformResourceLoader";
-import PRINT_STYLE from "@salesforce/resourceUrl/ShoreshPrint";
+import PRINT_STYLE from "@salesforce/resourceUrl/Print";
 import { failed } from "c/shoreshErrors";
 import { downloadWorkbook, fileNameOf } from "c/shoreshDownload";
 import { offeringNames } from "c/shoreshElectiveDetails";
@@ -18,7 +18,7 @@ import {
  * activity, a location or a division (c-shoresh-print-menu). Excel saves the file at once; Print
  * puts the printout on the page (c-shoresh-schedule-print, on paper only), opens the browser's
  * print, and takes the printout away after (ADR 0005 choice 13). Salesforce's header and menu stay
- * off the paper through ShoreshPrint, loaded the first time Print is chosen.
+ * off the paper through the Print static resource, loaded the first time Print is chosen.
  *
  * view: the week as the screen shows it (withSpecials; the Schedules page adds its raindrops).
  * setup: the season. terms: the camp's words (c/shoreshTerms buildTerms). weekName, versionName: said on each page and in

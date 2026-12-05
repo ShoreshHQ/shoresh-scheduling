@@ -6,7 +6,7 @@ import { LightningElement, api } from "lwc";
  * time a column with "12 of 12" and who is there, sorted by bunk with the bunk beside each name.
  * What a counsellor running the activity carries. Shown only on paper: on screen it takes no
  * room. The seats screen renders it just before it asks the browser to print, with the
- * ShoreshPrint style, which leaves only a printout on the paper (.shoresh-print).
+ * Print style, which leaves only a printout on the paper (.shoresh-print).
  *
  * pages: rosterPages(...) from the seats screen's downloads. header: "Chugim · Week 3 · Final 14
  * Oct". file: the roster file's name, in each page's foot.

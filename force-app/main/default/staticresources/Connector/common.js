@@ -42,7 +42,7 @@ function asTheScreenReads(value, key = "") {
 /**
  * A name as camps type it (API-1.25): letters and digits only, lower case, with "&" and "+" read as
  * "and". The import's foldName and Apex's IncomingBatch.fold are the same rule; all three pass
- * ShoreshRuleExamples.json's foldedNames.
+ * RuleExamples.json's foldedNames.
  */
 function foldName(name) {
   return String(name || "")
@@ -55,7 +55,7 @@ function foldName(name) {
  * The one way a name finds what it names (API-1.25; Apex's FoundByName, its twin): the items
  * spelled exactly as asked; with none spelled so, the ones that read the same (foldName); else
  * none. One found is the one; two or more are asked about (sameNameSaid), never one picked.
- * nameOf: an item's name (the item itself by default). Both pass ShoreshRuleExamples.json's
+ * nameOf: an item's name (the item itself by default). Both pass RuleExamples.json's
  * foundByName.
  */
 function foundByName(items, asked, nameOf = (item) => item) {

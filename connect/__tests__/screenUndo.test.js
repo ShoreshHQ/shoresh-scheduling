@@ -237,7 +237,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     );
   });
 
-  // API-1.13, API-1.25: one name rule with Apex and the import (ShoreshRuleExamples.json foldedNames)
+  // API-1.13, API-1.25: one name rule with Apex and the import (RuleExamples.json foldedNames)
   it("namesReadAsCampsTypeThem: a group, time, what was there and an activity read with capitals, spaces and punctuation aside", async () => {
     const sf = sfAnswering([READ, answer({ message: "Done." })]);
     await call(

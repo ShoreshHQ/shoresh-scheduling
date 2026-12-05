@@ -146,7 +146,7 @@ public with sharing class AgentSetupNewRow {
 
   /**
    * What a new location or activity starts with (Greg, 2026-10-16), as the screens start it
-   * (c/shoreshNewRows): held to it by staticresources/ShoreshNewRowExamples.json, which both
+   * (c/shoreshNewRows): held to it by staticresources/NewRowExamples.json, which both
    * sides' tests run (NewRowExamplesTest, shoreshNewRows newRowExamples.test.js).
    */
   public static void startsWith(String term, SObject row) {

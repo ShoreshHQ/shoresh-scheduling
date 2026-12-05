@@ -110,19 +110,19 @@ describe("c-shoresh-guide (CORE-6.17)", () => {
       "Sample electives (made up).csv"
     );
     expect(electives.getAttribute("href")).toMatch(
-      /ShoreshSampleCamp\/sample-electives\.csv$/
+      /SampleCamp\/sample-electives\.csv$/
     );
     const camp = $(element, '[data-id="download-sample-camp"]');
     const choices = $(element, '[data-id="download-sample-choices"]');
     expect(camp.getAttribute("download")).toBe("Sample camp (made up).xlsx");
     expect(camp.getAttribute("href")).toMatch(
-      /ShoreshSampleCamp\/sample-camp\.xlsx$/
+      /SampleCamp\/sample-camp\.xlsx$/
     );
     expect(choices.getAttribute("download")).toBe(
       "Sample choices (made up).csv"
     );
     expect(choices.getAttribute("href")).toMatch(
-      /ShoreshSampleCamp\/sample-choices\.csv$/
+      /SampleCamp\/sample-choices\.csv$/
     );
   });
 
@@ -227,7 +227,7 @@ describe("c-shoresh-guide (CORE-6.17)", () => {
     const meta = readFileSync(
       join(
         ROOT,
-        "force-app/main/default/staticresources/ShoreshSampleCamp.resource-meta.xml"
+        "force-app/main/default/staticresources/SampleCamp.resource-meta.xml"
       ),
       "utf8"
     );
@@ -249,7 +249,7 @@ describe("c-shoresh-guide (CORE-6.17)", () => {
       const b = readFileSync(
         join(
           ROOT,
-          "force-app/main/default/staticresources/ShoreshSampleCamp",
+          "force-app/main/default/staticresources/SampleCamp",
           resource
         )
       );

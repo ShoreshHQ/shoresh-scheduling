@@ -9,7 +9,7 @@ import runDownload from "@salesforce/apex/ElectiveSeatsController.runDownload";
 import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
 import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
 import { loadStyle } from "lightning/platformResourceLoader";
-import PRINT_STYLE from "@salesforce/resourceUrl/ShoreshPrint";
+import PRINT_STYLE from "@salesforce/resourceUrl/Print";
 import { downloadWorkbook, fileNameOf } from "c/shoreshDownload";
 import {
   closeRefusal,

@@ -65,7 +65,7 @@ describe("Connect your AI", () => {
       "node --version",
       "sf --version",
       `sf org login web --instance-url https://${HOST} --alias shoresh`,
-      "StaticResource WHERE Name = 'ShoreshConnect'",
+      "StaticResource WHERE Name = 'Connector'",
       "/Body --target-org shoresh --stream-to-file <your home folder>/.shoresh/connect.zip",
       "unzip -o <your home folder>/.shoresh/connect.zip -d <your home folder>/.shoresh/connect",
       `node ${SERVER} check --org shoresh`,
@@ -101,10 +101,10 @@ describe("Connect your AI", () => {
         prompt.split("4. Get Shoresh's connector")[1]
       )[1];
     expect(query(connectPrompt(HOST, "HereComesThe"))).toBe(
-      "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = 'HereComesThe'"
+      "SELECT Id FROM StaticResource WHERE Name = 'Connector' AND NamespacePrefix = 'HereComesThe'"
     );
     expect(query(connectPrompt(HOST))).toBe(
-      "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = null"
+      "SELECT Id FROM StaticResource WHERE Name = 'Connector' AND NamespacePrefix = null"
     );
     // One record at most either way: no "more than one" to sort out.
     expect(connectPrompt(HOST, "HereComesThe")).not.toMatch(/more than one/);
@@ -113,7 +113,7 @@ describe("Connect your AI", () => {
     const { namespace } = require("../../../../../../sfdx-project.json");
     expect(["", namespace]).toContain(PACKAGED);
     expect(query(connectPrompt(HOST, PACKAGED))).toBe(
-      `SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND NamespacePrefix = ${PACKAGED ? `'${namespace}'` : "null"}`
+      `SELECT Id FROM StaticResource WHERE Name = 'Connector' AND NamespacePrefix = ${PACKAGED ? `'${namespace}'` : "null"}`
     );
   });
 
@@ -201,7 +201,7 @@ describe("Connect your AI", () => {
       '[data-id="download-extension"]'
     );
     expect(link.getAttribute("download")).toBe("Shoresh.mcpb");
-    expect(link.getAttribute("href")).toMatch(/ShoreshConnect$/);
+    expect(link.getAttribute("href")).toMatch(/Connector$/);
     expect(link.textContent.trim()).toBe("Claude desktop");
     link.click();
     await flush();

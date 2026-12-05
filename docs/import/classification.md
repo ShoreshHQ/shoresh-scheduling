@@ -329,7 +329,7 @@ example, test.
     own groups, and the save is never sent a key twice (INGEST-1.12). Where two of the import's
     own clash, the one later in the save's order is asked: fixed activities before recurring ones,
     the import's new ones after the camp's, by name. The rules are the server's, held equal by
-    shared examples (`ShoreshRuleExamples.json` `setTimeClashes`): `setTimeClashes.js` finds every
+    shared examples (`RuleExamples.json` `setTimeClashes`): `setTimeClashes.js` finds every
     clash the server would, in the order it looks.
     Known limits: the review counts every week as one: a clash only in weeks a group is away is
     asked though the save would allow it; and an item the review's Remove takes

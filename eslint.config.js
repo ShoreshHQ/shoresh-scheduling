@@ -80,7 +80,7 @@ module.exports = defineConfig([
     }
   },
 
-  // The AI connector (connect/, shipped as the ShoreshConnect static resource and run on the
+  // The AI connector (connect/, shipped as the Connector static resource and run on the
   // director's own computer) and the repository's scripts: Node code, so Node's rules.
   {
     files: ["connect/**/*.js", "scripts/**/*.js"],

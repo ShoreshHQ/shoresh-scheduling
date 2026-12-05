@@ -135,10 +135,10 @@ describe("c-shoresh-schedule-print", () => {
     expect(paper).toMatch(/break-after:\s*page/);
   });
 
-  describe("the ShoreshPrint page style", () => {
+  describe("the Print page style", () => {
     const css = fs
       .readFileSync(
-        path.join(__dirname, "../../../staticresources/ShoreshPrint.css"),
+        path.join(__dirname, "../../../staticresources/Print.css"),
         "utf8"
       )
       .replace(/\/\*[\s\S]*?\*\//g, "");

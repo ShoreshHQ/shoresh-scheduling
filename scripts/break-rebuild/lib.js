@@ -12,7 +12,7 @@ const { spawnSync, execFileSync } = require("child_process");
 const ROOT = path.join(__dirname, "..", "..");
 const SHIPPED = path.join(
   ROOT,
-  "force-app/main/default/staticresources/ShoreshConnect"
+  "force-app/main/default/staticresources/Connector"
 );
 const ORG = "shoresh-test";
 const LOCK = "/tmp/shoresh-test-org.lock";

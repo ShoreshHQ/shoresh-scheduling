@@ -19,7 +19,7 @@ const ORDINALS = ["first", "second", "third", "fourth", "fifth"];
  * The place the question starts on: the most activities, then the most that fit (desktop
  * defaultWinner), then the first in the Locations table's order (order; else its
  * place in the list), whichever row's button opened it. The AI's read_same_locations says the same
- * (AgentSameLocations.keptByDefault), held to it by ShoreshRuleExamples' sameLocationKept. API-1.178.
+ * (AgentSameLocations.keptByDefault), held to it by RuleExamples' sameLocationKept. API-1.178.
  */
 export function keptByDefault(places) {
   const orderOf = (place, i) => {

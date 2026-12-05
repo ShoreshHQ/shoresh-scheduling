@@ -1,5 +1,5 @@
 import { LightningElement } from "lwc";
-import LICENSE_URL from "@salesforce/resourceUrl/ShoreshLicense";
+import LICENSE_URL from "@salesforce/resourceUrl/License";
 import { ABOUT, LEGAL } from "./aboutText";
 
 const SUPERSCRIPT = "⁰¹²³⁴⁵⁶⁷⁸⁹";

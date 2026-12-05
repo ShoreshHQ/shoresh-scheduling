@@ -1,5 +1,5 @@
 # Gitleaks' own rules, plus one false positive: the LWC compiler's stylesheet scope names
-# (stylesheetToken = "lwc-…") in the compiled week view (ShoreshConnect/week-view.html).
+# (stylesheetToken = "lwc-…") in the compiled week view (Connector/week-view.html).
 [extend]
 useDefault = true
 

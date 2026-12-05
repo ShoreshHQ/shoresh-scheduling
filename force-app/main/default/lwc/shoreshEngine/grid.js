@@ -4,7 +4,7 @@
  * record Id; kind and name for things not set up yet), or '^' and the identity of the item
  * carrying on into it, read from a saved row by c/shoreshSavedRow (readRow, writeRow) as every
  * screen reads it. Apex SlotIds reads cells the same way (both pass
- * staticresources/ShoreshCellExamples.json).
+ * staticresources/CellExamples.json).
  */
 
 import { CARRIES_ON, OPEN, readRow, writeRow } from "c/shoreshSavedRow";

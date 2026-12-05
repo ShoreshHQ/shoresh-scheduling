@@ -1,5 +1,5 @@
 /**
- * The shared set-time clash examples (staticresources/ShoreshRuleExamples.json, setTimeClashes) as
+ * The shared set-time clash examples (staticresources/RuleExamples.json, setTimeClashes) as
  * SetTimePlan holds them, for SetTimeClashExamplesTest: a made-up camp held in memory, read as
  * SetTimePlanReader would read it (shoreshImportEngine ruleExamples.test.js builds the same for
  * setTimeClashes.js).

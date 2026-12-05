@@ -3,7 +3,7 @@
  * and the list import's new items when the file has no such column. Greg, 2026-10-16: a new
  * activity is 1 time block long, done once a week, low priority, indoors, one group at a time;
  * a new location fits one group. Apex starts its rows the same way (AgentSetupNewRow.startsWith),
- * held to it by staticresources/ShoreshNewRowExamples.json, which both sides' tests run. A new
+ * held to it by staticresources/NewRowExamples.json, which both sides' tests run. A new
  * time block's part of day comes from its start as Salesforce's own save gives it
  * (TimeBlockTriggerHandler.partOfDayFor), held to the same examples' partOfDay.
  */

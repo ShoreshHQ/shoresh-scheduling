@@ -62,8 +62,8 @@ describe("ci-apex-tests", () => {
 
   it("shared examples run the Apex test that reads them, and only it; other static resources add nothing", () => {
     for (const f of [
-      "force-app/main/default/staticresources/ShoreshCellExamples.json",
-      "force-app/main/default/staticresources/ShoreshCellExamples.resource-meta.xml"
+      "force-app/main/default/staticresources/CellExamples.json",
+      "force-app/main/default/staticresources/CellExamples.resource-meta.xml"
     ]) {
       const r = select([f], CLASSES);
       expect([r.tests, r.reason]).toEqual([
@@ -73,7 +73,7 @@ describe("ci-apex-tests", () => {
     }
     expect(
       select(
-        ["force-app/main/default/staticresources/ShoreshConnect/manifest.json"],
+        ["force-app/main/default/staticresources/Connector/manifest.json"],
         CLASSES
       ).tests
     ).toEqual([]);

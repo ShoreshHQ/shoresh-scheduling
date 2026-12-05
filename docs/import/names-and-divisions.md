@@ -325,7 +325,7 @@ Each rule is clue, meaning, example, test.
     Test: `weird.test.js` "INGEST-2.22: …"; `lists.test.js` "asks about a name the camp has
     renamed since"; `FormerNamesTest`; `ImportUndoAsItWasTest`
     `ingest510ACopyAfterARenameIsReadAndUndoneWhole`; the shared examples
-    (`ShoreshRuleExamples.json` `renamedFrom`: `RuleExamplesTest`
+    (`RuleExamples.json` `renamedFrom`: `RuleExamplesTest`
     `aRenameIsFoundAsTheImportScreensFindIt` and `renamedExamples.test.js`). Counter-cases: a name no one renamed is
     added as before; a name the camp still has, capitals, spacing and punctuation aside as imports match names (a second "Gym Games" set up), is that one, not asked; "Bunk 1"
     renamed in two divisions, or kept in another, is read as before. Code:

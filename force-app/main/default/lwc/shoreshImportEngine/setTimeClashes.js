@@ -4,7 +4,7 @@
  * its program doesn't run, SetTimeGroupClashes: two items with one group at once,
  * SetTimeLocationClashes: more groups at a place than fit), each one rather than only the first,
  * so the import's review can ask about every one before Add. The server's first clash is this
- * list's first: the shared examples hold the two equal (staticresources/ShoreshRuleExamples.json,
+ * list's first: the shared examples hold the two equal (staticresources/RuleExamples.json,
  * setTimeClashes; ruleExamples.test.js and SetTimeClashExamplesTest).
  *
  * A plan, as SetTimePlan holds it:

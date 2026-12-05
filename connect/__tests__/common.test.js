@@ -16,7 +16,7 @@ const { foldedNames, foundByName: foundExamples } = JSON.parse(
   require("fs").readFileSync(
     require("path").join(
       __dirname,
-      "../../force-app/main/default/staticresources/ShoreshRuleExamples.json"
+      "../../force-app/main/default/staticresources/RuleExamples.json"
     ),
     "utf8"
   )

@@ -1,6 +1,6 @@
 # Security review audit (2026-11-20)
 
-Shoresh's own audit of `force-app` and the downloadable connector (`ShoreshConnect`, built from
+Shoresh's own audit of `force-app` and the downloadable connector (`Connector`, built from
 `connect/`) against Salesforce's AppExchange security review checklist, done before submitting.
 It is internal: it records findings, open items and what was not checked. What goes to the
 reviewer is [reviewer-notes.md](reviewer-notes.md): the false-positive notes and the register of

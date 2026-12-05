@@ -1,5 +1,5 @@
 /**
- * The shared seat examples (staticresources/ShoreshSeatExamples.json), which the engine and the
+ * The shared seat examples (staticresources/SeatExamples.json), which the engine and the
  * seats screen must also pass (shoreshElectiveEngine seatExamples.test.js, shoreshElectiveSeats
  * seats.test.js): Assign's save check leaves as many seats free beside the locks as the examples
  * say the engine places, and ElectiveSeatCounts counts each time as the screen does.
@@ -95,7 +95,7 @@ private class ElectiveSeatExamplesTest {
     StaticResource examples = [
       SELECT Body
       FROM StaticResource
-      WHERE Name = 'ShoreshSeatExamples' AND NamespacePrefix = :ours
+      WHERE Name = 'SeatExamples' AND NamespacePrefix = :ours
       LIMIT 1
     ];
     return (Map<String, Object>) JSON.deserializeUntyped(

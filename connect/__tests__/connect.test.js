@@ -4778,7 +4778,7 @@ describe("Shoresh for AI tools and the command line", () => {
     );
   });
 
-  it("engineShipsWithTheConnector: ShoreshConnect carries Generated Schedule's own build module and its counter's modules, unchanged but for where their imports point", () => {
+  it("engineShipsWithTheConnector: Connector carries Generated Schedule's own build module and its counter's modules, unchanged but for where their imports point", () => {
     const {
       engineFiles,
       entriesOf,
@@ -5106,7 +5106,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(notice).toContain("SheetJS Community Edition 0.20.3");
   });
 
-  it("shipsInsideThePackage: the connector is the ShoreshConnect static resource, the same files as connect/, needing only Node", () => {
+  it("shipsInsideThePackage: the connector is the Connector static resource, the same files as connect/, needing only Node", () => {
     const { connectorFiles, FROM, TO } = require("../../scripts/build-connect");
     expect(
       fs

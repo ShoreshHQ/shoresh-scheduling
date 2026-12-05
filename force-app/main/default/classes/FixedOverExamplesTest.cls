@@ -1,5 +1,5 @@
 /**
- * CORE-3.9 / API-1.147: the shared fixed-over examples (staticresources/ShoreshFixedOverExamples
+ * CORE-3.9 / API-1.147: the shared fixed-over examples (staticresources/FixedOverExamples
  * .json), which the screen's fixedOver.js must also pass (shoreshProgram fixedOverExamples.test.js):
  * AgentFixedOver.of asks the same question and keeps the same pieces (FixedOverExampleCamp). One
  * test each, so each camp gets its own limits: everySharedExampleHasItsTest fails unless the
@@ -12,7 +12,7 @@ private class FixedOverExamplesTest {
     StaticResource read = [
       SELECT Body
       FROM StaticResource
-      WHERE Name = 'ShoreshFixedOverExamples' AND NamespacePrefix = :ours
+      WHERE Name = 'FixedOverExamples' AND NamespacePrefix = :ours
       LIMIT 1
     ];
     return (List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(

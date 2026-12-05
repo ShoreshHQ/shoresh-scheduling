@@ -673,7 +673,7 @@ describe("c-shoresh-schedules", () => {
       choose(element, "print");
       await flush();
       expect(loadStyle).toHaveBeenCalledTimes(1);
-      expect(loadStyle.mock.calls[0][1]).toContain("ShoreshPrint");
+      expect(loadStyle.mock.calls[0][1]).toContain("Print");
       expect(window.print).toHaveBeenCalledTimes(1);
       expect(pagesWhilePrinting.map((p) => p.title)).toEqual([
         "Monday, Jun 29",

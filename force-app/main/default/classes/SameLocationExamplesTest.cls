@@ -1,5 +1,5 @@
 /**
- * The shared "Same location?" examples (staticresources/ShoreshRuleExamples.json,
+ * The shared "Same location?" examples (staticresources/RuleExamples.json,
  * sameLocationKept), which Camp Setup's question must also pass (c/shoreshSameLocation): the AI's
  * read_same_locations says Camp Setup would keep the place the question starts on. Synthetic camp.
  */
@@ -10,7 +10,7 @@ private class SameLocationExamplesTest {
     StaticResource found = [
       SELECT Body
       FROM StaticResource
-      WHERE Name = 'ShoreshRuleExamples' AND NamespacePrefix = :ours
+      WHERE Name = 'RuleExamples' AND NamespacePrefix = :ours
       LIMIT 1
     ];
     return (List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(

@@ -55,15 +55,15 @@ const MIRRORED_SCREENS = {
 // them (ci-pr-category.js lists the same resources; a test keeps them so, and keeps this list to
 // every class that queries a static resource by name).
 const EXAMPLES_READ_BY = {
-  ShoreshCellExamples: ["CellExamplesTest"],
-  ShoreshFixedOverExamples: ["FixedOverExamplesTest"],
-  ShoreshNewRowExamples: ["NewRowExamplesTest"],
-  ShoreshRuleExamples: [
+  CellExamples: ["CellExamplesTest"],
+  FixedOverExamples: ["FixedOverExamplesTest"],
+  NewRowExamples: ["NewRowExamplesTest"],
+  RuleExamples: [
     "RuleExamplesTest",
     "SameLocationExamplesTest",
     "SetTimeClashExamplesTest"
   ],
-  ShoreshSeatExamples: ["ElectiveSeatExamplesTest"]
+  SeatExamples: ["ElectiveSeatExamplesTest"]
 };
 
 /** Apex source without comments or strings, so a name in either does not count as a use. */

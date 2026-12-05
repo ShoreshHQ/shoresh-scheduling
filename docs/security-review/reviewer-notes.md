@@ -142,7 +142,7 @@ a batch holds at most 200 records. Seasons named by a caller are found in user m
 back as Shoresh's own sentences; anything unexpected as "Shoresh couldn't tell why. Try again."
 with a support code, its detail kept in an Error Log record in the camp's own org (ADR 0030).
 
-## The connector (ShoreshConnect static resource)
+## The connector (Connector static resource)
 
 A Node command line and MCP server a camp downloads from Settings, so a person's AI can do what
 the screens do, as that person.
@@ -166,7 +166,7 @@ the screens do, as that person.
   still finish, so the person is told Shoresh can't tell whether it was done).
 - **Integrity:** it comes from the camp's own org over TLS, never from GitHub or npm; a packaged
   static resource can't be edited by the subscriber; it refuses to run when older or newer than the org's copy.
-  Both the copied setup prompt and the connector take only the package's own ShoreshConnect
+  Both the copied setup prompt and the connector take only the package's own Connector
   (`NamespacePrefix = 'HereComesThe'`), never another package's or a subscriber's look-alike; only an
   org without the package (our unpackaged development build) uses its own unpackaged one.
 - **Dependencies:** Node built-ins only at runtime; bundled SheetJS 0.20.3 and Salesforce's LWC

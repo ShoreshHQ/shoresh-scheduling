@@ -1,5 +1,5 @@
 /**
- * CORE-3.9: the shared fixed-over examples (staticresources/ShoreshFixedOverExamples.json), which
+ * CORE-3.9: the shared fixed-over examples (staticresources/FixedOverExamples.json), which
  * the AI's port must also pass (FixedOverExamplesTest): the Fixed activities table asks the same
  * question and keeps the same pieces. Ids here are the records' names.
  */
@@ -11,7 +11,7 @@ const { camp, examples } = JSON.parse(
   require("fs").readFileSync(
     require("path").join(
       __dirname,
-      "../../../staticresources/ShoreshFixedOverExamples.json"
+      "../../../staticresources/FixedOverExamples.json"
     ),
     "utf8"
   )

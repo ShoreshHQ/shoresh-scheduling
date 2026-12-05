@@ -104,7 +104,7 @@ jobs:
       - name: No Apex name that is a reserved word
         # scripts/apex-reserved-words.js: `Integer number` fails only in the org's compiler (#46).
         run: npm run check:reserved-words
-      - name: Only ShoreshTable styles inside Salesforce's fields
+      - name: Only the Table static resource styles inside Salesforce's fields
         # scripts/salesforce-insides.js: ADR 0015 choice 11's one exception; nothing else may
         # depend on how Salesforce builds its fields inside.
         run: npm run check:salesforce-insides
@@ -130,7 +130,7 @@ jobs:
           --rule-selector Recommended --rule-selector AppExchange --rule-selector Recommended:Security
           --severity-threshold 3 --output-file code-analyzer.html
       - name: Code Analyzer on the connector's source
-        # The connector ships as the ShoreshConnect static resource, which the scan above skips with
+        # The connector ships as the Connector static resource, which the scan above skips with
         # the other static resources; this scans its source (connect/), which the built copy must
         # match (connect.test.js, shipsInsideThePackage). The AppExchange security-review rules
         # only: ESLint above holds it to Node's rules (docs/ci-setup.md).

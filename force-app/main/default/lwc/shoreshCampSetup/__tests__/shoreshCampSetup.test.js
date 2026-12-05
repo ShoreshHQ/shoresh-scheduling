@@ -354,11 +354,11 @@ describe("c-shoresh-camp-setup", () => {
       q(element, '[data-id="edit-season"]').click();
       await flush();
       const loaded = loadStyle.mock.calls.map((call) => call[1]);
-      expect(loaded.filter((url) => url.includes("ShoreshFonts"))).toEqual([
-        expect.stringMatching(/ShoreshFonts\/fonts\.css$/)
+      expect(loaded.filter((url) => url.includes("Fonts"))).toEqual([
+        expect.stringMatching(/Fonts\/fonts\.css$/)
       ]);
       // The setup tables' fields at rest (ADR 0015 choice 11).
-      expect(loaded.filter((url) => url.includes("ShoreshTable"))).toHaveLength(
+      expect(loaded.filter((url) => url.includes("Table"))).toHaveLength(
         1
       );
       // Date boxes are Salesforce's own: their calendar button keeps Salesforce's size (ADR 0013
@@ -390,7 +390,7 @@ describe("c-shoresh-camp-setup", () => {
       const path = require("path");
       const css = fs
         .readFileSync(
-          path.join(__dirname, "../../../staticresources/ShoreshTable.css"),
+          path.join(__dirname, "../../../staticresources/Table.css"),
           "utf8"
         )
         .replace(/\/\*[\s\S]*?\*\//g, "");
@@ -1332,7 +1332,7 @@ describe("c-shoresh-camp-setup", () => {
     it("ships Inter and the one mono with their licences, and the style names only those files", () => {
       const fs = require("fs");
       const path = require("path");
-      const dir = path.join(__dirname, "../../../staticresources/ShoreshFonts");
+      const dir = path.join(__dirname, "../../../staticresources/Fonts");
       const css = fs.readFileSync(path.join(dir, "fonts.css"), "utf8");
       const urls = [...css.matchAll(/url\("([^"]+)"\)/g)].map((m) => m[1]);
       expect(urls.length).toBe(8);

@@ -4,7 +4,7 @@
  * Salesforce by its My Domain host and nothing else: never a sign-in link, code or token.
  */
 
-// The connector is the package's ShoreshConnect static resource (API-1.15): the AI downloads it
+// The connector is the package's Connector static resource (API-1.15): the AI downloads it
 // from the camp's own Salesforce with the person's own sign-in. Nothing comes from GitHub.
 /**
  * Salesforce lets only admins sign in with the command line until an admin installs its app
@@ -59,7 +59,7 @@ Never use sudo or ask for my computer's password; if a step needs that, use the 
    If it says OAUTH_APPROVAL_ERROR_GENERIC or that the app must be installed into the org, stop and tell me: "${APP_NOT_INSTALLED} Then paste the same message to me again."
 
 4. Get Shoresh's connector from my camp's Salesforce:
-   Run: sf data query --target-org shoresh --json --query "SELECT Id FROM StaticResource WHERE Name = 'ShoreshConnect' AND ${ours}"
+   Run: sf data query --target-org shoresh --json --query "SELECT Id FROM StaticResource WHERE Name = 'Connector' AND ${ours}"
    If it finds nothing, stop and tell me: "Your camp's Salesforce doesn't have Shoresh's connector yet. Ask your Salesforce admin to update Shoresh."
    Make the folder <your home folder>/.shoresh/connect, then run: sf api request rest <the record's attributes.url>/Body --target-org shoresh --stream-to-file <your home folder>/.shoresh/connect.zip
    Unzip it into that folder, replacing what is there: unzip -o <your home folder>/.shoresh/connect.zip -d <your home folder>/.shoresh/connect

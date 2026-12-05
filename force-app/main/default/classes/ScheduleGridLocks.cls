@@ -20,7 +20,7 @@ public with sharing class ScheduleGridLocks {
 
   /**
    * A locked cell asked to change, in the screen's own words (shoreshWeekEditor lockedWords):
-   * "Bunk 1 · Monday · Period 2 is locked." Both pass staticresources/ShoreshCellExamples.json.
+   * "Bunk 1 · Monday · Period 2 is locked." Both pass staticresources/CellExamples.json.
    */
   public static String lockedWords(
     String groupName,

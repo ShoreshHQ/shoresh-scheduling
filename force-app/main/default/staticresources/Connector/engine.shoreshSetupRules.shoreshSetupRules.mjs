@@ -404,7 +404,7 @@ const AVAILABILITY = {
  * Whether a group is at camp in a time block: all day, or only in the part of day it comes for
  * (a block with no part of day is not one a morning- or afternoon-only group is there for). The
  * one rule for the week engine, Camp Setup and the server's SetTimePlan.atCamp, held equal by the
- * shared examples (staticresources/ShoreshRuleExamples.json, atCamp).
+ * shared examples (staticresources/RuleExamples.json, atCamp).
  */
 export function atCamp(availability, partOfDay) {
   if (availability === "MorningOnly") {

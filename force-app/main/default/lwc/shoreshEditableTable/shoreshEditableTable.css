@@ -4,7 +4,7 @@
  * The shared table pattern (docs/design/setup/groups.html; ADR 0015 choice 11). Rows sit raised,
  * one under another with a fine gap, and their fields read as words at rest: the edges of a
  * field, its chevron and the row's end tools show only under the pointer or while the row is
- * being edited. Salesforce's fields are styled at rest by the page's ShoreshTable stylesheet
+ * being edited. Salesforce's fields are styled at rest by the page's Table stylesheet
  * (their insides are out of reach of this file).
  */
 :host {

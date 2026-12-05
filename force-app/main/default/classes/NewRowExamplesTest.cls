@@ -1,5 +1,5 @@
 /**
- * The shared new-row examples (staticresources/ShoreshNewRowExamples.json), which the screens must
+ * The shared new-row examples (staticresources/NewRowExamples.json), which the screens must
  * also pass (shoreshNewRows newRowExamples.test.js): the server starts a new location or activity
  * with what the screens start it with (Greg, 2026-10-16), and a time block saved with no part of
  * day gets the part the screens give it from its start.
@@ -15,7 +15,7 @@ private class NewRowExamplesTest {
     StaticResource read = [
       SELECT Body
       FROM StaticResource
-      WHERE Name = 'ShoreshNewRowExamples' AND NamespacePrefix = :ours
+      WHERE Name = 'NewRowExamples' AND NamespacePrefix = :ours
       LIMIT 1
     ];
     return (List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(

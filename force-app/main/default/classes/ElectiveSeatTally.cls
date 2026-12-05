@@ -68,7 +68,7 @@ public with sharing class ElectiveSeatTally {
 
   /**
    * The seats Assign may fill beside the locks, never below 0; null for no limit. The engine's
-   * remainingCapacity; both pass staticresources/ShoreshSeatExamples.json.
+   * remainingCapacity; both pass staticresources/SeatExamples.json.
    */
   @TestVisible
   private static Integer freeSeats(Offering__c offering, Integer locked) {

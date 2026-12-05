@@ -250,7 +250,7 @@ const { sameLocationKept } = JSON.parse(
   require("fs").readFileSync(
     require("path").join(
       __dirname,
-      "../../../staticresources/ShoreshRuleExamples.json"
+      "../../../staticresources/RuleExamples.json"
     ),
     "utf8"
   )

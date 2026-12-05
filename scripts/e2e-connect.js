@@ -6,7 +6,7 @@
  *
  *   node scripts/e2e-connect.js
  *
- * It runs the connector as a camp gets it (the ShoreshConnect static resource's shoresh.js and
+ * It runs the connector as a camp gets it (the Connector static resource's shoresh.js and
  * code.js, so the build engine and the screens' modules are there), on its own made-up camp,
  * "E2E Pinecrest (made up)", made by scripts/apex/e2e-pinecrest-seed.apex and taken out again
  * by scripts/apex/e2e-pinecrest-cleanup.apex. Every command names that camp's season, so no other
@@ -28,7 +28,7 @@ const { spawnSync, execFileSync } = require("child_process");
 const ROOT = path.join(__dirname, "..");
 const SHIPPED = path.join(
   ROOT,
-  "force-app/main/default/staticresources/ShoreshConnect"
+  "force-app/main/default/staticresources/Connector"
 );
 const ORG = "shoresh-test";
 const LOCK = "/tmp/shoresh-test-org.lock";

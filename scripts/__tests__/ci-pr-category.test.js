@@ -29,14 +29,14 @@ describe("ci-pr-category", () => {
 
   it("full: shared examples an Apex test reads, so that test runs", () => {
     for (const f of [
-      "force-app/main/default/staticresources/ShoreshSeatExamples.json",
-      "force-app/main/default/staticresources/ShoreshCellExamples.resource-meta.xml"
+      "force-app/main/default/staticresources/SeatExamples.json",
+      "force-app/main/default/staticresources/CellExamples.resource-meta.xml"
     ]) {
       expect(category([f])).toBe("full");
     }
     expect(
       category([
-        "force-app/main/default/staticresources/ShoreshSeatExamplesX.json"
+        "force-app/main/default/staticresources/SeatExamplesX.json"
       ])
     ).toBe("screen");
   });

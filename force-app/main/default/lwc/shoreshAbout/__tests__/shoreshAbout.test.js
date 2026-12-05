@@ -115,7 +115,7 @@ describe("c-shoresh-about", () => {
       "Copyright 2026 Gregory Feitel, doing business as Shoresh"
     );
     const licence = $(element, 'a[data-id="licence-text"]');
-    expect(licence.getAttribute("href")).toMatch(/ShoreshLicense/);
+    expect(licence.getAttribute("href")).toMatch(/License/);
     expect(licence.getAttribute("target")).toBe("_blank");
     // One spelling beside "Apache License 2.0" (word walk 2026-11-12).
     expect(licence.textContent.trim()).toBe("Full license text");
@@ -130,7 +130,7 @@ describe("c-shoresh-about", () => {
 describe("what Legal says matches the repo", () => {
   it("the full licence text shown is the repo's LICENSE", () => {
     const shipped = readFileSync(
-      join(ROOT, "force-app/main/default/staticresources/ShoreshLicense.txt"),
+      join(ROOT, "force-app/main/default/staticresources/License.txt"),
       "utf8"
     );
     expect(shipped).toBe(readFileSync(join(ROOT, "LICENSE"), "utf8"));

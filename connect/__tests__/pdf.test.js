@@ -156,7 +156,7 @@ describe("a schedule PDF read as the import's sheets", () => {
     );
     const RESOURCE = path.resolve(
       __dirname,
-      "../../force-app/main/default/staticresources/ShoreshConnect"
+      "../../force-app/main/default/staticresources/Connector"
     );
     for (const f of [
       "pdfPages.js",

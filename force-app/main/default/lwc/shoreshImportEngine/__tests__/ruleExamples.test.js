@@ -1,5 +1,5 @@
 /**
- * The shared rule examples (staticresources/ShoreshRuleExamples.json), which the Apex must also
+ * The shared rule examples (staticresources/RuleExamples.json), which the Apex must also
  * pass (RuleExamplesTest), so the two can't drift apart.
  */
 import { atCamp } from "c/shoreshSetupRules";
@@ -19,7 +19,7 @@ const {
   require("fs").readFileSync(
     require("path").join(
       __dirname,
-      "../../../staticresources/ShoreshRuleExamples.json"
+      "../../../staticresources/RuleExamples.json"
     ),
     "utf8"
   )

@@ -1,5 +1,5 @@
 /**
- * The shared new-row examples (staticresources/ShoreshNewRowExamples.json), which Apex must also
+ * The shared new-row examples (staticresources/NewRowExamples.json), which Apex must also
  * pass (NewRowExamplesTest): a new location or activity starts the same on Camp Setup's Add row,
  * from a list import, and on the server (Greg, 2026-10-16); and a time block's part of day from its
  * start, as Salesforce's own save gives it (TimeBlockTriggerHandler.partOfDayFor).
@@ -17,7 +17,7 @@ const { rows, partOfDay: parts } = JSON.parse(
   require("fs").readFileSync(
     require("path").join(
       __dirname,
-      "../../../staticresources/ShoreshNewRowExamples.json"
+      "../../../staticresources/NewRowExamples.json"
     ),
     "utf8"
   )

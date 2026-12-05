@@ -590,12 +590,12 @@ describe("c-shoresh-generated-schedule", () => {
   });
 
   // API-1.20
-  it("theConnectorRunsTheSameEngine: ShoreshConnect's copy of the engine builds the same week in Node", () => {
+  it("theConnectorRunsTheSameEngine: Connector's copy of the engine builds the same week in Node", () => {
     const { spawnSync } = require("child_process");
     const path = require("path");
     const resource = path.resolve(
       __dirname,
-      "../../../staticresources/ShoreshConnect"
+      "../../../staticresources/Connector"
     );
     const read = {
       inputs: { ...camp(SMALL), programId: PROGRAM, weekId: WEEK },
@@ -626,7 +626,7 @@ describe("c-shoresh-generated-schedule", () => {
     const path = require("path");
     const resource = path.resolve(
       __dirname,
-      "../../../staticresources/ShoreshConnect"
+      "../../../staticresources/Connector"
     );
     // Swim owed three times in two days (under its goal); Hike at most once, so its second day is
     // over (a max of 0 would never be placed at all, LOCK-4.12).

@@ -549,14 +549,14 @@ describe("the board", () => {
   });
 });
 
-// ELECT-4.1, ELECT-4.11: the shared seat examples (staticresources/ShoreshSeatExamples.json),
+// ELECT-4.1, ELECT-4.11: the shared seat examples (staticresources/SeatExamples.json),
 // which ElectiveSeatCounts must also pass (ElectiveSeatExamplesTest): the board counts each time.
 describe("shared seat counts", () => {
   const { counts } = JSON.parse(
     require("fs").readFileSync(
       require("path").join(
         __dirname,
-        "../../../staticresources/ShoreshSeatExamples.json"
+        "../../../staticresources/SeatExamples.json"
       ),
       "utf8"
     )

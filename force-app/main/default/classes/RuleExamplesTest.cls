@@ -1,5 +1,5 @@
 /**
- * The shared rule examples (staticresources/ShoreshRuleExamples.json), which the screens' code must
+ * The shared rule examples (staticresources/RuleExamples.json), which the screens' code must
  * also pass (shoreshImportEngine ruleExamples.test.js), so the two can't drift apart.
  */
 @IsTest
@@ -9,7 +9,7 @@ private class RuleExamplesTest {
     StaticResource found = [
       SELECT Body
       FROM StaticResource
-      WHERE Name = 'ShoreshRuleExamples' AND NamespacePrefix = :ours
+      WHERE Name = 'RuleExamples' AND NamespacePrefix = :ours
       LIMIT 1
     ];
     return (Map<String, Object>) JSON.deserializeUntyped(found.Body.toString());

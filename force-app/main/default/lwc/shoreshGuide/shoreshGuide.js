@@ -1,5 +1,5 @@
 import { LightningElement, api } from "lwc";
-import SAMPLE from "@salesforce/resourceUrl/ShoreshSampleCamp";
+import SAMPLE from "@salesforce/resourceUrl/SampleCamp";
 import { buildTerms } from "c/shoreshTerms";
 import {
   guideSteps,
@@ -11,7 +11,7 @@ import {
 /**
  * Settings' Getting started (CORE-6.17), beside About: a closed row until opened, then the first
  * steps as numbered cards, each the exact things to click drawn as buttons in a row, and the
- * made-up sample camp to download (the ShoreshSampleCamp static resource). Read only: nothing
+ * made-up sample camp to download (the SampleCamp static resource). Read only: nothing
  * here saves. terms: the camp's words (c/shoreshTerms).
  */
 export default class ShoreshGuide extends LightningElement {

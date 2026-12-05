@@ -7968,7 +7968,7 @@ function buildTerms(labels) {
  * and the list import's new items when the file has no such column. Greg, 2026-10-16: a new
  * activity is 1 time block long, done once a week, low priority, indoors, one group at a time;
  * a new location fits one group. Apex starts its rows the same way (AgentSetupNewRow.startsWith),
- * held to it by staticresources/ShoreshNewRowExamples.json, which both sides' tests run. A new
+ * held to it by staticresources/NewRowExamples.json, which both sides' tests run. A new
  * time block's part of day comes from its start as Salesforce's own save gives it
  * (TimeBlockTriggerHandler.partOfDayFor), held to the same examples' partOfDay.
  */
@@ -8175,7 +8175,7 @@ const OFF = FIELD.WeekException;
  * The printout of one opened schedule (parity item 10): the pages of what the Print menu chose
  * (c/shoreshScheduleExport pagesFor), each a plain black-on-white timetable with its title, the
  * week and the version's name. Shown only on paper: on screen it takes no room. The Schedules
- * page renders it just before it asks the browser to print, and loads the ShoreshPrint style,
+ * page renders it just before it asks the browser to print, and loads the Print style,
  * which leaves only this on the paper while it is on the page.
  *
  * A day a special day replaces prints its own schedule with its notes under it (ADR 0014 slice 5).
@@ -8285,7 +8285,7 @@ freezeTemplate(tmpl);/**
  * time a column with "12 of 12" and who is there, sorted by bunk with the bunk beside each name.
  * What a counsellor running the activity carries. Shown only on paper: on screen it takes no
  * room. The seats screen renders it just before it asks the browser to print, with the
- * ShoreshPrint style, which leaves only a printout on the paper (.shoresh-print).
+ * Print style, which leaves only a printout on the paper (.shoresh-print).
  *
  * pages: rosterPages(...) from the seats screen's downloads. header: "Chugim · Week 3 · Final 14
  * Oct". file: the roster file's name, in each page's foot.
@@ -8346,7 +8346,7 @@ window.ShoreshPrintout = {
         if (!printout) return;
         document.title = printout.title;
         if (printout.kind === "schedule") {
-          // As ShoreshPrint's @page shoresh-schedule: a day's columns are its groups.
+          // As Print's @page shoresh-schedule: a day's columns are its groups.
           var page = document.createElement("style");
           page.textContent = "@page { size: landscape; margin: 12mm; }";
           document.head.appendChild(page);

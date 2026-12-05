@@ -19,7 +19,7 @@ import { compareNames, compareText } from "./order";
 /**
  * Letters and digits only, lower case, with "&" and "+" read as "and": a name as camps type it.
  * Apex's IncomingBatch.fold and the connector's foldName are the same rule; all three pass
- * ShoreshRuleExamples.json's foldedNames.
+ * RuleExamples.json's foldedNames.
  */
 export function foldName(name) {
   return String(name || "")
@@ -240,7 +240,7 @@ export function similarPairs(kind, fileNames, campNames, formerNames) {
 /**
  * The names the camp has now for records once called this name (capitals, spacing and
  * punctuation aside, foldName): none when the camp has a record called it now, the same way
- * (INGEST-2.22), as Apex's FormerNames.renamedFrom (ShoreshRuleExamples.json's renamedFrom).
+ * (INGEST-2.22), as Apex's FormerNames.renamedFrom (RuleExamples.json's renamedFrom).
  */
 function renamedTo(formerNames, name, campFolded) {
   const key = foldName(name);

@@ -317,7 +317,7 @@ describe("The camp's Salesforce address", () => {
     const q = new URLSearchParams(seen[0].split("?")[1]).get("q");
     expect(q).toBe(QUERY);
     expect(q).toBe(
-      "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'ShoreshConnect' AND (NamespacePrefix = 'HereComesThe' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1"
+      "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'Connector' AND (NamespacePrefix = 'HereComesThe' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1"
     );
     // The test org deploys without a namespace: its unpackaged copy is Shoresh's, at the plain address.
     const plain = [];
@@ -362,7 +362,7 @@ describe("The camp's Salesforce address", () => {
     expect(notCampsOwn({ version: "1.0.9" }, "1.0.10")).toMatch(/is newer/);
 
     // The built copy, with its manifest beside it, as a camp downloads it: nothing is sent.
-    const shipped = require("../../force-app/main/default/staticresources/ShoreshConnect/client.js");
+    const shipped = require("../../force-app/main/default/staticresources/Connector/client.js");
     const sent = [];
     const run = async (args) => {
       sent.push(args);
@@ -385,13 +385,13 @@ describe("The camp's Salesforce address", () => {
     );
     const manifest = JSON.parse(
       fs.readFileSync(
-        path.join(resource, "ShoreshConnect/manifest.json"),
+        path.join(resource, "Connector/manifest.json"),
         "utf8"
       )
     );
     expect(
       fs.readFileSync(
-        path.join(resource, "ShoreshConnect.resource-meta.xml"),
+        path.join(resource, "Connector.resource-meta.xml"),
         "utf8"
       )
     ).toContain(`Version ${manifest.version}.`);

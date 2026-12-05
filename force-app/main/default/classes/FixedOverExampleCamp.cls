@@ -1,5 +1,5 @@
 /**
- * For FixedOverExamplesTest: one shared fixed-over example (ShoreshFixedOverExamples.json) set up
+ * For FixedOverExamplesTest: one shared fixed-over example (FixedOverExamples.json) set up
  * on SetTimeTestData's camp as Camp Setup saves it, and what AgentFixedOver.of says for its save,
  * in the same words as what the example expects. Run as the scheduler.
  */
