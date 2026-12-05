@@ -5,6 +5,7 @@ const {
   goodFloor,
   badFloors,
   lowered,
+  carriedOver,
   runnerLoosened,
   main
 } = require("../apex-coverage-floors-guard");
@@ -28,6 +29,118 @@ describe("CI-2: coverage floors only go up", () => {
     expect(lowered(base, { ...base, NewClass: 60 })).toEqual([
       "NewClass: added at 60% (it needed 90%)"
     ]);
+  });
+
+  // Greg, 2026-12-05 ("Yes, carry it over"): a renamed class keeps its floor, through an explicit
+  // old -> new entry in scripts/apex-coverage-floors-renames.json.
+  describe("a renamed class keeps its floor", () => {
+    const pinned = { OldName: 62, AgentChecks: 80 };
+    const renamed = { NewName: 62, AgentChecks: 80 };
+    const renames = { OldName: "NewName" };
+    // The class files: NewName is new in the pull request, OldName is gone from it.
+    const classes = (inHead = ["NewName"], inBase = ["OldName"]) => ({
+      inHead: (n) => inHead.includes(n),
+      inBase: (n) => (inBase === null ? null : inBase.includes(n))
+    });
+
+    it("accepts the rename: old name gone, new name new, the same floor", () => {
+      const { carried, refused } = carriedOver(
+        pinned,
+        renamed,
+        renames,
+        classes()
+      );
+      expect(refused).toEqual([]);
+      expect(carried).toEqual({ NewName: "OldName" });
+      expect(lowered(pinned, renamed, carried)).toEqual([]);
+    });
+
+    it("refuses a rename that lowers the floor, and the new name counts as added below 90%", () => {
+      const lower = { NewName: 50, AgentChecks: 80 };
+      const { carried, refused } = carriedOver(
+        pinned,
+        lower,
+        renames,
+        classes()
+      );
+      expect(refused).toEqual([
+        "OldName -> NewName: rename refused (its floor must stay 62%, not 50)"
+      ]);
+      expect(lowered(pinned, lower, carried)).toEqual([
+        "NewName: added at 50% (it needed 90%)"
+      ]);
+    });
+
+    it("refuses a rename whose old name stays, or onto a class that already existed (its bar was 90%)", () => {
+      const both = { ...pinned, NewName: 62 };
+      expect(carriedOver(pinned, both, renames, classes()).refused).toEqual([
+        "OldName -> NewName: rename refused (OldName is still in scripts/apex-coverage-floors.json)"
+      ]);
+      expect(
+        carriedOver(pinned, renamed, renames, classes(["NewName", "OldName"]))
+          .refused
+      ).toEqual([
+        "OldName -> NewName: rename refused (OldName.cls still exists)"
+      ]);
+      expect(
+        carriedOver(
+          pinned,
+          renamed,
+          renames,
+          classes(["NewName"], ["OldName", "NewName"])
+        ).refused
+      ).toEqual([
+        "OldName -> NewName: rename refused (NewName already existed on the base branch)"
+      ]);
+      expect(
+        carriedOver(pinned, renamed, renames, classes(["NewName"], null))
+          .refused
+      ).toEqual([
+        "OldName -> NewName: rename refused (can't check that NewName is new (no base commit))"
+      ]);
+    });
+
+    it("without the entry the new name is an added floor; once merged the entry does nothing", () => {
+      expect(lowered(pinned, renamed)).toEqual([
+        "NewName: added at 62% (it needed 90%)"
+      ]);
+      expect(carriedOver(renamed, renamed, renames, classes()).refused).toEqual(
+        []
+      );
+    });
+
+    it("from the files: exits 0 for the rename, 1 for a lowering", () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "floors-rename-"));
+      jest.spyOn(console, "log").mockImplementation(() => {});
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const w = (name, v) => {
+          const f = path.join(dir, name);
+          fs.writeFileSync(f, JSON.stringify(v));
+          return f;
+        };
+        const b = w("base.json", pinned);
+        const r = w("renames.json", renames);
+        expect(
+          main([b, w("head.json", renamed), undefined, undefined, r], classes())
+        ).toBe(0);
+        expect(
+          main(
+            [
+              b,
+              w("low.json", { NewName: 61, AgentChecks: 80 }),
+              undefined,
+              undefined,
+              r
+            ],
+            classes()
+          )
+        ).toBe(1);
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+        jest.restoreAllMocks();
+      }
+    });
   });
 
   describe("each floor is a whole number from 0 to 89, as the runner accepts", () => {
