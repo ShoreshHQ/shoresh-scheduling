@@ -7,7 +7,7 @@ import forgetLearned from "@salesforce/apex/LearnedController.forgetLearned";
 import restoreLearned from "@salesforce/apex/LearnedController.restoreLearned";
 import undoChangeLearned from "@salesforce/apex/LearnedController.undoChangeLearned";
 import forgetLearnedPattern from "@salesforce/apex/LearnedController.forgetLearnedPattern";
-import installedVersion from "@salesforce/apex/ShoreshVersion.installedVersion";
+import installedVersion from "@salesforce/apex/AppVersion.installedVersion";
 import { flush } from "shoresh-jest/flush";
 
 jest.mock(
@@ -41,7 +41,7 @@ jest.mock(
   { virtual: true }
 );
 jest.mock(
-  "@salesforce/apex/ShoreshVersion.installedVersion",
+  "@salesforce/apex/AppVersion.installedVersion",
   () => {
     const { createApexTestWireAdapter } = require("@salesforce/sfdx-lwc-jest");
     return { default: createApexTestWireAdapter(jest.fn()) };

@@ -29,7 +29,7 @@ public with sharing class SpecialScheduleEdits {
     SpecialSchedule.Owner owner = SpecialSchedule.lockedOwnerOf(itemId);
     SpecialPlans.Plan plan = SpecialPlans.read(itemId);
     if (plan.grid == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         plan.problem == null
           ? AgentRefusal.withFix(
               'This schedule has no time blocks yet.',
@@ -136,7 +136,7 @@ public with sharing class SpecialScheduleEdits {
   /** A cell carries on only what the cell above it holds. */
   private static void checkCarriesOn(String previous, String slot) {
     if (!SlotIds.owner(previous).equals(slot.substring(1))) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'That change could not be read.',
           'Reload the page and try again.'
@@ -160,7 +160,7 @@ public with sharing class SpecialScheduleEdits {
     }
     Activity__c activity = activities.get(SlotIds.activityIn(slot));
     if (activity == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That ' +
           labels.singularInSentence('Activity') +
           ' was not found. It may have been deleted.'
@@ -174,7 +174,7 @@ public with sharing class SpecialScheduleEdits {
   private String setTimeToken(ScheduleGrid grid, String slot) {
     SObject record = setTimes.get(Id.valueOf(slot.substring(2)));
     if (record == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That ' +
           labels.singularInSentence(
             // Which set time, not whether: SlotIds.isSetTime can't tell fixed from recurring.

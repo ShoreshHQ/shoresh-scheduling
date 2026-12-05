@@ -182,7 +182,7 @@ public with sharing class SpecialScheduleImport {
       );
     }
     if (SpecialPlanEntries.hasEntries(plan.grid)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         owner.name +
         ' already has entries. Clear it first if you want to replace it with an import, or add to it by hand.'
       );

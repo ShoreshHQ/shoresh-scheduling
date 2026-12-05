@@ -141,12 +141,12 @@ public with sharing class AgentActivityRuns {
       found.add(boxKeys[i]);
     }
     if (found.size() > 1) {
-      throw new ShoreshException(twoSaid(found));
+      throw new SchedulingException(twoSaid(found));
     }
     if (found.isEmpty()) {
       List<String> offered = wordsByKey.values();
       offered.sort();
-      throw new ShoreshException(
+      throw new SchedulingException(
         'When it runs has no box "' +
           name.left(80) +
           '". Say "whenever", or the times it can\'t run, each like "' +
@@ -171,7 +171,7 @@ public with sharing class AgentActivityRuns {
   public String asShown(Object seen) {
     try {
       return said(keysOf(seen));
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       // Not a box there now: it can't be what the activity holds now.
       return String.valueOf(seen);
     }

@@ -76,7 +76,7 @@ private class OutgoingReadOnlySenderTest {
   static void aSendJobKeepsNoSendInASeasonTheSenderCantSee() {
     IncomingTestData camp = new IncomingTestData();
     User sender = camp.sender('Read_Group_Schedules');
-    Id hiddenId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2027')
+    Id hiddenId = TestData.season(camp.ids.get('Camp'), 'Summer 2027')
       .Id;
     Test.setMock(HttpCalloutMock.class, new Refusing());
     List<SendLog.Post> deliveries = new List<SendLog.Post>{

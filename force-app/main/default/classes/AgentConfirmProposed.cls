@@ -90,12 +90,12 @@ global with sharing class AgentConfirmProposed implements AgentRequest.Change {
   /** No activity, or no seen "guessed", is refused before anything is read. */
   private static void refuseUnsaid(Map<String, Object> body, String activity) {
     if (String.isBlank(activity)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which activity is offered (activity), as read_guessed_electives said it.'
       );
     }
     if (AgentFields.text(body, 'seen') != 'guessed') {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what read_guessed_electives said it is (seen: "guessed"), so one marked Looks right since isn\'t marked again.'
       );
     }
@@ -127,7 +127,7 @@ global with sharing class AgentConfirmProposed implements AgentRequest.Change {
       sets.add(setNames[i]);
     }
     if (matched.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'No ' +
           words.singularInSentence('ElectiveSet') +
           (String.isBlank(setName) ? '' : ' "' + setName.left(80) + '"') +
@@ -140,7 +140,7 @@ global with sharing class AgentConfirmProposed implements AgentRequest.Change {
     }
     if (matched.size() > 1) {
       sets.sort();
-      throw new ShoreshException(
+      throw new SchedulingException(
         'More than one ' +
           words.singularInSentence('ElectiveSet') +
           ' offers "' +

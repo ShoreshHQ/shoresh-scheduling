@@ -54,7 +54,7 @@ public with sharing class ManualDrafts {
       FOR UPDATE
     ];
     if (locked.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That program was not found, or you do not have access to it.'
       );
     }
@@ -111,13 +111,13 @@ public with sharing class ManualDrafts {
       FOR UPDATE
     ];
     if (found.isEmpty()) {
-      throw new ShoreshException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
+      throw new SchedulingException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
     }
     if (found[0].Status__c != DRAFT || found[0].Origin__c != MANUAL) {
       CampLabels labels = CampLabels.forCamp(
         found[0].Program__r.Season__r.Camp__c
       );
-      throw new ShoreshException(
+      throw new SchedulingException(
         'A saved ' +
           labels.singularInSentence('Version') +
           ' can\'t be changed.'

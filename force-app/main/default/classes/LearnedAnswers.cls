@@ -102,7 +102,7 @@ public with sharing class LearnedAnswers {
       return null;
     }
     if (!LearnedChoices.allows(row.QuestionKey__c, answer)) {
-      throw new ShoreshException(CANNOT);
+      throw new SchedulingException(CANNOT);
     }
     ImportAnswer__c replaced = new ImportAnswer__c(
       Camp__c = campId,
@@ -119,7 +119,7 @@ public with sharing class LearnedAnswers {
     try {
       Database.delete(row, true, AccessLevel.USER_MODE);
       if (refuseSave) {
-        throw new ShoreshException('Refused.');
+        throw new SchedulingException('Refused.');
       }
       UserModeWrites.save(new List<ImportAnswer__c>{ replaced });
       LearnedEvents.save(
@@ -175,7 +175,7 @@ public with sharing class LearnedAnswers {
       String.isBlank(antecedent) ||
       antecedent.length() > MAX_ANTECEDENT
     ) {
-      throw new ShoreshException('That isn\'t a pattern Shoresh knows.');
+      throw new SchedulingException('That isn\'t a pattern Shoresh knows.');
     }
     String question = markerOf(template, antecedent);
     String key = ImportAnswers.keyOf(campId, question);

@@ -94,14 +94,14 @@ public with sharing class WeekApply {
     setup = new GeneratedSetup(source.Program__c, weekId);
     // Generated Schedule's Apply works in every season, by weekday (WEEK-6.19).
     if (manual && setup.program.Season__r.NumberedDays__c != true) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Only a season with numbered days repeats its ' +
           setup.labels().pluralInSentence('Week') +
           ' this way.'
       );
     }
     if (weekId == source.Week__c) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That is the ' + setup.labels().singularInSentence('Week') + ' itself.'
       );
     }
@@ -124,7 +124,7 @@ public with sharing class WeekApply {
       WITH USER_MODE
     ];
     if (found.isEmpty() || !canApplyFrom(found[0])) {
-      throw new ShoreshException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
+      throw new SchedulingException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
     }
     return found[0];
   }

@@ -101,7 +101,7 @@ public with sharing class AgentUndoHeld {
     edit.runs = AgentCells.runsOf(change.get('runs'));
     edit.rain = rainOf(change.get('rain'));
     if (edit.runs.isEmpty() && edit.rain == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
       );
     }

@@ -97,7 +97,7 @@ public with sharing class ElectiveClear {
   /** Clear the whole season, or one week: exactly what the picture with this stamp showed. */
   public static Result clear(ClearRequest request) {
     if (request == null || request.seasonId == null) {
-      throw new ShoreshException('Nothing to clear.');
+      throw new SchedulingException('Nothing to clear.');
     }
     // Hold the season's runs: a save to one of them waits, and sees them gone.
     List<ElectiveRun__c> held = [
@@ -112,7 +112,7 @@ public with sharing class ElectiveClear {
     List<ElectiveRun__c> going = now.runsIn(request.weekId);
     List<Camper__c> campers = now.campersGoing(request.weekId);
     if (going.isEmpty() && campers.isEmpty()) {
-      throw new ShoreshException('Nothing to clear.');
+      throw new SchedulingException('Nothing to clear.');
     }
     refuseWorking(now.picture, request.weekId);
     refuseClearing(now.picture);
@@ -152,7 +152,7 @@ public with sharing class ElectiveClear {
 
   private static void refuseClearing(Picture picture) {
     if (picture.save != null && picture.save.isSaving()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'Clearing is still going (' + picture.save.count() + ').',
           'Look again when it\'s done.'
@@ -248,7 +248,7 @@ public with sharing class ElectiveClear {
     }
     if (!working.isEmpty()) {
       working.sort();
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' +
           String.join(working, '", "') +
           (working.size() == 1 ? '" is' : '" are') +

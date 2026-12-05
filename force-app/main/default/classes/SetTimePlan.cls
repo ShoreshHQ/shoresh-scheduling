@@ -240,7 +240,7 @@ public with sharing class SetTimePlan {
      */
     public String weeksOff() {
       if (weeksOff == null) {
-        weeksOff = ShoreshSchema.childRelationship(
+        weeksOff = PackageSchema.childRelationship(
           weekOffField.getDescribe().getReferenceTo()[0],
           weekOffField
         );
@@ -266,7 +266,7 @@ public with sharing class SetTimePlan {
     if (
       f != null && (given.contains(f.timeBlock) || given.contains(f.length))
     ) {
-      fields.put(ShoreshSchema.localName(f.lastTimeBlock), f.lastTimeBlock);
+      fields.put(PackageSchema.localName(f.lastTimeBlock), f.lastTimeBlock);
     }
     return fields;
   }

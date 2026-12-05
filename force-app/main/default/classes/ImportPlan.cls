@@ -19,13 +19,13 @@ public with sharing class ImportPlan {
       readable = false;
     }
     if (!readable) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'The import could not be read. Start it again.'
       );
     }
     String atMidnight = ImportPlanCheck.endingAtMidnight(this);
     if (atMidnight != null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         atMidnight +
         ' ends at midnight, and a time block ends by 11:59 PM. Nothing was imported.'
       );

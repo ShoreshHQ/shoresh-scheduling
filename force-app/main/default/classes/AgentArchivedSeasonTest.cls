@@ -64,7 +64,7 @@ private class AgentArchivedSeasonTest {
   // says what didn't happen and why; nothing is saved. Unpublish finds nothing published.
   @IsTest
   static void anArchivedWeekIsNotPublishedOrRestored() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       GeneratedScheduleController.saveVersion(draftId, 'Plain');
@@ -112,7 +112,7 @@ private class AgentArchivedSeasonTest {
   // blank new name is asked for and the name it already has changes nothing.)
   @IsTest
   static void anArchivedSeasonsSetupIsNotRenamed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       SeasonArchive.archive(GeneratedTestData.ids.get('Season'));
       Map<String, Object> groupA = new Map<String, Object>{
@@ -167,7 +167,7 @@ private class AgentArchivedSeasonTest {
   // an archived season with its words, and the draft's days are not rewritten.
   @IsTest
   static void theWeeksScreensRefuseAnArchivedSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Id mine = GeneratedScheduleController.saveVersion(draftId, 'Mine');
@@ -207,7 +207,7 @@ private class AgentArchivedSeasonTest {
   // An Undo of a build from a week seen before a change since is not done, and the week stays.
   @IsTest
   static void anUndoFromAWeekChangedSinceIsNotDone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Id mine = GeneratedScheduleController.saveVersion(draftId, 'Mine');
@@ -228,7 +228,7 @@ private class AgentArchivedSeasonTest {
   // instead), and stays as it was.
   @IsTest
   static void aSeasonNeverPublishedIsNotArchived() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> body = new Map<String, Object>{
         'season' => season()
@@ -254,7 +254,7 @@ private class AgentArchivedSeasonTest {
   // WEEK-1.11: at its web address, an archived season is brought back and can be changed again.
   @IsTest
   static void anArchivedSeasonIsBroughtBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       SeasonArchive.archive(GeneratedTestData.ids.get('Season'));
       Map<String, Object> body = new Map<String, Object>{

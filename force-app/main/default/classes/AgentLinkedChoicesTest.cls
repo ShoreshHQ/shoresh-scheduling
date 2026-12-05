@@ -41,7 +41,7 @@ private class AgentLinkedChoicesTest {
   // it; a colleague's change since is a conflict, nothing saved; and it must be said.
   @IsTest
   static void appliesToChangedSinceTheAiReadItIsAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       // A colleague makes it Only these after the AI read All.
@@ -109,7 +109,7 @@ private class AgentLinkedChoicesTest {
   // API-1.131
   @IsTest
   static void anAgentReadsWhatTheEditorReads() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Test.startTest();
       RestContext.request = new RestRequest();
@@ -150,7 +150,7 @@ private class AgentLinkedChoicesTest {
   // API-1.132
   @IsTest
   static void anAgentMakesOneThroughTheEditorsSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Test.startTest();
       List<Object> answer = LinkedChoicesMenu.sent(
@@ -187,7 +187,7 @@ private class AgentLinkedChoicesTest {
   // API-1.132
   @IsTest
   static void anAgentIsRefusedWhatTheEditorDoesntOffer() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Test.startTest();
       Map<String, Object> notThere = new Map<String, Object>{
@@ -262,7 +262,7 @@ private class AgentLinkedChoicesTest {
   // doesn't have; nothing is made or changed.
   @IsTest
   static void whatIsntThereIsRefusedSayingWhatIs() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       made(menu);
       Map<String, Object> times = new Map<String, Object>{
@@ -363,7 +363,7 @@ private class AgentLinkedChoicesTest {
   // API-1.132
   @IsTest
   static void aSetOnNoScheduleHasNothingToMakeOneOn() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Database.delete(
         [SELECT Id FROM Schedule__c WHERE Origin__c = 'Manual'],
@@ -392,7 +392,7 @@ private class AgentLinkedChoicesTest {
   // API-1.133
   @IsTest
   static void anAgentChangesOneThroughTheEditorsSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       Test.startTest();
@@ -441,7 +441,7 @@ private class AgentLinkedChoicesTest {
   // API-1.132
   @IsTest
   static void whatTwoProgramsShareIsAskedAboutNeverPicked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Program__c teen = new Program__c(
         Season__c = menu.ids.get('Season'),
@@ -489,7 +489,7 @@ private class AgentLinkedChoicesTest {
         try {
           divisions.idsOf(new List<Object>{ 'Juniors' }, offered);
           Assert.fail('A division two programs share was picked');
-        } catch (ShoreshException e) {
+        } catch (SchedulingException e) {
           // The same words whichever order they come in.
           Assert.isTrue(
             e.getMessage().contains(' and Teen both have'),
@@ -516,7 +516,7 @@ private class AgentLinkedChoicesTest {
       try {
         periods.of(asked, offered);
         Assert.fail('A time block two programs share was picked');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         // In a fixed order, so the same ask gets the same words.
         Assert.isTrue(
           e.getMessage().startsWith('Main and Teen both have'),
@@ -533,7 +533,7 @@ private class AgentLinkedChoicesTest {
   // API-1.133: asked through the tool itself; what it holds settles it, so nothing is asked.
   @IsTest
   static void unTickingAPeriodItHoldsAsksNothingWhenTwoProgramsShareTheName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Program__c teen = new Program__c(
         Season__c = menu.ids.get('Season'),
@@ -589,7 +589,7 @@ private class AgentLinkedChoicesTest {
   // API-1.133: asked through the tool itself, as for a period.
   @IsTest
   static void unTickingADivisionItNamesAsksNothingWhenTwoProgramsShareTheName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       Program__c teen = new Program__c(
@@ -628,7 +628,7 @@ private class AgentLinkedChoicesTest {
   // API-1.133
   @IsTest
   static void anAgentsTickTwiceIsOneTick() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       Test.startTest();
@@ -669,7 +669,7 @@ private class AgentLinkedChoicesTest {
   // API-1.133
   @IsTest
   static void aNameTwoShareIsAskedAboutAndDivisionsNeedOnlyThese() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       made(menu);
       Test.startTest();
@@ -721,7 +721,7 @@ private class AgentLinkedChoicesTest {
   // API-1.134
   @IsTest
   static void anAgentsDeleteAsksTheScreensQuestionAndTakesItsRows() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       Map<String, Object> asked = menu.at(
@@ -754,7 +754,7 @@ private class AgentLinkedChoicesTest {
   // missing; nothing is changed.
   @IsTest
   static void aChoiceNamedUnderAnotherActivitySaysWhichItIsLinkedTo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       // A second "Drama" of Drama, as the editor allows: Drama is still said once.
@@ -794,7 +794,7 @@ private class AgentLinkedChoicesTest {
   // none spelled so, two look-alikes are asked about naming both, nothing changed.
   @IsTest
   static void aLookAlikeSetIsNeverTakenForTheOneNamed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Database.insert(
         new ElectiveSet__c(

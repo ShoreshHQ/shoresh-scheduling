@@ -101,7 +101,7 @@ public with sharing class ImportSpecialDayWrites {
   ) {
     String day = at.substringAfter('|');
     if (taken.containsKey(at)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         day +
           ' of that week now has ' +
           taken.get(at) +
@@ -112,7 +112,7 @@ public with sharing class ImportSpecialDayWrites {
       );
     }
     if (!seen.add(at)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'Two of the files\' days would be the same day\'s special day. Nothing was saved.',
           'Answer which one it is, then save.'

@@ -165,7 +165,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
       if (done < work.total) {
         // A part died without a word (a limit can't be caught): Salesforce undid its rows and
         // its count, so the parts ran out before the rows did. Never finished quietly.
-        throw new ShoreshException(PART_LOST);
+        throw new SchedulingException(PART_LOST);
       }
       work.finish();
     } catch (Exception e) {
@@ -196,7 +196,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
         run.SaveDone__c != done ||
         run.SaveProblem__c != null
       ) {
-        throw new ShoreshException(PART_LOST);
+        throw new SchedulingException(PART_LOST);
       }
     }
     return runs;

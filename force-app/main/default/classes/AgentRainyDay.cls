@@ -85,7 +85,7 @@ global with sharing class AgentRainyDay implements AgentRequest.Change {
       edit.rain.size() != 1 ||
       !(body.get('seen') instanceof List<Object>)
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
       );
     }

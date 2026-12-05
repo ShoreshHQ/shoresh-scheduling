@@ -37,7 +37,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void theRunIsReadWithItsTimesOfferingsAndCampers() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
 
       Test.startTest();
@@ -77,7 +77,7 @@ private class ElectiveSeatsTest {
   // DIV-1.1
   @IsTest
   static void aGroupInNoDivisionShowsNoDivisionName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       update as user new Division__c(
         Id = camp.ids.get('Juniors'),
@@ -98,9 +98,9 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void anOfferingClosedToADivisionIsNotOfferedThere() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
-      Division__c seniors = ShoreshTestData.division(
+      Division__c seniors = TestData.division(
         camp.ids.get('Main'),
         'Seniors'
       );
@@ -130,7 +130,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void aBigCampsSeatsAreSavedWithinTheQueryBudget() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(260);
       String sent = JSON.serialize(camp.everyoneInDrama(1));
 
@@ -157,7 +157,7 @@ private class ElectiveSeatsTest {
   // ELECT-4.1
   @IsTest
   static void blankOrZeroSeatsAreNoLimit() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(3);
       Offering__c archery = new Offering__c(
         Id = camp.ids.get('o:Archery'),
@@ -187,7 +187,7 @@ private class ElectiveSeatsTest {
   // ELECT-4.4
   @IsTest
   static void assignRefusesMoreCampersThanSeats() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(3);
       ElectiveSeatSaves.AssignRequest request = camp.everyoneInDrama(1);
       for (Integer i = 0; i < 3; i++) {
@@ -207,7 +207,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void assignRefusesSeatsWhereTheSetIsNot() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       ElectiveSeatSaves.AssignRequest lunch = camp.everyoneInDrama(1);
       lunch.seats[0].blockId = camp.ids.get('Lunch');
@@ -238,7 +238,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void assignAgainAtSizeWritesOnlyWhatChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // 500 campers, two times each: 1,000 seats.
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(500);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
@@ -273,7 +273,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void assignPastTheRowBoundIsSavedInTheBackground() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeatSaves.rowBound = 5;
       ElectiveBigSave.holdInTest = true;
@@ -294,7 +294,7 @@ private class ElectiveSeatsTest {
   // ELECT-5.3, ELECT-5.5
   @IsTest
   static void assignAgainKeepsEveryLockAndPlacesAnUnlockedHandMoveAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(3);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       // Camper 0 moved to Archery by hand: locked.
@@ -340,7 +340,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void locksHoldSeatsTheEngineMayNotFill() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       // Two locked into Archery's two seats by hand: a third from Assign is one too many.
@@ -365,7 +365,7 @@ private class ElectiveSeatsTest {
   // ELECT-4.5
   @IsTest
   static void aMoveByHandFillsAnOfferingAndThePadlockUnlocks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(3);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       // Each change by hand is its own request: they get their own limits here.
@@ -398,7 +398,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void finalizeFixesTheSeatsWithAVersionAndNames() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(260);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       // The camp's own word for electives names the version kept (wiki decision 66).
@@ -464,7 +464,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void finalizeIsRefusedWhenTheScheduleChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       // Tuesday's Chugim taken off Group B.
@@ -496,7 +496,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void finalizeIsRefusedWhenAPlaceIsDoubleBooked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       Location__c range = new Location__c(
         Season__c = camp.ids.get('Season'),
@@ -530,7 +530,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void finalizeWantsSeatsFirst() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       String refusal;
       try {
@@ -546,7 +546,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void aLinkedChoiceIsReadAndItsSeatsSavedAsASet() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       LinkedChoice__c both = camp.dramaBothDays('All', null);
 
@@ -578,7 +578,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void assignAgainChangesWhetherASeatIsPartOfALinkedChoice() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       LinkedChoice__c both = camp.dramaBothDays('All', null);
       ElectiveSeats.RunView view = camp.assign(camp.firstAsSet(1, both.Id));
@@ -597,9 +597,9 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void aLinkedChoicesSeatsAreChecked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
-      Division__c seniors = ShoreshTestData.division(
+      Division__c seniors = TestData.division(
         camp.ids.get('Main'),
         'Seniors'
       );
@@ -645,7 +645,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void aLinkedChoicesPeriodNotInTheRunIsLeftOut() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       LinkedChoice__c both = camp.dramaBothDays('All', null);
       // Wednesday isn't on this schedule: the set is Monday and Tuesday here (engine care PR 8).
@@ -673,7 +673,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void aLinkedChoicesPeriodItsOfferingIsNotOfferedIsLeftOut() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       LinkedChoice__c both = camp.dramaBothDays('All', null);
       ElectiveSeatSaves.SeatIn monday = camp.seat(0, MONDAY, 'Drama');
@@ -701,7 +701,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void aSeatMovedByHandIsNoLongerPartOfItsLinkedChoice() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       LinkedChoice__c both = camp.dramaBothDays('All', null);
       ElectiveSeats.RunView view = camp.assign(camp.firstAsSet(1, both.Id));
@@ -762,7 +762,7 @@ private class ElectiveSeatsTest {
   // ELECT-5.3, ELECT-5.5
   @IsTest
   static void aNewVersionCarriesChoicesLocksAndHandMoves() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(3);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       view = camp.move(view.revision, 0, 'Archery');
@@ -807,7 +807,7 @@ private class ElectiveSeatsTest {
 
   @IsTest
   static void aCamperWithNoBunkTakesTheFirstDivisionsTime() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       Preference__c pref = [
         SELECT Id
@@ -848,7 +848,7 @@ private class ElectiveSeatsTest {
   /** A run that is gone is refused without any fixed word for electives. */
   @IsTest
   static void aGoneRunIsRefusedWithoutAFixedWord() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id gone = Id.valueOf(
         ElectiveRun__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
           .getKeyPrefix() + '000000000000'

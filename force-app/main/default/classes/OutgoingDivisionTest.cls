@@ -49,7 +49,7 @@ private class OutgoingDivisionTest {
       NoDivision__c = true
     );
     Database.insert(none, AccessLevel.SYSTEM_MODE);
-    Group__c loose = ShoreshTestData.groupIn(none.Id, 'Group L');
+    Group__c loose = TestData.groupIn(none.Id, 'Group L');
     Group__c seniorA = [
       SELECT Id
       FROM Group__c
@@ -85,11 +85,11 @@ private class OutgoingDivisionTest {
    * Answers the day published.
    */
   private static Date publishTwins(IncomingTestData camp) {
-    Division__c seniors = ShoreshTestData.division(
+    Division__c seniors = TestData.division(
       camp.ids.get('Main'),
       'Seniors'
     );
-    Group__c seniorA = ShoreshTestData.groupIn(seniors.Id, 'Group A');
+    Group__c seniorA = TestData.groupIn(seniors.Id, 'Group A');
     Date day = [
       SELECT StartDate__c
       FROM Week__c
@@ -97,7 +97,7 @@ private class OutgoingDivisionTest {
       WITH SYSTEM_MODE
     ]
     .StartDate__c;
-    ScheduleGrid grid = ShoreshTestData.grid(
+    ScheduleGrid grid = TestData.grid(
       [
         SELECT Id, Name
         FROM TimeBlock__c

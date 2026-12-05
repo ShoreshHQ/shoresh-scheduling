@@ -7,7 +7,7 @@
 private class BlankDayTest {
   @IsTest
   static void aSetTimeWhoseSlotIsTakenIsNamedNotSkippedQuietly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       SetTimePlan.ProgramPlan plan = new SetTimePlan.ProgramPlan(
         new Program__c(Id = ids.get('Main'), Name = 'Main', Monday__c = true)
@@ -40,7 +40,7 @@ private class BlankDayTest {
 
   @IsTest
   static void aGroupNotAtCampForPartOfASetTimeGetsOnlyThePartItIsThereFor() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       SetTimePlan.ProgramPlan plan = new SetTimePlan.ProgramPlan(
         new Program__c(Id = ids.get('Main'), Name = 'Main', Monday__c = true)
@@ -84,7 +84,7 @@ private class BlankDayTest {
   // ELECT-7.1
   @IsTest
   static void anElectiveSetGoesInAtItsTimeAsOneSetCellAroundWhatIsThere() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       SetTimePlan.ProgramPlan plan = new SetTimePlan.ProgramPlan(
         new Program__c(Id = ids.get('Main'), Name = 'Main', Monday__c = true)
@@ -146,7 +146,7 @@ private class BlankDayTest {
 
   @IsTest
   static void anAfternoonOnlyGroupGetsThePartOfASetTimeItIsThereFor() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       SetTimePlan.ProgramPlan plan = new SetTimePlan.ProgramPlan(
         new Program__c(Id = ids.get('Main'), Name = 'Main', Monday__c = true)
@@ -192,7 +192,7 @@ private class BlankDayTest {
    */
   @IsTest
   static void aFixedActivityStartsEarlierOnItsEarlyDayOnly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       SetTimePlan.ProgramPlan plan = new SetTimePlan.ProgramPlan(
         new Program__c(

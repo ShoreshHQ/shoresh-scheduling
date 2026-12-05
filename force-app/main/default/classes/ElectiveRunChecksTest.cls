@@ -27,7 +27,7 @@ private class ElectiveRunChecksTest {
    * Week 1 published with Teen 1 at Archery on Monday morning.
    */
   private static void teensAtArcheryOnMonday(ElectiveSeatsCamp camp) {
-    Program__c teens = ShoreshTestData.program(camp.ids.get('Season'), 'Teens');
+    Program__c teens = TestData.program(camp.ids.get('Season'), 'Teens');
     TimeBlock__c morning = new TimeBlock__c(
       Program__c = teens.Id,
       Name = 'Morning',
@@ -37,8 +37,8 @@ private class ElectiveRunChecksTest {
       SortOrder__c = 1
     );
     Database.insert(morning, AccessLevel.SYSTEM_MODE);
-    Division__c division = ShoreshTestData.division(teens.Id, 'Teen groups');
-    Group__c teen = ShoreshTestData.groupIn(division.Id, 'Teen 1');
+    Division__c division = TestData.division(teens.Id, 'Teen groups');
+    Group__c teen = TestData.groupIn(division.Id, 'Teen 1');
     ScheduleGrid grid = new ScheduleGrid();
     grid.blocks.add(
       new ScheduleGrid.Block(morning.Id, 'Morning').at('09:00', '10:00')
@@ -76,7 +76,7 @@ private class ElectiveRunChecksTest {
   // bunks were counted and it was finalized without a word.
   @IsTest
   static void finalizeCountsAnotherProgramAtThePlace() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       Location__c range = new Location__c(
         Season__c = camp.ids.get('Season'),
@@ -113,7 +113,7 @@ private class ElectiveRunChecksTest {
   // Finalize goes through.
   @IsTest
   static void anotherProgramWithRoomLeftFinalizes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       Location__c range = new Location__c(
         Season__c = camp.ids.get('Season'),
@@ -142,10 +142,10 @@ private class ElectiveRunChecksTest {
   // out of date. Before, the cells were the same, so the counts regrouped silently.
   @IsTest
   static void aBunkThatChangesDivisionShowsTheRunChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
-      Division__c seniors = ShoreshTestData.division(
+      Division__c seniors = TestData.division(
         camp.ids.get('Main'),
         'Seniors'
       );
@@ -172,11 +172,11 @@ private class ElectiveRunChecksTest {
   // ELECT-5.14: a final run, too, notices a bunk that changed division since.
   @IsTest
   static void aFinalRunIsOutOfDateWhenABunkChangesDivision() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
-      Division__c seniors = ShoreshTestData.division(
+      Division__c seniors = TestData.division(
         camp.ids.get('Main'),
         'Seniors'
       );
@@ -228,7 +228,7 @@ private class ElectiveRunChecksTest {
       List<Activity__c> more = new List<Activity__c>();
       for (Integer a = 4; a <= 20; a++) {
         more.add(
-          ShoreshTestData.activity(seasonId, 'Teen activity ' + a, null)
+          TestData.activity(seasonId, 'Teen activity ' + a, null)
         );
       }
       Database.insert(more, AccessLevel.SYSTEM_MODE);
@@ -260,7 +260,7 @@ private class ElectiveRunChecksTest {
 
     /** Teens: four time blocks at Main's Periods 1 to 4, and 40 groups in one division. */
     void makeProgram() {
-      teensId = ShoreshTestData.program(seasonId, 'Teens').Id;
+      teensId = TestData.program(seasonId, 'Teens').Id;
       for (Integer b = 1; b <= 4; b++) {
         blocks.add(
           new TimeBlock__c(
@@ -274,7 +274,7 @@ private class ElectiveRunChecksTest {
         );
       }
       Database.insert(blocks, AccessLevel.SYSTEM_MODE);
-      Id divisionId = ShoreshTestData.division(teensId, 'Teen groups').Id;
+      Id divisionId = TestData.division(teensId, 'Teen groups').Id;
       for (Integer g = 0; g < LargeCampTestData.LARGE_GROUPS; g++) {
         groups.add(
           new Group__c(
@@ -347,7 +347,7 @@ private class ElectiveRunChecksTest {
   // request: other programs are read once and looked up by day, never once per seat or cell.
   @IsTest
   static void finalizeWithALargeSecondProgramIsUnderHalfTheLimits() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Chugim in Periods 1 to 4, Monday to Friday, for both bunks: 20 elective times, 100
       // campers, 2,000 seats, saved in one request.
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(100).wholeWeek();

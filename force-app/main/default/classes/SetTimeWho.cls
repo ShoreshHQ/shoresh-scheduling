@@ -117,7 +117,7 @@ public with sharing class SetTimeWho {
       (item.getSObjectType() != RecurringActivity__c.SObjectType &&
       item.getSObjectType() != ElectiveSet__c.SObjectType)
     ) {
-      throw new ShoreshException('These screens can\'t save that.');
+      throw new SchedulingException('These screens can\'t save that.');
     }
     return item;
   }
@@ -126,7 +126,7 @@ public with sharing class SetTimeWho {
   private List<Coverage__c> rowsFor(Id itemId, List<Id> targets) {
     List<Coverage__c> result = new List<Coverage__c>();
     if (!seasonOf.containsKey(itemId)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That was not found, or you do not have access to it.'
       );
     }
@@ -158,7 +158,7 @@ public with sharing class SetTimeWho {
   private static void refuseOtherKinds(Schema.SObjectType kind, Id campId) {
     if (kind != Division__c.SObjectType && kind != Group__c.SObjectType) {
       CampLabels labels = CampLabels.forCamp(campId);
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Who it covers can only name ' +
           labels.pluralInSentence('Division') +
           ' and ' +

@@ -25,7 +25,7 @@ global with sharing class AgentReadSupportCode implements AgentRequest.Read {
   public String run(Map<String, Object> asked) {
     String code = ((String) asked.get('code') ?? '').trim().toUpperCase();
     if (!ErrorCodes.isCode(code)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send the support code as it was given: six letters and digits, like K7Q-4MX.'
       );
     }
@@ -34,7 +34,7 @@ global with sharing class AgentReadSupportCode implements AgentRequest.Read {
       !Schema.SObjectType.ErrorLog__c.fields.Detail__c.isAccessible() ||
       !Schema.SObjectType.ErrorLog__c.fields.Person__c.isAccessible()
     ) {
-      throw new ShoreshException(NEEDS_SCHEDULER);
+      throw new SchedulingException(NEEDS_SCHEDULER);
     }
     List<ErrorLog__c> found = [
       SELECT Name, CreatedDate, Person__r.Name, Detail__c

@@ -53,7 +53,7 @@ public with sharing class ElectiveSeatTally {
         lockedCounts.at(each.period, each.offeringId)
       );
       if (free != null && each.count > free) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           '"' +
             offering.Activity__r.Name +
             '" has more campers than ' +

@@ -46,10 +46,10 @@ private class ImportOneDayFileTest {
   // INGEST-4.14
   @IsTest
   static void aSingleDayFileSavesAsASpecialDayAndUndoTakesItAway() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       season.EndDate__c = Date.newInstance(2026, 7, 10);
       Database.update(season, AccessLevel.SYSTEM_MODE);
       Test.startTest();

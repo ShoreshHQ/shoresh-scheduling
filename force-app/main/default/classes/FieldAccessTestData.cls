@@ -14,7 +14,7 @@ public class FieldAccessTestData {
       field.getSObjectType().getDescribe().getName() +
       '.' +
       field.getName();
-    User user = ShoreshTestData.outsider();
+    User user = TestData.outsider();
     System.runAs(new User(Id = UserInfo.getUserId())) {
       Id original = [
         SELECT Id

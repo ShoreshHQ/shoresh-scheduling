@@ -69,7 +69,7 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
     // A plan that can't be read can only be cleared (or replaced by an import): anything else is
     // refused before a question, so no Yes is ever asked for and then refused (SPECIAL-6.4).
     if (asked != 'clear' && found.plan.problem != null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         SpecialPlanState.unreadable(found.plan.problem) +
         ' Only clearing it, or importing a file into it, can replace it.'
       );
@@ -104,7 +104,7 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
       !ACTIONS.containsKey(asked) ||
       String.isBlank(AgentFields.text(body, 'seen'))
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was changed. Say the action (one of ' +
           String.join(new List<String>(ACTIONS.keySet()), ', ') +
           ') and seen, as read_special_schedule said it.'

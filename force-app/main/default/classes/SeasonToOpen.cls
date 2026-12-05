@@ -21,7 +21,7 @@ public with sharing class SeasonToOpen {
     if (isOne(its)) {
       return its[0];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       seen.isEmpty()
         ? 'Shoresh has no season ' + OutgoingRows.whoSees() + ' can see yet.'
         : 'Say which season (season)' +

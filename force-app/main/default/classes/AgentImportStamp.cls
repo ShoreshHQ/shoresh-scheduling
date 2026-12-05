@@ -199,7 +199,7 @@ public with sharing class AgentImportStamp {
         columns.add('SystemModstamp');
       }
       for (Schema.SObjectField link : under) {
-        String relationship = ShoreshSchema.childRelationship(parent, link);
+        String relationship = PackageSchema.childRelationship(parent, link);
         relationships.add(relationship);
         tallies.add(new Tally());
         columns.add('(SELECT SystemModstamp FROM ' + relationship + ')');
@@ -210,7 +210,7 @@ public with sharing class AgentImportStamp {
           'SELECT ' +
             String.join(columns, ', ') +
             ' FROM ' +
-            ShoreshSchema.queryName(parent) +
+            PackageSchema.queryName(parent) +
             ' WHERE ' +
             scopeOf(parent),
           new Map<String, Object>{ 'seasonId' => seasonId, 'campId' => campId },
@@ -246,7 +246,7 @@ public with sharing class AgentImportStamp {
     Schema.SObjectField under = ImportFields.kindOf(type).under;
     Schema.SObjectType parent = under.getDescribe().getReferenceTo()[0];
     return parent == Season__c.SObjectType
-      ? ShoreshSchema.queryName(under)
+      ? PackageSchema.queryName(under)
       : under.getDescribe().getRelationshipName() + '.' + pathToSeason(parent);
   }
 }

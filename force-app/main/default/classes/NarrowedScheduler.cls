@@ -23,7 +23,7 @@ public class NarrowedScheduler {
    * read only throughout.
    */
   private static User copyOfScheduler(Boolean readOnly) {
-    User user = ShoreshTestData.userWith(null);
+    User user = TestData.userWith(null);
     Set<String> left = new Set<String>{
       ImportAnswer__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
         .getName(),

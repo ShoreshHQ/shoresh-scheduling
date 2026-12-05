@@ -133,7 +133,7 @@ public with sharing class SpecialScheduleFrame {
 
   private void removeBlock(Integer b) {
     if (shape.grid.blocks.size() == 1 && !shape.grid.groups.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'This schedule needs at least one ' +
           labels.singularInSentence('TimeBlock') +
           '. Add another first.'
@@ -186,7 +186,7 @@ public with sharing class SpecialScheduleFrame {
   /** A special day's columns are the camp's groups: they are changed in setup, not here. */
   private void eventOnly() {
     if (!owner.isEvent()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'A ' +
           labels.singularInSentence('SpecialDay') +
           ' has a column for every ' +
@@ -206,8 +206,8 @@ public with sharing class SpecialScheduleFrame {
     return change.direction;
   }
 
-  private static ShoreshException unreadable() {
-    return new ShoreshException('That change could not be read.');
+  private static SchedulingException unreadable() {
+    return new SchedulingException('That change could not be read.');
   }
 
   private static ChangedSinceException changedSince() {

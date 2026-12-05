@@ -47,8 +47,8 @@ global with sharing class AgentDeleteSeason implements AgentRequest.Change, Agen
     return 'Deleted "' + found.name + '".';
   }
 
-  private ShoreshException notDeleted(String why) {
-    return new ShoreshException(
+  private SchedulingException notDeleted(String why) {
+    return new SchedulingException(
       '"' + found.name + '" not deleted. Nothing was removed. ' + why
     );
   }
@@ -56,7 +56,7 @@ global with sharing class AgentDeleteSeason implements AgentRequest.Change, Agen
   private static AgentSetupRecords.Found named(Map<String, Object> body) {
     String name = AgentFields.text(body, 'season');
     if (String.isBlank(name)) {
-      throw new ShoreshException('Say which season to delete (season).');
+      throw new SchedulingException('Say which season to delete (season).');
     }
     Season__c season = OutgoingRows.seasonCalled(name);
     AgentSetupRecords.Found result = new AgentSetupRecords.Found();

@@ -345,7 +345,7 @@ public with sharing class ChoicesImport {
       WITH USER_MODE
     ];
     if (seasons.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'That season is no longer there.',
           'Reload the page.'

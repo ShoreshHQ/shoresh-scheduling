@@ -27,12 +27,12 @@ private class ImportAnswersTest {
   // MEMO-2.1
   @IsTest
   static void anImportAnsweringDifferentlyReplacesTheAnswerAsItsOwn() {
-    User first = ShoreshTestData.scheduler();
-    User second = ShoreshTestData.scheduler();
+    User first = TestData.scheduler();
+    User second = TestData.scheduler();
     Camp__c willow;
     ImportAnswer__c before;
     System.runAs(first) {
-      willow = ShoreshTestData.camp('Camp Willow');
+      willow = TestData.camp('Camp Willow');
       ImportAnswers.save(willow.Id, plan('kind|Lunch', 'activity'));
       before = only(willow.Id);
       Test.setCreatedDate(
@@ -58,13 +58,13 @@ private class ImportAnswersTest {
   // MEMO-2.1
   @IsTest
   static void theSameAnswerAgainKeepsWhoGaveItFirstAndWhen() {
-    User first = ShoreshTestData.scheduler();
-    User second = ShoreshTestData.scheduler();
+    User first = TestData.scheduler();
+    User second = TestData.scheduler();
     Camp__c willow;
     ImportAnswer__c before;
     Datetime answered = Datetime.newInstance(2026, 7, 3, 12, 0, 0);
     System.runAs(first) {
-      willow = ShoreshTestData.camp('Camp Willow');
+      willow = TestData.camp('Camp Willow');
       ImportAnswers.rememberEach(
         willow.Id,
         new Map<String, String>{ 'kind|Lunch' => 'fixed' }
@@ -89,8 +89,8 @@ private class ImportAnswersTest {
 
   @IsTest
   static void readsWhoAndWhenInTheCampsTimeZone() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
       ImportAnswers.save(willow.Id, plan('kind|Lunch', 'fixed'));
       // 2am on 3 Jul in London is still 2 Jul in New York, the camp's time zone.
       Test.setCreatedDate(
@@ -114,11 +114,11 @@ private class ImportAnswersTest {
 
   @IsTest
   static void anAnswerBySomeoneNoLongerHereHasNoName() {
-    User former = ShoreshTestData.scheduler();
-    User reader = ShoreshTestData.scheduler();
+    User former = TestData.scheduler();
+    User reader = TestData.scheduler();
     Camp__c willow;
     System.runAs(former) {
-      willow = ShoreshTestData.camp('Camp Willow');
+      willow = TestData.camp('Camp Willow');
       ImportAnswers.save(willow.Id, plan('kind|Lunch', 'fixed'));
     }
     System.runAs(new User(Id = UserInfo.getUserId())) {
@@ -135,8 +135,8 @@ private class ImportAnswersTest {
 
   @IsTest
   static void capitalsAreADifferentAnswerAndReplaceIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
       ImportAnswers.save(willow.Id, plan('kind|Lunch', 'fixed'));
       ImportAnswer__c before = only(willow.Id);
       Test.startTest();
@@ -150,8 +150,8 @@ private class ImportAnswersTest {
 
   @IsTest
   static void aRefusedSaveKeepsTheOldAnswer() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
       ImportAnswers.save(willow.Id, plan('kind|Lunch', 'activity'));
       ImportAnswer__c before = only(willow.Id);
       ImportAnswers.refuseSave = true;
@@ -159,7 +159,7 @@ private class ImportAnswersTest {
       Boolean refused = false;
       try {
         ImportAnswers.save(willow.Id, plan('kind|Lunch', 'fixed'));
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         refused = true;
       }
       Test.stopTest();
@@ -173,8 +173,8 @@ private class ImportAnswersTest {
   // MEMO-3.2, MEMO-3.3
   @IsTest
   static void savesTheQuestionsShapeAndWhetherItFollowedASuggestion() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
       ImportPlan given = new ImportPlan(
         JSON.serialize(
           new Map<String, Object>{
@@ -219,8 +219,8 @@ private class ImportAnswersTest {
 
   @IsTest
   static void readsNewestFirstAsTheLearnedScreenDoes() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
       ImportAnswers.rememberEach(
         willow.Id,
         new Map<String, String>{ 'kind|Old' => 'activity' }

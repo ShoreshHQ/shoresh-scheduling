@@ -188,7 +188,7 @@ public with sharing class ImportUndoDeletes {
         'SELECT Id, ' +
           String.join(selected, ', ') +
           ' FROM ' +
-          ShoreshSchema.queryName(type) +
+          PackageSchema.queryName(type) +
           ' WHERE Id IN :ids',
         new Map<String, Object>{ 'ids' => ids, 'createdIds' => createdIds },
         AccessLevel.USER_MODE

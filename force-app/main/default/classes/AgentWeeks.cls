@@ -39,7 +39,7 @@ public with sharing class AgentWeeks {
   public static Week weekOf(Map<String, Object> body) {
     Week result = placeOf(body);
     if (result.draft == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         result.name + ' hasn\'t been built for ' + result.program.Name + ' yet.'
       );
     }
@@ -76,7 +76,7 @@ public with sharing class AgentWeeks {
       !Schedule__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
         .isUpdateable()
     ) {
-      throw new ShoreshException(NO_ACCESS);
+      throw new SchedulingException(NO_ACCESS);
     }
   }
 
@@ -103,7 +103,7 @@ public with sharing class AgentWeeks {
       }
       // The camp's Program words (CORE-1.0), read only when refusing.
       CampLabels words = IncomingSeason.labelsOf(season.Id);
-      throw new ShoreshException(
+      throw new SchedulingException(
         programs.isEmpty()
           ? season.Name +
             ' has no ' +
@@ -141,21 +141,21 @@ public with sharing class AgentWeeks {
     String weekName
   ) {
     if (String.isBlank(asked)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which day (day), like ' + DayWords.sayWeekday('Monday') + '.'
       );
     }
     for (ScheduleDays.DayGrid day : days) {
       if (isDayAsked(day.day, asked)) {
         if (day.grid == null) {
-          throw new ShoreshException(
+          throw new SchedulingException(
             'This day could not be read: ' + day.problem + '.'
           );
         }
         return day;
       }
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       weekName + ' has no day "' + asked.left(40) + '" in its schedule.'
     );
   }

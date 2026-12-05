@@ -41,7 +41,7 @@ public with sharing class SpecialImportShape {
    */
   private static String fileName(String name) {
     if (name.length() > SpecialActivities.NAME_LIMIT) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' +
           name +
           '" is too long: keep names to ' +

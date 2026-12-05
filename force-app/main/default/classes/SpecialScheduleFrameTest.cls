@@ -8,7 +8,7 @@
 private class SpecialScheduleFrameTest {
   @IsTest
   static void anEventStartsWithNothingAndGetsItsOwnTimeBlocksAndStations() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -52,7 +52,7 @@ private class SpecialScheduleFrameTest {
 
   @IsTest
   static void aTimeBlockGoesWhereItStartsAndIsCalledByItsTimes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id eventId = SpecialScheduleTestData.colorWar(SetTimeTestData.camp());
       SpecialSchedule.PlanView view = SpecialSchedule.open(eventId);
       Assert.areEqual(4, view.revision);
@@ -108,7 +108,7 @@ private class SpecialScheduleFrameTest {
 
   @IsTest
   static void whatIsInACellMovesWithItsTimeBlockOrStation() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String swim = 'A:' + ids.get('Swim');
@@ -182,7 +182,7 @@ private class SpecialScheduleFrameTest {
 
   @IsTest
   static void clearEmptiesEveryCellAndTheLastTimeBlockStays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String swim = 'A:' + ids.get('Swim');
@@ -237,7 +237,7 @@ private class SpecialScheduleFrameTest {
 
   @IsTest
   static void aSpecialDaysColumnsAreTheCampsGroups() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       try {
         SpecialScheduleController.changeFrame(
@@ -269,7 +269,7 @@ private class SpecialScheduleFrameTest {
   // reload, an AI (change_special_schedule_frame) hears the problem alone.
   @IsTest
   static void aStationGoneSinceIsRefusedWithoutThePageToAnAi() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id eventId = SpecialScheduleTestData.colorWar(SetTimeTestData.camp());
       Integer revision = SpecialSchedule.open(eventId).revision;
       SpecialScheduleFrame.Change gone = SpecialScheduleTestData.change(

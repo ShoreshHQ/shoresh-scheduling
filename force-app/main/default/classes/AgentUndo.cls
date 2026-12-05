@@ -90,7 +90,7 @@ global with sharing class AgentUndo implements AgentRequest.ReadsItsOwnBody, Age
     if (kind == BUILD) {
       return undoBuild(week, held);
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       held == null ? nothingHeld(week) : noScreenUndo(week, held)
     );
   }

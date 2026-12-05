@@ -104,7 +104,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void saveVersionKeepsTheDraftAsItIsUnderAName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids, 'Week 1');
       place(draftId, 'Swim');
@@ -147,7 +147,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void aVersionNeedsAName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Test.startTest();
       Id draftId = startWeek(ids, 'Week 1');
@@ -164,7 +164,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void restoreCopiesTheVersionInAfterKeepingTheDraftAsBeforeRestore() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids, 'Week 1');
       place(draftId, 'Swim');
@@ -206,7 +206,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void restoreTakesOnlyAVersionOfTheSameWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Test.startTest();
       Id draftId = startWeek(ids, 'Week 1');
@@ -251,7 +251,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void deleteTakesAVersionAwayButNeverTheDraft() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Test.startTest();
       Id draftId = startWeek(ids, 'Week 1');
@@ -287,7 +287,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void restoreRefusesAWeekSomeoneChangedSinceItWasRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Test.startTest();
       Id draftId = startWeek(ids, 'Week 1');
@@ -311,7 +311,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void aDayTheVersionLacksGoesFromTheDraft() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Test.startTest();
       Id draftId = startWeek(ids, 'Week 1');
@@ -344,10 +344,10 @@ private class ManualVersionsTest {
 
   @IsTest
   static void restoreTakesOnlyThisProgramsVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
-      Program__c other = ShoreshTestData.program(ids.get('Season'), 'Other');
-      Schedule__c otherVersion = ShoreshTestData.version(
+      Program__c other = TestData.program(ids.get('Season'), 'Other');
+      Schedule__c otherVersion = TestData.version(
         other.Id,
         ids.get('Week 1'),
         'Other plan'
@@ -371,7 +371,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void aVersionWithADayThatCantBeReadIsRefusedAndNothingChanges() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Test.startTest();
       Id draftId = startWeek(ids, 'Week 1');
@@ -405,7 +405,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void aDraftWithNoDaysIsRestoredWithoutKeepingAnything() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Test.startTest();
       Id draftId = startWeek(ids, 'Week 1');
@@ -428,7 +428,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void restoreTakesTheRevisionsTheScreenWasSentWhenItOpenedTheWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids, 'Week 1');
       place(draftId, 'Swim');
@@ -453,7 +453,7 @@ private class ManualVersionsTest {
 
   @IsTest
   static void restoreTakesTheRevisionsTheScreenWasSentAfterItsOwnEdit() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids, 'Week 1');
       Id versionId = ManualBuildController.saveVersion(draftId, 'Empty');

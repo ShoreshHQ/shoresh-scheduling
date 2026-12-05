@@ -237,7 +237,7 @@ public with sharing class ImportAnswers {
     try {
       Database.delete(deletes, true, AccessLevel.USER_MODE);
       if (refuseSave) {
-        throw new ShoreshException('Refused.');
+        throw new SchedulingException('Refused.');
       }
       UserModeWrites.save(saves);
       // A guess saved is there now (SetupGuessForget).

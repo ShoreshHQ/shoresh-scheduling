@@ -144,7 +144,7 @@ public with sharing class AgentImports {
   private static String seenOf(Map<String, Object> body) {
     String seen = AgentFields.text(body, 'seen');
     if (String.isBlank(seen)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send the seen the review gave, so a change someone made since isn\'t replaced unseen.'
       );
     }
@@ -156,7 +156,7 @@ public with sharing class AgentImports {
     Object sent = body.get('plan');
     String plan = sent instanceof String ? (String) sent : null;
     if (planSeason(plan) != season.Id) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'The import could not be read. Start it again.'
       );
     }

@@ -33,7 +33,7 @@ public with sharing class ElectiveSeatChecks {
       ? null
       : state.live.periodOf(groupId, seat.day, seat.blockId);
     if (at == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           state.labels().withArticle('Seats').capitalize() +
             ' is at a time when that camper has no ' +
@@ -44,7 +44,7 @@ public with sharing class ElectiveSeatChecks {
       );
     }
     if (!at.offeringIds.contains(seat.offeringId)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           state.labels().withArticle('Seats').capitalize() +
           ' is in something not offered then.',

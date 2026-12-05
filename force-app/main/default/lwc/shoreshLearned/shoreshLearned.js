@@ -6,7 +6,7 @@ import forgetLearned from "@salesforce/apex/LearnedController.forgetLearned";
 import restoreLearned from "@salesforce/apex/LearnedController.restoreLearned";
 import undoChangeLearned from "@salesforce/apex/LearnedController.undoChangeLearned";
 import forgetLearnedPattern from "@salesforce/apex/LearnedController.forgetLearnedPattern";
-import installedVersion from "@salesforce/apex/ShoreshVersion.installedVersion";
+import installedVersion from "@salesforce/apex/AppVersion.installedVersion";
 import {
   failed,
   outcomeKnown,

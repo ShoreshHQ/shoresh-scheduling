@@ -80,7 +80,7 @@ request that touches only electives runs a handful of classes in a few minutes; 
 no Apex class runs none.
 
 It runs every class instead whenever in doubt: a test data builder (`*TestData`, such as
-`ShoreshTestData`), a trigger, a class a trigger calls or any class such a class uses, directly
+`TestData`), a trigger, a class a trigger calls or any class such a class uses, directly
 or through others (rule CI-1 below), a changed class no test class reaches (rule CI-6 below), an object or field, a permission set, `sfdx-project.json`,
 `package.json`, CI files or `scripts/`, any other path outside the Apex classes, more than 40
 test classes reached, or the selection itself failing. The log lists each chosen class with the
@@ -153,7 +153,7 @@ saves). Every such spelling has been replaced; two checks keep it that way
 - **No names written as text** (`npm run check:namespace`, `scripts/namespace-safety.js`): fails
   on any name ending `__c`, `__r`, `__mdt`, `__e`, `__Share`, `__History`, `__x` or `__b` written
   as text in LWC JavaScript or templates, or in an Apex string literal, and on Apex `getName()`.
-  Tests, comments, `c/shoreshSchema` and `ShoreshSchema.cls` don't count. It allows none.
+  Tests, comments, `c/shoreshSchema` and `PackageSchema.cls` don't count. It allows none.
 - **Namespaced Jest run** (`npm run test:unit:namespaced`): every component's tests run with every
   `@salesforce/schema` import named `HereComesThe__...`; new components are included automatically.
   Tests hand records in through `nsRecord()` and check what is sent through `bareRecord()`

@@ -38,7 +38,7 @@ public with sharing class GeneratedDrafts {
       FOR UPDATE
     ];
     if (locked.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That program was not found, or you do not have access to it.'
       );
     }
@@ -80,7 +80,7 @@ public with sharing class GeneratedDrafts {
       FOR UPDATE
     ];
     if (found.isEmpty()) {
-      throw new ShoreshException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
+      throw new SchedulingException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
     }
     Schedule__c draft = found[0];
     // The camp's words are read only for a refusal.
@@ -88,7 +88,7 @@ public with sharing class GeneratedDrafts {
       CampLabels labels = CampLabels.forCamp(
         draft.Program__r.Season__r.Camp__c
       );
-      throw new ShoreshException(
+      throw new SchedulingException(
         'A saved ' +
           labels.singularInSentence('Version') +
           ' can\'t be changed.'
@@ -150,9 +150,9 @@ public with sharing class GeneratedDrafts {
     return draft.Id;
   }
 
-  private static ShoreshException notHere(Schedule__c draft) {
+  private static SchedulingException notHere(Schedule__c draft) {
     CampLabels labels = CampLabels.forCamp(draft.Program__r.Season__r.Camp__c);
-    return new ShoreshException(
+    return new SchedulingException(
       AgentRefusal.withFix(
         'Only this ' +
           labels.singularInSentence('Week') +

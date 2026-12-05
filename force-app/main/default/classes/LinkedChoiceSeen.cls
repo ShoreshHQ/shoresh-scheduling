@@ -48,7 +48,7 @@ public with sharing class LinkedChoiceSeen {
    */
   private static Boolean changedSince(String seen, String now, String wanted) {
     if (seen == null) {
-      throw new ShoreshException('These screens can\'t save that.');
+      throw new SchedulingException('These screens can\'t save that.');
     }
     return !SeenSaves.value(now, seen) && !SeenSaves.value(now, wanted);
   }

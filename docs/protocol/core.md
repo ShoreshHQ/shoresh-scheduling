@@ -249,7 +249,7 @@ These never bend for Shoresh.
   aCountThatFailsIsSaidAndKeptForSupport.
 - **CORE-6.16** Help in Settings MUST show the installed version, "Version 1.4", beside support's
   address; outside an installed package it MUST show none. The About page MUST stay as it is
-  (ADR 0030; Greg 2026-11-21). Tests: ShoreshVersionTest; shoreshLearned.test.js "CORE-6.16".
+  (ADR 0030; Greg 2026-11-21). Tests: AppVersionTest; shoreshLearned.test.js "CORE-6.16".
 - **CORE-6.17** Settings MUST have **Getting started** after Help and before About, closed until
   opened: the first steps (the admin assigns the Shoresh Scheduler permission set, the sample camp,
   a season, building a week, electives, Publish), each a short name and the exact clicks in the

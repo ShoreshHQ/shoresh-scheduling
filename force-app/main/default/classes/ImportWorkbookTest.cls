@@ -17,14 +17,14 @@ private class ImportWorkbookTest {
   // The camp is built once for the class (setup) and read back in each test (camp()).
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Camp c;
     System.runAs(scheduler) {
       c = new Camp();
-      c.camp = ShoreshTestData.camp('Birch Hollow (made up)');
-      c.season = ShoreshTestData.season(c.camp.Id, 'Summer 2026');
-      c.weeks = ShoreshTestData.weeks(c.season.Id, 3);
-      c.swim = ShoreshTestData.activity(c.season.Id, 'Swim', null);
+      c.camp = TestData.camp('Birch Hollow (made up)');
+      c.season = TestData.season(c.camp.Id, 'Summer 2026');
+      c.weeks = TestData.weeks(c.season.Id, 3);
+      c.swim = TestData.activity(c.season.Id, 'Swim', null);
       insert as user c.swim;
       c.swimOffWeek2 = new WeekException__c(
         Week__c = c.weeks[1].Id,
@@ -334,9 +334,9 @@ private class ImportWorkbookTest {
   static void aWeekCannotMoveAndAWeekOffMustBeInTheSeason() {
     Camp c = camp();
     System.runAs(c.scheduler) {
-      Season__c other = ShoreshTestData.season(c.camp.Id, 'Summer 2027');
-      Week__c elsewhere = ShoreshTestData.weeks(other.Id, 1)[0];
-      Activity__c far = ShoreshTestData.activity(other.Id, 'Far', null);
+      Season__c other = TestData.season(c.camp.Id, 'Summer 2027');
+      Week__c elsewhere = TestData.weeks(other.Id, 1)[0];
+      Activity__c far = TestData.activity(other.Id, 'Far', null);
       insert as user far;
       WeekException__c farOff = new WeekException__c(
         Week__c = elsewhere.Id,
@@ -545,8 +545,8 @@ private class ImportWorkbookTest {
 
   /** A season with dates (Jun 29 to Aug 7 2026: six weeks) and no weeks yet. */
   private static Season__c emptySeason() {
-    Camp__c camp = ShoreshTestData.camp('Birch Hollow (made up)');
-    return ShoreshTestData.season(camp.Id, 'Summer 2026');
+    Camp__c camp = TestData.camp('Birch Hollow (made up)');
+    return TestData.season(camp.Id, 'Summer 2026');
   }
 
   private static List<Object> fill(List<String> names) {
@@ -581,7 +581,7 @@ private class ImportWorkbookTest {
 
   @IsTest
   static void anotherSeasonsWorkbookFillsAnEmptySeasonsWeeksAndUndoRemovesThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = emptySeason();
       Map<String, Object> archery = ImportTestPlans.rec(
         'Activity',
@@ -664,7 +664,7 @@ private class ImportWorkbookTest {
 
   @IsTest
   static void weeksToFillThatNoLongerMatchTheSeasonsDatesAreRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = emptySeason();
       try {
         importFilling(
@@ -703,8 +703,8 @@ private class ImportWorkbookTest {
     Camp c = camp();
     System.runAs(c.scheduler) {
       ImportSetupSaves.Result result = importWorkbook(c);
-      Season__c other = ShoreshTestData.season(c.camp.Id, 'Summer 2027');
-      Week__c elsewhere = ShoreshTestData.weeks(other.Id, 1)[0];
+      Season__c other = TestData.season(c.camp.Id, 'Summer 2027');
+      Week__c elsewhere = TestData.weeks(other.Id, 1)[0];
       Assert.isNotNull(result.importId);
       Map<String, Object> entry = (Map<String, Object>) ((List<Object>) JSON.deserializeUntyped(
         weekOn(c, 'Activity__c', c.swim.Id)

@@ -64,7 +64,7 @@ global with sharing class AgentUndoLearned implements AgentRequest.Change {
       ok = false;
     }
     if (!ok) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say the undo exactly as the change, forget or forget pattern gave it (undo).' +
         AgentLearned.NOTHING
       );

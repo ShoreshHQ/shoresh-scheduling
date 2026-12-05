@@ -67,7 +67,7 @@ global with sharing class AgentSpecialCell implements AgentRequest.Change {
     SlotEdits.Edit edit = new SlotEdits.Edit();
     edit.runs = AgentCells.runsOf(body.get('runs'));
     if (String.isBlank(change) || edit.runs.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
       );
     }

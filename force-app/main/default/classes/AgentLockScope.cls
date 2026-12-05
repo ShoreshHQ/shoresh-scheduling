@@ -59,7 +59,7 @@ public with sharing class AgentLockScope {
       String word = field == 'group'
         ? words().singularInSentence('Group')
         : field;
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was changed: say which ' +
           word +
           ' (' +
@@ -81,7 +81,7 @@ public with sharing class AgentLockScope {
     String timeAsked
   ) {
     if (String.isBlank(dayAsked) && String.isBlank(groupAsked)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was changed: "all" days of "all" ' +
           words().pluralInSentence('Group') +
           ' is the whole week, which the Lock menu has no shortcut for. Name a day, ' +
@@ -93,7 +93,7 @@ public with sharing class AgentLockScope {
       String.isNotBlank(timeAsked) &&
       (String.isBlank(dayAsked) || String.isBlank(groupAsked))
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'One cell is a day, ' +
           words().withArticle('Group') +
           ' and ' +
@@ -160,7 +160,7 @@ public with sharing class AgentLockScope {
         return each.groups[found];
       }
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is no ' +
         words().singularInSentence('Group') +
         ' called "' +
@@ -185,7 +185,7 @@ public with sharing class AgentLockScope {
     if (found >= 0) {
       return grid.blocks[found];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is no ' +
         words().singularInSentence('TimeBlock') +
         ' called "' +

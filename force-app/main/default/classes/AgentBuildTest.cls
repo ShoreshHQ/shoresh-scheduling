@@ -97,7 +97,7 @@ private class AgentBuildTest {
   // API-1.21
   @IsTest
   static void aBuildReadsWhatGenerateReads() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       RestContext.request = new RestRequest();
@@ -188,7 +188,7 @@ private class AgentBuildTest {
   // API-1.127, API-1.128, API-1.148: only the screen's own version, and no Undo, as on screen.
   @IsTest
   static void tryAnotherSavesThroughTheScreensSaveOnTheOptionAskedAndKeepsOnlyItsVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> body = menu(GeneratedSaves.TRY_ANOTHER, 2);
       Test.startTest();
@@ -207,7 +207,7 @@ private class AgentBuildTest {
   // plain words with nothing changed, never quietly built as Option 1.
   @IsTest
   static void anOptionInTheWrongFormIsRefusedNeverReadAsOptionOne() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> body = menu(GeneratedSaves.TRY_ANOTHER, 2);
       List<List<Object>> answers = new List<List<Object>>();
@@ -233,7 +233,7 @@ private class AgentBuildTest {
   // a support code.
   @IsTest
   static void notesThatArentTextAreRefusedInPlainWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> body = menu(GeneratedSaves.TRY_ANOTHER, 2);
       body.put('engine_notes', new Map<String, Object>{ 'reasons' => 1 });
@@ -253,7 +253,7 @@ private class AgentBuildTest {
   // API-1.129, API-1.148: as on the screen, no version and no Undo.
   @IsTest
   static void fillOpenSavesThroughTheScreensSaveAndKeepsNoVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> body = menu(GeneratedSaves.FILL_OPEN, 1);
       Test.startTest();
@@ -273,7 +273,7 @@ private class AgentBuildTest {
   // API-1.127
   @IsTest
   static void notesTheServerCantKeepAreSaidAsOnTheScreen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> body = menu(GeneratedSaves.TRY_ANOTHER, 2);
       body.put('engine_notes', 'not notes');
@@ -291,7 +291,7 @@ private class AgentBuildTest {
   // API-1.130, LOCK-5.1
   @IsTest
   static void startOverSavesThroughTheScreensSaveClearingTheWeekAndItsLocks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       GeneratedWeek.LockChange lock = new GeneratedWeek.LockChange();
@@ -321,7 +321,7 @@ private class AgentBuildTest {
   // API-1.130, API-1.14: the screen's own Undo, keeping "Before Undo".
   @IsTest
   static void undoBringsBackAWeekStartedOver() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       String before = periodTwo(draftId);
@@ -353,7 +353,7 @@ private class AgentBuildTest {
   // API-1.127
   @IsTest
   static void aWeekNeverBuiltHasNoBuildMenuAndAnyOtherActionIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       for (
@@ -388,7 +388,7 @@ private class AgentBuildTest {
   // API-1.127
   @IsTest
   static void aWeekSavedSinceItWasReadIsAConflictForTheBuildMenuToo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> body = menu(GeneratedSaves.START_OVER, 1);
       Integer versions = GeneratedTestData.versions();
@@ -405,7 +405,7 @@ private class AgentBuildTest {
   // API-1.172: a build that sends no option is Option 1, as Generate's first build is.
   @IsTest
   static void aBuildThatSendsNoOptionIsOptionOne() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> body = built();
       body.remove('option');
@@ -421,7 +421,7 @@ private class AgentBuildTest {
   // API-1.21, API-1.148: as on the screen, a first Generate keeps no version and has no Undo.
   @IsTest
   static void aBuildSavesThroughGeneratesSaveAndKeepsNoVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> body = built();
       Test.startTest();
@@ -448,7 +448,7 @@ private class AgentBuildTest {
   // API-1.21
   @IsTest
   static void aWeekSavedSinceItWasReadIsAConflictAndNothingChanges() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       // Read for a first build, but someone generated the week meanwhile.
@@ -466,7 +466,7 @@ private class AgentBuildTest {
   // API-1.22
   @IsTest
   static void publishIsTheScreensPublishWithItsSentences() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       Map<String, Object> body = week(
@@ -488,7 +488,7 @@ private class AgentBuildTest {
   // API-1.23
   @IsTest
   static void finalizeIsTheScreensFinalizeWithItsRefusals() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       insert new ElectiveSet__c(
         Season__c = GeneratedTestData.ids.get('Season'),
@@ -517,7 +517,7 @@ private class AgentBuildTest {
   // own plurals (Chugim, never "Chugs"), when Finalize is refused; its sets follow its Chug words.
   @IsTest
   static void finalizeRefusalsSayTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id seasonId = GeneratedTestData.ids.get('Season');
       Id campId = [
@@ -576,7 +576,7 @@ private class AgentBuildTest {
   // own plurals.
   @IsTest
   static void weekAndProgramRefusalsSayTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id seasonId = GeneratedTestData.ids.get('Season');
       Id campId = [
@@ -607,7 +607,7 @@ private class AgentBuildTest {
         new Map<String, Object>{ 'week' => 'Week 9' }
       );
       // A second program, so a request naming none is asked which.
-      ShoreshTestData.program(seasonId, 'Teens');
+      TestData.program(seasonId, 'Teens');
       Test.startTest();
       // Read once a request (CLAUDE.md #60): the week refusal costs the season's, the week's
       // and the camp's own query, the camp words one more when read cold.

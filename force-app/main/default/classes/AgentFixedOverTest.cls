@@ -80,7 +80,7 @@ private class AgentFixedOverTest {
   // API-1.147: an add asks the screen's question, saves nothing, and the yes splits as the screen's.
   @IsTest
   static void aFixedActivityAddedOverARecurringOneAsksTheScreensQuestionAndSplitsItOnTheYes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id fieldDayId = fieldDay(ids, 3);
       Map<String, Object> rest = new Map<String, Object>{
@@ -172,7 +172,7 @@ private class AgentFixedOverTest {
   // API-1.147: a change asks too, and the yes keeps the recurring activity at its other block.
   @IsTest
   static void aFixedActivityMovedOverARecurringOneAsksFirstAndSplitsItOnTheYes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       fieldDay(ids, 2);
       Id restId = SetTimeTestData.save(
@@ -221,7 +221,7 @@ private class AgentFixedOverTest {
   // API-1.147: a confirm given before the recurring activity changed is refused, nothing saved.
   @IsTest
   static void aConfirmFromBeforeTheRecurringActivityChangedSavesNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id fieldDayId = fieldDay(ids, 2);
       Map<String, Object> rest = new Map<String, Object>{
@@ -250,7 +250,7 @@ private class AgentFixedOverTest {
   // the recurring activity sits only where the fixed one goes and can't go around it.
   @IsTest
   static void noQuestionWhenNothingIsUnderItAndTheScreensRefusalWhenItCantGoAround() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       SetTimeTestData.save(
         new List<SObject>{ SetTimeTestData.recurring(ids, 'Swim', 'Lunch') }
@@ -357,7 +357,7 @@ private class AgentFixedOverTest {
   // screen splits it (the runs fixedOver gives, saved by SetTimeAround).
   @IsTest
   static void twoRecurringActivitiesUnderItAreAskedAboutTogetherAndEachSplit() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       fieldDay(ids, 3);
       swimOn(
@@ -388,7 +388,7 @@ private class AgentFixedOverTest {
   // API-1.147: a recurring activity on only some of the program's days is asked about on those.
   @IsTest
   static void aRecurringActivityOnSomeDaysIsAskedAboutOnThoseDays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       swimOn(
         ids,

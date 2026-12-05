@@ -32,7 +32,7 @@ public with sharing class ElectiveSeatChange {
       // Unlocked, a hand move is Assign's again (ElectiveSeatChecks.kept).
       seat.ByHand__c = seat.ByHand__c == true && request.locked;
     } else {
-      throw new ShoreshException(nothingToChange(state, seat, request));
+      throw new SchedulingException(nothingToChange(state, seat, request));
     }
     Savepoint before = Database.setSavepoint();
     try {

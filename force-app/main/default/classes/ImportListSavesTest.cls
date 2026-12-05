@@ -17,23 +17,23 @@ private class ImportListSavesTest {
   // The camp is built once for the class (setup) and read back in each test (camp()).
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Camp c;
     System.runAs(scheduler) {
       c = new Camp();
-      Camp__c record = ShoreshTestData.camp('Pine Hollow (made up)');
-      c.season = ShoreshTestData.season(record.Id, 'Summer 2027');
-      Program__c program = ShoreshTestData.program(c.season.Id, 'Main');
-      c.juniors = ShoreshTestData.division(program.Id, 'Juniors').Id;
-      c.seniors = ShoreshTestData.division(program.Id, 'Seniors').Id;
-      c.bunk1 = ShoreshTestData.groupIn(c.juniors, 'Bunk 1').Id;
+      Camp__c record = TestData.camp('Pine Hollow (made up)');
+      c.season = TestData.season(record.Id, 'Summer 2027');
+      Program__c program = TestData.program(c.season.Id, 'Main');
+      c.juniors = TestData.division(program.Id, 'Juniors').Id;
+      c.seniors = TestData.division(program.Id, 'Seniors').Id;
+      c.bunk1 = TestData.groupIn(c.juniors, 'Bunk 1').Id;
       c.gym = new Location__c(
         Season__c = c.season.Id,
         Name = 'Gym',
         GroupsThatFit__c = 2
       );
       insert as user c.gym;
-      c.archery = ShoreshTestData.activity(c.season.Id, 'Archery', c.gym.Id);
+      c.archery = TestData.activity(c.season.Id, 'Archery', c.gym.Id);
       insert as user c.archery;
       insert as user new ActivityEligibility__c(
         Activity__c = c.archery.Id,
@@ -372,11 +372,11 @@ private class ImportListSavesTest {
   static void refusesRecordsOfAnotherSeasonAndFieldsAListCannotWrite() {
     Camp c = camp();
     System.runAs(new User(Id = c.scheduler)) {
-      Season__c other = ShoreshTestData.season(
-        ShoreshTestData.camp('Other (made up)').Id,
+      Season__c other = TestData.season(
+        TestData.camp('Other (made up)').Id,
         'Elsewhere'
       );
-      Activity__c theirs = ShoreshTestData.activity(other.Id, 'Theirs', null);
+      Activity__c theirs = TestData.activity(other.Id, 'Theirs', null);
       insert as user theirs;
       Test.startTest();
       List<Map<String, Object>> attempts = new List<Map<String, Object>>{
@@ -442,7 +442,7 @@ private class ImportListSavesTest {
       List<Activity__c> activities = new List<Activity__c>();
       for (Integer i = 0; i < 60; i++) {
         activities.add(
-          ShoreshTestData.activity(c.season.Id, 'Activity ' + i, null)
+          TestData.activity(c.season.Id, 'Activity ' + i, null)
         );
       }
       insert as user activities;
@@ -763,8 +763,8 @@ private class ImportListSavesTest {
   static void refusesAnotherSeasonsRecordInALinkOrWhoList() {
     Camp c = camp();
     System.runAs(new User(Id = c.scheduler)) {
-      Season__c other = ShoreshTestData.season(
-        ShoreshTestData.camp('Other (made up)').Id,
+      Season__c other = TestData.season(
+        TestData.camp('Other (made up)').Id,
         'Elsewhere'
       );
       Location__c theirPlace = new Location__c(
@@ -773,14 +773,14 @@ private class ImportListSavesTest {
         GroupsThatFit__c = 1
       );
       insert as user theirPlace;
-      Activity__c theirActivity = ShoreshTestData.activity(
+      Activity__c theirActivity = TestData.activity(
         other.Id,
         'Theirs',
         null
       );
       insert as user theirActivity;
-      Program__c theirProgram = ShoreshTestData.program(other.Id, 'Theirs');
-      Id theirDivision = ShoreshTestData.division(theirProgram.Id, 'Theirs').Id;
+      Program__c theirProgram = TestData.program(other.Id, 'Theirs');
+      Id theirDivision = TestData.division(theirProgram.Id, 'Theirs').Id;
       List<Map<String, Object>> attempts = new List<Map<String, Object>>{
         ImportTestPlans.newActivity(
           'A',
@@ -874,7 +874,7 @@ private class ImportListSavesTest {
         WHERE Season__c = :c.season.Id
         LIMIT 1
       ];
-      TimeBlock__c block = ShoreshTestData.timeBlock(program.Id, 'Period 1', 9);
+      TimeBlock__c block = TestData.timeBlock(program.Id, 'Period 1', 9);
       ActivityOffTime__c tuesday = new ActivityOffTime__c(
         Activity__c = c.archery.Id,
         TimeBlock__c = block.Id,
@@ -933,7 +933,7 @@ private class ImportListSavesTest {
   static void aListAndLogSpelledWithTheNamespaceAreReadTheSame() {
     Camp c = camp();
     System.runAs(new User(Id = c.scheduler)) {
-      ShoreshSchema.simulatedPrefix = 'HereComesThe__';
+      PackageSchema.simulatedPrefix = 'HereComesThe__';
       Map<String, Object> sent = ImportTestPlans.listPlan(
         c.season.Id,
         new List<Object>{

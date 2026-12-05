@@ -1,7 +1,7 @@
 /**
  * Namespace safety for imports and Undo (namespace retrofit, part 2). Once the package has its
  * `HereComesThe` namespace, screens name fields with the prefix and rows report them that way. Here
- * ShoreshSchema simulates it: a workbook spelled with the prefix saves the same, its log keeps
+ * PackageSchema simulates it: a workbook spelled with the prefix saves the same, its log keeps
  * local names, and a log spelled with the prefix is undone exactly as one without; the prefix
  * never lets a field off ImportFields' lists through. Made-up camp only.
  */
@@ -19,10 +19,10 @@ private class ImportNamespaceTest {
 
   private static Camp camp() {
     Camp c = new Camp();
-    c.camp = ShoreshTestData.camp('Birch Hollow (made up)');
-    c.season = ShoreshTestData.season(c.camp.Id, 'Summer 2026');
-    c.weeks = ShoreshTestData.weeks(c.season.Id, 3);
-    c.swim = ShoreshTestData.activity(c.season.Id, 'Swim', null);
+    c.camp = TestData.camp('Birch Hollow (made up)');
+    c.season = TestData.season(c.camp.Id, 'Summer 2026');
+    c.weeks = TestData.weeks(c.season.Id, 3);
+    c.swim = TestData.activity(c.season.Id, 'Swim', null);
     insert as user c.swim;
     c.swimOffWeek2 = new WeekException__c(
       Week__c = c.weeks[1].Id,
@@ -135,8 +135,8 @@ private class ImportNamespaceTest {
 
   @IsTest
   static void aWorkbookSpelledWithTheNamespaceSavesTheSameAndLogsLocalNames() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshSchema.simulatedPrefix = PREFIX;
+    System.runAs(TestData.scheduler()) {
+      PackageSchema.simulatedPrefix = PREFIX;
       Camp c = camp();
       ImportSetupSaves.Result result = importPackaged(c);
       Assert.areEqual(1, result.added.get('Week'), 'Week added');
@@ -172,8 +172,8 @@ private class ImportNamespaceTest {
 
   @IsTest
   static void aLogSpelledWithTheNamespaceIsUndoneTheSame() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshSchema.simulatedPrefix = PREFIX;
+    System.runAs(TestData.scheduler()) {
+      PackageSchema.simulatedPrefix = PREFIX;
       Camp c = camp();
       ImportSetupSaves.Result result = importPackaged(c);
       Import__c packaged = ImportTestPlans.packageLog(result.importId);
@@ -265,8 +265,8 @@ private class ImportNamespaceTest {
 
   @IsTest
   static void theNamespaceNeverLetsAFieldOffTheListThrough() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshSchema.simulatedPrefix = PREFIX;
+    System.runAs(TestData.scheduler()) {
+      PackageSchema.simulatedPrefix = PREFIX;
       Camp c = camp();
       ImportSetupSaves.Result result = importPackaged(c);
       // A season's field, namespaced, on an activity: not on the activity's list.
@@ -296,8 +296,8 @@ private class ImportNamespaceTest {
 
   @IsTest
   static void aCampWordMayNameOnlyItsSingularAndPlural() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshSchema.simulatedPrefix = PREFIX;
+    System.runAs(TestData.scheduler()) {
+      PackageSchema.simulatedPrefix = PREFIX;
       Camp c = camp();
       expectWordRefused(
         c,
@@ -325,8 +325,8 @@ private class ImportNamespaceTest {
   /** One field sent twice, spelled with and without the prefix: refused, not guessed at. */
   @IsTest
   static void aFieldSentTwiceInTwoSpellingsIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshSchema.simulatedPrefix = PREFIX;
+    System.runAs(TestData.scheduler()) {
+      PackageSchema.simulatedPrefix = PREFIX;
       Camp c = camp();
       Map<String, Object> plan = workbook(c, new List<Object>());
       Map<String, Object> week = (Map<String, Object>) ((List<Object>) plan.get(

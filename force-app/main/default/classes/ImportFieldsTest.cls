@@ -83,9 +83,9 @@ private class ImportFieldsTest {
   // before anything is saved (Shoresh's own mistake: a test of any import or copy fails at once).
   @IsTest
   static void ingest510AFieldUndoCouldNotReadIsRefusedAsItIsWritten() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Cedar Brook (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Cedar Brook (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       ImportWriter writer = new ImportWriter(null);
       Test.startTest();
       try {
@@ -150,9 +150,9 @@ private class ImportFieldsTest {
   // INGEST-5.10: Copy season too big to be undone later copies nothing and says so plainly.
   @IsTest
   static void ingest510ACopyTooBigToUndoCopiesNothingAndSaysSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Cedar Brook (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Cedar Brook (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       ImportLogged.logLimit = 100;
       Test.startTest();
       try {
@@ -180,9 +180,9 @@ private class ImportFieldsTest {
   // to do instead.
   @IsTest
   static void ingest510FilesTooBigToUndoSaveNothingAndSaySo() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Cedar Brook (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Cedar Brook (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       ImportLogged.logLimit = 100;
       Test.startTest();
       try {

@@ -68,7 +68,7 @@ public with sharing class AgentRunsInWeeks {
         found.labels.pluralInSentence('Week')
       );
       if (at < 0) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'There is no ' +
             found.labels.singularInSentence('Week') +
             ' called "' +

@@ -47,16 +47,16 @@ public with sharing class ImportSeenRows {
     Map<String, Object> seen = seenOf(entry, row.getSObjectType());
     Map<String, Object> now = nowById.get(row.Id) ?? new Map<String, Object>();
     for (String name : row.getPopulatedFieldsAsMap().keySet()) {
-      Schema.SObjectField field = ShoreshSchema.field(
+      Schema.SObjectField field = PackageSchema.field(
         row.getSObjectType(),
         name
       );
       if (name == 'Id' || field == null) {
         continue;
       }
-      String local = ShoreshSchema.localName(field);
+      String local = PackageSchema.localName(field);
       if (!seen.containsKey(local)) {
-        throw new ShoreshException('These screens can\'t save that.');
+        throw new SchedulingException('These screens can\'t save that.');
       }
       String was = ImportUndoValues.normalized(asRead(field, seen.get(local)));
       String held = ImportUndoValues.normalized(now.get(local));
@@ -100,9 +100,9 @@ public with sharing class ImportSeenRows {
       }
       Map<String, Object> values = (Map<String, Object>) given;
       for (String name : values.keySet()) {
-        Schema.SObjectField field = ShoreshSchema.field(kind, name);
+        Schema.SObjectField field = PackageSchema.field(kind, name);
         if (field != null) {
-          result.put(ShoreshSchema.localName(field), values.get(name));
+          result.put(PackageSchema.localName(field), values.get(name));
         }
       }
     }

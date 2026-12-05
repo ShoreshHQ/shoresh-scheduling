@@ -8,7 +8,7 @@ private class DayWordsTest {
   private static Season__c seasonOn(Boolean numbered, Date start) {
     Season__c made = new Season__c(
       Name = 'Summer',
-      Camp__c = ShoreshTestData.camp('Camp Willow').Id,
+      Camp__c = TestData.camp('Camp Willow').Id,
       StartDate__c = start,
       EndDate__c = start.addDays(60),
       NumberedDays__c = numbered
@@ -43,7 +43,7 @@ private class DayWordsTest {
   // WEEK-1.5
   @IsTest
   static void aNumberedSeasonCountsFromTheCampsFirstDayRestartingEveryWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = seasonOn(true, MONDAY);
       runsOn(
         season.Id,
@@ -67,7 +67,7 @@ private class DayWordsTest {
   // WEEK-1.5: a short week starting Wednesday starts on Day 3, by its date.
   @IsTest
   static void aShortWeekIsNumberedByItsDates() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = seasonOn(true, MONDAY.addDays(2));
       runsOn(
         season.Id,
@@ -87,7 +87,7 @@ private class DayWordsTest {
   // WEEK-1.7: the main thing to guard.
   @IsTest
   static void aNamedSeasonSaysTheWeekday() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = seasonOn(false, MONDAY);
       DayWords.use(season.Id);
       Assert.areEqual('Monday', DayWords.say(MONDAY));
@@ -99,7 +99,7 @@ private class DayWordsTest {
   // WEEK-1.7
   @IsTest
   static void aScreensModuleIsToldTheNaming() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Object> naming = DayWords.namingOf(seasonOn(true, MONDAY).Id);
       Assert.areEqual(true, naming.get('numbered'));
       Assert.areEqual(1, naming.get('firstDay'));
@@ -108,13 +108,13 @@ private class DayWordsTest {
 
   /** A numbered camp: its season, program, a week and a saved schedule. */
   private static Map<String, Id> numberedCamp() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer');
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer');
     season.NumberedDays__c = true;
     Database.update(season, AccessLevel.SYSTEM_MODE);
-    Program__c program = ShoreshTestData.program(season.Id, 'Main');
-    Week__c week = ShoreshTestData.weeks(season.Id, 1)[0];
-    Id scheduleId = ShoreshTestData.savedVersion(program.Id, week.Id, 'Kept')
+    Program__c program = TestData.program(season.Id, 'Main');
+    Week__c week = TestData.weeks(season.Id, 1)[0];
+    Id scheduleId = TestData.savedVersion(program.Id, week.Id, 'Kept')
       .Id;
     return new Map<String, Id>{
       'Season' => season.Id,
@@ -127,7 +127,7 @@ private class DayWordsTest {
   // WEEK-1.7
   @IsTest
   static void readingAScheduleNamesItsSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = numberedCamp();
       DayWords.forgetSeasons();
       ScheduleDays.read(ids.get('Schedule'));
@@ -138,7 +138,7 @@ private class DayWordsTest {
   // WEEK-1.7
   @IsTest
   static void anAiMayNameTheNumberTheDateOrTheWeekdayOfACell() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       DayWords.use(numberedCamp().get('Season'));
       ScheduleDays.DayGrid tuesday = new ScheduleDays.DayGrid();
       tuesday.day = CAMP_MONDAY.addDays(1);
@@ -163,7 +163,7 @@ private class DayWordsTest {
       try {
         AgentWeeks.dayOf(days, 'Day 3', 'Week 1');
         Assert.fail('That week has no Day 3 here');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.isTrue(e.getMessage().contains('has no day "Day 3"'));
       }
     }
@@ -172,7 +172,7 @@ private class DayWordsTest {
   // WEEK-1.7
   @IsTest
   static void anAiMayNameASpecialDaysDayByItsNumber() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       DayWords.use(numberedCamp().get('Season'));
       Assert.areEqual('Tuesday', AgentSpecialDay.weekdayOf('Day 2'));
       Assert.areEqual('Tuesday', AgentSpecialDay.weekdayOf('tuesday'));
@@ -182,7 +182,7 @@ private class DayWordsTest {
   // WEEK-1.7
   @IsTest
   static void anAiMayNameAnElectiveTimeByItsNumberAndItIsSaidSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       DayWords.use(numberedCamp().get('Season'));
       ElectivePeriod period = new ElectivePeriod();
       period.day = CAMP_MONDAY.addDays(1);
@@ -212,7 +212,7 @@ private class DayWordsTest {
   // WEEK-1.7
   @IsTest
   static void aSeatThatNoLongerFitsSaysItsDayByNumber() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Database.update(
@@ -238,9 +238,9 @@ private class DayWordsTest {
   // WEEK-1.7
   @IsTest
   static void anActivitysEarlyDayIsReadAndChangedByItsNumber() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = numberedCamp().get('Season');
-      Activity__c swim = ShoreshTestData.activity(seasonId, 'Swim', null);
+      Activity__c swim = TestData.activity(seasonId, 'Swim', null);
       swim.EarlyWeekCount__c = 1;
       swim.EarlyWeekByDay__c = 'Wednesday';
       Database.insert(swim, AccessLevel.SYSTEM_MODE);
@@ -271,7 +271,7 @@ private class DayWordsTest {
   // What a named season costs: its flag once, and it never reads programs.
   @IsTest
   static void aNamedSeasonCostsOneQueryAtMost() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c named = seasonOn(false, MONDAY);
       DayWords.forgetSeasons();
       DayWords.use(named.Id);

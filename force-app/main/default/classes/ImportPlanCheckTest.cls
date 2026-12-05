@@ -24,7 +24,7 @@ private class ImportPlanCheckTest {
   private static String refusalOf(Map<String, Object> plan) {
     try {
       new ImportPlan(JSON.serialize(plan));
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       return e.getMessage();
     }
     return null;
@@ -59,10 +59,10 @@ private class ImportPlanCheckTest {
   // INGEST-1.12
   @IsTest
   static void aBlockEndingAtMidnightIsRefusedPlainlyAndNothingIsSaved() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow Bend (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      Camp__c camp = TestData.camp('Camp Willow Bend (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       Map<String, Object> last = (Map<String, Object>) ((List<Object>) plan.get(
         'timeBlocks'
@@ -181,10 +181,10 @@ private class ImportPlanCheckTest {
   // INGEST-1.12
   @IsTest
   static void aRefusedPlanWritesNothing() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow Bend (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      Camp__c camp = TestData.camp('Camp Willow Bend (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       firstOf(plan, 'activities').put('length', 0);
       String refusal;

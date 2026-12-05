@@ -30,7 +30,7 @@ private class ElectiveAssignAgainLargeTest {
 
   @TestSetup
   static void makeCamp() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> kept;
     System.runAs(scheduler) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(600).wholeWeek();

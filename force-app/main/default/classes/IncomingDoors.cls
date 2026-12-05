@@ -98,7 +98,7 @@ public with sharing class IncomingDoors {
     } catch (Exception e) {
       Boolean ours =
         e instanceof IncomingBatch.RefusedException ||
-        e instanceof ShoreshException;
+        e instanceof SchedulingException;
       refuse(response, ours ? 400 : 500, messageOf(e));
     } finally {
       AgentRefusal.forAgent = false;
@@ -201,7 +201,7 @@ public with sharing class IncomingDoors {
     if (
       e instanceof IncomingBatch.RefusedException ||
       e instanceof IncomingBatch.NoAccessException ||
-      e instanceof ShoreshException
+      e instanceof SchedulingException
     ) {
       return e.getMessage();
     }

@@ -99,7 +99,7 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
       edit.divisionsOn.isEmpty() &&
       edit.divisionsOff.isEmpty()
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what changes: new_name, applies_to, times_on, times_off, divisions_on or divisions_off.'
       );
     }
@@ -136,7 +136,7 @@ global with sharing class AgentChangeLinkedChoice implements AgentRequest.Change
     }
     Map<String, Object> seen = AgentSetupFields.given(body.get('seen'));
     if (String.isBlank(AgentFields.text(seen, 'applies_to'))) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say who it applied to when you read it (seen: {"applies_to": "All"}), so a change someone made since isn\'t lost.'
       );
     }

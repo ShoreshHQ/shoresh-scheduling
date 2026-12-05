@@ -41,7 +41,7 @@ private class SetTimePlanFieldsTest {
 
   @IsTest
   static void weeksOffListNamesComeFromThePlatform() {
-    String prefix = ShoreshSchema.prefix();
+    String prefix = PackageSchema.prefix();
     Assert.areEqual(
       prefix + 'WeekExceptions__r',
       SetTimePlan.fieldsOf(FixedActivity__c.SObjectType).weeksOff(),
@@ -81,10 +81,10 @@ private class SetTimePlanFieldsTest {
   /** Sending only the notes changes only the notes, with or without the prefix simulated. */
   @IsTest
   static void savingOnlyTheNotesLeavesTheOtherRulesAlone() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Aspen Bend (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      Activity__c tennis = ShoreshTestData.activity(season.Id, 'Tennis', null);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Aspen Bend (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
+      Activity__c tennis = TestData.activity(season.Id, 'Tennis', null);
       tennis.SameDivisionOnly__c = true;
       tennis.EarlyWeekCount__c = 1;
       tennis.EarlyWeekByDay__c = 'Tuesday';
@@ -102,7 +102,7 @@ private class SetTimePlanFieldsTest {
       );
       assertRules(tennis.Id, 'Rackets and balls');
 
-      ShoreshSchema.simulatedPrefix = 'HereComesThe__';
+      PackageSchema.simulatedPrefix = 'HereComesThe__';
       ActivitiesController.saveActivityDetails(
         new Activity__c(Id = tennis.Id, Notes__c = 'Balls'),
         null,

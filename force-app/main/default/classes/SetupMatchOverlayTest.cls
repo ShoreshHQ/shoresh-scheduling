@@ -69,7 +69,7 @@ private class SetupMatchOverlayTest {
   // SPECIAL-1.7
   @IsTest
   static void aTripKeepsItsCellsAndARecurringActivityNewlySetUpThereGivesWayForThatGroup() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = noting(ids, new ScheduleGrid.Item('T', '', 'Zoo trip'));
       restInPeriod2(ids);
@@ -106,7 +106,7 @@ private class SetupMatchOverlayTest {
   // SPECIAL-1.7: a timed elective set gives way too.
   @IsTest
   static void aTripKeepsItsCellsUnderAnElectiveSetGivenATime() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = noting(ids, new ScheduleGrid.Item('T', '', 'Zoo trip'));
       Database.insert(
@@ -138,7 +138,7 @@ private class SetupMatchOverlayTest {
   // SPECIAL-1.7: an event a file noted is an overlay as a trip is.
   @IsTest
   static void anEventANotedFileHadKeepsItsCellsToo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = noting(ids, new ScheduleGrid.Item('S', '', 'Carnival'));
       restInPeriod2(ids);
@@ -162,7 +162,7 @@ private class SetupMatchOverlayTest {
   // SPECIAL-1.7: a run only partly under the trip keeps the rest, as the imported week has it.
   @IsTest
   static void aRunPartlyUnderATripKeepsWhatTheTripDoesNotCover() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = noting(ids, new ScheduleGrid.Item('T', '', 'Zoo trip'));
       RecurringActivity__c swim = SetTimeTestData.recurring(
@@ -203,9 +203,9 @@ private class SetupMatchOverlayTest {
   // SPECIAL-1.7: two trips on one run in a row leave the rest between them as one run.
   @IsTest
   static void twoTripsOnOneRunLeaveTheRestBetweenThemAsOneRun() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
-      Id period3 = ShoreshTestData.timeBlock(ids.get('Main'), 'Period 3', 13)
+      Id period3 = TestData.timeBlock(ids.get('Main'), 'Period 3', 13)
         .Id;
       ids.put('Period 3', period3);
       SlotRunsTestData.useBlocks(
@@ -259,7 +259,7 @@ private class SetupMatchOverlayTest {
   // SPECIAL-1.7: a timed set the trip takes for Group A frees Group A's own placement of it.
   @IsTest
   static void aGroupWhoseTimedSetATripTakesKeepsItsOwnPlacementOfIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = noting(ids, new ScheduleGrid.Item('T', '', 'Zoo trip'));
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -312,7 +312,7 @@ private class SetupMatchOverlayTest {
   // elsewhere stays left out, as at the set's time.
   @IsTest
   static void aTripOverPartOfATimedSetLeavesTheRestAtItsTime() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = noting(ids, new ScheduleGrid.Item('T', '', 'Zoo trip'));
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -367,7 +367,7 @@ private class SetupMatchOverlayTest {
   // SPECIAL-1.7: a placed event is kept on its cells as a noted one is.
   @IsTest
   static void aPlacedEventKeepsItsCells() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       SpecialEvent__c kept = new SpecialEvent__c(
         Season__c = ids.get('Season'),
@@ -395,7 +395,7 @@ private class SetupMatchOverlayTest {
   // SPECIAL-1.7: a placed event deleted since is left out with why, and setup comes in there.
   @IsTest
   static void aPlacedEventDeletedSinceIsLeftOutWithWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       SpecialEvent__c gone = new SpecialEvent__c(
         Season__c = ids.get('Season'),

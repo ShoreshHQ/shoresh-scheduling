@@ -32,7 +32,7 @@ public with sharing class SpecialPlanState {
    */
   public static void refuseUnreadable(SpecialPlans.Plan plan) {
     if (plan?.problem != null && !YES.contains(plan.itemId)) {
-      throw new ShoreshException(unreadable(plan.problem));
+      throw new SchedulingException(unreadable(plan.problem));
     }
   }
 
@@ -52,7 +52,7 @@ public with sharing class SpecialPlanState {
         );
       }
     } else if (problem != null) {
-      throw new ShoreshException(unreadable(problem));
+      throw new SchedulingException(unreadable(problem));
     }
   }
 

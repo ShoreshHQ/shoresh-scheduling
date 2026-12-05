@@ -37,13 +37,13 @@ global with sharing class AgentBringInChoices implements AgentRequest.Change {
     );
     Object given = body.get('request');
     if (!(given instanceof Map<String, Object>)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send back what the review gave, exactly as it gave it (request).'
       );
     }
     Map<String, Object> request = (Map<String, Object>) given;
     if (String.valueOf(request.get('seasonId')) != String.valueOf(season.Id)) {
-      throw new ShoreshException('That review is for another season.');
+      throw new SchedulingException('That review is for another season.');
     }
     Boolean save = body.get('save') == true;
     try {

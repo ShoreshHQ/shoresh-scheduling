@@ -61,7 +61,7 @@ public with sharing class AgentElectives {
   public static Run finalized(Map<String, Object> body) {
     Found found = find(body);
     if (found.finalRun == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         found.run.setName +
           ' in ' +
           found.run.weekName +
@@ -79,9 +79,9 @@ public with sharing class AgentElectives {
     Id committedId;
     ElectiveSeats.RunInfo finalRun;
 
-    ShoreshException missing() {
+    SchedulingException missing() {
       String place = run.setName + ' in ' + run.weekName;
-      return new ShoreshException(
+      return new SchedulingException(
         finalRun != null
           ? place +
             ' is finalized, so its ' +
@@ -143,7 +143,7 @@ public with sharing class AgentElectives {
     try {
       revision = Decimal.valueOf(seen.substringAfterLast(':'));
     } catch (Exception e) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send the seen read_elective_seats_now gave, so a change someone made since isn\'t replaced unseen.'
       );
     }

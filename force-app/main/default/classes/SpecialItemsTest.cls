@@ -47,7 +47,7 @@ private class SpecialItemsTest {
 
   @IsTest
   static void theSeasonReadBringsItemsInOrderInFourQueries() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = seasonWithItems();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -73,7 +73,7 @@ private class SpecialItemsTest {
 
   @IsTest
   static void eachItemComesWithItsPlanInBriefAndItsDays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = seasonWithItems();
       SpecialItems.Setup setup = SpecialItems.forSeason(ids.get('Season'));
 
@@ -106,7 +106,7 @@ private class SpecialItemsTest {
   // the director put in is planned; nothing saved is none; one that can't be read says so.
   @IsTest
   static void eachItemSaysWhatItsPlanIs() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = seasonWithItems();
       Id rainy = ids.get('Rainy Day');
       SpecialPlans.Plan started = SpecialPlans.read(rainy);
@@ -152,7 +152,7 @@ private class SpecialItemsTest {
 
   @IsTest
   static void aCarriedOnItemIsNamedOnceInEachOfItsTimeBlocks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       FixedActivity__c morning = SetTimeTestData.fixed(
         ids,
@@ -183,9 +183,9 @@ private class SpecialItemsTest {
 
   @IsTest
   static void aSeasonWithNoneReadsInTwoQueries() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Integer before = Limits.getQueries();
       SpecialItems.Setup setup = SpecialItems.forSeason(season.Id);
       Assert.isTrue(Limits.getQueries() - before <= 2);
@@ -196,7 +196,7 @@ private class SpecialItemsTest {
 
   @IsTest
   static void theScreensDeleteRefusesOneOnADayAndDeletesOneThatIsNot() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id fieldDay = SetupTablesController.saveRow(
           new SpecialDay__c(Season__c = ids.get('Season'), Name = 'Field Day'),
@@ -239,7 +239,7 @@ private class SpecialItemsTest {
 
   @IsTest
   static void theScreensSaveOnlyTheFieldsTheyShow() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       try {
         SetupTablesController.saveRow(

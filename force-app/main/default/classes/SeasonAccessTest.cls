@@ -3,11 +3,11 @@
 private class SeasonAccessTest {
   /** A season someone else made, with a week, a program and a division under it, shared with no one. */
   private static Season__c unshared() {
-    Camp__c camp = ShoreshTestData.camp('Camp Maple');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    ShoreshTestData.weeks(season.Id, 1);
-    ShoreshTestData.division(
-      ShoreshTestData.program(season.Id, 'Main').Id,
+    Camp__c camp = TestData.camp('Camp Maple');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    TestData.weeks(season.Id, 1);
+    TestData.division(
+      TestData.program(season.Id, 'Main').Id,
       'Juniors'
     );
     return season;
@@ -18,11 +18,11 @@ private class SeasonAccessTest {
   @IsTest
   static void aSchedulerSeesAndChangesEverySeasonWithoutSharing() {
     Season__c season = unshared();
-    Season__c otherCamp = ShoreshTestData.season(
-      ShoreshTestData.camp('Camp Birch').Id,
+    Season__c otherCamp = TestData.season(
+      TestData.camp('Camp Birch').Id,
       'Birch Summer 2026'
     );
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<Season__c> seen = [
         SELECT Id, Name
         FROM Season__c
@@ -78,7 +78,7 @@ private class SeasonAccessTest {
   @IsTest
   static void aConnectionSeesOnlySeasonsSharedWithIt() {
     Season__c season = unshared();
-    System.runAs(ShoreshTestData.userWith('Read_Group_Schedules')) {
+    System.runAs(TestData.userWith('Read_Group_Schedules')) {
       Assert.areEqual(
         0,
         [SELECT COUNT() FROM Season__c WHERE Id = :season.Id WITH USER_MODE],

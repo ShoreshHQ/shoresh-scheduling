@@ -128,7 +128,7 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
       imported.blocks == null ||
       imported.columns == null
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was imported: the file could not be read. Read it again.'
       );
     }

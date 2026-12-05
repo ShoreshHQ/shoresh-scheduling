@@ -90,7 +90,7 @@ public with sharing class SlotEvents {
     Id recordId = isEvent ? SlotIds.eventIn(slot) : SlotIds.electiveIn(slot);
     SObject record = placed.get(recordId);
     if (record == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That ' + word(isEvent) + ' was not found. It may have been deleted.'
       );
     }

@@ -105,7 +105,7 @@ private class AgentChangesTest {
   // API-1.11, API-1.12, API-1.148
   @IsTest
   static void aCellChangeIsTheScreensHandEditAndKeepsNoVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       Id draftId = GeneratedTestData.generated();
@@ -155,7 +155,7 @@ private class AgentChangesTest {
   // and one without seen is refused, never compared with the week read in its place.
   @IsTest
   static void anAiCellChangeFromAnOlderReadIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       String aiRead = GeneratedTestData.weekNow();
@@ -181,7 +181,7 @@ private class AgentChangesTest {
   // screen's Lock from its older read is a conflict, so it never builds on a week it didn't see.
   @IsTest
   static void aScreenChangeAfterAnAiCellChangeIsAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       String screenRead = GeneratedTestData.weekNow();
@@ -198,7 +198,7 @@ private class AgentChangesTest {
   // API-1.13
   @IsTest
   static void aCellSomeoneElseChangedIsAConflictWithTheScreensWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       Id draftId = GeneratedTestData.generated();
@@ -220,7 +220,7 @@ private class AgentChangesTest {
   // API-1.13
   @IsTest
   static void aLockTheRunDidntSeeIsNeverCovered() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Test.startTest();
       Id draftId = GeneratedTestData.generated();
@@ -263,7 +263,7 @@ private class AgentChangesTest {
   // with no time says that can't be told.
   @IsTest
   static void undosQuestionSaysWhatItTakesBackAndWhenThatWasMade() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       GeneratedTestData.generated();
       Test.startTest();
@@ -308,7 +308,7 @@ private class AgentChangesTest {
   // API-1.176: a Rebuild's Undo question names the version it brings back and when it was made.
   @IsTest
   static void aRebuildsUndoQuestionSaysWhenItWasMade() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Map<String, Object> entry = new Map<String, Object>{
@@ -341,7 +341,7 @@ private class AgentChangesTest {
   // first (unlock_cells), as on the screen.
   @IsTest
   static void anAiChangeNeverOverwritesALockedCellEvenOneItSaw() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Test.startTest();
       Id draftId = GeneratedTestData.generated();
@@ -389,7 +389,7 @@ private class AgentChangesTest {
   // nothing undone (a refusal, 400), and rain marks it can't read are left out.
   @IsTest
   static void undoOfWhatCantBeReadSaysSoAndUndoesNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -430,7 +430,7 @@ private class AgentChangesTest {
   // API-1.14: Undo is the screen's: the runs back through the same save, no version kept, once.
   @IsTest
   static void undoSendsTheRunsBackAndKeepsNoVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -472,7 +472,7 @@ private class AgentChangesTest {
   // the week the Unlock left) is made.
   @IsTest
   static void undoGoesOnPastALockAsOnTheScreen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -534,7 +534,7 @@ private class AgentChangesTest {
   // API-1.14
   @IsTest
   static void undoNeverTakesBackSomeoneElsesNewerChange() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       SlotRunsTestData.useBlocks(
         new List<Id>{
@@ -577,12 +577,12 @@ private class AgentChangesTest {
   static void someoneWithoutShoreshChangesNothing() {
     Id draftId;
     Map<String, Object> asked;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       draftId = GeneratedTestData.generated();
       asked = cell('Gym games', 'Soccer');
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       Test.startTest();
       List<Object> answer = send('schedule_cell', asked);
       Test.stopTest();
@@ -598,7 +598,7 @@ private class AgentChangesTest {
   // API-1.13
   @IsTest
   static void aChangedCellLosesItsBuildReasonAsOnScreen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       String monday = String.valueOf(GeneratedTestData.MONDAY);
@@ -676,7 +676,7 @@ private class AgentChangesTest {
         'groups'
       );
       Assert.fail('Expected look-alike names to be refused');
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       Assert.areEqual(
         '"Bunk 1" and "bunk  1" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
         e.getMessage()

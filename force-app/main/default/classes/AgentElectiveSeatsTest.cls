@@ -11,7 +11,7 @@ private class AgentElectiveSeatsTest {
   // API-1.66
   @IsTest
   static void theSeatsReadAreTheScreensRunWithItsSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Test.startTest();
       List<Object> read = AgentElectivesTestData.send(
@@ -49,7 +49,7 @@ private class AgentElectiveSeatsTest {
   // API-1.67
   @IsTest
   static void assignIsTheScreensAssignWithTheSeatsSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Decimal seen = AgentElectivesTestData.revision();
       Test.startTest();
@@ -156,7 +156,7 @@ private class AgentElectiveSeatsTest {
   // API-1.106
   @IsTest
   static void assignAsksFirstAndIsDoneOnlyWithItsOwnConfirm() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       lockedCamper();
       Decimal seen = AgentElectivesTestData.revision();
       Map<String, Object> body = everyoneInDramaAsSeen();
@@ -191,7 +191,7 @@ private class AgentElectiveSeatsTest {
   // API-1.106 (its own test, so each request has its own query limits)
   @IsTest
   static void anotherAssignsConfirmIsRefusedWithNothingDone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       lockedCamper();
       Decimal seen = AgentElectivesTestData.revision();
       Map<String, Object> body = everyoneInDramaAsSeen();
@@ -222,7 +222,7 @@ private class AgentElectiveSeatsTest {
   // API-1.106
   @IsTest
   static void assignSaysOnlyTheSeatsThatChange() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id locked = lockedCamper();
       Map<String, Object> archery = everyoneInDramaAsSeen();
       for (Object each : (List<Object>) archery.get('seats')) {
@@ -258,7 +258,7 @@ private class AgentElectiveSeatsTest {
   // API-1.106
   @IsTest
   static void aSeatOnlyLinkedDifferentlyStaysInItsElective() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id locked = lockedCamper();
       LinkedChoice__c link = new LinkedChoice__c(
         ElectiveSet__c = AgentElectivesTestData.ids.get('Chugim'),
@@ -295,7 +295,7 @@ private class AgentElectiveSeatsTest {
   // API-1.68
   @IsTest
   static void aMoveIsTheScreensMoveLockedWithTheSeatsSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       ElectiveSeatSaves.AssignRequest request = new ElectiveSeatSaves.AssignRequest();
       request.runId = AgentElectivesTestData.runId;
@@ -377,7 +377,7 @@ private class AgentElectiveSeatsTest {
   // API-1.68: a move to the seat a camper holds says so truthfully, to the AI and on screen.
   @IsTest
   static void aMoveToTheSeatHeldSaysSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       dramaAndOneArcherySeat();
       Test.startTest();
       List<Object> already = move('Synthetic Camper 1', 'Drama');
@@ -406,7 +406,7 @@ private class AgentElectiveSeatsTest {
   // said over its seats, on screen and to the AI (Greg, 2026-11-07).
   @IsTest
   static void aMoveIntoAFullOfferingGoesOverAndIsSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       dramaAndOneArcherySeat();
       Test.startTest();
       // On screen, the first camper takes Archery's one seat.
@@ -451,7 +451,7 @@ private class AgentElectiveSeatsTest {
   // as the screen's "over Seats" problem shows it.
   @IsTest
   static void theSeatsReadSaysAnOfferingOverItsSeats() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       List<Object> seats = AgentElectivesTestData.everyoneInDrama();
       for (Object each : seats) {
@@ -492,7 +492,7 @@ private class AgentElectiveSeatsTest {
   // ELECT-4.1: 0 seats is no limit, so no one is over it, and that is said, as the screen shows it.
   @IsTest
   static void theSeatsReadNeverSaysAnOfferingWithNoSeatsSetIsOver() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       List<Object> seats = AgentElectivesTestData.everyoneInDrama();
       for (Object each : seats) {
@@ -540,7 +540,7 @@ private class AgentElectiveSeatsTest {
   // ELECT-4.1: 0 seats is no limit, so a move into it is never full, and that is said.
   @IsTest
   static void aMoveIntoAnOfferingWithNoSeatsSetIsNeverFull() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       dramaAndOneArcherySeat();
       Database.update(
         new Offering__c(

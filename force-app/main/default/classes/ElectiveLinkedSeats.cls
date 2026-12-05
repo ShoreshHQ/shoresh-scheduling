@@ -104,9 +104,9 @@ public with sharing class ElectiveLinkedSeats {
       (GridItems.isId(blockId) ? String.valueOf(Id.valueOf(blockId)) : blockId);
   }
 
-  private ShoreshException refused() {
+  private SchedulingException refused() {
     CampLabels labels = state.labels();
-    return new ShoreshException(
+    return new SchedulingException(
       AgentRefusal.withFix(
         labels.withArticle('Seats').capitalize() +
           ' sent as part of ' +

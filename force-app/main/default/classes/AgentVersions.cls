@@ -63,7 +63,7 @@ global with sharing class AgentVersions implements AgentRequest.Read {
     String saved = AgentFields.text(body, 'saved');
     String word = wordOf(week);
     if (String.isBlank(asked)) {
-      throw new ShoreshException('Say which ' + word + ' (version).');
+      throw new SchedulingException('Say which ' + word + ' (version).');
     }
     List<ScheduleViews.VersionRow> same = new List<ScheduleViews.VersionRow>();
     List<String> names = new List<String>();
@@ -79,7 +79,7 @@ global with sharing class AgentVersions implements AgentRequest.Read {
       same.add(rows[i]);
     }
     if (same.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is no ' +
           word +
           ' called "' +
@@ -126,7 +126,7 @@ global with sharing class AgentVersions implements AgentRequest.Read {
       }
       times.add(at);
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       twins +
         ' Say which by when it was saved (saved), as list_versions gives it: ' +
         String.join(times, ', ') +

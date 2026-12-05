@@ -71,7 +71,7 @@ private class AgentChecksSameAsScreensTest {
   // API-1.30, API-1.123
   @IsTest
   static void aGeneratedWeeksChecksAreTheScreensOwnReads() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       changeSetup(ids);
@@ -94,7 +94,7 @@ private class AgentChecksSameAsScreensTest {
   // API-1.30, API-1.123
   @IsTest
   static void aManualBuildWeeksChecksAreTheScreensOwnReads() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = ManualDrafts.start(ids.get('Main'), ids.get('Week 1'))
         .draftId;

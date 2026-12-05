@@ -81,7 +81,7 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
     found = AgentSetupRecords.kindIn(body);
     name = AgentFields.text(body, 'name');
     if (String.isBlank(name)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what to call the new ' + found.kind + ' (name).'
       );
     }
@@ -112,7 +112,7 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
       }
     }
     if (!missing.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'A new ' +
           found.kind +
           ' needs these fields too: ' +
@@ -154,7 +154,7 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
       return programs[0].Id;
     }
     String word = found.labels.singularInSentence('Program');
-    throw new ShoreshException(
+    throw new SchedulingException(
       (String.isBlank(asked)
         ? 'Say which ' + word + ' (program). '
         : 'There is no ' +

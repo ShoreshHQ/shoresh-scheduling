@@ -101,7 +101,7 @@ public with sharing class ImportKeys {
   ) {
     List<String> names = new List<String>();
     for (Schema.SObjectField child : children) {
-      names.add(ShoreshSchema.childRelationship(parent, child));
+      names.add(PackageSchema.childRelationship(parent, child));
     }
     return names;
   }
@@ -139,7 +139,7 @@ public with sharing class ImportKeys {
     }
     Id existing = asId(key);
     if (existing == null || !inSeason.contains(existing)) {
-      throw new ShoreshException(notHere);
+      throw new SchedulingException(notHere);
     }
     return existing;
   }
@@ -147,7 +147,7 @@ public with sharing class ImportKeys {
   /** An existing record the import changes: it must be in the season. */
   public Id existing(Id recordId) {
     if (recordId == null || !inSeason.contains(recordId)) {
-      throw new ShoreshException(notHere);
+      throw new SchedulingException(notHere);
     }
     return recordId;
   }

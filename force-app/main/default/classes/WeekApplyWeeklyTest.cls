@@ -61,7 +61,7 @@ private class WeekApplyWeeklyTest {
   // weekday, Monday onto Monday, and what it fills is locked so a Rebuild keeps it.
   @IsTest
   static void aNamedDaysSeasonsGeneratedWeekGoesOnByWeekdayLocked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       weeklyCamp();
       Id source = weekOne();
       Test.startTest();
@@ -94,7 +94,7 @@ private class WeekApplyWeeklyTest {
   // nothing changed.
   @IsTest
   static void aNamedDaysSeasonsManualBuildIsStillRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       weeklyCamp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Test.startTest();
@@ -118,7 +118,7 @@ private class WeekApplyWeeklyTest {
   // published week stays as published.
   @IsTest
   static void aPublishedScheduleIsCopiedOntoTheWeekShownOnlyOnceAsked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       weeklyCamp();
       Id source = weekOne();
       SchedulePublish.Result published = GeneratedScheduleController.publish(
@@ -210,7 +210,7 @@ private class WeekApplyWeeklyTest {
   // and the week's draft is kept in its Versions first.
   @IsTest
   static void aVersionIsCopiedKeepingLocksAndTheWeekFirst() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       weeklyCamp();
       Id source = weekOne();
       Id version = GeneratedScheduleController.saveVersion(source, 'Week one');
@@ -261,7 +261,7 @@ private class WeekApplyWeeklyTest {
   // as a change, so a Rebuild keeps the whole repeated week, not only what the copy changed.
   @IsTest
   static void aCellAlreadyTheSameIsLockedTooWithoutCountingAsAChange() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       weeklyCamp();
       Id source = weekOne();
       Id target = WeekApplyTestData.generatedDraft('Week 2');
@@ -292,7 +292,7 @@ private class WeekApplyWeeklyTest {
   // never guessed into another cell; copying a week again changes nothing.
   @IsTest
   static void anActivityNotRunningThatWeekStaysOpenAndIsListed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       weeklyCamp();
       Id source = weekOne();
       Database.insert(
@@ -332,7 +332,7 @@ private class WeekApplyWeeklyTest {
   // itself is refused.
   @IsTest
   static void theListOffersOtherWeeksOnlyAndTheWeeksOwnIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       weeklyCamp();
       Id source = weekOne();
       Id target = WeekApplyTestData.generatedDraft('Week 2');
@@ -370,8 +370,8 @@ private class WeekApplyWeeklyTest {
   // shown an empty one.
   @IsTest
   static void anOutsiderIsRefusedTheList() {
-    User outsider = ShoreshTestData.outsider();
-    System.runAs(ShoreshTestData.scheduler()) {
+    User outsider = TestData.outsider();
+    System.runAs(TestData.scheduler()) {
       weeklyCamp();
       weekOne();
     }

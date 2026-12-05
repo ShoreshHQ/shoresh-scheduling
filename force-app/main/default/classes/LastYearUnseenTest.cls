@@ -21,9 +21,9 @@ private class LastYearUnseenTest {
   // the first is saved, the second refused with nothing of it saved.
   @IsTest
   static void core633TwoImportsFromOneLookSaveOnceAndRefuseTheOther() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       // What the review reads when it starts: the setup with Import last year's stamp.
       SeasonSetupReader.SeasonSetup read = ImportController.getLastYearToReview(
         season.Id,
@@ -55,9 +55,9 @@ private class LastYearUnseenTest {
   // CORE-6.33: a save that doesn't say what setup it was reviewed from is refused.
   @IsTest
   static void core633AnImportWithNothingSeenIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       String plan = JSON.serialize(ImportTestPlans.newCamp(season.Id));
       Test.startTest();
       String said = lastYearRefusal(plan);
@@ -78,10 +78,10 @@ private class LastYearUnseenTest {
   // saved since the review started refuses the import.
   @IsTest
   static void core633AVersionSavedSinceTheReviewRefusesTheImport() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Id seasonId = ShoreshTestData.fullSeason(camp.Id).Id;
-      Map<String, Id> made = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Id seasonId = TestData.fullSeason(camp.Id).Id;
+      Map<String, Id> made = TestData.lastSeasonIds;
       Map<String, Object> asked = ImportTestPlans.emptyPlan(seasonId);
       asked.put(
         'seen',
@@ -89,7 +89,7 @@ private class LastYearUnseenTest {
       );
       // A colleague keeps a version of Week 1 meanwhile: the setup's own stamp is unchanged.
       String setupBefore = AgentImportStamp.of(seasonId, camp.Id);
-      ShoreshTestData.savedVersion(
+      TestData.savedVersion(
         made.get('Main'),
         made.get('Week 1'),
         'Kept'

@@ -159,7 +159,7 @@ describe("Apex reserved-word check", () => {
             } catch (DmlException e) {
               Assert.areEqual(1, e.getNumDml());
             }
-            throw new ShoreshException('refused');
+            throw new SchedulingException('refused');
           }
         }`)
       ).toEqual([]);

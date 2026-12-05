@@ -1,7 +1,7 @@
 /**
  * Slots already placed in a week's drafts (desktop ExclusionConfirmDialog's count): by group, by
  * activity (each block of a longer one counts), and by location (its activities' cells), in
- * Manual Build and Generated Schedule drafts only. Synthetic camp (ShoreshTestData).
+ * Manual Build and Generated Schedule drafts only. Synthetic camp (TestData).
  */
 @IsTest
 private class PlacedInWeeksTest {
@@ -14,10 +14,10 @@ private class PlacedInWeeksTest {
 
   private static Camp camp() {
     Camp c = new Camp();
-    Season__c season = ShoreshTestData.fullSeason(
-      ShoreshTestData.camp('Test Camp').Id
+    Season__c season = TestData.fullSeason(
+      TestData.camp('Test Camp').Id
     );
-    c.ids = ShoreshTestData.placesAndActivities(season.Id);
+    c.ids = TestData.placesAndActivities(season.Id);
     c.weeks = [
       SELECT Id, StartDate__c
       FROM Week__c
@@ -104,7 +104,7 @@ private class PlacedInWeeksTest {
 
   @IsTest
   static void countsEachBlockByGroupActivityAndLocation() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Draft/Manual');
       Id week1 = c.weeks[0].Id;
@@ -136,7 +136,7 @@ private class PlacedInWeeksTest {
   // so turning one off for a week where it is placed asks first (desktop ExclusionConfirmDialog).
   @IsTest
   static void fixedAndRecurringActivitiesCountTheirCellsAndTheirLocations() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       List<TimeBlock__c> blocks = [
         SELECT Id, Name
@@ -221,7 +221,7 @@ private class PlacedInWeeksTest {
 
   @IsTest
   static void aGeneratedDraftCountsAndAVersionDoesNot() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Version/Manual');
       draftWithSwim(c, c.weeks[1], 'Draft/Generated');
@@ -241,10 +241,10 @@ private class PlacedInWeeksTest {
   @IsTest
   static void someoneWithoutShoreshIsRefusedInPlainWords() {
     Camp c;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       c = camp();
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         RunsInController.placedInWeeks(
           new List<RunsIn.WeekOff>{ ask(c.ids.get('Group A'), c.weeks[0].Id) }
@@ -271,7 +271,7 @@ private class PlacedInWeeksTest {
   // CORE-6.19: a day that can't be read is said, never counted as nothing (the question would go missing).
   @IsTest
   static void aDayThatCantBeReadIsSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Draft/Manual');
       ScheduleDay__c day = [
@@ -301,7 +301,7 @@ private class PlacedInWeeksTest {
   // the shared reader (ScheduleDayTexts) it was read past its format and counted.
   @IsTest
   static void aDaySavedByANewerShoreshIsSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Draft/Manual');
       ScheduleDay__c day = [
@@ -330,7 +330,7 @@ private class PlacedInWeeksTest {
   // CORE-6.19: days past the query cap are said, never left out of the count.
   @IsTest
   static void daysPastTheCapAreSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Draft/Manual');
       ScheduleDayTexts.queryBudget = 0;

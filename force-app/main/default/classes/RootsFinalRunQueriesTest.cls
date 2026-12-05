@@ -13,7 +13,7 @@ private class RootsFinalRunQueriesTest {
 
   @TestSetup
   static void makeCamp() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       // Chugim on Monday and Tuesday's Period 1 for Group A and B (one division), six campers;

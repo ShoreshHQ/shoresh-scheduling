@@ -60,7 +60,7 @@ private class OutgoingTest {
   }
 
   private static ScheduleGrid grid(IncomingTestData camp) {
-    return ShoreshTestData.grid(
+    return TestData.grid(
       [
         SELECT Id, Name
         FROM TimeBlock__c

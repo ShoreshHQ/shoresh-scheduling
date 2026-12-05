@@ -13,12 +13,12 @@ public class LinkedChoicesMenu {
   public Id manualId;
 
   public LinkedChoicesMenu() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    ShoreshTestData.fullSeason(camp.Id);
-    ids = ShoreshTestData.lastSeasonIds.clone();
+    Camp__c camp = TestData.camp('Camp Willow');
+    TestData.fullSeason(camp.Id);
+    ids = TestData.lastSeasonIds.clone();
     List<Activity__c> activities = new List<Activity__c>{
-      ShoreshTestData.activity(ids.get('Season'), 'Archery', null),
-      ShoreshTestData.activity(ids.get('Season'), 'Drama', null)
+      TestData.activity(ids.get('Season'), 'Archery', null),
+      TestData.activity(ids.get('Season'), 'Drama', null)
     };
     Database.insert(activities, AccessLevel.USER_MODE);
     ElectiveSet__c chugim = new ElectiveSet__c(
@@ -43,7 +43,7 @@ public class LinkedChoicesMenu {
     );
     Database.insert(manual, AccessLevel.USER_MODE);
     manualId = manual.Id;
-    Schedule__c kept = ShoreshTestData.savedVersion(
+    Schedule__c kept = TestData.savedVersion(
       ids.get('Main'),
       ids.get('Week 1'),
       'Week 1, kept'
@@ -172,7 +172,7 @@ public class LinkedChoicesMenu {
       WHERE Id = :ids.get('Season')
       WITH SYSTEM_MODE
     ];
-    Schedule__c schedule = ShoreshTestData.version(
+    Schedule__c schedule = TestData.version(
       ids.get('Main'),
       ids.get('Week 1'),
       'Imported'

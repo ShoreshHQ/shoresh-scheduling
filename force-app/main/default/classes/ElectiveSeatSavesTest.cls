@@ -24,7 +24,7 @@ private class ElectiveSeatSavesTest {
   // with what it had and needed; the rest is left out.
   @IsTest
   static void whatDidNotRunIsKeptOnlyWhenItIsThisRuns() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeats.RunView before = ElectiveSeatsController.openRun(
         camp.runId
@@ -58,7 +58,7 @@ private class ElectiveSeatSavesTest {
   // is assigned.
   @IsTest
   static void aDayThatCantBeReadRefusesAssign() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       Decimal revision = ElectiveSeatsController.openRun(camp.runId).revision;
       List<ScheduleDay__c> days = [
@@ -95,7 +95,7 @@ private class ElectiveSeatSavesTest {
   // CORE-6.15: a request without its run can't be used: refused with a support code.
   @IsTest
   static void aRequestWithoutItsRunIsRefusedWithASupportCode() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       String refusal;
       Test.startTest();
       try {

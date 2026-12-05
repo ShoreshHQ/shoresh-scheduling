@@ -31,7 +31,7 @@ global with sharing class AgentMakeLinkedChoice implements AgentRequest.Change {
     Offering__c offering = refs.offeringOf(AgentFields.text(body, 'activity'));
     LinkedChoicePlaces.Places places = refs.places();
     if (places.complete && places.cells.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         refs.electiveSet.Name +
           ' isn\'t on any schedule, so no ' +
           refs.word() +
@@ -40,7 +40,7 @@ global with sharing class AgentMakeLinkedChoice implements AgentRequest.Change {
     }
     List<Object> periods = AgentFields.listOf(body, 'times');
     if (periods.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say its time blocks (times): a ' + refs.word() + ' starts with one.'
       );
     }

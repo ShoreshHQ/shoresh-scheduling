@@ -88,7 +88,7 @@ public with sharing class PlacedInWeeks {
     );
     if (!tally.complete) {
       // Shoresh's own refusal (CORE-6.15): no support code.
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Shoresh couldn\'t count every cell placed in these weeks. Turn them off a few weeks at a time.'
       );
     }

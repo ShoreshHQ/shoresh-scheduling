@@ -7,8 +7,8 @@ private class AgentReadFailedSendsTest {
   private static final String SEASON = 'Summer 2031 (made up)';
 
   private static Id camp() {
-    Camp__c record = ShoreshTestData.camp('Pine Hollow (made up)');
-    return ShoreshTestData.season(record.Id, SEASON).Id;
+    Camp__c record = TestData.camp('Pine Hollow (made up)');
+    return TestData.season(record.Id, SEASON).Id;
   }
 
   private static List<Object> ask(Map<String, String> params) {
@@ -41,7 +41,7 @@ private class AgentReadFailedSendsTest {
   // API-1.92: no web address, so no token, ever reaches the AI.
   @IsTest
   static void failedSendsAreSettingsOwnList() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       String failed = 'Couldn\'t send the group schedule for Week 1 to formstack: formstack answered 503 Service Unavailable.';
       Database.insert(
@@ -86,7 +86,7 @@ private class AgentReadFailedSendsTest {
   // API-1.91: a send that went through since is not failing, as on Settings.
   @IsTest
   static void nothingFailingIsSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       Delivery__c failed = send(seasonId, 'formstack', 'Couldn\'t send it.');
       Delivery__c through = send(seasonId, 'formstack', null);

@@ -127,10 +127,10 @@ public with sharing class ImportProvenanceAttached {
     Schema.SObjectField owner,
     Set<Id> made
   ) {
-    String objectName = ShoreshSchema.queryName(ownerObject(owner));
+    String objectName = PackageSchema.queryName(ownerObject(owner));
     return Database.queryWithBinds(
       'SELECT Id, ' +
-        ShoreshSchema.queryName(owner) +
+        PackageSchema.queryName(owner) +
         ' FROM ' +
         objectName +
         ' WHERE Id IN :made AND IsDeleted = TRUE ALL ROWS',

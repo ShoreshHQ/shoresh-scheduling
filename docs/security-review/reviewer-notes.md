@@ -55,7 +55,7 @@ call it outdated.
   AgentReadSetup, ImportWhoKinds, ImportUndoDeletes, RowSeen, ImportProvenanceAttached,
   ImportUndoValues, SetupDelete, AgentRunsIn, AgentSetupNewRow, CamperKeys, ElectiveMenus,
   ElectiveSetTimes). Object, field and relationship
-  names come from `Schema` tokens through `ShoreshSchema.queryName` / `childRelationship`. A name
+  names come from `Schema` tokens through `PackageSchema.queryName` / `childRelationship`. A name
   that arrives as text is first resolved against a fixed allow-list (`ImportFields.field`,
   `AgentSetupFields.fieldOf`, `RowSeen`). Every value is a bind variable. No user text is
   concatenated, so `escapeSingleQuotes` is not needed.

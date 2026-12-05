@@ -62,7 +62,7 @@ public with sharing class ImportListWho {
       }
       before.sort();
       writer.logWho(
-        new ImportLogEntries.Who(owner, ShoreshSchema.localName(who.childType))
+        new ImportLogEntries.Who(owner, PackageSchema.localName(who.childType))
           .lists(before, after.get(owner.Id))
       );
     }

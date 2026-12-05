@@ -44,7 +44,7 @@ private class ManualBuildCarryOnTest {
 
   @IsTest
   static void clearingWhatSomeoneElseMadeLongerIsAConflictNotAnError() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = ManualBuildController.startBlankWeek(
           ids.get('Main'),

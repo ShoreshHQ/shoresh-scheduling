@@ -26,7 +26,7 @@ private class SetTimeClashExamplesTest {
   }
 
   private static List<Object> examples() {
-    String ours = ShoreshSchema.namespace();
+    String ours = PackageSchema.namespace();
     StaticResource found = [
       SELECT Body
       FROM StaticResource

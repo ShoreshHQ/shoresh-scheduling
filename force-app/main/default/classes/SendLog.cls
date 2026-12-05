@@ -62,7 +62,7 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
           ' to ' +
           each.destination +
           ': ' +
-          (e instanceof ShoreshException
+          (e instanceof SchedulingException
             ? e.getMessage()
             : ScreenErrors.of(e).getMessage());
       }

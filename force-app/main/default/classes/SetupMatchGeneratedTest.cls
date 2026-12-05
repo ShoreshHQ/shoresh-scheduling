@@ -88,7 +88,7 @@ private class SetupMatchGeneratedTest {
 
   @IsTest
   static void aGeneratedWeekAsSetupMakesItShowsNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -106,7 +106,7 @@ private class SetupMatchGeneratedTest {
   // LOCK-5.3
   @IsTest
   static void aDeletedActivityIsShownAndUpdateKeepsEveryOtherLock() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedWithSwim();
       // Monday locked: its Gym games and Group A's Swim in Lunch; Group B's Lunch locked empty.
@@ -188,12 +188,12 @@ private class SetupMatchGeneratedTest {
   // LOCK-5.3
   @IsTest
   static void aWholeDayChangeKeepsTheLocksOfWhatItCarries() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       lockMonday(draftId);
       Test.startTest();
-      Id period3 = ShoreshTestData.timeBlock(ids.get('Main'), 'Period 3', 11)
+      Id period3 = TestData.timeBlock(ids.get('Main'), 'Period 3', 11)
         .Id;
       SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
         draftId
@@ -225,7 +225,7 @@ private class SetupMatchGeneratedTest {
   // activity there, the change says the lock, and making it keeps the week as a version first.
   @IsTest
   static void aCellLockedEmptyThatSetupNowFillsIsAChoiceAndKeepsAVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       GeneratedWeek.LockChange keptEmpty = new GeneratedWeek.LockChange();
@@ -301,7 +301,7 @@ private class SetupMatchGeneratedTest {
 
   @IsTest
   static void aGeneratedVersionIsNotComparedOrUpdated() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Id versionId = GeneratedScheduleController.saveVersion(draftId, 'Kept');

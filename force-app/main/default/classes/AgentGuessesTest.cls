@@ -38,8 +38,8 @@ private class AgentGuessesTest {
 
   /** A new camp's week, imported with what Camp Setup marks as guessed (as SetupGuessesTest). */
   private static Season__c guessedCamp() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    Season__c season = TestData.season(camp.Id, 'Summer 2027');
     Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
     plan.put(
       'guessed',
@@ -100,7 +100,7 @@ private class AgentGuessesTest {
   // API-1.59
   @IsTest
   static void readSaysWhatCampSetupMarksWithItsValueNow() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       guessedCamp();
       Test.startTest();
       List<Object> read = ask(
@@ -129,7 +129,7 @@ private class AgentGuessesTest {
   // API-1.60
   @IsTest
   static void looksRightIsTheMarksOwnWithTheValueSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       guessedCamp();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -177,7 +177,7 @@ private class AgentGuessesTest {
   // (review of #645).
   @IsTest
   static void aLookAlikeNameIsLockedAndReadAgainBeforeLooksRight() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       guessedCamp();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -206,7 +206,7 @@ private class AgentGuessesTest {
   // API-1.60
   @IsTest
   static void aGuessChangedOrSeenOtherwiseIsRefusedWithNothingChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = guessedCamp();
       Id hall = [
         SELECT Id
@@ -252,9 +252,9 @@ private class AgentGuessesTest {
   // guessed, are told apart by the value the AI read; the other stays marked.
   @IsTest
   static void twoGroupsOfOneNameInAProgramAreToldApartByTheValueSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       // No Lunch: six groups would be more than Hall's 4 at Lunch, and the import refuses it.
       plan.put('fixedActivities', new List<Object>());
@@ -348,7 +348,7 @@ private class AgentGuessesTest {
     String asked;
     try {
       AgentConfirmGuess.onlyOne(standing, bunkIn(null, null));
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       asked = e.getMessage();
     }
     Assert.isTrue(
@@ -365,7 +365,7 @@ private class AgentGuessesTest {
   // words ("Edot that fit"), never the input's name groups_that_fit.
   @IsTest
   static void looksRightSaysTheFieldInTheCampsWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = guessedCamp();
       Database.insert(
         new CampLabel__c(

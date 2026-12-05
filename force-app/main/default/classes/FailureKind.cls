@@ -44,22 +44,22 @@ public with sharing class FailureKind {
    * e said in these words (made from e once), keeping its kind for an AI's answer (API-1.177):
    * someone else's change since stays a ChangedSinceException (409), a failure Shoresh can't
    * explain an UnexplainedException (500, its one support code in the words), and anything else
-   * Shoresh's or the screen's refusal (400). Each is a ShoreshException, so whatever catches one
+   * Shoresh's or the screen's refusal (400). Each is a SchedulingException, so whatever catches one
    * still does.
    */
-  public static ShoreshException of(Exception e, String message) {
+  public static SchedulingException of(Exception e, String message) {
     if (e instanceof ChangedSinceException || isClash(e)) {
       return new ChangedSinceException(message);
     }
     Boolean ours =
-      e instanceof ShoreshException || e instanceof AuraHandledException;
+      e instanceof SchedulingException || e instanceof AuraHandledException;
     if (
       e instanceof UnexplainedException ||
       (!ours && message.contains(ScreenErrors.NOT_TOLD))
     ) {
       return new UnexplainedException(message);
     }
-    return new ShoreshException(message);
+    return new SchedulingException(message);
   }
 
   /**

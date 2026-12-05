@@ -12,7 +12,7 @@ private class ImportUndoAsItWasTest {
 
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = GeneratedTestData.camp();

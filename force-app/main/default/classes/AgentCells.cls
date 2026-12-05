@@ -43,7 +43,7 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
     String change = AgentFields.text(body, 'change');
     List<SlotEdits.Run> runs = editRunsOf(body.get('runs'));
     if (String.isBlank(change) || runs.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
       );
     }
@@ -114,7 +114,7 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
     List<SlotEdits.Run> runs = runsOf(sent);
     for (SlotEdits.Run run : runs) {
       if (run.locksAfter != null) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
         );
       }

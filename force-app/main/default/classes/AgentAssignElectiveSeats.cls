@@ -224,8 +224,8 @@ global with sharing class AgentAssignElectiveSeats implements AgentRequest.Reads
     return result;
   }
 
-  private ShoreshException unreadable() {
-    return new ShoreshException(
+  private SchedulingException unreadable() {
+    return new SchedulingException(
       'Those ' +
         held.labels().pluralInSentence('Seats') +
         ' could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'

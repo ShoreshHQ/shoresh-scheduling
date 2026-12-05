@@ -59,7 +59,7 @@ global with sharing class AgentLearned implements AgentRequest.Read {
     try {
       answerId = Id.valueOf(raw(body, 'answer_id'));
     } catch (Exception e) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say the answer as read_learned_answers names it (answer_id).' + NOTHING
       );
     }
@@ -81,7 +81,7 @@ global with sharing class AgentLearned implements AgentRequest.Read {
 
   public static String seenOf(Map<String, Object> body) {
     if (!body.containsKey('seen') || body.get('seen') == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what read_learned_answers gave as seen, so a change someone made since isn\'t replaced unseen.' +
         NOTHING
       );

@@ -17,7 +17,7 @@ public with sharing class AgentFields {
       parsed = null;
     }
     if (!(parsed instanceof Map<String, Object>)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send what to do by name, like {"season": "Summer 2026"}.'
       );
     }
@@ -43,7 +43,7 @@ public with sharing class AgentFields {
       }
       List<String> known = new List<String>(fields);
       known.sort();
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Shoresh doesn\'t know the field "' +
           name.left(40) +
           '". The fields are: ' +
@@ -62,7 +62,7 @@ public with sharing class AgentFields {
     if (value instanceof List<Object>) {
       return (List<Object>) value;
     }
-    throw new ShoreshException('The ' + field + ' is a list.');
+    throw new SchedulingException('The ' + field + ' is a list.');
   }
 
   /** A field as text ('' when left out); a value that isn't text is refused. */
@@ -72,7 +72,7 @@ public with sharing class AgentFields {
       return '';
     }
     if (!(value instanceof String)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'The ' + field + ' is text, like "' + field + '": "Week 2".'
       );
     }

@@ -69,7 +69,7 @@ public with sharing class ElectiveDownloads {
   public static Download forRun(Id runId) {
     ElectiveRunState state = new ElectiveRunState(runId);
     if (!state.isFinal()) {
-      throw new ShoreshException(NOT_FINAL);
+      throw new SchedulingException(NOT_FINAL);
     }
     Download result = new Download();
     result.view = ElectiveSeats.viewOf(state);

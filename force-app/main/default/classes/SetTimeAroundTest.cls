@@ -69,7 +69,7 @@ private class SetTimeAroundTest {
    */
   @IsTest
   static void core39AFixedActivityOverARecurringOneKeepsItAtItsOtherTimeBlocks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id fieldDayId = fieldDay(ids);
 
@@ -137,7 +137,7 @@ private class SetTimeAroundTest {
    */
   @IsTest
   static void core39ARecurringActivityChangedSinceOrGoneSavesNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id fieldDayId = fieldDay(ids);
       // Someone else made it 2 long.

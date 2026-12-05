@@ -52,7 +52,7 @@ public with sharing class FoundByName {
   public static Integer at(List<String> names, String name, String things) {
     List<Integer> found = called(names, name);
     if (found.size() > 1) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         sameNameSaid(FoldedNames.namesAt(names, found), things)
       );
     }
@@ -80,11 +80,11 @@ public with sharing class FoundByName {
     }
     CampLabels words = wordsOfSeasonFound();
     if (!found.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         sameNameSaid(found, words.pluralInSentence(term))
       );
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       noneSaid(
         new List<String>{
           words.singularInSentence(term),

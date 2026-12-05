@@ -11,12 +11,12 @@
  * - LWC JavaScript: any name, string, template text or regex containing a custom name.
  * - LWC HTML: any custom name outside comments.
  * - Apex classes and triggers: string literals containing a custom name, and `.getName()` calls
- *   (describe names carry the namespace; use ShoreshSchema instead). Typed references such as
+ *   (describe names carry the namespace; use PackageSchema instead). Typed references such as
  *   `Week__c.StartDate__c` are compiled and namespace-safe, so they don't count.
  * Not caught: a typed reference turned into text (`String.valueOf(Week__c.StartDate__c)`, `'' + token`);
  * reviewers watch for those.
  * Not scanned: tests (`__tests__`, `@IsTest` classes) and the two files that are the one home for
- * these names: `lwc/shoreshSchema` and `classes/ShoreshSchema.cls`.
+ * these names: `lwc/shoreshSchema` and `classes/PackageSchema.cls`.
  *
  * Usage: node scripts/namespace-safety.js   (exit 1, listing each one, if any is found)
  */
@@ -32,7 +32,7 @@ const NAME = new RegExp(`__(${SUFFIXES})\\b`, "g");
 const APEX_NAME = new RegExp(`__(${SUFFIXES})\\b`, "gi");
 const ALLOWED = [
   `${SOURCE}/lwc/shoreshSchema/`,
-  `${SOURCE}/classes/ShoreshSchema.cls`
+  `${SOURCE}/classes/PackageSchema.cls`
 ];
 
 function count(text, pattern) {
@@ -186,7 +186,7 @@ function main() {
   const files = Object.keys(hits);
   if (files.length) {
     console.error(
-      "Namespace-safety check failed: field or object names written as text. Use c/shoreshSchema (LWC) or ShoreshSchema / typed references (Apex)."
+      "Namespace-safety check failed: field or object names written as text. Use c/shoreshSchema (LWC) or PackageSchema / typed references (Apex)."
     );
     for (const file of files) {
       console.error(`  ${file}`);

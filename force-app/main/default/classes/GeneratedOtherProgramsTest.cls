@@ -22,7 +22,7 @@ private class GeneratedOtherProgramsTest {
   private static Map<String, Id> campWithTeens() {
     SetTimeGuard.defer();
     Map<String, Id> ids = GeneratedTestData.camp();
-    Program__c teens = ShoreshTestData.program(ids.get('Season'), 'Teens');
+    Program__c teens = TestData.program(ids.get('Season'), 'Teens');
     ids.put('Teens', teens.Id);
     List<TimeBlock__c> blocks = new List<TimeBlock__c>{
       new TimeBlock__c(
@@ -51,7 +51,7 @@ private class GeneratedOtherProgramsTest {
       )
     };
     Database.insert(blocks, AccessLevel.SYSTEM_MODE);
-    Division__c division = ShoreshTestData.division(teens.Id, 'Teen groups');
+    Division__c division = TestData.division(teens.Id, 'Teen groups');
     ids.put('Teen groups', division.Id);
     List<Group__c> groups = new List<Group__c>{
       new Group__c(
@@ -216,7 +216,7 @@ private class GeneratedOtherProgramsTest {
 
   @IsTest
   static void entriesNameWhatTheyAreDoingAndNothingTheUserCantRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithTeens();
       // Teens' Morning dip at the Gym (fits 3) in Swim hour, every day.
       FixedActivity__c dip = new FixedActivity__c(
@@ -230,7 +230,7 @@ private class GeneratedOtherProgramsTest {
       ids.put('Morning dip', dip.Id);
       checked();
       // Kayak: an activity this user can no longer read (deleted since Teens published).
-      Activity__c kayak = ShoreshTestData.activity(
+      Activity__c kayak = TestData.activity(
         ids.get('Season'),
         'Kayak',
         ids.get('Pool')
@@ -267,7 +267,7 @@ private class GeneratedOtherProgramsTest {
 
   @IsTest
   static void aSeasonWithOneProgramSendsNone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       Assert.isTrue(GeneratedTestData.inputs().otherPrograms.isEmpty());
@@ -277,7 +277,7 @@ private class GeneratedOtherProgramsTest {
   // PROG-4.3
   @IsTest
   static void aPublishedScheduleCountsAtItsOwnTimesAndADraftDoesNot() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithTeens();
       // Teens' published Monday: Teen 1 swims 10:30 to 11:15, overlapping Main's Period 2
       // (10:00 to 10:45), and fills the Pool (fits 1). A Teens draft has Teen 1 swimming on Tuesday.
@@ -297,7 +297,7 @@ private class GeneratedOtherProgramsTest {
   // PROG-4.3
   @IsTest
   static void fixedAndRecurringActivitiesCountOnDaysWithoutAPublishedSchedule() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithTeens();
       // Teens' fixed lunch at the Gym in Rest hour, every day; Canoe (recurring) on Field A,
       // two blocks from Swim hour, Monday and Tuesday, for Teen 1 only.
@@ -353,7 +353,7 @@ private class GeneratedOtherProgramsTest {
 
   @IsTest
   static void aGroupAwayAPlaceClosedOrAnActivityOffThatWeekDoesNotCount() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithTeens();
       FixedActivity__c lunch = new FixedActivity__c(
         Program__c = ids.get('Teens'),
@@ -405,7 +405,7 @@ private class GeneratedOtherProgramsTest {
 
   @IsTest
   static void manualBuildGetsTheSameAsTheEngine() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithTeens();
       insertAll(
         new List<SObject>{
@@ -438,7 +438,7 @@ private class GeneratedOtherProgramsTest {
   // PROG-4.3
   @IsTest
   static void onlyTheNewestPublishedScheduleCountsNeverAVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithTeens();
       checked();
       // An older published Monday (Teen 1 swims), the newest (Teen 2 plays Soccer), and a saved
@@ -465,7 +465,7 @@ private class GeneratedOtherProgramsTest {
 
   @IsTest
   static void publishedCellsCarryOnAndFixedAndRecurringCountAtTheirPlace() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithTeens();
       // Morning dip (fixed) at the Gym in Swim hour; Canoe (recurring, Mondays) on Field A in
       // Rest hour.
@@ -518,7 +518,7 @@ private class GeneratedOtherProgramsTest {
 
   @IsTest
   static void publishedCellsSkipAGroupAwayAPlaceClosedAndAnActivityOff() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithTeens();
       RecurringActivity__c canoe = new RecurringActivity__c(
         Program__c = ids.get('Teens'),
@@ -564,7 +564,7 @@ private class GeneratedOtherProgramsTest {
 
   @IsTest
   static void recurringActivitiesCoverWhoTheyNameAndOnlyGroupsAtCamp() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithTeens();
       // Teen 2 comes mornings only.
       Database.update(
@@ -616,7 +616,7 @@ private class GeneratedOtherProgramsTest {
 
   @IsTest
   static void aPublishedDayThatCantBeReadFallsBackToSetup() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithTeens();
       insertAll(
         new List<SObject>{

@@ -5,8 +5,8 @@
 @IsTest
 private class ScheduleDeleteTest {
   private static Map<String, Id> campWithVersion() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.fullSeason(camp.Id);
     Program__c program = [
       SELECT Id
       FROM Program__c
@@ -21,7 +21,7 @@ private class ScheduleDeleteTest {
       ORDER BY StartDate__c
       LIMIT 1
     ];
-    Schedule__c version = ShoreshTestData.savedVersion(
+    Schedule__c version = TestData.savedVersion(
       program.Id,
       week.Id,
       'V'
@@ -51,7 +51,7 @@ private class ScheduleDeleteTest {
 
   @IsTest
   static void deletingAWeekOnTheScreenTakesItsVersionsWithIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithVersion();
       SeasonSetupReader.SeasonSetup setup = SeasonSetupController.getSeasonSetup(
         ids.get('Season')
@@ -82,7 +82,7 @@ private class ScheduleDeleteTest {
 
   @IsTest
   static void aWeekWithAPublishedScheduleIsKept() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithVersion();
       // Written directly, as Publish would (PublishedGuard).
       PublishedGuard.allow();
@@ -140,7 +140,7 @@ private class ScheduleDeleteTest {
 
   @IsTest
   static void deletingAProgramTakesItsVersionsWithIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithVersion();
       SeasonSetupController.deleteRecord(ids.get('Program'));
       Assert.areEqual(0, schedules());
@@ -149,7 +149,7 @@ private class ScheduleDeleteTest {
 
   @IsTest
   static void deletingASeasonTakesItsSchedulesWithIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = campWithVersion();
       SeasonSetupController.deleteRecord(ids.get('Season'));
       Assert.areEqual(0, schedules());

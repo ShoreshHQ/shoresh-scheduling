@@ -31,7 +31,7 @@ global with sharing class AgentAccept implements AgentRequest.Change {
     try {
       WeekAccepts.accept(week.draft.Id, JSON.serialize(body.get('line')));
     } catch (AuraHandledException e) {
-      throw new ShoreshException(e.getMessage());
+      throw new SchedulingException(e.getMessage());
     }
     return 'Accepted.';
   }

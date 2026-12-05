@@ -109,7 +109,7 @@ public with sharing class OutgoingPublished {
       }
     }
     if (published.isEmpty()) {
-      throw new ShoreshException(notPublished(season, named.Name));
+      throw new SchedulingException(notPublished(season, named.Name));
     }
     return published;
   }
@@ -178,7 +178,7 @@ public with sharing class OutgoingPublished {
   public static void addDay(ScheduleDays.DayGrid day, List<Thing> things) {
     // Shown, never hidden: a day that can't be read stops the week going out without it.
     if (day.grid == null) {
-      throw new ShoreshException(unreadable(day.day));
+      throw new SchedulingException(unreadable(day.day));
     }
     ScheduleGrid grid = day.grid;
     for (Integer g = 0; g < grid.groups.size(); g++) {

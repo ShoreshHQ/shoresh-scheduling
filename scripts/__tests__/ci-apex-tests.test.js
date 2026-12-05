@@ -23,7 +23,7 @@ const CLASSES = {
   // Names in comments and strings are not uses.
   UnrelatedTest:
     "@IsTest private class UnrelatedTest { // ElectiveClear\n @IsTest static void t() { String s = 'AgentElectives'; } }",
-  ShoreshTestData: "@IsTest public class ShoreshTestData { }",
+  TestData: "@IsTest public class TestData { }",
   CellExamplesTest:
     "@IsTest private class CellExamplesTest { @IsTest static void t() { } }"
 };
@@ -96,11 +96,11 @@ describe("ci-apex-tests", () => {
 
   it("a test data builder runs everything", () => {
     const r = select(
-      [`${DIR}/ElectiveClear.cls`, `${DIR}/ShoreshTestData.cls`],
+      [`${DIR}/ElectiveClear.cls`, `${DIR}/TestData.cls`],
       CLASSES
     );
     expect(r.tests).toBe("all");
-    expect(r.reason).toContain("ShoreshTestData");
+    expect(r.reason).toContain("TestData");
   });
 
   it.each([

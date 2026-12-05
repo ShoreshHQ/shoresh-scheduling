@@ -75,7 +75,7 @@ private class ElectivesOnGridTest {
 
   @IsTest
   static void aSetIsPlacedByItsRecordOneCellPerTimeBlock() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids);
       ManualBuildViews.DraftView view = blankWeek(ids, 'Week 1');
@@ -110,7 +110,7 @@ private class ElectivesOnGridTest {
   // ELECT-7.1
   @IsTest
   static void aSetWithATimeStartsAFreshWeekThereForEveryGroup() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids);
       Database.update(
@@ -143,10 +143,10 @@ private class ElectivesOnGridTest {
 
   @IsTest
   static void aSetOfAnotherSeasonIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       ManualBuildViews.DraftView view = blankWeek(ids, 'Week 1');
-      Season__c other = ShoreshTestData.season(ids.get('Camp'), 'Summer 2027');
+      Season__c other = TestData.season(ids.get('Camp'), 'Summer 2027');
       ElectiveSet__c elsewhere = new ElectiveSet__c(
         Season__c = other.Id,
         Name = 'Chugim'
@@ -175,7 +175,7 @@ private class ElectivesOnGridTest {
   /** The refusal of a set or event that isn't the season's names it in the camp's words. */
   @IsTest
   static void aSetOrEventNotFoundIsNamedInTheCampsWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       ManualBuildViews.DraftView view = blankWeek(ids, 'Week 1');
       Database.insert(
@@ -195,7 +195,7 @@ private class ElectivesOnGridTest {
         },
         AccessLevel.SYSTEM_MODE
       );
-      Season__c other = ShoreshTestData.season(ids.get('Camp'), 'Summer 2027');
+      Season__c other = TestData.season(ids.get('Camp'), 'Summer 2027');
       ElectiveSet__c elsewhere = new ElectiveSet__c(
         Season__c = other.Id,
         Name = 'Chugim'
@@ -234,7 +234,7 @@ private class ElectivesOnGridTest {
   /** Setting up a noted set says what it is set up as in the camp's word for sets. */
   @IsTest
   static void aNotedSetIsSetUpInTheCampsWord() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Database.insert(
         new CampLabel__c(
@@ -308,7 +308,7 @@ private class ElectivesOnGridTest {
 
   @IsTest
   static void settingUpANotedElectiveBindsItsCellsToTheSetOfThatName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids);
       // As a file wrote it: other capitals, a space.
@@ -351,7 +351,7 @@ private class ElectivesOnGridTest {
 
   @IsTest
   static void settingUpANotedElectiveWithNoSetMakesOneAsTheFileNamedIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id draftId = draftNoting(ids, new ScheduleGrid.Item('E', '', 'Bechirot'));
 
@@ -383,7 +383,7 @@ private class ElectivesOnGridTest {
 
   @IsTest
   static void startFromAnotherWeekCarriesTheSet() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids);
       ManualBuildViews.DraftView weekOne = blankWeek(ids, 'Week 1');
@@ -412,7 +412,7 @@ private class ElectivesOnGridTest {
 
   @IsTest
   static void aGeneratedBuildKeepsTheSetAndNeverPlacesOne() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id setId = chugim(ids);
       Id draftId = GeneratedTestData.generated();

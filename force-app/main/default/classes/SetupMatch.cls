@@ -183,7 +183,7 @@ public with sharing class SetupMatch {
     GeneratedSetup setup = new GeneratedSetup(draft.Program__c, draft.Week__c);
     Plan plan = planFor(setup, current);
     if (plan.preview.problem != null) {
-      throw new ShoreshException(plan.preview.problem);
+      throw new SchedulingException(plan.preview.problem);
     }
     plan.chosen = new Set<String>(
       ask.keys == null ? new List<String>() : ask.keys
@@ -280,7 +280,7 @@ public with sharing class SetupMatch {
     BlankWeek.Week target;
     try {
       target = setup.blankWeekOfItsOwn();
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       // The week can't be laid out from setup now (no time blocks, no group at camp, no day it
       // runs, or no access to its set-time items): said, never guessed at.
       plan.preview.problem = e.getMessage();
@@ -348,7 +348,7 @@ public with sharing class SetupMatch {
       schedule.Origin__c == GeneratedDrafts.GENERATED);
   }
 
-  private static ShoreshException notFound() {
-    return new ShoreshException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
+  private static SchedulingException notFound() {
+    return new SchedulingException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
   }
 }

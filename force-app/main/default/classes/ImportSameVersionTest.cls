@@ -71,12 +71,12 @@ private class ImportSameVersionTest {
 
   @IsTest
   static void theSameFilesAgainKeepTheirVersionOnceAndADifferenceKeepsANewOne() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Season__c season = ShoreshTestData.season(
-        ShoreshTestData.camp('Maple Grove (made up)').Id,
+    System.runAs(TestData.scheduler()) {
+      Season__c season = TestData.season(
+        TestData.camp('Maple Grove (made up)').Id,
         'Summer 2027'
       );
-      Week__c week = ShoreshTestData.weeks(season.Id, 1)[0];
+      Week__c week = TestData.weeks(season.Id, 1)[0];
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       ImportTestPlans.addVersion(plan, week);
       ImportController.saveSetup(

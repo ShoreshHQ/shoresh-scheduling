@@ -43,7 +43,7 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
 - **No field or object names written as text** (`"StartDate__c"`, `record.StartDate__c`, `'Week__c'`,
   `day + '__c'`): once the package has its `HereComesThe` namespace they find nothing. LWC takes names
   from `c/shoreshSchema` (generated: `node scripts/generate-shoresh-schema.js`); Apex uses typed
-  references and `ShoreshSchema`; stored names (import logs, answer keys) are bare local names.
+  references and `PackageSchema`; stored names (import logs, answer keys) are bare local names.
   `npm run check:namespace` fails on any one, and every component's tests also run namespaced (except the engine's seed sweeps listed in `jest.namespaced.config.js`)
   (`npm run test:unit:namespaced`). Rules and guards: `docs/adr/0009-namespace-safe-names.md`.
 - **Salesforce skills** in `.claude/skills/` are a vetted copy of Salesforce's sf-skills
@@ -72,7 +72,7 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   results after it.
 - **Never build a DmlException by hand in a test** (`new DmlException(...)`): calling `getNumDml()`
   on it throws an UnexpectedException that no catch can stop (2026-12-01). Force a real refusal (a
-  DML that fails) or throw a `ShoreshException` instead. `npm run check:reserved-words` fails on one.
+  DML that fails) or throw a `SchedulingException` instead. `npm run check:reserved-words` fails on one.
 - **Every PR also gets the `salesforce-reviewer` agent** (`.claude/agents/salesforce-reviewer.md`,
   read-only) alongside the general review: AppExchange security items, user mode and system-mode
   justification, package hygiene, accessibility, design-guide wording.

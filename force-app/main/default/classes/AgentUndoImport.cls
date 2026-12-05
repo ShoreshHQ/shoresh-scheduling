@@ -78,7 +78,7 @@ global with sharing class AgentUndoImport implements AgentRequest.Change, AgentA
   private static String seenOf(Map<String, Object> body) {
     String seen = AgentFields.text(body, 'seen');
     if (String.isBlank(seen)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send the seen read_last_imports gave, so an import made since isn\'t undone unseen.'
       );
     }
@@ -96,7 +96,7 @@ global with sharing class AgentUndoImport implements AgentRequest.Change, AgentA
   ) {
     Import__c last = standing(season.Id, source);
     if (last == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is no import to undo in "' +
           season.Name +
           '"' +

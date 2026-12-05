@@ -73,7 +73,7 @@ public with sharing class ImportListSaves implements SetupWrite.Steps, SetupWrit
       FOR UPDATE
     ];
     if (seasons.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That ' +
           CampLabels.modelTermsOnly().singularInSentence('Season') +
           ' was not found, or you do not have access to it.'
@@ -241,8 +241,8 @@ public with sharing class ImportListSaves implements SetupWrite.Steps, SetupWrit
     );
   }
 
-  public static ShoreshException unreadable() {
-    return new ShoreshException(
+  public static SchedulingException unreadable() {
+    return new SchedulingException(
       'The import could not be read. Start it again.'
     );
   }

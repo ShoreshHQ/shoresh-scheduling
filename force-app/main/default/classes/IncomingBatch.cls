@@ -144,7 +144,7 @@ public with sharing class IncomingBatch {
   }
 
   private static Boolean holdsAny(Set<String> setNames) {
-    String namespace = ShoreshSchema.namespace();
+    String namespace = PackageSchema.namespace();
     Set<Id> groups = new Set<Id>();
     for (PermissionSetGroupComponent part : [
       SELECT PermissionSetGroupId

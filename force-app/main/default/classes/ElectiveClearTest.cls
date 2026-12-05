@@ -29,9 +29,9 @@ private class ElectiveClearTest {
     Id week2Run;
 
     ClearCamp() {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      ShoreshTestData.fullSeason(camp.Id);
-      ids = ShoreshTestData.lastSeasonIds.clone();
+      Camp__c camp = TestData.camp('Camp Willow');
+      TestData.fullSeason(camp.Id);
+      ids = TestData.lastSeasonIds.clone();
       makeMenu();
       List<Camper__c> made = new List<Camper__c>();
       for (Integer i = 0; i < CAMPER_COUNT; i++) {
@@ -58,8 +58,8 @@ private class ElectiveClearTest {
 
     void makeMenu() {
       List<Activity__c> activities = new List<Activity__c>{
-        ShoreshTestData.activity(ids.get('Season'), 'Archery', null),
-        ShoreshTestData.activity(ids.get('Season'), 'Drama', null)
+        TestData.activity(ids.get('Season'), 'Archery', null),
+        TestData.activity(ids.get('Season'), 'Drama', null)
       };
       Database.insert(activities, AccessLevel.USER_MODE);
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -248,7 +248,7 @@ private class ElectiveClearTest {
 
   @IsTest
   static void thePictureCountsEachWeekAndWhatStays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ClearCamp camp = new ClearCamp();
 
       Test.startTest();
@@ -288,7 +288,7 @@ private class ElectiveClearTest {
 
   @IsTest
   static void aWeeksChoicesImportedAgainstTwoSchedulesCountOnce() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ClearCamp camp = new ClearCamp();
       // The same sheet imported against Week 1's second schedule (word walk 2026-11-12).
       camp.makeRun('Week 1', WEEK_1_MONDAY, WEEK_1);
@@ -309,7 +309,7 @@ private class ElectiveClearTest {
 
   @IsTest
   static void theWholeSeasonGoesAndTheMenuStays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ClearCamp camp = new ClearCamp();
       String stamp = camp.stamp();
       List<Id> runIds = new List<Id>{ camp.week1Run, camp.week2Run };
@@ -364,7 +364,7 @@ private class ElectiveClearTest {
 
   @IsTest
   static void oneWeekGoesWithTheCampersOnlyItHad() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ClearCamp camp = new ClearCamp();
       String stamp = camp.stamp();
 
@@ -445,7 +445,7 @@ private class ElectiveClearTest {
 
   @IsTest
   static void aPictureGoneStaleIsRefusedAndNothingGoes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ClearCamp camp = new ClearCamp();
       String stamp = camp.stamp();
       // A save to a run since the picture was drawn.
@@ -479,7 +479,7 @@ private class ElectiveClearTest {
 
   @IsTest
   static void aRunStillBeingWorkedOnIsRefusedByName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ClearCamp camp = new ClearCamp();
       Database.update(
         new ElectiveRun__c(
@@ -516,7 +516,7 @@ private class ElectiveClearTest {
 
   @IsTest
   static void aWeekWithNothingHasNothingToClear() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ClearCamp camp = new ClearCamp();
       String stamp = camp.stamp();
 
@@ -536,7 +536,7 @@ private class ElectiveClearTest {
 
   @IsTest
   static void downloadsWaitForFinalize() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ClearCamp camp = new ClearCamp();
       Database.update(
         new ElectiveRun__c(
@@ -562,7 +562,7 @@ private class ElectiveClearTest {
 
   @IsTest
   static void aFinalRunsDownloadHasEachBunksWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ClearCamp camp = new ClearCamp();
       Id scheduleId = [
         SELECT Schedule__c

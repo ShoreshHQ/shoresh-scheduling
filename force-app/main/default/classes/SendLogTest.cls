@@ -190,7 +190,7 @@ private class SendLogTest {
   static void oldSendsAreClearedButTheLastOfEachIsKept() {
     IncomingTestData camp = new IncomingTestData();
     Id seasonId = camp.season.Id;
-    Id otherSeasonId = ShoreshTestData.season(
+    Id otherSeasonId = TestData.season(
         camp.ids.get('Camp'),
         'Summer 2027'
       )
@@ -372,9 +372,9 @@ private class SendLogTest {
     User sender = camp.sender('Read_Group_Schedules');
     List<Delivery__c> old = new List<Delivery__c>();
     System.runAs(new User(Id = UserInfo.getUserId())) {
-      Id readId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2027')
+      Id readId = TestData.season(camp.ids.get('Camp'), 'Summer 2027')
         .Id;
-      Id hiddenId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2028')
+      Id hiddenId = TestData.season(camp.ids.get('Camp'), 'Summer 2028')
         .Id;
       Database.insert(
         new Season__Share(

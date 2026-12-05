@@ -35,7 +35,7 @@ global with sharing class AgentScheduleFile implements AgentRequest.Read {
     );
     if (String.isBlank(AgentFields.text(asked, 'version'))) {
       if (rows.isEmpty()) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           week.name +
             ' has no schedule for ' +
             week.program.Name +

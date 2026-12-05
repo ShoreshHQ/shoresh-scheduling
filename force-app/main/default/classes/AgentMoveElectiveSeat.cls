@@ -112,7 +112,7 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
     if (found.size() == 1) {
       return found[0];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       found.isEmpty()
         ? 'There is no ' +
           words.singularInSentence('Camper') +
@@ -167,7 +167,7 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
     if (at >= 0) {
       return onDay[at];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is no ' +
         words.singularInSentence('Elective') +
         ' time on ' +
@@ -194,7 +194,7 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
       words.pluralInSentence('Elective')
     );
     if (at < 0) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is no ' +
           words.singularInSentence('Elective') +
           ' called "' +

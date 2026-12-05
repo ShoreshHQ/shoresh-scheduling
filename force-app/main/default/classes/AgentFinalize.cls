@@ -102,7 +102,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
         finalOnly = true;
       }
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       finalOnly
         ? electiveSet.Name + ' in ' + week.Name + ' is already finalized.'
         : 'Not finalized. No ' +
@@ -129,7 +129,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
         names.add(each.Name);
       }
       CampLabels words = IncomingSeason.labelsOf(season.Id);
-      throw new ShoreshException(
+      throw new SchedulingException(
         sets.isEmpty()
           ? season.Name +
             ' has no ' +

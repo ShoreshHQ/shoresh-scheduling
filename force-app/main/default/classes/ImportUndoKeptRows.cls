@@ -11,7 +11,7 @@ public with sharing class ImportUndoKeptRows {
     ImportKind kind = ImportFields.ofKind(term);
     List<String> naming = new List<String>();
     for (Schema.SObjectField link : kind.items) {
-      naming.add(ShoreshSchema.queryName(link) + ' IN :keptIds');
+      naming.add(PackageSchema.queryName(link) + ' IN :keptIds');
     }
     if (naming.isEmpty()) {
       // Only a kind that goes with its item is asked: anything else is Shoresh's own mistake.
@@ -21,7 +21,7 @@ public with sharing class ImportUndoKeptRows {
     return new Map<Id, SObject>(
         Database.queryWithBinds(
           'SELECT Id FROM ' +
-            ShoreshSchema.queryName(kind.type) +
+            PackageSchema.queryName(kind.type) +
             ' WHERE Id IN :ids AND (' +
             String.join(naming, ' OR ') +
             ')',

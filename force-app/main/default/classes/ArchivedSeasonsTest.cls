@@ -25,17 +25,17 @@ private class ArchivedSeasonsTest {
   // Archive, and the refusal says it can be archived; Archive keeps everything.
   @IsTest
   static void aPublishedSeasonsDeleteOffersArchiveAndArchiveKeepsEverything() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Integer groups = [
         SELECT COUNT()
         FROM Group__c
         WHERE Division__r.Program__r.Season__c = :season.Id
       ];
       PublishedTestData.schedule(
-        ShoreshTestData.lastSeasonIds.get('Main'),
-        ShoreshTestData.lastSeasonIds.get('Week 1')
+        TestData.lastSeasonIds.get('Main'),
+        TestData.lastSeasonIds.get('Week 1')
       );
       Test.startTest();
       SetupDelete.Preview preview = SetupDelete.preview(season.Id);
@@ -62,9 +62,9 @@ private class ArchivedSeasonsTest {
   // WEEK-1.9: a season with nothing published is deleted as before, not offered Archive.
   @IsTest
   static void aSeasonNeverPublishedIsStillAskedToBeDeleted() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Test.startTest();
       SetupDelete.Preview preview = SetupDelete.preview(season.Id);
       Test.stopTest();
@@ -78,12 +78,12 @@ private class ArchivedSeasonsTest {
   // and the season itself is neither changed nor deleted; another season is untouched.
   @IsTest
   static void anArchivedSeasonIsReadOnlyWhoeverSaves() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
-      Season__c other = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      Program__c otherProgram = ShoreshTestData.program(other.Id, 'Main');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds;
+      Season__c other = TestData.season(camp.Id, 'Summer 2027');
+      Program__c otherProgram = TestData.program(other.Id, 'Main');
       SeasonArchive.archive(season.Id);
       Test.startTest();
       String added = refusalOf(
@@ -149,10 +149,10 @@ private class ArchivedSeasonsTest {
   // WEEK-1.10: a screen's delete refuses before asking; an AI hears what is wrong with no advice.
   @IsTest
   static void anArchivedSeasonsDeleteIsRefusedBeforeAskingAndAnAiHearsOnlyWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Id groupId = ShoreshTestData.lastSeasonIds.get('Group A');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Id groupId = TestData.lastSeasonIds.get('Group A');
       SeasonArchive.archive(season.Id);
       Test.startTest();
       SetupDelete.Preview preview = SetupDelete.preview(groupId);
@@ -175,13 +175,13 @@ private class ArchivedSeasonsTest {
   // WEEK-1.10: with a season archived, a save in another season costs a bounded few queries.
   @IsTest
   static void aSaveBesideAnArchivedSeasonStaysWithinItsQueries() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c archived = ShoreshTestData.season(camp.Id, 'Summer 2025');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c archived = TestData.season(camp.Id, 'Summer 2025');
       SeasonArchive.archive(archived.Id);
-      Season__c live = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c program = ShoreshTestData.program(live.Id, 'Main');
-      Division__c division = ShoreshTestData.division(program.Id, 'Juniors');
+      Season__c live = TestData.season(camp.Id, 'Summer 2026');
+      Program__c program = TestData.program(live.Id, 'Main');
+      Division__c division = TestData.division(program.Id, 'Juniors');
       List<Group__c> groups = new List<Group__c>();
       for (Integer i = 0; i < 30; i++) {
         groups.add(
@@ -203,13 +203,13 @@ private class ArchivedSeasonsTest {
   // WEEK-1.10: with no season archived the guard reads nothing more, even after a season is made.
   @IsTest
   static void withNothingArchivedTheGuardUsesNoQueries() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c program = ShoreshTestData.program(season.Id, 'Main');
-      Division__c division = ShoreshTestData.division(program.Id, 'Juniors');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Program__c program = TestData.program(season.Id, 'Main');
+      Division__c division = TestData.division(program.Id, 'Juniors');
       Assert.isFalse(ArchivedSeasons.isArchived(season.Id));
-      ShoreshTestData.season(camp.Id, 'Summer 2027');
+      TestData.season(camp.Id, 'Summer 2027');
       Test.startTest();
       Integer before = Limits.getQueries();
       List<Group__c> groups = new List<Group__c>{
@@ -232,10 +232,10 @@ private class ArchivedSeasonsTest {
   // season the screens open on is never an archived one.
   @IsTest
   static void anArchivedSeasonIsMarkedAndNeverOpenedOn() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c older = ShoreshTestData.season(camp.Id, 'Summer 2025');
-      Season__c newest = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c older = TestData.season(camp.Id, 'Summer 2025');
+      Season__c newest = TestData.season(camp.Id, 'Summer 2027');
       Database.update(
         new Season__c(
           Id = newest.Id,
@@ -271,10 +271,10 @@ private class ArchivedSeasonsTest {
   // WEEK-1.12: a season brought back can be changed again.
   @IsTest
   static void aSeasonBroughtBackCanBeChangedAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Id juniors = ShoreshTestData.lastSeasonIds.get('Juniors');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Id juniors = TestData.lastSeasonIds.get('Juniors');
       SeasonArchive.archive(season.Id);
       Test.startTest();
       SeasonArchive.bringBack(season.Id);
@@ -296,9 +296,9 @@ private class ArchivedSeasonsTest {
   // WEEK-1.13: Copy season copies from an archived season; the copy is a season like any other.
   @IsTest
   static void anArchivedSeasonCanBeCopiedAndTheCopyIsNotArchived() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       SeasonArchive.archive(season.Id);
       Test.startTest();
       Id copy = SeasonSetupController.copySeason(

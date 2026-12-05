@@ -2,9 +2,9 @@
 private class WeekTriggerHandlerTest {
   @IsTest
   static void keyIsSeasonAndStartDate() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Week__c week = ShoreshTestData.weeks(season.Id, 1)[0];
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Week__c week = TestData.weeks(season.Id, 1)[0];
     Assert.areEqual(
       season.Id + '|2026-06-29',
       [SELECT Key__c FROM Week__c WHERE Id = :week.Id WITH SYSTEM_MODE].Key__c
@@ -20,7 +20,7 @@ private class WeekTriggerHandlerTest {
 
   @IsTest
   static void twoWeeksStartingTheSameDayAreRefusedInTheCampsWords() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new CampLabel__c(
         Camp__c = camp.Id,
@@ -30,8 +30,8 @@ private class WeekTriggerHandlerTest {
       ),
       AccessLevel.SYSTEM_MODE
     );
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    ShoreshTestData.weeks(season.Id, 1);
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    TestData.weeks(season.Id, 1);
 
     Database.SaveResult result = Database.insert(
       new Week__c(
@@ -51,8 +51,8 @@ private class WeekTriggerHandlerTest {
 
   @IsTest
   static void duplicatesInsideOneSaveAreRefused() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
     Date monday = Date.newInstance(2026, 6, 29);
     List<Database.SaveResult> results = Database.insert(
       new List<Week__c>{
@@ -78,9 +78,9 @@ private class WeekTriggerHandlerTest {
 
   @IsTest
   static void swappingTwoWeeksDatesInOneSaveIsAllowed() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    List<Week__c> weeks = ShoreshTestData.weeks(season.Id, 2);
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    List<Week__c> weeks = TestData.weeks(season.Id, 2);
     Date first = weeks[0].StartDate__c;
     Date second = weeks[1].StartDate__c;
     weeks[0].StartDate__c = second;
@@ -96,16 +96,16 @@ private class WeekTriggerHandlerTest {
 
   @IsTest
   static void sameStartDateInDifferentSeasonsIsFine() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    ShoreshTestData.weeks(ShoreshTestData.season(camp.Id, 'A').Id, 1);
-    ShoreshTestData.weeks(ShoreshTestData.season(camp.Id, 'B').Id, 1);
+    Camp__c camp = TestData.camp('Camp Willow');
+    TestData.weeks(TestData.season(camp.Id, 'A').Id, 1);
+    TestData.weeks(TestData.season(camp.Id, 'B').Id, 1);
     Assert.areEqual(2, [SELECT COUNT() FROM Week__c WITH SYSTEM_MODE]);
   }
 
   @IsTest
   static void endBeforeStartIsRefused() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
     Database.SaveResult result = Database.insert(
       new Week__c(
         Season__c = season.Id,

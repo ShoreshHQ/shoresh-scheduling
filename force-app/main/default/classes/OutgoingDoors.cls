@@ -33,7 +33,7 @@ public with sharing class OutgoingDoors {
     String permissionLabel();
     /** The record's fields by their plain names, in the order a CSV file has them. */
     List<String> fields();
-    /** The rows for the season's named week (a ShoreshException says why there are none). */
+    /** The rows for the season's named week (a SchedulingException says why there are none). */
     List<Map<String, Object>> rows(Season__c season, String week);
   }
 
@@ -82,7 +82,7 @@ public with sharing class OutgoingDoors {
           )
         );
       }
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       refuse(response, 400, e.getMessage());
     } catch (Exception e) {
       refuse(response, 500, ScreenErrors.words(e));
@@ -247,7 +247,7 @@ public with sharing class OutgoingDoors {
           ' to ' +
           (String.isBlank(each.toSystem) ? 'a destination' : each.toSystem) +
           ': ' +
-          (e instanceof ShoreshException
+          (e instanceof SchedulingException
             ? e.getMessage()
             : ScreenErrors.words(e));
         log.Problem__c = result.message;
@@ -265,7 +265,7 @@ public with sharing class OutgoingDoors {
 
     private List<Map<String, Object>> records(Season__c season, String week) {
       if (!allowed) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'This connection can\'t send ' +
             capability.what() +
             '. A Salesforce admin can give it the "' +
@@ -274,7 +274,7 @@ public with sharing class OutgoingDoors {
         );
       }
       if (++made > MOST_SENDS) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'Shoresh sends at most ' +
             MOST_SENDS +
             ' at a time. Send this one again.'
@@ -314,7 +314,7 @@ public with sharing class OutgoingDoors {
       String.isBlank(destination) ||
       !NAMED_CREDENTIAL.matcher(destination).matches()
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which saved destination to send to (to_system): the name of a Named Credential, letters, numbers and single underscores.'
       );
     }
@@ -331,7 +331,7 @@ public with sharing class OutgoingDoors {
     request.setBody(body);
     HttpResponse response = new Http().send(request);
     if (response.getStatusCode() < 200 || response.getStatusCode() > 299) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         destination +
           ' answered ' +
           response.getStatusCode() +

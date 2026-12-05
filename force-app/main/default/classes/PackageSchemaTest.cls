@@ -1,5 +1,5 @@
 @IsTest
-private class ShoreshSchemaTest {
+private class PackageSchemaTest {
   private static final List<Schema.SObjectType> OWN_OBJECTS = new List<Schema.SObjectType>{
     Activity__c.SObjectType,
     ActivityEligibility__c.SObjectType,
@@ -25,63 +25,63 @@ private class ShoreshSchemaTest {
 
   @IsTest
   static void prefixIsNoneTodayOrTheShoreshNamespace() {
-    String prefix = ShoreshSchema.prefix();
+    String prefix = PackageSchema.prefix();
     Assert.isTrue(
       prefix == '' || prefix == 'HereComesThe__',
       'Unexpected namespace prefix: ' + prefix
     );
-    ShoreshSchema.simulatedPrefix = 'HereComesThe__';
+    PackageSchema.simulatedPrefix = 'HereComesThe__';
     Assert.areEqual(
       'HereComesThe__',
-      ShoreshSchema.prefix(),
+      PackageSchema.prefix(),
       'Tests can see the namespaced names'
     );
   }
 
   @IsTest
   static void findsAFieldWithOrWithoutThePrefixInAnyCase() {
-    ShoreshSchema.simulatedPrefix = 'HereComesThe__';
+    PackageSchema.simulatedPrefix = 'HereComesThe__';
     Schema.SObjectType week = Week__c.SObjectType;
     Schema.SObjectField start = Week__c.StartDate__c;
-    Assert.areEqual(start, ShoreshSchema.field(week, 'StartDate__c'), 'Bare');
+    Assert.areEqual(start, PackageSchema.field(week, 'StartDate__c'), 'Bare');
     Assert.areEqual(
       start,
-      ShoreshSchema.field(week, 'HereComesThe__StartDate__c'),
+      PackageSchema.field(week, 'HereComesThe__StartDate__c'),
       'Prefixed'
     );
     Assert.areEqual(
       start,
-      ShoreshSchema.field(week, 'HERECOMESTHE__startdate__C'),
+      PackageSchema.field(week, 'HERECOMESTHE__startdate__C'),
       'Any case'
     );
     Assert.areEqual(
       Week__c.Name,
-      ShoreshSchema.field(week, 'Name'),
+      PackageSchema.field(week, 'Name'),
       'Standard'
     );
   }
 
   @IsTest
   static void findsNothingForNamesTheObjectDoesNotHave() {
-    ShoreshSchema.simulatedPrefix = 'HereComesThe__';
+    PackageSchema.simulatedPrefix = 'HereComesThe__';
     Schema.SObjectType week = Week__c.SObjectType;
     Assert.isNull(
-      ShoreshSchema.field(week, 'other__StartDate__c'),
+      PackageSchema.field(week, 'other__StartDate__c'),
       'Another namespace'
     );
-    Assert.isNull(ShoreshSchema.field(week, 'Nope__c'), 'Unknown');
+    Assert.isNull(PackageSchema.field(week, 'Nope__c'), 'Unknown');
     Assert.isNull(
-      ShoreshSchema.field(week, 'Length__c'),
+      PackageSchema.field(week, 'Length__c'),
       'Another object\'s field'
     );
-    Assert.isNull(ShoreshSchema.field(week, ''), 'Blank');
-    Assert.isNull(ShoreshSchema.field(week, null), 'Null name');
-    Assert.isNull(ShoreshSchema.field(null, 'Name'), 'Null object');
+    Assert.isNull(PackageSchema.field(week, ''), 'Blank');
+    Assert.isNull(PackageSchema.field(week, null), 'Null name');
+    Assert.isNull(PackageSchema.field(null, 'Name'), 'Null object');
   }
 
   @IsTest
   static void everyFieldRoundTripsThroughItsStoredAndPackagedNames() {
-    ShoreshSchema.simulatedPrefix = 'HereComesThe__';
+    PackageSchema.simulatedPrefix = 'HereComesThe__';
     Integer checked = 0;
     for (Schema.SObjectType type : OWN_OBJECTS) {
       for (
@@ -93,12 +93,12 @@ private class ShoreshSchemaTest {
       ) {
         Assert.areEqual(
           each,
-          ShoreshSchema.field(type, ShoreshSchema.localName(each)),
+          PackageSchema.field(type, PackageSchema.localName(each)),
           'Stored name of ' + each
         );
         Assert.areEqual(
           each,
-          ShoreshSchema.field(type, ShoreshTestData.packagedName(each)),
+          PackageSchema.field(type, TestData.packagedName(each)),
           'Packaged name of ' + each
         );
         checked++;
@@ -112,15 +112,15 @@ private class ShoreshSchemaTest {
 
   @IsTest
   static void packagedNamesPrefixOnlyCustomFields() {
-    ShoreshSchema.simulatedPrefix = 'HereComesThe__';
+    PackageSchema.simulatedPrefix = 'HereComesThe__';
     Assert.areEqual(
       'HereComesThe__StartDate__c',
-      ShoreshTestData.packagedName(Week__c.StartDate__c),
+      TestData.packagedName(Week__c.StartDate__c),
       'Custom field'
     );
     Assert.areEqual(
       'Name',
-      ShoreshTestData.packagedName(Week__c.Name),
+      TestData.packagedName(Week__c.Name),
       'Standard field'
     );
   }
@@ -129,12 +129,12 @@ private class ShoreshSchemaTest {
   static void localNamesAreTheSameBeforeAndAfterTheNamespace() {
     Assert.areEqual(
       'StartDate__c',
-      ShoreshSchema.localName(Week__c.StartDate__c),
+      PackageSchema.localName(Week__c.StartDate__c),
       'Field'
     );
     Assert.areEqual(
       'Week__c',
-      ShoreshSchema.localName(Week__c.SObjectType),
+      PackageSchema.localName(Week__c.SObjectType),
       'Object'
     );
   }
@@ -142,36 +142,36 @@ private class ShoreshSchemaTest {
   @IsTest
   static void queryNamesCarryTheRealPrefixAndWorkInSoql() {
     // Queries run against the real org, so simulating the namespace doesn't change them.
-    ShoreshSchema.simulatedPrefix = 'HereComesThe__';
+    PackageSchema.simulatedPrefix = 'HereComesThe__';
     Schema.DescribeSObjectResult camp = Camp__c.SObjectType.getDescribe(
       SObjectDescribeOptions.DEFERRED
     );
     String real = camp.getName().removeEnd(camp.getLocalName());
     Assert.areEqual(
       real + 'StartDate__c',
-      ShoreshSchema.queryName(Week__c.StartDate__c),
+      PackageSchema.queryName(Week__c.StartDate__c),
       'Field'
     );
     Assert.areEqual(
       real + 'Week__c',
-      ShoreshSchema.queryName(Week__c.SObjectType),
+      PackageSchema.queryName(Week__c.SObjectType),
       'Object'
     );
-    String relationship = ShoreshSchema.childRelationship(
+    String relationship = PackageSchema.childRelationship(
       Activity__c.SObjectType,
       ActivityEligibility__c.Activity__c
     );
     Assert.areEqual(real + 'Eligibilities__r', relationship, 'Child list');
     List<SObject> rows = Database.query(
       'SELECT ' +
-        ShoreshSchema.queryName(Week__c.StartDate__c) +
+        PackageSchema.queryName(Week__c.StartDate__c) +
         ', (SELECT Id FROM ' +
-        ShoreshSchema.childRelationship(
+        PackageSchema.childRelationship(
           Week__c.SObjectType,
           WeekException__c.Week__c
         ) +
         ') FROM ' +
-        ShoreshSchema.queryName(Week__c.SObjectType) +
+        PackageSchema.queryName(Week__c.SObjectType) +
         ' LIMIT 1',
       AccessLevel.USER_MODE
     );
@@ -181,12 +181,12 @@ private class ShoreshSchemaTest {
   @IsTest
   static void aFieldThatDoesNotPointAtTheParentIsRefusedPlainly() {
     try {
-      ShoreshSchema.childRelationship(
+      PackageSchema.childRelationship(
         Activity__c.SObjectType,
         Coverage__c.Group__c
       );
       Assert.fail('Coverage rows don\'t point at activities');
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       Assert.isTrue(
         e.getMessage().contains('Nothing was changed'),
         e.getMessage()
@@ -198,51 +198,51 @@ private class ShoreshSchemaTest {
   @IsTest
   static void onlyThisPackagesOwnCustomFieldsCount() {
     Assert.isTrue(
-      ShoreshSchema.isOwn('HereComesThe__Length__c', 'Length__c', 'HereComesThe__'),
+      PackageSchema.isOwn('HereComesThe__Length__c', 'Length__c', 'HereComesThe__'),
       'Ours, namespaced'
     );
     Assert.isFalse(
-      ShoreshSchema.isOwn('Length__c', 'Length__c', 'HereComesThe__'),
+      PackageSchema.isOwn('Length__c', 'Length__c', 'HereComesThe__'),
       'A customer\'s own field on our object'
     );
     Assert.isFalse(
-      ShoreshSchema.isOwn('other__Length__c', 'Length__c', 'HereComesThe__'),
+      PackageSchema.isOwn('other__Length__c', 'Length__c', 'HereComesThe__'),
       'Another package\'s field'
     );
     Assert.isTrue(
-      ShoreshSchema.isOwn('Length__c', 'Length__c', ''),
+      PackageSchema.isOwn('Length__c', 'Length__c', ''),
       'Ours, before the namespace'
     );
     Assert.isFalse(
-      ShoreshSchema.isOwn('other__Length__c', 'Length__c', ''),
+      PackageSchema.isOwn('other__Length__c', 'Length__c', ''),
       'Another package\'s field, before the namespace'
     );
   }
 
   @IsTest
   static void takesOffOnlyThisPackagesPrefix() {
-    ShoreshSchema.simulatedPrefix = 'HereComesThe__';
+    PackageSchema.simulatedPrefix = 'HereComesThe__';
     Assert.areEqual(
       'Coverage__c',
-      ShoreshSchema.withoutPrefix('HereComesThe__Coverage__c'),
+      PackageSchema.withoutPrefix('HereComesThe__Coverage__c'),
       'Own prefix'
     );
     Assert.areEqual(
       'Coverage__c',
-      ShoreshSchema.withoutPrefix('HERECOMESTHE__Coverage__c'),
+      PackageSchema.withoutPrefix('HERECOMESTHE__Coverage__c'),
       'Any case'
     );
     Assert.areEqual(
       'Coverage__c',
-      ShoreshSchema.withoutPrefix('Coverage__c'),
+      PackageSchema.withoutPrefix('Coverage__c'),
       'Already local'
     );
     Assert.areEqual(
       'other__Coverage__c',
-      ShoreshSchema.withoutPrefix('other__Coverage__c'),
+      PackageSchema.withoutPrefix('other__Coverage__c'),
       'Another namespace'
     );
-    Assert.isNull(ShoreshSchema.withoutPrefix(null), 'Nothing');
+    Assert.isNull(PackageSchema.withoutPrefix(null), 'Nothing');
   }
 
   @IsTest
@@ -261,13 +261,13 @@ private class ShoreshSchemaTest {
     };
     Assert.areEqual(
       expected,
-      ShoreshSchema.populatedFields(sent),
+      PackageSchema.populatedFields(sent),
       'Notes only: no Id, no parent record'
     );
-    ShoreshSchema.simulatedPrefix = 'HereComesThe__';
+    PackageSchema.simulatedPrefix = 'HereComesThe__';
     Assert.areEqual(
       expected,
-      ShoreshSchema.populatedFields(sent),
+      PackageSchema.populatedFields(sent),
       'The same with the prefix simulated'
     );
   }

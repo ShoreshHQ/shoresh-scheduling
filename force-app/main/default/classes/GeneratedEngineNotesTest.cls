@@ -62,7 +62,7 @@ private class GeneratedEngineNotesTest {
 
   @IsTest
   static void aBuildKeepsItsNotesAndTheWeekReadsThemBackWithNoExtraQuery() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       String sent = notes(ids, 'full');
       GeneratedWeek.Result first = generate(sent);
@@ -93,7 +93,7 @@ private class GeneratedEngineNotesTest {
 
   @IsTest
   static void aRebuildKeepsItsOwnNotesNotTheWeeksBefore() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedWith(notes(ids, 'full'));
       Test.startTest();
@@ -116,7 +116,7 @@ private class GeneratedEngineNotesTest {
 
   @IsTest
   static void notesTooLongOrOfAnotherShapeAreNotKeptButTheWeekIsSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       String tooLong =
@@ -207,7 +207,7 @@ private class GeneratedEngineNotesTest {
 
   @IsTest
   static void aRestoredWeekKeepsNoNotes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedWith(notes(ids, 'full'));
       Id mine = GeneratedScheduleController.saveVersion(draftId, 'Mine');
@@ -227,13 +227,13 @@ private class GeneratedEngineNotesTest {
 
   @IsTest
   static void theSchedulerCanReadAndKeepTheNotes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       DescribeFieldResult field = Schedule__c.EngineNotes__c.getDescribe();
       Assert.isTrue(field.isAccessible());
       Assert.isTrue(field.isUpdateable());
       Assert.isTrue(field.isCreateable());
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       Assert.isFalse(Schedule__c.EngineNotes__c.getDescribe().isAccessible());
     }
   }

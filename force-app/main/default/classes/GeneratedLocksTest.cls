@@ -90,7 +90,7 @@ private class GeneratedLocksTest {
   // LOCK-1.1
   @IsTest
   static void aHandEditLocksWhatItFillsAndUnlocksWhatItLeavesOpen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       useBlocks(ids);
@@ -143,7 +143,7 @@ private class GeneratedLocksTest {
   // LOCK-1.3
   @IsTest
   static void theShortcutsLockFilledCellsButNeverAFixedActivity() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -195,7 +195,7 @@ private class GeneratedLocksTest {
   // LOCK-4.1
   @IsTest
   static void aLockOnOneBlockOfALongerActivityLocksAllOfIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       // Swim two blocks long in Group A's Monday Period 2 and Lunch.
       GeneratedWeek.Save first = GeneratedTestData.request(
@@ -231,7 +231,7 @@ private class GeneratedLocksTest {
   // LOCK-4.3
   @IsTest
   static void aBuildThatChangesALockedCellIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -274,7 +274,7 @@ private class GeneratedLocksTest {
   // LOCK-4.3
   @IsTest
   static void aBuildAroundALockedCellIsSavedAndKeepsTheLock() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Test.startTest();
       // Locked inside the test's own query limit: setup alone uses much of the first one.
@@ -316,7 +316,7 @@ private class GeneratedLocksTest {
   // LOCK-4.4
   @IsTest
   static void aStaleScreenNeitherLocksNorGoesOnFromSomeoneElsesSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       useBlocks(ids);
@@ -371,7 +371,7 @@ private class GeneratedLocksTest {
   // LOCK-4.4
   @IsTest
   static void aHandEditOverALockItDidNotSeeIsAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       useBlocks(ids);
       Test.startTest();
@@ -438,7 +438,7 @@ private class GeneratedLocksTest {
   // LOCK-1.3
   @IsTest
   static void aHandEditLocksWholePlacementsButNeverAFixedActivity() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       useBlocks(ids);
@@ -498,7 +498,7 @@ private class GeneratedLocksTest {
   // LOCK-4.2
   @IsTest
   static void fillTheOpenCellsLeavesALockedOpenCellOpen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -535,7 +535,7 @@ private class GeneratedLocksTest {
     Boolean byGroup
   ) {
     List<List<String>> seen = new List<List<String>>();
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -590,7 +590,7 @@ private class GeneratedLocksTest {
   // LOCK-1.2
   @IsTest
   static void manualBuildNeverLocksAndGeneratedEditsDoNotReachIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       useBlocks(ids);
       Test.startTest();
@@ -644,7 +644,7 @@ private class GeneratedLocksTest {
   // LOCK-5.1
   @IsTest
   static void startOverClearsTheLocksAfterKeepingAVersionThatHasThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -695,11 +695,11 @@ private class GeneratedLocksTest {
 
   @IsTest
   static void aLockThatNamesNothingOrNotAGeneratedDraftIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
-      Schedule__c version = ShoreshTestData.version(
+      Schedule__c version = TestData.version(
         ids.get('Main'),
         ids.get('Week 1'),
         'Imported from last-summer.xlsx (made up)'
@@ -753,7 +753,7 @@ private class GeneratedLocksTest {
 
   @IsTest
   static void aGroupsDayLocksThatGroupOnThatDayOnly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -819,7 +819,7 @@ private class GeneratedLocksTest {
   // LOCK-5.2
   @IsTest
   static void undoAndRedoRestoreTheLocksFromBeforeTheirStep() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       useBlocks(ids);
@@ -887,7 +887,7 @@ private class GeneratedLocksTest {
   // LOCK-1.1
   @IsTest
   static void onlyTheCellsAHandEditChangesAreLocked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       useBlocks(ids);
@@ -918,7 +918,7 @@ private class GeneratedLocksTest {
   // LOCK-4.1
   @IsTest
   static void anActivityMadeShorterByHandIsLockedAsItIsLeft() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       // Generated with Swim two blocks long in Group A's Monday Period 2 and Lunch, unlocked.
       GeneratedWeek.Save first = GeneratedTestData.request(
@@ -964,18 +964,18 @@ private class GeneratedLocksTest {
 
   @IsTest
   static void aLockShowsDeletedSinceAsOpeningTheWeekAndTheSchedulesPageDo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       // Monday's saved day names a group that is still in Salesforce but isn't in Main's setup
       // (another program's), and one that has been deleted. Only the deleted one is marked, on
       // Generated and on the Schedules page alike.
-      Program__c evenings = ShoreshTestData.program(
+      Program__c evenings = TestData.program(
         ids.get('Season'),
         'Evenings'
       );
-      Group__c stranger = ShoreshTestData.groupIn(
-        ShoreshTestData.division(evenings.Id, 'Evening campers').Id,
+      Group__c stranger = TestData.groupIn(
+        TestData.division(evenings.Id, 'Evening campers').Id,
         'Evening bunk'
       );
       ScheduleDays.DayGrid monday = ScheduleDays.read(draftId)[0];
@@ -989,8 +989,8 @@ private class GeneratedLocksTest {
           new ScheduleDaySaves.DaySave(monday.day, monday.grid, monday.revision)
         }
       );
-      Group__c deleted = ShoreshTestData.groupIn(
-        ShoreshTestData.division(evenings.Id, 'Late campers').Id,
+      Group__c deleted = TestData.groupIn(
+        TestData.division(evenings.Id, 'Late campers').Id,
         'Late bunk'
       );
       monday = ScheduleDays.read(draftId)[0];

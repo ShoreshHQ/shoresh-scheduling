@@ -11,7 +11,7 @@
  * Names written as text anywhere else fail CI (scripts/namespace-safety.js allows none; see
  * docs/adr/0009-namespace-safe-names.md).
  */
-public with sharing class ShoreshSchema {
+public with sharing class PackageSchema {
   /** Tests set this to 'HereComesThe__' to see names the way the namespaced package will. */
   @TestVisible
   private static String simulatedPrefix;
@@ -132,7 +132,7 @@ public with sharing class ShoreshSchema {
         return child.getRelationshipName();
       }
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'Shoresh could not read how its records fit together. Nothing was changed. Please tell Shoresh support.'
     );
   }

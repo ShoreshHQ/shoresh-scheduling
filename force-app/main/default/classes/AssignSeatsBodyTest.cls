@@ -75,7 +75,7 @@ private class AssignSeatsBodyTest {
   // the usual way: asked first in the same words, and done with its own confirm.
   @IsTest
   static void aBodyTheTypedReadLeavesIsReadTheUsualWay() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Map<String, Object> plain = everyoneInDrama(false);
       Map<String, Object> noted = everyoneInDrama(true);
@@ -109,7 +109,7 @@ private class AssignSeatsBodyTest {
   // leaves, is another request's: refused (409), nothing done.
   @IsTest
   static void aConfirmForTheTypedBodyIsRefusedOnAnother() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       String confirm = AgentAskFirstTestCalls.confirmFor(
         new AgentAssignElectiveSeats(),
@@ -132,7 +132,7 @@ private class AssignSeatsBodyTest {
   // API-1.152: a field Shoresh doesn't know is refused in the usual words, the typed read leaving it.
   @IsTest
   static void aFieldShoreshDoesntKnowIsRefusedInTheUsualWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Map<String, Object> colour = everyoneInDrama(false);
       colour.put('colour', 'blue');

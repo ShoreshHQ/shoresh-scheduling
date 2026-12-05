@@ -69,11 +69,11 @@ private class ImportSpecialDayTest {
   // INGEST-4.3
   @IsTest
   static void aWeeksOwnDayIsSavedAsASpecialDayWithItsOwnBlocks() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      ShoreshTestData.weeks(season.Id, 1);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
+      TestData.weeks(season.Id, 1);
       Map<String, Object> without = ImportTestPlans.newCamp(season.Id);
       Integer programBlocks = ((List<Object>) without.get('timeBlocks')).size();
       Test.startTest();
@@ -126,11 +126,11 @@ private class ImportSpecialDayTest {
   // INGEST-4.12
   @IsTest
   static void oneSpecialDayOnEveryWeeksDay() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      ShoreshTestData.weeks(season.Id, 3);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
+      TestData.weeks(season.Id, 3);
       Map<String, Object> plan = planWithSpecialDay(season);
       Id first = weekOf(season.Id).Id;
       List<Object> also = new List<Object>();
@@ -172,11 +172,11 @@ private class ImportSpecialDayTest {
   // INGEST-4.3
   @IsTest
   static void undoTakesTheSpecialDayAway() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      ShoreshTestData.weeks(season.Id, 1);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
+      TestData.weeks(season.Id, 1);
       ImportSetupSaves.Result result = ImportController.saveSetup(
         ImportTestStamps.lastYearSeen(
           JSON.serialize(planWithSpecialDay(season))
@@ -202,9 +202,9 @@ private class ImportSpecialDayTest {
 
   /** A season with one week, and the import's plan for it. */
   private static Season__c season() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-    ShoreshTestData.weeks(season.Id, 1);
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    Season__c season = TestData.season(camp.Id, 'Summer 2027');
+    TestData.weeks(season.Id, 1);
     return season;
   }
 
@@ -222,7 +222,7 @@ private class ImportSpecialDayTest {
   // INGEST-4.6
   @IsTest
   static void aSpecialDayAddedSinceTheFilesWereReadRefusesTheWholeImport() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       Season__c season = season();
       SpecialDay__c colorWar = new SpecialDay__c(
@@ -251,7 +251,7 @@ private class ImportSpecialDayTest {
   // INGEST-4.3
   @IsTest
   static void aSpecialDayBiggerThanOneScheduleRefusesTheWholeImport() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       Season__c season = season();
       Map<String, Object> plan = planWithSpecialDay(season);
@@ -289,7 +289,7 @@ private class ImportSpecialDayTest {
   // INGEST-4.3
   @IsTest
   static void undoKeepsASpecialDayWhosePlanTheDirectorSavedSince() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       Season__c season = season();
       ImportSetupSaves.Result result = ImportController.saveSetup(

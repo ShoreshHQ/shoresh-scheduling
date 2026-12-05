@@ -9,9 +9,9 @@ private class SpecialDatesTest {
     Map<String, Id> ids;
 
     Camp() {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      season = ShoreshTestData.fullSeason(camp.Id);
-      ids = ShoreshTestData.lastSeasonIds;
+      Camp__c camp = TestData.camp('Camp Willow');
+      season = TestData.fullSeason(camp.Id);
+      ids = TestData.lastSeasonIds;
     }
 
     Id specialDay(String name) {
@@ -53,7 +53,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void aSpecialDayIsPutOnAWeekDayAndReadBackWithItsDate() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Id fieldDay = c.specialDay('Field Day');
 
@@ -72,7 +72,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void aWeekDayHoldsOneSpecialDayForTheWholeCamp() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       SpecialDates.place(
         c.specialDay('Field Day'),
@@ -93,7 +93,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void somethingOnSeveralDaysIsPutOnEachDayInOrder() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Id carnival = c.specialEvent('Carnival', null);
       Id fieldDay = c.specialDay('Field Day');
@@ -123,7 +123,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void theSameSpecialEventIsOnADayOnlyOnce() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Id carnival = c.specialEvent('Carnival', null);
       SpecialDates.place(carnival, c.ids.get('Week 1'), 'Monday');
@@ -142,7 +142,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void aDayTheWeekDoesNotHaveIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Week__c shortWeek = new Week__c(
         Season__c = c.season.Id,
@@ -162,10 +162,10 @@ private class SpecialDatesTest {
 
   @IsTest
   static void aWeekFromAnotherSeasonIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
-      Season__c other = ShoreshTestData.season(c.season.Camp__c, 'Other');
-      c.ids.put('Other week', ShoreshTestData.weeks(other.Id, 1)[0].Id);
+      Season__c other = TestData.season(c.season.Camp__c, 'Other');
+      c.ids.put('Other week', TestData.weeks(other.Id, 1)[0].Id);
 
       Assert.areEqual(
         'This week belongs to a different season than the special day.',
@@ -176,7 +176,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void twoWithTheSameNameInASeasonAreRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       c.specialDay('Field Day');
       c.specialEvent('Carnival', null);
@@ -205,9 +205,9 @@ private class SpecialDatesTest {
 
   @IsTest
   static void aSpecialEventsLocationMustBeInItsSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
-      Season__c other = ShoreshTestData.season(c.season.Camp__c, 'Other');
+      Season__c other = TestData.season(c.season.Camp__c, 'Other');
       Location__c elsewhere = new Location__c(
         Season__c = other.Id,
         Name = 'Lake',
@@ -228,7 +228,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void deletingSomethingStillOnADayIsRefusedNamingTheDaysInTheCampsWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Database.insert(
         new CampLabel__c(
@@ -265,7 +265,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void takenOffEveryDayItCanBeDeletedWithItsPlan() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Id fieldDay = c.specialDay('Field Day');
       Id placedId = SpecialDates.place(
@@ -289,7 +289,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void deletingAWeekTakesItsSpecialDaysOffButKeepsThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Id fieldDay = c.specialDay('Field Day');
       SpecialDates.place(fieldDay, c.ids.get('Week 6'), 'Monday');
@@ -309,7 +309,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void aSeasonWithSpecialDaysAndEventsCanBeDeleted() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Id carnival = c.specialEvent('Carnival', c.location('Field'));
       Id fieldDay = c.specialDay('Field Day');
@@ -332,7 +332,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void aLocationASpecialEventUsesSaysSoWhenDeleted() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Id field = c.location('Field');
       c.specialEvent('Carnival', field);
@@ -350,7 +350,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void copyingASeasonLeavesSpecialDaysAndEventsBehind() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Id fieldDay = c.specialDay('Field Day');
       c.specialEvent('Carnival', null);
@@ -385,16 +385,16 @@ private class SpecialDatesTest {
   static void withoutTheSchedulerPermissionSetNothingIsPut() {
     Id fieldDay;
     Id weekId;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       fieldDay = c.specialDay('Field Day');
       weekId = c.ids.get('Week 1');
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         SpecialDates.place(fieldDay, weekId, 'Monday');
         Assert.fail('An outsider cannot put a special day on a day');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.isTrue(e.getMessage().startsWith('That was not found'));
       }
     }
@@ -402,7 +402,7 @@ private class SpecialDatesTest {
 
   @IsTest
   static void readingASeasonsSpecialDatesIsOneQuery() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       List<SpecialDay__c> days = new List<SpecialDay__c>();
       for (Integer i = 1; i <= 6; i++) {

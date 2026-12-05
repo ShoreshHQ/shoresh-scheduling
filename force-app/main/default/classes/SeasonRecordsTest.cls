@@ -91,7 +91,7 @@ private class SeasonRecordsTest {
       described.getName() == ownPrefix() + described.getLocalName();
   }
 
-  /** The org's own prefix, never the test-only simulated one (ShoreshSchema.prefix() follows that). */
+  /** The org's own prefix, never the test-only simulated one (PackageSchema.prefix() follows that). */
   private static String ownPrefix() {
     Schema.DescribeSObjectResult camp = Camp__c.SObjectType.getDescribe(
       SObjectDescribeOptions.DEFERRED
@@ -106,9 +106,9 @@ private class SeasonRecordsTest {
     List<String> names = new List<String>();
     for (Schema.SObjectType kind : links.keySet()) {
       names.add(
-        ShoreshSchema.localName(kind) +
+        PackageSchema.localName(kind) +
           '.' +
-          ShoreshSchema.localName(links.get(kind))
+          PackageSchema.localName(links.get(kind))
       );
     }
     names.sort();

@@ -6,7 +6,7 @@
 @IsTest
 private class SameLocationExamplesTest {
   private static List<Object> cases() {
-    String ours = ShoreshSchema.namespace();
+    String ours = PackageSchema.namespace();
     StaticResource found = [
       SELECT Body
       FROM StaticResource
@@ -43,10 +43,10 @@ private class SameLocationExamplesTest {
   static void theAiSaysCampSetupWouldKeepThePlaceTheQuestionStartsOn() {
     List<Object> cases = cases();
     Assert.isFalse(cases.isEmpty());
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Test Camp');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      Camp__c camp = TestData.camp('Test Camp');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       // Each example's places, in the Locations table's order, and the activities there.
       List<Location__c> places = new List<Location__c>();
       List<Integer> activities = new List<Integer>();
@@ -71,7 +71,7 @@ private class SameLocationExamplesTest {
       for (Integer i = 0; i < places.size(); i++) {
         for (Integer n = 0; n < activities[i]; n++) {
           held.add(
-            ShoreshTestData.activity(
+            TestData.activity(
               season.Id,
               'Activity ' + (held.size() + 1),
               places[i].Id

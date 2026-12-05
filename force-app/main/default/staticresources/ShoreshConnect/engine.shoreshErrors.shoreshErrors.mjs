@@ -3,7 +3,7 @@
  * happen and whether anything was lost, in camp words, then why.
  *
  * The why is only ever Shoresh's own words: the refusals our Apex writes on purpose
- * (ScreenErrors, ShoreshException, trigger and validation messages, all sent as an
+ * (ScreenErrors, SchedulingException, trigger and validation messages, all sent as an
  * AuraHandledException) and the refusals these screens make themselves (refusal()). Anything
  * else (a platform message naming objects, fields or status codes, a stack trace, a script
  * error, a dropped connection) never reaches the director: the why becomes "Try again." with a

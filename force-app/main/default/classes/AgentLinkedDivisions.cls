@@ -99,7 +99,7 @@ public with sharing class AgentLinkedDivisions {
       return found[0].Id;
     }
     programs.sort();
-    throw new ShoreshException(
+    throw new SchedulingException(
       found.isEmpty()
         ? refs.electiveSet.Name +
           ' has no ' +

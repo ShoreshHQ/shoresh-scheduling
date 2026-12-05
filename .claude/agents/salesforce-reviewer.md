@@ -70,7 +70,7 @@ must be found even in records the user cannot see).
 7. **Error messages and logging.** `AuraHandledException` with plain, user-facing text; no stack
    traces, exception type names, record Ids or internal details reach the screen; no
    `System.debug` of record data. (platform-apex-generate)
-8. **Tests.** No `SeeAllData=true`; synthetic data via `ShoreshTestData`. (platform-apex-test-generate)
+8. **Tests.** No `SeeAllData=true`; synthetic data via `TestData`. (platform-apex-test-generate)
    A test that acts as a scheduler (`System.runAs`) must create the records that scheduler works on
    inside the same `runAs`, or the org's sharing hides them and the test fails only in the org. A
    test of a whole request must stay well under 100 SOQL queries for a realistic camp, and must

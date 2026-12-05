@@ -39,7 +39,7 @@ public with sharing class GeneratedWeek {
       GeneratedFrames.checkSent(days);
       // EngineOption__c holds four digits.
       if (option == null || option < 1 || option > 9999) {
-        throw new ShoreshException('That option can\'t be built.');
+        throw new SchedulingException('That option can\'t be built.');
       }
     }
   }

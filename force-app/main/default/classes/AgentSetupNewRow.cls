@@ -79,28 +79,28 @@ public with sharing class AgentSetupNewRow {
     Schema.SObjectType type = parent.getDescribe().getSObjectType();
     List<String> columns = new List<String>{ 'Id' };
     if (ORDER.containsKey(term)) {
-      columns.add(ShoreshSchema.queryName(ORDER.get(term)));
+      columns.add(PackageSchema.queryName(ORDER.get(term)));
     }
     if (term == 'Program') {
       for (String day : AgentSetupFields.days()) {
         columns.add(
-          ShoreshSchema.queryName(AgentSetupFields.fieldOf('Program', day))
+          PackageSchema.queryName(AgentSetupFields.fieldOf('Program', day))
         );
       }
     }
     // DIV-1.1: a holding "No division" record is no row of the Divisions table.
     String holding = term == 'Division'
       ? ' AND ' +
-        ShoreshSchema.queryName(Division__c.NoDivision__c) +
+        PackageSchema.queryName(Division__c.NoDivision__c) +
         ' = FALSE'
       : '';
     return Database.queryWithBinds(
       'SELECT ' +
         String.join(columns, ', ') +
         ' FROM ' +
-        ShoreshSchema.queryName(type) +
+        PackageSchema.queryName(type) +
         ' WHERE ' +
-        ShoreshSchema.queryName(parent) +
+        PackageSchema.queryName(parent) +
         ' = :parentId' +
         holding,
       new Map<String, Object>{ 'parentId' => parentId },

@@ -63,7 +63,7 @@ public with sharing class AgentSetupRecords {
     Id seasonId = result.seasonId;
     String name = AgentFields.text(body, 'name');
     if (String.isBlank(name)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which ' + labels.singularInSentence(term) + ' (name).'
       );
     }
@@ -124,7 +124,7 @@ public with sharing class AgentSetupRecords {
       }
       said.add(own.toLowerCase());
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       (String.isBlank(kind)
           ? 'Say what kind of thing it is (kind). '
           : 'Shoresh\'s setup has no kind "' + kind.left(40) + '". ') +
@@ -340,13 +340,13 @@ public with sharing class AgentSetupRecords {
       return found[0];
     }
     if (found.isEmpty()) {
-      throw new ShoreshException(FoundByName.noneSaid(words, name, rows));
+      throw new SchedulingException(FoundByName.noneSaid(words, name, rows));
     }
     List<String> programs = new List<String>();
     for (SObject row : found) {
       programs.add(programOf(row));
     }
-    throw new ShoreshException(manySaid(found, programs, words));
+    throw new SchedulingException(manySaid(found, programs, words));
   }
 
   /** The rows in that program. */

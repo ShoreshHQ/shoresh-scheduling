@@ -53,7 +53,7 @@ public class CampSnapshot {
         '(SELECT ' +
           columnsOf(child) +
           ' FROM ' +
-          ShoreshSchema.childRelationship(kind, children.get(child)) +
+          PackageSchema.childRelationship(kind, children.get(child)) +
           ' ORDER BY Id)'
       );
     }
@@ -62,7 +62,7 @@ public class CampSnapshot {
         'SELECT ' +
           String.join(columns, ', ') +
           ' FROM ' +
-          ShoreshSchema.queryName(kind) +
+          PackageSchema.queryName(kind) +
           ' ORDER BY Id',
         AccessLevel.SYSTEM_MODE
       )

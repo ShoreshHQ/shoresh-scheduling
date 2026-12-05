@@ -9,8 +9,8 @@ private class AgentImportsMoreTest {
   private static final String SEASON = 'Summer 2032 (made up)';
 
   private static Id camp() {
-    Camp__c record = ShoreshTestData.camp('Cedar Brook (made up)');
-    return ShoreshTestData.season(record.Id, SEASON).Id;
+    Camp__c record = TestData.camp('Cedar Brook (made up)');
+    return TestData.season(record.Id, SEASON).Id;
   }
 
   /** A GET of what the screen reads; answers its seen. */
@@ -67,7 +67,7 @@ private class AgentImportsMoreTest {
   // API-1.84
   @IsTest
   static void lastYearIsTheScreensSaveOnlyWhileTheSetupIsAsRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       String seen = seenBy('lastYear');
       Test.startTest();
@@ -104,7 +104,7 @@ private class AgentImportsMoreTest {
   // API-1.81: a whole camp's worksheet, many rows a sheet, in one request through the door.
   @IsTest
   static void aLargeWorksheetSavesWithinOneRequestsQueryLimit() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       List<Object> records = largeCamp();
       String seen = seenBy('worksheet');
@@ -264,7 +264,7 @@ private class AgentImportsMoreTest {
   // API-1.85
   @IsTest
   static void aSpecialScheduleFromAFileIsThePagesImportAtTheRevisionRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = [
@@ -336,7 +336,7 @@ private class AgentImportsMoreTest {
   // replace_edited it is the page's question; with it, nothing is done until the person's yes.
   @IsTest
   static void replacingWhatThePersonMadeIsDoneOnlyWithTheirYes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       Integer revision = SpecialPlans.read(eventId).revision;

@@ -109,7 +109,7 @@ global with sharing class AgentLock implements AgentRequest.Change {
   private static String seenOf(Map<String, Object> body) {
     String seen = AgentFields.text(body, 'seen');
     if (String.isBlank(seen)) {
-      throw new ShoreshException(AgentSchedules.SAY_SEEN);
+      throw new SchedulingException(AgentSchedules.SAY_SEEN);
     }
     return seen;
   }

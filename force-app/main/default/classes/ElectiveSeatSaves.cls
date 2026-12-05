@@ -89,7 +89,7 @@ public with sharing class ElectiveSeatSaves {
         seat.blockId
       );
       if (!seen.add(seat)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'Two ' +
             state.labels().pluralInSentence('Seats') +
             ' were sent for one camper at one time. Assign again.'
@@ -182,7 +182,7 @@ public with sharing class ElectiveSeatSaves {
 
   private static void refuseUnreadable(ElectiveRunState state) {
     if (!state.live.unreadable.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'A day of the schedule could not be read (' +
           String.join(state.live.unreadable, '; ') +
           '), so no ' +
@@ -198,7 +198,7 @@ public with sharing class ElectiveSeatSaves {
     Id offeringId
   ) {
     if (held.Offering__c != offeringId) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'A locked ' +
             state.labels().singularInSentence('Seats') +

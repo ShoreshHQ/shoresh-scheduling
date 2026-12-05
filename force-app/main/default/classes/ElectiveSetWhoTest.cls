@@ -83,7 +83,7 @@ private class ElectiveSetWhoTest {
   // ELECT-7.4, ELECT-7.1: no rows and no last block is the week a camp always got.
   @IsTest
   static void aSetWithNoWhoAndNoLastBlockGivesTheWeekItAlwaysGot() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids, 'Period 2', null);
 
@@ -114,7 +114,7 @@ private class ElectiveSetWhoTest {
   // ELECT-7.4
   @IsTest
   static void aSetForADivisionOrAGroupStartsAFreshWeekOnlyForThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id juniorsOnly = chugim(ids, 'Period 2', null);
       whoFor(ids, juniorsOnly, new List<String>{ 'Juniors' });
@@ -143,7 +143,7 @@ private class ElectiveSetWhoTest {
   // ELECT-7.5
   @IsTest
   static void aDoublePeriodIsOneSetCellOverEveryBlockToItsLast() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       chugim(ids, 'Period 1', 'Period 2');
 
@@ -161,7 +161,7 @@ private class ElectiveSetWhoTest {
   // ELECT-7.5, ELECT-7.1: a group with any of the blocks taken keeps what it has.
   @IsTest
   static void aTakenSlotKeepsWhatItHasAndTheSetIsNamedAsNotPlaced() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       RecurringActivity__c rest = SetTimeTestData.recurring(
         ids,
@@ -199,7 +199,7 @@ private class ElectiveSetWhoTest {
   // ELECT-7.4, ELECT-7.5
   @IsTest
   static void theScreenSavesUntilAndWhoWithTheSetsRow() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids, 'Period 1', null);
       ScreenSaves.Extras extras = SetTimeTestData.extras(
@@ -250,7 +250,7 @@ private class ElectiveSetWhoTest {
   // ELECT-7.5: Until is a later block of the same program; no time, no Until.
   @IsTest
   static void anUntilThatIsNotLaterIsRefusedAndNoTimeClearsIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids, 'Period 2', null);
 
@@ -288,12 +288,12 @@ private class ElectiveSetWhoTest {
   // ELECT-7.4: one set, one division or group, of the set's season.
   @IsTest
   static void whoRowsNamingTwoThingsOrAnotherSeasonAreRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids, 'Period 1', null);
-      Season__c other = ShoreshTestData.season(ids.get('Camp'), 'Summer 2027');
-      Program__c elsewhere = ShoreshTestData.program(other.Id, 'Main');
-      Division__c otherDivision = ShoreshTestData.division(
+      Season__c other = TestData.season(ids.get('Camp'), 'Summer 2027');
+      Program__c elsewhere = TestData.program(other.Id, 'Main');
+      Division__c otherDivision = TestData.division(
         elsewhere.Id,
         'Juniors'
       );
@@ -349,7 +349,7 @@ private class ElectiveSetWhoTest {
   // ELECT-7.4, ELECT-7.5: in the copy's own blocks, divisions and groups.
   @IsTest
   static void copySeasonCarriesTheLastBlockAndWho() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids, 'Period 1', 'Period 2');
       whoFor(ids, setId, new List<String>{ 'Juniors', 'Group C' });
@@ -408,7 +408,7 @@ private class ElectiveSetWhoTest {
   // ELECT-7.4: the rows go first, so the set's own delete is not stopped by them.
   @IsTest
   static void deletingASetTakesWhoItsTimeIsFor() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids, 'Period 1', null);
       whoFor(ids, setId, new List<String>{ 'Juniors' });
@@ -429,7 +429,7 @@ private class ElectiveSetWhoTest {
   // first such block (as BlankDay.atCampPart for fixed and recurring activities).
   @IsTest
   static void aPartDayGroupTakesThePartOfADoublePeriodItIsHereFor() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Database.update(
         new List<Group__c>{
@@ -462,22 +462,22 @@ private class ElectiveSetWhoTest {
 
   /** A second program, Teens, in the same season: Period 1 and a Leaders division. */
   private static void addTeens(Map<String, Id> ids) {
-    Program__c teens = ShoreshTestData.program(ids.get('Season'), 'Teens');
+    Program__c teens = TestData.program(ids.get('Season'), 'Teens');
     ids.put('Teens', teens.Id);
     ids.put(
       'Teens Period 1',
-      ShoreshTestData.timeBlock(teens.Id, 'Period 1', 9).Id
+      TestData.timeBlock(teens.Id, 'Period 1', 9).Id
     );
-    Division__c leaders = ShoreshTestData.division(teens.Id, 'Leaders');
+    Division__c leaders = TestData.division(teens.Id, 'Leaders');
     ids.put('Leaders', leaders.Id);
-    ids.put('Group T', ShoreshTestData.groupIn(leaders.Id, 'Group T').Id);
+    ids.put('Group T', TestData.groupIn(leaders.Id, 'Group T').Id);
   }
 
   // ELECT-7.4: with two programs, who is in the set's time block's program; a set moves to
   // another program with its new who in one save, and never away from who it is for alone.
   @IsTest
   static void whoIsInTheSetsProgramAndMovesWithItInOneSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       addTeens(ids);
       Id setId = chugim(ids, 'Period 1', null);
@@ -604,7 +604,7 @@ private class ElectiveSetWhoTest {
         menus.sets[0]
           .getPopulatedFieldsAsMap()
           .containsKey(
-            ShoreshSchema.queryName(ElectiveSet__c.LastTimeBlock__c)
+            PackageSchema.queryName(ElectiveSet__c.LastTimeBlock__c)
           ),
         'Its last block is left out'
       );

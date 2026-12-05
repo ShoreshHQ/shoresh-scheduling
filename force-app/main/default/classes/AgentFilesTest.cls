@@ -50,10 +50,10 @@ private class AgentFilesTest {
   @IsTest
   static void aFileDoorNeverTellsAnAiToReloadThePage() {
     Id dayId;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       dayId = SpecialScheduleTestData.campWithFieldDay().get('Field Day');
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       List<Object> answer = read(
         new PlanRead(dayId),
         new Map<String, String>()
@@ -70,7 +70,7 @@ private class AgentFilesTest {
   // API-1.86
   @IsTest
   static void aScheduleFileIsTheScreensOpenOfTheVersionNamedOrTheNewest() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       GeneratedScheduleController.saveVersion(draftId, 'Plain');
@@ -128,7 +128,7 @@ private class AgentFilesTest {
   // API-1.87
   @IsTest
   static void aSpecialScheduleFileIsThePagesOwnRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.colorWar(ids);
       Map<String, String> asked = new Map<String, String>{
@@ -165,7 +165,7 @@ private class AgentFilesTest {
   // API-1.88
   @IsTest
   static void anElectiveFileIsRefusedBeforeFinalize() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Test.startTest();
       List<Object> before = read(new AgentElectiveFile(), electiveAsked());
@@ -181,7 +181,7 @@ private class AgentFilesTest {
   // API-1.88
   @IsTest
   static void anElectiveFileIsTheScreensDownloadOfTheFinalRun() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.finalized();
       Test.startTest();
@@ -207,7 +207,7 @@ private class AgentFilesTest {
   // API-1.89
   @IsTest
   static void aSetupFileIsTheScreensSetupRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id seasonId = GeneratedTestData.ids.get('Season');
       Test.startTest();

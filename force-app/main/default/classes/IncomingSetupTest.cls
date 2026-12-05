@@ -2,7 +2,7 @@
  * division, group and activity, coming in (IncomingDivision, IncomingGroup, IncomingActivity;
  * docs/protocol/api.md). Each batch is sent as a user holding only that capability's permission
  * set; Undo is a director's. Camp Willow's Summer 2026 has program Main, division Juniors, and
- * groups Group A and Group B (ShoreshTestData.fullSeason). Synthetic data only.
+ * groups Group A and Group B (TestData.fullSeason). Synthetic data only.
  */
 @IsTest
 private class IncomingSetupTest {
@@ -112,7 +112,7 @@ private class IncomingSetupTest {
   @IsTest
   static void aGroupElsewhereIsAskedAboutNeverMoved() {
     IncomingTestData camp = new IncomingTestData();
-    Id seniors = ShoreshTestData.division(camp.ids.get('Main'), 'Seniors').Id;
+    Id seniors = TestData.division(camp.ids.get('Main'), 'Seniors').Id;
     System.runAs(camp.sender('Send_Groups')) {
       Map<String, Object> moved = one('group_name', 'Group A');
       moved.put('division', 'Seniors');
@@ -157,7 +157,7 @@ private class IncomingSetupTest {
   @IsTest
   static void anUnknownOrMissingDivisionIsAProblem() {
     IncomingTestData camp = new IncomingTestData();
-    ShoreshTestData.division(camp.ids.get('Main'), 'Seniors');
+    TestData.division(camp.ids.get('Main'), 'Seniors');
     System.runAs(camp.sender('Send_Groups')) {
       Map<String, Object> unknown = one('group_name', 'Bunk 3');
       unknown.put('division', 'Middlers');
@@ -182,11 +182,11 @@ private class IncomingSetupTest {
   @IsTest
   static void aSeasonNameTwoCampsShareIsAskedThenFoundWithItsCamp() {
     IncomingTestData camp = new IncomingTestData();
-    Season__c birch = ShoreshTestData.season(
-      ShoreshTestData.camp('Camp Birch').Id,
+    Season__c birch = TestData.season(
+      TestData.camp('Camp Birch').Id,
       'Summer 2026'
     );
-    ShoreshTestData.program(birch.Id, 'Main');
+    TestData.program(birch.Id, 'Main');
     Map<String, Object> both;
     Map<String, Object> named;
     System.runAs(camp.sender('Shoresh_Scheduler')) {
@@ -231,8 +231,8 @@ private class IncomingSetupTest {
   @IsTest
   static void aKeyIsNeverToldACampsName() {
     IncomingTestData camp = new IncomingTestData();
-    Season__c birch = ShoreshTestData.season(
-      ShoreshTestData.camp('Camp Birch').Id,
+    Season__c birch = TestData.season(
+      TestData.camp('Camp Birch').Id,
       'Summer 2026'
     );
     User key = camp.sender('Send_Divisions');
@@ -294,10 +294,10 @@ private class IncomingSetupTest {
   @IsTest
   static void aHoldingNoDivisionRecordIsNeverMatched() {
     IncomingTestData camp = new IncomingTestData();
-    Division__c holding = ShoreshTestData.division(camp.ids.get('Main'), 'CIT');
+    Division__c holding = TestData.division(camp.ids.get('Main'), 'CIT');
     holding.NoDivision__c = true;
     Database.update(holding, AccessLevel.SYSTEM_MODE);
-    ShoreshTestData.groupIn(holding.Id, 'CIT');
+    TestData.groupIn(holding.Id, 'CIT');
     Map<String, Object> division;
     Map<String, Object> toCit;
     System.runAs(camp.sender('Send_Divisions')) {
@@ -344,14 +344,14 @@ private class IncomingSetupTest {
         new List<Map<String, Object>>{ one('group_name', 'Bunk 8') }
       );
     }
-    Program__c dayCamp = ShoreshTestData.program(
+    Program__c dayCamp = TestData.program(
       camp.ids.get('Season'),
       'Day Camp'
     );
-    Division__c holding = ShoreshTestData.division(dayCamp.Id, 'Minnows');
+    Division__c holding = TestData.division(dayCamp.Id, 'Minnows');
     holding.NoDivision__c = true;
     Database.update(holding, AccessLevel.SYSTEM_MODE);
-    ShoreshTestData.groupIn(holding.Id, 'Minnows');
+    TestData.groupIn(holding.Id, 'Minnows');
     Map<String, Object> after;
     System.runAs(camp.sender('Send_Groups')) {
       after = send(
@@ -376,11 +376,11 @@ private class IncomingSetupTest {
   @IsTest
   static void aNameInAnotherDivisionIsNotTheOneInItsOwn() {
     IncomingTestData camp = new IncomingTestData();
-    Division__c seniors = ShoreshTestData.division(
+    Division__c seniors = TestData.division(
       camp.ids.get('Main'),
       'Seniors'
     );
-    ShoreshTestData.groupIn(seniors.Id, 'group a');
+    TestData.groupIn(seniors.Id, 'group a');
     Map<String, Object> answer;
     System.runAs(camp.sender('Send_Groups')) {
       Map<String, Object> record = one('group_name', 'Group A');
@@ -673,7 +673,7 @@ private class IncomingSetupTest {
       return ((IncomingGroup.Record) record).source_system;
     }
     public void plan(IncomingBatch batch, List<Object> records) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           '"Bunk 5" doesn\'t fit in the Dining hall at Lunch.',
           'Change "Lunch" first, then try again.'

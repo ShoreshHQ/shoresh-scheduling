@@ -26,13 +26,13 @@ public with sharing class ElectiveFinalize {
     // ELECT-5.7: an offering over its seats is shown while the seats are a draft, and refused here.
     List<String> over = new ElectiveOverAtFinalize(state).find();
     if (!over.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(over[0], 'Move a camper, then finalize.')
       );
     }
     List<String> clashes = new ElectivePlaceClashes(state).find();
     if (!clashes.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Double-booked on the schedule (' +
           String.join(clashes, '; ') +
           AgentRefusal.withFix(').', 'Fix it, then finalize.')
@@ -86,7 +86,7 @@ public with sharing class ElectiveFinalize {
 
   private static void refuseUnready(ElectiveRunState state) {
     if (state.seats.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.say(
           'Assign ' + state.labels().pluralInSentence('Seats') + ' first.',
           'No ' +
@@ -96,7 +96,7 @@ public with sharing class ElectiveFinalize {
       );
     }
     if (state.live.fingerprint() != state.run.TimesFingerprint__c) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'Schedule changed since ' +
             state.labels().pluralInSentence('Seats') +
@@ -112,7 +112,7 @@ public with sharing class ElectiveFinalize {
         ElectiveSeatChecks.blockOf(seat)
       );
       if (at == null || !at.offeringIds.contains(seat.Offering__c)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           AgentRefusal.withFix(
             notFitting(state, seat, at),
             'Move it, or assign again, then finalize.'
@@ -202,7 +202,7 @@ public with sharing class ElectiveFinalize {
   public static ElectiveSeats.RunView startNewVersion(Id runId) {
     ElectiveRunState state = ElectiveRunState.held(runId);
     if (!state.isFinal()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           '"' +
             state.run.Name +
@@ -250,7 +250,7 @@ public with sharing class ElectiveFinalize {
       LIMIT 1
     ];
     if (!working.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' + run.Name + '" is already being changed. Choose Draft in its menu.'
       );
     }

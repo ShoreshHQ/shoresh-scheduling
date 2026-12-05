@@ -94,7 +94,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void aWeekStartsAsTheOtherWeekMatchedByWeekday() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id source = weekOneWithSwim(ids);
       Test.startTest();
@@ -135,7 +135,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void aWeekWithAnElectiveSetStartsWithinTheSameBound() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id source = weekOneWithSwim(ids);
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -180,7 +180,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void whatCantGoIsLeftOpenAndListed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Database.insert(
         new WeekException__c(
@@ -208,7 +208,7 @@ private class ManualWeekStartTest {
   // CLOSE-4.2
   @IsTest
   static void anActivityClosedThatWeekIsLeftOut() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Database.insert(
         new WeekException__c(
@@ -235,7 +235,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void theCampsWordForAWeekIsInTheLeftOutLine() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       // This camp calls a Week a Session.
       Database.insert(
@@ -272,7 +272,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void aVersionCanBeTheStartAndTheListShowsWhatCanBe() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = weekOneWithSwim(ids);
       Test.startTest();
@@ -312,7 +312,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void theListOffersTheWeeksPublishedScheduleAndTheOnesItReplaced() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = weekOneWithSwim(ids);
       Id current = publishNow(draftId);
@@ -367,7 +367,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void aWeekAlreadyStartedIsLeftAsItIs() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id source = weekOneWithSwim(ids);
       Test.startTest();
@@ -392,10 +392,10 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void onlyThisProgramsManualBuildOrVersionsCanBeTheStart() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
-      Program__c other = ShoreshTestData.program(ids.get('Season'), 'Other');
-      Schedule__c otherVersion = ShoreshTestData.version(
+      Program__c other = TestData.program(ids.get('Season'), 'Other');
+      Schedule__c otherVersion = TestData.version(
         other.Id,
         ids.get('Week 1'),
         'Other plan'
@@ -445,7 +445,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void theListOffersOtherWeeksManualBuildAndVersionsOnly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Database.insert(
         new Schedule__c(
@@ -482,7 +482,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void aPlacementRunningSeveralBlocksIsCopiedWhole() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id source = weekOneWithSwim(ids);
       // The rest of the setup shares the start's queries (the camp and Week 1 had theirs).
@@ -515,7 +515,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void whatIsAlreadyThereOrAwayThenOrDeletedIsListed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id source = weekOneWithSwim(ids);
       // The rest of the setup shares the start's queries (the camp and Week 1 had theirs).
@@ -590,7 +590,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void aDayThatCantBeReadIsListed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id source = weekOneWithSwim(ids);
       Test.startTest();
@@ -625,7 +625,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void aSecondMondayIsMatchedByPlaceOrListed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       // Week 1 runs two weeks (a camp whose session is two weeks): it has two Mondays.
       Database.update(
@@ -666,7 +666,7 @@ private class ManualWeekStartTest {
 
   @IsTest
   static void aWeekdayTheNewWeekLacksIsListedNotDropped() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       // Week 2 starts on its Tuesday (a holiday Monday): it has no Monday.
       Week__c weekTwo = [

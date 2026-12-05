@@ -6,7 +6,7 @@
 @IsTest
 private class CellExamplesTest {
   private static Map<String, Object> examples() {
-    String ours = ShoreshSchema.namespace();
+    String ours = PackageSchema.namespace();
     StaticResource read = [
       SELECT Body
       FROM StaticResource

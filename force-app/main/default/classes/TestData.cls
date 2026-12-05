@@ -1,6 +1,6 @@
 /** Synthetic camp data for tests. No real campers, families, or staff. */
 @IsTest
-public class ShoreshTestData {
+public class TestData {
   /**
    * What the last fullSeason made, by name ('Season', 'Main', 'Week 1' to 'Week 6', 'Period 1',
    * 'Lunch', 'Juniors', 'Group A', 'Group B'), so builders on top of it need not read them back.
@@ -359,13 +359,13 @@ public class ShoreshTestData {
 
   /**
    * The name the namespaced package will report for a field (getPopulatedFieldsAsMap() keys,
-   * an import's log): custom fields get ShoreshSchema's prefix, standard ones don't. Set
-   * ShoreshSchema.simulatedPrefix = 'HereComesThe__' first to build what the namespaced org will see.
+   * an import's log): custom fields get PackageSchema's prefix, standard ones don't. Set
+   * PackageSchema.simulatedPrefix = 'HereComesThe__' first to build what the namespaced org will see.
    */
   public static String packagedName(Schema.SObjectField field) {
     Schema.DescribeFieldResult described = field.getDescribe();
     return described.isCustom()
-      ? ShoreshSchema.prefix() + described.getLocalName()
+      ? PackageSchema.prefix() + described.getLocalName()
       : described.getLocalName();
   }
 }

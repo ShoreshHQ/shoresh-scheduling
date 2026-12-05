@@ -91,7 +91,7 @@ private class ElectiveSeatExamplesTest {
   }
 
   private static Map<String, Object> examples() {
-    String ours = ShoreshSchema.namespace();
+    String ours = PackageSchema.namespace();
     StaticResource examples = [
       SELECT Body
       FROM StaticResource

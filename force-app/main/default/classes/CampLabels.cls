@@ -264,6 +264,6 @@ public with sharing class CampLabels {
     }
   }
 
-  public class LabelException extends ShoreshException {
+  public class LabelException extends SchedulingException {
   }
 }

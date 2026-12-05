@@ -26,7 +26,7 @@ private class ReadableRefusalsTest {
   @IsTest
   static void aCrowdedLocationLeavesOutHowManyFitWhenThatIsHidden() {
     Map<String, Id> ids;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ids = SetTimeTestData.camp();
     }
     User hidden = shownTheSeason(
@@ -53,7 +53,7 @@ private class ReadableRefusalsTest {
   @IsTest
   static void runningPastTheEndLeavesOutTheLengthWhenThatIsHidden() {
     Map<String, Id> ids;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ids = SetTimeTestData.camp();
       FixedActivity__c rest = SetTimeTestData.fixed(ids, 'Rest', 'Period 2');
       rest.Length__c = 2;
@@ -77,11 +77,11 @@ private class ReadableRefusalsTest {
   static void aSpecialDaysDeleteLeavesOutTheDaysWhenThoseAreHidden() {
     Id seasonId;
     Id fieldDay;
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       seasonId = season.Id;
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
+      Map<String, Id> ids = TestData.lastSeasonIds;
       SpecialDay__c day = new SpecialDay__c(
         Season__c = season.Id,
         Name = 'Field Day'
@@ -110,7 +110,7 @@ private class ReadableRefusalsTest {
   @IsTest
   static void aClosedDayLeavesOutTheDayWhenItsTickIsHidden() {
     Map<String, Id> ids;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ids = SetTimeTestData.camp();
       RecurringActivity__c swim = SetTimeTestData.recurring(
         ids,

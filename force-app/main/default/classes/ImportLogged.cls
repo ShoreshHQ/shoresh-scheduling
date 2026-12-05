@@ -106,6 +106,6 @@ public with sharing class ImportLogged {
   }
 
   /** An import too big to be undone later: nothing is saved. */
-  public class TooBigException extends ShoreshException {
+  public class TooBigException extends SchedulingException {
   }
 }

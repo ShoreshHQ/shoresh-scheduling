@@ -51,7 +51,7 @@ global with sharing class AgentWeekView implements AgentRequest.Read {
       LIMIT 50
     ];
     if (published.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         OutgoingPublished.notPublished(season, week.Name)
       );
     }
@@ -87,7 +87,7 @@ global with sharing class AgentWeekView implements AgentRequest.Read {
 
   /** The Shoresh page opened on Schedules at this schedule (?c__preview=schedules, API-1.28). */
   private static String opens(Id campId, Id seasonId, Schedule__c at) {
-    String ns = ShoreshSchema.namespace();
+    String ns = PackageSchema.namespace();
     return URL.getOrgDomainUrl().toExternalForm() +
       '/lightning/n/' +
       (ns == null ? '' : ns + '__') +

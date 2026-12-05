@@ -92,7 +92,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
     Season__c now
   ) {
     if (!seen.containsKey(key)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         notSaved +
           'Say the ' +
           word +
@@ -124,7 +124,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
     Set<String> known = new Set<String>(KEYS);
     for (String key : given.keySet()) {
       if (!known.contains(key)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           notSaved +
             AgentSetupFields.aOrAn(word) +
             ' has no field "' +
@@ -134,7 +134,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
       }
     }
     if (given.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what to change (fields): name, start_date, end_date, short_week.'
       );
     }
@@ -156,7 +156,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
   private Boolean lowersOf(String asked) {
     String said = asked.toLowerCase();
     if (said != 'keep' && said != 'lower') {
-      throw new ShoreshException(notSaved + 'Say keep or lower (short_week).');
+      throw new SchedulingException(notSaved + 'Say keep or lower (short_week).');
     }
     return said == 'lower';
   }
@@ -164,7 +164,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
   /** The form refuses a blank name or date; a date is read as list_seasons gives them. */
   private void put(Season__c record, String key, String asked) {
     if (String.isBlank(asked) || asked == '(blank)') {
-      throw new ShoreshException(
+      throw new SchedulingException(
         notSaved + 'Give the ' + key.replace('_', ' ') + '; it can\'t be blank.'
       );
     }
@@ -183,7 +183,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
     try {
       day = Date.valueOf(asked);
     } catch (Exception e) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         notSaved +
           'Give the ' +
           key.replace('_', ' ') +
