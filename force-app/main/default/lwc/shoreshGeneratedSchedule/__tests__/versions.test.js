@@ -23,6 +23,7 @@ import restoreVersionAsNew from "@salesforce/apex/GeneratedScheduleController.re
 import deleteVersion from "@salesforce/apex/GeneratedScheduleController.deleteVersion";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule";
+import getWeekSources from "@salesforce/apex/WeekApplyController.getWeekSources";
 import { buildTerms } from "c/shoreshTerms";
 import { nsRecord } from "shoresh-jest/namespace";
 import { FIELD } from "c/shoreshSchema";
@@ -92,6 +93,9 @@ jest.mock("@salesforce/apex/SchedulesController.getVersions", () => apex(), {
   virtual: true
 });
 jest.mock("@salesforce/apex/SchedulesController.renameSchedule", () => apex(), {
+  virtual: true
+});
+jest.mock("@salesforce/apex/WeekApplyController.getWeekSources", () => apex(), {
   virtual: true
 });
 
@@ -257,13 +261,25 @@ async function undoStep(element) {
 }
 
 describe("Versions on the Generated Schedule screen", () => {
-  // WEEK-6.2: Apply to other weeks is offered only in a numbered-days season.
-  it("WEEK-6.2: a named-days season doesn't offer Apply to other weeks", async () => {
-    const element = await render();
+  // WEEK-6.19 (Greg 2026-12-05): Generated Schedule's Apply to other weeks is offered in a
+  // season with named days too, matched by weekday; with no other week there is nothing to offer.
+  it("WEEK-6.19: a named-days season offers Apply to other weeks here, once it has another week", async () => {
+    const alone = await render();
+    await openList(alone);
+    expect(
+      versions(alone).shadowRoot.querySelector('[data-id="apply-weeks"]')
+    ).toBeNull();
+    document.body.removeChild(alone);
+    const element = await render(week(), {
+      ...SETUP,
+      weeks: [...SETUP.weeks, { Id: "a0K000000000002AAA", Name: "Week 2" }]
+    });
     await openList(element);
     expect(
-      versions(element).shadowRoot.querySelector('[data-id="apply-weeks"]')
-    ).toBeNull();
+      versions(element)
+        .shadowRoot.querySelector('[data-id="apply-weeks"]')
+        .textContent.trim()
+    ).toBe("Apply to other weeks");
   });
 
   it("WEEK-6.2: a numbered-days season offers it on the Generated draft; builds wait while it is open", async () => {
@@ -292,6 +308,186 @@ describe("Versions on the Generated Schedule screen", () => {
     await flush();
     expect(q(element, "c-shoresh-apply-weeks")).toBeNull();
     expect(versions(element).busy).toBe(false);
+  });
+
+  // WEEK-6.20 (Greg 2026-12-05): a week made the same as another week of the program, its
+  // Generated Schedule, published schedule or a version, by the same apply (WeekApply) as Apply
+  // to other weeks with this week as the one it goes onto.
+  describe("WEEK-6.20: Copy from another week", () => {
+    const WEEK_2 = "a0K000000000002AAA";
+    const TWO_WEEKS = {
+      ...SETUP,
+      weeks: [...SETUP.weeks, { Id: WEEK_2, Name: "Week 2" }]
+    };
+    const SOURCES = [
+      {
+        id: "a0S000000000031AAA",
+        weekName: "Week 2",
+        name: "Generated Schedule",
+        isVersion: false,
+        isPublished: false
+      },
+      {
+        id: "a0S000000000032AAA",
+        weekName: "Week 2",
+        name: "Published Jun 22, 9:00 AM",
+        isVersion: false,
+        isPublished: true
+      },
+      {
+        id: "a0S000000000033AAA",
+        weekName: "Week 2",
+        name: "Before the trip",
+        isVersion: true,
+        isPublished: false,
+        namedByPublish: true
+      }
+    ];
+    const LABELS = [
+      { value: "a0S000000000031AAA", label: "Week 2 · Generated Schedule" },
+      { value: "a0S000000000032AAA", label: "Week 2 · Published schedule" },
+      {
+        value: "a0S000000000033AAA",
+        label: "Week 2 · Before the trip (version)"
+      }
+    ];
+    const notGenerated = () => {
+      const inputs = week();
+      inputs.scheduleId = null;
+      inputs.revision = "";
+      return inputs;
+    };
+    const dialog = (element) => q(element, '[data-id="copy-weeks"]');
+
+    it("WEEK-6.20: Versions offers it once there is another week; it lists the sources again and opens on the week shown, nothing chosen", async () => {
+      getWeekSources.mockResolvedValue(SOURCES);
+      const element = await render(week(), TWO_WEEKS);
+      expect(getWeekSources).not.toHaveBeenCalled();
+      await openList(element);
+      const copy = versions(element).shadowRoot.querySelector(
+        '[data-id="copy-weeks"]'
+      );
+      expect(copy.textContent.trim()).toBe("Copy from another week");
+      copy.click();
+      await flush();
+      expect(getWeekSources).toHaveBeenCalledWith({
+        programId: PROGRAM,
+        weekId: WEEK
+      });
+      const open = dialog(element);
+      expect(open.heading).toBe("Copy from another week");
+      expect(open.sourceId).toBeNull();
+      expect(open.sources).toEqual(LABELS);
+      expect(open.weeks).toEqual([{ value: WEEK, label: "Week 1" }]);
+      // Builds and Versions wait while it is open.
+      expect(versions(element).busy).toBe(true);
+      open.dispatchEvent(
+        new CustomEvent("close", { detail: { changed: false } })
+      );
+      await flush();
+      expect(dialog(element)).toBeNull();
+      expect(versions(element).busy).toBe(false);
+      expect(getInputs).toHaveBeenCalledTimes(1);
+    });
+
+    it("WEEK-6.20: with no other week Versions doesn't offer it; sources that can't be listed are said and nothing opens", async () => {
+      const alone = await render();
+      await openList(alone);
+      expect(
+        versions(alone).shadowRoot.querySelector('[data-id="copy-weeks"]')
+      ).toBeNull();
+      document.body.removeChild(alone);
+      getWeekSources.mockRejectedValue({ body: { message: "No access" } });
+      const element = await render(week(), TWO_WEEKS);
+      await openList(element);
+      versions(element)
+        .shadowRoot.querySelector('[data-id="copy-weeks"]')
+        .click();
+      await flush();
+      expect(dialog(element)).toBeNull();
+      expect(element.shadowRoot.textContent).toContain(
+        "Other weeks couldn't be listed."
+      );
+    });
+
+    it("WEEK-6.20: with nothing to copy from, Versions' Copy says so and opens nothing", async () => {
+      getWeekSources.mockResolvedValue([]);
+      const element = await render(week(), TWO_WEEKS);
+      await openList(element);
+      versions(element)
+        .shadowRoot.querySelector('[data-id="copy-weeks"]')
+        .click();
+      await flush();
+      expect(dialog(element)).toBeNull();
+      expect(notice(element)).toBe("There is nothing to copy yet.");
+    });
+
+    it("WEEK-6.20: a week not generated yet offers Start from another week beside Generate, and the copy opens on the one chosen", async () => {
+      getWeekSources.mockResolvedValue(SOURCES);
+      const element = await render(notGenerated(), TWO_WEEKS);
+      expect(getWeekSources).toHaveBeenCalledWith({
+        programId: PROGRAM,
+        weekId: WEEK
+      });
+      const menu = q(element, '[data-id="start-from"]');
+      expect(q(element, '[data-id="start"]').contains(menu)).toBe(true);
+      expect(menu.label).toBe("Start from another week");
+      const items = [...menu.querySelectorAll("lightning-menu-item")].map(
+        (item) => ({ value: item.value, label: item.label })
+      );
+      expect(items).toEqual(LABELS);
+      menu.dispatchEvent(
+        new CustomEvent("select", { detail: { value: LABELS[1].value } })
+      );
+      await flush();
+      const open = dialog(element);
+      expect(open.heading).toBe("Start from another week");
+      expect(open.sourceId).toBe(LABELS[1].value);
+      expect(open.weeks).toEqual([{ value: WEEK, label: "Week 1" }]);
+    });
+
+    it("WEEK-6.20: a week whose sources can't be listed still offers Generate and says why", async () => {
+      getWeekSources.mockRejectedValue({ body: { message: "No access" } });
+      const element = await render(notGenerated(), TWO_WEEKS);
+      expect(q(element, '[data-id="generate"]')).not.toBeNull();
+      expect(q(element, '[data-id="start-from"]')).toBeNull();
+      expect(q(element, '[data-id="start-from-error"]').textContent).toContain(
+        "Other weeks couldn't be listed."
+      );
+    });
+
+    it("WEEK-6.20, WEEK-6.7: a copy made reads the week again, shows it as a new week and tells the other screens", async () => {
+      getWeekSources.mockResolvedValue(SOURCES);
+      const element = await render(notGenerated(), TWO_WEEKS);
+      const heard = [];
+      element.addEventListener("scheduleschanged", (e) => heard.push(e.detail));
+      q(element, '[data-id="start-from"]').dispatchEvent(
+        new CustomEvent("select", { detail: { value: LABELS[0].value } })
+      );
+      await flush();
+      getInputs.mockResolvedValue(
+        week({ locked: true, revision: RESTORED_AT })
+      );
+      dialog(element).dispatchEvent(
+        new CustomEvent("close", { detail: { changed: true } })
+      );
+      await flush();
+      expect(dialog(element)).toBeNull();
+      expect(getInputs).toHaveBeenCalledTimes(2);
+      expect(q(element, '[data-id="start"]')).toBeNull();
+      expect(lockAt(element, "0-1")).toBe("Locked");
+      expect(heard).toEqual([
+        { weekId: WEEK, programId: PROGRAM, season: true }
+      ]);
+      await until(
+        () =>
+          element.shadowRoot.activeElement ===
+          q(element, '[data-id="build-menu"]')
+      );
+      expect(element.shadowRoot.activeElement).toBe(
+        q(element, '[data-id="build-menu"]')
+      );
+    });
   });
 
   afterEach(() => {

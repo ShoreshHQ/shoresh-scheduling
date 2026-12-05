@@ -20,7 +20,9 @@ export const KIND = Object.freeze({
   RECURRING: "R",
   EVENT: "S",
   SPECIAL_DAY: "D",
-  ELECTIVE_SET: "E"
+  ELECTIVE_SET: "E",
+  // A trip a file noted, by name (SPECIAL-1.5 sets it up as a special day).
+  TRIP: "T"
 });
 const SET_UP = new Set([KIND.ACTIVITY, KIND.FIXED, KIND.RECURRING]);
 const SET_UP_LATER = new Set([KIND.EVENT, KIND.SPECIAL_DAY, KIND.ELECTIVE_SET]);

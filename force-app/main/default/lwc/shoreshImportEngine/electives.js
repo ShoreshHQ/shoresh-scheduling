@@ -646,6 +646,7 @@ function choiceActivity(name, cells, ctx) {
   const pool = ctx.groups
     .filter((g) => !g.leftOut && timetables.has(g.timetable))
     .map((g) => g.name);
+  // Never placed, one group at a time: nothing shared to read "Same division only" from.
   const record = ctx.activityRecord(
     name,
     cells,
@@ -653,6 +654,7 @@ function choiceActivity(name, cells, ctx) {
     ctx.divisionOf,
     ctx.keyOf
   );
+  delete record.sameDivision;
   return {
     ...record,
     length: 1,

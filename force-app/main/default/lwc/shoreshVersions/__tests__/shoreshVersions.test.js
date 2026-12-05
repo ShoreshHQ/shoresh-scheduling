@@ -63,6 +63,31 @@ describe("c-shoresh-versions", () => {
     );
   });
 
+  // WEEK-6.20 (Greg 2026-12-05): Generated Schedule's Copy from another week sits beside Apply.
+  it("WEEK-6.20: Copy from another week shows only when given its words, closes the list and fires; never read-only", async () => {
+    const element = await render();
+    await openList(element);
+    expect(q(element, '[data-id="copy-weeks"]')).toBeNull();
+    element.copyLabel = "Copy from another week";
+    element.applyLabel = "Apply to other weeks";
+    await flush();
+    const copied = jest.fn();
+    element.addEventListener("copy", copied);
+    const copy = q(element, '[data-id="copy-weeks"]');
+    expect(copy.textContent.trim()).toBe("Copy from another week");
+    // One row with Apply to other weeks.
+    expect(copy.parentElement).toBe(
+      q(element, '[data-id="apply-weeks"]').parentElement
+    );
+    copy.click();
+    await flush();
+    expect(copied).toHaveBeenCalledTimes(1);
+    expect(q(element, '[data-id="versions-panel"]')).toBeNull();
+    element.readOnly = true;
+    await openList(element);
+    expect(q(element, '[data-id="copy-weeks"]')).toBeNull();
+  });
+
   it("lists versions, newest first, with how each was made and which is on screen", async () => {
     const element = await render();
     const button = q(element, '[data-id="versions-button"]');

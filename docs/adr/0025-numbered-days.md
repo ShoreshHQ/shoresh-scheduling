@@ -66,6 +66,18 @@ had this, so there is no desktop spec. Builds on ADR [0022](0022-any-day-of-the-
      request. The screen goes through the weeks one call at a time, says how far it has got, and
      keeps each week whole; a week that fails is said on its row and the others still go. An AI
      does the same, one `apply_to_other_weeks` per week (API-1.125).
+   - **Extended 2026-12-05 (Greg: "copy a previous week for a camp that doesn't add groups to the
+     generated schedule so that if they want the exact same week they can have it").** Generated
+     Schedule's Apply works in every season, named days too, matched by weekday as Start from
+     another week matches them (WEEK-6.19); Manual Build's stays a numbered-days season's. And the
+     same apply runs the other way round as **Copy from another week** (in Versions; **Start from
+     another week** beside Generate on a week not generated yet): the week shown is the target,
+     and the source is any other week's Generated Schedule, published schedule or a version of the
+     program, the list Start from another week offers (WEEK-6.20; an AI's `apply_to_other_weeks`
+     with `from`, API-1.180). Extending WeekApply rather than bringing Manual Build's start to
+     Generated Schedule keeps every guarantee above (preview, locks kept, the week kept first,
+     published stays, what it fills locked) in one function; Manual Build's start only fills a new
+     week and has none of them to give.
 
 6. **The import reads "Day 3" as that day.** Columns, pages, heading rows and one file per day,
    recognised in `dayOf` before letters are stripped. A numbered file into a season with no weeks
