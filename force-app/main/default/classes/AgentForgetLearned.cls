@@ -34,7 +34,7 @@ global with sharing class AgentForgetLearned implements AgentRequest.Change, Age
     Id campId = AgentLearned.campOf(body);
     ImportAnswer__c row = AgentLearned.locked(campId, body);
     if (row.QuestionKey__c.startsWith(AgentLearned.PATTERN)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That is a forgotten pattern\'s mark, not an answer: the screen has no Forget for it.' +
         AgentLearned.NOTHING
       );

@@ -5,7 +5,7 @@ private class SetupTablesTest {
   // The scheduler's camp is built once for the class (setup) and read back in most tests.
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> built;
     System.runAs(scheduler) {
       built = SetTimeTestData.camp();
@@ -31,7 +31,7 @@ private class SetupTablesTest {
       WHERE Id = :ids.get('Week ' + week)
       WITH SYSTEM_MODE
     ];
-    Schedule__c schedule = ShoreshTestData.savedVersion(
+    Schedule__c schedule = TestData.savedVersion(
       ids.get('Main'),
       saved.Id,
       name
@@ -251,7 +251,7 @@ private class SetupTablesTest {
   static void someoneWhoCannotSeeTheSeasonCannotCount() {
     ids = SetTimeTestData.camp();
     scheduleNaming('First', 1, new List<String>{ 'Group A' });
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         SeasonSetupController.deletePreview(ids.get('Group A'));
         Assert.fail('No access: refused, never a count of 0');
@@ -270,7 +270,7 @@ private class SetupTablesTest {
     );
     Database.insert(other, AccessLevel.SYSTEM_MODE);
     Database.insert(
-      ShoreshTestData.activity(ids.get('Season'), 'Diving', other.Id),
+      TestData.activity(ids.get('Season'), 'Diving', other.Id),
       AccessLevel.SYSTEM_MODE
     );
     Database.insert(
@@ -481,7 +481,7 @@ private class SetupTablesTest {
     // The camp is the scheduler's own, as when they set it up (sharing: they see what they own).
     ids = KeptCamp.keptIds();
     System.runAs(scheduler()) {
-      Season__c next = ShoreshTestData.season(ids.get('Camp'), 'Summer 2027');
+      Season__c next = TestData.season(ids.get('Camp'), 'Summer 2027');
       Location__c nextPool = new Location__c(
         Season__c = next.Id,
         Name = 'Pool',
@@ -665,7 +665,7 @@ private class SetupTablesTest {
   static void someoneWithoutAccessCannotMerge() {
     ids = SetTimeTestData.camp();
     Id other = secondPool();
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         SetupTablesController.mergeLocations(
           ids.get('Pool'),

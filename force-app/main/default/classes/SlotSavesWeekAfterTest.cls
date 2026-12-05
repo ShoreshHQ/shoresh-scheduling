@@ -80,7 +80,7 @@ private class SlotSavesWeekAfterTest {
 
   @IsTest
   static void aLockAnswersWithTheWeekAsOpeningAndTheSchedulesPageShowIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedThenRenamed(ids);
       GeneratedWeek.LockChange cell = new GeneratedWeek.LockChange();
@@ -127,7 +127,7 @@ private class SlotSavesWeekAfterTest {
 
   @IsTest
   static void aHandEditAnswersWithTheWeekAsOpeningAndTheSchedulesPageShowIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedThenRenamed(ids);
       SlotEdits.Edit swim = swimInGroupALunch(ids);
@@ -157,7 +157,7 @@ private class SlotSavesWeekAfterTest {
 
   @IsTest
   static void aHandEditShowsDeletedSinceAsOpeningTheWeekAndTheSchedulesPageDo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       // Gym games (in every group's Monday Period 2 after the first Generate) is deleted.

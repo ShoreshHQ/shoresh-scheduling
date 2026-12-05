@@ -9,7 +9,7 @@ day has its own time blocks. Settled product rules: recognise it, do it, and sho
 notes; ask only on a genuine split, never resolve one silently; one week's shape comes from the
 grid (ADR 0022).
 
-Code: `force-app/main/default/lwc/shoreshImportEngine/` (`weekLabels.js`; `sheets.js`
+Code: `force-app/main/default/lwc/importEngine/` (`weekLabels.js`; `sheets.js`
 `splitWeekColumn`; `layouts.js` `pageWeek`; `structure.js` `weekDayShapes`; `version.js`
 `mapWeeks`, `specialDayFor`; the note in `plan.js` `importNotes`; the save in Apex
 `ImportSpecialDayWrites`). Tests: `__tests__/weeks.test.js`; the

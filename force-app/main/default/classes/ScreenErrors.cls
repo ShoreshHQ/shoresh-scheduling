@@ -1,8 +1,8 @@
 /**
  * Turns anything that went wrong into a plain message the scheduler sees on screen: the why.
  * The screen puts what didn't happen in front of it, in the desktop's shape (writeErrorMessage.js:
- * what failed, then the cause; c/shoreshErrors failed()). Shoresh's own messages
- * (ShoreshException, trigger and validation messages) are shown as they are; the platform's own
+ * what failed, then the cause; c/errors failed()). Shoresh's own messages
+ * (SchedulingException, trigger and validation messages) are shown as they are; the platform's own
  * wording never is: it names objects and fields. Unknown problems say Shoresh couldn't tell why,
  * rather than guess, with a support code whose detail is kept in the camp's org (ErrorCodes,
  * CORE-6.15).
@@ -77,7 +77,7 @@ public with sharing class ScreenErrors {
    */
   public static AuraHandledException of(String message) {
     if (overWeb) {
-      throw new ShoreshException(message);
+      throw new SchedulingException(message);
     }
     AuraHandledException e = new AuraHandledException(message);
     e.setMessage(message);
@@ -85,7 +85,7 @@ public with sharing class ScreenErrors {
   }
 
   private static String messageFor(Exception e, String fallback) {
-    if (e instanceof AuraHandledException || e instanceof ShoreshException) {
+    if (e instanceof AuraHandledException || e instanceof SchedulingException) {
       return e.getMessage();
     }
     if (e instanceof UserModeWrites.SaveException) {
@@ -142,7 +142,7 @@ public with sharing class ScreenErrors {
   }
 
   /** Something Shoresh can't explain: "Shoresh couldn't tell why. Try again.", with a code. */
-  public static ShoreshException unexplained(String detail) {
+  public static SchedulingException unexplained(String detail) {
     return new UnexplainedException(ErrorCodes.said(COULD_NOT_SAVE, detail));
   }
 

@@ -1,5 +1,5 @@
 /**
- * The "What Shoresh has learned" screen's server side (c/shoreshLearned, repo ADR 0021): read
+ * The "What Shoresh has learned" screen's server side (c/learned, repo ADR 0021): read
  * the camp's remembered answers, and change, forget or (Undo) remember again one at a time;
  * forget a pattern.
  */

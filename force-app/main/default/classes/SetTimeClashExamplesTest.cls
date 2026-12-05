@@ -1,7 +1,7 @@
 /**
- * The shared set-time clash examples (staticresources/ShoreshRuleExamples.json, setTimeClashes):
+ * The shared set-time clash examples (staticresources/RuleExamples.json, setTimeClashes):
  * the clash the save refuses first is the one the import's review finds first
- * (shoreshImportEngine setTimeClashes.js, ruleExamples.test.js), so the review can ask about every
+ * (importEngine setTimeClashes.js, ruleExamples.test.js), so the review can ask about every
  * clash before Add (INGEST-3.16). Each example is a made-up camp held in memory, as
  * SetTimePlanReader would read it.
  */
@@ -26,11 +26,11 @@ private class SetTimeClashExamplesTest {
   }
 
   private static List<Object> examples() {
-    String ours = ShoreshSchema.namespace();
+    String ours = PackageSchema.namespace();
     StaticResource found = [
       SELECT Body
       FROM StaticResource
-      WHERE Name = 'ShoreshRuleExamples' AND NamespacePrefix = :ours
+      WHERE Name = 'RuleExamples' AND NamespacePrefix = :ours
       LIMIT 1
     ];
     Map<String, Object> all = (Map<String, Object>) JSON.deserializeUntyped(

@@ -214,7 +214,7 @@ public with sharing class ManualBuildActivities {
       WITH USER_MODE
     ];
     if (found.isEmpty()) {
-      throw new ShoreshException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
+      throw new SchedulingException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
     }
     if (
       [
@@ -229,7 +229,7 @@ public with sharing class ManualBuildActivities {
       CampLabels labels = CampLabels.forCamp(
         found[0].Program__r.Season__r.Camp__c
       );
-      throw new ShoreshException(
+      throw new SchedulingException(
         'You don\'t have access to change this ' +
           labels.singularInSentence('Season') +
           '.'
@@ -241,10 +241,10 @@ public with sharing class ManualBuildActivities {
   private static String checkedName(String name) {
     String trimmed = name == null ? '' : name.normalizeSpace();
     if (trimmed.length() == 0) {
-      throw new ShoreshException('Type a name first.');
+      throw new SchedulingException('Type a name first.');
     }
     if (trimmed.length() > NAME_LIMIT) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Keep the name to ' + NAME_LIMIT + ' characters or fewer.'
       );
     }

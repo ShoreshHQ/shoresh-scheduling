@@ -1,7 +1,7 @@
 # Desktop engine, vendored for the differential test
 
 A copy of the Shoresh desktop app's schedule generator (`src/engine/buildSchedule.js` and the
-files it imports), used only by `force-app/main/default/lwc/shoreshEngine/__tests__/desktopDifferential.test.js`
+files it imports), used only by `force-app/main/default/lwc/engine/__tests__/desktopDifferential.test.js`
 to compare this engine's outcomes with the desktop's on the same synthetic camps. It never ships
 (`jest/` is outside `force-app`).
 

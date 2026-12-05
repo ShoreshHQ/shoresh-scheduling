@@ -14,14 +14,14 @@
  */
 public with sharing class IncomingBatch {
   /** The person's own permission set, which reaches every capability (API-4.7). */
-  private static final String SCHEDULER_SET = 'Shoresh_Scheduler';
+  private static final String SCHEDULER_SET = 'Scheduler';
 
   /** The most records one batch may carry. */
   public static final Integer MOST = 200;
   public static final String SAVED = 'saved';
   public static final String UNCHANGED = 'unchanged';
   public static final String PROBLEM = 'problem';
-  /** What starts the key of every question a batch keeps (c/shoreshRoots shows them itself). */
+  /** What starts the key of every question a batch keeps (c/roots shows them itself). */
   public static final String QUESTION_PREFIX = 'incoming|';
 
   public Season__c season { get; private set; }
@@ -144,7 +144,7 @@ public with sharing class IncomingBatch {
   }
 
   private static Boolean holdsAny(Set<String> setNames) {
-    String namespace = ShoreshSchema.namespace();
+    String namespace = PackageSchema.namespace();
     Set<Id> groups = new Set<Id>();
     for (PermissionSetGroupComponent part : [
       SELECT PermissionSetGroupId

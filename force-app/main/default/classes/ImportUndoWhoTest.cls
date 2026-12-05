@@ -20,14 +20,14 @@ private class ImportUndoWhoTest {
 
   private static Camp camp() {
     Camp c = new Camp();
-    Camp__c record = ShoreshTestData.camp('Pine Hollow (made up)');
+    Camp__c record = TestData.camp('Pine Hollow (made up)');
     c.campId = record.Id;
-    c.season = ShoreshTestData.season(record.Id, 'Summer 2027');
-    Program__c program = ShoreshTestData.program(c.season.Id, 'Main');
-    c.juniors = ShoreshTestData.division(program.Id, 'Juniors').Id;
-    c.seniors = ShoreshTestData.division(program.Id, 'Seniors').Id;
-    c.bunk1 = ShoreshTestData.groupIn(c.juniors, 'Bunk 1').Id;
-    c.archery = ShoreshTestData.activity(c.season.Id, 'Archery', null);
+    c.season = TestData.season(record.Id, 'Summer 2027');
+    Program__c program = TestData.program(c.season.Id, 'Main');
+    c.juniors = TestData.division(program.Id, 'Juniors').Id;
+    c.seniors = TestData.division(program.Id, 'Seniors').Id;
+    c.bunk1 = TestData.groupIn(c.juniors, 'Bunk 1').Id;
+    c.archery = TestData.activity(c.season.Id, 'Archery', null);
     insert as user c.archery;
     insert as user new ActivityEligibility__c(
       Activity__c = c.archery.Id,
@@ -36,7 +36,7 @@ private class ImportUndoWhoTest {
     c.meeting = new RecurringActivity__c(
       Program__c = program.Id,
       Name = 'Meeting',
-      TimeBlock__c = ShoreshTestData.timeBlock(program.Id, 'Period 1', 9).Id,
+      TimeBlock__c = TestData.timeBlock(program.Id, 'Period 1', 9).Id,
       Length__c = 1,
       Monday__c = true
     );
@@ -133,7 +133,7 @@ private class ImportUndoWhoTest {
   /** A who-list entry whose object, owner, or lists were changed by hand is refused plainly. */
   @IsTest
   static void aTamperedWhoListIsRefusedPlainly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       ImportSetupSaves.Result result = changeArcheryWho(c);
       expectWhoTamperRefused(result.importId, 'type', 5);
@@ -159,7 +159,7 @@ private class ImportUndoWhoTest {
 
   @IsTest
   static void aWhoListWithTamperedTargetsIsRefusedPlainly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       ImportSetupSaves.Result result = changeArcheryWho(c);
       expectWhoTamperRefused(result.importId, 'before', 'not a list');
@@ -208,7 +208,7 @@ private class ImportUndoWhoTest {
   /** A recurring activity's who list (Coverage__c rows) passes the owner check and is undone. */
   @IsTest
   static void anUntamperedCoverageListIsUndone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       ImportSetupSaves.Result result = changeWho(
         'RecurringActivity',
@@ -251,7 +251,7 @@ private class ImportUndoWhoTest {
   /** A record holding something that isn't an entry at all is refused plainly. */
   @IsTest
   static void somethingThatIsNotAnEntryIsRefusedPlainly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       ImportSetupSaves.Result result = changeArcheryWho(c);
       Database.update(
@@ -279,7 +279,7 @@ private class ImportUndoWhoTest {
    */
   @IsTest
   static void ingest510ALargeCampsWhoListsOfBothKindsAreAllUndone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // The clash check runs once, at the end of the setup, as a screen save does.
       SetTimeGuard.defer();
       Camp c;
@@ -352,7 +352,7 @@ private class ImportUndoWhoTest {
     }
     after.sort();
     for (Integer i = 0; i < 164; i++) {
-      activities.add(ShoreshTestData.activity(c.season.Id, 'Craft ' + i, null));
+      activities.add(TestData.activity(c.season.Id, 'Craft ' + i, null));
     }
     insert as user activities;
     List<ActivityEligibility__c> eligible = new List<ActivityEligibility__c>();
@@ -370,7 +370,7 @@ private class ImportUndoWhoTest {
       changed.add(
         new ImportLogEntries.Who(
             activity,
-            ShoreshSchema.localName(ActivityEligibility__c.SObjectType)
+            PackageSchema.localName(ActivityEligibility__c.SObjectType)
           )
           .lists(new List<String>{ c.juniors }, after)
           .toLog()
@@ -395,7 +395,7 @@ private class ImportUndoWhoTest {
     changed.add(
       new ImportLogEntries.Who(
           c.meeting,
-          ShoreshSchema.localName(Coverage__c.SObjectType)
+          PackageSchema.localName(Coverage__c.SObjectType)
         )
         .lists(new List<String>{ c.juniors }, after)
         .toLog()

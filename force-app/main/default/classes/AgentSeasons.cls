@@ -102,7 +102,7 @@ global with sharing class AgentSeasons implements AgentRequest.Read {
     String opensOn;
     try {
       opensOn = OutgoingRows.seasonToOpen().Name;
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       opensOn = null;
     }
     return new Map<String, Object>{

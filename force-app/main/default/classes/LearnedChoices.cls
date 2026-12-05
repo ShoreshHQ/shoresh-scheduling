@@ -3,7 +3,7 @@
  * (repo ADR 0021). A question's family is the start of its key (ADR 0006 §19-21): only families
  * whose answers are fixed words can be changed on that screen; those answered with a name (a
  * program, a division, a column) or a value (what was guessed, what was deleted) can only be
- * forgotten, so the next import asks again. Mirrors c/shoreshLearned kinds.js, which shows them.
+ * forgotten, so the next import asks again. Mirrors c/learned kinds.js, which shows them.
  */
 public with sharing class LearnedChoices {
   private static final Set<String> KEEP_OR_CHANGE = new Set<String>{

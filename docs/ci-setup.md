@@ -73,14 +73,14 @@ The deploy is always whole, so every class still compiles. But a pull request ru
 Apex test classes its change can reach (`scripts/ci-apex-tests.js`, also the base branch's
 copy): a test class runs if it names a changed class, or names a class that names one, and so on.
 A change to a screen Apex repeats counts as a change to the Apex class that repeats it. A change
-to shared examples (`ShoreshCellExamples`, `ShoreshFixedOverExamples`, `ShoreshNewRowExamples`, `ShoreshRuleExamples`, `ShoreshSeatExamples`) runs
+to shared examples (`CellExamples`, `FixedOverExamples`, `NewRowExamples`, `RuleExamples`, `SeatExamples`) runs
 the Apex test that reads them (`EXAMPLES_READ_BY`), never every class; a test keeps that list to every Apex class that
 queries a static resource by name (`FROM StaticResource WHERE Name = '…'`), the way both read them. A pull
 request that touches only electives runs a handful of classes in a few minutes; one that changes
 no Apex class runs none.
 
 It runs every class instead whenever in doubt: a test data builder (`*TestData`, such as
-`ShoreshTestData`), a trigger, a class a trigger calls or any class such a class uses, directly
+`TestData`), a trigger, a class a trigger calls or any class such a class uses, directly
 or through others (rule CI-1 below), a changed class no test class reaches (rule CI-6 below), an object or field, a permission set, `sfdx-project.json`,
 `package.json`, CI files or `scripts/`, any other path outside the Apex classes, more than 40
 test classes reached, or the selection itself failing. The log lists each chosen class with the
@@ -145,17 +145,17 @@ so review reads every workflow change.
 
 ## Namespace-safety checks (in "LWC Jest and Code Analyzer")
 
-The package has the namespace `Shoresh` (registered with a capital S, linked to the Dev Hub
-2026-11-26), so in the packaged app Salesforce names every custom field `Shoresh__Field__c`, so code that writes `StartDate__c` as text finds nothing (blank cells, failed
+The package has the namespace `HereComesThe` (registered in that exact case and linked to the Dev Hub; it replaced `Shoresh`
+on 2026-12-05), so in the packaged app Salesforce names every custom field `HereComesThe__Field__c`, so code that writes `StartDate__c` as text finds nothing (blank cells, failed
 saves). Every such spelling has been replaced; two checks keep it that way
 (`docs/adr/0009-namespace-safe-names.md`):
 
 - **No names written as text** (`npm run check:namespace`, `scripts/namespace-safety.js`): fails
   on any name ending `__c`, `__r`, `__mdt`, `__e`, `__Share`, `__History`, `__x` or `__b` written
   as text in LWC JavaScript or templates, or in an Apex string literal, and on Apex `getName()`.
-  Tests, comments, `c/shoreshSchema` and `ShoreshSchema.cls` don't count. It allows none.
+  Tests, comments, `c/schema` and `PackageSchema.cls` don't count. It allows none.
 - **Namespaced Jest run** (`npm run test:unit:namespaced`): every component's tests run with every
-  `@salesforce/schema` import named `Shoresh__...`; new components are included automatically.
+  `@salesforce/schema` import named `HereComesThe__...`; new components are included automatically.
   Tests hand records in through `nsRecord()` and check what is sent through `bareRecord()`
   (`jest/namespace.js`). The engine's seed sweeps (listed in `jest.namespaced.config.js`) are left
   out of this run only: they read setup through the same code the other suites already cover here.
@@ -179,7 +179,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   `QuestionKey__c` lookup keys (`ProtectSensitiveData`: not secrets) and Jest tests that fake
   real browser events (`AvoidLwcBubblesComposedTrue`). Suppression paths are relative to
   `force-app`, the scanned folder. Suppressed findings are not in the reports.
-- **The connector, linted and scanned from its source.** It ships as the `ShoreshConnect` static
+- **The connector, linted and scanned from its source.** It ships as the `Connector` static
   resource, and the scan above skips static resources. So `npm run lint` also covers `connect/`
   and `scripts/` with Node's rules (`eslint.config.js`; the week view's component under
   `connect/view/lwc` gets the screens' rules). In the shipped connector, `child_process` gives only
@@ -228,7 +228,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
 - **Every class that uses system mode is in the security-review register**
   (`npm run check:system-mode`, `scripts/system-mode-register.js`; rule CI-4 below).
 - **Only one stylesheet reaches inside Salesforce's fields** (`npm run check:salesforce-insides`,
-  `scripts/salesforce-insides.js`): any static resource stylesheet other than `ShoreshTable.css`,
+  `scripts/salesforce-insides.js`): any static resource stylesheet other than `Table.css`,
   or a light DOM component's CSS, that names an SLDS class (`.slds-input`) fails. How Salesforce
   builds its fields inside isn't supported and may change (ADR 0015 choice 11).
 - **No component file near Salesforce's size limit** (`npm run check:lwc-size`,
@@ -238,6 +238,16 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   file that grew past it would fail the next deploy or package version with no warning before
   (quality review 2026-11-29: Camp Setup's file was 129,995 bytes). Over the limit, move part of
   the file into a module of its own (Camp Setup's `setupSaves.js` and `seasonSaves.js`).
+- **The old name stays out of internal names** (`npm run check:old-name`, `scripts/old-name.js`;
+  rename of 2026-12-05, ADR 0033): every tracked file's text and every tracked path is read for
+  "shoresh" in any case. The visible word Shoresh on its own (screens, Setup labels, the
+  connector's words, prose) passes; anything else (`c/shoreshX`, `--shoresh-x`, `Shoresh__`,
+  `SHORESH_X`, a path) fails unless `scripts/old-name-allowlist.json` names that file and that
+  exact text, with a reason and its bucket (D: must stay, such as the `shoresh-test` alias or the
+  GitHub org; C1: the visible name in a form the rule can't tell apart, such as `Shoresh.mcpb`;
+  C2: prose). An entry that covers nothing fails too. The list only shrinks: a second step runs the
+  base branch's `scripts/old-name-allowlist-guard.js` and refuses a pull request that adds an
+  entry, unless its description has a line "Old-name allowlist widened: <path> <text> (why)". The step reads the description as it was when the run started, so after adding the line push a commit; re-running the job is not enough.
 - **Accessibility in Jest** (`@sa11y/jest`, axe-core rules): the main screens' render tests
   (Manual Build, Generated, Schedules, Versions, the setup screen and its tables) end with
   `await expect(element).toBeAccessible()`. jsdom has no layout, so focus loss, contrast and
@@ -271,7 +281,7 @@ sharing and query limits at run time.
 ## Engine branch coverage (in "LWC Jest")
 
 The LWC Jest job runs `npm run test:unit:coverage`: every test, measuring branch coverage of the
-three engines (`shoreshEngine`, `shoreshElectiveEngine`, `shoreshImportEngine`), each folder as a
+three engines (`engine`, `electiveEngine`, `importEngine`), each folder as a
 whole. It fails when one drops under its line in `jest.config.js` (`coverageThreshold`). The code
 review of 2026-11-25 set the bar at 90%. The Generated Schedule and import engines are held at 90%
 (92.2% and 90.2% that day); the elective engine at its level that day, 89.9% (the seat matching's

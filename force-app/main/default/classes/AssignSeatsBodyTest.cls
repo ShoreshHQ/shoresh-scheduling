@@ -1,14 +1,14 @@
 /**
  * Assign's body read in one typed pass (AssignSeatsBody; CORE-6.22, API-1.67): the body the
  * connector sends, copied here verbatim, is read typed (connect.test.js
- * assignBodyIsTheOneShoreshReadsTyped checks the connector still sends exactly it, so a field added
+ * assignBodyIsTheOneApexReadsTyped checks the connector still sends exactly it, so a field added
  * on either side fails a test); and a body the typed read leaves is read the usual way, asked
  * first and refused in the same words, never confirmed by a ticket for another request. On
  * AgentElectivesTestData's synthetic camp.
  */
 @IsTest
 private class AssignSeatsBodyTest {
-  // What the connector sends for Assign (connect/electives.js with c/shoreshElectiveSeats seats.js),
+  // What the connector sends for Assign (connect/electives.js with c/electiveSeats seats.js),
   // copied verbatim: every seat field, linkedChoiceId null, and what did not run (t, a, h, m).
   private static final String CONNECTOR_BODY = '{"season":"Summer 2026","week":"Week 1","elective_set":"Chugim","seen":"a0B000000000001:1","seats":[{"camperId":"a05000000000001","day":"2027-07-05","blockId":"a0F000000000001","offeringId":"a0J000000000002","linkedChoiceId":null},{"camperId":"a05000000000002","day":"2027-07-05","blockId":"a0F000000000001","offeringId":"a0J000000000001","linkedChoiceId":null},{"camperId":"a05000000000003","day":"2027-07-05","blockId":"a0F000000000001","offeringId":"a0J000000000001","linkedChoiceId":null},{"camperId":"a05000000000004","day":"2027-07-05","blockId":"a0F000000000001","offeringId":"a0J000000000002","linkedChoiceId":null},{"camperId":"a05000000000001","day":"2027-07-06","blockId":"a0F000000000001","offeringId":"a0J000000000002","linkedChoiceId":null},{"camperId":"a05000000000002","day":"2027-07-06","blockId":"a0F000000000001","offeringId":"a0J000000000001","linkedChoiceId":null},{"camperId":"a05000000000003","day":"2027-07-06","blockId":"a0F000000000001","offeringId":"a0J000000000001","linkedChoiceId":null},{"camperId":"a05000000000004","day":"2027-07-06","blockId":"a0F000000000001","offeringId":"a0J000000000002","linkedChoiceId":null}],"dropped":[{"t":"2027-07-05|a0F000000000001|a0G000000000001","a":"a0K000000000003","h":0,"m":3},{"t":"2027-07-06|a0F000000000001|a0G000000000001","a":"a0K000000000003","h":0,"m":3}],"confirm":"t1"}';
 
@@ -75,7 +75,7 @@ private class AssignSeatsBodyTest {
   // the usual way: asked first in the same words, and done with its own confirm.
   @IsTest
   static void aBodyTheTypedReadLeavesIsReadTheUsualWay() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Map<String, Object> plain = everyoneInDrama(false);
       Map<String, Object> noted = everyoneInDrama(true);
@@ -109,7 +109,7 @@ private class AssignSeatsBodyTest {
   // leaves, is another request's: refused (409), nothing done.
   @IsTest
   static void aConfirmForTheTypedBodyIsRefusedOnAnother() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       String confirm = AgentAskFirstTestCalls.confirmFor(
         new AgentAssignElectiveSeats(),
@@ -131,8 +131,8 @@ private class AssignSeatsBodyTest {
 
   // API-1.152: a field Shoresh doesn't know is refused in the usual words, the typed read leaving it.
   @IsTest
-  static void aFieldShoreshDoesntKnowIsRefusedInTheUsualWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+  static void aFieldItDoesntKnowIsRefusedInTheUsualWords() {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Map<String, Object> colour = everyoneInDrama(false);
       colour.put('colour', 'blue');

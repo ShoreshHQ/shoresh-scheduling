@@ -45,7 +45,7 @@ public with sharing class AgentWeekSources {
     if (found.size() == 1) {
       return found[0];
     }
-    throw new ShoreshException(refusal(found.size(), fromWeek, fromName));
+    throw new SchedulingException(refusal(found.size(), fromWeek, fromName));
   }
 
   /** The source's name as the list says it: the published schedule in the camp's word. */

@@ -16,13 +16,13 @@ private class ElectivesScreenTest {
     LinkedChoice__c doubleArchery;
 
     Menu() {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      season = ShoreshTestData.fullSeason(camp.Id);
-      ids = ShoreshTestData.lastSeasonIds.clone();
+      Camp__c camp = TestData.camp('Camp Willow');
+      season = TestData.fullSeason(camp.Id);
+      ids = TestData.lastSeasonIds.clone();
       List<Activity__c> activities = new List<Activity__c>{
-        ShoreshTestData.activity(season.Id, 'Archery', null),
-        ShoreshTestData.activity(season.Id, 'Drama', null),
-        ShoreshTestData.activity(season.Id, 'Pottery', null)
+        TestData.activity(season.Id, 'Archery', null),
+        TestData.activity(season.Id, 'Drama', null),
+        TestData.activity(season.Id, 'Pottery', null)
       };
       Database.insert(activities, AccessLevel.USER_MODE);
       for (Activity__c activity : activities) {
@@ -83,7 +83,7 @@ private class ElectivesScreenTest {
         CamperNumber__c = 'SYN-0001'
       );
       Database.insert(camper, AccessLevel.USER_MODE);
-      Schedule__c schedule = ShoreshTestData.version(
+      Schedule__c schedule = TestData.version(
         ids.get('Main'),
         ids.get('Week 1'),
         'Imported'
@@ -139,7 +139,7 @@ private class ElectivesScreenTest {
 
   @IsTest
   static void theSeasonReadCarriesItsSetsOfferingsAndLinkedChoices() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Menu menu = new Menu();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -173,9 +173,9 @@ private class ElectivesScreenTest {
 
   @IsTest
   static void aSeasonWithoutElectiveSetsReadsInOneQuery() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Season__c season = ShoreshTestData.season(
-        ShoreshTestData.camp('Camp Birch').Id,
+    System.runAs(TestData.scheduler()) {
+      Season__c season = TestData.season(
+        TestData.camp('Camp Birch').Id,
         'Summer 2026'
       );
       Test.startTest();
@@ -192,10 +192,10 @@ private class ElectivesScreenTest {
   @IsTest
   static void someoneWhoCannotReadElectivesGetsNoneRatherThanARefusal() {
     Id seasonId;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       seasonId = new Menu().season.Id;
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       ElectiveMenus.Setup electives = ElectiveMenus.forSeason(seasonId);
       Assert.isTrue(electives.sets.isEmpty());
       Assert.isTrue(electives.offerings.isEmpty());
@@ -207,7 +207,7 @@ private class ElectivesScreenTest {
 
   @IsTest
   static void aSetAndItsOfferingsAreAddedAndChangedAsRowsAreSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Menu menu = new Menu();
       Test.startTest();
       Id bechirot = save(
@@ -265,7 +265,7 @@ private class ElectivesScreenTest {
 
   @IsTest
   static void someoneElsesChangeToSeatsIsAskedAboutNotOverwritten() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Menu menu = new Menu();
       Database.update(
         new Offering__c(Id = menu.archery.Id, Seats__c = 10),
@@ -286,7 +286,7 @@ private class ElectivesScreenTest {
 
   @IsTest
   static void onlyTheScreensFieldsAreSavedAndAnOfferingStaysInItsSet() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Menu menu = new Menu();
       Assert.areEqual(
         'These screens can\'t change that.',
@@ -315,7 +315,7 @@ private class ElectivesScreenTest {
 
   @IsTest
   static void anOfferingGoesWithItsLinkedChoicesAndTheActivityStays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Menu menu = new Menu();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -343,7 +343,7 @@ private class ElectivesScreenTest {
 
   @IsTest
   static void anOfferingOrSetWithSeatsIsRefusedNamingTheRun() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Menu menu = new Menu();
       menu.runWithASeat();
       Test.startTest();
@@ -370,7 +370,7 @@ private class ElectivesScreenTest {
 
   @IsTest
   static void aSetIsDeletedFromTheScreenWithItsOfferings() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Menu menu = new Menu();
       SeasonSetupController.deleteRecord(menu.chugim.Id);
       Assert.areEqual(0, [SELECT COUNT() FROM ElectiveSet__c WITH SYSTEM_MODE]);

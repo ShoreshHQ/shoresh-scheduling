@@ -181,8 +181,8 @@ public with sharing class SetTimePlan {
 
   /**
    * Whether a group is at camp in a time block: all day, or only in the part of day it comes for.
-   * The screens' c/shoreshSetupRules atCamp is the same rule: both pass the shared examples
-   * (staticresources/ShoreshRuleExamples.json, atCamp; RuleExamplesTest).
+   * The screens' c/setupRules atCamp is the same rule: both pass the shared examples
+   * (staticresources/RuleExamples.json, atCamp; RuleExamplesTest).
    */
   public static Boolean atCamp(Group__c grp, TimeBlock__c block) {
     return grp.Availability__c == 'MorningOnly'
@@ -240,7 +240,7 @@ public with sharing class SetTimePlan {
      */
     public String weeksOff() {
       if (weeksOff == null) {
-        weeksOff = ShoreshSchema.childRelationship(
+        weeksOff = PackageSchema.childRelationship(
           weekOffField.getDescribe().getReferenceTo()[0],
           weekOffField
         );
@@ -266,7 +266,7 @@ public with sharing class SetTimePlan {
     if (
       f != null && (given.contains(f.timeBlock) || given.contains(f.length))
     ) {
-      fields.put(ShoreshSchema.localName(f.lastTimeBlock), f.lastTimeBlock);
+      fields.put(PackageSchema.localName(f.lastTimeBlock), f.lastTimeBlock);
     }
     return fields;
   }

@@ -32,7 +32,7 @@ private class SeasonAskedTest {
   // named is said, taken from the fields read.
   @IsTest
   static void aRefusalAfterTheBodyWasReadSaysItsSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       String body = JSON.serialize(
         AgentElectivesTestData.asked(
@@ -52,13 +52,13 @@ private class SeasonAskedTest {
   @IsTest
   static void aRefusalBeforeTheBodyWasReadReadsItForItsSeason() {
     String body;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       body = JSON.serialize(
         AgentElectivesTestData.asked(new Map<String, Object>())
       );
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       Test.startTest();
       Map<String, Object> answer = posted(body);
       Test.stopTest();
@@ -73,7 +73,7 @@ private class SeasonAskedTest {
   // API-1.108: a body that isn't JSON says no season.
   @IsTest
   static void aBodyThatCantBeReadSaysNoSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Test.startTest();
       Map<String, Object> answer = posted('{"season": "Summer');
@@ -86,7 +86,7 @@ private class SeasonAskedTest {
   // API-1.108: an empty body names no season, so the season the screens open on is said.
   @IsTest
   static void anEmptyBodySaysTheSeasonTheScreensOpenOn() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Test.startTest();
       Map<String, Object> answer = posted('');

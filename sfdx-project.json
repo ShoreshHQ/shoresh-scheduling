@@ -10,7 +10,7 @@
     }
   ],
   "name": "shoresh-scheduling",
-  "namespace": "Shoresh",
+  "namespace": "HereComesThe",
   "sfdcLoginUrl": "https://login.salesforce.com",
   "sourceApiVersion": "67.0"
 }

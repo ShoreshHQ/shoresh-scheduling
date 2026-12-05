@@ -54,7 +54,7 @@ public with sharing class AgentSchedules {
     if (folded == IncomingBatch.fold(GeneratedDrafts.NAME)) {
       return false;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is no schedule called "' +
         asked.left(80) +
         '". Say ' +
@@ -69,7 +69,7 @@ public with sharing class AgentSchedules {
       return false;
     }
     if (week.draft != null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         week.name +
           ' has a ' +
           GeneratedDrafts.NAME +
@@ -90,7 +90,7 @@ public with sharing class AgentSchedules {
     if (week.draft != null) {
       return;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       week.manual
         ? week.name +
           ' hasn\'t been started on ' +
@@ -110,7 +110,7 @@ public with sharing class AgentSchedules {
   /** Manual Build has no Lock menu: nothing is built over its cells. */
   public static void refuseLocks(AgentWeeks.Week week) {
     if (week.manual) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         ManualDrafts.NAME +
           ' has no locks: only ' +
           GeneratedDrafts.NAME +
@@ -135,7 +135,7 @@ public with sharing class AgentSchedules {
       return seen;
     }
     if (String.isBlank(seen)) {
-      throw new ShoreshException(SAY_SEEN);
+      throw new SchedulingException(SAY_SEEN);
     }
     GeneratedDrafts.lockedToEdit(week.draft.Id);
     if (

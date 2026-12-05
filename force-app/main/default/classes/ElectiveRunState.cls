@@ -130,8 +130,8 @@ public with sharing class ElectiveRunState {
     return found[0];
   }
 
-  private static ShoreshException notThere() {
-    return new ShoreshException(
+  private static SchedulingException notThere() {
+    return new SchedulingException(
       // Word-free: with the run gone, Shoresh no longer knows whose camp words to use.
       AgentRefusal.withFix(
         'These seats are no longer there.',
@@ -261,7 +261,7 @@ public with sharing class ElectiveRunState {
   /** A save to a final run, or one whose screen saw another revision, is refused. */
   public void refuseUnlessCurrent(Decimal seenRevision) {
     if (isFinal()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' +
           run.Name +
           AgentRefusal.withFix(
@@ -273,7 +273,7 @@ public with sharing class ElectiveRunState {
       );
     }
     if (save != null && save.isSaving()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           labels().plural('Seats') +
             ' are still being saved (' +
@@ -299,7 +299,7 @@ public with sharing class ElectiveRunState {
   public Id groupOf(Id camperId) {
     Preference__c pref = byCamper.get(camperId);
     if (pref == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'That camper is not in these seats.',
           'Reload the page.'

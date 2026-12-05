@@ -14,9 +14,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.1
   @IsTest
   static void aMarkFollowsItsRecordThroughARename() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
       Id hall = GuessTestCamp.idOf(season.Id, 'Hall');
@@ -82,9 +82,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.1
   @IsTest
   static void twoGroupsOfOneNameEachKeepTheirOwnMark() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.cabinsPlan(season.Id));
       Id inJuniors = [
         SELECT Id
@@ -114,9 +114,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.1
   @IsTest
   static void aCopiedSeasonIsNotMarked() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
 
       Test.startTest();
@@ -136,9 +136,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.4
   @IsTest
   static void everyMarkShowsHoweverManyAnswersTheCampHas() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       // Answers remembered before, saved straight (as an import's would be, without events).
       List<ImportAnswer__c> earlier = new List<ImportAnswer__c>();
       for (Integer i = 0; i < 5001; i++) {
@@ -178,9 +178,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.3
   @IsTest
   static void guessesAboutRecordsGoneNeverCrowdOutLiveOnes() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       String prefix = Activity__c.SObjectType.getDescribe(
           SObjectDescribeOptions.DEFERRED
@@ -246,9 +246,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.2
   @IsTest
   static void aValueChangedThenSetBackIsNotMarkedAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
       Id hall = GuessTestCamp.idOf(season.Id, 'Hall');
@@ -311,9 +311,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.2
   @IsTest
   static void aSecondImportNeverMarksAConfirmedValueAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
       SetupGuessesController.confirmGuess(swim, 'often');
@@ -343,9 +343,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.2
   @IsTest
   static void aMergedPlaceIsTheDirectors() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       Id hall = GuessTestCamp.idOf(season.Id, 'Hall');
       Location__c twin = new Location__c(
@@ -382,9 +382,9 @@ private class SetupGuessesFollowTest {
     User narrowed = NarrowedScheduler.schedulerWithoutAnswers();
     Season__c season;
     Camp__c camp;
-    System.runAs(ShoreshTestData.scheduler()) {
-      camp = ShoreshTestData.camp('Maple Grove (made up)');
-      season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      camp = TestData.camp('Maple Grove (made up)');
+      season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
     }
     Id swim = [
@@ -423,9 +423,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.2
   @IsTest
   static void aGuessForgottenMeanwhileLeavesTheSaveAlone() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
 
@@ -450,9 +450,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.3
   @IsTest
   static void aDeletedThingShowsNoMark() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.deletablePlan(season.Id));
 
       Test.startTest();
@@ -461,7 +461,7 @@ private class SetupGuessesFollowTest {
       SeasonSetupController.deleteRecord(
         GuessTestCamp.idOf(season.Id, 'Bunk 1')
       );
-      Activity__c again = ShoreshTestData.activity(season.Id, 'Swim', null);
+      Activity__c again = TestData.activity(season.Id, 'Swim', null);
       again.TimesPerWeekMin__c = 1;
       again.TimesPerWeekMax__c = 2;
       Database.insert(again, AccessLevel.USER_MODE);
@@ -485,9 +485,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.3
   @IsTest
   static void aProgramDeletedTakesItsGroupsMarks() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.deletablePlan(season.Id));
 
       Test.startTest();
@@ -504,9 +504,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.3
   @IsTest
   static void aSeasonDeletedLeavesNoGuessListed() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
 
       Test.startTest();
@@ -524,9 +524,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.3
   @IsTest
   static void anActivityBroughtBackByUndoIsMarkedAsItWas() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.deletablePlan(season.Id));
       Id boating = GuessTestCamp.idOf(season.Id, 'Boating');
       Map<String, Object> second = ImportTestPlans.emptyPlan(season.Id);
@@ -554,9 +554,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.3
   @IsTest
   static void anActivityFromTheRecycleBinIsMarkedAsItWas() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.deletablePlan(season.Id));
       Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
       SeasonSetupController.deleteRecord(swim);
@@ -573,9 +573,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.2, MEMO-8.3
   @IsTest
   static void aConfirmedValueStaysConfirmedThroughADeleteAndBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.deletablePlan(season.Id));
       Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
       SetupGuessesController.confirmGuess(swim, 'often');
@@ -598,9 +598,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.3
   @IsTest
   static void aDivisionDeletedTakesItsGroupsMarks() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.deletablePlan(season.Id));
       Id juniors = GuessTestCamp.divisionOf(season.Id, 'Juniors');
 
@@ -624,9 +624,9 @@ private class SetupGuessesFollowTest {
   static void looksRightNeedsAccessToChangeTheRecord() {
     User readOnly = NarrowedScheduler.readOnlyScheduler();
     Id swim;
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       swim = GuessTestCamp.idOf(season.Id, 'Swim');
     }
@@ -651,9 +651,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.2
   @IsTest
   static void aCallerOutsideASaveCannotForget() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       Id swim = GuessTestCamp.idOf(season.Id, 'Swim');
       String refusal;
@@ -678,7 +678,7 @@ private class SetupGuessesFollowTest {
             )
           }
         );
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         refusal = e.getMessage();
       }
       Test.stopTest();
@@ -697,9 +697,9 @@ private class SetupGuessesFollowTest {
   static void lookedAtRefusesARecordThePersonCannotChange() {
     User readOnly = NarrowedScheduler.readOnlyScheduler();
     Id swim;
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       swim = GuessTestCamp.idOf(season.Id, 'Swim');
     }
@@ -708,7 +708,7 @@ private class SetupGuessesFollowTest {
     System.runAs(readOnly) {
       try {
         SetupGuessForget.lookedAt(swim, SetupGuessValues.OFTEN);
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         refusal = e.getMessage();
       }
     }
@@ -723,9 +723,9 @@ private class SetupGuessesFollowTest {
   /** The import screen's remembered answers leave what Shoresh guessed out: none of the 5,000. */
   @IsTest
   static void theImportScreensAnswersLeaveGuessesOut() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       ImportAnswers.rememberEach(
         camp.Id,
@@ -756,9 +756,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.2
   @IsTest
   static void onlyARecordThisRequestSavedLosesItsGuess() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       GuessTestCamp.imported(GuessTestCamp.guessedPlan(season.Id));
       Id hall = GuessTestCamp.idOf(season.Id, 'Hall');
 
@@ -775,9 +775,9 @@ private class SetupGuessesFollowTest {
   // MEMO-8.3
   @IsTest
   static void undoingTheImportLeavesNothingMarked() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       ImportSetupSaves.Result result = GuessTestCamp.imported(
         GuessTestCamp.guessedPlan(season.Id)
       );

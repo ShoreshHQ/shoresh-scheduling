@@ -10,7 +10,7 @@ private class CoreTermsTest {
       StartTime__c = Time.newInstance(13, 30, 0, 0),
       EndTime__c = Time.newInstance(14, 15, 0, 0)
     );
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Assert.areEqual(
         'Morning',
         TimeBlockTriggerHandler.partOfDayFor(Time.newInstance(11, 59, 0, 0))

@@ -52,8 +52,8 @@ describe("The camp's Salesforce address", () => {
         ]
       })
     });
-    expect(await campOf(asked("shoresh"))).toEqual({
-      namespace: "shoresh",
+    expect(await campOf(asked("HereComesThe"))).toEqual({
+      namespace: "HereComesThe",
       version: "1.0.50"
     });
     expect(await campOf(asked(null))).toEqual({
@@ -76,13 +76,13 @@ describe("The camp's Salesforce address", () => {
   it("everyActionAtItsAddress: each action's address carries the namespace when there is one", () => {
     for (const c of CAPABILITIES) {
       expect(address("", c.api)).toBe(`/services/apexrest/v1/${c.api}`);
-      expect(address("shoresh", c.api)).toBe(
-        `/services/apexrest/shoresh/v1/${c.api}`
+      expect(address("HereComesThe", c.api)).toBe(
+        `/services/apexrest/HereComesThe/v1/${c.api}`
       );
     }
-    expect(address("shoresh", "week_checks", { season: "Summer 2026" })).toBe(
-      "/services/apexrest/shoresh/v1/week_checks?season=Summer+2026"
-    );
+    expect(
+      address("HereComesThe", "week_checks", { season: "Summer 2026" })
+    ).toBe("/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026");
   });
 
   it("everyChangeSendsWhatItDeclares: an action that changes something sends the inputs it declares, as given, and nothing else", () => {
@@ -102,7 +102,7 @@ describe("The camp's Salesforce address", () => {
 
   it("actionsAskTheNamespacedAddress: an action in a packaged camp asks Shoresh at its namespaced address, and one without at the plain one", async () => {
     for (const [namespace, at] of [
-      ["shoresh", "/services/apexrest/shoresh/v1/"],
+      ["HereComesThe", "/services/apexrest/HereComesThe/v1/"],
       [null, "/services/apexrest/v1/"]
     ]) {
       const seen = [];
@@ -124,8 +124,8 @@ describe("The camp's Salesforce address", () => {
     }
     // The setup's test read too.
     const seen = [];
-    await check({ run: campAnswering("shoresh", "1.0.1", seen) });
-    expect(seen[1]).toBe("/services/apexrest/shoresh/v1/group_schedule");
+    await check({ run: campAnswering("HereComesThe", "1.0.1", seen) });
+    expect(seen[1]).toBe("/services/apexrest/HereComesThe/v1/group_schedule");
   });
 
   // API-1.155
@@ -288,7 +288,7 @@ describe("The camp's Salesforce address", () => {
       "Salesforce didn't answer just now. Nothing was changed. Try again in a moment."
     );
     // Shoresh's own 500 ({ message }, AgentRequest) is its refusal, said as it is.
-    const org = "outage-shoresh";
+    const org = "outage-org";
     const refusal = await call(
       "publish_week",
       { season: "Summer 2026", week: "Week 1" },
@@ -308,7 +308,7 @@ describe("The camp's Salesforce address", () => {
   });
 
   // API-1.170
-  it("API-1.170: the connector works only with Shoresh's own copy: the package's (namespace Shoresh), else the org's unpackaged build, never another package's of that name", async () => {
+  it("API-1.170: the connector works only with Shoresh's own copy: the package's (namespace HereComesThe), else the org's unpackaged build, never another package's of that name", async () => {
     const seen = [];
     await campOf(async (request) => {
       seen.push(request.path);
@@ -317,7 +317,7 @@ describe("The camp's Salesforce address", () => {
     const q = new URLSearchParams(seen[0].split("?")[1]).get("q");
     expect(q).toBe(QUERY);
     expect(q).toBe(
-      "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'ShoreshConnect' AND (NamespacePrefix = 'Shoresh' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1"
+      "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'Connector' AND (NamespacePrefix = 'HereComesThe' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1"
     );
     // The test org deploys without a namespace: its unpackaged copy is Shoresh's, at the plain address.
     const plain = [];
@@ -344,7 +344,7 @@ describe("The camp's Salesforce address", () => {
     expect(notCampsOwn({ version: "1.0.50" }, null)).toBeNull();
     expect(notCampsOwn({ version: null }, "1.0.48")).toBeNull();
 
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "connector-"));
     fs.writeFileSync(
       path.join(dir, "manifest.json"),
       JSON.stringify({ version: "1.0.48" })
@@ -362,7 +362,7 @@ describe("The camp's Salesforce address", () => {
     expect(notCampsOwn({ version: "1.0.9" }, "1.0.10")).toMatch(/is newer/);
 
     // The built copy, with its manifest beside it, as a camp downloads it: nothing is sent.
-    const shipped = require("../../force-app/main/default/staticresources/ShoreshConnect/client.js");
+    const shipped = require("../../force-app/main/default/staticresources/Connector/client.js");
     const sent = [];
     const run = async (args) => {
       sent.push(args);
@@ -384,14 +384,11 @@ describe("The camp's Salesforce address", () => {
       "../../force-app/main/default/staticresources"
     );
     const manifest = JSON.parse(
-      fs.readFileSync(
-        path.join(resource, "ShoreshConnect/manifest.json"),
-        "utf8"
-      )
+      fs.readFileSync(path.join(resource, "Connector/manifest.json"), "utf8")
     );
     expect(
       fs.readFileSync(
-        path.join(resource, "ShoreshConnect.resource-meta.xml"),
+        path.join(resource, "Connector.resource-meta.xml"),
         "utf8"
       )
     ).toContain(`Version ${manifest.version}.`);

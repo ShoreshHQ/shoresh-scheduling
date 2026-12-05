@@ -37,9 +37,9 @@ private class RunsInTest {
   // CLOSE-1.1
   @IsTest
   static void aNewRowIsSavedWithTheWeeksItDoesNotRunIn() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Map<String, Id> weeks = weekIds(season.Id);
       Division__c division = [
         SELECT Id
@@ -79,11 +79,11 @@ private class RunsInTest {
   // CLOSE-1.1
   @IsTest
   static void ticksOnSavedRowsAddAndRemoveWeekExceptions() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Map<String, Id> weeks = weekIds(season.Id);
-      Map<String, Id> places = ShoreshTestData.placesAndActivities(season.Id);
+      Map<String, Id> places = TestData.placesAndActivities(season.Id);
       WeekException__c groupAWeek3 = [
         SELECT Id, Group__c
         FROM WeekException__c
@@ -110,11 +110,11 @@ private class RunsInTest {
 
   @IsTest
   static void aRefusedRowSavesNoneOfTheWeeks() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Map<String, Id> weeks = weekIds(season.Id);
-      Map<String, Id> places = ShoreshTestData.placesAndActivities(season.Id);
+      Map<String, Id> places = TestData.placesAndActivities(season.Id);
       try {
         ScreenSaves.save(
           new List<SObject>{
@@ -135,9 +135,9 @@ private class RunsInTest {
 
   @IsTest
   static void aWeekForSomethingWithoutWeeksIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Map<String, Id> weeks = weekIds(season.Id);
       List<RunsIn.WeekOff> badWeeks = new List<RunsIn.WeekOff>{
         weekOff(season.Id, null, weeks.get('Week 1')),
@@ -163,11 +163,11 @@ private class RunsInTest {
 
   @IsTest
   static void aRefusedWeekSavesNoneOfTheRows() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Season__c other = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      Id otherWeek = ShoreshTestData.weeks(other.Id, 1)[0].Id;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Season__c other = TestData.season(camp.Id, 'Summer 2027');
+      Id otherWeek = TestData.weeks(other.Id, 1)[0].Id;
       Division__c division = [
         SELECT Id
         FROM Division__c

@@ -141,10 +141,10 @@ global with sharing class AgentBuild implements AgentRequest.Change {
       return first ? GeneratedSaves.GENERATE : GeneratedSaves.REBUILD;
     }
     if (!BUILD_MENU.contains(asked)) {
-      throw new ShoreshException('The Build menu has no ' + asked + '.');
+      throw new SchedulingException('The Build menu has no ' + asked + '.');
     }
     if (first) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         weekName + ' hasn\'t been built yet. Nothing was changed.'
       );
     }
@@ -225,7 +225,7 @@ global with sharing class AgentBuild implements AgentRequest.Change {
     if (notes == null || notes instanceof String) {
       return (String) notes;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'The engine_notes must be the text the build gave. Nothing was changed.'
     );
   }
@@ -262,7 +262,7 @@ global with sharing class AgentBuild implements AgentRequest.Change {
     if (option instanceof Integer && (Integer) option >= 1) {
       return (Integer) option;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'The option must be a whole number from 1, like 2. Nothing was changed.'
     );
   }
@@ -274,7 +274,7 @@ global with sharing class AgentBuild implements AgentRequest.Change {
         List<GeneratedWeek.Day>.class
       );
     } catch (JSONException e) {
-      throw new ShoreshException('The days built could not be read.');
+      throw new SchedulingException('The days built could not be read.');
     }
   }
 }

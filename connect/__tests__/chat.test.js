@@ -204,7 +204,7 @@ describe("Shoresh in an AI chat", () => {
     );
   });
 
-  it("theWeekIsShownInShoreshsOwnView: a schedule read carries the Schedules screen's view, in Shoresh's own page", async () => {
+  it("theWeekIsShownInItsOwnView: a schedule read carries the Schedules screen's view, in Shoresh's own page", async () => {
     const shown = tools().filter((t) => t._meta);
     expect(shown.map((t) => t.name)).toEqual([
       "read_group_schedule",
@@ -212,7 +212,7 @@ describe("Shoresh in an AI chat", () => {
     ]);
     for (const t of shown) {
       expect(t._meta).toEqual({
-        ui: { resourceUri: "ui://shoresh/week-view.html" }
+        ui: { resourceUri: "ui://connector/week-view.html" }
       });
     }
     const view = {
@@ -308,19 +308,19 @@ describe("Shoresh in an AI chat", () => {
       path.join(__dirname, "../view/lwc/weekView/weekView.js"),
       "utf8"
     );
-    expect(wrapper).toMatch(/from "c\/shoreshScheduleViews"/);
+    expect(wrapper).toMatch(/from "c\/scheduleViews"/);
     expect(
       fs.readFileSync(
         path.join(__dirname, "../view/lwc/weekView/weekView.html"),
         "utf8"
       )
-    ).toMatch(/<c-shoresh-schedule-grid/);
+    ).toMatch(/<c-schedule-grid/);
   }, 120000);
 
   // DIV-1.4, DIV-1.3, DIV-1.1, API-6.8
   it("twinsAreNamedWithTheirDivisions: the group schedule's rows, JSON or CSV, name two groups of one name in a program as the screens head them, program by program, the others as they came", async () => {
-    const LWC = "../../force-app/main/default/lwc/shoreshScheduleViews";
-    const views = require(`${LWC}/shoreshScheduleViews.js`);
+    const LWC = "../../force-app/main/default/lwc/scheduleViews";
+    const views = require(`${LWC}/scheduleViews.js`);
     const { opened } = require(`${LWC}/__tests__/data/scheduleFixture`);
     // The opened week with its groups renamed and given other ids, every day.
     const renamed = (to) => {
@@ -444,8 +444,8 @@ describe("Shoresh in an AI chat", () => {
   });
 
   it("activityGroupsAreNamedWithTheirDivisions: the activity schedule's groups, JSON or CSV, name two groups of one name as the screens head them, matched to the week view by date, time and activity; the others, and a row it can't match, as they came", async () => {
-    const LWC = "../../force-app/main/default/lwc/shoreshScheduleViews";
-    const views = require(`${LWC}/shoreshScheduleViews.js`);
+    const LWC = "../../force-app/main/default/lwc/scheduleViews";
+    const views = require(`${LWC}/scheduleViews.js`);
     const { opened } = require(`${LWC}/__tests__/data/scheduleFixture`);
     const renamed = (to) => {
       const view = opened();
@@ -602,7 +602,7 @@ describe("Shoresh in an AI chat", () => {
   });
 
   describe("the activity schedule's twins on special days and odd shapes", () => {
-    const views = require("../../force-app/main/default/lwc/shoreshScheduleViews/shoreshScheduleViews.js");
+    const views = require("../../force-app/main/default/lwc/scheduleViews/scheduleViews.js");
     const blocks = [
       { id: "b1", name: "Period 1", startTime: "09:00", endTime: "09:45" },
       { id: "b2", name: "Period 2", startTime: "10:00", endTime: "10:45" }
@@ -948,7 +948,7 @@ describe("Shoresh in an AI chat", () => {
   // API-1.28
   it("aScheduleReadOpensTheWeekOnTheSchedulesScreen: the answer gives the camp's own link to the week on the Schedules screen, and the tool says to give it", async () => {
     const opens =
-      "https://maple-grove.my.salesforce.com/lightning/n/Shoresh_Camp_Setup?c__preview=schedules&c__camp=a01&c__season=a02&c__program=a03&c__week=a04&c__schedule=a05";
+      "https://maple-grove.my.salesforce.com/lightning/n/Camp_Setup?c__preview=schedules&c__camp=a01&c__season=a02&c__program=a03&c__week=a04&c__schedule=a05";
     const answer = await callTool(
       "read_activity_schedule",
       { week: "Week 1" },

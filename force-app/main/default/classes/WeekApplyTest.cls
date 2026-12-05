@@ -9,7 +9,7 @@ private class WeekApplyTest {
   // WEEK-6.2: shown first, nothing changed, then copied by Day number into a new draft.
   @IsTest
   static void aPreviewChangesNothingThenTheWeekGoesByDayNumberIntoANewDraft() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       WeekApplyTestData.put(
@@ -76,7 +76,7 @@ private class WeekApplyTest {
   // WEEK-6.2: the grid repeats: a cell the other week has empty or different changes too.
   @IsTest
   static void whatTheOtherWeekDoesntHaveComesOffAndWhatIsAlreadyThereStays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id target = WeekApplyTestData.manualDraft('Week 2');
@@ -121,7 +121,7 @@ private class WeekApplyTest {
   // WEEK-6.2, LOCK-4.3: a locked cell is never overwritten, and each kept is listed.
   @IsTest
   static void aLockedCellIsKeptAndListedAndWhatCantGoThereIsListed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.generatedDraft('Week 1');
       Id target = WeekApplyTestData.generatedDraft('Week 2');
@@ -188,7 +188,7 @@ private class WeekApplyTest {
   // own lock doesn't come along); an Open cell isn't; applying again keeps it and lists it.
   @IsTest
   static void whatItFillsOnGeneratedIsLockedSoApplyingAgainKeepsIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.generatedDraft('Week 1');
       WeekApplyTestData.put(
@@ -242,7 +242,7 @@ private class WeekApplyTest {
   // changes it is refused, and one around it is saved with the cell and its lock kept.
   @IsTest
   static void aRebuildAfterApplyKeepsTheCellsItFilled() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       GeneratedTestData.ids = WeekApplyTestData.ids;
       Id source = WeekApplyTestData.generatedDraft('Week 1');
@@ -313,7 +313,7 @@ private class WeekApplyTest {
   // WEEK-6.2: the target's draft goes to its Versions first, and Restore brings it back.
   @IsTest
   static void theTargetsDraftIsInItsVersionsAndCanBeRestored() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id target = WeekApplyTestData.manualDraft('Week 2');
@@ -368,7 +368,7 @@ private class WeekApplyTest {
   // doesn't have stays as it is in the target, and is listed.
   @IsTest
   static void aDayTheOtherWeekLacksIsListedWithTheReasonNeverDropped() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       // Week 1 ends on the Wednesday: it has no Day 4. Week 2 starts on the Tuesday: no Day 1.
       Database.update(
@@ -429,7 +429,7 @@ private class WeekApplyTest {
   // WEEK-6.2, PUB-4.2: a published week's published schedule stays; only its draft changes.
   @IsTest
   static void aPublishedWeeksPublishedScheduleStaysAsItIs() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id target = WeekApplyTestData.manualDraft('Week 2');
@@ -475,7 +475,7 @@ private class WeekApplyTest {
   // WEEK-6.2: a named-days season doesn't have it.
   @IsTest
   static void aSeasonWithNamedDaysIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Database.update(
         new Season__c(
@@ -518,7 +518,7 @@ private class WeekApplyTest {
   // WEEK-6.1: saving a week reaches no other week: only this action, and only the week it names.
   @IsTest
   static void nothingElseChangesAnotherWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id target = WeekApplyTestData.manualDraft('Week 2');
@@ -561,7 +561,7 @@ private class WeekApplyTest {
   // WEEK-6.2: either week saved since the preview: refused, nothing changed.
   @IsTest
   static void aWeekChangedSinceThePreviewIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id target = WeekApplyTestData.manualDraft('Week 2');
@@ -613,7 +613,7 @@ private class WeekApplyTest {
   // special event already on the other week's day stays.
   @IsTest
   static void anElectiveSetGoesAndASpecialEventIsListedEitherWay() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id target = WeekApplyTestData.manualDraft('Week 2');
@@ -698,7 +698,7 @@ private class WeekApplyTest {
   // not yet measured: lower them to what the test org measures, and never raise them.
   @IsTest
   static void oneWeeksPreviewAndApplyStayWithinTheirBounds() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id target = WeekApplyTestData.manualDraft('Week 2');

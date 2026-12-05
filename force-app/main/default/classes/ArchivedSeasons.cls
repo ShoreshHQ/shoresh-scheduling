@@ -143,7 +143,7 @@ public with sharing class ArchivedSeasons {
         'SELECT Id, ' +
         pathToSeason(kind) +
         ' FROM ' +
-        ShoreshSchema.queryName(kind) +
+        PackageSchema.queryName(kind) +
         ' WHERE Id IN :unknown';
       for (
         SObject record : Database.queryWithBinds(
@@ -175,7 +175,7 @@ public with sharing class ArchivedSeasons {
       path.add(up.getRelationshipName());
       at = up.getReferenceTo()[0];
     }
-    path.add(ShoreshSchema.queryName(SeasonRecords.seasonField(at)));
+    path.add(PackageSchema.queryName(SeasonRecords.seasonField(at)));
     return String.join(path, '.');
   }
 

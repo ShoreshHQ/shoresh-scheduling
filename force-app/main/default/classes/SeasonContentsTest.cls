@@ -20,7 +20,7 @@ private class SeasonContentsTest {
   // sets, electives, location types and special days placed on days, each counted.
   @IsTest
   static void theQuestionNamesCampersChoicesSeatsElectiveSetsLocationTypesAndSpecialDates() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Map<String, Id> ids = AgentElectivesTestData.ids;
@@ -77,7 +77,7 @@ private class SeasonContentsTest {
   // final run's it was started from; choices once per camper.
   @IsTest
   static void aFinalRunAndItsNewVersionCountTheirSeatsOnce() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       // Finalized, and a new version started from it holding a copy of its seats, as Finalize

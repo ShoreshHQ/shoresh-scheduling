@@ -263,7 +263,7 @@ private class AgentAskFirstTest {
   // API-1.106, API-1.153
   @IsTest
   static void theAnswerHandsBackThePreviewAndConfirmAsParts() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Test.startTest();
       AgentAskFirst.stateIs('7');
       Map<String, Object> asked = send(
@@ -316,7 +316,7 @@ private class AgentAskFirstTest {
     String request = manyRuns(LARGE_RUNS, false, '2026-06-29');
     String changedRequest = manyRuns(LARGE_RUNS, false, '2026-06-30');
     String reorderedRequest = manyRuns(LARGE_RUNS, true, '2026-06-29');
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Test.startTest();
       Map<String, Object> asked = sendRuns(request, null);
       Map<String, Object> stale = sendRuns(

@@ -67,8 +67,8 @@ registerHooks({
   }
 });
 
-const engine = await import("c/shoreshImportEngine");
-const { buildTerms } = await import("c/shoreshTerms");
+const engine = await import("c/importEngine");
+const { buildTerms } = await import("c/terms");
 const XLSX = await import("xlsx");
 const { CORPUS_SIZE, ordinaryCamps } = await import("./import-corpus/camps.js");
 const { LEVEL2_SIZE, variedCamps } = await import("./import-corpus/level2.js");

@@ -20,7 +20,7 @@ private class SetupMatchPlacedTest {
   // LOCK-5.7
   @IsTest
   static void aNameThatReadsLikeAnIdIsNeverLookedForAndADeletedSetIsGone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       ElectiveSet__c kept = new ElectiveSet__c(
         Season__c = ids.get('Season'),

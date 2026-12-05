@@ -43,7 +43,7 @@ public with sharing class WeekCalendar {
   /**
    * Where a week of these days starts (0 = Monday ... 6 = Sunday): the first day after the
    * longest run of days off, so Sunday to Thursday starts on Sunday. Every day (or none):
-   * allDays. c/shoreshImportEngine firstDayOf does the same for the screens.
+   * allDays. c/importEngine firstDayOf does the same for the screens.
    */
   public static Integer firstDayOf(Set<String> days, Integer allDays) {
     Integer best = -1;

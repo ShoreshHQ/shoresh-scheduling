@@ -1,6 +1,6 @@
 /**
  * For AgentFixedOver (API-1.147): the Fixed activities table's question and line, in fixedOver.js's
- * words (names and blocks as shoreshImportEngine nameList says them, days as its dayList), and the
+ * words (names and blocks as importEngine nameList says them, days as its dayList), and the
  * pieces its yes sends (SetTimeAround).
  */
 public with sharing class AgentFixedOverWords {
@@ -90,12 +90,12 @@ public with sharing class AgentFixedOverWords {
     return result;
   }
 
-  // As the import's question writes them (shoreshImportEngine questions.js).
+  // As the import's question writes them (importEngine questions.js).
   private static String quoted(String name) {
     return '“' + name + '”';
   }
 
-  /** As shoreshImportEngine nameList: "A, B, and C", or "A, B, C, D, and 2 more". */
+  /** As importEngine nameList: "A, B, and C", or "A, B, C, D, and 2 more". */
   @TestVisible
   private static String nameList(List<String> names) {
     if (names.size() > MOST_NAMES) {
@@ -117,7 +117,7 @@ public with sharing class AgentFixedOverWords {
       names[names.size() - 1];
   }
 
-  /** As shoreshImportEngine dayList: "every day", "Monday to Friday", "Monday and Wednesday". */
+  /** As importEngine dayList: "every day", "Monday to Friday", "Monday and Wednesday". */
   @TestVisible
   private static String dayList(Set<String> days) {
     List<String> ordered = weekOrder(days);

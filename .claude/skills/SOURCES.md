@@ -101,4 +101,4 @@ upstream; nothing was removed upstream.
 Re-vet before moving to a newer commit: diff upstream between the two commits for these folders,
 re-apply the removals above, keep the override sections, update the commit here and in the wiki,
 and update the sf-skills line in the repo's `NOTICE` and in
-`force-app/main/default/staticresources/ShoreshConnect/NOTICE.txt` (the connector's copy).
+`force-app/main/default/staticresources/Connector/NOTICE.txt` (the connector's copy).

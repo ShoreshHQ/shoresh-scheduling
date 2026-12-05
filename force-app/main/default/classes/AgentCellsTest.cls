@@ -90,7 +90,7 @@ private class AgentCellsTest {
   // API-1.38, API-1.40, API-1.148
   @IsTest
   static void severalCellsAreTheScreensHandEditKeepNoVersionAndAreUndone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -136,7 +136,7 @@ private class AgentCellsTest {
   // API-1.39
   @IsTest
   static void cellsChangedSinceAreAConflictAndNothingChanges() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -163,7 +163,7 @@ private class AgentCellsTest {
   // API-1.39
   @IsTest
   static void anUnreadableChangeIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       GeneratedTestData.generated();
       Test.startTest();

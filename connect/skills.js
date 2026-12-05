@@ -1,8 +1,8 @@
 /**
  * The Shoresh skill (API-1.163) served over MCP's Skills extension, io.modelcontextprotocol/skills
  * (API-1.164): skills/list, skills/get, and its files through resources/read at
- * skill://shoresh-camp-scheduling/<path>. Read from the files shipped: connect/skill/<name>/ in the
- * repo, or their flat copies, skill.<path with "/" as ".">, in the ShoreshConnect static resource
+ * skill://camp-scheduling/<path>. Read from the files shipped: connect/skill/<name>/ in the
+ * repo, or their flat copies, skill.<path with "/" as ".">, in the Connector static resource
  * (scripts/build-connect.js).
  */
 const crypto = require("crypto");
@@ -131,7 +131,7 @@ const GOLDEN_RULES =
   /<!-- golden-rules:start[^>]*-->\r?\n([\s\S]*?)\r?\n<!-- golden-rules:end -->/;
 
 function goldenRules(dir = __dirname) {
-  const file = readSkillFile(uriOf("shoresh-camp-scheduling", "SKILL.md"), dir);
+  const file = readSkillFile(uriOf("camp-scheduling", "SKILL.md"), dir);
   const m = file && GOLDEN_RULES.exec(file.text);
   return m ? m[1].trim() : null;
 }

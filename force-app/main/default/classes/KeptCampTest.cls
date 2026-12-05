@@ -6,7 +6,7 @@
 private class KeptCampTest {
   @IsTest
   static void idsComeBackAsTheyWentInAndANullStaysNull() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     KeptCamp.keepIds(
       new Map<String, Id>{ 'Camp' => camp.Id, 'Nobody' => null }
     );

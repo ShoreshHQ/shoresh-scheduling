@@ -18,13 +18,13 @@ public with sharing class AgentSetupNotes {
     }
     List<String> columns = new List<String>();
     for (Schema.SObjectField field : notes) {
-      columns.add(ShoreshSchema.queryName(field));
+      columns.add(PackageSchema.queryName(field));
     }
     SObject now = Database.queryWithBinds(
       'SELECT ' +
         String.join(columns, ', ') +
         ' FROM ' +
-        ShoreshSchema.queryName(seen.getSObjectType()) +
+        PackageSchema.queryName(seen.getSObjectType()) +
         ' WHERE Id = :recordId',
       new Map<String, Object>{ 'recordId' => seen.Id },
       AccessLevel.USER_MODE
@@ -65,7 +65,7 @@ public with sharing class AgentSetupNotes {
       ? record.get(Location__c.GroupsThatFit__c)
       : null;
     if (fit != null && (Decimal) fit < 1) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give the ' +
           labels.singularInSentence('GroupsThatFit') +
           ' as a whole number, 1 or more.'

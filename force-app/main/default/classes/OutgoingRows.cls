@@ -47,7 +47,7 @@ public with sharing class OutgoingRows {
     if (found.size() == 1) {
       return found[0];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       found.isEmpty()
         ? 'There is no season called "' +
           given.left(80) +
@@ -165,7 +165,7 @@ public with sharing class OutgoingRows {
       // As every name is found (FoundByName): two that read the same are asked about.
       FoundByName.at(names, week.normalizeSpace(), weekWords);
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is no ' +
         words.singularInSentence('Week') +
         ' called "' +
@@ -191,7 +191,7 @@ public with sharing class OutgoingRows {
         Object value = row.get(field);
         String text = value == null ? '' : String.valueOf(value);
         // A cell a spreadsheet would run as a formula is kept as text, by the screens' own rule
-        // (c/shoreshLists cells.js FORMULA_START; API-6.8).
+        // (c/lists cells.js FORMULA_START; API-6.8).
         if (text.length() > 0 && '=+-@\t\r\n'.contains(text.left(1))) {
           text = '\'' + text;
         }
@@ -214,7 +214,7 @@ public with sharing class OutgoingRows {
   /** Every capability needs a week except offerings; asked for in plain words. */
   public static void requireWeek(String week) {
     if (String.isBlank(week)) {
-      throw new ShoreshException('Say which week (week).');
+      throw new SchedulingException('Say which week (week).');
     }
   }
 }

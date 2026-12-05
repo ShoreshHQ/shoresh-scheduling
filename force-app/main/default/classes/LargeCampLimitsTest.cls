@@ -16,7 +16,7 @@ private class LargeCampLimitsTest {
 
   @TestSetup
   static void makeCamp() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = LargeCampTestData.camp();
@@ -258,7 +258,7 @@ private class LargeCampLimitsTest {
         new List<GeneratedWeek.LockChange>{ monday },
         WeekTickets.stamp(ScheduleDays.read(draftId))
       );
-      ShoreshTestData.timeBlock(ids.get('Main'), 'Period 11', 18);
+      TestData.timeBlock(ids.get('Main'), 'Period 11', 18);
       SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
         draftId
       );

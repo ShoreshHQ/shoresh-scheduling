@@ -122,7 +122,7 @@ describe("CI-3: screen-to-Apex parameter names", () => {
     }`
   };
   const screen = (body) => ({
-    rel: "force-app/main/default/lwc/shoreshManualBuild/shoreshManualBuild.js",
+    rel: "force-app/main/default/lwc/manualBuild/manualBuild.js",
     source: `import { LightningElement, wire } from "lwc";
 import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import getCamps from "@salesforce/apex/ManualBuildController.getCamps";
@@ -252,7 +252,7 @@ ${body}
 }`
   });
   const caller = (body) => ({
-    rel: "force-app/main/default/lwc/shoreshBuildWeek/shoreshBuildWeek.js",
+    rel: "force-app/main/default/lwc/buildWeek/buildWeek.js",
     source: `export default class B {
   async run(adapter) {
 ${body}

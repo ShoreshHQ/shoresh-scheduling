@@ -18,7 +18,7 @@ global with sharing class AgentBringBackSeason implements AgentRequest.Change {
   public String run(Map<String, Object> body) {
     Season__c season = AgentArchiveSeason.named(body, 'bring back');
     if (!ArchivedSeasons.isArchived(season.Id)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' + season.Name + '" isn\'t archived. Nothing was changed.'
       );
     }

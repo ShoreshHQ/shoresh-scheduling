@@ -20,14 +20,14 @@ public class LargeCampTestData {
   public static Map<String, Id> camp() {
     SetTimeGuard.defer();
     try {
-      Camp__c camp = ShoreshTestData.camp('Camp Large');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      Camp__c camp = TestData.camp('Camp Large');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Database.update(
         new Season__c(Id = season.Id, NumberedDays__c = true),
         AccessLevel.SYSTEM_MODE
       );
-      List<Week__c> weeks = ShoreshTestData.weeks(season.Id, 2);
-      Program__c program = ShoreshTestData.program(season.Id, 'Main');
+      List<Week__c> weeks = TestData.weeks(season.Id, 2);
+      Program__c program = TestData.program(season.Id, 'Main');
       Database.update(
         new Program__c(Id = program.Id, Friday__c = true),
         AccessLevel.SYSTEM_MODE
@@ -117,7 +117,7 @@ public class LargeCampTestData {
     Database.insert(places, AccessLevel.SYSTEM_MODE);
     List<Activity__c> activities = new List<Activity__c>();
     for (Integer a = 0; a < LARGE_ACTIVITIES; a++) {
-      Activity__c activity = ShoreshTestData.activity(
+      Activity__c activity = TestData.activity(
         ids.get('Season'),
         'Activity ' + (a + 1),
         places[a].Id

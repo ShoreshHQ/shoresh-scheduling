@@ -9,12 +9,12 @@
 private class ActivityLeadersTest {
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids = new Map<String, Id>();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      ids.putAll(ShoreshTestData.placesAndActivities(season.Id));
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      ids.putAll(TestData.placesAndActivities(season.Id));
       ids.put('Season', season.Id);
       List<StaffMember__c> staff = new List<StaffMember__c>{
         new StaffMember__c(
@@ -109,7 +109,7 @@ private class ActivityLeadersTest {
   static void aLeaderWhoIsntTheSeasonsStaffIsRefused() {
     Map<String, Id> ids = KeptCamp.keptIds();
     System.runAs(KeptCamp.scheduler(ids)) {
-      Season__c other = ShoreshTestData.season(
+      Season__c other = TestData.season(
         [
           SELECT Camp__c
           FROM Season__c

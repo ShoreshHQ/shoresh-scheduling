@@ -51,7 +51,7 @@ global with sharing class AgentChangeLearned implements AgentRequest.Change {
   private static void requireChoice(ImportAnswer__c row, String answer) {
     Set<String> choices = LearnedChoices.allowed(row.QuestionKey__c);
     if (choices == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That answer can only be forgotten, not changed: the screen offers no Change for it.' +
         AgentLearned.NOTHING
       );
@@ -59,7 +59,7 @@ global with sharing class AgentChangeLearned implements AgentRequest.Change {
     if (!choices.contains(answer)) {
       List<String> said = new List<String>(choices);
       said.sort();
-      throw new ShoreshException(
+      throw new SchedulingException(
         (String.isBlank(answer)
             ? 'Say the answer to change it to (answer). '
             : '"' + answer.left(40) + '" can\'t be given to this question. ') +
@@ -70,7 +70,7 @@ global with sharing class AgentChangeLearned implements AgentRequest.Change {
       );
     }
     if (answer.equals(row.Answer__c)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'It is already "' + answer + '".' + AgentLearned.NOTHING
       );
     }

@@ -41,7 +41,7 @@ public with sharing class GeneratedClosures {
   public void checkRuns(Activity__c activity, String blockId, Date day) {
     Id block = Id.valueOf(blockId);
     if (!ActivityOffTimes.runs(activity, block, day)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         activity.Name +
           ' doesn\'t run in ' +
           (blockNames.containsKey(block) ? blockNames.get(block) : thatBlock) +
@@ -56,17 +56,17 @@ public with sharing class GeneratedClosures {
   public void check(String groupId, Activity__c activity) {
     Id grp = Id.valueOf(groupId);
     if (away.containsKey(grp)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         away.get(grp) + ' isn\'t at camp in ' + weekName + '.'
       );
     }
     if (closedActivities.contains(activity.Id)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         activity.Name + ' is closed in ' + weekName + '.'
       );
     }
     if (closedPlaces.containsKey(activity.Location__c)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         closedPlaces.get(activity.Location__c) +
           ' is closed in ' +
           weekName +

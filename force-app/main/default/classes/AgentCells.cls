@@ -7,7 +7,7 @@
  * /v1/move_cell, /v1/take_out_cell and /v1/copy_cells (AgentCell, AgentMoveCell,
  * AgentTakeOutCell, AgentCopyCells), each POST {season, week, program, change, said, runs,
  * revision}. The edit is worked out where the screen works it
- * out, outside Salesforce: the connector runs the week editor's own module (c/shoreshWeekEditor
+ * out, outside Salesforce: the connector runs the week editor's own module (c/weekEditor
  * handEdits.js) on the week as it read it, and sends the runs the screen would send, with the
  * screen's words for them (change, and said: what stayed or was left out). This makes them the
  * screen's own hand edit (GeneratedHandEdit: the same save, conflicts and
@@ -43,7 +43,7 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
     String change = AgentFields.text(body, 'change');
     List<SlotEdits.Run> runs = editRunsOf(body.get('runs'));
     if (String.isBlank(change) || runs.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
       );
     }
@@ -114,7 +114,7 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
     List<SlotEdits.Run> runs = runsOf(sent);
     for (SlotEdits.Run run : runs) {
       if (run.locksAfter != null) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
         );
       }

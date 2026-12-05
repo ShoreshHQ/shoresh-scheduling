@@ -70,7 +70,7 @@ private class AgentSpecialDaysTest {
   // API-1.73
   @IsTest
   static void specialDaysAndEventsAreReadAsTheScreenListsThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.addDay(ids.get('Season'), 'Visiting Day');
       SpecialScheduleTestData.addEvent(ids.get('Season'), 'Color War');
@@ -131,7 +131,7 @@ private class AgentSpecialDaysTest {
   // API-1.74
   @IsTest
   static void specialDaysArePutOnAndTakenOffOnlyAsTheDayWasSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.addDay(ids.get('Season'), 'Visiting Day');
       String season = seasonName(ids.get('Season'));
@@ -199,7 +199,7 @@ private class AgentSpecialDaysTest {
   // field to give the yes itself (replace is gone).
   @IsTest
   static void replacingAnotherSpecialDayAsksThePersonFirst() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.addDay(ids.get('Season'), 'Visiting Day');
       SpecialDates.place(ids.get('Field Day'), ids.get('Week 1'), 'Tuesday');
@@ -277,7 +277,7 @@ private class AgentSpecialDaysTest {
   // keeps it saved.
   @IsTest
   static void takeSpecialDayOffDayIsItsOwnWebAddress() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialDates.place(ids.get('Field Day'), ids.get('Week 1'), 'Tuesday');
       String season = seasonName(ids.get('Season'));
@@ -331,7 +331,7 @@ private class AgentSpecialDaysTest {
   // API-1.75
   @IsTest
   static void anEventOverCellsIsTheScreensHandEditKeepsNoVersionAndIsUndone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Id event = SpecialScheduleTestData.addEvent(

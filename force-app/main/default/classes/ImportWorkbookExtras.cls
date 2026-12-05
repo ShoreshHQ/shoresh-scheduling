@@ -77,8 +77,8 @@ public with sharing class ImportWorkbookExtras {
     return days;
   }
 
-  private ShoreshException datesChanged() {
-    return new ShoreshException(
+  private SchedulingException datesChanged() {
+    return new SchedulingException(
       'This ' +
         CampLabels.forCamp(campId).singularInSentence('Season') +
         '\'s dates changed after the file was read. Choose the file again.'

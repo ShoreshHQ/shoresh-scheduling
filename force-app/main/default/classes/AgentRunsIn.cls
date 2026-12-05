@@ -108,7 +108,7 @@ public with sharing class AgentRunsIn {
     }
     if (!missing.isEmpty()) {
       missing.sort();
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what each field held when you read it (seen: ' +
           String.join(missing, ', ') +
           '), as read_from_setup gives it, so a change someone made since isn\'t overwritten.'
@@ -175,7 +175,7 @@ public with sharing class AgentRunsIn {
     Id recordId = found.id;
     List<SObject> held = Database.queryWithBinds(
       'SELECT Id FROM ' +
-        ShoreshSchema.queryName(recordId.getSObjectType()) +
+        PackageSchema.queryName(recordId.getSObjectType()) +
         ' WHERE Id = :recordId FOR UPDATE',
       new Map<String, Object>{ 'recordId' => recordId },
       AccessLevel.USER_MODE
@@ -186,8 +186,8 @@ public with sharing class AgentRunsIn {
   }
 
   /** '"Swim" is no longer there, or you can't see it.': a row gone since it was found (API-1.105). */
-  public static ShoreshException gone(AgentSetupRecords.Found found) {
-    return new ShoreshException(
+  public static SchedulingException gone(AgentSetupRecords.Found found) {
+    return new SchedulingException(
       '"' + found.name + '" is no longer there, or you can\'t see it.'
     );
   }

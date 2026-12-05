@@ -13,7 +13,7 @@ private class ManualBuildTest {
   // The camp is built once for the class (setup) and read back in each test (camp()).
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = SetTimeTestData.camp();
@@ -264,7 +264,7 @@ private class ManualBuildTest {
         byName.get('Gym games').notFor
       );
       Assert.isTrue(byName.get('Soccer').notFor.isEmpty());
-      // ShoreshTestData's activities: once or twice a week.
+      // TestData's activities: once or twice a week.
       Assert.areEqual(1, byName.get('Swim').minPerWeek);
       Assert.areEqual(2, byName.get('Swim').maxPerWeek);
       // No weekly limit: none sent.
@@ -794,7 +794,7 @@ private class ManualBuildTest {
     Map<String, Id> ids = camp();
     System.runAs(KeptCamp.scheduler(ids)) {
       Test.startTest();
-      Schedule__c version = ShoreshTestData.version(
+      Schedule__c version = TestData.version(
         ids.get('Main'),
         ids.get('Week 1'),
         'Imported from last-summer.xlsx (made up)'
@@ -816,12 +816,8 @@ private class ManualBuildTest {
     Map<String, Id> ids = camp();
     System.runAs(KeptCamp.scheduler(ids)) {
       ManualBuildViews.DraftView view = start(ids, 'Week 1');
-      Season__c other = ShoreshTestData.season(ids.get('Camp'), 'Other summer');
-      Activity__c stranger = ShoreshTestData.activity(
-        other.Id,
-        'Archery',
-        null
-      );
+      Season__c other = TestData.season(ids.get('Camp'), 'Other summer');
+      Activity__c stranger = TestData.activity(other.Id, 'Archery', null);
       Database.insert(stranger, AccessLevel.SYSTEM_MODE);
       Test.startTest();
       String refused = refusal(
@@ -991,7 +987,7 @@ private class ManualBuildTest {
     Map<String, Id> ids = camp();
     System.runAs(KeptCamp.scheduler(ids)) {
       Test.startTest();
-      Schedule__c version = ShoreshTestData.version(
+      Schedule__c version = TestData.version(
         ids.get('Main'),
         ids.get('Week 1'),
         'Imported from last-summer.xlsx (made up)'
@@ -1021,9 +1017,9 @@ private class ManualBuildTest {
   static void aWeekFromAnotherSeasonOrAProgramWithoutTimeBlocksIsRefused() {
     Map<String, Id> ids = camp();
     System.runAs(KeptCamp.scheduler(ids)) {
-      Season__c other = ShoreshTestData.season(ids.get('Camp'), 'Other summer');
-      Week__c otherWeek = ShoreshTestData.weeks(other.Id, 1)[0];
-      Program__c empty = ShoreshTestData.program(ids.get('Season'), 'Evenings');
+      Season__c other = TestData.season(ids.get('Camp'), 'Other summer');
+      Week__c otherWeek = TestData.weeks(other.Id, 1)[0];
+      Program__c empty = TestData.program(ids.get('Season'), 'Evenings');
       Test.startTest();
       Assert.areEqual(
         'That week is not in Main\'s season.',
@@ -1040,9 +1036,9 @@ private class ManualBuildTest {
 
   @IsTest
   static void aSeasonWithNoActivitiesIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Empty Camp');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Empty Camp');
+      Season__c season = TestData.fullSeason(camp.Id);
       Id programId = [SELECT Id FROM Program__c WHERE Season__c = :season.Id]
       .Id;
       Id weekId = [
@@ -1061,9 +1057,9 @@ private class ManualBuildTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshCannotStartAWeek() {
+  static void someoneWithoutTheAppCannotStartAWeek() {
     Map<String, Id> ids = camp();
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         start(ids, 'Week 1');
         Assert.fail('An outsider started a week.');

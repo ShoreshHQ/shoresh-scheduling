@@ -127,7 +127,7 @@ private class SpecialUnreadableTest {
   // and import, the AI's clear and import. Each is refused or asks, and the plan stays as it is.
   @IsTest
   static void nothingReplacesAPlanThatCannotBeReadWithoutTheYes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = unreadableColorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -185,7 +185,7 @@ private class SpecialUnreadableTest {
   // SPECIAL-6.4: the screen's Clear, on the director's yes to its question, clears it.
   @IsTest
   static void theScreensClearReplacesItOnTheYes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = unreadableColorWar(ids);
       Integer revision = SpecialPlans.read(eventId).revision;
@@ -208,7 +208,7 @@ private class SpecialUnreadableTest {
   // SPECIAL-6.4: the AI's clear asks on the person's screen; with their yes it clears.
   @IsTest
   static void theAisClearReplacesItOnlyWithTheConfirmItsQuestionGave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = unreadableColorWar(ids);
       Map<String, Object> body = new Map<String, Object>{
@@ -235,7 +235,7 @@ private class SpecialUnreadableTest {
   // SPECIAL-6.4: the screen's import asks (nothing saved); on the yes the file replaces it.
   @IsTest
   static void theScreensImportReplacesItOnTheYes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = unreadableColorWar(ids);
       Integer revision = SpecialPlans.read(eventId).revision;
@@ -262,7 +262,7 @@ private class SpecialUnreadableTest {
   // SPECIAL-6.4: the AI's import asks on the person's screen; with their yes the file replaces it.
   @IsTest
   static void theAisImportReplacesItOnlyWithTheConfirmItsQuestionGave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = unreadableColorWar(ids);
       Map<String, Object> body = aiFile(
@@ -292,7 +292,7 @@ private class SpecialUnreadableTest {
   // another reason (capitals counting) saves nothing, on the screen's Clear or its import.
   @IsTest
   static void aYesForAnotherReasonSavesNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = unreadableColorWar(ids);
       Integer revision = SpecialPlans.read(eventId).revision;
@@ -327,7 +327,7 @@ private class SpecialUnreadableTest {
   // that can't be read, so nothing is saved over the one that can now (a conflict, 409 to an AI).
   @IsTest
   static void aYesForAPlanMendedSinceSavesNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       PlanPart__c part = [
@@ -371,7 +371,7 @@ private class SpecialUnreadableTest {
   // plain words before any question, so no Yes is asked for and then refused.
   @IsTest
   static void anAisRemovalIsRefusedBeforeAnyQuestion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = unreadableColorWar(ids);
       Test.startTest();
@@ -402,7 +402,7 @@ private class SpecialUnreadableTest {
   // between the question and the save) replaces nothing and says why, so the person is asked.
   @IsTest
   static void anImportThatWasNotAskedReplacesNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = unreadableColorWar(ids);
       Map<String, Object> body = aiFile(

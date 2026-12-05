@@ -67,7 +67,7 @@ public with sharing class SlotEdits {
     public Boolean onBlocks(List<String> dayBlockIds, Integer first) {
       if (blockIds == null || blockIds.isEmpty()) {
         // Every run names its blocks: one that doesn't wasn't sent by the screen as it is now.
-        throw new ShoreshException(
+        throw new SchedulingException(
           AgentRefusal.withFix(
             'That change could not be read.',
             'Reload the page and try again.'

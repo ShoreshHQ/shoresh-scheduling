@@ -41,7 +41,7 @@ public with sharing class ChoicesImportController {
         ChoicesImport.Request.class
       );
     } catch (Exception e) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'The sheet could not be sent. Choose the file again.'
       );
     }

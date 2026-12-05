@@ -7,7 +7,7 @@
  */
 @IsTest
 private class GeneratedHandEditTest {
-  /** Notes as the screen keeps them (c/shoreshEngine notes.js): one Open cell, Group A's Lunch. */
+  /** Notes as the screen keeps them (c/engine notes.js): one Open cell, Group A's Lunch. */
   private static String notes(Map<String, Id> ids, String why) {
     return JSON.serialize(
       new Map<String, Object>{
@@ -96,7 +96,7 @@ private class GeneratedHandEditTest {
   // LOCK-1.1
   @IsTest
   static void aHandEditIsMadeLockedAndAnsweredWithTheWeekAndItsRevision() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = generatedWith(null);
       Test.startTest();
@@ -129,7 +129,7 @@ private class GeneratedHandEditTest {
 
   @IsTest
   static void aHandEditKeepsTheNotesItSendsOrLeavesThemAsTheyAre() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       String built = notes(ids, 'full');
       Id draftId = generatedWith(built);
@@ -160,7 +160,7 @@ private class GeneratedHandEditTest {
 
   @IsTest
   static void aHandEditFromAnOlderReadLeavesTheNewerNotes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedWith(notes(ids, 'full'));
       String seen = revisionNow(draftId);
@@ -190,11 +190,11 @@ private class GeneratedHandEditTest {
 
   @IsTest
   static void noRequestIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       try {
         GeneratedHandEdit.save(null);
         Assert.fail('A missing request must be refused.');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.areEqual(GeneratedTestData.UNREADABLE, e.getMessage());
       }
     }

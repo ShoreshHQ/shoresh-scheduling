@@ -74,7 +74,7 @@ about the weekday, so read into a season with nothing in it (as the scorer reads
 week starts on Monday: the truth is the same days counted from Monday, and each camp also makes
 the season number its days. Not covered: a "Day 6" a week
 doesn't have, and a numbered file into a season that already names its days (the unit tests in
-`shoreshImportEngine/__tests__/numbered.test.js` cover both).
+`importEngine/__tests__/numbered.test.js` cover both).
 
 Baseline (2026-11-07), before the import read numbers: 0 of 40 perfect; 78 questions (all am/pm,
 in 10 camps); every camp wrong (groups 667, cells 23,687: "Day 1" to "Day 5"
@@ -368,7 +368,7 @@ decision-3 set, the travel camps and Greg's camp unchanged.
     npm run score:import             the full corpus, summary table
     npm run score:import -- --camps  also one line per camp not read perfectly
 
-`force-app/main/default/lwc/shoreshImportEngine/__tests__/corpus.test.js` scores the first 80
+`force-app/main/default/lwc/importEngine/__tests__/corpus.test.js` scores the first 80
 camps in Jest and holds today's numbers as a ceiling: a change may lower them, never raise them.
 When a change improves them, lower the ceiling in that test and update the baseline below.
 

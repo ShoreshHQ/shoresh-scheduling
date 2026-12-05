@@ -63,7 +63,7 @@ private class AgentCopyAndMatchTest {
   // API-1.61
   @IsTest
   static void copyReadIsTheCopyPagesPreview() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Season__c season = season();
       Date start = season.StartDate__c.addDays(364);
@@ -99,7 +99,7 @@ private class AgentCopyAndMatchTest {
   // API-1.62, INGEST-5.10: the AI's copy is the new season's last import; its Undo takes it away.
   @IsTest
   static void ingest510TheAisCopyIsUndoneByTheAisUndo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Season__c season = season();
       Integer before = seasons();
@@ -134,7 +134,7 @@ private class AgentCopyAndMatchTest {
   // API-1.62
   @IsTest
   static void copyIsTheCopyPagesCopyWithTheDatesSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Season__c season = season();
       Map<String, Object> seen = new Map<String, Object>();
@@ -251,7 +251,7 @@ private class AgentCopyAndMatchTest {
   // API-1.63
   @IsTest
   static void setupChangesAreTheScreensListWithTheWeekSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id draftId = weekWithSwimGone(GeneratedTestData.camp());
       Map<String, Object> weekAsked = weekAsk(draftId);
       Test.startTest();
@@ -298,7 +298,7 @@ private class AgentCopyAndMatchTest {
   // API-1.64
   @IsTest
   static void updateIsRefusedWhenTheWeekOrSetupChangedSince() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id draftId = weekWithSwimGone(GeneratedTestData.camp());
       Map<String, Object> weekAsked = weekAsk(draftId);
       List<String> read = shown(draftId);
@@ -332,7 +332,7 @@ private class AgentCopyAndMatchTest {
   // API-1.64
   @IsTest
   static void updateIsTheScreensUpdateWithTheWeekSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id draftId = weekWithSwimGone(GeneratedTestData.camp());
       Map<String, Object> weekAsked = weekAsk(draftId);
       List<String> read = shown(draftId);
@@ -377,7 +377,7 @@ private class AgentCopyAndMatchTest {
   // cell, and changes nothing until the person's yes.
   @IsTest
   static void anUpdateThatReplacesAHandPlacementAsksFirst() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id draftId = weekWithSwimGone(GeneratedTestData.camp());
       Map<String, Object> weekAsked = weekAsk(draftId);
       List<String> read = shown(draftId);
@@ -421,7 +421,7 @@ private class AgentCopyAndMatchTest {
   // API-1.64, API-1.14: the screen has no Undo for an update; Undo says so, changing nothing.
   @IsTest
   static void anUpdateHasNoUndoAsOnTheScreen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id draftId = weekWithSwimGone(GeneratedTestData.camp());
       Map<String, Object> weekAsked = weekAsk(draftId);
       List<String> read = shown(draftId);
@@ -460,8 +460,8 @@ private class AgentCopyAndMatchTest {
   // API-1.142: a date that doesn't exist is refused through the tool, never moved to one that does.
   @IsTest
   static void copyRefusesADateThatDoesNotExist() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       Database.insert(
         new Season__c(
           Camp__c = camp.Id,

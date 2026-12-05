@@ -8,7 +8,7 @@ private class WeekApplyKeepTest {
   // nothing is copied from or into a grid the special day hides.
   @IsTest
   static void aSpecialDayInEitherWeekStaysAndIsListed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id target = WeekApplyTestData.manualDraft('Week 2');
@@ -75,7 +75,7 @@ private class WeekApplyKeepTest {
   // WEEK-6.2: a day switched to its rain plan, in either week, stays as it is and is listed.
   @IsTest
   static void aRainyDayInEitherWeekStaysAndIsListed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id target = WeekApplyTestData.manualDraft('Week 2');
@@ -130,7 +130,7 @@ private class WeekApplyKeepTest {
   // WEEK-6.2: a group away in either week keeps its row, said once, never refused cell by cell.
   @IsTest
   static void aGroupAwayInEitherWeekKeepsItsRowAndIsListedOnce() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id target = WeekApplyTestData.manualDraft('Week 2');
@@ -201,23 +201,17 @@ private class WeekApplyKeepTest {
   // stay, and are listed, never cleared silently.
   @IsTest
   static void aGroupOrTimeBlockTheSourceLacksStaysAndIsListed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       // Added since Week 1 was started: Week 2's draft has them, Week 1's doesn't.
       WeekApplyTestData.ids.put(
         'Period 3',
-        ShoreshTestData.timeBlock(
-            WeekApplyTestData.ids.get('Main'),
-            'Period 3',
-            11
-          )
-          .Id
+        TestData.timeBlock(WeekApplyTestData.ids.get('Main'), 'Period 3', 11).Id
       );
       WeekApplyTestData.ids.put(
         'Group D',
-        ShoreshTestData.groupIn(WeekApplyTestData.ids.get('Juniors'), 'Group D')
-          .Id
+        TestData.groupIn(WeekApplyTestData.ids.get('Juniors'), 'Group D').Id
       );
       Id target = WeekApplyTestData.manualDraft('Week 2');
       WeekApplyTestData.put(
@@ -262,7 +256,7 @@ private class WeekApplyKeepTest {
   // WEEK-6.2: a week with both drafts: only the one on the same screen as the source changes.
   @IsTest
   static void onlyTheSameScreensDraftChanges() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       Id manualTarget = WeekApplyTestData.manualDraft('Week 2');
@@ -295,7 +289,7 @@ private class WeekApplyKeepTest {
   // WEEK-6.2: the source week saved between the preview and the apply: refused, nothing changed.
   @IsTest
   static void theSourceWeekSavedSinceThePreviewIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Id source = WeekApplyTestData.manualDraft('Week 1');
       WeekApplyTestData.put(

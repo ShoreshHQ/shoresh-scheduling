@@ -102,7 +102,7 @@ public with sharing class ImportLogEntries {
       this(
         new Map<String, Object>{
           'id' => record.Id,
-          'type' => ShoreshSchema.localName(record.getSObjectType()),
+          'type' => PackageSchema.localName(record.getSObjectType()),
           'name' => record.getSObjectType() == Offering__c.SObjectType
             ? ImportFields.nameOf(record)
             : record.get('Name'),
@@ -232,7 +232,7 @@ public with sharing class ImportLogEntries {
         new Map<String, Object>{
           ImportLogEntries.WEEK_ON => off.Id,
           'week' => off.Week__c,
-          'field' => ShoreshSchema.localName(field),
+          'field' => PackageSchema.localName(field),
           'target' => off.get(field),
           'name' => off.Week__r.Name,
           'item' => off.getSObject(field).get('Name')
@@ -334,7 +334,7 @@ public with sharing class ImportLogEntries {
       this(
         new Map<String, Object>{
           ImportLogEntries.REMOVED => record.Id,
-          'type' => ShoreshSchema.localName(record.getSObjectType()),
+          'type' => PackageSchema.localName(record.getSObjectType()),
           'name' => record.get('Name')
         }
       );

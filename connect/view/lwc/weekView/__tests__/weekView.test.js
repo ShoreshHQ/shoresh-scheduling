@@ -7,7 +7,7 @@ import WeekView from "../weekView";
 import {
   LABELS,
   opened
-} from "../../../../../force-app/main/default/lwc/shoreshScheduleViews/__tests__/data/scheduleFixture";
+} from "../../../../../force-app/main/default/lwc/scheduleViews/__tests__/data/scheduleFixture";
 
 /** The week opened with its first two groups both named "Bunk 4", every day. */
 function twoBunkFours() {
@@ -27,10 +27,10 @@ function twoBunkFours() {
 
 /** The first day's columns, as the week view draws them. */
 function columns(week) {
-  const element = createElement("shoresh-week-view", { is: WeekView });
+  const element = createElement("view-week-view", { is: WeekView });
   element.week = week;
   document.body.appendChild(element);
-  const grid = element.shadowRoot.querySelector("c-shoresh-schedule-grid");
+  const grid = element.shadowRoot.querySelector("c-schedule-grid");
   const out = grid.grid.columns;
   document.body.removeChild(element);
   return out;
@@ -41,7 +41,7 @@ function heads(week) {
   return columns(week).map((c) => c.label);
 }
 
-describe("shoresh/weekView", () => {
+describe("view/weekView", () => {
   it("DIV-1.4: two groups of one name are headed with their divisions, the others by name", () => {
     const { view, first, second } = twoBunkFours();
     const rest = view.days[0].groups.slice(2).map((g) => g.name);

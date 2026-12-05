@@ -29,7 +29,7 @@ public with sharing class ActivityDetails {
     SeenSaves.Ticket ticket
   ) {
     if (rules == null || rules.Id == null) {
-      throw new ShoreshException('Save the new row in the table first.');
+      throw new SchedulingException('Save the new row in the table first.');
     }
     CampLabels labels = labelsFor(rules.Id);
     Activity__c changes = ruleChanges(rules);
@@ -79,14 +79,14 @@ public with sharing class ActivityDetails {
       : ticket.seen.getPopulatedFieldsAsMap().keySet();
     for (String name : changes.getPopulatedFieldsAsMap().keySet()) {
       if (name != 'Id' && !seenFields.contains(name)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           fieldWords(changes, name) +
           AgentRefusal.say(NOT_SAVED_HERE, NOT_SAVED)
         );
       }
     }
     if (whoCanDoIt != null && ticket?.seenWho == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Who can do it' + AgentRefusal.say(NOT_SAVED_HERE, NOT_SAVED)
       );
     }
@@ -101,7 +101,7 @@ public with sharing class ActivityDetails {
       Activity__c.EarlyWeekCount__c => EARLY,
       Activity__c.EarlyWeekByDay__c => EARLY
     };
-    return words.get(ShoreshSchema.field(Activity__c.SObjectType, name));
+    return words.get(PackageSchema.field(Activity__c.SObjectType, name));
   }
 
   /**
@@ -134,7 +134,7 @@ public with sharing class ActivityDetails {
       WITH USER_MODE
     ];
     if (found.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That was not found, or you do not have access to it.'
       );
     }
@@ -144,7 +144,7 @@ public with sharing class ActivityDetails {
   private static Activity__c ruleChanges(Activity__c rules) {
     Activity__c changes = new Activity__c(Id = rules.Id);
     // Only the rule fields the screen sent (a field left out stays as it is).
-    for (Schema.SObjectField field : ShoreshSchema.populatedFields(rules)) {
+    for (Schema.SObjectField field : PackageSchema.populatedFields(rules)) {
       if (RULE_FIELDS.contains(field)) {
         changes.put(field, rules.get(field));
       }
@@ -166,7 +166,7 @@ public with sharing class ActivityDetails {
       }
       Schema.SObjectType kind = target.getSObjectType();
       if (kind != Division__c.SObjectType && kind != Group__c.SObjectType) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'Who can do it can only name ' +
             labels.pluralInSentence('Division') +
             ' and ' +

@@ -2,7 +2,7 @@
  * Other programs at this season's places and activities during one week (Greg's decision 6, ADR
  * 0010 G5): how many of their groups are at each place, and doing each activity, at a date and
  * clock time. Generated Schedule's engine and both schedules' checks count them against a
- * place's groups that fit and an activity's groups at once (c/shoreshEngine, `otherPrograms`).
+ * place's groups that fit and an activity's groups at once (c/engine, `otherPrograms`).
  *
  * For each other program of the season and each day of the week: its PUBLISHED schedule's cells
  * when it has one for that day, fixed and recurring activities included as placed there

@@ -14,15 +14,9 @@ private class ChoicesSameNameTest {
     Schedule__c schedule;
 
     Camp() {
-      season = ShoreshTestData.fullSeason(
-        ShoreshTestData.camp('Camp Willow').Id
-      );
-      ids = ShoreshTestData.lastSeasonIds.clone();
-      Activity__c archery = ShoreshTestData.activity(
-        season.Id,
-        'Archery',
-        null
-      );
+      season = TestData.fullSeason(TestData.camp('Camp Willow').Id);
+      ids = TestData.lastSeasonIds.clone();
+      Activity__c archery = TestData.activity(season.Id, 'Archery', null);
       Database.insert(archery, AccessLevel.USER_MODE);
       ids.put('Archery', archery.Id);
       chugim = new ElectiveSet__c(Season__c = season.Id, Name = 'Chugim');
@@ -117,7 +111,7 @@ private class ChoicesSameNameTest {
 
   @IsTest
   static void bringingInAgainMatchesTheOneCamperOfThatName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       bringIn(camp.noas(new List<String>{ 'Group A' }, false));
 
@@ -137,7 +131,7 @@ private class ChoicesSameNameTest {
 
   @IsTest
   static void rowsCalledDifferentCampersComeInAsTwo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       List<String> groups = new List<String>{ 'Group A', 'Group B' };
 
@@ -162,7 +156,7 @@ private class ChoicesSameNameTest {
 
   @IsTest
   static void aNameTwoCampersHaveIsAskedNeverGuessed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       List<String> groups = new List<String>{ 'Group A', 'Group B' };
       bringIn(camp.noas(groups, true));
@@ -208,7 +202,7 @@ private class ChoicesSameNameTest {
 
   @IsTest
   static void aNewCamperIsAddedWhenTheDirectorSaysSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       bringIn(camp.noas(new List<String>{ 'Group A' }, false));
       // Two rows called different, and one Noa here: each row is asked.
@@ -236,7 +230,7 @@ private class ChoicesSameNameTest {
 
   @IsTest
   static void aChosenCamperMustBeOfTheRowsNameAndChosenOnce() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       bringIn(camp.noas(new List<String>{ 'Group A', 'Group B' }, true));
       List<Camper__c> saved = camp.noasSaved();

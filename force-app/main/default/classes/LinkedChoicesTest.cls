@@ -48,7 +48,7 @@ private class LinkedChoicesTest {
 
   @IsTest
   static void theWeekShowsWhereTheSetSitsOnWorkingSchedules() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
 
       Test.startTest();
@@ -87,7 +87,7 @@ private class LinkedChoicesTest {
 
   @IsTest
   static void aSeasonTooBigToReadSaysTheWeekIsNotComplete() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       ScheduleDayTexts.partsAtOnce = 1;
       ScheduleDayTexts.queryBudget = 1;
@@ -110,7 +110,7 @@ private class LinkedChoicesTest {
   // without a word.
   @IsTest
   static void aDayThatCantBeReadSaysTheWeekIsNotComplete() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       ScheduleDay__c tuesday = [
         SELECT Id
@@ -137,7 +137,7 @@ private class LinkedChoicesTest {
 
   @IsTest
   static void aLinkedChoiceIsMadeByItsFirstPeriodThenChangedGestureByGesture() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       LinkedChoiceSaves.Edit first = new LinkedChoiceSaves.Edit();
       first.offeringId = menu.dramaId;
@@ -186,7 +186,7 @@ private class LinkedChoicesTest {
 
   @IsTest
   static void unTickingRemovesAPeriodOrADivisionAndANewOneGoesAfterTheOthers() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       LinkedChoiceSaves.Edit first = new LinkedChoiceSaves.Edit();
       first.offeringId = menu.dramaId;
@@ -221,7 +221,7 @@ private class LinkedChoicesTest {
 
   @IsTest
   static void aLinkedChoiceCanSpanTheWeekend() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       // Week 1 runs to Sunday, with Chugim on Saturday and Sunday (ELECT-4.12: a period ticked is
       // one where the set sits).
@@ -244,12 +244,12 @@ private class LinkedChoicesTest {
 
   @IsTest
   static void whatCantBeSavedIsRefusedAndNothingIsWritten() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       // Another season's time block, for the last refusal below.
-      Camp__c other = ShoreshTestData.camp('Camp Birch');
-      ShoreshTestData.fullSeason(other.Id);
-      Id elsewhereBlock = ShoreshTestData.lastSeasonIds.get('Period 1');
+      Camp__c other = TestData.camp('Camp Birch');
+      TestData.fullSeason(other.Id);
+      Id elsewhereBlock = TestData.lastSeasonIds.get('Period 1');
       Test.startTest();
       LinkedChoiceSaves.Edit blank = new LinkedChoiceSaves.Edit();
       blank.offeringId = menu.dramaId;
@@ -320,7 +320,7 @@ private class LinkedChoicesTest {
   // CORE-1.0: a change to a linked choice deleted since is refused in the camp's word for one.
   @IsTest
   static void aLinkedChoiceGoneSinceIsSaidInTheCampsWord() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       CampLabels.TermLabel word = new CampLabels.TermLabel();
       word.term = 'LinkedChoice';
@@ -350,7 +350,7 @@ private class LinkedChoicesTest {
 
   @IsTest
   static void aLinkedChoiceIsDeletedWithItsPeriodsAndDivisions() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       LinkedChoiceSaves.Edit first = new LinkedChoiceSaves.Edit();
       first.offeringId = menu.dramaId;
@@ -392,12 +392,9 @@ private class LinkedChoicesTest {
   // long" instead of the AI's words.
   @IsTest
   static void theScreensSaveRefusesWhatTheEditorDoesntOfferInTheAisWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
-      Division__c seniors = ShoreshTestData.division(
-        menu.ids.get('Main'),
-        'Seniors'
-      );
+      Division__c seniors = TestData.division(menu.ids.get('Main'), 'Seniors');
       Test.startTest();
       LinkedChoiceSaves.Edit friday = new LinkedChoiceSaves.Edit();
       friday.offeringId = menu.dramaId;
@@ -496,7 +493,7 @@ private class LinkedChoicesTest {
   // 0018 choice 42: a mis-clicked untick stays fixable while the details are open).
   @IsTest
   static void onTheScreenAPeriodSeenHeldMayBeTickedBackAndOnlyThen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = dramaLeftOnTuesdayLunch(menu);
       Test.startTest();
@@ -535,7 +532,7 @@ private class LinkedChoicesTest {
   // longer sits is ticked back only with the times it read it holding (seen.times).
   @IsTest
   static void throughAnAiAPeriodSeenHeldMayBeTickedBackAndOnlyThen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = dramaLeftOnTuesdayLunch(menu);
       Test.startTest();

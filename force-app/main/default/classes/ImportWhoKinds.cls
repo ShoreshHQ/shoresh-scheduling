@@ -62,7 +62,7 @@ public with sharing class ImportWhoKinds {
       this.groupField = fields[2];
       this.childType = ImportFields.ofTerm(term);
       this.ownerObject = ownerField.getDescribe().getReferenceTo()[0];
-      this.relationship = ShoreshSchema.childRelationship(
+      this.relationship = PackageSchema.childRelationship(
         ownerObject,
         ownerField
       );
@@ -90,13 +90,13 @@ public with sharing class ImportWhoKinds {
     public List<SObject> ownersWithRows(Set<Id> ownerIds) {
       return Database.queryWithBinds(
         'SELECT Id, Name, (SELECT Id, ' +
-          ShoreshSchema.queryName(divisionField) +
+          PackageSchema.queryName(divisionField) +
           ', ' +
-          ShoreshSchema.queryName(groupField) +
+          PackageSchema.queryName(groupField) +
           ' FROM ' +
           relationship +
           ') FROM ' +
-          ShoreshSchema.queryName(ownerObject) +
+          PackageSchema.queryName(ownerObject) +
           ' WHERE Id IN :ownerIds',
         new Map<String, Object>{ 'ownerIds' => ownerIds },
         AccessLevel.USER_MODE
@@ -115,7 +115,7 @@ public with sharing class ImportWhoKinds {
    */
   public static Kind forChild(Object childType) {
     String name = childType instanceof String
-      ? ShoreshSchema.withoutPrefix((String) childType)
+      ? PackageSchema.withoutPrefix((String) childType)
       : null;
     // A list's who changes name an activity or a recurring activity, never a set (sets are only
     // added): Coverage__c rows in a log are a recurring activity's.
@@ -123,7 +123,7 @@ public with sharing class ImportWhoKinds {
       Kind kind = kinds().get(owner);
       if (
         name != null &&
-        name.equalsIgnoreCase(ShoreshSchema.localName(kind.childType))
+        name.equalsIgnoreCase(PackageSchema.localName(kind.childType))
       ) {
         return kind;
       }

@@ -386,6 +386,6 @@ public with sharing class SeasonCopier implements SetupWrite.Steps {
     public Date endDate;
   }
 
-  public class CopyException extends ShoreshException {
+  public class CopyException extends SchedulingException {
   }
 }

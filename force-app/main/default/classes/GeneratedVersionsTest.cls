@@ -106,7 +106,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void saveVersionKeepsTheWeekItsLocksAndItsOption() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -140,7 +140,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void restoreBringsBackTheVersionAsItWasAfterKeepingTheWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -197,7 +197,7 @@ private class GeneratedVersionsTest {
   // Word walk W6: Undo of Start over or Rebuild keeps the week as "Before Undo".
   @IsTest
   static void undoKeepsTheWeekFirstNamedBeforeUndo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -226,7 +226,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void restoreIsRefusedWhenTheWeekWasSavedSince() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -253,7 +253,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void aRestoredLockComesBackAndHoldsThroughARebuild() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       lockPeriod2(draftId, GeneratedWeek.LOCK);
@@ -288,7 +288,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void aBuildFromTheWeekAsItWasBeforeARestoreIsAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -323,7 +323,7 @@ private class GeneratedVersionsTest {
   // LOCK-5.4
   @IsTest
   static void aManualBuildVersionComesInWithItsPlacedCellsLocked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -405,7 +405,7 @@ private class GeneratedVersionsTest {
   // LOCK-5.4
   @IsTest
   static void anImportedVersionComesInWithItsPlacedCellsLocked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -430,7 +430,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void theWeekAsItWasImportedComesWithTheInputs() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       // An imported week (Origin Imported) with Swim in Group A's Monday Period 2, before the
       // week is generated (its blank week has the same days; setup plus a generated draft would
@@ -476,7 +476,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void aWeekWithNoImportComesWithNone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       // A version saved by hand is not the imported week.
       manualVersionWithSwim(ids);
@@ -490,7 +490,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void anOpenCellLockedToKeepItEmptyStaysLocked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -528,7 +528,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void aWeekNotGeneratedYetCanStartFromAVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id manualVersion = manualVersionWithSwim(ids);
       Test.startTest();
@@ -572,7 +572,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void aVersionOfAnotherWeekStartsNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id manualVersion = manualVersionWithSwim(ids);
       Test.startTest();
@@ -599,7 +599,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void aVersionGoesButOneEverPublishedIsKeptAsHistory() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       SchedulePublish.Preview first = GeneratedScheduleController.previewPublish(
@@ -650,7 +650,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void aPublishedCopyRestoresWithTheOptionItWasBuiltWith() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       // Option 1, Gym games in Period 2, published.
       Id draftId = GeneratedTestData.generated();
@@ -693,7 +693,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void restoringTheCopyThatIsPublishedIsNotChangedSince() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
@@ -724,7 +724,7 @@ private class GeneratedVersionsTest {
 
   @IsTest
   static void onlyThisWeeksGeneratedDraftCanUseIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Id mine = GeneratedScheduleController.saveVersion(draftId, 'Mine');

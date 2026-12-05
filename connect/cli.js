@@ -11,7 +11,7 @@
  *   node connect/cli.js delete_version --season "Summer 2026" --week "Week 2" --version "Option 2"
  *     (Shoresh asks first: exit 3, nothing done; only after the person says yes, the same
  *     command again with --confirm "<what Shoresh gave>")
- *   (--org <alias> picks a sf CLI sign-in; otherwise SHORESH_ORG, then the sf CLI's default.)
+ *   (--org <alias> picks a sf CLI sign-in; otherwise CONNECTOR_ORG, then the sf CLI's default.)
  * The rules: docs/protocol/api.md, Command line (API-1.109 to API-1.113).
  */
 const { CAPABILITIES, byName } = require("./capabilities");
@@ -122,7 +122,7 @@ async function main(
   oneCommandAtATime(true);
   try {
     const { name, input, org } = parse(argv);
-    let said = await callFn(name, input, { org: org ?? env.SHORESH_ORG });
+    let said = await callFn(name, input, { org: org ?? env.CONNECTOR_ORG });
     if (
       name === "undo_last_change" &&
       !said.ok &&
@@ -153,11 +153,11 @@ async function main(
  * can't be made and two groups of one name keep their plain names. Said in one line, never quietly.
  */
 const REPO_COPY =
-  "Shoresh: this is the repo's copy of the connector, without the screens' modules: builds, files and the division names of same-named groups need the built copy (node scripts/build-connect.js, then node force-app/main/default/staticresources/ShoreshConnect/cli.js).";
+  "Shoresh: this is the repo's copy of the connector, without the screens' modules: builds, files and the division names of same-named groups need the built copy (node scripts/build-connect.js, then node force-app/main/default/staticresources/Connector/cli.js).";
 
 /** The one-line warning for a copy without the screens' modules beside it, else null. */
 function repoCopyWarning(dir = __dirname, exists = require("fs").existsSync) {
-  const views = "engine.shoreshScheduleViews.shoreshScheduleViews.mjs";
+  const views = "engine.scheduleViews.scheduleViews.mjs";
   return exists(require("path").join(dir, views)) ? null : REPO_COPY;
 }
 

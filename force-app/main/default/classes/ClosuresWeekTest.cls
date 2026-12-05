@@ -2,7 +2,7 @@
  * CLOSE (docs/protocol/close.md) where it lives only in Apex: a fixed or recurring activity closed
  * for one week (a week exception on it) is not laid down in that week's new grid and still is in
  * its other weeks; a group away that week has no row in it. Synthetic camp (SetTimeTestData):
- * Main runs Monday to Thursday; Group A is away in Week 3 (ShoreshTestData.fullSeason).
+ * Main runs Monday to Thursday; Group A is away in Week 3 (TestData.fullSeason).
  */
 @IsTest
 private class ClosuresWeekTest {
@@ -35,7 +35,7 @@ private class ClosuresWeekTest {
   // CLOSE-4.3
   @IsTest
   static void aFixedActivityOffForAWeekIsNotLaidDownThatWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       saveOffInWeek2(ids, SetTimeTestData.fixed(ids, 'Flagpole', 'Period 1'));
       Test.startTest();
@@ -54,7 +54,7 @@ private class ClosuresWeekTest {
   // CLOSE-4.3
   @IsTest
   static void aRecurringActivityOffForAWeekIsNotLaidDownThatWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       saveOffInWeek2(ids, SetTimeTestData.recurring(ids, 'Rest', 'Period 1'));
       Test.startTest();
@@ -73,7 +73,7 @@ private class ClosuresWeekTest {
   // CLOSE-4.1
   @IsTest
   static void aGroupAwayHasNoRowInANewWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Test.startTest();
       for (String weekName : new List<String>{ 'Week 1', 'Week 3' }) {

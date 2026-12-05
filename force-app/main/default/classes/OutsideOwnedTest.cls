@@ -12,10 +12,8 @@ private class OutsideOwnedTest {
     Preference__c choices;
 
     Camp() {
-      season = ShoreshTestData.fullSeason(
-        ShoreshTestData.camp('Camp Willow').Id
-      );
-      ids = ShoreshTestData.lastSeasonIds.clone();
+      season = TestData.fullSeason(TestData.camp('Camp Willow').Id);
+      ids = TestData.lastSeasonIds.clone();
       maya = new Camper__c(
         Season__c = season.Id,
         Name = 'Maya Cohen',
@@ -36,7 +34,7 @@ private class OutsideOwnedTest {
         Name = 'Chugim · Week 1',
         ElectiveSet__c = chugim.Id,
         Week__c = ids.get('Week 1'),
-        Schedule__c = ShoreshTestData.version(
+        Schedule__c = TestData.version(
             ids.get('Main'),
             ids.get('Week 1'),
             'Imported'
@@ -57,7 +55,7 @@ private class OutsideOwnedTest {
 
   /** An API user with only the named piece, shown the season as a camp's sharing rule would. */
   private static User apiUser(String piece, Id seasonId) {
-    User user = ShoreshTestData.userWith(piece);
+    User user = TestData.userWith(piece);
     System.runAs(new User(Id = UserInfo.getUserId())) {
       Database.insert(
         new Season__Share(
@@ -87,7 +85,7 @@ private class OutsideOwnedTest {
   // ID is kept exactly, so IDs differing only in capitals are two campers.
   @IsTest
   static void aCamperFromAnotherSystemIsInASeasonOnceBySystemAndId() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       Camper__c saved = [
         SELECT OutsideMatch__c
@@ -137,7 +135,7 @@ private class OutsideOwnedTest {
   // API-2.1: an outside ID always names its system.
   @IsTest
   static void anOutsideIdWithNoSystemIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       Database.SaveResult result = Database.insert(
         new Camper__c(
@@ -158,7 +156,7 @@ private class OutsideOwnedTest {
   // An outside system saves by its key (upsert) and updates the same camper.
   @IsTest
   static void savingByTheOutsideKeyUpdatesTheSameCamper() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       Camper__c fixed = new Camper__c(
         Season__c = camp.season.Id,
@@ -183,8 +181,8 @@ private class OutsideOwnedTest {
 
   // API-4.2: a camper's name is not edited in Shoresh, by any screen or record page.
   @IsTest
-  static void aCampersNameIsNotEditedInShoresh() {
-    System.runAs(ShoreshTestData.scheduler()) {
+  static void aCampersNameIsNotEditedHere() {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       Assert.areEqual(
         OutsideOwned.NAME_REFUSAL,
@@ -204,8 +202,8 @@ private class OutsideOwnedTest {
 
   // API-4.2: a camper's bunk is not edited in Shoresh; bringing it in still sets it.
   @IsTest
-  static void aCampersBunkIsNotEditedInShoresh() {
-    System.runAs(ShoreshTestData.scheduler()) {
+  static void aCampersBunkIsNotEditedHere() {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp().withChoices();
       Assert.areEqual(
         OutsideOwned.groupRefusal(CampLabels.modelTermsOnly()),
@@ -245,7 +243,7 @@ private class OutsideOwnedTest {
   @IsTest
   static void eachAccessPieceReachesOnlyItsCapability() {
     Id seasonId;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       seasonId = camp.season.Id;
     }

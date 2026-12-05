@@ -62,7 +62,7 @@ private class AgentSetupChangeTest {
   // WEEK-2.7
   @IsTest
   static void aProgramsNewDayMovesTheWeeksAndTheAnswerSaysSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> saturday = saturdayOnMain();
@@ -87,7 +87,7 @@ private class AgentSetupChangeTest {
   // spelled exactly so; otherwise it is refused naming both, with nothing saved.
   @IsTest
   static void aFieldNamingALookAlikeTakesTheExactOneOrIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Location__c twin = new Location__c(
         Season__c = ids.get('Season'),
@@ -140,7 +140,7 @@ private class AgentSetupChangeTest {
   // API-1.49
   @IsTest
   static void changingFieldsIsTheSetupTablesRowSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> read = post(
@@ -289,7 +289,7 @@ private class AgentSetupChangeTest {
   // API-1.50
   @IsTest
   static void addingIsTheSetupTablesAdd() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> archery = post(
@@ -393,7 +393,7 @@ private class AgentSetupChangeTest {
   // API-1.49
   @IsTest
   static void aChangeSomeoneMadeSinceTheReadIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id swim = GeneratedTestData.ids.get('Swim');
       Test.startTest();
@@ -479,7 +479,7 @@ private class AgentSetupChangeTest {
   // can't explain stays one (500) with one support code.
   @IsTest
   static void aWeekThatCantBeSavedRefusesTheWholeChangeAsItsKind() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       String first = '"Main" not saved. The weeks couldn\'t follow the new days, so nothing was saved. ';
       Test.startTest();
@@ -487,7 +487,7 @@ private class AgentSetupChangeTest {
         new ChangedSinceException('Week 2 was changed by someone else since.')
       );
       List<Object> refused = saturdayWhileWeeksFail(
-        new ShoreshException('Week 2 is archived.')
+        new SchedulingException('Week 2 is archived.')
       );
       List<Object> unknown = saturdayWhileWeeksFail(
         new OddException('A platform failure')
@@ -525,7 +525,7 @@ private class AgentSetupChangeTest {
   // stay as they are; the days are saved and the answer says why.
   @IsTest
   static void weeksThatCantFollowLeaveTheNewDaysSavedAndSayWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Date weekOneEnd = [
         SELECT EndDate__c
@@ -579,7 +579,7 @@ private class AgentSetupChangeTest {
   // and a new division counts no holding "No division" record (DIV-1.1).
   @IsTest
   static void aNewProgramAndDivisionAreNumberedAsTheTablesNumberThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Database.update(
         new Program__c(
@@ -663,7 +663,7 @@ private class AgentSetupChangeTest {
   // API-1.47: a holding "No division" record is no division an AI can find (DIV-1.1).
   @IsTest
   static void aHoldingNoDivisionRecordIsNoDivisionAnAiCanFind() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       post(
         'add',
@@ -699,7 +699,7 @@ private class AgentSetupChangeTest {
   // spelled so both are named, never the first taken.
   @IsTest
   static void aNewRecordsProgramIsTheOneSpelledSoOrAsked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Program__c shouty = new Program__c(
         Season__c = GeneratedTestData.ids.get('Season'),

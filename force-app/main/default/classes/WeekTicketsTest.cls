@@ -105,7 +105,7 @@ private class WeekTicketsTest {
   // The ticket a write leaves is the one the week is then read at, without reading it again.
   @IsTest
   static void theTicketAfterADayWriteIsTheWeekAsReadAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       List<ScheduleDays.DayGrid> read = ScheduleDays.read(draftId);

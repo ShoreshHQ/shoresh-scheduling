@@ -32,7 +32,7 @@ private class SetupMatchRunsTest {
   // shows a closure, never refused.
   @IsTest
   static void aPlacementWhereItsActivityNoLongerRunsGetsADot() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Database.insert(

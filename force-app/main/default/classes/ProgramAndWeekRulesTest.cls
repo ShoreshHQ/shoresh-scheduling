@@ -21,16 +21,13 @@ private class ProgramAndWeekRulesTest {
   }
 
   private static Season__c season() {
-    return ShoreshTestData.season(
-      ShoreshTestData.camp('Synthetic Camp').Id,
-      'Summer 2026'
-    );
+    return TestData.season(TestData.camp('Synthetic Camp').Id, 'Summer 2026');
   }
 
   // PROG-1.2
   @IsTest
   static void aProgramThatRunsOnNoDayIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = season();
       Database.SaveResult result = Database.insert(
         programOn(season.Id, new Set<String>()),
@@ -48,7 +45,7 @@ private class ProgramAndWeekRulesTest {
   // WEEK-1.1
   @IsTest
   static void aProgramMayRunOnlyOnTheWeekend() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = season();
       Database.SaveResult result = Database.insert(
         programOn(season.Id, new Set<String>{ 'Saturday', 'Sunday' }),
@@ -62,7 +59,7 @@ private class ProgramAndWeekRulesTest {
   // WEEK-1.3
   @IsTest
   static void aSeasonOrAWeekCannotEndBeforeItStarts() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = season();
       Date monday = Date.newInstance(2026, 6, 29);
       Database.SaveResult backwardsWeek = Database.insert(

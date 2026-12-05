@@ -28,9 +28,9 @@ private class OutgoingReadOnlySenderTest {
   }
 
   /** A post of Week 1's group schedule to formstack, kept on a send in this season. */
-  private static SendLog.Delivery delivery(Id seasonId) {
-    SendLog.Delivery delivery = new SendLog.Delivery();
-    delivery.log = new Send__c(
+  private static SendLog.Post delivery(Id seasonId) {
+    SendLog.Post delivery = new SendLog.Post();
+    delivery.log = new Delivery__c(
       Season__c = seasonId,
       System__c = 'formstack',
       What__c = 'the group schedule for Week 1'
@@ -76,17 +76,16 @@ private class OutgoingReadOnlySenderTest {
   static void aSendJobKeepsNoSendInASeasonTheSenderCantSee() {
     IncomingTestData camp = new IncomingTestData();
     User sender = camp.sender('Read_Group_Schedules');
-    Id hiddenId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2027')
-      .Id;
+    Id hiddenId = TestData.season(camp.ids.get('Camp'), 'Summer 2027').Id;
     Test.setMock(HttpCalloutMock.class, new Refusing());
-    List<SendLog.Delivery> deliveries = new List<SendLog.Delivery>{
+    List<SendLog.Post> deliveries = new List<SendLog.Post>{
       delivery(camp.season.Id),
       delivery(hiddenId)
     };
     String jobError = 'none';
     System.runAs(sender) {
       Test.startTest();
-      System.enqueueJob(SendLog.job(new List<Send__c>(), deliveries));
+      System.enqueueJob(SendLog.job(new List<Delivery__c>(), deliveries));
       try {
         Test.stopTest();
       } catch (Exception e) {
@@ -104,7 +103,12 @@ private class OutgoingReadOnlySenderTest {
     );
     Assert.areEqual(
       0,
-      [SELECT COUNT() FROM Send__c WHERE Season__c = :hiddenId WITH SYSTEM_MODE]
+      [
+        SELECT COUNT()
+        FROM Delivery__c
+        WHERE Season__c = :hiddenId
+        WITH SYSTEM_MODE
+      ]
     );
   }
 }

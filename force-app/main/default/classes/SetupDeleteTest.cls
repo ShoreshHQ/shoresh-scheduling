@@ -10,7 +10,7 @@ private class SetupDeleteTest {
    * Build, a Generated draft and saved versions of its weeks.
    */
   private static Id teensWithSchedules(Map<String, Id> ids) {
-    Id main = ShoreshTestData.program(ids.get('Season'), 'Teens').Id;
+    Id main = TestData.program(ids.get('Season'), 'Teens').Id;
     Database.insert(
       new List<Schedule__c>{
         new Schedule__c(
@@ -30,8 +30,8 @@ private class SetupDeleteTest {
       },
       AccessLevel.SYSTEM_MODE
     );
-    ShoreshTestData.savedVersion(main, ids.get('Week 1'), 'V1');
-    ShoreshTestData.savedVersion(main, ids.get('Week 1'), 'V2');
+    TestData.savedVersion(main, ids.get('Week 1'), 'V1');
+    TestData.savedVersion(main, ids.get('Week 1'), 'V2');
     return main;
   }
 
@@ -48,7 +48,7 @@ private class SetupDeleteTest {
   // master-detail), and its question says so.
   @IsTest
   static void deletingAProgramNamesItsSchedulesAndTakesThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id teens = teensWithSchedules(ids);
       Test.startTest();
@@ -79,7 +79,7 @@ private class SetupDeleteTest {
   // API-1.102: a week names its schedules, then the special days and events it takes off its days.
   @IsTest
   static void deletingAWeekNamesItsSchedulesAndTheSpecialDaysItTakesOff() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       teensWithSchedules(ids);
       Id fieldDay = specialDay(ids, 'Field Day');
@@ -130,7 +130,7 @@ private class SetupDeleteTest {
     uses.complete = true;
     Assert.isNull(SetupDelete.usedIn('Swim', uses));
 
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Test.startTest();
       SetupDelete.Preview preview = SetupDelete.preview(ids.get('Group B'));
@@ -146,7 +146,7 @@ private class SetupDeleteTest {
   // CORE-6.19: a count that fails is said to the person and kept for support with why.
   @IsTest
   static void aCountThatFailsIsSaidAndKeptForSupport() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       // A count Salesforce refuses: no rows asked for at all (LIMIT -1).
       ScheduleUses.rowBudget = -2;
@@ -166,7 +166,7 @@ private class SetupDeleteTest {
   // Word walk W4: a name another bunk shares is named with its division ("Bunk 2 (Juniors)").
   @IsTest
   static void aBunkWhoseNameIsSharedIsNamedWithItsDivision() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Database.insert(
         new Group__c(Division__c = ids.get('Seniors'), Name = 'Group B'),
@@ -183,7 +183,7 @@ private class SetupDeleteTest {
   // Word walk W4: deleting a location type keeps its locations, and the question says so.
   @IsTest
   static void aLocationTypesQuestionSaysItsLocationsStay() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       LocationType__c water = new LocationType__c(
         Season__c = ids.get('Season'),
@@ -222,10 +222,10 @@ private class SetupDeleteTest {
   // keeps it, said in the singular; one with none says nothing more.
   @IsTest
   static void aDivisionsQuestionCountsTheGroupsItTakes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
-      Id teens = ShoreshTestData.program(ids.get('Season'), 'Teens').Id;
-      Id teenSeniors = ShoreshTestData.division(teens, 'Seniors').Id;
+      Id teens = TestData.program(ids.get('Season'), 'Teens').Id;
+      Id teenSeniors = TestData.division(teens, 'Seniors').Id;
       LocationType__c water = new LocationType__c(
         Season__c = ids.get('Season'),
         Name = 'Water'
@@ -275,7 +275,7 @@ private class SetupDeleteTest {
   // ADR 0012 (4): what something still uses is refused in the preview and by the delete alike.
   @IsTest
   static void whatSomethingUsesIsRefusedBeforeAndAtTheDelete() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Test.startTest();
       SetupDelete.Preview preview = SetupDelete.preview(ids.get('Gym'));
@@ -307,7 +307,7 @@ private class SetupDeleteTest {
   // counts it as.
   @IsTest
   static void anOfferingAndALinkedChoiceAskInTheElectivesWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       ElectiveSet__c chugim = new ElectiveSet__c(
         Season__c = ids.get('Season'),
@@ -346,12 +346,11 @@ private class SetupDeleteTest {
   // with it.
   @IsTest
   static void theDeleteIsRememberedAndTakesWhatGoesWithIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
-      Id timeBlock = ShoreshTestData.timeBlock(ids.get('Main'), 'Swim time', 15)
-        .Id;
-      Program__c other = ShoreshTestData.program(ids.get('Season'), 'Teens');
-      ShoreshTestData.savedVersion(other.Id, ids.get('Week 1'), 'V');
+      Id timeBlock = TestData.timeBlock(ids.get('Main'), 'Swim time', 15).Id;
+      Program__c other = TestData.program(ids.get('Season'), 'Teens');
+      TestData.savedVersion(other.Id, ids.get('Week 1'), 'V');
       Test.startTest();
       SetupDelete.remove(timeBlock);
       SetupDelete.remove(other.Id);
@@ -388,7 +387,7 @@ private class SetupDeleteTest {
   // preview), in the camp's words, with what to do instead; nothing is asked about or deleted.
   @IsTest
   static void aSeasonWithPublishedHistoryIsRefusedOfferingArchive() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       String name = [
         SELECT Name
@@ -418,7 +417,7 @@ private class SetupDeleteTest {
 
   @IsTest
   static void aCampOrUnknownRecordIsNotTheseScreensToDelete() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       for (Id recordId : new List<Id>{ ids.get('Camp'), null }) {
         try {
@@ -435,9 +434,9 @@ private class SetupDeleteTest {
   // reload, an AI (read_delete_question, delete_from_setup) hears the problem alone.
   @IsTest
   static void somethingGoneIsRefusedWithoutThePageToAnAi() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Program__c gone = ShoreshTestData.program(season.Id, 'Main');
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Program__c gone = TestData.program(season.Id, 'Main');
     Database.delete(gone, AccessLevel.SYSTEM_MODE);
     Assert.areEqual(
       'That is no longer there. Reload the page.',

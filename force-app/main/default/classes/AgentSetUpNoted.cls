@@ -38,7 +38,7 @@ global with sharing class AgentSetUpNoted implements AgentRequest.Change {
     String kind = KINDS.get(AgentFields.text(body, 'kind').toLowerCase());
     String name = AgentFields.text(body, 'name');
     if (kind == null || String.isBlank(name)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say the kind (special event, special day or elective set) and the name the cell notes.'
       );
     }

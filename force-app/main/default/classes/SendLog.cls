@@ -11,19 +11,19 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
   // Each season's newest sends, which Settings reads (failedLast); OldSends never clears them.
   public static final Integer MOST_SHOWN = 200;
   // Sends refused before any post (kept as they are), and the posts to make.
-  private List<Send__c> sends;
-  private List<Delivery> deliveries;
+  private List<Delivery__c> sends;
+  private List<Post> deliveries;
 
   /** One post to make: where, what (and as which kind of file), and the send it is kept on. */
-  public class Delivery {
-    public Send__c log;
+  public class Post {
+    public Delivery__c log;
     public String destination;
     public String body;
     public String contentType;
   }
 
   /** Posts the deliveries and keeps the sends, just after this go. */
-  public static void deliver(List<Send__c> sends, List<Delivery> deliveries) {
+  public static void deliver(List<Delivery__c> sends, List<Post> deliveries) {
     if (!sends.isEmpty() || !deliveries.isEmpty()) {
       System.enqueueJob(new SendLog(sends, deliveries));
     }
@@ -31,11 +31,11 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
 
   /** The job that posts the deliveries and keeps the sends, for a test to start itself. */
   @TestVisible
-  private static SendLog job(List<Send__c> sends, List<Delivery> deliveries) {
+  private static SendLog job(List<Delivery__c> sends, List<Post> deliveries) {
     return new SendLog(sends, deliveries);
   }
 
-  private SendLog(List<Send__c> sends, List<Delivery> deliveries) {
+  private SendLog(List<Delivery__c> sends, List<Post> deliveries) {
     this.sends = sends;
     this.deliveries = deliveries;
   }
@@ -44,13 +44,13 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
    * Every post first, then the sends kept (no post may follow a save). Shoresh's own record of
    * what it did, like an import's, so kept in system mode: whoever made the send need only see
    * the season (the Flow action found it in user mode). This class's sharing still holds, and a
-   * send's season link is Read Only (Send__c.Season__c), so a connection shown the season Read
+   * send's season link is Read Only (Delivery__c.Season__c), so a connection shown the season Read
    * Only keeps its sends, and none is kept where the sender can't see the season (API-6.3).
    */
   public void execute(QueueableContext context) {
-    List<Send__c> kept = unsent();
+    List<Delivery__c> kept = unsent();
     System.attachFinalizer(new Unfinished(kept));
-    for (Delivery each : deliveries) {
+    for (Post each : deliveries) {
       posting(each);
       try {
         OutgoingDoors.post(each.destination, each.body, each.contentType);
@@ -62,7 +62,7 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
           ' to ' +
           each.destination +
           ': ' +
-          (e instanceof ShoreshException
+          (e instanceof SchedulingException
             ? e.getMessage()
             : ScreenErrors.of(e).getMessage());
       }
@@ -77,9 +77,9 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
    * them (API-6.9): one not yet posted says it wasn't sent.
    */
   @TestVisible
-  private List<Send__c> unsent() {
-    List<Send__c> kept = new List<Send__c>(sends);
-    for (Delivery each : deliveries) {
+  private List<Delivery__c> unsent() {
+    List<Delivery__c> kept = new List<Delivery__c>(sends);
+    for (Post each : deliveries) {
       each.log.Problem__c = stopped(
         each,
         'Salesforce stopped before sending it, so it wasn\'t sent.'
@@ -91,7 +91,7 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
 
   /** The post under way: until it is answered, it may not have arrived (API-6.9). */
   @TestVisible
-  private static void posting(Delivery each) {
+  private static void posting(Post each) {
     each.log.Problem__c = stopped(
       each,
       'Salesforce stopped the send before it was done, so it may not have arrived.'
@@ -99,7 +99,7 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
   }
 
   /** "Couldn't send <what> to <where>: <why>." for a send the job didn't finish. */
-  private static String stopped(Delivery each, String why) {
+  private static String stopped(Post each, String why) {
     return 'Couldn\'t send ' +
       each.log.What__c +
       ' to ' +
@@ -118,9 +118,9 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
    * job).
    */
   public with sharing class Unfinished implements Finalizer {
-    private List<Send__c> sends;
+    private List<Delivery__c> sends;
 
-    public Unfinished(List<Send__c> sends) {
+    public Unfinished(List<Delivery__c> sends) {
       this.sends = sends;
     }
 
@@ -133,8 +133,8 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
     /** The sends as the job left them, each kept on its own. */
     @TestVisible
     private void keep() {
-      List<Send__c> again = new List<Send__c>();
-      for (Send__c send : sends) {
+      List<Delivery__c> again = new List<Delivery__c>();
+      for (Delivery__c send : sends) {
         // The job's save was undone with it: each is kept afresh.
         again.add(send.clone(false));
       }
@@ -146,9 +146,9 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
   public static List<String> failedLast(Id seasonId) {
     List<String> failed = new List<String>();
     Set<String> seen = new Set<String>();
-    for (Send__c send : [
+    for (Delivery__c send : [
       SELECT System__c, What__c, Problem__c
-      FROM Send__c
+      FROM Delivery__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
       ORDER BY CreatedDate DESC, Name DESC

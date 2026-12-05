@@ -48,9 +48,9 @@ private class UnseenOverwritesTest {
   // CORE-6.26: the create-only save never changes a saved record.
   @IsTest
   static void core626ASavedRecordIsNeverChangedBlind() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Test.startTest();
       try {
         SeasonSetupController.saveRecords(
@@ -71,9 +71,9 @@ private class UnseenOverwritesTest {
   // CORE-6.26: a row save that changes a saved row must say what was seen; ticks alone need none.
   @IsTest
   static void core626ARowChangeWithNothingSeenIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Test.startTest();
       try {
         SetupTablesController.saveRow(
@@ -96,8 +96,8 @@ private class UnseenOverwritesTest {
   // CORE-6.27: changed since it showed, nothing is saved and the refusal says what it is now.
   @IsTest
   static void core627AWordChangedSinceIsRefusedNamingItNow() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       someoneElsesWord(camp.Id, 'Group', 'Cabin/Cabins');
       Test.startTest();
       String refused = refusal(
@@ -156,8 +156,8 @@ private class UnseenOverwritesTest {
   // CORE-6.27: a word not sent is never saved over (the AI's change stays).
   @IsTest
   static void core627AWordNotSentIsNeverSavedOver() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       someoneElsesWord(camp.Id, 'Group', 'Cabin/Cabins');
       Test.startTest();
       SeasonSetupController.saveCampLabels(
@@ -176,9 +176,9 @@ private class UnseenOverwritesTest {
   // CORE-6.28: a following word typed back to its standard word on a worksheet is kept.
   @IsTest
   static void core628AFollowingWordTypedBackOnAWorksheetIsKept() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       someoneElsesWord(camp.Id, 'Elective', 'Chug/Chugim');
       Assert.areEqual(
         'Chug',
@@ -216,9 +216,9 @@ private class UnseenOverwritesTest {
   // CORE-6.29: a list saved after the setup changed since its review is refused, nothing saved.
   @IsTest
   static void core629AListSavedAfterTheSetupChangedIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Map<String, Object> asked = ImportTestPlans.listPlan(
         season.Id,
         new List<Object>{
@@ -273,9 +273,9 @@ private class UnseenOverwritesTest {
   // CORE-6.30: the season box is a row save with what each field showed.
   @IsTest
   static void core630TheSeasonBoxIsARowSaveWithWhatItShowed() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       // Renamed by someone else while the box showed "Summer 2026".
       Database.update(
         new Season__c(Id = season.Id, Name = 'Summer 2027'),
@@ -315,9 +315,9 @@ private class UnseenOverwritesTest {
   // CORE-6.32: a merge of a place changed since the question showed it is refused, nothing merged.
   @IsTest
   static void core632AMergeOfAPlaceChangedSinceIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Location__c pool = new Location__c(
         Season__c = season.Id,
         Name = 'Pool',
@@ -405,9 +405,9 @@ private class UnseenOverwritesTest {
   // kept to the second, has moved).
   @IsTest
   static void core629ASpecialEventEditedSinceRefusesTheList() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       SpecialEvent__c colorWar = new SpecialEvent__c(
         Season__c = season.Id,
         Name = 'Color War'
@@ -456,22 +456,18 @@ private class UnseenOverwritesTest {
   // a raw error.
   @IsTest
   static void core629AnOffTimeBoxRemovedSinceRefusesTheList() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c program = ShoreshTestData.program(season.Id, 'Main');
-      TimeBlock__c block = ShoreshTestData.timeBlock(program.Id, 'Period 1', 9);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Program__c program = TestData.program(season.Id, 'Main');
+      TimeBlock__c block = TestData.timeBlock(program.Id, 'Period 1', 9);
       Location__c gym = new Location__c(
         Season__c = season.Id,
         Name = 'Gym',
         GroupsThatFit__c = 2
       );
       Database.insert(gym, AccessLevel.USER_MODE);
-      Activity__c archery = ShoreshTestData.activity(
-        season.Id,
-        'Archery',
-        gym.Id
-      );
+      Activity__c archery = TestData.activity(season.Id, 'Archery', gym.Id);
       Database.insert(archery, AccessLevel.USER_MODE);
       ActivityOffTime__c tuesday = new ActivityOffTime__c(
         Activity__c = archery.Id,
@@ -506,7 +502,7 @@ private class UnseenOverwritesTest {
   // CORE-6.26: a linked choice's name and who it applies to are saved only as seen.
   @IsTest
   static void core626ALinkedChoiceChangedSinceIsRefusedNamingItNow() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       LinkedChoiceSaves.Edit first = new LinkedChoiceSaves.Edit();
       first.offeringId = menu.dramaId;
@@ -568,8 +564,8 @@ private class UnseenOverwritesTest {
   // CORE-6.26: the weeks' Undo puts them back only while they have the dates following gave them.
   @IsTest
   static void core626AWeekMovedSinceStopsTheWeeksUndo() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       Season__c season = new Season__c(
         Name = 'Summer 2026',
         Camp__c = camp.Id,
@@ -633,9 +629,9 @@ private class UnseenOverwritesTest {
   // CORE-6.26: a row save refuses a field its seen doesn't say; a field seen blank is said.
   @IsTest
   static void core626ARowFieldWithNothingSeenIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Location__c pool = new Location__c(
         Season__c = season.Id,
         Name = 'Pool',
@@ -659,11 +655,11 @@ private class UnseenOverwritesTest {
         JSON.serialize(
           new Map<String, Object>{
             'attributes' => new Map<String, Object>{
-              'type' => ShoreshSchema.queryName(Location__c.SObjectType)
+              'type' => PackageSchema.queryName(Location__c.SObjectType)
             },
             'Id' => pool.Id,
             'Name' => 'Pool',
-            ShoreshSchema.queryName(Location__c.Notes__c) => null
+            PackageSchema.queryName(Location__c.Notes__c) => null
           }
         ),
         Location__c.class
@@ -687,9 +683,9 @@ private class UnseenOverwritesTest {
   // CORE-6.32: a merge must keep one of the places the question showed.
   @IsTest
   static void core632AMergeKeepingAPlaceNotShownIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Location__c pool = new Location__c(
         Season__c = season.Id,
         Name = 'Pool',
@@ -735,8 +731,8 @@ private class UnseenOverwritesTest {
   // change; a following word changed since is said as it reads, never as Shoresh's own.
   @IsTest
   static void core627SameWordsAreNoRefusalAndAFollowingWordIsSaidAsItReads() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       // Group was put back by someone else; Elective set follows Elective's Chug.
       someoneElsesWord(camp.Id, 'Elective', 'Chug/Chugim');
       Test.startTest();
@@ -773,10 +769,10 @@ private class UnseenOverwritesTest {
   // gives the same stamp; a season that is gone is said as a read that failed.
   @IsTest
   static void core629TheSetupToReviewIsTheSeasonsOwnOrSaidAsNotRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Season__c gone = ShoreshTestData.season(camp.Id, 'Summer 2025');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Season__c gone = TestData.season(camp.Id, 'Summer 2025');
       Database.delete(gone, AccessLevel.USER_MODE);
       Test.startTest();
       SeasonSetupReader.SeasonSetup withCamp = ImportController.getSetupToReview(

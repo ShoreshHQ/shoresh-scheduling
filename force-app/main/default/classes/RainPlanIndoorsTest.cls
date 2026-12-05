@@ -8,7 +8,7 @@ private class RainPlanIndoorsTest {
   // The camp is built once for the class (setup) and read back in each test (camp()).
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = build();
@@ -28,10 +28,10 @@ private class RainPlanIndoorsTest {
   }
 
   private static Map<String, Id> build() {
-    Camp__c camp = ShoreshTestData.camp('Test Camp');
-    Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    Camp__c camp = TestData.camp('Test Camp');
+    Season__c season = TestData.fullSeason(camp.Id);
     // Swim (indoors), Soccer (outdoors, rain plan Gym games), Gym games (indoors).
-    Map<String, Id> ids = ShoreshTestData.placesAndActivities(season.Id);
+    Map<String, Id> ids = TestData.placesAndActivities(season.Id);
     ids.put('Season', season.Id);
     return ids;
   }
@@ -73,11 +73,7 @@ private class RainPlanIndoorsTest {
     // The scheduler made the camp in setup, so it is theirs to see under sharing.
     User scheduler = scheduler(ids);
     System.runAs(scheduler) {
-      Activity__c hike = ShoreshTestData.activity(
-        ids.get('Season'),
-        'Hike',
-        null
-      );
+      Activity__c hike = TestData.activity(ids.get('Season'), 'Hike', null);
       hike.Outdoor__c = true;
       hike.RainPlan__c = ids.get('Soccer');
       Assert.isTrue(

@@ -62,7 +62,7 @@ private class AgentWeekSourcesTest {
     try {
       finder('copy').find(weekOne(), 'Week 1', null);
       Assert.fail('Expected a refusal');
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       Assert.areEqual(
         'Say which of Week 1\'s schedules to copy (from). What it can copy: Week 1 · Generated Schedule; Week 1 · Published schedule; Week 1 · Before the trip (version).',
         e.getMessage()
@@ -77,7 +77,7 @@ private class AgentWeekSourcesTest {
       finder('start from')
         .find(new List<ManualBuildViews.WeekSource>(), 'Week 1', null);
       Assert.fail('Expected a refusal');
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       Assert.areEqual(
         'There is nothing called "Week 1" to start from. There is nothing to start from yet.',
         e.getMessage()

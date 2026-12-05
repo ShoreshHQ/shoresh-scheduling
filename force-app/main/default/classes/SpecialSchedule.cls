@@ -168,8 +168,8 @@ public with sharing class SpecialSchedule {
     return type.getDescribe(SObjectDescribeOptions.DEFERRED).isAccessible();
   }
 
-  private static ShoreshException notFound() {
-    return new ShoreshException(
+  private static SchedulingException notFound() {
+    return new SchedulingException(
       AgentRefusal.withFix(
         'That was not found, or you don\'t have access to it.',
         'Reload the page.'

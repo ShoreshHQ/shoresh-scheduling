@@ -27,7 +27,7 @@ public with sharing class SlotRunChecks {
   /** A run may not start partway through a placement (it would cut off the part before). */
   public static void checkStartsClean(String firstSlot) {
     if (SlotIds.isCarryOn(firstSlot)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'That change would cut into the cell next to it.',
           'Reload the page and try again.'

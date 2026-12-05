@@ -225,12 +225,12 @@ public with sharing class ImportListRows {
     Set<Schema.SObjectField> seen = new Set<Schema.SObjectField>();
     for (String name : values.keySet()) {
       // The screen names fields (with the package's prefix once it has one).
-      Schema.SObjectField field = ShoreshSchema.field(type, name);
+      Schema.SObjectField field = PackageSchema.field(type, name);
       // A list never renames anything (names are how rows find what is set up); a week is
       // found by the day it starts, so its name can change and its start can't.
       Boolean renaming =
         field != null &&
-        ShoreshSchema.localName(field) == 'Name' &&
+        PackageSchema.localName(field) == 'Name' &&
         !entry.isNew() &&
         kind != 'Week';
       Boolean moving = field == Week__c.StartDate__c && !entry.isNew();
@@ -272,7 +272,7 @@ public with sharing class ImportListRows {
     Map<String, Object> links = entry.valuesOf('refs');
     Set<Schema.SObjectField> seen = new Set<Schema.SObjectField>();
     for (String name : links.keySet()) {
-      Schema.SObjectField field = ShoreshSchema.field(type, name);
+      Schema.SObjectField field = PackageSchema.field(type, name);
       Boolean moving = NEW_ONLY_LINKS.contains(field) && !entry.isNew();
       if (
         !LINK_FIELDS.get(kind).contains(field) ||

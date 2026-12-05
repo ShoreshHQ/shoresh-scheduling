@@ -104,7 +104,7 @@ private class SchedulePublishTest {
   // PUB-4.1
   @IsTest
   static void theFirstPublishCopiesTheDraftAsTheWeeksPublishedSchedule() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
@@ -168,7 +168,7 @@ private class SchedulePublishTest {
   // PUB-4.2
   @IsTest
   static void laterEditsDontTouchThePublishedCopy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -189,7 +189,7 @@ private class SchedulePublishTest {
   // PUB-6.3
   @IsTest
   static void publishingAgainShowsWhatChangesThenKeepsTheOldOneAsHistory() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -242,7 +242,7 @@ private class SchedulePublishTest {
   // PUB-6.1
   @IsTest
   static void aReplacedPublishedScheduleIsKeptAsHistory() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -302,7 +302,7 @@ private class SchedulePublishTest {
 
   @IsTest
   static void aWeekWhoseOnlyHistoryIsAReplacedCopyIsNotDeleted() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -345,7 +345,7 @@ private class SchedulePublishTest {
 
   @IsTest
   static void publishingTheWeekAsItIsAgainChangesNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -372,7 +372,7 @@ private class SchedulePublishTest {
   // PUB-4.4
   @IsTest
   static void aWeekChangedSinceThePreviewIsNotPublished() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       Test.startTest();
@@ -396,7 +396,7 @@ private class SchedulePublishTest {
   // PUB-4.4
   @IsTest
   static void aWeekSomeoneElsePublishedSinceThePreviewIsNotReplaced() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       SchedulePublish.Preview preview = ManualBuildController.previewPublish(
@@ -426,7 +426,7 @@ private class SchedulePublishTest {
 
   @IsTest
   static void onlyADraftCanBePublished() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       Id versionId = ManualBuildController.saveVersion(draftId, 'Kept');
@@ -445,7 +445,7 @@ private class SchedulePublishTest {
 
   @IsTest
   static void aWeekWithNothingInItIsNotPublished() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       Database.delete(
@@ -476,7 +476,7 @@ private class SchedulePublishTest {
   // PUB-6.1
   @IsTest
   static void unpublishKeepsThePublishedScheduleAsHistoryAndLeavesTheWeekWithNone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -540,7 +540,7 @@ private class SchedulePublishTest {
   @IsTest
   static void aCopyNoLongerPublishedIsNamedByWhenItWasPublished() {
     // Greg, 2026-10-19: in the user's time zone (the scheduler's is New York) and locale (en_US).
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Datetime published = Datetime.newInstanceGmt(2026, 10, 18, 18, 40, 0);
       Assert.areEqual(
         'Published Oct 18, 2:40 PM',
@@ -558,7 +558,7 @@ private class SchedulePublishTest {
   // clock before stays as written and is still read as Publish's.
   @IsTest
   static void aCopyIsNamedOnTheCampsClock() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Datetime published = Datetime.newInstanceGmt(2026, 10, 18, 18, 40, 0);
       Assert.areEqual(
         'Published Oct 18, 11:40 AM',
@@ -587,7 +587,7 @@ private class SchedulePublishTest {
   @IsTest
   static void aCopyIsNamedOnATwentyFourHourClockWhereTheUsersLocaleUsesOne() {
     // ADR 0008 item 11: a user whose locale writes 1 PM as 13:00 (en_GB) gets "14:40".
-    User british = ShoreshTestData.scheduler();
+    User british = TestData.scheduler();
     british.LocaleSidKey = 'en_GB';
     System.runAs(new User(Id = UserInfo.getUserId())) {
       Database.update(british, AccessLevel.SYSTEM_MODE);
@@ -603,7 +603,7 @@ private class SchedulePublishTest {
 
   @IsTest
   static void aPublishedCopySomeoneRenamedKeepsTheirNameWhenReplaced() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -636,7 +636,7 @@ private class SchedulePublishTest {
 
   @IsTest
   static void anUnpublishedCopyCanBeRenamedAndRestoredButNotDeleted() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -675,7 +675,7 @@ private class SchedulePublishTest {
 
   @IsTest
   static void oneUnpublishedThatWasPublishedBeforePublishingWasBuiltStaysHistory() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       Id oldId = ManualBuildController.saveVersion(draftId, 'Opening week');
@@ -713,7 +713,7 @@ private class SchedulePublishTest {
 
   @IsTest
   static void publishingAgainAfterUnpublishIsAFirstPublish() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -749,7 +749,7 @@ private class SchedulePublishTest {
 
   @IsTest
   static void unpublishIsRefusedWhenTheWeekWasPublishedOrUnpublishedSince() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -782,7 +782,7 @@ private class SchedulePublishTest {
 
   @IsTest
   static void aStaleUnpublishLeavesThePublishedScheduleAlone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       placeOver(draftId, '', 'Swim');
@@ -810,14 +810,14 @@ private class SchedulePublishTest {
   // PROG-6.1
   @IsTest
   static void eachProgramsWeekPublishesOnItsOwn() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id mainDraft = startWeek(ids);
       placeOver(mainDraft, '', 'Soccer');
-      Program__c teens = ShoreshTestData.program(ids.get('Season'), 'Teens');
-      Id morning = ShoreshTestData.timeBlock(teens.Id, 'Morning', 9).Id;
-      Id teenGroup = ShoreshTestData.groupIn(
-          ShoreshTestData.division(teens.Id, 'Teens').Id,
+      Program__c teens = TestData.program(ids.get('Season'), 'Teens');
+      Id morning = TestData.timeBlock(teens.Id, 'Morning', 9).Id;
+      Id teenGroup = TestData.groupIn(
+          TestData.division(teens.Id, 'Teens').Id,
           'Teen A'
         )
         .Id;

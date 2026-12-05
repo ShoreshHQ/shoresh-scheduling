@@ -51,11 +51,8 @@ private class AgentSupportCodesTest {
   static void theKeepDoorAnswersOnlyThatTheCodeWasKept() {
     Map<String, Object> kept;
     Map<String, Object> refused;
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshTestData.season(
-        ShoreshTestData.camp('Camp Willow Bend').Id,
-        'Summer 2026'
-      );
+    System.runAs(TestData.scheduler()) {
+      TestData.season(TestData.camp('Camp Willow Bend').Id, 'Summer 2026');
       Test.startTest();
       keep(new Map<String, Object>{ 'code' => 'K7Q-4MX', 'detail' => 'x' });
       kept = (Map<String, Object>) JSON.deserializeUntyped(
@@ -78,7 +75,7 @@ private class AgentSupportCodesTest {
   // knows, naming who sent it, once, and even when the request around it is undone.
   @IsTest
   static void theConnectorKeepsItsCodeAsAScreenDoes() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     List<Object> kept;
     List<Object> again;
     List<Object> unseen;
@@ -141,7 +138,7 @@ private class AgentSupportCodesTest {
   // the connector gives no code.
   @IsTest
   static void pastTheHourlyCapTheDoorKeepsNothing() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     List<ErrorLog__c> earlier = new List<ErrorLog__c>();
     for (Integer i = 0; i < 50; i++) {
       earlier.add(new ErrorLog__c(Name = 'SWIM' + i, Person__c = scheduler.Id));
@@ -165,9 +162,9 @@ private class AgentSupportCodesTest {
 
   // API-1.166: only someone with Shoresh Scheduler adds a log; the door reads none back.
   @IsTest
-  static void withoutShoreshSchedulerNoCodeIsKept() {
+  static void withoutSchedulerSetNoCodeIsKept() {
     List<Object> refused;
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       Test.startTest();
       refused = keep(
         new Map<String, Object>{ 'code' => 'K7Q-4MX', 'detail' => 'Swim' }
@@ -182,7 +179,7 @@ private class AgentSupportCodesTest {
   // detail), only that one; a code that isn't there, or isn't a code, is said so.
   @IsTest
   static void aSchedulerReadsOneCodeInFull() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Test.startTest();
       ErrorCodes.keepFromConnector('K7Q-4MX', 'TypeError in Archery plan');
       ErrorCodes.keepFromConnector('PQR-7AC', 'Another problem: Cedar');
@@ -191,7 +188,7 @@ private class AgentSupportCodesTest {
     List<Object> one;
     List<Object> unknown;
     List<Object> notACode;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       one = read('k7q-4mx');
       unknown = read('ACD-EFG');
       notACode = read('hello');
@@ -221,12 +218,12 @@ private class AgentSupportCodesTest {
 
   // API-1.167: without Shoresh Scheduler nothing is read, and the person is told what it needs.
   @IsTest
-  static void withoutShoreshSchedulerTheCodeIsNotRead() {
+  static void withoutSchedulerSetTheCodeIsNotRead() {
     Test.startTest();
     ErrorCodes.keepFromConnector('K7Q-4MX', 'TypeError in Archery plan');
     Test.stopTest();
     List<Object> refused;
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       refused = read('K7Q-4MX');
     }
     Assert.areEqual(400, refused[0]);

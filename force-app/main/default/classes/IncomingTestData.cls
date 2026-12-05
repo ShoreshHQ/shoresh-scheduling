@@ -1,6 +1,6 @@
 /**
  * A camp for incoming-batch tests (IncomingCamperTest and the others): Camp Willow's Summer 2026
- * (ShoreshTestData.fullSeason) with Chugim (Archery, Swim) in Week 1, and a sending user holding
+ * (TestData.fullSeason) with Chugim (Archery, Swim) in Week 1, and a sending user holding
  * one permission set only, shown the season as a camp's sharing rule would. Synthetic data only.
  */
 @IsTest
@@ -35,8 +35,8 @@ public class IncomingTestData {
   /** Chugim in Week 1, offering Archery and Swim. */
   public IncomingTestData withElectives() {
     List<Activity__c> activities = new List<Activity__c>{
-      ShoreshTestData.activity(season.Id, 'Archery', null),
-      ShoreshTestData.activity(season.Id, 'Swim', null)
+      TestData.activity(season.Id, 'Archery', null),
+      TestData.activity(season.Id, 'Swim', null)
     };
     Database.insert(activities, AccessLevel.SYSTEM_MODE);
     ids.put('Archery', activities[0].Id);
@@ -103,7 +103,7 @@ public class IncomingTestData {
    * also sends as), Read/Write for any other.
    */
   public User sender(String permissionSet) {
-    User user = ShoreshTestData.userWith(permissionSet);
+    User user = TestData.userWith(permissionSet);
     System.runAs(new User(Id = UserInfo.getUserId())) {
       Database.insert(
         new Season__Share(

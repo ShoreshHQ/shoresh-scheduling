@@ -52,33 +52,33 @@ public with sharing class ElectiveSetTimes {
     }
     List<String> setFields = new List<String>{ 'Id', 'Name' };
     for (Schema.SObjectField field : FIELDS) {
-      setFields.add(ShoreshSchema.queryName(field));
+      setFields.add(PackageSchema.queryName(field));
     }
     if (lastReadable()) {
-      setFields.add(ShoreshSchema.queryName(ElectiveSet__c.LastTimeBlock__c));
+      setFields.add(PackageSchema.queryName(ElectiveSet__c.LastTimeBlock__c));
     }
-    String startTime = ShoreshSchema.queryName(TimeBlock__c.StartTime__c);
-    String sortOrder = ShoreshSchema.queryName(TimeBlock__c.SortOrder__c);
+    String startTime = PackageSchema.queryName(TimeBlock__c.StartTime__c);
+    String sortOrder = PackageSchema.queryName(TimeBlock__c.SortOrder__c);
     List<TimeBlock__c> blocks = Database.queryWithBinds(
       'SELECT Id, Name, ' +
         startTime +
         ', ' +
-        ShoreshSchema.queryName(TimeBlock__c.EndTime__c) +
+        PackageSchema.queryName(TimeBlock__c.EndTime__c) +
         ', ' +
-        ShoreshSchema.queryName(TimeBlock__c.PartOfDay__c) +
+        PackageSchema.queryName(TimeBlock__c.PartOfDay__c) +
         ', ' +
         sortOrder +
         ', (SELECT ' +
         String.join(setFields, ', ') +
         ' FROM ' +
-        ShoreshSchema.childRelationship(
+        PackageSchema.childRelationship(
           TimeBlock__c.SObjectType,
           ElectiveSet__c.TimeBlock__c
         ) +
         ' ORDER BY Name, Id) FROM ' +
-        ShoreshSchema.queryName(TimeBlock__c.SObjectType) +
+        PackageSchema.queryName(TimeBlock__c.SObjectType) +
         ' WHERE ' +
-        ShoreshSchema.queryName(TimeBlock__c.Program__c) +
+        PackageSchema.queryName(TimeBlock__c.Program__c) +
         ' = :programId ORDER BY ' +
         startTime +
         ', ' +

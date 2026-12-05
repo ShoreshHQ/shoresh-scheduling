@@ -408,13 +408,13 @@ public with sharing class SchedulePublish {
     List<ScheduleDays.DayGrid> days
   ) {
     if (days.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is nothing to publish yet, so nothing was published.'
       );
     }
     for (ScheduleDays.DayGrid day : days) {
       if (day.grid == null) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           DayWords.say(day.day) +
             ' could not be read (' +
             day.problem +

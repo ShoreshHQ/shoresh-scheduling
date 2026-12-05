@@ -2,7 +2,7 @@
  * read_learned_answers (API-1.93): "What Shoresh has learned" as the screen lists it. What the
  * screen reads is read as it reads it (GET /v1/read_learned_answers: the season's setup with the
  * camp's words, LearnedController.getLearned and getLearnedHistory), and the list is worked out
- * with the screen's own modules (c/shoreshLearned history.js and builtIn.js, shipped beside this
+ * with the screen's own modules (c/learned history.js and builtIn.js, shipped beside this
  * file), so the AI reads the same lines, in the same order and words, as the person. Each line
  * the screen gives Change or Forget (an answer remembered now) or Forget pattern (a pattern there
  * now) carries what those actions take back: an answer by its line (API-1.150) or a pattern, and seen.
@@ -206,7 +206,7 @@ async function forgetAnswer(capability, input, at) {
 /**
  * Undo on What Shoresh has learned lasts as long as the screen's (API-1.97): the screen holds each
  * Change, Forget and Forget pattern this visit made and offers Undo on it only while its page is
- * open (c/shoreshLearned shoreshLearned.js undos). The connector holds each undo its own actions
+ * open (c/learned learned.js undos). The connector holds each undo its own actions
  * were given while it runs (every chat of the AI app shares it), and only those can be undone,
  * each once.
  */

@@ -7,8 +7,8 @@
 private class DeleteProtectionTest {
   @IsTest
   static void aSeasonWithWeekExceptionsCanBeDeleted() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.fullSeason(camp.Id);
     Assert.areEqual(1, [SELECT COUNT() FROM WeekException__c WITH SYSTEM_MODE]);
 
     Database.delete(season, AccessLevel.SYSTEM_MODE);
@@ -23,8 +23,8 @@ private class DeleteProtectionTest {
 
   @IsTest
   static void aSeasonWithAnImportedWeekCanBeDeleted() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.fullSeason(camp.Id);
     Program__c program = [
       SELECT Id
       FROM Program__c
@@ -39,11 +39,7 @@ private class DeleteProtectionTest {
       WITH SYSTEM_MODE
       LIMIT 1
     ];
-    ShoreshTestData.version(
-      program.Id,
-      week.Id,
-      'Imported from last-summer.xlsx'
-    );
+    TestData.version(program.Id, week.Id, 'Imported from last-summer.xlsx');
 
     Database.delete(season, AccessLevel.SYSTEM_MODE);
 
@@ -53,9 +49,9 @@ private class DeleteProtectionTest {
 
   @IsTest
   static void deletingOneSeasonLeavesTheOtherAlone() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c doomed = ShoreshTestData.fullSeason(camp.Id);
-    Season__c kept = ShoreshTestData.fullSeason(camp.Id);
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c doomed = TestData.fullSeason(camp.Id);
+    Season__c kept = TestData.fullSeason(camp.Id);
     Database.delete(doomed, AccessLevel.SYSTEM_MODE);
     Assert.areEqual(
       1,
@@ -74,8 +70,8 @@ private class DeleteProtectionTest {
 
   @IsTest
   static void aGroupTakesItsWeekExceptionsButItsDivisionCannotBeDeleted() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    ShoreshTestData.fullSeason(camp.Id);
+    Camp__c camp = TestData.camp('Camp Willow');
+    TestData.fullSeason(camp.Id);
     WeekException__c row = [
       SELECT Group__c, Group__r.Division__c, Group__r.Division__r.Program__c
       FROM WeekException__c
@@ -106,8 +102,8 @@ private class DeleteProtectionTest {
 
   @IsTest
   static void aCampWithSeasonsCannotBeDeleted() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    ShoreshTestData.season(camp.Id, 'Summer 2026');
+    Camp__c camp = TestData.camp('Camp Willow');
+    TestData.season(camp.Id, 'Summer 2026');
     Assert.isFalse(
       Database.delete(camp.Id, false, AccessLevel.SYSTEM_MODE).isSuccess()
     );
@@ -115,7 +111,7 @@ private class DeleteProtectionTest {
 
   @IsTest
   static void aSeasonWithPublishedHistoryCannotBeDeleted() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new CampLabel__c(
         Camp__c = camp.Id,
@@ -125,10 +121,10 @@ private class DeleteProtectionTest {
       ),
       AccessLevel.SYSTEM_MODE
     );
-    Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    Season__c season = TestData.fullSeason(camp.Id);
     PublishedTestData.schedule(
-      ShoreshTestData.lastSeasonIds.get('Main'),
-      ShoreshTestData.lastSeasonIds.get('Week 1')
+      TestData.lastSeasonIds.get('Main'),
+      TestData.lastSeasonIds.get('Week 1')
     );
 
     Database.DeleteResult result = Database.delete(
@@ -151,13 +147,10 @@ private class DeleteProtectionTest {
 
   @IsTest
   static void aProgramWithPublishedHistoryCannotBeDeleted() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Program__c program = ShoreshTestData.program(season.Id, 'Main');
-    PublishedTestData.schedule(
-      program.Id,
-      ShoreshTestData.weeks(season.Id, 1)[0].Id
-    );
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Program__c program = TestData.program(season.Id, 'Main');
+    PublishedTestData.schedule(program.Id, TestData.weeks(season.Id, 1)[0].Id);
 
     Database.DeleteResult result = Database.delete(
       program.Id,
@@ -174,9 +167,9 @@ private class DeleteProtectionTest {
 
   @IsTest
   static void aRefusedProgramDeleteKeepsItsGroupsUntickedWeeks() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Program__c program = [
         SELECT Id
         FROM Program__c
@@ -185,7 +178,7 @@ private class DeleteProtectionTest {
       ];
       PublishedTestData.schedule(
         program.Id,
-        ShoreshTestData.lastSeasonIds.get('Week 1')
+        TestData.lastSeasonIds.get('Week 1')
       );
       try {
         SeasonSetupController.deleteRecord(program.Id);
@@ -204,13 +197,10 @@ private class DeleteProtectionTest {
 
   @IsTest
   static void aWeekWithPublishedHistoryCannotBeDeleted() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Week__c week = ShoreshTestData.weeks(season.Id, 1)[0];
-    PublishedTestData.schedule(
-      ShoreshTestData.program(season.Id, 'Main').Id,
-      week.Id
-    );
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Week__c week = TestData.weeks(season.Id, 1)[0];
+    PublishedTestData.schedule(TestData.program(season.Id, 'Main').Id, week.Id);
 
     Database.DeleteResult result = Database.delete(
       week.Id,
@@ -228,10 +218,10 @@ private class DeleteProtectionTest {
 
   @IsTest
   static void withoutPublishedHistoryProgramsAndWeeksDelete() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Program__c program = ShoreshTestData.program(season.Id, 'Main');
-    Week__c week = ShoreshTestData.weeks(season.Id, 1)[0];
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Program__c program = TestData.program(season.Id, 'Main');
+    Week__c week = TestData.weeks(season.Id, 1)[0];
     Database.delete(program, AccessLevel.SYSTEM_MODE);
     Database.delete(week, AccessLevel.SYSTEM_MODE);
     Assert.areEqual(0, [SELECT COUNT() FROM Program__c WITH SYSTEM_MODE]);
@@ -244,10 +234,10 @@ private class DeleteProtectionTest {
   // are archived was already read while setting up.
   @IsTest
   static void withoutPublishedHistoryADeleteReadsNoCamp() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Program__c program = ShoreshTestData.program(season.Id, 'Main');
-    Week__c week = ShoreshTestData.weeks(season.Id, 1)[0];
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Program__c program = TestData.program(season.Id, 'Main');
+    Week__c week = TestData.weeks(season.Id, 1)[0];
     Test.startTest();
     Integer before = Limits.getQueries();
     Database.delete(program, AccessLevel.SYSTEM_MODE);
@@ -263,8 +253,8 @@ private class DeleteProtectionTest {
   // One delete across two camps: each refusal is in its own camp's words.
   @IsTest
   static void aBulkDeleteIsRefusedInEachCampsOwnWords() {
-    Camp__c willow = ShoreshTestData.camp('Camp Willow');
-    Camp__c oak = ShoreshTestData.camp('Camp Oak');
+    Camp__c willow = TestData.camp('Camp Willow');
+    Camp__c oak = TestData.camp('Camp Oak');
     Database.insert(
       new CampLabel__c(
         Camp__c = oak.Id,
@@ -276,11 +266,11 @@ private class DeleteProtectionTest {
     );
     List<Program__c> programs = new List<Program__c>();
     for (Camp__c camp : new List<Camp__c>{ willow, oak }) {
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c program = ShoreshTestData.program(season.Id, camp.Name);
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Program__c program = TestData.program(season.Id, camp.Name);
       PublishedTestData.schedule(
         program.Id,
-        ShoreshTestData.weeks(season.Id, 1)[0].Id
+        TestData.weeks(season.Id, 1)[0].Id
       );
       programs.add(program);
     }
@@ -303,10 +293,10 @@ private class DeleteProtectionTest {
 
   @IsTest
   static void aWeekExceptionMustNameAGroupFromTheSameSeason() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c first = ShoreshTestData.fullSeason(camp.Id);
-    Season__c second = ShoreshTestData.season(camp.Id, 'Summer 2027');
-    Week__c otherWeek = ShoreshTestData.weeks(second.Id, 1)[0];
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c first = TestData.fullSeason(camp.Id);
+    Season__c second = TestData.season(camp.Id, 'Summer 2027');
+    Week__c otherWeek = TestData.weeks(second.Id, 1)[0];
     Group__c firstGroup = [
       SELECT Id
       FROM Group__c

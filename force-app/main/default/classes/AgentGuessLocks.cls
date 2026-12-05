@@ -49,7 +49,7 @@ public with sharing class AgentGuessLocks {
   public static void record(Id recordId) {
     Database.queryWithBinds(
       'SELECT Id FROM ' +
-        ShoreshSchema.queryName(recordId.getSObjectType()) +
+        PackageSchema.queryName(recordId.getSObjectType()) +
         ' WHERE Id = :recordId FOR UPDATE',
       new Map<String, Object>{ 'recordId' => recordId },
       AccessLevel.USER_MODE

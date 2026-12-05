@@ -55,14 +55,14 @@ public with sharing class AgentUndoSpecial {
     Map<String, Object> held
   ) {
     if (held == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing to undo: no change to "' +
           found.owner.name +
           '" made through your AI is held. Undo here lasts until the AI app is closed, as its page\'s lasts only while the page is open.'
       );
     }
     if (AgentUndoHeld.kindOf(held) != AgentUndo.EDIT) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'The page has no Undo for "' +
           held.get('label') +
           '", so nothing was undone.'

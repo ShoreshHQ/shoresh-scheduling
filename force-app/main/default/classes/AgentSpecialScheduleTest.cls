@@ -138,7 +138,7 @@ private class AgentSpecialScheduleTest {
   // the page's own save, only while the cells hold what was read.
   @IsTest
   static void aCellIsTheScreensSaveOnlyWhileItHoldsWhatWasRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -187,7 +187,7 @@ private class AgentSpecialScheduleTest {
   // what each cell holds, and the revision as seen; a plan never saved is "none".
   @IsTest
   static void aSpecialScheduleIsReadAsItsPageShowsIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       SpecialScheduleTestData.addEvent(ids.get('Season'), 'Tug of War');
@@ -225,7 +225,7 @@ private class AgentSpecialScheduleTest {
   // conversation, made through the page's own save; nothing held is said.
   @IsTest
   static void aCellIsUndoneAsItsPageUndoesIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -284,7 +284,7 @@ private class AgentSpecialScheduleTest {
   // API-1.176: a special schedule's Undo question names the change and when it was made.
   @IsTest
   static void aSpecialCellsUndoQuestionSaysWhenItWasMade() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -336,7 +336,7 @@ private class AgentSpecialScheduleTest {
   // event's refuses it in the screen's words, with nothing changed.
   @IsTest
   static void aCellOfASpecialDayTakesAnElectiveSetAndAnEventsRefusesIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.colorWar(ids);
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -386,7 +386,7 @@ private class AgentSpecialScheduleTest {
   // API-1.78
   @IsTest
   static void theFrameIsTheScreensChangeAtTheRevisionSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -472,7 +472,7 @@ private class AgentSpecialScheduleTest {
   // changed it; the page still open at 5 is refused in its own words. Nothing is overwritten.
   @IsTest
   static void aSpecialPlanIsChangedOnlyAtTheRevisionEachSideRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -514,7 +514,7 @@ private class AgentSpecialScheduleTest {
   // API-1.79, API-1.148: the screen's Set it up and nothing else: no version, and no Undo.
   @IsTest
   static void setItUpIsTheScreensAndKeepsNoVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id draftId = ManualBuildController.startBlankWeek(
           ids.get('Main'),
@@ -573,7 +573,7 @@ private class AgentSpecialScheduleTest {
   @IsTest
   static void aTripIsSetUpAsASpecialDay() {
     // SPECIAL-1.5: a trip is set up as a special day, through an AI as on the screen.
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id draftId = ManualBuildController.startBlankWeek(
           ids.get('Main'),
@@ -618,7 +618,7 @@ private class AgentSpecialScheduleTest {
   // plurals: its special days and events, an event's stations and its time blocks.
   @IsTest
   static void aSpecialScheduleIsRefusedInTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -719,7 +719,7 @@ private class AgentSpecialScheduleTest {
   // which kind, never told "on that day", and kind finds it.
   @IsTest
   static void aSpecialIsFoundAsSpelledAndASharedNameIsAskedByKind() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.colorWar(ids);
       SpecialScheduleTestData.addEvent(ids.get('Season'), 'ColorWar');

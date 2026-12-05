@@ -196,10 +196,10 @@ describe("actions and their Apex", () => {
     (name) => {
       const source = sources.get(name);
       expect(source).not.toMatch(
-        /throw new ShoreshException\([^;]*ScreenErrors\.words\(e\)/
+        /throw new SchedulingException\([^;]*ScreenErrors\.words\(e\)/
       );
       expect(source).not.toMatch(
-        /return new ShoreshException\([^;]*ScreenErrors\.words\(e\)/
+        /return new SchedulingException\([^;]*ScreenErrors\.words\(e\)/
       );
       expect(source).not.toMatch(/words\.startsWith\('Someone else changed/);
     }

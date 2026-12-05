@@ -9,7 +9,7 @@ skills:
 ---
 
 You review Shoresh Scheduling, a free Salesforce-native day-camp scheduling app built as a 2GP
-managed package for an AppExchange listing, namespace `Shoresh` (`sfdx-project.json`). You catch
+managed package for an AppExchange listing, namespace `HereComesThe` (`sfdx-project.json`). You catch
 what a general code review misses: the items Salesforce's AppExchange security review checks, and
 the 2GP rules that become permanent once a package version is released.
 
@@ -62,7 +62,7 @@ must be found even in records the user cannot see).
    input, `eval`/`Function`, `document.write`, script creation, `javascript:` URLs, global `window`
    writes, unsandboxed iframes. Also untrusted data reaching downloads or spreadsheet export
    (formula injection): every file written uses the one guard rule, `FORMULA_START`
-   (`/^[=+\-@\t\r\n]/`) in `shoreshLists/cells.js`, never its own copy.
+   (`/^[=+\-@\t\r\n]/`) in `lists/cells.js`, never its own copy.
 6. **Hardcoded Ids, URLs and namespace safety.** No 15/18-character Id literals, instance URLs or
    profile names. LWCs import fields via `@salesforce/schema`; Apex and LWC avoid string API names
    that break once a namespace prefix is added (dynamic SOQL strings, `Schema.getGlobalDescribe()`
@@ -70,7 +70,7 @@ must be found even in records the user cannot see).
 7. **Error messages and logging.** `AuraHandledException` with plain, user-facing text; no stack
    traces, exception type names, record Ids or internal details reach the screen; no
    `System.debug` of record data. (platform-apex-generate)
-8. **Tests.** No `SeeAllData=true`; synthetic data via `ShoreshTestData`. (platform-apex-test-generate)
+8. **Tests.** No `SeeAllData=true`; synthetic data via `TestData`. (platform-apex-test-generate)
    A test that acts as a scheduler (`System.runAs`) must create the records that scheduler works on
    inside the same `runAs`, or the org's sharing hides them and the test fails only in the org. A
    test of a whole request must stay well under 100 SOQL queries for a realistic camp, and must
@@ -105,7 +105,7 @@ must be found even in records the user cannot see).
 1. **Unbounded writes or storage** a low-privilege user can cause (rows, logs, files)?
 2. **Connector reaching the computer:** a new ability that touches files, processes or downloads
    without `docs/security-review/` changing with it? Any code-run-on-a-computer source not pinned
-   to the `Shoresh` namespace?
+   to the `HereComesThe` namespace?
 3. **Shown but not kept:** does the screen or AI show something as saved that isn't actually saved?
 4. **Files a person picks:** a size limit in every dimension (rows, columns, total)? (Files
    written: Checklist item 5.)

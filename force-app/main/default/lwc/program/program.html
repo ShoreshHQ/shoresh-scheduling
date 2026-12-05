@@ -1,0 +1,193 @@
+<template>
+  <template lwc:if={isTimeBlocks}>
+    <c-editable-table
+      read-only={readOnly}
+      data-id="time-blocks"
+      title={labels.timeBlocks}
+      heading={sectionHeading}
+      show-columns
+      object-api-name={objects.TimeBlock}
+      flag-same-names
+      overlap-label={labels.overlapsTimeBlock}
+      columns={blockColumns}
+      rows={entry.timeBlocks}
+      add-label={labels.addTimeBlock}
+      count-words={labels.countTimeBlocks}
+      empty-message={labels.noTimeBlocks}
+      new-row-defaults={blockDefaults}
+      busy={busy}
+      onsave={handleChildSave}
+      ondelete={handleChildDelete}
+    ></c-editable-table>
+  </template>
+
+  <template lwc:if={isDivisions}>
+    <c-editable-table
+      read-only={readOnly}
+      data-id="divisions"
+      title={labels.divisions}
+      heading={sectionHeading}
+      show-columns
+      object-api-name={objects.Division}
+      flag-same-names
+      columns={divisionColumns}
+      rows={realDivisionRecords}
+      add-label={labels.addDivision}
+      count-words={labels.countDivisions}
+      empty-message={labels.noDivisions}
+      new-row-defaults={divisionDefaults}
+      busy={busy}
+      onsave={handleChildSave}
+      ondelete={handleChildDelete}
+    ></c-editable-table>
+  </template>
+
+  <template lwc:if={isGroups}>
+    <template for:each={divisions} for:item="division">
+      <c-editable-table
+        read-only={readOnly}
+        key={division.id}
+        data-id="groups"
+        title={division.title}
+        heading={division.heading}
+        show-columns={division.first}
+        object-api-name={objects.Group}
+        flag-same-names
+        same-name-scope={groupDivisionField}
+        same-names-elsewhere={division.namesElsewhere}
+        data-division={division.id}
+        onpendingnames={handlePendingNames}
+        columns={division.columns}
+        rows={division.groups}
+        add-label={labels.addGroup}
+        count-words={labels.countGroups}
+        empty-message={labels.noGroups}
+        new-row-defaults={division.defaults}
+        draft-note={groupMoveNote}
+        draft-note-heading={labels.moving}
+        weeks={weeks}
+        week-exceptions={weekExceptions}
+        weeks-heading={labels.weeksColumn}
+        week-words={weekWords}
+        before-week-off={beforeWeekOff}
+        busy={busy}
+        guesses={guesses}
+        onsave={handleChildSave}
+        ondelete={handleChildDelete}
+        onconfirmguess={handleChildConfirmGuess}
+      ></c-editable-table>
+    </template>
+  </template>
+
+  <template lwc:if={isFixed}>
+    <template lwc:if={hasTimeBlocks}>
+      <!-- The whole camp's fixed activities: one section (docs/design/setup/fixed.html). -->
+      <c-editable-table
+        read-only={readOnly}
+        data-id="fixed-activities"
+        title={labels.fixed}
+        heading={fixedHeading}
+        show-columns
+        object-api-name={objects.FixedActivity}
+        flag-same-names
+        columns={fixedColumns}
+        rows={entry.fixedActivities}
+        add-label={labels.addFixed}
+        count-words={labels.countFixed}
+        empty-message={labels.noFixed}
+        new-row-defaults={fixedDefaults}
+        weeks={weeks}
+        week-exceptions={weekExceptions}
+        weeks-heading={labels.weeksColumn}
+        week-words={weekWords}
+        before-week-off={beforeWeekOff}
+        notes-heading={fixedNotesHeading}
+        row-notes={fixedNotes}
+        row-actions={fixedActions}
+        busy={busy}
+        onsave={handleChildSave}
+        ondelete={handleChildDelete}
+      ></c-editable-table>
+      <template lwc:if={fixedAsk}>
+        <c-ask
+          data-id="fixed-over"
+          heading={fixedAsk.heading}
+          lines={fixedAsk.lines}
+          confirm-label={fixedAsk.confirmLabel}
+          onanswer={handleFixedAnswer}
+        ></c-ask>
+      </template>
+    </template>
+    <template lwc:else>
+      <div class="slds-m-bottom_medium" data-id="needs-blocks">
+        <c-empty-state
+          title={labels.noTimeBlocks}
+        ></c-empty-state>
+        <div class="slds-text-align_center">
+          <lightning-button
+            label={labels.toTimeBlocks}
+            data-screen="timeBlocks"
+            data-id="go-time-blocks"
+            onclick={handleGo}
+          ></lightning-button>
+        </div>
+      </div>
+    </template>
+  </template>
+
+  <template lwc:if={isRecurring}>
+    <template lwc:if={hasTimeBlocks}>
+      <!-- A section per division (and the whole camp's, and those across divisions), each its
+           own table over every row (rowFilter), so names and order are the program's. -->
+      <template for:each={recurringSections} for:item="section">
+        <c-editable-table
+          read-only={readOnly}
+          key={section.key}
+          data-id="recurring-activities"
+          data-section={section.key}
+          title={section.title}
+          heading={section.heading}
+          show-columns={section.first}
+          row-filter={section.filter}
+          who-rule={section.rule}
+          who-missing={recurringMissing}
+          new-row-who={section.who}
+          object-api-name={objects.RecurringActivity}
+          flag-same-names
+          columns={recurringColumns}
+          rows={entry.recurringActivities}
+          add-label={labels.addRecurring}
+          count-words={labels.countRecurring}
+          empty-message={labels.noRecurring}
+          new-row-defaults={recurringDefaults}
+          weeks={weeks}
+          week-exceptions={weekExceptions}
+          weeks-heading={labels.weeksColumn}
+          week-words={weekWords}
+          before-week-off={beforeWeekOff}
+          notes-as-dot
+          row-notes={recurringNotes}
+          row-actions={recurringActions}
+          busy={busy}
+          onsave={handleChildSave}
+          ondelete={handleChildDelete}
+        ></c-editable-table>
+      </template>
+    </template>
+    <template lwc:else>
+      <div class="slds-m-bottom_medium" data-id="needs-blocks">
+        <c-empty-state
+          title={labels.noTimeBlocks}
+        ></c-empty-state>
+        <div class="slds-text-align_center">
+          <lightning-button
+            label={labels.toTimeBlocks}
+            data-screen="timeBlocks"
+            data-id="go-time-blocks"
+            onclick={handleGo}
+          ></lightning-button>
+        </div>
+      </div>
+    </template>
+  </template>
+</template>

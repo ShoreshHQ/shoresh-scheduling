@@ -3,7 +3,7 @@
  * page does, through an agent or the command line (docs/protocol/api.md API-1.85). Web address
  * /v1/import_special_schedule, POST {season, special, kind, seen, file_name, blocks, columns,
  * no_times, places, page_count, replace_edited}. The connector reads the file with the page's own
- * module (c/shoreshSpecialSchedule fromFile.js: pagesOf, planFromPage) into blocks and columns;
+ * module (c/specialSchedule fromFile.js: pagesOf, planFromPage) into blocks and columns;
  * this is the page's own save (SpecialScheduleController.importPlan) at the revision read (seen),
  * compared with the item locked: saved since is refused (409), and a schedule with entries is
  * refused as on the page. Time blocks or stations the person changed are not replaced unless
@@ -128,7 +128,7 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
       imported.blocks == null ||
       imported.columns == null
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was imported: the file could not be read. Read it again.'
       );
     }

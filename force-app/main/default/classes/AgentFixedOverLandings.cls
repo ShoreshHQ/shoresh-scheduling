@@ -121,7 +121,7 @@ public with sharing class AgentFixedOverLandings {
     return false;
   }
 
-  /** As c/shoreshSetupRules coversSomeoneAt: a group it covers is at camp in block b. */
+  /** As c/setupRules coversSomeoneAt: a group it covers is at camp in block b. */
   private static Boolean coversSomeoneAt(
     AgentFixedOverPlan plan,
     RecurringActivity__c item,

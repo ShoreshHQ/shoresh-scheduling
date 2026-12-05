@@ -1,0 +1,328 @@
+@import "c/tokens";
+
+/*
+ * Roots: the canasta table (repo ADR 0020; the approved mock-up
+ * design-research/roots-approved/table.css). Every colour, shadow and step is a design-system
+ * token (ADR 0015). Cards are placed and moved from script (c/motion); only their lift
+ * under the pointer or the cursor is a CSS transition.
+ */
+:host {
+  display: block;
+}
+
+.roots {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 520px;
+}
+
+.roots-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  transform-origin: 50% 50%;
+}
+
+/* ---------- the table ---------- */
+
+.table-field {
+  position: relative;
+  flex: 1;
+  min-height: 360px;
+  margin: var(--scheduler-space-pad) var(--scheduler-space-pad) 0;
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-surface-grid);
+  box-shadow: var(--scheduler-well-in);
+  overflow: hidden;
+}
+
+.table {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.meld {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.spread {
+  position: absolute;
+  pointer-events: none;
+}
+
+.meld[data-open] .spread {
+  pointer-events: auto;
+}
+
+/* A meld's name: the menu section's title, in its small mono capitals. On the table's own
+   colour, so no dot is ever under its words (ADR 0015 choice 13). */
+.mlabel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--scheduler-s2);
+  border: 0;
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-surface-grid);
+  color: var(--scheduler-text-2);
+  font-family: var(--scheduler-font-mono);
+  font-size: var(--scheduler-font-size-label);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  pointer-events: auto;
+  transform-origin: 50% 50%;
+}
+
+.mlabel_door {
+  cursor: pointer;
+}
+
+.mlabel_door:hover {
+  background: var(--scheduler-surface-hover);
+  color: var(--scheduler-text-1);
+}
+
+.mlabel_door:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+/* A card: a button the size of the card, placed by script; its face lifts. */
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cw);
+  height: var(--ch);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+  border-radius: var(--scheduler-radius-piece);
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.card[data-gone] {
+  pointer-events: none;
+}
+
+.card:focus-visible {
+  outline: none;
+}
+
+.face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow: hidden;
+  border-radius: inherit;
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-card-rest);
+  transition:
+    transform var(--scheduler-t-lift) var(--scheduler-flow),
+    box-shadow var(--scheduler-t-lift) var(--scheduler-flow);
+}
+
+.meld[data-open] .card:hover .face,
+.card:focus-visible .face {
+  transform: translateY(-6px);
+  box-shadow: var(--scheduler-card-lift);
+}
+
+.meld:not([data-open]) .card[data-front]:hover .face {
+  transform: translateY(-3px);
+  box-shadow: var(--scheduler-card-lift);
+}
+
+.card:active .face {
+  transform: translateY(-2px);
+}
+
+.card:focus-visible .face {
+  box-shadow: var(--scheduler-card-lift), var(--scheduler-focus-ring);
+}
+
+.name {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: var(--nfs, 13px);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  color: var(--scheduler-text-1);
+}
+
+.name small {
+  font-family: var(--scheduler-font-mono);
+  font-size: var(--scheduler-font-size-label);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--scheduler-text-2);
+}
+
+.card[data-pic] .name small {
+  display: none;
+}
+
+.glimpse {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+}
+
+/* A meld settles as a card from the hand lands on it (the mock-up's nudge). */
+.card[data-nudge] .face {
+  animation: nudge 0.9s var(--scheduler-flow);
+}
+
+@keyframes nudge {
+  0% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(-7px) rotate(-0.6deg);
+  }
+  65% {
+    transform: translateY(1px);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+/* ---------- the workbook's bar ---------- */
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  padding: var(--scheduler-space-pad);
+}
+
+.last-import {
+  /* Beside the buttons, one row as tall as they are, from a 1024 wide window on (18rem there:
+     the time and Undo whole, the file cut short); on a narrower one, its own row. */
+  flex: 1 1 18rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s4);
+}
+
+.last-words {
+  flex: 1;
+  min-width: 0;
+  line-height: 16px;
+}
+
+.last-what,
+.last-when {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.weak {
+  color: var(--scheduler-text-2);
+}
+
+.incoming-questions {
+  flex: 1 1 100%;
+  margin: 0;
+  padding-left: var(--scheduler-s4);
+  list-style: disc;
+}
+
+/* ---------- the sheet a screen grows out of ---------- */
+
+.sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--scheduler-color-primary-50);
+  transform-origin: 50% 50%;
+}
+
+.sheet[hidden],
+.sheet-shade[hidden] {
+  display: none;
+}
+
+.sheet-shade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 29;
+  pointer-events: none;
+  box-shadow: var(--scheduler-card-lift);
+  transform-origin: 50% 50%;
+}
+
+.sheet-shelf {
+  position: absolute;
+  inset: 0;
+  background: var(--scheduler-surface-shelf);
+  opacity: 0;
+}
+
+/* The card's face, riding on the sheet at the card's own size, scaled with it. */
+.ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.ghost .face {
+  box-shadow: none;
+  transition: none;
+}
+
+/* A hand card's face on the sheet: the card's own surface, without its shadow (the sheet's). */
+.hface {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--scheduler-radius-piece);
+  background: var(--scheduler-color-primary-50);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .face {
+    transition: none;
+    animation: none;
+  }
+
+  .meld[data-open] .card:hover .face,
+  .meld:not([data-open]) .card[data-front]:hover .face,
+  .card:focus-visible .face,
+  .card:active .face {
+    transform: none;
+  }
+}

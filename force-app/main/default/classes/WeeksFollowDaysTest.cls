@@ -9,12 +9,12 @@ private class WeeksFollowDaysTest {
   private static final String FOLLOWED = 'Week 1, Week 2, Week 3, Week 4, Week 5 now run Monday to Saturday. Week 6 stops at the season\'s last day.';
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Birch Hollow (made up)');
-      ShoreshTestData.fullSeason(camp.Id);
-      ids = new Map<String, Id>(ShoreshTestData.lastSeasonIds);
+      Camp__c camp = TestData.camp('Birch Hollow (made up)');
+      TestData.fullSeason(camp.Id);
+      ids = new Map<String, Id>(TestData.lastSeasonIds);
       // Main runs as its weeks do, Monday to Friday (set as the data is, so nothing follows yet).
       Database.update(
         new Program__c(Id = ids.get('Main'), Friday__c = true),
@@ -167,7 +167,7 @@ private class WeeksFollowDaysTest {
   /** A week that can't be saved, refused as a rule of Shoresh's would refuse it. */
   private class WeeksRefused implements SetupWrite.WeekSaves {
     public void saveWeeks(List<Week__c> weeks) {
-      throw new ShoreshException('Week 2 is archived.');
+      throw new SchedulingException('Week 2 is archived.');
     }
   }
 

@@ -145,7 +145,7 @@ private class AgentRainyDayTest {
   // API-1.65
   @IsTest
   static void theSwitchIsTheScreensSaveKeptFirstAsBeforeRainy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id draftId = soccerMorning();
       Test.startTest();
       List<Object> done = send(
@@ -185,7 +185,7 @@ private class AgentRainyDayTest {
   // API-1.65
   @IsTest
   static void aDayChangedSinceIsRefusedWithNothingChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id draftId = soccerMorning();
       Test.startTest();
       List<Object> cells = send(
@@ -214,7 +214,7 @@ private class AgentRainyDayTest {
   // API-1.65
   @IsTest
   static void undoSwitchesTheDayBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id draftId = soccerMorning();
       Map<String, Object> asked = rainy(a('Soccer'), new List<Object>());
       Test.startTest();
@@ -259,7 +259,7 @@ private class AgentRainyDayTest {
   // rainy day leaves locked cells as they are, LOCK-4.5).
   @IsTest
   static void aRainyDayOverALockedCellIsRefusedOnGeneratedSchedule() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       GeneratedWeek.LockChange lock = new GeneratedWeek.LockChange();

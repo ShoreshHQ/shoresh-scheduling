@@ -45,7 +45,7 @@ public with sharing class SpecialSetUp {
   public static Done setUp(Id scheduleId, String kind, String name) {
     String trimmed = name == null ? '' : name.trim();
     if (String.isBlank(trimmed) || !KINDS.contains(kind)) {
-      throw new ShoreshException('That can\'t be set up here.');
+      throw new SchedulingException('That can\'t be set up here.');
     }
     SpecialSetUp setUp = new SpecialSetUp(lockedDraft(scheduleId));
     Savepoint beforeSetUp = Database.setSavepoint();

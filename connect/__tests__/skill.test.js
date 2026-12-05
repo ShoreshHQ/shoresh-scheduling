@@ -104,8 +104,8 @@ describe("the Shoresh skill", () => {
 
   it("isAnAgentSkill: SKILL.md's header has the open format's fields only, its name the folder's", () => {
     const folders = fs.readdirSync(SKILL);
-    expect(folders).toEqual(["shoresh-camp-scheduling"]);
-    const skill = texts[path.join("shoresh-camp-scheduling", "SKILL.md")];
+    expect(folders).toEqual(["camp-scheduling"]);
+    const skill = texts[path.join("camp-scheduling", "SKILL.md")];
     const [, header] = /^---\n([\s\S]*?)\n---\n/.exec(skill);
     const fields = [...header.matchAll(/^([a-z-]+):/gm)].map((m) => m[1]);
     expect(
@@ -121,7 +121,7 @@ describe("the Shoresh skill", () => {
           ].includes(f)
       )
     ).toEqual([]);
-    expect(/^name: (.+)$/m.exec(header)[1]).toBe("shoresh-camp-scheduling");
+    expect(/^name: (.+)$/m.exec(header)[1]).toBe("camp-scheduling");
     const description = /^description: >-\n((?: {2}.*\n?)+)/m
       .exec(header)[1]
       .replace(/\s+/g, " ")
@@ -133,7 +133,7 @@ describe("the Shoresh skill", () => {
     for (const [, link] of skill.matchAll(/\]\(([^)]+\.md)\)/g)) {
       expect([
         link,
-        fs.existsSync(path.join(SKILL, "shoresh-camp-scheduling", link))
+        fs.existsSync(path.join(SKILL, "camp-scheduling", link))
       ]).toEqual([link, true]);
     }
   });
@@ -158,7 +158,7 @@ describe("the Shoresh skill", () => {
 describe("rainy day's plain words", () => {
   const {
     RAINY_DAY_RULE
-  } = require("../../force-app/main/default/lwc/shoreshWeekEditor/rain.js");
+  } = require("../../force-app/main/default/lwc/weekEditor/rain.js");
   const flat = (text) => text.replace(/\s+/g, " ");
 
   it("rainyDayRuleAsTheCodeSaysIt: the rainy_day tool and the skill's special-days note say the rule as rain.js does", () => {
@@ -166,7 +166,7 @@ describe("rainy day's plain words", () => {
     expect(tool.description).toContain(RAINY_DAY_RULE);
     const note =
       skillTexts()[
-        path.join("shoresh-camp-scheduling", "reference", "special-days.md")
+        path.join("camp-scheduling", "reference", "special-days.md")
       ];
     expect(flat(note)).toContain(RAINY_DAY_RULE);
   });

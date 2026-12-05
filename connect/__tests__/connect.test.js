@@ -21,7 +21,7 @@ const {
 } = require("../client");
 // A camp without a namespace, as the test org is; namespaces are camp.test.js's.
 // A packaged camp: the namespace Salesforce says, handed to the screens' modules.
-const packaged = async () => ({ namespace: "shoresh", version: null });
+const packaged = async () => ({ namespace: "HereComesThe", version: null });
 // What sf prints when the sign-in named isn't there.
 const SIGNED_OUT =
   "Error (NamedOrgNotFoundError): Parsing --target-org\n\tNo authorization information found for nobody.";
@@ -47,7 +47,7 @@ const OUTSIDE_SYSTEMS_ONLY = [
 ];
 // The Versions panel's own words module, as the connector runs it (shipped by build-connect.js).
 const versionWords = async () =>
-  require("../../force-app/main/default/lwc/shoreshVersions/words.js");
+  require("../../force-app/main/default/lwc/versions/words.js");
 
 /**
  * A tool family's screen modules (connect/families.js), from their source, merged as the
@@ -78,7 +78,9 @@ const sfAnswering =
  * finds it; the folder is removed after.
  */
 async function withStandInSf(script, fn) {
-  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "shoresh-sf-"));
+  const dir = fs.mkdtempSync(
+    path.join(require("os").tmpdir(), "connector-sf-")
+  );
   fs.writeFileSync(path.join(dir, "sf"), script(dir), { mode: 0o755 });
   const before = process.env.PATH;
   process.env.PATH = `${dir}${path.delimiter}${before}`;
@@ -103,11 +105,11 @@ const callTool = (name, args, run) =>
 
 /** What Shoresh has learned's own modules, as the connector runs them. */
 const learnedModules = async () => ({
-  ...require("../../force-app/main/default/lwc/shoreshLearned/history.js"),
-  ...require("../../force-app/main/default/lwc/shoreshLearned/builtIn.js"),
-  ...require("../../force-app/main/default/lwc/shoreshLearned/view.js"),
-  ...require("../../force-app/main/default/lwc/shoreshPatterns/shoreshPatterns.js"),
-  ...require("../../force-app/main/default/lwc/shoreshTerms/shoreshTerms.js")
+  ...require("../../force-app/main/default/lwc/learned/history.js"),
+  ...require("../../force-app/main/default/lwc/learned/builtIn.js"),
+  ...require("../../force-app/main/default/lwc/learned/view.js"),
+  ...require("../../force-app/main/default/lwc/patterns/patterns.js"),
+  ...require("../../force-app/main/default/lwc/terms/terms.js")
 });
 
 /**
@@ -689,7 +691,9 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(asked).toEqual([
         { action: buildAction, week: "Week 1", option: input.option }
       ]);
-      expect(seen[1].args[3]).toBe("/services/apexrest/shoresh/v1/build_week");
+      expect(seen[1].args[3]).toBe(
+        "/services/apexrest/HereComesThe/v1/build_week"
+      );
       expect(JSON.parse(seen[1].stdin).action).toBe(buildAction);
       expect(done.ok).toBe(true);
       expect(done.text).toBe("Done with Week 1. 3 of 4 placed.");
@@ -752,7 +756,7 @@ describe("Shoresh for AI tools and the command line", () => {
       {},
       { run: runOf(seenRead), offerings, camp: packaged }
     );
-    expect(seenRead[0].args[3]).toContain("/shoresh/v1/electives_list");
+    expect(seenRead[0].args[3]).toContain("/HereComesThe/v1/electives_list");
     expect(JSON.parse(said.text).offerings[0].activity).toBe("Swim");
     const none = await call(
       "read_electives_list",
@@ -812,7 +816,7 @@ describe("Shoresh for AI tools and the command line", () => {
       { season: "Summer 2026", activity: "Pottery" },
       { run: runOf(seenRead), linked, camp: packaged }
     );
-    expect(seenRead[0].args[3]).toContain("/shoresh/v1/linked_choices");
+    expect(seenRead[0].args[3]).toContain("/HereComesThe/v1/linked_choices");
     expect(JSON.parse(said.text).how).toEqual({ activity: "Pottery" });
 
     const seen = [];
@@ -864,7 +868,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const seen = [];
     const answers = [
       `HTTP/1.1 200\ncontent-type: application/json\n\n${JSON.stringify({
-        inputs: { shoresh__Thing__c: 1 },
+        inputs: { herecomesthe__Thing__c: 1 },
         setup: {},
         labels: []
       })}`,
@@ -887,18 +891,18 @@ describe("Shoresh for AI tools and the command line", () => {
       { run, build: engine, camp: packaged }
     );
     expect(seen[0].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/build_week?season=Summer+2026&week=Week+1",
+      "/services/apexrest/HereComesThe/v1/build_week?season=Summer+2026&week=Week+1",
       "--method",
       "GET"
     ]);
     expect(asked).toEqual([
       {
-        namespace: "shoresh",
-        read: { inputs: { shoresh__Thing__c: 1 }, setup: {}, labels: [] }
+        namespace: "HereComesThe",
+        read: { inputs: { herecomesthe__Thing__c: 1 }, setup: {}, labels: [] }
       }
     ]);
     expect(seen[1].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/build_week",
+      "/services/apexrest/HereComesThe/v1/build_week",
       "--method",
       "POST"
     ]);
@@ -963,7 +967,7 @@ describe("Shoresh for AI tools and the command line", () => {
       }
     );
     expect(countedSeen[2].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/week_checks?season=Summer+2026&week=Week+1",
+      "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026&week=Week+1",
       "--method",
       "GET"
     ]);
@@ -1027,7 +1031,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.30, API-1.31
   it("checksHereAcceptThere: read_week_checks reads what the counter reads and answers the counter's words; accept_line keeps only a line it lists, through /v1/accept_line", async () => {
     const read = {
-      inputs: { shoresh__Thing__c: 1 },
+      inputs: { herecomesthe__Thing__c: 1 },
       setup: {},
       labels: [],
       setup_changes: { dots: [{ key: "d|g|b", words: "Setup changed" }] },
@@ -1086,7 +1090,7 @@ describe("Shoresh for AI tools and the command line", () => {
       camp: packaged
     });
     expect(seen[0].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/week_checks?season=Summer+2026&week=Week+1&program=Main",
+      "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026&week=Week+1&program=Main",
       "--method",
       "GET"
     ]);
@@ -1122,7 +1126,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(byName("lock_cells").inputSchema.required).toContain("seen");
     expect(byName("unlock_cells").inputSchema.required).toContain("seen");
     delete read.inputs.revision;
-    expect(handed[0].namespace).toBe("shoresh");
+    expect(handed[0].namespace).toBe("HereComesThe");
     expect([...handed[0].given.setupDots]).toEqual([
       ["d|g|b", "Setup changed"]
     ]);
@@ -1476,9 +1480,9 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
-    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
+    const { FIELD } = require(`${LWC}/schema/schema.js`);
     const inputs = camp({ ...SMALL, scheduleId: "a0S000000000001AAA" });
     const [swim, art] = inputs.activities.map((a) => a.Id);
     inputs.days = inputs.days.map((day) => ({
@@ -1544,7 +1548,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const m = familyModules("edits");
     const { contextOf, lockedCells } = require("../cells");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // Bunk 2 on Monday: Swim for Periods 2 and 3, with only Period 3 locked.
     const inputs = camp({ ...SMALL, scheduleId: "a0S000000000001AAA" });
@@ -1588,7 +1592,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // Two days; Bunk 1: Flagpole, Swim, Art, Open; Bunk 2: Flagpole, Art, Swim, Open (locked
     // in Period 2 on Monday).
@@ -1967,7 +1971,7 @@ describe("Shoresh for AI tools and the command line", () => {
   it("theConnectorsOwnLockGate: a step that would alter a locked cell is never sent, even when the step's builder didn't check the lock", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // Bunk 2's Monday Period 2 (Swim) is locked.
     const inputs = camp({ ...SMALL, scheduleId: "a0S000000000001AAA" });
@@ -2086,7 +2090,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // Flag, Period 1 to 3. Bunk 1: Flagpole, Swim, Art, Open; Bunk 2: Flagpole, Art, Swim, Open
     // (locked in Period 2 on Monday).
@@ -2227,7 +2231,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // Flag, Period 1 to 3. A Zoo trip over both bunks, Period 2 to 3, every day (Bunk 2's
     // Monday Period 2 locked).
@@ -2382,9 +2386,7 @@ describe("Shoresh for AI tools and the command line", () => {
   it("electiveSeatsAsTheSeatsScreen: the seats are read with their fields in the web address, assigned with the screen's own modules and the seats seen, and a move sends what was seen", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const electives = async () => familyModules("electives");
-    const { runView } = require(
-      `${LWC}/shoreshElectiveSeats/__tests__/data/run.js`
-    );
+    const { runView } = require(`${LWC}/electiveSeats/__tests__/data/run.js`);
     expect(byName("assign_elective_seats").inputSchema.required).toEqual([
       "week",
       "seen"
@@ -2520,11 +2522,9 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.67, CORE-6.22: the body Assign sends is the one Shoresh reads typed in one pass
   // (AssignSeatsBody): exactly its fields, each seat's and each dropped offering's, and the very
   // body AssignSeatsBodyTest reads, so a field added on either side fails here.
-  it("assignBodyIsTheOneShoreshReadsTyped: the body the connector sends has exactly the fields AssignSeatsBody reads typed, as AssignSeatsBodyTest's body", async () => {
+  it("assignBodyIsTheOneApexReadsTyped: the body the connector sends has exactly the fields AssignSeatsBody reads typed, as AssignSeatsBodyTest's body", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const { runView } = require(
-      `${LWC}/shoreshElectiveSeats/__tests__/data/run.js`
-    );
+    const { runView } = require(`${LWC}/electiveSeats/__tests__/data/run.js`);
     // The screens' made-up Ids as Salesforce Ids, so the typed read takes them.
     const SF_IDS = {
       r1: "a0B000000000001",
@@ -2655,10 +2655,10 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.65
   it("rainyDayAsTheScreensEditor: rainy_day works the day out with the week editor's own rainy day and sends its runs, marks, words and the day's marks as read", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const { nsRecord } = require("shoresh-jest/namespace");
+    const { nsRecord } = require("test-support/namespace");
     const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // SMALL with Soccer outdoors (Art its rain plan) in both bunks' Monday Period 1, Bunk 2's
     // locked; a mark from before on the day.
@@ -2759,17 +2759,17 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const imports = async () =>
       importModules({
-        engine: require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-        lists: require(`${LWC}/shoreshLists/shoreshLists.js`),
-        table: require(`${LWC}/shoreshListImport/table.js`),
-        terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-        screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-        remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-        patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-        choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-        flow: require(`${LWC}/shoreshImport/flow.js`),
-        summary: require(`${LWC}/shoreshImport/summary.js`),
-        fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
       });
     const read = JSON.stringify({
       season: "Summer 2026",
@@ -2836,20 +2836,20 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.80, API-1.81, API-1.82, API-1.83
   it("importsAsTheScreens: a file is reviewed with the import screen's own modules and saved with its own plan only with the seen, and undo asks first and says the screen's words", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const lists = require(`${LWC}/shoreshLists/shoreshLists.js`);
+    const lists = require(`${LWC}/lists/lists.js`);
     const imports = async () =>
       importModules({
-        engine: require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
+        engine: require(`${LWC}/importEngine/importEngine.js`),
         lists,
-        table: require(`${LWC}/shoreshListImport/table.js`),
-        terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-        screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-        remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-        patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-        choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-        flow: require(`${LWC}/shoreshImport/flow.js`),
-        summary: require(`${LWC}/shoreshImport/summary.js`),
-        fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+        table: require(`${LWC}/listImport/table.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
       });
     const setup = {
       season: { Id: "a00000000000001AAA", Name: "Summer 2026" },
@@ -3147,11 +3147,11 @@ describe("Shoresh for AI tools and the command line", () => {
       events: []
     });
     const modules = async () => ({
-      ...require(`${LWC}/shoreshLearned/history.js`),
-      ...require(`${LWC}/shoreshLearned/builtIn.js`),
-      ...require(`${LWC}/shoreshLearned/view.js`),
-      ...require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`)
+      ...require(`${LWC}/learned/history.js`),
+      ...require(`${LWC}/learned/builtIn.js`),
+      ...require(`${LWC}/learned/view.js`),
+      ...require(`${LWC}/patterns/patterns.js`),
+      ...require(`${LWC}/terms/terms.js`)
     });
     const answering = (message, sent) => async (args, stdin) => {
       sent.push({ args, stdin });
@@ -3241,11 +3241,11 @@ describe("Shoresh for AI tools and the command line", () => {
           sent
         ),
         learned: async () => ({
-          ...require(`${LWC}/shoreshLearned/history.js`),
-          ...require(`${LWC}/shoreshLearned/builtIn.js`),
-          ...require(`${LWC}/shoreshLearned/view.js`),
-          ...require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-          ...require(`${LWC}/shoreshTerms/shoreshTerms.js`)
+          ...require(`${LWC}/learned/history.js`),
+          ...require(`${LWC}/learned/builtIn.js`),
+          ...require(`${LWC}/learned/view.js`),
+          ...require(`${LWC}/patterns/patterns.js`),
+          ...require(`${LWC}/terms/terms.js`)
         })
       }
     );
@@ -3582,11 +3582,11 @@ describe("Shoresh for AI tools and the command line", () => {
           sent
         ),
         learned: async () => ({
-          ...require(`${LWC}/shoreshLearned/history.js`),
-          ...require(`${LWC}/shoreshLearned/builtIn.js`),
-          ...require(`${LWC}/shoreshLearned/view.js`),
-          ...require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-          ...require(`${LWC}/shoreshTerms/shoreshTerms.js`)
+          ...require(`${LWC}/learned/history.js`),
+          ...require(`${LWC}/learned/builtIn.js`),
+          ...require(`${LWC}/learned/view.js`),
+          ...require(`${LWC}/patterns/patterns.js`),
+          ...require(`${LWC}/terms/terms.js`)
         })
       }
     );
@@ -3604,13 +3604,13 @@ describe("Shoresh for AI tools and the command line", () => {
   it("importsChoicesAsTheSeatsScreen: a choices file is read and reviewed with the screen's own modules, checked by the screen's own check, and imported only with save and the run as seen", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const choices = async () => ({
-      ...require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-      ...require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-      ...require(`${LWC}/shoreshChoicesImport/review.js`),
-      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-      ...require(`${LWC}/shoreshSchema/shoreshSchema.js`)
+      ...require(`${LWC}/importEngine/importEngine.js`),
+      ...require(`${LWC}/choicesReader/choicesReader.js`),
+      ...require(`${LWC}/choicesImport/review.js`),
+      ...require(`${LWC}/terms/terms.js`),
+      ...require(`${LWC}/schema/schema.js`)
     });
-    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
+    const { FIELD } = require(`${LWC}/schema/schema.js`);
     const S = FIELD.Schedule;
     const read = {
       season: "Summer 2027",
@@ -3914,16 +3914,14 @@ describe("Shoresh for AI tools and the command line", () => {
   it("importChoicesCountsDayOneFromThisCamp: a sheet's Day 1 is this camp's first day, whatever camp was read before", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const choices = async () => ({
-      ...require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-      ...require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-      ...require(`${LWC}/shoreshChoicesImport/review.js`),
-      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-      ...require(`${LWC}/shoreshSchema/shoreshSchema.js`)
+      ...require(`${LWC}/importEngine/importEngine.js`),
+      ...require(`${LWC}/choicesReader/choicesReader.js`),
+      ...require(`${LWC}/choicesImport/review.js`),
+      ...require(`${LWC}/terms/terms.js`),
+      ...require(`${LWC}/schema/schema.js`)
     });
-    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
-    const { countDaysFrom } = require(
-      `${LWC}/shoreshDayNames/shoreshDayNames.js`
-    );
+    const { FIELD } = require(`${LWC}/schema/schema.js`);
+    const { countDaysFrom } = require(`${LWC}/dayNames/dayNames.js`);
     const P = FIELD.Program;
     const S = FIELD.Schedule;
     // A camp running Sunday to Thursday: its Day 1 is Sunday.
@@ -4022,13 +4020,13 @@ describe("Shoresh for AI tools and the command line", () => {
   it("twoCampersMayShareAName: rows the person calls different campers come in as two, and a name two campers have is asked by row", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const choices = async () => ({
-      ...require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-      ...require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-      ...require(`${LWC}/shoreshChoicesImport/review.js`),
-      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-      ...require(`${LWC}/shoreshSchema/shoreshSchema.js`)
+      ...require(`${LWC}/importEngine/importEngine.js`),
+      ...require(`${LWC}/choicesReader/choicesReader.js`),
+      ...require(`${LWC}/choicesImport/review.js`),
+      ...require(`${LWC}/terms/terms.js`),
+      ...require(`${LWC}/schema/schema.js`)
     });
-    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
+    const { FIELD } = require(`${LWC}/schema/schema.js`);
     const S = FIELD.Schedule;
     const read = {
       season: "Summer 2027",
@@ -4204,13 +4202,13 @@ describe("Shoresh for AI tools and the command line", () => {
   it("bringInChoicesStartsAsTheScreenStarts: a new name starts at the screen's answer and only an answer that differs is remembered; the file's fingerprint is the screen's", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const choices = async () => ({
-      ...require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-      ...require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-      ...require(`${LWC}/shoreshChoicesImport/review.js`),
-      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-      ...require(`${LWC}/shoreshSchema/shoreshSchema.js`)
+      ...require(`${LWC}/importEngine/importEngine.js`),
+      ...require(`${LWC}/choicesReader/choicesReader.js`),
+      ...require(`${LWC}/choicesImport/review.js`),
+      ...require(`${LWC}/terms/terms.js`),
+      ...require(`${LWC}/schema/schema.js`)
     });
-    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
+    const { FIELD } = require(`${LWC}/schema/schema.js`);
     const S = FIELD.Schedule;
     const read = {
       season: "Summer 2027",
@@ -4350,17 +4348,17 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const imports = async () =>
       importModules({
-        engine: require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-        lists: require(`${LWC}/shoreshLists/shoreshLists.js`),
-        table: require(`${LWC}/shoreshListImport/table.js`),
-        terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-        screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-        remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-        patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-        choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-        flow: require(`${LWC}/shoreshImport/flow.js`),
-        summary: require(`${LWC}/shoreshImport/summary.js`),
-        fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
       });
     const m = await imports();
     const name = "maple-grove-2026-all-camp.xlsx";
@@ -4524,17 +4522,17 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const imports = async () =>
       importModules({
-        engine: require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-        lists: require(`${LWC}/shoreshLists/shoreshLists.js`),
-        table: require(`${LWC}/shoreshListImport/table.js`),
-        terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-        screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-        remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-        patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-        choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-        flow: require(`${LWC}/shoreshImport/flow.js`),
-        summary: require(`${LWC}/shoreshImport/summary.js`),
-        fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
       });
     const setup = {
       season: { Id: "a00000000000001AAA", Name: "Summer 2026" },
@@ -4778,7 +4776,7 @@ describe("Shoresh for AI tools and the command line", () => {
     );
   });
 
-  it("engineShipsWithTheConnector: ShoreshConnect carries Generated Schedule's own build module and its counter's modules, unchanged but for where their imports point", () => {
+  it("engineShipsWithTheConnector: Connector carries Generated Schedule's own build module and its counter's modules, unchanged but for where their imports point", () => {
     const {
       engineFiles,
       entriesOf,
@@ -4787,9 +4785,7 @@ describe("Shoresh for AI tools and the command line", () => {
       TO
     } = require("../../scripts/build-connect");
     const engine = engineFiles();
-    expect(Object.keys(engine)).toContain(
-      flatName("shoreshGeneratedWeek/build.js")
-    );
+    expect(Object.keys(engine)).toContain(flatName("generatedWeek/build.js"));
     expect(
       fs
         .readdirSync(TO)
@@ -4972,7 +4968,7 @@ describe("Shoresh for AI tools and the command line", () => {
     ).toBeNull();
     const names = tools()
       .map((t) => t.name)
-      .filter((n) => n !== "run_shoresh_script");
+      .filter((n) => n !== "run_script");
     expect(names).toEqual(CAPABILITIES.map((c) => c.name));
     for (const name of names) {
       const words = [name, "--season", "S", "--week", "W"].slice(
@@ -4999,7 +4995,7 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(() => parse(["delete_everything"])).toThrow(/Usage/);
     expect(orgFrom(["node", "mcp.js", "--org", "a"], {})).toBe("a");
-    expect(orgFrom(["node", "mcp.js"], { SHORESH_ORG: "b" })).toBe("b");
+    expect(orgFrom(["node", "mcp.js"], { CONNECTOR_ORG: "b" })).toBe("b");
   });
   // API-1.105
   it("refusalsLeaveItToThePerson: no sentence only an AI hears tells it to change something first", () => {
@@ -5060,8 +5056,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const done = await call("undo_import", { season: "Summer 2026" }, { run });
     expect(done).toEqual({ ok: false, status: 500, text: TOO_BIG });
     expect(TOO_BIG).toBe(
-      require("../../force-app/main/default/lwc/shoreshErrors/shoreshErrors.js")
-        .TOO_BIG
+      require("../../force-app/main/default/lwc/errors/errors.js").TOO_BIG
     );
   });
 
@@ -5084,7 +5079,7 @@ describe("Shoresh for AI tools and the command line", () => {
     // Every bundled library the views carry is named in NOTICE and Settings' Legal, LWC at the
     // engine version the views were built with (each view marks it), so an upgrade can't go stale.
     const { parts } =
-      require("../../force-app/main/default/lwc/shoreshAbout/aboutText.js").LEGAL;
+      require("../../force-app/main/default/lwc/about/aboutText.js").LEGAL;
     const { version } = JSON.parse(
       fs.readFileSync(path.join(VIEW_ENGINE, "../../package.json"), "utf8")
     );
@@ -5106,7 +5101,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(notice).toContain("SheetJS Community Edition 0.20.3");
   });
 
-  it("shipsInsideThePackage: the connector is the ShoreshConnect static resource, the same files as connect/, needing only Node", () => {
+  it("shipsInsideThePackage: the connector is the Connector static resource, the same files as connect/, needing only Node", () => {
     const { connectorFiles, FROM, TO } = require("../../scripts/build-connect");
     expect(
       fs
@@ -5146,7 +5141,7 @@ describe("Shoresh for AI tools and the command line", () => {
         ]);
       }
     }
-    expect(fs.readFileSync(path.join(FROM, "shoresh.js"), "utf8")).toMatch(
+    expect(fs.readFileSync(path.join(FROM, "connector.js"), "utf8")).toMatch(
       /^#!\/usr\/bin\/env node\n/
     );
     const pkg = JSON.parse(
@@ -5159,9 +5154,7 @@ describe("Shoresh for AI tools and the command line", () => {
   it("shipsTheSkill: every file of connect/skill ships in the static resource, flat, unchanged, and nothing else named skill.", () => {
     const { skillFiles, TO } = require("../../scripts/build-connect");
     const files = skillFiles();
-    expect(Object.keys(files)).toContain(
-      "skill.shoresh-camp-scheduling.SKILL.md"
-    );
+    expect(Object.keys(files)).toContain("skill.camp-scheduling.SKILL.md");
     expect(
       fs
         .readdirSync(TO)
@@ -5793,7 +5786,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const refused =
       "Error (OAUTH_APPROVAL_ERROR_GENERIC): app must be installed into org";
     expect(APP_NOT_INSTALLED).toBe(
-      `${require("../../force-app/main/default/lwc/shoreshConnectAi/prompt.js").APP_NOT_INSTALLED} Then ask again.`
+      `${require("../../force-app/main/default/lwc/connectAi/prompt.js").APP_NOT_INSTALLED} Then ask again.`
     );
     expect(APP_NOT_INSTALLED).toContain(
       "Setup, Connected Apps OAuth Usage, Salesforce CLI, Install, Install"
@@ -5999,20 +5992,20 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // API-1.17
-  it("theExtensionIsTheSameConnector: the static resource's manifest.json makes it a Claude desktop extension running shoresh.js", () => {
+  it("theExtensionIsTheSameConnector: the static resource's manifest.json makes it a Claude desktop extension running connector.js", () => {
     const { RESOURCE } = require("../../scripts/build-connect");
     const manifest = JSON.parse(
       fs.readFileSync(path.join(RESOURCE, "manifest.json"), "utf8")
     );
     expect(manifest.server).toEqual({
       type: "node",
-      entry_point: "shoresh.js",
+      entry_point: "connector.js",
       mcp_config: {
         command: "node",
-        args: ["${__dirname}/shoresh.js", "--org", "shoresh"],
+        args: ["${__dirname}/connector.js", "--org", "shoresh"],
         env: {
-          SHORESH_SIGN_IN: "browser",
-          SHORESH_SALESFORCE: "${user_config.salesforce_address}"
+          CONNECTOR_SIGN_IN: "browser",
+          CONNECTOR_SALESFORCE: "${user_config.salesforce_address}"
         }
       }
     });
@@ -6032,7 +6025,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const code = require("../code");
     const names = tools()
       .map((t) => t.name)
-      .filter((n) => n !== "run_shoresh_script");
+      .filter((n) => n !== "run_script");
     expect(
       Object.keys(code)
         .filter((k) => k !== "ACTIONS")
@@ -6556,7 +6549,7 @@ describe("Shoresh for AI tools and the command line", () => {
     // Generated Schedule: Bunk 1 Flagpole, Swim, Art, Open; Bunk 2 Flagpole, Art, Swim (locked
     // on Monday), Open (mornings only, so away).
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     const inputs = camp({ ...SMALL, scheduleId: "a0S000000000001AAA" });
     const [swim, art] = inputs.activities.map((a) => a.Id);
@@ -6765,9 +6758,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked).toEqual(["Bunk 2 · Monday · Period 2"]);
 
     // Manual Build: no locks and no seen; Tuesday is a special day, said by its name.
-    const fixture = require(
-      `${LWC}/shoreshWeekEditor/__tests__/data/draftFixture.js`
-    );
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
     const draft = {
       ...fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]),
       specials: { days: [{ dateValue: "2026-06-30", name: "Color War" }] }
@@ -6815,9 +6806,7 @@ describe("Shoresh for AI tools and the command line", () => {
   /** read_week_draft on a Manual Build week of Bunk 1 and Bunk 2, changed by `change`. */
   const draftAnswer = async (change, extra = {}) => {
     const LWC = "../../force-app/main/default/lwc";
-    const fixture = require(
-      `${LWC}/shoreshWeekEditor/__tests__/data/draftFixture.js`
-    );
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
     const draft = fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]);
     draft.schedule.days = draft.schedule.days.map(change);
     return call(
@@ -6888,9 +6877,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const checks = async () => familyModules("checks");
     const edits = async () => familyModules("edits");
-    const fixture = require(
-      `${LWC}/shoreshWeekEditor/__tests__/data/draftFixture.js`
-    );
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
     // Bunk 1: Flagpole, Soccer, Open on Monday; Flagpole, Open, Open on Tuesday.
     const draft = fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]);
     const read = { draft, setup: {}, labels: [], accepted: "[]" };
@@ -6960,8 +6947,8 @@ describe("Shoresh for AI tools and the command line", () => {
     }
 
     // API-1.143: Clear day and Clear week, as Manual Build's Edit menu runs them.
-    const { toolRuns } = require(`${LWC}/shoreshWeekEditor/tools.js`);
-    const { serverRunsOf } = require(`${LWC}/shoreshWeekEditor/handEdits.js`);
+    const { toolRuns } = require(`${LWC}/weekEditor/tools.js`);
+    const { serverRunsOf } = require(`${LWC}/weekEditor/handEdits.js`);
     const asTheScreen = (tool) =>
       serverRunsOf(
         toolRuns(tool, draft.schedule.days, { isAway: () => false }).runs,
@@ -7083,20 +7070,20 @@ describe("a list import says its days as its own season (WEEK-2.6)", () => {
     const LWC = "../../force-app/main/default/lwc";
     const imports = async () =>
       importModules({
-        engine: require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-        lists: require(`${LWC}/shoreshLists/shoreshLists.js`),
-        table: require(`${LWC}/shoreshListImport/table.js`),
-        terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-        screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-        remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-        patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-        choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-        flow: require(`${LWC}/shoreshImport/flow.js`),
-        summary: require(`${LWC}/shoreshImport/summary.js`),
-        fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
       });
     // A camp read before, whose week starts on Monday: what the call must not lean on.
-    require(`${LWC}/shoreshDayNames/shoreshDayNames.js`).setDayNaming({
+    require(`${LWC}/dayNames/dayNames.js`).setDayNaming({
       numbered: true,
       firstDay: 1
     });
@@ -7354,7 +7341,7 @@ describe("both MCP revisions are answered (API-1.161)", () => {
         jsonrpc: "2.0",
         id: 5,
         method: "resources/read",
-        params: { uri: "ui://shoresh/nothing.html", ...meta }
+        params: { uri: "ui://connector/nothing.html", ...meta }
       });
     expect((await ask({})).error.code).toBe(-32002);
     expect((await ask({ _meta: META })).error.code).toBe(-32602);

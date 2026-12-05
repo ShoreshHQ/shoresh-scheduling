@@ -20,7 +20,7 @@ private class ScheduleSpecialsTest {
    */
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = SpecialScheduleTestData.campWithFieldDay();
@@ -134,7 +134,7 @@ private class ScheduleSpecialsTest {
       WHERE Id = :ids.get('Season')
       WITH SYSTEM_MODE
     ];
-    User key = ShoreshTestData.userWith('Read_Group_Schedules');
+    User key = TestData.userWith('Read_Group_Schedules');
     Database.insert(
       new Season__Share(
         ParentId = season.Id,

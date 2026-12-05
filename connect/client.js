@@ -713,7 +713,7 @@ async function actAs(
 
 /**
  * DIV-1.4: a group schedule's rows, JSON or CSV, with two groups of one name each named with its
- * division, "Bunk 4 (Hilltop)", by the screens' own rule (shoreshScheduleViews withDivisionsOf),
+ * division, "Bunk 4 (Hilltop)", by the screens' own rule (scheduleViews withDivisionsOf),
  * on the published week's groups by id and their divisions (/v1/week_view, groupDivisions), program
  * by program as the week view counts them. The rows carry no group id, so a row is matched by its name
  * and division: groups the rule names alike share both. One in no division, and every group whose
@@ -1089,7 +1089,7 @@ async function ask(request, org, run) {
       body: JSON.stringify({ message: TOO_BIG })
     };
   }
-  if (notShoreshsAnswer(response)) throw noAnswer(response);
+  if (notOurAnswer(response)) throw noAnswer(response);
   return response;
 }
 
@@ -1120,7 +1120,7 @@ function noAnswer(response) {
  * A 5xx Shoresh didn't answer itself (API-1.126): any 502, 503 or 504 (a gateway or Salesforce
  * down), and any other 5xx whose body isn't Shoresh's own { message } (AgentRequest's 500 is).
  */
-function notShoreshsAnswer(response) {
+function notOurAnswer(response) {
   if (response.status < 500) return false;
   if ([502, 503, 504].includes(response.status)) return true;
   try {
@@ -1183,13 +1183,13 @@ const CANT_TELL =
 const CAMP_UNREAD =
   "Salesforce didn't answer just now. Try again in a moment; nothing was changed.";
 
-// The screens' own sentence for it (shoreshErrors TOO_BIG; connect.test.js keeps the two the same).
+// The screens' own sentence for it (errors TOO_BIG; connect.test.js keeps the two the same).
 const TOO_BIG =
   "This camp is bigger than Salesforce lets Shoresh handle in one go, so trying again won't help. Open Help in Settings, or write to imshoresh@gmail.com.";
 
 /**
  * A Salesforce limit stopped the request (a big import, undo or copy): Apex can't catch that, so
- * Salesforce answers it itself. Said as the screens say it (shoreshErrors).
+ * Salesforce answers it itself. Said as the screens say it (errors).
  */
 function stoppedByLimit(response) {
   return (

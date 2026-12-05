@@ -61,7 +61,7 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
     }
     previewed = WeekApply.preview(sourceId, target.Id, null);
     if (previewed.problem != null) {
-      throw new ShoreshException(previewed.problem);
+      throw new SchedulingException(previewed.problem);
     }
     AgentAskFirst.stateIs(previewed.seen);
     if (previewed.cellsChanging == 0) {
@@ -90,7 +90,7 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
     String asked = AgentFields.text(body, AgentSchedules.SCHEDULE);
     // A name that is neither screen is refused in AgentSchedules' own words.
     if (String.isNotBlank(asked) && AgentSchedules.isManual(asked)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Copying another ' +
           labels().singularInSentence('Week') +
           '\'s schedule (from) goes onto ' +
@@ -158,7 +158,7 @@ global with sharing class AgentApplyToOtherWeeks implements AgentRequest.Change,
       );
     }
     if (done.problem != null) {
-      throw new ShoreshException(done.problem);
+      throw new SchedulingException(done.problem);
     }
     if (!done.applied) {
       return done.weekName +

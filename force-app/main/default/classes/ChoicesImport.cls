@@ -1,6 +1,6 @@
 /**
  * Bringing in a camp's choices sheet (electives slice E6; repo ADRs 0017 and 0018). The browser
- * reads the file (c/shoreshChoicesReader) and the director settles what it found; this saves only
+ * reads the file (c/choicesReader) and the director settles what it found; this saves only
  * what the director confirmed, in one transaction: names added as activities (each with a
  * proposed offering in the set), the campers, a Committed run for the set, week and schedule, and
  * one set of choices per camper. Bringing in again into a committed run keeps every hand change
@@ -345,7 +345,7 @@ public with sharing class ChoicesImport {
       WITH USER_MODE
     ];
     if (seasons.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'That season is no longer there.',
           'Reload the page.'

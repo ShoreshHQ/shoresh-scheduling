@@ -1,6 +1,6 @@
 /**
- * CORE-3.9 / API-1.147: the shared fixed-over examples (staticresources/ShoreshFixedOverExamples
- * .json), which the screen's fixedOver.js must also pass (shoreshProgram fixedOverExamples.test.js):
+ * CORE-3.9 / API-1.147: the shared fixed-over examples (staticresources/FixedOverExamples
+ * .json), which the screen's fixedOver.js must also pass (program fixedOverExamples.test.js):
  * AgentFixedOver.of asks the same question and keeps the same pieces (FixedOverExampleCamp). One
  * test each, so each camp gets its own limits: everySharedExampleHasItsTest fails unless the
  * names in the file and the names this class's tests run are the same, each exactly once.
@@ -8,11 +8,11 @@
 @IsTest
 private class FixedOverExamplesTest {
   private static List<Object> examples() {
-    String ours = ShoreshSchema.namespace();
+    String ours = PackageSchema.namespace();
     StaticResource read = [
       SELECT Body
       FROM StaticResource
-      WHERE Name = 'ShoreshFixedOverExamples' AND NamespacePrefix = :ours
+      WHERE Name = 'FixedOverExamples' AND NamespacePrefix = :ours
       LIMIT 1
     ];
     return (List<Object>) ((Map<String, Object>) JSON.deserializeUntyped(
@@ -35,7 +35,7 @@ private class FixedOverExamplesTest {
 
   /** Each name a test in this class runs, as its source calls run with it. */
   private static List<String> namesRun() {
-    String ours = ShoreshSchema.namespace();
+    String ours = PackageSchema.namespace();
     ApexClass source = [
       SELECT Body
       FROM ApexClass
@@ -76,7 +76,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void addedOverOne() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run(
         'added over one: it keeps its other time blocks'
       );
@@ -86,7 +86,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void movedOverOne() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run('moved over one');
       Assert.areEqual(words[0], words[1]);
     }
@@ -94,7 +94,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void twoRecurringTogether() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run('two recurring together');
       Assert.areEqual(words[0], words[1]);
     }
@@ -102,7 +102,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void mondayToFriday() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run(
         'every day of a Monday to Friday program is said as a range'
       );
@@ -112,7 +112,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void onSomeDays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run('on some days: asked about on those');
       Assert.areEqual(words[0], words[1]);
     }
@@ -120,7 +120,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void aWeekTickedBackOn() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run('a week ticked back on that meets it');
       Assert.areEqual(words[0], words[1]);
     }
@@ -128,7 +128,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void nothingUnderIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run('nothing under it');
       Assert.areEqual(words[0], words[1]);
     }
@@ -136,7 +136,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void cantGoAround() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run(
         'only where it goes: it can\'t go around, so nothing is asked'
       );
@@ -146,7 +146,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void weeksOffOnTheSavedOne() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run(
         'weeks off on the saved fixed activity: they never meet'
       );
@@ -156,7 +156,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void weeksTickedOffInTheSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run(
         'weeks ticked off in this save: they never meet'
       );
@@ -166,7 +166,7 @@ private class FixedOverExamplesTest {
 
   @IsTest
   static void noGroupItCoversIsThere() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       List<String> words = run('no group it covers is there then');
       Assert.areEqual(words[0], words[1]);
     }

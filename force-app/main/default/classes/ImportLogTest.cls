@@ -6,8 +6,8 @@
 @IsTest
 private class ImportLogTest {
   private static Season__c season() {
-    Camp__c camp = ShoreshTestData.camp('Birch Hollow (made up)');
-    return ShoreshTestData.season(camp.Id, 'Summer 2026');
+    Camp__c camp = TestData.camp('Birch Hollow (made up)');
+    return TestData.season(camp.Id, 'Summer 2026');
   }
 
   /** A workbook that only adds a week (Jun 29 2026, in the season). */
@@ -62,7 +62,7 @@ private class ImportLogTest {
    */
   @IsTest
   static void aSchedulerCantEditOrDeleteAnImportsRecordButImportAndUndoWork() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c s = season();
       ImportSetupSaves.Result result = importAWeek(s.Id);
       expectRefused(new Import__c(Id = result.importId, Created__c = '{}'));
@@ -98,9 +98,9 @@ private class ImportLogTest {
   /** Weeks added between the preview and the save: said plainly, not "add one at a time". */
   @IsTest
   static void weeksAddedSinceThePreviewAreSaidPlainly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c s = season();
-      ShoreshTestData.weeks(s.Id, 1);
+      TestData.weeks(s.Id, 1);
       try {
         ImportController.saveWorkbook(
           ImportTestPlans.asSeen(
@@ -133,7 +133,7 @@ private class ImportLogTest {
   /** No one adds an import by hand: a blank one would become "the last import". */
   @IsTest
   static void aSchedulerCantAddAnImportByHand() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c s = season();
       try {
         Database.insert(new Import__c(Season__c = s.Id), AccessLevel.USER_MODE);
@@ -148,7 +148,7 @@ private class ImportLogTest {
   /** Deleting a season still works with imports in it: they go with it (master-detail). */
   @IsTest
   static void aSchedulerDeletingASeasonDeletesItsImportsToo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c s = season();
       importAWeek(s.Id);
       Assert.areEqual(

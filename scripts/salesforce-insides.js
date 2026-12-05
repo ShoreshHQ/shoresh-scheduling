@@ -4,7 +4,7 @@
  * inside Salesforce's components (lightning-input, lightning-combobox and the rest); only a
  * stylesheet the page loads for the whole page (a static resource, loadStyle) can, by naming
  * SLDS classes such as .slds-input. How Salesforce builds its fields inside isn't supported and
- * may change, so one stylesheet only may do it: ShoreshTable.css, the setup tables' fields read
+ * may change, so one stylesheet only may do it: Table.css, the setup tables' fields read
  * as words at rest, which changes looks only and falls back to ordinary boxes. Any other
  * stylesheet among the static resources that names an SLDS class fails here, and so does a
  * light DOM component's (renderMode "light"), whose CSS isn't kept to the component either.
@@ -21,7 +21,7 @@ const COMPONENTS = "force-app/main/default/lwc";
 // ([class*="slds-input"]); Salesforce's supported styling hooks (--slds-c-*) are no class.
 const SLDS_CLASS = /\.slds-[\w-]|\[\s*class\s*[~|^$*]?=\s*["']?[^\]]*slds-/;
 // The one exception (ADR 0015 choice 11).
-const ALLOWED = new Set([`${RESOURCES}/ShoreshTable.css`]);
+const ALLOWED = new Set([`${RESOURCES}/Table.css`]);
 
 function cssFiles(dir) {
   // In name order, so every machine lists them the same way.
@@ -89,12 +89,12 @@ if (require.main === module) {
   const found = findInsides();
   if (found.length) {
     console.error(
-      "Only ShoreshTable.css may style inside Salesforce's fields (ADR 0015 choice 11). Found:"
+      "Only Table.css may style inside Salesforce's fields (ADR 0015 choice 11). Found:"
     );
     found.forEach((f) => console.error(`  ${f}`));
     process.exit(1);
   }
   console.log(
-    "Salesforce-insides check passed: only ShoreshTable.css styles inside Salesforce's fields."
+    "Salesforce-insides check passed: only Table.css styles inside Salesforce's fields."
   );
 }

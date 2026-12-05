@@ -146,7 +146,7 @@ global with sharing class OutgoingElectiveSeats implements OutgoingDoors.Capabil
       }
     }
     if (finalRuns.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'No elective seats in "' +
           week.left(80) +
           '" are final yet. Seats go out once they are finalized.'

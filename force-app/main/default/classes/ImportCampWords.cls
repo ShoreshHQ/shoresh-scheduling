@@ -21,7 +21,7 @@ public with sharing class ImportCampWords {
     }
     String why = CampLabels.whyCannotEdit(campId);
     if (why != null) {
-      throw new ShoreshException(why);
+      throw new SchedulingException(why);
     }
     // Camp words are the camp's, shared by its seasons: two seasons' imports take turns.
     ImportUndo.lockCamp(campId);
@@ -82,7 +82,7 @@ public with sharing class ImportCampWords {
     Map<String, Object> given = entry.valuesOf('fields');
     Map<Schema.SObjectField, Object> result = new Map<Schema.SObjectField, Object>();
     for (String name : given.keySet()) {
-      Schema.SObjectField field = ShoreshSchema.field(
+      Schema.SObjectField field = PackageSchema.field(
         CampLabel__c.SObjectType,
         name
       );

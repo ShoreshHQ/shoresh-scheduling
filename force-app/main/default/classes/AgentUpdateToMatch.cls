@@ -72,7 +72,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
     List<String> keys = keysOf(body.get('changes'));
     String seen = AgentFields.text(body, 'seen');
     if (String.isBlank(seen)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send the seen read_setup_changes gave, so a change someone made since isn\'t replaced unseen.'
       );
     }
@@ -193,7 +193,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
       result.add(String.valueOf(value).trim());
     }
     if (result.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which changes to make (changes): their keys, as read_setup_changes gave them.'
       );
     }

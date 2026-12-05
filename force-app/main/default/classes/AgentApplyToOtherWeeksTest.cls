@@ -79,7 +79,7 @@ private class AgentApplyToOtherWeeksTest {
   // API-1.125, API-1.106: nothing without its confirm; with it, the screen's own apply.
   @IsTest
   static void itAsksFirstThenAppliesWithItsConfirm() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       numberedCampWithSwim();
       Test.startTest();
       Map<String, Object> first = ask(new Map<String, Object>());
@@ -105,7 +105,7 @@ private class AgentApplyToOtherWeeksTest {
   // API-1.125, API-1.106: a confirm from before someone saved either week is refused.
   @IsTest
   static void aConfirmFromBeforeAChangeIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id source = numberedCampWithSwim();
       Test.startTest();
       Object confirm = ask(new Map<String, Object>()).get('confirm');
@@ -132,7 +132,7 @@ private class AgentApplyToOtherWeeksTest {
   // API-1.125: a week that isn't the season's is refused, naming the weeks there are.
   @IsTest
   static void aWeekThatIsntThereIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       numberedCampWithSwim();
       Test.startTest();
       Map<String, Object> refused = ask(
@@ -196,7 +196,7 @@ private class AgentApplyToOtherWeeksTest {
   // by weekday, as the screen applies it.
   @IsTest
   static void aNamedDaysSeasonsGeneratedScheduleIsApplied() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       weeklyCampWithSwim();
       Test.startTest();
       Map<String, Object> first = ask(new Map<String, Object>());
@@ -219,7 +219,7 @@ private class AgentApplyToOtherWeeksTest {
   // Generated Schedule.
   @IsTest
   static void fromCopiesAVersionAfterAskingFirst() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       weeklyCampWithSwim();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -266,7 +266,7 @@ private class AgentApplyToOtherWeeksTest {
   // guessed; and Copy from another week goes onto Generated Schedule only.
   @IsTest
   static void aFromThatIsntThereOrOntoManualBuildIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       weeklyCampWithSwim();
       Test.startTest();
       Map<String, Object> missing = ask(

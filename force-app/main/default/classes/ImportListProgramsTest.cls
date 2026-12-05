@@ -19,7 +19,7 @@ private class ImportListProgramsTest {
   // The camp is built once for the class (setup) and read back in each test (camp()).
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Camp c;
     System.runAs(scheduler) {
       c = build();
@@ -60,15 +60,15 @@ private class ImportListProgramsTest {
 
   private static Camp build() {
     Camp c = new Camp();
-    c.season = ShoreshTestData.season(
-      ShoreshTestData.camp('Cedar Ridge (made up)').Id,
+    c.season = TestData.season(
+      TestData.camp('Cedar Ridge (made up)').Id,
       'Summer 2027'
     );
-    c.main = ShoreshTestData.program(c.season.Id, 'Main');
-    c.juniors = ShoreshTestData.division(c.main.Id, 'Juniors').Id;
-    c.seniors = ShoreshTestData.division(c.main.Id, 'Seniors').Id;
-    c.bunk1 = ShoreshTestData.groupIn(c.juniors, 'Bunk 1').Id;
-    c.period1 = ShoreshTestData.timeBlock(c.main.Id, 'Period 1', 9);
+    c.main = TestData.program(c.season.Id, 'Main');
+    c.juniors = TestData.division(c.main.Id, 'Juniors').Id;
+    c.seniors = TestData.division(c.main.Id, 'Seniors').Id;
+    c.bunk1 = TestData.groupIn(c.juniors, 'Bunk 1').Id;
+    c.period1 = TestData.timeBlock(c.main.Id, 'Period 1', 9);
     c.meeting = new RecurringActivity__c(
       Program__c = c.main.Id,
       Name = 'Meeting',
@@ -325,8 +325,8 @@ private class ImportListProgramsTest {
         c.seniors,
         [SELECT Division__c FROM Group__c WHERE Id = :c.bunk1].Division__c
       );
-      Program__c other = ShoreshTestData.program(c.season.Id, 'Other');
-      Id elsewhere = ShoreshTestData.division(other.Id, 'Elsewhere').Id;
+      Program__c other = TestData.program(c.season.Id, 'Other');
+      Id elsewhere = TestData.division(other.Id, 'Elsewhere').Id;
       Test.startTest();
       List<Map<String, Object>> refused = new List<Map<String, Object>>{
         withRefs(
@@ -413,7 +413,7 @@ private class ImportListProgramsTest {
     Camp c = camp();
     System.runAs(scheduler(c)) {
       // Room for a Length of 2.
-      ShoreshTestData.timeBlock(c.main.Id, 'Period 2', 10);
+      TestData.timeBlock(c.main.Id, 'Period 2', 10);
       ImportSetupSaves.Result result = save(
         plan(
           c.season.Id,
@@ -450,7 +450,7 @@ private class ImportListProgramsTest {
   static void undoKeepsARecurringActivityInUseWithWhoItCovers() {
     Camp c = camp();
     System.runAs(scheduler(c)) {
-      Id hikers = ShoreshTestData.division(c.main.Id, 'Hikers').Id;
+      Id hikers = TestData.division(c.main.Id, 'Hikers').Id;
       ImportSetupSaves.Result result = save(
         plan(
           c.season.Id,

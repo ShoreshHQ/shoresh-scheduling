@@ -1,7 +1,7 @@
 /**
  * What a bunk is already placed in, asked before it moves to another division: its activity cells
  * (each block of a longer one counts) in its program's Manual Build and Generated Schedule drafts,
- * not in versions, and not another bunk's. Synthetic camp (ShoreshTestData).
+ * not in versions, and not another bunk's. Synthetic camp (TestData).
  */
 @IsTest
 private class GroupPlacementsTest {
@@ -14,11 +14,9 @@ private class GroupPlacementsTest {
 
   private static Camp camp() {
     Camp c = new Camp();
-    Season__c season = ShoreshTestData.fullSeason(
-      ShoreshTestData.camp('Test Camp').Id
-    );
-    c.ids.putAll(ShoreshTestData.lastSeasonIds);
-    c.ids.putAll(ShoreshTestData.placesAndActivities(season.Id));
+    Season__c season = TestData.fullSeason(TestData.camp('Test Camp').Id);
+    c.ids.putAll(TestData.lastSeasonIds);
+    c.ids.putAll(TestData.placesAndActivities(season.Id));
     c.weeks = [
       SELECT Id, StartDate__c
       FROM Week__c
@@ -109,7 +107,7 @@ private class GroupPlacementsTest {
 
   @IsTest
   static void countsTheGroupsActivityCellsInDraftsOnly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       write(
         c,
@@ -148,7 +146,7 @@ private class GroupPlacementsTest {
 
   @IsTest
   static void aWholeSeasonOfDraftsStaysWellInsideTheQueryLimit() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       List<Schedule__c> drafts = new List<Schedule__c>();
       for (Week__c week : c.weeks) {
@@ -177,7 +175,7 @@ private class GroupPlacementsTest {
 
   @IsTest
   static void pastItsBudgetItSaysTheCountIsNotComplete() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       c.daysPerWeek = 3;
       write(
@@ -203,7 +201,7 @@ private class GroupPlacementsTest {
   // and one that couldn't be parsed was left out without a word.
   @IsTest
   static void aDayThatCantBeReadSaysTheCountIsNotComplete() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       c.daysPerWeek = 2;
       write(
@@ -236,7 +234,7 @@ private class GroupPlacementsTest {
 
   @IsTest
   static void anythingButAGroupHasNoPlacements() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       Test.startTest();
       GroupPlacements.Result result = GroupPlacements.of(c.ids.get('Juniors'));
@@ -247,12 +245,12 @@ private class GroupPlacementsTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshIsRefusedInPlainWords() {
+  static void someoneWithoutTheAppIsRefusedInPlainWords() {
     Camp c;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       c = camp();
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         SetupTablesController.groupPlacements(c.ids.get('Group A'));
         Assert.fail('An outsider read the drafts.');

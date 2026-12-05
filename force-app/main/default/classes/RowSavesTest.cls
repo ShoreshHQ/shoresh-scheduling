@@ -5,7 +5,7 @@ private class RowSavesTest {
   // The camp is built once for the class (setup) and read back in each test (camp()).
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> built;
     System.runAs(scheduler) {
       built = SetTimeTestData.camp();
@@ -78,7 +78,7 @@ private class RowSavesTest {
       );
       Assert.isNull(result.id);
       Assert.areEqual(
-        new List<String>{ ShoreshTestData.packagedName(Activity__c.Length__c) },
+        new List<String>{ TestData.packagedName(Activity__c.Length__c) },
         result.changed
       );
       Assert.areEqual(2, result.theirs.get(Activity__c.Length__c));
@@ -145,9 +145,7 @@ private class RowSavesTest {
       );
       Assert.isNull(result.id);
       Assert.areEqual(
-        new List<String>{
-          ShoreshTestData.packagedName(Location__c.GroupsThatFit__c)
-        },
+        new List<String>{ TestData.packagedName(Location__c.GroupsThatFit__c) },
         result.changed
       );
       Assert.areEqual(4, result.theirs.get(Location__c.GroupsThatFit__c));
@@ -460,7 +458,7 @@ private class RowSavesTest {
         SELECT COUNT()
         FROM SetupEntityAccess
         WHERE
-          Parent.Name = 'Shoresh_Scheduler'
+          Parent.Name = 'Scheduler'
           AND SetupEntityId IN (
             SELECT Id
             FROM ApexClass
@@ -473,7 +471,7 @@ private class RowSavesTest {
   @IsTest
   static void someoneWithoutAccessCannotSaveARow() {
     build();
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         save(
           new Location__c(Id = ids.get('Pool'), GroupsThatFit__c = 2),

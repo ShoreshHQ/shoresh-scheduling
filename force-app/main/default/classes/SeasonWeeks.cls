@@ -98,6 +98,6 @@ public with sharing class SeasonWeeks {
     return result.isEmpty() ? WeekCalendar.mondayToFriday() : result;
   }
 
-  public class WeeksException extends ShoreshException {
+  public class WeeksException extends SchedulingException {
   }
 }

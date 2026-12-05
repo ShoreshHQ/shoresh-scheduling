@@ -10,7 +10,7 @@
  * The question key is built from names, never record Ids, so it still holds in a copied season:
  * "deleted|<kind>|<program, for a program's own items; an offering's set>|<name>" (an offering
  * is named by its activity). The kinds are the import's own
- * words for what it makes (c/shoreshLists screen kinds), not object names.
+ * words for what it makes (c/lists screen kinds), not object names.
  */
 public with sharing class SetupDeletions {
   public static final String PREFIX = 'deleted|';
@@ -28,7 +28,7 @@ public with sharing class SetupDeletions {
    * A program's divisions, groups and time blocks go with it. Its groups are remembered with it,
    * as "deleted|ProgramGroup|<program>|<group>": Import last year makes up a new program's name
    * ("Program 2"), so only its groups can tell that last year's timetable for them was this
-   * program's, and leave it out (c/shoreshImportEngine deleted.js deletedPrograms). A division's
+   * program's, and leave it out (c/importEngine deleted.js deletedPrograms). A division's
    * groups go with it too: each is remembered as a deleted group of its program, which an import
    * matches as it does a group deleted by itself.
    */

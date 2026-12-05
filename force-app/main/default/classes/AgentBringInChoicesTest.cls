@@ -34,10 +34,10 @@ private class AgentBringInChoicesTest {
    * by name.
    */
   private static Map<String, Id> place() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.fullSeason(camp.Id);
-    Map<String, Id> ids = ShoreshTestData.lastSeasonIds.clone();
-    Activity__c archery = ShoreshTestData.activity(season.Id, 'Archery', null);
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.fullSeason(camp.Id);
+    Map<String, Id> ids = TestData.lastSeasonIds.clone();
+    Activity__c archery = TestData.activity(season.Id, 'Archery', null);
     Database.insert(archery, AccessLevel.USER_MODE);
     ids.put('Archery', archery.Id);
     ElectiveSet__c chugim = new ElectiveSet__c(
@@ -96,7 +96,7 @@ private class AgentBringInChoicesTest {
   // API-1.117: the screen's reads, its check (nothing saved), then its Import, which starts the run.
   @IsTest
   static void aChoicesFileStartsTheWeeksElectivesAsTheScreenDoes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = place();
       Id chugimId = ids.get('Chugim');
       String name = [SELECT Name FROM Season__c WHERE Id = :ids.get('Season')]
@@ -155,9 +155,9 @@ private class AgentBringInChoicesTest {
   // API-1.117: a request for another season than the one named is refused, nothing saved.
   @IsTest
   static void aRequestForAnotherSeasonIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       String name = [SELECT Name FROM Season__c WHERE Id = :season.Id].Name;
       Test.startTest();
       List<Object> refused = send(
@@ -181,7 +181,7 @@ private class AgentBringInChoicesTest {
   // words for its check and for its Import, nothing saved, as a refusal (400).
   @IsTest
   static void aSheetTheScreenRefusesIsSaidInItsWordsForTheCheckAndTheImport() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = place();
       String name = [SELECT Name FROM Season__c WHERE Id = :ids.get('Season')]
       .Name;
@@ -226,7 +226,7 @@ private class AgentBringInChoicesTest {
   // same seats is a conflict (409), in the screen's words, nothing saved.
   @IsTest
   static void anImportOnAnOldCheckIsAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = place();
       String name = [SELECT Name FROM Season__c WHERE Id = :ids.get('Season')]
       .Name;

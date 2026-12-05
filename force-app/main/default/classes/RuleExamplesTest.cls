@@ -1,15 +1,15 @@
 /**
- * The shared rule examples (staticresources/ShoreshRuleExamples.json), which the screens' code must
- * also pass (shoreshImportEngine ruleExamples.test.js), so the two can't drift apart.
+ * The shared rule examples (staticresources/RuleExamples.json), which the screens' code must
+ * also pass (importEngine ruleExamples.test.js), so the two can't drift apart.
  */
 @IsTest
 private class RuleExamplesTest {
   private static Map<String, Object> examples() {
-    String ours = ShoreshSchema.namespace();
+    String ours = PackageSchema.namespace();
     StaticResource found = [
       SELECT Body
       FROM StaticResource
-      WHERE Name = 'ShoreshRuleExamples' AND NamespacePrefix = :ours
+      WHERE Name = 'RuleExamples' AND NamespacePrefix = :ours
       LIMIT 1
     ];
     return (Map<String, Object>) JSON.deserializeUntyped(found.Body.toString());
@@ -61,7 +61,7 @@ private class RuleExamplesTest {
   }
 
   // INGEST-2.22, API-4.9: one answer to "was this renamed?", the same fold as the import screens'
-  // (shoreshImportEngine renamedExamples.test.js passes these examples through similarPairs): once,
+  // (importEngine renamedExamples.test.js passes these examples through similarPairs): once,
   // twice, back, capitals and spacing, a name another record has now, an outside system's new item
   // under an old name. An example's history is replayed through FormerNames.note, the trigger's
   // rule, to give its former names.

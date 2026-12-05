@@ -1,16 +1,16 @@
 /**
- * The shared cell examples (staticresources/ShoreshCellExamples.json), which the engine and the
- * week editor must also pass (shoreshEngine cellExamples.test.js): the server reads what a cell
+ * The shared cell examples (staticresources/CellExamples.json), which the engine and the
+ * week editor must also pass (engine cellExamples.test.js): the server reads what a cell
  * holds, and words a locked cell's refusal, as the screen does.
  */
 @IsTest
 private class CellExamplesTest {
   private static Map<String, Object> examples() {
-    String ours = ShoreshSchema.namespace();
+    String ours = PackageSchema.namespace();
     StaticResource read = [
       SELECT Body
       FROM StaticResource
-      WHERE Name = 'ShoreshCellExamples' AND NamespacePrefix = :ours
+      WHERE Name = 'CellExamples' AND NamespacePrefix = :ours
       LIMIT 1
     ];
     return (Map<String, Object>) JSON.deserializeUntyped(read.Body.toString());

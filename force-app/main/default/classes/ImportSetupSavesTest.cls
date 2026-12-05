@@ -1,6 +1,6 @@
 /**
  * Import last year (slice 4b): saving the setup the director reviewed. Every test acts as a
- * scheduler. Plans are built the way the import screen builds them (c/shoreshImportEngine
+ * scheduler. Plans are built the way the import screen builds them (c/importEngine
  * planFor): new records point at each other by key, existing ones by Id. Synthetic data only.
  */
 @IsTest
@@ -13,16 +13,16 @@ private class ImportSetupSavesTest {
     'Friday'
   };
 
-  // The camp with a full season (ShoreshTestData.fullSeason) is built once for the class and
+  // The camp with a full season (TestData.fullSeason) is built once for the class and
   // read back with KeptCamp.keptIds() in the tests that start from it.
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      ShoreshTestData.fullSeason(camp.Id);
-      ids = new Map<String, Id>(ShoreshTestData.lastSeasonIds);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      TestData.fullSeason(camp.Id);
+      ids = new Map<String, Id>(TestData.lastSeasonIds);
       ids.put('Camp', camp.Id);
     }
     ids.put('Scheduler', scheduler.Id);
@@ -257,9 +257,9 @@ private class ImportSetupSavesTest {
   // INGEST-3.19: Swim's plan entry says it was shared within one division only.
   @IsTest
   static void aNewCampsSetupIsAddedAllAtOnce() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
         ImportTestStamps.lastYearSeen(JSON.serialize(newCampPlan(season.Id)))
@@ -468,7 +468,7 @@ private class ImportSetupSavesTest {
     System.runAs(KeptCamp.scheduler(ids)) {
       Camp__c camp = new Camp__c(Id = ids.get('Camp'));
       Season__c other = new Season__c(Id = ids.get('Season'));
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Id otherDivision = [
         SELECT Id
         FROM Division__c
@@ -510,9 +510,9 @@ private class ImportSetupSavesTest {
 
   @IsTest
   static void aClashUndoesTheWholeImport() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Map<String, Object> plan = newCampPlan(season.Id);
       // A second fixed activity in Lunch's block: every group would be in two places at once.
       ImportTestPlans.add(
@@ -555,10 +555,10 @@ private class ImportSetupSavesTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshAccessCannotImport() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-    System.runAs(ShoreshTestData.outsider()) {
+  static void someoneWithoutAccessCannotImport() {
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    Season__c season = TestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.outsider()) {
       try {
         ImportController.saveSetup(
           ImportTestStamps.lastYearSeen(JSON.serialize(newCampPlan(season.Id)))
@@ -576,7 +576,7 @@ private class ImportSetupSavesTest {
 
   @IsTest
   static void aPlanThatCannotBeReadSaysSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       try {
         ImportController.saveSetup('not a plan');
         Assert.fail('must refuse');
@@ -592,9 +592,9 @@ private class ImportSetupSavesTest {
   /** A large camp: 40 groups in 8 divisions, 14 time blocks, 60 activities, 10 recurring. */
   @IsTest
   static void aLargeCampFitsInOneSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Big Pines (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Big Pines (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Map<String, Object> plan = emptyPlan(season.Id);
       ImportTestPlans.add(
         plan,
@@ -818,7 +818,7 @@ private class ImportSetupSavesTest {
     System.runAs(KeptCamp.scheduler(ids)) {
       Camp__c camp = new Camp__c(Id = ids.get('Camp'));
       Season__c other = new Season__c(Id = ids.get('Season'));
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       TimeBlock__c block = [
         SELECT Id, EndTime__c
         FROM TimeBlock__c
@@ -856,7 +856,7 @@ private class ImportSetupSavesTest {
     System.runAs(KeptCamp.scheduler(ids)) {
       Camp__c camp = new Camp__c(Id = ids.get('Camp'));
       Season__c other = new Season__c(Id = ids.get('Season'));
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Id otherDivision = [
         SELECT Id
         FROM Division__c
@@ -899,9 +899,9 @@ private class ImportSetupSavesTest {
 
   @IsTest
   static void ingest29AGroupHereForTheMorningComesInMorningOnly() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Map<String, Object> plan = newCampPlan(season.Id);
       List<Object> entries = (List<Object>) plan.get('groups');
       ((Map<String, Object>) entries[0]).put('availability', 'MorningOnly');
@@ -937,7 +937,7 @@ private class ImportSetupSavesTest {
         WHERE Season__c = :season.Id
         LIMIT 1
       ];
-      Division__c seniors = ShoreshTestData.division(main.Id, 'Seniors');
+      Division__c seniors = TestData.division(main.Id, 'Seniors');
       Group__c groupA = [
         SELECT Id, Division__c
         FROM Group__c
@@ -977,8 +977,8 @@ private class ImportSetupSavesTest {
     Map<String, Id> ids = KeptCamp.keptIds();
     System.runAs(KeptCamp.scheduler(ids)) {
       Season__c season = new Season__c(Id = ids.get('Season'));
-      Program__c other = ShoreshTestData.program(season.Id, 'Afternoons');
-      Division__c elsewhere = ShoreshTestData.division(other.Id, 'Seniors');
+      Program__c other = TestData.program(season.Id, 'Afternoons');
+      Division__c elsewhere = TestData.division(other.Id, 'Seniors');
       Group__c groupA = [
         SELECT Id
         FROM Group__c
@@ -1016,8 +1016,8 @@ private class ImportSetupSavesTest {
         WHERE Season__c = :season.Id
         LIMIT 1
       ];
-      Division__c seniors = ShoreshTestData.division(main.Id, 'Seniors');
-      ShoreshTestData.groupIn(seniors.Id, 'Group C');
+      Division__c seniors = TestData.division(main.Id, 'Seniors');
+      TestData.groupIn(seniors.Id, 'Group C');
       Group__c groupA = [
         SELECT Id, Division__c
         FROM Group__c
@@ -1090,13 +1090,13 @@ private class ImportSetupSavesTest {
   /** A bulk update moving 150 groups into another program: each refused, within the limits. */
   @IsTest
   static void manyMovesToAnotherProgramAreRefusedWithinLimits() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Big Pines (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      Program__c first = ShoreshTestData.program(season.Id, 'Mornings');
-      Program__c second = ShoreshTestData.program(season.Id, 'Afternoons');
-      Division__c origin = ShoreshTestData.division(first.Id, 'Juniors');
-      Division__c elsewhere = ShoreshTestData.division(second.Id, 'Juniors');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Big Pines (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
+      Program__c first = TestData.program(season.Id, 'Mornings');
+      Program__c second = TestData.program(season.Id, 'Afternoons');
+      Division__c origin = TestData.division(first.Id, 'Juniors');
+      Division__c elsewhere = TestData.division(second.Id, 'Juniors');
       List<Group__c> groups = new List<Group__c>();
       for (Integer i = 0; i < 150; i++) {
         groups.add(

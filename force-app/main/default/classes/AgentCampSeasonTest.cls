@@ -34,7 +34,7 @@ private class AgentCampSeasonTest {
   // API-1.139
   @IsTest
   static void theFirstToolsWorkWithNoCampYet() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Test.startTest();
       Map<String, Object> asked = AgentSeasons.answer();
       Assert.isNull(asked.get('opens_on'));
@@ -69,8 +69,8 @@ private class AgentCampSeasonTest {
   // API-1.139
   @IsTest
   static void aCampIsOnlyForWhenThereIsNoneAsOnTheScreen() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      TestData.camp('Camp Willow');
       Test.startTest();
       List<Object> answer = sent(
         new AgentCreateCamp(),
@@ -89,8 +89,8 @@ private class AgentCampSeasonTest {
   // API-1.140
   @IsTest
   static void aBlankSeasonIsTheScreensNewSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      TestData.camp('Camp Willow');
       Test.startTest();
       List<Object> answer = sent(new AgentCreateSeason(), newSeason('Summer'));
       Test.stopTest();
@@ -113,9 +113,9 @@ private class AgentCampSeasonTest {
   // API-1.140
   @IsTest
   static void aSeasonIsRefusedWhatTheScreenRefuses() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshTestData.camp('Camp Willow');
-      ShoreshTestData.camp('Camp Oak');
+    System.runAs(TestData.scheduler()) {
+      TestData.camp('Camp Willow');
+      TestData.camp('Camp Oak');
       Test.startTest();
       // Two camps and none named: asked, never picked.
       List<Object> which = sent(new AgentCreateSeason(), newSeason('Summer'));
@@ -158,8 +158,8 @@ private class AgentCampSeasonTest {
   // API-1.140, WEEK-1.8: a name another season of the camp has is refused, as the screens refuse it.
   @IsTest
   static void aNameAnotherSeasonHasIsRefusedAndTheAnswerSaysTheSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      TestData.camp('Camp Willow');
       Test.startTest();
       Map<String, Object> asked = newSeason('Summer');
       Assert.areEqual(200, sent(new AgentCreateSeason(), asked)[0]);
@@ -178,9 +178,9 @@ private class AgentCampSeasonTest {
   // API-1.141
   @IsTest
   static void aSeasonsDeleteAsksTheScreensQuestionWithWhatGoesWithIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      TestData.fullSeason(camp.Id);
       Season__c season = [SELECT Id, Name FROM Season__c];
       Test.startTest();
       String asked = new AgentDeleteSeason()
@@ -198,8 +198,8 @@ private class AgentCampSeasonTest {
   // API-1.141
   @IsTest
   static void aYesDeletesTheSeasonThroughTheScreensDelete() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       Database.insert(
         new Season__c(
           Camp__c = camp.Id,
@@ -226,8 +226,8 @@ private class AgentCampSeasonTest {
   // API-1.141
   @IsTest
   static void aSeasonIsDeletedOnlyByNameAndPublishedHistoryRefusesIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       Season__c season = new Season__c(
         Camp__c = camp.Id,
         Name = 'Summer',
@@ -237,8 +237,8 @@ private class AgentCampSeasonTest {
       );
       Database.insert(season, AccessLevel.USER_MODE);
       PublishedTestData.schedule(
-        ShoreshTestData.program(season.Id, 'Main').Id,
-        ShoreshTestData.weeks(season.Id, 1)[0].Id
+        TestData.program(season.Id, 'Main').Id,
+        TestData.weeks(season.Id, 1)[0].Id
       );
       Test.startTest();
       // The one season the screens open on is never assumed.
@@ -264,10 +264,10 @@ private class AgentCampSeasonTest {
   // the record; saved schedules last.
   @IsTest
   static void aSeasonsLinesCountEachKindInTheCampsWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds;
       Id seasonId = ids.get('Season');
       Id programId = ids.get('Main');
       Division__c holding = new Division__c(
@@ -284,7 +284,7 @@ private class AgentCampSeasonTest {
         },
         AccessLevel.USER_MODE
       );
-      ShoreshTestData.savedVersion(programId, ids.get('Week 1'), 'Kept');
+      TestData.savedVersion(programId, ids.get('Week 1'), 'Kept');
       Integer divisions = [
         SELECT COUNT()
         FROM Division__c
@@ -321,16 +321,12 @@ private class AgentCampSeasonTest {
   // API-1.141: asked and done in one request, on a season with something in it, inside the limits.
   @IsTest
   static void aYesOnAFullSeasonFitsOneRequest() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds;
       for (Integer i = 0; i < 3; i++) {
-        ShoreshTestData.savedVersion(
-          ids.get('Main'),
-          ids.get('Week 1'),
-          'Kept ' + i
-        );
+        TestData.savedVersion(ids.get('Main'), ids.get('Week 1'), 'Kept ' + i);
       }
       String name = [SELECT Name FROM Season__c WHERE Id = :ids.get('Season')]
       .Name;
@@ -362,8 +358,8 @@ private class AgentCampSeasonTest {
   // API-1.141: a yes is for the very season asked about, not another given the same name since.
   @IsTest
   static void aYesIsForTheSeasonAskedAbout() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       Season__c first = new Season__c(
         Camp__c = camp.Id,
         Name = 'Summer',
@@ -421,8 +417,8 @@ private class AgentCampSeasonTest {
   // API-1.142, WEEK-4.2
   @IsTest
   static void theShortWeekChoiceIsTheFormsSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       Season__c season = madeSeason(camp.Id, 'Summer', 2027);
       Test.startTest();
       // list_seasons says it, and what it says is what a change sends back.
@@ -478,8 +474,8 @@ private class AgentCampSeasonTest {
   // API-1.142, API-1.57
   @IsTest
   static void changeSeasonRefusesANameAnotherSeasonHas() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       Season__c season = madeSeason(camp.Id, 'Summer', 2027);
       madeSeason(camp.Id, 'Winter', 2028);
       Test.startTest();
@@ -514,9 +510,9 @@ private class AgentCampSeasonTest {
   // so wins over a look-alike, and with neither spelled so both are named, never the first.
   @IsTest
   static void aCampIsTheOneSpelledSoOrAsked() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      ShoreshTestData.camp('Camp Oak');
-      Camp__c hyphen = ShoreshTestData.camp('Camp-Oak');
+    System.runAs(TestData.scheduler()) {
+      TestData.camp('Camp Oak');
+      Camp__c hyphen = TestData.camp('Camp-Oak');
       Test.startTest();
       Map<String, Object> exact = newSeason('Summer');
       exact.put('camp', 'Camp-Oak');
@@ -543,9 +539,9 @@ private class AgentCampSeasonTest {
   // refuse it, capitals and spaces at either end aside, in the camp's own word.
   @IsTest
   static void aSeasonNameIsTakenOnlyInItsOwnCamp() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
-      Camp__c oak = ShoreshTestData.camp('Camp Oak');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
+      Camp__c oak = TestData.camp('Camp Oak');
       Database.insert(
         new CampLabel__c(
           Camp__c = willow.Id,

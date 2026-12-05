@@ -8,8 +8,8 @@ private class AgentLearnedTest {
   private static final String SEASON = 'Summer 2031 (made up)';
 
   private static Id camp() {
-    Camp__c record = ShoreshTestData.camp('Pine Hollow (made up)');
-    ShoreshTestData.season(record.Id, SEASON);
+    Camp__c record = TestData.camp('Pine Hollow (made up)');
+    TestData.season(record.Id, SEASON);
     ImportAnswers.rememberEach(
       record.Id,
       new Map<String, String>{ 'kind|Lunch' => 'fixed' }
@@ -62,7 +62,7 @@ private class AgentLearnedTest {
   // API-1.93: what the screen reads, as JSON: the answers and their history.
   @IsTest
   static void readsWhatTheScreenReads() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       RestContext.request = new RestRequest();
       RestContext.request.httpMethod = 'GET';
@@ -84,7 +84,7 @@ private class AgentLearnedTest {
   // API-1.94, API-1.97: Change while the answer is as seen, and its Undo.
   @IsTest
   static void changesAndChangesBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id campId = camp();
       Id oldId = only(campId).Id;
       Test.startTest();
@@ -150,7 +150,7 @@ private class AgentLearnedTest {
   // API-1.95, API-1.97: Forget while the answer is as seen, and its Undo, only once.
   @IsTest
   static void forgetsAndRemembersAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id campId = camp();
       Id answerId = only(campId).Id;
       Test.startTest();
@@ -182,7 +182,7 @@ private class AgentLearnedTest {
   // API-1.96, API-1.97: Forget pattern while its mark is as seen; its answers stay.
   @IsTest
   static void forgetsAPatternAndUndoesIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id campId = camp();
       Test.startTest();
       List<Object> stale = post(
@@ -230,7 +230,7 @@ private class AgentLearnedTest {
   // API-1.96, API-1.106: a pattern that can't be there is refused, never previewed.
   @IsTest
   static void aPatternThatCantBeThereIsRefusedNotPreviewed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       RestContext.request = new RestRequest();
       RestContext.request.httpMethod = 'POST';

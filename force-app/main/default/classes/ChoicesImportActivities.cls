@@ -81,7 +81,7 @@ public with sharing class ChoicesImportActivities {
           choice.add = null;
         }
         if (choice.a != null && !inSeason.contains(choice.a)) {
-          throw new ShoreshException(
+          throw new SchedulingException(
             AgentRefusal.withFix(
               ChoicesImport.rowWords(sheetCamper) +
               'a choice names an activity that is no longer in this season.',

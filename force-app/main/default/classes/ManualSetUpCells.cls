@@ -34,7 +34,7 @@ public with sharing class ManualSetUpCells {
           SetTimePlanReader.planOf(setup, fixed, recurring)
         )
       );
-    } catch (ShoreshException notReady) {
+    } catch (SchedulingException notReady) {
       return new List<Cell>();
     }
   }

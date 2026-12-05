@@ -104,7 +104,7 @@ public with sharing class AgentLinkedPeriods {
     Map<Id, TimeBlock__c> blocks
   ) {
     if (!(asked instanceof Map<String, Object>)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Each time in times says its day and time, like {"day": "Monday", "time": "Period 2"}.'
       );
     }
@@ -181,7 +181,7 @@ public with sharing class AgentLinkedPeriods {
     String words
   ) {
     if (found.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         refs.electiveSet.Name +
           ' isn\'t at ' +
           words +
@@ -191,7 +191,7 @@ public with sharing class AgentLinkedPeriods {
       );
     }
     if (found.size() > 1) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         String.join(programs, ' and ') +
           ' both have ' +
           words +

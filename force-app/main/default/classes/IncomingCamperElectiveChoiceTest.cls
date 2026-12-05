@@ -206,7 +206,7 @@ private class IncomingCamperElectiveChoiceTest {
     swim.k = 'ranked';
     row.choices.add(swim);
     sheet.campers.add(row);
-    System.runAs(camp.sender('Shoresh_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       ChoicesImport.Check check = ChoicesImportController.checkChoices(
         JSON.serialize(sheet)
       );
@@ -319,11 +319,7 @@ private class IncomingCamperElectiveChoiceTest {
     IncomingTestData camp = new IncomingTestData().withElectives();
     Camper__c maya = camp.camper('Maya Cohen', 'SYN-1');
     camp.camper('Noa Levi', 'SYN-2');
-    Activity__c shouty = ShoreshTestData.activity(
-      camp.season.Id,
-      'ARCHERY!',
-      null
-    );
+    Activity__c shouty = TestData.activity(camp.season.Id, 'ARCHERY!', null);
     Database.insert(shouty, AccessLevel.SYSTEM_MODE);
     Database.insert(
       new Offering__c(
@@ -397,7 +393,7 @@ private class IncomingCamperElectiveChoiceTest {
     Database.update(
       new ElectiveRun__c(
         Id = camp.run.Id,
-        Schedule__c = ShoreshTestData.version(
+        Schedule__c = TestData.version(
             camp.ids.get('Main'),
             camp.ids.get('Week 1'),
             'Last summer'
@@ -429,7 +425,7 @@ private class IncomingCamperElectiveChoiceTest {
     IncomingTestData camp = new IncomingTestData().withElectives();
     Camper__c maya = camp.camper('Maya Cohen', 'SYN-1');
     ElectiveRun__c old = camp.run.clone(false, true, false, false);
-    old.Schedule__c = ShoreshTestData.version(
+    old.Schedule__c = TestData.version(
         camp.ids.get('Main'),
         camp.ids.get('Week 1'),
         'Last summer'

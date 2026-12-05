@@ -93,7 +93,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
       .pluralInSentence('Location');
     Map<String, Object> seen = AgentSetupFields.given(body.get('seen'));
     if (seen.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was merged. Say each location as read_same_locations said it (seen: {exact name: groups_that_fit}).'
       );
     }
@@ -185,7 +185,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
     for (AgentSameLocations.Place place : now) {
       // A Set of text compares capitals: "Pool" and "pool" are two names.
       if (!exact.add(place.row.Name)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'Nothing was merged. Two ' +
             places +
             ' are called exactly "' +
@@ -216,7 +216,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
     if (found.size() == 1) {
       return found[0];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'Nothing was merged. ' +
       (found.isEmpty()
         ? 'Say which to keep by its exact name: ' +
@@ -239,7 +239,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
       return AgentSameLocations.fitsByDefault(now);
     }
     if (!text.isNumeric() || text.length() > 6 || Integer.valueOf(text) < 1) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was merged. Give the ' +
           labels.singularInSentence('GroupsThatFit') +
           ' (groups_that_fit) as a whole number, 1 or more.'

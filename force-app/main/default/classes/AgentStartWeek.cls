@@ -29,7 +29,7 @@ global with sharing class AgentStartWeek implements AgentRequest.Change {
   public String run(Map<String, Object> body) {
     AgentWeeks.Week week = AgentWeeks.placeOf(body);
     if (ManualDrafts.find(week.program.Id, week.weekId) != null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         week.name +
           ' has already been started on ' +
           ManualDrafts.NAME +
@@ -98,7 +98,7 @@ global with sharing class AgentStartWeek implements AgentRequest.Change {
             sourceId
           );
     } catch (AuraHandledException e) {
-      throw new ShoreshException(e.getMessage());
+      throw new SchedulingException(e.getMessage());
     }
   }
 

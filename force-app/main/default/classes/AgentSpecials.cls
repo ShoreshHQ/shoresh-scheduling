@@ -38,10 +38,10 @@ public with sharing class AgentSpecials {
     // by kind when one is a special day and one an event (their names are unique per kind only).
     List<Integer> called = FoundByName.called(names, asked);
     if (called.size() > 1) {
-      throw new ShoreshException(twoSaid(rows, called, labels));
+      throw new SchedulingException(twoSaid(rows, called, labels));
     }
     if (called.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         (String.isBlank(asked)
             ? 'Say which ' + dayOrEvent + ' (special).'
             : 'There is no ' +
@@ -158,7 +158,7 @@ public with sharing class AgentSpecials {
       return null;
     }
     if (String.isBlank(seen) || !seen.isNumeric()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was ' + done + '. Send seen as read_special_schedule said it.'
       );
     }
@@ -200,7 +200,7 @@ public with sharing class AgentSpecials {
       found = FoundByName.at(starts, asked, blocks);
     }
     if (found < 0) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is no ' +
           words.singularInSentence('TimeBlock') +
           ' called "' +
@@ -228,7 +228,7 @@ public with sharing class AgentSpecials {
       words.pluralInSentence('Station')
     );
     if (found < 0) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is no ' +
           words.singularInSentence('Station') +
           ' called "' +

@@ -1,8 +1,8 @@
 /**
  * Import a list, Import worksheet and Import last year through an agent or the command line
  * (docs/protocol/api.md API-1.80, API-1.81, API-1.84). The files are read where the screen reads
- * them, outside Salesforce (the connector runs the screen's own modules, c/shoreshLists and
- * c/shoreshImport flow.js), so each web address has two halves:
+ * them, outside Salesforce (the connector runs the screen's own modules, c/lists and
+ * c/importScreen flow.js), so each web address has two halves:
  *   GET  ?season=  what the screen reads: the season's setup (SeasonSetupController.
  *        getSeasonSetupInCamp, the camp's words in it), the camp's remembered answers
  *        (ImportController.getAnswers), and the setup's stamp as read (seen)
@@ -144,7 +144,7 @@ public with sharing class AgentImports {
   private static String seenOf(Map<String, Object> body) {
     String seen = AgentFields.text(body, 'seen');
     if (String.isBlank(seen)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send the seen the review gave, so a change someone made since isn\'t replaced unseen.'
       );
     }
@@ -156,7 +156,7 @@ public with sharing class AgentImports {
     Object sent = body.get('plan');
     String plan = sent instanceof String ? (String) sent : null;
     if (planSeason(plan) != season.Id) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'The import could not be read. Start it again.'
       );
     }

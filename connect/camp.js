@@ -3,7 +3,7 @@
  * copy of the connector is the camp's own. Every web address the connector asks is made here.
  *
  * A packaged Shoresh's actions are at /services/apexrest/<namespace>/v1/<api> (ADR 0024). The
- * namespace isn't guessed: Salesforce says it, as the prefix of the package's own ShoreshConnect
+ * namespace isn't guessed: Salesforce says it, as the prefix of the package's own Connector
  * static resource (none where Shoresh isn't packaged, as in the test org). The same record's
  * description names the connector version the camp ships (scripts/build-connect.js writes it), so
  * a download older or newer than the camp's says so instead of working the camp's data with other
@@ -12,11 +12,11 @@
 const fs = require("fs");
 const path = require("path");
 
-// Only Shoresh's own copy (API-1.170): the package's (namespace Shoresh), or, where Shoresh isn't
+// Only Shoresh's own copy (API-1.170): the package's (namespace HereComesThe), or, where Shoresh isn't
 // packaged (the unpackaged build the test org deploys), the org's own unpackaged one. Another
 // package's resource of that name is never picked, and the package's wins over a look-alike.
 const QUERY =
-  "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'ShoreshConnect' AND (NamespacePrefix = 'Shoresh' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1";
+  "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'Connector' AND (NamespacePrefix = 'HereComesThe' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1";
 // Which Salesforce this is, for the person's Yes (API-1.171): its name, and whether it is a sandbox.
 const SALESFORCE_QUERY = "SELECT Name, IsSandbox FROM Organization LIMIT 1";
 const API_VERSION = "v67.0";

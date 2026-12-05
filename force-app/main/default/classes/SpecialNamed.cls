@@ -33,7 +33,7 @@ public with sharing class SpecialNamed {
     if (
       String.isBlank(trimmed) || (kind != 'S' && kind != 'D' && kind != 'T')
     ) {
-      throw new ShoreshException('That can\'t be set up here.');
+      throw new SchedulingException('That can\'t be set up here.');
     }
     SObject record = kind != 'S'
       ? (SObject) specialDay(seasonId, trimmed)
@@ -130,7 +130,7 @@ public with sharing class SpecialNamed {
   private static SObject named(List<SObject> rows, String name, Id seasonId) {
     List<SObject> found = FoundByName.called(rows, name);
     if (found.size() > 1) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         FoundByName.sameNameSaid(
           found,
           IncomingSeason.labelsOf(seasonId)

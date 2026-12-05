@@ -175,7 +175,7 @@ public with sharing class GeneratedChecks {
     if (
       ScheduleGridRules.NOT_SET_UP_KINDS.contains(owner.substringBefore(':'))
     ) {
-      throw new ShoreshException(savedName(owner) + ' stays where it is.');
+      throw new SchedulingException(savedName(owner) + ' stays where it is.');
     }
   }
 

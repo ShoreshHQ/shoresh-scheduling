@@ -133,7 +133,7 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change, AgentA
   private String seenOf(Map<String, Object> body) {
     Object sent = body.get('seen');
     if (!(sent instanceof String) || String.isBlank((String) sent)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was changed. Say what the day has as read_special_days said it (seen: the special day\'s exact name, or "none").'
       );
     }
@@ -187,7 +187,7 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change, AgentA
     CampLabels labels
   ) {
     if (String.isBlank(name)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which ' +
           labels.singularInSentence('SpecialDay') +
           ' (special_day), as read_special_days names it.'
@@ -217,7 +217,9 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change, AgentA
         return weekday;
       }
     }
-    throw new ShoreshException('Say which day of the week (day), like Friday.');
+    throw new SchedulingException(
+      'Say which day of the week (day), like Friday.'
+    );
   }
 
   private static void lock(Id weekId) {

@@ -9,7 +9,7 @@ private class AgentElectivesRestTest {
   // API-1.69 (its own test, so each request has its own query limits)
   @IsTest
   static void aLockFromSeatsSeenBeforeAChangeIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Map<String, Object> stale = new Map<String, Object>{
@@ -37,7 +37,7 @@ private class AgentElectivesRestTest {
   // API-1.69
   @IsTest
   static void aLockIsTheScreensPadlockWithTheSeatsSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Map<String, Object> lock = new Map<String, Object>{
@@ -88,7 +88,7 @@ private class AgentElectivesRestTest {
   // API-1.66, API-1.69
   @IsTest
   static void aSeenFromAnotherRunIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Map<String, Object> lock = new Map<String, Object>{
@@ -123,7 +123,7 @@ private class AgentElectivesRestTest {
   // API-1.66, API-1.70
   @IsTest
   static void aNewVersionIsTheScreensWithTheFinalRunSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.finalized();
       Map<String, Object> none = new Map<String, Object>();
@@ -183,7 +183,7 @@ private class AgentElectivesRestTest {
   // API-1.71, API-1.72
   @IsTest
   static void clearIsTheScreensClearWithThePictureSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.finalized();
       Test.startTest();
@@ -275,7 +275,7 @@ private class AgentElectivesRestTest {
   // CORE-1.0, CORE-1.35: a seat move refused says the camp's own words, with its own plurals.
   @IsTest
   static void aSeatMoveIsRefusedInTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       campWords();
@@ -335,7 +335,7 @@ private class AgentElectivesRestTest {
   // sets, which follow its Chug words, read "Chug sets" beside its Chugim.
   @IsTest
   static void clearSaysTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.finalized();
       Database.insert(
@@ -390,7 +390,7 @@ private class AgentElectivesRestTest {
   // singular, without the screen's "Reload the page".
   @IsTest
   static void aLockWithNoSeatThereIsRefusedWithoutThePage() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       campWords();
       Map<String, Object> lock = new Map<String, Object>{

@@ -7,7 +7,7 @@
  *
  * Fields are the platform's own references, never names: a name read from a log (bare, as logs
  * keep them, or with the package's namespace prefix) is turned into its field first
- * (ShoreshSchema), then checked against these lists. SeasonRecordsTest checks that every object
+ * (PackageSchema), then checked against these lists. SeasonRecordsTest checks that every object
  * listed is in a season (or is the season, or the camp's words).
  */
 public with sharing class ImportFields {
@@ -88,7 +88,7 @@ public with sharing class ImportFields {
     kinds();
     ImportKind kind = byType.get(type);
     Schema.SObjectField found = name instanceof String
-      ? ShoreshSchema.field(type, (String) name)
+      ? PackageSchema.field(type, (String) name)
       : null;
     if (kind == null || found == null || !kind.writes(found)) {
       throw unreadableLog();
@@ -127,8 +127,8 @@ public with sharing class ImportFields {
       '.Name';
   }
 
-  public static ShoreshException unreadableLog() {
-    return new ShoreshException(
+  public static SchedulingException unreadableLog() {
+    return new SchedulingException(
       'Nothing was undone: this import\'s record can\'t be read.'
     );
   }

@@ -8,10 +8,10 @@
 public with sharing class SetupGuessConfirm {
   public static void confirm(Id recordId, String field) {
     if (!SetupGuessValues.fieldsFor(recordId).contains(field)) {
-      throw new ShoreshException('That can\'t be marked as looked at.');
+      throw new SchedulingException('That can\'t be marked as looked at.');
     }
     if (!found(recordId)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That was not found. It may have been deleted.'
       );
     }
@@ -22,7 +22,7 @@ public with sharing class SetupGuessConfirm {
   private static Boolean found(Id recordId) {
     return !Database.queryWithBinds(
         'SELECT Id FROM ' +
-          ShoreshSchema.queryName(recordId.getSObjectType()) +
+          PackageSchema.queryName(recordId.getSObjectType()) +
           ' WHERE Id = :recordId',
         new Map<String, Object>{ 'recordId' => recordId },
         AccessLevel.USER_MODE

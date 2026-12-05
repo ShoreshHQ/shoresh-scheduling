@@ -3,6 +3,7 @@ const path = require("path");
 const {
   select,
   hasTestMethods,
+  MIRRORED_SCREENS,
   EXAMPLES_READ_BY
 } = require("../ci-apex-tests");
 
@@ -23,7 +24,7 @@ const CLASSES = {
   // Names in comments and strings are not uses.
   UnrelatedTest:
     "@IsTest private class UnrelatedTest { // ElectiveClear\n @IsTest static void t() { String s = 'AgentElectives'; } }",
-  ShoreshTestData: "@IsTest public class ShoreshTestData { }",
+  TestData: "@IsTest public class TestData { }",
   CellExamplesTest:
     "@IsTest private class CellExamplesTest { @IsTest static void t() { } }"
 };
@@ -53,17 +54,15 @@ describe("ci-apex-tests", () => {
 
   it("a screen Apex repeats runs its Apex class's tests", () => {
     expect(
-      select(
-        ["force-app/main/default/lwc/shoreshWeekEditor/shoreshWeekEditor.js"],
-        CLASSES
-      ).tests
+      select(["force-app/main/default/lwc/weekEditor/weekEditor.js"], CLASSES)
+        .tests
     ).toEqual(["AgentCellTest"]);
   });
 
   it("shared examples run the Apex test that reads them, and only it; other static resources add nothing", () => {
     for (const f of [
-      "force-app/main/default/staticresources/ShoreshCellExamples.json",
-      "force-app/main/default/staticresources/ShoreshCellExamples.resource-meta.xml"
+      "force-app/main/default/staticresources/CellExamples.json",
+      "force-app/main/default/staticresources/CellExamples.resource-meta.xml"
     ]) {
       const r = select([f], CLASSES);
       expect([r.tests, r.reason]).toEqual([
@@ -73,7 +72,7 @@ describe("ci-apex-tests", () => {
     }
     expect(
       select(
-        ["force-app/main/default/staticresources/ShoreshConnect/manifest.json"],
+        ["force-app/main/default/staticresources/Connector/manifest.json"],
         CLASSES
       ).tests
     ).toEqual([]);
@@ -94,19 +93,36 @@ describe("ci-apex-tests", () => {
     expect(read).toEqual(EXAMPLES_READ_BY);
   });
 
+  // The maps name screens and resources as text, which no compiler checks: a renamed screen or
+  // resource would silently stop choosing its Apex tests.
+  it("every screen and resource the maps name exists", () => {
+    const root = path.join(__dirname, "../../force-app/main/default");
+    const screens = fs.readdirSync(path.join(root, "lwc"));
+    const resources = fs
+      .readdirSync(path.join(root, "staticresources"))
+      .filter((f) => f.endsWith(".resource-meta.xml"))
+      .map((f) => f.replace(".resource-meta.xml", ""));
+    for (const screen of Object.keys(MIRRORED_SCREENS)) {
+      expect(screens).toContain(screen);
+    }
+    for (const resource of Object.keys(EXAMPLES_READ_BY)) {
+      expect(resources).toContain(resource);
+    }
+  });
+
   it("a test data builder runs everything", () => {
     const r = select(
-      [`${DIR}/ElectiveClear.cls`, `${DIR}/ShoreshTestData.cls`],
+      [`${DIR}/ElectiveClear.cls`, `${DIR}/TestData.cls`],
       CLASSES
     );
     expect(r.tests).toBe("all");
-    expect(r.reason).toContain("ShoreshTestData");
+    expect(r.reason).toContain("TestData");
   });
 
   it.each([
     "force-app/main/default/triggers/WeekTrigger.trigger",
     "force-app/main/default/objects/Week__c/fields/StartDate__c.field-meta.xml",
-    "force-app/main/default/permissionsets/Shoresh_Scheduler.permissionset-meta.xml",
+    "force-app/main/default/permissionsets/Scheduler.permissionset-meta.xml",
     "sfdx-project.json",
     ".github/workflows/ci.yml",
     "scripts/ci-apex-tests.js",

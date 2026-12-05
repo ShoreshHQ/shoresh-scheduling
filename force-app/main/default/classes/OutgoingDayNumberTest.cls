@@ -26,7 +26,7 @@ private class OutgoingDayNumberTest {
       WITH SYSTEM_MODE
     ]
     .StartDate__c;
-    ScheduleGrid grid = ShoreshTestData.grid(
+    ScheduleGrid grid = TestData.grid(
       [
         SELECT Id, Name
         FROM TimeBlock__c

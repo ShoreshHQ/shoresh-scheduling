@@ -5,8 +5,8 @@
 @IsTest
 private class ImportPlanUsesTest {
   private static Season__c newSeason() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    return ShoreshTestData.season(camp.Id, 'Summer 2027');
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    return TestData.season(camp.Id, 'Summer 2027');
   }
 
   private static void firstImport(Id seasonId) {
@@ -72,7 +72,7 @@ private class ImportPlanUsesTest {
 
   @IsTest
   static void ingest58AnItemInASpecialDaysPlanIsInUseAndItsRemovalRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c boating = activityNamed(season.Id, 'Boating');
@@ -102,7 +102,7 @@ private class ImportPlanUsesTest {
 
   @IsTest
   static void ingest58AnItemPastThePlansReadIsInUseAndNeverRemoved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c swim = activityNamed(season.Id, 'Swim');

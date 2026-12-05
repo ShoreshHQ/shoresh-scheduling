@@ -19,7 +19,7 @@ public with sharing class AgentSetupNames {
       return null;
     }
     if (none && key == 'time_block') {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentSetupFields.aOrAn(found.kind) +
         ' needs its time block (time_block).'
       );
@@ -134,8 +134,8 @@ public with sharing class AgentSetupNames {
       return found[0].Id;
     }
     if (!found.isEmpty()) {
-      throw new ShoreshException(FoundByName.sameNameSaid(found, words[1]));
+      throw new SchedulingException(FoundByName.sameNameSaid(found, words[1]));
     }
-    throw new ShoreshException(FoundByName.noneSaid(words, asked, rows));
+    throw new SchedulingException(FoundByName.noneSaid(words, asked, rows));
   }
 }

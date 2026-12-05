@@ -7,8 +7,8 @@ private class AgentReadFailedSendsTest {
   private static final String SEASON = 'Summer 2031 (made up)';
 
   private static Id camp() {
-    Camp__c record = ShoreshTestData.camp('Pine Hollow (made up)');
-    return ShoreshTestData.season(record.Id, SEASON).Id;
+    Camp__c record = TestData.camp('Pine Hollow (made up)');
+    return TestData.season(record.Id, SEASON).Id;
   }
 
   private static List<Object> ask(Map<String, String> params) {
@@ -28,8 +28,8 @@ private class AgentReadFailedSendsTest {
     };
   }
 
-  private static Send__c send(Id seasonId, String to, String problem) {
-    return new Send__c(
+  private static Delivery__c send(Id seasonId, String to, String problem) {
+    return new Delivery__c(
       Season__c = seasonId,
       System__c = to,
       What__c = 'the group schedule for Week 1',
@@ -41,11 +41,11 @@ private class AgentReadFailedSendsTest {
   // API-1.92: no web address, so no token, ever reaches the AI.
   @IsTest
   static void failedSendsAreSettingsOwnList() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       String failed = 'Couldn\'t send the group schedule for Week 1 to formstack: formstack answered 503 Service Unavailable.';
       Database.insert(
-        new List<Send__c>{
+        new List<Delivery__c>{
           send(seasonId, 'formstack', failed),
           send(
             seasonId,
@@ -86,12 +86,12 @@ private class AgentReadFailedSendsTest {
   // API-1.91: a send that went through since is not failing, as on Settings.
   @IsTest
   static void nothingFailingIsSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
-      Send__c failed = send(seasonId, 'formstack', 'Couldn\'t send it.');
-      Send__c through = send(seasonId, 'formstack', null);
+      Delivery__c failed = send(seasonId, 'formstack', 'Couldn\'t send it.');
+      Delivery__c through = send(seasonId, 'formstack', null);
       Database.insert(
-        new List<Send__c>{ failed, through },
+        new List<Delivery__c>{ failed, through },
         AccessLevel.SYSTEM_MODE
       );
       Test.setCreatedDate(failed.Id, Datetime.now().addHours(-1));
