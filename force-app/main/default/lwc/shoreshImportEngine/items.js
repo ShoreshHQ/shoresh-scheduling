@@ -493,34 +493,54 @@ export function setTimeRecords(decision, keyOf) {
       ...where
     }));
   }
-  // INGEST-3.13, 3.18 (Greg 2026-12-05): as the file shows it; nothing is filled in under a trip
-  // or event, which is an overlay of the blocks it covers in its week.
-  return decision.patterns.map((p) =>
+  // INGEST-3.18 (Greg 2026-12-05): a trip or event is an overlay of the blocks it covers in its
+  // week, so a set time keeps a group's day it covers: the weekly item stays whole, and in the
+  // imported week the trip's own cells win (SPECIAL-1.6). Nothing else is filled in (INGEST-3.13).
+  const itemDays = [...new Set(decision.patterns.flatMap((p) => p.days))];
+  return withOverlayDays(decision, itemDays).map((p) =>
     recurringRecord(decision, keyOf, t, where, p)
   );
 }
 
 /**
- * INGEST-3.18: the file's patterns as compared with a set time the camp has (record days, as
- * "Monday"...): a day the camp's record has and the file doesn't, where a trip or event covers the
- * pattern's blocks for each of its groups that day, is no difference (the overlay replaces only
- * that time, that week), and the patterns left alike are one.
+ * INGEST-3.18 (Greg 2026-12-05): a set time's patterns with the days a trip or event covers given
+ * back. A trip or event is an overlay of exactly the blocks it covers, that week: a day of `days`
+ * (the item's own days, or the camp's record's when comparing) that a pattern lacks, where a trip
+ * or event covers the pattern's blocks for each of its groups that day, and none of them has the
+ * name elsewhere that day, is one of the pattern's days; the patterns then alike are one.
  */
-export function withOverlayDays(decision, recordDays) {
+export function withOverlayDays(decision, days) {
   const facts = decision.facts;
   const week = decision.week;
-  const merged = [];
-  for (const p of decision.patterns) {
+  const all = decision.patterns;
+  if (!facts.overlay || facts.overlay.size === 0) {
+    return all;
+  }
+  // "group|day" each group has the name on; a day goes back to a group's usual time (the
+  // pattern on the most days) only, never a second time the same day.
+  const has = new Set(
+    all.flatMap((p) => p.groups.flatMap((g) => p.days.map((d) => `${g}|${d}`)))
+  );
+  const usualFirst = all
+    .map((p, i) => ({ p, i }))
+    .sort((x, y) => y.p.days.length - x.p.days.length || x.i - y.i);
+  const ownDays = new Map();
+  for (const { p } of usualFirst) {
     const blocks = Array.from({ length: p.length }, (_, k) => p.block + k);
     const covered = (d) =>
-      p.groups.every((g) =>
-        blocks.every((b) => facts.overlay.has(`${week}|${g}|${d}|${b}`))
+      p.groups.every(
+        (g) =>
+          !has.has(`${g}|${d}`) &&
+          blocks.every((b) => facts.overlay.has(`${week}|${g}|${d}|${b}`))
       );
-    const days = [
-      ...p.days,
-      ...recordDays.filter((d) => !p.days.includes(d) && covered(d))
-    ];
-    const key = [...days].sort().join();
+    const added = days.filter((d) => !p.days.includes(d) && covered(d));
+    added.forEach((d) => p.groups.forEach((g) => has.add(`${g}|${d}`)));
+    ownDays.set(p, [...p.days, ...added]);
+  }
+  const merged = [];
+  for (const p of all) {
+    const own = ownDays.get(p);
+    const key = [...own].sort().join();
     const same = merged.find(
       (m) =>
         m.block === p.block &&
@@ -530,7 +550,7 @@ export function withOverlayDays(decision, recordDays) {
     if (same) {
       same.groups = [...same.groups, ...p.groups];
     } else {
-      merged.push({ ...p, days, groups: [...p.groups] });
+      merged.push({ ...p, days: own, groups: [...p.groups] });
     }
   }
   return merged;
@@ -644,6 +664,7 @@ export function activityRecord(name, cells, allGroups, divisionOf, keyOf) {
       (g) =>
         // DIV-1.1: a group in no division shares a division with nobody.
         !!divisionOf.get(g) &&
+        keyOf.divisionOf(g) !== undefined &&
         keyOf.divisionOf(g) === keyOf.divisionOf(groups[0])
     );
   const sameDivision = shared.length > 0 && shared.every(oneDivision);

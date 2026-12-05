@@ -32,10 +32,10 @@ function week(cell) {
 function plain(g, d, b) {
   return b === LUNCH_AT[g] ? "Lunch" : ROTATION[(g + d + b) % ROTATION.length];
 }
-const propose = (cell, answers = {}) =>
+const propose = (cell, answers = {}, existing = null) =>
   buildProposal({
     files: week(cell),
-    existing: null,
+    existing,
     terms,
     answers: { "kind|Lunch": "recurring", ...answers }
   });
@@ -44,34 +44,54 @@ const daysOf = (p, name, group) =>
   p.recurring
     .filter((r) => r.name === name && r.groups.includes(group))
     .flatMap((r) => r.days);
+const WEEK1 = {
+  Id: "w1",
+  Name: "Week 1",
+  StartDate__c: "2027-06-28",
+  EndDate__c: "2027-07-02"
+};
 // Bunk 2 is on a trip over the middle of Tuesday: at camp first and last thing.
 const over = (text) => (g, d, b) => {
   return g === 1 && d === 1 && b >= 1 && b <= 3 ? text : plain(g, d, b);
 };
 
 describe("INGEST-3.18: a trip or event is an overlay of the time it covers", () => {
-  it("INGEST-3.18: a group on a trip over Lunch has no Lunch added that day, and the trip is still noted", () => {
-    const p = propose(over("Field Trip"));
-    expect(daysOf(p, "Lunch", "Bunk 2")).not.toContain("Tuesday");
-    expect(daysOf(p, "Lunch", "Bunk 2").sort()).toEqual(
-      ["Friday", "Monday", "Thursday", "Wednesday"].sort()
+  it("INGEST-3.18: a trip over Lunch replaces it only that week: the weekly Lunch keeps the day, the imported week shows the trip", () => {
+    const p = propose(
+      over("Field Trip"),
+      {},
+      existingSetup({ weeks: [WEEK1] })
     );
-    // Nothing on the review says a Lunch was filled in.
-    expect(
-      importNotes(p, terms).filter((n) => n.key.startsWith("lunchFor|"))
-    ).toEqual([]);
+    // The weekly Lunch is never cut short by the trip.
+    expect(daysOf(p, "Lunch", "Bunk 2")).toHaveLength(5);
+    // In the imported week, Bunk 2's Tuesday shows the trip over its Lunch's block, not Lunch.
+    const tuesday = p.versions[0].days[1].grid;
+    const row = tuesday.r[tuesday.g.findIndex(([, name]) => name === "Bunk 2")];
+    const at = (n) => tuesday.i[Number(n) - 1];
+    // The trip starts in the second block and carries on over the Lunch block ("^").
+    expect(at(row.split(",")[1])).toEqual(["T", "", "Field Trip"]);
+    expect(row.split(",").slice(2, 4)).toEqual(["^", "^"]);
     // Still noted, to be set up later ("Set it up"), never set up silently.
     expect(p.noted).toEqual([
       expect.objectContaining({ name: "Field Trip", kind: "T" })
     ]);
   });
 
-  it("INGEST-3.18: an event over Lunch is the same: no Lunch added that day", () => {
+  it("INGEST-3.18: an event over Lunch is the same overlay", () => {
     const p = propose(over("Special Event"));
-    expect(daysOf(p, "Lunch", "Bunk 2")).not.toContain("Tuesday");
-    expect(
-      importNotes(p, terms).filter((n) => n.key.startsWith("lunchFor|"))
-    ).toEqual([]);
+    expect(daysOf(p, "Lunch", "Bunk 2")).toHaveLength(5);
+  });
+
+  it("INGEST-3.18: every set time alike: a trip over a group's Swim keeps that day in its Swim", () => {
+    // Swim in the Lunch slots instead; Bunk 2 on a trip over Tuesday's.
+    const swim = (g, d, b) => {
+      if (g === 1 && d === 1 && b >= 1 && b <= 3) return "Field Trip";
+      return b === LUNCH_AT[g]
+        ? "Swim"
+        : ROTATION[(g + d + b) % ROTATION.length];
+    };
+    const p = propose(swim, { "kind|Swim": "recurring" });
+    expect(daysOf(p, "Swim", "Bunk 2")).toHaveLength(5);
   });
 
   it("INGEST-3.18: a Lunch read as everyone every day keeps every group every day: the trip covers only its own time, in its week", () => {
@@ -141,16 +161,25 @@ describe("INGEST-3.18: a trip or event is an overlay of the time it covers", () 
     ).toEqual([]);
   });
 
-  it("INGEST-3.18: a division's set time is as the file shows it: nothing filled in on the trip day", () => {
-    // The Seniors swim in the first block every day; Bunk 3 is on a trip all Wednesday morning.
-    const swim = (g, d, b) => {
+  it("INGEST-3.18: only the blocks the trip covers: a division's Swim keeps the trip morning; an afternoon trip adds nothing", () => {
+    // The Seniors swim in the first block every day. Bunk 3 is on a trip all Wednesday morning.
+    const morning = (g, d, b) => {
       if (g === 2 && d === 2 && b <= 2) return "Field Trip";
       if ((g === 2 || g === 3) && b === 0) return "Swim";
       return plain(g, d, b);
     };
-    const p = propose(swim, { "kind|Swim": "recurring" });
-    expect(daysOf(p, "Swim", "Bunk 3")).not.toContain("Wednesday");
-    expect(daysOf(p, "Swim", "Bunk 4")).toContain("Wednesday");
+    const p = propose(morning, { "kind|Swim": "recurring" });
+    expect(daysOf(p, "Swim", "Bunk 3")).toContain("Wednesday");
+    expect(daysOf(p, "Swim", "Bunk 3")).toHaveLength(5);
+    // Bunk 3 has Art in the Swim block on Wednesday and a trip only in the afternoon.
+    const afternoon = (g, d, b) => {
+      if (g === 2 && d === 2 && b === 0) return "Art";
+      if (g === 2 && d === 2 && b >= 3) return "Field Trip";
+      if ((g === 2 || g === 3) && b === 0) return "Swim";
+      return plain(g, d, b);
+    };
+    const q = propose(afternoon, { "kind|Swim": "recurring" });
+    expect(daysOf(q, "Swim", "Bunk 3")).not.toContain("Wednesday");
   });
 });
 
@@ -167,12 +196,6 @@ const BLOCKS = [
   "Lunch 11:30-12:15",
   "Period 3 1:00-1:45"
 ];
-const WEEK1 = {
-  Id: "w1",
-  Name: "Week 1",
-  StartDate__c: "2027-06-28",
-  EndDate__c: "2027-07-02"
-};
 
 function setWeek(cell) {
   return SET_GROUPS.map((g, gi) =>
@@ -205,7 +228,7 @@ const proposeSet = (cell) => {
 };
 
 describe("INGEST-3.18: an elective set keeps its time and groups over a trip", () => {
-  it("INGEST-3.18: a bunk on a trip during the set on Thursday stays in who it is for, and nothing is said", () => {
+  it("INGEST-3.18: a bunk on a trip during the set on Thursday stays in who it is for", () => {
     // Bunk 2 is out from Lunch on Thursday: its Chugim cell that day says the trip.
     const { p, set } = proposeSet(
       chugim((g, d, b) => g === 1 && d === 3 && b >= 2)
@@ -215,9 +238,6 @@ describe("INGEST-3.18: an elective set keeps its time and groups over a trip", (
       days: ["Tuesday", "Thursday"],
       who: []
     });
-    expect(
-      importNotes(p, terms).filter((n) => n.key.startsWith("setTrip|"))
-    ).toEqual([]);
     expect(p.noted).toEqual([
       expect.objectContaining({ name: "Field Trip", kind: "T" })
     ]);
