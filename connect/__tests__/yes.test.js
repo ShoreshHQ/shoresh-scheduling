@@ -32,7 +32,7 @@ const CHANGED = asking(
 );
 
 /** Shoresh as a stub: a preview without the right confirm, done with it; and every call asked. */
-function shoresh(asked, { confirm = "a1b2c3d4e5f6", yesAnswer } = {}) {
+function camp(asked, { confirm = "a1b2c3d4e5f6", yesAnswer } = {}) {
   return async (name, input) => {
     asked.push({ name, input });
     if (input.confirm === confirm) {
@@ -84,7 +84,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
       expect(t.description).not.toMatch(/with that confirm/);
     }
     const script = listed.result.tools.find(
-      (t) => t.name === "run_shoresh_script"
+      (t) => t.name === "run_script"
     );
     expect(script.description).not.toMatch(/confirm\?/);
     // The command line still takes the person's typed confirm (API-1.112).
@@ -98,7 +98,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     const asked = [];
     const shown = [];
     const said = await tool("delete_version", INPUT, {
-      callFn: shoresh(asked),
+      callFn: camp(asked),
       ask: async (words) => {
         shown.push(words);
         return "no";
@@ -116,7 +116,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
   it("onTheirYesTheSameRequestGoesWithShoreshsConfirm", async () => {
     const asked = [];
     const said = await tool("delete_version", INPUT, {
-      callFn: shoresh(asked),
+      callFn: camp(asked),
       ask: async () => "yes"
     });
     expect(asked).toEqual([
@@ -135,7 +135,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
       "delete_version",
       { ...INPUT, confirm: "a1b2c3d4e5f6" },
       {
-        callFn: shoresh(asked),
+        callFn: camp(asked),
         ask: async () => {
           dialogs += 1;
           return "no";
@@ -155,7 +155,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     ]) {
       const asked = [];
       const said = await tool("delete_version", INPUT, {
-        callFn: shoresh(asked),
+        callFn: camp(asked),
         ask: async () => answer
       });
       expect(asked).toHaveLength(1);
@@ -168,7 +168,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
   it("aCampChangedWhileTheyWereAskedIsRefusedWithNoConfirmForTheAi", async () => {
     const asked = [];
     const said = await tool("delete_version", INPUT, {
-      callFn: shoresh(asked, {
+      callFn: camp(asked, {
         yesAnswer: CHANGED
       }),
       ask: async () => "yes"
@@ -285,7 +285,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
       "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
     );
     expect(runs[0].args.join(" ")).not.toContain(words);
-    expect(runs[0].options.env.SHORESH_QUESTION).toBe(words);
+    expect(runs[0].options.env.CONNECTOR_QUESTION).toBe(words);
     // Started shown, or Windows starts the dialog hidden; only PowerShell's console hides.
     expect(runs[0].options.windowsHide).toBeUndefined();
     expect(runs[0].args.slice(0, 4)).toEqual([
@@ -296,7 +296,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     ]);
     // Yes and No, a warning, No the default, in front; it gives up after the seconds left.
     expect(runs[0].args.at(-1)).toBe(
-      "(New-Object -ComObject WScript.Shell).Popup($env:SHORESH_QUESTION, 30, 'Shoresh', 4404)"
+      "(New-Object -ComObject WScript.Shell).Popup($env:CONNECTOR_QUESTION, 30, 'Shoresh', 4404)"
     );
     expect(await ask((done) => done(null, "7\r\n"))).toBe("no");
     expect(await ask((done) => done(null, "-1\r\n"))).toBe("no answer");
@@ -498,9 +498,9 @@ describe("API-1.171: the person's Yes names which Salesforce it acts in", () => 
         id: 1,
         method: "tools/call",
         params: {
-          name: "run_shoresh_script",
+          name: "run_script",
           arguments: {
-            script: `return (await shoresh.delete_version(${JSON.stringify(INPUT)})).text;`
+            script: `return (await camp.delete_version(${JSON.stringify(INPUT)})).text;`
           }
         }
       },

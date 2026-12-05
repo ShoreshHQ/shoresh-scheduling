@@ -4972,7 +4972,7 @@ describe("Shoresh for AI tools and the command line", () => {
     ).toBeNull();
     const names = tools()
       .map((t) => t.name)
-      .filter((n) => n !== "run_shoresh_script");
+      .filter((n) => n !== "run_script");
     expect(names).toEqual(CAPABILITIES.map((c) => c.name));
     for (const name of names) {
       const words = [name, "--season", "S", "--week", "W"].slice(
@@ -4999,7 +4999,7 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(() => parse(["delete_everything"])).toThrow(/Usage/);
     expect(orgFrom(["node", "mcp.js", "--org", "a"], {})).toBe("a");
-    expect(orgFrom(["node", "mcp.js"], { SHORESH_ORG: "b" })).toBe("b");
+    expect(orgFrom(["node", "mcp.js"], { CONNECTOR_ORG: "b" })).toBe("b");
   });
   // API-1.105
   it("refusalsLeaveItToThePerson: no sentence only an AI hears tells it to change something first", () => {
@@ -5146,7 +5146,7 @@ describe("Shoresh for AI tools and the command line", () => {
         ]);
       }
     }
-    expect(fs.readFileSync(path.join(FROM, "shoresh.js"), "utf8")).toMatch(
+    expect(fs.readFileSync(path.join(FROM, "connector.js"), "utf8")).toMatch(
       /^#!\/usr\/bin\/env node\n/
     );
     const pkg = JSON.parse(
@@ -5160,7 +5160,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const { skillFiles, TO } = require("../../scripts/build-connect");
     const files = skillFiles();
     expect(Object.keys(files)).toContain(
-      "skill.shoresh-camp-scheduling.SKILL.md"
+      "skill.camp-scheduling.SKILL.md"
     );
     expect(
       fs
@@ -5999,20 +5999,20 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // API-1.17
-  it("theExtensionIsTheSameConnector: the static resource's manifest.json makes it a Claude desktop extension running shoresh.js", () => {
+  it("theExtensionIsTheSameConnector: the static resource's manifest.json makes it a Claude desktop extension running connector.js", () => {
     const { RESOURCE } = require("../../scripts/build-connect");
     const manifest = JSON.parse(
       fs.readFileSync(path.join(RESOURCE, "manifest.json"), "utf8")
     );
     expect(manifest.server).toEqual({
       type: "node",
-      entry_point: "shoresh.js",
+      entry_point: "connector.js",
       mcp_config: {
         command: "node",
-        args: ["${__dirname}/shoresh.js", "--org", "shoresh"],
+        args: ["${__dirname}/connector.js", "--org", "shoresh"],
         env: {
-          SHORESH_SIGN_IN: "browser",
-          SHORESH_SALESFORCE: "${user_config.salesforce_address}"
+          CONNECTOR_SIGN_IN: "browser",
+          CONNECTOR_SALESFORCE: "${user_config.salesforce_address}"
         }
       }
     });
@@ -6032,7 +6032,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const code = require("../code");
     const names = tools()
       .map((t) => t.name)
-      .filter((n) => n !== "run_shoresh_script");
+      .filter((n) => n !== "run_script");
     expect(
       Object.keys(code)
         .filter((k) => k !== "ACTIONS")
@@ -7354,7 +7354,7 @@ describe("both MCP revisions are answered (API-1.161)", () => {
         jsonrpc: "2.0",
         id: 5,
         method: "resources/read",
-        params: { uri: "ui://shoresh/nothing.html", ...meta }
+        params: { uri: "ui://connector/nothing.html", ...meta }
       });
     expect((await ask({})).error.code).toBe(-32002);
     expect((await ask({ _meta: META })).error.code).toBe(-32602);

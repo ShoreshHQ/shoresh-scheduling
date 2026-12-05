@@ -1,5 +1,5 @@
 /**
- * Code mode for an AI in a chat: run_shoresh_script (docs/protocol/api.md, API-1.118 to API-1.122).
+ * Code mode for an AI in a chat: run_script (docs/protocol/api.md, API-1.118 to API-1.122).
  */
 const mcp = require("../mcp");
 
@@ -31,7 +31,7 @@ const PREVIEW = {
 };
 
 /** Shoresh as a stub: what each call is answered, and the calls it was asked. */
-function shoresh(asked = []) {
+function camp(asked = []) {
   return async (name, input) => {
     asked.push({ name, input });
     if (name === "unpublish_week")
@@ -64,14 +64,14 @@ async function tool(name, args, callFn) {
   return said.result;
 }
 const lines = (result) => result.content.map((c) => c.text);
-const runs = (script, callFn = shoresh()) =>
-  tool("run_shoresh_script", { script }, callFn);
+const runs = (script, callFn = camp()) =>
+  tool("run_script", { script }, callFn);
 
-describe("Code mode for an AI: run_shoresh_script", () => {
+describe("Code mode for an AI: run_script", () => {
   // API-1.118
-  it("sandboxHasNothingElse: a script reaches only shoresh and print, never require, process, the network, timers or new code", async () => {
+  it("sandboxHasNothingElse: a script reaches only camp and print, never require, process, the network, timers or new code", async () => {
     const seen = await runs(
-      "return [typeof require, typeof process, typeof fetch, typeof setTimeout, typeof module, typeof globalThis.shoresh].join(',')"
+      "return [typeof require, typeof process, typeof fetch, typeof setTimeout, typeof module, typeof globalThis.camp].join(',')"
     );
     expect(lines(seen)[0]).toMatch(
       /Returned: undefined,undefined,undefined,undefined,undefined,undefined/
@@ -81,8 +81,8 @@ describe("Code mode for an AI: run_shoresh_script", () => {
       "process.exit(1)",
       'await fetch("https://example.com")',
       'eval("1")',
-      'shoresh.list_seasons.constructor("return process")()',
-      '(await shoresh.list_seasons({})).constructor.constructor("return process")()'
+      'camp.list_seasons.constructor("return process")()',
+      '(await camp.list_seasons({})).constructor.constructor("return process")()'
     ]) {
       const said = await runs(reach);
       expect(said.isError).toBe(true);
@@ -100,7 +100,7 @@ describe("Code mode for an AI: run_shoresh_script", () => {
       method: "tools/list"
     });
     const tool = listed.result.tools.find(
-      (t) => t.name === "run_shoresh_script"
+      (t) => t.name === "run_script"
     );
     const forTheAi = CAPABILITIES.map(mcp.forTheAi);
     expect(tool).toEqual(scriptTool(forTheAi));
@@ -109,22 +109,22 @@ describe("Code mode for an AI: run_shoresh_script", () => {
     }
     expect(
       signature(CAPABILITIES.find((c) => c.name === "read_group_schedule"))
-    ).toMatch(/^- shoresh\.read_group_schedule\(\{ .*week.* \}\): /);
+    ).toMatch(/^- camp\.read_group_schedule\(\{ .*week.* \}\): /);
   });
 
   // API-1.120
   it("answersAsOneByOne: each call the script makes is answered with the lines the same tool call answers", async () => {
     const script = `
-      const a = await shoresh.read_group_schedule({ week: "Week 1" });
-      const b = await shoresh.unpublish_week({ week: "Week 1" });
+      const a = await camp.read_group_schedule({ week: "Week 1" });
+      const b = await camp.unpublish_week({ week: "Week 1" });
       return { a: a.ok, season: a.season, b: b.ok, refused: b.text };`;
     const said = await runs(script);
     const one = await tool(
       "read_group_schedule",
       { week: "Week 1" },
-      shoresh()
+      camp()
     );
-    const two = await tool("unpublish_week", { week: "Week 1" }, shoresh());
+    const two = await tool("unpublish_week", { week: "Week 1" }, camp());
     expect(lines(said)[0]).toBe(
       [
         "The script made 2 calls to Shoresh, in this order:",
@@ -154,7 +154,7 @@ describe("Code mode for an AI: run_shoresh_script", () => {
   // API-1.121
   it("timeAndCallLimits: a script stops at its call limit and its time limit, even in an endless loop, and says what it did", async () => {
     const asked = [];
-    const many = await runScript("for (;;) await shoresh.list_seasons({});", {
+    const many = await runScript("for (;;) await camp.list_seasons({});", {
       callLimit: 3,
       callAction: async (name) => {
         asked.push(name);
@@ -165,7 +165,7 @@ describe("Code mode for an AI: run_shoresh_script", () => {
     expect(many.ok).toBe(false);
     expect(many.text).toMatch(/at most 3 calls; this call was not made/);
     const endless = await runScript(
-      "await shoresh.list_seasons({}); while (true) {}",
+      "await camp.list_seasons({}); while (true) {}",
       {
         timeLimitMs: 500,
         callAction: async () => ({
@@ -190,7 +190,7 @@ describe("Code mode for an AI: run_shoresh_script", () => {
     expect(big.ok).toBe(false);
     expect(big.text).toMatch(/more than 128 MB of memory and was stopped/);
     const started = Date.now();
-    const hung = await runScript("await shoresh.list_seasons({});", {
+    const hung = await runScript("await camp.list_seasons({});", {
       timeLimitMs: 200,
       graceMs: 200,
       callAction: () => new Promise(() => {})
@@ -206,9 +206,9 @@ describe("Code mode for an AI: run_shoresh_script", () => {
   it("askFirstAndErrorsArePlain: a preview's question is in the answer with no confirm, a confirm the script sends is left out, errors are said plainly", async () => {
     const asked = [];
     const said = await runs(
-      `const p = await shoresh.delete_version({ week: "Week 1", version: "Try 2" });
+      `const p = await camp.delete_version({ week: "Week 1", version: "Try 2" });
        return p.asksFirst;`,
-      shoresh(asked)
+      camp(asked)
     );
     // API-1.153: nobody is asked in a script and the AI never holds a confirm.
     expect(lines(said)[0]).toContain(QUESTION);
@@ -220,8 +220,8 @@ describe("Code mode for an AI: run_shoresh_script", () => {
     ]);
     const tried = [];
     const sent = await runs(
-      `await shoresh.delete_version({ week: "Week 1", version: "Try 2", confirm: "abc123" });`,
-      shoresh(tried)
+      `await camp.delete_version({ week: "Week 1", version: "Try 2", confirm: "abc123" });`,
+      camp(tried)
     );
     expect(lines(sent)[0]).not.toContain("Deleted Try 2.");
     expect(tried).toEqual([
@@ -233,8 +233,8 @@ describe("Code mode for an AI: run_shoresh_script", () => {
     expect(lines(await runs('throw new Error("no week 9")'))[0]).toMatch(
       /stopped with an error: no week 9$/
     );
-    expect(lines(await runs("await shoresh.no_such_thing({})"))[0]).toMatch(
-      /stopped with an error: shoresh\.no_such_thing is not a function/
+    expect(lines(await runs("await camp.no_such_thing({})"))[0]).toMatch(
+      /stopped with an error: camp\.no_such_thing is not a function/
     );
     expect((await runs("")).isError).toBe(true);
   });

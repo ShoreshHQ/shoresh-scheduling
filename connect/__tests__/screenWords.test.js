@@ -92,7 +92,7 @@ describe("The words an AI receives", () => {
       records: [{ group: "Bunk 4", activity: "Swim" }],
       offerings: [{ activity: "Pottery" }]
     });
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-words-"));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-words-"));
     const run = sfAnswering({ [V1]: [200, shared] });
     const answered = [];
     for (const tool of tools().filter((t) => t.name !== SCRIPT)) {

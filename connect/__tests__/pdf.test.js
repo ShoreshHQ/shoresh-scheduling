@@ -21,7 +21,7 @@ const {
 
 // Its real place (macOS's temporary folder is reached through a link), as a person's own folder is.
 const DIR = fs.realpathSync(
-  fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-pdf-"))
+  fs.mkdtempSync(path.join(os.tmpdir(), "connector-pdf-"))
 );
 afterAll(() => fs.rmSync(DIR, { recursive: true, force: true }));
 
@@ -152,7 +152,7 @@ describe("a schedule PDF read as the import's sheets", () => {
     // pdf.js asks for packages the connector doesn't ship and says so; only the pages reach stdout.
     const { execFileSync } = require("child_process");
     const shipped = fs.mkdtempSync(
-      path.join(os.tmpdir(), "shoresh-connector-")
+      path.join(os.tmpdir(), "connector-copy-")
     );
     const RESOURCE = path.resolve(
       __dirname,
@@ -700,8 +700,8 @@ describe("import_last_year with a PDF", () => {
     };
     const said = inScript
       ? await handle(
-          message("run_shoresh_script", {
-            script: `return (await shoresh.import_last_year(${JSON.stringify(args)})).text;`
+          message("run_script", {
+            script: `return (await camp.import_last_year(${JSON.stringify(args)})).text;`
           }),
           options
         )

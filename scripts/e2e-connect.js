@@ -6,7 +6,7 @@
  *
  *   node scripts/e2e-connect.js
  *
- * It runs the connector as a camp gets it (the Connector static resource's shoresh.js and
+ * It runs the connector as a camp gets it (the Connector static resource's connector.js and
  * code.js, so the build engine and the screens' modules are there), on its own made-up camp,
  * "E2E Pinecrest (made up)", made by scripts/apex/e2e-pinecrest-seed.apex and taken out again
  * by scripts/apex/e2e-pinecrest-cleanup.apex. Every command names that camp's season, so no other
@@ -105,7 +105,7 @@ const listDownloads = () =>
 function cli(args) {
   const run = spawnSync(
     process.execPath,
-    [path.join(SHIPPED, "shoresh.js"), ...args, "--org", ORG],
+    [path.join(SHIPPED, "connector.js"), ...args, "--org", ORG],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
   );
   return { code: run.status, out: run.stdout, err: run.stderr };
@@ -1025,7 +1025,7 @@ function everyCommand() {
 // ---------- code mode: one script, several calls ----------
 
 async function codeMode() {
-  const shoresh = require(path.join(SHIPPED, "code.js"));
+  const camp = require(path.join(SHIPPED, "code.js"));
   const opt = { org: ORG };
   const week = { season: SEASON, week: "Week 1" };
   const add = (what, checks, answer) =>
@@ -1036,7 +1036,7 @@ async function codeMode() {
       said: String(answer.text).slice(0, 200)
     });
 
-  const published = await shoresh.publish_week(week, opt);
+  const published = await camp.publish_week(week, opt);
   add(
     "publish_week",
     [
@@ -1049,7 +1049,7 @@ async function codeMode() {
     published
   );
 
-  const seasons = await shoresh.list_seasons({}, opt);
+  const seasons = await camp.list_seasons({}, opt);
   add(
     "list_seasons",
     [
@@ -1063,7 +1063,7 @@ async function codeMode() {
   );
 
   // The same read through code mode and the command line: the same lines (API-1.114, 1.110).
-  const read = await shoresh.read_group_schedule(week, opt);
+  const read = await camp.read_group_schedule(week, opt);
   const typed = cli([
     "read_group_schedule",
     "--season",
@@ -1087,7 +1087,7 @@ async function codeMode() {
     read
   );
 
-  const saved = await shoresh.save_version(
+  const saved = await camp.save_version(
     { ...week, name: "E2E code mode" },
     opt
   );
@@ -1103,7 +1103,7 @@ async function codeMode() {
     saved
   );
 
-  const preview = await shoresh.delete_version(
+  const preview = await camp.delete_version(
     { ...week, version: "E2E code mode" },
     opt
   );
@@ -1124,7 +1124,7 @@ async function codeMode() {
     preview
   );
 
-  const wrong = await shoresh.delete_version(
+  const wrong = await camp.delete_version(
     { ...week, version: "E2E code mode", confirm: "not-the-one" },
     opt
   );
@@ -1145,7 +1145,7 @@ async function codeMode() {
     wrong
   );
 
-  const versions = await shoresh.list_versions(week, opt);
+  const versions = await camp.list_versions(week, opt);
   add(
     "list_versions",
     [
@@ -1160,7 +1160,7 @@ async function codeMode() {
 
   // The round trip, once, on this script's own version (the check is the person here).
   const ticket = confirmIn(preview.text);
-  const done = await shoresh.delete_version(
+  const done = await camp.delete_version(
     { ...week, version: "E2E code mode", confirm: ticket },
     opt
   );
@@ -1177,7 +1177,7 @@ async function codeMode() {
   );
 }
 
-// ---------- code mode for an AI: run_shoresh_script through MCP (API-1.118 to API-1.122) ----------
+// ---------- code mode for an AI: run_script through MCP (API-1.118 to API-1.122) ----------
 
 async function aiCodeMode() {
   let id = 0;
@@ -1201,7 +1201,7 @@ async function aiCodeMode() {
     });
 
   const listed = (await mcp("tools/list")).tools.find(
-    (t) => t.name === "run_shoresh_script"
+    (t) => t.name === "run_script"
   );
   add(
     "tools/list",
@@ -1209,7 +1209,7 @@ async function aiCodeMode() {
       [
         "API-1.119",
         Boolean(
-          listed?.description.includes("- shoresh.read_group_schedule({")
+          listed?.description.includes("- camp.read_group_schedule({")
         ),
         "lists the functions"
       ]
@@ -1227,14 +1227,14 @@ async function aiCodeMode() {
   const week = JSON.stringify({ season: SEASON, week: "Week 1" });
   const script = [
     ...reads.map(
-      ([name, input]) => `await shoresh.${name}(${JSON.stringify(input)});`
+      ([name, input]) => `await camp.${name}(${JSON.stringify(input)});`
     ),
-    `await shoresh.save_version({ ...${week}, name: "E2E ai script" });`,
-    `const p = await shoresh.delete_version({ ...${week}, version: "E2E ai script" });`,
+    `await camp.save_version({ ...${week}, name: "E2E ai script" });`,
+    `const p = await camp.delete_version({ ...${week}, version: "E2E ai script" });`,
     "print(p.asksFirst ? 'asks first' : 'done');",
     "return p.season;"
   ].join("\n");
-  const ran = await tool("run_shoresh_script", { script });
+  const ran = await tool("run_script", { script });
   const oneByOne = [];
   for (const [name, input] of reads)
     oneByOne.push([name, input, await tool(name, input)]);
@@ -1266,9 +1266,9 @@ async function aiCodeMode() {
 
   // The person said yes to that preview (the check is the person here): the script sends its confirm.
   const ticket = confirmIn(ran);
-  const done = await tool("run_shoresh_script", {
-    script: `const d = await shoresh.delete_version({ ...${week}, version: "E2E ai script", confirm: ${JSON.stringify(ticket ?? "")} });
-const v = await shoresh.list_versions(${week});
+  const done = await tool("run_script", {
+    script: `const d = await camp.delete_version({ ...${week}, version: "E2E ai script", confirm: ${JSON.stringify(ticket ?? "")} });
+const v = await camp.list_versions(${week});
 return { done: d.ok && !d.asksFirst, gone: !v.text.includes("E2E ai script") };`
   });
   add(
@@ -1283,11 +1283,11 @@ return { done: d.ok && !d.asksFirst, gone: !v.text.includes("E2E ai script") };`
     done
   );
 
-  const fenced = await tool("run_shoresh_script", {
+  const fenced = await tool("run_script", {
     script: "return typeof require + typeof process + typeof fetch;"
   });
-  const limit = await tool("run_shoresh_script", {
-    script: `for (let i = 0; i < 41; i++) await shoresh.list_seasons({});`
+  const limit = await tool("run_script", {
+    script: `for (let i = 0; i < 41; i++) await camp.list_seasons({});`
   });
   add(
     "sandbox and limits",
@@ -1295,7 +1295,7 @@ return { done: d.ok && !d.asksFirst, gone: !v.text.includes("E2E ai script") };`
       [
         "API-1.118",
         fenced.includes("Returned: undefinedundefinedundefined"),
-        "nothing beyond shoresh"
+        "nothing beyond camp"
       ],
       [
         "API-1.121",

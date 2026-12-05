@@ -8325,7 +8325,7 @@ const __lwc_component_class_internal = registerComponent(RosterPrint, {
   apiVersion: 66
 });// The printout's one entry (scripts/build-connect.js, API-1.86, API-1.88): the screens' own
 // printout components, unchanged, made into a page the connector saves with the pages to print.
-window.ShoreshPrintout = {
+window.Printout = {
   create: kind => kind === "rosters" ? createElement("c-roster-print", {
     is: __lwc_component_class_internal
   }) : createElement("c-schedule-print", {
@@ -8335,14 +8335,14 @@ window.ShoreshPrintout = {
     </script>
     <script>
       // What the connector saved to print (API-1.86, API-1.88): { kind, title, props }.
-      window.SHORESH_PRINTOUT = /* SHORESH_PRINTOUT */ null;
+      window.PRINTOUT = /* PRINTOUT */ null;
     </script>
     <script>
       // The printout as the screen puts it on the page before it prints: the screen's own
       // component with the screen's own pages. On paper it is exactly what the screen prints; on
       // screen its paper rules are shown too, so the file can be looked at before printing.
       (function () {
-        var printout = window.SHORESH_PRINTOUT;
+        var printout = window.PRINTOUT;
         if (!printout) return;
         document.title = printout.title;
         if (printout.kind === "schedule") {
@@ -8351,7 +8351,7 @@ window.ShoreshPrintout = {
           page.textContent = "@page { size: landscape; margin: 12mm; }";
           document.head.appendChild(page);
         }
-        var element = ShoreshPrintout.create(printout.kind);
+        var element = Printout.create(printout.kind);
         Object.keys(printout.props).forEach(function (key) {
           element[key] = printout.props[key];
         });

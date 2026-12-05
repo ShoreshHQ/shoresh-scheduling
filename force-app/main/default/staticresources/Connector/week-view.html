@@ -9697,12 +9697,12 @@ registerDecorators(WeekView, {
 });
 const __lwc_component_class_internal = registerComponent(WeekView, {
   tmpl: _tmpl,
-  sel: "shoresh-week-view",
+  sel: "view-week-view",
   apiVersion: 66
 });// The week view's one entry (scripts/build-connect.js): Shoresh's own components, made into a
 // page an AI chat app shows. Nothing else.
-window.ShoreshWeekView = {
-  create: () => createElement("shoresh-week-view", {
+window.WeekView = {
+  create: () => createElement("view-week-view", {
     is: __lwc_component_class_internal
   })
 };})();
@@ -9732,7 +9732,7 @@ window.ShoreshWeekView = {
             result.structuredContent.week_view;
           if (!week) return;
           if (!element) {
-            element = ShoreshWeekView.create();
+            element = WeekView.create();
             document.getElementById("week").appendChild(element);
           }
           element.week = week;

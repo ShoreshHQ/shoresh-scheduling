@@ -14,8 +14,8 @@ const skills = require("../skills");
 const { TO, skillFiles } = require("../../scripts/build-connect");
 
 const META = { "io.modelcontextprotocol/protocolVersion": "2026-07-28" };
-const URI = "skill://shoresh-camp-scheduling/SKILL.md";
-const SKILL_DIR = path.join(__dirname, "../skill/shoresh-camp-scheduling");
+const URI = "skill://camp-scheduling/SKILL.md";
+const SKILL_DIR = path.join(__dirname, "../skill/camp-scheduling");
 const quiet = { log: () => {} };
 const ask = (method, params = {}, id = 1) =>
   handle({ jsonrpc: "2.0", id, method, params }, quiet);
@@ -89,7 +89,7 @@ describe("the skill over MCP (API-1.164)", () => {
       JSON.stringify({ jsonrpc: "2.0", id: 1, result: { tools: tools() } })
     );
     expect(JSON.stringify(await ask("resources/list", {}, 2))).toBe(
-      '{"jsonrpc":"2.0","id":2,"result":{"resources":[{"uri":"ui://shoresh/week-view.html","name":"Shoresh week","mimeType":"text/html;profile=mcp-app"}]}}'
+      '{"jsonrpc":"2.0","id":2,"result":{"resources":[{"uri":"ui://connector/week-view.html","name":"Shoresh week","mimeType":"text/html;profile=mcp-app"}]}}'
     );
     expect((await ask("skills/list")).error.code).toBe(-32601);
     expect((await ask("skills/get", { uri: URI })).error.code).toBe(-32601);
@@ -131,7 +131,7 @@ describe("the skill over MCP (API-1.164)", () => {
       filesIn(SKILL_DIR).map((f) => {
         const bytes = fs.readFileSync(path.join(SKILL_DIR, f));
         return {
-          uri: `skill://shoresh-camp-scheduling/${f}`,
+          uri: `skill://camp-scheduling/${f}`,
           digest: sha(bytes),
           size: bytes.length
         };
@@ -168,9 +168,9 @@ describe("the skill over MCP (API-1.164)", () => {
   it("aSkillOrFileNotServedIsInvalidParams: an unknown skill, a file not in it, a path out of it, or no URI is -32602", async () => {
     for (const uri of [
       "skill://another-skill/SKILL.md",
-      "skill://shoresh-camp-scheduling",
-      "skill://shoresh-camp-scheduling/reference/nothing.md",
-      "skill://shoresh-camp-scheduling/../mcp.js",
+      "skill://camp-scheduling",
+      "skill://camp-scheduling/reference/nothing.md",
+      "skill://camp-scheduling/../mcp.js",
       undefined
     ]) {
       expect([uri, (await modern("skills/get", { uri })).error.code]).toEqual([
@@ -179,9 +179,9 @@ describe("the skill over MCP (API-1.164)", () => {
       ]);
     }
     for (const uri of [
-      "skill://shoresh-camp-scheduling/reference/nothing.md",
-      "skill://shoresh-camp-scheduling/../mcp.js",
-      "skill://shoresh-camp-scheduling/reference",
+      "skill://camp-scheduling/reference/nothing.md",
+      "skill://camp-scheduling/../mcp.js",
+      "skill://camp-scheduling/reference",
       "skill://another-skill/SKILL.md"
     ]) {
       const read = await modern("resources/read", { uri });
@@ -240,7 +240,7 @@ describe("the skill over MCP (API-1.164)", () => {
         }
         return real(file, ...rest);
       });
-    const uri = "skill://shoresh-camp-scheduling/reference/camp-words.md";
+    const uri = "skill://camp-scheduling/reference/camp-words.md";
     failing("ENOENT");
     expect((await modern("resources/read", { uri })).error.code).toBe(-32602);
     expect((await modern("skills/get", { uri: URI })).error.code).toBe(-32602);
@@ -263,7 +263,7 @@ describe("the skill over MCP (API-1.164)", () => {
       return real(file, ...rest);
     });
     const logged = [];
-    const uri = "skill://shoresh-camp-scheduling/reference/camp-words.md";
+    const uri = "skill://camp-scheduling/reference/camp-words.md";
     for (const [method, params] of [
       ["resources/read", { uri }],
       ["skills/list", {}]
@@ -306,11 +306,11 @@ describe("the skill over MCP (API-1.164)", () => {
     expect(skills.skills(TO)).toEqual(skills.skills());
     const header =
       "---\nname: made-up\ndescription: A made-up skill.\n---\n\nHi.\n";
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-skill-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "connector-skill-"));
     try {
       fs.writeFileSync(path.join(tmp, "skill.made-up.SKILL.md"), header);
       fs.writeFileSync(path.join(tmp, "skill.made-up.reference.a.md"), "A\n");
-      fs.writeFileSync(path.join(tmp, "shoresh.js"), "");
+      fs.writeFileSync(path.join(tmp, "connector.js"), "");
       expect(skills.skills(tmp)).toEqual([
         {
           uri: "skill://made-up/SKILL.md",
@@ -344,7 +344,7 @@ describe("the skill over MCP (API-1.164)", () => {
   });
 
   it("onlyPlainMarkdownShips: the build refuses a skill file with another dot or no .md ending, and the repo listing skips files that aren't .md", () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-skill-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "connector-skill-"));
     const put = (rel, text = "A\n") => {
       fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true });
       fs.writeFileSync(path.join(tmp, rel), text);
@@ -437,10 +437,10 @@ describe("the golden rules at startup (API-1.165)", () => {
   });
 
   it("theRulesFollowTheSkill: a changed section changes the instructions, and without markers the connector still starts", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-rules-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "connector-rules-"));
     const write = (text) =>
       fs.writeFileSync(
-        path.join(tmp, "skill.shoresh-camp-scheduling.SKILL.md"),
+        path.join(tmp, "skill.camp-scheduling.SKILL.md"),
         text
       );
     try {

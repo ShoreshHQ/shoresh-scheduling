@@ -1,5 +1,5 @@
 ---
-name: shoresh-camp-scheduling
+name: camp-scheduling
 description: >-
   Runs a day camp's schedule in Shoresh through the Shoresh connector: setting up a
   season, importing last year's schedule or lists, building and changing weeks, electives

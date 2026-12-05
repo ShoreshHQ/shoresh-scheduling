@@ -607,7 +607,7 @@ describe("c-generated-schedule", () => {
       [
         "--input-type=module",
         "-e",
-        `globalThis.SHORESH_NAMESPACE = ${JSON.stringify(NAMESPACE_PREFIX.replace(/__$/, ""))};
+        `globalThis.PACKAGE_NAMESPACE = ${JSON.stringify(NAMESPACE_PREFIX.replace(/__$/, ""))};
          const { buildForAgent } = await import(${JSON.stringify(path.join(resource, "engine.generatedWeek.build.mjs"))});
          let text = ""; for await (const c of process.stdin) text += c;
          process.stdout.write(JSON.stringify(buildForAgent(JSON.parse(text))));`

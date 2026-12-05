@@ -46,7 +46,7 @@ const camp = () => {
   return { ...setup, season: { ...setup.season, Name: "Summer 2026" } };
 };
 
-const PAGE = "<p>window.SHORESH_PRINTOUT = /* SHORESH_PRINTOUT */ null;</p>";
+const PAGE = "<p>window.PRINTOUT = /* PRINTOUT */ null;</p>";
 const files = async () =>
   exportModules({
     scheduleExport,
@@ -64,7 +64,7 @@ const files = async () =>
 
 /** One action against a stand-in sf answering the read; what was asked and what was saved. */
 async function make(name, input, read, status = 200) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-files-"));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-files-"));
   const sent = [];
   const done = await call(name, input, {
     run: async (args, stdin) => {
@@ -109,7 +109,7 @@ function asWritten(sheets) {
 /** The printout page's pages, as saved. */
 function printoutIn(file) {
   const text = fs.readFileSync(file, "utf8");
-  const json = /window\.SHORESH_PRINTOUT = (.*);<\/p>/.exec(text)[1];
+  const json = /window\.PRINTOUT = (.*);<\/p>/.exec(text)[1];
   return JSON.parse(json);
 }
 
@@ -573,7 +573,7 @@ describe("the screens' files, made on this computer", () => {
       )
     ).toBe("C:\\Users\\someone\\Downloads");
     const setup = camp();
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-files-"));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-files-"));
     const name = workbook.fileNameOf(`${setup.season.Name} - worksheet`);
     fs.writeFileSync(path.join(folder, name), "the person's own file");
     const sent = [];
@@ -624,10 +624,10 @@ describe("the screens' files, made on this computer", () => {
       /from "c\/schedulePrint";[\s\S]*from "c\/rosterPrint";/
     );
     expect(built).toContain(
-      "window.SHORESH_PRINTOUT = /* SHORESH_PRINTOUT */ null;"
+      "window.PRINTOUT = /* PRINTOUT */ null;"
     );
     // The shipped connector, as Claude desktop runs it: its own modules, SheetJS and page.
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-files-"));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-files-"));
     const read = JSON.stringify({ setup: camp() });
     const said = execFileSync(
       process.execPath,
@@ -664,13 +664,13 @@ Promise.all([
       [JSON.parse(list.text).file_name, printName].sort()
     );
     const page = fs.readFileSync(path.join(folder, printName), "utf8");
-    expect(page).toContain('window.SHORESH_PRINTOUT = {"kind":"schedule"');
+    expect(page).toContain('window.PRINTOUT = {"kind":"schedule"');
   }, 120000);
 
   // API-1.166
   it("API-1.166: a bug while making a file is said with a support code, never in JavaScript's words; the screen's own refusal is said as it is", async () => {
     const setup = camp();
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-files-"));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-files-"));
     const sent = [];
     const broken = (failure) => async () => ({
       ...(await files()),

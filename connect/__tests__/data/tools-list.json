@@ -6,8 +6,8 @@
     "delete_season": "8afb841265d679e566f673a9fb72c66d71075f9f0c522614cc3f93c3d9de9a22",
     "archive_season": "267153220c72d81979565e8564caceee36eba74b44da662d4a54de21fd4b0738",
     "bring_back_season": "359891e7137f93fa5fd205f7ee1817ef8c2ca04a1562dc532e83271df23a7fb4",
-    "read_group_schedule": "b3b92087d566b6f190e31541cccd7b8f2232f97c5be060ff57680577691aee86",
-    "read_activity_schedule": "90988060241d177efe6156222fe3e00fcafa4aa6dcb2cd9385b0537f8b54ee2e",
+    "read_group_schedule": "46b5445b16a01e0aa0edb0e02639401f3c63b6dfcf99a0438617d8a59eb2969f",
+    "read_activity_schedule": "4e90ba135f3ec69d2fced955e1d34344520932fcd8efa5f9f3f8a7eef3256004",
     "read_electives_offered": "c83f80fc33d1eabb17dcefda38d13c8aadc42f7aa7f74bdc42a8bf1f2b32cecd",
     "read_final_elective_seats": "46c5e647fc34045723de2bcf4bda3ca2a91f80a0c0e6900699d74167d04d05cf",
     "change_schedule_cell": "45e478c83a1cfc0de0944ed0a23982fb340c9020d918620b3f3129124ec3ccaf",
@@ -101,7 +101,7 @@
     "forget_learned_answer": "f3f6dbd8afd1a7aab3a92c63b6ea669bb4a5751275a2c2af55d175bae991b643",
     "forget_learned_pattern": "24327050c482e04eddceff1070a3ec6a75c1a535d0775763fbc295e4b752f8d4",
     "undo_learned_answer": "7759cdb5b0952d5d8c2b79ab166164eb573cf7f7e9a6486d3f8090d860a850b5",
-    "run_shoresh_script": "739dc02a734617d4500e7a7ea251069247c83ca14ef245c64270550ecb152ddb"
+    "run_script": "ca66300846eee582795bfd0706efa837f58efda1ed9e03a1911744dff4677e1e"
   },
   "capabilities": {
     "list_seasons": "fd655c3e619257cdd3c8b005efb4f0190831c875dd5dcaec115fa5f38e06601a",

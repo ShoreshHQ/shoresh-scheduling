@@ -66,7 +66,7 @@ function engineFiles() {
     [SCHEMA]: [
       "// What @salesforce/schema gives a screen: the names, with the package's prefix (if any).",
       "export function schemaName(name) {",
-      '  const prefix = globalThis.SHORESH_NAMESPACE ? `${globalThis.SHORESH_NAMESPACE}__` : "";',
+      '  const prefix = globalThis.PACKAGE_NAMESPACE ? `${globalThis.PACKAGE_NAMESPACE}__` : "";',
       '  const [objectApiName, fieldApiName] = name.split(".").map((n) => (/__(c|r)$/.test(n) ? prefix + n : n));',
       "  return fieldApiName ? { objectApiName, fieldApiName } : { objectApiName };",
       "}",
@@ -137,7 +137,7 @@ function viewModules() {
       path: file
     }));
   modules.push({
-    name: "shoresh/weekView",
+    name: "view/weekView",
     path: path.join(VIEW, "lwc", "weekView", "weekView.js")
   });
   return modules;
@@ -153,7 +153,7 @@ async function viewFile() {
   const code = await compiled(path.join(VIEW, "entry.js"));
   return fs
     .readFileSync(path.join(VIEW, "week.html"), "utf8")
-    .replace("/* SHORESH_VIEW */", () => code);
+    .replace("/* VIEW */", () => code);
 }
 
 /**
@@ -248,12 +248,12 @@ async function printViewFile() {
   const code = await compiled(path.join(VIEW, "print-entry.js"));
   return fs
     .readFileSync(path.join(VIEW, "print.html"), "utf8")
-    .replace("/* SHORESH_PRINTOUT_CODE */", () => code);
+    .replace("/* PRINTOUT_CODE */", () => code);
 }
 
 // The skill a camp's AI reads (API-1.163): connect/skill/<name>/, in the open Agent Skills format.
 // The resource stays flat (a folder entry stops Claude's extension installer), so each file ships
-// as skill.<its path, "/" as ".">: skill.shoresh-camp-scheduling.reference.camp-words.md.
+// as skill.<its path, "/" as ".">: skill.camp-scheduling.reference.camp-words.md.
 const SKILL = path.join(FROM, "skill");
 
 /**

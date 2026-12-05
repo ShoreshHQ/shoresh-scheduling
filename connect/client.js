@@ -1089,7 +1089,7 @@ async function ask(request, org, run) {
       body: JSON.stringify({ message: TOO_BIG })
     };
   }
-  if (notShoreshsAnswer(response)) throw noAnswer(response);
+  if (notOurAnswer(response)) throw noAnswer(response);
   return response;
 }
 
@@ -1120,7 +1120,7 @@ function noAnswer(response) {
  * A 5xx Shoresh didn't answer itself (API-1.126): any 502, 503 or 504 (a gateway or Salesforce
  * down), and any other 5xx whose body isn't Shoresh's own { message } (AgentRequest's 500 is).
  */
-function notShoreshsAnswer(response) {
+function notOurAnswer(response) {
   if (response.status < 500) return false;
   if ([502, 503, 504].includes(response.status)) return true;
   try {

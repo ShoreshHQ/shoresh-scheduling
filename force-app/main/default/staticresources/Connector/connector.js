@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * The connector's one entry point, shipped in the package as the Connector static resource
- * (API-1.15): node shoresh.js ...
+ * (API-1.15): node connector.js ...
  *   (nothing but --org)  the MCP server an AI tool starts (mcp.js)
  *   check --org <alias>  the setup's test read: one plain sentence
  *   <action> ...         the command line (cli.js)

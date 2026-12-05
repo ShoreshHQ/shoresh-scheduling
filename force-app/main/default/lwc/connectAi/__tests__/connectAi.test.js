@@ -5,7 +5,7 @@ import { APP_NOT_INSTALLED, connectPrompt, myDomainHost } from "../prompt";
 import { flush } from "shoresh-jest/flush";
 
 const HOST = "maple-grove.my.salesforce.com";
-const SERVER = "<your home folder>/.shoresh/connect/shoresh.js";
+const SERVER = "<your home folder>/.shoresh/connect/connector.js";
 // The prompt this page copies: the package's (namespaced) or the unpackaged build's (API-1.170).
 const PACKAGED = NAMESPACE_PREFIX.replace(/__$/, "");
 

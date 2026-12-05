@@ -4,7 +4,7 @@ import { createElement } from "lwc";
 import SchedulePrint from "c/schedulePrint";
 import RosterPrint from "c/rosterPrint";
 
-window.ShoreshPrintout = {
+window.Printout = {
   create: (kind) =>
     kind === "rosters"
       ? createElement("c-roster-print", { is: RosterPrint })

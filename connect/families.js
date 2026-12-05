@@ -409,7 +409,7 @@ function loadModule(name) {
  * client.js twinsNamed).
  */
 function loadViews(namespace) {
-  globalThis.SHORESH_NAMESPACE = namespace;
+  globalThis.PACKAGE_NAMESPACE = namespace;
   return loadModule("scheduleViews.scheduleViews");
 }
 
@@ -419,7 +419,7 @@ function loadViews(namespace) {
  */
 async function loadFamily(name, namespace) {
   const { modules, cant, shape = merged } = FAMILIES[name];
-  globalThis.SHORESH_NAMESPACE = namespace;
+  globalThis.PACKAGE_NAMESPACE = namespace;
   let loaded;
   try {
     loaded = await Promise.all(modules.map(loadModule));

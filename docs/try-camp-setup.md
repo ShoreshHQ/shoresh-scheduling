@@ -1291,7 +1291,7 @@ between releases; the names below are the ones on screen in October 2026.
    - **User License:** _Salesforce Integration_ (free; every Salesforce account includes a few).
    - **Profile:** _Minimum Access - API Only Integrations_.
    - Name it like _CampMinder connection_. Put your own address in **Email**, and in **Username**
-     something that is not a real address, like _campminder@yourcamp.shoresh_. Click **Save**.
+     something that is not a real address, like _campminder@yourcamp.example_. Click **Save**.
 2. Scroll down the user's page to the list **Permission Set License Assignments** (with the
    word _License_; step 3 uses a different list). There, click **Edit Assignments**,
    tick **Salesforce API Integration**, and **Save**.

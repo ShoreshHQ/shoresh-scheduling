@@ -33,7 +33,7 @@ export function myDomainHost(pageHost) {
  * another package's of that name.
  */
 export function connectPrompt(host, namespace = "") {
-  const server = "<your home folder>/.shoresh/connect/shoresh.js";
+  const server = "<your home folder>/.shoresh/connect/connector.js";
   const ours = /^\w+$/.test(namespace)
     ? `NamespacePrefix = '${namespace}'`
     : "NamespacePrefix = null";

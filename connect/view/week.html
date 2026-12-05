@@ -15,7 +15,7 @@
   <body>
     <div id="week"></div>
     <script>
-      /* SHORESH_VIEW */
+      /* VIEW */
     </script>
     <script>
       // MCP Apps (io.modelcontextprotocol/ui, 2026-01-26): the chat app hands this page the read's
@@ -42,7 +42,7 @@
             result.structuredContent.week_view;
           if (!week) return;
           if (!element) {
-            element = ShoreshWeekView.create();
+            element = WeekView.create();
             document.getElementById("week").appendChild(element);
           }
           element.week = week;

@@ -212,7 +212,7 @@ describe("Shoresh in an AI chat", () => {
     ]);
     for (const t of shown) {
       expect(t._meta).toEqual({
-        ui: { resourceUri: "ui://shoresh/week-view.html" }
+        ui: { resourceUri: "ui://connector/week-view.html" }
       });
     }
     const view = {

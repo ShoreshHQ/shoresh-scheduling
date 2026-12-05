@@ -63,8 +63,8 @@ function printoutPage(page, printout) {
   // Inside a script: no "</script>" can end it early.
   const data = JSON.stringify(printout).replace(/</g, "\\u003c");
   return page.replace(
-    "window.SHORESH_PRINTOUT = /* SHORESH_PRINTOUT */ null;",
-    () => `window.SHORESH_PRINTOUT = ${data};`
+    "window.PRINTOUT = /* PRINTOUT */ null;",
+    () => `window.PRINTOUT = ${data};`
   );
 }
 

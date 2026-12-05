@@ -288,7 +288,7 @@ describe("The camp's Salesforce address", () => {
       "Salesforce didn't answer just now. Nothing was changed. Try again in a moment."
     );
     // Shoresh's own 500 ({ message }, AgentRequest) is its refusal, said as it is.
-    const org = "outage-shoresh";
+    const org = "outage-org";
     const refusal = await call(
       "publish_week",
       { season: "Summer 2026", week: "Week 1" },

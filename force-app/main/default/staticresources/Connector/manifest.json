@@ -1,6 +1,6 @@
 {
   "manifest_version": "0.3",
-  "name": "shoresh",
+  "name": "camp-scheduling",
   "display_name": "Shoresh",
   "version": "1.0.348",
   "description": "Read and change your camp's Shoresh schedules, as you, with your own Salesforce sign-in.",
@@ -10,17 +10,17 @@
   },
   "server": {
     "type": "node",
-    "entry_point": "shoresh.js",
+    "entry_point": "connector.js",
     "mcp_config": {
       "command": "node",
       "args": [
-        "${__dirname}/shoresh.js",
+        "${__dirname}/connector.js",
         "--org",
         "shoresh"
       ],
       "env": {
-        "SHORESH_SIGN_IN": "browser",
-        "SHORESH_SALESFORCE": "${user_config.salesforce_address}"
+        "CONNECTOR_SIGN_IN": "browser",
+        "CONNECTOR_SALESFORCE": "${user_config.salesforce_address}"
       }
     }
   },

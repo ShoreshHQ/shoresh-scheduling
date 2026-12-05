@@ -2,7 +2,7 @@
 /**
  * Shoresh as an MCP server, for any AI tool that speaks MCP (API-1.10). Runs on the person's
  * computer over stdio and signs in as that person through the sf CLI (client.js).
- * Which Salesforce sign-in: --org <alias>, or SHORESH_ORG, or the sf CLI's default.
+ * Which Salesforce sign-in: --org <alias>, or CONNECTOR_ORG, or the sf CLI's default.
  */
 const fs = require("fs");
 const path = require("path");
@@ -27,7 +27,7 @@ const { askPerson, withPersonsYes, WAIT_SECONDS, SHORTEST } = require("./yes");
  * build-connect.js makes it from the Schedules screen's own components.
  */
 const WEEK_VIEW = {
-  uri: "ui://shoresh/week-view.html",
+  uri: "ui://connector/week-view.html",
   name: "Shoresh week",
   mimeType: "text/html;profile=mcp-app"
 };
@@ -499,7 +499,7 @@ async function handle(
 
 function orgFrom(argv, env) {
   const i = argv.indexOf("--org");
-  return i >= 0 ? argv[i + 1] : env.SHORESH_ORG;
+  return i >= 0 ? argv[i + 1] : env.CONNECTOR_ORG;
 }
 
 /** The My Domain host from what the person typed: a web address, or a Lightning page's. */
@@ -515,14 +515,14 @@ function hostFrom(typed) {
 
 /**
  * Answers MCP messages on standard input, one a line, as the person signed in to `org`.
- * SHORESH_SIGN_IN=browser (the Claude desktop extension) signs in through the browser when
- * needed, at SHORESH_SALESFORCE (a My Domain host) if given.
+ * CONNECTOR_SIGN_IN=browser (the Claude desktop extension) signs in through the browser when
+ * needed, at CONNECTOR_SALESFORCE (a My Domain host) if given.
  */
 function serve(org, env = process.env) {
   const options = {
     org,
-    browserSignIn: env.SHORESH_SIGN_IN === "browser",
-    host: hostFrom(env.SHORESH_SALESFORCE)
+    browserSignIn: env.CONNECTOR_SIGN_IN === "browser",
+    host: hostFrom(env.CONNECTOR_SALESFORCE)
   };
   let buffered = "";
   process.stdin.setEncoding("utf8");
