@@ -785,7 +785,7 @@ describe("c-editable-table", () => {
       expect(deletes.length).toBe(2);
       expect(deletes[0].getAttribute("aria-label")).toBe("Delete Period 1");
       // A bare tool of the design system, not Salesforce's blue icon button.
-      expect(deletes[0].className).toContain("shoresh-item_tool");
+      expect(deletes[0].className).toContain("scheduler-item_tool");
       deletes[0].click();
       const { onDeleted, ...detail } = handler.mock.calls[0][0].detail;
       expect(bareRecord(detail)).toEqual({
@@ -2825,7 +2825,7 @@ describe("c-editable-table", () => {
         );
       expect(
         read("editableTable").match(/\.table-scroll\s*{[^}]*}/)[0]
-      ).toMatch(/overflow-x: var\(--shoresh-table-scroll, auto\);/);
+      ).toMatch(/overflow-x: var\(--scheduler-table-scroll, auto\);/);
       // Never the class "scroll": Salesforce's own .forceStyle .scroll { overflow: auto } reached
       // in and kept each table scrolling apart from its column names (seen in Chrome, 2026-11-10).
       expect(
@@ -2850,7 +2850,7 @@ describe("c-editable-table", () => {
           /position: relative;/
         );
       }
-      expect(list).toMatch(/--shoresh-table-scroll: visible;/);
+      expect(list).toMatch(/--scheduler-table-scroll: visible;/);
     });
 
     it("the count is what the section shows", async () => {
@@ -3305,7 +3305,7 @@ describe("c-editable-table", () => {
     expect(dates.length).toBe(2);
     dates.forEach((input) => {
       expect(input.type).toBe("date");
-      expect(input.classList.contains("shoresh-date")).toBe(false);
+      expect(input.classList.contains("scheduler-date")).toBe(false);
     });
   });
 

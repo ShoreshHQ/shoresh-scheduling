@@ -45,8 +45,8 @@ describe("c-rail-pop", () => {
     await flush();
     const button = element.shadowRoot.querySelector('[data-id="button"]');
     expect(button.textContent.trim()).toBe("Versions");
-    expect(button.className).toBe("shoresh-item");
-    expect(button.querySelector("svg.shoresh-chevron")).not.toBeNull();
+    expect(button.className).toBe("scheduler-item");
+    expect(button.querySelector("svg.scheduler-chevron")).not.toBeNull();
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(element.shadowRoot.querySelector('[data-id="pop"]').hidden).toBe(
       true
@@ -72,20 +72,20 @@ describe("c-rail-pop", () => {
         "utf8"
       );
     const rule = css("railPop").match(/\.label\s*{[^}]*}/)[0];
-    expect(rule).toMatch(/max-width: var\(--shoresh-pop-label-max, none\);/);
+    expect(rule).toMatch(/max-width: var\(--scheduler-pop-label-max, none\);/);
     expect(rule).toMatch(/text-overflow: ellipsis;/);
     expect(css("railPicker")).toMatch(
-      /--shoresh-pop-label-max: min\(20em, calc\(100vw - 10rem\)\);/
+      /--scheduler-pop-label-max: min\(20em, calc\(100vw - 10rem\)\);/
     );
     // Open, the menu shows each name whole, wrapping inside the screen.
     expect(css("railPop").match(/\.pop\s*{[^}]*}/)[0]).toMatch(
-      /max-width: var\(--shoresh-pop-across, var\(--shoresh-pop-max, none\)\);/
+      /max-width: var\(--scheduler-pop-across, var\(--scheduler-pop-max, none\)\);/
     );
     expect(css("railPicker")).toMatch(
-      /--shoresh-pop-max: min\(32em, calc\(100vw - 4rem\)\);/
+      /--scheduler-pop-max: min\(32em, calc\(100vw - 4rem\)\);/
     );
     expect(
-      css("railPicker").match(/\.shoresh-pop-row\s*{[^}]*}/)[0]
+      css("railPicker").match(/\.scheduler-pop-row\s*{[^}]*}/)[0]
     ).toMatch(/white-space: normal;/);
     // Where a rail opens its menus across itself (narrow screens), the menu keeps the rail's width.
     for (const rail of [
@@ -94,7 +94,7 @@ describe("c-rail-pop", () => {
       "weekEditor"
     ]) {
       expect(css(rail)).toMatch(
-        /--shoresh-pop-host: static;\s*--shoresh-pop-across: none;/
+        /--scheduler-pop-host: static;\s*--scheduler-pop-across: none;/
       );
     }
   });
@@ -111,7 +111,7 @@ describe("c-rail-pop", () => {
     expect(button.textContent.replace(/\s+/g, " ").trim()).toBe(
       "29of 35 placed"
     );
-    const mark = button.querySelector(".shoresh-look-mark");
+    const mark = button.querySelector(".scheduler-look-mark");
     expect(mark.getAttribute("aria-hidden")).toBe("true");
   });
 
@@ -122,7 +122,7 @@ describe("c-rail-pop", () => {
     await flush();
     expect(word(element).getAttribute("aria-expanded")).toBe("true");
     expect(word(element).getAttribute("aria-haspopup")).toBe("menu");
-    expect(word(element).className).toContain("shoresh-raised");
+    expect(word(element).className).toContain("scheduler-raised");
     expect(pop(element).hidden).toBe(false);
     expect(pop(element).getAttribute("role")).toBe("menu");
     expect(focused(element).dataset.id).toBe("one");

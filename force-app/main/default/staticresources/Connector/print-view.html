@@ -7205,7 +7205,7 @@ freeze(LightningElement);
 seal(LightningElement.prototype);
 /** version: 9.5.1 */function stylesheet$1() {
   var shadowSelector = "";
-  return ".shoresh-print" + shadowSelector + " {display: none;}@media print {.shoresh-print" + shadowSelector + " {display: block;color: #000;background: #fff;font-family: var(--shoresh-font-sans, sans-serif);font-size: 10pt;}.page" + shadowSelector + " {break-after: page;page-break-after: always;}.page:last-child" + shadowSelector + " {break-after: auto;page-break-after: auto;}.head" + shadowSelector + " {display: flex;align-items: baseline;justify-content: space-between;gap: 12pt;margin: 0 0 8pt;}.title" + shadowSelector + " {margin: 0;font-size: 16pt;font-weight: 600;}.sub" + shadowSelector + " {margin: 0;font-size: 9pt;}.grid" + shadowSelector + " {width: 100%;border-collapse: collapse;table-layout: fixed;break-inside: avoid;page-break-inside: avoid;}.grid" + shadowSelector + " th" + shadowSelector + ", .grid" + shadowSelector + " td" + shadowSelector + " {border: 0.75pt solid #000;padding: 4pt;vertical-align: top;text-align: left;overflow-wrap: anywhere;}.grid" + shadowSelector + " thead" + shadowSelector + " th" + shadowSelector + " {font-weight: 600;}.corner" + shadowSelector + ", .time" + shadowSelector + " {width: 18%;font-weight: 400;font-variant-numeric: tabular-nums;}.col-sub" + shadowSelector + ", .note" + shadowSelector + " {display: block;font-size: 8pt;font-weight: 400;}.problem" + shadowSelector + " {font-size: 12pt;}.notes" + shadowSelector + " {margin: 8pt 0 0;white-space: pre-line;}.drop" + shadowSelector + " {width: 8pt;height: 8pt;margin-right: 2pt;vertical-align: -0.5pt;fill: none;stroke: #000;stroke-width: 1.5;stroke-linecap: round;stroke-linejoin: round;}}";
+  return ".scheduler-print" + shadowSelector + " {display: none;}@media print {.scheduler-print" + shadowSelector + " {display: block;color: #000;background: #fff;font-family: var(--scheduler-font-sans, sans-serif);font-size: 10pt;}.page" + shadowSelector + " {break-after: page;page-break-after: always;}.page:last-child" + shadowSelector + " {break-after: auto;page-break-after: auto;}.head" + shadowSelector + " {display: flex;align-items: baseline;justify-content: space-between;gap: 12pt;margin: 0 0 8pt;}.title" + shadowSelector + " {margin: 0;font-size: 16pt;font-weight: 600;}.sub" + shadowSelector + " {margin: 0;font-size: 9pt;}.grid" + shadowSelector + " {width: 100%;border-collapse: collapse;table-layout: fixed;break-inside: avoid;page-break-inside: avoid;}.grid" + shadowSelector + " th" + shadowSelector + ", .grid" + shadowSelector + " td" + shadowSelector + " {border: 0.75pt solid #000;padding: 4pt;vertical-align: top;text-align: left;overflow-wrap: anywhere;}.grid" + shadowSelector + " thead" + shadowSelector + " th" + shadowSelector + " {font-weight: 600;}.corner" + shadowSelector + ", .time" + shadowSelector + " {width: 18%;font-weight: 400;font-variant-numeric: tabular-nums;}.col-sub" + shadowSelector + ", .note" + shadowSelector + " {display: block;font-size: 8pt;font-weight: 400;}.problem" + shadowSelector + " {font-size: 12pt;}.notes" + shadowSelector + " {margin: 8pt 0 0;white-space: pre-line;}.drop" + shadowSelector + " {width: 8pt;height: 8pt;margin-right: 2pt;vertical-align: -0.5pt;fill: none;stroke: #000;stroke-width: 1.5;stroke-linecap: round;stroke-linejoin: round;}}";
   /*LWC compiler v9.5.1*/
 }
 stylesheet$1.$nativeOnly$ = true;
@@ -7221,7 +7221,7 @@ const $fragment9 = parseFragment`<p class="problem${0}"${2}>${"t1"}</p>`;
 const $fragment10 = parseFragment`<p class="notes${0}" data-id="print-notes"${2}>${"t1"}</p>`;
 const stc0$1 = {
   classMap: {
-    "shoresh-print": true
+    "scheduler-print": true
   },
   attrs: {
     "data-id": "print"
@@ -8218,7 +8218,7 @@ const __lwc_component_class_internal$1 = registerComponent(SchedulePrint, {
   apiVersion: 66
 });function stylesheet() {
   var shadowSelector = "";
-  return ".shoresh-print" + shadowSelector + " {display: none;}@media print {.shoresh-print" + shadowSelector + " {display: block;color: #000;background: #fff;font-family: var(--shoresh-font-sans, sans-serif);font-size: 10pt;}.roster-page" + shadowSelector + " {position: relative;min-height: 100%;break-after: page;page-break-after: always;}.roster-page:last-child" + shadowSelector + " {break-after: auto;page-break-after: auto;}.head" + shadowSelector + " {display: flex;align-items: baseline;justify-content: space-between;gap: 12pt;margin: 0 0 12pt;padding-bottom: 6pt;border-bottom: 0.75pt solid #000;}.title" + shadowSelector + " {margin: 0;font-size: 16pt;font-weight: 600;}.sub" + shadowSelector + " {margin: 0;font-size: 9pt;}.times" + shadowSelector + " {display: grid;grid-template-columns: repeat(3, 1fr);gap: 14pt 12pt;}.time" + shadowSelector + " {break-inside: avoid;page-break-inside: avoid;}.time-head" + shadowSelector + " {display: flex;justify-content: space-between;gap: 6pt;margin: 0 0 4pt;padding-bottom: 3pt;border-bottom: 0.5pt solid #000;font-size: 10pt;font-weight: 600;}.time-count" + shadowSelector + " {font-weight: 400;font-variant-numeric: tabular-nums;}.names" + shadowSelector + " {margin: 0;padding: 0;list-style: none;}.name" + shadowSelector + " {display: flex;justify-content: space-between;gap: 6pt;padding: 1.5pt 0;}.bunk" + shadowSelector + " {flex: none;}.foot" + shadowSelector + " {margin: 18pt 0 0;font-family: var(--shoresh-font-mono, monospace);font-size: 8pt;}}";
+  return ".scheduler-print" + shadowSelector + " {display: none;}@media print {.scheduler-print" + shadowSelector + " {display: block;color: #000;background: #fff;font-family: var(--scheduler-font-sans, sans-serif);font-size: 10pt;}.roster-page" + shadowSelector + " {position: relative;min-height: 100%;break-after: page;page-break-after: always;}.roster-page:last-child" + shadowSelector + " {break-after: auto;page-break-after: auto;}.head" + shadowSelector + " {display: flex;align-items: baseline;justify-content: space-between;gap: 12pt;margin: 0 0 12pt;padding-bottom: 6pt;border-bottom: 0.75pt solid #000;}.title" + shadowSelector + " {margin: 0;font-size: 16pt;font-weight: 600;}.sub" + shadowSelector + " {margin: 0;font-size: 9pt;}.times" + shadowSelector + " {display: grid;grid-template-columns: repeat(3, 1fr);gap: 14pt 12pt;}.time" + shadowSelector + " {break-inside: avoid;page-break-inside: avoid;}.time-head" + shadowSelector + " {display: flex;justify-content: space-between;gap: 6pt;margin: 0 0 4pt;padding-bottom: 3pt;border-bottom: 0.5pt solid #000;font-size: 10pt;font-weight: 600;}.time-count" + shadowSelector + " {font-weight: 400;font-variant-numeric: tabular-nums;}.names" + shadowSelector + " {margin: 0;padding: 0;list-style: none;}.name" + shadowSelector + " {display: flex;justify-content: space-between;gap: 6pt;padding: 1.5pt 0;}.bunk" + shadowSelector + " {flex: none;}.foot" + shadowSelector + " {margin: 18pt 0 0;font-family: var(--scheduler-font-mono, monospace);font-size: 8pt;}}";
   /*LWC compiler v9.5.1*/
 }
 stylesheet.$nativeOnly$ = true;
@@ -8228,7 +8228,7 @@ const $fragment3 = parseFragment`<li class="name${0}"${2}><span${3}>${"t2"}</spa
 const $fragment4 = parseFragment`<p class="foot${0}"${2}>${"t1"}</p>`;
 const stc0 = {
   classMap: {
-    "shoresh-print": true
+    "scheduler-print": true
   },
   attrs: {
     "data-id": "roster-print"
@@ -8285,7 +8285,7 @@ freezeTemplate(tmpl);/**
  * time a column with "12 of 12" and who is there, sorted by bunk with the bunk beside each name.
  * What a counsellor running the activity carries. Shown only on paper: on screen it takes no
  * room. The seats screen renders it just before it asks the browser to print, with the
- * Print style, which leaves only a printout on the paper (.shoresh-print).
+ * Print style, which leaves only a printout on the paper (.scheduler-print).
  *
  * pages: rosterPages(...) from the seats screen's downloads. header: "Chugim · Week 3 · Final 14
  * Oct". file: the roster file's name, in each page's foot.
@@ -8346,7 +8346,7 @@ window.ShoreshPrintout = {
         if (!printout) return;
         document.title = printout.title;
         if (printout.kind === "schedule") {
-          // As Print's @page shoresh-schedule: a day's columns are its groups.
+          // As Print's @page scheduler-schedule: a day's columns are its groups.
           var page = document.createElement("style");
           page.textContent = "@page { size: landscape; margin: 12mm; }";
           document.head.appendChild(page);

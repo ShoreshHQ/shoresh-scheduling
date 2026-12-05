@@ -86,7 +86,7 @@ describe("c-copy-season", () => {
     expect(name.value).toBe("Summer 2027");
     expect(date.value).toBe("2027-06-28");
     // Salesforce's own date box, with no style of ours reaching inside it.
-    expect(date.classList.contains("shoresh-date")).toBe(false);
+    expect(date.classList.contains("scheduler-date")).toBe(false);
     // Last season's weeks over the new ones, each row named by its season.
     const old = element.shadowRoot.querySelector('[data-id="old-weeks"]');
     const now = element.shadowRoot.querySelector('[data-id="new-weeks"]');

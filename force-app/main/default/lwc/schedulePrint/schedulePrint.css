@@ -2,16 +2,16 @@
  * A schedule on paper: black words on white, fine black lines, no colour, no shade, one page per
  * day, group or activity. On screen it takes no room (the page only shows it while printing).
  */
-.shoresh-print {
+.scheduler-print {
   display: none;
 }
 
 @media print {
-  .shoresh-print {
+  .scheduler-print {
     display: block;
     color: #000;
     background: #fff;
-    font-family: var(--shoresh-font-sans, sans-serif);
+    font-family: var(--scheduler-font-sans, sans-serif);
     font-size: 10pt;
   }
 

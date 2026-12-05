@@ -31,10 +31,10 @@
   position: relative;
   flex: 1;
   min-height: 360px;
-  margin: var(--shoresh-space-pad) var(--shoresh-space-pad) 0;
-  border-radius: var(--shoresh-radius);
-  background: var(--shoresh-surface-grid);
-  box-shadow: var(--shoresh-well-in);
+  margin: var(--scheduler-space-pad) var(--scheduler-space-pad) 0;
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-surface-grid);
+  box-shadow: var(--scheduler-well-in);
   overflow: hidden;
 }
 
@@ -68,13 +68,13 @@
   height: 24px;
   display: flex;
   align-items: center;
-  padding: 0 var(--shoresh-s2);
+  padding: 0 var(--scheduler-s2);
   border: 0;
-  border-radius: var(--shoresh-radius);
-  background: var(--shoresh-surface-grid);
-  color: var(--shoresh-text-2);
-  font-family: var(--shoresh-font-mono);
-  font-size: var(--shoresh-font-size-label);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-surface-grid);
+  color: var(--scheduler-text-2);
+  font-family: var(--scheduler-font-mono);
+  font-size: var(--scheduler-font-size-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -87,13 +87,13 @@
 }
 
 .mlabel_door:hover {
-  background: var(--shoresh-surface-hover);
-  color: var(--shoresh-text-1);
+  background: var(--scheduler-surface-hover);
+  color: var(--scheduler-text-1);
 }
 
 .mlabel_door:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 /* A card: a button the size of the card, placed by script; its face lifts. */
@@ -112,7 +112,7 @@
   text-align: left;
   cursor: pointer;
   pointer-events: auto;
-  border-radius: var(--shoresh-radius-piece);
+  border-radius: var(--scheduler-radius-piece);
   transform-origin: 50% 50%;
   will-change: transform;
 }
@@ -134,22 +134,22 @@
   padding: 12px 14px;
   overflow: hidden;
   border-radius: inherit;
-  background: var(--shoresh-color-primary-50);
-  box-shadow: var(--shoresh-card-rest);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-card-rest);
   transition:
-    transform var(--shoresh-t-lift) var(--shoresh-flow),
-    box-shadow var(--shoresh-t-lift) var(--shoresh-flow);
+    transform var(--scheduler-t-lift) var(--scheduler-flow),
+    box-shadow var(--scheduler-t-lift) var(--scheduler-flow);
 }
 
 .meld[data-open] .card:hover .face,
 .card:focus-visible .face {
   transform: translateY(-6px);
-  box-shadow: var(--shoresh-card-lift);
+  box-shadow: var(--scheduler-card-lift);
 }
 
 .meld:not([data-open]) .card[data-front]:hover .face {
   transform: translateY(-3px);
-  box-shadow: var(--shoresh-card-lift);
+  box-shadow: var(--scheduler-card-lift);
 }
 
 .card:active .face {
@@ -157,7 +157,7 @@
 }
 
 .card:focus-visible .face {
-  box-shadow: var(--shoresh-card-lift), var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-card-lift), var(--scheduler-focus-ring);
 }
 
 .name {
@@ -170,15 +170,15 @@
   font-weight: 500;
   letter-spacing: -0.005em;
   white-space: nowrap;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 .name small {
-  font-family: var(--shoresh-font-mono);
-  font-size: var(--shoresh-font-size-label);
+  font-family: var(--scheduler-font-mono);
+  font-size: var(--scheduler-font-size-label);
   font-weight: 400;
   letter-spacing: 0.02em;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .card[data-pic] .name small {
@@ -194,7 +194,7 @@
 
 /* A meld settles as a card from the hand lands on it (the mock-up's nudge). */
 .card[data-nudge] .face {
-  animation: nudge 0.9s var(--shoresh-flow);
+  animation: nudge 0.9s var(--scheduler-flow);
 }
 
 @keyframes nudge {
@@ -218,8 +218,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-s2);
-  padding: var(--shoresh-space-pad);
+  gap: var(--scheduler-s2);
+  padding: var(--scheduler-space-pad);
 }
 
 .last-import {
@@ -229,7 +229,7 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: var(--shoresh-s4);
+  gap: var(--scheduler-s4);
 }
 
 .last-words {
@@ -246,13 +246,13 @@
 }
 
 .weak {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .incoming-questions {
   flex: 1 1 100%;
   margin: 0;
-  padding-left: var(--shoresh-s4);
+  padding-left: var(--scheduler-s4);
   list-style: disc;
 }
 
@@ -265,7 +265,7 @@
   z-index: 30;
   overflow: hidden;
   pointer-events: none;
-  background: var(--shoresh-color-primary-50);
+  background: var(--scheduler-color-primary-50);
   transform-origin: 50% 50%;
 }
 
@@ -280,14 +280,14 @@
   top: 0;
   z-index: 29;
   pointer-events: none;
-  box-shadow: var(--shoresh-card-lift);
+  box-shadow: var(--scheduler-card-lift);
   transform-origin: 50% 50%;
 }
 
 .sheet-shelf {
   position: absolute;
   inset: 0;
-  background: var(--shoresh-surface-shelf);
+  background: var(--scheduler-surface-shelf);
   opacity: 0;
 }
 
@@ -309,8 +309,8 @@
 .hface {
   position: absolute;
   inset: 0;
-  border-radius: var(--shoresh-radius-piece);
-  background: var(--shoresh-color-primary-50);
+  border-radius: var(--scheduler-radius-piece);
+  background: var(--scheduler-color-primary-50);
 }
 
 @media (prefers-reduced-motion: reduce) {

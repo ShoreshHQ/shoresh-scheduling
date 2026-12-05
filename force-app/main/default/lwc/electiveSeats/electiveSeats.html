@@ -28,7 +28,7 @@
         </div>
         <div class="side side_right clear-actions">
           <span class="no-undo" data-id="no-undo">
-            <svg class="shoresh-glyph" viewBox="0 0 16 16" aria-hidden="true">
+            <svg class="scheduler-glyph" viewBox="0 0 16 16" aria-hidden="true">
               <path
                 d="M5 6.5H10a3 3 0 0 1 0 6H7M7 4 4.5 6.5 7 9M2.5 2.5l11 11"
               ></path>
@@ -37,7 +37,7 @@
           </span>
           <button
             type="button"
-            class="shoresh-item shoresh-raised"
+            class="scheduler-item scheduler-raised"
             onclick={handleClearCancel}
             data-id="clear-cancel"
           >
@@ -45,12 +45,12 @@
           </button>
           <button
             type="button"
-            class="shoresh-item shoresh-item_danger"
+            class="scheduler-item scheduler-item_danger"
             onclick={handleClearGo}
             disabled={clearDisabled}
             data-id="clear-go"
           >
-            <svg class="shoresh-glyph" viewBox="0 0 16 16" aria-hidden="true">
+            <svg class="scheduler-glyph" viewBox="0 0 16 16" aria-hidden="true">
               <path d={trashIcon}></path>
             </svg>
             <span>{clearLabel}</span>
@@ -78,7 +78,7 @@
               arrows
               onchange={handleWeek}
             ></c-rail-picker>
-            <span class="shoresh-rail-line" role="presentation"></span>
+            <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-picker
               data-id="set"
               label={setWord}
@@ -139,31 +139,31 @@
                       class="problem-section"
                       data-section={section.key}
                     >
-                      <div class="shoresh-pop-head">{section.head}</div>
+                      <div class="scheduler-pop-head">{section.head}</div>
                       <template for:each={section.rows} for:item="row">
                         <button
                           key={row.key}
                           type="button"
-                          class="shoresh-pop-row problem-row"
+                          class="scheduler-pop-row problem-row"
                           data-pop-row
                           data-key={row.key}
                           onclick={handleProblem}
                         >
                           <span class="problem-text">{row.text}</span>
-                          <span class="aside shoresh-num">{row.aside}</span>
+                          <span class="aside scheduler-num">{row.aside}</span>
                         </button>
                       </template>
                     </div>
                   </template>
                 </template>
                 <template lwc:else>
-                  <div class="shoresh-pop-head" data-pop-row tabindex="-1">
+                  <div class="scheduler-pop-head" data-pop-row tabindex="-1">
                     {everyoneSeated}
                   </div>
                 </template>
               </div>
             </c-rail-pop>
-            <span class="shoresh-rail-line" role="presentation"></span>
+            <span class="scheduler-rail-line" role="presentation"></span>
           </template>
           <!-- Import choices and Assign again under one menu, as Generated Schedule's Build:
                the rail keeps to one row at 1440 with the schedule picker shown. -->
@@ -179,13 +179,13 @@
               <template lwc:if={showsBringInRow}>
                 <button
                   type="button"
-                  class="shoresh-pop-row"
+                  class="scheduler-pop-row"
                   role="menuitem"
                   data-value="bring-in"
                   data-id="bring-in"
                 >
                   <svg
-                    class="shoresh-glyph"
+                    class="scheduler-glyph"
                     viewBox="0 0 16 16"
                     aria-hidden="true"
                   >
@@ -197,7 +197,7 @@
               <template lwc:if={showsAssignAgain}>
                 <button
                   type="button"
-                  class="shoresh-pop-row"
+                  class="scheduler-pop-row"
                   role="menuitem"
                   data-value="assign-again"
                   data-id="assign-again"
@@ -208,7 +208,7 @@
             </c-rail-pop>
           </template>
           <template lwc:if={showsBoard}>
-            <span class="shoresh-rail-line" role="presentation"></span>
+            <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-pop
               data-id="state"
               label={stateLabel}
@@ -220,7 +220,7 @@
               onselect={handleRunMenu}
             >
               <template lwc:if={stateNote}>
-                <div class="shoresh-pop-head" role="none" data-id="state-note">
+                <div class="scheduler-pop-head" role="none" data-id="state-note">
                   {stateNote}
                 </div>
               </template>
@@ -228,7 +228,7 @@
                 <button
                   key={row.key}
                   type="button"
-                  class="shoresh-pop-row run-row"
+                  class="scheduler-pop-row run-row"
                   role="menuitemradio"
                   aria-checked={row.checked}
                   data-value={row.value}
@@ -236,7 +236,7 @@
                   <!-- Final is a check mark: the padlock means a locked seat here. -->
                   <template lwc:if={row.locked}>
                     <svg
-                      class="shoresh-glyph final-mark"
+                      class="scheduler-glyph final-mark"
                       viewBox="0 0 16 16"
                       aria-hidden="true"
                       data-id="final-mark"
@@ -245,20 +245,20 @@
                     </svg>
                   </template>
                   <span>{row.label}</span>
-                  <span class="aside shoresh-num">{row.aside}</span>
+                  <span class="aside scheduler-num">{row.aside}</span>
                 </button>
               </template>
               <template lwc:if={offersNewVersion}>
-                <div class="shoresh-pop-divider" role="separator"></div>
+                <div class="scheduler-pop-divider" role="separator"></div>
                 <button
                   type="button"
-                  class="shoresh-pop-row"
+                  class="scheduler-pop-row"
                   role="menuitem"
                   data-value="new"
                   data-id="new-version"
                 >
                   <svg
-                    class="shoresh-glyph"
+                    class="scheduler-glyph"
                     viewBox="0 0 16 16"
                     aria-hidden="true"
                   >
@@ -270,16 +270,16 @@
               <!-- Draft: Download shows once seats are Final (word walk W4: no "after
                    Finalize" row); Clear is here. -->
               <template lwc:if={changeable}>
-                <div class="shoresh-pop-divider" role="separator"></div>
+                <div class="scheduler-pop-divider" role="separator"></div>
                 <button
                   type="button"
-                  class="shoresh-pop-row"
+                  class="scheduler-pop-row"
                   role="menuitem"
                   data-value="clear"
                   data-id="clear-open"
                 >
                   <svg
-                    class="shoresh-glyph"
+                    class="scheduler-glyph"
                     viewBox="0 0 16 16"
                     aria-hidden="true"
                   >
@@ -304,14 +304,14 @@
                   <button
                     key={row.value}
                     type="button"
-                    class="shoresh-pop-row download-row"
+                    class="scheduler-pop-row download-row"
                     role="menuitem"
                     data-value={row.value}
                     data-id={row.dataId}
                     aria-label={row.name}
                   >
                     <svg
-                      class="shoresh-glyph"
+                      class="scheduler-glyph"
                       viewBox="0 0 16 16"
                       aria-hidden="true"
                     >
@@ -324,16 +324,16 @@
                   </button>
                 </template>
                 <template lwc:if={editable}>
-                  <div class="shoresh-pop-divider" role="separator"></div>
+                  <div class="scheduler-pop-divider" role="separator"></div>
                   <button
                     type="button"
-                    class="shoresh-pop-row download-row"
+                    class="scheduler-pop-row download-row"
                     role="menuitem"
                     data-value="clear"
                     data-id="clear-open"
                   >
                     <svg
-                      class="shoresh-glyph"
+                      class="scheduler-glyph"
                       viewBox="0 0 16 16"
                       aria-hidden="true"
                     >
@@ -347,7 +347,7 @@
             <template lwc:elseif={showsPrimary}>
               <button
                 type="button"
-                class="shoresh-item shoresh-item_primary"
+                class="scheduler-item scheduler-item_primary"
                 onclick={handlePrimary}
                 disabled={primaryDisabled}
                 data-id="primary"
@@ -359,7 +359,7 @@
         </div>
       </div>
     </template>
-    <div class="shoresh-hairline" role="presentation"></div>
+    <div class="scheduler-hairline" role="presentation"></div>
 
     <!-- What happened, read out as it happens (WCAG 4.1.3). -->
     <div class="slds-assistive-text" role="status" data-id="status">
@@ -393,7 +393,7 @@
                 <tr key={row.key} data-row={row.key}>
                   <th scope="row" class="clear-head">
                     <svg
-                      class="shoresh-glyph"
+                      class="scheduler-glyph"
                       viewBox="0 0 16 16"
                       aria-hidden="true"
                     >
@@ -402,7 +402,7 @@
                     <span class="clear-label">{row.label}</span>
                     <template lwc:if={row.total}>
                       <span class="clear-total" data-id="clear-total"
-                        ><s class="shoresh-num">{row.total}</s
+                        ><s class="scheduler-num">{row.total}</s
                         ><span class="slds-assistive-text">, go</span></span
                       >
                     </template>
@@ -417,17 +417,17 @@
                         <div class={cell.className} data-going={cell.going}>
                           <span class="slds-assistive-text">{cell.words}</span>
                           <div class="clear-top" aria-hidden="true">
-                            <span class="clear-count shoresh-num"
+                            <span class="clear-count scheduler-num"
                               >{cell.count}</span
                             >
                             <template lwc:if={cell.stay}>
-                              <span class="clear-stay shoresh-num">
+                              <span class="clear-stay scheduler-num">
                                 <c-lock></c-lock>{cell.stay}
                               </span>
                             </template>
                             <template lwc:if={cell.look}>
                               <span
-                                class="shoresh-look-mark corner-mark"
+                                class="scheduler-look-mark corner-mark"
                               ></span>
                             </template>
                           </div>
@@ -456,7 +456,7 @@
                             <template lwc:if={cell.isRuns}>
                               <template lwc:if={cell.final}>
                                 <svg
-                                  class="shoresh-glyph final-mark"
+                                  class="scheduler-glyph final-mark"
                                   viewBox="0 0 16 16"
                                   aria-hidden="true"
                                 >
@@ -474,13 +474,13 @@
               </template>
             </tbody>
           </table>
-          <div class="shoresh-hairline clear-line" role="presentation"></div>
+          <div class="scheduler-hairline clear-line" role="presentation"></div>
           <ul class="stays" data-id="stays">
             <template for:each={clearStays} for:item="stay">
               <li key={stay.key} class="stay" data-stay={stay.key}>
                 <span class="clear-head">
                   <svg
-                    class="shoresh-glyph"
+                    class="scheduler-glyph"
                     viewBox="0 0 16 16"
                     aria-hidden="true"
                   >
@@ -492,7 +492,7 @@
                   <span class="slds-assistive-text">{stay.words}</span>
                   <span class="stay-shown" aria-hidden="true">
                     <c-lock></c-lock>
-                    <b class="shoresh-num">{stay.count}</b>
+                    <b class="scheduler-num">{stay.count}</b>
                     <template for:each={stay.chips} for:item="chip">
                       <span key={chip.key} class="chip">{chip.name}</span>
                     </template>
@@ -510,12 +510,12 @@
         <div class="work">
           <template lwc:if={error}>
             <!-- Floats at the foot of the window, never moving the grid (word walk W4). -->
-            <div class="shoresh-refusal_float" role="alert">
-              <span class="shoresh-refusal" data-id="error">{error}</span>
+            <div class="scheduler-refusal_float" role="alert">
+              <span class="scheduler-refusal" data-id="error">{error}</span>
               <template lwc:if={errorAction}>
                 <button
                   type="button"
-                  class="shoresh-item shoresh-raised"
+                  class="scheduler-item scheduler-raised"
                   onclick={handleErrorAction}
                   disabled={busy}
                   data-id="error-action"
@@ -556,12 +556,12 @@
             <!-- Locks that no longer fit: shown, never dropped (desktop R6/R7). -->
             <template for:each={strayRows} for:item="stray">
               <p key={stray.key} class="notice" data-id="stray">
-                <span class="shoresh-look-mark" aria-hidden="true"></span>
+                <span class="scheduler-look-mark" aria-hidden="true"></span>
                 <span>{stray.text}</span>
                 <template lwc:if={editable}>
                   <button
                     type="button"
-                    class="shoresh-item"
+                    class="scheduler-item"
                     aria-label={stray.label}
                     data-seat={stray.seatId}
                     disabled={busy}
@@ -619,19 +619,19 @@
                           >
                             <template lwc:if={cell.look}>
                               <span
-                                class="shoresh-look-mark corner-mark"
+                                class="scheduler-look-mark corner-mark"
                                 title={cell.lookWords}
                                 aria-hidden="true"
                               ></span>
                             </template>
                             <template lwc:if={cell.offered}>
                               <span class="count">
-                                <b class="shoresh-num">{cell.countText}</b>
+                                <b class="scheduler-num">{cell.countText}</b>
                                 <template lwc:if={cell.dropped}>
                                   <span class="of"> {cell.droppedText}</span>
                                 </template>
                                 <template lwc:elseif={cell.of}>
-                                  <span class="of shoresh-num"> {cell.of}</span>
+                                  <span class="of scheduler-num"> {cell.of}</span>
                                 </template>
                               </span>
                               <span class="dots" aria-hidden="true">
@@ -687,13 +687,13 @@
                         >
                         <span aria-hidden="true">{section.name}</span>
                         <span
-                          class="section-count shoresh-num"
+                          class="section-count scheduler-num"
                           aria-hidden="true"
                           >{section.count}</span
                         >
                         <template lwc:if={section.noBunk}>
                           <span
-                            class="shoresh-look-mark"
+                            class="scheduler-look-mark"
                             title="Needs a look"
                             aria-hidden="true"
                           ></span>
@@ -726,7 +726,7 @@
                                 onkeydown={handleCommentKey}
                               >
                                 <svg
-                                  class="shoresh-glyph"
+                                  class="scheduler-glyph"
                                   viewBox="0 0 16 16"
                                   aria-hidden="true"
                                 >
@@ -735,7 +735,7 @@
                               </button>
                               <template lwc:if={row.commentOpen}>
                                 <span
-                                  class="shoresh-pop comment-pop"
+                                  class="scheduler-pop comment-pop"
                                   data-id="comment"
                                 >
                                   <span class="comment-head"
@@ -758,7 +758,7 @@
                                 >
                               </span>
                               <span
-                                class="shoresh-look-mark corner-mark"
+                                class="scheduler-look-mark corner-mark"
                                 title={cell.unplacedWords}
                                 aria-hidden="true"
                               ></span>
@@ -803,13 +803,13 @@
               </h3>
               <button
                 type="button"
-                class="shoresh-item shoresh-item_icon"
+                class="scheduler-item scheduler-item_icon"
                 aria-label="Close"
                 onclick={handleCloseRoster}
                 data-id="roster-close"
               >
                 <svg
-                  class="shoresh-glyph"
+                  class="scheduler-glyph"
                   viewBox="0 0 16 16"
                   aria-hidden="true"
                 >
@@ -859,7 +859,7 @@
                         <button
                           key={target.value}
                           type="button"
-                          class="shoresh-pop-row"
+                          class="scheduler-pop-row"
                           role="menuitem"
                           data-value={target.value}
                         >
@@ -875,7 +875,7 @@
               <p class="roster-foot">Nobody here.</p>
             </template>
             <template lwc:if={roster.free}>
-              <p class="roster-foot shoresh-num" data-id="free">
+              <p class="roster-foot scheduler-num" data-id="free">
                 {roster.free}
               </p>
             </template>

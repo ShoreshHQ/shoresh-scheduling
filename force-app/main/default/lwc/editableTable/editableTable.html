@@ -53,7 +53,7 @@
         <span class="section-name">{heading}</span
         ><template lwc:if={shownCount}
           ><span class="slds-assistive-text">, </span>
-          <span class="section-count shoresh-num" data-id="section-count"
+          <span class="section-count scheduler-num" data-id="section-count"
             >{shownCount}</span
           ></template
         >
@@ -140,7 +140,7 @@
                         <template lwc:if={cell.canMerge}>
                           <button
                             type="button"
-                            class="shoresh-item merge"
+                            class="scheduler-item merge"
                             aria-label={cell.mergeName}
                             data-id="merge"
                             data-row-key={row.key}
@@ -362,7 +362,7 @@
                         </span>
                         <button
                           type="button"
-                          class="shoresh-item who-change"
+                          class="scheduler-item who-change"
                           aria-label={cell.whoName}
                           data-row-key={row.key}
                           data-field={cell.fieldName}
@@ -471,7 +471,7 @@
                               onchange={handleTick}
                             />
                             <span
-                              class="chip-face shoresh-num"
+                              class="chip-face scheduler-num"
                               aria-hidden="true"
                               >{cell.number}</span
                             >
@@ -503,7 +503,7 @@
                   <template lwc:if={row.isNew}>
                     <button
                       type="button"
-                      class="shoresh-item add"
+                      class="scheduler-item add"
                       aria-label={addName}
                       title={addLabel}
                       data-id="add"
@@ -523,7 +523,7 @@
                       <button
                         key={action.key}
                         type="button"
-                        class="shoresh-item shoresh-item_value end-action"
+                        class="scheduler-item scheduler-item_value end-action"
                         aria-label={action.title}
                         data-row-key={row.key}
                         data-action={action.name}
@@ -539,7 +539,7 @@
                       <template lwc:if={row.editable}>
                         <button
                           type="button"
-                          class="shoresh-item shoresh-item_icon shoresh-item_tool more"
+                          class="scheduler-item scheduler-item_icon scheduler-item_tool more"
                           aria-label={row.deleteLabel}
                           title={row.deleteLabel}
                           data-id="delete"
@@ -548,7 +548,7 @@
                           disabled={busy}
                         >
                           <svg
-                            class="shoresh-glyph"
+                            class="scheduler-glyph"
                             viewBox="0 0 16 16"
                             aria-hidden="true"
                           >
@@ -561,7 +561,7 @@
                       <template lwc:if={row.hasMore}>
                         <button
                           type="button"
-                          class="shoresh-item shoresh-item_icon more"
+                          class="scheduler-item scheduler-item_icon more"
                           aria-label={row.moreName}
                           title={row.moreName}
                           aria-expanded={row.moreOpenText}
@@ -583,7 +583,7 @@
                       <template lwc:if={row.hasDetails}>
                         <button
                           type="button"
-                          class="shoresh-item shoresh-item_icon more"
+                          class="scheduler-item scheduler-item_icon more"
                           aria-label={row.detailsName}
                           title={row.detailsName}
                           aria-expanded={row.detailsOpen}

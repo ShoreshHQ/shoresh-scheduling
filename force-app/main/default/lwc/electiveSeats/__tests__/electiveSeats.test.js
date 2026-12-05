@@ -150,7 +150,7 @@ describe("the start", () => {
     const back = $(element, "c-roots-back");
     expect(back.parentElement.firstElementChild).toBe(back);
     expect(back.nextElementSibling.dataset.id).toBe("week");
-    expect(back.shadowRoot.querySelector(".shoresh-rail-line")).not.toBeNull();
+    expect(back.shadowRoot.querySelector(".scheduler-rail-line")).not.toBeNull();
     const heard = jest.fn();
     element.addEventListener("backtoroots", heard);
     back.shadowRoot.querySelector('[data-id="back"]').click();
@@ -576,7 +576,7 @@ describe("By offering", () => {
     expect(archery.querySelectorAll(".dot_on")).toHaveLength(2);
     const dropped = $(element, 'button[data-cell="2027-07-05|b1|d1|o3"]');
     expect(text(dropped)).toBe("Dropped had 2 of 3");
-    expect(dropped.querySelector(".shoresh-look-mark")).not.toBeNull();
+    expect(dropped.querySelector(".scheduler-look-mark")).not.toBeNull();
     await expect(element).toBeAccessible();
   });
 
@@ -836,13 +836,13 @@ describe("By camper", () => {
     // Bea has no seat on Tuesday: an empty slot with the corner.
     const bea = [...rows[3].querySelectorAll("td")];
     expect(bea[1].querySelector(".empty-slot")).not.toBeNull();
-    expect(bea[1].querySelector(".shoresh-look-mark")).not.toBeNull();
+    expect(bea[1].querySelector(".scheduler-look-mark")).not.toBeNull();
     // The dot carries no words beside it; they are on hover (word walk W3).
-    expect(bea[1].querySelector(".shoresh-look-mark").title).toBe(
+    expect(bea[1].querySelector(".scheduler-look-mark").title).toBe(
       "No seat yet"
     );
     expect(
-      $(element, '[data-id="no-bunk"]').querySelector(".shoresh-look-mark")
+      $(element, '[data-id="no-bunk"]').querySelector(".scheduler-look-mark")
         .title
     ).toBe("Needs a look");
     await expect(element).toBeAccessible();
@@ -1141,7 +1141,7 @@ describe("Assign seats", () => {
     const counter = $(element, 'c-rail-pop[data-id="counter"]');
     expect(counter.mark).toBe(true);
     expect(
-      [...counter.querySelectorAll(".shoresh-pop-head")].map(text)
+      [...counter.querySelectorAll(".scheduler-pop-head")].map(text)
     ).toEqual([
       "1 couldn't be placed",
       "1 kept below minimum",
@@ -1420,7 +1420,7 @@ describe("c-elective-seats: the names' column", () => {
       "utf8"
     );
     expect(css).toMatch(
-      /\.corner,\s*\.offer-head,\s*\.camper-head\s*{\s*width: max\(var\(--shoresh-head-w\), min\(12rem, 30%\)\);/
+      /\.corner,\s*\.offer-head,\s*\.camper-head\s*{\s*width: max\(var\(--scheduler-head-w\), min\(12rem, 30%\)\);/
     );
     expect(css).toMatch(
       /\.offer-head,\s*\.camper-row th\s*{[^}]*overflow-wrap: anywhere;/
@@ -1442,7 +1442,7 @@ describe("the rail at 1440", () => {
       );
     const css = read("electiveSeats.css");
     expect(css.match(/\n\.schedule-picker \{([^}]*)\}/)[1]).toMatch(
-      /--shoresh-pop-label-max: 8em;/
+      /--scheduler-pop-label-max: 8em;/
     );
     const html = read("electiveSeats.html");
     const rail = html.slice(
@@ -1451,8 +1451,8 @@ describe("the rail at 1440", () => {
     );
     // On the rail's right: the counter, Build, the state, and the one main button; no other
     // plain buttons.
-    expect(rail.match(/class="shoresh-item[^"]*"/g)).toEqual([
-      'class="shoresh-item shoresh-item_primary"'
+    expect(rail.match(/class="scheduler-item[^"]*"/g)).toEqual([
+      'class="scheduler-item scheduler-item_primary"'
     ]);
     expect(rail).toMatch(/label="Build"[^>]*data-id="build-menu"/);
   });
@@ -1466,7 +1466,7 @@ describe("the roster's room", () => {
       "utf8"
     );
     expect(css.match(/\n\.roster \{([^}]*)\}/)[1]).toMatch(
-      /width: calc\(var\(--shoresh-u\) \* 88\);/
+      /width: calc\(var\(--scheduler-u\) \* 88\);/
     );
     expect(css.match(/\n\.person-group \{([^}]*)\}/)[1]).toMatch(
       /white-space: nowrap;/

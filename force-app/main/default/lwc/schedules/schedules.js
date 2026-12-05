@@ -347,8 +347,8 @@ export default class Schedules extends LightningElement {
       // The chosen view is raised and said (aria-pressed), as on Manual Build.
       className:
         key === this.view
-          ? "shoresh-item view-button shoresh-raised"
-          : "shoresh-item view-button",
+          ? "scheduler-item view-button scheduler-raised"
+          : "scheduler-item view-button",
       pressed: String(key === this.view)
     }));
   }
@@ -411,8 +411,8 @@ export default class Schedules extends LightningElement {
       specialText: day.special ? ` · ${day.special}` : "",
       className:
         day.index === this.dayIndex
-          ? "shoresh-item pill shoresh-raised"
-          : "shoresh-item pill",
+          ? "scheduler-item pill scheduler-raised"
+          : "scheduler-item pill",
       // Chosen is said to screen readers, and shown by more than colour (raised, value style).
       pressed: String(day.index === this.dayIndex)
     }));

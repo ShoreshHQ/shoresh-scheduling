@@ -5775,7 +5775,7 @@ async function schedulesPage() {
         return null;
       };
       const print = find(document);
-      return !!print && print.classList.contains("shoresh-item_primary");
+      return !!print && print.classList.contains("scheduler-item_primary");
     });
     if (named3 && filled) {
       results.pass(

@@ -157,7 +157,7 @@ describe("c-activity-details", () => {
     // A bare tool of the design system (text colour at rest, the highlight on hover and focus),
     // not Salesforce's blue icon button.
     expect(q(element, '[data-id="close"]').className).toContain(
-      "shoresh-item_tool"
+      "scheduler-item_tool"
     );
   });
 

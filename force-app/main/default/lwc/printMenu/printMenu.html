@@ -16,7 +16,7 @@
           key={row.value}
           type="button"
           role="menuitem"
-          class="shoresh-pop-row"
+          class="scheduler-pop-row"
           data-value={row.value}
           data-id="week"
         >
@@ -28,13 +28,13 @@
           <button
             type="button"
             role="menuitem"
-            class="shoresh-pop-row kind-row"
+            class="scheduler-pop-row kind-row"
             aria-expanded={row.expanded}
             data-kind={row.kind}
             onclick={handleKind}
           >
             <span class="kind-word">{row.label}</span>
-            <svg class="shoresh-chevron" viewBox="0 0 12 12" aria-hidden="true">
+            <svg class="scheduler-chevron" viewBox="0 0 12 12" aria-hidden="true">
               <path d="M4.5 3 7.5 6l-3 3"></path>
             </svg>
           </button>
@@ -50,7 +50,7 @@
                   key={option.value}
                   type="button"
                   role="menuitem"
-                  class="shoresh-pop-row option"
+                  class="scheduler-pop-row option"
                   data-value={option.value}
                 >
                   {option.label}

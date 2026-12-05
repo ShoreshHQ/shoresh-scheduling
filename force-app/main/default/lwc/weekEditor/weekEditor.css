@@ -19,18 +19,18 @@
  * has isn't the window's width: when its parts don't fit on one line they wrap, in order.
  */
 .rail {
-  --offset: calc(var(--shoresh-head-w) + var(--shoresh-space-cell-gap));
+  --offset: calc(var(--scheduler-head-w) + var(--scheduler-space-cell-gap));
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
-  row-gap: var(--shoresh-s2);
+  row-gap: var(--scheduler-s2);
   align-items: center;
-  min-height: calc(var(--shoresh-control-h) + 2 * var(--shoresh-space-pad));
-  padding: var(--shoresh-space-pad);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  min-height: calc(var(--scheduler-control-h) + 2 * var(--scheduler-space-pad));
+  padding: var(--scheduler-space-pad);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
   line-height: 1.25;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 /* A part never gets narrower than what it holds: with too little room the days give a little
@@ -39,7 +39,7 @@
   display: flex;
   flex: 1 1 0;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
   min-width: max-content;
 }
 
@@ -68,7 +68,7 @@
 .group {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
 }
 
 /* Many bunks in Group View: the row scrolls rather than pushing the rail apart. */
@@ -80,7 +80,7 @@
 
 .pill-sub {
   font-weight: 400;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* A menu row whose rows are open under it turns its chevron up. */
@@ -110,11 +110,11 @@
 @media (max-width: 40em) {
   .rail {
     position: relative;
-    --shoresh-pop-host: static;
-    --shoresh-pop-across: none;
-    --shoresh-pop-left: 0;
-    --shoresh-pop-right: 0;
-    --shoresh-pop-width: auto;
+    --scheduler-pop-host: static;
+    --scheduler-pop-across: none;
+    --scheduler-pop-left: 0;
+    --scheduler-pop-right: 0;
+    --scheduler-pop-width: auto;
   }
 }
 
@@ -133,41 +133,41 @@
 .work,
 .drawer-zone {
   box-sizing: border-box;
-  padding: var(--shoresh-space-pad);
+  padding: var(--scheduler-space-pad);
 }
 
 /* Activity View's cards: the one raised look, on the grid's surface. */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: var(--shoresh-space-cell-gap);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  gap: var(--scheduler-space-cell-gap);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
 }
 
 .card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--shoresh-s1);
-  padding: var(--shoresh-s3) var(--shoresh-s4);
+  gap: var(--scheduler-s1);
+  padding: var(--scheduler-s3) var(--scheduler-s4);
   border: 0;
-  border-radius: var(--shoresh-radius);
-  background: var(--shoresh-color-primary-50);
-  box-shadow: var(--shoresh-raise);
-  color: var(--shoresh-text-1);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-raise);
+  color: var(--scheduler-text-1);
   font: inherit;
   text-align: center;
   cursor: pointer;
 }
 
 .card:hover {
-  background: var(--shoresh-surface-hover);
+  background: var(--scheduler-surface-hover);
 }
 
 .card:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-raise), var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-raise), var(--scheduler-focus-ring);
 }
 
 .card-name {
@@ -176,31 +176,31 @@
 
 .card-name_gone {
   text-decoration: line-through;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .card-place,
 .card-summary {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   font-variant-numeric: tabular-nums;
 }
 
 .drill-head {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-s2);
-  margin-bottom: var(--shoresh-s3);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  gap: var(--scheduler-s2);
+  margin-bottom: var(--scheduler-s3);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
 }
 
 .drill-name {
   font-weight: 500;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 .drill-place {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* Typing a name into a slot: a small panel under the slot. */
@@ -217,7 +217,7 @@
 
 .editor-where {
   font-size: 11px;
-  color: var(--shoresh-text-secondary);
+  color: var(--scheduler-text-secondary);
   margin-bottom: 6px;
 }
 
@@ -254,7 +254,7 @@
 }
 
 .conflict-choices dt {
-  color: var(--shoresh-text-secondary);
+  color: var(--scheduler-text-secondary);
 }
 
 .conflict-choices dd {
@@ -268,7 +268,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  column-gap: var(--shoresh-s4, 16px);
+  column-gap: var(--scheduler-s4, 16px);
   min-height: 32px;
   margin: 0 0 8px;
 }
@@ -303,7 +303,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 400;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .group_days {
@@ -312,7 +312,7 @@
 
 .pill_on .pill-special {
   font-weight: 500;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 /* The drawer's place on a replaced day: the special day's name and kind, its notes (when it has
@@ -322,23 +322,23 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-space-cell-gap);
-  min-height: var(--shoresh-tile-h);
-  padding: var(--shoresh-space-pad);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
-  color: var(--shoresh-text-1);
+  gap: var(--scheduler-space-cell-gap);
+  min-height: var(--scheduler-tile-h);
+  padding: var(--scheduler-space-pad);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  color: var(--scheduler-text-1);
 }
 
 /* The name takes the row's room, as a full-width cell does, never the time column's narrow width
    (a long name read one word per line); the notes move under it when the row runs out. */
 .special-name {
   flex: 0 1 auto;
-  min-width: var(--shoresh-head-w);
+  min-width: var(--scheduler-head-w);
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s1);
-  padding-left: var(--shoresh-space-control-x);
+  gap: var(--scheduler-s1);
+  padding-left: var(--scheduler-space-control-x);
 }
 
 .special-title {
@@ -346,37 +346,37 @@
 }
 
 .special-kind {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .special-notes {
   flex: 1 1 16em;
   min-width: 0;
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
   white-space: pre-line;
 }
 
 .special-actions {
   flex: none;
   display: flex;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
 }
 
 /* "Take off <day>": quiet beside the way in, as the mock-up (placed-day.png). */
 .special-off {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .special-open {
-  color: var(--shoresh-color-highlight);
+  color: var(--scheduler-color-highlight);
   font-weight: 500;
 }
 
 .special-arrow {
   width: 14px;
   height: 14px;
-  margin-left: var(--shoresh-s1);
+  margin-left: var(--scheduler-s1);
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
@@ -396,7 +396,7 @@
   width: 12px;
   height: 12px;
   fill: none;
-  stroke: var(--shoresh-text-2);
+  stroke: var(--scheduler-text-2);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;

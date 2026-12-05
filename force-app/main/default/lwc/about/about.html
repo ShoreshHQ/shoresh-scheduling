@@ -29,7 +29,7 @@
           </p>
         </template>
       </template>
-      <div class="shoresh-hairline notes-rule" role="presentation"></div>
+      <div class="scheduler-hairline notes-rule" role="presentation"></div>
       <ol class="notes" aria-label="Notes" data-id="notes">
         <template for:each={about.notes} for:item="note">
           <li key={note.key} class="note" tabindex="-1" data-note={note.note}>
@@ -56,7 +56,7 @@
     </div>
   </section>
   <!-- Legal: plain and short. -->
-  <div class="shoresh-hairline" role="presentation"></div>
+  <div class="scheduler-hairline" role="presentation"></div>
   <section class="legal" aria-labelledby="legal-title" data-id="legal">
     <h3 class="rail-title" id="legal-title">{legal.title}</h3>
     <div class="prose">
@@ -64,7 +64,7 @@
       <p class="para" data-id="licence">
         <span>{legal.licence}</span>
         <a
-          class="shoresh-item link"
+          class="scheduler-item link"
           href={licenseUrl}
           target="_blank"
           rel="noopener noreferrer"
@@ -72,7 +72,7 @@
           >{legal.licenceText}</a
         >
         <a
-          class="shoresh-item link"
+          class="scheduler-item link"
           href={legal.codeUrl}
           target="_blank"
           rel="noopener noreferrer"

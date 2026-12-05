@@ -392,8 +392,8 @@ describe("the dot field's arithmetic", () => {
     );
     const token = (name) =>
       rgb(new RegExp(`${name}:\\s*(#[0-9a-f]{6});`, "i").exec(tokens)[1]);
-    expect(REST_FALLBACK).toEqual(token("--shoresh-color-primary-500"));
-    expect(GLOW_FALLBACK).toEqual(token("--shoresh-color-highlight"));
+    expect(REST_FALLBACK).toEqual(token("--scheduler-color-primary-500"));
+    expect(GLOW_FALLBACK).toEqual(token("--scheduler-color-highlight"));
     expect(rgb(" #AEB6A7 ")).toEqual([174, 182, 167]);
     expect(rgb("#1f6651")).toEqual([31, 102, 81]);
     expect(rgb("var(--x)")).toBeNull();

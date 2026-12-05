@@ -3,10 +3,10 @@
 /* The page around the grids: the screen's surface and words, nothing of its own. */
 :host {
   display: block;
-  background: var(--shoresh-surface-page);
-  color: var(--shoresh-text-1);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  background: var(--scheduler-surface-page);
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
 }
 .page {
   padding: 12px;
@@ -16,15 +16,15 @@
 .day-name {
   margin: 0 0 8px;
   font-weight: 600;
-  font-size: var(--shoresh-font-size);
+  font-size: var(--scheduler-font-size);
 }
 .program,
 .day-name {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 .day {
   margin-bottom: 20px;
 }
 .problem {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }

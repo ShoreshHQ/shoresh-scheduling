@@ -534,7 +534,7 @@ export default class RootsHand extends LightningElement {
     const value = parseFloat(
       window
         .getComputedStyle?.(this.template.host)
-        ?.getPropertyValue?.("--shoresh-radius-piece")
+        ?.getPropertyValue?.("--scheduler-radius-piece")
     );
     return Number.isFinite(value) && value > 0 ? value : 12;
   }

@@ -478,7 +478,7 @@ describe("c-schedule-grid, the round 13 look (ADR 0008 part 8)", () => {
         .querySelector('[data-id="schedule-grid"] .grid_body')
         .getAttribute("style")
     ).toContain(
-      "grid-template-rows: minmax(var(--shoresh-tile-h), auto) minmax(var(--shoresh-tile-h), auto) var(--shoresh-short-h) minmax(var(--shoresh-tile-h), auto)"
+      "grid-template-rows: minmax(var(--scheduler-tile-h), auto) minmax(var(--scheduler-tile-h), auto) var(--scheduler-short-h) minmax(var(--scheduler-tile-h), auto)"
     );
   });
 

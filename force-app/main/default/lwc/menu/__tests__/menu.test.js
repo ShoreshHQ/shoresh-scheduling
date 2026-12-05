@@ -136,7 +136,7 @@ describe("c-menu", () => {
 
   it("the screen shown wears the one raised treatment; the rest don't (ADR 0015)", async () => {
     const element = await render(true, "manualBuild");
-    const raised = [...element.shadowRoot.querySelectorAll(".shoresh-raised")];
+    const raised = [...element.shadowRoot.querySelectorAll(".scheduler-raised")];
     expect(raised.map((a) => a.dataset.screen)).toEqual(["manualBuild"]);
     // Roots has its sprout; the entries under a section title sit in from it.
     const roots = element.shadowRoot.querySelector('a[data-screen="roots"]');
@@ -179,7 +179,7 @@ describe("c-menu", () => {
     // The words are the page's pickers now, never shown twice.
     expect(camp.querySelector(".camp-name")).toBeNull();
     expect(camp.querySelector('[data-id="season"]')).toBeNull();
-    expect(camp.nextElementSibling.classList).toContain("shoresh-hairline");
+    expect(camp.nextElementSibling.classList).toContain("scheduler-hairline");
   });
 
   it("its foot says setup changed, with Update to match setup, only when asked", async () => {
@@ -194,8 +194,8 @@ describe("c-menu", () => {
       "Changed since: setup"
     );
     // Its mark is the changed-since ring, not the needs-a-look dot (CORE-6.14).
-    expect(foot.querySelector(".shoresh-changed-mark")).not.toBeNull();
-    expect(foot.querySelector(".shoresh-look-mark")).toBeNull();
+    expect(foot.querySelector(".scheduler-changed-mark")).not.toBeNull();
+    expect(foot.querySelector(".scheduler-look-mark")).toBeNull();
     const go = foot.querySelector('[data-id="menu-update-to-match"]');
     expect(go.textContent.trim()).toBe("Update to match setup");
     expect(go.tagName).toBe("BUTTON");
@@ -252,14 +252,14 @@ describe("c-menu", () => {
     it("while its page is shown it is the screen shown (raised, the current page); not otherwise", async () => {
       const element = await render(true, "scheduleWeeks");
       expect(door(element).getAttribute("aria-current")).toBe("page");
-      expect(door(element).classList.contains("shoresh-raised")).toBe(true);
+      expect(door(element).classList.contains("scheduler-raised")).toBe(true);
       expect(
-        [...element.shadowRoot.querySelectorAll(".shoresh-raised")].length
+        [...element.shadowRoot.querySelectorAll(".scheduler-raised")].length
       ).toBe(1);
       element.current = "manualBuild";
       await flush();
       expect(door(element).getAttribute("aria-current")).toBeNull();
-      expect(door(element).classList.contains("shoresh-raised")).toBe(false);
+      expect(door(element).classList.contains("scheduler-raised")).toBe(false);
     });
 
     it("before a season it stays in the tab order, unavailable, says why, and opens nothing", async () => {
@@ -365,7 +365,7 @@ describe("c-menu", () => {
     const mark = (screen) => item(screen).querySelector("[data-mark]");
     // Word walk W3: the desktop's "!" is the guide's bronze dot, no words beside it.
     expect(mark("groups").textContent).toBe("");
-    expect(mark("groups").querySelector(".shoresh-look-mark")).not.toBeNull();
+    expect(mark("groups").querySelector(".scheduler-look-mark")).not.toBeNull();
     expect(mark("groups").querySelector("svg")).toBeNull();
     expect(mark("groups").getAttribute("aria-hidden")).toBe("true");
     expect(mark("groups").title).toBe("Needs a look");
@@ -373,10 +373,10 @@ describe("c-menu", () => {
     // Changed since: its own mark, the hollow ring, never the needs-a-look dot; its words on
     // hover and read out.
     expect(
-      mark("manualBuild").querySelector(".shoresh-changed-mark")
+      mark("manualBuild").querySelector(".scheduler-changed-mark")
     ).not.toBeNull();
-    expect(mark("manualBuild").querySelector(".shoresh-look-mark")).toBeNull();
-    expect(mark("groups").querySelector(".shoresh-changed-mark")).toBeNull();
+    expect(mark("manualBuild").querySelector(".scheduler-look-mark")).toBeNull();
+    expect(mark("groups").querySelector(".scheduler-changed-mark")).toBeNull();
     expect(mark("manualBuild").title).toBe("Changed since: setup");
     expect(mark("manualBuild").getAttribute("aria-hidden")).toBe("true");
     expect(
@@ -439,7 +439,7 @@ describe("c-menu: a section title's room", () => {
       "utf8"
     );
     const title = css.match(/\.section-title\s*{[^}]*}/)[0];
-    expect(title).toMatch(/min-height: var\(--shoresh-control-h\);/);
+    expect(title).toMatch(/min-height: var\(--scheduler-control-h\);/);
     expect(title).not.toMatch(/[^-]height:/);
   });
 });

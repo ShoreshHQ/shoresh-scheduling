@@ -394,8 +394,8 @@ describe("c-choices-import", () => {
     expect(check.querySelector(".section-head").textContent.trim()).toBe(
       "How it was read"
     );
-    expect(check.querySelector(".shoresh-num")).toBeNull();
-    expect(check.querySelector(".shoresh-look-mark")).toBeNull();
+    expect(check.querySelector(".scheduler-num")).toBeNull();
+    expect(check.querySelector(".scheduler-look-mark")).toBeNull();
     expect(check.textContent).toContain("Read as choices in no order");
     expect($(element, '[data-id="primary"]').disabled).toBe(false);
     expect($(element, '[data-section="not-read"]').textContent).toContain(
@@ -593,9 +593,9 @@ describe("c-choices-import", () => {
     await click(element, '[data-id="primary"]');
     const next = $(element, '[data-id="to-seats"]');
     expect(next.textContent.trim()).toBe("Elective seats →");
-    expect(next.className).toContain("shoresh-item_primary");
+    expect(next.className).toContain("scheduler-item_primary");
     expect($(element, '[data-id="another"]').className).not.toContain(
-      "shoresh-item_primary"
+      "scheduler-item_primary"
     );
     await click(element, '[data-id="to-seats"]');
     expect(navigate).toHaveBeenCalledTimes(1);

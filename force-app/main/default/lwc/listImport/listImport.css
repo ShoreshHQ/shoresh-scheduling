@@ -8,17 +8,17 @@
  * the old value crossed out, a row that needs a look carries the corner mark. No new colours.
  */
 :host {
-  color: var(--shoresh-text-1);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
 }
 
 /* Its own piece where it is not on a rail (Programs, Roots). */
 .list-import {
-  padding: var(--shoresh-space-pad);
-  border-radius: var(--shoresh-radius-piece);
-  box-shadow: var(--shoresh-piece-edge);
-  background: var(--shoresh-color-primary-50);
+  padding: var(--scheduler-space-pad);
+  border-radius: var(--scheduler-radius-piece);
+  box-shadow: var(--scheduler-piece-edge);
+  background: var(--scheduler-color-primary-50);
 }
 
 /* On a setup screen's rail: it is the rail, so no edge of its own. */
@@ -35,33 +35,33 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
-  min-height: var(--shoresh-control-h);
+  gap: var(--scheduler-space-in-group);
+  min-height: var(--scheduler-control-h);
 }
 
 .import-title {
   display: inline-flex;
   align-items: center;
-  height: var(--shoresh-control-h);
+  height: var(--scheduler-control-h);
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-1);
-  font-size: var(--shoresh-font-size);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-1);
+  font-size: var(--scheduler-font-size);
   font-weight: 500;
 }
 
 .import-title:focus-visible {
   outline: none;
-  border-radius: var(--shoresh-radius);
-  box-shadow: var(--shoresh-focus-ring);
+  border-radius: var(--scheduler-radius);
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 .import-file {
   display: inline-flex;
   align-items: center;
-  height: var(--shoresh-control-h);
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
 }
 
 .import-glyph {
@@ -70,7 +70,7 @@
 }
 
 .import-quiet {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .import-spacer {
@@ -78,7 +78,7 @@
 }
 
 .import-sheet-choice {
-  min-width: calc(var(--shoresh-u) * 40);
+  min-width: calc(var(--scheduler-u) * 40);
 }
 
 /* What still waits before saving: the corner mark beside each, words in the text colour. */
@@ -86,23 +86,23 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-space-in-group) var(--shoresh-s3);
+  gap: var(--scheduler-space-in-group) var(--scheduler-s3);
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
   list-style: none;
 }
 
 .import-waiting li {
   display: inline-flex;
   align-items: center;
-  gap: var(--shoresh-space-word);
+  gap: var(--scheduler-space-word);
 }
 
 .import-waiting li::before {
   content: "";
   width: 8px;
   height: 8px;
-  background: var(--shoresh-color-text);
+  background: var(--scheduler-color-text);
   border-top-right-radius: 2px;
   clip-path: polygon(0 0, 100% 0, 100% 100%);
 }
@@ -110,23 +110,23 @@
 /* The one line between the rail and the table. On a rail it reaches the rail's edges. */
 .import-hair {
   height: 1px;
-  margin: var(--shoresh-space-pad) 0 0;
-  background: var(--shoresh-rule);
+  margin: var(--scheduler-space-pad) 0 0;
+  background: var(--scheduler-rule);
 }
 
 .list-import_rail .import-hair {
-  margin-left: calc(-1 * var(--shoresh-space-pad));
-  margin-right: calc(-1 * var(--shoresh-space-pad));
+  margin-left: calc(-1 * var(--scheduler-space-pad));
+  margin-right: calc(-1 * var(--scheduler-space-pad));
 }
 
 /* The table's place: centred at 880 at 1440, as the screen's own list. */
 .import-body {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s3);
-  width: min(100%, calc(var(--shoresh-u) * 220));
+  gap: var(--scheduler-s3);
+  width: min(100%, calc(var(--scheduler-u) * 220));
   margin: 0 auto;
-  padding-top: var(--shoresh-space-pad);
+  padding-top: var(--scheduler-space-pad);
 }
 
 .import-choices {
@@ -134,30 +134,30 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-space-in-group) var(--shoresh-s2);
-  margin-top: var(--shoresh-space-in-group);
-  padding: var(--shoresh-s2) var(--shoresh-space-control-x);
-  border-radius: var(--shoresh-radius);
-  background: var(--shoresh-color-primary-50);
-  box-shadow: var(--shoresh-raise);
+  gap: var(--scheduler-space-in-group) var(--scheduler-s2);
+  margin-top: var(--scheduler-space-in-group);
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-raise);
 }
 
 /* A part's own heading ("Needs a look", "Also adding"): the title style. */
 .import-head {
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
-  font-size: var(--shoresh-font-size-title);
+  padding: 0 var(--scheduler-space-control-x);
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
 }
 
 .import-lines {
-  margin: var(--shoresh-s1) 0 0;
-  padding: 0 var(--shoresh-space-control-x);
+  margin: var(--scheduler-s1) 0 0;
+  padding: 0 var(--scheduler-space-control-x);
   list-style: none;
 }
 
 .import-lines li {
-  padding: var(--shoresh-s1) 0;
+  padding: var(--scheduler-s1) 0;
 }
 
 /* ---------- questions: a raised row each, the corner until answered ---------- */
@@ -165,23 +165,23 @@
 .import-cards {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s1);
-  margin-top: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
+  margin-top: var(--scheduler-s1);
 }
 
 .list-card {
   position: relative;
-  padding: var(--shoresh-s2) var(--shoresh-space-control-x);
-  border-radius: var(--shoresh-radius);
-  background: var(--shoresh-color-primary-50);
-  box-shadow: var(--shoresh-raise);
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-raise);
 }
 
 .list-card_done {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-space-word) var(--shoresh-s2);
+  gap: var(--scheduler-space-word) var(--scheduler-s2);
   padding-top: 0;
   padding-bottom: 0;
   background: transparent;
@@ -195,7 +195,7 @@
 }
 
 .card-done {
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
   font-weight: 500;
 }
 
@@ -207,8 +207,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--shoresh-space-in-group);
-  margin-top: var(--shoresh-s2);
+  gap: var(--scheduler-space-in-group);
+  margin-top: var(--scheduler-s2);
 }
 
 .import-change-all {
@@ -221,22 +221,22 @@
   align-self: flex-start;
 }
 
-.import-columns-toggle[aria-expanded="true"] .shoresh-chevron {
+.import-columns-toggle[aria-expanded="true"] .scheduler-chevron {
   transform: rotate(180deg);
 }
 
 .list-headings {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s1);
-  padding: 0 var(--shoresh-space-control-x);
+  gap: var(--scheduler-s1);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 .list-heading {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
 }
 
 .list-heading_attention .list-heading-text {
@@ -246,17 +246,17 @@
 /* Small state words: "Not used", "Remembered", "clears". Quiet, never a colour. */
 .list-tag {
   display: inline-block;
-  padding: 0 var(--shoresh-s1);
+  padding: 0 var(--scheduler-s1);
   border-radius: 4px;
-  box-shadow: inset 0 0 0 1px var(--shoresh-edge);
-  color: var(--shoresh-text-2);
-  font-size: var(--shoresh-font-size-label);
+  box-shadow: inset 0 0 0 1px var(--scheduler-edge);
+  color: var(--scheduler-text-2);
+  font-size: var(--scheduler-font-size-label);
   white-space: nowrap;
 }
 
 .list-tag_attention {
-  box-shadow: inset 0 0 0 1px var(--shoresh-color-text);
-  color: var(--shoresh-text-1);
+  box-shadow: inset 0 0 0 1px var(--scheduler-color-text);
+  color: var(--scheduler-text-1);
   font-weight: 600;
 }
 
@@ -264,41 +264,41 @@
 .list-sheet {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
 }
 
 .list-sheet + .list-sheet {
-  margin-top: var(--shoresh-s3);
+  margin-top: var(--scheduler-s3);
 }
 
 .list-sheet-title {
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
-  font-size: var(--shoresh-font-size-title);
+  padding: 0 var(--scheduler-space-control-x);
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
 }
 
 /* ---------- the table: the screen's own (c/editableTable) ---------- */
 
 .part + .part {
-  margin-top: var(--shoresh-s5);
+  margin-top: var(--scheduler-s5);
 }
 
 .part-head {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-s2);
-  height: var(--shoresh-control-h);
-  margin: 0 0 var(--shoresh-s1);
-  padding: 0 var(--shoresh-space-control-x);
-  font-size: var(--shoresh-font-size-title);
+  gap: var(--scheduler-s2);
+  height: var(--scheduler-control-h);
+  margin: 0 0 var(--scheduler-s1);
+  padding: 0 var(--scheduler-space-control-x);
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
 .part-count {
-  color: var(--shoresh-text-2);
-  font-size: var(--shoresh-font-size);
+  color: var(--scheduler-text-2);
+  font-size: var(--scheduler-font-size);
   font-weight: 400;
   letter-spacing: 0;
 }
@@ -314,7 +314,7 @@
   width: 100%;
   table-layout: fixed;
   border-collapse: separate;
-  border-spacing: 0 var(--shoresh-s1);
+  border-spacing: 0 var(--scheduler-s1);
 }
 
 .th_name {
@@ -322,13 +322,13 @@
 }
 
 .th_end {
-  width: calc(var(--shoresh-u) * 48);
+  width: calc(var(--scheduler-u) * 48);
 }
 
 .th {
-  height: var(--shoresh-control-h);
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
   font-weight: 400;
   text-align: left;
   white-space: nowrap;
@@ -354,12 +354,12 @@
 
 /* A row: the one raised treatment across its cells. */
 .row > .cell {
-  height: calc(var(--shoresh-u) * 9);
-  padding: 0 var(--shoresh-space-control-x);
+  height: calc(var(--scheduler-u) * 9);
+  padding: 0 var(--scheduler-space-control-x);
   vertical-align: middle;
   text-align: left;
   font-weight: 400;
-  background: var(--shoresh-color-primary-50);
+  background: var(--scheduler-color-primary-50);
   border-top: 1px solid rgba(128, 141, 116, 0.22);
   border-bottom: 1px solid rgba(128, 141, 116, 0.22);
   box-shadow: 0 1px 2px -1px rgba(128, 141, 116, 0.35);
@@ -367,17 +367,17 @@
 
 .row > .cell:first-child {
   border-left: 1px solid rgba(128, 141, 116, 0.22);
-  border-radius: var(--shoresh-radius) 0 0 var(--shoresh-radius);
+  border-radius: var(--scheduler-radius) 0 0 var(--scheduler-radius);
 }
 
 .row > .cell:last-child {
   border-right: 1px solid rgba(128, 141, 116, 0.22);
-  border-radius: 0 var(--shoresh-radius) var(--shoresh-radius) 0;
+  border-radius: 0 var(--scheduler-radius) var(--scheduler-radius) 0;
 }
 
 .row:hover > .cell,
 .row:focus-within > .cell {
-  background: var(--shoresh-surface-hover);
+  background: var(--scheduler-surface-hover);
 }
 
 /* New: no fill, no raise, a dashed edge (the missing shows by its outline). */
@@ -405,7 +405,7 @@
 .row_out:focus-within > .cell {
   background: transparent;
   box-shadow: none;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .row_out > .cell_name,
@@ -429,18 +429,18 @@
 }
 
 .cell_name {
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 /* A value a new row starts with, not one the file gave: quiet, as a rule is. */
 .cell_quiet {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* The value the file changes: crossed out, quiet, before the new one. */
 .old {
-  margin-right: var(--shoresh-s2);
-  color: var(--shoresh-text-2);
+  margin-right: var(--scheduler-s2);
+  color: var(--scheduler-text-2);
   text-decoration: line-through;
 }
 
@@ -449,42 +449,42 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--shoresh-space-in-group) var(--shoresh-s2);
-  padding: var(--shoresh-s1) 0;
+  gap: var(--scheduler-space-in-group) var(--scheduler-s2);
+  padding: var(--scheduler-s1) 0;
 }
 
 .end-note {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   white-space: normal;
 }
 
 .choice-pair {
   display: inline-flex;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
 }
 
 .choice-text {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* Keep, Change and Leave out: rail items a little shorter; the one chosen is raised. */
 .choice {
-  height: calc(var(--shoresh-u) * 6.5);
+  height: calc(var(--scheduler-u) * 6.5);
 }
 
 /* ---------- under the table ---------- */
 
 .import-same {
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 .import-also {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--shoresh-s1) var(--shoresh-s4);
-  padding: 0 var(--shoresh-space-control-x);
+  gap: var(--scheduler-s1) var(--scheduler-s4);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 /* Deleted before, not brought back: one line, each name and its Bring back. */
@@ -492,16 +492,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-space-in-group) var(--shoresh-s4);
-  min-height: var(--shoresh-control-h);
-  padding: 0 var(--shoresh-space-control-x);
+  gap: var(--scheduler-space-in-group) var(--scheduler-s4);
+  min-height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 .deleted-list {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-space-in-group) var(--shoresh-s4);
+  gap: var(--scheduler-space-in-group) var(--scheduler-s4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -510,17 +510,17 @@
 .deleted-list li {
   display: inline-flex;
   align-items: center;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
 }
 
 .deleted-name {
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
   font-weight: 500;
 }
 
 /* Bring back: an action in words, in the highlight. */
 .import-go {
-  color: var(--shoresh-color-highlight);
+  color: var(--scheduler-color-highlight);
   font-weight: 500;
 }
 
@@ -530,8 +530,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--shoresh-space-in-group) var(--shoresh-s4);
-  padding: var(--shoresh-s1) var(--shoresh-space-control-x) 0;
+  gap: var(--scheduler-space-in-group) var(--scheduler-s4);
+  padding: var(--scheduler-s1) var(--scheduler-space-control-x) 0;
 }
 
 .import-saved-head {
@@ -541,18 +541,18 @@
 
 .import-saved-head:focus-visible {
   outline: none;
-  border-radius: var(--shoresh-radius);
-  box-shadow: var(--shoresh-focus-ring);
+  border-radius: var(--scheduler-radius);
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 .import-summary {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--shoresh-space-in-group) var(--shoresh-s4);
+  gap: var(--scheduler-space-in-group) var(--scheduler-s4);
   margin: 0;
   padding: 0;
   list-style: none;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* ---------- closed, on a setup screen's rail: two items, one in-group gap apart ---------- */
@@ -560,7 +560,7 @@
 .rail-actions {
   display: inline-flex;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
 }
 
 .rail-glyph {

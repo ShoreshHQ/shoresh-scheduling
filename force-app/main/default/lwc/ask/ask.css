@@ -2,22 +2,22 @@
 
 /* A button that deletes: the one red (design guide §3, --danger), words in the page's light. */
 .ask-danger {
-  padding: 0 var(--shoresh-s3);
-  color: var(--shoresh-surface-grid);
-  background: var(--shoresh-danger);
-  border: 1px solid var(--shoresh-danger);
+  padding: 0 var(--scheduler-s3);
+  color: var(--scheduler-surface-grid);
+  background: var(--scheduler-danger);
+  border: 1px solid var(--scheduler-danger);
 }
 
 .ask-danger:hover,
 .ask-danger:focus {
-  color: var(--shoresh-surface-grid);
-  background: var(--shoresh-danger-text);
-  border-color: var(--shoresh-danger-text);
+  color: var(--scheduler-surface-grid);
+  background: var(--scheduler-danger-text);
+  border-color: var(--scheduler-danger-text);
 }
 
 /* A line under a count (Publish: what the count is). */
 .ask-sub {
-  padding-left: var(--shoresh-s4);
+  padding-left: var(--scheduler-s4);
 }
 
 /* A line that goes to what it names: quiet words in the highlight, as the Versions list's links. */
@@ -27,7 +27,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--shoresh-color-highlight);
+  color: var(--scheduler-color-highlight);
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -39,5 +39,5 @@
 
 .ask-link:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-focus-ring);
 }

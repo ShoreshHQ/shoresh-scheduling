@@ -238,7 +238,7 @@ describe("Publish on the Generated Schedule screen", () => {
     expect(button.closest('[data-id="publish-area"]').assignedSlot.name).toBe(
       "end"
     );
-    expect(button.className).toContain("shoresh-item_primary");
+    expect(button.className).toContain("scheduler-item_primary");
     expect(unpublishButton(element)).toBeNull();
     expect(publishedLine(element)).toBeNull();
   });

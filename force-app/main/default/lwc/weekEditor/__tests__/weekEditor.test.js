@@ -523,7 +523,7 @@ describe("the rail's room", () => {
     );
     const name = css.match(/\.special-name\s*{[^}]*}/)[0];
     expect(name).toMatch(/flex: 0 1 auto;/);
-    expect(name).not.toMatch(/[^-]width: var\(--shoresh-head-w\)/);
+    expect(name).not.toMatch(/[^-]width: var\(--scheduler-head-w\)/);
     expect(css.match(/\.special-line\s*{[^}]*}/)[0]).toMatch(
       /flex-wrap: wrap;/
     );
@@ -548,7 +548,7 @@ describe("the rail's room", () => {
       );
       const phone = css.split(`@media (max-width: ${narrow})`)[1];
       expect(phone).toMatch(/\.rail\s*{[^}]*position: relative;/);
-      expect(phone).toMatch(/--shoresh-pop-host: static;/);
+      expect(phone).toMatch(/--scheduler-pop-host: static;/);
     }
   });
 
@@ -572,6 +572,6 @@ describe("the rail's room", () => {
     );
     const phone = css.split("@media (max-width: 40em)")[1];
     expect(phone).toMatch(/\.rail\s*{[^}]*position: relative;/);
-    expect(phone).toMatch(/--shoresh-pop-host: static;/);
+    expect(phone).toMatch(/--scheduler-pop-host: static;/);
   });
 });

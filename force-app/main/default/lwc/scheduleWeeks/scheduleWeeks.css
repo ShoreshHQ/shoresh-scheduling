@@ -9,7 +9,7 @@
 }
 
 .weeks {
-  width: min(100%, calc(var(--shoresh-u) * 220));
+  width: min(100%, calc(var(--scheduler-u) * 220));
   margin: 0 auto;
   padding: 0;
   list-style: none;
@@ -19,10 +19,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-s2);
-  min-height: calc(var(--shoresh-control-h) + var(--shoresh-s4));
-  padding: var(--shoresh-s2) var(--shoresh-space-control-x);
-  border-bottom: 1px solid var(--shoresh-rule);
+  gap: var(--scheduler-s2);
+  min-height: calc(var(--scheduler-control-h) + var(--scheduler-s4));
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x);
+  border-bottom: 1px solid var(--scheduler-rule);
 }
 
 .week:last-child {
@@ -33,13 +33,13 @@
   flex: 1 1 auto;
   min-width: 0;
   font-weight: 500;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 .week-routes {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
 }
 
 .route {

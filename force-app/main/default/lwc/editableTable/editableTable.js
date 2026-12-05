@@ -1221,8 +1221,8 @@ export default class EditableTable extends LightningElement {
     };
     const cell = (col) => {
       const value = draft.values[col.fieldName];
-      const className = `cell cell_${col.type || "text"} shoresh-cell${
-        col.fieldName === "Name" ? " shoresh-name" : ""
+      const className = `cell cell_${col.type || "text"} scheduler-cell${
+        col.fieldName === "Name" ? " scheduler-name" : ""
       }`;
       if (col.type === "readonly") {
         const saved = draft.isNew ? {} : draft.original || {};
@@ -1348,14 +1348,14 @@ export default class EditableTable extends LightningElement {
       hasDetails: !!this.detailsLabel && !draft.isNew,
       detailsName: `${name} details`.trim(),
       detailsOpen: selected ? "true" : "false",
-      detailsGlyphClass: selected ? "shoresh-glyph turned" : "shoresh-glyph",
+      detailsGlyphClass: selected ? "scheduler-glyph turned" : "scheduler-glyph",
       // The row's own details (its more columns), opened from its chevron.
       hasMore,
       moreOpen,
       moreOpenText: moreOpen ? "true" : "false",
       moreKey: `${draft.key}-more`,
       moreName: `${name} details`.trim(),
-      moreGlyphClass: moreOpen ? "shoresh-glyph turned" : "shoresh-glyph",
+      moreGlyphClass: moreOpen ? "scheduler-glyph turned" : "scheduler-glyph",
       moreCells: moreOpen
         ? this.moreColumns.map((col) => this.shownAs(cell(col), col, draft))
         : [],
@@ -1386,7 +1386,7 @@ export default class EditableTable extends LightningElement {
             ),
       isNew: draft.isNew,
       rowClass: [
-        "row shoresh-row",
+        "row scheduler-row",
         draft.isNew
           ? "add-row"
           : (this.rowClasses || {})[draft.original.Id] || "",

@@ -17,8 +17,8 @@
   padding: 4px;
   list-style: none;
   background: var(--slds-g-color-neutral-base-100, #fff);
-  border: 1px solid var(--shoresh-edge);
-  border-radius: var(--shoresh-radius);
+  border: 1px solid var(--scheduler-edge);
+  border-radius: var(--scheduler-radius);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
 }
 

@@ -25,22 +25,22 @@
   font-weight: 500;
   letter-spacing: -0.005em;
   white-space: nowrap;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 .name small {
-  font-family: var(--shoresh-font-mono);
-  font-size: var(--shoresh-font-size-label);
+  font-family: var(--scheduler-font-mono);
+  font-size: var(--scheduler-font-size-label);
   font-weight: 400;
   letter-spacing: 0.02em;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .off {
   flex: none;
   margin-bottom: 8px;
   white-space: nowrap;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .glimpse {

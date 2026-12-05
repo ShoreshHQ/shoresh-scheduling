@@ -40,10 +40,10 @@ describe("c-roots-back", () => {
   it("draws no divider of its own when told it stands alone", async () => {
     const element = await render();
     expect(
-      element.shadowRoot.querySelector(".shoresh-rail-line")
+      element.shadowRoot.querySelector(".scheduler-rail-line")
     ).not.toBeNull();
     element.lineless = true;
     await Promise.resolve();
-    expect(element.shadowRoot.querySelector(".shoresh-rail-line")).toBeNull();
+    expect(element.shadowRoot.querySelector(".scheduler-rail-line")).toBeNull();
   });
 });

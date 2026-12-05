@@ -129,7 +129,7 @@ describe("c-schedule-print", () => {
       "utf8"
     );
     const [screen, paper] = css.split("@media print");
-    expect(screen).toMatch(/\.shoresh-print\s*\{\s*display:\s*none;/);
+    expect(screen).toMatch(/\.scheduler-print\s*\{\s*display:\s*none;/);
     expect(paper).toMatch(/color:\s*#000/);
     expect(paper).toMatch(/background:\s*#fff/);
     expect(paper).toMatch(/break-after:\s*page/);
@@ -146,7 +146,7 @@ describe("c-schedule-print", () => {
     it("changes nothing on screen: every rule is for paper, or the printout's own page size", () => {
       const outside = css
         .replace(/@media print\s*\{([\s\S]*?\}\s*)\}/, "")
-        .replace(/@page shoresh-schedule\s*\{[^}]*\}/, "")
+        .replace(/@page scheduler-schedule\s*\{[^}]*\}/, "")
         .trim();
       expect(outside).toBe("");
     });
@@ -158,7 +158,7 @@ describe("c-schedule-print", () => {
       );
       expect(selectors.length).toBeGreaterThan(0);
       selectors.forEach((selector) =>
-        expect(selector).toMatch(/^body:has\(\.shoresh-print\)/)
+        expect(selector).toMatch(/^body:has\(\.scheduler-print\)/)
       );
     });
   });

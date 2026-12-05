@@ -31,7 +31,7 @@
         </template>
         <template lwc:if={opened}>
           <div class="views">
-            <span class="shoresh-rail-line" role="presentation"></span>
+            <span class="scheduler-rail-line" role="presentation"></span>
             <div class="group" role="group" aria-label="View">
               <template for:each={viewButtons} for:item="button">
                 <button
@@ -46,7 +46,7 @@
                 </button>
               </template>
             </div>
-            <span class="shoresh-rail-line" role="presentation"></span>
+            <span class="scheduler-rail-line" role="presentation"></span>
           </div>
         </template>
       </div>
@@ -134,7 +134,7 @@
             onrename={handleRename}
           ></c-versions>
           <template lwc:if={opened}>
-            <span class="shoresh-rail-line" role="presentation"></span>
+            <span class="scheduler-rail-line" role="presentation"></span>
             <!-- Excel and Print, each a menu of what to take out (PUB-6.6). -->
             <c-schedule-out
               view={shown}
@@ -151,7 +151,7 @@
         </template>
       </div>
     </div>
-    <div class="shoresh-hairline" role="presentation"></div>
+    <div class="scheduler-hairline" role="presentation"></div>
 
     <!-- The grid's zone. Nothing here can be dragged, so there is no drawer under it. -->
     <div class="below">
@@ -164,8 +164,8 @@
         </template>
         <template lwc:if={error}>
           <!-- Floats over the grid, never moving it (word walk W4). -->
-          <div class="shoresh-refusal_float" role="alert">
-            <p class="shoresh-refusal" data-id="schedules-error">{error}</p>
+          <div class="scheduler-refusal_float" role="alert">
+            <p class="scheduler-refusal" data-id="schedules-error">{error}</p>
             <lightning-button-icon
               icon-name="utility:close"
               variant="bare"
@@ -192,7 +192,7 @@
                 <div class="drill-head">
                   <button
                     type="button"
-                    class="shoresh-item"
+                    class="scheduler-item"
                     onclick={handleEventBack}
                     data-id="event-back"
                   >
@@ -265,7 +265,7 @@
                         <div class="special-actions">
                           <button
                             type="button"
-                            class="shoresh-item special-open"
+                            class="scheduler-item special-open"
                             data-event={event.id}
                             onclick={handleOpenEvent}
                           >

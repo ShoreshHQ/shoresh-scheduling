@@ -3,15 +3,15 @@
  * with a chevron between them. Who does them (a Salesforce admin) in the quieter text beside.
  */
 .who {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .path {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-s1) 0;
-  margin: 0 0 var(--shoresh-s2);
+  gap: var(--scheduler-s1) 0;
+  margin: 0 0 var(--scheduler-s2);
 }
 
 .click-wrap {
@@ -20,15 +20,15 @@
 }
 
 .click {
-  padding: 2px var(--shoresh-s2);
-  border: 1px solid var(--shoresh-edge);
-  border-radius: var(--shoresh-radius);
-  background: var(--shoresh-surface-grid);
-  box-shadow: var(--shoresh-raise);
+  padding: 2px var(--scheduler-s2);
+  border: 1px solid var(--scheduler-edge);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-surface-grid);
+  box-shadow: var(--scheduler-raise);
   white-space: nowrap;
 }
 
 .arrow {
-  padding: 0 var(--shoresh-s2);
-  color: var(--shoresh-text-2);
+  padding: 0 var(--scheduler-s2);
+  color: var(--scheduler-text-2);
 }

@@ -6,16 +6,16 @@
       <div class="camp-controls" data-id="camp">
         <slot name="camp"></slot>
       </div>
-      <div class="shoresh-hairline bleed" role="presentation"></div>
+      <div class="scheduler-hairline bleed" role="presentation"></div>
     </template>
     <template lwc:elseif={campName}>
       <div class="camp" data-id="camp">
         <span class="camp-name" title={campName}>{campName}</span>
         <template lwc:if={seasonName}>
-          <span class="season shoresh-num" data-id="season">{seasonName}</span>
+          <span class="season scheduler-num" data-id="season">{seasonName}</span>
         </template>
       </div>
-      <div class="shoresh-hairline bleed" role="presentation"></div>
+      <div class="scheduler-hairline bleed" role="presentation"></div>
     </template>
     <template for:each={view} for:item="section">
       <div key={section.key} class={section.sectionClass}>
@@ -104,10 +104,10 @@
                         >
                           <path d="M3 8.5 6.5 12 13 4.5"></path></svg></template
                       ><template lwc:elseif={item.markIsChanged}
-                        ><span class="shoresh-changed-mark"></span></template
+                        ><span class="scheduler-changed-mark"></span></template
                       ><template lwc:else
                         ><span
-                          class="shoresh-look-mark"
+                          class="scheduler-look-mark"
                         ></span></template></span
                     ><span class="slds-assistive-text"
                       >{item.mark.label}</span
@@ -122,17 +122,17 @@
     </template>
     <template lwc:if={setupChanged}>
       <div class="foot" data-id="setup-notice">
-        <div class="shoresh-hairline bleed" role="presentation"></div>
+        <div class="scheduler-hairline bleed" role="presentation"></div>
         <p class="notice-what">
           <span
-            class="shoresh-changed-mark notice-dot"
+            class="scheduler-changed-mark notice-dot"
             aria-hidden="true"
           ></span
           >Changed since: setup
         </p>
         <button
           type="button"
-          class="notice-go shoresh-raised"
+          class="notice-go scheduler-raised"
           disabled={setupBusy}
           data-id="menu-update-to-match"
           onclick={handleUpdateToMatch}

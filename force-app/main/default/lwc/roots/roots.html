@@ -51,7 +51,7 @@
                     <span class="name"
                       ><span class="name-text">{card.label}</span
                       ><template lwc:if={card.small}
-                        ><small class="shoresh-num"
+                        ><small class="scheduler-num"
                           >{card.small}</small
                         ></template
                       ></span
@@ -80,7 +80,7 @@
       ></c-roots-hand>
 
       <!-- The camp's workbook: secondary actions in a bar along the bottom (decision 28C). -->
-      <div class="shoresh-hairline" role="presentation"></div>
+      <div class="scheduler-hairline" role="presentation"></div>
       <div class="tools" data-id="tools">
         <template lwc:if={offersImport}>
           <lightning-button
@@ -178,7 +178,7 @@
             <span class="name"
               ><span class="name-text">{travelCard.label}</span
               ><template lwc:if={travelCard.small}
-                ><small class="shoresh-num">{travelCard.small}</small></template
+                ><small class="scheduler-num">{travelCard.small}</small></template
               ></span
             >
             <span class="glimpse">

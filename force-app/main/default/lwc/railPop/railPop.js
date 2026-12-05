@@ -101,20 +101,20 @@ export default class RailPop extends LightningElement {
   }
   get buttonClass() {
     if (this.primary) {
-      return "shoresh-item shoresh-item_primary";
+      return "scheduler-item scheduler-item_primary";
     }
     if (this.raised) {
-      return "shoresh-item shoresh-item_value shoresh-raised";
+      return "scheduler-item scheduler-item_value scheduler-raised";
     }
-    return this.isOpen ? "shoresh-item shoresh-raised" : "shoresh-item";
+    return this.isOpen ? "scheduler-item scheduler-raised" : "scheduler-item";
   }
   get showChevron() {
     return !this.noChevron;
   }
   get popClass() {
     return this.align === "right"
-      ? "shoresh-pop pop pop_right"
-      : "shoresh-pop pop";
+      ? "scheduler-pop pop pop_right"
+      : "scheduler-pop pop";
   }
 
   /** Whether the dropdown is open (its rows on screen). */

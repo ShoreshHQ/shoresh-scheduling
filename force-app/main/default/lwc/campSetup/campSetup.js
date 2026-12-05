@@ -1798,8 +1798,8 @@ export default class CampSetup extends LightningElement {
         pressed: option.value === chosen ? "true" : "false",
         className:
           option.value === chosen
-            ? "shoresh-item shoresh-raised"
-            : "shoresh-item"
+            ? "scheduler-item scheduler-raised"
+            : "scheduler-item"
       }));
   }
   get untypedLocations() {

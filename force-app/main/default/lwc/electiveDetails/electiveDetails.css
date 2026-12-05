@@ -9,28 +9,28 @@
  */
 :host {
   display: block;
-  color: var(--shoresh-text-1);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
 }
 
 .panel {
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s4);
-  width: calc(var(--shoresh-u) * 72);
+  gap: var(--scheduler-s4);
+  width: calc(var(--scheduler-u) * 72);
   max-width: 100%;
   min-height: 100%;
-  padding: var(--shoresh-space-pad);
-  border-left: 1px solid var(--shoresh-rule);
+  padding: var(--scheduler-space-pad);
+  border-left: 1px solid var(--scheduler-rule);
   animation: slide-in 160ms ease-out;
 }
 
 @keyframes slide-in {
   from {
     opacity: 0;
-    transform: translateX(var(--shoresh-s4));
+    transform: translateX(var(--scheduler-s4));
   }
   to {
     opacity: 1;
@@ -47,9 +47,9 @@
 .panel-head {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-s2);
-  height: var(--shoresh-control-h);
-  padding-left: var(--shoresh-space-control-x);
+  gap: var(--scheduler-s2);
+  height: var(--scheduler-control-h);
+  padding-left: var(--scheduler-space-control-x);
 }
 
 /* Positioned, so its " details" for screen readers is cut off with a long name, not left
@@ -73,48 +73,48 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--shoresh-control-h);
-  height: var(--shoresh-control-h);
+  width: var(--scheduler-control-h);
+  height: var(--scheduler-control-h);
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--shoresh-radius);
+  border-radius: var(--scheduler-radius);
   background: transparent;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   cursor: pointer;
 }
 
 .panel-close:hover {
-  background: var(--shoresh-surface-hover);
-  color: var(--shoresh-color-highlight);
+  background: var(--scheduler-surface-hover);
+  color: var(--scheduler-color-highlight);
 }
 
 .panel-close:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-focus-ring);
-  color: var(--shoresh-color-highlight);
+  box-shadow: var(--scheduler-focus-ring);
+  color: var(--scheduler-color-highlight);
 }
 
 .choice {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s3);
-  padding-bottom: var(--shoresh-s4);
-  border-bottom: 1px solid var(--shoresh-rule);
+  gap: var(--scheduler-s3);
+  padding-bottom: var(--scheduler-s4);
+  border-bottom: 1px solid var(--scheduler-rule);
 }
 
 /* A linked choice being made: missing shows by its outline, as a proposed offering's row. */
 .choice_draft {
-  padding: var(--shoresh-s3) 0;
+  padding: var(--scheduler-s3) 0;
   border: 1px dashed rgba(38, 35, 27, 0.28);
-  border-radius: var(--shoresh-radius);
+  border-radius: var(--scheduler-radius);
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s1);
-  padding: 0 var(--shoresh-space-control-x);
+  gap: var(--scheduler-s1);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 /* A field with a needs-a-look corner (ADR 0015 choice 6): the corner's containing block. */
@@ -123,18 +123,18 @@
 }
 
 .field-label {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* The periods: a small week of where the set sits, a linked period filled, the others wells. */
 .periods {
   border-collapse: separate;
-  border-spacing: var(--shoresh-s1);
-  margin-left: calc(var(--shoresh-s1) * -1);
+  border-spacing: var(--scheduler-s1);
+  margin-left: calc(var(--scheduler-s1) * -1);
 }
 
 .day {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   font-weight: 400;
   text-align: center;
 }
@@ -144,8 +144,8 @@
 }
 
 .clock {
-  padding-right: var(--shoresh-s1);
-  color: var(--shoresh-text-2);
+  padding-right: var(--scheduler-s1);
+  color: var(--scheduler-text-2);
   font-weight: 400;
   text-align: left;
   white-space: nowrap;
@@ -161,24 +161,24 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: calc(var(--shoresh-u) * 10);
-  height: calc(var(--shoresh-u) * 6);
+  width: calc(var(--scheduler-u) * 10);
+  height: calc(var(--scheduler-u) * 6);
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: var(--shoresh-radius);
-  background: var(--shoresh-color-primary-300);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-300);
   color: inherit;
   cursor: pointer;
 }
 
 .period:hover {
-  background: var(--shoresh-surface-hover);
+  background: var(--scheduler-surface-hover);
 }
 
 .period:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 .period:disabled {
@@ -187,7 +187,7 @@
 
 .period_on,
 .period_on:hover {
-  background: var(--shoresh-color-highlight);
+  background: var(--scheduler-color-highlight);
   color: #fff;
 }
 
@@ -209,39 +209,39 @@
 .choice-foot {
   display: flex;
   justify-content: flex-end;
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 .choice-delete {
   margin: 0;
-  padding: var(--shoresh-s1) var(--shoresh-s2);
+  padding: var(--scheduler-s1) var(--scheduler-s2);
   border: 0;
-  border-radius: var(--shoresh-radius);
+  border-radius: var(--scheduler-radius);
   background: transparent;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   font: inherit;
   cursor: pointer;
 }
 
 .choice-delete:hover {
-  background: var(--shoresh-surface-hover);
-  color: var(--shoresh-text-1);
+  background: var(--scheduler-surface-hover);
+  color: var(--scheduler-text-1);
 }
 
 .choice-delete:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 .problem {
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 .note {
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
 }
 
 /* Add a linked choice: the blank row's dashed edge. */
@@ -249,28 +249,28 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-word);
+  gap: var(--scheduler-space-word);
   width: 100%;
-  height: var(--shoresh-control-h);
+  height: var(--scheduler-control-h);
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
   border: 1px dashed rgba(38, 35, 27, 0.28);
-  border-radius: var(--shoresh-radius);
+  border-radius: var(--scheduler-radius);
   background: transparent;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .add-choice:hover {
-  background: var(--shoresh-surface-hover);
-  color: var(--shoresh-text-1);
+  background: var(--scheduler-surface-hover);
+  color: var(--scheduler-text-1);
 }
 
 .add-choice:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 .add-choice:disabled {

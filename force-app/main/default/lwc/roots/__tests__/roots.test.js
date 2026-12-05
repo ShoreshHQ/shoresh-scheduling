@@ -1027,7 +1027,7 @@ describe("c-roots: the melds move", () => {
         if (this.tagName === "C-ROOTS-HAND") return 204;
         if (this.dataset?.id === "field") return 434;
         if (this.dataset?.id === "tools") return bar;
-        if (this.classList?.contains("shoresh-hairline")) return 1;
+        if (this.classList?.contains("scheduler-hairline")) return 1;
         return 0;
       });
     const realStyle = window.getComputedStyle;

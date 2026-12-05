@@ -9,7 +9,7 @@
   flex: 1 1 auto;
 }
 
-.kind-row[aria-expanded="true"] .shoresh-chevron {
+.kind-row[aria-expanded="true"] .scheduler-chevron {
   transform: rotate(90deg);
 }
 
@@ -17,5 +17,5 @@
 .options {
   max-height: 50vh;
   overflow-y: auto;
-  padding-left: var(--shoresh-space-control-x);
+  padding-left: var(--scheduler-space-control-x);
 }

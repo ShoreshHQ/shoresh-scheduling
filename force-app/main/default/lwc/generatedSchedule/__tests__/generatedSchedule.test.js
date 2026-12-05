@@ -174,7 +174,7 @@ describe("c-generated-schedule", () => {
     expect(back.getAttribute("slot")).toBe("pickers");
     expect(back.nextElementSibling.dataset.id).toBe("week");
     // A picker follows: its own divider separates them.
-    expect(back.shadowRoot.querySelector(".shoresh-rail-line")).not.toBeNull();
+    expect(back.shadowRoot.querySelector(".scheduler-rail-line")).not.toBeNull();
     const heard = jest.fn();
     element.addEventListener("backtoroots", heard);
     back.shadowRoot.querySelector('[data-id="back"]').click();
@@ -185,7 +185,7 @@ describe("c-generated-schedule", () => {
     const element = await render(camp(SMALL), { ...SETUP, weeks: [] });
     const back = element.shadowRoot.querySelector("c-roots-back");
     expect(back.lineless).toBe(true);
-    expect(back.shadowRoot.querySelector(".shoresh-rail-line")).toBeNull();
+    expect(back.shadowRoot.querySelector(".scheduler-rail-line")).toBeNull();
   });
 
   it("offers Generate a schedule for a week not generated yet, and nothing else", async () => {

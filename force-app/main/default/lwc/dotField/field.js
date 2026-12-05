@@ -3,8 +3,8 @@
  * (wiki decision 49, ADR 0015 choice 13). No DOM here: positions, warmth and colour.
  */
 
-/** The primary (sage, --shoresh-color-primary-500) and the highlight (forest,
- * --shoresh-color-highlight), for a browser that can't read the tokens. */
+/** The primary (sage, --scheduler-color-primary-500) and the highlight (forest,
+ * --scheduler-color-highlight), for a browser that can't read the tokens. */
 export const REST_FALLBACK = [174, 182, 167];
 export const GLOW_FALLBACK = [31, 102, 81];
 /** Space between dots, in CSS pixels (the proof of concept's 18). */

@@ -459,7 +459,7 @@ export default class ScheduleGrid extends LightningElement {
         ghost: stretch.name,
         style:
           span > 1
-            ? `${cell.style} --ghost-left: calc((100% + var(--shoresh-space-cell-gap)) * ${at} / ${span}); --ghost-width: calc((100% + var(--shoresh-space-cell-gap)) / ${span} - var(--shoresh-space-cell-gap));`
+            ? `${cell.style} --ghost-left: calc((100% + var(--scheduler-space-cell-gap)) * ${at} / ${span}); --ghost-width: calc((100% + var(--scheduler-space-cell-gap)) / ${span} - var(--scheduler-space-cell-gap));`
             : cell.style
       };
     }
@@ -479,16 +479,16 @@ export default class ScheduleGrid extends LightningElement {
    * grid uses (the page passes the count on, so each tile sits under its column).
    */
   get columnTemplate() {
-    return `grid-template-columns: var(--shoresh-head-w) repeat(${this.columns.length}, minmax(0, 1fr));`;
+    return `grid-template-columns: var(--scheduler-head-w) repeat(${this.columns.length}, minmax(0, 1fr));`;
   }
 
   /** Activity rows at least a tile tall, slim rows the short height (spacing-spec-continuous). */
   get bodyStyle() {
     const rows = this.bodyRows;
-    const tall = "minmax(var(--shoresh-tile-h), auto)";
+    const tall = "minmax(var(--scheduler-tile-h), auto)";
     const heights = rows.length
       ? rows
-          .map((row) => (row.slim ? "var(--shoresh-short-h)" : tall))
+          .map((row) => (row.slim ? "var(--scheduler-short-h)" : tall))
           .join(" ")
       : tall;
     return `${this.columnTemplate} grid-template-rows: ${heights};`;

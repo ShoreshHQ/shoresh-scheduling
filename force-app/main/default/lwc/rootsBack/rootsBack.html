@@ -4,17 +4,17 @@
        (repo ADR 0020 choice 6). -->
   <button
     type="button"
-    class="shoresh-item"
+    class="scheduler-item"
     aria-label="Back to Roots"
     data-id="back"
     onclick={handleClick}
   >
-    <svg class="shoresh-glyph" viewBox="0 0 16 16" aria-hidden="true">
+    <svg class="scheduler-glyph" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M10 4 6 8l4 4"></path>
     </svg>
     <span>Roots</span>
   </button>
   <template lwc:if={showsLine}>
-    <span class="shoresh-rail-line" role="presentation"></span>
+    <span class="scheduler-rail-line" role="presentation"></span>
   </template>
 </template>

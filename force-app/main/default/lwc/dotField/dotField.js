@@ -14,8 +14,8 @@ import {
 } from "./field";
 
 // The design system's colours (c/tokens), read from the page.
-const REST_TOKEN = "--shoresh-color-primary-500";
-const GLOW_TOKEN = "--shoresh-color-highlight";
+const REST_TOKEN = "--scheduler-color-primary-500";
+const GLOW_TOKEN = "--scheduler-color-highlight";
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 // A mouse or trackpad: something that can hover. Touch screens get the still field.
 const FINE_POINTER = "(hover: hover) and (pointer: fine)";

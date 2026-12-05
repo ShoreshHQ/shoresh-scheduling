@@ -17,25 +17,25 @@
  * each part, items 4 apart, a thin line with 8 each side between groups.
  */
 .rail {
-  --offset: calc(var(--shoresh-head-w) + var(--shoresh-space-cell-gap));
+  --offset: calc(var(--scheduler-head-w) + var(--scheduler-space-cell-gap));
   box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
-  row-gap: var(--shoresh-s2);
+  row-gap: var(--scheduler-s2);
   align-items: center;
-  min-height: calc(var(--shoresh-control-h) + 2 * var(--shoresh-space-pad));
-  padding: var(--shoresh-space-pad);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  min-height: calc(var(--scheduler-control-h) + 2 * var(--scheduler-space-pad));
+  padding: var(--scheduler-space-pad);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
   line-height: 1.25;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 .side {
   display: flex;
   flex: 1 1 0;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
   min-width: max-content;
 }
 
@@ -64,7 +64,7 @@
 .group {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
 }
 
 /* Too narrow for one line: the rail's parts wrap, in order. */
@@ -88,11 +88,11 @@
 @media (max-width: 40em) {
   .rail {
     position: relative;
-    --shoresh-pop-host: static;
-    --shoresh-pop-across: none;
-    --shoresh-pop-left: 0;
-    --shoresh-pop-right: 0;
-    --shoresh-pop-width: auto;
+    --scheduler-pop-host: static;
+    --scheduler-pop-across: none;
+    --scheduler-pop-left: 0;
+    --scheduler-pop-right: 0;
+    --scheduler-pop-width: auto;
   }
 }
 
@@ -104,41 +104,41 @@
 .work {
   box-sizing: border-box;
   position: relative;
-  padding: var(--shoresh-space-pad);
+  padding: var(--scheduler-space-pad);
 }
 
 /* Activity View's cards: the one raised look, on the grid's surface, as on Manual Build. */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: var(--shoresh-space-cell-gap);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  gap: var(--scheduler-space-cell-gap);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
 }
 
 .card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--shoresh-s1);
-  padding: var(--shoresh-s3) var(--shoresh-s4);
+  gap: var(--scheduler-s1);
+  padding: var(--scheduler-s3) var(--scheduler-s4);
   border: 0;
-  border-radius: var(--shoresh-radius);
-  background: var(--shoresh-color-primary-50);
-  box-shadow: var(--shoresh-raise);
-  color: var(--shoresh-text-1);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-raise);
+  color: var(--scheduler-text-1);
   font: inherit;
   text-align: center;
   cursor: pointer;
 }
 
 .card:hover {
-  background: var(--shoresh-surface-hover);
+  background: var(--scheduler-surface-hover);
 }
 
 .card:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-raise), var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-raise), var(--scheduler-focus-ring);
 }
 
 .card-name {
@@ -148,7 +148,7 @@
 .note,
 .card-place,
 .card-summary {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -156,19 +156,19 @@
 .drill-head {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-s2);
-  margin-bottom: var(--shoresh-s3);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  gap: var(--scheduler-s2);
+  margin-bottom: var(--scheduler-s3);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
 }
 
 .drill-name {
   font-weight: 500;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 .drill-place {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* A special day's line and the day's special events under the grid (ADR 0014 slice 5), in the
@@ -183,39 +183,39 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-cell-gap);
-  min-height: var(--shoresh-tile-h);
-  padding: var(--shoresh-space-pad);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
-  color: var(--shoresh-text-1);
+  gap: var(--scheduler-space-cell-gap);
+  min-height: var(--scheduler-tile-h);
+  padding: var(--scheduler-space-pad);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  color: var(--scheduler-text-1);
 }
 
 .special-name {
   flex: none;
-  width: var(--shoresh-head-w);
+  width: var(--scheduler-head-w);
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s1);
-  padding-left: var(--shoresh-space-control-x);
+  gap: var(--scheduler-s1);
+  padding-left: var(--scheduler-space-control-x);
 }
 
 .special-title {
   display: inline-flex;
   align-items: center;
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
   font-weight: 500;
 }
 
 .special-kind {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .special-notes {
   flex: 1;
   min-width: 0;
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
   white-space: pre-line;
 }
 
@@ -223,11 +223,11 @@
   flex: none;
   display: flex;
   margin-left: auto;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
 }
 
 .special-open {
-  color: var(--shoresh-color-highlight);
+  color: var(--scheduler-color-highlight);
   font-weight: 500;
 }
 
@@ -244,7 +244,7 @@
 .special-arrow {
   width: 14px;
   height: 14px;
-  margin-left: var(--shoresh-s1);
+  margin-left: var(--scheduler-s1);
 }
 
 /* The special event's flag before its name, and a special day's on its day ("Fri ⚑"); a rainy
@@ -253,7 +253,7 @@
 .flag {
   width: 12px;
   height: 12px;
-  stroke: var(--shoresh-text-2);
+  stroke: var(--scheduler-text-2);
 }
 
 .pill .flag {

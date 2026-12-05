@@ -8,21 +8,21 @@
  */
 :host {
   display: block;
-  color: var(--shoresh-text-1);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
 }
 
 .where,
 .end {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
   min-width: 0;
 }
 
 .back {
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
 }
 
 .back-chevron,
@@ -42,11 +42,11 @@
 }
 
 .plan-name {
-  margin: 0 var(--shoresh-s2);
+  margin: 0 var(--scheduler-s2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--shoresh-font-size-title);
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
 }
 
@@ -55,8 +55,8 @@
 }
 
 .plan-name:focus-visible {
-  box-shadow: var(--shoresh-focus-ring);
-  border-radius: var(--shoresh-radius);
+  box-shadow: var(--scheduler-focus-ring);
+  border-radius: var(--scheduler-radius);
 }
 
 .file {
@@ -68,45 +68,45 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
 }
 
 .notice {
   margin: 0;
   font-size: 13px;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .import-lines {
-  margin: 0 0 var(--shoresh-s3);
+  margin: 0 0 var(--scheduler-s3);
   padding: 0;
   list-style: none;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .frame {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s3);
-  padding: var(--shoresh-s3) var(--shoresh-space-page-margin);
+  gap: var(--scheduler-s3);
+  padding: var(--scheduler-s3) var(--scheduler-space-page-margin);
 }
 
 .frame-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
 }
 
 .add {
-  background: var(--shoresh-surface-shelf);
+  background: var(--scheduler-surface-shelf);
 }
 
 .frame-form {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--shoresh-s3);
+  gap: var(--scheduler-s3);
   max-width: 40rem;
 }
 
@@ -118,13 +118,13 @@
 
 .form-buttons {
   display: flex;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
 }
 
 .frame-list {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
   max-width: 40rem;
   margin: 0;
   padding: 0;
@@ -134,14 +134,14 @@
 .frame-row {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-s3);
-  min-height: var(--shoresh-control-h);
+  gap: var(--scheduler-s3);
+  min-height: var(--scheduler-control-h);
 }
 
 .frame-when {
   flex: none;
-  width: calc(var(--shoresh-u) * 22);
-  color: var(--shoresh-text-2);
+  width: calc(var(--scheduler-u) * 22);
+  color: var(--scheduler-text-2);
 }
 
 .frame-name {
@@ -155,7 +155,7 @@
 .frame-buttons {
   display: flex;
   flex: none;
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
 }
 
 .frame-buttons svg {
@@ -170,13 +170,13 @@
 
 .notes {
   display: flex;
-  gap: var(--shoresh-s6);
-  padding: var(--shoresh-s4) var(--shoresh-space-page-margin);
+  gap: var(--scheduler-s6);
+  padding: var(--scheduler-s4) var(--scheduler-space-page-margin);
 }
 
 .notes-label {
   flex: none;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .notes-text {

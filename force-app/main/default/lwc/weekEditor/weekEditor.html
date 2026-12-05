@@ -14,7 +14,7 @@
         <slot name="pickers"></slot>
         <template lwc:if={draft}>
           <template lwc:if={editable}>
-            <span class="shoresh-rail-line" role="presentation"></span>
+            <span class="scheduler-rail-line" role="presentation"></span>
             <c-rail-pop
               label="Edit"
               menu
@@ -25,7 +25,7 @@
               <button
                 type="button"
                 role="menuitem"
-                class="shoresh-pop-row"
+                class="scheduler-pop-row"
                 title={undoTitle}
                 aria-label={undoTitle}
                 aria-keyshortcuts={undoKeys}
@@ -34,14 +34,14 @@
                 data-id="undo"
               >
                 <span>Undo</span>
-                <span class="shoresh-pop-end" aria-hidden="true"
+                <span class="scheduler-pop-end" aria-hidden="true"
                   >{undoHint}</span
                 >
               </button>
               <button
                 type="button"
                 role="menuitem"
-                class="shoresh-pop-row"
+                class="scheduler-pop-row"
                 title={redoTitle}
                 aria-label={redoTitle}
                 aria-keyshortcuts={redoKeys}
@@ -50,36 +50,36 @@
                 data-id="redo"
               >
                 <span>Redo</span>
-                <span class="shoresh-pop-end" aria-hidden="true"
+                <span class="scheduler-pop-end" aria-hidden="true"
                   >{redoHint}</span
                 >
               </button>
-              <div class="shoresh-pop-divider" role="separator"></div>
+              <div class="scheduler-pop-divider" role="separator"></div>
               <button
                 type="button"
                 role="menuitem"
-                class="shoresh-pop-row"
+                class="scheduler-pop-row"
                 aria-keyshortcuts={copyKeys}
                 disabled={cannotCopy}
                 onclick={handleCopyClick}
                 data-id="copy"
               >
                 <span>Copy</span>
-                <span class="shoresh-pop-end" aria-hidden="true"
+                <span class="scheduler-pop-end" aria-hidden="true"
                   >{copyHint}</span
                 >
               </button>
               <button
                 type="button"
                 role="menuitem"
-                class="shoresh-pop-row"
+                class="scheduler-pop-row"
                 aria-keyshortcuts={pasteKeys}
                 disabled={cannotPaste}
                 onclick={handlePasteClick}
                 data-id="paste"
               >
                 <span>Paste</span>
-                <span class="shoresh-pop-end" aria-hidden="true"
+                <span class="scheduler-pop-end" aria-hidden="true"
                   >{pasteHint}</span
                 >
               </button>
@@ -87,7 +87,7 @@
                 <template lwc:if={row.divider}>
                   <div
                     key={row.key}
-                    class="shoresh-pop-divider"
+                    class="scheduler-pop-divider"
                     role="separator"
                   ></div>
                 </template>
@@ -96,7 +96,7 @@
                     key={row.key}
                     type="button"
                     role="menuitem"
-                    class="shoresh-pop-row"
+                    class="scheduler-pop-row"
                     aria-expanded={row.expanded}
                     disabled={row.disabled}
                     onclick={handleEditGroup}
@@ -134,7 +134,7 @@
           </template>
           <template lwc:if={showViews}>
             <div class="views">
-              <span class="shoresh-rail-line" role="presentation"></span>
+              <span class="scheduler-rail-line" role="presentation"></span>
               <div class="group" role="group" aria-label="View">
                 <template for:each={viewButtons} for:item="button">
                   <button
@@ -149,7 +149,7 @@
                   </button>
                 </template>
               </div>
-              <span class="shoresh-rail-line" role="presentation"></span>
+              <span class="scheduler-rail-line" role="presentation"></span>
             </div>
           </template>
         </template>
@@ -209,7 +209,7 @@
           <slot name="checks"></slot>
         </template>
         <template lwc:if={draft}>
-          <span class="shoresh-rail-line" role="presentation"></span>
+          <span class="scheduler-rail-line" role="presentation"></span>
         </template>
         <!-- Excel and Print, each a menu of what to take out (PUB-6.6), before Versions and
              Publish, as the Schedules page has them beside Versions. -->
@@ -228,7 +228,7 @@
         <slot name="end"></slot>
       </div>
     </div>
-    <div class="shoresh-hairline" role="presentation"></div>
+    <div class="scheduler-hairline" role="presentation"></div>
     <!-- The grid's zone and the drawer's under it (docs/design/manual-build.html; ADR 0008
          part 8): on the same columns and as wide as each other, so each tile sits under its
          column; with many bunks they scroll sideways together. -->
@@ -368,7 +368,7 @@
                 <div class="drill-head">
                   <button
                     type="button"
-                    class="shoresh-item"
+                    class="scheduler-item"
                     onclick={handleAllActivities}
                     data-id="all-activities"
                   >
@@ -414,7 +414,7 @@
       </div>
 
       <template lwc:if={showPalette}>
-        <div class="shoresh-hairline" role="presentation"></div>
+        <div class="scheduler-hairline" role="presentation"></div>
         <div class="drawer-zone" style={sheetStyle}>
           <c-build-palette
             tiles={tiles}
@@ -443,7 +443,7 @@
       <!-- On a day a special day replaces, the drawer's place is the special day's own line:
            its name, its notes, and the way to open it (mockup placed-day.png). -->
       <template lwc:if={specialLine}>
-        <div class="shoresh-hairline" role="presentation"></div>
+        <div class="scheduler-hairline" role="presentation"></div>
         <div class="special-line" data-id="special-line">
           <div class="special-name">
             <span class="special-title">{specialLine.name}</span>
@@ -458,7 +458,7 @@
             <template lwc:if={specialLine.takeOff}>
               <button
                 type="button"
-                class="shoresh-item special-off"
+                class="scheduler-item special-off"
                 data-id="take-off-special"
                 aria-disabled={takingOff}
                 onclick={handleTakeOffSpecial}
@@ -468,7 +468,7 @@
             </template>
             <button
               type="button"
-              class="shoresh-item special-open"
+              class="scheduler-item special-open"
               data-id="open-special"
               onclick={handleOpenSpecial}
             >

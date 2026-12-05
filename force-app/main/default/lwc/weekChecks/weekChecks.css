@@ -28,7 +28,7 @@
 .accept {
   flex: none;
   width: auto;
-  color: var(--shoresh-color-highlight);
+  color: var(--scheduler-color-highlight);
   font-weight: 500;
   opacity: 0;
 }
@@ -39,17 +39,17 @@
 }
 
 .list {
-  width: var(--shoresh-pop-width, calc(var(--shoresh-u) * 64));
+  width: var(--scheduler-pop-width, calc(var(--scheduler-u) * 64));
   max-height: 70vh;
   overflow-y: auto;
 }
 
 /* A line and its numbers ("Spread across the week · 54 of 54 on different days"): the numbers
    go under, on the right, when they don't fit beside, never cut off at the edge. */
-.list > p.shoresh-pop-row {
+.list > p.scheduler-pop-row {
   flex-wrap: wrap;
-  padding-top: var(--shoresh-s1);
-  padding-bottom: var(--shoresh-s1);
+  padding-top: var(--scheduler-s1);
+  padding-bottom: var(--scheduler-s1);
 }
 
 ul {
@@ -61,18 +61,18 @@ ul {
 /* The slim bar: what is placed, in the highlight, on a recessed track. */
 .bar {
   display: block;
-  height: var(--shoresh-s2);
-  margin: var(--shoresh-s2) var(--shoresh-space-control-x) 0;
+  height: var(--scheduler-s2);
+  margin: var(--scheduler-s2) var(--scheduler-space-control-x) 0;
   border-radius: 2px;
-  background: var(--shoresh-surface-drawer);
-  box-shadow: var(--shoresh-well-in);
+  background: var(--scheduler-surface-drawer);
+  box-shadow: var(--scheduler-well-in);
   overflow: hidden;
 }
 
 .bar-fill {
   display: block;
   height: 100%;
-  background: var(--shoresh-color-highlight);
+  background: var(--scheduler-color-highlight);
 }
 
 /* An under or over row's activity wraps rather than ending in "…": its unit ("5 groups over")
@@ -86,7 +86,7 @@ ul {
   overflow-wrap: anywhere;
 }
 
-.line .shoresh-pop-end {
+.line .scheduler-pop-end {
   flex-shrink: 0;
   white-space: nowrap;
 }
@@ -98,8 +98,8 @@ ul {
 /* A line to look at can be long: it wraps, one item tall at least. */
 .look-row {
   white-space: normal;
-  padding-top: var(--shoresh-s2);
-  padding-bottom: var(--shoresh-s2);
+  padding-top: var(--scheduler-s2);
+  padding-bottom: var(--scheduler-s2);
   line-height: 1.35;
 }
 

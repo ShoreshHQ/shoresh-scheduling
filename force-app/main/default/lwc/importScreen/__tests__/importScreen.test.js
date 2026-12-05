@@ -192,7 +192,7 @@ describe("c-import-screen", () => {
     );
     // Word walk W4: it floats over the page, never moving it, and Close puts it away.
     expect($(element, '[data-id="error"]').parentElement.className).toBe(
-      "shoresh-refusal_float"
+      "scheduler-refusal_float"
     );
     $(element, '[data-id="error-close"]').click();
     await flush();
@@ -361,7 +361,7 @@ describe("c-import-screen", () => {
       row.querySelector('button[aria-pressed="true"]').textContent.trim()
     ).toContain("A recurring activity, not at Lunch");
     const left = $$(element, '[data-id="questions"] [data-card]').filter((r) =>
-      r.querySelector(".corner .shoresh-look-mark")
+      r.querySelector(".corner .scheduler-look-mark")
     );
     expect(left.map((r) => r.dataset.card)).not.toContain(id);
 
@@ -404,7 +404,7 @@ describe("c-import-screen", () => {
       $$(element, '[data-id="unit-choices"] lightning-combobox')
     ).toHaveLength(6);
     rows.forEach((row) =>
-      expect(row.querySelector(".corner .shoresh-look-mark")).not.toBeNull()
+      expect(row.querySelector(".corner .scheduler-look-mark")).not.toBeNull()
     );
     // The file's layout, changeable, in the Files section.
     expect(
@@ -441,7 +441,7 @@ describe("c-import-screen", () => {
     const similar = $(element, `[data-card="${similarId(element)}"]`);
     const pressed = similar.querySelector('button[aria-pressed="true"]');
     expect(pressed.textContent).toContain("Same: call it");
-    expect(pressed.classList).toContain("shoresh-raised");
+    expect(pressed.classList).toContain("scheduler-raised");
     expect(similar.querySelector(".corner")).toBeNull();
     // CORE-6.12: a needs-a-look count counts what is left, so it drops to nothing (no "0").
     expect($(element, '[data-id="questions-count"]').textContent).toBe("");
@@ -1805,7 +1805,7 @@ describe("c-import-screen", () => {
       it("is listed as Auto-applied with whose answers and when, and is not saved as anyone's answer", async () => {
         const element = await open(steady);
         const section = $(element, '[data-id="auto"]');
-        expect(section.querySelector(".shoresh-num").textContent).toBe("1");
+        expect(section.querySelector(".scheduler-num").textContent).toBe("1");
         const row = section.querySelector(`[data-auto="${spec}"]`);
         expect(row.textContent).toContain("A fixed activity");
         expect(row.querySelector(".tag").textContent).toBe(
@@ -2295,14 +2295,14 @@ describe("c-import-screen: a narrow window", () => {
   it("a long file name ends in …", () => {
     const name = rule(".file-name");
     expect(name).toMatch(/display: block;/);
-    // An item (.shoresh-item) never shrinks; the name must, or the "…" never comes.
+    // An item (.scheduler-item) never shrinks; the name must, or the "…" never comes.
     expect(name).toMatch(/flex: 0 1 auto;/);
     expect(name).toMatch(/text-overflow: ellipsis;/);
     expect(name).toMatch(/white-space: nowrap;/);
   });
 
   it("a tile grows with its words, never spilling", () => {
-    expect(rule(".tile")).toMatch(/min-height: var\(--shoresh-tile-h\);/);
+    expect(rule(".tile")).toMatch(/min-height: var\(--scheduler-tile-h\);/);
     expect(rule(".tile")).not.toMatch(/[^-]height:/);
   });
 });

@@ -287,7 +287,7 @@ function weekRows(view) {
  * every column: the time column, then each column at least 88 px and the gap after it.
  */
 export function gridMinWidth(columns) {
-  return `calc(var(--shoresh-head-w) + ${columns} * (88px + var(--shoresh-space-cell-gap)))`;
+  return `calc(var(--scheduler-head-w) + ${columns} * (88px + var(--scheduler-space-cell-gap)))`;
 }
 
 /** "09:00" -> "9:00", "13:15" -> "1:15": a time as the grid's time column shows it. */

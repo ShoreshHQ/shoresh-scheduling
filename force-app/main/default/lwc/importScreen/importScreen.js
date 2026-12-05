@@ -680,7 +680,7 @@ export default class ImportScreen extends LightningElement {
       ...card,
       answered: !!chosen,
       open: !chosen,
-      className: chosen ? "row shoresh-raised" : "row row_look shoresh-raised",
+      className: chosen ? "row scheduler-raised" : "row row_look scheduler-raised",
       fromMemory: !!chosen && this.remembered[card.id] === card.answer,
       memoryNote: this.rememberedNotes[card.id] || "Answered as before",
       autoText: this.autoNote(card),
@@ -696,8 +696,8 @@ export default class ImportScreen extends LightningElement {
       options: card.options.map((o) => {
         const pressed = o.value === card.answer;
         let className = pressed
-          ? "shoresh-item choice shoresh-raised"
-          : "shoresh-item choice";
+          ? "scheduler-item choice scheduler-raised"
+          : "scheduler-item choice";
         if (o.value === suggested) {
           className += " choice_suggested";
         }
@@ -775,8 +775,8 @@ export default class ImportScreen extends LightningElement {
         words: words.charAt(0).toUpperCase() + words.slice(1),
         expanded: open ? "true" : "false",
         className: open
-          ? "tile tile_button shoresh-raised tile_open"
-          : "tile tile_button shoresh-raised",
+          ? "tile tile_button scheduler-raised tile_open"
+          : "tile tile_button scheduler-raised",
         lines: g.lines.map((line) => ({
           ...line,
           auto:
@@ -793,8 +793,8 @@ export default class ImportScreen extends LightningElement {
               key: `${line.id}::${o.value}`,
               pressed: pressed ? "true" : "false",
               className: pressed
-                ? "shoresh-item choice shoresh-raised"
-                : "shoresh-item choice"
+                ? "scheduler-item choice scheduler-raised"
+                : "scheduler-item choice"
             };
           })
         }))
@@ -880,8 +880,8 @@ export default class ImportScreen extends LightningElement {
         expanded: tile.key === this.openKind ? "true" : "false",
         className:
           tile.key === this.openKind
-            ? "tile tile_button shoresh-raised tile_open"
-            : "tile tile_button shoresh-raised"
+            ? "tile tile_button scheduler-raised tile_open"
+            : "tile tile_button scheduler-raised"
       };
     });
   }
@@ -945,8 +945,8 @@ export default class ImportScreen extends LightningElement {
         layout,
         unsure,
         className: unsure
-          ? "row row_look shoresh-raised"
-          : "row shoresh-raised",
+          ? "row row_look scheduler-raised"
+          : "row scheduler-raised",
         layoutLabel: `Layout of ${file}`,
         pageCount: pages.length === 1 ? "1 page" : `${pages.length} pages`,
         options: LAYOUTS.map((value) => ({ label: words[value], value }))
@@ -1329,8 +1329,8 @@ export default class ImportScreen extends LightningElement {
           key: `${m.key}::${o.value}`,
           pressed: pressed ? "true" : "false",
           className: pressed
-            ? "shoresh-item choice shoresh-raised"
-            : "shoresh-item choice"
+            ? "scheduler-item choice scheduler-raised"
+            : "scheduler-item choice"
         };
       })
     }));

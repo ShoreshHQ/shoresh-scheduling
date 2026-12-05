@@ -7,76 +7,76 @@
  */
 :host {
   display: block;
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
   line-height: 1.25;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 .rail {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-s1);
-  min-height: var(--shoresh-control-h);
-  padding: var(--shoresh-space-pad);
+  gap: var(--scheduler-s1);
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-space-pad);
 }
 
 .rail-title {
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
-  font-size: var(--shoresh-font-size);
+  padding: 0 var(--scheduler-space-control-x);
+  font-size: var(--scheduler-font-size);
   font-weight: 600;
 }
 
 .rail-count {
   display: inline-flex;
   align-items: center;
-  height: var(--shoresh-control-h);
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
   white-space: pre;
 }
 
 .rail-count b {
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
   font-weight: 500;
 }
 
 /* The search: a well, as camp words' boxes. */
 .well {
   box-sizing: border-box;
-  height: var(--shoresh-control-h);
+  height: var(--scheduler-control-h);
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
   border: 0;
-  border-radius: var(--shoresh-radius);
-  background: var(--shoresh-color-primary-250);
-  box-shadow: var(--shoresh-well-in);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-250);
+  box-shadow: var(--scheduler-well-in);
   font: inherit;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
   outline: none;
 }
 
 .well::placeholder {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   opacity: 1;
 }
 
 .well:focus-visible {
-  box-shadow: var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 .search {
-  width: calc(var(--shoresh-u) * 60);
+  width: calc(var(--scheduler-u) * 60);
   max-width: 100%;
 }
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s5);
-  padding: var(--shoresh-space-pad);
+  gap: var(--scheduler-s5);
+  padding: var(--scheduler-space-pad);
 }
 
 .note,
@@ -84,14 +84,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
 }
 
 .load-error {
-  color: var(--shoresh-danger-text);
+  color: var(--scheduler-danger-text);
 }
 
 .rows {
@@ -104,13 +104,13 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: var(--shoresh-s2) var(--shoresh-space-control-x);
-  border-bottom: 1px solid var(--shoresh-rule);
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x);
+  border-bottom: 1px solid var(--scheduler-rule);
 }
 
 .row:hover,
 .row:focus-within {
-  background: var(--shoresh-surface-hover);
+  background: var(--scheduler-surface-hover);
 }
 
 .line1,
@@ -119,7 +119,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
 }
 
 .title {
@@ -128,18 +128,18 @@
 }
 
 .meta {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* A row's result ("Forgotten", "Updated"): a quiet mark, as the menu's "Coming". */
 .flag {
   flex: none;
-  padding: 0 var(--shoresh-s1);
-  border: 1px solid var(--shoresh-edge);
-  border-radius: var(--shoresh-s1);
-  color: var(--shoresh-text-2);
-  font-family: var(--shoresh-font-mono);
-  font-size: var(--shoresh-font-size-label);
+  padding: 0 var(--scheduler-s1);
+  border: 1px solid var(--scheduler-edge);
+  border-radius: var(--scheduler-s1);
+  color: var(--scheduler-text-2);
+  font-family: var(--scheduler-font-mono);
+  font-size: var(--scheduler-font-size-label);
   line-height: 16px;
 }
 
@@ -147,7 +147,7 @@
 .choices {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
   margin-left: auto;
 }
 
@@ -157,7 +157,7 @@
 
 /* Row actions are quiet words in the highlight, Forget too: it has Undo (Greg 2026-11-12: no pink). */
 .link {
-  color: var(--shoresh-color-highlight);
+  color: var(--scheduler-color-highlight);
   font-weight: 500;
 }
 
@@ -166,22 +166,22 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--shoresh-s2);
-  padding-top: var(--shoresh-s1);
+  gap: var(--scheduler-s2);
+  padding-top: var(--scheduler-s1);
 }
 
 .row-error {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
   margin: 0;
-  color: var(--shoresh-danger-text);
+  color: var(--scheduler-danger-text);
 }
 
 /* What Shoresh already knew: quieter. */
 .row_knew .title {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   font-weight: 400;
 }
 
@@ -195,11 +195,11 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--shoresh-text-2);
+  box-shadow: inset 0 0 0 1px var(--scheduler-text-2);
 }
 
 .dot_on {
-  background: var(--shoresh-primary);
+  background: var(--scheduler-primary);
   box-shadow: none;
 }
 
@@ -210,10 +210,10 @@
 .help {
   display: flex;
   align-items: baseline;
-  gap: var(--shoresh-s5);
-  padding: var(--shoresh-space-pad);
+  gap: var(--scheduler-s5);
+  padding: var(--scheduler-space-pad);
 }
 
 .version {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }

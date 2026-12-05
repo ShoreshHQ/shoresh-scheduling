@@ -8,7 +8,7 @@ import { LightningElement, api } from "lwc";
  *
  * shape: "dot" (the default), or "overlap" for two things that overlap (two dates, say): two
  * linked rings, so it reads differently from a same-name dot without relying on colour
- * (WCAG 1.4.1). The dot is the tokens' needs-a-look mark (.shoresh-look-mark, c/tokens),
+ * (WCAG 1.4.1). The dot is the tokens' needs-a-look mark (.scheduler-look-mark, c/tokens),
  * the same everywhere (word walk W3: one mark, one meaning; Guessed has its own corner).
  *
  * label: a few words in the camp's terms ("Not set up for Bunk 2"). open: the row it sits on has

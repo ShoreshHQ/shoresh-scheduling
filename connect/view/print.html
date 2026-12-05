@@ -37,7 +37,7 @@
         if (!printout) return;
         document.title = printout.title;
         if (printout.kind === "schedule") {
-          // As Print's @page shoresh-schedule: a day's columns are its groups.
+          // As Print's @page scheduler-schedule: a day's columns are its groups.
           var page = document.createElement("style");
           page.textContent = "@page { size: landscape; margin: 12mm; }";
           document.head.appendChild(page);

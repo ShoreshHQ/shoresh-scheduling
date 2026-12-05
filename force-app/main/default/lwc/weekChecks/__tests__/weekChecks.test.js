@@ -90,11 +90,11 @@ describe("c-week-checks: the counter", () => {
     await flush();
     expect(text(word(element))).toBe("4of 10 placed");
     expect(word(element).querySelector("b").textContent).toBe("4");
-    expect(word(element).querySelector(".shoresh-look-mark")).not.toBeNull();
+    expect(word(element).querySelector(".scheduler-look-mark")).not.toBeNull();
     expect(word(element).getAttribute("aria-label")).toBe(
       "4 of 10 placed, needs a look"
     );
-    expect(word(element).querySelector(".shoresh-chevron")).not.toBeNull();
+    expect(word(element).querySelector(".scheduler-chevron")).not.toBeNull();
     // Never raised while closed.
     expect(word(element).className).not.toContain("raised");
   });
@@ -108,7 +108,7 @@ describe("c-week-checks: the counter", () => {
       )
     });
     await flush();
-    expect(word(element).querySelector(".shoresh-look-mark")).toBeNull();
+    expect(word(element).querySelector(".scheduler-look-mark")).toBeNull();
     expect(word(element).getAttribute("aria-label")).toBe("2 of 2 placed");
   });
 
@@ -132,7 +132,7 @@ describe("c-week-checks: the counter", () => {
     expect(text(q(element, '[data-id="over"]'))).toBe("1over");
     const over = q(element, 'button[data-activity="a2"]');
     expect(text(over)).toBe("Soccer1 over · 1 group");
-    expect(over.querySelector(".shoresh-look-mark")).not.toBeNull();
+    expect(over.querySelector(".scheduler-look-mark")).not.toBeNull();
     expect(over.getAttribute("aria-label")).toBe("Soccer: 1 over · 1 group");
     expect(text(q(element, '[data-id="look"]'))).toBe("1to look at");
     expect(qa(element, ".look-row").map(text)).toEqual([
@@ -330,10 +330,10 @@ describe("c-week-checks: the counter", () => {
       const element = await open({ measure });
       q(element, '.accept[data-key^="under|"]').click();
       await flush();
-      expect(word(element).querySelector(".shoresh-look-mark")).not.toBeNull();
+      expect(word(element).querySelector(".scheduler-look-mark")).not.toBeNull();
       q(element, '.accept[data-key^="over|"]').click();
       await flush();
-      expect(word(element).querySelector(".shoresh-look-mark")).toBeNull();
+      expect(word(element).querySelector(".scheduler-look-mark")).toBeNull();
       expect(word(element).getAttribute("aria-label")).toBe("4 of 10 placed");
       expect(pop(element).shadowRoot.activeElement).toBe(word(element));
     });
@@ -732,7 +732,7 @@ describe("c-week-checks: the counter", () => {
         }
       });
       await flush();
-      expect(word(element).querySelector(".shoresh-look-mark")).not.toBeNull();
+      expect(word(element).querySelector(".scheduler-look-mark")).not.toBeNull();
     });
   });
 
@@ -797,7 +797,7 @@ describe("c-week-checks: the counter", () => {
       require("path").join(__dirname, "../weekChecks.css"),
       "utf8"
     );
-    expect(css.match(/\.list > p\.shoresh-pop-row\s*{[^}]*}/)[0]).toMatch(
+    expect(css.match(/\.list > p\.scheduler-pop-row\s*{[^}]*}/)[0]).toMatch(
       /flex-wrap: wrap;/
     );
   });

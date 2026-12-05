@@ -269,7 +269,7 @@ describe("c-manual-build: checks and counters", () => {
     expect(qc(element, '[data-id="look"]')).toBeNull();
     // Off target (under), so the counter carries the corner.
     expect(
-      counterWord(element).querySelector(".shoresh-look-mark")
+      counterWord(element).querySelector(".scheduler-look-mark")
     ).not.toBeNull();
   });
 
@@ -279,7 +279,7 @@ describe("c-manual-build: checks and counters", () => {
     const element = await render(start, NO_MINIMUMS);
     await openCounter(element);
     expect(heads(element)).toEqual(["5still needed"]);
-    expect(counterWord(element).querySelector(".shoresh-look-mark")).toBeNull();
+    expect(counterWord(element).querySelector(".scheduler-look-mark")).toBeNull();
   });
 
   it("one Escape on a cell that breaks a rule lets go of what was picked up", async () => {
@@ -563,12 +563,12 @@ describe("c-manual-build: checks and counters", () => {
   it("the counter is one rail item with its chevron, never raised while closed", async () => {
     const element = await render(draft([FLAGPOLE, SOCCER], ["1,2,", "1,,"]));
     const word = counterWord(element);
-    expect(word.querySelector(".shoresh-chevron")).not.toBeNull();
-    expect(word.className).toBe("shoresh-item");
+    expect(word.querySelector(".scheduler-chevron")).not.toBeNull();
+    expect(word.className).toBe("scheduler-item");
     expect(word.getAttribute("aria-controls")).toBeTruthy();
     word.click();
     await flush();
-    expect(word.className).toContain("shoresh-raised");
+    expect(word.className).toContain("scheduler-raised");
   });
 
   it("an early-week goal still short is a line to look at", async () => {

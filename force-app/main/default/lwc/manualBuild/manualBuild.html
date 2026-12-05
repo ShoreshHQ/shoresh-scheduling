@@ -92,7 +92,7 @@
         <div class="publish" slot="end" data-id="publish-area">
           <button
             type="button"
-            class="shoresh-item shoresh-item_primary"
+            class="scheduler-item scheduler-item_primary"
             data-id="publish"
             disabled={publishDisabled}
             onclick={handlePublish}
@@ -111,7 +111,7 @@
               align="right"
               data-id="published-menu"
             >
-              <p class="shoresh-pop-row published" data-id="published">
+              <p class="scheduler-pop-row published" data-id="published">
                 <span
                   >{publishedWord}<lightning-formatted-date-time
                     value={publishState.publishedAt}
@@ -133,10 +133,10 @@
                   ></c-dot>
                 </template>
               </p>
-              <div class="shoresh-pop-divider" role="presentation"></div>
+              <div class="scheduler-pop-divider" role="presentation"></div>
               <button
                 type="button"
-                class="shoresh-pop-row"
+                class="scheduler-pop-row"
                 data-pop-row
                 data-id="unpublish"
                 disabled={publishDisabled}
@@ -179,7 +179,7 @@
       <template lwc:if={error}>
         <p
           slot="status"
-          class="shoresh-refusal"
+          class="scheduler-refusal"
           role="alert"
           data-id="build-error"
         >
@@ -244,7 +244,7 @@
             </lightning-button-menu>
           </template>
           <template lwc:if={weekSourcesError}>
-            <p class="shoresh-refusal" role="alert" data-id="start-from-error">
+            <p class="scheduler-refusal" role="alert" data-id="start-from-error">
               {weekSourcesError}
             </p>
           </template>

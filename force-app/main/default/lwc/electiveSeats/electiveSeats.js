@@ -686,8 +686,8 @@ export default class ElectiveSeats extends LightningElement {
       label,
       className:
         key === this.viewMode
-          ? "shoresh-item view-button shoresh-raised"
-          : "shoresh-item view-button",
+          ? "scheduler-item view-button scheduler-raised"
+          : "scheduler-item view-button",
       pressed: String(key === this.viewMode)
     }));
   }
@@ -1600,8 +1600,8 @@ export default class ElectiveSeats extends LightningElement {
         label,
         pressed: String(on),
         className: on
-          ? "shoresh-item view-button shoresh-raised"
-          : "shoresh-item view-button"
+          ? "scheduler-item view-button scheduler-raised"
+          : "scheduler-item view-button"
       };
     });
   }
@@ -1762,7 +1762,7 @@ function cellClass(cell, open) {
   const classes = ["seat-cell"];
   if (!cell.offered) classes.push("seat-cell_off");
   if (cell.dropped) classes.push("seat-cell_dropped");
-  if (open) classes.push("shoresh-raised", "seat-cell_open");
+  if (open) classes.push("scheduler-raised", "seat-cell_open");
   return classes.join(" ");
 }
 

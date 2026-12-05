@@ -7,9 +7,9 @@
  */
 :host {
   display: block;
-  color: var(--shoresh-text-1);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
 }
 
 .choices {
@@ -23,15 +23,15 @@
 .rail {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
-  min-height: var(--shoresh-control-h);
-  padding: var(--shoresh-space-pad);
+  gap: var(--scheduler-space-in-group);
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-space-pad);
 }
 
 .side {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
   min-width: 0;
 }
 
@@ -60,13 +60,13 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s5);
-  padding: var(--shoresh-s5) var(--shoresh-s6);
+  gap: var(--scheduler-s5);
+  padding: var(--scheduler-s5) var(--scheduler-s6);
   min-width: 0;
 }
 
 .quiet {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* The start: a well to drop the file on. */
@@ -75,27 +75,27 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--shoresh-s3);
-  min-height: calc(var(--shoresh-u) * 60);
-  border-radius: var(--shoresh-radius-piece);
-  background: var(--shoresh-surface-drawer);
-  box-shadow: var(--shoresh-well-in);
+  gap: var(--scheduler-s3);
+  min-height: calc(var(--scheduler-u) * 60);
+  border-radius: var(--scheduler-radius-piece);
+  background: var(--scheduler-surface-drawer);
+  box-shadow: var(--scheduler-well-in);
   position: relative;
 }
 
 .drop_over {
   box-shadow:
-    var(--shoresh-well-in),
-    inset 0 0 0 2px var(--shoresh-color-highlight);
+    var(--scheduler-well-in),
+    inset 0 0 0 2px var(--scheduler-color-highlight);
 }
 
 .drop-title {
-  font-size: var(--shoresh-font-size-title);
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
 }
 
 .drop-hint {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* ---------- 1 of 3: the sheet as read ---------- */
@@ -103,11 +103,11 @@
 .shape {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-s4);
+  gap: var(--scheduler-s4);
 }
 
 .shape-label {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .shape-value {
@@ -115,9 +115,9 @@
 }
 
 .sheet {
-  border-radius: var(--shoresh-radius);
-  background: var(--shoresh-color-primary-50);
-  box-shadow: var(--shoresh-raise);
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-raise);
   overflow: hidden;
   font-size: 12px;
 }
@@ -131,9 +131,9 @@
 .sheet td,
 .sheet th {
   height: 28px;
-  padding: 0 var(--shoresh-s2);
-  border-right: 1px solid var(--shoresh-edge);
-  border-bottom: 1px solid var(--shoresh-edge);
+  padding: 0 var(--scheduler-s2);
+  border-right: 1px solid var(--scheduler-edge);
+  border-bottom: 1px solid var(--scheduler-edge);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -142,8 +142,8 @@
 }
 
 .sheet .headings td {
-  color: var(--shoresh-text-2);
-  background: var(--shoresh-surface-grid);
+  color: var(--scheduler-text-2);
+  background: var(--scheduler-surface-grid);
 }
 
 .sheet .tags th,
@@ -151,7 +151,7 @@
   height: 30px;
   border-bottom: 0;
   border-right: 0;
-  background: var(--shoresh-surface-page);
+  background: var(--scheduler-surface-page);
   padding: 0 2px;
 }
 
@@ -160,7 +160,7 @@
   align-items: center;
   justify-content: center;
   height: 24px;
-  padding: 0 var(--shoresh-s1);
+  padding: 0 var(--scheduler-s1);
   border-radius: 6px;
   font-weight: 500;
   overflow: hidden;
@@ -169,54 +169,54 @@
 
 /* Read: the highlight. A comment: a tint of it (kept, not a choice). Not read: an outline only. */
 .sheet .tags .read {
-  color: var(--shoresh-color-primary-50);
-  background: var(--shoresh-color-highlight);
+  color: var(--scheduler-color-primary-50);
+  background: var(--scheduler-color-highlight);
 }
 
 .sheet .tags .comment {
-  color: var(--shoresh-text-1);
-  background: var(--shoresh-surface-drawer);
-  box-shadow: inset 0 0 0 1px var(--shoresh-color-highlight);
+  color: var(--scheduler-text-1);
+  background: var(--scheduler-surface-drawer);
+  box-shadow: inset 0 0 0 1px var(--scheduler-color-highlight);
 }
 
 .sheet .tags .not {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   font-weight: 400;
   background: transparent;
-  box-shadow: inset 0 0 0 1px var(--shoresh-edge);
+  box-shadow: inset 0 0 0 1px var(--scheduler-edge);
 }
 
 .sheet tr[data-mine="true"] td {
-  background: var(--shoresh-surface-hover);
+  background: var(--scheduler-surface-hover);
   font-weight: 500;
 }
 
 .sheet td[data-not-read="true"] {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .sheet .rn {
   width: 36px;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   text-align: right;
-  background: var(--shoresh-surface-grid);
+  background: var(--scheduler-surface-grid);
 }
 
 .sheet .tags .rn {
-  background: var(--shoresh-surface-page);
+  background: var(--scheduler-surface-page);
 }
 
 .readbacks {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s3);
+  gap: var(--scheduler-s3);
 }
 
 .readback {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--shoresh-s3);
+  gap: var(--scheduler-s3);
   font-size: 15px;
 }
 
@@ -225,13 +225,13 @@
 }
 
 .place {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .readback-choices {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
 }
 
 .readback-choice {
@@ -251,18 +251,18 @@
   font-style: normal;
   font-size: 12px;
   font-weight: 600;
-  background: var(--shoresh-color-highlight);
-  color: var(--shoresh-color-primary-50);
+  background: var(--scheduler-color-highlight);
+  color: var(--scheduler-color-primary-50);
 }
 
 .mark_none {
-  background: var(--shoresh-surface-drawer);
-  box-shadow: var(--shoresh-well-in);
+  background: var(--scheduler-surface-drawer);
+  box-shadow: var(--scheduler-well-in);
 }
 
 .when {
-  color: var(--shoresh-text-2);
-  font-size: var(--shoresh-font-size);
+  color: var(--scheduler-text-2);
+  font-size: var(--scheduler-font-size);
 }
 
 /* ---------- 2 of 3: rows in the shared table pattern ---------- */
@@ -270,21 +270,21 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
 }
 
 .section-head {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-s2);
-  height: var(--shoresh-control-h);
-  padding: 0 var(--shoresh-space-control-x);
-  font-size: var(--shoresh-font-size-title);
+  gap: var(--scheduler-s2);
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
 }
 
 .section-head span {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   font-weight: 400;
 }
 
@@ -293,13 +293,13 @@
   display: grid;
   grid-template-columns:
     minmax(0, 1.2fr) minmax(0, 0.6fr) minmax(0, 2.1fr)
-    var(--shoresh-s5);
+    var(--scheduler-s5);
   align-items: center;
-  min-height: var(--shoresh-control-h);
+  min-height: var(--scheduler-control-h);
 }
 
 .row > span {
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -307,7 +307,7 @@
 }
 
 .row_tall {
-  padding: var(--shoresh-s1) 0;
+  padding: var(--scheduler-s1) 0;
 }
 
 .n {
@@ -315,7 +315,7 @@
 }
 
 .d {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .text_wrap {
@@ -326,7 +326,7 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
   overflow: visible !important;
 }
 
@@ -335,11 +335,11 @@
 }
 
 .same-as {
-  min-width: calc(var(--shoresh-u) * 40);
+  min-width: calc(var(--scheduler-u) * 40);
 }
 
 .tag {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* The needs-a-look corner: top right, as on a grid cell. */
@@ -354,7 +354,7 @@
 .row_look {
   box-shadow:
     inset 0 0 0 1px rgba(38, 35, 27, 0.3),
-    var(--shoresh-raise);
+    var(--scheduler-raise);
 }
 
 /* ---------- 3 of 3 and done ---------- */
@@ -362,12 +362,12 @@
 .lines {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
 }
 
 .line {
   position: relative;
-  padding-right: var(--shoresh-s5);
+  padding-right: var(--scheduler-s5);
 }
 
 .line_look {
@@ -377,17 +377,17 @@
 .refusal {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
 }
 
 .refusal-title,
 .done {
-  font-size: var(--shoresh-font-size-title);
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
 }
 
 .done:focus-visible,
 [data-card]:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-focus-ring);
 }

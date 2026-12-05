@@ -446,8 +446,8 @@ export default class ChoicesImport extends LightningElement {
         // An answer Shoresh started it at keeps the corner until the director picks one.
         className:
           answer && !answer.started
-            ? "row shoresh-raised"
-            : "row row_look shoresh-raised",
+            ? "row scheduler-raised"
+            : "row row_look scheduler-raised",
         unsettled: !answer || !!answer.started,
         remembered: !!(answer && answer.remembered),
         rememberedNote: (answer && answer.note) || "Answered as before",
@@ -456,8 +456,8 @@ export default class ChoicesImport extends LightningElement {
         proposalPressed: proposal ? pressed("same", proposal.id) : "false",
         proposalClass:
           proposal && pressed("same", proposal.id) === "true"
-            ? "shoresh-item choice shoresh-raised"
-            : "shoresh-item choice",
+            ? "scheduler-item choice scheduler-raised"
+            : "scheduler-item choice",
         sameValue:
           sameId && (!proposal || sameId !== proposal.id) ? sameId : null,
         sameLabel: `Same as, for ${item.name}`,
@@ -466,14 +466,14 @@ export default class ChoicesImport extends LightningElement {
         addPressed: pressed("add"),
         addClass:
           pressed("add") === "true"
-            ? "shoresh-item choice shoresh-raised"
-            : "shoresh-item choice",
+            ? "scheduler-item choice scheduler-raised"
+            : "scheduler-item choice",
         addLabel: `Add ${item.name} as an activity`,
         leavePressed: pressed("leave"),
         leaveClass:
           pressed("leave") === "true"
-            ? "shoresh-item choice shoresh-raised"
-            : "shoresh-item choice",
+            ? "scheduler-item choice scheduler-raised"
+            : "scheduler-item choice",
         leaveLabel: `Leave out ${item.name}`
       };
     });
@@ -492,13 +492,13 @@ export default class ChoicesImport extends LightningElement {
           ...row,
           differentPressed: String(row.different),
           differentClass: row.different
-            ? "shoresh-item choice shoresh-raised"
-            : "shoresh-item choice",
+            ? "scheduler-item choice scheduler-raised"
+            : "scheduler-item choice",
           differentLabel: `${row.name}, ${row.where}: ${this.differentWords}`,
           waiting: !row.different,
           className: row.different
-            ? "row shoresh-raised"
-            : "row row_look shoresh-raised"
+            ? "row scheduler-raised"
+            : "row row_look scheduler-raised"
         }))
       : [];
   }

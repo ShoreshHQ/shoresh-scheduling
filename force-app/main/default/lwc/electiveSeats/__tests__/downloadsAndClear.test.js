@@ -295,7 +295,7 @@ describe("end-of-season Clear", () => {
     expect(text($(element, 'tr[data-row="campers"] .clear-stay'))).toBe("40");
     // Word walk W4: Clear can't be undone, so it is the one red, never the main green.
     expect($(element, '[data-id="clear-go"]').className).toBe(
-      "shoresh-item shoresh-item_danger"
+      "scheduler-item scheduler-item_danger"
     );
     clearElectives.mockResolvedValue({ runs: 2, campers: 4, picture: PICTURE });
     seatsSetup.mockResolvedValue({ runs: [] });

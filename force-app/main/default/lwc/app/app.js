@@ -114,7 +114,7 @@ export default class App extends LightningElement {
   focusNext = null;
 
   get pageStyle() {
-    return this.line ? `--shoresh-float-lift: ${this.lift}px` : "";
+    return this.line ? `--scheduler-float-lift: ${this.lift}px` : "";
   }
   get closable() {
     return !!this.line && !this.line.empty;

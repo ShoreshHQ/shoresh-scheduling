@@ -2,14 +2,14 @@
 
 /* A rail menu: the item, and its dropdown under it (ADR 0008 part 7). */
 :host {
-  position: var(--shoresh-pop-host, relative);
+  position: var(--scheduler-pop-host, relative);
   display: inline-flex;
   flex: none;
 }
 
 /* A long name ends in "…" where a rail sets a limit (a picker's choice); the menu shows it whole. */
 .label {
-  max-width: var(--shoresh-pop-label-max, none);
+  max-width: var(--scheduler-pop-label-max, none);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -21,17 +21,17 @@
 }
 
 /* The week editor's rail sets these on a phone, to open its menus across the rail. A picker
-   also sets how wide its menu may grow (--shoresh-pop-max), except where a rail opens its menus
-   across itself (--shoresh-pop-across: none). */
+   also sets how wide its menu may grow (--scheduler-pop-max), except where a rail opens its menus
+   across itself (--scheduler-pop-across: none). */
 .pop {
-  left: var(--shoresh-pop-left, 0);
-  right: var(--shoresh-pop-right, auto);
-  max-width: var(--shoresh-pop-across, var(--shoresh-pop-max, none));
+  left: var(--scheduler-pop-left, 0);
+  right: var(--scheduler-pop-right, auto);
+  max-width: var(--scheduler-pop-across, var(--scheduler-pop-max, none));
 }
 
 .pop_right {
-  left: var(--shoresh-pop-left, auto);
-  right: var(--shoresh-pop-right, 0);
+  left: var(--scheduler-pop-left, auto);
+  right: var(--scheduler-pop-right, 0);
 }
 
 .pop[hidden] {

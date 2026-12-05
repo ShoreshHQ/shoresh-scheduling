@@ -4,10 +4,10 @@
 .saved {
   display: inline-flex;
   align-items: center;
-  gap: var(--shoresh-space-word);
-  font-size: var(--shoresh-font-size);
+  gap: var(--scheduler-space-word);
+  font-size: var(--scheduler-font-size);
   white-space: nowrap;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .tick {
@@ -16,7 +16,7 @@
   width: 14px;
   height: 14px;
   fill: none;
-  stroke: var(--shoresh-color-highlight);
+  stroke: var(--scheduler-color-highlight);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;

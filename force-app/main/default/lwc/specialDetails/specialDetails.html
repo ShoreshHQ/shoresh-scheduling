@@ -229,7 +229,7 @@
             <ol class="period-list">
               <template for:each={periods} for:item="period">
                 <li key={period.key} class="period" data-id="period">
-                  <span class="period-when shoresh-num">{period.when}</span>
+                  <span class="period-when scheduler-num">{period.when}</span>
                   <span class="period-name">{period.name}</span>
                   <template lwc:if={period.hasItems}>
                     <span class="period-items">{period.items}</span>

@@ -83,7 +83,7 @@
       <template lwc:if={error}>
         <p
           slot="status"
-          class="shoresh-refusal"
+          class="scheduler-refusal"
           role="alert"
           data-id="build-error"
         >
@@ -227,7 +227,7 @@
             </lightning-button-menu>
           </template>
           <template lwc:if={weekSourcesError}>
-            <p class="shoresh-refusal" role="alert" data-id="start-from-error">
+            <p class="scheduler-refusal" role="alert" data-id="start-from-error">
               {weekSourcesError}
             </p>
           </template>
@@ -300,7 +300,7 @@
           <button
             type="button"
             role="menuitem"
-            class="shoresh-pop-row"
+            class="scheduler-pop-row"
             disabled={actionsDisabled}
             onclick={handleRebuild}
             data-action="Rebuild"
@@ -310,7 +310,7 @@
           <button
             type="button"
             role="menuitem"
-            class="shoresh-pop-row"
+            class="scheduler-pop-row"
             disabled={actionsDisabled}
             onclick={handleTryAnother}
             data-action="TryAnother"
@@ -320,21 +320,21 @@
           <button
             type="button"
             role="menuitem"
-            class="shoresh-pop-row"
+            class="scheduler-pop-row"
             disabled={cannotFill}
             onclick={handleFillOpen}
             data-action="FillOpen"
           >
             Fill the open cells
           </button>
-          <div class="shoresh-pop-divider" role="separator"></div>
+          <div class="scheduler-pop-divider" role="separator"></div>
           <div role="group" aria-label={optionLabel} data-id="option">
             <template for:each={optionRows} for:item="choice">
               <button
                 key={choice.value}
                 type="button"
                 role="menuitemradio"
-                class="shoresh-pop-row"
+                class="scheduler-pop-row"
                 aria-checked={choice.checked}
                 disabled={actionsDisabled}
                 onclick={handleOptionRow}
@@ -344,11 +344,11 @@
               </button>
             </template>
           </div>
-          <div class="shoresh-pop-divider" role="separator"></div>
+          <div class="scheduler-pop-divider" role="separator"></div>
           <button
             type="button"
             role="menuitem"
-            class="shoresh-pop-row"
+            class="scheduler-pop-row"
             disabled={actionsDisabled}
             onclick={handleStartOver}
             data-action="StartOver"
@@ -391,7 +391,7 @@
           <div class="publish" slot="end" data-id="publish-area">
             <button
               type="button"
-              class="shoresh-item shoresh-item_primary"
+              class="scheduler-item scheduler-item_primary"
               data-id="publish"
               disabled={publishDisabled}
               onclick={handlePublish}
@@ -410,7 +410,7 @@
                 align="right"
                 data-id="published-menu"
               >
-                <p class="shoresh-pop-row published" data-id="published">
+                <p class="scheduler-pop-row published" data-id="published">
                   <span
                     >{publishedWord}<lightning-formatted-date-time
                       value={publishState.publishedAt}
@@ -431,10 +431,10 @@
                     ></c-dot>
                   </template>
                 </p>
-                <div class="shoresh-pop-divider" role="presentation"></div>
+                <div class="scheduler-pop-divider" role="presentation"></div>
                 <button
                   type="button"
-                  class="shoresh-pop-row"
+                  class="scheduler-pop-row"
                   data-pop-row
                   data-id="unpublish"
                   disabled={publishDisabled}

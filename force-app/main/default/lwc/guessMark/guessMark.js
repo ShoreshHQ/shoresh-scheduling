@@ -32,7 +32,7 @@ export default class GuessMark extends LightningElement {
    * director fixes in the cell (wordsOnly) needs a look, so it is the bronze dot.
    */
   get markClass() {
-    return this.wordsOnly ? "shoresh-look-mark" : "shoresh-guess-mark";
+    return this.wordsOnly ? "scheduler-look-mark" : "scheduler-guess-mark";
   }
 
   get expanded() {

@@ -8,21 +8,21 @@
     ></c-roots-back>
     <template lwc:if={changedCount}>
       <span class="rail-count" data-id="count"
-        ><b class="shoresh-num">{changedCount}</b> changed</span
+        ><b class="scheduler-num">{changedCount}</b> changed</span
       >
     </template>
     <span class="rail-spacer"></span>
     <c-saved-mark class="rail-saved"></c-saved-mark>
   </div>
-  <div class="shoresh-hairline" role="presentation"></div>
+  <div class="scheduler-hairline" role="presentation"></div>
   <div class="list">
     <template lwc:if={readOnly}>
       <p class="note" role="status" data-id="read-only">{blockedReason}</p>
     </template>
     <template lwc:if={error}>
       <!-- Floats at the foot of the window, never moving the words (word walk W4). -->
-      <div class="shoresh-refusal_float" role="alert">
-        <p class="shoresh-refusal" data-id="error">{error}</p>
+      <div class="scheduler-refusal_float" role="alert">
+        <p class="scheduler-refusal" data-id="error">{error}</p>
         <lightning-button-icon
           icon-name="utility:close"
           variant="bare"
@@ -49,7 +49,7 @@
             <template for:each={section.rows} for:item="row">
               <li
                 key={row.term}
-                class="row shoresh-raised"
+                class="row scheduler-raised"
                 data-term={row.term}
               >
                 <span class="standard" data-id="standard"

@@ -39,22 +39,22 @@ function contrast(a, b) {
 describe("c/tokens", () => {
   it("has three colours, exactly: one primary family, one highlight, text (wiki decision 40)", () => {
     const colours = Object.keys(tokens).filter(
-      (name) => name.startsWith("--shoresh-color-") && !name.includes("-press")
+      (name) => name.startsWith("--scheduler-color-") && !name.includes("-press")
     );
     expect(
-      colours.filter((name) => !/^--shoresh-color-primary-\d+$/.test(name))
-    ).toEqual(["--shoresh-color-highlight", "--shoresh-color-text"]);
+      colours.filter((name) => !/^--scheduler-color-primary-\d+$/.test(name))
+    ).toEqual(["--scheduler-color-highlight", "--scheduler-color-text"]);
     // The primary family runs from the lightest step to Greg's primary (decision 35).
-    expect(tokens["--shoresh-color-primary-50"]).toBe("#f6f8f5");
-    expect(tokens["--shoresh-color-primary-500"]).toBe("#aeb6a7");
-    expect(tokens["--shoresh-color-highlight"]).toBe("#1f6651");
-    expect(tokens["--shoresh-color-text"]).toBe("#26231b");
+    expect(tokens["--scheduler-color-primary-50"]).toBe("#f6f8f5");
+    expect(tokens["--scheduler-color-primary-500"]).toBe("#aeb6a7");
+    expect(tokens["--scheduler-color-highlight"]).toBe("#1f6651");
+    expect(tokens["--scheduler-color-text"]).toBe("#26231b");
     // Its hover and pressed state is a deeper tint of the highlight.
-    expect(tokens["--shoresh-color-highlight-press"]).toBe("#18503f");
+    expect(tokens["--scheduler-color-highlight-press"]).toBe("#18503f");
     // Every colour and role resolves to a written-out value.
     Object.keys(tokens)
       .filter((name) =>
-        /^--shoresh-(color|surface)-|^--shoresh-(edge|rule|shade|text-[12])$/.test(
+        /^--scheduler-(color|surface)-|^--scheduler-(edge|rule|shade|text-[12])$/.test(
           name
         )
       )
@@ -62,14 +62,14 @@ describe("c/tokens", () => {
     // No separate accent colour.
     expect(
       Object.keys(tokens).some(
-        (name) => name.includes("color-accent") && name.startsWith("--shoresh")
+        (name) => name.includes("color-accent") && name.startsWith("--scheduler")
       )
     ).toBe(false);
   });
 
   it("the primary family's steps get darker as they go up", () => {
     const steps = Object.keys(tokens)
-      .filter((name) => /^--shoresh-color-primary-\d+$/.test(name))
+      .filter((name) => /^--scheduler-color-primary-\d+$/.test(name))
       .sort(
         (a, b) =>
           parseInt(a.split("-").pop(), 10) - parseInt(b.split("-").pop(), 10)
@@ -82,34 +82,34 @@ describe("c/tokens", () => {
   it("has the tonal surfaces, page to drawer, as steps of the primary", () => {
     expect(
       ["page", "shelf", "grid", "drawer"].map((name) =>
-        colour(`--shoresh-surface-${name}`)
+        colour(`--scheduler-surface-${name}`)
       )
     ).toEqual(["#f3f5f2", "#eff1ee", "#ebede9", "#e6e9e4"]);
     ["page", "shelf", "grid", "drawer", "hover"].forEach((name) =>
-      expect(tokens[`--shoresh-surface-${name}`]).toMatch(
-        /^var\(--shoresh-color-primary-\d+\)$/
+      expect(tokens[`--scheduler-surface-${name}`]).toMatch(
+        /^var\(--scheduler-color-primary-\d+\)$/
       )
     );
   });
 
   it("has one unit and six steps: 1, 2, 3, 4, 6 and 8 units", () => {
-    expect(tokens["--shoresh-u"]).toBe("clamp(3px, calc(100vw / 360), 5px)");
-    expect([1, 2, 3, 4, 5, 6].map((n) => tokens[`--shoresh-s${n}`])).toEqual(
-      [1, 2, 3, 4, 6, 8].map((u) => `calc(var(--shoresh-u) * ${u})`)
+    expect(tokens["--scheduler-u"]).toBe("clamp(3px, calc(100vw / 360), 5px)");
+    expect([1, 2, 3, 4, 5, 6].map((n) => tokens[`--scheduler-s${n}`])).toEqual(
+      [1, 2, 3, 4, 6, 8].map((u) => `calc(var(--scheduler-u) * ${u})`)
     );
     // Every item is one height: 8 units.
-    expect(tokens["--shoresh-control-h"]).toBe("var(--shoresh-s6)");
+    expect(tokens["--scheduler-control-h"]).toBe("var(--scheduler-s6)");
   });
 
   it("every pair of words and surface it allows reads at 4.5:1 or better", () => {
-    const words = ["--shoresh-text-1", "--shoresh-text-2"];
+    const words = ["--scheduler-text-1", "--scheduler-text-2"];
     const surfaces = [
-      "--shoresh-surface-page",
-      "--shoresh-surface-shelf",
-      "--shoresh-surface-grid",
-      "--shoresh-surface-drawer",
-      "--shoresh-surface-hover",
-      "--shoresh-color-primary-50"
+      "--scheduler-surface-page",
+      "--scheduler-surface-shelf",
+      "--scheduler-surface-grid",
+      "--scheduler-surface-drawer",
+      "--scheduler-surface-hover",
+      "--scheduler-color-primary-50"
     ];
     words.forEach((word) =>
       surfaces.forEach((surface) =>
@@ -121,25 +121,25 @@ describe("c/tokens", () => {
     // Highlight words on the light surfaces, and light words on the highlight (Publish).
     surfaces.forEach((surface) =>
       expect(
-        contrast(colour("--shoresh-color-highlight"), colour(surface))
+        contrast(colour("--scheduler-color-highlight"), colour(surface))
       ).toBeGreaterThanOrEqual(4.5)
     );
     expect(
       contrast(
-        colour("--shoresh-color-primary-50"),
-        colour("--shoresh-color-highlight")
+        colour("--scheduler-color-primary-50"),
+        colour("--scheduler-color-highlight")
       )
     ).toBeGreaterThanOrEqual(4.5);
   });
 
   it("Salesforce's field errors read at 4.5:1 on every surface, in SLDS 1 and SLDS 2", () => {
     const surfaces = [
-      "--shoresh-surface-page",
-      "--shoresh-surface-shelf",
-      "--shoresh-surface-grid",
-      "--shoresh-surface-drawer",
-      "--shoresh-surface-hover",
-      "--shoresh-color-primary-50"
+      "--scheduler-surface-page",
+      "--scheduler-surface-shelf",
+      "--scheduler-surface-grid",
+      "--scheduler-surface-drawer",
+      "--scheduler-surface-hover",
+      "--scheduler-color-primary-50"
     ];
     ["--slds-g-color-error-base-40", "--slds-g-color-error-1"].forEach((hook) =>
       surfaces.forEach((surface) =>
@@ -153,15 +153,15 @@ describe("c/tokens", () => {
   // Greg 2026-11-12: no pink buttons. The one red is the design guide's --danger, kept rare.
   it("CORE-6.14: the marks (needs-a-look dot, changed-since ring) read at 3:1 on every surface (WCAG 1.4.11)", () => {
     const surfaces = [
-      "--shoresh-surface-page",
-      "--shoresh-surface-shelf",
-      "--shoresh-surface-grid",
-      "--shoresh-surface-drawer",
-      "--shoresh-surface-hover",
-      "--shoresh-color-primary-50",
-      "--shoresh-caution-tint"
+      "--scheduler-surface-page",
+      "--scheduler-surface-shelf",
+      "--scheduler-surface-grid",
+      "--scheduler-surface-drawer",
+      "--scheduler-surface-hover",
+      "--scheduler-color-primary-50",
+      "--scheduler-caution-tint"
     ];
-    const mark = colour("--shoresh-caution-mark");
+    const mark = colour("--scheduler-caution-mark");
     expect(mark).toMatch(/^#[0-9a-f]{6}$/);
     surfaces.forEach((surface) =>
       expect(contrast(mark, colour(surface))).toBeGreaterThanOrEqual(3)
@@ -170,17 +170,17 @@ describe("c/tokens", () => {
     // Both marks are drawn in it, not in the lighter bronze kept for borders.
     const rule = (name) =>
       new RegExp(`\\${name}\\s*\\{([^}]*)\\}`).exec(css)[1];
-    expect(rule(".shoresh-look-mark")).toContain(
-      "background: var(--shoresh-caution-mark)"
+    expect(rule(".scheduler-look-mark")).toContain(
+      "background: var(--scheduler-caution-mark)"
     );
-    expect(rule(".shoresh-changed-mark")).toContain(
-      "var(--shoresh-caution-mark)"
+    expect(rule(".scheduler-changed-mark")).toContain(
+      "var(--scheduler-caution-mark)"
     );
-    expect(rule(".shoresh-changed-mark")).toContain("background: transparent");
+    expect(rule(".scheduler-changed-mark")).toContain("background: transparent");
   });
 
   it("has one red, the guide's muted brick, and Salesforce's error hooks take it", () => {
-    expect(tokens["--shoresh-danger"]).toBe("#b44e48");
+    expect(tokens["--scheduler-danger"]).toBe("#b44e48");
     [
       "--slds-g-color-error-base-40",
       "--slds-g-color-error-1",
@@ -237,10 +237,10 @@ describe("c/tokens", () => {
 
   it("Salesforce's buttons take the highlight (SLDS styling hooks)", () => {
     expect(tokens["--slds-c-button-brand-color-background"]).toBe(
-      "var(--shoresh-color-highlight)"
+      "var(--scheduler-color-highlight)"
     );
     expect(tokens["--slds-c-button-neutral-color-background"]).toBe(
-      "var(--shoresh-color-primary-50)"
+      "var(--scheduler-color-primary-50)"
     );
   });
 });

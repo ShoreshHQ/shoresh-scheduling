@@ -22,7 +22,7 @@
   margin: 0;
   padding: 2px;
   border: 0;
-  border-radius: 0 var(--shoresh-radius) 0 0;
+  border-radius: 0 var(--scheduler-radius) 0 0;
   background: transparent;
   cursor: pointer;
 }
@@ -44,7 +44,7 @@
 
 .mark:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 /* One line under the cell, its right edge at the mark's: the value it asks about stays in
@@ -54,14 +54,14 @@
   right: 0;
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-word);
+  gap: var(--scheduler-space-word);
   min-width: 0;
   white-space: nowrap;
 }
 
 .words {
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
 }
 
 .looks-right {

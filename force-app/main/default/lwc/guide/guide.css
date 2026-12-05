@@ -8,29 +8,29 @@
  */
 :host {
   display: block;
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
-  color: var(--shoresh-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  color: var(--scheduler-text-1);
 }
 
 .guide {
-  padding: var(--shoresh-space-pad);
+  padding: var(--scheduler-space-pad);
 }
 
 .rail-title {
   margin: 0;
-  font-size: var(--shoresh-font-size);
+  font-size: var(--scheduler-font-size);
   font-weight: 600;
-  line-height: var(--shoresh-control-h);
+  line-height: var(--scheduler-control-h);
 }
 
 .toggle {
   display: inline-flex;
   align-items: center;
-  gap: var(--shoresh-s2);
-  padding: 0 var(--shoresh-space-control-x);
+  gap: var(--scheduler-s2);
+  padding: 0 var(--scheduler-space-control-x);
   border: none;
-  border-radius: var(--shoresh-radius);
+  border-radius: var(--scheduler-radius);
   background: none;
   font: inherit;
   color: inherit;
@@ -38,12 +38,12 @@
 }
 
 .toggle:hover {
-  background: var(--shoresh-surface-hover);
+  background: var(--scheduler-surface-hover);
 }
 
 .toggle:focus-visible {
   outline: none;
-  box-shadow: var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 .chevron {
@@ -67,16 +67,16 @@
 
 .steps {
   max-width: 760px;
-  margin: var(--shoresh-s3) 0 0;
-  padding: 0 var(--shoresh-space-control-x);
+  margin: var(--scheduler-s3) 0 0;
+  padding: 0 var(--scheduler-space-control-x);
   list-style: none;
 }
 
 .step {
   display: flex;
-  gap: var(--shoresh-s4);
-  padding: var(--shoresh-s3) 0;
-  border-top: 1px solid var(--shoresh-rule);
+  gap: var(--scheduler-s4);
+  padding: var(--scheduler-s3) 0;
+  border-top: 1px solid var(--scheduler-rule);
 }
 
 .step:first-child {
@@ -91,9 +91,9 @@
   width: 24px;
   height: 24px;
   border-radius: 50%;
-  background: var(--shoresh-primary);
-  color: var(--shoresh-color-primary-50);
-  font-size: var(--shoresh-font-size-label);
+  background: var(--scheduler-primary);
+  color: var(--scheduler-color-primary-50);
+  font-size: var(--scheduler-font-size-label);
   font-weight: 600;
 }
 
@@ -106,18 +106,18 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--shoresh-s2);
-  margin: 2px 0 var(--shoresh-s2);
+  gap: var(--scheduler-s2);
+  margin: 2px 0 var(--scheduler-s2);
 }
 
 .step-title {
   margin: 0;
-  font-size: var(--shoresh-font-size);
+  font-size: var(--scheduler-font-size);
   font-weight: 600;
 }
 
 .downloads {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
 }

@@ -3,7 +3,7 @@
 :host {
   display: inline-flex;
   flex: none;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 /* Sits on the text's x-height, half a pixel up, as in the mock-up. */

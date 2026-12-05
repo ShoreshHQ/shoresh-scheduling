@@ -18,12 +18,12 @@
 .glimpse_fade-right {
   -webkit-mask-image: linear-gradient(
     to right,
-    var(--shoresh-color-text) 78%,
+    var(--scheduler-color-text) 78%,
     transparent
   );
   mask-image: linear-gradient(
     to right,
-    var(--shoresh-color-text) 78%,
+    var(--scheduler-color-text) 78%,
     transparent
   );
 }
@@ -31,38 +31,38 @@
 .glimpse_fade-bottom {
   -webkit-mask-image: linear-gradient(
     to bottom,
-    var(--shoresh-color-text) 80%,
+    var(--scheduler-color-text) 80%,
     transparent
   );
   mask-image: linear-gradient(
     to bottom,
-    var(--shoresh-color-text) 80%,
+    var(--scheduler-color-text) 80%,
     transparent
   );
 }
 
 /* fills */
 .f50 {
-  fill: var(--shoresh-color-primary-50);
+  fill: var(--scheduler-color-primary-50);
 }
 .f300 {
-  fill: var(--shoresh-color-primary-300);
+  fill: var(--scheduler-color-primary-300);
 }
 .f400 {
-  fill: var(--shoresh-color-primary-400);
+  fill: var(--scheduler-color-primary-400);
 }
 .f500 {
-  fill: var(--shoresh-color-primary-500);
+  fill: var(--scheduler-color-primary-500);
 }
 .fhl {
-  fill: var(--shoresh-color-highlight);
+  fill: var(--scheduler-color-highlight);
 }
 .fshade {
-  fill: var(--shoresh-shade);
+  fill: var(--scheduler-shade);
   fill-opacity: 0.18;
 }
 .fcaution {
-  fill: var(--shoresh-caution);
+  fill: var(--scheduler-caution);
 }
 .fnone {
   fill: none;
@@ -70,17 +70,17 @@
 
 /* strokes */
 .sedge {
-  stroke: var(--shoresh-shade);
+  stroke: var(--scheduler-shade);
   stroke-opacity: 0.38;
 }
 .s400 {
-  stroke: var(--shoresh-color-primary-400);
+  stroke: var(--scheduler-color-primary-400);
 }
 .s500 {
-  stroke: var(--shoresh-color-primary-500);
+  stroke: var(--scheduler-color-primary-500);
 }
 .s700 {
-  stroke: var(--shoresh-shade);
+  stroke: var(--scheduler-shade);
 }
 .snone {
   stroke: none;
@@ -97,21 +97,21 @@
 .g-t2,
 .g-p,
 .g-p2 {
-  font-family: var(--shoresh-font-sans);
+  font-family: var(--scheduler-font-sans);
   font-size: 11px;
 }
 .g-m,
 .g-mb,
 .g-pm,
 .g-pmb {
-  font-family: var(--shoresh-font-mono);
+  font-family: var(--scheduler-font-mono);
   font-size: 11px;
   letter-spacing: 0.02em;
 }
 .g-t,
 .g-tb,
 .g-p {
-  fill: var(--shoresh-text-1);
+  fill: var(--scheduler-text-1);
 }
 .g-tb,
 .g-p,
@@ -123,18 +123,18 @@
 .g-p2,
 .g-m,
 .g-pm {
-  fill: var(--shoresh-text-2);
+  fill: var(--scheduler-text-2);
 }
 .g-mb,
 .g-pmb {
-  fill: var(--shoresh-color-highlight);
+  fill: var(--scheduler-color-highlight);
 }
 
 /* the padlock, the link mark and the published check */
 .g-lock,
 .g-link {
   fill: none;
-  stroke: var(--shoresh-text-2);
+  stroke: var(--scheduler-text-2);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -146,14 +146,14 @@
   stroke-linejoin: round;
 }
 .g-flag {
-  stroke: var(--shoresh-text-1);
+  stroke: var(--scheduler-text-1);
 }
 .g-flag-open {
-  stroke: var(--shoresh-shade);
+  stroke: var(--scheduler-shade);
 }
 .g-check {
   fill: none;
-  stroke: var(--shoresh-color-highlight);
+  stroke: var(--scheduler-color-highlight);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;

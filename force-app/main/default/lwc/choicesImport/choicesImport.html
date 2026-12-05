@@ -7,16 +7,16 @@
         Import choices
       </h2>
       <div class="side side_left">
-        <span class="shoresh-item shoresh-item_value" aria-hidden="true"
+        <span class="scheduler-item scheduler-item_value" aria-hidden="true"
           >Import choices</span
         >
         <template lwc:if={isCards}>
-          <span class="shoresh-item file-name" data-id="file-name"
+          <span class="scheduler-item file-name" data-id="file-name"
             >{fileName}</span
           >
         </template>
         <template lwc:elseif={showsPickers}>
-          <span class="shoresh-rail-line" role="presentation"></span>
+          <span class="scheduler-rail-line" role="presentation"></span>
           <c-rail-picker
             data-id="set"
             label={setWord}
@@ -50,30 +50,30 @@
         <div class="side side_middle" role="group" aria-label="Cards">
           <button
             type="button"
-            class="shoresh-item shoresh-item_icon"
+            class="scheduler-item scheduler-item_icon"
             aria-label="Back a card"
             disabled={noBack}
             onclick={handleBack}
             data-id="back"
           >
-            <svg class="shoresh-glyph" viewBox="0 0 16 16" aria-hidden="true">
+            <svg class="scheduler-glyph" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M10 4 6 8l4 4"></path>
             </svg>
           </button>
           <span
-            class="shoresh-item shoresh-item_value shoresh-num"
+            class="scheduler-item scheduler-item_value scheduler-num"
             data-id="step"
             >{stepText}</span
           >
           <button
             type="button"
-            class="shoresh-item shoresh-item_icon"
+            class="scheduler-item scheduler-item_icon"
             aria-label="Next card"
             disabled={noForward}
             onclick={handleForward}
             data-id="forward"
           >
-            <svg class="shoresh-glyph" viewBox="0 0 16 16" aria-hidden="true">
+            <svg class="scheduler-glyph" viewBox="0 0 16 16" aria-hidden="true">
               <path d="m6 4 4 4-4 4"></path>
             </svg>
           </button>
@@ -81,7 +81,7 @@
         <div class="side side_right">
           <button
             type="button"
-            class="shoresh-item"
+            class="scheduler-item"
             onclick={handleCancel}
             disabled={isBusy}
             data-id="cancel"
@@ -91,7 +91,7 @@
           <template lwc:if={showsPrimary}>
             <button
               type="button"
-              class="shoresh-item shoresh-item_primary"
+              class="scheduler-item scheduler-item_primary"
               onclick={handlePrimary}
               disabled={primaryDisabled}
               data-id="primary"
@@ -105,7 +105,7 @@
         <div class="side side_right">
           <button
             type="button"
-            class="shoresh-item"
+            class="scheduler-item"
             onclick={handleAnother}
             data-id="another"
           >
@@ -113,7 +113,7 @@
           </button>
           <button
             type="button"
-            class="shoresh-item shoresh-item_primary"
+            class="scheduler-item scheduler-item_primary"
             onclick={handleToSeats}
             data-id="to-seats"
           >
@@ -122,7 +122,7 @@
         </div>
       </template>
     </div>
-    <div class="shoresh-hairline" role="presentation"></div>
+    <div class="scheduler-hairline" role="presentation"></div>
 
     <!-- What is happening, read out as it happens (WCAG 4.1.3). -->
     <div class="slds-assistive-text" role="status" data-id="status">
@@ -132,8 +132,8 @@
     <div class="card">
       <template lwc:if={error}>
         <!-- Floats at the foot of the window, never moving the screen (word walk W4). -->
-        <div class="shoresh-refusal_float" role="alert">
-          <p class="shoresh-refusal" data-id="error">{error}</p>
+        <div class="scheduler-refusal_float" role="alert">
+          <p class="scheduler-refusal" data-id="error">{error}</p>
           <lightning-button-icon
             icon-name="utility:close"
             variant="bare"
@@ -177,7 +177,7 @@
               <div class="drop-title">Drop the choices sheet here</div>
               <button
                 type="button"
-                class="shoresh-item shoresh-raised"
+                class="scheduler-item scheduler-raised"
                 onclick={handleChoose}
                 data-id="choose"
               >
@@ -229,7 +229,7 @@
                   </template>
                 </tr>
                 <tr class="headings">
-                  <td class="rn shoresh-num">{preview.headingNumber}</td>
+                  <td class="rn scheduler-num">{preview.headingNumber}</td>
                   <template for:each={preview.columns} for:item="col">
                     <td key={col.key}>{col.heading}</td>
                   </template>
@@ -238,7 +238,7 @@
               <tbody>
                 <template for:each={preview.rows} for:item="row">
                   <tr key={row.key} data-mine={row.mine}>
-                    <td class="rn shoresh-num">{row.number}</td>
+                    <td class="rn scheduler-num">{row.number}</td>
                     <template for:each={row.cells} for:item="cell">
                       <td key={cell.key} data-not-read={cell.notRead}>
                         {cell.text}
@@ -289,14 +289,14 @@
           <section class="section" data-section="settle">
             <h4 class="section-head">
               Needs a look
-              <span class="shoresh-num" data-id="settle-count"
+              <span class="scheduler-num" data-id="settle-count"
                 >{settleCount}</span
               >
             </h4>
             <template for:each={settleRows} for:item="row">
               <div key={row.key} class={row.className} data-settle={row.key}>
                 <span class="n">{row.name}</span>
-                <span class="d shoresh-num">{row.count}</span>
+                <span class="d scheduler-num">{row.count}</span>
                 <span class="options">
                   <template lwc:if={row.proposal}>
                     <button
@@ -354,7 +354,7 @@
                 </span>
                 <template lwc:if={row.unsettled}>
                   <span class="corner" role="img" aria-label="Needs a look"
-                    ><i class="shoresh-look-mark"></i
+                    ><i class="scheduler-look-mark"></i
                   ></span>
                 </template>
               </div>
@@ -365,7 +365,7 @@
           <section class="section" data-section="apart">
             <h4 class="section-head">
               Can't tell apart
-              <span class="shoresh-num">{apartCount}</span>
+              <span class="scheduler-num">{apartCount}</span>
             </h4>
             <template for:each={apartRows} for:item="row">
               <div key={row.key} class={row.className} data-apart={row.key}>
@@ -392,7 +392,7 @@
                 </template>
                 <template lwc:if={row.waiting}>
                   <span class="corner" role="img" aria-label="Needs a look"
-                    ><i class="shoresh-look-mark"></i
+                    ><i class="scheduler-look-mark"></i
                   ></span>
                 </template>
               </div>
@@ -405,7 +405,7 @@
             <template for:each={checkList} for:item="row">
               <div
                 key={row.key}
-                class="row shoresh-raised"
+                class="row scheduler-raised"
                 data-check={row.key}
               >
                 <span class="n">{row.name}</span>
@@ -418,12 +418,12 @@
         <template lwc:if={hasNotRead}>
           <section class="section" data-section="not-read">
             <h4 class="section-head">
-              Not read <span class="shoresh-num">{notReadCount}</span>
+              Not read <span class="scheduler-num">{notReadCount}</span>
             </h4>
             <template for:each={notReadList} for:item="row">
               <div
                 key={row.key}
-                class="row shoresh-raised"
+                class="row scheduler-raised"
                 data-not-read={row.key}
               >
                 <span class="n">{row.name}</span>
@@ -437,12 +437,12 @@
           <section class="section" data-section="kept">
             <h4 class="section-head">
               Kept with the camper
-              <span class="shoresh-num">{keptCount}</span>
+              <span class="scheduler-num">{keptCount}</span>
             </h4>
             <template for:each={keptList} for:item="row">
               <div
                 key={row.key}
-                class="row row_tall shoresh-raised"
+                class="row row_tall scheduler-raised"
                 data-kept={row.key}
               >
                 <span class="n">{row.name}</span>
@@ -466,7 +466,7 @@
               <p key={line.key} class="line line_look">
                 {line.text}
                 <span class="corner" role="img" aria-label="Needs a look"
-                  ><i class="shoresh-look-mark"></i
+                  ><i class="scheduler-look-mark"></i
                 ></span>
               </p>
             </template>
@@ -494,14 +494,14 @@
             <section class="section" data-section="which">
               <h4 class="section-head">
                 {whichHead}
-                <span class="shoresh-num" data-id="which-count"
+                <span class="scheduler-num" data-id="which-count"
                   >{whichCount}</span
                 >
               </h4>
               <template for:each={whichList} for:item="row">
                 <div
                   key={row.key}
-                  class="row row_look shoresh-raised"
+                  class="row row_look scheduler-raised"
                   data-which={row.key}
                 >
                   <span class="n">{row.name}</span>
@@ -528,7 +528,7 @@
                 {line.text}
                 <template lwc:if={line.look}>
                   <span class="corner" role="img" aria-label="Needs a look"
-                    ><i class="shoresh-look-mark"></i
+                    ><i class="scheduler-look-mark"></i
                   ></span>
                 </template>
               </p>

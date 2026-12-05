@@ -133,7 +133,7 @@ describe("c-schedules", () => {
     const element = await render();
     const back = q(element, '[data-id="rail"] c-roots-back');
     expect(back.parentElement.firstElementChild).toBe(back);
-    expect(back.shadowRoot.querySelector(".shoresh-rail-line")).not.toBeNull();
+    expect(back.shadowRoot.querySelector(".scheduler-rail-line")).not.toBeNull();
     const heard = jest.fn();
     element.addEventListener("backtoroots", heard);
     back.shadowRoot.querySelector('[data-id="back"]').click();
@@ -144,7 +144,7 @@ describe("c-schedules", () => {
     getVersions.mockResolvedValue([]);
     const element = await render({ ...SETUP, weeks: [] });
     const back = q(element, "c-roots-back");
-    expect(back.shadowRoot.querySelector(".shoresh-rail-line")).toBeNull();
+    expect(back.shadowRoot.querySelector(".scheduler-rail-line")).toBeNull();
   });
 
   it("lists the first week's versions and opens the newest by itself", async () => {
@@ -169,7 +169,7 @@ describe("c-schedules", () => {
     const element = await render();
     const top = [...q(element, '[data-id="schedules"]').children];
     expect(top[0].dataset.id).toBe("rail");
-    expect(top[1].classList.contains("shoresh-hairline")).toBe(true);
+    expect(top[1].classList.contains("scheduler-hairline")).toBe(true);
     expect(top[2].querySelector('[data-id="daily-grid"]')).not.toBeNull();
     const rail = top[0];
     // Left: the week with its arrows, then the views. Centre: the days. Right: Versions, Excel,
@@ -315,7 +315,7 @@ describe("c-schedules", () => {
     expect(
       qa(element, ".view-button").map((b) => [
         b.getAttribute("aria-pressed"),
-        b.classList.contains("shoresh-raised")
+        b.classList.contains("scheduler-raised")
       ])
     ).toEqual([
       ["true", true],
@@ -481,7 +481,7 @@ describe("c-schedules", () => {
     );
     await flush();
     const line = q(element, '[data-id="schedules-error"]');
-    expect(line.parentElement.className).toBe("shoresh-refusal_float");
+    expect(line.parentElement.className).toBe("scheduler-refusal_float");
     q(element, '[data-id="schedules-error-close"]').click();
     await flush();
     expect(q(element, '[data-id="schedules-error"]')).toBeNull();

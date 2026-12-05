@@ -9,30 +9,30 @@
 .app {
   box-sizing: border-box;
   min-height: 100%;
-  padding: var(--shoresh-space-page-margin);
-  background: var(--shoresh-surface-page);
-  color: var(--shoresh-text-1);
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  padding: var(--scheduler-space-page-margin);
+  background: var(--scheduler-surface-page);
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
   -webkit-font-smoothing: antialiased;
 }
 
 /* A piece: the shelf surface, one fine edge, the outer corner. */
 .piece {
   min-width: 0;
-  background: var(--shoresh-surface-shelf);
-  border-radius: var(--shoresh-radius-piece);
-  box-shadow: var(--shoresh-piece-edge);
+  background: var(--scheduler-surface-shelf);
+  border-radius: var(--scheduler-radius-piece);
+  box-shadow: var(--scheduler-piece-edge);
 }
 
 .welcome {
-  padding: var(--shoresh-space-pad);
+  padding: var(--scheduler-space-pad);
 }
 
 .layout {
   display: grid;
-  grid-template-columns: var(--shoresh-menu-w) minmax(0, 1fr);
-  gap: var(--shoresh-space-gutter);
+  grid-template-columns: var(--scheduler-menu-w) minmax(0, 1fr);
+  gap: var(--scheduler-space-gutter);
   align-items: stretch;
 }
 
@@ -47,7 +47,7 @@
 
 .zone {
   min-width: 0;
-  padding: var(--shoresh-space-pad);
+  padding: var(--scheduler-space-pad);
 }
 
 /* A schedule's zones carry their own inset, and its hairlines run edge to edge. */
@@ -92,8 +92,8 @@
 .camp-line {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
-  min-height: var(--shoresh-control-h);
+  gap: var(--scheduler-space-in-group);
+  min-height: var(--scheduler-control-h);
   min-width: 0;
 }
 
@@ -101,23 +101,23 @@
 .camp-name {
   flex: 1;
   min-width: 0;
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--shoresh-font-size-title);
+  font-size: var(--scheduler-font-size-title);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-/* A picker that reads as words at rest (Table reaches its insides: shoresh-row/-cell). */
+/* A picker that reads as words at rest (Table reaches its insides: scheduler-row/-cell). */
 .head-pick {
   flex: 1;
   min-width: 0;
 }
 
 .season-pick {
-  --slds-c-input-text-color: var(--shoresh-text-2);
+  --slds-c-input-text-color: var(--scheduler-text-2);
 }
 
 .season-menu,
@@ -128,36 +128,36 @@
 /* WEEK-1.10: an archived season's mark (a closed box) where its pencil would be, in the
    secondary words: it is looked at, not edited. */
 .season-archived {
-  margin: 0 var(--shoresh-s2);
-  color: var(--shoresh-text-2);
+  margin: 0 var(--scheduler-s2);
+  color: var(--scheduler-text-2);
 }
 
 /* A bare tool (ADR 0015 choice 12): the rail's item, in the secondary words at rest, the
    highlight under the pointer and with keyboard focus. No other hue. */
-.shoresh-item_tool:hover:not(:disabled),
-.shoresh-item_tool:focus-visible {
-  color: var(--shoresh-color-highlight);
+.scheduler-item_tool:hover:not(:disabled),
+.scheduler-item_tool:focus-visible {
+  color: var(--scheduler-color-highlight);
 }
 
 /* The season's details: under the camp row, one field under another. */
 .season-form {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s2);
-  margin-top: var(--shoresh-s2);
-  padding: var(--shoresh-s2) var(--shoresh-space-control-x) 0;
-  border-top: 1px solid var(--shoresh-rule);
+  gap: var(--scheduler-s2);
+  margin-top: var(--scheduler-s2);
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x) 0;
+  border-top: 1px solid var(--scheduler-rule);
 }
 
 .season-note {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .season-end {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
 }
 
 /* Narrow screens: the menu above the frame, as SLDS stacked them before. */
@@ -175,21 +175,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  min-height: var(--shoresh-control-h);
-  padding: var(--shoresh-space-pad);
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-space-pad);
 }
 
 .rail-count {
   display: inline-flex;
   align-items: center;
-  height: var(--shoresh-control-h);
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
   white-space: pre;
 }
 
 .rail-count b {
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
   font-weight: 500;
 }
 
@@ -201,15 +201,15 @@
 .rail-centre {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
-  margin-left: var(--shoresh-s4);
+  gap: var(--scheduler-space-in-group);
+  margin-left: var(--scheduler-s4);
 }
 
 .rail-saved {
   display: inline-flex;
   align-items: center;
-  height: var(--shoresh-control-h);
-  padding: 0 var(--shoresh-space-control-x);
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 /* The list under the rail; a short list reads as a list, not a band (880 at 1440). Wider than
@@ -221,8 +221,8 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: var(--shoresh-space-pad);
-  --shoresh-table-scroll: visible;
+  padding: var(--scheduler-space-pad);
+  --scheduler-table-scroll: visible;
 }
 
 .setup-list.too-wide {
@@ -230,39 +230,39 @@
 }
 
 .list_narrow > * {
-  width: min(100%, calc(var(--shoresh-u) * 220));
+  width: min(100%, calc(var(--scheduler-u) * 220));
   margin-left: auto;
   margin-right: auto;
 }
 
 .fill-weeks {
-  margin-bottom: var(--shoresh-s3);
+  margin-bottom: var(--scheduler-s3);
 }
 
 .types {
-  margin-top: var(--shoresh-s6);
+  margin-top: var(--scheduler-s6);
 }
 
 /* The next screen's button: at the end of the list, on the right. */
 .next {
   display: flex;
   justify-content: flex-end;
-  padding-top: var(--shoresh-s3);
+  padding-top: var(--scheduler-s3);
 }
 
 /* Needs a look: quiet rows, the bronze dot before each, never a banner (word walk W3). */
 .problems {
-  margin-bottom: var(--shoresh-s6);
+  margin-bottom: var(--scheduler-s6);
 }
 
 .body_flush > .problems {
-  margin: var(--shoresh-space-pad);
+  margin: var(--scheduler-space-pad);
 }
 
 .problems-head {
-  margin: 0 0 var(--shoresh-s2);
+  margin: 0 0 var(--scheduler-s2);
   font-weight: 600;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 .problems-list {
@@ -275,9 +275,9 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: var(--shoresh-space-word);
-  padding: var(--shoresh-s1) 0;
-  color: var(--shoresh-text-1);
+  gap: var(--scheduler-space-word);
+  padding: var(--scheduler-s1) 0;
+  color: var(--scheduler-text-1);
 }
 
 .problem-dot {
@@ -304,10 +304,10 @@
   display: none;
 }
 
-.screen_import-review > .shoresh-hairline,
+.screen_import-review > .scheduler-hairline,
 .screen_import-review > .setup-list,
 .screen_import-review > .setup-split,
-.screen_import-review > [data-id="special-list"] > .shoresh-hairline,
+.screen_import-review > [data-id="special-list"] > .scheduler-hairline,
 .screen_import-review > [data-id="special-list"] > .setup-split {
   display: none;
 }
@@ -332,15 +332,15 @@
 /* Special events: what a special day just added started from, under its section, quiet. */
 .seeded-note {
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
 }
 
 .outside-undo {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-s4);
-  padding: var(--shoresh-space-pad);
+  gap: var(--scheduler-s4);
+  padding: var(--scheduler-space-pad);
 }
 
 .outside-what {
@@ -351,12 +351,12 @@
 .send-failed {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-s2);
-  padding: var(--shoresh-space-pad);
+  gap: var(--scheduler-s2);
+  padding: var(--scheduler-space-pad);
 }
 
 .outside-questions {
   margin: 0;
-  padding: 0 var(--shoresh-s4) var(--shoresh-s2) calc(var(--shoresh-s4) * 2);
+  padding: 0 var(--scheduler-s4) var(--scheduler-s2) calc(var(--scheduler-s4) * 2);
   list-style: disc;
 }

@@ -27,15 +27,15 @@ describe("salesforce-insides", () => {
   it("Table.css may; any other stylesheet naming an SLDS class fails, with its line", () => {
     write(
       `${RES}/Table.css`,
-      ".shoresh-cell .slds-input { color: red; }\n"
+      ".scheduler-cell .slds-input { color: red; }\n"
     );
     write(
       `${RES}/DateBox.css`,
-      "/* .slds-input in a comment is fine */\n.shoresh-date .slds-button_icon {\n  width: 1.5rem;\n}\n"
+      "/* .slds-input in a comment is fine */\n.scheduler-date .slds-button_icon {\n  width: 1.5rem;\n}\n"
     );
     write(`${RES}/Nested/inner.css`, "a > .slds-select { border: 0; }\n");
     expect(findInsides(root)).toEqual([
-      `${RES}/DateBox.css:2: .shoresh-date .slds-button_icon {`,
+      `${RES}/DateBox.css:2: .scheduler-date .slds-button_icon {`,
       `${RES}/Nested/inner.css:1: a > .slds-select { border: 0; }`
     ]);
   });

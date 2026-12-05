@@ -9,12 +9,12 @@
       data-id="copy-title"
     >
       {labels.title}
-      <span class="title-season shoresh-num">{season.Name}</span>
+      <span class="title-season scheduler-num">{season.Name}</span>
     </h2>
     <span class="rail-spacer"></span>
     <button
       type="button"
-      class="shoresh-item"
+      class="scheduler-item"
       data-id="cancel"
       onclick={handleCancel}
     >
@@ -22,7 +22,7 @@
     </button>
     <button
       type="button"
-      class="shoresh-item shoresh-item_primary"
+      class="scheduler-item scheduler-item_primary"
       data-id="copy"
       onclick={handleCopy}
       disabled={copyDisabled}
@@ -30,7 +30,7 @@
       {labels.copy}
     </button>
   </div>
-  <div class="shoresh-hairline" role="presentation"></div>
+  <div class="scheduler-hairline" role="presentation"></div>
   <div class="page">
     <div class="fields">
       <div class="field">
@@ -56,7 +56,7 @@
           <!-- Shown, not refused: the needs-a-look mark and one line. -->
           <p class="field-note" role="status">
             <span
-              class="shoresh-look-mark"
+              class="scheduler-look-mark"
               aria-hidden="true"
               data-id="weekday-mark"
             ></span>
@@ -66,7 +66,7 @@
       </div>
     </div>
     <template lwc:if={error}>
-      <p class="shoresh-refusal" role="alert" data-id="error">{error}</p>
+      <p class="scheduler-refusal" role="alert" data-id="error">{error}</p>
     </template>
     <template lwc:if={hasPreviewWeeks}>
       <!-- Last season's weeks, faint, over the new ones: each column is one week. -->
@@ -81,7 +81,7 @@
         <table class="weeks" aria-label={labels.weeks} style={weeksStyle}>
           <tbody>
             <tr class="weeks-old" data-id="old-weeks">
-              <th scope="row" class="weeks-season shoresh-num">
+              <th scope="row" class="weeks-season scheduler-num">
                 {season.Name}
               </th>
               <template for:each={previewWeeks} for:item="week">
@@ -106,12 +106,12 @@
               </template>
             </tr>
             <tr class="weeks-new" data-id="new-weeks">
-              <th scope="row" class="weeks-season shoresh-num">
+              <th scope="row" class="weeks-season scheduler-num">
                 {newSeasonLabel}
               </th>
               <template for:each={previewWeeks} for:item="week">
                 <td key={week.key}>
-                  <span class="week shoresh-raised">
+                  <span class="week scheduler-raised">
                     <span class="week-name">{week.name}</span>
                     <template lwc:if={numbered}>
                       <span class="week-date">{week.dayDate}</span>

@@ -46,7 +46,7 @@ export default class Menu extends LightningElement {
           ...item,
           className: active ? "menu-item slds-is-active" : "menu-item",
           // The screen shown wears the one raised treatment.
-          actionClass: active ? "menu-action shoresh-raised" : "menu-action",
+          actionClass: active ? "menu-action scheduler-raised" : "menu-action",
           ariaCurrent: active ? "page" : null,
           isRoots: item.key === "roots",
           markClass: item.mark ? `menu-mark menu-mark_${item.mark.kind}` : null,
@@ -76,7 +76,7 @@ export default class Menu extends LightningElement {
     if (door.disabled) {
       doorClass += " door_disabled";
     } else if (active) {
-      doorClass += " shoresh-raised";
+      doorClass += " scheduler-raised";
     }
     return {
       doorClass,

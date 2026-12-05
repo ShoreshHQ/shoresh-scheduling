@@ -19,10 +19,10 @@
   max-width: 40rem;
   margin: 2rem auto;
   padding: 1rem 1.25rem;
-  border: 1px solid var(--shoresh-caution);
+  border: 1px solid var(--scheduler-caution);
   border-radius: 8px;
-  background: var(--shoresh-caution-tint);
-  color: var(--shoresh-text);
+  background: var(--scheduler-caution-tint);
+  color: var(--scheduler-text);
 }
 
 .still-needed {
@@ -48,9 +48,9 @@
 .not-placed {
   margin-bottom: 16px;
   padding: 8px 12px;
-  border: 1px solid var(--shoresh-caution);
+  border: 1px solid var(--scheduler-caution);
   border-radius: 8px;
-  background: var(--shoresh-caution-tint);
+  background: var(--scheduler-caution-tint);
   font-size: 13px;
 }
 
@@ -67,13 +67,13 @@
 
 /* When the week was published, in Published's dropdown: it may wrap. */
 .published {
-  max-width: calc(var(--shoresh-u) * 72);
-  padding-top: var(--shoresh-s2);
-  padding-bottom: var(--shoresh-s2);
+  max-width: calc(var(--scheduler-u) * 72);
+  padding-top: var(--scheduler-s2);
+  padding-bottom: var(--scheduler-s2);
   white-space: normal;
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .changed-since {
-  margin-left: var(--shoresh-space-word);
+  margin-left: var(--scheduler-space-word);
 }

@@ -310,8 +310,8 @@ export default class Learned extends LightningElement {
             pressed: c.value === choice ? "true" : "false",
             className:
               c.value === choice
-                ? "shoresh-item shoresh-raised"
-                : "shoresh-item"
+                ? "scheduler-item scheduler-raised"
+                : "scheduler-item"
           }))
         : [],
       canSave: !!answer && choice !== answer.answer,

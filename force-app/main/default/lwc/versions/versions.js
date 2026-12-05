@@ -186,7 +186,7 @@ export default class Versions extends LightningElement {
 
   /** A rail menu (ADR 0008 part 7): never raised while closed, raised while open. */
   get buttonClass() {
-    return this.isOpen ? "shoresh-item shoresh-raised" : "shoresh-item";
+    return this.isOpen ? "scheduler-item scheduler-raised" : "scheduler-item";
   }
 
   /**

@@ -10,14 +10,14 @@
 }
 
 .empty-icon {
-  color: var(--shoresh-text-secondary);
+  color: var(--scheduler-text-secondary);
   margin-bottom: 0.5rem;
 }
 
 .empty-title {
   font-size: 15px;
   font-weight: 600;
-  color: var(--shoresh-text);
+  color: var(--scheduler-text);
 }
 
 @media (prefers-reduced-motion: no-preference) {

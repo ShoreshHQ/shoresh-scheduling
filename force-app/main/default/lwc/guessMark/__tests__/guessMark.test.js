@@ -36,8 +36,8 @@ describe("c-guess-mark", () => {
     // On hover the mark says what it means (guide §3; word walk 2026-11-12).
     expect(mark.getAttribute("title")).toBe(element.label);
     // Guessed has its own mark, not the needs-a-look dot (word walk W3).
-    expect(mark.querySelector(".shoresh-guess-mark")).not.toBeNull();
-    expect(mark.querySelector(".shoresh-look-mark")).toBeNull();
+    expect(mark.querySelector(".scheduler-guess-mark")).not.toBeNull();
+    expect(mark.querySelector(".scheduler-look-mark")).toBeNull();
     expect(q(element, '[data-id="guess-pop"]')).toBeNull();
     await expect(element).toBeAccessible();
   });
@@ -119,8 +119,8 @@ describe("c-guess-mark", () => {
     });
     await flush();
     const mark = q(element, '[data-id="guess-mark"]');
-    expect(mark.querySelector(".shoresh-look-mark")).not.toBeNull();
-    expect(mark.querySelector(".shoresh-guess-mark")).toBeNull();
+    expect(mark.querySelector(".scheduler-look-mark")).not.toBeNull();
+    expect(mark.querySelector(".scheduler-guess-mark")).toBeNull();
   });
 
   // Word walk W6: the open line sits under the cell, never over the value it asks about.

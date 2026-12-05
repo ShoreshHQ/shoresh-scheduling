@@ -184,14 +184,14 @@ describe("c-app: a part of the page that stops working", () => {
     ).not.toBeNull();
     // While it is up, the screens' floating refusals are raised above it.
     const area = element.shadowRoot.querySelector('[data-id="page-area"]');
-    expect(area.getAttribute("style")).toMatch(/--shoresh-float-lift: \d+px/);
+    expect(area.getAttribute("style")).toMatch(/--scheduler-float-lift: \d+px/);
     // Close puts it away, the lift with it, and the cursor goes to the screen's heading.
     expect(openAgain(element)).toBeNull();
     closeButton(element).click();
     await flush();
     expect(said(element)).toBeNull();
     expect(area.getAttribute("style") || "").not.toContain(
-      "--shoresh-float-lift"
+      "--scheduler-float-lift"
     );
     // (Here the screen's own component, which puts it on its heading.)
     expect(focusedInTab(element)).toBe(page(element));
@@ -485,11 +485,11 @@ describe("c-app: the line's place", () => {
         "utf8"
       );
     expect(css("tokens")).toMatch(
-      /\.shoresh-refusal_float \{[^}]*bottom: calc\(\s*var\(--shoresh-space-page-margin\) \+ var\(--shoresh-float-lift, 0px\)\s*\)/
+      /\.scheduler-refusal_float \{[^}]*bottom: calc\(\s*var\(--scheduler-space-page-margin\) \+ var\(--scheduler-float-lift, 0px\)\s*\)/
     );
     // The tab's own line stays at the foot, over the screens' (it sets the lift on the page only).
     expect(css("app")).toMatch(
-      /\.app-line \{[^}]*bottom: var\(--shoresh-space-page-margin\);[^}]*z-index: 9001;/
+      /\.app-line \{[^}]*bottom: var\(--scheduler-space-page-margin\);[^}]*z-index: 9001;/
     );
   });
 });

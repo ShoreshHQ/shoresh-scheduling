@@ -787,8 +787,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       label,
       className:
         key === this.view
-          ? "shoresh-item view-button view-button_on shoresh-raised"
-          : "shoresh-item view-button",
+          ? "scheduler-item view-button view-button_on scheduler-raised"
+          : "scheduler-item view-button",
       pressed: String(key === this.view)
     }));
   }
@@ -828,8 +828,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       pressed: String(day.index === this.dayIndex),
       className:
         day.index === this.dayIndex
-          ? "shoresh-item pill pill_on shoresh-raised"
-          : "shoresh-item pill"
+          ? "scheduler-item pill pill_on scheduler-raised"
+          : "scheduler-item pill"
     }));
   }
   get showDayPills() {
@@ -884,8 +884,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       pressed: String(grp.key === this.groupKey),
       className:
         grp.key === this.groupKey
-          ? "shoresh-item pill pill_on shoresh-raised"
-          : "shoresh-item pill"
+          ? "scheduler-item pill pill_on scheduler-raised"
+          : "scheduler-item pill"
     }));
   }
   get groupGridLabel() {
@@ -2035,8 +2035,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
           disabled: !!item.disabled || children.length === 0,
           expanded: String(open),
           chevronClass: open
-            ? "shoresh-chevron chevron_open"
-            : "shoresh-chevron"
+            ? "scheduler-chevron chevron_open"
+            : "scheduler-chevron"
         });
         if (open) {
           children.forEach((child) =>
@@ -2046,7 +2046,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
               label: child.label,
               dataId: child.dataId,
               disabled: !!child.disabled,
-              className: "shoresh-pop-row shoresh-pop-row_inner"
+              className: "scheduler-pop-row scheduler-pop-row_inner"
             })
           );
         }
@@ -2058,7 +2058,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         label: item.label,
         dataId: item.dataId,
         disabled: !!item.disabled,
-        className: "shoresh-pop-row"
+        className: "scheduler-pop-row"
       });
     });
     return rows;
@@ -2390,7 +2390,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
   /** Grid and drawer are as wide as each other, so each tile stays under its column. */
   get sheetStyle() {
     return this.showPalette
-      ? `min-width: calc(${gridMinWidth(this.drawerColumns)} + 2 * var(--shoresh-space-pad) + 6px);`
+      ? `min-width: calc(${gridMinWidth(this.drawerColumns)} + 2 * var(--scheduler-space-pad) + 6px);`
       : null;
   }
   get paletteHeading() {

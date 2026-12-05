@@ -49,7 +49,7 @@ export class RootsTravel {
       ? parseFloat(
           window
             .getComputedStyle(body)
-            .getPropertyValue("--shoresh-radius-piece")
+            .getPropertyValue("--scheduler-radius-piece")
         )
       : NaN;
     return Number.isFinite(value) && value > 0 ? value : 12;

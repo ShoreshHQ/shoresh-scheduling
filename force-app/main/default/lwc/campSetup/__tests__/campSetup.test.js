@@ -369,7 +369,7 @@ describe("c-camp-setup", () => {
       ].filter((input) => input.type === "date");
       expect(dates.length).toBeGreaterThan(0);
       dates.forEach((input) =>
-        expect(input.classList.contains("shoresh-date")).toBe(false)
+        expect(input.classList.contains("scheduler-date")).toBe(false)
       );
     });
 
@@ -402,7 +402,7 @@ describe("c-camp-setup", () => {
       rules.forEach((rule) =>
         rule.selectors.forEach((selector) =>
           expect(selector).toMatch(
-            /^(\.shoresh-row\S* )?\.shoresh-(cell|name) /
+            /^(\.scheduler-row\S* )?\.scheduler-(cell|name) /
           )
         )
       );
@@ -410,7 +410,7 @@ describe("c-camp-setup", () => {
         r.selectors.some((x) => x.endsWith(".slds-input:focus"))
       );
       expect(focus.body).toMatch(
-        /border-color:\s*var\(--shoresh-color-highlight/
+        /border-color:\s*var\(--scheduler-color-highlight/
       );
       const error = rules.find((r) =>
         r.selectors.some((x) => x.includes(".slds-has-error"))
@@ -675,7 +675,7 @@ describe("c-camp-setup", () => {
       await flush();
       expect(sections(element)).toEqual([["Fields", "lt2", true]]);
       expect(choices()[2].getAttribute("aria-pressed")).toBe("true");
-      expect(choices()[2].classList.contains("shoresh-raised")).toBe(true);
+      expect(choices()[2].classList.contains("scheduler-raised")).toBe(true);
       choices()[0].click();
       await flush();
       expect(sections(element).length).toBe(3);
@@ -1576,7 +1576,7 @@ describe("c-camp-setup", () => {
     const problems = q(element, '[data-id="problems"]');
     expect(problems.querySelector("h3").textContent).toBe("Needs a look");
     expect(problems.className).not.toContain("slds-theme_warning");
-    expect(problems.querySelector(".shoresh-look-mark")).not.toBeNull();
+    expect(problems.querySelector(".scheduler-look-mark")).not.toBeNull();
     // Only these two parts: axe over the whole setup screen takes about 5 s on its own.
     await expect(problems).toBeAccessible();
     await openScreen(element, "groups");
@@ -2087,7 +2087,7 @@ describe("c-camp-setup", () => {
       const pencil = q(element, '[data-id="edit-season"]');
       expect(pencil.getAttribute("aria-label")).toBe("Edit Summer 2026");
       // A bare tool of the design system, not Salesforce's blue icon button.
-      expect(pencil.className).toContain("shoresh-item_tool");
+      expect(pencil.className).toContain("scheduler-item_tool");
       expect(pencil.getAttribute("aria-expanded")).toBe("false");
       expect(q(element, '[data-id="season-form"]')).toBeNull();
       await openScreen(element, "weeks");
@@ -3266,7 +3266,7 @@ describe("c-camp-setup", () => {
       const line = q(element, '[data-id="error"]');
       // Nothing beside it names what failed, so it does: the subject, then why.
       expect(line.textContent).toBe("Weeks not added. No dates.");
-      expect(line.parentElement.className).toBe("shoresh-refusal_float");
+      expect(line.parentElement.className).toBe("scheduler-refusal_float");
       expect(scrolled).toEqual([]);
       q(element, '[data-id="error-close"]').focus();
       q(element, '[data-id="error-close"]').click();

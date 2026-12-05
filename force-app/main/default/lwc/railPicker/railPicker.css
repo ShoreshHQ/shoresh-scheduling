@@ -6,18 +6,18 @@
 :host {
   display: inline-flex;
   flex: none;
-  --shoresh-pop-label-max: min(20em, calc(100vw - 10rem));
-  --shoresh-pop-max: min(32em, calc(100vw - 4rem));
+  --scheduler-pop-label-max: min(20em, calc(100vw - 10rem));
+  --scheduler-pop-max: min(32em, calc(100vw - 4rem));
 }
 
-.shoresh-pop-row {
+.scheduler-pop-row {
   white-space: normal;
-  padding-top: var(--shoresh-s1);
-  padding-bottom: var(--shoresh-s1);
+  padding-top: var(--scheduler-s1);
+  padding-bottom: var(--scheduler-s1);
 }
 
 .picker {
   display: flex;
   align-items: center;
-  gap: var(--shoresh-space-in-group);
+  gap: var(--scheduler-space-in-group);
 }

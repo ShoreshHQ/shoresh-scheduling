@@ -9,12 +9,12 @@
 }
 
 .from {
-  margin-bottom: var(--shoresh-s2);
+  margin-bottom: var(--scheduler-s2);
 }
 
 .week {
-  padding: var(--shoresh-s2) 0;
-  border-bottom: 1px solid var(--shoresh-rule);
+  padding: var(--scheduler-s2) 0;
+  border-bottom: 1px solid var(--scheduler-rule);
 }
 
 .week:last-child {
@@ -24,7 +24,7 @@
 .week-head {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
   align-items: baseline;
   /* A target at least 24px tall (WCAG 2.5.8). */
   min-height: 24px;
@@ -37,24 +37,24 @@
 .week-said,
 .week-published,
 .foot-said {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
 }
 
 .lines {
-  margin-top: var(--shoresh-s1);
+  margin-top: var(--scheduler-s1);
   padding-left: 22px;
   font-size: 12px;
 }
 
 .line {
   display: flex;
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
   align-items: baseline;
 }
 
 .foot {
   display: flex;
-  gap: var(--shoresh-s2);
+  gap: var(--scheduler-s2);
   align-items: center;
   justify-content: flex-end;
 }

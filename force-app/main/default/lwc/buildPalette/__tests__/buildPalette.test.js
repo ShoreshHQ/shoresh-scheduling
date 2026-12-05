@@ -84,10 +84,10 @@ describe("c-build-palette (the drawer)", () => {
   it("an over-scheduled tile carries the needs-a-look corner, and only it", () => {
     const element = render();
     expect(
-      q(element, 'button[data-id="a1"]').querySelector(".shoresh-look-mark")
+      q(element, 'button[data-id="a1"]').querySelector(".scheduler-look-mark")
     ).not.toBeNull();
     expect(
-      q(element, 'button[data-id="a3"]').querySelector(".shoresh-look-mark")
+      q(element, 'button[data-id="a3"]').querySelector(".scheduler-look-mark")
     ).toBeNull();
   });
 

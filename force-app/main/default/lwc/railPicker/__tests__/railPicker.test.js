@@ -43,8 +43,8 @@ describe("c-rail-picker", () => {
     });
     await flush();
     expect(word(element).textContent.trim()).toBe("Week 2");
-    expect(word(element).className).toContain("shoresh-raised");
-    expect(word(element).querySelector(".shoresh-chevron")).toBeNull();
+    expect(word(element).className).toContain("scheduler-raised");
+    expect(word(element).querySelector(".scheduler-chevron")).toBeNull();
     // Its name is the words shown (WCAG 2.5.3); the group says what it is a choice of, so it is
     // not said twice ("Week 2, Week", word walk 2026-11-12).
     expect(word(element).getAttribute("aria-label")).toBe("Week 2");
@@ -168,8 +168,8 @@ describe("c-rail-picker", () => {
     });
     await flush();
     expect(word(element).textContent.trim()).toBe("Day camp");
-    expect(word(element).className).not.toContain("shoresh-raised");
-    expect(word(element).querySelector(".shoresh-chevron")).not.toBeNull();
+    expect(word(element).className).not.toContain("scheduler-raised");
+    expect(word(element).querySelector(".scheduler-chevron")).not.toBeNull();
     expect(q(element, '[data-id="previous"]')).toBeNull();
   });
 

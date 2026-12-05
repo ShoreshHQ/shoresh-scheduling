@@ -7,30 +7,30 @@
  */
 :host {
   display: block;
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
-  color: var(--shoresh-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  color: var(--scheduler-text-1);
 }
 
 .rail {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  min-height: var(--shoresh-control-h);
-  padding: var(--shoresh-space-pad);
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-space-pad);
 }
 
 .rail-count {
   display: inline-flex;
   align-items: center;
-  height: var(--shoresh-control-h);
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
   white-space: pre;
 }
 
 .rail-count b {
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
   font-weight: 500;
 }
 
@@ -41,21 +41,21 @@
 .rail-saved {
   display: inline-flex;
   align-items: center;
-  height: var(--shoresh-control-h);
-  padding: 0 var(--shoresh-space-control-x);
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s5);
-  padding: var(--shoresh-space-pad);
+  gap: var(--scheduler-s5);
+  padding: var(--scheduler-space-pad);
 }
 
 .note {
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
 }
 
 /* Three columns, the same in the head and every row: standard, your word, its plural. */
@@ -63,57 +63,57 @@
 .row {
   display: grid;
   grid-template-columns:
-    calc(var(--shoresh-u) * 60) calc(var(--shoresh-u) * 68)
+    calc(var(--scheduler-u) * 60) calc(var(--scheduler-u) * 68)
     minmax(0, 1fr);
   align-items: center;
-  column-gap: var(--shoresh-s1);
+  column-gap: var(--scheduler-s1);
 }
 
 .words-head {
-  margin-bottom: calc(var(--shoresh-s5) * -1 + var(--shoresh-s1));
-  padding: 0 var(--shoresh-s1);
-  color: var(--shoresh-text-2);
+  margin-bottom: calc(var(--scheduler-s5) * -1 + var(--scheduler-s1));
+  padding: 0 var(--scheduler-s1);
+  color: var(--scheduler-text-2);
 }
 
 .words-head span {
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 .words-section {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
 }
 
 .section-head {
   margin: 0;
-  padding: var(--shoresh-s2) var(--shoresh-space-control-x) 0;
-  font-size: var(--shoresh-font-size);
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x) 0;
+  font-size: var(--scheduler-font-size);
   font-weight: 600;
 }
 
 .rows {
   display: flex;
   flex-direction: column;
-  gap: var(--shoresh-s1);
+  gap: var(--scheduler-s1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .row {
-  min-height: var(--shoresh-control-h);
-  padding: 2px var(--shoresh-s1);
+  min-height: var(--scheduler-control-h);
+  padding: 2px var(--scheduler-s1);
 }
 
 .row:hover,
 .row:focus-within {
-  background: var(--shoresh-surface-hover);
+  background: var(--scheduler-surface-hover);
 }
 
 .standard {
-  padding: 0 var(--shoresh-space-control-x);
-  color: var(--shoresh-text-2);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
 }
 
 .field {
@@ -127,20 +127,20 @@
 .plural-box {
   box-sizing: border-box;
   width: 100%;
-  height: calc(var(--shoresh-control-h) - 4px);
+  height: calc(var(--scheduler-control-h) - 4px);
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
   border: 0;
-  border-radius: var(--shoresh-radius);
+  border-radius: var(--scheduler-radius);
   font: inherit;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
   outline: none;
 }
 
 .word-box,
 .plural-box {
-  background: var(--shoresh-color-primary-250);
-  box-shadow: var(--shoresh-well-in);
+  background: var(--scheduler-color-primary-250);
+  box-shadow: var(--scheduler-well-in);
 }
 
 .word-box_own {
@@ -149,7 +149,7 @@
 
 .word-box::placeholder,
 .plural-box::placeholder {
-  color: var(--shoresh-text-2);
+  color: var(--scheduler-text-2);
   opacity: 1;
 }
 
@@ -159,7 +159,7 @@
 
 .word-box:focus-visible,
 .plural-box:focus-visible {
-  box-shadow: var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-focus-ring);
 }
 
 .word-box:disabled,
@@ -168,8 +168,8 @@
 }
 
 .field-error {
-  padding: var(--shoresh-s1) var(--shoresh-space-control-x) 0;
-  color: var(--shoresh-danger-text);
+  padding: var(--scheduler-s1) var(--scheduler-space-control-x) 0;
+  color: var(--scheduler-danger-text);
 }
 
 /* High contrast: the boxes keep an edge where backgrounds are painted over. */

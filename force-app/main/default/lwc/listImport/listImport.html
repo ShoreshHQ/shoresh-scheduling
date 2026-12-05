@@ -19,13 +19,13 @@
           />
           <button
             type="button"
-            class="shoresh-item shoresh-item_value"
+            class="scheduler-item scheduler-item_value"
             data-id="choose"
             disabled={isReading}
             onclick={handleChoose}
           >
             <svg
-              class="shoresh-glyph import-glyph"
+              class="scheduler-glyph import-glyph"
               viewBox="0 0 16 16"
               aria-hidden="true"
             >
@@ -40,13 +40,13 @@
           <!-- Cells copied from a spreadsheet (INGEST-1.6); ⌘V or Ctrl+V anywhere here does the same -->
           <button
             type="button"
-            class="shoresh-item"
+            class="scheduler-item"
             data-id="paste"
             disabled={isReading}
             onclick={handlePasteButton}
           >
             <svg
-              class="shoresh-glyph import-glyph"
+              class="scheduler-glyph import-glyph"
               viewBox="0 0 16 16"
               aria-hidden="true"
             >
@@ -82,7 +82,7 @@
           <template lwc:if={canUndo}>
             <button
               type="button"
-              class="shoresh-item"
+              class="scheduler-item"
               data-id="undo"
               disabled={undoing}
               onclick={handleUndo}
@@ -93,7 +93,7 @@
         </template>
         <button
           type="button"
-          class="shoresh-item"
+          class="scheduler-item"
           data-id={closeId}
           onclick={handleClose}
         >
@@ -102,7 +102,7 @@
         <template lwc:if={isReview}>
           <button
             type="button"
-            class="shoresh-item shoresh-item_primary"
+            class="scheduler-item scheduler-item_primary"
             data-id="save"
             disabled={saveDisabled}
             onclick={handleSave}
@@ -119,8 +119,8 @@
 
       <template lwc:if={error}>
         <!-- Floats at the foot of the window, never moving the screen (word walk W4). -->
-        <div class="shoresh-refusal_float" role="alert">
-          <p class="shoresh-refusal" data-id="error">{error}</p>
+        <div class="scheduler-refusal_float" role="alert">
+          <p class="scheduler-refusal" data-id="error">{error}</p>
           <lightning-button-icon
             icon-name="utility:close"
             variant="bare"
@@ -135,7 +135,7 @@
       <template lwc:if={isPick}>
         <template lwc:if={choicesFile}>
           <div class="import-choices" data-id="choices-file">
-            <span class="shoresh-look-mark" aria-hidden="true"></span>
+            <span class="scheduler-look-mark" aria-hidden="true"></span>
             <span role="alert">{choicesFileText}</span>
             <lightning-button
               data-id="bring-in-choices"
@@ -169,7 +169,7 @@
                     <span class="import-quiet">{card.title}</span>
                     <button
                       type="button"
-                      class="shoresh-item"
+                      class="scheduler-item"
                       data-id={card.id}
                       onclick={handleCardChange}
                     >
@@ -178,7 +178,7 @@
                   </template>
                   <template lwc:else>
                     <span
-                      class="shoresh-look-mark card-mark"
+                      class="scheduler-look-mark card-mark"
                       aria-hidden="true"
                     ></span>
                     <div class="card-title">{card.title}</div>
@@ -254,7 +254,7 @@
           <template lwc:if={hasUnanswered}>
             <button
               type="button"
-              class="shoresh-item import-change-all"
+              class="scheduler-item import-change-all"
               data-id="change-all"
               onclick={handleChangeAll}
             >
@@ -292,18 +292,18 @@
               <template lwc:if={section.hasMapping}>
                 <button
                   type="button"
-                  class="shoresh-item import-columns-toggle"
+                  class="scheduler-item import-columns-toggle"
                   aria-expanded={section.columnsExpanded}
                   data-id="columns"
                   data-list={section.listKey}
                   onclick={handleColumnsToggle}
                 >
                   <template lwc:if={section.columnsMark}>
-                    <span class="shoresh-look-mark" aria-hidden="true"></span>
+                    <span class="scheduler-look-mark" aria-hidden="true"></span>
                   </template>
                   Columns
                   <svg
-                    class="shoresh-chevron"
+                    class="scheduler-chevron"
                     viewBox="0 0 12 12"
                     aria-hidden="true"
                   >
@@ -348,7 +348,7 @@
                         >
                           <span aria-hidden="true">{part.label}</span>
                           <span
-                            class="part-count shoresh-num"
+                            class="part-count scheduler-num"
                             aria-hidden="true"
                             >{part.count}</span
                           >
@@ -456,7 +456,7 @@
                                     <template lwc:if={row.hasLeaveOut}>
                                       <button
                                         type="button"
-                                        class="shoresh-item choice"
+                                        class="scheduler-item choice"
                                         aria-pressed={row.leaveOut.pressed}
                                         aria-label={row.leaveOut.label}
                                         data-leave={row.leaveOut.key}
@@ -470,7 +470,7 @@
                                     <!-- The mark explains itself on hover and to a screen reader
                                          (guide §3; word walk 2026-11-12). -->
                                     <span
-                                      class="shoresh-look-mark row-mark"
+                                      class="scheduler-look-mark row-mark"
                                       title="Needs a look"
                                       aria-hidden="true"
                                     ></span>
@@ -557,7 +557,7 @@
                         <span class="slds-assistive-text">{row.detail}</span>
                         <button
                           type="button"
-                          class="shoresh-item import-go"
+                          class="scheduler-item import-go"
                           aria-label={row.bringBackLabel}
                           data-key={row.key}
                           onclick={handleBringBack}
@@ -602,12 +602,12 @@
       <template lwc:if={importable}>
         <button
           type="button"
-          class="shoresh-item"
+          class="scheduler-item"
           data-id="open"
           onclick={handleOpen}
         >
           <svg
-            class="shoresh-glyph rail-glyph"
+            class="scheduler-glyph rail-glyph"
             viewBox="0 0 16 16"
             aria-hidden="true"
           >
@@ -619,13 +619,13 @@
       </template>
       <button
         type="button"
-        class="shoresh-item"
+        class="scheduler-item"
         data-id="download"
         disabled={downloading}
         onclick={handleDownload}
       >
         <svg
-          class="shoresh-glyph rail-glyph"
+          class="scheduler-glyph rail-glyph"
           viewBox="0 0 16 16"
           aria-hidden="true"
         >

@@ -15,7 +15,7 @@
 .hand {
   position: relative;
   height: 16px;
-  margin: 0 var(--shoresh-space-pad);
+  margin: 0 var(--scheduler-space-pad);
   /* Nothing shows below the hand (lowered cards, a card dealt in): above and to the sides, the
      lift and a card played onto its meld go free. */
   clip-path: inset(-100vh -100vw 0 -100vw);
@@ -35,7 +35,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  border-radius: var(--shoresh-radius-piece);
+  border-radius: var(--scheduler-radius-piece);
   transform-origin: 50% 120%;
   will-change: transform;
 }
@@ -57,17 +57,17 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--shoresh-color-primary-50);
-  box-shadow: var(--shoresh-card-rest);
+  background: var(--scheduler-color-primary-50);
+  box-shadow: var(--scheduler-card-rest);
   transition:
-    transform var(--shoresh-t-lift) var(--shoresh-flow),
-    box-shadow var(--shoresh-t-lift) var(--shoresh-flow);
+    transform var(--scheduler-t-lift) var(--scheduler-flow),
+    box-shadow var(--scheduler-t-lift) var(--scheduler-flow);
 }
 
 .hcard:hover .face,
 .hcard:focus-visible .face {
   transform: translateY(-12px);
-  box-shadow: var(--shoresh-card-lift);
+  box-shadow: var(--scheduler-card-lift);
 }
 
 .hcard:active .face {
@@ -75,11 +75,11 @@
 }
 
 .hcard:focus-visible .face {
-  box-shadow: var(--shoresh-card-lift), var(--shoresh-focus-ring);
+  box-shadow: var(--scheduler-card-lift), var(--scheduler-focus-ring);
 }
 
 .hcard[data-gone] .face {
-  box-shadow: var(--shoresh-card-lift);
+  box-shadow: var(--scheduler-card-lift);
 }
 
 /* The cards you hold breathe, very slowly, out of step with each other (the mock-up). */

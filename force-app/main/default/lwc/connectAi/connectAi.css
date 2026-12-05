@@ -4,50 +4,50 @@
 /* The setup screens' rail, as What Shoresh has learned draws it. */
 :host {
   display: block;
-  font-family: var(--shoresh-font-sans);
-  font-size: var(--shoresh-font-size);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
   line-height: 1.25;
-  color: var(--shoresh-text-1);
+  color: var(--scheduler-text-1);
 }
 
 .rail {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--shoresh-s1);
-  min-height: var(--shoresh-control-h);
-  padding: var(--shoresh-space-pad);
+  gap: var(--scheduler-s1);
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-space-pad);
 }
 
 .rail-title {
   margin: 0;
-  padding: 0 var(--shoresh-space-control-x);
-  font-size: var(--shoresh-font-size);
+  padding: 0 var(--scheduler-space-control-x);
+  font-size: var(--scheduler-font-size);
   font-weight: 600;
 }
 
 /* The admin's clicks for how long an AI stays signed in, drawn as Getting started draws them. */
 .sign-in {
-  padding: 0 var(--shoresh-space-pad) var(--shoresh-space-pad);
+  padding: 0 var(--scheduler-space-pad) var(--scheduler-space-pad);
 }
 
 .sign-in-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--shoresh-s2);
-  margin: 0 0 var(--shoresh-s2);
-  padding: 0 var(--shoresh-space-control-x);
+  gap: var(--scheduler-s2);
+  margin: 0 0 var(--scheduler-s2);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 .sign-in-title {
   margin: 0;
-  font-size: var(--shoresh-font-size);
+  font-size: var(--scheduler-font-size);
   font-weight: 600;
 }
 
 .sign-in .path {
-  padding: 0 var(--shoresh-space-control-x);
+  padding: 0 var(--scheduler-space-control-x);
 }
 
 /* Shown only when copying isn't allowed: the prompt, to copy by hand. */
@@ -56,7 +56,7 @@
   display: block;
   max-height: 16rem;
   overflow: auto;
-  margin: var(--shoresh-s2) var(--shoresh-s4);
+  margin: var(--scheduler-s2) var(--scheduler-s4);
   white-space: pre-wrap;
   font: inherit;
   user-select: all;

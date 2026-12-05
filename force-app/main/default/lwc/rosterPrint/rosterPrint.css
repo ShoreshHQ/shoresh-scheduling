@@ -2,16 +2,16 @@
  * A roster on paper (rosters-a): black words on white, one fine rule under the heading, the
  * elective times side by side, one page per offering. On screen it takes no room.
  */
-.shoresh-print {
+.scheduler-print {
   display: none;
 }
 
 @media print {
-  .shoresh-print {
+  .scheduler-print {
     display: block;
     color: #000;
     background: #fff;
-    font-family: var(--shoresh-font-sans, sans-serif);
+    font-family: var(--scheduler-font-sans, sans-serif);
     font-size: 10pt;
   }
 
@@ -94,7 +94,7 @@
 
   .foot {
     margin: 18pt 0 0;
-    font-family: var(--shoresh-font-mono, monospace);
+    font-family: var(--scheduler-font-mono, monospace);
     font-size: 8pt;
   }
 }

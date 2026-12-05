@@ -128,12 +128,12 @@ function choiceOf(p, row, d, name, shown) {
     changeLabel: `Use the file's, ${name}: ${text}`,
     keepClass:
       d.answer === KEEP
-        ? "shoresh-item choice shoresh-raised"
-        : "shoresh-item choice",
+        ? "scheduler-item choice scheduler-raised"
+        : "scheduler-item choice",
     changeClass:
       d.answer === CHANGE
-        ? "shoresh-item choice shoresh-raised"
-        : "shoresh-item choice"
+        ? "scheduler-item choice scheduler-raised"
+        : "scheduler-item choice"
   };
 }
 
