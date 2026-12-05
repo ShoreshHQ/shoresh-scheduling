@@ -13,11 +13,11 @@ import {
   earlyOf,
   notedKind,
   notedNames,
-  recurringPatterns,
   setTimeRecords,
   tripCells,
   usablePlacements,
-  withDistinctKeys
+  withDistinctKeys,
+  withLunchFilled
 } from "./engine.shoreshImportEngine.items.mjs";
 import { readAvailability } from "./engine.shoreshImportEngine.availability.mjs";
 import { deletedAs, deletionsIn } from "./engine.shoreshImportEngine.deleted.mjs";
@@ -204,9 +204,10 @@ function sameDays(record, days) {
 
 function compareRecurring(decision, record, ctx) {
   const t = decision.timetable;
-  // INGEST-3.13, 3.18: the file's set time as the import sets it up, Lunch filled under an event,
-  // never on a trip.
-  const patterns = recurringPatterns(decision);
+  // INGEST-3.13: the file's set time, Lunch filled under an event. Compared before trip days are
+  // taken out (INGEST-3.18): the camp's own record is never changed by a trip, so a trip alone is
+  // no difference to say.
+  const patterns = withLunchFilled(decision);
   if (patterns.length !== 1 || decision.strays.length > 0) {
     ctx.notes.push({
       type: "kindDiffers",

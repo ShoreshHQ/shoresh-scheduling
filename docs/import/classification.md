@@ -266,7 +266,7 @@ example, test.
     added; an activity not named Lunch has nothing added; a Lunch at another time one day is never
     joined to one on more days; a day no group has Lunch (a short Friday, a cookout) has none
     added; the same file imported again finds its Lunch unchanged. Code:
-    `items.js` `withLunchFilled`, `setTimeRecords`; `proposal.js` `compareRecurring`; `plan.js`
+    `items.js` `withLunchFilled`, `setTimeRecords`; `proposal.js` `compareRecurring` (compares the camp's own record before trip days are taken out, so a trip alone is no change to say); `plan.js`
     `importNotes`. Test also: "INGEST-3.13: a Monday-to-Friday workbook joins an event day to its
     division's Lunch, never a second Lunch".
 
@@ -404,10 +404,10 @@ example, test.
     noted; a Lunch read as everyone every day and answered recurring leaves out the trip day; a
     division's set time never covers a group on its trip day; an elective set's time
     leaves out a bunk on a trip during it, said on the review; with no bunk left, no time, said).
-    Counter-cases: an event over Lunch still has it filled; a trip at another time of day leaves
+    Counter-cases: an event over Lunch still has it filled; the camp's everyday Lunch and a file with a trip over it, nothing said or changed; a trip at another time of day leaves
     the set's time for everyone; every bunk on a trip one day puts the set on its other day only.
     Code: `items.js` `tripCells`, `timetableFacts` (`away`, `trips`), `recurringPatterns`;
-    `proposal.js` `compareRecurring`; `electives.js` `setTime`; `plan.js` `importNotes`.
+    `proposal.js` `compareRecurring` (compares the camp's own record before trip days are taken out, so a trip alone is no change to say); `electives.js` `setTime`; `plan.js` `importNotes`.
 
 19. **An activity shared only within one division is "Same division only"** (Greg 2026-12-05:
     "if the location can take 2, or the activity, and the import shows that they don't have to be

@@ -1,7 +1,7 @@
 // docs/import/classification.md INGEST-3.18 (Greg 2026-12-05): nothing set up is added or widened
 // onto a group's day the file shows it on a trip, and the trip is still noted. Made-up camp only.
 import { buildProposal, importNotes, planFor } from "./data/engine";
-import { csv, existingSetup, terms } from "./data/samples";
+import { csv, existingSetup, program, terms } from "./data/samples";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
 const TIMES = [
@@ -95,6 +95,52 @@ describe("INGEST-3.18: nothing set up is widened onto a trip", () => {
         daysOf(p, "Lunch", g).length
       )
     );
+  });
+
+  it("INGEST-3.18: counter-case: the camp's everyday Lunch, the file with a trip over it: nothing said or changed", () => {
+    const together = (g, d, b) => {
+      if (g === 1 && d === 1 && b >= 1 && b <= 3) return "Field Trip";
+      return b === 2 ? "Lunch" : ROTATION[(g + d + b) % ROTATION.length];
+    };
+    const existing = existingSetup({
+      programs: [
+        program("p1", "Main", {
+          blocks: TIMES.map((t, i) => {
+            const [a, z] = t.split("-").map((x) => {
+              const [h, m] = x.split(":").map(Number);
+              return (h < 7 ? h + 12 : h) * 60 + m;
+            });
+            return [`b${i}`, t, a, z];
+          }),
+          recurring: [
+            {
+              Id: "r1",
+              Name: "Lunch",
+              TimeBlock__c: "b2",
+              Length__c: 1,
+              Monday__c: true,
+              Tuesday__c: true,
+              Wednesday__c: true,
+              Thursday__c: true,
+              Friday__c: true
+            }
+          ]
+        })
+      ]
+    });
+    const p = buildProposal({
+      files: week(together),
+      existing,
+      terms,
+      answers: {}
+    });
+    expect(p.asks.map((a) => a.id).join()).not.toContain("change|recurring");
+    expect(p.updates.recurring).toEqual([]);
+    expect(
+      importNotes(p, terms).filter((n) =>
+        /Lunch is already set up/.test(n.text)
+      )
+    ).toEqual([]);
   });
 
   it("INGEST-3.18: a division's set time never covers a group on its trip day", () => {
