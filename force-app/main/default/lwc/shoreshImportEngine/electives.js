@@ -28,7 +28,7 @@ import { foldName } from "./names";
 import { LEAVE_OUT } from "./reading";
 import { blocksOf } from "./reading-constants";
 import { WEEKDAYS, shortClock } from "./text";
-import { compareNames } from "./order";
+import { compareNames, compareNumbered } from "./order";
 import { whoOf } from "./items";
 
 export const ELECTIVES = "elective";
@@ -618,23 +618,25 @@ function setTime(set, ctx) {
     return null;
   }
   const days = new Set(set.cells.map((c) => c.day));
-  const weeks = new Set(set.cells.map((c) => c.week));
+  // The week a set time is read from, as a recurring activity's (the first in the files).
+  const week = [...new Set(set.cells.map((c) => c.week))].sort(
+    compareNumbered
+  )[0];
   // INGEST-3.18 (Greg 2026-12-05): a group the file shows on a trip on one of the set's days, in
   // its blocks, is left out of who it is for: one time can't skip that group's day, and the set
   // is never widened onto a trip. Said on the review; none left, the set keeps no time.
   const onTrip = (g) =>
     !!ctx.trips &&
-    [...weeks].some((w) =>
-      [...days].some((d) =>
-        run.some((b) => ctx.trips.has(`${w}|${g}|${d}|${b}`))
-      )
+    [...days].some((d) =>
+      run.some((b) => ctx.trips.has(`${week}|${g}|${d}|${b}`))
     );
   const all = [...new Set(set.cells.map((c) => c.group))];
   const groups = all.filter((g) => !onTrip(g));
+  const leftOnTrip = all.filter(onTrip);
   if (!groups.length) {
+    set.allOnTrip = leftOnTrip;
     return null;
   }
-  const leftOnTrip = all.filter(onTrip);
   const facts = {
     groups: ctx.groups
       .filter((g) => !g.leftOut && g.timetable === timetable)

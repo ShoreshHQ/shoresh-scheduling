@@ -387,23 +387,27 @@ example, test.
     Clue: the file shows a group on a trip (kind T: trip, outing, excursion, or the camp's word for
     one) in a time block on a day.
     Meaning: no fixed-time item the import sets up is added or widened onto that group's block that
-    day. Rule 13 adds no Lunch there. A recurring activity is set up one record per pattern on the
-    exact days each group has it, so a group's trip day is never one of its days. An elective set
+    day. Rule 13 adds no Lunch there. A recurring activity's patterns lose each group's trip days
+    in its blocks, the groups left with the same days one record: a pattern read on the exact days
+    each group has it already leaves them out, and one read as everyone every day (rule 9 answered
+    "recurring", Lunch for every bunk in one block) has them taken out. Rule 9 answered "fixed"
+    is everyone every day, the director's own choice (ADR 0004), and is not changed. An elective set
     has one time for every group it is for (ELECT-7.4), so a group on a trip during it on one of its
-    days is left out of who its time is for, and the review says so ("Bunk 2 is on a trip during
-    Chugim in the file, so Chugim's time leaves it out."); the director adds it back on the
-    Electives screen if it has the set the other days. With no group left the set keeps no time,
-    as ELECT-7.2's other shapes. The trip itself is still noted and offered "Set it up"
+    days (in the week its time is read from, the first) is left out of who its time is for, and
+    the review says so in the camp's word for a trip ("Bunk 2 is on a trip during Chugim in the
+    file, so Chugim's time leaves it out."); the director adds it back on the Electives screen if
+    it has the set the other days. With no group left the set keeps no time, as ELECT-7.2's other
+    shapes, and the review says so ("…, so Chugim has no time; put it in by hand."). The trip itself is still noted and offered "Set it up"
     (SPECIAL-1.2, 1.5), never set up silently, and in the imported week its cells count as a
-    special event's (SPECIAL-1.6). A fixed activity is everyone every day (ADR 0004) and is not
-    changed by this rule. An event written over Lunch still has it filled (rule 13).
+    special event's (SPECIAL-1.6). An event written over Lunch still has it filled (rule 13).
     Test: `__tests__/tripDays.test.js` "INGEST-3.18: …" (no Lunch added on a trip, the trip still
-    noted; a division's set time never covers a group on its trip day; an elective set's time
-    leaves out a bunk on a trip during it, said on the review; with no bunk left, no time).
+    noted; a Lunch read as everyone every day and answered recurring leaves out the trip day; a
+    division's set time never covers a group on its trip day; an elective set's time
+    leaves out a bunk on a trip during it, said on the review; with no bunk left, no time, said).
     Counter-cases: an event over Lunch still has it filled; a trip at another time of day leaves
     the set's time for everyone; every bunk on a trip one day puts the set on its other day only.
-    Code: `items.js` `tripCells`, `timetableFacts` (`away`); `electives.js` `setTime`; `plan.js`
-    `importNotes`.
+    Code: `items.js` `tripCells`, `timetableFacts` (`away`, `trips`), `recurringPatterns`;
+    `proposal.js` `compareRecurring`; `electives.js` `setTime`; `plan.js` `importNotes`.
 
 19. **An activity shared only within one division is "Same division only"** (Greg 2026-12-05:
     "if the location can take 2, or the activity, and the import shows that they don't have to be

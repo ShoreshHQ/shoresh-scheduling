@@ -902,13 +902,18 @@ export function importNotes(proposal, t) {
         text: `${set.name} on ${u.day}: different ${t.pIn("Group")} hold it across different ${t.pIn("TimeBlock")}, so Shoresh can't link them. Each ${t.sIn("TimeBlock")} is chosen separately.`
       })
     );
-    // INGEST-3.18: a group on a trip during the set is left out of who its time is for.
-    const onTrip = (set.time && set.time.leftOnTrip) || [];
+    // INGEST-3.18: a group on a trip during the set is left out of who its time is for; every
+    // group, and the set keeps no time.
+    const onTrip = (set.time && set.time.leftOnTrip) || set.allOnTrip || [];
     if (onTrip.length) {
       const who = [...onTrip].sort(compareText);
+      const one = who.length === 1;
+      const trip = article(t.sIn("Trip"));
       notes.push({
         key: `setTrip|${set.name}`,
-        text: `${who.join(", ")} ${who.length === 1 ? "is" : "are"} on a trip during ${set.name} in the file, so ${set.name}'s time leaves ${who.length === 1 ? "it" : "them"} out.`
+        text: set.time
+          ? `${who.join(", ")} ${one ? "is" : "are"} on ${trip} during ${set.name} in the file, so ${set.name}'s time leaves ${one ? "it" : "them"} out.`
+          : `${who.join(", ")} ${one ? "is" : "are"} on ${trip} during ${set.name} in the file, so ${set.name} has no time; put it in by hand.`
       });
     }
   }

@@ -191,6 +191,8 @@ function timetableFacts(t, usable, ctx) {
   const present = new Set(
     [...busy.keys()].map((k) => k.split("|").slice(0, 3).join("|"))
   );
+  // INGEST-3.18: where the file shows a group on a trip.
+  const trips = tripCells(here, ctx.noted);
   return {
     groups,
     groupsByWeek,
@@ -199,6 +201,7 @@ function timetableFacts(t, usable, ctx) {
     weeks,
     busy,
     away,
+    trips,
     present,
     // INGEST-2.9: a group here for part of the day is away the other part, not a gap.
     atCamp: (group, block) => atCampIn(ctx.availability, t, group, block),
@@ -508,9 +511,52 @@ export function setTimeRecords(decision, keyOf) {
       ...where
     }));
   }
-  return withLunchFilled(decision).map((p) =>
+  return recurringPatterns(decision).map((p) =>
     recurringRecord(decision, keyOf, t, where, p)
   );
+}
+
+/**
+ * A recurring activity's patterns as the import sets them up: its Lunch filled in (INGEST-3.13),
+ * then never on a group's day the file shows it on a trip in its blocks (INGEST-3.18, Greg
+ * 2026-12-05). A pattern read as everyone every day (rule 9's question answered "recurring")
+ * loses each group's trip days; the groups left with the same days are one pattern.
+ */
+export function recurringPatterns(decision) {
+  const patterns = withLunchFilled(decision);
+  const trips = decision.facts && decision.facts.trips;
+  if (!trips || trips.size === 0) {
+    return patterns;
+  }
+  const week = decision.week;
+  const result = [];
+  for (const p of patterns) {
+    const blocks = Array.from({ length: p.length }, (_, k) => p.block + k);
+    const byDays = new Map();
+    for (const g of p.groups) {
+      const days = p.days.filter(
+        (d) => !blocks.some((b) => trips.has(`${week}|${g}|${d}|${b}`))
+      );
+      if (days.length === 0) {
+        continue;
+      }
+      const key = [...days].sort().join();
+      if (!byDays.has(key)) {
+        byDays.set(key, { days, groups: [] });
+      }
+      byDays.get(key).groups.push(g);
+    }
+    for (const { days, groups } of byDays.values()) {
+      const lunchFor = (p.lunchFor || []).filter((g) => groups.includes(g));
+      result.push({
+        ...p,
+        days,
+        groups,
+        lunchFor: lunchFor.length ? lunchFor : undefined
+      });
+    }
+  }
+  return result;
 }
 
 /**

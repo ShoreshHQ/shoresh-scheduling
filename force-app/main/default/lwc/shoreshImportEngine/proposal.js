@@ -13,11 +13,11 @@ import {
   earlyOf,
   notedKind,
   notedNames,
+  recurringPatterns,
   setTimeRecords,
   tripCells,
   usablePlacements,
-  withDistinctKeys,
-  withLunchFilled
+  withDistinctKeys
 } from "./items";
 import { readAvailability } from "./availability";
 import { deletedAs, deletionsIn } from "./deleted";
@@ -204,8 +204,9 @@ function sameDays(record, days) {
 
 function compareRecurring(decision, record, ctx) {
   const t = decision.timetable;
-  // INGEST-3.13: the file's Lunch as the import sets it up, its event days filled (INGEST-3.18).
-  const patterns = withLunchFilled(decision);
+  // INGEST-3.13, 3.18: the file's set time as the import sets it up, Lunch filled under an event,
+  // never on a trip.
+  const patterns = recurringPatterns(decision);
   if (patterns.length !== 1 || decision.strays.length > 0) {
     ctx.notes.push({
       type: "kindDiffers",

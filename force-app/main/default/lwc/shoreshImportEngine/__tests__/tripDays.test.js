@@ -73,6 +73,30 @@ describe("INGEST-3.18: nothing set up is widened onto a trip", () => {
     );
   });
 
+  it("INGEST-3.18: a Lunch read as everyone every day and answered recurring leaves out a group's trip day", () => {
+    // Every bunk eats in the same block (rule 9 asks: fixed, recurring or activity); Bunk 2 is on
+    // a trip over it on Tuesday.
+    const together = (g, d, b) => {
+      if (g === 1 && d === 1 && b >= 1 && b <= 3) return "Field Trip";
+      return b === 2 ? "Lunch" : ROTATION[(g + d + b) % ROTATION.length];
+    };
+    const p = propose(together);
+    expect(
+      p.recurring.filter((r) => r.name === "Lunch").length
+    ).toBeGreaterThan(0);
+    expect(daysOf(p, "Lunch", "Bunk 2")).not.toContain("Tuesday");
+    expect(daysOf(p, "Lunch", "Bunk 2")).toHaveLength(4);
+    GROUPS.filter((g) => g !== "Bunk 2").forEach((g) =>
+      expect(daysOf(p, "Lunch", g)).toHaveLength(5)
+    );
+    // Each group is in one Lunch record: no day twice.
+    GROUPS.forEach((g) =>
+      expect(new Set(daysOf(p, "Lunch", g)).size).toBe(
+        daysOf(p, "Lunch", g).length
+      )
+    );
+  });
+
   it("INGEST-3.18: a division's set time never covers a group on its trip day", () => {
     // The Seniors swim in the first block every day; Bunk 3 is on a trip all Wednesday morning.
     const swim = (g, d, b) => {
@@ -136,6 +160,7 @@ const proposeSet = (cell) => {
   };
 };
 
+// ELECT-7.4
 describe("INGEST-3.18: an elective set's time is never widened onto a trip", () => {
   it("INGEST-3.18: a bunk on a trip during the set on Thursday is left out of who its time is for, said on the review", () => {
     // Bunk 2 is out from Lunch on Thursday: its Chugim cell says the trip.
@@ -172,13 +197,16 @@ describe("INGEST-3.18: an elective set's time is never widened onto a trip", () 
     expect(set).toMatchObject({ days: ["Tuesday"], who: [] });
   });
 
-  it("INGEST-3.18: every bunk on a trip during it on one of its days: the set keeps no time, placed by hand", () => {
+  it("INGEST-3.18: every bunk on a trip during it on one of its days: the set keeps no time, placed by hand, said on the review", () => {
     // The Juniors are out on Tuesday afternoon, the Seniors on Thursday's.
-    const { set } = proposeSet(
+    const { p, set } = proposeSet(
       chugim((g, d, b) => b >= 2 && (g < 2 ? d === 1 : d === 3))
     );
     expect(set).toMatchObject({ name: "Chugim" });
     expect(set.days).toBeUndefined();
     expect(set.blockKey).toBeUndefined();
+    expect(importNotes(p, terms).map((n) => n.text)).toContain(
+      "Bunk 1, Bunk 2, Bunk 3, Bunk 4 are on a trip during Chugim in the file, so Chugim has no time; put it in by hand."
+    );
   });
 });
