@@ -54,7 +54,7 @@ public with sharing class AgentLinkedChoiceRefs {
     ];
     String what = labels.singularInSentence('ElectiveSet');
     if (sets.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         season.Name + ' has no ' + what + '.' + NOTHING
       );
     }
@@ -74,7 +74,7 @@ public with sharing class AgentLinkedChoiceRefs {
     for (ElectiveSet__c each : sets) {
       names.add(each.Name);
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       (String.isBlank(asked)
           ? 'Say which ' + what + ' (elective_set).'
           : 'No ' + what + ' called "' + asked.left(80) + '".') +
@@ -106,7 +106,7 @@ public with sharing class AgentLinkedChoiceRefs {
     if (at >= 0) {
       return offerings[at];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       (String.isBlank(activity)
           ? 'Say which ' +
             labels.singularInSentence('Activity') +
@@ -155,7 +155,7 @@ public with sharing class AgentLinkedChoiceRefs {
       return found[0];
     }
     if (found.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         others.isEmpty()
           ? noSuch(name, names) // There, but under another activity: '"Drama" is linked to Drama, not "Archery".'
           : '"' +
@@ -168,7 +168,7 @@ public with sharing class AgentLinkedChoiceRefs {
             NOTHING
       );
     }
-    throw new ShoreshException(twoCalled(found, activity));
+    throw new SchedulingException(twoCalled(found, activity));
   }
 
   private String noSuch(String name, List<String> names) {
@@ -214,7 +214,7 @@ public with sharing class AgentLinkedChoiceRefs {
     }
     String value = APPLIES_TO.get(asked.toLowerCase());
     if (value == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'It applies to All, Only these or All except (applies_to).'
       );
     }
@@ -224,7 +224,7 @@ public with sharing class AgentLinkedChoiceRefs {
   /** A name is at most what the editor's field takes. */
   public static void refuseLongName(String name) {
     if (name != null && name.length() > 80) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' + name.left(80) + '…" is longer than 80 characters.' + NOTHING
       );
     }

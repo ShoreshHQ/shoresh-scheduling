@@ -224,7 +224,7 @@ private class IncomingStaffTest {
       );
     }
     Id importId = camp.imports()[0].Id;
-    System.runAs(camp.sender('Shoresh_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       ImportUndo.Result undone = ImportUndo.undo(importId);
       Assert.areEqual(1, undone.removed);
       Assert.areEqual(1, undone.restored);
@@ -251,7 +251,7 @@ private class IncomingStaffTest {
       );
     }
     Assert.areEqual(0, staff(camp.season.Id).size());
-    System.runAs(camp.sender('Shoresh_Scheduler')) {
+    System.runAs(camp.sender('Scheduler')) {
       Map<String, Object> answer = send(
         new List<Map<String, Object>>{ one('S-1', 'Dana Levi') }
       );

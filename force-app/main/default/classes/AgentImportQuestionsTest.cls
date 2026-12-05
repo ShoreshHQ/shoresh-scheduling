@@ -7,15 +7,15 @@ private class AgentImportQuestionsTest {
   private static final String OPEN_FILES = '[{"name":"maple-grove.xlsx","sheets":[]}]';
 
   private static Season__c newSeason() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    return ShoreshTestData.season(camp.Id, 'Summer 2027');
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    return TestData.season(camp.Id, 'Summer 2027');
   }
 
   // API-1.144: an AI asks for the last import's questions and gets the very files it read; none
   // open is said.
   @IsTest
   static void anAgentReopensTheQuestionsTheLastImportLeft() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Object> read = afterAnOpenImport(true);
       Assert.areEqual(OPEN_FILES, read.get('open_files'));
     }
@@ -24,7 +24,7 @@ private class AgentImportQuestionsTest {
   // API-1.144
   @IsTest
   static void anAgentReadsNoQuestionsUnlessItAsks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Object> plain = afterAnOpenImport(false);
       Assert.isFalse(plain.containsKey('open_files'));
     }
@@ -56,7 +56,7 @@ private class AgentImportQuestionsTest {
   // API-1.144
   @IsTest
   static void anAgentIsToldWhenNoImportHasQuestionsLeft() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       String name = [SELECT Name FROM Season__c WHERE Id = :season.Id].Name;
       Test.startTest();
@@ -78,7 +78,7 @@ private class AgentImportQuestionsTest {
   // API-1.144: an import whose questions were all answered leaves none to reopen, said the same way.
   @IsTest
   static void anAgentIsToldWhenTheLastImportLeftNoQuestions() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       plan.put('fileData', OPEN_FILES);

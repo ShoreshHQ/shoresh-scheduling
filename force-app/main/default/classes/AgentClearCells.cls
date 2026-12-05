@@ -66,11 +66,11 @@ global with sharing class AgentClearCells {
 
   private static void refuseUnlessClear(AgentWeeks.Week week, String change) {
     if (String.isBlank(change) || !change.startsWith(CLEARED)) {
-      throw new ShoreshException(UNREADABLE);
+      throw new SchedulingException(UNREADABLE);
     }
     // Generated Schedule has no Clear (its Start over is start_over_week), as on the screen.
     if (!week.manual) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Clear day and Clear week are on Manual Build only. Nothing was changed.'
       );
     }
@@ -79,12 +79,12 @@ global with sharing class AgentClearCells {
   /** The preview's lines as sentences, each ending with its full stop; anything else is refused. */
   private static String sentences(Object lines) {
     if (!(lines instanceof List<Object>) || ((List<Object>) lines).isEmpty()) {
-      throw new ShoreshException(UNREADABLE);
+      throw new SchedulingException(UNREADABLE);
     }
     List<String> said = new List<String>();
     for (Object line : (List<Object>) lines) {
       if (!(line instanceof String) || String.isBlank((String) line)) {
-        throw new ShoreshException(UNREADABLE);
+        throw new SchedulingException(UNREADABLE);
       }
       String text = ((String) line).trim();
       said.add(text.endsWith('.') ? text : text + '.');

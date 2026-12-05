@@ -30,7 +30,7 @@ public with sharing class UserModeWrites {
    */
   private static String nameOf(SObject record) {
     if (
-      ShoreshSchema.field(record.getSObjectType(), 'Name')
+      PackageSchema.field(record.getSObjectType(), 'Name')
         .getDescribe()
         .isAutoNumber()
     ) {
@@ -42,7 +42,7 @@ public with sharing class UserModeWrites {
     }
     List<SObject> saved = Database.queryWithBinds(
       'SELECT Name FROM ' +
-        ShoreshSchema.queryName(record.getSObjectType()) +
+        PackageSchema.queryName(record.getSObjectType()) +
         ' WHERE Id = :recordId',
       new Map<String, Object>{ 'recordId' => record.Id },
       AccessLevel.USER_MODE

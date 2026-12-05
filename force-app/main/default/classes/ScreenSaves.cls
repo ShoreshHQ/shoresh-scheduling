@@ -246,7 +246,7 @@ public with sharing class ScreenSaves {
     }
     try {
       SeasonNames.refuseTaken(records);
-    } catch (ShoreshException taken) {
+    } catch (SchedulingException taken) {
       throw ScreenErrors.of(taken.getMessage());
     }
   }
@@ -263,7 +263,7 @@ public with sharing class ScreenSaves {
       : null;
     // The screen's names (with the package's prefix once it has one) are turned into fields.
     for (String name : record.getPopulatedFieldsAsMap().keySet()) {
-      Schema.SObjectField field = ShoreshSchema.field(kind, name);
+      Schema.SObjectField field = PackageSchema.field(kind, name);
       Boolean shown =
         allowed.contains(field) || (parent != null && field == parent);
       if (name != 'Id' && !shown) {

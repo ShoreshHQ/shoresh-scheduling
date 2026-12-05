@@ -2,7 +2,7 @@
 private class CampLabelsTest {
   @IsTest
   static void modelTermsShowWhenACampHasNoLabels() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     CampLabels labels = CampLabels.forCamp(camp.Id);
     Assert.areEqual('Group', labels.singular('Group'));
     Assert.areEqual('Groups', labels.plural('Group'));
@@ -20,7 +20,7 @@ private class CampLabelsTest {
 
   @IsTest
   static void campLabelsReplaceModelTermsExactlyAsTyped() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new CampLabel__c(
         Camp__c = camp.Id,
@@ -43,7 +43,7 @@ private class CampLabelsTest {
   // CORE-1.34
   @IsTest
   static void wordsLeftStandardFollowTheCampsWordTheyBelongTo() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new List<CampLabel__c>{
         new CampLabel__c(
@@ -98,7 +98,7 @@ private class CampLabelsTest {
 
   @IsTest
   static void articlesAndTheSeatsTitleFollowTheCampsWords() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new List<CampLabel__c>{
         new CampLabel__c(
@@ -134,7 +134,7 @@ private class CampLabelsTest {
   // CORE-1.36
   @IsTest
   static void anOfferingIsSaidInTheCampsElectiveWords() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new CampLabel__c(
         Camp__c = camp.Id,
@@ -179,8 +179,8 @@ private class CampLabelsTest {
 
   @IsTest
   static void labelsBelongToTheirOwnCamp() {
-    Camp__c willow = ShoreshTestData.camp('Camp Willow');
-    Camp__c cedar = ShoreshTestData.camp('Camp Cedar');
+    Camp__c willow = TestData.camp('Camp Willow');
+    Camp__c cedar = TestData.camp('Camp Cedar');
     Database.insert(
       new CampLabel__c(
         Camp__c = willow.Id,
@@ -199,7 +199,7 @@ private class CampLabelsTest {
 
   @IsTest
   static void allListsEveryTermWithItsLabel() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     CampLabel__c bunk = new CampLabel__c(
       Camp__c = camp.Id,
       ModelTerm__c = 'Group',
@@ -231,7 +231,7 @@ private class CampLabelsTest {
 
   @IsTest
   static void keyIsFilledAndASecondLabelForTheSameTermIsRefused() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     CampLabel__c first = new CampLabel__c(
       Camp__c = camp.Id,
       ModelTerm__c = 'Group',
@@ -267,7 +267,7 @@ private class CampLabelsTest {
 
   @IsTest
   static void twoLabelsForOneTermInOneSaveAreRefused() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     List<Database.SaveResult> results = Database.insert(
       new List<CampLabel__c>{
         new CampLabel__c(
@@ -303,11 +303,11 @@ private class CampLabelsTest {
   // another camp's word) is never the one changed or removed.
   @IsTest
   static void aSentRecordIsNeverTheOneSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
-      Camp__c cedar = ShoreshTestData.camp('Camp Cedar');
-      Season__c season = ShoreshTestData.season(willow.Id, 'Summer 2026');
-      Program__c main = ShoreshTestData.program(season.Id, 'Main');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
+      Camp__c cedar = TestData.camp('Camp Cedar');
+      Season__c season = TestData.season(willow.Id, 'Summer 2026');
+      Program__c main = TestData.program(season.Id, 'Main');
       CampLabel__c cedars = new CampLabel__c(
         Camp__c = cedar.Id,
         ModelTerm__c = 'Group',

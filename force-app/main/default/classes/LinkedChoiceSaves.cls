@@ -117,7 +117,7 @@ public with sharing class LinkedChoiceSaves {
       WITH USER_MODE
     ];
     if (found.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'That ' +
             CampLabels.modelTermsOnly().singularInSentence('Offering') +
@@ -189,7 +189,7 @@ public with sharing class LinkedChoiceSaves {
         ]
         .isEmpty()
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'That ' +
             wordsOfGone(choiceId).singularInSentence('LinkedChoice') +
@@ -240,7 +240,7 @@ public with sharing class LinkedChoiceSaves {
   private static void refuseBlankName(String name, Id campId) {
     if (String.isBlank(name)) {
       CampLabels labels = CampLabels.forCamp(campId);
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give the ' +
           labels.singularInSentence('LinkedChoice') +
           ' a name: it is what a sheet says to choose it.'

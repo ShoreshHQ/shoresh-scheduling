@@ -168,7 +168,7 @@ public with sharing class AgentSetupFields {
   ) {
     for (String key : given.keySet()) {
       if (known.get(key) == null) {
-        throw new ShoreshException(noField(key, found));
+        throw new SchedulingException(noField(key, found));
       }
     }
   }
@@ -227,7 +227,7 @@ public with sharing class AgentSetupFields {
       return new Map<String, Object>();
     }
     if (!(fields instanceof Map<String, Object>)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'This has to be given as names and values, not as one value.'
       );
     }
@@ -265,7 +265,7 @@ public with sharing class AgentSetupFields {
       }
     }
     if (!missing.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what each field held when you read it (seen: ' +
           String.join(missing, ', ') +
           '), as read_from_setup gives it, so a change someone made since isn\'t overwritten.'

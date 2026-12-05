@@ -7,12 +7,12 @@
 private class LocationAreasTest {
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids = new Map<String, Id>();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      ids.putAll(ShoreshTestData.placesAndActivities(season.Id));
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      ids.putAll(TestData.placesAndActivities(season.Id));
       ids.put('Season', season.Id);
       ids.put('Camp', camp.Id);
     }

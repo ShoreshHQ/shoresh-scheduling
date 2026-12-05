@@ -342,7 +342,7 @@ describe("the repo's copy and the built copy", () => {
     expect(repo.stderr.split("\n")[0]).toBe(REPO_COPY);
     expect(repo.stderr.split("\n")[1]).toMatch(/^Usage/);
     const built = run(
-      "force-app/main/default/staticresources/ShoreshConnect/cli.js"
+      "force-app/main/default/staticresources/Connector/cli.js"
     );
     expect(built.stderr).toMatch(/^Usage/);
     expect(built.stderr).not.toContain(REPO_COPY);

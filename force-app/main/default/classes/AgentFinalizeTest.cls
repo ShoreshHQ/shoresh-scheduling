@@ -22,7 +22,7 @@ private class AgentFinalizeTest {
   // seats being worked on become the final ones; a second Finalize is refused, nothing changed.
   @IsTest
   static void finalizeAsksFirstThenMakesTheSeatsFinal() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Test.startTest();
@@ -67,7 +67,7 @@ private class AgentFinalizeTest {
   // nothing is finalized.
   @IsTest
   static void finalizeAsksWhichSetWhenTheSeasonHasTwo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Database.insert(
@@ -98,7 +98,7 @@ private class AgentFinalizeTest {
   // API-1.70: seats still being worked on can't be reopened as a new draft; nothing is made.
   @IsTest
   static void seatsStillADraftAreNotReopened() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Map<String, Object> seen = new Map<String, Object>{
@@ -157,7 +157,7 @@ private class AgentFinalizeTest {
   // API-1.66: a big save of seats still being written is read with how far it has got.
   @IsTest
   static void aBigSaveStillGoingIsReadWithHowFar() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       bigSave(9000, 12000, null);
       Test.startTest();
@@ -173,7 +173,7 @@ private class AgentFinalizeTest {
   // API-1.66: a big save that stopped is read with how far it got and why.
   @IsTest
   static void aBigSaveThatStoppedIsReadWithWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       bigSave(9000, 12000, 'Salesforce stopped it before the end.');
       Test.startTest();
@@ -209,7 +209,7 @@ private class AgentFinalizeTest {
   // API-1.71: a big clear still going is read with how far it has got.
   @IsTest
   static void aBigClearStillGoingIsReadWithHowFar() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       String read = clearNow(null);
       Assert.isTrue(
         read.contains('Still clearing: 9,000 of 12,000 gone.'),
@@ -221,7 +221,7 @@ private class AgentFinalizeTest {
   // API-1.71: a big clear that stopped is read with how far it got and why.
   @IsTest
   static void aBigClearThatStoppedIsReadWithWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       String read = clearNow('Salesforce stopped it before the end.');
       Assert.isTrue(
         read.contains(

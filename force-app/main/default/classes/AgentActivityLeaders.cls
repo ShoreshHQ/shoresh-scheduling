@@ -106,7 +106,7 @@ public with sharing class AgentActivityLeaders {
     if (at >= 0) {
       return staff[at].Id;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is no ' +
         labels.singularInSentence('StaffMember') +
         ' called "' +

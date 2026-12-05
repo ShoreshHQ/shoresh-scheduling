@@ -30,7 +30,7 @@ global with sharing class AgentLockElectiveSeat implements AgentRequest.Change {
 
   public String run(Map<String, Object> body) {
     if (!(body.get('locked') instanceof Boolean)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say whether to lock it (locked: true) or unlock it (locked: false).'
       );
     }

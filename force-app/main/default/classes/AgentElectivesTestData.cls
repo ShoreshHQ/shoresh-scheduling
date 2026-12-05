@@ -23,8 +23,8 @@ public class AgentElectivesTestData {
   public static void camp() {
     ids = new TestCamp().build();
     List<Activity__c> activities = new List<Activity__c>{
-      ShoreshTestData.activity(ids.get('Season'), 'Archery', null),
-      ShoreshTestData.activity(ids.get('Season'), 'Drama', null)
+      TestData.activity(ids.get('Season'), 'Archery', null),
+      TestData.activity(ids.get('Season'), 'Drama', null)
     };
     Database.insert(activities, AccessLevel.USER_MODE);
     ElectiveSet__c chugim = new ElectiveSet__c(

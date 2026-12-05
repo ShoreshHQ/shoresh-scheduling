@@ -59,7 +59,7 @@ public with sharing class SpecialSetTimes {
     }
   }
 
-  private static ShoreshException notStartedWith(
+  private static SchedulingException notStartedWith(
     String name,
     SpecialSchedule.Owner owner
   ) {
@@ -68,7 +68,7 @@ public with sharing class SpecialSetTimes {
       labels.pluralInSentence('FixedActivity') +
       ' and ' +
       labels.pluralInSentence('RecurringActivity');
-    return new ShoreshException(
+    return new SchedulingException(
       name +
         ' can\'t be put in ' +
         owner.name +

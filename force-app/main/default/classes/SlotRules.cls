@@ -83,7 +83,7 @@ public with sharing class SlotRules {
     Set<Id> result = new Set<Id>();
     for (SlotEdits.Edit edit : edits) {
       if (edit?.runs == null || (edit.runs.isEmpty() && edit.rain == null)) {
-        throw new ShoreshException('That change could not be read.');
+        throw new SchedulingException('That change could not be read.');
       }
       for (SlotEdits.Run run : edit.runs) {
         result.addAll(activityIdsIn(run));
@@ -125,7 +125,7 @@ public with sharing class SlotRules {
   public Activity__c seasonActivity(String slot) {
     Activity__c activity = activityOf(slot);
     if (activity == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That ' +
           labels.singularInSentence('Activity') +
           ' was not found. It may have been deleted.'

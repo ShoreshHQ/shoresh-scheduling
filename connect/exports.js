@@ -3,9 +3,9 @@
  * (API-1.86 to API-1.89): every file a screen's Download, Excel or Print makes, made here on the
  * person's own computer exactly as the screen makes it. What the screen reads before its file is
  * read (GET /v1/<api>); the file is worked out with the screen's own modules (shipped beside this
- * file: c/shoreshScheduleExport, c/shoreshElectiveSeats downloads.js, c/shoreshLists export.js),
+ * file: c/scheduleExport, c/electiveSeats downloads.js, c/lists export.js),
  * turned into an Excel file by the same code and SheetJS copy the screen uses
- * (c/shoreshDownload workbook.js), and saved in the person's Downloads folder (API-1.90). Nothing
+ * (c/download workbook.js), and saved in the person's Downloads folder (API-1.90). Nothing
  * is sent anywhere else.
  *
  * Print: the screen hands its printout component the pages and asks the browser to print. Here
@@ -63,8 +63,8 @@ function printoutPage(page, printout) {
   // Inside a script: no "</script>" can end it early.
   const data = JSON.stringify(printout).replace(/</g, "\\u003c");
   return page.replace(
-    "window.SHORESH_PRINTOUT = /* SHORESH_PRINTOUT */ null;",
-    () => `window.SHORESH_PRINTOUT = ${data};`
+    "window.PRINTOUT = /* PRINTOUT */ null;",
+    () => `window.PRINTOUT = ${data};`
   );
 }
 

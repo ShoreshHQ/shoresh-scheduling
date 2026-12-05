@@ -120,7 +120,7 @@ global with sharing class AgentChangeSetup implements AgentRequest.Change, Agent
     }
     List<String> names = AgentSetupFields.namesOf(found.term);
     names.addAll(AgentRunsIn.namesOf(found.term));
-    throw new ShoreshException(
+    throw new SchedulingException(
       names.isEmpty()
         ? AgentSetupFields.aOrAn(found.kind) +
           ' has nothing to set but its name (rename_in_setup renames it).'

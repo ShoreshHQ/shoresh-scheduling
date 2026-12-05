@@ -13,7 +13,7 @@ const { handle } = require("../mcp");
 const { call: callAs, importModules } = require("../client");
 
 const LWC = path.resolve(__dirname, "../../force-app/main/default/lwc");
-const engine = require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`);
+const engine = require(`${LWC}/importEngine/importEngine.js`);
 const {
   ordinaryCamp,
   pagesOf
@@ -21,7 +21,7 @@ const {
 
 // Its real place (macOS's temporary folder is reached through a link), as a person's own folder is.
 const DIR = fs.realpathSync(
-  fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-pdf-"))
+  fs.mkdtempSync(path.join(os.tmpdir(), "connector-pdf-"))
 );
 afterAll(() => fs.rmSync(DIR, { recursive: true, force: true }));
 
@@ -151,12 +151,10 @@ describe("a schedule PDF read as the import's sheets", () => {
   it("INGEST-1.11: the connector as shipped reads a PDF on a computer with nothing else installed", async () => {
     // pdf.js asks for packages the connector doesn't ship and says so; only the pages reach stdout.
     const { execFileSync } = require("child_process");
-    const shipped = fs.mkdtempSync(
-      path.join(os.tmpdir(), "shoresh-connector-")
-    );
+    const shipped = fs.mkdtempSync(path.join(os.tmpdir(), "connector-copy-"));
     const RESOURCE = path.resolve(
       __dirname,
-      "../../force-app/main/default/staticresources/ShoreshConnect"
+      "../../force-app/main/default/staticresources/Connector"
     );
     for (const f of [
       "pdfPages.js",
@@ -573,16 +571,16 @@ describe("import_last_year with a PDF", () => {
   const imports = async () =>
     importModules({
       engine,
-      lists: require(`${LWC}/shoreshLists/shoreshLists.js`),
-      table: require(`${LWC}/shoreshListImport/table.js`),
-      terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-      screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-      remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-      patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-      choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-      flow: require(`${LWC}/shoreshImport/flow.js`),
-      summary: require(`${LWC}/shoreshImport/summary.js`),
-      fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+      lists: require(`${LWC}/lists/lists.js`),
+      table: require(`${LWC}/listImport/table.js`),
+      terms: require(`${LWC}/terms/terms.js`),
+      screens: require(`${LWC}/screens/screens.js`),
+      remembered: require(`${LWC}/remembered/remembered.js`),
+      patterns: require(`${LWC}/patterns/patterns.js`),
+      choices: require(`${LWC}/choicesReader/choicesReader.js`),
+      flow: require(`${LWC}/importScreen/flow.js`),
+      summary: require(`${LWC}/importScreen/summary.js`),
+      fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
     });
   const setup = {
     season: { Id: "a00000000000001AAA", Name: "Summer 2026" },
@@ -700,8 +698,8 @@ describe("import_last_year with a PDF", () => {
     };
     const said = inScript
       ? await handle(
-          message("run_shoresh_script", {
-            script: `return (await shoresh.import_last_year(${JSON.stringify(args)})).text;`
+          message("run_script", {
+            script: `return (await camp.import_last_year(${JSON.stringify(args)})).text;`
           }),
           options
         )

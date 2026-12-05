@@ -142,7 +142,7 @@ public with sharing class AgentRequest {
    * that says a failure in its own words keeps its kind (AgentRefusal.wrapped).
    */
   private static String refused(Exception given, RestResponse response) {
-    Exception e = given instanceof ShoreshException ||
+    Exception e = given instanceof SchedulingException ||
       given instanceof AuraHandledException
       ? given
       : FailureKind.of(given, ScreenErrors.words(given));

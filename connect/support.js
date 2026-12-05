@@ -9,10 +9,10 @@
 const crypto = require("crypto");
 
 // Letters and digits that can't be heard or read as another: the same set as ErrorCodes.cls and
-// c/shoreshErrors (support.test.js keeps the three the same).
+// c/errors (support.test.js keeps the three the same).
 const CODE_LETTERS = "ACDEFGHJKMNPQRTUVWXY34679";
 const CODE = new RegExp(`^[${CODE_LETTERS}]{3}-[${CODE_LETTERS}]{3}$`);
-// " For support: K7Q-4MX." as c/shoreshErrors forSupport writes it.
+// " For support: K7Q-4MX." as c/errors forSupport writes it.
 const SAID = / For support: ([A-Z0-9]{3}-[A-Z0-9]{3})\./g;
 // The most detail kept with one code (the Error Log's Detail field holds 32,768).
 const MOST_DETAIL = 32000;
@@ -29,7 +29,7 @@ const unseen = (c) =>
   c === 0xfeff;
 // Salesforce refusing the door itself: the person hasn't Shoresh Scheduler (its classes).
 const NO_CLASS_ACCESS = /access to the Apex class/;
-// What the screens say when they can't say what didn't happen (c/shoreshErrors NOTHING_HAPPENED).
+// What the screens say when they can't say what didn't happen (c/errors NOTHING_HAPPENED).
 const NOTHING_HAPPENED = "That didn't work. Try again.";
 
 /** A new code, "K7Q-4MX". */

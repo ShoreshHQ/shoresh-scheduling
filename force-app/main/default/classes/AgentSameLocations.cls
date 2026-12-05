@@ -92,7 +92,7 @@ global with sharing class AgentSameLocations implements AgentRequest.SentenceRea
   ) {
     String key = LocationMerge.sameNameKey(name);
     if (String.isBlank(key)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which ' + labels.singularInSentence('Location') + ' (name).'
       );
     }
@@ -117,7 +117,7 @@ global with sharing class AgentSameLocations implements AgentRequest.SentenceRea
       }
     }
     if (found.size() < 2) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Fewer than two ' +
           labels.pluralInSentence('Location') +
           ' are called "' +

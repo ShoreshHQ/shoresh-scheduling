@@ -2,19 +2,19 @@
  * Test helpers for namespace-safe fixtures. Write fixtures with bare names, as today, and pass
  * every record a mocked Apex method returns through nsRecord(). In the normal Jest run it changes
  * nothing; in the namespaced run (npm run test:unit:namespaced) it renames `StartDate__c` to
- * `Shoresh__StartDate__c`, which is what Salesforce sends in the namespaced package.
+ * `HereComesThe__StartDate__c`, which is what Salesforce sends in the namespaced package.
  *
- *   import { nsRecord, nsName } from "shoresh-jest/namespace";
+ *   import { nsRecord, nsName } from "test-support/namespace";
  *   getSeasonSetup.mockResolvedValue(nsRecord(SETUP));
  *   expect(saved).toEqual(nsRecord([{ sobjectType: nsName("Week__c"), StartDate__c: "2026-06-29" }]));
  *
- * The prefix comes from c/shoreshSchema, so the two can never disagree.
+ * The prefix comes from c/schema, so the two can never disagree.
  */
-import { NAMESPACE_PREFIX } from "c/shoreshSchema";
+import { NAMESPACE_PREFIX } from "c/schema";
 
 const CUSTOM = /__(c|r)$/;
 
-/** A bare custom name as the package has it: "Week__c" -> "Shoresh__Week__c" when namespaced. */
+/** A bare custom name as the package has it: "Week__c" -> "HereComesThe__Week__c" when namespaced. */
 export function nsName(name) {
   return CUSTOM.test(name) && !name.startsWith(NAMESPACE_PREFIX)
     ? NAMESPACE_PREFIX + name
@@ -44,7 +44,7 @@ export function nsRecord(value) {
 }
 
 /**
- * A name a component sent, with the package's prefix taken off ("Shoresh__Week__c" ->
+ * A name a component sent, with the package's prefix taken off ("HereComesThe__Week__c" ->
  * "Week__c"). In the namespaced run a custom name without the prefix fails the test.
  */
 export function bareName(name) {

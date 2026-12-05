@@ -28,7 +28,7 @@ global with sharing class AgentCreateSeason implements AgentRequest.Change {
     String first = AgentFields.text(body, 'start_date');
     String last = AgentFields.text(body, 'end_date');
     if (String.isBlank(name) || String.isBlank(first) || String.isBlank(last)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say its name, first day and last day (name, start_date, end_date).'
       );
     }
@@ -71,7 +71,7 @@ global with sharing class AgentCreateSeason implements AgentRequest.Change {
     if (String.isBlank(asked) && camps.size() == 1) {
       return camps[0];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       camps.isEmpty()
         ? 'There is no camp yet. Nothing was changed.'
         : (String.isBlank(asked)
@@ -92,7 +92,7 @@ global with sharing class AgentCreateSeason implements AgentRequest.Change {
       read = null;
     }
     if (read == null || String.valueOf(read) != asked) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give ' + field + ' as a date that exists, like 2027-06-28.'
       );
     }

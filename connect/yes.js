@@ -57,7 +57,7 @@ const POPUP = 4 + 48 + 256 + 4096;
 function askOnWindows(words, seconds, run, env) {
   const root = env.SystemRoot || env.SYSTEMROOT || "C:\\Windows";
   const powershell = `${root}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`;
-  const script = `(New-Object -ComObject WScript.Shell).Popup($env:SHORESH_QUESTION, ${seconds}, 'Shoresh', ${POPUP})`;
+  const script = `(New-Object -ComObject WScript.Shell).Popup($env:CONNECTOR_QUESTION, ${seconds}, 'Shoresh', ${POPUP})`;
   return new Promise((resolve) => {
     run(
       powershell,
@@ -69,7 +69,7 @@ function askOnWindows(words, seconds, run, env) {
       ],
       {
         timeout: (seconds + 5) * 1000,
-        env: { ...env, SHORESH_QUESTION: words }
+        env: { ...env, CONNECTOR_QUESTION: words }
       },
       (error, stdout) => {
         const said = String(stdout ?? "").trim();

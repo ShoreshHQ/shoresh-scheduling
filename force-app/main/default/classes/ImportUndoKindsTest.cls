@@ -27,7 +27,7 @@ private class ImportUndoKindsTest {
     Schema.SObjectField field,
     Object before
   ) {
-    String name = ShoreshSchema.localName(field);
+    String name = PackageSchema.localName(field);
     ImportLogEntries.Values values = new ImportLogEntries.Values(
       record,
       new Map<String, Object>{ name => before }
@@ -37,9 +37,9 @@ private class ImportUndoKindsTest {
   }
 
   private static Schema.SObjectField sortOrderOf(Schema.SObjectType kind) {
-    return ShoreshSchema.field(
+    return PackageSchema.field(
       kind,
-      ShoreshSchema.localName(Activity__c.SortOrder__c)
+      PackageSchema.localName(Activity__c.SortOrder__c)
     );
   }
 
@@ -57,7 +57,7 @@ private class ImportUndoKindsTest {
   // INGEST-5.10
   @IsTest
   static void ingest510AnImportThatChangedElevenKindsIsAllPutBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id seasonId = ids.get('Season');
       Database.insert(

@@ -74,7 +74,7 @@ private class ElectiveLargeCampTest {
   // ELECT-5.8: a full-size week is written in parts, its progress shown, other saves refused meanwhile.
   @IsTest
   static void aWeekOfTwelveThousandSeatsIsAssignedInParts() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(600).wholeWeek();
       String sent = JSON.serialize(camp.everyoneInDramaAllWeek(1));
       ElectiveBigSave.holdInTest = true;
@@ -117,7 +117,7 @@ private class ElectiveLargeCampTest {
   // through its web address, confirmed, stays under half the limits and starts the save in parts.
   @IsTest
   static void anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(600).wholeWeek();
       ElectiveBigSave.holdInTest = true;
       Map<String, Object> asked = ElectiveSeatsCampKept.assignThroughAnAi(
@@ -176,7 +176,7 @@ private class ElectiveLargeCampTest {
   // its state carried from part to end, its job kept on the run while it saves and cleared after.
   @IsTest
   static void aSaveInPartsRunsAsSalesforceRunsIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       // Past a bound of 5 rows, so it is saved in the background; one part holds all 8.
       ElectiveSeatSaves.rowBound = 5;
@@ -210,7 +210,7 @@ private class ElectiveLargeCampTest {
   // ELECT-5.8, ELECT-5.10: Assign again in parts writes the same seats, and empties what goes.
   @IsTest
   static void assignAgainInPartsWritesTheSameSeatsAndEmptiesWhatGoes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       Assert.areEqual(8, view.seats.size());
@@ -254,7 +254,7 @@ private class ElectiveLargeCampTest {
   // ELECT-5.9: a part that fails stops the save, keeping how far it got and why.
   @IsTest
   static void aPartThatFailsStopsTheSaveWithWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeatSaves.rowBound = 5;
       ElectiveBigSave.part = 3;
@@ -314,7 +314,7 @@ private class ElectiveLargeCampTest {
 
   @IsTest
   static void aPartThatDiedWithoutAWordStopsTheSaveAtTheEnd() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeatSaves.rowBound = 5;
       ElectiveBigSave.part = 3;
@@ -342,7 +342,7 @@ private class ElectiveLargeCampTest {
 
   @IsTest
   static void aCountThatIsNotThisSavesStopsIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeatSaves.rowBound = 5;
       ElectiveBigSave.part = 3;
@@ -368,7 +368,7 @@ private class ElectiveLargeCampTest {
 
   @IsTest
   static void finalizeInPartsIsFinalOnceEverySeatHasItsNames() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(6);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       ElectiveSeatSaves.rowBound = 5;
@@ -400,7 +400,7 @@ private class ElectiveLargeCampTest {
 
   @IsTest
   static void finalizeStoppedTakesItsVersionAwayAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(6);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       ElectiveSeatSaves.rowBound = 5;
@@ -437,7 +437,7 @@ private class ElectiveLargeCampTest {
 
   @IsTest
   static void clearInPartsTakesTheSeatsThenTheRunAndCampers() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(6);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
@@ -505,7 +505,7 @@ private class ElectiveLargeCampTest {
   // stopped there (900 seats and 3,600 choices in one part).
   @IsTest
   static void aClearPartOfSeatsAndChoicesTogetherTakesThemAll() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2100);
       ElectiveSeatSaves.AssignRequest one = new ElectiveSeatSaves.AssignRequest();
       one.runId = camp.runId;
@@ -546,7 +546,7 @@ private class ElectiveLargeCampTest {
   // ELECT-5.9: a job Salesforce ended is shown stopped, never saving for ever.
   @IsTest
   static void aSaveSalesforceStoppedWithoutAWordIsShownStoppedNotSavingForEver() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     ElectiveSeatsCamp camp;
     Id jobId;
     System.runAs(scheduler) {

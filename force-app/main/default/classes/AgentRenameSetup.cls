@@ -30,7 +30,7 @@ global with sharing class AgentRenameSetup implements AgentRequest.Change {
     AgentSetupRecords.Found found = AgentSetupRecords.find(body);
     String newName = AgentFields.text(body, 'new_name');
     if (String.isBlank(newName)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what to call the ' + found.kind + ' now (new_name).'
       );
     }

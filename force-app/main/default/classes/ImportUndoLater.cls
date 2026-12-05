@@ -33,7 +33,7 @@ public with sharing class ImportUndoLater {
     for (Integer i = 0; i < laterIds.size(); i += logsAtOnce) {
       if (queries == queryBudget) {
         // Shoresh's own refusal (CORE-6.15): no support code.
-        throw new ShoreshException(
+        throw new SchedulingException(
           'There have been too many imports since this one for Shoresh to check what they changed, so nothing was undone.'
         );
       }

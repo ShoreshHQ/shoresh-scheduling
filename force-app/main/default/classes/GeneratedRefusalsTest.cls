@@ -16,7 +16,7 @@ private class GeneratedRefusalsTest {
   // test still starts from the same camp, because a test's changes are undone when it ends.
   @TestSetup
   static void makeCamp() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = GeneratedTestData.camp();
@@ -153,12 +153,8 @@ private class GeneratedRefusalsTest {
   static void onlyThisSeasonsActivitiesArePlaced() {
     Map<String, Id> ids = camp();
     System.runAs(KeptCamp.scheduler(ids)) {
-      Season__c other = ShoreshTestData.season(ids.get('Camp'), 'Other summer');
-      Activity__c stranger = ShoreshTestData.activity(
-        other.Id,
-        'Archery',
-        null
-      );
+      Season__c other = TestData.season(ids.get('Camp'), 'Other summer');
+      Activity__c stranger = TestData.activity(other.Id, 'Archery', null);
       Database.insert(stranger, AccessLevel.SYSTEM_MODE);
       List<Integer> cell = GeneratedTestData.at(0, GeneratedTestData.PERIOD_2);
       Test.startTest();
@@ -247,7 +243,7 @@ private class GeneratedRefusalsTest {
     System.runAs(KeptCamp.scheduler(ids)) {
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      ShoreshTestData.timeBlock(ids.get('Main'), 'Period 3', 11);
+      TestData.timeBlock(ids.get('Main'), 'Period 3', 11);
       GeneratedWeek.Result result = generateFrom(read);
       Assert.isTrue(result.conflict);
       Assert.areEqual('Main\'s time blocks on Monday' + REOPEN, result.message);
@@ -262,7 +258,7 @@ private class GeneratedRefusalsTest {
     System.runAs(KeptCamp.scheduler(ids)) {
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      ShoreshTestData.timeBlock(ids.get('Main'), 'Period 3', 11);
+      TestData.timeBlock(ids.get('Main'), 'Period 3', 11);
       Database.update(
         new Season__c(Id = ids.get('Season'), NumberedDays__c = true),
         AccessLevel.SYSTEM_MODE
@@ -597,15 +593,12 @@ private class GeneratedRefusalsTest {
     Map<String, Id> ids = camp();
     System.runAs(KeptCamp.scheduler(ids)) {
       generated();
-      Schedule__c version = ShoreshTestData.version(
+      Schedule__c version = TestData.version(
         ids.get('Main'),
         ids.get('Week 1'),
         'Imported from last-summer.xlsx (made up)'
       );
-      Program__c evenings = ShoreshTestData.program(
-        ids.get('Season'),
-        'Evenings'
-      );
+      Program__c evenings = TestData.program(ids.get('Season'), 'Evenings');
       // Manual Build's draft of the same week (made directly: only its kind matters here).
       Schedule__c manual = new Schedule__c(
         Program__c = ids.get('Main'),
@@ -719,7 +712,7 @@ private class GeneratedRefusalsTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshCanNeitherReadNorSave() {
+  static void someoneWithoutTheAppCanNeitherReadNorSave() {
     GeneratedWeek.Save request;
     System.runAs(KeptCamp.scheduler(camp())) {
       request = GeneratedTestData.filled(
@@ -727,7 +720,7 @@ private class GeneratedRefusalsTest {
         'Swim'
       );
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         GeneratedTestData.inputs();
         Assert.fail('An outsider read the week.');

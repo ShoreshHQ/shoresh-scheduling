@@ -3,9 +3,9 @@
  * Roots' Import worksheet, worked out here exactly as the screen works them out. What the screen
  * reads before a file (GET /v1/<api>: the season's setup, the camp's words and remembered answers,
  * and the setup's stamp as seen) is read; the file the agent gives as data is read, set against
- * the setup and reviewed with the screen's own modules (c/shoreshLists: listProposal or
+ * the setup and reviewed with the screen's own modules (c/lists: listProposal or
  * workbookProposal, their questions, what is still waiting and the save request, and
- * c/shoreshListImport table.js: the review as the screen's table lays it out), shipped beside this
+ * c/listImport table.js: the review as the screen's table lays it out), shipped beside this
  * file. Nothing is saved without save: true, every question answered and every difference kept
  * or changed; then the screen's own save (POST /v1/<api>) with the seen, compared while the season
  * is locked.

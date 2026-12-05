@@ -7,8 +7,8 @@ private class SeasonNamesTest {
   // WEEK-1.8
   @IsTest
   static void twoNewSeasonsWithOneNameInOneSaveAreRefusedInOneQuery() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    User scheduler = ShoreshTestData.scheduler();
+    Camp__c camp = TestData.camp('Camp Willow');
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       List<Id> saved = SeasonSetupController.saveRecords(
         new List<SObject>{
@@ -56,9 +56,9 @@ private class SeasonNamesTest {
   // WEEK-1.8
   @IsTest
   static void aSeasonNameTakenInTheCampIsRefused() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Camp__c other = ShoreshTestData.camp('Camp Cedar');
-    User scheduler = ShoreshTestData.scheduler();
+    Camp__c camp = TestData.camp('Camp Willow');
+    Camp__c other = TestData.camp('Camp Cedar');
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       Id first = SeasonSetupController.saveRecords(
         new List<SObject>{ newSeason(camp.Id, 'Summer 2026') }

@@ -7,7 +7,7 @@ private class ElectiveFinalizeOverTest {
   // ELECT-5.7
   @IsTest
   static void finalizeIsRefusedWhileAnOfferingIsOverItsSeats() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       // Drama given a limit of 1 after both campers were seated in it.

@@ -10,7 +10,9 @@ public with sharing class SpecialImportCheck {
   /** Refuses a file read into a shape that can't be a schedule. */
   public static void check(SpecialScheduleImport.Imported imported) {
     if (!hasBoth(imported)) {
-      throw new ShoreshException('No schedule could be read out of that file.');
+      throw new SchedulingException(
+        'No schedule could be read out of that file.'
+      );
     }
     checkSize(imported.blocks.size(), imported.columns.size());
     checkTimes(imported.blocks);
@@ -23,7 +25,7 @@ public with sharing class SpecialImportCheck {
    */
   public static void checkSize(Integer blocks, Integer columns) {
     if (blocks > MAX_BLOCKS || columns > MAX_COLUMNS) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That file is too big to be one schedule. Check it is the right file.'
       );
     }
@@ -46,7 +48,9 @@ public with sharing class SpecialImportCheck {
         column.cells == null ||
         column.cells.size() != imported.blocks.size()
       ) {
-        throw new ShoreshException('That file could not be read. Try again.');
+        throw new SchedulingException(
+          'That file could not be read. Try again.'
+        );
       }
     }
   }
@@ -62,7 +66,7 @@ public with sharing class SpecialImportCheck {
         ? null
         : SpecialPlanClock.of(block.endTime);
       if (startTime == null || endTime == null || endTime <= startTime) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'A time in that file could not be read. Check its times and try again.'
         );
       }

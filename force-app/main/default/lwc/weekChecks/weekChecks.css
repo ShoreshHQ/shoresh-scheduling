@@ -1,0 +1,110 @@
+@import "c/tokens";
+
+/* The counter's dropdown (docs/design/manual-build.html #open): in the Edit menu's look. */
+:host {
+  display: inline-flex;
+}
+
+/* A line and its Accept, side by side. */
+.line {
+  display: flex;
+  align-items: stretch;
+}
+
+.line > button:first-child,
+.line > .note {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A short or over row: when the name and its unit don't both fit beside Accept, the unit goes
+   under, on the right, so the name is never squeezed under it. */
+.line > button:first-child {
+  flex-wrap: wrap;
+}
+
+/* Accept: shown when its line is under the pointer or keyboard focus is on the line or on it.
+   Still in the Tab and arrow order while hidden from the eye, so the keyboard reaches it. */
+.accept {
+  flex: none;
+  width: auto;
+  color: var(--scheduler-color-highlight);
+  font-weight: 500;
+  opacity: 0;
+}
+
+.line:hover .accept,
+.line:focus-within .accept {
+  opacity: 1;
+}
+
+.list {
+  width: var(--scheduler-pop-width, calc(var(--scheduler-u) * 64));
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* A line and its numbers ("Spread across the week · 54 of 54 on different days"): the numbers
+   go under, on the right, when they don't fit beside, never cut off at the edge. */
+.list > p.scheduler-pop-row {
+  flex-wrap: wrap;
+  padding-top: var(--scheduler-s1);
+  padding-bottom: var(--scheduler-s1);
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The slim bar: what is placed, in the highlight, on a recessed track. */
+.bar {
+  display: block;
+  height: var(--scheduler-s2);
+  margin: var(--scheduler-s2) var(--scheduler-space-control-x) 0;
+  border-radius: 2px;
+  background: var(--scheduler-surface-drawer);
+  box-shadow: var(--scheduler-well-in);
+  overflow: hidden;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--scheduler-color-highlight);
+}
+
+/* An under or over row's activity wraps rather than ending in "…": its unit ("5 groups over")
+   is longer than "5 of 4" was, and the name is what the director reads first. It keeps its own
+   width (the row's nowrap would otherwise let it shrink to nothing under the unit) and wraps only
+   when it is wider than the row. */
+.name {
+  flex: 1 0 auto;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.line .scheduler-pop-end {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.mark {
+  transform: translateY(-3px);
+}
+
+/* A line to look at can be long: it wraps, one item tall at least. */
+.look-row {
+  white-space: normal;
+  padding-top: var(--scheduler-s2);
+  padding-bottom: var(--scheduler-s2);
+  line-height: 1.35;
+}
+
+/* A note has no cell to go to: its words, with its Accept. */
+.note {
+  margin: 0;
+  cursor: default;
+}

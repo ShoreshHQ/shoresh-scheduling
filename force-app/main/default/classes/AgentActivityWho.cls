@@ -161,7 +161,7 @@ public with sharing class AgentActivityWho {
     if (at >= 0) {
       return at;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is no ' +
         labels.singularInSentence('Division') +
         ' or ' +

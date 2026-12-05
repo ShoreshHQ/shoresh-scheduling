@@ -1,5 +1,5 @@
 /**
- * Clears old sends (Send__c) as SendLog's job keeps new ones, so a nightly Flow's sends don't pile
+ * Clears old sends (Delivery__c) as SendLog's job keeps new ones, so a nightly Flow's sends don't pile
  * up (API-6.10): no scheduled job, nothing for an admin to set up. Settings reads the same sends as
  * before (API-6.3).
  */
@@ -24,7 +24,7 @@ public with sharing class OldSends {
    * Settings reads, so it shows the same) and each destination's last of each thing (API-6.10).
    * At most mostCleared in one go; the rest go with the next send. Read and deleted in system
    * mode, as the sends are kept, under this class's sharing: a send's season link is Read Only
-   * (Send__c.Season__c), so whoever can read a season can have its sends kept and cleared, a
+   * (Delivery__c.Season__c), so whoever can read a season can have its sends kept and cleared, a
    * camp's connection shown it Read Only included, and none is touched in a season the sender
    * can't see. A problem clearing is kept for support and never undoes or hides the sends just
    * kept; with too little of this go's reading allowance left, nothing is cleared this time.
@@ -38,7 +38,7 @@ public with sharing class OldSends {
       ) {
         return;
       }
-      List<Send__c> cleared = oldOnes(Datetime.now().addDays(-DAYS_KEPT));
+      List<Delivery__c> cleared = oldOnes(Datetime.now().addDays(-DAYS_KEPT));
       if (!cleared.isEmpty()) {
         keepProblems(Database.delete(cleared, false, AccessLevel.SYSTEM_MODE));
       }
@@ -58,9 +58,9 @@ public with sharing class OldSends {
   private static RecentSends recentOf(Datetime cutoff) {
     RecentSends recent = new RecentSends();
     Integer read = 0;
-    for (Send__c send : [
+    for (Delivery__c send : [
       SELECT Season__c, System__c, What__c
-      FROM Send__c
+      FROM Delivery__c
       WHERE CreatedDate >= :cutoff
       WITH SYSTEM_MODE
       LIMIT :MOST_RECENT_READ
@@ -83,15 +83,15 @@ public with sharing class OldSends {
    * first of each is its last, kept. None when the recent sends were too many to read whole
    * (which are last can't then be told).
    */
-  private static List<Send__c> oldOnes(Datetime cutoff) {
+  private static List<Delivery__c> oldOnes(Datetime cutoff) {
     RecentSends recent = recentOf(cutoff);
-    List<Send__c> cleared = new List<Send__c>();
+    List<Delivery__c> cleared = new List<Delivery__c>();
     if (!recent.whole) {
       return cleared;
     }
-    for (Send__c send : [
+    for (Delivery__c send : [
       SELECT Id, Season__c, System__c, What__c
-      FROM Send__c
+      FROM Delivery__c
       WHERE CreatedDate < :cutoff
       WITH SYSTEM_MODE
       ORDER BY Season__c, CreatedDate DESC, Name DESC

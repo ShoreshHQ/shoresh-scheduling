@@ -106,7 +106,7 @@ public with sharing class BlankWeek {
       }
     }
     if (result.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         program.Name + ' does not run on any day of ' + week.Name + '.'
       );
     }
@@ -126,7 +126,7 @@ public with sharing class BlankWeek {
   ) {
     if (result.isEmpty()) {
       CampLabels labels = CampLabels.forCamp(program.Season__r.Camp__c);
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Add ' +
           labels.pluralInSentence('TimeBlock') +
           ' to ' +
@@ -150,7 +150,7 @@ public with sharing class BlankWeek {
     ];
     if (count == 0) {
       CampLabels labels = CampLabels.forCamp(program.Season__r.Camp__c);
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Add ' + labels.pluralInSentence('Activity') + ' first.'
       );
     }
@@ -163,7 +163,7 @@ public with sharing class BlankWeek {
   ) {
     if (result.isEmpty()) {
       CampLabels labels = CampLabels.forCamp(program.Season__r.Camp__c);
-      throw new ShoreshException(
+      throw new SchedulingException(
         'No ' +
           labels.pluralInSentence('Group') +
           ' of ' +
@@ -200,7 +200,7 @@ public with sharing class BlankWeek {
   ) {
     if (!SetTimeAccess.canRead()) {
       CampLabels labels = CampLabels.forCamp(program.Season__r.Camp__c);
-      throw new ShoreshException(
+      throw new SchedulingException(
         'You don\'t have access to this camp\'s ' +
           labels.pluralInSentence('FixedActivity') +
           ' and ' +

@@ -14,13 +14,13 @@ private class ChoicesImportTest {
     Schedule__c schedule;
 
     ChoicesCamp() {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      season = ShoreshTestData.fullSeason(camp.Id);
-      ids = ShoreshTestData.lastSeasonIds.clone();
+      Camp__c camp = TestData.camp('Camp Willow');
+      season = TestData.fullSeason(camp.Id);
+      ids = TestData.lastSeasonIds.clone();
       List<Activity__c> activities = new List<Activity__c>{
-        ShoreshTestData.activity(season.Id, 'Archery', null),
-        ShoreshTestData.activity(season.Id, 'Drama', null),
-        ShoreshTestData.activity(season.Id, 'Pottery', null)
+        TestData.activity(season.Id, 'Archery', null),
+        TestData.activity(season.Id, 'Drama', null),
+        TestData.activity(season.Id, 'Pottery', null)
       };
       Database.insert(activities, AccessLevel.USER_MODE);
       ids.put('Archery', activities[0].Id);
@@ -130,7 +130,7 @@ private class ChoicesImportTest {
 
   @IsTest
   static void aBigSheetIsBroughtInWithinItsQueryBudget() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       ChoicesImport.Request request = camp.request();
       for (Integer i = 1; i <= 260; i++) {
@@ -228,7 +228,7 @@ private class ChoicesImportTest {
   // Word walk W6: the second schedule's run is named by its schedule, not its program.
   @IsTest
   static void aRunOnTheWeeksOtherScheduleIsNamedByThatSchedule() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       ChoicesImport.Request first = camp.request();
       first.campers.add(
@@ -271,7 +271,7 @@ private class ChoicesImportTest {
 
   @IsTest
   static void theStartListsSetsRunsAndRememberedAnswers() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       ChoicesImport.Request request = camp.request();
       request.campers.add(
@@ -300,7 +300,7 @@ private class ChoicesImportTest {
   // ELECT-2.3
   @IsTest
   static void anAddedNameBecomesAnActivityOfferedAsProposed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       ChoicesImport.Request request = camp.request();
       ChoicesImport.SheetChoice photo = ranked('Photo club', null, 1);
@@ -358,7 +358,7 @@ private class ChoicesImportTest {
 
   @IsTest
   static void bringingInAgainKeepsHandChangesAndSaysWhereTheSheetDiffers() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       ChoicesImport.Request first = camp.request();
       first.campers.add(
@@ -497,7 +497,7 @@ private class ChoicesImportTest {
 
   @IsTest
   static void aRunChangedSinceTheCheckIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       ChoicesImport.Request request = camp.request();
       request.campers.add(
@@ -523,7 +523,7 @@ private class ChoicesImportTest {
   // the run read FOR UPDATE) is not what this proves.
   @IsTest
   static void twoImportsFromNoRunLeaveOneRunAndAStaleOneChangesNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       ChoicesImport.Request screen = camp.request();
       screen.campers.add(
@@ -573,15 +573,15 @@ private class ChoicesImportTest {
   // imported one included; with no current schedule the refusal names the one thing to do.
   @IsTest
   static void aSavedVersionNeverTakesChoicesLastYearsImportedOneIncluded() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       List<Schedule__c> versions = new List<Schedule__c>{
-        ShoreshTestData.version(
+        TestData.version(
           camp.ids.get('Main'),
           camp.ids.get('Week 1'),
           'Last summer'
         ),
-        ShoreshTestData.savedVersion(
+        TestData.savedVersion(
           camp.ids.get('Main'),
           camp.ids.get('Week 1'),
           'Before Rebuild'
@@ -622,7 +622,7 @@ private class ChoicesImportTest {
 
   @IsTest
   static void aFinalRunTakesNoNewChoices() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       ChoicesImport.Request request = camp.request();
       request.campers.add(
@@ -655,7 +655,7 @@ private class ChoicesImportTest {
 
   @IsTest
   static void oneCamperWrittenTwoWaysIsRefusedByRowNotByName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       ChoicesImport.Request request = camp.request();
       request.campers.add(
@@ -683,11 +683,11 @@ private class ChoicesImportTest {
 
   @IsTest
   static void aGroupOfAnotherProgramOrAnUnreadableChoiceIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
-      Program__c other = ShoreshTestData.program(camp.season.Id, 'Teens');
-      Division__c seniors = ShoreshTestData.division(other.Id, 'Seniors');
-      Group__c cedar = ShoreshTestData.groupIn(seniors.Id, 'Cedar');
+      Program__c other = TestData.program(camp.season.Id, 'Teens');
+      Division__c seniors = TestData.division(other.Id, 'Seniors');
+      Group__c cedar = TestData.groupIn(seniors.Id, 'Cedar');
       ChoicesImport.Request request = camp.request();
       request.campers.add(
         inGroup(
@@ -731,15 +731,12 @@ private class ChoicesImportTest {
 
   @IsTest
   static void aGroupOfAnotherDivisionThanTheRowsIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
-      Division__c boys = ShoreshTestData.division(camp.ids.get('Main'), 'Boys');
-      Division__c girls = ShoreshTestData.division(
-        camp.ids.get('Main'),
-        'Girls'
-      );
-      Group__c boysBunk = ShoreshTestData.groupIn(boys.Id, 'Bunk 1');
-      ShoreshTestData.groupIn(girls.Id, 'Bunk 1');
+      Division__c boys = TestData.division(camp.ids.get('Main'), 'Boys');
+      Division__c girls = TestData.division(camp.ids.get('Main'), 'Girls');
+      Group__c boysBunk = TestData.groupIn(boys.Id, 'Bunk 1');
+      TestData.groupIn(girls.Id, 'Bunk 1');
       ChoicesImport.Request request = camp.request();
       ChoicesImport.SheetCamper dana = inGroup(
         withChoices(
@@ -770,14 +767,14 @@ private class ChoicesImportTest {
   @IsTest
   static void anOutsiderCannotReadOrBringIn() {
     ChoicesCamp camp;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp = new ChoicesCamp();
     }
     ChoicesImport.Request request = camp.request();
     request.campers.add(
       withChoices(camper(2, 'Maya Fernwood', '1001'), archeryThenDrama(camp))
     );
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       Test.startTest();
       String message = refusal(request);
       Test.stopTest();
@@ -801,7 +798,7 @@ private class ChoicesImportTest {
 
   @IsTest
   static void aChoiceNamingALinkedChoiceKeepsItWithItsOfferingsActivity() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       Offering__c drama = [
         SELECT Id
@@ -899,7 +896,7 @@ private class ChoicesImportTest {
   /** A request missing its set, week or schedule is refused in the camp's words for them. */
   @IsTest
   static void anIncompleteRequestIsRefusedInTheCampsWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ChoicesCamp camp = new ChoicesCamp();
       Database.insert(
         new List<CampLabel__c>{

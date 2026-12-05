@@ -40,10 +40,10 @@ public class SpecialPlansTest {
 
   @IsTest
   static void aPlanIsSavedAndReadBackUnchanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds;
       Id fieldDay = specialDay(season.Id, 'Field Day');
       Assert.isNull(SpecialPlans.read(fieldDay).grid, 'Nothing saved yet');
 
@@ -69,10 +69,10 @@ public class SpecialPlansTest {
 
   @IsTest
   static void aSaveFromAStaleCopyIsRefusedInTheCampsWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds;
       SpecialEvent__c carnival = new SpecialEvent__c(
         Season__c = season.Id,
         Name = 'Carnival'
@@ -84,7 +84,7 @@ public class SpecialPlansTest {
       try {
         SpecialPlans.write(carnival.Id, plan(ids, 1), 1);
         Assert.fail('Opened at revision 1, saved since');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.areEqual(
           'Someone else changed this special event since you opened it. Open it again to see their changes, then make yours.',
           e.getMessage()
@@ -96,10 +96,10 @@ public class SpecialPlansTest {
 
   @IsTest
   static void aLargePlanIsSplitIntoPartsAndShrinksBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds;
       Id fieldDay = specialDay(season.Id, 'Field Day');
       ScheduleGrid big = plan(ids, 2);
       // Small enough that each group's row needs its own part.
@@ -140,9 +140,9 @@ public class SpecialPlansTest {
 
   @IsTest
   static void aPlanThatCannotBeReadSaysWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Id fieldDay = specialDay(season.Id, 'Field Day');
       Database.insert(
         new PlanPart__c(
@@ -164,9 +164,9 @@ public class SpecialPlansTest {
   // every save of a plan goes through (a cell, the frame, a clear, an import; screen or AI).
   @IsTest
   static void nothingIsSavedOverAPlanThatCannotBeRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Id fieldDay = specialDay(season.Id, 'Field Day');
       Database.insert(
         new PlanPart__c(
@@ -186,7 +186,7 @@ public class SpecialPlansTest {
         try {
           SpecialPlans.write(fieldDay, blank, revision);
           Assert.fail('Saved over a plan that can\'t be read');
-        } catch (ShoreshException e) {
+        } catch (SchedulingException e) {
           Assert.areEqual(
             'This schedule could not be read: ' + ScheduleDays.DAMAGED + '.',
             e.getMessage()
@@ -212,10 +212,10 @@ public class SpecialPlansTest {
 
   @IsTest
   static void aPlanHasOneOwnerInItsOwnSeasonAndEachPartOnce() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Season__c other = ShoreshTestData.season(camp.Id, 'Other');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Season__c other = TestData.season(camp.Id, 'Other');
       Id fieldDay = specialDay(season.Id, 'Field Day');
 
       Database.SaveResult noOwner = Database.insert(
@@ -298,10 +298,10 @@ public class SpecialPlansTest {
 
   @IsTest
   static void readingAndSavingPlansStaysWithinAFewQueries() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds;
       // A season with plenty: 8 special days and 8 special events, each with a plan.
       List<Id> itemIds = itemsWithPlans(season.Id, plan(ids, 2).toText(), 8);
       Id firstDay = itemIds[0];
@@ -329,10 +329,10 @@ public class SpecialPlansTest {
 
   @IsTest
   static void newItemsFirstPlansAreSavedTogetherAtTheFirstRevision() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds;
       Id fieldDay = specialDay(season.Id, 'Field Day');
       SpecialEvent__c carnival = new SpecialEvent__c(
         Season__c = season.Id,
@@ -377,10 +377,10 @@ public class SpecialPlansTest {
 
   @IsTest
   static void aPlanSavedAgainSinceItsFirstSaveIsTheDirectorsWork() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds;
       Id fieldDay = specialDay(season.Id, 'Field Day');
       Id colorWar = specialDay(season.Id, 'Color War');
       // No plan at all: never saved, so not the director's work.

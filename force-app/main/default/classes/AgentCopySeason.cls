@@ -87,7 +87,7 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
     Date start = dateOf(AgentFields.text(body, 'start_date'));
     Map<String, Object> seen = AgentSetupFields.given(body.get('seen'));
     if (seen.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send the dates read_season_copy said as seen, so a change someone made since isn\'t copied unseen.'
       );
     }
@@ -125,7 +125,7 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
     try {
       return Date.valueOf(asked.trim());
     } catch (Exception e) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give the new first day (start_date) as a date like 2027-06-28.'
       );
     }
@@ -166,8 +166,8 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
     }
     try {
       SeasonNames.refuseTaken(name, campId, itself);
-    } catch (ShoreshException e) {
-      throw new ShoreshException(e.getMessage() + ' Nothing was changed.');
+    } catch (SchedulingException e) {
+      throw new SchedulingException(e.getMessage() + ' Nothing was changed.');
     }
   }
 

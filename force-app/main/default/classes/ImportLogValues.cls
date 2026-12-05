@@ -43,7 +43,7 @@ public with sharing class ImportLogValues {
     }
     for (Map<String, Schema.SObjectField> fields : fieldsById.values()) {
       for (Schema.SObjectField field : fields.values()) {
-        columns.add(ShoreshSchema.queryName(field));
+        columns.add(PackageSchema.queryName(field));
       }
     }
     // Fields come from Shoresh's own rows, never from the screen.
@@ -52,7 +52,7 @@ public with sharing class ImportLogValues {
       'SELECT Id, ' +
         String.join(new List<String>(columns), ', ') +
         ' FROM ' +
-        ShoreshSchema.queryName(kind) +
+        PackageSchema.queryName(kind) +
         ' WHERE Id IN :ids',
       new Map<String, Object>{ 'ids' => ids },
       AccessLevel.USER_MODE
@@ -104,9 +104,9 @@ public with sharing class ImportLogValues {
     Schema.SObjectType kind = row.getSObjectType();
     Map<String, Schema.SObjectField> result = new Map<String, Schema.SObjectField>();
     for (String reported : row.getPopulatedFieldsAsMap().keySet()) {
-      Schema.SObjectField field = ShoreshSchema.field(kind, reported);
+      Schema.SObjectField field = PackageSchema.field(kind, reported);
       if (!NOT_WRITTEN.contains(reported) && field != null) {
-        result.put(ShoreshSchema.localName(field), field);
+        result.put(PackageSchema.localName(field), field);
       }
     }
     return result;

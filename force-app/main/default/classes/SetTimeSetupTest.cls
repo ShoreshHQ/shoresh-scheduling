@@ -8,7 +8,7 @@ private class SetTimeSetupTest {
   // The camp is built once for the class (setup) and read back in each test (camp()).
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = SetTimeTestData.camp();
@@ -182,9 +182,9 @@ private class SetTimeSetupTest {
   static void everythingStaysInsideItsOwnProgram() {
     Map<String, Id> ids = camp();
     System.runAs(scheduler(ids)) {
-      Program__c teens = ShoreshTestData.program(ids.get('Season'), 'Teens');
-      TimeBlock__c early = ShoreshTestData.timeBlock(teens.Id, 'Early', 8);
-      Division__c division = ShoreshTestData.division(teens.Id, 'Teens');
+      Program__c teens = TestData.program(ids.get('Season'), 'Teens');
+      TimeBlock__c early = TestData.timeBlock(teens.Id, 'Early', 8);
+      Division__c division = TestData.division(teens.Id, 'Teens');
       FixedActivity__c wrongBlock = SetTimeTestData.fixed(
         ids,
         'Rest',
@@ -195,8 +195,8 @@ private class SetTimeSetupTest {
         '"Rest": This time block belongs to a different program than the fixed activity.',
         SetTimeTestData.refusal(new List<SObject>{ wrongBlock })
       );
-      Camp__c other = ShoreshTestData.camp('Camp Oak');
-      Season__c otherSeason = ShoreshTestData.season(other.Id, 'Other');
+      Camp__c other = TestData.camp('Camp Oak');
+      Season__c otherSeason = TestData.season(other.Id, 'Other');
       Location__c far = new Location__c(
         Season__c = otherSeason.Id,
         Name = 'Lake',

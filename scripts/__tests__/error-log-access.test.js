@@ -24,7 +24,7 @@ describe("the Error Log's readers", () => {
       .filter((f) =>
         fs.readFileSync(path.join(DIR, f), "utf8").includes("ErrorLog__c")
       );
-    expect(granting).toEqual(["Shoresh_Scheduler.permissionset-meta.xml"]);
+    expect(granting).toEqual(["Scheduler.permissionset-meta.xml"]);
     const xml = fs.readFileSync(path.join(DIR, granting[0]), "utf8");
     const log = xml.match(
       /<objectPermissions>((?:(?!<\/objectPermissions>)[\s\S])*<object>ErrorLog__c<\/object>[\s\S]*?)<\/objectPermissions>/

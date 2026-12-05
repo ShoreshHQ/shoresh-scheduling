@@ -6,9 +6,9 @@
 @IsTest
 private class NoDivisionsTest {
   private static Program__c newProgram() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    return ShoreshTestData.program(season.Id, 'Main');
+    Camp__c camp = TestData.camp('Camp Willow (made up)');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    return TestData.program(season.Id, 'Main');
   }
 
   private static Division__c divisionOf(Id groupId) {
@@ -22,7 +22,7 @@ private class NoDivisionsTest {
   // DIV-1.1
   @IsTest
   static void aGroupAddedByHandWithNoDivisionGetsItsOwnHoldingRecord() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Program__c program = newProgram();
       ScreenSaves.Extras extras = new ScreenSaves.Extras();
       extras.noDivisionProgram = program.Id;
@@ -39,7 +39,7 @@ private class NoDivisionsTest {
   // DIV-1.1
   @IsTest
   static void deletingTheGroupRemovesItsHoldingRecord() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Program__c program = newProgram();
       Division__c holder = new Division__c(
         Program__c = program.Id,
@@ -47,7 +47,7 @@ private class NoDivisionsTest {
         NoDivision__c = true
       );
       insert as user holder;
-      Group__c seniors = ShoreshTestData.groupIn(holder.Id, 'Seniors');
+      Group__c seniors = TestData.groupIn(holder.Id, 'Seniors');
       Test.startTest();
       delete as user seniors;
       Test.stopTest();
@@ -61,16 +61,16 @@ private class NoDivisionsTest {
   // DIV-1.1
   @IsTest
   static void movingAGroupIntoARealDivisionRemovesItsHoldingRecord() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Program__c program = newProgram();
-      Division__c juniors = ShoreshTestData.division(program.Id, 'Juniors');
+      Division__c juniors = TestData.division(program.Id, 'Juniors');
       Division__c holder = new Division__c(
         Program__c = program.Id,
         Name = 'Tent 1',
         NoDivision__c = true
       );
       insert as user holder;
-      Group__c tent = ShoreshTestData.groupIn(holder.Id, 'Tent 1');
+      Group__c tent = TestData.groupIn(holder.Id, 'Tent 1');
       Test.startTest();
       update as user new Group__c(Id = tent.Id, Division__c = juniors.Id);
       Test.stopTest();
@@ -85,17 +85,17 @@ private class NoDivisionsTest {
   // DIV-1.1
   @IsTest
   static void anotherGroupsHoldingRecordIsNoDivisionToJoin() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Program__c program = newProgram();
-      Division__c juniors = ShoreshTestData.division(program.Id, 'Juniors');
-      Group__c bunk = ShoreshTestData.groupIn(juniors.Id, 'Bunk 1');
+      Division__c juniors = TestData.division(program.Id, 'Juniors');
+      Group__c bunk = TestData.groupIn(juniors.Id, 'Bunk 1');
       Division__c holder = new Division__c(
         Program__c = program.Id,
         Name = 'Tent 1',
         NoDivision__c = true
       );
       insert as user holder;
-      ShoreshTestData.groupIn(holder.Id, 'Tent 1');
+      TestData.groupIn(holder.Id, 'Tent 1');
       Database.SaveResult result = Database.update(
         new Group__c(Id = bunk.Id, Division__c = holder.Id),
         false,
@@ -108,10 +108,10 @@ private class NoDivisionsTest {
   // DIV-1.1
   @IsTest
   static void citAloneInDivisionCitStaysADivision() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Program__c program = newProgram();
-      Division__c cit = ShoreshTestData.division(program.Id, 'CIT');
-      Group__c citGroup = ShoreshTestData.groupIn(cit.Id, 'CIT');
+      Division__c cit = TestData.division(program.Id, 'CIT');
+      Group__c citGroup = TestData.groupIn(cit.Id, 'CIT');
       Test.startTest();
       delete as user citGroup;
       Test.stopTest();
@@ -128,17 +128,17 @@ private class NoDivisionsTest {
   // DIV-1.1
   @IsTest
   static void aGuessedGroupInNoDivisionIsRememberedInNone() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c program = ShoreshTestData.program(season.Id, 'Main');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Program__c program = TestData.program(season.Id, 'Main');
       Division__c holder = new Division__c(
         Program__c = program.Id,
         Name = 'Holding record',
         NoDivision__c = true
       );
       insert as user holder;
-      Group__c tent = ShoreshTestData.groupIn(holder.Id, 'Tent 1');
+      Group__c tent = TestData.groupIn(holder.Id, 'Tent 1');
       Test.startTest();
       SetupGuessRecords.remember(
         camp.Id,
@@ -161,10 +161,10 @@ private class NoDivisionsTest {
   // DIV-1.1
   @IsTest
   static void aGroupMovedByHandToNoDivisionGetsItsOwnHoldingRecord() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Program__c program = newProgram();
-      Division__c juniors = ShoreshTestData.division(program.Id, 'Juniors');
-      Group__c bunk = ShoreshTestData.groupIn(juniors.Id, 'Bunk 1');
+      Division__c juniors = TestData.division(program.Id, 'Juniors');
+      Group__c bunk = TestData.groupIn(juniors.Id, 'Bunk 1');
       ScreenSaves.Extras extras = new ScreenSaves.Extras();
       extras.noDivisionProgram = program.Id;
       Test.startTest();

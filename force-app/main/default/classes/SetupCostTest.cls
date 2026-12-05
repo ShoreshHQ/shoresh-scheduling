@@ -83,12 +83,8 @@ private class SetupCostTest {
   @IsTest
   static void manyRefusedRowsStayInsideTheLimit() {
     Map<String, Id> ids = SetTimeTestData.camp();
-    Program__c other = ShoreshTestData.program(ids.get('Season'), 'Other');
-    TimeBlock__c otherBlock = ShoreshTestData.timeBlock(
-      other.Id,
-      'Elsewhere',
-      9
-    );
+    Program__c other = TestData.program(ids.get('Season'), 'Other');
+    TimeBlock__c otherBlock = TestData.timeBlock(other.Id, 'Elsewhere', 9);
     List<FixedActivity__c> rows = new List<FixedActivity__c>();
     for (Integer i = 0; i < 60; i++) {
       FixedActivity__c row = SetTimeTestData.fixed(ids, 'Row ' + i, 'Period 1');

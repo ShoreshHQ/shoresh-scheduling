@@ -1,5 +1,5 @@
 /**
- * A run of time blocks as the app names one (c/shoreshSetupRules "Period 1 – Lunch"; one block by
+ * A run of time blocks as the app names one (c/setupRules "Period 1 – Lunch"; one block by
  * its name). When either end is named by its own times (a block saved without a name), the run is
  * named by its times instead, as TimeBlockTriggerHandler names a block: "9:00 AM – 10:30 AM", not
  * "9:00 AM – 9:45 AM – 9:45 AM – 10:30 AM". Used by the Publish box (PublishedChanges, and

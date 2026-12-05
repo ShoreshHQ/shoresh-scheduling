@@ -106,7 +106,7 @@ describe("formatFocus and focusMatches", () => {
     dataId: "no",
     role: null,
     name: "Cancel",
-    components: ["c-shoresh-ask"],
+    components: ["c-ask"],
     inToolbar: false,
     inDialog: true,
     inGrid: false,

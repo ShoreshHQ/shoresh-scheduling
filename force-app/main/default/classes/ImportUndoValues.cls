@@ -71,7 +71,7 @@ public with sharing class ImportUndoValues {
         'SELECT Id, ' +
           String.join(columns(type, fields), ', ') +
           ' FROM ' +
-          ShoreshSchema.queryName(type) +
+          PackageSchema.queryName(type) +
           ' WHERE Id IN :ids',
         new Map<String, Object>{ 'ids' => ids },
         AccessLevel.USER_MODE
@@ -90,12 +90,12 @@ public with sharing class ImportUndoValues {
     Set<String> columns = new Set<String>{ 'Name' };
     for (String name : fields) {
       if (name != 'Id') {
-        columns.add(ShoreshSchema.queryName(ImportFields.field(type, name)));
+        columns.add(PackageSchema.queryName(ImportFields.field(type, name)));
       }
     }
     // A camp word is named by the word itself, an offering by its activity.
     if (type == CampLabel__c.SObjectType) {
-      columns.add(ShoreshSchema.queryName(CampLabel__c.Singular__c));
+      columns.add(PackageSchema.queryName(CampLabel__c.Singular__c));
     }
     if (type == Offering__c.SObjectType) {
       columns.add(ImportFields.offeringNameColumn());
@@ -115,13 +115,13 @@ public with sharing class ImportUndoValues {
     ImportFields.check(type, fields);
     Set<String> columns = new Set<String>{ 'Name', 'LastModifiedDate' };
     for (String name : fields) {
-      columns.add(ShoreshSchema.queryName(ImportFields.field(type, name)));
+      columns.add(PackageSchema.queryName(ImportFields.field(type, name)));
     }
     return Database.queryWithBinds(
       'SELECT Id, ' +
         String.join(new List<String>(columns), ', ') +
         ' FROM ' +
-        ShoreshSchema.queryName(type) +
+        PackageSchema.queryName(type) +
         ' WHERE Id IN :ids',
       new Map<String, Object>{ 'ids' => ids },
       AccessLevel.USER_MODE
@@ -168,12 +168,12 @@ public with sharing class ImportUndoValues {
     Schema.SObjectType kind = record.getSObjectType();
     List<String> parts = new List<String>();
     for (String name : fields) {
-      Schema.SObjectField field = ShoreshSchema.field(kind, name);
+      Schema.SObjectField field = PackageSchema.field(kind, name);
       if (field == null) {
         throw ImportFields.unreadableLog();
       }
       parts.add(
-        ShoreshSchema.localName(field) + '=' + normalized(record.get(field))
+        PackageSchema.localName(field) + '=' + normalized(record.get(field))
       );
     }
     return EncodingUtil.convertToHex(

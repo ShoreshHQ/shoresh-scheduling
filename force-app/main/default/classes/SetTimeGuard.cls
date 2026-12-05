@@ -41,7 +41,7 @@ public with sharing class SetTimeGuard {
     pendingOwners = new Set<Id>();
     String problem = firstProblem(seasonsOf(owners), side);
     if (problem != null) {
-      throw new ShoreshException(problem);
+      throw new SchedulingException(problem);
     }
   }
 

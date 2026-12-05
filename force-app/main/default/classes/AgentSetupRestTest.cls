@@ -61,7 +61,7 @@ private class AgentSetupRestTest {
   // and its own change of who can do it is answered with theirs, nothing saved.
   @IsTest
   static void aStaleDetailsPanelNeverOverwritesWhatTheAiChose() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       String season = seasonName();
       Id swim = GeneratedTestData.ids.get('Swim');
@@ -112,7 +112,7 @@ private class AgentSetupRestTest {
 
   @IsTest
   static void activityRulesAreTheDetailsPanelsSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       String season = seasonName();
       Id swim = GeneratedTestData.ids.get('Swim');
@@ -289,13 +289,9 @@ private class AgentSetupRestTest {
   // read as is asked about, naming both, never the last one read (review of #645, A8).
   @IsTest
   static void aBoxNamedLikeAnotherIsTheOneSpelledSoOrAsked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
-      ShoreshTestData.timeBlock(
-        GeneratedTestData.ids.get('Main'),
-        'Lunch!',
-        15
-      );
+      TestData.timeBlock(GeneratedTestData.ids.get('Main'), 'Lunch!', 15);
       String season = seasonName();
       Test.startTest();
       List<Object> exact = ask(
@@ -344,7 +340,7 @@ private class AgentSetupRestTest {
   // API-1.51 (ADR 0031 piece A): when it runs, read and changed as the panel's grid has it.
   @IsTest
   static void whenItRunsIsTheDetailsPanelsGrid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       String season = seasonName();
       Id swim = GeneratedTestData.ids.get('Swim');
@@ -445,7 +441,7 @@ private class AgentSetupRestTest {
   // API-1.158 (ADR 0031 piece B): the Staff list, added, renamed and noted as Camp Setup does.
   @IsTest
   static void staffAreASetupListLikeLocations() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       String season = seasonName();
       Test.startTest();
@@ -499,7 +495,7 @@ private class AgentSetupRestTest {
   // API-1.159 (ADR 0031 piece B): who leads it, read and changed as the panel's ticks have it.
   @IsTest
   static void whoLeadsItIsTheDetailsPanelsTicks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       String season = seasonName();
       Id seasonId = GeneratedTestData.ids.get('Season');
@@ -586,7 +582,7 @@ private class AgentSetupRestTest {
 
   @IsTest
   static void fillInWeeksIsCampSetupsWithTheDatesSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id campId = [
         SELECT Camp__c
@@ -595,7 +591,7 @@ private class AgentSetupRestTest {
         WITH SYSTEM_MODE
       ]
       .Camp__c;
-      Season__c empty = ShoreshTestData.season(campId, 'Fill test summer');
+      Season__c empty = TestData.season(campId, 'Fill test summer');
       Test.startTest();
       List<Object> stale = ask(
         new AgentFillWeeks(),
@@ -659,7 +655,7 @@ private class AgentSetupRestTest {
   // WEEK-1.7
   @IsTest
   static void aFixedActivitysEarlierDayIsReadAndChangedByItsNumber() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id flagpole = GeneratedTestData.ids.get('Flagpole');
       Database.update(
@@ -709,7 +705,7 @@ private class AgentSetupRestTest {
 
   @IsTest
   static void notesWithLineBreaksAndGroupsThatFitAsTheTableHasThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       String season = seasonName();
       Id pool = GeneratedTestData.ids.get('Pool');
@@ -774,7 +770,7 @@ private class AgentSetupRestTest {
   // API-1.53
   @IsTest
   static void runsInIsTheTablesWeekTicksWithTheWeeksSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       String season = seasonName();
       Id groupA = GeneratedTestData.ids.get('Group A');
@@ -905,7 +901,7 @@ private class AgentSetupRestTest {
   // API-1.54, API-1.55
   @IsTest
   static void coversAndWhoTakeNamesWithCommas() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       String season = seasonName();
       Id rest = GeneratedTestData.ids.get('Rest');
@@ -1015,7 +1011,7 @@ private class AgentSetupRestTest {
     try {
       AgentActivityRules.lock(swim);
       Assert.fail('Nothing is held that is gone');
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       Assert.areEqual(
         '"Swim" is no longer there, or you can\'t see it.',
         e.getMessage()

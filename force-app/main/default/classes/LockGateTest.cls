@@ -10,7 +10,7 @@ private class LockGateTest {
   // a locked cell.
   @IsTest
   static void aBuildThatMakesALockedPlacementLongerIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       GeneratedWeek.LockChange lock = new GeneratedWeek.LockChange();
@@ -87,7 +87,7 @@ private class LockGateTest {
   // (previousLock not locked) is a conflict, so the screen names the lock, never a failed save.
   @IsTest
   static void makingLongerAPlacementLockedSinceIsAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       SlotRunsTestData.useBlocks(
         new List<Id>{
@@ -131,7 +131,7 @@ private class LockGateTest {
   // screen's words, nothing changed: never a conflict that trying again can't clear.
   @IsTest
   static void makingLongerAPlacementSeenLockedIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       SlotRunsTestData.useBlocks(
         new List<Id>{
@@ -173,7 +173,7 @@ private class LockGateTest {
   // places (and so locks) a cell may change that cell again in a later run.
   @IsTest
   static void aStepMayChangeAgainACellItsOwnFirstRunLocked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       SlotRunsTestData.useBlocks(
         new List<Id>{
@@ -227,7 +227,7 @@ private class LockGateTest {
   // that would change a locked cell, as a planner mistake might send, is refused, nothing changed.
   @IsTest
   static void applyToOtherWeeksOwnSaveNeverChangesALockedCell() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       SlotRunsTestData.useBlocks(
         new List<Id>{
@@ -267,7 +267,7 @@ private class LockGateTest {
             new List<SlotEdits.Edit>{ over }
           );
         Assert.fail('Apply never changes a locked cell');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.areEqual(
           'Group A · Monday · Period 2 is locked.',
           e.getMessage()

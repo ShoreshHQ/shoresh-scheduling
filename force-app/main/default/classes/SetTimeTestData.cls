@@ -1,6 +1,6 @@
 /**
  * Synthetic camp for fixed and recurring activity tests. A season made by
- * ShoreshTestData.fullSeason, with: time blocks Period 1 (9:00), Period 2 (10:00), and Lunch
+ * TestData.fullSeason, with: time blocks Period 1 (9:00), Period 2 (10:00), and Lunch
  * (12:00, afternoon); Juniors (Group A, Group B) and Seniors (Group C), all at camp all day;
  * Main runs Monday to Thursday; the Pool fits 1, Field A 2, and the Gym 3.
  */

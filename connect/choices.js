@@ -3,7 +3,7 @@
  * start a week's electives as a person does. What the screen reads is read as it reads it (GET
  * /v1/import_choices: the season's setup, the camp's remembered answers, the screen's own sets
  * and runs); the file is read and the request worked out with the screen's own modules
- * (c/shoreshChoicesReader readChoices, c/shoreshChoicesImport review.js), shipped beside this
+ * (c/choicesReader readChoices, c/choicesImport review.js), shipped beside this
  * file; the count is the server's own check, said in the screen's own lines (countLines). With
  * save: true it is the screen's own Import, while the run is as the review saw it (seen).
  */
@@ -52,7 +52,7 @@ function schedulesOf(setup, weekId, m) {
       id: s.Id,
       programId: s[S.Program],
       // "· Published" as the screen's list says it, so a draft and the week's published
-      // schedule never share one name (c/shoreshElectiveEngine scheduleOptions).
+      // schedule never share one name (c/electiveEngine scheduleOptions).
       name: `${many ? `${programs.get(s[S.Program])} · ` : ""}${
         s[S.Origin] === "Generated" ? "Generated Schedule" : "Manual Build"
       }${s[S.Status] === "Published" ? " · Published" : ""}`
@@ -81,7 +81,7 @@ function sameAnswer(a, b) {
 }
 
 /**
- * The file's fingerprint, as the screen saves it (shoreshChoicesImport.js fingerprintOf: the
+ * The file's fingerprint, as the screen saves it (choicesImport.js fingerprintOf: the
  * SHA-256 of the file's bytes). Text sent as csv_text is the file, so it is its UTF-8 bytes;
  * sheets sent as rows have no bytes to hash, so none, as the screen saves none when it can't
  * hash the file.

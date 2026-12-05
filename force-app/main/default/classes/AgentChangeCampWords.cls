@@ -29,7 +29,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
     Season__c season = seasonOf(AgentFields.text(body, 'season'));
     Map<String, Object> words = AgentSetupFields.given(body.get('words'));
     if (words.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which words to change (words), like {"Group": "Bunk / Bunks"}.'
       );
     }
@@ -41,7 +41,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
     for (String key : words.keySet()) {
       CampLabels.TermLabel row = termOf(key, all);
       if (!terms.add(row.term)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           NOT_SAVED + 'Say "' + row.modelSingular + '" once.'
         );
       }
@@ -98,7 +98,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
     String key
   ) {
     if (!seen.containsKey(key)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         NOT_SAVED +
           'Say what "' +
           row.modelSingular +
@@ -146,7 +146,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
     if (row != null) {
       return row;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       NOT_SAVED +
         'Shoresh has no word "' +
         key.left(40) +
@@ -194,7 +194,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
       String.isBlank(parts[0]) ||
       String.isBlank(parts[1])
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         NOT_SAVED +
           'Give "' +
           row.modelSingular +

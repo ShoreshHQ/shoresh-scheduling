@@ -40,15 +40,15 @@ private class ImportLogEntriesTest {
   /** The camp as it was before the import. */
   private static Camp camp() {
     Camp c = new Camp();
-    c.campId = ShoreshTestData.camp('Pine Hollow (made up)').Id;
-    c.seasonId = ShoreshTestData.season(c.campId, 'Summer 2027').Id;
-    Program__c program = ShoreshTestData.program(c.seasonId, 'Main');
-    c.juniors = ShoreshTestData.division(program.Id, 'Juniors').Id;
-    c.seniors = ShoreshTestData.division(program.Id, 'Seniors').Id;
-    c.week = ShoreshTestData.weeks(c.seasonId, 1)[0].Id;
-    c.archery = ShoreshTestData.activity(c.seasonId, 'Archery', null);
+    c.campId = TestData.camp('Pine Hollow (made up)').Id;
+    c.seasonId = TestData.season(c.campId, 'Summer 2027').Id;
+    Program__c program = TestData.program(c.seasonId, 'Main');
+    c.juniors = TestData.division(program.Id, 'Juniors').Id;
+    c.seniors = TestData.division(program.Id, 'Seniors').Id;
+    c.week = TestData.weeks(c.seasonId, 1)[0].Id;
+    c.archery = TestData.activity(c.seasonId, 'Archery', null);
     c.archery.Notes__c = 'Sunscreen';
-    c.canoe = ShoreshTestData.activity(c.seasonId, 'Canoe', null);
+    c.canoe = TestData.activity(c.seasonId, 'Canoe', null);
     insert as user new List<Activity__c>{ c.archery, c.canoe };
     insert as user new ActivityEligibility__c(
       Activity__c = c.archery.Id,
@@ -58,7 +58,7 @@ private class ImportLogEntriesTest {
       Week__c = c.week,
       Activity__c = c.archery.Id
     );
-    ShoreshTestData.saveWeekExceptions(
+    TestData.saveWeekExceptions(
       new List<WeekException__c>{ c.weekOff },
       new List<Id>()
     );
@@ -75,7 +75,7 @@ private class ImportLogEntriesTest {
       Plural__c = 'Bunks'
     );
     insert as user c.word;
-    Schedule__c version = ShoreshTestData.savedVersion(
+    Schedule__c version = TestData.savedVersion(
       program.Id,
       c.week,
       'Week 1 saved'
@@ -116,7 +116,7 @@ private class ImportLogEntriesTest {
       Activity__c = c.archery.Id,
       Division__c = c.seniors
     );
-    ShoreshTestData.saveWeekExceptions(
+    TestData.saveWeekExceptions(
       new List<WeekException__c>(),
       new List<Id>{ c.weekOff.Id }
     );
@@ -129,7 +129,7 @@ private class ImportLogEntriesTest {
 
   @IsTest
   static void whatAnImportWritesIsTheSameLog() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       Test.startTest();
       ImportWriter writer = new ImportWriter(
@@ -172,7 +172,7 @@ private class ImportLogEntriesTest {
 
   @IsTest
   static void aLogInTodaysShapeIsUndone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       importedByHand(c);
       Import__c done = new Import__c(
@@ -234,9 +234,9 @@ private class ImportLogEntriesTest {
    */
   @IsTest
   static void ingest57EveryKindOfEntryLeavesWhatImportsBroughtInReadable() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Activity__c swim = ShoreshTestData.activity(c.seasonId, 'Swim', null);
+      Activity__c swim = TestData.activity(c.seasonId, 'Swim', null);
       insert as user swim;
       List<String> fields = new List<String>{ 'Name', 'Season__c' };
       Database.insert(

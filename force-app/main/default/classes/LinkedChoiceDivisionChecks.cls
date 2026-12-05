@@ -29,7 +29,7 @@ public with sharing class LinkedChoiceDivisionChecks {
       appliesTo == 'All' &&
       !(idsOf(edit.divisionsOn).isEmpty() && idsOf(edit.divisionsOff).isEmpty())
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         (choice == null ? 'It' : '"' + choice.Name + '"') +
           ' applies to All, so it names no ' +
           checks.labels().pluralInSentence('Division') +
@@ -72,7 +72,7 @@ public with sharing class LinkedChoiceDivisionChecks {
         division.NoDivision__c != true &&
         (there.isEmpty() || there.contains(divisionId));
       if (!offered) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           electiveSet.Name +
             ' has no ' +
             checks.labels().singularInSentence('Division') +

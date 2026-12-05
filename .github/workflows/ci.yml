@@ -49,7 +49,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: LWC Jest, as if the package had its namespace
-        # Every component's tests, with every schema import named Shoresh__...: a component
+        # Every component's tests, with every schema import named HereComesThe__...: a component
         # that spells a field name as text fails here (docs/adr/0009-namespace-safe-names.md).
         run: npm run test:unit:namespaced
       - name: No field or object names written as text
@@ -94,6 +94,28 @@ jobs:
           fi
           node "$guard" "$RUNNER_TEMP/base-floors.json" scripts/apex-coverage-floors.json \
             "$RUNNER_TEMP/base-runner.mjs" scripts/run-apex-tests.mjs
+      - name: No old name in internal names
+        # scripts/old-name.js (rename of 2026-12-05): "shoresh" only as the visible word Shoresh or
+        # on scripts/old-name-allowlist.json, never in a class, component, resource, token or path.
+        run: npm run check:old-name
+      - name: The old-name allowlist only shrinks
+        # Judged by the base branch's copy of the guard against the base branch's list (its own copy
+        # only while the base branch has none yet): an added entry needs a line in the pull
+        # request's description, "Old-name allowlist widened: <path> <text> (why)".
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          rm -f "$RUNNER_TEMP/base-old-name-allowlist.json"
+          git show "FETCH_HEAD:scripts/old-name-allowlist.json" > "$RUNNER_TEMP/base-old-name-allowlist.json" || rm -f "$RUNNER_TEMP/base-old-name-allowlist.json"
+          if git show "FETCH_HEAD:scripts/old-name-allowlist-guard.js" > "$RUNNER_TEMP/old-name-guard.js"; then
+            guard="$RUNNER_TEMP/old-name-guard.js"
+          else
+            guard=scripts/old-name-allowlist-guard.js
+          fi
+          node "$guard" "$RUNNER_TEMP/base-old-name-allowlist.json" scripts/old-name-allowlist.json
       - name: Every Apex class and trigger has its -meta.xml
         # scripts/apex-meta-files.js: a class without one never reaches the org (#55).
         run: npm run check:meta
@@ -104,7 +126,7 @@ jobs:
       - name: No Apex name that is a reserved word
         # scripts/apex-reserved-words.js: `Integer number` fails only in the org's compiler (#46).
         run: npm run check:reserved-words
-      - name: Only ShoreshTable styles inside Salesforce's fields
+      - name: Only the Table static resource styles inside Salesforce's fields
         # scripts/salesforce-insides.js: ADR 0015 choice 11's one exception; nothing else may
         # depend on how Salesforce builds its fields inside.
         run: npm run check:salesforce-insides
@@ -130,7 +152,7 @@ jobs:
           --rule-selector Recommended --rule-selector AppExchange --rule-selector Recommended:Security
           --severity-threshold 3 --output-file code-analyzer.html
       - name: Code Analyzer on the connector's source
-        # The connector ships as the ShoreshConnect static resource, which the scan above skips with
+        # The connector ships as the Connector static resource, which the scan above skips with
         # the other static resources; this scans its source (connect/), which the built copy must
         # match (connect.test.js, shipsInsideThePackage). The AppExchange security-review rules
         # only: ESLint above holds it to Node's rules (docs/ci-setup.md).
@@ -360,7 +382,7 @@ jobs:
             # Tests that run as the org's admin (no runAs) read Shoresh fields through the
             # Shoresh Scheduler permission set: the admin profile gets no access to fields a
             # deploy adds. A fresh test org starts without it (2026-10-20); already having it is fine.
-            if ! out=$(sf org assign permset --name Shoresh_Scheduler --json 2>&1); then
+            if ! out=$(sf org assign permset --name Scheduler --json 2>&1); then
               if ! grep -q "Duplicate PermissionSetAssignment" <<< "$out"; then
                 echo "::error::Could not give the test org's admin the Shoresh Scheduler permission set."
                 echo "$out"

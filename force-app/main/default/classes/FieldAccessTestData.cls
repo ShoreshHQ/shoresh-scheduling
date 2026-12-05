@@ -14,12 +14,12 @@ public class FieldAccessTestData {
       field.getSObjectType().getDescribe().getName() +
       '.' +
       field.getName();
-    User user = ShoreshTestData.outsider();
+    User user = TestData.outsider();
     System.runAs(new User(Id = UserInfo.getUserId())) {
       Id original = [
         SELECT Id
         FROM PermissionSet
-        WHERE Name = 'Shoresh_Scheduler'
+        WHERE Name = 'Scheduler'
         LIMIT 1
       ]
       .Id;

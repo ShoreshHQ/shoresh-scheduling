@@ -9,13 +9,13 @@
  * Callers hand it only the records of the right camp and season (what the name is looked for
  * among is theirs to choose); seasons, whose names are their camp's own, are found by
  * SeasonsNamed.found. The connector's twin is connect/common.js foundByName; both pass
- * ShoreshRuleExamples.json's foundByName.
+ * RuleExamples.json's foundByName.
  */
 public with sharing class FoundByName {
   /**
    * A name as camps type it (API-1.25): lower case, punctuation and spacing aside, "&" and "+" read
    * as "and". The import's foldName and the connector's foldName are the same rule; all three pass
-   * ShoreshRuleExamples.json's foldedNames (RuleExamplesTest).
+   * RuleExamples.json's foldedNames (RuleExamplesTest).
    */
   public static String fold(String name) {
     return name == null
@@ -52,7 +52,7 @@ public with sharing class FoundByName {
   public static Integer at(List<String> names, String name, String things) {
     List<Integer> found = called(names, name);
     if (found.size() > 1) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         sameNameSaid(FoldedNames.namesAt(names, found), things)
       );
     }
@@ -80,11 +80,11 @@ public with sharing class FoundByName {
     }
     CampLabels words = wordsOfSeasonFound();
     if (!found.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         sameNameSaid(found, words.pluralInSentence(term))
       );
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       noneSaid(
         new List<String>{
           words.singularInSentence(term),

@@ -16,7 +16,7 @@ private class AgentWeeksNamedTest {
   private static String refusal(List<SObject> rows, String asked) {
     try {
       AgentWeeks.named(rows, asked, 'Program');
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       return e.getMessage();
     }
     return null;

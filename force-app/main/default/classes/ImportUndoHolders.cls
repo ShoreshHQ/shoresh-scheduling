@@ -13,7 +13,7 @@ public with sharing class ImportUndoHolders {
     Map<String, String> result = new Map<String, String>();
     Schema.SObjectType type = ImportFields.ofTerm(term);
     for (Schema.SObjectField child : keepingLinks(term, type)) {
-      String relationship = ShoreshSchema.childRelationship(type, child);
+      String relationship = PackageSchema.childRelationship(type, child);
       result.put(
         relationship,
         '(SELECT Id FROM ' +

@@ -12,7 +12,7 @@ public with sharing class ScheduleDayReads {
     for (ScheduleDaySaves.DaySave daySave : saves) {
       checkDate(schedule, daySave.day);
       if (!days.add(daySave.day)) {
-        throw new ShoreshException('A save named the same day twice.');
+        throw new SchedulingException('A save named the same day twice.');
       }
     }
     return days;
@@ -27,7 +27,7 @@ public with sharing class ScheduleDayReads {
     Set<Date> days = new Set<Date>();
     for (ScheduleDaySaves.DaySave daySave : saves) {
       if (daySave.day == null || !days.add(daySave.day)) {
-        throw new ShoreshException('A save named the same day twice.');
+        throw new SchedulingException('A save named the same day twice.');
       }
     }
     return days;
@@ -66,7 +66,7 @@ public with sharing class ScheduleDayReads {
       CampLabels labels = CampLabels.forCamp(
         schedule.Program__r.Season__r.Camp__c
       );
-      throw new ShoreshException(
+      throw new SchedulingException(
         'A day of this schedule is not in ' +
           schedule.Week__r.Name +
           ', the ' +

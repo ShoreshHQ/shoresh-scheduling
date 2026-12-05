@@ -15,22 +15,22 @@ const edits = async () =>
   Object.assign(
     {},
     ...[
-      "shoreshGeneratedWeek/build.js",
-      "shoreshTerms/shoreshTerms.js",
-      "shoreshGeneratedSchedule/counter.js",
-      "shoreshGeneratedSchedule/locks.js",
-      "shoreshWeekEditor/measure.js",
-      "shoreshWeekEditor/specials.js",
-      "shoreshWeekEditor/slotEdits.js",
-      "shoreshWeekEditor/locks.js",
-      "shoreshWeekEditor/handEdits.js",
-      "shoreshWeekEditor/rain.js",
-      "shoreshWeekEditor/moves.js",
-      "shoreshWeekEditor/saveQueue.js"
+      "generatedWeek/build.js",
+      "terms/terms.js",
+      "generatedSchedule/counter.js",
+      "generatedSchedule/locks.js",
+      "weekEditor/measure.js",
+      "weekEditor/specials.js",
+      "weekEditor/slotEdits.js",
+      "weekEditor/locks.js",
+      "weekEditor/handEdits.js",
+      "weekEditor/rain.js",
+      "weekEditor/moves.js",
+      "weekEditor/saveQueue.js"
     ].map((f) => require(`${LWC}/${f}`))
   );
 const { camp, SMALL } = require(
-  `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+  `${LWC}/generatedSchedule/__tests__/data/camp.js`
 );
 
 const SCHEDULE = "a0S000000000001AAA";
@@ -237,7 +237,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     );
   });
 
-  // API-1.13, API-1.25: one name rule with Apex and the import (ShoreshRuleExamples.json foldedNames)
+  // API-1.13, API-1.25: one name rule with Apex and the import (RuleExamples.json foldedNames)
   it("namesReadAsCampsTypeThem: a group, time, what was there and an activity read with capitals, spaces and punctuation aside", async () => {
     const sf = sfAnswering([READ, answer({ message: "Done." })]);
     await call(
@@ -491,7 +491,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(refused.text).toContain("The screen has no Undo for");
   });
 
-  // API-1.14: a Lock between an edit and its Undo, as on the screen (shoreshWeekEditor lockChosen).
+  // API-1.14: a Lock between an edit and its Undo, as on the screen (weekEditor lockChosen).
   it("undoGoesOnPastALock: the history is kept, Undo is from the week the Lock left, and a cell the Lock reached keeps its lock", async () => {
     const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
     // The week as the edit left it: Soccer over Period 2 and 3 for Bunk 1, both locked.

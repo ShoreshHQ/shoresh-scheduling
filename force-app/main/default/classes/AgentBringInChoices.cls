@@ -4,7 +4,7 @@
  * does. Web address /v1/import_choices. GET ?season= is what the screen reads before a file (the
  * season's setup, its remembered answers, and the screen's own sets and runs, AgentImports); the
  * connector reads the file and works the request out with the screen's own modules
- * (c/shoreshChoicesReader, c/shoreshChoicesImport review.js). POST {season, request} is the
+ * (c/choicesReader, c/choicesImport review.js). POST {season, request} is the
  * screen's own check (ChoicesImportController.checkChoices: what it would import, nothing saved);
  * with save: true it is the screen's own Import (bringInChoices), all or nothing. Nothing is
  * taken away (a camper's choices made by hand are kept), so it doesn't ask first.
@@ -37,13 +37,13 @@ global with sharing class AgentBringInChoices implements AgentRequest.Change {
     );
     Object given = body.get('request');
     if (!(given instanceof Map<String, Object>)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send back what the review gave, exactly as it gave it (request).'
       );
     }
     Map<String, Object> request = (Map<String, Object>) given;
     if (String.valueOf(request.get('seasonId')) != String.valueOf(season.Id)) {
-      throw new ShoreshException('That review is for another season.');
+      throw new SchedulingException('That review is for another season.');
     }
     Boolean save = body.get('save') == true;
     try {
@@ -55,7 +55,7 @@ global with sharing class AgentBringInChoices implements AgentRequest.Change {
             ChoicesImportController.checkChoices(JSON.serialize(request))
           );
     } catch (Exception e) {
-      // The screen's own words for each (shoreshChoicesImport save and runCheck).
+      // The screen's own words for each (choicesImport save and runCheck).
       throw AgentRefusal.wrapped(
         (save
           ? 'Nothing was imported. '

@@ -58,7 +58,7 @@ public with sharing class SetupGuessForget {
    */
   public static void lookedAt(Id recordId, String field) {
     if (!canEdit(recordId)) {
-      throw new ShoreshException(NO_ACCESS);
+      throw new SchedulingException(NO_ACCESS);
     }
     touched.add(String.valueOf(recordId));
     fields(new Map<Id, Set<String>>{ recordId => new Set<String>{ field } });
@@ -86,7 +86,7 @@ public with sharing class SetupGuessForget {
   /** Records a save of this request is changing: only from their triggers. */
   private static void saving(Set<Id> recordIds) {
     if (!Trigger.isExecuting) {
-      throw new ShoreshException(ONLY_A_SAVE);
+      throw new SchedulingException(ONLY_A_SAVE);
     }
     for (Id recordId : recordIds) {
       touched.add(String.valueOf(recordId));
@@ -181,7 +181,7 @@ public with sharing class SetupGuessForget {
         outcomes[i].getErrors()[0].getStatusCode() !=
         StatusCode.ENTITY_IS_DELETED
       ) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           ScreenErrors.messageOf(outcomes[i].getErrors()[0])
         );
       }

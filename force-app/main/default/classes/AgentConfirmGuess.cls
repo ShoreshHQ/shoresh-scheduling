@@ -48,7 +48,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     String term = termOf(AgentFields.text(body, 'kind'), labels);
     String field = fieldOf(AgentFields.text(body, 'field'));
     if (!body.containsKey('seen') || body.get('seen') == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say its value as read_setup_guesses gave it (seen), so a change someone made since isn\'t marked Looks right.'
       );
     }
@@ -130,7 +130,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     if (matched.size() > 1) {
       places.sort();
       Boolean bunk = asked.term == 'Group';
-      throw new ShoreshException(
+      throw new SchedulingException(
         'More than one "' +
           asked.name.left(80) +
           '" is marked. Say which ' +
@@ -176,7 +176,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
       return 'LinkedChoice';
     }
     said.add('linked choice');
-    throw new ShoreshException(
+    throw new SchedulingException(
       (String.isBlank(kind)
           ? 'Say what kind of thing it is (kind). '
           : 'Shoresh doesn\'t guess a "' + kind.left(40) + '". ') +
@@ -191,7 +191,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     if (FIELD_NAMES.contains(asked)) {
       return asked;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       (String.isBlank(field)
           ? 'Say which field (field). '
           : 'Shoresh doesn\'t guess "' + field.left(40) + '". ') +

@@ -28,7 +28,7 @@ public with sharing class ImportAnswers {
     /** When it was saved: one import's answers are saved together (the patterns' imports). */
     @AuraEnabled
     public Datetime savedAt;
-    /** The question's shape when it was answered (c/shoreshPatterns), or none. */
+    /** The question's shape when it was answered (c/patterns), or none. */
     @AuraEnabled
     public String shape;
     /** It agreed with the suggestion its question showed (repo ADR 0021 choice 11). */
@@ -237,7 +237,7 @@ public with sharing class ImportAnswers {
     try {
       Database.delete(deletes, true, AccessLevel.USER_MODE);
       if (refuseSave) {
-        throw new ShoreshException('Refused.');
+        throw new SchedulingException('Refused.');
       }
       UserModeWrites.save(saves);
       // A guess saved is there now (SetupGuessForget).

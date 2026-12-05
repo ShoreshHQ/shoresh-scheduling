@@ -42,7 +42,7 @@ private class AgentReadDraftTest {
   // API-1.123
   @IsTest
   static void aDraftIsReadAsItsScreenReadsIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       GeneratedTestData.generated();
       Test.startTest();
@@ -75,7 +75,7 @@ private class AgentReadDraftTest {
 
   /** Teens beside Main: one time block, one group, a fixed activity at the Gym every day. */
   private static Id teens(Map<String, Id> ids) {
-    Program__c teens = ShoreshTestData.program(ids.get('Season'), 'Teens');
+    Program__c teens = TestData.program(ids.get('Season'), 'Teens');
     TimeBlock__c block = new TimeBlock__c(
       Program__c = teens.Id,
       Name = 'Swim hour',
@@ -85,7 +85,7 @@ private class AgentReadDraftTest {
       SortOrder__c = 1
     );
     Database.insert(block, AccessLevel.SYSTEM_MODE);
-    Division__c division = ShoreshTestData.division(teens.Id, 'Teen groups');
+    Division__c division = TestData.division(teens.Id, 'Teen groups');
     Database.insert(
       new List<SObject>{
         new Group__c(
@@ -110,7 +110,7 @@ private class AgentReadDraftTest {
   // API-1.123
   @IsTest
   static void aWeekWithAnotherProgramAndASpecialDayIsReadWhole() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       // No clash check on this setup, so it fits in one test's queries beside a generated week.
       SetTimeGuard.defer();
@@ -150,7 +150,7 @@ private class AgentReadDraftTest {
   // API-1.123
   @IsTest
   static void anotherProgramsWeekIsItsOwn() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = ManualDrafts.start(teens(ids), ids.get('Week 1')).draftId;
       Test.startTest();
@@ -174,7 +174,7 @@ private class AgentReadDraftTest {
   // API-1.123
   @IsTest
   static void aWeekNeverBuiltHasNoDraft() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> generated = read(null);
@@ -196,7 +196,7 @@ private class AgentReadDraftTest {
   // API-1.123
   @IsTest
   static void aManualBuildWeekIsItsOwnDraft() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = ManualDrafts.start(
           GeneratedTestData.ids.get('Main'),

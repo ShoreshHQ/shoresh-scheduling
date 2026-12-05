@@ -1,7 +1,7 @@
 /**
  * What the generator said about the week it last built, kept on the Generated draft
  * (Schedule__c.EngineNotes__c, ADR 0010 "The engine's notes"): codes and record Ids as the screen
- * sends them (c/shoreshEngine notes.js), worded there when shown. The server never acts on them;
+ * sends them (c/engine notes.js), worded there when shown. The server never acts on them;
  * it only keeps notes of the right size and shape, and keeps none otherwise, so nothing it can't
  * read is stored. The week itself is saved either way.
  */
@@ -41,7 +41,7 @@ public with sharing class GeneratedEngineNotes {
 
   /**
    * The notes after a hand edit of one cell (date, group Id, block Id), as the screen trims them
-   * before it saves the edit (shoreshGeneratedSchedule dropEngineWhy, notes.js notesWithout): the
+   * before it saves the edit (generatedSchedule dropEngineWhy, notes.js notesWithout): the
    * cell's Open reason goes, and the floor note goes, since any hand edit makes it stale. Null
    * when there are none to keep.
    */

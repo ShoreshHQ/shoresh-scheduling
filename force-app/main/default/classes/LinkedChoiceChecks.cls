@@ -36,7 +36,7 @@ public with sharing class LinkedChoiceChecks {
   /** A name longer than the field holds, refused before anything is read. */
   public static void refuseLongName(String name) {
     if (name != null && name.trim().length() > LONGEST_NAME) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' +
           name.trim().left(LONGEST_NAME) +
           '…" is longer than ' +
@@ -79,7 +79,7 @@ public with sharing class LinkedChoiceChecks {
     ) {
       String key = each.weekday + '|' + each.blockId;
       if (!held.contains(key) && !placed().contains(key)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           electiveSet.Name +
             ' isn\'t at ' +
             periodWords(each) +

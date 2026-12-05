@@ -12,7 +12,7 @@ public with sharing class OutgoingSpecialDay {
     List<OutgoingPublished.Thing> things
   ) {
     if (regular.grid == null || String.isNotBlank(special.problem)) {
-      throw new ShoreshException(OutgoingPublished.unreadable(regular.day));
+      throw new SchedulingException(OutgoingPublished.unreadable(regular.day));
     }
     Set<String> inPlan = new Set<String>();
     if (special.grid != null) {

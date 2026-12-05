@@ -1,5 +1,5 @@
 /**
- * Everything Generated Schedule's engine (c/shoreshEngine generateWeek, ADR 0010) needs to build
+ * Everything Generated Schedule's engine (c/engine generateWeek, ADR 0010) needs to build
  * one program's week: the week's days (the Generated draft's, or a blank week's when there is
  * none yet: fixed and recurring activities placed, groups away that week left out), and the
  * season's records as the engine reads them: its activities and locations as the setup screen

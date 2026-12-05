@@ -20,11 +20,11 @@ private class ImportSeenRowsTest {
 
   private static Camp camp() {
     Camp c = new Camp();
-    Camp__c record = ShoreshTestData.camp('Pine Hollow (made up)');
+    Camp__c record = TestData.camp('Pine Hollow (made up)');
     c.campId = record.Id;
-    c.season = ShoreshTestData.season(record.Id, 'Summer 2031');
-    Program__c main = ShoreshTestData.program(c.season.Id, 'Main');
-    c.period1 = ShoreshTestData.timeBlock(main.Id, 'Period 1', 9);
+    c.season = TestData.season(record.Id, 'Summer 2031');
+    Program__c main = TestData.program(c.season.Id, 'Main');
+    c.period1 = TestData.timeBlock(main.Id, 'Period 1', 9);
     c.gym = new Location__c(
       Season__c = c.season.Id,
       Name = 'Gym',
@@ -39,11 +39,11 @@ private class ImportSeenRowsTest {
       new List<Location__c>{ c.gym, c.pool },
       AccessLevel.USER_MODE
     );
-    c.archery = ShoreshTestData.activity(c.season.Id, 'Archery', c.gym.Id);
+    c.archery = TestData.activity(c.season.Id, 'Archery', c.gym.Id);
     c.archery.TimesPerWeekMax__c = 3;
     c.archery.Outdoor__c = false;
     Database.insert(c.archery, AccessLevel.USER_MODE);
-    c.week1 = ShoreshTestData.weeks(c.season.Id, 1)[0];
+    c.week1 = TestData.weeks(c.season.Id, 1)[0];
     return c;
   }
 
@@ -54,7 +54,7 @@ private class ImportSeenRowsTest {
     Map<String, Object> seen
   ) {
     // The plan's kind: the object's local name without its suffix ("Activity").
-    String kind = ShoreshSchema.localName(recordId.getSObjectType())
+    String kind = PackageSchema.localName(recordId.getSObjectType())
       .removeEnd('__c');
     Map<String, Object> record = ImportTestPlans.rec(kind, recordId, fields);
     record.put('seen', seen);
@@ -105,7 +105,7 @@ private class ImportSeenRowsTest {
   // the stamp was read (so only the record's own compare can refuse it).
   @IsTest
   static void aSeenThatIsNotTheRecordIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       Test.startTest();
       String refused = refusal(
@@ -128,7 +128,7 @@ private class ImportSeenRowsTest {
   // CORE-6.29: someone else having made the same change is no refusal.
   @IsTest
   static void someoneElsesSameChangeIsNoRefusal() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       Database.update(
         new Activity__c(Id = c.archery.Id, TimesPerWeekMax__c = 4),
@@ -155,7 +155,7 @@ private class ImportSeenRowsTest {
   // CORE-6.29: a field written that the record's seen doesn't mention is refused.
   @IsTest
   static void aWrittenFieldItsSeenDoesNotSayIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       Test.startTest();
       String refused = refusal(
@@ -181,7 +181,7 @@ private class ImportSeenRowsTest {
   // CORE-6.29: tick boxes and links as the record holds them are saved.
   @IsTest
   static void tickBoxesAndLinksAsTheRecordHoldsThemAreSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       Map<String, Object> asSeen = changed(
         c.archery.Id,
@@ -210,7 +210,7 @@ private class ImportSeenRowsTest {
   // CORE-6.29: a tick box or a link someone else changed before the stamp was read is refused.
   @IsTest
   static void aTickBoxOrALinkChangedIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       // Someone else makes it outdoors at the pool.
       Database.update(
@@ -258,7 +258,7 @@ private class ImportSeenRowsTest {
   // CORE-6.29: times are compared, seen as "HH:mm".
   @IsTest
   static void timesAreCompared() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       String nine = String.valueOf(startOf(c.period1.Id)).left(5);
       Test.startTest();
@@ -293,7 +293,7 @@ private class ImportSeenRowsTest {
   // CORE-6.29: a time seen as the screens hold it (milliseconds since midnight) is read as one.
   @IsTest
   static void aTimeSeenInMillisecondsIsCompared() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       Time start = startOf(c.period1.Id);
       Integer ms = (start.hour() * 60 + start.minute()) * 60 * 1000;
@@ -328,7 +328,7 @@ private class ImportSeenRowsTest {
   // CORE-6.29: a worksheet's week dates are compared.
   @IsTest
   static void datesAreCompared() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       Date endsNow = [
         SELECT EndDate__c
@@ -377,7 +377,7 @@ private class ImportSeenRowsTest {
   // even when it is the record's only change.
   @IsTest
   static void aLinkWrittenLaterIsCompared() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       Map<String, Object> indoor = ImportTestPlans.newActivity(
         'Board games',

@@ -26,7 +26,7 @@ public with sharing class RainMarks {
     for (String line : stored.split('\n')) {
       try {
         marks.addAll(normal(new List<String>{ line.trim() }));
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         continue;
       }
     }
@@ -100,7 +100,7 @@ public with sharing class RainMarks {
     }
     ScheduleDays.DayGrid read = days.get(day);
     if (read == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'That day is not in this schedule.',
           'Reload the page.'
@@ -108,7 +108,7 @@ public with sharing class RainMarks {
       );
     }
     if (read.grid == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'This day could not be read: ' + read.problem + '.'
       );
     }
@@ -159,8 +159,8 @@ public with sharing class RainMarks {
     return kept;
   }
 
-  private static ShoreshException unreadable() {
-    return new ShoreshException(
+  private static SchedulingException unreadable() {
+    return new SchedulingException(
       AgentRefusal.withFix(
         'That change could not be read.',
         'Reload the page and try again.'

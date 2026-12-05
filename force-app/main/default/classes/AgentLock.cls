@@ -86,7 +86,7 @@ global with sharing class AgentLock implements AgentRequest.Change {
 
   /**
    * The screen's Undo goes on past a Lock (its history is kept), leaving each cell the choice
-   * reached as chosen (shoreshWeekEditor lockChosen): the connector holds which (API-1.14), from
+   * reached as chosen (weekEditor lockChosen): the connector holds which (API-1.14), from
    * the choice (and the week as the Lock left it, seen, which the caller adds).
    */
   private static Map<String, Object> undoOf(
@@ -109,7 +109,7 @@ global with sharing class AgentLock implements AgentRequest.Change {
   private static String seenOf(Map<String, Object> body) {
     String seen = AgentFields.text(body, 'seen');
     if (String.isBlank(seen)) {
-      throw new ShoreshException(AgentSchedules.SAY_SEEN);
+      throw new SchedulingException(AgentSchedules.SAY_SEEN);
     }
     return seen;
   }

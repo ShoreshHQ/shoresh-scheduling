@@ -10,11 +10,11 @@
 private class SetTimePlanOfTest {
   @IsTest
   static void oneProgramsPlanLaysOutTheSameWeekAsTheSeasons() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       SetTimeGuard.defer();
       try {
-        Program__c teens = ShoreshTestData.program(ids.get('Season'), 'Teens');
+        Program__c teens = TestData.program(ids.get('Season'), 'Teens');
         TimeBlock__c swim = new TimeBlock__c(
           Program__c = teens.Id,
           Name = 'Swim hour',

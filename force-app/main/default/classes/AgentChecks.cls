@@ -74,7 +74,7 @@ global with sharing class AgentChecks implements AgentRequest.Read {
 
   private static void requireDraft(AgentWeeks.Week week, String what) {
     if (week.draft == null && !week.manual) {
-      throw new ShoreshException(notBuilt(week, what));
+      throw new SchedulingException(notBuilt(week, what));
     }
     AgentSchedules.requireDraft(week);
   }

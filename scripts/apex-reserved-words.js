@@ -15,7 +15,7 @@
  * It also fails an Apex test (a class marked @IsTest) that builds a DmlException by hand
  * (`new DmlException(...)`): calling getNumDml() on one throws an UnexpectedException that no
  * catch can stop, and only a run in the org shows it. Such a test forces a real refusal (a DML
- * that fails) or throws a ShoreshException instead.
+ * that fails) or throws a SchedulingException instead.
  *
  * Usage: node scripts/apex-reserved-words.js   (exit 1, listing each one, if any is found)
  */
@@ -136,7 +136,7 @@ function main(root = ROOT) {
   const dmlFiles = Object.keys(dml);
   if (dmlFiles.length) {
     console.error(
-      "Apex test check failed: these tests build a DmlException by hand. getNumDml() on one throws an UnexpectedException no catch can stop. Force a real refusal (a DML that fails) or throw a ShoreshException instead."
+      "Apex test check failed: these tests build a DmlException by hand. getNumDml() on one throws an UnexpectedException no catch can stop. Force a real refusal (a DML that fails) or throw a SchedulingException instead."
     );
     for (const file of dmlFiles) {
       console.error(`  ${file}`);

@@ -23,7 +23,7 @@ public with sharing class SpecialScheduleSets {
     }
     if (owner.isEvent()) {
       // The camp's plurals; an article before a camp word would fit it (CampLabels.withArticle).
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           owner.name +
             '\'s columns are ' +

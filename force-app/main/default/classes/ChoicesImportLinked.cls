@@ -44,7 +44,7 @@ public with sharing class ChoicesImportLinked {
         }
         LinkedChoice__c linked = ofSet.get(choice.l);
         if (linked == null) {
-          throw new ShoreshException(
+          throw new SchedulingException(
             AgentRefusal.withFix(
               ChoicesImport.rowWords(sheetCamper) +
               'a choice names a linked choice that is no longer in this set.',

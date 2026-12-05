@@ -79,7 +79,7 @@ public with sharing class ImportSetupSaves {
       FOR UPDATE
     ];
     if (seasons.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That ' +
           CampLabels.modelTermsOnly().singularInSentence('Season') +
           ' was not found, or you do not have access to it.'

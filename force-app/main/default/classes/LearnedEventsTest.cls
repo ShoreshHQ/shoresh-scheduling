@@ -42,8 +42,8 @@ private class LearnedEventsTest {
   // MEMO-7.3, MEMO-7.5
   @IsTest
   static void anImportKeepsEachNewAnswerWhatItForgotAndWhatItAutoApplied() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
       ImportAnswers.save(
         willow.Id,
         plan(
@@ -95,8 +95,8 @@ private class LearnedEventsTest {
   // MEMO-7.3
   @IsTest
   static void changeForgetAndUndoEachAddAnEventAndNoneIsEdited() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
       ImportAnswers.rememberEach(
         willow.Id,
         new Map<String, String>{ 'kind|Lunch' => 'activity' }
@@ -129,8 +129,8 @@ private class LearnedEventsTest {
   // MEMO-7.3, MEMO-4.5
   @IsTest
   static void forgetPatternAndItsUndoAreKept() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
       Test.startTest();
       List<Id> ids = LearnedController.forgetLearnedPattern(
         willow.Id,
@@ -152,8 +152,8 @@ private class LearnedEventsTest {
   // MEMO-7.3
   @IsTest
   static void aRefusedSaveKeepsNoEvent() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
       ImportAnswers.rememberEach(
         willow.Id,
         new Map<String, String>{ 'kind|Lunch' => 'activity' }
@@ -178,9 +178,9 @@ private class LearnedEventsTest {
   // MEMO-7.2
   @IsTest
   static void readsACampsHistoryNewestFirstWithWhoAndWhenInOneQuery() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
-      Camp__c cedar = ShoreshTestData.camp('Camp Cedar');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
+      Camp__c cedar = TestData.camp('Camp Cedar');
       ImportAnswers.rememberEach(
         willow.Id,
         new Map<String, String>{ 'kind|Lunch' => 'fixed' }

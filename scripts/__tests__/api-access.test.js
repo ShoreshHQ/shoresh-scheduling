@@ -142,7 +142,7 @@ describe("the API's access pieces", () => {
 
   // API-4.7
   it("schedulerHoldsWhatEveryCapabilitySetGives: Shoresh Scheduler has every object and field access the capability sets give", () => {
-    const scheduler = read("Shoresh_Scheduler");
+    const scheduler = read("Scheduler");
     const objects = new Map(scheduler.objects.map((o) => [o.object, o]));
     const fields = new Map(scheduler.fields.map((f) => [f.field, f]));
     let checked = 0;
@@ -179,10 +179,10 @@ describe("the API's access pieces", () => {
       read(name)
         .objects.filter((o) => o.all)
         .map((o) => o.object);
-    expect(all("Shoresh_Scheduler")).toEqual(["Season__c"]);
+    expect(all("Scheduler")).toEqual(["Season__c"]);
     const season = fs
       .readFileSync(
-        path.join(DIR, "Shoresh_Scheduler.permissionset-meta.xml"),
+        path.join(DIR, "Scheduler.permissionset-meta.xml"),
         "utf8"
       )
       .match(
@@ -225,9 +225,9 @@ describe("CI-5: no org-wide powers in a permission set", () => {
   ];
   // A future need goes here, by set and element (or set/flag/object), with its reason.
   const ALLOWED = {
-    "Shoresh_Scheduler/viewAllRecords/Season__c":
+    "Scheduler/viewAllRecords/Season__c":
       "a camp is the organization: everyone with Shoresh sees every season (product decision)",
-    "Shoresh_Scheduler/modifyAllRecords/Season__c":
+    "Scheduler/modifyAllRecords/Season__c":
       "a camp is the organization: everyone with Shoresh changes every season (product decision)"
   };
 
@@ -275,12 +275,12 @@ describe("CI-5: no org-wide powers in a permission set", () => {
     expect(
       grants([
         objects(
-          "Shoresh_Scheduler",
+          "Scheduler",
           "Season__c",
           "<modifyAllRecords>true</modifyAllRecords><viewAllRecords>true</viewAllRecords>"
         ),
         objects(
-          "Shoresh_Scheduler",
+          "Scheduler",
           "Week__c",
           "<viewAllRecords>true</viewAllRecords>"
         ),
@@ -301,7 +301,7 @@ describe("CI-5: no org-wide powers in a permission set", () => {
         )
       ])
     ).toEqual([
-      "Shoresh_Scheduler/viewAllRecords/Week__c",
+      "Scheduler/viewAllRecords/Week__c",
       "Send_Campers/modifyAllRecords/Season__c",
       "Send_Staff/viewAllFields/StaffMember__c"
     ]);

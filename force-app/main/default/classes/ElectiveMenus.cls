@@ -38,19 +38,19 @@ public with sharing class ElectiveMenus {
         ElectiveSet__c.Sunday__c
       }
     ) {
-      fields.add(ShoreshSchema.queryName(field));
+      fields.add(PackageSchema.queryName(field));
     }
     if (ElectiveSetTimes.lastReadable()) {
-      fields.add(ShoreshSchema.queryName(ElectiveSet__c.LastTimeBlock__c));
+      fields.add(PackageSchema.queryName(ElectiveSet__c.LastTimeBlock__c));
     }
     if (ElectiveSetWho.readable()) {
       fields.add(
         '(SELECT Id, ' +
-          ShoreshSchema.queryName(Coverage__c.Division__c) +
+          PackageSchema.queryName(Coverage__c.Division__c) +
           ', ' +
-          ShoreshSchema.queryName(Coverage__c.Group__c) +
+          PackageSchema.queryName(Coverage__c.Group__c) +
           ' FROM ' +
-          ShoreshSchema.childRelationship(
+          PackageSchema.childRelationship(
             ElectiveSet__c.SObjectType,
             Coverage__c.ElectiveSet__c
           ) +
@@ -61,9 +61,9 @@ public with sharing class ElectiveMenus {
       'SELECT ' +
         String.join(fields, ', ') +
         ' FROM ' +
-        ShoreshSchema.queryName(ElectiveSet__c.SObjectType) +
+        PackageSchema.queryName(ElectiveSet__c.SObjectType) +
         ' WHERE ' +
-        ShoreshSchema.queryName(ElectiveSet__c.Season__c) +
+        PackageSchema.queryName(ElectiveSet__c.Season__c) +
         ' = :seasonId ORDER BY Name, Id',
       new Map<String, Object>{ 'seasonId' => seasonId },
       AccessLevel.USER_MODE

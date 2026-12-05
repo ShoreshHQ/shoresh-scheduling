@@ -6,18 +6,14 @@ private class FormerNamesTest {
   // name given back is no longer a former one.
   @IsTest
   static void aRenameKeepsTheOldName() {
-    Id campId = ShoreshTestData.camp('Camp Willow').Id;
-    Id seasonId = ShoreshTestData.season(campId, 'Summer 2026').Id;
-    Division__c division = ShoreshTestData.division(
-      ShoreshTestData.program(seasonId, 'Main').Id,
+    Id campId = TestData.camp('Camp Willow').Id;
+    Id seasonId = TestData.season(campId, 'Summer 2026').Id;
+    Division__c division = TestData.division(
+      TestData.program(seasonId, 'Main').Id,
       'Juniors'
     );
-    Group__c grp = ShoreshTestData.groupIn(division.Id, 'Bunk 1');
-    Activity__c activity = ShoreshTestData.activity(
-      seasonId,
-      'Gym games',
-      null
-    );
+    Group__c grp = TestData.groupIn(division.Id, 'Bunk 1');
+    Activity__c activity = TestData.activity(seasonId, 'Gym games', null);
     Database.insert(activity, AccessLevel.SYSTEM_MODE);
 
     rename(activity, 'Gaga');
@@ -49,9 +45,9 @@ private class FormerNamesTest {
   // INGEST-2.22: next season's copy still knows last season's old names, so last year's file asks.
   @IsTest
   static void aCopiedSeasonKeepsTheOldNames() {
-    Id campId = ShoreshTestData.camp('Camp Willow').Id;
-    Id originalId = ShoreshTestData.fullSeason(campId).Id;
-    ShoreshTestData.placesAndActivities(originalId);
+    Id campId = TestData.camp('Camp Willow').Id;
+    Id originalId = TestData.fullSeason(campId).Id;
+    TestData.placesAndActivities(originalId);
     Activity__c activity = [
       SELECT Id, Name
       FROM Activity__c
@@ -143,19 +139,19 @@ private class FormerNamesTest {
   // time: the first by name, then the first by Id, whichever order they come in.
   @IsTest
   static void renamedFromTellsTwoThatHadTheNameAsRecentlyApartTheSameWay() {
-    Id campId = ShoreshTestData.camp('Camp Willow').Id;
-    Id seasonId = ShoreshTestData.season(campId, 'Summer 2026').Id;
-    Id programId = ShoreshTestData.program(seasonId, 'Main').Id;
-    Group__c otters = ShoreshTestData.groupIn(
-      ShoreshTestData.division(programId, 'Juniors').Id,
+    Id campId = TestData.camp('Camp Willow').Id;
+    Id seasonId = TestData.season(campId, 'Summer 2026').Id;
+    Id programId = TestData.program(seasonId, 'Main').Id;
+    Group__c otters = TestData.groupIn(
+      TestData.division(programId, 'Juniors').Id,
       'Bunk 1'
     );
-    Group__c beavers = ShoreshTestData.groupIn(
-      ShoreshTestData.division(programId, 'Seniors').Id,
+    Group__c beavers = TestData.groupIn(
+      TestData.division(programId, 'Seniors').Id,
       'Bunk 1'
     );
-    Group__c alsoOtters = ShoreshTestData.groupIn(
-      ShoreshTestData.division(programId, 'Inters').Id,
+    Group__c alsoOtters = TestData.groupIn(
+      TestData.division(programId, 'Inters').Id,
       'Bunk 1'
     );
     rename(otters, 'Otters');

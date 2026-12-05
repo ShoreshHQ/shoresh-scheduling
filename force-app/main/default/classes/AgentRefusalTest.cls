@@ -52,11 +52,11 @@ private class AgentRefusalTest {
   // API-1.177
   @IsTest
   static void aFailureHasOneStatusFromEveryDoor() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Exception since = new ChangedSinceException(
         'Someone else changed this schedule since you opened it.'
       );
-      Exception refusal = new ShoreshException('That name is taken.');
+      Exception refusal = new SchedulingException('That name is taken.');
       Exception unknown = new OddException('A platform failure');
       // Another save holding the record (Salesforce's held read): a conflict, from every door.
       Exception busy = new QueryException(
@@ -161,7 +161,7 @@ private class AgentRefusalTest {
   // over it (SetTimeAround), is a conflict to an AI, as every other change since is.
   @IsTest
   static void aRecurringActivityChangedSinceIsAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       RecurringActivity__c fieldDay = SetTimeTestData.recurring(
         ids,
@@ -193,10 +193,10 @@ private class AgentRefusalTest {
   // a conflict to an AI, through the screen's own save.
   @IsTest
   static void weeksAddedSinceTheFileWasChosenAreAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      ShoreshTestData.weeks(season.Id, 1);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      TestData.weeks(season.Id, 1);
       String request = JSON.serialize(
         new Map<String, Object>{
           'seasonId' => season.Id,
@@ -230,8 +230,8 @@ private class AgentRefusalTest {
   // duplicate) is a conflict to an AI, to try again.
   @IsTest
   static void anAnswerSavedTwiceAtOnceIsAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
       String key = ImportAnswers.keyOf(camp.Id, 'kind|Lunch');
       insert as user new ImportAnswer__c(
         Camp__c = camp.Id,
@@ -262,12 +262,12 @@ private class AgentRefusalTest {
   // the screen's own check) is a conflict to an AI.
   @IsTest
   static void aWorksheetOnAnOldReviewIsAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       String seen = AgentImportStamp.of(season.Id, camp.Id);
       // Someone else adds a week after the review was read.
-      ShoreshTestData.weeks(season.Id, 1);
+      TestData.weeks(season.Id, 1);
       String request = JSON.serialize(
         new Map<String, Object>{
           'seasonId' => season.Id,

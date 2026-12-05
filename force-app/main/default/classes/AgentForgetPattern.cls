@@ -36,7 +36,7 @@ global with sharing class AgentForgetPattern implements AgentRequest.Change, Age
   private static List<String> partsOf(String ref) {
     List<String> parts = ref.split(':', 3);
     if (parts.size() != 3 || parts[0] != 'pattern') {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say the pattern exactly as read_learned_answers gave it (pattern).' +
         AgentLearned.NOTHING
       );

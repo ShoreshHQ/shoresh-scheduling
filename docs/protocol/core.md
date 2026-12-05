@@ -34,7 +34,7 @@ Each term has one meaning. The words in "Avoid" do not appear on screens.
   word's record and read it back after every save; after a refusal it kept sending a record that
   had been removed elsewhere, so every later save was refused until the director left the
   screen. Now nothing of the screen's own is sent, and a word put back elsewhere is said once
-  (CORE-6.27) and the next save goes. Jest shoreshCampLabels "CORE-1.37"; CampLabelsTest
+  (CORE-6.27) and the next save goes. Jest campLabels "CORE-1.37"; CampLabelsTest
   aSentRecordIsNeverTheOneSaved.
 - **CORE-1.40** Who leads it MUST be saved whole, and only while it is as the person saw it:
   someone else's change since MUST be asked about (theirs and yours, by name), never overwritten;
@@ -81,12 +81,12 @@ Each term has one meaning. The words in "Avoid" do not appear on screens.
 Each definition is the test: a screen, import or build that uses the word for anything else
 breaks the term.
 
-Contradicted by the code today (2026-10-27; tests in `shoreshEngine/__tests__/core.test.js`,
+Contradicted by the code today (2026-10-27; tests in `engine/__tests__/core.test.js`,
 behaviour unchanged):
 
 - CORE-1.30, contradicted: an Open cell's reason can read "No activity fits this gap"
-  (`shoreshEngine/words.js`, the camp term "Gap"), an Avoid word.
-- CORE-1.33, contradicted: the week's measures (`shoreshEngine/measure.js`) are placed of
+  (`engine/words.js`, the camp term "Gap"), an Avoid word.
+- CORE-1.33, contradicted: the week's measures (`engine/measure.js`) are placed of
   total, still needed, under and over; there is no "priorities met" count.
 
 ## Layer 2: Reading
@@ -123,7 +123,7 @@ behaviour unchanged):
   save the fixed activity in the same save; Cancel MUST save nothing. A recurring activity only
   in the fixed activity's time blocks can't go around it: that save is refused, saying what to
   change. The question and pieces for each case are the shared examples
-  (`staticresources/ShoreshFixedOverExamples.json`), which the screen and the AI (API-1.147) both
+  (`staticresources/FixedOverExamples.json`), which the screen and the AI (API-1.147) both
   pass.
 
 ## Layer 4: Limits
@@ -191,7 +191,7 @@ These never bend for Shoresh.
   never mixes two clocks; a camp with no time zone set says it on the person's own. Times already
   written into a saved version's name MUST stay as written. Salesforce's own record pages keep
   each person's setting (Greg 2026-11-07, break-and-rebuild F2). Tests: CampClockTest
-  aTimeIsSaidOnTheCampsClockNotThePersons; SchedulePublishTest aCopyIsNamedOnTheCampsClock; connect.test.js versionsInThePanelsWords; shoreshCampClock.test.js
+  aTimeIsSaidOnTheCampsClockNotThePersons; SchedulePublishTest aCopyIsNamedOnTheCampsClock; connect.test.js versionsInThePanelsWords; campClock.test.js
   "CORE-6.11: a time is said on the camp's clock once its season is read, and on this computer's
   when the camp has none".
 - **CORE-6.12** What needs a look MUST be called **Needs a look** (never Needs attention, Review
@@ -226,11 +226,11 @@ These never bend for Shoresh.
   permission set grants it, and nobody changes or deletes a log (Greg 2026-11-26: "admins can see
   and should see an error's technical details"; Greg 2026-11-29: everyone using Shoresh). Their AI
   reads one code with `read_support_code` (API-1.167). Tests:
-  ErrorCodesTest (everyoneUsingShoreshReadsEveryLogInFull, aPersonKeepsAtMostFiftyAnHour,
+  ErrorCodesTest (everyoneUsingTheAppReadsEveryLogInFull, aPersonKeepsAtMostFiftyAnHour,
   aCodeThatCantBeKeptIsNeverShown, aSchedulersScreenCodeIsKept, theCapHoldsAsLogsAreWritten);
   IncomingSetupTest anUnexpectedProblemOverTheWebIsSaidPlainly; error-log-access.test.js "only Shoresh
   Scheduler grants the Error Log (CORE-6.15)";
-  ScreenErrorsTest anythingElseSaysShoreshCouldNotTellWhy; shoreshErrors.test.js "support codes
+  ScreenErrorsTest anythingElseSaysItCouldNotTellWhy; errors.test.js "support codes
   (CORE-6.15)"; connect lastYear.test.js aPlanThatCantBeMadeIsSaidWithTheCodeTheConnectorKept,
   aPlanThatCantBeMadeIsSaidWithNoCodeWhenItCantBeKept.
 - **CORE-6.19** A count Shoresh can't make MUST be said, never shown as a smaller number or a
@@ -242,27 +242,27 @@ These never bend for Shoresh.
   through one reader with one budget (ScheduleDayTexts), and one that reads days as grids says a
   day it can't read, a day saved by a newer Shoresh too (review
   2026-11-25 wave 4, apex-core finding 5). Tests: PlacedInWeeksTest aDayThatCantBeReadIsSaid,
-  aDaySavedByANewerShoreshIsSaid, daysPastTheCapAreSaid; GroupPlacementsTest
+  aDaySavedByANewerVersionIsSaid, daysPastTheCapAreSaid; GroupPlacementsTest
   aDayThatCantBeReadSaysTheCountIsNotComplete; LinkedChoicesTest
   aDayThatCantBeReadSaysTheWeekIsNotComplete; SetupTablesTest
   aCountLateInARequestLeavesRoomForWhatFollows; SetupDeleteTest
   aCountThatFailsIsSaidAndKeptForSupport.
 - **CORE-6.16** Help in Settings MUST show the installed version, "Version 1.4", beside support's
   address; outside an installed package it MUST show none. The About page MUST stay as it is
-  (ADR 0030; Greg 2026-11-21). Tests: ShoreshVersionTest; shoreshLearned.test.js "CORE-6.16".
+  (ADR 0030; Greg 2026-11-21). Tests: AppVersionTest; learned.test.js "CORE-6.16".
 - **CORE-6.17** Settings MUST have **Getting started** after Help and before About, closed until
   opened: the first steps (the admin assigns the Shoresh Scheduler permission set, the sample camp,
   a season, building a week, electives, Publish), each a short name and the exact clicks in the
   screens' and Salesforce's words, drawn as buttons, with no sentences; it MUST offer the made-up
   sample camp, its Electives list and its campers' choices to download, the same bytes as
   `docs/samples`; every button it names MUST be one the screens have, in the camp's words. About MUST
-  stay as it is (Greg's exception to "no help", 2026-11-21: the guide and the sample camp together, as the demo, nothing preloaded). Tests: shoreshGuide.test.js;
-  shoreshLearned.test.js "CORE-6.17".
+  stay as it is (Greg's exception to "no help", 2026-11-21: the guide and the sample camp together, as the demo, nothing preloaded). Tests: guide.test.js;
+  learned.test.js "CORE-6.17".
 - **CORE-6.18** What didn't happen MUST be said whole, ahead of why: a camp's names may hold a
   full stop ("Dr. Seuss Day wasn't put on a day.", a version named "Week 1. Rainy plan"), so the
   sentence is never cut at one. A stored value Shoresh has no words for (a version's origin) MUST
   be left out, never shown as stored (review 2026-11-25 wave 2, lwc-screens-b findings 5 and 7).
-  Tests: shoreshErrors.test.js "CORE-6.18"; shoreshVersions words.test.js "CORE-6.18".
+  Tests: errors.test.js "CORE-6.18"; versions words.test.js "CORE-6.18".
 - **CORE-6.20** A staff member who leads two different activities placed in the same time block
   of a day MUST be shown in the Why list, once per day and time block ("Dana leads Archery and
   Swim · Monday · Period 2"), and never fixed: the generator never reads Who leads it. The
@@ -303,7 +303,7 @@ These never bend for Shoresh.
   /v1/undo_last_change); ElectiveLargeCampTest anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits,
   aSaveInPartsRunsAsSalesforceRunsIt; ElectiveAssignAgainLargeTest
   anAiAssignAgainOverAFullRunIsUnderHalfTheLimits, anAiReadOfAFullRunIsUnderHalfTheLimits; AssignSeatsBodyTest (Assign's body read typed, its
-  fallback); connect.test.js assignBodyIsTheOneShoreshReadsTyped;
+  fallback); connect.test.js assignBodyIsTheOneApexReadsTyped;
   AgentAskFirstTest aLargeRequestsConfirmStillBindsEveryRun,
   aLargeRequestIsDoneOnlyWithItsOwnConfirm (a clear_week-sized body of 2,000 runs, each request
   under half the CPU time); RunsBodyTest.
@@ -329,10 +329,10 @@ These never bend for Shoresh.
   was on), it MUST go to the line's button (or its words); anywhere else it stays where it is.
   It MUST go to the screen's heading when the line is closed or the page opened again, never to
   the top of the page (WCAG 2.4.3). The boundary is
-  c/shoreshApp, the component the Shoresh tab shows, holding only that line and the page, so the
+  c/app, the component the Shoresh tab shows, holding only that line and the page, so the
   line outlives the page; an error in an unawaited promise still needs its own `catch`
-  (Salesforce research 2026-11-29, gap 6). Tests: shoreshApp.test.js, childConstructor.test.js
-  (shoreshApp) "CORE-6.23".
+  (Salesforce research 2026-11-29, gap 6). Tests: app.test.js, childConstructor.test.js
+  (app) "CORE-6.23".
 - **CORE-6.24** A sentence cut to fit where it is kept (a stopped elective save's why, 255
   characters) MUST keep its support code whole at its end: the middle is cut, marked "…", never
   the code (quality review 2026-11-29). Tests: ErrorCodesTest aSentenceCutToFitKeepsItsSupportCode.
@@ -354,18 +354,18 @@ These never bend for Shoresh.
   for it), with only the support code, never "Try again." or a why, and what it made is kept on
   screen, so a second click never makes a second one; two saves at once each keep their own
   answer. A Try again MUST NOT send a save whose outcome is unknown. One rule for every screen
-  (`c/shoreshErrors` saveFailed, saveRefusedBecause, doneButUnshown; INGEST-1.9 is the imports'
+  (`c/errors` saveFailed, saveRefusedBecause, doneButUnshown; INGEST-1.9 is the imports'
   case). (Architecture review 2026-11-30, candidate 3 and part 2 N6 to N11, and the review of
   #641: Elective seats said "Nothing was cleared." while the clear went on; Camp Setup said "Drama
   wasn't added." after it was, and a second click made a second Drama.) Tests:
-  shoreshErrors.test.js "saveFailed (CORE-6.25)", "doneButUnshown and saidWithCode (CORE-6.25)",
-  "outcomeKnown (INGEST-1.9)"; "CORE-6.25: …" in shoreshElectiveSeats (shoreshElectiveSeats.test.js,
-  downloadsAndClear.test.js), shoreshCampSetup (electives.test.js, shoreshCampSetup.test.js),
-  shoreshApplyWeeks, shoreshSpecialDetails (putOnDay.test.js, takeOff.test.js), shoreshSchedules,
-  shoreshGeneratedSchedule, shoreshBuildWeek, shoreshManualBuild (shoreshManualBuild.test.js,
-  versions.test.js), shoreshWeekEditor (saveQueue.test.js, specialDays.test.js),
-  shoreshSpecialSchedule, shoreshLearned, shoreshCopySeason, shoreshListImport,
-  shoreshChoicesImport, shoreshWeekChecks, shoreshCampLabels.
+  errors.test.js "saveFailed (CORE-6.25)", "doneButUnshown and saidWithCode (CORE-6.25)",
+  "outcomeKnown (INGEST-1.9)"; "CORE-6.25: …" in electiveSeats (electiveSeats.test.js,
+  downloadsAndClear.test.js), campSetup (electives.test.js, campSetup.test.js),
+  applyWeeks, specialDetails (putOnDay.test.js, takeOff.test.js), schedules,
+  generatedSchedule, buildWeek, manualBuild (manualBuild.test.js,
+  versions.test.js), weekEditor (saveQueue.test.js, specialDays.test.js),
+  specialSchedule, learned, copySeason, listImport,
+  choicesImport, weekChecks, campLabels.
 
 ### Nothing overwritten unseen (architecture review 2026-11-30, #4)
 
@@ -384,7 +384,7 @@ These never bend for Shoresh.
   2026-11-30). Import last year's save compares its stamp too (CORE-6.33). Tests: UnseenOverwritesTest
   core626ASavedRecordIsNeverChangedBlind, core626ARowChangeWithNothingSeenIsRefused,
   core626ARowFieldWithNothingSeenIsRefused, core626ALinkedChoiceChangedSinceIsRefusedNamingItNow,
-  core626AWeekMovedSinceStopsTheWeeksUndo; Jest shoreshElectiveDetails "CORE-6.26".
+  core626AWeekMovedSinceStopsTheWeeksUndo; Jest electiveDetails "CORE-6.26".
 - **CORE-6.27** The Camp words screen MUST send only the words changed on it, each with the word as
   it showed then ("Bunk / Bunks"), so a word another person or the AI changed meanwhile stays, and
   shows once the save answers. A word changed by someone else since is refused, naming what it is
@@ -394,7 +394,7 @@ These never bend for Shoresh.
   already put the word back are the same change; a word that follows another is said as it reads
   ('"Elective set" is now "Chug / Chugim"'), never as Shoresh's own. The AI's
   change_camp_words is this same save. Bug: an AI's camp word went back to the screen's when the
-  director next left any box. Tests: Jest shoreshCampLabels "CORE-6.27"; UnseenOverwritesTest
+  director next left any box. Tests: Jest campLabels "CORE-6.27"; UnseenOverwritesTest
   core627AWordChangedSinceIsRefusedNamingItNow, core627AWordNotSentIsNeverSavedOver,
   core627SameWordsAreNoRefusalAndAFollowingWordIsSaidAsItReads.
 - **CORE-6.28** A worksheet's Camp words sheet MUST be saved by the camp words' own save, with the
@@ -424,17 +424,17 @@ These never bend for Shoresh.
   said as that, never as the file. The AI's import_list and import_worksheet are this same save. Bug:
   a worksheet saved over a colleague's edit made after it was opened. Tests: UnseenOverwritesTest
   core629AListSavedAfterTheSetupChangedIsRefused, core629ASpecialEventEditedSinceRefusesTheList,
-  core629AnOffTimeBoxRemovedSinceRefusesTheList; ImportSeenRowsTest aSeenThatIsNotTheRecordIsRefused, someoneElsesSameChangeIsNoRefusal, aWrittenFieldItsSeenDoesNotSayIsRefused, tickBoxesAndLinksAsTheRecordHoldsThemAreSaved, aTickBoxOrALinkChangedIsRefused, timesAreCompared, aTimeSeenInMillisecondsIsCompared, datesAreCompared, aLinkWrittenLaterIsCompared; Jest shoreshLists "CORE-6.29"; LargeCampLimitsTest
-  aLargeCampsSetupToReviewIsUnderHalfTheLimits; Jest shoreshListImport "CORE-6.29".
+  core629AnOffTimeBoxRemovedSinceRefusesTheList; ImportSeenRowsTest aSeenThatIsNotTheRecordIsRefused, someoneElsesSameChangeIsNoRefusal, aWrittenFieldItsSeenDoesNotSayIsRefused, tickBoxesAndLinksAsTheRecordHoldsThemAreSaved, aTickBoxOrALinkChangedIsRefused, timesAreCompared, aTimeSeenInMillisecondsIsCompared, datesAreCompared, aLinkWrittenLaterIsCompared; Jest lists "CORE-6.29"; LargeCampLimitsTest
+  aLargeCampsSetupToReviewIsUnderHalfTheLimits; Jest listImport "CORE-6.29".
 - **CORE-6.30** The season box MUST save each field with what it showed before the director changed
   it. Changed by someone else since, nothing is saved and the refusal under the field says what it
   holds now ("the name is now "Summer 2027""); the typing stays and leaving the field again saves
   it. A refusal that answers after another season is shown never changes what that season's box
   compares with. The AI's change_season is this same save. Tests: UnseenOverwritesTest
-  core630TheSeasonBoxIsARowSaveWithWhatItShowed; Jest shoreshCampSetup "CORE-6.30".
+  core630TheSeasonBoxIsARowSaveWithWhatItShowed; Jest campSetup "CORE-6.30".
 - **CORE-6.31** A fix offered on a Needs-a-look item MUST be saved as its row is: in turn with the
   row saves, with what the item showed. Changed by someone else since, nothing is saved, the season
-  is read again so the item shows as it is now, and the page says so. Tests: Jest shoreshCampSetup
+  is read again so the item shows as it is now, and the page says so. Tests: Jest campSetup
   "CORE-6.31".
 - **CORE-6.32** "Same location?" MUST merge only the places as the question showed them: each
   place's exact name, type and groups that fit, the one kept among them. Changed by someone else
@@ -464,4 +464,4 @@ These never bend for Shoresh.
   review was opened; only the AI's door compared. Tests: LastYearUnseenTest
   core633TwoImportsFromOneLookSaveOnceAndRefuseTheOther, core633AnImportWithNothingSeenIsRefused,
   core633AVersionSavedSinceTheReviewRefusesTheImport; LargeCampLimitsTest
-  aLargeCampsLastYearToReviewIsUnderHalfTheLimits; Jest shoreshImport "CORE-6.33".
+  aLargeCampsLastYearToReviewIsUnderHalfTheLimits; Jest importScreen "CORE-6.33".

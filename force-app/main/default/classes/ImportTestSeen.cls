@@ -52,9 +52,9 @@ public class ImportTestSeen {
   ) {
     Set<String> result = new Set<String>();
     for (String name : names) {
-      Schema.SObjectField field = ShoreshSchema.field(kind, name);
+      Schema.SObjectField field = PackageSchema.field(kind, name);
       if (field != null) {
-        result.add(ShoreshSchema.queryName(field));
+        result.add(PackageSchema.queryName(field));
       }
     }
     return result;
@@ -69,7 +69,7 @@ public class ImportTestSeen {
       'SELECT ' +
         String.join(new List<String>(columns), ', ') +
         ' FROM ' +
-        ShoreshSchema.queryName(kind) +
+        PackageSchema.queryName(kind) +
         ' WHERE Id IN :wanted',
       new Map<String, Object>{ 'wanted' => wanted },
       AccessLevel.SYSTEM_MODE
@@ -110,7 +110,7 @@ public class ImportTestSeen {
       for (String name : partOf(record, part).keySet()) {
         Schema.SObjectField field = now == null
           ? null
-          : ShoreshSchema.field(now.getSObjectType(), name);
+          : PackageSchema.field(now.getSObjectType(), name);
         if (field != null) {
           values.put(name, ImportUndoValues.plain(now.get(field)));
         }

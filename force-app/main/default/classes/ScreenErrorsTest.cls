@@ -2,8 +2,8 @@
 private class ScreenErrorsTest {
   @IsTest
   static void aRefusedDeleteIsExplainedInPlainWords() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    ShoreshTestData.season(camp.Id, 'Summer 2026');
+    Camp__c camp = TestData.camp('Camp Willow');
+    TestData.season(camp.Id, 'Summer 2026');
     try {
       Database.delete(camp, AccessLevel.SYSTEM_MODE);
       Assert.fail('A camp with seasons is kept');
@@ -20,15 +20,15 @@ private class ScreenErrorsTest {
   static void otherProblemsKeepTheirOwnMessage() {
     Assert.areEqual(
       'Plain words.',
-      ScreenErrors.of(new ShoreshException('Plain words.')).getMessage()
+      ScreenErrors.of(new SchedulingException('Plain words.')).getMessage()
     );
   }
 
   @IsTest
   static void aCheckOnSaveKeepsItsOwnMessage() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Week__c first = ShoreshTestData.weeks(season.Id, 1)[0];
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Week__c first = TestData.weeks(season.Id, 1)[0];
     try {
       Database.insert(
         new Week__c(
@@ -48,7 +48,7 @@ private class ScreenErrorsTest {
   }
 
   @IsTest
-  static void anythingElseSaysShoreshCouldNotTellWhy() {
+  static void anythingElseSaysItCouldNotTellWhy() {
     Exception unexpected;
     try {
       List<Integer> none = new List<Integer>();
@@ -72,9 +72,9 @@ private class ScreenErrorsTest {
 
   @IsTest
   static void somethingRemovedMeanwhileSaysToReload() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Program__c gone = ShoreshTestData.program(season.Id, 'Main');
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Program__c gone = TestData.program(season.Id, 'Main');
     Database.delete(gone, AccessLevel.SYSTEM_MODE);
     try {
       UserModeWrites.save(
@@ -92,9 +92,9 @@ private class ScreenErrorsTest {
   // API-1.105: an AI or the command line has no page to reload; it hears the problem alone.
   @IsTest
   static void anAiIsNeverToldToReloadThePage() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Program__c gone = ShoreshTestData.program(season.Id, 'Main');
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Program__c gone = TestData.program(season.Id, 'Main');
     Database.delete(gone, AccessLevel.SYSTEM_MODE);
     Exception unexpected;
     try {
@@ -144,7 +144,7 @@ private class ScreenErrorsTest {
 
   @IsTest
   static void aNumberedRowIsNotNamedInTheMessage() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     CampLabel__c label = new CampLabel__c(
       Camp__c = camp.Id,
       ModelTerm__c = 'Group',
@@ -169,7 +169,7 @@ private class ScreenErrorsTest {
 
   @IsTest
   static void aWeekIsNamedInTheCampsOwnWord() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new CampLabel__c(
         Camp__c = camp.Id,
@@ -179,8 +179,8 @@ private class ScreenErrorsTest {
       ),
       AccessLevel.SYSTEM_MODE
     );
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Week__c saved = ShoreshTestData.weeks(season.Id, 1)[0];
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Week__c saved = TestData.weeks(season.Id, 1)[0];
     Assert.areEqual(
       'Session',
       ScreenErrorWords.forWeek(new Week__c(Season__c = season.Id))
@@ -200,7 +200,7 @@ private class ScreenErrorsTest {
 
   @IsTest
   static void aMissingSeasonIsNamedInTheCampsOwnWord() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new CampLabel__c(
         Camp__c = camp.Id,
@@ -210,7 +210,7 @@ private class ScreenErrorsTest {
       ),
       AccessLevel.SYSTEM_MODE
     );
-    Season__c gone = ShoreshTestData.season(camp.Id, 'Summer 2025');
+    Season__c gone = TestData.season(camp.Id, 'Summer 2025');
     Database.delete(gone, AccessLevel.SYSTEM_MODE);
     try {
       SeasonSetupController.getSeasonSetupInCamp(camp.Id, gone.Id);
@@ -225,9 +225,9 @@ private class ScreenErrorsTest {
 
   @IsTest
   static void aSeasonFromAnotherCampIsNotShown() {
-    Camp__c willow = ShoreshTestData.camp('Camp Willow');
-    Camp__c cedar = ShoreshTestData.camp('Camp Cedar');
-    Season__c cedars = ShoreshTestData.season(cedar.Id, 'Summer 2026');
+    Camp__c willow = TestData.camp('Camp Willow');
+    Camp__c cedar = TestData.camp('Camp Cedar');
+    Season__c cedars = TestData.season(cedar.Id, 'Summer 2026');
     Assert.isNotNull(
       SeasonSetupController.getSeasonSetupInCamp(cedar.Id, cedars.Id),
       'Its own camp sees it'
@@ -245,9 +245,9 @@ private class ScreenErrorsTest {
 
   @IsTest
   static void aMessageFromElsewhereKeepsTheRowsName() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Week__c week = ShoreshTestData.weeks(season.Id, 1)[0];
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Week__c week = TestData.weeks(season.Id, 1)[0];
     // The date rule's own message happens to start with this week's name.
     Database.update(
       new Week__c(Id = week.Id, Name = 'End date'),
@@ -271,8 +271,8 @@ private class ScreenErrorsTest {
   /** A refusal from a partial delete (as Undo meets one) is in the same plain words. */
   @IsTest
   static void aRefusalFromAPartialDeleteIsInPlainWords() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    ShoreshTestData.season(camp.Id, 'Summer 2026');
+    Camp__c camp = TestData.camp('Camp Willow');
+    TestData.season(camp.Id, 'Summer 2026');
     Database.DeleteResult outcome = Database.delete(
       camp,
       false,
@@ -314,10 +314,10 @@ private class ScreenErrorsTest {
    * the save threw or was partial.
    */
   @IsTest
-  static void aFailureWithNoPlainWordsSaysShoreshCouldNotTellWhy() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Program__c main = ShoreshTestData.program(season.Id, 'Main');
+  static void aFailureWithNoPlainWordsSaysItCouldNotTellWhy() {
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Program__c main = TestData.program(season.Id, 'Main');
     Group__c stray = new Group__c(Name = 'Group A', Division__c = main.Id);
     String unknown = 'Shoresh couldn\'t tell why. Try again. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\\.';
     String thrown;
@@ -350,7 +350,7 @@ private class ScreenErrorsTest {
     try {
       ScreenErrors.of('Plain words.');
       Assert.fail('Refused');
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       Assert.areEqual('Plain words.', e.getMessage());
     } finally {
       ScreenErrors.overWeb = false;
@@ -360,8 +360,8 @@ private class ScreenErrorsTest {
   /** A name typed too long for its field is said plainly, with what to do, never the platform's text. */
   @IsTest
   static void somethingTypedTooLongSaysToShortenIt() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
     try {
       UserModeWrites.save(
         new List<SObject>{

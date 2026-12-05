@@ -20,10 +20,10 @@ rows): a file over one is refused whole, never partly read, and nothing is impor
 | Columns in a sheet | 1,000     |
 | Cells in a sheet   | 1,000,000 |
 
-Code: `force-app/main/default/lwc/shoreshImportEngine/shoreshImportEngine.js` (`IMPORT_LIMITS`,
+Code: `force-app/main/default/lwc/importEngine/importEngine.js` (`IMPORT_LIMITS`,
 `readImportFile`, `checkFileSize`, `checkSheets`, `checkColumns`, `checkCells`, `csvFile`, `workbookFile`, `refusedFile`);
 the AI's way in, `connect/imports.js` `fileOf`. Tests:
-`shoreshImportEngine/__tests__/limits.test.js`, `connect/__tests__/limits.test.js`, and each
+`importEngine/__tests__/limits.test.js`, `connect/__tests__/limits.test.js`, and each
 screen's own test file.
 
 ## The rules
@@ -189,7 +189,7 @@ Each rule is clue, meaning, example, test.
    Example: Swim's row says "Every week"; the director writes "Off Week 1" and imports the file:
    one difference, Weeks: Every week → Off Week 1, and saving takes Swim off Week 1.
    Test: "INGEST-1.8: activities: every row reads back unchanged, nothing asked or lost" (and
-   each list's own, in shoreshLists `listWeeks.test.js`);
+   each list's own, in lists `listWeeks.test.js`);
    "INGEST-1.8: a week taken off, a week put back, and an early start changed";
    "INGEST-1.8: a blank early day clears it; a new row's weeks come with it";
    "INGEST-1.8: a week the season doesn't have, or words that aren't weeks, can't be read";
@@ -204,7 +204,7 @@ Each rule is clue, meaning, example, test.
    Meaning: "Nothing was saved." (Bring in choices: "Nothing was imported.") only when it is
    known: the save was never sent; Shoresh's server answered (its own words, with or without its
    support code, CORE-6.15, or any other exception from Apex: the save threw, so all of it was
-   undone); or Salesforce's limit stopped the whole request (`c/shoreshErrors` `outcomeKnown`). With no answer from the server
+   undone); or Salesforce's limit stopped the whole request (`c/errors` `outcomeKnown`). With no answer from the server
    (a dropped connection, a timeout) it may have saved after all, so it says Shoresh can't tell
    whether it was done and where to look before doing it again (Roots, the list's own screen,
    Elective seats), with a support code, never "Try again." (desktop `writeErrorMessage.js`:
@@ -219,7 +219,7 @@ Each rule is clue, meaning, example, test.
    unknown" (Bring in choices); counter-cases "shows a save the server refused, and stays on the
    page", "says why nothing was saved when the server refuses", "INGEST-1.9: a save Shoresh's
    server answered with its support code saved nothing, and says so" (Import last year, Import a list), "INGEST-1.9: an import Shoresh's server answered with its support code imported nothing, and says so" (Bring in choices), "INGEST-1.9: a save
-   Salesforce's limit stopped saved nothing, and says so"; shoreshErrors.test.js "outcomeKnown
+   Salesforce's limit stopped saved nothing, and says so"; errors.test.js "outcomeKnown
    (INGEST-1.9)".
 
 10. **An Activities list keeps when each activity runs.**
@@ -248,7 +248,7 @@ Each rule is clue, meaning, example, test.
     "INGEST-1.10: a box taken off and boxes put back are what it shows and saves; a new row's
     boxes come with it";
     "INGEST-1.10: Whenever, every time or a blank is none off; a box the season doesn't have can't
-    be read" (all in shoreshLists `listWeeks.test.js`); "activities: every field sent is one the
+    be read" (all in lists `listWeeks.test.js`); "activities: every field sent is one the
     server writes" (`contract.test.js`); Apex ImportListSavesTest
     savesABoxOfWhenItRunsTakenOffAndOnePutBack.
 
@@ -281,7 +281,7 @@ Each rule is clue, meaning, example, test.
     Nothing was imported."). The same PDF always gives the same sheets. Save sends the same files
     again and they are read again, as any file is; the questions an import left for later (API-1.144)
     reopen the sheets it saved, so what the PDF didn't make plain is said with its first review
-    only. The reading is the import engine's own (`shoreshImportEngine/pdfSheets.js`), so the
+    only. The reading is the import engine's own (`importEngine/pdfSheets.js`), so the
     screen can use it too; the connector runs pdf.js on the file, in a process of its own of at
     most 768 MB, and hands it each page's drawing.
     Example: a made-up camp's PDF, a page per bunk, with Field Trip drawn as one box down Thursday
@@ -321,12 +321,12 @@ Each rule is clue, meaning, example, test.
     PM. Nothing was imported."; nothing is written. The review says it before Add, in the same
     words: "“23:30-24:00” ends at midnight, and a time block ends by 11:59 PM. Nothing can be
     imported until it ends earlier in the file.", and Add stays off while it does, the
-    sentence where the counts would be (shoreshImport `flow.js` `withPlan`, engine `whyAddWaits`), so
+    sentence where the counts would be (importScreen `flow.js` `withPlan`, engine `whyAddWaits`), so
     the director is never sent to the server's refusal.
     Example: a plan whose Swim has length 0, or whose Main runs on "Funday".
     Test: Apex `ImportPlanCheckTest` (a plan as sent reads; a block ending at midnight is refused
     plainly and nothing is saved; `reading.test.js` "INGEST-1.12: the review says
-    what the save would say, before Add"; shoreshImport `review.test.js` "INGEST-1.12: Add is off,
+    what the save would say, before Add"; importScreen `review.test.js` "INGEST-1.12: Add is off,
     saying what the save would refuse, before Add";
     numbers out of range or not whole; a
     new record with no name, a key twice; a day or time no screen would save; a remembered answer

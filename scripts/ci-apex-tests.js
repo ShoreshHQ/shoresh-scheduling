@@ -43,27 +43,27 @@ const NO_APEX_EFFECT = [
 
 // The Apex class that repeats each screen's rules (ci-pr-category.js lists the same screens; a test keeps them so).
 const MIRRORED_SCREENS = {
-  shoreshWeekEditor: "AgentCell",
-  shoreshCampSetup: "AgentSetupNewRow",
-  shoreshProgram: "AgentSetupNewRow",
-  shoreshNewRows: "AgentSetupNewRow",
-  shoreshErrors: "AgentVersions",
-  shoreshSameLocation: "AgentSameLocations"
+  weekEditor: "AgentCell",
+  campSetup: "AgentSetupNewRow",
+  program: "AgentSetupNewRow",
+  newRows: "AgentSetupNewRow",
+  errors: "AgentVersions",
+  sameLocation: "AgentSameLocations"
 };
 
 // The Apex tests that read each shared-examples static resource: a change to the examples runs
 // them (ci-pr-category.js lists the same resources; a test keeps them so, and keeps this list to
 // every class that queries a static resource by name).
 const EXAMPLES_READ_BY = {
-  ShoreshCellExamples: ["CellExamplesTest"],
-  ShoreshFixedOverExamples: ["FixedOverExamplesTest"],
-  ShoreshNewRowExamples: ["NewRowExamplesTest"],
-  ShoreshRuleExamples: [
+  CellExamples: ["CellExamplesTest"],
+  FixedOverExamples: ["FixedOverExamplesTest"],
+  NewRowExamples: ["NewRowExamplesTest"],
+  RuleExamples: [
     "RuleExamplesTest",
     "SameLocationExamplesTest",
     "SetTimeClashExamplesTest"
   ],
-  ShoreshSeatExamples: ["ElectiveSeatExamplesTest"]
+  SeatExamples: ["ElectiveSeatExamplesTest"]
 };
 
 /** Apex source without comments or strings, so a name in either does not count as a use. */

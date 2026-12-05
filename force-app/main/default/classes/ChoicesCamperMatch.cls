@@ -36,7 +36,7 @@ public with sharing class ChoicesCamperMatch {
     for (ChoicesImport.SheetCamper sheetCamper : request.campers) {
       String key = CamperKeys.of(ofSheet(request.seasonId, sheetCamper));
       if (firstRow.containsKey(key) && sheetCamper.apart != true) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'Rows ' +
             firstRow.get(key) +
             ' and ' +
@@ -58,7 +58,7 @@ public with sharing class ChoicesCamperMatch {
         sheetCamper.newCamper != true &&
         chosen(i) == null
       ) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           ChoicesImport.rowWords(sheetCamper) +
             'the ' +
             camperWord() +
@@ -77,7 +77,7 @@ public with sharing class ChoicesCamperMatch {
         continue;
       }
       if (rowOf.containsKey(camper.Id)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'Rows ' +
             rowOf.get(camper.Id) +
             ' and ' +
@@ -149,7 +149,7 @@ public with sharing class ChoicesCamperMatch {
   public void refuseUnsettled() {
     for (Integer i = 0; i < request.campers.size(); i++) {
       if (unsettled(i)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           ChoicesImport.rowWords(request.campers[i]) +
             'more than one ' +
             camperWord() +

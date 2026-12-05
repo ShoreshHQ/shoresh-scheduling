@@ -53,7 +53,7 @@ public with sharing class WeekApplyPlan {
     // On Generated Schedule what it fills is locked, as a hand edit's is (WEEK-6.2).
     prepared.locks = manual ? null : new GeneratedEdits();
     if (!SlotSaves.makeWith(prepared, edits).conflicts.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'The week could not be applied.',
           'Reload the page and try again.'

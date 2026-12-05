@@ -114,7 +114,7 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
     String seen
   ) {
     if (String.isBlank(seen)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send the seen read_electives_to_clear gave, so nothing is cleared unseen.'
       );
     }

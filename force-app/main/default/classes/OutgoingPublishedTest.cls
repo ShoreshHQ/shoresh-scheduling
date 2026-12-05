@@ -19,7 +19,7 @@ private class OutgoingPublishedTest {
   }
 
   private static ScheduleGrid grid(IncomingTestData camp) {
-    return ShoreshTestData.grid(
+    return TestData.grid(
       [
         SELECT Id, Name
         FROM TimeBlock__c
@@ -77,7 +77,7 @@ private class OutgoingPublishedTest {
   static void aRainSwitchGoesOutAsThePublishedWeekShowsIt() {
     Date monday = Date.newInstance(2026, 6, 29);
     Map<String, Id> ids;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       SetTimeGuard.defer();
       try {
         ids = SetTimeTestData.camp();
@@ -122,7 +122,7 @@ private class OutgoingPublishedTest {
       );
       Assert.isFalse(published.draftChanged || published.publishedChanged);
     }
-    User key = ShoreshTestData.userWith('Read_Group_Schedules');
+    User key = TestData.userWith('Read_Group_Schedules');
     shareSeason(ids.get('Season'), key.Id);
     Map<String, Object> answer;
     System.runAs(key) {
@@ -183,7 +183,7 @@ private class OutgoingPublishedTest {
   @IsTest
   static void aWeekOfTwoProgramsGoesOutDayByDay() {
     IncomingTestData camp = new IncomingTestData();
-    Program__c teens = ShoreshTestData.program(camp.season.Id, 'Teens');
+    Program__c teens = TestData.program(camp.season.Id, 'Teens');
     Database.update(
       new Program__c(Id = teens.Id, SortOrder__c = 0),
       AccessLevel.SYSTEM_MODE
@@ -239,7 +239,7 @@ private class OutgoingPublishedTest {
   @IsTest
   static void aProgramWithNoOrderGoesOutLastAsTheWeekViewHasIt() {
     IncomingTestData camp = new IncomingTestData();
-    Program__c aspen = ShoreshTestData.program(camp.season.Id, 'Aspen');
+    Program__c aspen = TestData.program(camp.season.Id, 'Aspen');
     Database.update(
       new Program__c(Id = aspen.Id, SortOrder__c = null),
       AccessLevel.SYSTEM_MODE

@@ -123,7 +123,7 @@ private class AgentManualBuildTest {
   // API-1.41
   @IsTest
   static void aWeekWithBothSchedulesIsAskedWhich() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       GeneratedTestData.generated();
       manualDraft();
@@ -164,7 +164,7 @@ private class AgentManualBuildTest {
   // screenUndo.test.js and connect.test.js).
   @IsTest
   static void anElectiveSetGoesOnACellAsTheDrawerPutsIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id seasonId = GeneratedTestData.ids.get('Season');
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -187,7 +187,7 @@ private class AgentManualBuildTest {
 
   @IsTest
   static void aManualCellChangeIsManualBuildsSaveAndIsUndone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = manualDraft();
       Test.startTest();
@@ -231,7 +231,7 @@ private class AgentManualBuildTest {
   // API-1.43
   @IsTest
   static void publishAndUnpublishAreManualBuilds() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> manual = new Map<String, Object>{
         'schedule' => 'Manual Build'
@@ -257,7 +257,7 @@ private class AgentManualBuildTest {
   // API-1.43
   @IsTest
   static void versionsAreManualBuilds() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       manualDraft();
       Map<String, Object> named = new Map<String, Object>{
@@ -316,7 +316,7 @@ private class AgentManualBuildTest {
   // API-1.44
   @IsTest
   static void manualChecksReadManualBuildsDraftAndAcceptThere() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       List<Object> notStarted = readChecks();
       Id draftId = manualDraft();
@@ -371,7 +371,7 @@ private class AgentManualBuildTest {
   // API-1.45
   @IsTest
   static void manualCellsAreManualBuildsSaveAndUndone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = manualDraft();
       Map<String, Id> ids = GeneratedTestData.ids;
@@ -460,7 +460,7 @@ private class AgentManualBuildTest {
   // WEEK-6.14, WEEK-6.15, API-1.143
   @IsTest
   static void aClearAsksFirstThenKeepsTheWeekAsBeforeClear() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = manualDraft();
       String soccer = GeneratedTestData.a('Soccer');
@@ -520,7 +520,7 @@ private class AgentManualBuildTest {
   // WEEK-6.15, API-1.106
   @IsTest
   static void aYesFromBeforeTheWeekChangedClearsNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = manualDraft();
       String soccer = GeneratedTestData.a('Soccer');
@@ -557,7 +557,7 @@ private class AgentManualBuildTest {
   // API-1.46
   @IsTest
   static void startingAWeekIsTheScreensStart() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       List<Object> blank = post('start', new Map<String, Object>());
       List<Object> again = post('start', new Map<String, Object>());
@@ -605,7 +605,7 @@ private class AgentManualBuildTest {
   // have is refused naming what there is.
   @IsTest
   static void whatAWeekStartsFromIsFoundByWeekAndName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       post('start', new Map<String, Object>());
       Test.startTest();

@@ -1,5 +1,5 @@
 /**
- * Import plans for tests, built the way the import screen builds them (c/shoreshImportEngine
+ * Import plans for tests, built the way the import screen builds them (c/importEngine
  * planFor). Made-up camp only.
  */
 @IsTest
@@ -331,8 +331,8 @@ public class ImportTestPlans {
 
   /**
    * A plan or an import's log as the namespaced package will spell it: every custom name (a key,
-   * or text such as a log's object or field, ending in __c) given ShoreshSchema's prefix. Set
-   * ShoreshSchema.simulatedPrefix = 'Shoresh__' first.
+   * or text such as a log's object or field, ending in __c) given PackageSchema's prefix. Set
+   * PackageSchema.simulatedPrefix = 'HereComesThe__' first.
    */
   public static Object packaged(Object value) {
     return packagedValue(JSON.deserializeUntyped(JSON.serialize(value)));
@@ -361,7 +361,7 @@ public class ImportTestPlans {
   }
 
   private static String packagedText(String text) {
-    String prefix = ShoreshSchema.prefix();
+    String prefix = PackageSchema.prefix();
     Boolean customName = Pattern.matches('[A-Za-z][A-Za-z0-9_]*__c', text);
     return customName && !text.startsWith(prefix) ? prefix + text : text;
   }

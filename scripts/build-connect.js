@@ -1,5 +1,5 @@
 /**
- * Copies Shoresh's connector (connect/*.js) into the package's ShoreshConnect static resource
+ * Copies Shoresh's connector (connect/*.js) into the package's Connector static resource
  * beside its manifest.json, so it ships and is versioned with the package and each camp
  * gets it from its own Salesforce (API-1.15). Salesforce serves the folder as one zip file, which
  * is also a Claude desktop extension (.mcpb: a zip with manifest.json at its top, API-1.17). Run after changing connect/: node scripts/build-connect.js
@@ -11,7 +11,7 @@ const path = require("path");
 const FROM = path.resolve(__dirname, "../connect");
 const RESOURCE = path.resolve(
   __dirname,
-  "../force-app/main/default/staticresources/ShoreshConnect"
+  "../force-app/main/default/staticresources/Connector"
 );
 // Flat, no folders: Claude's extension installer stops at a folder entry in the zip.
 const TO = RESOURCE;
@@ -26,7 +26,7 @@ function connectorFiles() {
 
 const LWC = path.resolve(__dirname, "../force-app/main/default/lwc");
 // The screens' own modules each tool family works with (connect/families.js), as their files:
-// "shoreshTerms.shoreshTerms" is shoreshTerms/shoreshTerms.js. The same lists the connector loads,
+// "terms.terms" is terms/terms.js. The same lists the connector loads,
 // so what ships and what is used can't drift apart (API-1.19).
 const { FAMILIES } = require("../connect/families");
 const entriesOf = (family) =>
@@ -48,7 +48,7 @@ const PDFJS_FILES = {
   "engine.pdfjs.worker.mjs": "pdf.worker.min.mjs"
 };
 
-/** A component's module as its flat file name: c/shoreshEngine/week.js -> engine.shoreshEngine.week.mjs */
+/** A component's module as its flat file name: c/engine/week.js -> engine.engine.week.mjs */
 function flatName(file) {
   return `engine.${file.replace(/\.js$/, "").replace("/", ".")}.mjs`;
 }
@@ -66,7 +66,7 @@ function engineFiles() {
     [SCHEMA]: [
       "// What @salesforce/schema gives a screen: the names, with the package's prefix (if any).",
       "export function schemaName(name) {",
-      '  const prefix = globalThis.SHORESH_NAMESPACE ? `${globalThis.SHORESH_NAMESPACE}__` : "";',
+      '  const prefix = globalThis.PACKAGE_NAMESPACE ? `${globalThis.PACKAGE_NAMESPACE}__` : "";',
       '  const [objectApiName, fieldApiName] = name.split(".").map((n) => (/__(c|r)$/.test(n) ? prefix + n : n));',
       "  return fieldApiName ? { objectApiName, fieldApiName } : { objectApiName };",
       "}",
@@ -89,7 +89,7 @@ function engineFiles() {
         }
       )
       // The person's Salesforce settings (their time zone): none in Node, so a screen's
-      // module falls back as it does without them (c/shoreshCampClock: this computer's clock).
+      // module falls back as it does without them (c/campClock: this computer's clock).
       .replace(
         /^import (\w+) from "@salesforce\/i18n\/[^"]+";$/gm,
         (all, name) => `const ${name} = undefined;`
@@ -137,7 +137,7 @@ function viewModules() {
       path: file
     }));
   modules.push({
-    name: "shoresh/weekView",
+    name: "view/weekView",
     path: path.join(VIEW, "lwc", "weekView", "weekView.js")
   });
   return modules;
@@ -145,15 +145,15 @@ function viewModules() {
 
 /**
  * The week view as one page (API-1.26): the Schedules screen's own grid component
- * (c/shoreshScheduleGrid, its template and styles and the design tokens) and view module
- * (c/shoreshScheduleViews), compiled unchanged by Salesforce's own LWC compiler with the LWC
+ * (c/scheduleGrid, its template and styles and the design tokens) and view module
+ * (c/scheduleViews), compiled unchanged by Salesforce's own LWC compiler with the LWC
  * engine, inside view/week.html, which talks to the chat app (MCP Apps).
  */
 async function viewFile() {
   const code = await compiled(path.join(VIEW, "entry.js"));
   return fs
     .readFileSync(path.join(VIEW, "week.html"), "utf8")
-    .replace("/* SHORESH_VIEW */", () => code);
+    .replace("/* VIEW */", () => code);
 }
 
 /**
@@ -195,7 +195,7 @@ async function compiled(input) {
         defaultModules: [{ name: "lwc", path: VIEW_ENGINE }]
       }),
       // A field's or server call's name, as engineFiles gives them: the printout's modules name
-      // fields (c/shoreshSchema) but read none, and never call the server.
+      // fields (c/schema) but read none, and never call the server.
       {
         name: "salesforce",
         resolveId: (id) =>
@@ -240,7 +240,7 @@ const PRINT_FILE = "print-view.html";
 
 /**
  * The printout page: Schedules' and Elective seats' own printout components
- * (c/shoreshSchedulePrint, c/shoreshRosterPrint, their templates and styles), compiled unchanged
+ * (c/schedulePrint, c/rosterPrint, their templates and styles), compiled unchanged
  * by Salesforce's own LWC compiler with the LWC engine, inside view/print.html, where the
  * connector puts the pages to print.
  */
@@ -248,12 +248,12 @@ async function printViewFile() {
   const code = await compiled(path.join(VIEW, "print-entry.js"));
   return fs
     .readFileSync(path.join(VIEW, "print.html"), "utf8")
-    .replace("/* SHORESH_PRINTOUT_CODE */", () => code);
+    .replace("/* PRINTOUT_CODE */", () => code);
 }
 
 // The skill a camp's AI reads (API-1.163): connect/skill/<name>/, in the open Agent Skills format.
 // The resource stays flat (a folder entry stops Claude's extension installer), so each file ships
-// as skill.<its path, "/" as ".">: skill.shoresh-camp-scheduling.reference.camp-words.md.
+// as skill.<its path, "/" as ".">: skill.camp-scheduling.reference.camp-words.md.
 const SKILL = path.join(FROM, "skill");
 
 /**

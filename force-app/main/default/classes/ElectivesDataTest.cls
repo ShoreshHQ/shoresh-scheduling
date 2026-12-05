@@ -19,12 +19,12 @@ private class ElectivesDataTest {
 
     /** Everything but the camper and run. */
     ElectiveCamp() {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      season = ShoreshTestData.fullSeason(camp.Id);
-      ids = ShoreshTestData.lastSeasonIds.clone();
+      Camp__c camp = TestData.camp('Camp Willow');
+      season = TestData.fullSeason(camp.Id);
+      ids = TestData.lastSeasonIds.clone();
       List<Activity__c> activities = new List<Activity__c>{
-        ShoreshTestData.activity(season.Id, 'Archery', null),
-        ShoreshTestData.activity(season.Id, 'Drama', null)
+        TestData.activity(season.Id, 'Archery', null),
+        TestData.activity(season.Id, 'Drama', null)
       };
       Database.insert(activities, AccessLevel.USER_MODE);
       ids.put('Archery', activities[0].Id);
@@ -85,7 +85,7 @@ private class ElectivesDataTest {
         ParentComments__c = 'Synthetic comment.'
       );
       Database.insert(maya, AccessLevel.USER_MODE);
-      Schedule__c schedule = ShoreshTestData.version(
+      Schedule__c schedule = TestData.version(
         ids.get('Main'),
         ids.get('Week 1'),
         'Imported'
@@ -149,7 +149,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void aSetNameIsUsedOnceInASeasonIgnoringSpacesAndCapitals() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp();
       String message = refusal(
         new ElectiveSet__c(Season__c = camp.season.Id, Name = ' chu gim ')
@@ -158,10 +158,7 @@ private class ElectivesDataTest {
         'Another elective set in this season is called "chu gim".',
         message
       );
-      Season__c other = ShoreshTestData.season(
-        camp.season.Camp__c,
-        'Summer 2027'
-      );
+      Season__c other = TestData.season(camp.season.Camp__c, 'Summer 2027');
       Database.insert(
         new ElectiveSet__c(Season__c = other.Id, Name = 'Chugim'),
         AccessLevel.USER_MODE
@@ -172,7 +169,7 @@ private class ElectivesDataTest {
   // ELECT-4.7
   @IsTest
   static void anActivityIsOfferedOnceInASetAndOnlyFromItsSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp();
       Assert.areEqual(
         'This activity is already offered in this elective set.',
@@ -183,15 +180,8 @@ private class ElectivesDataTest {
           )
         )
       );
-      Season__c other = ShoreshTestData.season(
-        camp.season.Camp__c,
-        'Summer 2027'
-      );
-      Activity__c elsewhere = ShoreshTestData.activity(
-        other.Id,
-        'Pottery',
-        null
-      );
+      Season__c other = TestData.season(camp.season.Camp__c, 'Summer 2027');
+      Activity__c elsewhere = TestData.activity(other.Id, 'Pottery', null);
       Database.insert(elsewhere, AccessLevel.USER_MODE);
       Assert.areEqual(
         'This activity belongs to a different season than the elective set.',
@@ -209,13 +199,10 @@ private class ElectivesDataTest {
   // and the set is not made.
   @IsTest
   static void aSetsTimeBlockIsOfItsOwnSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp();
-      Season__c other = ShoreshTestData.season(
-        camp.season.Camp__c,
-        'Summer 2027'
-      );
-      Program__c main = ShoreshTestData.program(other.Id, 'Main');
+      Season__c other = TestData.season(camp.season.Camp__c, 'Summer 2027');
+      Program__c main = TestData.program(other.Id, 'Main');
       TimeBlock__c elsewhere = new TimeBlock__c(
         Program__c = main.Id,
         Name = 'Period 1',
@@ -248,7 +235,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void seatsAreZeroOrMoreAndAMinimumIsOneOrMore() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp();
       // Only the changed fields are saved, as a screen does: the set it belongs to is fixed.
       Offering__c archery = new Offering__c(
@@ -277,7 +264,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void aLinkedChoiceLinksAnOfferingOfItsOwnSetForWholeDivisions() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp();
       ElectiveSet__c other = new ElectiveSet__c(
         Season__c = camp.season.Id,
@@ -320,7 +307,7 @@ private class ElectivesDataTest {
   // ELECT-2.7 (Greg 2026-11-21): a number is a camper once in a season; a name is not.
   @IsTest
   static void aNumberIsOneCamperButTwoCampersMayShareAName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp().withRun();
       Assert.areEqual(
         'Another camper in this season has this number.',
@@ -385,7 +372,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void aCamperHasOneSetOfChoicesAndOneSeatAtATimeInARun() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp().withRun();
       Assert.isFalse(
         Database.insert(
@@ -434,7 +421,7 @@ private class ElectivesDataTest {
    */
   @IsTest
   static void aWeeksCampersChoicesAndSeatsSaveInBulkInAFixedNumberOfQueries() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp().withRun();
       final Integer howMany = 251;
       List<Camper__c> campers = new List<Camper__c>();
@@ -514,7 +501,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void aRunsScheduleIsOfItsWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp().withRun();
       ElectiveRun__c run = new ElectiveRun__c(
         Id = camp.run.Id,
@@ -532,7 +519,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void whatElectivesUseCannotBeDeletedAndTheRefusalSaysWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp().withRun();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -568,7 +555,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void aSetWithSeatsIsRefusedNamingItsWeeks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp().withRun();
       Database.DeleteResult result = Database.delete(
         camp.chugim.Id,
@@ -586,7 +573,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void refusalsSaySeatsInTheCampsWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp().withRun();
       Database.insert(
         new List<CampLabel__c>{
@@ -631,7 +618,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void aSetWithoutRunsGoesWithItsOfferingsAndLinkedChoices() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp();
       Database.delete(camp.chugim, AccessLevel.USER_MODE);
       Assert.areEqual(0, [SELECT COUNT() FROM Offering__c WITH SYSTEM_MODE]);
@@ -654,7 +641,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void aSeasonWithElectivesCanBeDeleted() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp().withRun();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -675,7 +662,7 @@ private class ElectivesDataTest {
 
   @IsTest
   static void copySeasonCarriesTheMenuButNotCampersOrRuns() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveCamp camp = new ElectiveCamp().withRun();
       // Chugim's time (repo ADR 0027): Tuesdays in Period 1.
       Database.update(

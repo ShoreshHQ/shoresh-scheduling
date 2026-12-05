@@ -45,7 +45,7 @@ private class SetupMatchSetTimesTest {
   // ELECT-7.1
   @IsTest
   static void aSetGivenATimeIsThereOnceAfterUpdateNeverTwice() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -98,7 +98,7 @@ private class SetupMatchSetTimesTest {
   // ELECT-7.1: a group the set's time leaves out (its slot taken) keeps its own placement.
   @IsTest
   static void aGroupItsSetTimeLeavesOutKeepsTheSetWhereTheDirectorPutIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -172,7 +172,7 @@ private class SetupMatchSetTimesTest {
   // change says why; it takes no choice of the director's.
   @IsTest
   static void aSetGivenATimeInAnOpenCellIsDottedAndSaysWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -215,7 +215,7 @@ private class SetupMatchSetTimesTest {
   // as a deleted activity is, and Update to match setup takes it out after keeping a version.
   @IsTest
   static void aPlacedSetDeletedSinceIsDottedAndTakenOut() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       ElectiveSet__c chugim = new ElectiveSet__c(

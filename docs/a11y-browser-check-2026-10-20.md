@@ -23,7 +23,7 @@ check's camp). Nothing is fixed in this change.
    again in the same moment, with Enter, Space or a mouse click (the click was tried by hand in
    the same browser). So in Salesforce a director can't save, restore, rename or delete a version
    on either screen. Jest passes because jsdom never shows it; the closing comes from the "click
-   elsewhere closes it" listener in `c/shoreshVersions`.
+   elsewhere closes it" listener in `c/versions`.
 2. **Update to match setup is always refused.** With nobody else editing, both screens say
    _Someone else changed this week since, so nothing was updated._ for one row's **Update** and for
    **Update all**, on a week that was never published. The week can't be brought back in line
@@ -149,7 +149,7 @@ run, going forward only ran out of Tab presses before reaching it.
 | Manual Build                              | Open from the menu: focus on the heading              | Focus on h2 "Manual Build".                                                                                                         |
 | Generated Schedule                        | Open from the menu: focus on the heading              | Focus on h2 "Generated Schedule".                                                                                                   |
 | Fixed activities                          | Open from the menu: focus on the heading              | Focus on h2 "Fixed activities".                                                                                                     |
-| Fixed activities                          | Delete Assembly asks: focus in the question           | Focus on h1 "Delete" in a dialog, in Salesforce's own confirm box (lightning-confirm), not c-shoresh-ask.                           |
+| Fixed activities                          | Delete Assembly asks: focus in the question           | Focus on h1 "Delete" in a dialog, in Salesforce's own confirm box (lightning-confirm), not c-ask.                           |
 | Fixed activities                          | Open from the menu: focus on the heading              | Focus on h2 "Fixed activities".                                                                                                     |
 | Fixed activities                          | Adding Assembly with Enter: it is said                | Said: "Assembly added".                                                                                                             |
 | Fixed activities                          | After adding: focus back in the blank row's first box | Focus on input "Add Fixed activity: Name".                                                                                          |

@@ -25,7 +25,7 @@ public with sharing class ProgramReads {
       WITH USER_MODE
     ];
     if (found.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That program was not found, or you do not have access to it.'
       );
     }
@@ -42,7 +42,7 @@ public with sharing class ProgramReads {
     ];
     if (found.isEmpty() || found[0].Season__c != program.Season__c) {
       CampLabels labels = CampLabels.forCamp(program.Season__r.Camp__c);
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That ' +
           labels.singularInSentence('Week') +
           ' is not in ' +

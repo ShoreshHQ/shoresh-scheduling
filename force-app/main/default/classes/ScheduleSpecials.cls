@@ -183,7 +183,7 @@ public with sharing class ScheduleSpecials {
   public static void refuseUnreadable(List<Special> specials) {
     for (Special special : specials) {
       if (special.problem != null) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'The schedule of "' +
             special.name +
             '" could not be read (' +

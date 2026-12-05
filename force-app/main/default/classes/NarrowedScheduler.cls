@@ -23,7 +23,7 @@ public class NarrowedScheduler {
    * read only throughout.
    */
   private static User copyOfScheduler(Boolean readOnly) {
-    User user = ShoreshTestData.userWith(null);
+    User user = TestData.userWith(null);
     Set<String> left = new Set<String>{
       ImportAnswer__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
         .getName(),
@@ -50,7 +50,7 @@ public class NarrowedScheduler {
           PermissionsViewAllRecords,
           PermissionsModifyAllRecords
         FROM ObjectPermissions
-        WHERE Parent.Name = 'Shoresh_Scheduler'
+        WHERE Parent.Name = 'Scheduler'
         WITH SYSTEM_MODE
       ]) {
         if (!left.contains(row.SobjectType)) {
@@ -70,7 +70,7 @@ public class NarrowedScheduler {
       for (FieldPermissions row : [
         SELECT SobjectType, Field, PermissionsRead, PermissionsEdit
         FROM FieldPermissions
-        WHERE Parent.Name = 'Shoresh_Scheduler'
+        WHERE Parent.Name = 'Scheduler'
         WITH SYSTEM_MODE
       ]) {
         if (!left.contains(row.SobjectType)) {

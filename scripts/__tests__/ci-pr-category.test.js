@@ -29,15 +29,13 @@ describe("ci-pr-category", () => {
 
   it("full: shared examples an Apex test reads, so that test runs", () => {
     for (const f of [
-      "force-app/main/default/staticresources/ShoreshSeatExamples.json",
-      "force-app/main/default/staticresources/ShoreshCellExamples.resource-meta.xml"
+      "force-app/main/default/staticresources/SeatExamples.json",
+      "force-app/main/default/staticresources/CellExamples.resource-meta.xml"
     ]) {
       expect(category([f])).toBe("full");
     }
     expect(
-      category([
-        "force-app/main/default/staticresources/ShoreshSeatExamplesX.json"
-      ])
+      category(["force-app/main/default/staticresources/SeatExamplesX.json"])
     ).toBe("screen");
   });
 
@@ -55,12 +53,12 @@ describe("ci-pr-category", () => {
   });
 
   it("screen: LWC bundles and static resources, with or without docs", () => {
-    expect(
-      category(["force-app/main/default/lwc/campSetup/campSetup.js"])
-    ).toBe("screen");
+    expect(category(["force-app/main/default/lwc/about/about.js"])).toBe(
+      "screen"
+    );
     expect(
       category([
-        "force-app/main/default/lwc/campSetup/__tests__/campSetup.test.js",
+        "force-app/main/default/lwc/about/__tests__/about.test.js",
         "docs/a.md"
       ])
     ).toBe("screen");
@@ -73,16 +71,16 @@ describe("ci-pr-category", () => {
 
   it("full: a screen whose rules Apex repeats (the Agent* classes act as the screen does)", () => {
     for (const f of [
-      "force-app/main/default/lwc/shoreshWeekEditor/shoreshWeekEditor.js",
-      "force-app/main/default/lwc/shoreshCampSetup/shoreshCampSetup.js",
-      "force-app/main/default/lwc/shoreshProgram/shoreshProgram.html",
-      "force-app/main/default/lwc/shoreshErrors/shoreshErrors.js"
+      "force-app/main/default/lwc/weekEditor/weekEditor.js",
+      "force-app/main/default/lwc/campSetup/campSetup.js",
+      "force-app/main/default/lwc/program/program.html",
+      "force-app/main/default/lwc/errors/errors.js"
     ]) {
       expect(category([f])).toBe("full");
     }
-    expect(
-      category(["force-app/main/default/lwc/shoreshWeekEditorX/a.js"])
-    ).toBe("screen");
+    expect(category(["force-app/main/default/lwc/weekEditorX/a.js"])).toBe(
+      "screen"
+    );
   });
 
   it("full: Apex, objects, fields, permission sets, tabs, apps", () => {
@@ -90,9 +88,9 @@ describe("ci-pr-category", () => {
       "force-app/main/default/classes/Scheduler.cls",
       "force-app/main/default/triggers/WeekTrigger.trigger",
       "force-app/main/default/objects/Week__c/fields/StartDate__c.field-meta.xml",
-      "force-app/main/default/permissionsets/Shoresh.permissionset-meta.xml",
+      "force-app/main/default/permissionsets/Scheduler.permissionset-meta.xml",
       "force-app/main/default/tabs/Camp__c.tab-meta.xml",
-      "force-app/main/default/applications/Shoresh.app-meta.xml",
+      "force-app/main/default/applications/Camp_Scheduling.app-meta.xml",
       "force-app/main/default/flows/X.flow-meta.xml",
       "force-app/main/default/customMetadata/X.md-meta.xml"
     ]) {

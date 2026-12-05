@@ -27,7 +27,7 @@ private class LargeCampCopyTest {
 
   @TestSetup
   static void makeCamp() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = LargeCampTestData.camp();
@@ -96,7 +96,7 @@ private class LargeCampCopyTest {
         Integer a = LargeCampTestData.LARGE_ACTIVITIES; a < ACTIVITY_COUNT; a++
       ) {
         more.add(
-          ShoreshTestData.activity(
+          TestData.activity(
             seasonId,
             'Activity ' + (a + 1),
             places[Math.mod(a, places.size())].Id

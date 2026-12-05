@@ -112,7 +112,7 @@ public with sharing class SlotIds {
         ':' +
         String.valueOf(Id.valueOf(item.substringAfter(':')));
     } catch (StringException e) {
-      throw new ShoreshException('That change could not be read.');
+      throw new SchedulingException('That change could not be read.');
     }
   }
 

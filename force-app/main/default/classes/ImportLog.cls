@@ -96,7 +96,7 @@ public with sharing class ImportLog {
       WITH SYSTEM_MODE
     ];
     if (access.isEmpty() || !access[0].HasReadAccess) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'You can\'t see that season. Ask a Salesforce admin to share it.'
       );
     }
@@ -143,7 +143,7 @@ public with sharing class ImportLog {
       String.isBlank(found[0].Open__c) ||
       ImportUndo.latestFrom(found[0].Season__c, found[0].Source__c) != importId
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Those questions were answered or undone since. Open Import last year again from Roots.'
       );
     }
@@ -156,7 +156,7 @@ public with sharing class ImportLog {
       LIMIT 1
     ];
     if (files.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'The files of that import can\'t be read. Import them again from Roots.'
       );
     }
@@ -234,7 +234,7 @@ public with sharing class ImportLog {
       access.isEmpty() ||
       !access[0].HasEditAccess
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'You don\'t have edit access to this ' +
           CampLabels.modelTermsOnly().singularInSentence('Season') +
           '. Ask the person who set it up, or a Salesforce admin.'

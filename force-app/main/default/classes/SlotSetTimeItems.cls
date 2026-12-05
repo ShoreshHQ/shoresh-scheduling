@@ -22,7 +22,7 @@ public with sharing class SlotSetTimeItems {
         return;
       }
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       AgentRefusal.withFix(
         'That change could not be read.',
         'Reload the page and try again.'

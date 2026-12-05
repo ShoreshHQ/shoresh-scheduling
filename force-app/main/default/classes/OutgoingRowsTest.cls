@@ -6,7 +6,7 @@
 private class OutgoingRowsTest {
   /**
    * API-6.8: a cell that a spreadsheet would run as a formula goes out as text, a leading line feed
-   * among them, by the screens' own rule (c/shoreshLists cells.js FORMULA_START).
+   * among them, by the screens' own rule (c/lists cells.js FORMULA_START).
    */
   @IsTest
   static void aCellThatWouldRunAsAFormulaGoesOutAsText() {

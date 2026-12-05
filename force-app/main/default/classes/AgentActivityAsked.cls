@@ -24,7 +24,7 @@ public with sharing class AgentActivityAsked {
       }
     }
     if (!missing.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what each field held when you read it (seen: ' +
           String.join(missing, ', ') +
           '), as read_activity_details gives it, so a change someone made since isn\'t overwritten.'

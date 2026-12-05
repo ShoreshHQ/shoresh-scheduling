@@ -4,7 +4,7 @@ ignores:
   files:
     # Third-party libraries shipped as static resources (SheetJS, minified) are not our code.
     # Their versions and licences are recorded in docs/adr and NOTICE. Our own static resource,
-    # the connector (ShoreshConnect), is scanned from its source instead: `npm run scan:connect`.
+    # the connector (Connector), is scanned from its source instead: `npm run scan:connect`.
     - "**/staticresources/**"
 
 # Narrow suppressions for the AppExchange security-review rules (docs/ci-setup.md). Each entry is one
@@ -116,52 +116,52 @@ suppressions:
   # The living dot field animates with requestAnimationFrame, the browser's clock for drawing, which
   # pauses itself in a hidden tab (ADR 0015 choice 13); not a timer. Inline disables are refused,
   # so eslint.config.js turns the rule off for this one file too.
-  "main/default/lwc/shoreshDotField/shoreshDotField.js":
+  "main/default/lwc/dotField/dotField.js":
     - rule_selector: "eslint:@lwc/lwc/no-async-operation"
       max_suppressed_violations: 1
       reason: "requestAnimationFrame for the dot field's frames, one call."
   # Roots' motion (ADR 0020) animates with requestAnimationFrame too, and counts hover intent's short
   # waits on those frames rather than with timers: one file, its two calls (ask for a frame, call one
   # off).
-  "main/default/lwc/shoreshMotion/shoreshMotion.js":
+  "main/default/lwc/motion/motion.js":
     - rule_selector: "eslint:@lwc/lwc/no-async-operation"
       max_suppressed_violations: 2
       reason: "requestAnimationFrame and cancelAnimationFrame for the motion engine's frames."
   # Elective seats waits between reads while a large camp's save goes on in the background (repo
   # ADR 0018 choice 59): one setTimeout, in its pause.
-  "main/default/lwc/shoreshElectiveSeats/shoreshElectiveSeats.js":
+  "main/default/lwc/electiveSeats/electiveSeats.js":
     - rule_selector: "eslint:@lwc/lwc/no-async-operation"
       max_suppressed_violations: 1
       reason: "The pause between reads of a save in the background, one call."
   # Jest tests fake real browser keyboard and mouse events, which are bubbling and composed in a
   # browser; components themselves never fire composed events.
-  "main/default/lwc/shoreshAsk/__tests__":
+  "main/default/lwc/ask/__tests__":
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 1
       reason: "Test fakes a real browser keydown, which is composed."
-  "main/default/lwc/shoreshManualBuild/__tests__":
+  "main/default/lwc/manualBuild/__tests__":
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 6
       reason: "Tests fake real browser keydown and dblclick events, which are composed."
-  "main/default/lwc/shoreshScheduleGrid/__tests__/shoreshScheduleGrid.test.js":
+  "main/default/lwc/scheduleGrid/__tests__/scheduleGrid.test.js":
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 6
       reason: "Test fakes real browser focusin, pointerover and keydown events, which are composed."
-  "main/default/lwc/shoreshWeekEditor/__tests__/shoreshWeekEditor.test.js":
+  "main/default/lwc/weekEditor/__tests__/weekEditor.test.js":
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 1
       reason: "Test fakes a real browser keydown, which is composed."
-  "main/default/lwc/shoreshWeekEditor/__tests__/seams.test.js":
+  "main/default/lwc/weekEditor/__tests__/seams.test.js":
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 1
       reason: "Test fakes a real browser keydown, which is composed."
   # The desktop's Q3 test prints the repeat-distribution table straight to the test output on purpose
   # (owner ruling Q3: the figure must survive a captured run); a test, never shipped.
-  "main/default/lwc/shoreshElectiveEngine/__tests__/ported.test.js":
+  "main/default/lwc/electiveEngine/__tests__/ported.test.js":
     - rule_selector: "eslint:@lwc/lwc-platform/no-process-env"
       max_suppressed_violations: 1
       reason: "Test prints the repeat-distribution table to its output (desktop ruling Q3)."
-  "main/default/lwc/shoreshWeekEditor/__tests__/copyPaste.test.js":
+  "main/default/lwc/weekEditor/__tests__/copyPaste.test.js":
     - rule_selector: "pmd:AvoidLwcBubblesComposedTrue"
       max_suppressed_violations: 1
       reason: "Test fakes a real browser Cmd/Ctrl keydown, which is composed."

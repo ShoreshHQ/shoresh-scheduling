@@ -5,7 +5,7 @@
  * later by hand never takes another's (MEMO-8.1). Its question names the season by Id and the rest
  * by names, for "What Shoresh has learned", with the record's Id last:
  * "guessed|<season Id>|<kind>|<program, for a group; set, for a linked choice>|<name>|<field>|<record Id>",
- * each name escaped as every key part is (c/shoreshPatterns keyParts).
+ * each name escaped as every key part is (c/patterns keyParts).
  * A value is what the field held when it was guessed, in camp words, as the list shows it.
  */
 public with sharing class SetupGuessValues {
@@ -60,7 +60,7 @@ public with sharing class SetupGuessValues {
       : null;
   }
 
-  /** One name in a key, as c/shoreshPatterns keyPart writes it: "\" and "|" each after a "\". */
+  /** One name in a key, as c/patterns keyPart writes it: "\" and "|" each after a "\". */
   public static String part(String value) {
     return value == null ? '' : value.replace('\\', '\\\\').replace('|', '\\|');
   }

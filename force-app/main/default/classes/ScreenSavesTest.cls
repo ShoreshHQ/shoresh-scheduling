@@ -2,12 +2,12 @@
 private class ScreenSavesTest {
   @IsTest
   static void screensChangeOnlyTheFieldsTheyShow() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
-      Camp__c cedar = ShoreshTestData.camp('Camp Cedar');
-      Season__c season = ShoreshTestData.season(willow.Id, 'Summer 2026');
-      Program__c main = ShoreshTestData.program(season.Id, 'Main');
-      Program__c other = ShoreshTestData.program(season.Id, 'Other');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
+      Camp__c cedar = TestData.camp('Camp Cedar');
+      Season__c season = TestData.season(willow.Id, 'Summer 2026');
+      Program__c main = TestData.program(season.Id, 'Main');
+      Program__c other = TestData.program(season.Id, 'Other');
       List<SObject> refused = new List<SObject>{
         new Season__c(Id = season.Id, Camp__c = cedar.Id),
         new Program__c(Id = main.Id, CopiedFrom__c = other.Id),
@@ -58,15 +58,15 @@ private class ScreenSavesTest {
 
   @IsTest
   static void aGroupMovesToAnotherDivisionOfItsOwnProgramOnly() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c main = ShoreshTestData.program(season.Id, 'Main');
-      Program__c other = ShoreshTestData.program(season.Id, 'Other');
-      Division__c juniors = ShoreshTestData.division(main.Id, 'Juniors');
-      Division__c seniors = ShoreshTestData.division(main.Id, 'Seniors');
-      Division__c elsewhere = ShoreshTestData.division(other.Id, 'Elsewhere');
-      Group__c bunk = ShoreshTestData.groupIn(juniors.Id, 'Bunk 3');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Program__c main = TestData.program(season.Id, 'Main');
+      Program__c other = TestData.program(season.Id, 'Other');
+      Division__c juniors = TestData.division(main.Id, 'Juniors');
+      Division__c seniors = TestData.division(main.Id, 'Seniors');
+      Division__c elsewhere = TestData.division(other.Id, 'Elsewhere');
+      Group__c bunk = TestData.groupIn(juniors.Id, 'Bunk 3');
 
       ScreenSaves.save(
         new List<SObject>{

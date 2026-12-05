@@ -10,10 +10,10 @@ updates a season an earlier import filled. Settled product rules (Greg, 2026-10-
 reviewable list with a one-click change; save what is settled and keep the rest open, guessing
 nothing; a second import updates, and never changes what the director made or changed by hand.
 
-Code: `force-app/main/default/lwc/shoreshImportEngine/` (`review.js` `readAsGroups`; `items.js`
+Code: `force-app/main/default/lwc/importEngine/` (`review.js` `readAsGroups`; `items.js`
 `verdictFor`, `kindsThatFit`; `structure.js` `weekDayShapes`; `reading.js` and `people.js` for
-the notes the list reads); the screen `force-app/main/default/lwc/shoreshImport/`. Tests:
-`shoreshImportEngine/__tests__/review.test.js`, `__tests__/availability.test.js`, `shoreshImport/__tests__/shoreshImport.test.js`.
+the notes the list reads); the screen `force-app/main/default/lwc/importScreen/`. Tests:
+`importEngine/__tests__/review.test.js`, `__tests__/availability.test.js`, `importScreen/__tests__/importScreen.test.js`.
 
 ## The rules
 
@@ -237,7 +237,7 @@ Each rule is clue, meaning, example, test.
     `ingest510UndoOfALargeCampsCopyTakesItAllAwayUnderHalfTheLimits`; `ImportUndoWhoTest`
     `ingest510ALargeCampsWhoListsOfBothKindsAreAllUndone`; screen "INGEST-5.10: saves the list once every
     difference is answered, then its Undo names what it removes and puts back"; screen "a camp too big for one request says so,
-    and that trying again won't help" (`shoreshErrors`).
+    and that trying again won't help" (`errors`).
 
 11. **Days said by number are listed as what each became.**
     Clue: the files say their days by number ("Day 1" to "Day 6", WEEK-2.6), read as the camp's
@@ -275,9 +275,9 @@ Each rule is clue, meaning, example, test.
     English, Hebrew or Swedish browser; next year, from a Hebrew browser, that set is found, not
     made again.
     Test: "INGEST-5.12: in any browser language: a list mixing Hebrew and English makes the same
-    plan, and finds the camp's set again" (`shoreshImportEngine/__tests__/electives.test.js`).
-    Code: `shoreshImportEngine/order.js` (`compareNames`, `compareNumbered`), `compareText` in
-    `c/shoreshTerms`.
+    plan, and finds the camp's set again" (`importEngine/__tests__/electives.test.js`).
+    Code: `importEngine/order.js` (`compareNames`, `compareNumbered`), `compareText` in
+    `c/terms`.
 
 13. **Divisions counted are the ones the director sees** (import battle test, 2026-11-27).
     Clue: groups in no division; each is held by a record that is no division (DIV-1.1), which the
@@ -285,8 +285,8 @@ Each rule is clue, meaning, example, test.
     Meaning: those records are counted neither under "Comes in" nor under "Added": "4 Divisions"
     added in a camp with none to see read as a mistake. The desktop shows every division it adds
     (each group alone its own visible division); here they are hidden, so they are not counted.
-    Test: `shoreshImport.test.js` "INGEST-5.13: …". Code: `summary.js` `comingIn`,
-    `withoutHolders`; `shoreshImport.js` `addedTiles`.
+    Test: `importScreen.test.js` "INGEST-5.13: …". Code: `summary.js` `comingIn`,
+    `withoutHolders`; `importScreen.js` `addedTiles`.
 
 14. **An answer survives a program left out** (import battle test, 2026-11-27).
     Clue: "Is Lunch at a set time, or an activity?" answered while the files make two programs
@@ -302,12 +302,12 @@ Each rule is clue, meaning, example, test.
     Clue: after Add, the kept version's line under Last year's schedule.
     Meaning: "Saved versions →" opens that screen; it was the words "View it on Saved versions",
     which read as a link and did nothing.
-    Test: `shoreshImport.test.js` (the version kept, "INGEST-5.15: a link that opens Saved
-    versions"). Code: `shoreshImport` `handleToVersions`; `shoreshCampSetup.html` (navigate).
+    Test: `importScreen.test.js` (the version kept, "INGEST-5.15: a link that opens Saved
+    versions"). Code: `importScreen` `handleToVersions`; `campSetup.html` (navigate).
 
 16. **A name added more than once says when and for whom** (import battle test, 2026-11-27).
     Clue: a tile opened into its names, one name several times ("Free Swim" for three groups at
     three times).
     Meaning: each such name says its time block and its groups: "Free Swim · 1:15 – 1:55 PM ·
     Otters" (two groups named, then "and 3 more"). A name added once stays as it is.
-    Test: `shoreshImport.test.js` "INGEST-5.16: …". Code: `summary.js` `namesOf`.
+    Test: `importScreen.test.js` "INGEST-5.16: …". Code: `summary.js` `namesOf`.

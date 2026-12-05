@@ -26,9 +26,9 @@ private class SpecialDayElectivesTest {
     List<Id> campers = new List<Id>();
 
     Camp() {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      ShoreshTestData.fullSeason(camp.Id);
-      ids = ShoreshTestData.lastSeasonIds.clone();
+      Camp__c camp = TestData.camp('Camp Willow');
+      TestData.fullSeason(camp.Id);
+      ids = TestData.lastSeasonIds.clone();
       makeMenu();
       makeSchedule();
       dayId = SpecialScheduleTestData.addDay(ids.get('Season'), 'Color War');
@@ -42,16 +42,12 @@ private class SpecialDayElectivesTest {
     }
 
     void makeMenu() {
-      Activity__c archery = ShoreshTestData.activity(
+      Activity__c archery = TestData.activity(
         ids.get('Season'),
         'Archery',
         null
       );
-      Activity__c drama = ShoreshTestData.activity(
-        ids.get('Season'),
-        'Drama',
-        null
-      );
+      Activity__c drama = TestData.activity(ids.get('Season'), 'Drama', null);
       Database.insert(
         new List<Activity__c>{ archery, drama },
         AccessLevel.USER_MODE
@@ -288,7 +284,7 @@ private class SpecialDayElectivesTest {
   // SPECIAL-1.3, ELECT-4.8
   @IsTest
   static void aSetInASpecialDayIsAnElectiveTimeInsteadOfTheCellsUnderIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
 
       Test.startTest();
@@ -339,10 +335,10 @@ private class SpecialDayElectivesTest {
   // SPECIAL-1.3
   @IsTest
   static void anEventsScheduleRefusesASet() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c campRecord = ShoreshTestData.camp('Camp Willow');
-      ShoreshTestData.fullSeason(campRecord.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds.clone();
+    System.runAs(TestData.scheduler()) {
+      Camp__c campRecord = TestData.camp('Camp Willow');
+      TestData.fullSeason(campRecord.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds.clone();
       ElectiveSet__c chugim = new ElectiveSet__c(
         Season__c = ids.get('Season'),
         Name = 'Chugim'
@@ -372,7 +368,7 @@ private class SpecialDayElectivesTest {
   // ELECT-4.8, ELECT-5.6
   @IsTest
   static void seatsInASpecialDayAreMovedFinalizedAndSentWithItsOwnTime() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       ElectiveSeats.RunView view = camp.assignEveryoneInDrama();
       Assert.areEqual(4, view.seats.size());
@@ -440,7 +436,7 @@ private class SpecialDayElectivesTest {
   // ELECT-5.6
   @IsTest
   static void aFinalRunReadsTheSpecialDayAsItWasAtFinalize() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       ElectiveSeats.RunView view = camp.assignEveryoneInDrama();
 
@@ -484,7 +480,7 @@ private class SpecialDayElectivesTest {
   // after Finalize; the regular cells under it never come back.
   @IsTest
   static void aSpecialDayWithNoScheduleYetHoldsNoTimeEvenWhenFinal() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       camp.takeOff('Tuesday');
       SpecialDay__c empty = new SpecialDay__c(
@@ -514,7 +510,7 @@ private class SpecialDayElectivesTest {
   // ELECT-6.4
   @IsTest
   static void takingTheSpecialDayOffShowsTheRunChangedAndKeepsItsSeats() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       ElectiveSeats.RunView view = camp.assignEveryoneInDrama();
 

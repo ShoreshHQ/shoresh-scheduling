@@ -3,7 +3,7 @@
  * /v1/week_checks answers what Generated Schedule's counter reads, and /v1/accept_line keeps an
  * Accept through the counter's own save (WeekAccepts), on GeneratedTestData's camp. The checks
  * themselves are worked out outside Salesforce by the screen's own modules (their tests: Jest
- * shoreshGeneratedSchedule).
+ * generatedSchedule).
  */
 @IsTest
 private class AgentChecksTest {
@@ -66,7 +66,7 @@ private class AgentChecksTest {
   // API-1.30
   @IsTest
   static void aWeeksChecksReadWhatTheCounterReads() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       WeekAccepts.accept(draftId, '{"k":"under|a1|2|4","s":"under|a1","n":2}');
@@ -104,7 +104,7 @@ private class AgentChecksTest {
   // reads, with its setup changes and accepted lines, as the counter there reads them.
   @IsTest
   static void aManualBuildWeeksChecksReadItsDraft() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = ManualDrafts.start(
           GeneratedTestData.ids.get('Main'),
@@ -136,7 +136,7 @@ private class AgentChecksTest {
   // API-1.30
   @IsTest
   static void aWeekNeverBuiltHasNoChecks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> before = read();
@@ -152,7 +152,7 @@ private class AgentChecksTest {
   // API-1.31
   @IsTest
   static void anAcceptIsTheCountersOwnSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       Map<String, Object> line = new Map<String, Object>{

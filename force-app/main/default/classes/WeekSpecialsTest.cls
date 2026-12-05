@@ -57,7 +57,7 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void aWeekIsSentTheDaysASpecialDayReplaces() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id carnival = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -109,7 +109,7 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void generatedScheduleIsSentThemToo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialDates.place(ids.get('Field Day'), ids.get('Week 1'), 'Wednesday');
 
@@ -130,7 +130,7 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void anEventPlacedOnTheGridIsOnThatDayUntilItIsTakenOff() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id carnival = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -222,7 +222,7 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void deletingAProgramTakesItsDraftsEventsOffTheirDays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id carnival = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -266,7 +266,7 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void aDeletedDraftTakesItsEventsOffAndARestoredOnePutsThemBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id carnival = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -288,7 +288,7 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void aVersionHoldingADeletedEventCanBeRestored() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id carnival = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -344,10 +344,10 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void anEventOfAnotherSeasonIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       ManualBuildViews.DraftView view = blankWeek(ids);
-      Season__c other = ShoreshTestData.season(ids.get('Camp'), 'Summer 2027');
+      Season__c other = TestData.season(ids.get('Camp'), 'Summer 2027');
       Id elsewhere = SpecialScheduleTestData.addEvent(other.Id, 'Carnival');
 
       Test.startTest();

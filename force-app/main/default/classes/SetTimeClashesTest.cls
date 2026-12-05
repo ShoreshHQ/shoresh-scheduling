@@ -8,7 +8,7 @@ private class SetTimeClashesTest {
   // The camp is built once for the class (setup) and read back in each test (camp()).
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = SetTimeTestData.camp();
@@ -371,7 +371,7 @@ private class SetTimeClashesTest {
   static void groupsFromAnotherProgramAtTheSameTimeCountAtALocation() {
     Map<String, Id> ids = camp();
     System.runAs(scheduler(ids)) {
-      Program__c teens = ShoreshTestData.program(ids.get('Season'), 'Teens');
+      Program__c teens = TestData.program(ids.get('Season'), 'Teens');
       TimeBlock__c early = new TimeBlock__c(
         Program__c = teens.Id,
         Name = 'Early',
@@ -380,7 +380,7 @@ private class SetTimeClashesTest {
         PartOfDay__c = 'Morning'
       );
       Database.insert(early, AccessLevel.SYSTEM_MODE);
-      Division__c division = ShoreshTestData.division(teens.Id, 'Teens');
+      Division__c division = TestData.division(teens.Id, 'Teens');
       Database.insert(
         new Group__c(
           Division__c = division.Id,

@@ -28,12 +28,12 @@ global with sharing class AgentKeepSupportCode implements AgentRequest.Seasonles
       !ErrorCodes.isCode((String) code) ||
       !(detail == null || detail instanceof String)
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Not kept: a support code is six letters and digits, like K7Q-4MX, and its detail is text.'
       );
     }
     if (!ErrorCodes.keepFromConnector((String) code, (String) detail)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Not kept: Shoresh keeps at most 50 support codes an hour for one person, or Salesforce couldn\'t keep one just now.'
       );
     }

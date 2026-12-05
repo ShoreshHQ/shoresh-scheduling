@@ -1,6 +1,6 @@
 /**
  * The server's lock rule for a hand edit (GeneratedEdits.lock) against the week editor's own
- * (lwc/shoreshWeekEditor/locks.js foldRun), which works the same out beforehand so a lock shows at
+ * (lwc/weekEditor/locks.js foldRun), which works the same out beforehand so a lock shows at
  * once: the same cases, the same answers. The Jest test lockRule.test.js reads LOCK_CASES from this
  * file and runs each through foldRun, so a change to either rule, or to the cases, fails one side.
  *

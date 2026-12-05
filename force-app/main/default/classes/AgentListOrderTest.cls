@@ -13,9 +13,9 @@ private class AgentListOrderTest {
    * location with no type and no sort order whose name sorts first.
    */
   private static Id campWithGaps() {
-    Camp__c camp = ShoreshTestData.camp('Order Camp');
-    Id seasonId = ShoreshTestData.fullSeason(camp.Id).Id;
-    Map<String, Id> ids = ShoreshTestData.placesAndActivities(seasonId);
+    Camp__c camp = TestData.camp('Order Camp');
+    Id seasonId = TestData.fullSeason(camp.Id).Id;
+    Map<String, Id> ids = TestData.placesAndActivities(seasonId);
     Database.update(
       new Activity__c(Id = ids.get('Soccer'), SortOrder__c = 1),
       AccessLevel.SYSTEM_MODE
@@ -41,7 +41,7 @@ private class AgentListOrderTest {
           'name' => NOT_THERE
         }
       );
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       return e.getMessage().substringAfter(': ').removeEnd('.');
     }
     Assert.fail(
@@ -60,7 +60,7 @@ private class AgentListOrderTest {
 
   @IsTest
   static void anActivityWithNoSortOrderComesLastAsOnTheScreen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = campWithGaps();
       String screen = namesOf(SeasonSetupReader.activitiesOf(seasonId));
       Assert.areEqual('Soccer, Gym games, Swim', screen);
@@ -73,7 +73,7 @@ private class AgentListOrderTest {
 
   @IsTest
   static void locationsComeByTheirTypeFirstAsOnTheScreen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = campWithGaps();
       String screen = namesOf(SeasonSetupReader.locationsOf(seasonId));
       // Field A has the season's only location type; the rest have none.
@@ -87,9 +87,9 @@ private class AgentListOrderTest {
 
   @IsTest
   static void divisionsComeProgramByProgramAsOnTheScreen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = campWithGaps();
-      Id mainId = ShoreshTestData.lastSeasonIds.get('Main');
+      Id mainId = TestData.lastSeasonIds.get('Main');
       // A second program whose name sorts first but whose sort order puts it after Main, and a
       // division in Main with no sort order whose name sorts first.
       Program__c later = new Program__c(
@@ -99,7 +99,7 @@ private class AgentListOrderTest {
         SortOrder__c = 2
       );
       Database.insert(later, AccessLevel.SYSTEM_MODE);
-      ShoreshTestData.division(later.Id, 'Bears');
+      TestData.division(later.Id, 'Bears');
       Database.insert(
         new Division__c(Program__c = mainId, Name = 'Alphas'),
         AccessLevel.SYSTEM_MODE

@@ -8,7 +8,7 @@
 private class SpecialScheduleImportTest {
   @IsTest
   static void anEventIsImportedFromAFile() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -87,7 +87,7 @@ private class SpecialScheduleImportTest {
 
   @IsTest
   static void aSpecialDaysImportFillsTheGroupsItNames() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id dayId = SpecialScheduleTestData.addDay(ids.get('Season'), 'Field Day');
       // Nothing brought in (no fixed activities), so it is empty and can be imported.
@@ -121,7 +121,7 @@ private class SpecialScheduleImportTest {
   // Once the director types a cell, an import is refused.
   @IsTest
   static void aSeededSpecialDayIsImportedIntoAndSaysWhatWasReplaced() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
       SpecialScheduleImport.Imported imported = SpecialScheduleTestData.sportsDay(
@@ -179,7 +179,7 @@ private class SpecialScheduleImportTest {
   // that activity, held as the special day holds it when it starts; never a stray new activity.
   @IsTest
   static void aFixedActivityInTheFileIsTheCampsOwnNotANewActivity() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
       SpecialScheduleImport.Imported imported = SpecialScheduleTestData.sportsDay(
@@ -249,7 +249,7 @@ private class SpecialScheduleImportTest {
   // saved), names each change, and replaces them only once the director says yes.
   @IsTest
   static void anImportAsksBeforeReplacingTimeBlocksTheDirectorChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
       SpecialScheduleFrame.Change rename = SpecialScheduleTestData.block(
@@ -310,7 +310,7 @@ private class SpecialScheduleImportTest {
   // An event's time blocks and stations are all the director's: an import that changes them asks.
   @IsTest
   static void anEventsImportAsksBeforeReplacingItsStations() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id eventId = SpecialScheduleTestData.colorWar(SetTimeTestData.camp());
       SpecialScheduleImport.Outcome asked = SpecialScheduleController.importPlan(
         eventId,
@@ -341,7 +341,7 @@ private class SpecialScheduleImportTest {
   // naming it, nothing saved; never cut short to 80 characters.
   @IsTest
   static void aNameTooLongInTheFileIsRefusedByName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = SpecialScheduleTestData.addEvent(
         ids.get('Season'),

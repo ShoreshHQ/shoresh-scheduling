@@ -5,7 +5,7 @@
  * ships every family's modules beside the connector (API-1.19: the screen's own modules, shipped
  * and used), so what ships, what loads and what the tests use can't drift apart.
  *
- * A module is named as it ships: "shoreshTerms.shoreshTerms" is c/shoreshTerms/shoreshTerms.js.
+ * A module is named as it ships: "terms.terms" is c/terms/terms.js.
  */
 const path = require("path");
 const { editCells, specialCell } = require("./cells");
@@ -57,7 +57,7 @@ const FAMILIES = {
   // A week built as Generated Schedule's Generate, Rebuild and Build menu build it (API-1.19,
   // API-1.127 to API-1.130): its own build module; the count after it is the counter's (checks).
   build: {
-    modules: ["shoreshGeneratedWeek.build"],
+    modules: ["generatedWeek.build"],
     cant: "has no build engine",
     handle: (capability, input, { at, load }) =>
       build(
@@ -74,13 +74,13 @@ const FAMILIES = {
   // (API-1.127 to API-1.130), and the week as its screen opens it (API-1.123).
   checks: {
     modules: [
-      "shoreshGeneratedWeek.build",
-      "shoreshTerms.shoreshTerms",
-      "shoreshGeneratedSchedule.counter",
-      "shoreshGeneratedSchedule.buildMenu",
-      "shoreshWeekEditor.measure",
-      "shoreshWeekEditor.manualChecks",
-      "shoreshWeekChecks.lines"
+      "generatedWeek.build",
+      "terms.terms",
+      "generatedSchedule.counter",
+      "generatedSchedule.buildMenu",
+      "weekEditor.measure",
+      "weekEditor.manualChecks",
+      "weekChecks.lines"
     ],
     cant: "can't read a week's checks",
     handle: byDoes({
@@ -107,10 +107,10 @@ const FAMILIES = {
   // and Roots show it, by their own module (API-1.179).
   setup: {
     modules: [
-      "shoreshSetupRules.shoreshSetupRules",
-      "shoreshTerms.shoreshTerms",
-      "shoreshScreens.shoreshScreens",
-      "shoreshImportEngine.weeks"
+      "setupRules.setupRules",
+      "terms.terms",
+      "screens.screens",
+      "importEngine.weeks"
     ],
     cant: "can't say what needs a look in setup",
     handle: readFromSetup
@@ -118,7 +118,7 @@ const FAMILIES = {
 
   // A week's versions as its Versions panel words them (API-1.32).
   versions: {
-    modules: ["shoreshVersions.words"],
+    modules: ["versions.words"],
     cant: "can't list a week's versions",
     handle: async (capability, input, { at, asked, request, load }) =>
       listVersions(capability, await asked(request), load, at.answer)
@@ -129,20 +129,20 @@ const FAMILIES = {
   // moves; a special day's own cell (API-1.141); the Lock menu (API-1.37); and Undo (API-1.14).
   edits: {
     modules: [
-      "shoreshGeneratedWeek.build",
-      "shoreshTerms.shoreshTerms",
-      "shoreshGeneratedSchedule.counter",
-      "shoreshGeneratedSchedule.locks",
-      "shoreshWeekEditor.measure",
-      "shoreshWeekEditor.specials",
-      "shoreshWeekEditor.slotEdits",
-      "shoreshWeekEditor.locks",
-      "shoreshWeekEditor.handEdits",
-      "shoreshWeekEditor.rain",
-      "shoreshWeekEditor.moves",
-      "shoreshWeekEditor.commands",
+      "generatedWeek.build",
+      "terms.terms",
+      "generatedSchedule.counter",
+      "generatedSchedule.locks",
+      "weekEditor.measure",
+      "weekEditor.specials",
+      "weekEditor.slotEdits",
+      "weekEditor.locks",
+      "weekEditor.handEdits",
+      "weekEditor.rain",
+      "weekEditor.moves",
+      "weekEditor.commands",
       // lockTargetOf: the locks an Undo leaves, as the editor's history works them out (undo.js).
-      "shoreshWeekEditor.saveQueue"
+      "weekEditor.saveQueue"
     ],
     cant: "can't change several cells",
     handle: byDoes({
@@ -183,9 +183,9 @@ const FAMILIES = {
   // from its run to the engine's input and back, and its seat engine.
   electives: {
     modules: [
-      "shoreshTerms.shoreshTerms",
-      "shoreshElectiveEngine.shoreshElectiveEngine",
-      "shoreshElectiveSeats.seats"
+      "terms.terms",
+      "electiveEngine.electiveEngine",
+      "electiveSeats.seats"
     ],
     cant: "can't assign elective seats",
     handle: (capability, input, { at, load }) =>
@@ -194,7 +194,7 @@ const FAMILIES = {
 
   // Linked choices as their editor reads and changes them (API-1.131 to API-1.133).
   linked: {
-    modules: ["shoreshElectiveDetails.linkedChoices"],
+    modules: ["electiveDetails.linkedChoices"],
     cant: "can't read or change linked choices",
     handle: byDoes({
       read: (capability, input, { at, load }) =>
@@ -206,7 +206,7 @@ const FAMILIES = {
 
   // Electives as the Electives list reads and changes them (API-1.135).
   offerings: {
-    modules: ["shoreshElectiveDetails.offerings"],
+    modules: ["electiveDetails.offerings"],
     cant: "can't read or change electives",
     handle: byDoes({
       read: (capability, input, { at, load }) =>
@@ -223,17 +223,17 @@ const FAMILIES = {
   // the one Import a list asks with (Import last year's has the same name).
   imports: {
     modules: [
-      "shoreshImportEngine.shoreshImportEngine",
-      "shoreshLists.shoreshLists",
-      "shoreshListImport.table",
-      "shoreshTerms.shoreshTerms",
-      "shoreshScreens.shoreshScreens",
-      "shoreshRemembered.shoreshRemembered",
-      "shoreshPatterns.shoreshPatterns",
-      "shoreshChoicesReader.shoreshChoicesReader",
-      "shoreshImport.flow",
-      "shoreshImport.summary",
-      "shoreshSpecialSchedule.fromFile"
+      "importEngine.importEngine",
+      "lists.lists",
+      "listImport.table",
+      "terms.terms",
+      "screens.screens",
+      "remembered.remembered",
+      "patterns.patterns",
+      "choicesReader.choicesReader",
+      "importScreen.flow",
+      "importScreen.summary",
+      "specialSchedule.fromFile"
     ],
     cant: "can't import a file",
     shape: ([
@@ -285,11 +285,11 @@ const FAMILIES = {
   // review's working, the import engine's files and names, the camp's words and field names.
   choices: {
     modules: [
-      "shoreshImportEngine.shoreshImportEngine",
-      "shoreshChoicesReader.shoreshChoicesReader",
-      "shoreshChoicesImport.review",
-      "shoreshTerms.shoreshTerms",
-      "shoreshSchema.shoreshSchema"
+      "importEngine.importEngine",
+      "choicesReader.choicesReader",
+      "choicesImport.review",
+      "terms.terms",
+      "schema.schema"
     ],
     cant: "can't import elective choices",
     handle: (capability, input, { at, load }) =>
@@ -302,15 +302,15 @@ const FAMILIES = {
   // files with it, and the printout page, both shipped by scripts/build-connect.js.
   files: {
     modules: [
-      "shoreshScheduleExport.shoreshScheduleExport",
-      "shoreshScheduleViews.shoreshScheduleViews",
-      "shoreshElectiveDetails.offerings",
-      "shoreshElectiveSeats.downloads",
-      "shoreshDownload.workbook",
-      "shoreshLists.shoreshLists",
-      "shoreshScreens.shoreshScreens",
-      "shoreshTerms.shoreshTerms",
-      "shoreshImportEngine.weeks"
+      "scheduleExport.scheduleExport",
+      "scheduleViews.scheduleViews",
+      "electiveDetails.offerings",
+      "electiveSeats.downloads",
+      "download.workbook",
+      "lists.lists",
+      "screens.screens",
+      "terms.terms",
+      "importEngine.weeks"
     ],
     cant: "can't make a file",
     shape: ([
@@ -357,11 +357,11 @@ const FAMILIES = {
   // API-1.97).
   learned: {
     modules: [
-      "shoreshLearned.history",
-      "shoreshLearned.builtIn",
-      "shoreshLearned.view",
-      "shoreshPatterns.shoreshPatterns",
-      "shoreshTerms.shoreshTerms"
+      "learned.history",
+      "learned.builtIn",
+      "learned.view",
+      "patterns.patterns",
+      "terms.terms"
     ],
     cant: "can't read what Shoresh has learned",
     handle: byDoes({
@@ -409,8 +409,8 @@ function loadModule(name) {
  * client.js twinsNamed).
  */
 function loadViews(namespace) {
-  globalThis.SHORESH_NAMESPACE = namespace;
-  return loadModule("shoreshScheduleViews.shoreshScheduleViews");
+  globalThis.PACKAGE_NAMESPACE = namespace;
+  return loadModule("scheduleViews.scheduleViews");
 }
 
 /**
@@ -419,7 +419,7 @@ function loadViews(namespace) {
  */
 async function loadFamily(name, namespace) {
   const { modules, cant, shape = merged } = FAMILIES[name];
-  globalThis.SHORESH_NAMESPACE = namespace;
+  globalThis.PACKAGE_NAMESPACE = namespace;
   let loaded;
   try {
     loaded = await Promise.all(modules.map(loadModule));

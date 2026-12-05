@@ -31,7 +31,7 @@ private class ErrorCodesTest {
 
   // CORE-6.15: the code the person sees finds the detail, and who it happened to.
   @IsTest
-  static void aProblemShoreshCantExplainShowsACodeThatFindsItsDetail() {
+  static void aProblemItCantExplainShowsACodeThatFindsItsDetail() {
     Exception e = unexpected();
     Test.startTest();
     String shown = ScreenErrors.of(e).getMessage();
@@ -72,7 +72,7 @@ private class ErrorCodesTest {
         'The seats'
       );
       Assert.fail('A request that can\'t be read is refused');
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       shown = e.getMessage();
     }
     Test.stopTest();
@@ -89,7 +89,7 @@ private class ErrorCodesTest {
   // CORE-6.15, API-1.166: a detail Shoresh made itself is cleaned as a sent one is: a tab is a
   // space, a Windows line break a line break, nothing unseen.
   @IsTest
-  static void aDetailShoreshMadeIsCleanedAsASentOneIs() {
+  static void aDetailItMadeIsCleanedAsASentOneIs() {
     Test.startTest();
     String code = ErrorCodes.keep(
       'Cedar\twasn\'t saved\r\nat line 2\u0007\u202Eevil\uFEFF'
@@ -129,9 +129,9 @@ private class ErrorCodesTest {
 
   // CORE-6.15: Shoresh's own words are a reason the person can act on; no code, nothing kept.
   @IsTest
-  static void shoreshsOwnWordsCarryNoCode() {
+  static void ourOwnWordsCarryNoCode() {
     Test.startTest();
-    String shown = ScreenErrors.of(new ShoreshException('Plain words.'))
+    String shown = ScreenErrors.of(new SchedulingException('Plain words.'))
       .getMessage();
     Test.stopTest();
     Assert.areEqual('Plain words.', shown);
@@ -162,7 +162,7 @@ private class ErrorCodesTest {
   // is user mode, and earlier tests all sent it as an admin, so missed this).
   @IsTest
   static void aSchedulersScreenCodeIsKept() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       Test.startTest();
       Assert.isTrue(
@@ -181,7 +181,7 @@ private class ErrorCodesTest {
   // nowhere (the words alone).
   @IsTest
   static void aPersonKeepsAtMostFiftyAnHour() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     List<ErrorLog__c> earlier = new List<ErrorLog__c>();
     for (Integer i = 0; i < ErrorCodes.MOST_AN_HOUR; i++) {
       earlier.add(
@@ -276,14 +276,14 @@ private class ErrorCodesTest {
   // through Shoresh Scheduler (Greg 2026-11-29: everyone using Shoresh); someone without it
   // reads none of it.
   @IsTest
-  static void everyoneUsingShoreshReadsEveryLogInFull() {
+  static void everyoneUsingTheAppReadsEveryLogInFull() {
     Test.startTest();
     String code = ErrorCodes.keep(
       'System.ListException: List index out of bounds: 3'
     );
     Test.stopTest();
     List<ErrorLog__c> read;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Read only: nobody using Shoresh adds, changes or deletes a log by hand.
       Assert.isFalse(Schema.SObjectType.ErrorLog__c.isCreateable());
       Assert.isFalse(Schema.SObjectType.ErrorLog__c.isUpdateable());
@@ -303,7 +303,7 @@ private class ErrorCodesTest {
     Assert.isNotNull(read[0].Person__r, 'Who it happened to');
     // Without Shoresh Scheduler the query is refused.
     Boolean refused = false;
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         Assert.fail(
           'Read: ' + [SELECT Detail__c FROM ErrorLog__c WITH USER_MODE].size()

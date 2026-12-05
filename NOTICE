@@ -5,19 +5,19 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 This product includes software adapted from Shoresh desktop
 (https://github.com/gfeitel1-maker/Scheduling-Project-, commit 69dbd34),
 Copyright 2026 Gregory Feitel and contributors, licensed under the Apache License,
-Version 2.0. The spreadsheet import (force-app/main/default/lwc/shoreshImportEngine)
+Version 2.0. The spreadsheet import (force-app/main/default/lwc/importEngine)
 adapts its src/ingest modules; each adapted file names the desktop files it comes from
 in its header. Changes: rewritten for Lightning Web Components and Shoresh Scheduling's
 own data model and decisions (see docs/adr/0006-import-last-year.md).
-The per-screen list import (force-app/main/default/lwc/shoreshLists) adapts its
+The per-screen list import (force-app/main/default/lwc/lists) adapts its
 src/ingest/entityColumnMapping.js heading synonyms and src/utils/exportSanitize.js
 spreadsheet-formula guard, rewritten the same way (see
 docs/adr/0007-import-a-list-on-a-screen.md).
-The elective seat assignment (force-app/main/default/lwc/shoreshElectiveEngine) adapts its
+The elective seat assignment (force-app/main/default/lwc/electiveEngine) adapts its
 src/engine/buildElectiveAssignments.js and src/engine/rankKind.js and ports their tests,
 rewritten the same way (see docs/adr/0016-elective-seat-engine.md).
 
-The electives choices reader (force-app/main/default/lwc/shoreshChoicesReader) adapts its
+The electives choices reader (force-app/main/default/lwc/choicesReader) adapts its
 src/ingest/preferenceSheet.js, rewritten the same way (see
 docs/adr/0017-reading-a-choices-sheet.md).
 
@@ -32,10 +32,10 @@ https://github.com/rsms/inter) and JetBrains Mono (Copyright 2020 The JetBrains 
 Authors, https://github.com/JetBrains/JetBrainsMono), both licensed under the SIL Open Font
 License, Version 1.1, as packaged by Fontsource 5.2.8 (@fontsource/inter,
 @fontsource/jetbrains-mono), shipped unchanged as woff2 files in
-force-app/main/default/staticresources/ShoreshFonts/. Their licence texts are in that folder
+force-app/main/default/staticresources/Fonts/. Their licence texts are in that folder
 and in docs/licenses/Inter-OFL.txt and docs/licenses/JetBrainsMono-OFL.txt.
 
-Shoresh's AI connector (force-app/main/default/staticresources/ShoreshConnect, also the
+Shoresh's AI connector (force-app/main/default/staticresources/Connector, also the
 Claude desktop extension Shoresh.mcpb) carries SheetJS Community Edition 0.20.3 unchanged as
 engine.SheetJS.cjs, and its two views (week-view.html, print-view.html) are compiled with
 Lightning Web Components 9.5.1 (@lwc/engine-dom and the LWC packages it uses,

@@ -25,8 +25,8 @@ private class SendLogTest {
     }
   }
 
-  private static Send__c sendOf(Id seasonId, String week) {
-    return new Send__c(
+  private static Delivery__c sendOf(Id seasonId, String week) {
+    return new Delivery__c(
       Season__c = seasonId,
       System__c = 'formstack',
       What__c = 'the group schedule for ' + week
@@ -34,10 +34,10 @@ private class SendLogTest {
   }
 
   /** Starts the send job and lets it run; what it stopped with, if it stopped. */
-  private static String run(List<SendLog.Delivery> deliveries) {
+  private static String run(List<SendLog.Post> deliveries) {
     String jobError = 'none';
     Test.startTest();
-    System.enqueueJob(SendLog.job(new List<Send__c>(), deliveries));
+    System.enqueueJob(SendLog.job(new List<Delivery__c>(), deliveries));
     try {
       Test.stopTest();
     } catch (Exception e) {
@@ -46,8 +46,8 @@ private class SendLogTest {
     return jobError;
   }
 
-  private static SendLog.Delivery delivery(Send__c log) {
-    SendLog.Delivery delivery = new SendLog.Delivery();
+  private static SendLog.Post delivery(Delivery__c log) {
+    SendLog.Post delivery = new SendLog.Post();
     delivery.log = log;
     delivery.destination = 'formstack';
     delivery.body = '[]';
@@ -62,21 +62,21 @@ private class SendLogTest {
   static void aSendJobThatDiesStillShowsItsFailureOnSettings() {
     IncomingTestData camp = new IncomingTestData();
     Test.setMock(HttpCalloutMock.class, new Refusing());
-    SendLog.Delivery failing = delivery(
-      new Send__c(
+    SendLog.Post failing = delivery(
+      new Delivery__c(
         Season__c = camp.season.Id,
         System__c = 'formstack',
         What__c = 'the group schedule for Week 1'
       )
     );
     // A send with no season can't be kept, so the job's own save fails and the job dies.
-    SendLog.Delivery unkeepable = delivery(
-      new Send__c(
+    SendLog.Post unkeepable = delivery(
+      new Delivery__c(
         System__c = 'formstack',
         What__c = 'the group schedule for Week 2'
       )
     );
-    String jobError = run(new List<SendLog.Delivery>{ failing, unkeepable });
+    String jobError = run(new List<SendLog.Post>{ failing, unkeepable });
     Assert.areEqual(
       new List<String>{
         'Couldn\'t send the group schedule for Week 1 to formstack: formstack answered 503 Service Unavailable.'
@@ -93,15 +93,15 @@ private class SendLogTest {
     IncomingTestData camp = new IncomingTestData();
     Test.setMock(HttpCalloutMock.class, new Taking());
     String jobError = run(
-      new List<SendLog.Delivery>{
+      new List<SendLog.Post>{
         delivery(sendOf(camp.season.Id, 'Week 1')),
         // No season: it can't be kept, so the job's own save fails.
         delivery(sendOf(null, 'Week 2'))
       }
     );
-    List<Send__c> kept = [
+    List<Delivery__c> kept = [
       SELECT What__c, Problem__c
-      FROM Send__c
+      FROM Delivery__c
       WHERE Season__c = :camp.season.Id
       WITH SYSTEM_MODE
     ];
@@ -118,11 +118,12 @@ private class SendLogTest {
   @IsTest
   static void aJobStoppedDuringAPostSaysWhatMayNotHaveArrivedAndWhatWasntSent() {
     IncomingTestData camp = new IncomingTestData();
-    List<SendLog.Delivery> deliveries = new List<SendLog.Delivery>{
+    List<SendLog.Post> deliveries = new List<SendLog.Post>{
       delivery(sendOf(camp.season.Id, 'Week 1')),
       delivery(sendOf(camp.season.Id, 'Week 2'))
     };
-    List<Send__c> kept = SendLog.job(new List<Send__c>(), deliveries).unsent();
+    List<Delivery__c> kept = SendLog.job(new List<Delivery__c>(), deliveries)
+      .unsent();
     // The job stops while the first post is under way.
     SendLog.posting(deliveries[0]);
     Test.startTest();
@@ -138,8 +139,12 @@ private class SendLogTest {
   }
 
   /** A send of a week's group schedule to a destination. */
-  private static Send__c sentTo(Id seasonId, String destination, String week) {
-    return new Send__c(
+  private static Delivery__c sentTo(
+    Id seasonId,
+    String destination,
+    String week
+  ) {
+    return new Delivery__c(
       Season__c = seasonId,
       System__c = destination,
       What__c = 'the group schedule for ' + week
@@ -147,7 +152,7 @@ private class SendLogTest {
   }
 
   /** Keeps the sends, each made the given number of days ago. */
-  private static void keepAgo(List<Send__c> sends, List<Integer> daysAgo) {
+  private static void keepAgo(List<Delivery__c> sends, List<Integer> daysAgo) {
     Database.insert(sends, AccessLevel.SYSTEM_MODE);
     for (Integer i = 0; i < sends.size(); i++) {
       Test.setCreatedDate(sends[i].Id, Datetime.now().addDays(-daysAgo[i]));
@@ -156,13 +161,15 @@ private class SendLogTest {
 
   /** The Ids of the sends still kept, of every season. */
   private static Set<Id> stillKept() {
-    return new Map<Id, Send__c>([SELECT Id FROM Send__c WITH SYSTEM_MODE])
+    return new Map<Id, Delivery__c>(
+        [SELECT Id FROM Delivery__c WITH SYSTEM_MODE]
+      )
       .keySet();
   }
 
   /** Sends kept just now, enough to fill what Settings reads of the season. */
   private static void fill(Id seasonId, Integer count) {
-    List<Send__c> recent = new List<Send__c>();
+    List<Delivery__c> recent = new List<Delivery__c>();
     for (Integer i = 0; i < count; i++) {
       recent.add(sentTo(seasonId, 'website', 'Week 9'));
     }
@@ -170,9 +177,9 @@ private class SendLogTest {
   }
 
   /** Of these sends, the Ids still kept. */
-  private static Set<Id> keptOf(List<Send__c> sends) {
+  private static Set<Id> keptOf(List<Delivery__c> sends) {
     Set<Id> kept = stillKept();
-    kept.retainAll(new Map<Id, Send__c>(sends).keySet());
+    kept.retainAll(new Map<Id, Delivery__c>(sends).keySet());
     return kept;
   }
 
@@ -190,16 +197,12 @@ private class SendLogTest {
   static void oldSendsAreClearedButTheLastOfEachIsKept() {
     IncomingTestData camp = new IncomingTestData();
     Id seasonId = camp.season.Id;
-    Id otherSeasonId = ShoreshTestData.season(
-        camp.ids.get('Camp'),
-        'Summer 2027'
-      )
-      .Id;
+    Id otherSeasonId = TestData.season(camp.ids.get('Camp'), 'Summer 2027').Id;
     Test.setMock(HttpCalloutMock.class, new Taking());
     // With Week 3's two below, more than Settings reads: the old ones are past it.
     fill(seasonId, 198);
     fill(otherSeasonId, 200);
-    List<Send__c> sends = new List<Send__c>{
+    List<Delivery__c> sends = new List<Delivery__c>{
       // Week 1 to formstack: sent again now, so both old ones go.
       sentTo(seasonId, 'formstack', 'Week 1'),
       sentTo(seasonId, 'formstack', 'Week 1'),
@@ -234,7 +237,7 @@ private class SendLogTest {
     Assert.areEqual(new List<String>{ week3Failed }, shownBefore);
 
     String jobError = run(
-      new List<SendLog.Delivery>{ delivery(sendOf(seasonId, 'Week 1')) }
+      new List<SendLog.Post>{ delivery(sendOf(seasonId, 'Week 1')) }
     );
 
     Assert.areEqual(
@@ -269,7 +272,7 @@ private class SendLogTest {
     fill(seasonId, 197);
     String week2Failed = 'Couldn\'t send the group schedule for Week 2 to formstack: formstack answered 503 Service Unavailable.';
     String week3Failed = 'Couldn\'t send the group schedule for Week 3 to formstack: formstack answered 503 Service Unavailable.';
-    List<Send__c> old = new List<Send__c>{
+    List<Delivery__c> old = new List<Delivery__c>{
       // Read by Settings: the last of Week 2, failed, and the one before it, kept.
       sentTo(seasonId, 'formstack', 'Week 2'),
       sentTo(seasonId, 'formstack', 'Week 2'),
@@ -283,7 +286,7 @@ private class SendLogTest {
     keepAgo(old, new List<Integer>{ 100, 110, 120, 130 });
 
     String jobError = run(
-      new List<SendLog.Delivery>{ delivery(sendOf(seasonId, 'Week 1')) }
+      new List<SendLog.Post>{ delivery(sendOf(seasonId, 'Week 1')) }
     );
 
     Assert.areEqual(
@@ -305,7 +308,7 @@ private class SendLogTest {
     Id seasonId = camp.season.Id;
     Test.setMock(HttpCalloutMock.class, new Taking());
     fill(seasonId, 200);
-    List<Send__c> old = new List<Send__c>();
+    List<Delivery__c> old = new List<Delivery__c>();
     for (Integer i = 0; i < 5; i++) {
       old.add(sentTo(seasonId, 'formstack', 'Week 1'));
     }
@@ -313,7 +316,7 @@ private class SendLogTest {
     OldSends.mostCleared = 2;
 
     String jobError = run(
-      new List<SendLog.Delivery>{ delivery(sendOf(seasonId, 'Week 1')) }
+      new List<SendLog.Post>{ delivery(sendOf(seasonId, 'Week 1')) }
     );
     Assert.areEqual(3, keptOf(old).size(), 'The job stopped with: ' + jobError);
 
@@ -330,13 +333,13 @@ private class SendLogTest {
     Id seasonId = camp.season.Id;
     Test.setMock(HttpCalloutMock.class, new Refusing());
     fill(seasonId, 200);
-    List<Send__c> old = new List<Send__c>{
+    List<Delivery__c> old = new List<Delivery__c>{
       sentTo(seasonId, 'formstack', 'Week 1'),
       sentTo(seasonId, 'formstack', 'Week 1')
     };
     keepAgo(old, new List<Integer>{ 100, 120 });
     String jobError = run(
-      new List<SendLog.Delivery>{
+      new List<SendLog.Post>{
         delivery(sendOf(seasonId, 'Week 1')),
         // No season: it can't be kept, so the job's own save fails and the job dies.
         delivery(sendOf(null, 'Week 2'))
@@ -370,12 +373,10 @@ private class SendLogTest {
     IncomingTestData camp = new IncomingTestData();
     Id sentId = camp.season.Id;
     User sender = camp.sender('Read_Group_Schedules');
-    List<Send__c> old = new List<Send__c>();
+    List<Delivery__c> old = new List<Delivery__c>();
     System.runAs(new User(Id = UserInfo.getUserId())) {
-      Id readId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2027')
-        .Id;
-      Id hiddenId = ShoreshTestData.season(camp.ids.get('Camp'), 'Summer 2028')
-        .Id;
+      Id readId = TestData.season(camp.ids.get('Camp'), 'Summer 2027').Id;
+      Id hiddenId = TestData.season(camp.ids.get('Camp'), 'Summer 2028').Id;
       Database.insert(
         new Season__Share(
           ParentId = readId,
@@ -392,7 +393,7 @@ private class SendLogTest {
       keepAgo(old, new List<Integer>{ 100, 120, 100, 120, 100, 120 });
       // Week 1's last in the other two seasons, so both their old ones are replaced too.
       Database.insert(
-        new List<Send__c>{
+        new List<Delivery__c>{
           sentTo(readId, 'formstack', 'Week 1'),
           sentTo(hiddenId, 'formstack', 'Week 1')
         },
@@ -423,7 +424,7 @@ private class SendLogTest {
   @IsTest
   static void anOldSendAnotherJobClearedFirstIsNoProblem() {
     IncomingTestData camp = new IncomingTestData();
-    List<Send__c> old = new List<Send__c>{
+    List<Delivery__c> old = new List<Delivery__c>{
       sentTo(camp.season.Id, 'formstack', 'Week 1'),
       sentTo(camp.season.Id, 'formstack', 'Week 1')
     };

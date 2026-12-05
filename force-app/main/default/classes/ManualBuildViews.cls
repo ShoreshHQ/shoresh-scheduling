@@ -215,7 +215,7 @@ public with sharing class ManualBuildViews {
       WITH USER_MODE
     ];
     if (found.isEmpty()) {
-      throw new ShoreshException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
+      throw new SchedulingException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
     }
     return found[0];
   }

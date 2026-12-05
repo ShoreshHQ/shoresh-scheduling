@@ -72,7 +72,7 @@ public with sharing class SpecialDayPlacing {
   /** Puts the special day on the week's weekday; asks first before replacing another. */
   public static Placed putOn(Request request) {
     if (request?.specialDayId?.getSObjectType() != SpecialDay__c.SObjectType) {
-      throw new ShoreshException('That can\'t be put on a day.');
+      throw new SchedulingException('That can\'t be put on a day.');
     }
     Week__c week = weekOf(request.weekId);
     String dayText = SpecialDates.onDay(request.day, week.Name);
@@ -115,7 +115,7 @@ public with sharing class SpecialDayPlacing {
    */
   public static Placed takeOff(Request request) {
     if (request?.specialDayId?.getSObjectType() != SpecialDay__c.SObjectType) {
-      throw new ShoreshException('That can\'t be taken off a day.');
+      throw new SchedulingException('That can\'t be taken off a day.');
     }
     Week__c week = weekOf(request.weekId);
     String dayText = SpecialDates.onDay(request.day, week.Name);
@@ -208,7 +208,7 @@ public with sharing class SpecialDayPlacing {
       WITH USER_MODE
     ];
     if (weeks.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'That was not found, or you don\'t have access to it.',
           'Reload the page.'

@@ -6,8 +6,8 @@
 @IsTest
 private class ImportReviewTest {
   private static Season__c newSeason() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    return ShoreshTestData.season(camp.Id, 'Summer 2027');
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    return TestData.season(camp.Id, 'Summer 2027');
   }
 
   private static ImportSetupSaves.Result firstImport(Id seasonId) {
@@ -34,17 +34,13 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest57WhatAnImportBroughtInIsItsUntilChangedByHand() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c swim = activityNamed(season.Id, 'Swim');
       Activity__c boating = activityNamed(season.Id, 'Boating');
       // Made by hand: never the import's.
-      Activity__c pottery = ShoreshTestData.activity(
-        season.Id,
-        'Pottery',
-        null
-      );
+      Activity__c pottery = TestData.activity(season.Id, 'Pottery', null);
       insert as user pottery;
       Test.startTest();
       Set<Id> before = untouched(season.Id);
@@ -62,7 +58,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest57ASecondImportsUpdateKeepsItTheImports() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c swim = activityNamed(season.Id, 'Swim');
@@ -92,7 +88,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest57AnUndoneImportBroughtInNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       ImportSetupSaves.Result first = firstImport(season.Id);
       Activity__c swim = activityNamed(season.Id, 'Swim');
@@ -109,7 +105,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest58RemovesWhatAnImportBroughtInAndUndoBringsItBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c boating = activityNamed(season.Id, 'Boating');
@@ -158,7 +154,7 @@ private class ImportReviewTest {
   // can't come back and is named as gone, while the rest come back.
   @IsTest
   static void ingest58UndoNamesWhatCanNoLongerComeBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c boating = activityNamed(season.Id, 'Boating');
@@ -188,7 +184,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest58NeverRemovesWhatWasMadeOrChangedByHand() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c swim = activityNamed(season.Id, 'Swim');
@@ -223,7 +219,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest55OpenQuestionsAreKeptWithTheFilesAndShownOnRoots() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       plan.put(
@@ -256,7 +252,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest56TheFilesAreOnlyForTheLastImportWithQuestionsOpen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       ImportSetupSaves.Result settled = firstImport(season.Id);
       String refusal;
@@ -299,13 +295,13 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest58AnItemInUseIsKeptWithWhyAndItsRemovalRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c boating = activityNamed(season.Id, 'Boating');
       // Made by hand: Swim's rain plan is Boating, so Boating is in use.
       Activity__c swim = activityNamed(season.Id, 'Swim');
-      Activity__c crafts = ShoreshTestData.activity(season.Id, 'Crafts', null);
+      Activity__c crafts = TestData.activity(season.Id, 'Crafts', null);
       crafts.RainPlan__c = boating.Id;
       insert as user crafts;
       Test.startTest();
@@ -339,7 +335,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest58AnItemWithLinkedChoicesIsInUseAndItsRemovalRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c boating = activityNamed(season.Id, 'Boating');
@@ -387,9 +383,9 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest58AnItemOnlyInItsImportedWeekIsCollectedApart() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
-      List<Week__c> weeks = ShoreshTestData.weeks(season.Id, 1);
+      List<Week__c> weeks = TestData.weeks(season.Id, 1);
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       ImportTestPlans.addVersion(plan, weeks[0]);
       ImportController.saveSetup(
@@ -415,7 +411,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest57AHandChangeToAttachedRecordsIsAChange() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c boating = activityNamed(season.Id, 'Boating');
@@ -442,7 +438,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest57ChangedAndChangedBackStillCountsAsChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       ImportSetupSaves.Result first = firstImport(season.Id);
       // The import was saved an hour ago; the director edits now, then sets it back.
@@ -462,7 +458,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest57AnUpdateMadeWithoutAskingIsCheckedAgainAtSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c swim = activityNamed(season.Id, 'Swim');
@@ -493,7 +489,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest57OnlyTheNewestImportsAreRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       firstImport(season.Id);
       Activity__c swim = activityNamed(season.Id, 'Swim');
@@ -547,7 +543,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest55KeptFilesGoOnceANewerImportOrUndoSupersedesThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       ImportSetupSaves.Result first = ImportController.saveSetup(
         ImportTestStamps.lastYearSeen(
@@ -579,7 +575,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest55QuestionsThatDoNotFitAreCountedAndRootsCountIsTrue() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       Map<String, Object> plan = withOpen(
         ImportTestPlans.newCamp(season.Id),
@@ -601,7 +597,7 @@ private class ImportReviewTest {
 
   /** A first import with its week kept as a version (Swim in it), and the week. */
   private static Week__c importedWeek(Season__c season) {
-    List<Week__c> weeks = ShoreshTestData.weeks(season.Id, 1);
+    List<Week__c> weeks = TestData.weeks(season.Id, 1);
     Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
     ImportTestPlans.addVersion(plan, weeks[0]);
     ImportController.saveSetup(
@@ -656,7 +652,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest58CellsOnlyInASupersededImportedWeekGoWithTheItemAndUndoPutsThemBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       Week__c week = importedWeek(season);
       Activity__c swim = activityNamed(season.Id, 'Swim');
@@ -689,7 +685,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest58AnImportedWeekNotBroughtInAgainKeepsTheItem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       Week__c week = importedWeek(season);
       Test.startTest();
@@ -704,7 +700,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest58AnItemOnAManualScheduleIsInUseAndNeverRemoved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       Week__c week = importedWeek(season);
       Activity__c swim = activityNamed(season.Id, 'Swim');
@@ -716,7 +712,7 @@ private class ImportReviewTest {
         LIMIT 1
       ];
       // The director's own schedule of that week, with Swim in it.
-      Schedule__c manual = ShoreshTestData.savedVersion(
+      Schedule__c manual = TestData.savedVersion(
         imported.Schedule__r.Program__c,
         week.Id,
         'Week 1 by hand'
@@ -744,7 +740,7 @@ private class ImportReviewTest {
 
   @IsTest
   static void ingest58AnItemPastTheDaysReadIsInUseAndNeverRemoved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       Week__c week = importedWeek(season);
       Activity__c swim = activityNamed(season.Id, 'Swim');
@@ -755,7 +751,7 @@ private class ImportReviewTest {
         WITH USER_MODE
         ORDER BY Id
       ];
-      Schedule__c manual = ShoreshTestData.savedVersion(
+      Schedule__c manual = TestData.savedVersion(
         imported[0].Schedule__r.Program__c,
         week.Id,
         'Week 1 by hand'

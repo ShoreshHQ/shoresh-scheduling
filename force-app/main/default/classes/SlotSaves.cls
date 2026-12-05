@@ -264,7 +264,7 @@ public with sharing class SlotSaves {
   private ScheduleDays.DayGrid readable(Date day) {
     ScheduleDays.DayGrid read = days.get(day);
     if (read == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'That day is not in this schedule.',
           'Reload the page.'
@@ -272,7 +272,7 @@ public with sharing class SlotSaves {
       );
     }
     if (read.grid == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'This day could not be read: ' + read.problem + '.'
       );
     }
@@ -340,7 +340,7 @@ public with sharing class SlotSaves {
         ? SlotIds.OPEN
         : SlotCells.ofCell(grid, g, b - 1);
       if (!SlotIds.owner(previous).equals(slot.substring(1))) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           AgentRefusal.withFix(
             'That change could not be read.',
             'Reload the page and try again.'

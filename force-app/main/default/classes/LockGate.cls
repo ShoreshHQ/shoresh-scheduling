@@ -64,7 +64,7 @@ public with sharing class LockGate {
   public static void refuseKept(RowChange change) {
     Integer b = firstKept(change);
     if (b >= 0) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         ScheduleGridLocks.lockedWords(
           change.locked.groups[change.g].name,
           DayWords.say(change.day),

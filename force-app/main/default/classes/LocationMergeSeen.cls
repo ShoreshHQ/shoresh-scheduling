@@ -11,7 +11,7 @@ public with sharing class LocationMergeSeen {
   public static List<Id> othersAsSeen(Id keepId, List<Location__c> seen) {
     Map<Id, Location__c> asSeen = seenById(seen);
     if (!asSeen.containsKey(keepId)) {
-      throw new ShoreshException('These screens can\'t save that.');
+      throw new SchedulingException('These screens can\'t save that.');
     }
     List<String> changed = new List<String>();
     Id campId;
@@ -50,7 +50,7 @@ public with sharing class LocationMergeSeen {
       }
     }
     if (result.isEmpty()) {
-      throw new ShoreshException('These screens can\'t save that.');
+      throw new SchedulingException('These screens can\'t save that.');
     }
     return result;
   }

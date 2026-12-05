@@ -92,7 +92,7 @@ describe("The words an AI receives", () => {
       records: [{ group: "Bunk 4", activity: "Swim" }],
       offerings: [{ activity: "Pottery" }]
     });
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-words-"));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-words-"));
     const run = sfAnswering({ [V1]: [200, shared] });
     const answered = [];
     for (const tool of tools().filter((t) => t.name !== SCRIPT)) {
@@ -207,11 +207,11 @@ describe("The words an AI receives", () => {
   // API-1.150, API-1.93 to API-1.95
   it("learnedAnswersAreNamedByTheirLine: read_learned_answers gives no Id; a change or forget names the answer by its line and Salesforce is sent its own Id; a line no answer reads is refused with nothing sent", async () => {
     const learned = async () => ({
-      ...require(`${LWC}/shoreshLearned/history.js`),
-      ...require(`${LWC}/shoreshLearned/builtIn.js`),
-      ...require(`${LWC}/shoreshLearned/view.js`),
-      ...require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`)
+      ...require(`${LWC}/learned/history.js`),
+      ...require(`${LWC}/learned/builtIn.js`),
+      ...require(`${LWC}/learned/view.js`),
+      ...require(`${LWC}/patterns/patterns.js`),
+      ...require(`${LWC}/terms/terms.js`)
     });
     const learnedNow = JSON.stringify({
       camp: "Pine Hollow (made up)",

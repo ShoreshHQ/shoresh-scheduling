@@ -8,7 +8,7 @@ private class ImportUndoTest {
   // test (keptSeason). The tests that need a full season still build their own.
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Season__c season;
     System.runAs(scheduler) {
       season = seasonWithWeek();
@@ -33,9 +33,9 @@ private class ImportUndoTest {
   }
 
   private static Season__c seasonWithWeek() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-    ShoreshTestData.weeks(season.Id, 1);
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    Season__c season = TestData.season(camp.Id, 'Summer 2027');
+    TestData.weeks(season.Id, 1);
     return season;
   }
 
@@ -215,7 +215,7 @@ private class ImportUndoTest {
         WHERE Season__c = :season.Id
         LIMIT 1
       ];
-      ShoreshTestData.saveWeekExceptions(
+      TestData.saveWeekExceptions(
         new List<WeekException__c>{
           new WeekException__c(Week__c = week.Id, Group__c = bunk1.Id)
         },
@@ -249,8 +249,8 @@ private class ImportUndoTest {
   static void undoPutsBackWhatTheImportChanged() {
     // Its own camp (a full season), made by the scheduler setup made.
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       TimeBlock__c period1 = [
         SELECT Id, EndTime__c
         FROM TimeBlock__c
@@ -421,15 +421,15 @@ private class ImportUndoTest {
   static void numbersAndDaysArePutBack() {
     // Its own camp (a full season), made by the scheduler setup made.
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       Program__c main = [
         SELECT Id, Friday__c
         FROM Program__c
         WHERE Season__c = :season.Id
         LIMIT 1
       ];
-      Activity__c swim = ShoreshTestData.activity(season.Id, 'Swim', null);
+      Activity__c swim = TestData.activity(season.Id, 'Swim', null);
       Database.insert(swim, AccessLevel.SYSTEM_MODE);
       Map<String, Object> plan = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
@@ -475,8 +475,8 @@ private class ImportUndoTest {
   @IsTest
   static void aGroupImportedInNoDivisionIsUndone() {
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       Program__c main = [
         SELECT Id
         FROM Program__c
@@ -544,8 +544,8 @@ private class ImportUndoTest {
   @IsTest
   static void aGroupMovedOutOfNoDivisionGoesBackIntoNoDivision() {
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       Group__c groupA = [
         SELECT Id, Division__c, Division__r.Program__c
         FROM Group__c
@@ -603,8 +603,8 @@ private class ImportUndoTest {
   static void aGroupMovedIntoANewDivisionGoesHomeAndTheDivisionGoes() {
     // Its own camp (a full season), made by the scheduler setup made.
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       Program__c main = [
         SELECT Id
         FROM Program__c
@@ -802,9 +802,9 @@ private class ImportUndoTest {
   static void aRefusalStopsTheWholeUndoAndSaysWhy() {
     // Its own camp (a full season), made by the scheduler setup made.
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Activity__c swim = ShoreshTestData.activity(season.Id, 'Swim', null);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Activity__c swim = TestData.activity(season.Id, 'Swim', null);
       Database.insert(swim, AccessLevel.SYSTEM_MODE);
       ImportSetupSaves.Result result = swimLengthImport(season, swim);
       // What Undo would put back is now refused by a rule (length at least 1).
@@ -848,9 +848,9 @@ private class ImportUndoTest {
   static void aChangedRecordDeletedSinceIsNamed() {
     // Its own camp (a full season), made by the scheduler setup made.
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Activity__c swim = ShoreshTestData.activity(season.Id, 'Swim', null);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Activity__c swim = TestData.activity(season.Id, 'Swim', null);
       Database.insert(swim, AccessLevel.SYSTEM_MODE);
       ImportSetupSaves.Result result = swimLengthImport(season, swim);
       Database.delete(swim, AccessLevel.USER_MODE);

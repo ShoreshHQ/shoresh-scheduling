@@ -1,5 +1,5 @@
 // jest/flush.js: one flush lets a chain of promise turns finish; until() waits, and fails loudly.
-import { flush, until } from "shoresh-jest/flush";
+import { flush, until } from "test-support/flush";
 
 it("lets an answer, its handling and the re-render after it all happen", async () => {
   let done = false;

@@ -10,8 +10,8 @@ private class AgentImportsTest {
 
   /** The made-up camp: a season with a gym; answers the season's Id. */
   private static Id camp() {
-    Camp__c record = ShoreshTestData.camp('Pine Hollow (made up)');
-    Season__c season = ShoreshTestData.season(record.Id, SEASON);
+    Camp__c record = TestData.camp('Pine Hollow (made up)');
+    Season__c season = TestData.season(record.Id, SEASON);
     Location__c gym = new Location__c(
       Season__c = season.Id,
       Name = 'Gym',
@@ -111,7 +111,7 @@ private class AgentImportsTest {
   // API-1.80
   @IsTest
   static void aListIsTheScreensSaveOnlyWhileTheSetupIsAsRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       String seen = seenNow();
       Test.startTest();
@@ -151,10 +151,10 @@ private class AgentImportsTest {
   // API-1.80
   @IsTest
   static void aListIsRefusedWithoutTheSetupAsReadOrForAnotherSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       String seen = seenNow();
-      Id other = ShoreshTestData.camp('Other (made up)').Id;
+      Id other = TestData.camp('Other (made up)').Id;
       Test.startTest();
       List<Object> wrong = ask(
         new AgentImportList(),
@@ -183,7 +183,7 @@ private class AgentImportsTest {
   // same conflict (409) as a setup changed since, with nothing saved.
   @IsTest
   static void aWorksheetsCampWordChangedSinceIsAConflict() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       Map<String, Object> word = ImportTestPlans.word(
         'Group',
@@ -220,7 +220,7 @@ private class AgentImportsTest {
   // API-1.81
   @IsTest
   static void aWorksheetIsTheScreensSaveWithTheSetupSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       String plan = JSON.serialize(
         ImportTestPlans.workbookPlan(
@@ -260,7 +260,7 @@ private class AgentImportsTest {
   // API-1.82, API-1.83
   @IsTest
   static void undoIsTheScreensUndoOfTheLastImportRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       Id older = ImportController.saveList(
           ImportTestPlans.asSeen(activities(seasonId, 'Canoeing'))
@@ -313,7 +313,7 @@ private class AgentImportsTest {
   // CORE-6.10: an import's time is said month first, by the read and by the undo's ask-first.
   @IsTest
   static void anImportsTimeIsSaidMonthFirst() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id last = ImportController.saveList(
           ImportTestPlans.asSeen(activities(camp(), 'Kayaking'))
         )
@@ -353,7 +353,7 @@ private class AgentImportsTest {
   // from, at the read's web address.
   @IsTest
   static void anOutsideSystemsLastBatchIsListedWithWhereItCameFrom() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Import__c batch = new Import__c(
         Season__c = camp(),
         Source__c = 'Bunk Planner (made up)',
@@ -390,7 +390,7 @@ private class AgentImportsTest {
   // API-1.82: an Id read with other capitals is another Id, so Undo is refused as not the one read.
   @IsTest
   static void undoRefusesAnIdReadWithOtherCapitals() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       Id last = ImportController.saveList(
           ImportTestPlans.asSeen(activities(seasonId, 'Kayaking'))
