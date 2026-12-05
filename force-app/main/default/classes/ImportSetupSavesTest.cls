@@ -254,6 +254,7 @@ private class ImportSetupSavesTest {
     return plan;
   }
 
+  // INGEST-3.19: Swim's plan entry says it was shared within one division only.
   @IsTest
   static void aNewCampsSetupIsAddedAllAtOnce() {
     System.runAs(ShoreshTestData.scheduler()) {
@@ -321,35 +322,12 @@ private class ImportSetupSavesTest {
         setup.activities[0].Eligibilities__r.size(),
         'Swim is open to everyone'
       );
-    }
-  }
-
-  // INGEST-3.19
-  @IsTest
-  static void anActivitySharedWithinOneDivisionIsSavedSameDivisionOnly() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      Test.startTest();
-      ImportController.saveSetup(
-        ImportTestStamps.lastYearSeen(JSON.serialize(newCampPlan(season.Id)))
-      );
-      Test.stopTest();
-
-      Map<String, Activity__c> byName = new Map<String, Activity__c>();
-      for (Activity__c a : [
-        SELECT Name, SameDivisionOnly__c
-        FROM Activity__c
-        WHERE Season__c = :season.Id
-      ]) {
-        byName.put(a.Name, a);
-      }
       Assert.isTrue(
-        byName.get('Swim').SameDivisionOnly__c,
+        setup.activities[0].SameDivisionOnly__c,
         'the plan says Swim was shared within one division only'
       );
       Assert.isFalse(
-        byName.get('Boating').SameDivisionOnly__c,
+        boating.SameDivisionOnly__c,
         'a plan that says nothing leaves it off'
       );
     }

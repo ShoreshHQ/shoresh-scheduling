@@ -425,7 +425,7 @@ example, test.
     Test: `__tests__/sameDivision.test.js` "INGEST-3.19: …" (shared within one division, on the
     plan and the review); counter-cases (two divisions once, never shared, no divisions, the camp's
     own activity); Apex `ImportSetupSavesTest`
-    `anActivitySharedWithinOneDivisionIsSavedSameDivisionOnly`. Code: `items.js` `activityRecord`;
+    `aNewCampsSetupIsAddedAllAtOnce (Swim saved Same division only)`. Code: `items.js` `activityRecord`;
     `plan.js` `activityRecords`, `timesAWeek`; `ImportItemWrites.newActivity`.
 
 ## Asked, because the grid supports both readings
