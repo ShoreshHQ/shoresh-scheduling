@@ -8,6 +8,10 @@
   list-style: none;
 }
 
+.from {
+  margin-bottom: var(--shoresh-s2);
+}
+
 .week {
   padding: var(--shoresh-s2) 0;
   border-bottom: 1px solid var(--shoresh-rule);

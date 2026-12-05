@@ -33,10 +33,11 @@ function keepOwnUndo(event) {
  * reads them out from its own.
  * label: the words on the button instead of "Versions" (the Schedules page names the version
  * on screen there, "Published Oct 18, 2:40 PM"); the button is still named "…, Versions".
- * applyLabel: the words on Apply to other weeks, only in a numbered-days season (WEEK-6.2).
+ * applyLabel: the words on Apply to other weeks (WEEK-6.2; on Generated Schedule in every season,
+ * WEEK-6.19). copyLabel: the words on Copy from another week (Generated Schedule, WEEK-6.20).
  * unread: why the list couldn't be read (WEEK-6.12), said in it instead of "None yet".
  * Fires: open { id } (Restore when restore), rename { id, name, onDone(saved) },
- * delete { id }, save { name, onDone(saved) }, apply
+ * delete { id }, save { name, onDone(saved) }, apply, copy
  */
 export default class ShoreshVersions extends LightningElement {
   _versions = [];
@@ -50,6 +51,7 @@ export default class ShoreshVersions extends LightningElement {
   @api noDraft = false;
   @api announceWith;
   @api applyLabel;
+  @api copyLabel;
   // An archived season (WEEK-1.10): versions are opened and looked at, never renamed, saved,
   // deleted or applied to other weeks.
   @api readOnly = false;
@@ -266,6 +268,12 @@ export default class ShoreshVersions extends LightningElement {
   get showsApply() {
     return !!this.applyLabel && !this.readOnly;
   }
+  get showsCopy() {
+    return !!this.copyLabel && !this.readOnly;
+  }
+  get showsWeekLinks() {
+    return this.showsApply || this.showsCopy;
+  }
   get versionWord() {
     return this.terms ? this.terms.sIn("Version") : "version";
   }
@@ -384,6 +392,11 @@ export default class ShoreshVersions extends LightningElement {
   handleApply() {
     this.isOpen = false;
     this.dispatchEvent(new CustomEvent("apply"));
+  }
+
+  handleCopy() {
+    this.isOpen = false;
+    this.dispatchEvent(new CustomEvent("copy"));
   }
 
   /** Back to the Versions button (a question this list opened has closed). */

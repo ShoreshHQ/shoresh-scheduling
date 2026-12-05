@@ -207,6 +207,30 @@
             onclick={handleGenerate}
             data-id="generate"
           ></lightning-button>
+          <template lwc:if={hasWeekSources}>
+            <!-- As Manual Build's Start from another week (WEEK-6.20): the outline chevron every
+                 other menu uses; its label is its name. -->
+            <lightning-button-menu
+              label={startFromLabel}
+              icon-name="utility:chevrondown"
+              disabled={actionsDisabled}
+              onselect={handleStartFrom}
+              data-id="start-from"
+            >
+              <template for:each={weekSourceItems} for:item="source">
+                <lightning-menu-item
+                  key={source.value}
+                  value={source.value}
+                  label={source.label}
+                ></lightning-menu-item>
+              </template>
+            </lightning-button-menu>
+          </template>
+          <template lwc:if={weekSourcesError}>
+            <p class="shoresh-refusal" role="alert" data-id="start-from-error">
+              {weekSourcesError}
+            </p>
+          </template>
           <!-- Its versions, when it has any: any of them can be restored here (decision 9). With
                no week here yet there is nothing to save as a version or delete from. -->
           <template lwc:if={showStartVersions}>
@@ -356,6 +380,8 @@
             announce-with={announceText}
             apply-label={applyLabel}
             onapply={handleApply}
+            copy-label={copyLabel}
+            oncopy={handleCopy}
             onopen={handleRestore}
             onrename={handleRenameVersion}
             ondelete={handleDeleteVersion}
@@ -455,6 +481,17 @@
         terms={terms}
         onclose={handleApplyClose}
         data-id="apply-weeks"
+      ></c-shoresh-apply-weeks>
+    </template>
+    <template lwc:if={copying}>
+      <c-shoresh-apply-weeks
+        source-id={copying.sourceId}
+        heading={copying.heading}
+        sources={weekSourceItems}
+        weeks={copyWeeks}
+        terms={terms}
+        onclose={handleCopyClose}
+        data-id="copy-weeks"
       ></c-shoresh-apply-weeks>
     </template>
     <template lwc:if={unpublishAsk}>

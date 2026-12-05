@@ -6,6 +6,7 @@
  * week, its group and blocks are still there and in the same order, the group is at camp then,
  * its activity runs then (When it runs, ADR 0031), and no fixed or recurring activity is now there. Placements go in the order of the day, so the
  * same draft and setup always give the same day. A placement that can't go is left out, with why.
+ * A trip or special event goes first and wins its cells (SetupMatchOverlay, SPECIAL-1.7).
  */
 public with sharing class SetupMatchCarry {
   // The day now, as cells (identities by cell): the placements carry carries over go in.
@@ -16,7 +17,9 @@ public with sharing class SetupMatchCarry {
   private static final String AT_ITS_TIME = 'Now at its set time';
   // The elective sets the day now has at their time, each with a group it is there for
   // ("setId|groupId"): a group the set's time left out (taken, or not at camp) keeps its own.
-  private Set<String> timedSets = new Set<String>();
+  public Set<String> timedSets { get; private set; }
+  // The day as setup makes it, before anything is carried (what a trip or event gives way over).
+  public SetupMatchCells setUp { get; private set; }
   private SetupMatchRules rules;
   private SetupMatchNames names;
   private ScheduleGrid target;
@@ -31,7 +34,9 @@ public with sharing class SetupMatchCarry {
     this.rules = rules;
     this.names = names;
     this.target = target;
-    cells = new Map<String, String>(new SetupMatchCells(target).held);
+    timedSets = new Set<String>();
+    setUp = new SetupMatchCells(target);
+    cells = new Map<String, String>(setUp.held);
     for (String cell : cells.keySet()) {
       Id setId = SlotIds.electiveIn(SlotIds.owner(cells.get(cell)));
       if (setId != null) {
@@ -52,7 +57,8 @@ public with sharing class SetupMatchCarry {
    * each cell left out can't go (cells: "groupId|blockId").
    */
   public Map<String, String> carry(SetupMatchCells before) {
-    for (String first : before.placements) {
+    // SPECIAL-1.7: trips and events first; the rest in the order of the day.
+    for (String first : new SetupMatchOverlay(this).rest(before)) {
       String owner = before.at(first);
       if (owner == SlotIds.OPEN) {
         continue;
@@ -78,7 +84,13 @@ public with sharing class SetupMatchCarry {
     return whyByCell;
   }
 
-  private void leaveOut(List<String> placement, String why) {
+  /** Why a trip or event can't stay on its cells (SetupMatchOverlay), or null when it can. */
+  public String whyNotOverlay(String owner, List<String> placement) {
+    String why = rules.whyNotActivity(owner);
+    return why == null ? whyNotFrame(placement) : why;
+  }
+
+  public void leaveOut(List<String> placement, String why) {
     for (String cell : placement) {
       whyByCell.put(cell, why);
     }

@@ -180,6 +180,8 @@ private class ImportSetupSavesTest {
           2,
           'groupsAtOnce',
           2,
+          'sameDivision',
+          true,
           'who',
           new List<Object>(),
           'sortOrder',
@@ -252,6 +254,7 @@ private class ImportSetupSavesTest {
     return plan;
   }
 
+  // INGEST-3.19: Swim's plan entry says it was shared within one division only.
   @IsTest
   static void aNewCampsSetupIsAddedAllAtOnce() {
     System.runAs(ShoreshTestData.scheduler()) {
@@ -318,6 +321,14 @@ private class ImportSetupSavesTest {
         0,
         setup.activities[0].Eligibilities__r.size(),
         'Swim is open to everyone'
+      );
+      Assert.isTrue(
+        setup.activities[0].SameDivisionOnly__c,
+        'the plan says Swim was shared within one division only'
+      );
+      Assert.isFalse(
+        boating.SameDivisionOnly__c,
+        'a plan that says nothing leaves it off'
       );
     }
   }

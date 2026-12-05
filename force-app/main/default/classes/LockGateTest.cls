@@ -260,7 +260,7 @@ private class LockGateTest {
       );
       Schedule__c draft = GeneratedDrafts.lockedToEdit(draftId);
       try {
-        new WeekApplyPlan(setup, source)
+        new WeekApplyPlan(setup, source, GeneratedDrafts.GENERATED)
           .save(
             draft,
             ScheduleDays.read(draftId),

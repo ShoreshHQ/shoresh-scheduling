@@ -1,7 +1,6 @@
 import { LightningElement, api } from "lwc";
 import { BuildScreen } from "c/shoreshBuildScreen";
 import { BuildWeek, savedRuns } from "c/shoreshBuildWeek";
-import { campZone } from "c/shoreshCampClock";
 import setUpItem from "@salesforce/apex/SpecialPlacingController.setUpItem";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
@@ -19,24 +18,6 @@ import {
   groups
 } from "c/shoreshScheduleViews";
 import { manualWeekAdapter } from "./weekAdapter";
-
-/**
- * " · Jun 29, 9:00 AM": when a version was saved, as Versions shows it, so versions with the same
- * name can be told apart. Empty when unknown, or when the name already says it (a copy kept when
- * the week was published again or unpublished: "Published Oct 18, 2:40 PM").
- */
-function savedWhen(source) {
-  if (!source.savedAt || source.namedByPublish) {
-    return "";
-  }
-  return ` · ${new Date(source.savedAt).toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: campZone()
-  })}`;
-}
 
 /**
  * Manual Build (desktop: the Manual schedule): a program's week built by hand. This screen
@@ -653,19 +634,6 @@ export default class ShoreshManualBuild extends BuildScreen(LightningElement) {
 
   get hasWeekSources() {
     return this.weekSources.length > 0;
-  }
-
-  /**
-   * "Week 2 · Manual Build", "Week 1 · Published schedule" (the week's published schedule now,
-   * in the camp's word), "Week 1 · Before the trip (version)".
-   */
-  get weekSourceItems() {
-    return this.weekSources.map((source) => ({
-      value: source.id,
-      label: source.isPublished
-        ? `${source.weekName} · ${this.t.s("PublishedSchedule")}`
-        : `${source.weekName} · ${source.name}${source.isVersion ? ` (${this.t.sIn("Version")})${savedWhen(source)}` : ""}`
-    }));
   }
 
   async loadWeekSources() {

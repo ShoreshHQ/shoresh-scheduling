@@ -40,7 +40,7 @@
     "restore_version": "5707cfc838c3beb73d3e5a96ffed12195c806d1865971bc025053c74d463c298",
     "rename_version": "18b7021316e85e0fb925b102769a68dbb94f53868becd7ec1f5d0a2bb9b6d5ba",
     "delete_version": "3230e3178a55d753cc9048763de888ffccaaccf38b5b0157b6ca1c6bd846719b",
-    "apply_to_other_weeks": "57a6905d82dae018a3377ffce21c80408c9a2708d86cdb5ec9a3002fc4bc6077",
+    "apply_to_other_weeks": "09e5c918c03a78a4fb4f39299395396dbb59d48c2e76bbde06f52b4c6f2f20ce",
     "publish_week": "49cc0c7e95e19d36dc51f9ef2b7aa6028bc14334843ed0fb2f38bbaa3a2d7cc7",
     "unpublish_week": "477fc7dc072672dfdba5af620e9d1af49675657b4eb210c6e2895b1138f951e8",
     "lock_cells": "bd0e3348b66207198badb781beaa1a486e9580a465a44012024868473f1b24df",
@@ -101,7 +101,7 @@
     "forget_learned_answer": "f3f6dbd8afd1a7aab3a92c63b6ea669bb4a5751275a2c2af55d175bae991b643",
     "forget_learned_pattern": "24327050c482e04eddceff1070a3ec6a75c1a535d0775763fbc295e4b752f8d4",
     "undo_learned_answer": "7759cdb5b0952d5d8c2b79ab166164eb573cf7f7e9a6486d3f8090d860a850b5",
-    "run_shoresh_script": "e2acd8bf30dca2a3a9077e813b67aa47945584cc3f82ba2dbfbda6609caa3a8a"
+    "run_shoresh_script": "739dc02a734617d4500e7a7ea251069247c83ca14ef245c64270550ecb152ddb"
   },
   "capabilities": {
     "list_seasons": "fd655c3e619257cdd3c8b005efb4f0190831c875dd5dcaec115fa5f38e06601a",
@@ -144,7 +144,7 @@
     "restore_version": "76339c5d17544f36060b95127d4592cf168426f9e5c9ba07994f463701f7a163",
     "rename_version": "29f3e28389eeb571a8e38f507bba28da832295c58f01e04b8cdb7437fe42481e",
     "delete_version": "bb1e093a6c02b469a1476a94875bacb5a08ef7584ad891f6bfd0d00c6e456b0d",
-    "apply_to_other_weeks": "fdbc1b3427f97a75d735e9e362c65eabe0cfabc3377a23964bf1c9af56adf99c",
+    "apply_to_other_weeks": "3910d51383bc133de70f81ed79c9af7b95cf743a6c7941564d9a616ea1c0aaec",
     "publish_week": "0f04224dc688eacff91c5e81796f66f5149d4a5011df61cd995f353132784cf2",
     "unpublish_week": "d29ca717211d2f7e1ea024184029f7f877ca4fedfa7fbfa8491d49bdc628fcec",
     "lock_cells": "8c5f2190a6991b921dade12e80f8c52df72d178e7f916dc3d3354ccad47457fd",
