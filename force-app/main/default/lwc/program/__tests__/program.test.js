@@ -2,9 +2,9 @@ import { setDayNaming } from "c/dayNames";
 import { createElement } from "lwc";
 import Program from "c/program";
 import { buildTerms } from "c/terms";
-import { bareName, bareRecord, nsName, nsRecord } from "shoresh-jest/namespace";
+import { bareName, bareRecord, nsName, nsRecord } from "test-support/namespace";
 import groupPlacements from "@salesforce/apex/SetupTablesController.groupPlacements";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 jest.mock(
   "@salesforce/apex/SetupTablesController.groupPlacements",

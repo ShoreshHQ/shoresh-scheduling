@@ -1,6 +1,6 @@
 import { createElement } from "lwc";
 import RailPicker from "c/railPicker";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const WEEKS = [
   { label: "Week 1", value: "w1" },

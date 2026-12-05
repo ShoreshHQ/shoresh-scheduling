@@ -392,7 +392,7 @@ private class SeasonSetupControllerTest {
   }
 
   @IsTest
-  static void onlyShoreshSetupRecordsCanBeSavedOrDeleted() {
+  static void onlyOwnSetupRecordsCanBeSavedOrDeleted() {
     System.runAs(TestData.scheduler()) {
       try {
         SeasonSetupController.saveRecords(
@@ -632,7 +632,7 @@ private class SeasonSetupControllerTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshAccessCannotChangeCampWords() {
+  static void someoneWithoutAccessCannotChangeCampWords() {
     Camp__c camp = TestData.camp('Camp Willow');
     List<CampLabels.TermLabel> labels = CampLabels.forCamp(camp.Id).all();
     setWords(labels, 'Group', 'Bunk/Bunks');

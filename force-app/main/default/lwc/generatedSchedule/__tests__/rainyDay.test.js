@@ -7,15 +7,15 @@
  */
 import { createElement } from "lwc";
 import GeneratedSchedule from "c/generatedSchedule";
-import { find } from "shoresh-jest/week-editor";
+import { find } from "test-support/week-editor";
 import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import saveSlots from "@salesforce/apex/GeneratedScheduleController.saveSlots";
 import saveRainyVersion from "@salesforce/apex/RainyDayController.keepGeneratedWeek";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { PROGRAM, SCHEDULE, SMALL, WEEK, camp } from "./data/camp";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock(

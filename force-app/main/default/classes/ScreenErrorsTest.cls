@@ -48,7 +48,7 @@ private class ScreenErrorsTest {
   }
 
   @IsTest
-  static void anythingElseSaysShoreshCouldNotTellWhy() {
+  static void anythingElseSaysItCouldNotTellWhy() {
     Exception unexpected;
     try {
       List<Integer> none = new List<Integer>();
@@ -314,7 +314,7 @@ private class ScreenErrorsTest {
    * the save threw or was partial.
    */
   @IsTest
-  static void aFailureWithNoPlainWordsSaysShoreshCouldNotTellWhy() {
+  static void aFailureWithNoPlainWordsSaysItCouldNotTellWhy() {
     Camp__c camp = TestData.camp('Camp Willow');
     Season__c season = TestData.season(camp.Id, 'Summer 2026');
     Program__c main = TestData.program(season.Id, 'Main');

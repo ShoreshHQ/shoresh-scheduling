@@ -84,7 +84,7 @@ private class AgentSetupTest {
 
   // API-1.11: every change through an agent is refused in the same words without the access
   @IsTest
-  static void someoneWithoutShoreshRenamesNothing() {
+  static void someoneWithoutTheAppRenamesNothing() {
     String season;
     System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();

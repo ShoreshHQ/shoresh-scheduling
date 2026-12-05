@@ -247,7 +247,7 @@ private class GroupPlacementsTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshIsRefusedInPlainWords() {
+  static void someoneWithoutTheAppIsRefusedInPlainWords() {
     Camp c;
     System.runAs(TestData.scheduler()) {
       c = camp();

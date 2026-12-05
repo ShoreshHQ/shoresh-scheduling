@@ -1,5 +1,5 @@
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { mergesFrom, similarPairs } from "c/importEngine";
 import { describe as kindOf, keyParts } from "../kinds";
 import { shortDate } from "c/terms";

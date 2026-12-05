@@ -239,7 +239,7 @@ private class PlacedInWeeksTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshIsRefusedInPlainWords() {
+  static void someoneWithoutTheAppIsRefusedInPlainWords() {
     Camp c;
     System.runAs(TestData.scheduler()) {
       c = camp();
@@ -300,7 +300,7 @@ private class PlacedInWeeksTest {
   // CORE-6.19: a day the screens can't read (here saved by a newer Shoresh) is said too. Before
   // the shared reader (ScheduleDayTexts) it was read past its format and counted.
   @IsTest
-  static void aDaySavedByANewerShoreshIsSaid() {
+  static void aDaySavedByANewerVersionIsSaid() {
     System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Draft/Manual');

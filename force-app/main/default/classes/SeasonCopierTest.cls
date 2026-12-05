@@ -371,7 +371,7 @@ private class SeasonCopierTest {
   }
 
   @IsTest
-  static void aUserWithoutShoreshAccessCannotCopy() {
+  static void aUserWithoutAccessCannotCopy() {
     Camp__c camp = TestData.camp('Camp Willow');
     Season__c original = TestData.fullSeason(camp.Id);
     // A Standard User without the permission set cannot even read the season.

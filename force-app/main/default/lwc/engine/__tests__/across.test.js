@@ -8,7 +8,7 @@ import { NOW, generateWeek, generateWeekSteps } from "c/engine";
 import { camp, cellsOf } from "./data/camp";
 import { problems } from "./data/check";
 import { sharedCamp } from "./data/sharedCamp";
-import { sampled } from "shoresh-jest/sample";
+import { sampled } from "test-support/sample";
 
 // The same engine with the moves between days switched off, for comparing a week with and
 // without them (mockAcross.off); the engine itself has no such switch.

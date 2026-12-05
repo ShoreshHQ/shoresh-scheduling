@@ -9,7 +9,7 @@ import {
   generateWeek,
   readElectivePlaces
 } from "c/engine";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { activity, block, camp, cellsOf } from "./data/camp";
 
 const SET = "a0X000000000001AAA";

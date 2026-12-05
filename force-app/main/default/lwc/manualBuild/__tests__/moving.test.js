@@ -7,13 +7,13 @@ import {
   draft,
   schedule
 } from "../../weekEditor/__tests__/data/draftFixture";
-import { find } from "shoresh-jest/week-editor";
-import { nsRecord } from "shoresh-jest/namespace";
+import { find } from "test-support/week-editor";
+import { nsRecord } from "test-support/namespace";
 import {
   listedCells,
   useYoursSendsWhatWasShown as shownIsSent
 } from "../../weekEditor/__tests__/data/shownIsSent";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {

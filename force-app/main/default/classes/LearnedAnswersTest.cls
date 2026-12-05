@@ -422,7 +422,7 @@ private class LearnedAnswersTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshCannotReadThem() {
+  static void someoneWithoutTheAppCannotReadThem() {
     Camp__c willow = TestData.camp('Camp Willow');
     ImportAnswers.rememberEach(
       willow.Id,

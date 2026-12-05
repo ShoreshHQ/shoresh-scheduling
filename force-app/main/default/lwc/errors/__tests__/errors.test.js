@@ -14,7 +14,7 @@ import {
   SUPPORT_EMAIL
 } from "c/errors";
 import keepFromScreen from "@salesforce/apex/ErrorCodes.keepFromScreen";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 jest.mock(
   "@salesforce/apex/ErrorCodes.keepFromScreen",

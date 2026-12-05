@@ -5,7 +5,7 @@
 // then given back with bare names, so the tests' expectations read the same in both runs.
 import * as lists from "c/lists";
 import { NAMESPACE_PREFIX, localName } from "c/schema";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 
 export {
   CHANGE,

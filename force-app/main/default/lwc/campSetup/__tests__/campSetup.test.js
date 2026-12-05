@@ -2,7 +2,7 @@ import { createElement } from "lwc";
 import CampSetup from "c/campSetup";
 import { FIELD as SCHEMA_FIELD } from "c/schema";
 import { numberedDay, setDayNaming } from "c/dayNames";
-import { answerAsk, openQuestion } from "shoresh-jest/ask";
+import { answerAsk, openQuestion } from "test-support/ask";
 import { loadStyle } from "lightning/platformResourceLoader";
 import getCamps from "@salesforce/apex/SeasonSetupController.getCamps";
 import getSeasons from "@salesforce/apex/SeasonSetupController.getSeasons";
@@ -42,8 +42,8 @@ import {
   day as draftDay,
   draft as manualDraft
 } from "../../weekEditor/__tests__/data/draftFixture";
-import { bareName, bareRecord, nsName, nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { bareName, bareRecord, nsName, nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 /** The page's address as Lightning hands it to the page (its wire), with this state. */
 const pageAddress = (state) =>
@@ -5915,7 +5915,7 @@ describe("a reload stays where you were", () => {
 
   // WEEK-6.3
   it("comes back to the camp, season, screen, program, week and version this tab was on", async () => {
-    window.sessionStorage.setItem("shoresh.place", JSON.stringify(PLACE));
+    window.sessionStorage.setItem("camp-scheduling.place", JSON.stringify(PLACE));
     const element = await open();
     expect(getSeasons).toHaveBeenCalledWith({ campId: "c2" });
     expect(shownScreens(element)).toEqual(["schedules"]);
@@ -5930,7 +5930,7 @@ describe("a reload stays where you were", () => {
   // WEEK-6.3
   it("a link not followed yet wins over where the tab was", async () => {
     window.sessionStorage.setItem(
-      "shoresh.place",
+      "camp-scheduling.place",
       JSON.stringify({ ...PLACE, screen: "groups" })
     );
     const element = await open({
@@ -5971,20 +5971,20 @@ describe("a reload stays where you were", () => {
   // WEEK-6.3
   it("a remembered season that is gone opens the camp as usual, and the tab is kept again after", async () => {
     window.sessionStorage.setItem(
-      "shoresh.place",
+      "camp-scheduling.place",
       JSON.stringify({ ...PLACE, seasonId: "gone" })
     );
     const element = await open();
     expect(shownScreens(element)).toEqual(["roots"]);
     expect(
-      JSON.parse(window.sessionStorage.getItem("shoresh.place"))
+      JSON.parse(window.sessionStorage.getItem("camp-scheduling.place"))
     ).toMatchObject({ seasonId: "s2", screen: "roots" });
   });
 
   // WEEK-6.5
   it("a menu click made while the reload is still bringing the tab back wins over it", async () => {
     window.sessionStorage.setItem(
-      "shoresh.place",
+      "camp-scheduling.place",
       JSON.stringify({ ...PLACE, screen: "groups", weekId: null })
     );
     let readSeason;
@@ -6012,14 +6012,14 @@ describe("a reload stays where you were", () => {
     await flush();
     expect(shownScreens(element)).toEqual(["campWords"]);
     expect(
-      JSON.parse(window.sessionStorage.getItem("shoresh.place"))
+      JSON.parse(window.sessionStorage.getItem("camp-scheduling.place"))
     ).toMatchObject({ seasonId: "s2", screen: "campWords" });
   });
 
   // WEEK-6.9 (camp-director review 2026-11-21: "the first click on a menu entry is often ignored")
   it("WEEK-6.9: a menu entry clicked while the season is still being read is ready, and opens once it is read", async () => {
     window.sessionStorage.setItem(
-      "shoresh.place",
+      "camp-scheduling.place",
       JSON.stringify({ ...PLACE, screen: "groups", weekId: null })
     );
     let readSeason;
@@ -6053,12 +6053,12 @@ describe("a reload stays where you were", () => {
     // The click opened its screen, over the reload's Groups.
     expect(shownScreens(element)).toEqual(["activities"]);
     expect(
-      JSON.parse(window.sessionStorage.getItem("shoresh.place"))
+      JSON.parse(window.sessionStorage.getItem("camp-scheduling.place"))
     ).toMatchObject({ seasonId: "s2", screen: "activities" });
   });
 
   it("WEEK-6.9: a season that couldn't be read leaves its screens greyed, holding no click", async () => {
-    window.sessionStorage.removeItem("shoresh.place");
+    window.sessionStorage.removeItem("camp-scheduling.place");
     let failRead;
     getSeasonSetup.mockReturnValueOnce(
       new Promise((resolve, reject) => {
@@ -6099,7 +6099,7 @@ describe("a reload stays where you were", () => {
       await flush();
       expect(shownScreens(element)).toEqual(["roots"]);
       const kept = () =>
-        JSON.parse(window.sessionStorage.getItem("shoresh.place"));
+        JSON.parse(window.sessionStorage.getItem("camp-scheduling.place"));
       expect(kept()).toMatchObject({ campId: CAMP.Id, screen: "roots" });
       element.shadowRoot
         .querySelector("c-menu")
@@ -6173,7 +6173,7 @@ describe("a reload stays where you were", () => {
     );
     seatsSetup.mockResolvedValue({ runs: [] });
     window.sessionStorage.setItem(
-      "shoresh.place",
+      "camp-scheduling.place",
       JSON.stringify({ ...PLACE, screen: "groups", weekId: null })
     );
     const picker = (element) =>
@@ -6190,7 +6190,7 @@ describe("a reload stays where you were", () => {
     );
     await flush();
     expect(picker(element).value).toBe("sc2");
-    const kept = JSON.parse(window.sessionStorage.getItem("shoresh.place"));
+    const kept = JSON.parse(window.sessionStorage.getItem("camp-scheduling.place"));
     expect(kept).toMatchObject({ screen: "electiveSeats", scheduleId: null });
     expect(JSON.stringify(kept)).not.toContain("sc2");
     // The reload: the same tab's storage, a new page.

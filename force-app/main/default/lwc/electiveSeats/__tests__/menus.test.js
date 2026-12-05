@@ -7,10 +7,10 @@ import ElectiveSeats from "c/electiveSeats";
 import seatsSetup from "@salesforce/apex/ElectiveSeatsController.seatsSetup";
 import openRun from "@salesforce/apex/ElectiveSeatsController.openRun";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { assignedView } from "./data/run";
 import { finalView } from "./data/download";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/ElectiveSeatsController.seatsSetup", () => apex(), {

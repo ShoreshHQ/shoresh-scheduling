@@ -719,7 +719,7 @@ private class GeneratedRefusalsTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshCanNeitherReadNorSave() {
+  static void someoneWithoutTheAppCanNeitherReadNorSave() {
     GeneratedWeek.Save request;
     System.runAs(KeptCamp.scheduler(camp())) {
       request = GeneratedTestData.filled(

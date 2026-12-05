@@ -26,7 +26,7 @@ const ENGINE_SWEEPS = [
 module.exports = {
   ...base,
   resolver: "<rootDir>/jest/namespaced-resolver.js",
-  globals: { ...(base.globals || {}), SHORESH_JEST_NAMESPACED: true },
+  globals: { ...(base.globals || {}), JEST_NAMESPACED: true },
   testMatch: ["<rootDir>/force-app/main/default/lwc/*/__tests__/**/*.test.js"],
   testPathIgnorePatterns: [
     ...(base.testPathIgnorePatterns || []),

@@ -3,7 +3,7 @@ import CampLabels from "c/campLabels";
 import getLabels from "@salesforce/apex/SeasonSetupController.getLabels";
 import saveCampLabels from "@salesforce/apex/SeasonSetupController.saveCampLabels";
 import campWordsBlockedReason from "@salesforce/apex/SeasonSetupController.campWordsBlockedReason";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 jest.mock(
   "@salesforce/apex/SeasonSetupController.getLabels",

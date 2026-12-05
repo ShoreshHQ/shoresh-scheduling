@@ -1,7 +1,7 @@
 import { createElement } from "lwc";
 import RailPop from "c/railPop";
 import RailPopFixture from "c/railPopFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 function page() {
   const element = createElement("c-rail-pop-fixture", { is: RailPopFixture });

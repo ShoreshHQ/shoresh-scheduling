@@ -168,6 +168,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync
 } from "node:fs";
@@ -189,6 +190,13 @@ const {
 } = require("./a11y-browser-check-lib.js");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+// Our own components, by tag (c-week-editor) or module (c/weekEditor), for telling our errors
+// from Salesforce's.
+const OUR_COMPONENTS = (() => {
+  const names = readdirSync(join(ROOT, "force-app/main/default/lwc"));
+  const tags = names.map((n) => n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`));
+  return new RegExp(`\\bc[-/](${[...tags, ...names].join("|")})\\b`, "i");
+})();
 const ORG = "shoresh-test";
 // The check's own made-up camp, set up by the walkthrough's seed (scripts/apex/sample-version.apex)
 // under another name, so "Sample Camp (made up)" stays as the walkthrough expects it. Each run
@@ -2078,8 +2086,8 @@ async function dotField() {
     page.off("console", onConsole);
     page.off("pageerror", onError);
   }
-  // Salesforce's own page logs its own errors; ours name a Shoresh component or the field.
-  const ours = errors.filter((t) => /shoresh|dot.?field/i.test(t));
+  // Salesforce's own page logs its own errors; ours name one of our components or the field.
+  const ours = errors.filter((t) => OUR_COMPONENTS.test(t) || /dot.?field/i.test(t));
   if (ours.length) {
     results.fail(
       S,
@@ -2302,7 +2310,7 @@ async function recordFrames(screen) {
     };
     const wrap = deep(document);
     const rec = { start: null, frames: [] };
-    window.__shoreshFrames = rec;
+    window.__motionFrames = rec;
     const onKey = (e) => {
       if (rec.start == null) rec.start = e.timeStamp;
     };
@@ -2320,7 +2328,7 @@ async function recordFrames(screen) {
 /** From the key press: when the clip first changed shape, and the longest wait between frames. */
 async function framesSince() {
   await pause(3600);
-  const rec = await page.evaluate(() => window.__shoreshFrames);
+  const rec = await page.evaluate(() => window.__motionFrames);
   const after = rec.frames.filter(([t]) => t >= rec.start);
   const first = after.find(([, clip]) => clip);
   const moved =

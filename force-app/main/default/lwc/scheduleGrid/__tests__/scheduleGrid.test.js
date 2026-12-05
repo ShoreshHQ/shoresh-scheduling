@@ -1,6 +1,6 @@
 import { createElement } from "lwc";
 import ScheduleGrid from "c/scheduleGrid";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 // Two groups, three time blocks. Swim runs blocks 1-2 for Hawks; Owls are not at camp in block 3.
 const GRID = {

@@ -75,7 +75,7 @@ call it outdated.
 Each is used in one place, carries only what is listed, and fails quietly back to the screen's
 ordinary way when the browser refuses it.
 
-- **Session storage** (`c/place`, key `shoresh.place`): where the director is, so a page
+- **Session storage** (`c/place`, key `camp-scheduling.place`): where the director is, so a page
   reload comes back to the same place instead of Roots: the camp's and season's record Ids, the
   screen's name, on a schedule screen its program's, week's and version's record Ids, and the page
   address's own `c__` parameters already followed (so a reload doesn't follow a link twice).

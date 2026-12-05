@@ -7,9 +7,9 @@
 import { createElement } from "lwc";
 import WeekEditor from "c/weekEditor";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { draft } from "./data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const SET_ID = "a0X000000000001AAA";
 const FLAGPOLE = { kind: "F", id: "f1", name: "Flagpole", gone: false };

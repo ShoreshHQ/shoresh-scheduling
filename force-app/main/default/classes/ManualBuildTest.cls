@@ -1061,7 +1061,7 @@ private class ManualBuildTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshCannotStartAWeek() {
+  static void someoneWithoutTheAppCannotStartAWeek() {
     Map<String, Id> ids = camp();
     System.runAs(TestData.outsider()) {
       try {

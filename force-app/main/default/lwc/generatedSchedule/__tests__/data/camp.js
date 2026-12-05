@@ -3,7 +3,7 @@
  * them (records with bare field names, passed through nsRecord so the namespaced run sends them
  * prefixed; days in Manual Build's DayView shape). Synthetic data only.
  */
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 
 export const PROGRAM = "a0P000000000001AAA";
 export const WEEK = "a0K000000000001AAA";

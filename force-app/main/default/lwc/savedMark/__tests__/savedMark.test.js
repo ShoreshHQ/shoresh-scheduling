@@ -1,6 +1,6 @@
 import { createElement } from "lwc";
 import SavedMark, { leftField } from "c/savedMark";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 describe("c-saved-mark", () => {
   afterEach(() => {

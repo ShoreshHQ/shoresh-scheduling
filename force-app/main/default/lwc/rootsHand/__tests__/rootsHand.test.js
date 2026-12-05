@@ -1,6 +1,6 @@
 import { createElement } from "lwc";
 import RootsHand from "c/rootsHand";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 // Made-up cards, as c/rootsLooks makes them (no real campers or staff).
 const card = (id, meld = "activities") => ({

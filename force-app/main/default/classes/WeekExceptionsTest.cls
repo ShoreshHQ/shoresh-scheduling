@@ -257,7 +257,7 @@ private class WeekExceptionsTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshAccessCannotMarkWeeks() {
+  static void someoneWithoutAccessCannotMarkWeeks() {
     Camp__c camp = TestData.camp('Camp Willow');
     Season__c season = TestData.fullSeason(camp.Id);
     Id groupB = groupIds(season.Id).get('Group B');

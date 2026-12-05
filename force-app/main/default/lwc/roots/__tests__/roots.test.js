@@ -2,9 +2,9 @@ import { createElement } from "lwc";
 import Roots from "c/roots";
 import { buildTerms } from "c/terms";
 import { setupProblems } from "c/setupRules";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import getTable from "@salesforce/apex/RootsController.getTable";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 jest.mock(
   "@salesforce/apex/RootsController.getTable",

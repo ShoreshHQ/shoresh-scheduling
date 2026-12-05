@@ -5,13 +5,13 @@ import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
 import saveRainyVersion from "@salesforce/apex/RainyDayController.keepManualWeek";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
-import { editorRoot, find, whyLines } from "shoresh-jest/week-editor";
+import { nsRecord } from "test-support/namespace";
+import { editorRoot, find, whyLines } from "test-support/week-editor";
 import {
   ACTIVITIES,
   draft
 } from "../../weekEditor/__tests__/data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 // Rainy day on Manual Build (repo docs/adr/0019; desktop ScheduleScreen.jsx "Rainy day…",
 // rainyDay.js): Edit > Rainy day… > a day keeps the week as "Before rainy Monday", then switches

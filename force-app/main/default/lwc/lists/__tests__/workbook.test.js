@@ -13,7 +13,7 @@ import {
 } from "./data/lists";
 import { camp } from "./data/camp";
 import { CHILDREN, FIELD } from "c/schema";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { combineRecords, withRecords } from "../workbook";
 
 /** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */

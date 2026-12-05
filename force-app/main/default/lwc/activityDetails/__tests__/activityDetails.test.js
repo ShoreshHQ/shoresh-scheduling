@@ -2,9 +2,9 @@ import { setDayNaming } from "c/dayNames";
 import { createElement } from "lwc";
 import ActivityDetails from "c/activityDetails";
 import { buildTerms } from "c/terms";
-import { answerAsk, openQuestion } from "shoresh-jest/ask";
-import { bareRecord, nsName, nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { answerAsk, openQuestion } from "test-support/ask";
+import { bareRecord, nsName, nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 const terms = buildTerms([
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },

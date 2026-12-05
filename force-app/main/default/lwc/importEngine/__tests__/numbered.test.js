@@ -11,7 +11,7 @@ import { dayOf, nameDaysFor, workbookFile } from "c/importEngine";
 import { dayInTitle } from "../text";
 import { scheduleSheets } from "c/scheduleExport";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { days } from "../../lists/cells";
 import { headingMeaning, readChoices } from "c/choicesReader";
 import { csvFile } from "c/importEngine";

@@ -2,7 +2,7 @@ import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import saveWeekOnServer from "@salesforce/apex/GeneratedScheduleController.saveWeek";
 import { FIELD } from "c/schema";
 import { generateWeek } from "c/engine";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import {
   ACTION,
   CONFLICT,

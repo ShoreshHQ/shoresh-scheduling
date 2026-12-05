@@ -66,7 +66,7 @@ export function changedSinceOpened(error) {
  */
 export function refusal(message) {
   const error = new Error(message);
-  error.shoreshWords = true;
+  error.ownWords = true;
   return error;
 }
 
@@ -98,7 +98,7 @@ function ownWords(error) {
     // Only these screens pass a string: a reason already in camp words.
     return looksOurs(error) ? error : null;
   }
-  if (error.shoreshWords) {
+  if (error.ownWords) {
     return looksOurs(error.message) ? error.message : null;
   }
   const body = error.body;

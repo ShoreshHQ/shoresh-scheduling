@@ -2,7 +2,7 @@ import { createElement } from "lwc";
 import ConnectAi from "c/connectAi";
 import { NAMESPACE_PREFIX } from "c/schema";
 import { APP_NOT_INSTALLED, connectPrompt, myDomainHost } from "../prompt";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const HOST = "maple-grove.my.salesforce.com";
 const SERVER = "<your home folder>/.shoresh/connect/connector.js";
@@ -95,7 +95,7 @@ describe("Connect your AI", () => {
   });
 
   // API-1.170
-  it("downloadsOnlyShoreshsOwnConnector: the package's page asks for the package's copy (namespace HereComesThe), the unpackaged build for the org's own; never another of that name", () => {
+  it("downloadsOnlyItsOwnConnector: the package's page asks for the package's copy (namespace HereComesThe), the unpackaged build for the org's own; never another of that name", () => {
     const query = (prompt) =>
       /--query "([^"]+)"/.exec(
         prompt.split("4. Get Shoresh's connector")[1]

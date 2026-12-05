@@ -1,6 +1,6 @@
 import { createElement } from "lwc";
 import BuildPalette from "c/buildPalette";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 // From the week editor's counts.js: Soccer under its goal first, then Swim (over) and Boating.
 const TILES = [

@@ -4,14 +4,14 @@ import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
 import addActivity from "@salesforce/apex/ManualBuildController.addActivity";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
-import { find } from "shoresh-jest/week-editor";
+import { nsRecord } from "test-support/namespace";
+import { find } from "test-support/week-editor";
 import {
   day,
   draft,
   schedule
 } from "../../weekEditor/__tests__/data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 // The counters and the Why list on the Manual Build screen (nothing from the checks is on the
 // grid: wiki engine care plan Q18) (c/engine's checkWeek does

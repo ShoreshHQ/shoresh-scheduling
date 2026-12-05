@@ -1,5 +1,5 @@
 import { moveNote as noteFor } from "../groupMoves";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 
 // The rows as the package's screens hand them over (unchanged, or prefixed in the namespaced run).
 const moveNote = (values, original, context) =>

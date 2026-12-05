@@ -6,13 +6,13 @@ import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
 import addActivity from "@salesforce/apex/ManualBuildController.addActivity";
 import removeAddedActivity from "@salesforce/apex/AddedActivityController.removeFromManualBuild";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import {
   editorRoot,
   find,
   findAll,
   focusedCellKey
-} from "shoresh-jest/week-editor";
+} from "test-support/week-editor";
 import {
   WITH_SOCCER,
   WITH_SWIM,
@@ -20,7 +20,7 @@ import {
   schedule
 } from "../../weekEditor/__tests__/data/draftFixture";
 import { useYoursSendsWhatWasShown } from "../../weekEditor/__tests__/data/shownIsSent";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {

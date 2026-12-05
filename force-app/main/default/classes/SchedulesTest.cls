@@ -453,7 +453,7 @@ private class SchedulesTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshAccessCannotSeeOrRenameVersions() {
+  static void someoneWithoutAccessCannotSeeOrRenameVersions() {
     Camp c;
     Schedule__c version;
     System.runAs(TestData.scheduler()) {

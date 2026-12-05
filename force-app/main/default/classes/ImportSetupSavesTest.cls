@@ -555,7 +555,7 @@ private class ImportSetupSavesTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshAccessCannotImport() {
+  static void someoneWithoutAccessCannotImport() {
     Camp__c camp = TestData.camp('Maple Grove (made up)');
     Season__c season = TestData.season(camp.Id, 'Summer 2027');
     System.runAs(TestData.outsider()) {

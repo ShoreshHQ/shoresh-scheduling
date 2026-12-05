@@ -3,9 +3,9 @@
 import { createElement } from "lwc";
 import WeekEditor from "c/weekEditor";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { WITH_SOCCER, WITH_SWIM, draft, schedule } from "./data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const SETUP = { activities: [], locations: [] };
 const LABELS = [

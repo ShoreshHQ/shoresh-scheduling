@@ -3,7 +3,7 @@
 import * as XLSX from "xlsx";
 import { buildTerms } from "c/terms";
 import { workbookFile } from "c/importEngine";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { whoTargets } from "../who";
 import {
   campWorkbookSheets,

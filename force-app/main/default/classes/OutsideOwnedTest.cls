@@ -183,7 +183,7 @@ private class OutsideOwnedTest {
 
   // API-4.2: a camper's name is not edited in Shoresh, by any screen or record page.
   @IsTest
-  static void aCampersNameIsNotEditedInShoresh() {
+  static void aCampersNameIsNotEditedHere() {
     System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       Assert.areEqual(
@@ -204,7 +204,7 @@ private class OutsideOwnedTest {
 
   // API-4.2: a camper's bunk is not edited in Shoresh; bringing it in still sets it.
   @IsTest
-  static void aCampersBunkIsNotEditedInShoresh() {
+  static void aCampersBunkIsNotEditedHere() {
     System.runAs(TestData.scheduler()) {
       Camp camp = new Camp().withChoices();
       Assert.areEqual(

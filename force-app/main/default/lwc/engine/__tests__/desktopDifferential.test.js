@@ -16,12 +16,12 @@
  * activities, locks, electives or special days (each engine's own tests cover those).
  */
 import { generateWeek } from "c/engine";
-import buildSchedule from "shoresh-jest/desktop-engine/engine/buildSchedule";
-import { isActivityEligibleForGroup } from "shoresh-jest/desktop-engine/engine/eligibility";
-import { writeDesktopReport } from "shoresh-jest/desktop-report";
+import buildSchedule from "test-support/desktop-engine/engine/buildSchedule";
+import { isActivityEligibleForGroup } from "test-support/desktop-engine/engine/eligibility";
+import { writeDesktopReport } from "test-support/desktop-report";
 import { camp, cellsOf } from "./data/camp";
 import { sharedCamp } from "./data/sharedCamp";
-import { sampled } from "shoresh-jest/sample";
+import { sampled } from "test-support/sample";
 
 // CI builds the first 100; the full run all 400 (jest/sample.js).
 const SEEDS = sampled(400, 100);

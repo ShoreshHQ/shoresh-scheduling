@@ -13,16 +13,16 @@ import {
   find,
   lockRows,
   whyAt
-} from "shoresh-jest/week-editor";
+} from "test-support/week-editor";
 import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import saveWeekOnServer from "@salesforce/apex/GeneratedScheduleController.saveWeek";
 import getSetupChanges from "@salesforce/apex/SetupMatchController.getSetupChanges";
 import updateToMatchSetup from "@salesforce/apex/SetupMatchController.updateToMatchSetup";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { PROGRAM, SCHEDULE, WEEK, camp, keeping, dateAt } from "./data/camp";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock(

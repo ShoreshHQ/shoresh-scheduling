@@ -6,21 +6,21 @@ import {
   PARENT,
   localName
 } from "c/schema";
-import { nsName, nsRecord } from "shoresh-jest/namespace";
+import { nsName, nsRecord } from "test-support/namespace";
 
 const { execFileSync } = require("child_process");
 const path = require("path");
 
 const GENERATOR = path.resolve(
   __dirname,
-  "../../../../../../scripts/generate-shoresh-schema.js"
+  "../../../../../../scripts/generate-schema.js"
 );
 
 // Set by jest.namespaced.config.js, where every schema import carries the HereComesThe__ prefix.
-const NAMESPACED = globalThis.SHORESH_JEST_NAMESPACED === true;
+const NAMESPACED = globalThis.JEST_NAMESPACED === true;
 
 describe("c/schema", () => {
-  it("is up to date with the object metadata (run scripts/generate-shoresh-schema.js)", () => {
+  it("is up to date with the object metadata (run scripts/generate-schema.js)", () => {
     // Prettier can't load inside Jest, so the generator checks the file in its own process.
     expect(() =>
       execFileSync("node", [GENERATOR, "--check"], { stdio: "pipe" })
@@ -90,7 +90,7 @@ describe("c/schema", () => {
   });
 });
 
-describe("namespace-safe fixtures (shoresh-jest/namespace)", () => {
+describe("namespace-safe fixtures (test-support/namespace)", () => {
   const fixture = {
     Id: "a01",
     Name: "Archery",

@@ -628,7 +628,7 @@ private class RootsTableTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshAccessIsRefusedInPlainWords() {
+  static void someoneWithoutAccessIsRefusedInPlainWords() {
     Camp__c camp = TestData.camp('Camp Synthetic Ridge');
     Season__c season = TestData.fullSeason(camp.Id);
     System.runAs(TestData.outsider()) {

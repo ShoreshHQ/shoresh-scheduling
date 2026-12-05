@@ -6,14 +6,14 @@ import {
   find,
   findAll,
   whyLines
-} from "shoresh-jest/week-editor";
+} from "test-support/week-editor";
 import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import saveWeekOnServer from "@salesforce/apex/GeneratedScheduleController.saveWeek";
 import readAccepted from "@salesforce/apex/WeekAccepts.accepted";
 import keepAccepted from "@salesforce/apex/WeekAccepts.accept";
 import getSetupChanges from "@salesforce/apex/SetupMatchController.getSetupChanges";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { MODE, generateWeek } from "c/engine";
 import { buildForAgent, loadWeek } from "c/generatedWeek";
 import { menuForAgent } from "../buildMenu";
@@ -29,7 +29,7 @@ import {
   camp,
   keeping
 } from "./data/camp";
-import { flush, until } from "shoresh-jest/flush";
+import { flush, until } from "test-support/flush";
 
 jest.mock(
   "@salesforce/apex/GeneratedScheduleController.getInputs",

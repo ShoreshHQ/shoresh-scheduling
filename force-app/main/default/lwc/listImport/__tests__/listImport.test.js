@@ -5,10 +5,10 @@ import getSetupToReview from "@salesforce/apex/ImportController.getSetupToReview
 import saveWorkbook from "@salesforce/apex/ImportController.saveWorkbook";
 import getAnswers from "@salesforce/apex/ImportController.getAnswers";
 import undoImport from "@salesforce/apex/ImportController.undoImport";
-import { answerAsk } from "shoresh-jest/ask";
+import { answerAsk } from "test-support/ask";
 import { buildTerms } from "c/terms";
-import { bareRecord, nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { bareRecord, nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 /** What a plan writes, without what its review showed (each record's seen, CORE-6.29). */
 const written = (records) =>

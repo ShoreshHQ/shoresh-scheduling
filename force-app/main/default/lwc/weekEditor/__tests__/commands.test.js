@@ -3,7 +3,7 @@
  * a clear, an event put over cells, a copy and a paste are on a day or range. The screen and an
  * AI's tools (connect/cells.js) both give their commands through these.
  */
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { buildTerms } from "c/terms";
 import { editContextOf, lockedWords } from "../handEdits";
 import { markOf, switchedOf } from "../rain";

@@ -2,7 +2,7 @@ import { looksOf, HW, HH } from "c/rootsLooks";
 import { setupProblems } from "c/setupRules";
 import { nameWidth } from "c/rootsFaces";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 
 const LABELS = [
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },

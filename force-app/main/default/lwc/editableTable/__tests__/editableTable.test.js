@@ -1,8 +1,8 @@
 import { createElement } from "lwc";
 import EditableTable, { timeText } from "c/editableTable";
 import { looseKey } from "c/importEngine";
-import { bareRecord, nsName, nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { bareRecord, nsName, nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 const COLUMNS = [
   { fieldName: "Name", label: "Name", type: "text", required: true },

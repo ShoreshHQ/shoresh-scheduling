@@ -81,7 +81,7 @@ private class IncomingCamperGroupTest {
 
   // API-1.5: the refusal of a bunk changed in Shoresh uses the camp's own word for groups.
   @IsTest
-  static void aBunkChangedInShoreshIsRefusedInTheCampsWord() {
+  static void aBunkChangedHereIsRefusedInTheCampsWord() {
     Camp camp = new Camp();
     Database.insert(
       new CampLabel__c(

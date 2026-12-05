@@ -31,7 +31,7 @@ private class ErrorCodesTest {
 
   // CORE-6.15: the code the person sees finds the detail, and who it happened to.
   @IsTest
-  static void aProblemShoreshCantExplainShowsACodeThatFindsItsDetail() {
+  static void aProblemItCantExplainShowsACodeThatFindsItsDetail() {
     Exception e = unexpected();
     Test.startTest();
     String shown = ScreenErrors.of(e).getMessage();
@@ -89,7 +89,7 @@ private class ErrorCodesTest {
   // CORE-6.15, API-1.166: a detail Shoresh made itself is cleaned as a sent one is: a tab is a
   // space, a Windows line break a line break, nothing unseen.
   @IsTest
-  static void aDetailShoreshMadeIsCleanedAsASentOneIs() {
+  static void aDetailItMadeIsCleanedAsASentOneIs() {
     Test.startTest();
     String code = ErrorCodes.keep(
       'Cedar\twasn\'t saved\r\nat line 2\u0007\u202Eevil\uFEFF'
@@ -129,7 +129,7 @@ private class ErrorCodesTest {
 
   // CORE-6.15: Shoresh's own words are a reason the person can act on; no code, nothing kept.
   @IsTest
-  static void shoreshsOwnWordsCarryNoCode() {
+  static void ourOwnWordsCarryNoCode() {
     Test.startTest();
     String shown = ScreenErrors.of(new SchedulingException('Plain words.'))
       .getMessage();
@@ -276,7 +276,7 @@ private class ErrorCodesTest {
   // through Shoresh Scheduler (Greg 2026-11-29: everyone using Shoresh); someone without it
   // reads none of it.
   @IsTest
-  static void everyoneUsingShoreshReadsEveryLogInFull() {
+  static void everyoneUsingTheAppReadsEveryLogInFull() {
     Test.startTest();
     String code = ErrorCodes.keep(
       'System.ListException: List index out of bounds: 3'

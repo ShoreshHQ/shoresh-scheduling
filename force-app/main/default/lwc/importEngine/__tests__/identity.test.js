@@ -7,7 +7,7 @@ import {
   planFor,
   questionCards
 } from "./data/engine";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { csv, existingSetup, program, terms } from "./data/samples";
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];

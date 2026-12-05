@@ -10,15 +10,15 @@ import startFromWeek from "@salesforce/apex/ManualBuildController.startFromWeek"
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import startBlankWeek from "@salesforce/apex/ManualBuildController.startBlankWeek";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { FIELD } from "c/schema";
-import { find } from "shoresh-jest/week-editor";
+import { find } from "test-support/week-editor";
 import {
   WITH_SOCCER,
   WITH_SWIM,
   draft
 } from "../../weekEditor/__tests__/data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 // Versions on Manual Build (Save version, Restore, rename, delete) and Start from another week.
 // Synthetic camp: draftFixture.

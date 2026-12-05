@@ -5,8 +5,8 @@ import previewCopy from "@salesforce/apex/SeasonSetupController.previewCopy";
 import copySeason from "@salesforce/apex/SeasonSetupController.copySeason";
 import { buildTerms } from "c/terms";
 import { FIELD } from "c/schema";
-import { nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 jest.mock(
   "@salesforce/apex/SeasonSetupController.previewCopy",

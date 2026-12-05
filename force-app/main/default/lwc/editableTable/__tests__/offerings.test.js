@@ -6,8 +6,8 @@
  */
 import { createElement } from "lwc";
 import EditableTable from "c/editableTable";
-import { bareRecord, nsName, nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { bareRecord, nsName, nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 const ACTIVITIES = new Map([
   ["a1", "Archery"],

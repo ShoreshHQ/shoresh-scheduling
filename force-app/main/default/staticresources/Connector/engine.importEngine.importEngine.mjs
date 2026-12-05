@@ -45,7 +45,7 @@ export const IMPORT_LIMITS = {
 
 function refusal(text) {
   const error = new Error(text);
-  error.shoreshWords = true;
+  error.ownWords = true;
   error.importRefused = true;
   return error;
 }

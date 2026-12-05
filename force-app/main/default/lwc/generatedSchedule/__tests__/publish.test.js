@@ -7,7 +7,7 @@
  */
 import { createElement } from "lwc";
 import GeneratedSchedule from "c/generatedSchedule";
-import { editorRoot, find, lockRows } from "shoresh-jest/week-editor";
+import { editorRoot, find, lockRows } from "test-support/week-editor";
 import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import saveWeekOnServer from "@salesforce/apex/GeneratedScheduleController.saveWeek";
 import setLocksOnServer from "@salesforce/apex/GeneratedScheduleController.setLocks";
@@ -16,7 +16,7 @@ import previewPublish from "@salesforce/apex/GeneratedScheduleController.preview
 import publish from "@salesforce/apex/GeneratedScheduleController.publish";
 import unpublish from "@salesforce/apex/GeneratedScheduleController.unpublish";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import {
   PROGRAM,
   SCHEDULE,
@@ -26,7 +26,7 @@ import {
   camp,
   keeping
 } from "./data/camp";
-import { flush, until } from "shoresh-jest/flush";
+import { flush, until } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock(

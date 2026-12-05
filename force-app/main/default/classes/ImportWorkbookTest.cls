@@ -726,7 +726,7 @@ private class ImportWorkbookTest {
   }
 
   @IsTest
-  static void shoreshsOwnWordIsNoCampWordAndUndoPutsTheCampsBack() {
+  static void ourOwnWordIsNoCampWordAndUndoPutsTheCampsBack() {
     Camp c = camp();
     System.runAs(c.scheduler) {
       insert as user new CampLabel__c(

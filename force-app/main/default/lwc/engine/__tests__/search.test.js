@@ -7,7 +7,7 @@ import { NOW, generateWeek, generateWeekSteps } from "c/engine";
 import { activity, block, camp, cellsOf, group } from "./data/camp";
 import { randomCamp, withHistory } from "./data/randomCamp";
 import { settledRules } from "./data/settledRules";
-import { sampled } from "shoresh-jest/sample";
+import { sampled } from "test-support/sample";
 
 // CI checks the first 50; the full run 150 (jest/sample.js).
 const SEEDS = sampled(150, 50);

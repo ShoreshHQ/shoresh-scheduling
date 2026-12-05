@@ -4,7 +4,7 @@
  * nothing; in the namespaced run (npm run test:unit:namespaced) it renames `StartDate__c` to
  * `HereComesThe__StartDate__c`, which is what Salesforce sends in the namespaced package.
  *
- *   import { nsRecord, nsName } from "shoresh-jest/namespace";
+ *   import { nsRecord, nsName } from "test-support/namespace";
  *   getSeasonSetup.mockResolvedValue(nsRecord(SETUP));
  *   expect(saved).toEqual(nsRecord([{ sobjectType: nsName("Week__c"), StartDate__c: "2026-06-29" }]));
  *

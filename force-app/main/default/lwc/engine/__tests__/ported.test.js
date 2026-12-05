@@ -10,7 +10,7 @@ import { activity, at, block, camp, cellsOf, dateAt, group } from "./data/camp";
 import { problems } from "./data/check";
 import { camp166, camp93 } from "./data/repairCamps";
 import { randomCamp } from "./data/randomCamp";
-import { sampled } from "shoresh-jest/sample";
+import { sampled } from "test-support/sample";
 
 const run = (spec) => generateWeek(camp(spec));
 const short = (result) => ({

@@ -9,7 +9,7 @@ import EditableTable from "c/editableTable";
 import CampSetup from "c/campSetup";
 import { partName } from "c/app";
 import keepFromScreen from "@salesforce/apex/ErrorCodes.keepFromScreen";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 /** Several flushes in a row: what a page opened again does, and anything after it, is done. */
 const settle = (times) =>

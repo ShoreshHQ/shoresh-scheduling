@@ -12,7 +12,7 @@ import {
   savedRuns
 } from "c/buildWeek";
 import { buildTerms } from "c/terms";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 // The week on a build screen, through its interface with a fake screen: what setup changed,
 // "Update to match setup", Publish and Unpublish, and Versions, the same on Generated Schedule and

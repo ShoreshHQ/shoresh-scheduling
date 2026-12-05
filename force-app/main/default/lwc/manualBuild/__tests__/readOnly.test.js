@@ -3,10 +3,10 @@ import ManualBuild from "c/manualBuild";
 import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
-import { find, findAll } from "shoresh-jest/week-editor";
+import { nsRecord } from "test-support/namespace";
+import { find, findAll } from "test-support/week-editor";
 import { draft } from "../../weekEditor/__tests__/data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 // An archived season's week on Manual Build (WEEK-1.10, ADR 0029): shown and looked at, with no
 // edit controls (no Edit menu, no tiles to drag, no typing in the grid, no Start, Versions or

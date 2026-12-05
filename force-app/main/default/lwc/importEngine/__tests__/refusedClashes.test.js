@@ -9,7 +9,7 @@ import {
 } from "./data/engine";
 import * as XLSX from "xlsx";
 import { workbookFile } from "c/importEngine";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { clashesLeft as clashesLeftIn } from "../refusedClashes";
 
 // The camp handed over as the package sends it (namespaced in the namespaced run).

@@ -10,9 +10,9 @@ import changeSeat from "@salesforce/apex/ElectiveSeatsController.changeSeat";
 import finalizeRun from "@salesforce/apex/ElectiveSeatsController.finalizeRun";
 import startNewVersion from "@salesforce/apex/ElectiveSeatsController.startNewVersion";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { MONDAY, TUESDAY, assignedView, runView, seat } from "./data/run";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/ElectiveSeatsController.seatsSetup", () => apex(), {

@@ -1,7 +1,7 @@
 /**
  * Assign's body read in one typed pass (AssignSeatsBody; CORE-6.22, API-1.67): the body the
  * connector sends, copied here verbatim, is read typed (connect.test.js
- * assignBodyIsTheOneShoreshReadsTyped checks the connector still sends exactly it, so a field added
+ * assignBodyIsTheOneApexReadsTyped checks the connector still sends exactly it, so a field added
  * on either side fails a test); and a body the typed read leaves is read the usual way, asked
  * first and refused in the same words, never confirmed by a ticket for another request. On
  * AgentElectivesTestData's synthetic camp.
@@ -131,7 +131,7 @@ private class AssignSeatsBodyTest {
 
   // API-1.152: a field Shoresh doesn't know is refused in the usual words, the typed read leaving it.
   @IsTest
-  static void aFieldShoreshDoesntKnowIsRefusedInTheUsualWords() {
+  static void aFieldItDoesntKnowIsRefusedInTheUsualWords() {
     System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Map<String, Object> colour = everyoneInDrama(false);

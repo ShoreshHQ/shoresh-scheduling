@@ -18,7 +18,7 @@ const PREFIX = "HereComesThe__";
 const SCHEMA = "@salesforce/schema/";
 const CACHE = path.resolve(
   __dirname,
-  "../node_modules/.cache/shoresh-namespaced-schema"
+  "../node_modules/.cache/namespaced-schema"
 );
 
 /** A custom name (ends in __c or __r) as it is in the namespaced package; standard names stay. */

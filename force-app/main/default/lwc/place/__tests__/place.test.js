@@ -30,7 +30,7 @@ describe("c/place", () => {
   });
 
   it("ignores what isn't a place", () => {
-    window.sessionStorage.setItem("shoresh.place", "not json");
+    window.sessionStorage.setItem("camp-scheduling.place", "not json");
     expect(rememberedPlace()).toBeNull();
   });
 });

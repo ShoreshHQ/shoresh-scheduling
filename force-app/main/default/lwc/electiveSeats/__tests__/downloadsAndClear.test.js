@@ -11,11 +11,11 @@ import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture"
 import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
 import { downloadWorkbook } from "c/download";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { assignedView } from "./data/run";
 import { finalDownload, finalView } from "./data/download";
 import { PICTURE } from "./data/clear";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/ElectiveSeatsController.seatsSetup", () => apex(), {

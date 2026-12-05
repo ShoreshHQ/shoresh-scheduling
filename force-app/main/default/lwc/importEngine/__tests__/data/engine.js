@@ -3,7 +3,7 @@
 // normally, HereComesThe__-prefixed in the namespaced run (npm run test:unit:namespaced).
 import * as engine from "c/importEngine";
 import { NAMESPACE_PREFIX } from "c/schema";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 
 export {
   LEAVE_OUT,

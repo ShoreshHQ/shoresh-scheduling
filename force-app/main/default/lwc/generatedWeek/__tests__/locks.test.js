@@ -3,7 +3,7 @@ import saveSlots from "@salesforce/apex/GeneratedScheduleController.saveSlots";
 import setLocksOnServer from "@salesforce/apex/GeneratedScheduleController.setLocks";
 import addActivityOnServer from "@salesforce/apex/GeneratedScheduleController.addActivity";
 import { checkGeneratedWeek, generateWeek } from "c/engine";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import saveWeekOnServer from "@salesforce/apex/GeneratedScheduleController.saveWeek";
 import {
   ACTION,

@@ -8,15 +8,15 @@ import unpublish from "@salesforce/apex/ManualBuildController.unpublish";
 import restoreVersion from "@salesforce/apex/ManualBuildController.restoreVersion";
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
-import { find } from "shoresh-jest/week-editor";
+import { nsRecord } from "test-support/namespace";
+import { find } from "test-support/week-editor";
 import {
   WITH_SOCCER,
   WITH_SWIM,
   day,
   draft
 } from "../../weekEditor/__tests__/data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 // Publish on Manual Build (Greg, Manual Build round 1 #1 and round 2 #4): the server previews,
 // the screen asks when there is something to show (what changes, what is still to do), and

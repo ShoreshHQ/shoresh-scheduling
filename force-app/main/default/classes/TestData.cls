@@ -327,7 +327,7 @@ public class TestData {
     User user = new User(
       Alias = 'sched',
       Email = 'scheduler' + unique + '@example.com',
-      Username = 'scheduler' + unique + '@example.com.shoresh',
+      Username = 'scheduler' + unique + '@example.com.scheduling',
       LastName = 'Scheduler',
       ProfileId = standard.Id,
       TimeZoneSidKey = 'America/New_York',

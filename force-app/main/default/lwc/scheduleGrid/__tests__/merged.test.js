@@ -2,7 +2,7 @@
 // across bunks, with its flag and place; different looks stay apart.
 import { createElement } from "lwc";
 import ScheduleGrid from "c/scheduleGrid";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 function cell(column, extra = {}) {
   return {

@@ -24,7 +24,7 @@ private class PackageSchemaTest {
   };
 
   @IsTest
-  static void prefixIsNoneTodayOrTheShoreshNamespace() {
+  static void prefixIsNoneTodayOrThePackageNamespace() {
     String prefix = PackageSchema.prefix();
     Assert.isTrue(
       prefix == '' || prefix == 'HereComesThe__',

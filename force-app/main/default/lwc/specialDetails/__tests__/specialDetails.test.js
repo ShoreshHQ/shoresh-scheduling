@@ -5,8 +5,8 @@ import SpecialDetails, {
   seededLines
 } from "c/specialDetails";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 const terms = buildTerms([
   {

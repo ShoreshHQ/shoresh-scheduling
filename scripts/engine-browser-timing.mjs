@@ -36,7 +36,7 @@ function schemaModule(name) {
   return `export default ${JSON.stringify(value)};`;
 }
 
-// Node: the same names Jest maps (c/<module>, shoresh-jest/<file>, @salesforce/schema), and
+// Node: the same names Jest maps (c/<module>, test-support/<file>, @salesforce/schema), and
 // extensionless imports.
 registerHooks({
   resolve(specifier, context, next) {
@@ -51,7 +51,7 @@ registerHooks({
     if (c) {
       return next(pathToFileURL(join(LWC, c[1], `${c[1]}.js`)).href, context);
     }
-    const j = /^shoresh-jest\/(.+)$/.exec(specifier);
+    const j = /^test-support\/(.+)$/.exec(specifier);
     if (j) {
       return next(
         pathToFileURL(join(ROOT, "jest", `${j[1]}.js`)).href,

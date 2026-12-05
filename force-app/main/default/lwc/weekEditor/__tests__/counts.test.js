@@ -1,6 +1,6 @@
 import { checkWeek, measureWeek, readActivities } from "c/engine";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { drawerTiles } from "../counts";
 import { ACTIVITIES, WITH_SOCCER, schedule } from "./data/draftFixture";
 

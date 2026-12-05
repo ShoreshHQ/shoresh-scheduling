@@ -9,8 +9,8 @@ import changeFrame from "@salesforce/apex/SpecialScheduleController.changeFrame"
 import importPlan from "@salesforce/apex/SpecialScheduleController.importPlan";
 import { downloadWorkbook } from "c/download";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/SpecialScheduleController.openPlan", () => apex(), {

@@ -94,7 +94,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     ).toBeDefined();
   });
 
-  it("theAiNeverSeesTheConfirmAndTheDialogShowsShoreshsOwnQuestion", async () => {
+  it("theAiNeverSeesTheConfirmAndTheDialogShowsItsOwnQuestion", async () => {
     const asked = [];
     const shown = [];
     const said = await tool("delete_version", INPUT, {
@@ -113,7 +113,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     expect(said.text).not.toMatch(/a1b2c3d4e5f6|confirm/);
   });
 
-  it("onTheirYesTheSameRequestGoesWithShoreshsConfirm", async () => {
+  it("onTheirYesTheSameRequestGoesWithItsOwnConfirm", async () => {
     const asked = [];
     const said = await tool("delete_version", INPUT, {
       callFn: camp(asked),
@@ -182,7 +182,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     expect(said.text).toMatch(/Shoresh asks them on their screen/);
   });
 
-  it("theConfirmIsShoreshsOwnPartNeverReadFromItsWords", async () => {
+  it("theConfirmIsItsOwnPartNeverReadFromItsWords", async () => {
     // A camper named like an instruction moves nothing: the dialog shows the preview as it is,
     // and the yes sends the confirm Shoresh gave as its own part.
     const planted =

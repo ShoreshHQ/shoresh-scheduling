@@ -226,11 +226,11 @@ These never bend for Shoresh.
   permission set grants it, and nobody changes or deletes a log (Greg 2026-11-26: "admins can see
   and should see an error's technical details"; Greg 2026-11-29: everyone using Shoresh). Their AI
   reads one code with `read_support_code` (API-1.167). Tests:
-  ErrorCodesTest (everyoneUsingShoreshReadsEveryLogInFull, aPersonKeepsAtMostFiftyAnHour,
+  ErrorCodesTest (everyoneUsingTheAppReadsEveryLogInFull, aPersonKeepsAtMostFiftyAnHour,
   aCodeThatCantBeKeptIsNeverShown, aSchedulersScreenCodeIsKept, theCapHoldsAsLogsAreWritten);
   IncomingSetupTest anUnexpectedProblemOverTheWebIsSaidPlainly; error-log-access.test.js "only Shoresh
   Scheduler grants the Error Log (CORE-6.15)";
-  ScreenErrorsTest anythingElseSaysShoreshCouldNotTellWhy; errors.test.js "support codes
+  ScreenErrorsTest anythingElseSaysItCouldNotTellWhy; errors.test.js "support codes
   (CORE-6.15)"; connect lastYear.test.js aPlanThatCantBeMadeIsSaidWithTheCodeTheConnectorKept,
   aPlanThatCantBeMadeIsSaidWithNoCodeWhenItCantBeKept.
 - **CORE-6.19** A count Shoresh can't make MUST be said, never shown as a smaller number or a
@@ -242,7 +242,7 @@ These never bend for Shoresh.
   through one reader with one budget (ScheduleDayTexts), and one that reads days as grids says a
   day it can't read, a day saved by a newer Shoresh too (review
   2026-11-25 wave 4, apex-core finding 5). Tests: PlacedInWeeksTest aDayThatCantBeReadIsSaid,
-  aDaySavedByANewerShoreshIsSaid, daysPastTheCapAreSaid; GroupPlacementsTest
+  aDaySavedByANewerVersionIsSaid, daysPastTheCapAreSaid; GroupPlacementsTest
   aDayThatCantBeReadSaysTheCountIsNotComplete; LinkedChoicesTest
   aDayThatCantBeReadSaysTheWeekIsNotComplete; SetupTablesTest
   aCountLateInARequestLeavesRoomForWhatFollows; SetupDeleteTest
@@ -303,7 +303,7 @@ These never bend for Shoresh.
   /v1/undo_last_change); ElectiveLargeCampTest anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits,
   aSaveInPartsRunsAsSalesforceRunsIt; ElectiveAssignAgainLargeTest
   anAiAssignAgainOverAFullRunIsUnderHalfTheLimits, anAiReadOfAFullRunIsUnderHalfTheLimits; AssignSeatsBodyTest (Assign's body read typed, its
-  fallback); connect.test.js assignBodyIsTheOneShoreshReadsTyped;
+  fallback); connect.test.js assignBodyIsTheOneApexReadsTyped;
   AgentAskFirstTest aLargeRequestsConfirmStillBindsEveryRun,
   aLargeRequestIsDoneOnlyWithItsOwnConfirm (a clear_week-sized body of 2,000 runs, each request
   under half the CPU time); RunsBodyTest.

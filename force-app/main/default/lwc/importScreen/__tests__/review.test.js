@@ -4,7 +4,7 @@
  */
 import { csvFile, planFor } from "c/importEngine";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { reviewChanged, reviewSavePlan, reviewStarted } from "../flow";
 
 // The plan Add would save is worked out by the engine; one test fails it as a bug in it would.

@@ -13,7 +13,7 @@ import { campPlaces } from "../pick";
 import { sheetName } from "c/lists";
 import { withRaindrops, withSpecials } from "c/scheduleViews";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import {
   LABELS,
   opened

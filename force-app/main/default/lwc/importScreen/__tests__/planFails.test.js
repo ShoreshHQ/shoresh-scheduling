@@ -5,8 +5,8 @@ import * as XLSX from "xlsx";
 import ImportScreen from "c/importScreen";
 import { planFor } from "c/importEngine";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 // The plan Add would save is worked out by the engine; here it fails as a bug in it would.
 jest.mock("c/importEngine", () => {

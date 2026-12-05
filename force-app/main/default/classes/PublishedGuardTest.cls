@@ -276,7 +276,7 @@ private class PublishedGuardTest {
   }
 
   @IsTest
-  static void shoreshsOwnRenameStillWorksAndTheMessageUsesTheCampsWords() {
+  static void ourOwnRenameStillWorksAndTheMessageUsesTheCampsWords() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Database.insert(

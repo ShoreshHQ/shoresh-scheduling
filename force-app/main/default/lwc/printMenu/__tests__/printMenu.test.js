@@ -1,7 +1,7 @@
 // The Print and Excel menu (PUB-6.6): the whole week, then each kind opening its choices.
 import { createElement } from "lwc";
 import PrintMenu from "c/printMenu";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const CHOICES = [
   { kind: "week", label: "Whole Week", options: [] },

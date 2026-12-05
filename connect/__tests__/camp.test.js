@@ -344,7 +344,7 @@ describe("The camp's Salesforce address", () => {
     expect(notCampsOwn({ version: "1.0.50" }, null)).toBeNull();
     expect(notCampsOwn({ version: null }, "1.0.48")).toBeNull();
 
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "connector-"));
     fs.writeFileSync(
       path.join(dir, "manifest.json"),
       JSON.stringify({ version: "1.0.48" })

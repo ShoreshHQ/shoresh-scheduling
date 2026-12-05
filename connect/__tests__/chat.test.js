@@ -204,7 +204,7 @@ describe("Shoresh in an AI chat", () => {
     );
   });
 
-  it("theWeekIsShownInShoreshsOwnView: a schedule read carries the Schedules screen's view, in Shoresh's own page", async () => {
+  it("theWeekIsShownInItsOwnView: a schedule read carries the Schedules screen's view, in Shoresh's own page", async () => {
     const shown = tools().filter((t) => t._meta);
     expect(shown.map((t) => t.name)).toEqual([
       "read_group_schedule",

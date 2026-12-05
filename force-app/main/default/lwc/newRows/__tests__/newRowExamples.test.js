@@ -7,7 +7,7 @@
 import { newRow, partOfDay } from "c/newRows";
 import { buildTerms } from "c/terms";
 import { csvFile } from "c/importEngine";
-import { bareRecord } from "shoresh-jest/namespace";
+import { bareRecord } from "test-support/namespace";
 import {
   listPlan,
   listProposal

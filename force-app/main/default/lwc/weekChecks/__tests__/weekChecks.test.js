@@ -4,7 +4,7 @@ import { counterWords } from "../lines";
 import { measureWeek } from "c/engine";
 import readAccepted from "@salesforce/apex/WeekAccepts.accepted";
 import keepAccepted from "@salesforce/apex/WeekAccepts.accept";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 jest.mock(
   "@salesforce/apex/WeekAccepts.accepted",

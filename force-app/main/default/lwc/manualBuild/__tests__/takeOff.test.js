@@ -6,13 +6,13 @@ import ManualBuild from "c/manualBuild";
 import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
-import { find } from "shoresh-jest/week-editor";
+import { nsRecord } from "test-support/namespace";
+import { find } from "test-support/week-editor";
 import {
   GROUPS,
   draft
 } from "../../weekEditor/__tests__/data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/ManualBuildController.getDraft", () => apex(), {

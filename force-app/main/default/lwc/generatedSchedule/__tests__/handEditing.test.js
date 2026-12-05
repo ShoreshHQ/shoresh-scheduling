@@ -14,7 +14,7 @@ import {
   lockRows,
   whyAt,
   whyLines
-} from "shoresh-jest/week-editor";
+} from "test-support/week-editor";
 import getInputs from "@salesforce/apex/GeneratedScheduleController.getInputs";
 import saveWeekOnServer from "@salesforce/apex/GeneratedScheduleController.saveWeek";
 import setLocksOnServer from "@salesforce/apex/GeneratedScheduleController.setLocks";
@@ -23,9 +23,9 @@ import addOnGenerated from "@salesforce/apex/GeneratedScheduleController.addActi
 import addOnManualBuild from "@salesforce/apex/ManualBuildController.addActivity";
 import removeOnGenerated from "@salesforce/apex/AddedActivityController.removeFromGenerated";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { PROGRAM, SCHEDULE, SMALL, WEEK, camp, keeping } from "./data/camp";
-import { flush, until } from "shoresh-jest/flush";
+import { flush, until } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock(

@@ -6,9 +6,9 @@
 import { createElement } from "lwc";
 import WeekEditor from "c/weekEditor";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { ACTIVITIES, GROUPS, draft } from "./data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const LABELS = [
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true }

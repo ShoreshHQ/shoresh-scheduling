@@ -7,9 +7,9 @@ import { createElement } from "lwc";
 import WeekEditor from "c/weekEditor";
 import { buildTerms } from "c/terms";
 import { setDayNaming } from "c/dayNames";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { GROUPS, draft } from "./data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const EVENT_ID_FOR_SETUP = "a0E000000000001AAA";
 // The season setup carries its special events (SeasonSetupController: special.specialEvents).

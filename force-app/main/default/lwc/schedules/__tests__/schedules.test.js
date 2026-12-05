@@ -6,12 +6,12 @@ import renameSchedule from "@salesforce/apex/SchedulesController.renameSchedule"
 import { buildTerms } from "c/terms";
 import { loadStyle } from "lightning/platformResourceLoader";
 import { downloadWorkbook } from "c/download";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import {
   LABELS,
   opened
 } from "../../scheduleViews/__tests__/data/scheduleFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock(

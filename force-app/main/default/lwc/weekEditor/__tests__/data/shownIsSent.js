@@ -4,7 +4,7 @@
 // compared by day, group, and time block Id, in the server's week as it was when the question
 // opened.
 // Each test that clicks Use yours calls it.
-import { find } from "shoresh-jest/week-editor";
+import { find } from "test-support/week-editor";
 import { slots } from "../../slotEdits";
 
 /** "day|group|block" positions of each row of the open question. */

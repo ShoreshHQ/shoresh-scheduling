@@ -1,4 +1,4 @@
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import {
   RAIN_PLAN_FULL,
   isMarked,

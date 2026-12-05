@@ -1,7 +1,7 @@
 import { createElement } from "lwc";
 import Versions from "c/versions";
 import { buildTerms } from "c/terms";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const VERSIONS = [
   {

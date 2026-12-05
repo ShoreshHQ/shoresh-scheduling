@@ -5,9 +5,9 @@ import { createElement } from "lwc";
 import WeekEditor from "c/weekEditor";
 import { buildTerms } from "c/terms";
 import { downloadWorkbook } from "c/download";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import { GROUPS, draft } from "./data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 jest.mock("c/download", () => ({
   downloadWorkbook: jest.fn(() => Promise.resolve()),

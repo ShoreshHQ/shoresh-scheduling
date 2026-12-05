@@ -3,7 +3,7 @@
  * gets: the season's records (bare names, passed through nsRecord so the namespaced run sends
  * them prefixed) and the week's days in Manual Build's DayView shape. Synthetic data only.
  */
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 
 export const MONDAY = "2026-07-06";
 

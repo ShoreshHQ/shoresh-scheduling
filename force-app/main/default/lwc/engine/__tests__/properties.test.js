@@ -16,7 +16,7 @@ import { mulberry32 } from "../random";
 import { activity, block, camp, cellsOf, dateAt, group } from "./data/camp";
 import { randomCamp, withHistory } from "./data/randomCamp";
 import { busiestOther, problems } from "./data/check";
-import { sampled } from "shoresh-jest/sample";
+import { sampled } from "test-support/sample";
 
 // CI builds the first 100; the full run all 300 (jest/sample.js).
 const SEEDS = sampled(300, 100);

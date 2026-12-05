@@ -1,7 +1,7 @@
 import * as rules from "c/setupRules";
 import { buildTerms } from "c/terms";
 import { FIELD } from "c/schema";
-import { nsName, nsRecord } from "shoresh-jest/namespace";
+import { nsName, nsRecord } from "test-support/namespace";
 
 const { suggestedCopyName, suggestedCopyStart } = rules;
 // Fixtures are written with bare names and given to the rules as the package would send them

@@ -16,7 +16,7 @@ import {
   H
 } from "c/rootsFaces";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 
 const KEYS = [
   "weeks",

@@ -78,7 +78,7 @@ const sfAnswering =
  * finds it; the folder is removed after.
  */
 async function withStandInSf(script, fn) {
-  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "shoresh-sf-"));
+  const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "connector-sf-"));
   fs.writeFileSync(path.join(dir, "sf"), script(dir), { mode: 0o755 });
   const before = process.env.PATH;
   process.env.PATH = `${dir}${path.delimiter}${before}`;
@@ -2520,7 +2520,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.67, CORE-6.22: the body Assign sends is the one Shoresh reads typed in one pass
   // (AssignSeatsBody): exactly its fields, each seat's and each dropped offering's, and the very
   // body AssignSeatsBodyTest reads, so a field added on either side fails here.
-  it("assignBodyIsTheOneShoreshReadsTyped: the body the connector sends has exactly the fields AssignSeatsBody reads typed, as AssignSeatsBodyTest's body", async () => {
+  it("assignBodyIsTheOneApexReadsTyped: the body the connector sends has exactly the fields AssignSeatsBody reads typed, as AssignSeatsBodyTest's body", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const { runView } = require(
       `${LWC}/electiveSeats/__tests__/data/run.js`
@@ -2655,7 +2655,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.65
   it("rainyDayAsTheScreensEditor: rainy_day works the day out with the week editor's own rainy day and sends its runs, marks, words and the day's marks as read", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const { nsRecord } = require("shoresh-jest/namespace");
+    const { nsRecord } = require("test-support/namespace");
     const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
       `${LWC}/generatedSchedule/__tests__/data/camp.js`

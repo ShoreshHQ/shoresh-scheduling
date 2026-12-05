@@ -7,7 +7,7 @@ import { createElement } from "lwc";
 import CampSetup from "c/campSetup";
 // The page address the component reads (its test adapter): emitted as the page would.
 import * as navigation from "lightning/navigation";
-import { answerAsk } from "shoresh-jest/ask";
+import { answerAsk } from "test-support/ask";
 import getCamps from "@salesforce/apex/SeasonSetupController.getCamps";
 import getSeasons from "@salesforce/apex/SeasonSetupController.getSeasons";
 import getLabels from "@salesforce/apex/SeasonSetupController.getLabels";
@@ -18,8 +18,8 @@ import saveRecords from "@salesforce/apex/SeasonSetupController.saveRecords";
 import deletePreview from "@salesforce/apex/SeasonSetupController.deletePreview";
 import linkedChoicePlaces from "@salesforce/apex/LinkedChoicesController.linkedChoicePlaces";
 import saveLinkedChoice from "@salesforce/apex/LinkedChoicesController.saveLinkedChoice";
-import { bareRecord, nsName, nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { bareRecord, nsName, nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/SeasonSetupController.getCamps", () => apex(), {

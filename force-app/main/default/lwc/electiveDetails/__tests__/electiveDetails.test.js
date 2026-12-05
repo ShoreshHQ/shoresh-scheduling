@@ -21,8 +21,8 @@ import {
   proposedForAgent
 } from "../linkedChoices";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 jest.mock(
   "@salesforce/apex/LinkedChoicesController.linkedChoicePlaces",

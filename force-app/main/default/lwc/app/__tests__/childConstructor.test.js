@@ -5,7 +5,7 @@
  * replaced for the whole file. Synthetic data only.
  */
 import getCamps from "@salesforce/apex/SeasonSetupController.getCamps";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 /** Several flushes in a row: what a page opened again does, and anything after it, is done. */
 const settle = (times) =>

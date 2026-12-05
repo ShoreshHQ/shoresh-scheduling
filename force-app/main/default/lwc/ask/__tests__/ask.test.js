@@ -2,7 +2,7 @@ import { createElement } from "lwc";
 import Ask from "c/ask";
 import fs from "fs";
 import path from "path";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 async function render() {
   const element = createElement("c-ask", { is: Ask });

@@ -1,6 +1,6 @@
 import * as rules from "c/setupRules";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 
 const terms = buildTerms([
   { term: "Division", singular: "Unit", plural: "Units", isCustom: true },

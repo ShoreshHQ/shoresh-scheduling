@@ -2,7 +2,7 @@
 // picked Art. Nothing is picked unless the person picks it; a new name is offered as Add.
 import { createElement } from "lwc";
 import NamePick from "c/namePick";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const OPTIONS = [
   { label: "Archery", value: "a1" },

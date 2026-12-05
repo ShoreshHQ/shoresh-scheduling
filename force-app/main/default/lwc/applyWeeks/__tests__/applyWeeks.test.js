@@ -7,7 +7,7 @@ import ApplyWeeks from "c/applyWeeks";
 import previewApply from "@salesforce/apex/WeekApplyController.previewApply";
 import applyToWeek from "@salesforce/apex/WeekApplyController.applyToWeek";
 import { buildTerms } from "c/terms";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const apex = () => ({ default: jest.fn() });
 jest.mock("@salesforce/apex/WeekApplyController.previewApply", () => apex(), {

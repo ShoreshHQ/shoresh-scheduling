@@ -3,7 +3,7 @@
 import { csvFile } from "c/importEngine";
 import { readChoices } from "c/choicesReader";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import {
   allSettled,
   buildRequest,

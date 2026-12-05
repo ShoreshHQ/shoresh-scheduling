@@ -6,8 +6,8 @@ import choicesSetup from "@salesforce/apex/ChoicesImportController.choicesSetup"
 import checkChoices from "@salesforce/apex/ChoicesImportController.checkChoices";
 import bringInChoices from "@salesforce/apex/ChoicesImportController.bringInChoices";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 import { countDaysFrom } from "c/dayNames";
 
 jest.mock(

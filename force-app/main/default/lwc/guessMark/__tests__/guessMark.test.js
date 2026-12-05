@@ -1,6 +1,6 @@
 import { createElement } from "lwc";
 import GuessMark from "c/guessMark";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 function render(props = {}) {
   const element = createElement("c-guess-mark", {

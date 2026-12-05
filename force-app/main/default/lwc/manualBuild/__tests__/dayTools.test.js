@@ -9,8 +9,8 @@ import {
   draft,
   schedule
 } from "../../weekEditor/__tests__/data/draftFixture";
-import { editorRoot, find } from "shoresh-jest/week-editor";
-import { flush } from "shoresh-jest/flush";
+import { editorRoot, find } from "test-support/week-editor";
+import { flush } from "test-support/flush";
 
 // Clear day, Clear week and Copy day to… on the Manual Build screen (tools.js works them out;
 // tools.test.js covers the rules). Synthetic camp: draftFixture (Bunk 2 isn't at camp at Lunch).

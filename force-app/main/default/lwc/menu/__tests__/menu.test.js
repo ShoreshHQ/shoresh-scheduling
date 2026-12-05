@@ -7,7 +7,7 @@ import {
   previewScreen
 } from "c/screens";
 import { buildTerms } from "c/terms";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 const terms = buildTerms([
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },

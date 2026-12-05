@@ -4,7 +4,7 @@
  * week and version. In the tab's session storage, so a reload comes back to it and a new tab
  * starts on Roots. Without storage (blocked, private window) Shoresh works as before.
  */
-const KEY = "shoresh.place";
+const KEY = "camp-scheduling.place";
 
 /** The place kept for this tab: { campId, seasonId, screen, programId, weekId, scheduleId }, or null. */
 export function rememberedPlace() {

@@ -9,11 +9,11 @@ import undoImport from "@salesforce/apex/ImportController.undoImport";
 import getImported from "@salesforce/apex/ImportController.getImported";
 import getOpenFiles from "@salesforce/apex/ImportController.getOpenFiles";
 import getLastYearToReview from "@salesforce/apex/ImportController.getLastYearToReview";
-import { answerAsk } from "shoresh-jest/ask";
+import { answerAsk } from "test-support/ask";
 import { buildTerms } from "c/terms";
 import { comingIn, withoutHolders } from "../summary";
-import { nsRecord } from "shoresh-jest/namespace";
-import { flush } from "shoresh-jest/flush";
+import { nsRecord } from "test-support/namespace";
+import { flush } from "test-support/flush";
 
 jest.mock(
   "@salesforce/apex/ImportController.saveSetup",

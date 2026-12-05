@@ -10,7 +10,7 @@
  *     holds 1 there, what a blank counts as).
  * small: true marks camps small enough for the exhaustive gap oracle.
  */
-import { nsName } from "shoresh-jest/namespace";
+import { nsName } from "test-support/namespace";
 import { activity, block, camp, dateAt, group } from "./camp";
 
 const groups = (n, over = () => ({})) =>

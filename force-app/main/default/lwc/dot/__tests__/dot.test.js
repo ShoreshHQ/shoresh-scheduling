@@ -1,6 +1,6 @@
 import { createElement } from "lwc";
 import Dot from "c/dot";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 function render(props = {}) {
   const element = createElement("c-dot", { is: Dot });

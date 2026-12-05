@@ -7,16 +7,16 @@ import restoreVersion from "@salesforce/apex/ManualBuildController.restoreVersio
 import getVersions from "@salesforce/apex/SchedulesController.getVersions";
 import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
 import { buildTerms } from "c/terms";
-import { nsRecord } from "shoresh-jest/namespace";
+import { nsRecord } from "test-support/namespace";
 import {
   expectCleanGrid,
   expectFocusInGrid,
   find,
   whyAt,
   whyLines
-} from "shoresh-jest/week-editor";
+} from "test-support/week-editor";
 import { draft } from "../../weekEditor/__tests__/data/draftFixture";
-import { flush } from "shoresh-jest/flush";
+import { flush } from "test-support/flush";
 
 // "Setup changed since the week started" on Manual Build (ADR 0008 part 6): the dots the server
 // works out (SetupMatch), the line under the toolbar, and "Update to match setup", shown first,

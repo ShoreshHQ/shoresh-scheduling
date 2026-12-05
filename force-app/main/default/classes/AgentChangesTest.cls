@@ -574,7 +574,7 @@ private class AgentChangesTest {
 
   // API-1.11: the person's own access, no more
   @IsTest
-  static void someoneWithoutShoreshChangesNothing() {
+  static void someoneWithoutTheAppChangesNothing() {
     Id draftId;
     Map<String, Object> asked;
     System.runAs(TestData.scheduler()) {
