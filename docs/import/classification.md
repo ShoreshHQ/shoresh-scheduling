@@ -386,7 +386,7 @@ example, test.
     day, or several days. The import never cuts a set time short for it: a recurring activity's
     group keeps a day the trip covers at its usual time (the pattern's blocks all covered, that
     group with the name nowhere else that day; rule 13 for Lunch), a set time read as everyone
-    every day keeps everyone, and a group on a trip during an elective set stays in who the set is
+    every day keeps everyone, a day every group of a set time was on the trip (a whole division, the whole camp) comes back too, from the days of the week it is read from, and a group on a trip during an elective set stays in who the set is
     for. Blocks the trip doesn't cover are untouched: a morning trip leaves the afternoon's
     electives and set times as the file has them, and adds nothing there. In the imported week the
     trip's own cells are kept where the file has them and win over what is set up there: the build
@@ -402,7 +402,7 @@ example, test.
     the day and the imported week's cell is the trip, the trip still noted; an event the same;
     every set time alike, Swim; a Lunch read as everyone every day keeps everyone; the camp's
     everyday Lunch and a file with a trip over it: nothing said or changed; only the blocks the trip
-    covers: a morning trip keeps the Swim day, an afternoon trip adds nothing; a bunk on a trip
+    covers: a morning trip keeps the Swim day, an afternoon trip adds nothing; a whole division on a trip keeps its Swim day, in a one-week and a two-week file; the whole camp on a trip all day keeps every Lunch's day; a bunk on a trip
     during an elective set stays in who it is for, a morning trip leaves an afternoon set as it is,
     every bunk on a trip on one of its days still keeps its time). Code: `items.js`
     `timetableFacts` (`overlay`), `withOverlayDays`, `setTimeRecords`; `proposal.js`

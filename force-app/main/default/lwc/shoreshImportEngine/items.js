@@ -496,8 +496,16 @@ export function setTimeRecords(decision, keyOf) {
   // INGEST-3.18 (Greg 2026-12-05): a trip or event is an overlay of the blocks it covers in its
   // week, so a set time keeps a group's day it covers: the weekly item stays whole, and in the
   // imported week the trip's own cells win (SPECIAL-1.6). Nothing else is filled in (INGEST-3.13).
-  const itemDays = [...new Set(decision.patterns.flatMap((p) => p.days))];
-  return withOverlayDays(decision, itemDays).map((p) =>
+  // The days of the week it is read from: a day every group of it was on a trip comes back too.
+  const campDays = [
+    ...new Set([
+      ...((decision.facts.daysByWeek &&
+        decision.facts.daysByWeek.get(decision.week)) ||
+        []),
+      ...decision.patterns.flatMap((p) => p.days)
+    ])
+  ];
+  return withOverlayDays(decision, campDays).map((p) =>
     recurringRecord(decision, keyOf, t, where, p)
   );
 }

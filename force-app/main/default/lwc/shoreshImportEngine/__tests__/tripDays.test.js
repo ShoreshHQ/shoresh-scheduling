@@ -161,6 +161,41 @@ describe("INGEST-3.18: a trip or event is an overlay of the time it covers", () 
     ).toEqual([]);
   });
 
+  it("INGEST-3.18: a whole division on a trip keeps the day in its Swim, in a one-week and a two-week file", () => {
+    // The Seniors swim in the first block every day; both bunks are on a trip Wednesday morning.
+    const trip = (g, d, b) => {
+      if ((g === 2 || g === 3) && d === 2 && b <= 2) return "Field Trip";
+      if ((g === 2 || g === 3) && b === 0) return "Swim";
+      return plain(g, d, b);
+    };
+    const swim = (g, d, b) => {
+      return (g === 2 || g === 3) && b === 0 ? "Swim" : plain(g, d, b);
+    };
+    const one = propose(trip, { "kind|Swim": "recurring" });
+    expect(daysOf(one, "Swim", "Bunk 3")).toHaveLength(5);
+    expect(daysOf(one, "Swim", "Bunk 4")).toHaveLength(5);
+    // Week 1 has the trip, week 2 the Swim on Wednesday.
+    const files = [
+      ...week(trip).map((f, i) => ({ ...f, name: `Week 1 ${DAYS[i]}.csv` })),
+      ...week(swim).map((f, i) => ({ ...f, name: `Week 2 ${DAYS[i]}.csv` }))
+    ];
+    const two = buildProposal({
+      files,
+      existing: null,
+      terms,
+      answers: { "kind|Lunch": "recurring", "kind|Swim": "recurring" }
+    });
+    expect(daysOf(two, "Swim", "Bunk 3")).toHaveLength(5);
+  });
+
+  it("INGEST-3.18: the whole camp on a trip all day keeps the day in every Lunch", () => {
+    const allDay = (g, d, b) => {
+      return d === 1 ? "Field Trip" : plain(g, d, b);
+    };
+    const p = propose(allDay);
+    GROUPS.forEach((g) => expect(daysOf(p, "Lunch", g)).toHaveLength(5));
+  });
+
   it("INGEST-3.18: only the blocks the trip covers: a division's Swim keeps the trip morning; an afternoon trip adds nothing", () => {
     // The Seniors swim in the first block every day. Bunk 3 is on a trip all Wednesday morning.
     const morning = (g, d, b) => {
