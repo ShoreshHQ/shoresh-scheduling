@@ -238,6 +238,16 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   file that grew past it would fail the next deploy or package version with no warning before
   (quality review 2026-11-29: Camp Setup's file was 129,995 bytes). Over the limit, move part of
   the file into a module of its own (Camp Setup's `setupSaves.js` and `seasonSaves.js`).
+- **The old name stays out of internal names** (`npm run check:old-name`, `scripts/old-name.js`;
+  rename of 2026-12-05, ADR 0033): every tracked file's text and every tracked path is read for
+  "shoresh" in any case. The visible word Shoresh on its own (screens, Setup labels, the
+  connector's words, prose) passes; anything else (`c/shoreshX`, `--shoresh-x`, `Shoresh__`,
+  `SHORESH_X`, a path) fails unless `scripts/old-name-allowlist.json` names that file and that
+  exact text, with a reason and its bucket (D: must stay, such as the `shoresh-test` alias or the
+  GitHub org; C1: the visible name in a form the rule can't tell apart, such as `Shoresh.mcpb`;
+  C2: prose). An entry that covers nothing fails too. The list only shrinks: a second step runs the
+  base branch's `scripts/old-name-allowlist-guard.js` and refuses a pull request that adds an
+  entry, unless its description has a line "Old-name allowlist widened: <path> <text> (why)".
 - **Accessibility in Jest** (`@sa11y/jest`, axe-core rules): the main screens' render tests
   (Manual Build, Generated, Schedules, Versions, the setup screen and its tables) end with
   `await expect(element).toBeAccessible()`. jsdom has no layout, so focus loss, contrast and

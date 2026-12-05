@@ -94,6 +94,28 @@ jobs:
           fi
           node "$guard" "$RUNNER_TEMP/base-floors.json" scripts/apex-coverage-floors.json \
             "$RUNNER_TEMP/base-runner.mjs" scripts/run-apex-tests.mjs
+      - name: No old name in internal names
+        # scripts/old-name.js (rename of 2026-12-05): "shoresh" only as the visible word Shoresh or
+        # on scripts/old-name-allowlist.json, never in a class, component, resource, token or path.
+        run: npm run check:old-name
+      - name: The old-name allowlist only shrinks
+        # Judged by the base branch's copy of the guard against the base branch's list (its own copy
+        # only while the base branch has none yet): an added entry needs a line in the pull
+        # request's description, "Old-name allowlist widened: <path> <text> (why)".
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          rm -f "$RUNNER_TEMP/base-old-name-allowlist.json"
+          git show "FETCH_HEAD:scripts/old-name-allowlist.json" > "$RUNNER_TEMP/base-old-name-allowlist.json" || rm -f "$RUNNER_TEMP/base-old-name-allowlist.json"
+          if git show "FETCH_HEAD:scripts/old-name-allowlist-guard.js" > "$RUNNER_TEMP/old-name-guard.js"; then
+            guard="$RUNNER_TEMP/old-name-guard.js"
+          else
+            guard=scripts/old-name-allowlist-guard.js
+          fi
+          node "$guard" "$RUNNER_TEMP/base-old-name-allowlist.json" scripts/old-name-allowlist.json
       - name: Every Apex class and trigger has its -meta.xml
         # scripts/apex-meta-files.js: a class without one never reaches the org (#55).
         run: npm run check:meta

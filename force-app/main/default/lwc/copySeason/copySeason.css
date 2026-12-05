@@ -91,7 +91,9 @@
 
 .weeks {
   width: 100%;
-  min-width: calc(var(--scheduler-u) * 20 + var(--weeks) * var(--scheduler-u) * 30);
+  min-width: calc(
+    var(--scheduler-u) * 20 + var(--weeks) * var(--scheduler-u) * 30
+  );
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: var(--scheduler-s2);

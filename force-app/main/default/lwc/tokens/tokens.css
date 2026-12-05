@@ -130,7 +130,9 @@
   --slds-c-button-brand-text-color: var(--scheduler-color-primary-50);
   --slds-c-button-neutral-color-background: var(--scheduler-color-primary-50);
   --slds-c-button-neutral-color-border: var(--scheduler-edge);
-  --slds-c-button-neutral-color-background-hover: var(--scheduler-surface-hover);
+  --slds-c-button-neutral-color-background-hover: var(
+    --scheduler-surface-hover
+  );
   --slds-c-button-text-color: var(--scheduler-color-highlight);
   --slds-c-button-text-color-hover: var(--scheduler-color-highlight-press);
   --slds-c-button-radius-border: var(--scheduler-radius);

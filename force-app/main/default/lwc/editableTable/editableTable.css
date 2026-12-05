@@ -606,7 +606,8 @@
 /* ---------- a row's details and its who list, under it ---------- */
 
 .extra > td {
-  padding: var(--scheduler-s2) var(--scheduler-space-control-x) var(--scheduler-s3);
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x)
+    var(--scheduler-s3);
   background: var(--scheduler-color-primary-50);
   border: 1px solid rgba(128, 141, 116, 0.22);
   border-top: 0;
