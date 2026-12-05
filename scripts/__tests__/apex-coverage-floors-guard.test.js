@@ -34,11 +34,11 @@ describe("CI-2: coverage floors only go up", () => {
   // Greg, 2026-12-05 ("Yes, carry it over"): a renamed class keeps its floor, through an explicit
   // old -> new entry in scripts/apex-coverage-floors-renames.json.
   describe("a renamed class keeps its floor", () => {
-    const pinned = { ShoreshVersion: 62, AgentChecks: 80 };
-    const renamed = { AppVersion: 62, AgentChecks: 80 };
-    const renames = { ShoreshVersion: "AppVersion" };
-    // The class files: AppVersion is new in the pull request, ShoreshVersion is gone from it.
-    const classes = (inHead = ["AppVersion"], inBase = ["ShoreshVersion"]) => ({
+    const pinned = { OldName: 62, AgentChecks: 80 };
+    const renamed = { NewName: 62, AgentChecks: 80 };
+    const renames = { OldName: "NewName" };
+    // The class files: NewName is new in the pull request, OldName is gone from it.
+    const classes = (inHead = ["NewName"], inBase = ["OldName"]) => ({
       inHead: (n) => inHead.includes(n),
       inBase: (n) => (inBase === null ? null : inBase.includes(n))
     });
@@ -51,12 +51,12 @@ describe("CI-2: coverage floors only go up", () => {
         classes()
       );
       expect(refused).toEqual([]);
-      expect(carried).toEqual({ AppVersion: "ShoreshVersion" });
+      expect(carried).toEqual({ NewName: "OldName" });
       expect(lowered(pinned, renamed, carried)).toEqual([]);
     });
 
     it("refuses a rename that lowers the floor, and the new name counts as added below 90%", () => {
-      const lower = { AppVersion: 50, AgentChecks: 80 };
+      const lower = { NewName: 50, AgentChecks: 80 };
       const { carried, refused } = carriedOver(
         pinned,
         lower,
@@ -64,49 +64,45 @@ describe("CI-2: coverage floors only go up", () => {
         classes()
       );
       expect(refused).toEqual([
-        "ShoreshVersion -> AppVersion: rename refused (its floor must stay 62%, not 50)"
+        "OldName -> NewName: rename refused (its floor must stay 62%, not 50)"
       ]);
       expect(lowered(pinned, lower, carried)).toEqual([
-        "AppVersion: added at 50% (it needed 90%)"
+        "NewName: added at 50% (it needed 90%)"
       ]);
     });
 
     it("refuses a rename whose old name stays, or onto a class that already existed (its bar was 90%)", () => {
-      const both = { ...pinned, AppVersion: 62 };
+      const both = { ...pinned, NewName: 62 };
       expect(carriedOver(pinned, both, renames, classes()).refused).toEqual([
-        "ShoreshVersion -> AppVersion: rename refused (ShoreshVersion is still in scripts/apex-coverage-floors.json)"
+        "OldName -> NewName: rename refused (OldName is still in scripts/apex-coverage-floors.json)"
       ]);
       expect(
-        carriedOver(
-          pinned,
-          renamed,
-          renames,
-          classes(["AppVersion", "ShoreshVersion"])
-        ).refused
-      ).toEqual([
-        "ShoreshVersion -> AppVersion: rename refused (ShoreshVersion.cls still exists)"
-      ]);
-      expect(
-        carriedOver(
-          pinned,
-          renamed,
-          renames,
-          classes(["AppVersion"], ["ShoreshVersion", "AppVersion"])
-        ).refused
-      ).toEqual([
-        "ShoreshVersion -> AppVersion: rename refused (AppVersion already existed on the base branch)"
-      ]);
-      expect(
-        carriedOver(pinned, renamed, renames, classes(["AppVersion"], null))
+        carriedOver(pinned, renamed, renames, classes(["NewName", "OldName"]))
           .refused
       ).toEqual([
-        "ShoreshVersion -> AppVersion: rename refused (can't check that AppVersion is new (no base commit))"
+        "OldName -> NewName: rename refused (OldName.cls still exists)"
+      ]);
+      expect(
+        carriedOver(
+          pinned,
+          renamed,
+          renames,
+          classes(["NewName"], ["OldName", "NewName"])
+        ).refused
+      ).toEqual([
+        "OldName -> NewName: rename refused (NewName already existed on the base branch)"
+      ]);
+      expect(
+        carriedOver(pinned, renamed, renames, classes(["NewName"], null))
+          .refused
+      ).toEqual([
+        "OldName -> NewName: rename refused (can't check that NewName is new (no base commit))"
       ]);
     });
 
     it("without the entry the new name is an added floor; once merged the entry does nothing", () => {
       expect(lowered(pinned, renamed)).toEqual([
-        "AppVersion: added at 62% (it needed 90%)"
+        "NewName: added at 62% (it needed 90%)"
       ]);
       expect(carriedOver(renamed, renamed, renames, classes()).refused).toEqual(
         []
@@ -132,7 +128,7 @@ describe("CI-2: coverage floors only go up", () => {
           main(
             [
               b,
-              w("low.json", { AppVersion: 61, AgentChecks: 80 }),
+              w("low.json", { NewName: 61, AgentChecks: 80 }),
               undefined,
               undefined,
               r

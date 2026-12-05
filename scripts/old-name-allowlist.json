@@ -1002,12 +1002,6 @@
     "reason": "the Dev Hub alias"
   },
   {
-    "path": "scripts/__tests__/apex-coverage-floors-guard.test.js",
-    "text": "ShoreshVersion",
-    "bucket": "D",
-    "reason": "the floors guard test of that rename"
-  },
-  {
     "path": "scripts/__tests__/old-name.test.js",
     "anyText": true,
     "bucket": "D",
