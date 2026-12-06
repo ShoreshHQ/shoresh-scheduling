@@ -94,3 +94,19 @@ export function bareRecord(value) {
   }
   return copy;
 }
+
+/**
+ * A page address's own fields ({ c__preview: "schedules" }) as a managed package's are written:
+ * with its namespace (HereComesThe__preview) in the namespaced run, unchanged in the normal one.
+ */
+export function nsAddress(state) {
+  const copy = {};
+  for (const [key, value] of Object.entries(state)) {
+    copy[
+      NAMESPACE_PREFIX && key.startsWith("c__")
+        ? NAMESPACE_PREFIX + key.slice(3)
+        : key
+    ] = value;
+  }
+  return copy;
+}

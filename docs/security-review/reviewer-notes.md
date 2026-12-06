@@ -78,7 +78,7 @@ ordinary way when the browser refuses it.
 - **Session storage** (`c/place`, key `camp-scheduling.place`): where the director is, so a page
   reload comes back to the same place instead of Roots: the camp's and season's record Ids, the
   screen's name, on a schedule screen its program's, week's and version's record Ids, and the page
-  address's own `c__` parameters already followed (so a reload doesn't follow a link twice).
+  address's own parameters already followed (`c__…`, or `HereComesThe__…` once installed) (so a reload doesn't follow a link twice).
   Session storage lasts only for that browser tab and is never sent anywhere; no names,
   schedules, camp data or personal data are kept.
   Blocked storage (a private window) means a reload starts on Roots. Nothing uses local storage

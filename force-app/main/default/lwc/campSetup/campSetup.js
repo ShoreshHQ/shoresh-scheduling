@@ -58,7 +58,14 @@ import {
   linkedNames,
   openCount
 } from "c/electiveDetails";
-import { CHILDREN, childRows, FIELD, OBJECT, PARENT } from "c/schema";
+import {
+  CHILDREN,
+  childRows,
+  FIELD,
+  NAMESPACE_PREFIX,
+  OBJECT,
+  PARENT
+} from "c/schema";
 import { RootsTravel } from "c/rootsTravel";
 import { rememberedPlace, rememberPlace } from "c/place";
 import { ListFit } from "./listFit";
@@ -217,13 +224,33 @@ function outsideQuestions(open) {
   }
 }
 
-/** The page address's own fields (c__…), as one string to tell one link from another. */
-function linkOf(state) {
+/**
+ * The page address's own fields by bare name ({ preview, camp, ... }). Salesforce wants a managed
+ * package's address fields named with its namespace (HereComesThe__preview once installed), and
+ * c__ only for a component outside one ("Add Query Parameters", LWC guide), so both are read:
+ * c__ still opens a link written before the namespace. The namespace's spelling wins over c__.
+ */
+function addressOf(state) {
+  const fields = {};
+  for (const [key, value] of Object.entries(state)) {
+    if (
+      key.startsWith("c__") &&
+      !Object.prototype.hasOwnProperty.call(fields, key.slice(3))
+    ) {
+      fields[key.slice(3)] = value;
+    } else if (NAMESPACE_PREFIX && key.startsWith(NAMESPACE_PREFIX)) {
+      fields[key.slice(NAMESPACE_PREFIX.length)] = value;
+    }
+  }
+  return fields;
+}
+
+/** The page address's own fields, as one string to tell one link from another. */
+function linkOf(fields) {
   return JSON.stringify(
-    Object.keys(state)
-      .filter((key) => key.startsWith("c__"))
+    Object.keys(fields)
       .sort()
-      .map((key) => [key, state[key]])
+      .map((key) => [key, fields[key]])
   );
 }
 
@@ -363,16 +390,17 @@ export default class CampSetup extends LightningElement {
    * choice 19); ?c__preview=electives and ?c__preview=electiveSeats open those screens, as the
    * menu does since slice E11 (ADR 0018 choice 59). ?c__preview=schedules with c__camp,
    * c__season, c__program, c__week and c__schedule (a chat's link, API-1.28) opens Schedules on
-   * that camp's season, week and version. Any other value is ignored.
+   * that camp's season, week and version. Any other value is ignored. Installed, each field may
+   * carry the package's namespace instead of c__ (HereComesThe__preview; addressOf).
    */
   @wire(CurrentPageReference)
   wiredPageReference(reference) {
-    const state = (reference && reference.state) || {};
-    this.preview = previewScreen(state.c__preview);
+    const address = addressOf((reference && reference.state) || {});
+    this.preview = previewScreen(address.preview);
     // The address stays in the browser after it is followed: a reload of it goes back where this
     // tab was since, not to the link again (Greg 2026-11-12; WEEK-6.3).
-    const named = !!(this.preview || state.c__camp || state.c__season);
-    this.addressLink = named ? linkOf(state) : null;
+    const named = !!(this.preview || address.camp || address.season);
+    this.addressLink = named ? linkOf(address) : null;
     const place = rememberedPlace();
     this.linkToOpen = named && !(place && place.link === this.addressLink);
     if (!this.linkToOpen) {
@@ -381,19 +409,19 @@ export default class CampSetup extends LightningElement {
     }
     this.placeToRestore = null;
     this.schedulesOpening =
-      this.preview === "schedules" && state.c__week
+      this.preview === "schedules" && address.week
         ? {
-            programId: state.c__program,
-            weekId: state.c__week,
-            scheduleId: state.c__schedule
+            programId: address.program,
+            weekId: address.week,
+            scheduleId: address.schedule
           }
         : null;
     const elsewhere =
-      (state.c__camp && state.c__camp !== this.campId) ||
-      (state.c__season && state.c__season !== this.seasonId);
+      (address.camp && address.camp !== this.campId) ||
+      (address.season && address.season !== this.seasonId);
     if (elsewhere) {
-      this.campId = state.c__camp || this.campId;
-      this.seasonId = state.c__season || this.seasonId;
+      this.campId = address.camp || this.campId;
+      this.seasonId = address.season || this.seasonId;
       // Already open on another season: open the one asked for (loadCamp keeps seasonId).
       if (this.setup) {
         this.loadCamps(this.campId);

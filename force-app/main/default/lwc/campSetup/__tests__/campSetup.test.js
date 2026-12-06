@@ -42,7 +42,13 @@ import {
   day as draftDay,
   draft as manualDraft
 } from "../../weekEditor/__tests__/data/draftFixture";
-import { bareName, bareRecord, nsName, nsRecord } from "test-support/namespace";
+import {
+  bareName,
+  bareRecord,
+  nsAddress,
+  nsName,
+  nsRecord
+} from "test-support/namespace";
 import { flush } from "test-support/flush";
 
 /** The page's address as Lightning hands it to the page (its wire), with this state. */
@@ -5791,6 +5797,68 @@ describe("a group in no division", () => {
     // The published version the link names, not the newest one.
     expect(openSchedule).toHaveBeenCalledWith({ scheduleId: "v-published" });
     expect(openSchedule).not.toHaveBeenCalledWith({ scheduleId: "v-newer" });
+  });
+
+  // API-1.28: installed, Salesforce wants the package's own address fields named with its
+  // namespace (HereComesThe__week), not c__ ("Add Query Parameters", LWC guide).
+  it("aScheduleLinkWithTheNamespaceOpensTheWeek: the same link with the package's namespace on its fields opens the same week", async () => {
+    const OTHER = { Id: "c2", Name: "Camp Cedar" };
+    const CEDAR = { ...SEASON, Id: "s2", Camp__c: "c2" };
+    getCamps.mockResolvedValue(nsRecord([CAMP, OTHER]));
+    getSeasons.mockResolvedValue(nsRecord([CEDAR]));
+    getSeasonSetup.mockResolvedValue(
+      nsRecord(
+        setupWith({
+          season: CEDAR,
+          weeks: [
+            { Id: "w1", Name: "Week 1" },
+            { Id: "w2", Name: "Week 2" }
+          ]
+        })
+      )
+    );
+    getSavedSchedules.mockResolvedValue([
+      { id: "v-newer" },
+      { id: "v-published" }
+    ]);
+    openSchedule.mockClear();
+    openSchedule.mockResolvedValue(null);
+    const element = createElement("c-camp-setup", {
+      is: CampSetup
+    });
+    document.body.appendChild(element);
+    pageAddress(
+      nsAddress({
+        c__preview: "schedules",
+        c__camp: "c2",
+        c__season: "s2",
+        c__program: "p1",
+        c__week: "w2",
+        c__schedule: "v-published"
+      })
+    );
+    await flush();
+    await flush();
+    await flush();
+    expect(getSeasons).toHaveBeenCalledWith({ campId: "c2" });
+    expect(shownScreens(element)).toEqual(["schedules"]);
+    expect(getSavedSchedules).toHaveBeenCalledWith({
+      programId: "p1",
+      weekId: "w2"
+    });
+    expect(openSchedule).toHaveBeenCalledWith({ scheduleId: "v-published" });
+  });
+
+  it("another package's address fields are not read as Shoresh's", async () => {
+    const element = createElement("c-camp-setup", {
+      is: CampSetup
+    });
+    document.body.appendChild(element);
+    pageAddress({ other__preview: "schedules", other__week: "w2" });
+    await flush();
+    await flush();
+    await flush();
+    expect(shownScreens(element)).not.toContain("schedules");
   });
 });
 

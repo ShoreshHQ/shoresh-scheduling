@@ -85,21 +85,39 @@ global with sharing class AgentWeekView implements AgentRequest.Read {
     };
   }
 
-  /** The Shoresh page opened on Schedules at this schedule (?c__preview=schedules, API-1.28). */
+  /**
+   * The Shoresh page opened on Schedules at this schedule (?c__preview=schedules, API-1.28). The
+   * address's fields carry the package's namespace once it has one (HereComesThe__preview), as
+   * Salesforce asks of a managed package, and c__ before ("Add Query Parameters", LWC guide).
+   */
+  @TestVisible
   private static String opens(Id campId, Id seasonId, Schedule__c at) {
-    String ns = PackageSchema.namespace();
+    String prefix = PackageSchema.prefix();
+    String field = String.isBlank(prefix) ? 'c__' : prefix;
     return URL.getOrgDomainUrl().toExternalForm() +
       '/lightning/n/' +
-      (ns == null ? '' : ns + '__') +
-      'Camp_Setup?c__preview=schedules&c__camp=' +
+      prefix +
+      'Camp_Setup?' +
+      field +
+      'preview=schedules&' +
+      field +
+      'camp=' +
       campId +
-      '&c__season=' +
+      '&' +
+      field +
+      'season=' +
       seasonId +
-      '&c__program=' +
+      '&' +
+      field +
+      'program=' +
       at.Program__c +
-      '&c__week=' +
+      '&' +
+      field +
+      'week=' +
       at.Week__c +
-      '&c__schedule=' +
+      '&' +
+      field +
+      'schedule=' +
       at.Id;
   }
 
