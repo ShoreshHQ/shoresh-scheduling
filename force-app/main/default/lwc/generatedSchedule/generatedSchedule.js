@@ -1462,7 +1462,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   // ---------- hand editing (the shared week editor) ----------
 
   get weekEditor() {
-    return this.template.querySelector("c-week-editor");
+    return this.template.querySelector('[data-id="week-editor"]');
   }
   get isActivity() {
     return this.view === "activity";

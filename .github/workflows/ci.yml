@@ -49,12 +49,17 @@ jobs:
           cache: npm
       - run: npm ci
       - name: LWC Jest, as if the package had its namespace
-        # Every component's tests, with every schema import named HereComesThe__...: a component
-        # that spells a field name as text fails here (docs/adr/0009-namespace-safe-names.md).
+        # Every component's tests, with every schema import named HereComesThe__... and every one of
+        # our components drawn as <herecomesthe-name>: a component that spells a field name as text,
+        # or finds a child by its c- tag, fails here (docs/adr/0009-namespace-safe-names.md).
         run: npm run test:unit:namespaced
       - name: No field or object names written as text
         # scripts/namespace-safety.js: any one fails the check (docs/adr/0009-namespace-safe-names.md).
         run: npm run check:namespace
+      - name: No component found or styled by its c- tag
+        # scripts/tag-lookups.js: installed, the package draws <herecomesthe-name>, not <c-name>
+        # (docs/adr/0009-namespace-safe-names.md, rule 6).
+        run: npm run check:tag-lookups
 
   code-analyzer:
     name: Code Analyzer and Apex file checks

@@ -224,7 +224,10 @@ export default class ElectiveSeats extends LightningElement {
    * in order of preference, the first that is on the screen and can take it.
    */
   renderedCallback() {
-    if (this.printPending && this.template.querySelector("c-roster-print")) {
+    if (
+      this.printPending &&
+      this.template.querySelector('[data-id="roster-print"]')
+    ) {
       this.startPrint();
     }
     if (!this.focusAfter) return;
@@ -1173,7 +1176,7 @@ export default class ElectiveSeats extends LightningElement {
       { camperId, day: roster.day, blockId: roster.blockId, offeringId },
       `Moved ${person.name} to ${target.label}, locked.`,
       ROSTER_HEADING,
-      `c-rail-pop.move[data-camper="${cssEscape(camperId)}"]`
+      `.move[data-camper="${cssEscape(camperId)}"]`
     );
   }
 

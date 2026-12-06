@@ -11,19 +11,29 @@ import { focusedNow, nowhere, reasonOf } from "c/errors";
  */
 
 // What the person calls the part that stopped, by its component (LWC's wcStack names them, the
-// failing one last). None is a camp word, so none can contradict the camp's own words.
+// failing one last). None is a camp word, so none can contradict the camp's own words. Named
+// without the namespace: the stack says <c-menu> here and <herecomesthe-menu> once installed.
 const PART_NAMES = {
-  "c-camp-setup": "This page", // only when the page itself threw
-  "c-menu": "The menu",
-  "c-editable-table": "A table",
-  "c-schedule-grid": "The schedule grid",
-  "c-week-editor": "The schedule grid",
-  "c-rail-pop": "A menu",
-  "c-rail-picker": "A menu",
-  "c-print-menu": "A menu",
-  "c-versions": "Versions"
+  "camp-setup": "This page", // only when the page itself threw
+  menu: "The menu",
+  "editable-table": "A table",
+  "schedule-grid": "The schedule grid",
+  "week-editor": "The schedule grid",
+  "rail-pop": "A menu",
+  "rail-picker": "A menu",
+  "print-menu": "A menu",
+  versions: "Versions"
 };
 const SOME_PART = "Part of this screen";
+
+/**
+ * A component's name in the stack without our namespace: `c-menu` (or `herecomesthe-menu` once
+ * installed) is `menu`. Anyone else's (`lightning-button`, `force-...`) keep theirs, so none of
+ * them is ever mistaken for one of ours.
+ */
+function ownName(tag) {
+  return tag.replace(/^(c|herecomesthe)-/, "");
+}
 
 /** The components an error was thrown in, outermost first (LWC's wcStack: "<c-a>\n\t<c-b>"). */
 function componentsOf(error) {
@@ -31,12 +41,12 @@ function componentsOf(error) {
   return typeof stack === "string"
     ? stack
         .split(/\s+/)
-        .map((tag) => tag.replace(/[<>]/g, ""))
+        .map((tag) => ownName(tag.replace(/[<>]/g, "")))
         .filter(Boolean)
     : [];
 }
 
-const PAGE = "c-camp-setup";
+const PAGE = "camp-setup";
 
 /**
  * What to call the part: "This page" when the page itself threw, else the innermost named part
@@ -150,7 +160,7 @@ export default class App extends LightningElement {
     if (this.saying !== key) {
       return;
     }
-    const shown = this.template.querySelector("c-camp-setup");
+    const shown = this.template.querySelector('[data-id="camp-setup"]');
     const empty = !!shown && !shown.isDrawn();
     const openAgain = empty && this.reopens < MOST_REOPENS;
     this.pageEmptied = empty;
@@ -182,7 +192,7 @@ export default class App extends LightningElement {
         this.template.querySelector('[data-id="error"]');
       target.focus();
     } else if (focus === "page") {
-      const shown = this.template.querySelector("c-camp-setup");
+      const shown = this.template.querySelector('[data-id="camp-setup"]');
       if (shown) shown.focusHeading();
     }
   }

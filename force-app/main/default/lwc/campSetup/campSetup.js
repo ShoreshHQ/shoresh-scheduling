@@ -162,21 +162,22 @@ const SCREENS = [
 ];
 // The schedule screens a week can be opened on (the Schedules doorway, wiki decision 61).
 const WEEK_SCREENS = {
-  generatedSchedule: "c-generated-schedule",
-  manualBuild: "c-manual-build",
-  electiveSeats: "c-elective-seats"
+  generatedSchedule: '[data-id="generated-schedule"]',
+  manualBuild: '[data-id="manual-build"]',
+  electiveSeats: '[data-id="elective-seats"]'
 };
 
 // What a screen holds that says something about the visit (leaveScreen).
 const LEAVING = [
-  "c-generated-schedule",
-  "c-manual-build",
-  "c-elective-seats",
-  "c-list-import",
-  "c-import-screen",
-  "c-camp-labels",
-  "c-choices-import",
-  "c-schedules"
+  '[data-id="generated-schedule"]',
+  '[data-id="manual-build"]',
+  '[data-id="elective-seats"]',
+  // Each screen's Import a list: data-id "<screen>-list-import".
+  '[data-id$="-list-import"]',
+  '[data-id="import-screen"]',
+  '[data-id="camp-labels"]',
+  '[data-id="choices-import"]',
+  '[data-id="schedules"]'
 ];
 
 /** A card from Roots' hand (repo ADR 0020 choice 10), not one of its melds'. */
@@ -682,7 +683,9 @@ export default class CampSetup extends LightningElement {
     }
     const weekId = this.weekToFocus;
     this.weekToFocus = null;
-    this.template.querySelector("c-schedule-weeks")?.focusWeek(weekId);
+    this.template
+      .querySelector('[data-id="schedule-weeks"]')
+      ?.focusWeek(weekId);
   }
 
   focusScreenHeading(screen) {
@@ -788,7 +791,7 @@ export default class CampSetup extends LightningElement {
     }
     this.template
       .querySelectorAll(
-        LEAVING.map((tag) => `[data-screen="${left}"] ${tag}`).join(", ")
+        LEAVING.map((part) => `[data-screen="${left}"] ${part}`).join(", ")
       )
       .forEach((screen) => {
         if (typeof screen.leave === "function") {
@@ -974,7 +977,7 @@ export default class CampSetup extends LightningElement {
     if (screen === "bringInChoices" || screen === "electiveSeats") {
       this.readSeasonAgain("Couldn't show the season's latest changes here.");
     } else if (screen === "schedules") {
-      const saved = this.template.querySelector("c-schedules");
+      const saved = this.template.querySelector('[data-id="schedules"]');
       if (saved && typeof saved.readAgain === "function") {
         saved.readAgain();
       }
@@ -999,7 +1002,9 @@ export default class CampSetup extends LightningElement {
       this.readSeasonAgain();
     }
     this.template
-      .querySelectorAll("c-manual-build, c-generated-schedule, c-schedules")
+      .querySelectorAll(
+        '[data-id="manual-build"], [data-id="generated-schedule"], [data-id="schedules"]'
+      )
       .forEach((screen) => {
         if (screen === from) {
           return;
@@ -1052,7 +1057,7 @@ export default class CampSetup extends LightningElement {
   resumeImport(importId) {
     if (importId) {
       Promise.resolve().then(() => {
-        const screen = this.template.querySelector("c-import-screen");
+        const screen = this.template.querySelector('[data-id="import-screen"]');
         if (screen) {
           screen.resume(importId);
         }
@@ -1067,7 +1072,9 @@ export default class CampSetup extends LightningElement {
   openSpecialItem(itemId, detailsOnly) {
     if (itemId) {
       Promise.resolve().then(() => {
-        const details = this.template.querySelector("c-special-details");
+        const details = this.template.querySelector(
+          '[data-id="special-details"]'
+        );
         if (details && details.open(itemId)) {
           this.specialDetailsFor = itemId;
           // One just set up from Roots is on no day yet: its details, to put it on one.
@@ -1144,7 +1151,7 @@ export default class CampSetup extends LightningElement {
   }
 
   get rootsElement() {
-    return this.template.querySelector("c-roots");
+    return this.template.querySelector('[data-id="roots"]');
   }
 
   /**
@@ -1274,7 +1281,7 @@ export default class CampSetup extends LightningElement {
    * which opened it, when it is still there (setupfocus { focused }, said back to the screen).
    */
   handleSetupFocus(event) {
-    const menu = this.template.querySelector("c-menu");
+    const menu = this.template.querySelector('[data-id="menu"]');
     event.detail.focused = !!menu && menu.focusUpdateToMatch();
   }
 
@@ -2225,7 +2232,7 @@ export default class CampSetup extends LightningElement {
   /** A row's chevron: its details open beside the lists (decision 47.1). */
   handleOpenSpecialDetails(event) {
     const { recordId } = event.detail;
-    const details = this.template.querySelector("c-special-details");
+    const details = this.template.querySelector('[data-id="special-details"]');
     if (details && details.open(recordId)) {
       this.specialDetailsFor = recordId;
     }
@@ -2237,7 +2244,7 @@ export default class CampSetup extends LightningElement {
     this.specialDetailsFor = null;
     const table = [
       ...this.template.querySelectorAll(
-        '[data-screen="specialEvents"] c-editable-table'
+        '[data-id="special-days"], [data-id="special-events"]'
       )
     ].find((list) => list.showsRow(itemId));
     if (table) {
@@ -2261,7 +2268,9 @@ export default class CampSetup extends LightningElement {
       this.readSeasonAgain();
     }
     Promise.resolve().then(() => {
-      const details = this.template.querySelector("c-special-details");
+      const details = this.template.querySelector(
+        '[data-id="special-details"]'
+      );
       if (details) {
         details.focusOpenSchedule();
       }
@@ -2684,7 +2693,7 @@ export default class CampSetup extends LightningElement {
   /** An offering's chevron: its linked choices open beside the list (setup-a). */
   handleOpenElectiveDetails(event) {
     const { recordId } = event.detail;
-    const details = this.template.querySelector("c-elective-details");
+    const details = this.template.querySelector('[data-id="elective-details"]');
     if (details && details.open(recordId)) {
       this.electiveDetailsFor = recordId;
     }
@@ -2695,7 +2704,7 @@ export default class CampSetup extends LightningElement {
     const { offeringId } = event.detail;
     this.electiveDetailsFor = null;
     const table = [
-      ...this.template.querySelectorAll('c-editable-table[data-id="offerings"]')
+      ...this.template.querySelectorAll('[data-id="offerings"]')
     ].find((list) => list.showsRow(offeringId));
     if (table) {
       table.focusDetailsOf(offeringId);
@@ -2904,9 +2913,7 @@ export default class CampSetup extends LightningElement {
     if (this.seasonErrors[input]) {
       this.seasonErrors = { ...this.seasonErrors, [input]: null };
     }
-    const mark = this.template.querySelector(
-      'c-saved-mark[data-id="season-saved"]'
-    );
+    const mark = this.template.querySelector('[data-id="season-saved"]');
     if (mark) {
       mark.clear();
     }

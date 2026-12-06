@@ -57,7 +57,7 @@
            ADR 0015. The camp and season sit in the menu's camp row (step 3b, choice 12). -->
       <div class="layout">
         <div class="menu-col">
-          <c-menu
+          <c-menu data-id="menu"
             sections={menu}
             current={currentScreen}
             camp-name={campName}
@@ -469,7 +469,7 @@
             <!-- Camp words -->
             <div class={shown.campWords} data-screen="campWords">
               <template for:each={campKeys} for:item="key">
-                <c-camp-labels
+                <c-camp-labels data-id="camp-labels"
                   key={key}
                   camp-id={campId}
                   camp-name={campName}
@@ -546,7 +546,7 @@
             <template lwc:if={setup}>
               <!-- Roots -->
               <div class={shown.roots} data-screen="roots">
-                <c-roots
+                <c-roots data-id="roots"
                   read-only={readOnly}
                   setup={setup}
                   terms={terms}
@@ -592,7 +592,7 @@
                       disabled={busy}
                     ></lightning-button>
                   </template>
-                  <c-editable-table
+                  <c-editable-table class="list-part"
                     read-only={readOnly}
                     data-id="weeks"
                     title={labels.screens.weeks}
@@ -657,7 +657,7 @@
                 </div>
                 <div class="scheduler-hairline" role="presentation"></div>
                 <div class="setup-list list_narrow">
-                  <c-editable-table
+                  <c-editable-table class="list-part"
                     read-only={readOnly}
                     data-id="programs"
                     title={labels.screens.programs}
@@ -741,7 +741,7 @@
                 <div class="scheduler-hairline" role="presentation"></div>
                 <div class="setup-list list_narrow">
                   <template for:each={programs} for:item="item">
-                    <c-program
+                    <c-program class="list-part"
                       read-only={readOnly}
                       key={item.key}
                       before-week-off={beforeWeekOff}
@@ -811,7 +811,7 @@
                 <div class="scheduler-hairline" role="presentation"></div>
                 <div class="setup-list list_narrow">
                   <template for:each={programs} for:item="item">
-                    <c-program
+                    <c-program class="list-part"
                       read-only={readOnly}
                       key={item.key}
                       before-week-off={beforeWeekOff}
@@ -887,7 +887,7 @@
                 <div class="scheduler-hairline" role="presentation"></div>
                 <div class="setup-list list_narrow">
                   <template for:each={programs} for:item="item">
-                    <c-program
+                    <c-program class="list-part"
                       read-only={readOnly}
                       key={item.key}
                       before-week-off={beforeWeekOff}
@@ -977,7 +977,7 @@
                 <div class="scheduler-hairline" role="presentation"></div>
                 <div class="setup-list list_narrow" data-id="locations-list">
                   <template for:each={locationSections} for:item="section">
-                    <c-editable-table
+                    <c-editable-table class="list-part"
                       read-only={readOnly}
                       key={section.key}
                       data-id="locations"
@@ -1023,7 +1023,7 @@
                   <!-- The camp's own types, the sections above: named, added and deleted here. -->
                   <c-editable-table
                     read-only={readOnly}
-                    class="types"
+                    class="types list-part"
                     data-id="location-types"
                     heading={labels.locationTypes}
                     title={labels.locationTypes}
@@ -1087,7 +1087,7 @@
                 </div>
                 <div class="scheduler-hairline" role="presentation"></div>
                 <div class="setup-list list_narrow" data-id="staff-list">
-                  <c-editable-table
+                  <c-editable-table class="list-part"
                     read-only={readOnly}
                     data-id="staff"
                     title={labels.screens.staff}
@@ -1199,7 +1199,7 @@
                       </div>
                     </template>
                   </div>
-                  <c-activity-details
+                  <c-activity-details data-id="activity-details"
                     read-only={readOnly}
                     class="setup-side"
                     setup={setup}
@@ -1478,7 +1478,7 @@
                         </div>
                       </template>
                     </div>
-                    <c-special-details
+                    <c-special-details data-id="special-details"
                       read-only={readOnly}
                       class="setup-side"
                       setup={setup}
@@ -1582,7 +1582,7 @@
                       ondelete={handleDeleteRecord}
                     ></c-editable-table>
                   </div>
-                  <c-elective-details
+                  <c-elective-details data-id="elective-details"
                     read-only={readOnly}
                     class="setup-side"
                     setup={setup}
@@ -1605,7 +1605,7 @@
                 <h2 class="slds-assistive-text" tabindex="-1" data-heading>
                   {labels.screens.generatedSchedule}
                 </h2>
-                <c-generated-schedule
+                <c-generated-schedule data-id="generated-schedule"
                   read-only={readOnly}
                   off-screen={scheduleOffScreen.generatedSchedule}
                   setup={setup}
@@ -1627,7 +1627,7 @@
                 <h2 class="slds-assistive-text" tabindex="-1" data-heading>
                   {labels.screens.manualBuild}
                 </h2>
-                <c-manual-build
+                <c-manual-build data-id="manual-build"
                   read-only={readOnly}
                   off-screen={scheduleOffScreen.manualBuild}
                   setup={setup}
@@ -1648,7 +1648,7 @@
                 <h2 class="slds-assistive-text" tabindex="-1" data-heading>
                   {labels.screens.scheduleWeeks}
                 </h2>
-                <c-schedule-weeks
+                <c-schedule-weeks data-id="schedule-weeks"
                   setup={setup}
                   held={weekStates}
                   terms={terms}
@@ -1660,7 +1660,7 @@
                    choice 59). -->
               <div class={shown.electiveSeats} data-screen="electiveSeats">
                 <template lwc:if={showsElectiveSeats}>
-                  <c-elective-seats
+                  <c-elective-seats data-id="elective-seats"
                     read-only={readOnly}
                     setup={setup}
                     terms={terms}
@@ -1678,7 +1678,7 @@
                 <h2 class="slds-assistive-text" tabindex="-1" data-heading>
                   {labels.screens.schedules}
                 </h2>
-                <c-schedules
+                <c-schedules data-id="schedules"
                   read-only={readOnly}
                   opening={schedulesOpening}
                   setup={setup}
@@ -1694,7 +1694,7 @@
                    finished (decision 44); opened from the page's address (ADR 0017). -->
               <div class={shown.bringInChoices} data-screen="bringInChoices">
                 <template lwc:if={offersBringInChoices}>
-                  <c-choices-import
+                  <c-choices-import data-id="choices-import"
                     setup={setup}
                     terms={terms}
                     opening={choicesOpening}
@@ -1707,7 +1707,7 @@
               <!-- Import last year, opened from Roots -->
               <div class={shown.import} data-screen="import">
                 <template lwc:if={editable}>
-                  <c-import-screen
+                  <c-import-screen data-id="import-screen"
                     setup={setup}
                     terms={terms}
                     onimported={handleImported}

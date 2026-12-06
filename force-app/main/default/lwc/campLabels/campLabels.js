@@ -276,7 +276,7 @@ export default class CampLabels extends LightningElement {
     ) {
       this.fieldError = null;
     }
-    const mark = this.template.querySelector("c-saved-mark");
+    const mark = this.template.querySelector('[data-id="saved-mark"]');
     if (mark) {
       mark.clear();
     }
@@ -368,7 +368,7 @@ export default class CampLabels extends LightningElement {
             : null;
         }
         this.takeNow(now, labels);
-        const mark = this.template.querySelector("c-saved-mark");
+        const mark = this.template.querySelector('[data-id="saved-mark"]');
         if (mark && !this.held.size) {
           mark.saved();
         }
@@ -376,7 +376,7 @@ export default class CampLabels extends LightningElement {
       } catch (e) {
         // Still to save: the next box left sends it again. An earlier save's Saved goes with it.
         this.dirty = true;
-        const mark = this.template.querySelector("c-saved-mark");
+        const mark = this.template.querySelector('[data-id="saved-mark"]');
         if (mark) {
           mark.clear();
         }

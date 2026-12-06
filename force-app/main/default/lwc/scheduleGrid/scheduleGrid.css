@@ -167,13 +167,13 @@
   line-height: 0;
 }
 
-.cell-lock c-lock {
+.cell-lock .cell-padlock {
   color: inherit;
 }
 
 /* High contrast (forced colours): the padlock and the mark take the system's text colour. */
 @media (forced-colors: active) {
-  .cell-lock c-lock {
+  .cell-lock .cell-padlock {
     color: CanvasText;
   }
 }
