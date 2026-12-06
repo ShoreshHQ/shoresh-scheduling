@@ -231,12 +231,9 @@ function outsideQuestions(open) {
  * c__ still opens a link written before the namespace. The namespace's spelling wins over c__.
  */
 function addressOf(state) {
-  const fields = {};
+  const fields = Object.create(null);
   for (const [key, value] of Object.entries(state)) {
-    if (
-      key.startsWith("c__") &&
-      !Object.prototype.hasOwnProperty.call(fields, key.slice(3))
-    ) {
+    if (key.startsWith("c__") && !(key.slice(3) in fields)) {
       fields[key.slice(3)] = value;
     } else if (NAMESPACE_PREFIX && key.startsWith(NAMESPACE_PREFIX)) {
       fields[key.slice(NAMESPACE_PREFIX.length)] = value;
