@@ -540,22 +540,77 @@ private class AgentReadTest {
       ),
       opens
     );
-    Assert.isTrue(
-      opens.endsWith(
-        'Camp_Setup?c__preview=schedules&c__camp=' +
-          published.Program__r.Season__r.Camp__c +
-          '&c__season=' +
-          published.Program__r.Season__c +
-          '&c__program=' +
-          published.Program__c +
-          '&c__week=' +
-          published.Week__c +
-          '&c__schedule=' +
-          published.Id
+    Assert.areEqual(
+      expectedOpens(
+        PackageSchema.prefix(),
+        String.isBlank(PackageSchema.prefix()) ? 'c__' : PackageSchema.prefix(),
+        published
       ),
       opens
     );
     Assert.isFalse(opens.containsIgnoreCase('frontdoor'), opens);
     Assert.isFalse(opens.containsIgnoreCase('sid='), opens);
+  }
+
+  // API-1.28: installed, the link's fields carry the package's namespace, as Salesforce asks of a
+  // managed package's page-address fields ("Add Query Parameters", LWC guide), and so does the tab.
+  @IsTest
+  static void aScheduleLinkCarriesTheNamespaceOnceInstalled() {
+    IncomingTestData camp = new IncomingTestData();
+    Schedule__c published = schedule(camp, 'Published', grid(camp));
+    published = [
+      SELECT
+        Id,
+        Program__c,
+        Week__c,
+        Program__r.Season__c,
+        Program__r.Season__r.Camp__c
+      FROM Schedule__c
+      WHERE Id = :published.Id
+    ];
+    PackageSchema.simulatedPrefix = 'HereComesThe__';
+    String opens = AgentWeekView.opens(
+      published.Program__r.Season__r.Camp__c,
+      published.Program__r.Season__c,
+      published
+    );
+    Assert.areEqual(
+      expectedOpens('HereComesThe__', 'HereComesThe__', published),
+      opens
+    );
+    Assert.isFalse(opens.contains('c__'), opens);
+  }
+
+  /** The Schedules link API-1.28 expects: the tab's prefix and the address fields' prefix. */
+  private static String expectedOpens(
+    String tabPrefix,
+    String fieldPrefix,
+    Schedule__c published
+  ) {
+    return URL.getOrgDomainUrl().toExternalForm() +
+      '/lightning/n/' +
+      tabPrefix +
+      'Camp_Setup?' +
+      fieldPrefix +
+      'preview=schedules&' +
+      fieldPrefix +
+      'camp=' +
+      published.Program__r.Season__r.Camp__c +
+      '&' +
+      fieldPrefix +
+      'season=' +
+      published.Program__r.Season__c +
+      '&' +
+      fieldPrefix +
+      'program=' +
+      published.Program__c +
+      '&' +
+      fieldPrefix +
+      'week=' +
+      published.Week__c +
+      '&' +
+      fieldPrefix +
+      'schedule=' +
+      published.Id;
   }
 }
