@@ -1615,11 +1615,10 @@ describe("c-editable-table", () => {
     });
 
     it("Escape in a picker that takes new names puts the row back too", async () => {
-      const columns = COLUMNS.map((col) =>
-        col.fieldName === "PartOfDay__c"
-          ? { ...col, addName: { to: "parts of day", make: jest.fn() } }
-          : col
-      );
+      const addName = { to: "parts of day", make: jest.fn() };
+      const columns = COLUMNS.map((col) => {
+        return col.fieldName === "PartOfDay__c" ? { ...col, addName } : col;
+      });
       const element = render({ columns, rows: ROWS });
       await flush();
       const pick = () => field(element, 0, "PartOfDay__c");
