@@ -695,7 +695,7 @@ export default class ActivityDetails extends LightningElement {
   }
 
   clearMark() {
-    const mark = this.template.querySelector("c-saved-mark");
+    const mark = this.template.querySelector('[data-id="saved-mark"]');
     if (mark) {
       mark.clear();
     }
@@ -760,7 +760,7 @@ export default class ActivityDetails extends LightningElement {
         cleared[f] = null;
       });
       this.errors = cleared;
-      const mark = this.template.querySelector("c-saved-mark");
+      const mark = this.template.querySelector('[data-id="saved-mark"]');
       if (mark) {
         mark.saved();
       }
@@ -839,7 +839,7 @@ export default class ActivityDetails extends LightningElement {
       }
       done();
       this.errors = { ...this.errors, [key]: null };
-      const mark = this.template.querySelector("c-saved-mark");
+      const mark = this.template.querySelector('[data-id="saved-mark"]');
       if (mark) {
         mark.saved();
       }

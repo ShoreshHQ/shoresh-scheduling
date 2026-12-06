@@ -167,9 +167,7 @@ export function saveSeasonField(page, input) {
       }
       done();
       showErrors(null);
-      const mark = page.template.querySelector(
-        'c-saved-mark[data-id="season-saved"]'
-      );
+      const mark = page.template.querySelector('[data-id="season-saved"]');
       if (mark) {
         mark.saved();
       }
@@ -219,9 +217,7 @@ export function saveSeasonChoice(page, field, value, errorKey) {
     onSaved: () => {
       if (current()) {
         showError(null);
-        const mark = page.template.querySelector(
-          'c-saved-mark[data-id="season-saved"]'
-        );
+        const mark = page.template.querySelector('[data-id="season-saved"]');
         if (mark) {
           mark.saved();
         }

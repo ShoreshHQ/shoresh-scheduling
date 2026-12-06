@@ -142,7 +142,10 @@ export default class ScheduleOut extends LightningElement {
   }
 
   renderedCallback() {
-    if (this.printPending && this.template.querySelector("c-schedule-print")) {
+    if (
+      this.printPending &&
+      this.template.querySelector('[data-id="schedule-print"]')
+    ) {
       this.printPending = false;
       this.afterPrint = () => this.endPrint();
       window.addEventListener("afterprint", this.afterPrint);

@@ -46,6 +46,15 @@ import "can't be read").
 5. **Refuse, don't guess.** A name that resolves to no field, or one field sent twice in two
    spellings, is refused plainly. The editable table refuses an object it doesn't know with an
    error card rather than editing or saving half-right.
+6. **Never find or style one of our components by its `c-` tag** (added 2026-12-06). A template
+   writes `<c-week-editor>`, but installed with the namespace Salesforce draws
+   `<herecomesthe-week-editor>` (Salesforce's "Use Components From a Managed Package" shows a
+   managed component as `<namespace-name>`). So `querySelector("c-week-editor")`, `closest`,
+   `matches`, a `tagName === "C-NAME-PICK"` comparison or a `c-` name in any built selector finds
+   nothing there, and a stylesheet rule naming `c-lock` may not apply. A child is found by a
+   `data-id` on it (the repo's convention; `[data-id="week-editor"]`) or another data attribute,
+   and styled by a class. LWC's own error stack (`wcStack`) names components by their drawn tag,
+   so the tab's error line compares names without the namespace.
 
 ## The guards
 
@@ -59,7 +68,10 @@ import "can't be read").
   every schema import named `Shoresh__…`. Tests hand records in through `nsRecord()` and check
   what a component sends through `bareRecord()` (`jest/namespace.js`), which fails on a bare or
   undefined name. New components are covered automatically; an exclusion needs a reason in
-  `jest.namespaced.config.js`.
+  `jest.namespaced.config.js`. The same run draws our components under the namespace's tag
+  (`jest/namespaced-transformer.js`; rule 6), so a `c-` tag lookup in a component fails here.
+- **`scripts/tag-lookups.js`** (`npm run check:tag-lookups`, the same CI job): fails on a `c-` tag
+  in LWC JavaScript strings or in any stylesheet (rule 6). It allows none.
 - **Apex tests with the prefix simulated** (CI's "Scratch org deploy and Apex tests" job, on pull
   requests): `ShoreshSchema.simulatedPrefix = 'Shoresh__'` makes
   Shoresh read names as the namespaced package will. Import and Undo are tested with plans and

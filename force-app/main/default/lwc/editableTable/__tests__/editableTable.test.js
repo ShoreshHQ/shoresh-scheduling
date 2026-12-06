@@ -1613,6 +1613,24 @@ describe("c-editable-table", () => {
       await flush();
       expect(field(element, 0, "PartOfDay__c").value).toBe("Morning");
     });
+
+    it("Escape in a picker that takes new names puts the row back too", async () => {
+      const columns = COLUMNS.map((col) =>
+        col.fieldName === "PartOfDay__c"
+          ? { ...col, addName: { to: "parts of day", make: jest.fn() } }
+          : col
+      );
+      const element = render({ columns, rows: ROWS });
+      await flush();
+      const pick = () => field(element, 0, "PartOfDay__c");
+      expect(pick().tagName).not.toBe("LIGHTNING-COMBOBOX");
+      change(pick(), "Afternoon");
+      await flush();
+      expect(pick().value).toBe("Afternoon");
+      press(pick(), "Escape");
+      await flush();
+      expect(pick().value).toBe("Morning");
+    });
   });
 
   describe("the third look", () => {

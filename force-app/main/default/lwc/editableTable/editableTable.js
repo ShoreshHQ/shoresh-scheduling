@@ -1959,7 +1959,9 @@ export default class EditableTable extends LightningElement {
     } else if (
       event.key === "Escape" &&
       key !== ADD &&
-      ["LIGHTNING-INPUT", "LIGHTNING-COMBOBOX", "C-NAME-PICK"].includes(from) &&
+      (["LIGHTNING-INPUT", "LIGHTNING-COMBOBOX"].includes(from) ||
+        // A who picker, found by its data-id: its tag carries the namespace once installed.
+        event.target.dataset.id === "name-pick") &&
       !event.defaultPrevented &&
       // Escape in a date or time field closes its picker; it doesn't undo the row.
       !["date", "time"].includes(event.target.type)

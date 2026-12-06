@@ -20,7 +20,7 @@
   ></c-print-menu>
   <!-- On paper only, while it prints (Print). -->
   <template lwc:if={printout}>
-    <c-schedule-print
+    <c-schedule-print data-id="schedule-print"
       pages={printout}
       week={weekName}
       version={versionName}

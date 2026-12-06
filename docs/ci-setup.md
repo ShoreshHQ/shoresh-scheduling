@@ -147,8 +147,8 @@ so review reads every workflow change.
 
 The package has the namespace `HereComesThe` (registered in that exact case and linked to the Dev Hub; it replaced `Shoresh`
 on 2026-12-05), so in the packaged app Salesforce names every custom field `HereComesThe__Field__c`, so code that writes `StartDate__c` as text finds nothing (blank cells, failed
-saves). Every such spelling has been replaced; two checks keep it that way
-(`docs/adr/0009-namespace-safe-names.md`):
+saves). Every such spelling has been replaced; two checks keep it that way, and a third does the
+same for our components' tags (`docs/adr/0009-namespace-safe-names.md`):
 
 - **No names written as text** (`npm run check:namespace`, `scripts/namespace-safety.js`): fails
   on any name ending `__c`, `__r`, `__mdt`, `__e`, `__Share`, `__History`, `__x` or `__b` written
@@ -159,8 +159,19 @@ saves). Every such spelling has been replaced; two checks keep it that way
   Tests hand records in through `nsRecord()` and check what is sent through `bareRecord()`
   (`jest/namespace.js`). The engine's seed sweeps (listed in `jest.namespaced.config.js`) are left
   out of this run only: they read setup through the same code the other suites already cover here.
+  Our components are drawn here as they are once installed, `<herecomesthe-week-editor>` rather
+  than `<c-week-editor>` (`jest/namespaced-transformer.js`): templates make the namespace's tag,
+  and tests and `jest/` helpers find and make components by it (their `c-` names are rewritten),
+  while a component's own JavaScript is left as written, so a component that finds a child by its
+  `c-` tag finds nothing and its tests fail.
+- **No component found or styled by its `c-` tag** (`npm run check:tag-lookups`,
+  `scripts/tag-lookups.js`): fails on a `c-name` (any case, so tagName comparisons too) in any
+  string or template text of LWC JavaScript, or in any stylesheet under `force-app` outside
+  comments. Find a child by a `data-id` on it (or a ref), and style it by a class. Templates,
+  tests and the connector's own pages (built outside Salesforce, where the tag is always `c-`)
+  aren't read. It catches stylesheets, which no Jest run can check.
 
-Neither proves the namespaced org works. The test org is still created without the namespace
+None of them proves the namespaced org works. The test org is still created without the namespace
 (`--no-namespace` in `scripts/renew-test-org.sh`), so CI keeps checking the same un-namespaced app
 it always has; the first real namespaced check is a package version (`sf package version create
 --code-coverage`), which needs Greg's go-ahead.

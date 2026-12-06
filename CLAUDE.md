@@ -46,6 +46,8 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   references and `PackageSchema`; stored names (import logs, answer keys) are bare local names.
   `npm run check:namespace` fails on any one, and every component's tests also run namespaced (except the engine's seed sweeps listed in `jest.namespaced.config.js`)
   (`npm run test:unit:namespaced`). Rules and guards: `docs/adr/0009-namespace-safe-names.md`.
+  Installed, our components are drawn as `<herecomesthe-name>`, so never find or style one by its
+  `c-` tag: use a `data-id` on it and a class (`npm run check:tag-lookups`; ADR 0009 rule 6).
 - **Salesforce skills** in `.claude/skills/` are a vetted copy of Salesforce's sf-skills
   (`.claude/skills/SOURCES.md`). Each starts with "Shoresh overrides (these win)": those lines and
   this file beat the skill text. Never install sf-skills plugins.

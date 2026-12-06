@@ -353,7 +353,7 @@ export default class Roots extends LightningElement {
   }
 
   get handEl() {
-    return this.template.querySelector("c-roots-hand");
+    return this.template.querySelector('[data-id="roots-hand"]');
   }
 
   /** A hand card: the exact thing it is about, grown out of the card. */

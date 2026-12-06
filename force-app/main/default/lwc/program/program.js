@@ -814,9 +814,7 @@ export default class Program extends LightningElement {
   /** This screen's sectioned tables: a recurring activity's, or each division's groups. */
   sectionTables() {
     const id = this.isGroups ? "groups" : "recurring-activities";
-    return [
-      ...this.template.querySelectorAll(`c-editable-table[data-id="${id}"]`)
-    ];
+    return [...this.template.querySelectorAll(`[data-id="${id}"]`)];
   }
 
   /** The recurring activity or group whose row holds the cursor, and its table, if any. */

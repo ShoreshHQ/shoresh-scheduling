@@ -57,7 +57,7 @@ export function focusedElement() {
 /** An activity row's Details: its details open below the table (desktop's row Edit). */
 export async function openActivityDetails(page, event) {
   const { recordId } = event.detail;
-  const details = page.template.querySelector("c-activity-details");
+  const details = page.template.querySelector('[data-id="activity-details"]');
   if (details && (await details.open(recordId))) {
     page.activityDetailsFor = recordId;
   }
@@ -69,7 +69,7 @@ export function closeActivityDetails(page, event) {
   page.activityDetailsFor = null;
   // The section the row is in now: its priority may have moved it while the panel was open.
   const table = [
-    ...page.template.querySelectorAll('c-editable-table[data-id="activities"]')
+    ...page.template.querySelectorAll('[data-id="activities"]')
   ].find((section) => section.showsRow(activityId));
   if (table) {
     table.focusDetailsOf(activityId);
@@ -502,9 +502,7 @@ export function closeSameLocation(page) {
  * blank row takes the cursor when the place is gone.
  */
 function locationsTable(page, recordId) {
-  const tables = [
-    ...page.template.querySelectorAll('c-editable-table[data-id="locations"]')
-  ];
+  const tables = [...page.template.querySelectorAll('[data-id="locations"]')];
   return (
     tables.find((table) => table.showsRow(recordId)) ||
     tables[0] || {
@@ -515,9 +513,7 @@ function locationsTable(page, recordId) {
 
 /** The place whose row holds the cursor, and the section table it is in, if any. */
 function focusedLocation(page) {
-  const tables = page.template.querySelectorAll(
-    'c-editable-table[data-id="locations"]'
-  );
+  const tables = page.template.querySelectorAll('[data-id="locations"]');
   for (const table of tables) {
     const row = table.focusedRow();
     if (row) {
@@ -554,9 +550,7 @@ function followMovedLocation(page, held) {
   const type = place[LOCATION.LocationType] || "";
   const named = (page.setup.locationTypes || []).find((t) => t.Id === type);
   const typeName = named ? named.Name : `No ${page.terms.sIn("LocationType")}`;
-  const tables = [
-    ...page.template.querySelectorAll('c-editable-table[data-id="locations"]')
-  ];
+  const tables = [...page.template.querySelectorAll('[data-id="locations"]')];
   const target =
     tables.find((t) => t.showsRow(recordId)) ||
     (table.isConnected ? table : tables[0]);

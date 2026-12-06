@@ -284,8 +284,7 @@
   transform: translateY(-2px);
 }
 
-.list_narrow > c-program,
-.list_narrow > c-editable-table {
+.list_narrow > .list-part {
   display: block;
 }
 
