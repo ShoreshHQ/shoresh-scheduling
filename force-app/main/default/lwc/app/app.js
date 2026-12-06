@@ -28,11 +28,11 @@ const SOME_PART = "Part of this screen";
 
 /**
  * A component's name in the stack without our namespace: `c-menu` (or `herecomesthe-menu` once
- * installed) is `menu`. Salesforce's own (`lightning-button`) keep theirs, so none of them is
- * ever mistaken for one of ours.
+ * installed) is `menu`. Anyone else's (`lightning-button`, `force-...`) keep theirs, so none of
+ * them is ever mistaken for one of ours.
  */
 function ownName(tag) {
-  return tag.startsWith("lightning-") ? tag : tag.replace(/^[^-]+-/, "");
+  return tag.replace(/^(c|herecomesthe)-/, "");
 }
 
 /** The components an error was thrown in, outermost first (LWC's wcStack: "<c-a>\n\t<c-b>"). */

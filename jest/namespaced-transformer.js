@@ -49,7 +49,8 @@ const ALTERNATIVES = NAMES.map((name) => name.replace(/-/g, "\\-")).join("|");
 const COMPILED_TAG = new RegExp(`"c-(${ALTERNATIVES})"`, "g");
 // In a test: any of our tags, whole (`c-lock`, `<c-lock>`, `c-lock[data-id=...]`), never part of
 // another word (`slds-c-button`, `c-locker`).
-const TEST_TAG = new RegExp(`(?<![\\w-])c-(${ALTERNATIVES})(?![\\w-])`, "g");
+// tagName says it in upper case (`C-ROOTS-HAND`), and is rewritten in the same case.
+const TEST_TAG = new RegExp(`(?<![\\w-])c-(${ALTERNATIVES})(?![\\w-])`, "gi");
 
 /** A test file, or a helper only tests load (jest/...), rather than shipped component code. */
 function isTestSide(filePath) {
@@ -61,7 +62,11 @@ function process(src, filePath, options) {
   // A test-only page's template (jest/fixtures) is drawn as any template is, below.
   if (isTestSide(filePath) && !filePath.endsWith(".html")) {
     return lwcTransformer.process(
-      src.replace(TEST_TAG, `${TAG_PREFIX}$1`),
+      src.replace(TEST_TAG, (tag, name) =>
+        tag === tag.toUpperCase()
+          ? `${TAG_PREFIX}${name}`.toUpperCase()
+          : `${TAG_PREFIX}${name}`
+      ),
       filePath,
       options
     );

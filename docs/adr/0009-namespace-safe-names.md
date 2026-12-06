@@ -71,7 +71,8 @@ import "can't be read").
   `jest.namespaced.config.js`. The same run draws our components under the namespace's tag
   (`jest/namespaced-transformer.js`; rule 6), so a `c-` tag lookup in a component fails here.
 - **`scripts/tag-lookups.js`** (`npm run check:tag-lookups`, the same CI job): fails on a `c-` tag
-  in LWC JavaScript strings or in any stylesheet (rule 6). It allows none.
+  in LWC JavaScript strings, template text or regular expressions (or one built from text), or in
+  any stylesheet (rule 6). It allows none.
 - **Apex tests with the prefix simulated** (CI's "Scratch org deploy and Apex tests" job, on pull
   requests): `ShoreshSchema.simulatedPrefix = 'Shoresh__'` makes
   Shoresh read names as the namespaced package will. Import and Undo are tested with plans and

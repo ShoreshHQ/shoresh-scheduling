@@ -10,12 +10,14 @@
  *
  * What counts: a `c-name` written whole (not part of another name such as `slds-c-button`, any
  * case, since tagName is upper case):
- * - in LWC JavaScript: any string or template text (comments never count);
+ * - in LWC JavaScript: any string, template text or regular expression, and any of them that
+ *   ends in `c-` (a tag built from text: `"c-" + name`, `` `c-${name}` ``); comments never count;
  * - in any stylesheet under force-app (components' and the page-wide static resources'), outside
  *   comments.
  * Templates (`<c-week-editor>` in a component's .html) are how the platform is told what to draw,
- * and stay as they are. Not scanned: tests (`__tests__`), and the connector's own pages (connect/),
- * which are built outside Salesforce, where the tag is always `c-`.
+ * and stay as they are. Not scanned: tests (`__tests__`), and the connector's source (connect/),
+ * whose pages are built outside Salesforce, where the tag is always `c-`. A selector written
+ * into a template's attribute is not read either.
  * The namespaced Jest run (jest/namespaced-transformer.js) draws components under the namespace's
  * tag, so a lookup this misses still fails there.
  *
@@ -28,6 +30,8 @@ const { parse } = require("@babel/parser");
 const ROOT = path.resolve(__dirname, "..");
 const SOURCE = "force-app";
 const TAG = /(?<![\w-])c-[a-z][a-z0-9]*(?:-[a-z0-9]+)*(?![\w-])/gi;
+// A tag built from text: a string or template text that ends in `c-` ("c-" + name, `c-${name}`).
+const BUILT = /(?<![\w-])c-$/i;
 
 function walk(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -54,13 +58,21 @@ function scanJs(source) {
   const hits = [];
   for (const token of ast.tokens) {
     // Babel lists comments among the tokens too (type "CommentLine" / "CommentBlock"); names
-    // (identifiers) can't hold a hyphen. Strings and template text have a string value.
+    // (identifiers) can't hold a hyphen. Strings and template text have a string value, regular
+    // expressions { pattern, flags }.
     const comment =
       typeof token.type === "string" && token.type.startsWith("Comment");
     const name = token.type && token.type.label === "name";
-    if (!comment && !name && typeof token.value === "string") {
-      for (const match of token.value.match(TAG) || []) {
+    const text =
+      token.value && typeof token.value.pattern === "string"
+        ? token.value.pattern
+        : token.value;
+    if (!comment && !name && typeof text === "string") {
+      for (const match of text.match(TAG) || []) {
         hits.push({ line: token.loc.start.line, text: match });
+      }
+      if (BUILT.test(text)) {
+        hits.push({ line: token.loc.start.line, text: text.slice(-2) });
       }
     }
   }

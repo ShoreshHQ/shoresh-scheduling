@@ -34,6 +34,22 @@ describe("Tag lookup check", () => {
     ]);
   });
 
+  it("names a tag built from text, and one in a regular expression", () => {
+    expect(
+      scanJs(
+        [
+          'const a = "c-" + name;',
+          "const b = `c-${name}[data-id]`;",
+          "const c = /^c-week/.test(tag);"
+        ].join("\n")
+      )
+    ).toEqual([
+      { line: 1, text: "c-" },
+      { line: 2, text: "c-" },
+      { line: 3, text: "c-week" }
+    ]);
+  });
+
   it("names a tagName comparison, which is upper case", () => {
     expect(
       scanJs('const pick = ["LIGHTNING-INPUT", "C-NAME-PICK"].includes(from);')

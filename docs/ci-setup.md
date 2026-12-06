@@ -161,15 +161,17 @@ same for our components' tags (`docs/adr/0009-namespace-safe-names.md`):
   out of this run only: they read setup through the same code the other suites already cover here.
   Our components are drawn here as they are once installed, `<herecomesthe-week-editor>` rather
   than `<c-week-editor>` (`jest/namespaced-transformer.js`): templates make the namespace's tag,
-  and tests and `jest/` helpers find and make components by it (their `c-` names are rewritten),
+  and tests and `jest/` helpers find and make components by it (their `c-` names are rewritten, in
+  upper case for a tagName),
   while a component's own JavaScript is left as written, so a component that finds a child by its
   `c-` tag finds nothing and its tests fail.
 - **No component found or styled by its `c-` tag** (`npm run check:tag-lookups`,
   `scripts/tag-lookups.js`): fails on a `c-name` (any case, so tagName comparisons too) in any
-  string or template text of LWC JavaScript, or in any stylesheet under `force-app` outside
-  comments. Find a child by a `data-id` on it (or a ref), and style it by a class. Templates,
-  tests and the connector's own pages (built outside Salesforce, where the tag is always `c-`)
-  aren't read. It catches stylesheets, which no Jest run can check.
+  string, template text or regular expression of LWC JavaScript, on one that ends in `c-` (a tag
+  built from text), or in any stylesheet under `force-app` outside comments. Find a child by a
+  `data-id` on it (or a ref), and style it by a class. Templates, tests and the connector's source
+  in `connect/` (its pages are built outside Salesforce, where the tag is always `c-`) aren't read.
+  It catches stylesheets, which no Jest run can check.
 
 None of them proves the namespaced org works. The test org is still created without the namespace
 (`--no-namespace` in `scripts/renew-test-org.sh`), so CI keeps checking the same un-namespaced app
