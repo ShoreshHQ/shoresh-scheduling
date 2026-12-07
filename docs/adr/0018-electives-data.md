@@ -875,8 +875,8 @@ screen, and other programs' electives.
     orgs (Developer Edition, as the test org) cap at five. Small camps save in one request as
     before. The bound was 9,500 rows (just under the 10,000) until 2026-12-07: measured in the
     namespaced test org, an AI's Assign writing 9,480 seats in one request took 4.9 to 5.9 s of
-    the 10 s CPU limit, over CORE-6.22's half, so it is 6,000 (5,980 seats: 3.6 to 4.1 s). Seats
-    changed in place cost more to save than new ones, so a seat moved by Assign again counts as two
+    the 10 s CPU limit, over CORE-6.22's half, so it is 6,000 (5,980 seats: 3.6 to 4.1 s). Saves
+    that change seats in place take longer, so a seat moved by Assign again counts as two
     rows (5,980 moved took 5.8 to 5.9 s; 2,980 now 2.9 to 3.9 s) and a seat given its names by
     Finalize as three (5,980 named took 5.0 to 6.7 s; 1,980 now 2.0 to 2.3 s). Clear's rows already
     count twice and clear quickly (2,993 rows, under 0.2 s). A one-request save lets go of each held

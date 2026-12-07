@@ -24,9 +24,9 @@ public with sharing class ElectiveSeatSaves {
   private static final Integer ONE_SAVE_ROWS = 6000;
   @TestVisible
   private static Integer rowBound = ONE_SAVE_ROWS;
-  // What a seat changed in place counts as against ONE_SAVE_ROWS: Salesforce takes about twice as
-  // long to save it as a new seat (measured as above: 5,980 seats moved in one Assign again took
-  // 5.8 to 5.9 s, 5,980 new ones 3.6 to 4.1 s).
+  // What a seat changed in place counts as against ONE_SAVE_ROWS, so the largest Assign again one
+  // request saves stays under half its CPU time too (measured as above: 5,980 seats moved took 5.8
+  // to 5.9 s; 2,980, the most now, 2.9 to 3.9 s).
   @TestVisible
   private static final Integer CHANGED_SEAT_ROWS = 2;
 

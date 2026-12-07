@@ -46,9 +46,9 @@ public with sharing class ElectiveFinalize {
       Id versionId = keepSchedule(state);
       HeldRows named = namedSeats(state);
       // The version kept is a few rows (its days); the seats and the run are the rest. A seat named
-      // counts three times: Salesforce takes about three times as long to save it as a new seat
-      // (measured in the namespaced test org, 2026-12-07: 5,980 named in 5.3 s), so one request
-      // stays under half its CPU time (CORE-6.22).
+      // counts three times, so the largest Finalize one request saves stays under half its CPU time
+      // (CORE-6.22). Measured in the namespaced test org, 2026-12-07: 5,980 named took 5.0 to 6.7 s;
+      // 1,980, the most now, 2.0 to 2.3 s.
       if (
         !ElectiveSeatSaves.fitsOneSave(
           NAMED_SEAT_ROWS * named.size() + state.days.stored.size() + 3
