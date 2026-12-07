@@ -15,14 +15,16 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-/** <c-outer> with a shadow root holding a toolbar, and <c-inner> inside it with a button. */
-function nested() {
-  const outer = document.createElement("c-outer");
+/**
+ * <c-outer> with a shadow root holding a toolbar, and <c-inner> inside it with a button; drawn
+ * with another tag start (`herecomesthe`) as an org made with the namespace draws them.
+ */
+function nested(tag = "c") {
+  const outer = document.createElement(`${tag}-outer`);
   document.body.appendChild(outer);
   const outerRoot = outer.attachShadow({ mode: "open" });
-  outerRoot.innerHTML =
-    '<div class="toolbar"><c-inner></c-inner></div><div data-id="edit-grid"><div tabindex="0" data-id="cell">Swim</div></div>';
-  const inner = outerRoot.querySelector("c-inner");
+  outerRoot.innerHTML = `<div class="toolbar"><${tag}-inner></${tag}-inner><lightning-x></lightning-x></div><div data-id="edit-grid"><div tabindex="0" data-id="cell">Swim</div></div>`;
+  const inner = outerRoot.querySelector(`${tag}-inner`);
   const innerRoot = inner.attachShadow({ mode: "open" });
   innerRoot.innerHTML =
     '<button data-id="versions-button" aria-label="Versions">Versions ▾</button>';
@@ -41,6 +43,18 @@ describe("describeFocus", () => {
     expect(f.inToolbar).toBe(true);
     expect(f.inGrid).toBe(false);
     expect(f.inDialog).toBe(false);
+  });
+
+  // Greg, 2026-12-06: the test org is made with the package's namespace.
+  it("names our components c-... in an org that draws them under the namespace", () => {
+    const { innerRoot } = nested("herecomesthe");
+    innerRoot.querySelector("button").focus();
+    expect(describeFocus(document, "herecomesthe").components).toEqual([
+      "c-outer",
+      "c-inner"
+    ]);
+    // Read as if there were no namespace, they aren't ours.
+    expect(describeFocus(document).components).toEqual([]);
   });
 
   it("says when focus is in the grid, and uses the text when there is no aria-label", () => {
@@ -93,7 +107,7 @@ describe("describeFocus", () => {
     innerRoot.querySelector("button").focus();
     // What Playwright does: send the source and evaluate it in the page.
     const inPage = new Function(
-      `return (${describeFocus.toString()})(document);`
+      `return (${describeFocus.toString()})(document, "c");`
     );
     expect(inPage()).toEqual(describeFocus(document));
   });

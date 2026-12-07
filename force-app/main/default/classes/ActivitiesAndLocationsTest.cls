@@ -230,10 +230,16 @@ private class ActivitiesAndLocationsTest {
         ),
         AccessLevel.SYSTEM_MODE
       );
+      // Sent as the screen sends it, with the platform's names (namespaced once it has one).
       Activity__c sent = (Activity__c) JSON.deserialize(
-        '{"Id":"' +
-          ids.get('Swim') +
-          '","Name":"Renamed","EarlyWeekCount__c":null,"EarlyWeekByDay__c":null}',
+        JSON.serialize(
+          new Map<String, Object>{
+            'Id' => ids.get('Swim'),
+            'Name' => 'Renamed',
+            PackageSchema.queryName(Activity__c.EarlyWeekCount__c) => null,
+            PackageSchema.queryName(Activity__c.EarlyWeekByDay__c) => null
+          }
+        ),
         Activity__c.class
       );
       saveDetails(sent, new List<Id>());

@@ -13,8 +13,10 @@
  * Where focus is, following each shadow root's activeElement down to the element itself.
  * Returns null when nothing in the page has focus (focus fell to <body>).
  * @param {Document} doc
+ * @param {string} ownTag what our components' tags start with: "c", or the namespace in lower
+ *   case in an org made with it (herecomesthe-week-editor). They are named c-... either way.
  */
-function describeFocus(doc) {
+function describeFocus(doc, ownTag = "c") {
   let el = doc.activeElement;
   const hosts = [];
   while (el && el.shadowRoot && el.shadowRoot.activeElement) {
@@ -81,7 +83,8 @@ function describeFocus(doc) {
     // Our own components on the way down (c-...), outermost first.
     components: hosts
       .concat(ancestors.map((a) => a.tagName.toLowerCase()).reverse())
-      .filter((t, i, all) => t.startsWith("c-") && all.indexOf(t) === i),
+      .filter((t, i, all) => t.startsWith(`${ownTag}-`) && all.indexOf(t) === i)
+      .map((t) => `c-${t.slice(ownTag.length + 1)}`),
     inToolbar: ancestors.some((a) => classes(a).includes("toolbar")),
     inDialog: ancestors.some((a) =>
       ["dialog", "alertdialog"].includes(a.getAttribute("role"))

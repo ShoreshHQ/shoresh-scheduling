@@ -19,7 +19,7 @@ const {
   TOO_BIG,
   PERSON_DECIDES
 } = require("../client");
-// A camp without a namespace, as the test org is; namespaces are camp.test.js's.
+// A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 // A packaged camp: the namespace Salesforce says, handed to the screens' modules.
 const packaged = async () => ({ namespace: "HereComesThe", version: null });
 // What sf prints when the sign-in named isn't there.
@@ -66,7 +66,7 @@ const sfAnswering =
   (status, body, seen = []) =>
   async (args, stdin) => {
     seen.push({ args, stdin });
-    // Where Shoresh is (camp.js), as Salesforce answers it: no namespace, as in the test org.
+    // Where Shoresh is (camp.js), as Salesforce answers it: no namespace, as in an org deployed without it.
     if (String(args[3]).startsWith("/services/data/")) {
       return 'HTTP/1.1 200\ncontent-type: application/json\n\n{"records":[]}';
     }

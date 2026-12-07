@@ -133,11 +133,11 @@ function connect() {
 }
 
 /**
- * Calls the org's Tooling API. Returns { ok, body } (body parsed from JSON when it is JSON).
- * Logs in again once if the session has expired.
+ * Calls the org's Tooling API (or, with api "data", its REST API). Returns { ok, body } (body
+ * parsed from JSON when it is JSON). Logs in again once if the session has expired.
  */
-async function tooling(path, init = {}, retried = false) {
-  const url = `${session.instanceUrl}/services/data/v${session.apiVersion}/tooling/${path}`;
+async function tooling(path, init = {}, retried = false, api = "tooling") {
+  const url = `${session.instanceUrl}/services/data/v${session.apiVersion}/${api === "tooling" ? "tooling/" : ""}${path}`;
   let response;
   let text;
   try {
@@ -169,7 +169,7 @@ async function tooling(path, init = {}, retried = false) {
   }
   if (response.status === 401 && !retried) {
     connect();
-    return tooling(path, init, true);
+    return tooling(path, init, true, api);
   }
   if (!response.ok) {
     // Errors come back as [{ errorCode, message }].
@@ -197,6 +197,28 @@ function orgBusy(out) {
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * The org's namespace ("HereComesThe" when the test org was made with the package's, "" without
+ * one), read before any class runs. Not guessed: unread, the run stops.
+ */
+async function readNamespace() {
+  const out = await tooling(
+    `query/?q=${encodeURIComponent("SELECT NamespacePrefix FROM Organization")}`,
+    {},
+    false,
+    "data"
+  );
+  const records =
+    out.ok && Array.isArray(out.body.records) ? out.body.records : null;
+  if (!records || records.length !== 1) {
+    console.log(
+      `Could not read the test org's namespace: ${out.body.message || "no answer"}`
+    );
+    process.exit(1);
+  }
+  session.namespace = records[0].NamespacePrefix || "";
+}
+
 /** Runs one class, waiting (up to 3 minutes) while the shared org is busy. */
 async function runClass(name) {
   let out = await runOnce(name);
@@ -216,7 +238,11 @@ function runOnce(name) {
   return tooling("runTestsSynchronous/", {
     method: "POST",
     body: JSON.stringify({
-      tests: [{ className: name }],
+      // In an org made with the package's namespace, its classes are named with it
+      // (HereComesThe.AlphaTest), as the CLI names them.
+      tests: [
+        { className: session.namespace ? `${session.namespace}.${name}` : name }
+      ],
       testLevel: "RunSpecifiedTests",
       skipCodeCoverage: false
     })
@@ -610,6 +636,7 @@ if (classes.length === 0) {
 }
 refuseWhileCiUsesTheOrg();
 connect();
+await readNamespace();
 if (!only) {
   await clearCoverageTotals();
 }

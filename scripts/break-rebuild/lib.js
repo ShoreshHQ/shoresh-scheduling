@@ -18,6 +18,19 @@ const ORG = "shoresh-test";
 const LOCK = "/tmp/shoresh-test-org.lock";
 const PREFIX = "BR ";
 const code = require(path.join(SHIPPED, "code.js"));
+const {
+  orgNamespace,
+  withNamespace,
+  withoutNamespace,
+  restPath
+} = require("../org-namespace");
+
+/** The test org's namespace ("HereComesThe", or "" for an org made without one), read once. */
+let namespaceRead;
+function namespace() {
+  if (namespaceRead === undefined) namespaceRead = orgNamespace(ORG);
+  return namespaceRead;
+}
 
 // ---------- the org: CI not using it, the lock, the code in it ----------
 
@@ -121,11 +134,22 @@ function sfJson(args) {
   }
 }
 
-/** Every record of a query (read as the admin unless as names another signed-in person). */
+/**
+ * Every record of a query (read as the admin unless as names another signed-in person). Names are
+ * written bare and records come back by bare names: the org's namespace, when it has one, goes on
+ * and comes off here.
+ */
 function soql(query, as = ORG) {
-  const said = sfJson(["data", "query", "-q", query, "--target-org", as]);
+  const said = sfJson([
+    "data",
+    "query",
+    "-q",
+    withNamespace(query, namespace()),
+    "--target-org",
+    as
+  ]);
   if (!said.result) throw new Error(`Query refused: ${query}: ${said.message}`);
-  return said.result.records;
+  return withoutNamespace(said.result.records, namespace());
 }
 
 /** Runs anonymous Apex as the admin; throws what it says if it fails. */
@@ -152,9 +176,9 @@ function apex(source) {
 function classesOffBranch() {
   const dir = path.join(ROOT, "force-app/main/default/classes");
   const inOrg = new Map(
-    soql("SELECT Name, Body FROM ApexClass WHERE NamespacePrefix = null").map(
-      (c) => [c.Name, c.Body]
-    )
+    soql(
+      `SELECT Name, Body FROM ApexClass WHERE NamespacePrefix = ${namespace() ? `'${namespace()}'` : "null"}`
+    ).map((c) => [c.Name, c.Body])
   );
   return fs
     .readdirSync(dir)
@@ -218,7 +242,7 @@ async function sendAsSystem(door, input = {}, as = ORG) {
   if (!api) throw new Error(`No outside system's door ${door}`);
   const { sfArgs, readResponse } = require(path.join(SHIPPED, "client.js"));
   const request = {
-    path: `/services/apexrest/v1/${api}`,
+    path: restPath(namespace(), api),
     method: "POST",
     body: JSON.stringify({ records: input.records ?? [] })
   };
@@ -381,5 +405,6 @@ module.exports = {
   makeCamp,
   cleanup,
   esc,
-  Record
+  Record,
+  namespace
 };

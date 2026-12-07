@@ -4,6 +4,8 @@
 # Every check below asks the Dev Hub itself, so it also sees orgs made from another machine
 # or by a create that timed out here but finished there.
 # Run when the test org expires (every 30 days) or to start clean.
+# The org is made with the package's namespace from sfdx-project.json (HereComesThe; Greg,
+# 2026-12-06), so CI and hands-on checks run Shoresh as it is named once installed.
 # Needs: sf logged in to shoresh-devhub, gh logged in as a ShoreshHQ admin, jq.
 set -euo pipefail
 
@@ -31,6 +33,22 @@ if [ -n "$unknown" ]; then
   exit 1
 fi
 
+# The new org takes the namespace from sfdx-project.json, and the Dev Hub can only make it when
+# that namespace is linked to it. Checked before anything is deleted: a create that fails after
+# the delete leaves no test org at all.
+namespace=$(jq -er '.namespace | select(type == "string" and length > 0)' sfdx-project.json) || {
+  echo "Stopping before anything is deleted: sfdx-project.json names no namespace."
+  exit 1
+}
+linked=$(sf data query -o "$HUB" -q "SELECT NamespacePrefix FROM NamespaceRegistry WHERE NamespacePrefix = '$namespace'" --json 2>/dev/null |
+  jq -r 'select(.status == 0) | .result.records[].NamespacePrefix' || true)
+if ! grep -qxF -- "$namespace" <<< "$linked"; then
+  echo "Stopping before anything is deleted: the Dev Hub doesn't show the namespace $namespace as linked to it,"
+  echo "so a new test org with it can't be made. The current test org still works."
+  echo "Ask Claude to check the Dev Hub's linked namespaces."
+  exit 1
+fi
+
 remaining=$(sf limits api display -o "$HUB" --json | jq -r '.result[] | select(.name=="DailyScratchOrgs") | .remaining')
 if [ "${remaining:-0}" -lt 1 ]; then
   echo "Stopping before anything is deleted: the Dev Hub's daily allowance of new test orgs is used up."
@@ -50,9 +68,9 @@ if [ -n "$old_user" ] && grep -qxF -- "$old_user" <<< "$active"; then
   fi
 fi
 
-echo "Creating a new 30-day test org..."
+echo "Creating a new 30-day test org with the namespace $namespace..."
 if ! sf org create scratch --definition-file config/project-scratch-def.json \
-  --target-dev-hub "$HUB" --alias "$ALIAS" --duration-days 30 --wait 15 --no-namespace >/dev/null; then
+  --target-dev-hub "$HUB" --alias "$ALIAS" --duration-days 30 --wait 15 >/dev/null; then
   echo "Creating the new test org failed. There is now no test org, and the automatic checks will"
   echo "fail until there is one. Do not simply re-run: ask Claude to check the Dev Hub first, in"
   echo "case the org was created anyway after the wait ran out."
@@ -64,5 +82,12 @@ url=$(sf org auth show-sfdx-auth-url --target-org "$ALIAS" --json | jq -er '.res
 gh secret set SFDX_AUTH_URL_CI --repo "$REPO" <<< "$url"
 unset url
 
+# Said, not stopped on: the org exists and CI works with or without the namespace.
+has=$(sf data query -o "$ALIAS" -q "SELECT NamespacePrefix FROM Organization" --json 2>/dev/null |
+  jq -r '.result.records[0].NamespacePrefix // empty' || true)
+if [ "$has" != "$namespace" ]; then
+  echo "Note: the new test org's namespace reads as \"${has:-none}\", not $namespace. Tell Claude."
+fi
+
 expires=$(sf org list --json | jq -r --arg a "$ALIAS" '.result.scratchOrgs[] | select(.alias==$a) | .expirationDate')
-echo "Done. The test org expires on $expires. It is empty until the next check or try-in-test-org.sh deploys to it."
+echo "Done. The test org (namespace ${has:-none}) expires on $expires. It is empty until the next check or try-in-test-org.sh deploys to it."

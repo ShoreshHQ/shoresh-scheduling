@@ -50,6 +50,17 @@ beforeAll((done) => {
           { errorCode: "INVALID_SESSION_ID", message: "Session expired" }
         ]);
       }
+      if (url.includes("SELECT NamespacePrefix FROM Organization")) {
+        if (behave.namespaceFails) {
+          return reply(res, 500, [
+            { errorCode: "UNKNOWN_EXCEPTION", message: "Try again" }
+          ]);
+        }
+        return reply(res, 200, {
+          done: true,
+          records: [{ NamespacePrefix: behave.namespace ?? null }]
+        });
+      }
       if (url.includes("SELECT Id FROM ApexCodeCoverageAggregate")) {
         if (behave.listFails) {
           return reply(res, 500, [
@@ -217,6 +228,39 @@ describe("run-apex-tests.mjs", () => {
     ).toBe(false);
     // The token never reaches the output.
     expect(out).not.toContain("good-token");
+  });
+
+  // Greg, 2026-12-06: the test org is made with the package's namespace, HereComesThe.
+  it("in an org made with the namespace, runs each class by its namespaced name", async () => {
+    behave.namespace = "HereComesThe";
+    const { code, out } = await run();
+    expect(out).toContain("2/2 classes passed");
+    expect(code).toBe(0);
+    const namespaceRead = calls.findIndex((c) =>
+      c.url.includes("FROM Organization")
+    );
+    expect(namespaceRead).toBeGreaterThanOrEqual(0);
+    // Read through the REST API, not the Tooling API, before any class runs.
+    expect(calls[namespaceRead].url).toMatch(
+      /\/services\/data\/v67\.0\/query\//
+    );
+    expect(namespaceRead).toBeLessThan(
+      calls.findIndex((c) => c.url.includes("runTestsSynchronous"))
+    );
+    expect(runCalls().map((c) => JSON.parse(c.body).tests)).toEqual([
+      [{ className: "HereComesThe.AlphaTest" }],
+      [{ className: "HereComesThe.BetaTest" }]
+    ]);
+    // The report still names each class as the repository does.
+    expect(out).toMatch(/PASS {2}AlphaTest/);
+  });
+
+  it("stops, running nothing, when the org's namespace can't be read", async () => {
+    behave.namespaceFails = true;
+    const { code, out } = await run();
+    expect(code).toBe(1);
+    expect(out).toContain("Could not read the test org's namespace");
+    expect(runCalls()).toHaveLength(0);
   });
 
   it("run by hand, stops before touching the org while CI's org job is running, or when it can't tell", async () => {

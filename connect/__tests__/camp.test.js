@@ -319,7 +319,7 @@ describe("The camp's Salesforce address", () => {
     expect(q).toBe(
       "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'Connector' AND (NamespacePrefix = 'HereComesThe' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1"
     );
-    // The test org deploys without a namespace: its unpackaged copy is Shoresh's, at the plain address.
+    // Deployed without a namespace, the unpackaged copy is Shoresh's, at the plain address.
     const plain = [];
     const done = await call(
       "publish_week",

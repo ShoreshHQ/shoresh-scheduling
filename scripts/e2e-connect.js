@@ -24,6 +24,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync, execFileSync } = require("child_process");
+const { orgNamespace, withNamespace } = require("./org-namespace");
 
 const ROOT = path.join(__dirname, "..");
 const SHIPPED = path.join(
@@ -229,11 +230,24 @@ const confirmIn = (text) => /confirm: "([^"]+)"/.exec(text)?.[1];
 /** A seen an answer gave in words: seen: "x" or seen: x. */
 const seenIn = (text) => /seen: "?([^"\s]+?)"?(?:[\s.,;]|$)/.exec(text)?.[1];
 
-/** How many of a query's rows the org has now (read as the signed-in person). */
+/**
+ * How many of a query's rows the org has now (read as the signed-in person). Names are written
+ * bare and given the org's namespace here, when it was made with one (scripts/org-namespace.js).
+ */
+let namespaceRead;
 function count(soql) {
+  if (namespaceRead === undefined) namespaceRead = orgNamespace(ORG);
   const out = spawnSync(
     "sf",
-    ["data", "query", "--query", soql, "--target-org", ORG, "--json"],
+    [
+      "data",
+      "query",
+      "--query",
+      withNamespace(soql, namespaceRead),
+      "--target-org",
+      ORG,
+      "--json"
+    ],
     { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }
   );
   return JSON.parse(out.stdout || "{}").result?.totalSize ?? -1;
@@ -663,11 +677,7 @@ function everyCommand() {
     "any"
   );
   step("read_guessed_electives");
-  step(
-    "elective_looks_right",
-    { activity: "Swim", seen: "guessed" },
-    "any"
-  );
+  step("elective_looks_right", { activity: "Swim", seen: "guessed" }, "any");
   const copy = step("read_season_copy", { start_date: "2028-07-03" }, "any");
   step(
     "copy_season",
@@ -685,11 +695,7 @@ function everyCommand() {
   const checks = step("read_week_checks", week);
   ctx.seen = said(checks, "seen");
   const finding = /"([^"]+: \d+ of \d+)"/.exec(checks)?.[1];
-  step(
-    "accept_line",
-    { ...week, line: finding ?? "Swim: 1 of 2" },
-    "any"
-  );
+  step("accept_line", { ...week, line: finding ?? "Swim: 1 of 2" }, "any");
   step("publish_week", week);
   const csv = step("read_group_schedule", { ...week, as_csv: true });
   step("read_group_schedule", week);
@@ -774,11 +780,7 @@ function everyCommand() {
     "any"
   );
   ctx.seen = said(step("read_week_checks", week), "seen");
-  step(
-    "rainy_day",
-    { ...week, day: "Friday", seen: ctx.seen },
-    "any"
-  );
+  step("rainy_day", { ...week, day: "Friday", seen: ctx.seen }, "any");
   ctx.seen = said(step("read_week_checks", week), "seen");
   step(
     "lock_cells",
@@ -1208,9 +1210,7 @@ async function aiCodeMode() {
     [
       [
         "API-1.119",
-        Boolean(
-          listed?.description.includes("- camp.read_group_schedule({")
-        ),
+        Boolean(listed?.description.includes("- camp.read_group_schedule({")),
         "lists the functions"
       ]
     ],

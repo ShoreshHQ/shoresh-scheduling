@@ -45,7 +45,11 @@ private class SeenSavesTest {
       Test.stopTest();
       Assert.isTrue(asSeen.saved());
       Assert.isTrue(same.saved(), 'Someone else made the same change');
-      Assert.areEqual(new List<String>{ 'Notes__c' }, changed.changed);
+      // The names as the platform reports them (HereComesThe__Notes__c in a namespaced org).
+      Assert.areEqual(
+        new List<String>{ PackageSchema.queryName(Activity__c.Notes__c) },
+        changed.changed
+      );
       Assert.areEqual('Towels', changed.theirs.get(Activity__c.Notes__c));
     }
   }
@@ -243,7 +247,10 @@ private class SeenSavesTest {
         SeenSaves.ticket(read, null)
       );
       Test.stopTest();
-      Assert.isTrue(read.getPopulatedFieldsAsMap().containsKey('Notes__c'));
+      Assert.isTrue(
+        read.getPopulatedFieldsAsMap()
+          .containsKey(PackageSchema.queryName(Activity__c.Notes__c))
+      );
       Assert.isTrue(result.saved());
     }
   }

@@ -8,7 +8,7 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 const { CAPABILITIES, byName } = require("../capabilities");
 const { call: callAs, PERSON_DECIDES } = require("../client");
-// A camp without a namespace, as the test org is; namespaces are camp.test.js's.
+// A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 const call = (name, input, options) =>
   callAs(name, input, {
     camp: async () => ({ namespace: "", version: null }),
