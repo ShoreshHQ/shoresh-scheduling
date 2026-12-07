@@ -23,8 +23,8 @@ is in [docs/try-camp-setup.md](docs/try-camp-setup.md). Build choices are in
 
 ## Not done yet (needs Greg)
 
-No namespace is registered and no package has been created. `sfdx-project.json` names the
-package, but `sf package create` and any package version wait for Greg's go-ahead.
+The namespace `HereComesThe` is registered and linked to the Dev Hub, but no package has been
+created. `sfdx-project.json` names the package, but `sf package create` and any package version wait for Greg's go-ahead.
 
 ## Licence
 
