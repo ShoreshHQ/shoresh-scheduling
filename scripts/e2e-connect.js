@@ -34,7 +34,20 @@ const SHIPPED = path.join(
 const ORG = "shoresh-test";
 const LOCK = "/tmp/shoresh-test-org.lock";
 const SEASON = "E2E Pinecrest Summer 2027";
-const { PERSON_DECIDES, NOT_YET } = require(path.join(SHIPPED, "client.js"));
+const { PERSON_DECIDES } = require(path.join(SHIPPED, "client.js"));
+// Shoresh's own words that an ask-first answer did nothing yet (AgentAskFirst.NOT_YET, its message
+// part, API-1.106). The connector stopped reading them in #480, which took its copy away.
+const NOT_YET = "Nothing has been done yet.";
+// A refusal that already says "Nothing was changed." ends with the person-decides sentence without
+// its own "Nothing else was changed." (API-1.105, #482), as the connector says it (client.js toAgent).
+const PERSON_DECIDES_ONLY = PERSON_DECIDES.replace(
+  /^Nothing else was changed\. /,
+  ""
+);
+/** A refusal ends with API-1.105's sentence that the person decides, said once. */
+const endsPersonDecides = (text) =>
+  text.includes(PERSON_DECIDES) ||
+  text.includes(`Nothing was changed. ${PERSON_DECIDES_ONLY}`);
 const { toolResult, handle } = require(path.join(SHIPPED, "mcp.js"));
 
 // ---------- the org: CI not using it, the lock, the camp ----------
@@ -118,7 +131,7 @@ const SECRET =
   /frontdoor\.jsp|secur\/|login\.salesforce\.com|sid=|access_token|Bearer |00D[A-Za-z0-9]{12,15}![A-Za-z0-9._]+/;
 
 /** The rule checks for one command's answer: [ruleId, passed, why] each. */
-function checksFor(action, takesSeason, said, expect, csv) {
+function checksFor(action, takesSeason, said, expect, csv, local) {
   const { code, out, err } = said;
   const kind = KIND[code] ?? `exit ${code}`;
   const text = code === 2 || code === 1 ? err : out;
@@ -141,7 +154,7 @@ function checksFor(action, takesSeason, said, expect, csv) {
   if (code === 2) {
     checks.push([
       "API-1.105",
-      text.includes(PERSON_DECIDES),
+      endsPersonDecides(text),
       "a refusal ends with the person decides"
     ]);
   }
@@ -152,7 +165,14 @@ function checksFor(action, takesSeason, said, expect, csv) {
       "a preview says nothing was done and gives a confirm"
     ]);
   }
-  if (takesSeason && code !== 1) {
+  if (local) {
+    // A refusal made on this computer before Shoresh is asked names no season: none was used.
+    checks.push([
+      "API-1.110",
+      code === 2 && !/^Season used: /m.test(out + err),
+      "refused here, naming no season"
+    ]);
+  } else if (takesSeason && code !== 1) {
     const used = /^Season used: (.*)\.$/m.exec(out + err)?.[1];
     checks.push([
       "API-1.108",
@@ -167,8 +187,11 @@ function checksFor(action, takesSeason, said, expect, csv) {
 const rows = [];
 const ctx = {};
 
-/** Runs one command, holds its answer to the rules, and keeps it for later steps. */
-function step(action, input = {}, expect = "done", more = []) {
+/**
+ * Runs one command, holds its answer to the rules, and keeps it for later steps. local: the
+ * connector refuses it on this computer, before Shoresh is asked (API-1.110).
+ */
+function step(action, input = {}, expect = "done", more = [], local = false) {
   const args = [action];
   const schema = require(path.join(SHIPPED, "capabilities.js")).byName(action)
     .inputSchema.properties;
@@ -189,7 +212,8 @@ function step(action, input = {}, expect = "done", more = []) {
     Boolean(schema.season),
     said,
     expect,
-    input.as_csv === true
+    input.as_csv === true,
+    local
   );
   const text = said.code === 0 || said.code === 3 ? said.out : said.err;
   for (const [id, holds, why] of more) checks.push([id, holds(text), why]);
@@ -296,6 +320,7 @@ function electives() {
   const sheetReview = step("import_choices", sheet, "done", [
     ["API-1.117", has("- 3 campers: "), "reviewed as the screen counts it"]
   ]);
+  // Said in the screen's own word, Import (#391).
   step(
     "import_choices",
     { ...sheet, save: true, seen: seenIn(sheetReview) },
@@ -303,7 +328,7 @@ function electives() {
     [
       [
         "API-1.117",
-        has('Brought in 3 campers to "Chugim · Week 2"'),
+        has('Imported 3 campers to "Chugim · Week 2"'),
         "the week's electives started"
       ]
     ]
@@ -459,6 +484,38 @@ function electives() {
       ]
     ]
   );
+  // Swim is over its seats now, so Finalize is refused naming it, even with its preview's own
+  // confirm (ELECT-5.7, #395). The person moves the camper back to Art, and then it finalizes.
+  step(
+    "finalize_electives",
+    {
+      ...at,
+      confirm: confirmIn(step("finalize_electives", at, "asks first"))
+    },
+    "refused",
+    [
+      [
+        "ELECT-5.7",
+        has(
+          "Not finalized. Swim is over its seats on Monday, Period 1: 3 of 2."
+        ),
+        "refused while over its seats, naming it"
+      ]
+    ]
+  );
+  step(
+    "move_elective_seat",
+    {
+      ...at,
+      camper: inArt,
+      day: "Monday",
+      time: "Period 1",
+      elective: "Art",
+      seen: now()
+    },
+    "done",
+    [["API-1.68", has(`Moved ${inArt} to Art, locked.`), "moved back"]]
+  );
   ticketed("finalize_electives", at, "Finalized Chugim in Week 2");
   step("read_final_elective_seats", { week: "Week 2" }, "done", [
     ["API-6.2", has('"camper_name": "Casey Madeup"'), "finalized seats go out"]
@@ -477,10 +534,11 @@ function electives() {
   const clear = step("read_electives_to_clear", {}, "done", [
     ["API-1.71", has("3 campers in all"), "what the Clear would take"]
   ]);
+  // Said as the screen's own Clear says it, in the camp's words (API-1.72, CORE-1.0, #423).
   ticketed(
     "clear_electives",
     { week: "Week 2", seen: seenIn(clear) },
-    "Cleared: 1 run, 3 campers"
+    "Cleared these seats and 3 campers."
   );
   landed(
     "campers cleared",
@@ -677,11 +735,7 @@ function everyCommand() {
     "any"
   );
   step("read_guessed_electives");
-  step(
-    "elective_looks_right",
-    { activity: "Swim", seen: "guessed" },
-    "any"
-  );
+  step("elective_looks_right", { activity: "Swim", seen: "guessed" }, "any");
   const copy = step("read_season_copy", { start_date: "2028-07-03" }, "any");
   step(
     "copy_season",
@@ -699,11 +753,7 @@ function everyCommand() {
   const checks = step("read_week_checks", week);
   ctx.seen = said(checks, "seen");
   const finding = /"([^"]+: \d+ of \d+)"/.exec(checks)?.[1];
-  step(
-    "accept_line",
-    { ...week, line: finding ?? "Swim: 1 of 2" },
-    "any"
-  );
+  step("accept_line", { ...week, line: finding ?? "Swim: 1 of 2" }, "any");
   step("publish_week", week);
   const csv = step("read_group_schedule", { ...week, as_csv: true });
   step("read_group_schedule", week);
@@ -788,11 +838,7 @@ function everyCommand() {
     "any"
   );
   ctx.seen = said(step("read_week_checks", week), "seen");
-  step(
-    "rainy_day",
-    { ...week, day: "Friday", seen: ctx.seen },
-    "any"
-  );
+  step("rainy_day", { ...week, day: "Friday", seen: ctx.seen }, "any");
   ctx.seen = said(step("read_week_checks", week), "seen");
   step(
     "lock_cells",
@@ -1014,12 +1060,15 @@ function everyCommand() {
   step("download_elective_files", week, "any");
   step("download_setup", {}, "any");
   // Learned answers.
+  // An answer is named by its line on What Shoresh has learned, never by its Id (API-1.150, #468).
   const learned = step("read_learned_answers", {}, "any");
-  const answerId = said(learned, "answer_id");
+  const line = /^- (.+?) \(/m.exec(
+    learned.slice(0, learned.indexOf("What Shoresh already knew"))
+  )?.[1];
   step(
     "change_learned_answer",
     {
-      answer_id: answerId ?? "none",
+      line: line ?? "none",
       answer: "x",
       seen: said(learned, "seen") ?? "x"
     },
@@ -1027,11 +1076,25 @@ function everyCommand() {
   );
   step(
     "forget_learned_answer",
-    { answer_id: answerId ?? "none", seen: said(learned, "seen") ?? "x" },
+    { line: line ?? "none", seen: said(learned, "seen") ?? "x" },
     "any"
   );
   step("forget_learned_pattern", { pattern: "none", seen: "x" }, "any");
-  step("undo_learned_answer", { undo: "none" }, "any");
+  // The command line holds no Undo between commands, so this is refused here, nothing asked
+  // (API-1.97).
+  step(
+    "undo_learned_answer",
+    { undo: "none" },
+    "refused",
+    [
+      [
+        "API-1.97",
+        (t) => t.startsWith("There's nothing to undo"),
+        "nothing asked"
+      ]
+    ],
+    true
+  );
   // The ask-first previews from earlier were never confirmed: nothing was taken away.
   ctx.unconfirmed = [ctx.deleteConfirm].filter(Boolean).length;
 }
@@ -1222,9 +1285,7 @@ async function aiCodeMode() {
     [
       [
         "API-1.119",
-        Boolean(
-          listed?.description.includes("- camp.read_group_schedule({")
-        ),
+        Boolean(listed?.description.includes("- camp.read_group_schedule({")),
         "lists the functions"
       ]
     ],
@@ -1271,27 +1332,38 @@ async function aiCodeMode() {
       ],
       [
         "API-1.122",
-        ran.includes(NOT_YET) && ran.includes("Printed:\nasks first"),
-        "the preview's text is in the answer"
+        ran.includes(NOT_YET) &&
+          ran.includes("Printed:\nasks first") &&
+          !/confirm: "[^"]+"/.test(ran),
+        "the preview's text is in the answer, without its confirm"
       ]
     ],
     ran
   );
 
-  // The person said yes to that preview (the check is the person here): the script sends its confirm.
-  const ticket = confirmIn(ran);
+  // A confirm a script sends is left out, so nothing is done in a script without the person's own
+  // yes (API-1.122, Greg 2026-11-21, #452). Here the script holds the very confirm the command
+  // line's preview gave for this version, which would delete it if it were sent.
+  const ticket = confirmIn(
+    step(
+      "delete_version",
+      { season: SEASON, week: "Week 1", version: "E2E ai script" },
+      "asks first"
+    )
+  );
   const done = await tool("run_script", {
     script: `const d = await camp.delete_version({ ...${week}, version: "E2E ai script", confirm: ${JSON.stringify(ticket ?? "")} });
 const v = await camp.list_versions(${week});
-return { done: d.ok && !d.asksFirst, gone: !v.text.includes("E2E ai script") };`
+return { done: d.ok && !d.asksFirst, kept: v.text.includes("E2E ai script") };`
   });
   add(
     "confirm",
     [
       [
         "API-1.122",
-        Boolean(ticket) && done.includes('Returned: {"done":true,"gone":true}'),
-        "the confirm it got deleted only that version"
+        Boolean(ticket) &&
+          done.includes('Returned: {"done":false,"kept":true}'),
+        "a confirm sent in a script does nothing"
       ]
     ],
     done
