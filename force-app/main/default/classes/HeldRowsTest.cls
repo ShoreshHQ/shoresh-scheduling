@@ -7,11 +7,13 @@
  */
 @IsTest
 private class HeldRowsTest {
+  private static String seatPrefix = Assignment__c.SObjectType.getDescribe(
+      SObjectDescribeOptions.DEFERRED
+    )
+    .getKeyPrefix();
+
   private static Id seatId(Integer i) {
-    return Id.valueOf(
-      Assignment__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
-        .getKeyPrefix() + String.valueOf(i).leftPad(12, '0')
-    );
+    return Id.valueOf(seatPrefix + String.valueOf(i).leftPad(12, '0'));
   }
 
   private static HeldRows seats() {
@@ -65,9 +67,9 @@ private class HeldRowsTest {
     }
   }
 
+  // Each kept from the values given, made fresh for each row, as Assign's are (CORE-6.22).
   @IsTest
   static void heldAsValuesTheyTakeUnderHalfTheHeapOfRecords() {
-    Date day = Date.newInstance(2026, 7, 6);
     Integer before = Limits.getHeapSize();
     List<Assignment__c> records = new List<Assignment__c>();
     for (Integer i = 0; i < 2000; i++) {
@@ -75,22 +77,22 @@ private class HeldRowsTest {
         new Assignment__c(
           Id = seatId(i),
           TimeBlock__c = null,
-          SpecialBlock__c = 'b2',
-          Date__c = day
+          SpecialBlock__c = 'b' + i,
+          Date__c = Date.newInstance(2026, 7, 6).addDays(i)
         )
       );
     }
     Integer asRecords = Limits.getHeapSize() - before;
+    records = null;
     before = Limits.getHeapSize();
     HeldRows held = seats();
-    for (Integer i = 0; i < records.size(); i++) {
-      Assignment__c seat = records[i];
+    for (Integer i = 0; i < 2000; i++) {
       held.add(
         new List<Object>{
-          seat.Id,
-          seat.TimeBlock__c,
-          seat.SpecialBlock__c,
-          seat.Date__c
+          seatId(i),
+          null,
+          'b' + i,
+          Date.newInstance(2026, 7, 6).addDays(i)
         }
       );
     }
