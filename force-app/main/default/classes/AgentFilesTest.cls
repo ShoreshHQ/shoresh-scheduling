@@ -162,7 +162,7 @@ private class AgentFilesTest {
     return asked;
   }
 
-  // API-1.88
+  // API-1.88; API-1.105: the AI is told what is wrong, never to finalize first.
   @IsTest
   static void anElectiveFileIsRefusedBeforeFinalize() {
     System.runAs(TestData.scheduler()) {
@@ -171,9 +171,12 @@ private class AgentFilesTest {
       List<Object> before = read(new AgentElectiveFile(), electiveAsked());
       Test.stopTest();
       Assert.areEqual(400, before[0]);
-      Assert.isTrue(
-        String.valueOf(before[1]).contains('isn\'t finalized yet'),
-        String.valueOf(before[1])
+      String said = String.valueOf(
+        ((Map<String, Object>) before[1]).get('message')
+      );
+      Assert.areEqual(
+        'Chugim in Week 1 isn\'t finalized yet, so it has no rosters or files to download.',
+        said
       );
     }
   }

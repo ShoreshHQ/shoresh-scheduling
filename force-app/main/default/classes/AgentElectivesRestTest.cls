@@ -249,6 +249,40 @@ private class AgentElectivesRestTest {
     }
   }
 
+  // API-1.72, API-1.105: seats still being worked on are refused naming them, with nothing
+  // cleared; the AI hears what is wrong, never the screen's "Finalize first, then clear".
+  @IsTest
+  static void clearOfSeatsStillWorkedOnSaysOnlyWhatIsWrong() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      String season = (String) AgentElectivesTestData.asked(
+          new Map<String, Object>()
+        )
+        .get('season');
+      String stamp = ElectiveSeatsController.clearPicture(
+          AgentElectivesTestData.ids.get('Season')
+        )
+        .stamp;
+      Test.startTest();
+      List<Object> refused = AgentElectivesTestData.send(
+        'clear_electives',
+        'POST',
+        new Map<String, Object>{ 'season' => season, 'seen' => stamp }
+      );
+      Test.stopTest();
+      String said = String.valueOf(refused[1]);
+      Assert.areEqual(400, refused[0], said);
+      Assert.isTrue(said.endsWith(' is still being worked on.'), said);
+      Assert.isFalse(said.contains('Finalize'), said);
+      Assert.areEqual(
+        1,
+        [SELECT COUNT() FROM ElectiveRun__c WITH SYSTEM_MODE],
+        'nothing cleared'
+      );
+    }
+  }
+
   /** The camp's own words (CORE-1.0): Chug / Chugim, Spot / Spots, Chanich / Chanichim, Pair / Pairs. */
   private static void campWords() {
     List<CampLabel__c> labels = new List<CampLabel__c>();

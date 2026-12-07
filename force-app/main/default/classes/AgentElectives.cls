@@ -56,7 +56,8 @@ public with sharing class AgentElectives {
 
   /**
    * The set and week's newest finalized run, whose files the screen's Download makes (API-1.88);
-   * refused when none is finalized yet.
+   * refused when none is finalized yet, saying only what is wrong (API-1.105: never "Finalize it
+   * first").
    */
   public static Run finalized(Map<String, Object> body) {
     Found found = find(body);
@@ -65,7 +66,7 @@ public with sharing class AgentElectives {
         found.run.setName +
           ' in ' +
           found.run.weekName +
-          ' isn\'t finalized yet, so it has no rosters or files to download. Finalize it first (finalize_electives).'
+          ' isn\'t finalized yet, so it has no rosters or files to download.'
       );
     }
     found.run.id = found.finalRun.id;

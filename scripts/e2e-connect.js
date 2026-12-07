@@ -44,10 +44,11 @@ const PERSON_DECIDES_ONLY = PERSON_DECIDES.replace(
   /^Nothing else was changed\. /,
   ""
 );
-/** A refusal ends with API-1.105's sentence that the person decides, said once. */
+/** A refusal ends with API-1.105's sentence that the person decides, "Nothing" said once. */
 const endsPersonDecides = (text) =>
-  text.includes(PERSON_DECIDES) ||
-  text.includes(`Nothing was changed. ${PERSON_DECIDES_ONLY}`);
+  text.includes(`Nothing was changed. ${PERSON_DECIDES_ONLY}`) ||
+  (text.includes(PERSON_DECIDES) &&
+    !/nothing was changed\.\s*Nothing else was changed\./i.test(text));
 const { toolResult, handle } = require(path.join(SHIPPED, "mcp.js"));
 
 // ---------- the org: CI not using it, the lock, the camp ----------
@@ -1062,8 +1063,9 @@ function everyCommand() {
   // Learned answers.
   // An answer is named by its line on What Shoresh has learned, never by its Id (API-1.150, #468).
   const learned = step("read_learned_answers", {}, "any");
-  const line = /^- (.+?) \(/m.exec(
-    learned.slice(0, learned.indexOf("What Shoresh already knew"))
+  const knew = learned.indexOf("What Shoresh already knew");
+  const line = /^- (.+) \(/m.exec(
+    knew < 0 ? learned : learned.slice(0, knew)
   )?.[1];
   step(
     "change_learned_answer",
@@ -1334,7 +1336,7 @@ async function aiCodeMode() {
         "API-1.122",
         ran.includes(NOT_YET) &&
           ran.includes("Printed:\nasks first") &&
-          !/confirm: "[^"]+"/.test(ran),
+          !/confirm"?\s*:\s*"[^"]+"/.test(ran),
         "the preview's text is in the answer, without its confirm"
       ]
     ],
@@ -1354,7 +1356,7 @@ async function aiCodeMode() {
   const done = await tool("run_script", {
     script: `const d = await camp.delete_version({ ...${week}, version: "E2E ai script", confirm: ${JSON.stringify(ticket ?? "")} });
 const v = await camp.list_versions(${week});
-return { done: d.ok && !d.asksFirst, kept: v.text.includes("E2E ai script") };`
+return { asksFirst: d.asksFirst === true, notYet: d.text.startsWith(${JSON.stringify(NOT_YET)}), kept: v.text.includes("E2E ai script") };`
   });
   add(
     "confirm",
@@ -1362,8 +1364,10 @@ return { done: d.ok && !d.asksFirst, kept: v.text.includes("E2E ai script") };`
       [
         "API-1.122",
         Boolean(ticket) &&
-          done.includes('Returned: {"done":false,"kept":true}'),
-        "a confirm sent in a script does nothing"
+          done.includes(
+            'Returned: {"asksFirst":true,"notYet":true,"kept":true}'
+          ),
+        "a confirm sent in a script is left out: it asks first, nothing done"
       ]
     ],
     done
