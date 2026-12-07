@@ -75,7 +75,10 @@ public with sharing class ElectiveSeatChecks {
     return seat;
   }
 
-  /** A new seat for the run, at the time checked. */
+  /**
+   * A new seat for the run, at the time checked. A field set here is held by ElectiveSeatDifference's
+   * inserts too, until the seat is written.
+   */
   public static Assignment__c newSeat(
     ElectiveRunState state,
     ElectiveSeatSaves.SeatIn seat,

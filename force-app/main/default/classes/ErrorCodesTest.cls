@@ -309,8 +309,9 @@ private class ErrorCodesTest {
           'Read: ' + [SELECT Detail__c FROM ErrorLog__c WITH USER_MODE].size()
         );
       } catch (QueryException e) {
+        // Salesforce names the object as the query wrote it, without the package's namespace.
         refused = e.getMessage()
-          .contains(String.valueOf(ErrorLog__c.SObjectType));
+          .contains(PackageSchema.localName(ErrorLog__c.SObjectType));
       }
     }
     Assert.isTrue(refused, 'Someone without Shoresh reads no Error Log');

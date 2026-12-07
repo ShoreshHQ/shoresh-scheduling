@@ -447,9 +447,11 @@ private class AgentReadTest {
       }
     }
     Assert.isNotNull(refused, 'the list was given: ' + JSON.serialize(answer));
+    // Salesforce names the field as the query wrote it, without the package's namespace
+    // ("No such column 'ShrinkShortWeek__c' on entity 'HereComesThe__Season__c'").
     Assert.isTrue(
       refused.getMessage()
-        .contains(Season__c.ShrinkShortWeek__c.getDescribe().getName()),
+        .contains(PackageSchema.localName(Season__c.ShrinkShortWeek__c)),
       refused.getMessage()
     );
   }

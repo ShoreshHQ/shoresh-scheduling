@@ -37,6 +37,18 @@ public with sharing class ElectiveRunState {
 
   /** The run as it is now, or refused when it is not there. */
   public ElectiveRunState(Id runId) {
+    this(runId, true);
+  }
+
+  /**
+   * The same without its seats, for a read that takes them itself, a part at a time
+   * (ElectiveSeats.openForAssign; CORE-6.22).
+   */
+  public static ElectiveRunState withoutSeats(Id runId) {
+    return new ElectiveRunState(runId, false);
+  }
+
+  private ElectiveRunState(Id runId, Boolean withSeats) {
     run = readRun(runId);
     save = ElectiveBigSave.progressOf(run);
     readGroups();
@@ -51,7 +63,9 @@ public with sharing class ElectiveRunState {
       shown.offer(offerings, openness);
     }
     readChoices();
-    readSeats();
+    if (withSeats) {
+      readSeats();
+    }
   }
 
   /**

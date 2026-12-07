@@ -12,7 +12,7 @@ public with sharing class ElectiveFinalizeRows extends ElectiveGivenRows {
     Id versionId
   ) {
     super(runId);
-    updates = named;
+    updates = new HeldRows(named);
     this.versionId = versionId;
   }
 

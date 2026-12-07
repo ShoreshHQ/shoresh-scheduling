@@ -289,9 +289,12 @@ These never bend for Shoresh.
   its Undo just saved (AgentCells, AgentUndo); an AI read's answer just made with its season said (AgentRequest); the
   seats sent before they are read, once read, and with the run's seats beside them in Assign's
   preview (AgentAssignElectiveSeats); the run's view and its text for the read before Assign (its
-  seats with only what Assign and its count read, ElectiveSeats.openForAssign; the screen's own view
+  seats with only what Assign and its count read, ElectiveSeats.openForAssign, read 200 at a time
+  after the rest of the view and noted once read; the screen's own view
   is unchanged); the
-  seats checked, and the rows to write worked out (ElectiveSeatSaves); and every run's view built
+  seats checked, and the rows to write worked out (ElectiveSeatSaves; held as their values,
+  HeldRows, never as records: installed, the namespace makes each record's field names longer,
+  repo ADR 0009 rule 7); and every run's view built
   (ElectiveSeats.viewOf). The elective tests, and the AI's clear_week and its Undo, assert the most
   of those readings and the heap held after; the other large-week tests read the heap a request still holds when it returns, its peak bounded
   only by the request finishing inside Salesforce's 6 MB. Rows a @TestSetup writes count against
@@ -306,7 +309,8 @@ These never bend for Shoresh.
   fallback); connect.test.js assignBodyIsTheOneApexReadsTyped;
   AgentAskFirstTest aLargeRequestsConfirmStillBindsEveryRun,
   aLargeRequestIsDoneOnlyWithItsOwnConfirm (a clear_week-sized body of 2,000 runs, each request
-  under half the CPU time); RunsBodyTest.
+  under half the CPU time); RunsBodyTest; HeldRowsTest (rows held as values, made again as given,
+  under half the heap of records).
 - **CORE-6.23** A part of the Shoresh page that stops working (a script error while a component
   is made, drawn or wired, in its lifecycle hooks, or in a handler a click or key runs) MUST be
   said as any other problem Shoresh can't explain, naming the part where it has a plain name

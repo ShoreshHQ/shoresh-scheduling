@@ -8,8 +8,31 @@
 public with sharing class ElectiveSeatDifference {
   // The unlocked seats there now, by camper, day and time; what is left at the end goes.
   public Map<String, Assignment__c> unlocked = new Map<String, Assignment__c>();
-  public List<Assignment__c> inserts = new List<Assignment__c>();
-  public List<Assignment__c> updates = new List<Assignment__c>();
+  // The rows to write, held as their values (HeldRows: a large camp's 12,000 held as records take
+  // most of a request's heap once the namespace lengthens every field's name).
+  public HeldRows inserts = new HeldRows(
+    Assignment__c.SObjectType,
+    new List<SObjectField>{
+      Assignment__c.ElectiveRun__c,
+      Assignment__c.Camper__c,
+      Assignment__c.Group__c,
+      Assignment__c.Date__c,
+      Assignment__c.TimeBlock__c,
+      Assignment__c.SpecialBlock__c,
+      Assignment__c.Offering__c,
+      Assignment__c.LinkedChoice__c
+    }
+  );
+  public HeldRows updates = new HeldRows(
+    Assignment__c.SObjectType,
+    new List<SObjectField>{
+      Assignment__c.Id,
+      Assignment__c.Offering__c,
+      Assignment__c.Group__c,
+      Assignment__c.LinkedChoice__c,
+      Assignment__c.ByHand__c
+    }
+  );
 
   public ElectiveSeatDifference(ElectiveRunState state) {
     for (Assignment__c seat : state.seats) {
@@ -26,16 +49,28 @@ public with sharing class ElectiveSeatDifference {
   public void add(Assignment__c seat) {
     Assignment__c held = unlocked.remove(keyOf(seat));
     if (held == null) {
-      inserts.add(seat);
+      // Every field ElectiveSeatChecks.newSeat sets, in inserts' order.
+      inserts.add(
+        new List<Object>{
+          seat.ElectiveRun__c,
+          seat.Camper__c,
+          seat.Group__c,
+          seat.Date__c,
+          seat.TimeBlock__c,
+          seat.SpecialBlock__c,
+          seat.Offering__c,
+          seat.LinkedChoice__c
+        }
+      );
     } else if (changes(held, seat)) {
       updates.add(
-        new Assignment__c(
-          Id = held.Id,
-          Offering__c = seat.Offering__c,
-          Group__c = seat.Group__c,
-          LinkedChoice__c = seat.LinkedChoice__c,
-          ByHand__c = false
-        )
+        new List<Object>{
+          held.Id,
+          seat.Offering__c,
+          seat.Group__c,
+          seat.LinkedChoice__c,
+          false
+        }
       );
     }
   }

@@ -6,7 +6,8 @@
  * or its Undo just saved (AgentCells, AgentUndo), and an AI read's answer just made with its season said
  * (AgentRequest), the seats sent before and after they are read and while they are
  * compared with the run's (AgentAssignElectiveSeats), the seats checked and the rows to write built
- * (ElectiveSeatSaves), and a run's view built (ElectiveSeats.viewOf) and written out for an AI.
+ * (ElectiveSeatSaves), and a run's view built (ElectiveSeats.viewOf), its seats read for Assign
+ * (ElectiveSeats.openForAssign) and written out for an AI.
  */
 public with sharing class HeapPeak {
   @TestVisible

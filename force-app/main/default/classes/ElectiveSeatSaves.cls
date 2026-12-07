@@ -119,8 +119,8 @@ public with sharing class ElectiveSeatSaves {
     ElectiveSeatDifference difference,
     List<DroppedIn> dropped
   ) {
-    List<Assignment__c> inserts = difference.inserts;
-    List<Assignment__c> updates = difference.updates;
+    HeldRows inserts = difference.inserts;
+    HeldRows updates = difference.updates;
     List<Assignment__c> deletes = difference.unlocked.values();
     HeapPeak.note('the rows to write built');
     ElectiveRun__c finished = new ElectiveRun__c(
@@ -144,8 +144,8 @@ public with sharing class ElectiveSeatSaves {
     Savepoint before = Database.setSavepoint();
     try {
       deleteForGood(deletes);
-      Database.update(updates, true, AccessLevel.USER_MODE);
-      Database.insert(inserts, true, AccessLevel.USER_MODE);
+      Database.update(updates.all(), true, AccessLevel.USER_MODE);
+      Database.insert(inserts.all(), true, AccessLevel.USER_MODE);
       state.bump(finished);
     } catch (Exception e) {
       Database.rollback(before);
