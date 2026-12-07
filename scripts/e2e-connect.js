@@ -1063,24 +1063,21 @@ function everyCommand() {
   // Learned answers.
   // An answer is named by its line on What Shoresh has learned, never by its Id (API-1.150, #468).
   const learned = step("read_learned_answers", {}, "any");
+  // A remembered answer's line, before its (how) and [mark], and its seen (connect/learned.js
+  // lineText).
   const knew = learned.indexOf("What Shoresh already knew");
-  const line = /^- (.+) \(/m.exec(
-    knew < 0 ? learned : learned.slice(0, knew)
-  )?.[1];
+  const remembered =
+    /^- (.+?) \([^()]*\)(?: \[[^\]]*\])? - remembered now: seen ("(?:[^"\\]|\\.)*")/m.exec(
+      knew < 0 ? learned : learned.slice(0, knew)
+    );
+  const line = remembered?.[1];
+  const seen = remembered ? JSON.parse(remembered[2]) : "x";
   step(
     "change_learned_answer",
-    {
-      line: line ?? "none",
-      answer: "x",
-      seen: said(learned, "seen") ?? "x"
-    },
+    { line: line ?? "none", answer: "x", seen },
     "any"
   );
-  step(
-    "forget_learned_answer",
-    { line: line ?? "none", seen: said(learned, "seen") ?? "x" },
-    "any"
-  );
+  step("forget_learned_answer", { line: line ?? "none", seen }, "any");
   step("forget_learned_pattern", { pattern: "none", seen: "x" }, "any");
   // The command line holds no Undo between commands, so this is refused here, nothing asked
   // (API-1.97).
