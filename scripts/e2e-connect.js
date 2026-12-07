@@ -24,6 +24,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync, execFileSync } = require("child_process");
+const { orgNamespace, withNamespace } = require("./org-namespace");
 
 const ROOT = path.join(__dirname, "..");
 const SHIPPED = path.join(
@@ -229,11 +230,24 @@ const confirmIn = (text) => /confirm: "([^"]+)"/.exec(text)?.[1];
 /** A seen an answer gave in words: seen: "x" or seen: x. */
 const seenIn = (text) => /seen: "?([^"\s]+?)"?(?:[\s.,;]|$)/.exec(text)?.[1];
 
-/** How many of a query's rows the org has now (read as the signed-in person). */
+/**
+ * How many of a query's rows the org has now (read as the signed-in person). Names are written
+ * bare and given the org's namespace here, when it was made with one (scripts/org-namespace.js).
+ */
+let namespaceRead;
 function count(soql) {
+  if (namespaceRead === undefined) namespaceRead = orgNamespace(ORG);
   const out = spawnSync(
     "sf",
-    ["data", "query", "--query", soql, "--target-org", ORG, "--json"],
+    [
+      "data",
+      "query",
+      "--query",
+      withNamespace(soql, namespaceRead),
+      "--target-org",
+      ORG,
+      "--json"
+    ],
     { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }
   );
   return JSON.parse(out.stdout || "{}").result?.totalSize ?? -1;

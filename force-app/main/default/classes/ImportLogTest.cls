@@ -51,7 +51,10 @@ private class ImportLogTest {
   /** The platform's refusal for an object the person has no permission on, nothing else. */
   private static void expectNoAccess(TypeException e, String operation) {
     Assert.areEqual(
-      'DML operation ' + operation + ' not allowed on Import__c',
+      'DML operation ' +
+        operation +
+        ' not allowed on ' +
+        PackageSchema.queryName(Import__c.SObjectType),
       e.getMessage()
     );
   }

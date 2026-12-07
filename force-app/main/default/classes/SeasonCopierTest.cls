@@ -256,10 +256,17 @@ private class SeasonCopierTest {
     Assert.areEqual(originals.size(), copies.size());
     Map<Id, SObject> byId = new Map<Id, SObject>(originals);
     for (SObject copy : copies) {
-      SObject original = byId.get((Id) copy.get('CopiedFrom__c'));
+      // Each object's own fields, whatever the org's namespace.
+      Schema.SObjectType type = copy.getSObjectType();
+      Schema.SObjectField copiedFrom = PackageSchema.field(
+        type,
+        'CopiedFrom__c'
+      );
+      Schema.SObjectField sortOrder = PackageSchema.field(type, 'SortOrder__c');
+      SObject original = byId.get((Id) copy.get(copiedFrom));
       Assert.isNotNull(original, 'Every copy links to its original');
       Assert.areEqual(original.get('Name'), copy.get('Name'));
-      Assert.areEqual(original.get('SortOrder__c'), copy.get('SortOrder__c'));
+      Assert.areEqual(original.get(sortOrder), copy.get(sortOrder));
     }
   }
 

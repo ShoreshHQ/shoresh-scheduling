@@ -188,16 +188,33 @@ const {
   Results,
   renderReport
 } = require("./a11y-browser-check-lib.js");
+const {
+  orgNamespace,
+  withNamespace,
+  bareName,
+  tabPath,
+  tagPrefix,
+  ownTags
+} = require("./org-namespace.js");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // Our own components, by tag (c-week-editor) or module (c/weekEditor), for telling our errors
-// from Salesforce's.
+// from Salesforce's; in an org made with the package's namespace, by its name instead
+// (herecomesthe-week-editor, herecomesthe/weekEditor). Both are accepted, so this needn't know
+// which the org is: the package's namespace is enough here.
 const OUR_COMPONENTS = (() => {
   const names = readdirSync(join(ROOT, "force-app/main/default/lwc"));
   const tags = names.map((n) =>
     n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
   );
-  return new RegExp(`\\bc[-/](${[...tags, ...names].join("|")})\\b`, "i");
+  const { namespace } = JSON.parse(
+    readFileSync(join(ROOT, "sfdx-project.json"), "utf8")
+  );
+  const owners = ["c", ...(namespace ? [namespace] : [])].join("|");
+  return new RegExp(
+    `\\b(?:${owners})[-/](${[...tags, ...names].join("|")})\\b`,
+    "i"
+  );
 })();
 const ORG = "shoresh-test";
 // The check's own made-up camp, set up by the walkthrough's seed (scripts/apex/sample-version.apex)
@@ -206,8 +223,12 @@ const ORG = "shoresh-test";
 const CAMP = "Keyboard check camp (made up)";
 const SEED = join("scripts", "apex", "sample-version.apex");
 const SEED_NAME = "final String CAMP_NAME = 'Sample Camp (made up)';";
-const TAB_PATH = "/lightning/n/Camp_Setup";
-const APP = "c-camp-setup";
+// The test org's namespace ("HereComesThe", or "" for an org made without one), read before the
+// browser starts (readNamespace). Our components are drawn under it, so every selector naming one
+// goes through drawn(): <c-camp-setup>, or <herecomesthe-camp-setup>.
+let NAMESPACE = "";
+const drawn = (selector) => ownTags(selector, NAMESPACE);
+let APP = "c-camp-setup";
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // The fixed activity the check deletes and adds again in its camp, so the run's week no longer
 // matches setup (for Update to match setup). Period 6 is free every day on the made-up camp.
@@ -339,7 +360,10 @@ function seedCamp() {
       ORG,
       "--json",
       "--query",
-      `SELECT COUNT() FROM Camp__c WHERE Name = '${CAMP}'`
+      withNamespace(
+        `SELECT COUNT() FROM Camp__c WHERE Name = '${CAMP}'`,
+        NAMESPACE
+      )
     ])
   ).result.totalSize;
   if (count === 0) {
@@ -477,7 +501,10 @@ function checkCampId() {
         ORG,
         "--json",
         "--query",
-        `SELECT Id FROM Camp__c WHERE Name = '${CAMP}' LIMIT 1`
+        withNamespace(
+          `SELECT Id FROM Camp__c WHERE Name = '${CAMP}' LIMIT 1`,
+          NAMESPACE
+        )
       ])
     ).result.records[0].Id;
   return campIdRead;
@@ -487,7 +514,8 @@ function checkCampId() {
  * The Shoresh tab on the check's own camp: Camp setup opens on the first camp by name otherwise
  * ("Camp Cedar Ridge (made up)" sorts first since 2026-11-02).
  */
-const campTab = (more = "") => `${TAB_PATH}?c__camp=${checkCampId()}${more}`;
+const campTab = (fields = {}) =>
+  tabPath(NAMESPACE, { camp: checkCampId(), ...fields });
 
 /** The sign-in link, kept in memory only. Any failure is reported without it. */
 function signInUrl() {
@@ -522,7 +550,9 @@ let shotCount = 0;
 const pause = (ms) => page.waitForTimeout(ms);
 
 async function focus() {
-  return page.evaluate(`(${describeFocus.toString()})(document)`);
+  return page.evaluate(
+    `(${describeFocus.toString()})(document, ${JSON.stringify(tagPrefix(NAMESPACE))})`
+  );
 }
 
 async function press(key, settle = 120) {
@@ -855,7 +885,7 @@ async function chooseOption(re, { max = 30 } = {}) {
 /** Every enabled rail control is reached by Tab, in one pass from the first. */
 async function toolbarReach(screen) {
   const controls = page
-    .locator("c-week-editor .rail")
+    .locator(drawn("c-week-editor .rail"))
     .locator(
       'button, input, select, a[href], [role="combobox"], [tabindex="0"]'
     );
@@ -953,7 +983,7 @@ async function arrowTo(re, { max = 20 } = {}) {
 
 // Screens visited earlier stay in the page, hidden: only what is on screen counts.
 const shown = (selector) =>
-  page.locator(APP).locator(`${selector} >> visible=true`);
+  page.locator(APP).locator(drawn(`${selector} >> visible=true`));
 const exists = async (selector) => (await shown(selector).count()) > 0;
 
 const grid = (f) => f.inGrid;
@@ -1204,7 +1234,7 @@ async function bunkMoves() {
   const G = "Groups";
   const BUNK = "Bunk 1";
   await openFromMenu(G, /^Groups\b/);
-  const groups = 'c-editable-table[data-id="groups"]';
+  const groups = drawn('c-editable-table[data-id="groups"]');
   // Which unit's table, and which box, has the cursor (through shadow roots).
   const where = () =>
     page.evaluate(() => {
@@ -1212,7 +1242,8 @@ async function bunkMoves() {
       let division = null;
       let field = null;
       while (el) {
-        if (el.tagName === "C-EDITABLE-TABLE") division = el.heading || null;
+        if (el.tagName === `${window.__ownTag}-editable-table`.toUpperCase())
+          division = el.heading || null;
         if (el.dataset && el.dataset.field) field = el.dataset.field;
         if (!el.shadowRoot || !el.shadowRoot.activeElement) break;
         el = el.shadowRoot.activeElement;
@@ -1295,8 +1326,8 @@ async function placeChangesType() {
   const L = "Locations";
   const TYPE = "Check type";
   await openFromMenu(L, /^Locations\b/);
-  const places = 'c-editable-table[data-id="locations"]';
-  const types = 'c-editable-table[data-id="location-types"]';
+  const places = drawn('c-editable-table[data-id="locations"]');
+  const types = drawn('c-editable-table[data-id="location-types"]');
   const typeNames = () =>
     shown(`${types} lightning-input[data-field="Name"] input`).evaluateAll(
       (inputs) => inputs.map((i) => i.value).filter(Boolean)
@@ -1328,7 +1359,8 @@ async function placeChangesType() {
       let section = null;
       let field = null;
       while (el) {
-        if (el.tagName === "C-EDITABLE-TABLE") section = el.dataset.type;
+        if (el.tagName === `${window.__ownTag}-editable-table`.toUpperCase())
+          section = el.dataset.type;
         if (el.dataset && el.dataset.field) field = el.dataset.field;
         if (!el.shadowRoot || !el.shadowRoot.activeElement) break;
         el = el.shadowRoot.activeElement;
@@ -1353,7 +1385,8 @@ async function placeChangesType() {
     );
     const now = await where();
     const step = `Pool to ${to}: the cursor goes with it to its notes in the new section`;
-    if (now.field === "Notes__c" && now.section !== from) {
+    // The box's field as the page names it (HereComesThe__Notes__c in a namespaced org).
+    if (bareName(now.field, NAMESPACE) === "Notes__c" && now.section !== from) {
       results.pass(
         L,
         step,
@@ -1420,7 +1453,7 @@ async function listIntoTable() {
     page.locator(APP).locator(`${screen} > [data-id="setup-rail"]`);
   await page
     .locator(APP)
-    .locator(`${screen} c-list-import input[data-id="file"]`)
+    .locator(drawn(`${screen} c-list-import input[data-id="file"]`))
     .setInputFiles({
       name: "check-bunks.csv",
       mimeType: "text/csv",
@@ -1437,7 +1470,7 @@ async function listIntoTable() {
   await pause(1500);
   const seen = await screenEl().evaluate((rail) => {
     const el = rail.parentElement;
-    const list = el.querySelector("c-list-import");
+    const list = el.querySelector(`${window.__ownTag}-list-import`);
     const root = list && list.shadowRoot;
     const row = (name) =>
       root &&
@@ -1509,7 +1542,7 @@ async function listIntoTable() {
   });
   const pressed = await screenEl().evaluate((rail) => {
     const el = rail.parentElement;
-    const root = el.querySelector("c-list-import").shadowRoot;
+    const root = el.querySelector(`${window.__ownTag}-list-import`).shadowRoot;
     const button = root.querySelector("button[data-leave]");
     const tr = button && button.closest("tr");
     return button
@@ -1658,7 +1691,7 @@ async function specialListIntoTable() {
     )
     .join("\n");
   await listEl()
-    .locator('c-list-import input[data-id="file"]')
+    .locator(drawn('c-list-import input[data-id="file"]'))
     .setInputFiles({
       name: "check-special.csv",
       mimeType: "text/csv",
@@ -1666,7 +1699,7 @@ async function specialListIntoTable() {
     });
   await pause(1500);
   const seen = await listEl().evaluate((el, name) => {
-    const root = el.querySelector("c-list-import").shadowRoot;
+    const root = el.querySelector(`${window.__ownTag}-list-import`).shadowRoot;
     const visible = (node) => !!node && node.getClientRects().length > 0;
     const row = [...root.querySelectorAll("tr[data-row]")].find(
       (tr) => tr.dataset.row === name
@@ -1767,8 +1800,9 @@ async function pasteIntoTable() {
       .locator(APP)
       .locator(`${screen} > [data-id="setup-rail"]`)
       .evaluate((rail) => {
-        const root =
-          rail.parentElement.querySelector("c-list-import").shadowRoot;
+        const root = rail.parentElement.querySelector(
+          `${window.__ownTag}-list-import`
+        ).shadowRoot;
         const tr = [...root.querySelectorAll("tr[data-row]")].find(
           (row) => row.dataset.row === "Check pasted bunk"
         );
@@ -1880,7 +1914,7 @@ async function programsListIntoTable() {
     page.locator(APP).locator(`${screen} > [data-id="setup-rail"]`);
   await page
     .locator(APP)
-    .locator(`${screen} c-list-import input[data-id="file"]`)
+    .locator(drawn(`${screen} c-list-import input[data-id="file"]`))
     .setInputFiles({
       name: "check-programs.csv",
       mimeType: "text/csv",
@@ -1892,7 +1926,7 @@ async function programsListIntoTable() {
   await pause(1500);
   const seen = await screenEl().evaluate((rail, name) => {
     const el = rail.parentElement;
-    const root = el.querySelector("c-list-import").shadowRoot;
+    const root = el.querySelector(`${window.__ownTag}-list-import`).shadowRoot;
     const tr = [...root.querySelectorAll("tr[data-row]")].find(
       (row) => row.dataset.row === name
     );
@@ -2364,7 +2398,7 @@ async function faceWords(key) {
   const headed = key === "recurringActivities";
   return page
     .locator(APP)
-    .locator(`c-roots [data-card="${key}"] c-roots-glimpse`)
+    .locator(drawn(`c-roots [data-card="${key}"] c-roots-glimpse`))
     .first()
     .evaluate((glimpse, rowHeads) => {
       const root = glimpse.shadowRoot || glimpse;
@@ -2425,7 +2459,7 @@ async function rootsPolish() {
   // The Weeks card's bars: at most twelve, each wide enough to read as a week.
   const bars = await page
     .locator(APP)
-    .locator('c-roots [data-card="weeks"] svg rect')
+    .locator(drawn('c-roots [data-card="weeks"] svg rect'))
     .evaluateAll((rects) =>
       rects
         .filter((r) => Number(r.getAttribute("height")) > 30)
@@ -2549,7 +2583,7 @@ async function rootsPolish() {
     await pause(1500);
     const geometry = await page
       .locator(APP)
-      .locator("c-roots")
+      .locator(drawn("c-roots"))
       .first()
       .evaluate((roots) => {
         const root = roots.shadowRoot || roots;
@@ -2606,7 +2640,7 @@ const isHandCard = (re) => (f) =>
 const handLabels = () =>
   page
     .locator(APP)
-    .locator("c-roots-hand [data-hand]:not([data-gone])")
+    .locator(drawn("c-roots-hand [data-hand]:not([data-gone])"))
     .evaluateAll((cards) => cards.map((c) => c.getAttribute("aria-label")));
 
 async function handShot(name) {
@@ -2637,7 +2671,7 @@ async function restTable() {
   const places = () =>
     page
       .locator(APP)
-      .locator("c-roots")
+      .locator(drawn("c-roots"))
       .first()
       .evaluate((roots) =>
         [...(roots.shadowRoot || roots).querySelectorAll("[data-card]")]
@@ -2659,11 +2693,11 @@ async function handProblems() {
   // Measured where they lie on the page (in a short window, partly below the fold).
   return page
     .locator(APP)
-    .locator("c-roots")
+    .locator(drawn("c-roots"))
     .first()
     .evaluate((roots) => {
       const root = roots.shadowRoot || roots;
-      const handHost = root.querySelector("c-roots-hand");
+      const handHost = root.querySelector(`${window.__ownTag}-roots-hand`);
       const handRoot = handHost.shadowRoot || handHost;
       const hand = handRoot
         .querySelector('[data-id="hand"]')
@@ -2925,7 +2959,7 @@ async function rootsHand() {
   while (Date.now() < end) {
     const n = await page
       .locator(APP)
-      .locator("c-roots-hand [data-hand][data-gone]")
+      .locator(drawn("c-roots-hand [data-hand][data-gone]"))
       .count();
     if (n && !flying) {
       flying = true;
@@ -2955,7 +2989,7 @@ async function rootsHand() {
   if (!after.length) {
     const calm = await page
       .locator(APP)
-      .locator('c-roots-hand [data-id="calm"]')
+      .locator(drawn('c-roots-hand [data-id="calm"]'))
       .textContent();
     if (calm.trim() === "Nothing needs a look") {
       results.pass(S, "A calm camp is an empty hand, said once", calm.trim());
@@ -2999,7 +3033,7 @@ async function openQuestionIds() {
       .filter(Boolean);
     const find = (roots) => {
       for (const root of roots) {
-        const screen = root.querySelector("c-import-screen");
+        const screen = root.querySelector(`${window.__ownTag}-import-screen`);
         if (screen) return screen;
         const deeper = [...root.querySelectorAll("*")]
           .map((el) => el.shadowRoot)
@@ -3116,7 +3150,7 @@ async function importLastYear() {
   }
   await page
     .locator(APP)
-    .locator('c-import-screen input[data-id="files"]')
+    .locator(drawn('c-import-screen input[data-id="files"]'))
     .setInputFiles([
       {
         name: "check-last-year-monday.csv",
@@ -3349,7 +3383,7 @@ async function campSetup() {
     async () => {
       await openFromMenu("Locations", /^Locations\b/);
       const L = "Locations";
-      const table = 'c-editable-table[data-id="locations"]';
+      const table = drawn('c-editable-table[data-id="locations"]');
       const names = () =>
         shown(`${table} lightning-input[data-field="Name"] input`).evaluateAll(
           (inputs) => inputs.map((i) => i.value).filter(Boolean)
@@ -3579,7 +3613,7 @@ async function specialEvents() {
   const DAY = "Check day";
   await openFromMenu(E, /^Special events/);
   await axe(E);
-  const days = 'c-editable-table[data-id="special-days"]';
+  const days = drawn('c-editable-table[data-id="special-days"]');
   const names = () =>
     shown(`${days} lightning-input[data-field="Name"] input`).evaluateAll(
       (inputs) => inputs.map((i) => i.value).filter(Boolean)
@@ -3767,7 +3801,7 @@ async function programRow() {
   const NAME = "Check program";
   await openFromMenu(P, /^Programs\b/);
   await axe(P);
-  const table = 'c-editable-table[data-id="programs"]';
+  const table = drawn('c-editable-table[data-id="programs"]');
   const inputs = () =>
     shown(`${table} lightning-input[data-field="Name"] input`);
   const names = () =>
@@ -3830,7 +3864,7 @@ async function settingsList() {
   const S = "Settings";
   await openFromMenu(S, /^Settings/, /^Settings$/);
   await axe(S);
-  const list = "c-learned";
+  const list = drawn("c-learned");
   const title = await shown(`${list} [data-id="list-title"]`)
     .first()
     .textContent()
@@ -3877,7 +3911,7 @@ async function settingsList() {
  */
 async function aboutLegal() {
   const S = "Settings";
-  const about = "c-about";
+  const about = drawn("c-about");
   const refs = await shown(`${about} a.ref`).count();
   const notes = await shown(`${about} li[data-note]`).count();
   if (refs === 5 && notes === 5) {
@@ -3999,7 +4033,7 @@ async function electiveCampWord() {
     press("Tab", 200)
   );
   await pause(2000);
-  const menu = page.locator(APP).locator("c-menu");
+  const menu = page.locator(APP).locator(drawn("c-menu"));
   const label = async (key) =>
     ((await menu.locator(`[data-item="${key}"]`).textContent()) || "")
       .replace(/\s+/g, " ")
@@ -4146,7 +4180,7 @@ async function guessedMark() {
 async function activityChangesPriority() {
   const A = "Activities";
   await openFromMenu(A, /^Activities\b/);
-  const sections = 'c-editable-table[data-id="activities"]';
+  const sections = drawn('c-editable-table[data-id="activities"]');
   // Which section shows the activity (each is its own table), and whether its row is marked
   // open there.
   const sectionOf = (name) =>
@@ -4283,7 +4317,7 @@ async function counterMenu(S) {
     throw new Error("The counter not reached with Tab.");
   const opened = await page
     .locator(APP)
-    .locator("c-week-checks >> visible=true")
+    .locator(drawn("c-week-checks >> visible=true"))
     .first()
     .evaluate((el) => {
       const pop = el.shadowRoot.querySelector('[data-id="counter"]');
@@ -5067,7 +5101,7 @@ async function acceptLine(S) {
   );
   const left = await page
     .locator(APP)
-    .locator("c-week-checks >> visible=true")
+    .locator(drawn("c-week-checks >> visible=true"))
     .first()
     .evaluate(
       (el, said) =>
@@ -5320,17 +5354,17 @@ async function measureLocks() {
         );
       };
       const root = g.shadowRoot || g;
-      const dots = root.querySelectorAll("c-dot").length;
+      const dots = root.querySelectorAll(`${window.__ownTag}-dot`).length;
       const cells = [...root.querySelectorAll(".cell_locked")].map((c) => {
         const inner = c.querySelector(".cell-inner");
         const st = getComputedStyle(inner);
         const outlined = /\bcell_(picked|chosen|same|fits|stretching)\b/.test(
           c.className
         );
-        const lock = c.querySelector(".cell-lock c-lock");
+        const lock = c.querySelector(`.cell-lock ${window.__ownTag}-lock`);
         const svg = lock && (lock.shadowRoot || lock).querySelector("svg");
         const nameEl = c.querySelector(".cell-name:not(.slds-assistive-text)");
-        const corner = c.querySelector(".cell-dot c-dot");
+        const corner = c.querySelector(`.cell-dot ${window.__ownTag}-dot`);
         const mark =
           corner &&
           (corner.shadowRoot || corner).querySelector(
@@ -5625,7 +5659,7 @@ ScheduleDaySaves.write(version.Id, saves);
 /** Loads the app again (and its camp), so what the check just made by Apex is in what it read. */
 async function reloadApp() {
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
+  await page.locator(APP).locator(drawn("c-menu")).waitFor({ timeout: 60000 });
   await pause(3000);
   if (await exists('lightning-combobox[data-id="camp"]')) {
     if (!(await tabTo(named(/^Camp\b/, { tag: "button" }), { max: 40 })))
@@ -6424,9 +6458,12 @@ async function electives() {
           waitUntil: "domcontentloaded",
           timeout: 60000
         });
-        await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
+        await page
+          .locator(APP)
+          .locator(drawn("c-menu"))
+          .waitFor({ timeout: 60000 });
         await pause(3000);
-        const menu = page.locator(APP).locator("c-menu");
+        const menu = page.locator(APP).locator(drawn("c-menu"));
         const coming = [];
         for (const key of ["electives", "electiveSeats"]) {
           const entry = menu.locator(`[data-item="${key}"]`);
@@ -6453,7 +6490,7 @@ async function electives() {
         await openFromMenu(E, /^Electives\b/);
         await page
           .locator(APP)
-          .locator('[data-screen="electives"] c-editable-table')
+          .locator(drawn('[data-screen="electives"] c-editable-table'))
           .first()
           .waitFor({ timeout: 60000 });
         await axe(E);
@@ -6473,7 +6510,7 @@ async function electives() {
         );
         const shownName = await page
           .locator(APP)
-          .locator('c-elective-details [data-id="choice-name"] input')
+          .locator(drawn('c-elective-details [data-id="choice-name"] input'))
           .first()
           .inputValue()
           .catch(() => "");
@@ -6621,7 +6658,10 @@ async function electivesOnGrid(openManual) {
         waitUntil: "domcontentloaded",
         timeout: 60000
       });
-      await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
+      await page
+        .locator(APP)
+        .locator(drawn("c-menu"))
+        .waitFor({ timeout: 60000 });
       await pause(3000);
       await openManual();
       if (await exists('[data-id="start-week"]')) {
@@ -6732,13 +6772,13 @@ function downloadedRows(path) {
  */
 async function electivesImport(E, names) {
   const origin = new URL(page.url()).origin;
-  await page.goto(`${origin}${campTab("&c__preview=electives")}`, {
+  await page.goto(`${origin}${campTab({ preview: "electives" })}`, {
     waitUntil: "domcontentloaded",
     timeout: 60000
   });
   await page
     .locator(APP)
-    .locator('[data-screen="electives"] c-editable-table')
+    .locator(drawn('[data-screen="electives"] c-editable-table'))
     .first()
     .waitFor({ timeout: 60000 });
   await pause(3000);
@@ -6787,7 +6827,9 @@ async function electivesImport(E, names) {
   await axe("Electives, Import a list open");
   const input = page
     .locator(APP)
-    .locator('[data-screen="electives"] c-list-import input[data-id="file"]');
+    .locator(
+      drawn('[data-screen="electives"] c-list-import input[data-id="file"]')
+    );
   // The download, with one offering's seats changed.
   const edited = rows
     .map((r) => (r === linked ? [r[0], r[1], 14, r[3], r[4]] : r))
@@ -6939,12 +6981,15 @@ async function bringInChoices() {
       waitUntil: "domcontentloaded",
       timeout: 60000
     });
-    await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
+    await page
+      .locator(APP)
+      .locator(drawn("c-menu"))
+      .waitFor({ timeout: 60000 });
     await pause(3000);
     await openFromMenu("Elective seats", /^Elective seats\b/);
     await page
       .locator(APP)
-      .locator("c-elective-seats")
+      .locator(drawn("c-elective-seats"))
       .waitFor({ timeout: 60000 });
     await pause(1500);
     // The check's week, then its set, on Elective seats.
@@ -6966,14 +7011,14 @@ async function bringInChoices() {
     });
     const setsShown = await page
       .locator(APP)
-      .locator('c-choices-import [data-id="set"]')
+      .locator(drawn('c-choices-import [data-id="set"]'))
       .first()
       .evaluate(
         (p) => ((p.options || []).find((o) => o.value === p.value) || {}).label
       );
     const weekShown = await page
       .locator(APP)
-      .locator('c-choices-import [data-id="week"]')
+      .locator(drawn('c-choices-import [data-id="week"]'))
       .first()
       .evaluate(
         (p) => ((p.options || []).find((o) => o.value === p.value) || {}).label
@@ -6993,7 +7038,7 @@ async function bringInChoices() {
     await axe(`${S}: the start`);
     await page
       .locator(APP)
-      .locator('c-choices-import input[data-id="file"]')
+      .locator(drawn('c-choices-import input[data-id="file"]'))
       .setInputFiles({
         name: "check-choices.csv",
         mimeType: "text/csv",
@@ -7169,12 +7214,15 @@ async function electiveSeats() {
           waitUntil: "domcontentloaded",
           timeout: 60000
         });
-        await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
+        await page
+          .locator(APP)
+          .locator(drawn("c-menu"))
+          .waitFor({ timeout: 60000 });
         await pause(3000);
         await openFromMenu(S, /^Elective seats\b/);
         await page
           .locator(APP)
-          .locator("c-elective-seats")
+          .locator(drawn("c-elective-seats"))
           .waitFor({ timeout: 60000 });
         await pause(1500);
         await pickWeek();
@@ -7281,9 +7329,21 @@ async function seatsDownloadsAndClear(S) {
   });
 }
 
+/** The org's namespace, and our components' tags and the tab's address with it. */
+function readNamespace() {
+  try {
+    NAMESPACE = orgNamespace(ORG);
+  } catch (e) {
+    say(`${e.message} (is it expired? scripts/renew-test-org.sh)`);
+    process.exit(1);
+  }
+  APP = drawn("c-camp-setup");
+}
+
 async function main() {
   refuseInCi();
   refuseWhileCiRuns();
+  readNamespace();
   week = seedCamp();
   guessed = seedGuess();
   seedPlacedWeek();
@@ -7296,6 +7356,10 @@ async function main() {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 }
   });
+  // What our components' tags start with, for the checks that look inside the page itself.
+  await context.addInitScript((tag) => {
+    window.__ownTag = tag;
+  }, tagPrefix(NAMESPACE));
   page = await context.newPage();
   page.setDefaultTimeout(30000);
   let commit = "unknown";
@@ -7307,7 +7371,10 @@ async function main() {
   try {
     try {
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-      await page.locator(APP).locator("c-menu").waitFor({ timeout: 60000 });
+      await page
+        .locator(APP)
+        .locator(drawn("c-menu"))
+        .waitFor({ timeout: 60000 });
     } catch {
       throw new Error("Could not open the Shoresh tab in the test org.");
     }

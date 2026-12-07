@@ -10,7 +10,7 @@ const os = require("os");
 const path = require("path");
 const { byName } = require("../capabilities");
 const { call: callAs, exportModules } = require("../client");
-// A camp without a namespace, as the test org is; namespaces are camp.test.js's.
+// A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 const call = (name, input, options) =>
   callAs(name, input, {
     camp: async () => ({ namespace: "", version: null }),

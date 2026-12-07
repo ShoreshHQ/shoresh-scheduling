@@ -173,10 +173,22 @@ same for our components' tags (`docs/adr/0009-namespace-safe-names.md`):
   in `connect/` (its pages are built outside Salesforce, where the tag is always `c-`) aren't read.
   It catches stylesheets, which no Jest run can check.
 
-None of them proves the namespaced org works. The test org is still created without the namespace
-(`--no-namespace` in `scripts/renew-test-org.sh`), so CI keeps checking the same un-namespaced app
-it always has; the first real namespaced check is a package version (`sf package version create
---code-coverage`), which needs Greg's go-ahead.
+None of them proves the namespaced org works; the test org does. Since Greg's decision of
+2026-12-06, `scripts/renew-test-org.sh` makes it with the namespace from `sfdx-project.json`, so
+from that renewal on CI deploys and tests Shoresh named as it is once installed
+(`HereComesThe__Camp__c`, the tab `HereComesThe__Camp_Setup`, actions at
+`/services/apexrest/HereComesThe/v1/...`, components drawn as `<herecomesthe-...>`). Everything
+that works against the test org reads its namespace from the org and works either way:
+
+- CI's permission set step names `Scheduler`, which the CLI finds by name alone, with or without
+  the namespace.
+- `scripts/run-apex-tests.mjs` reads the org's namespace first and runs each class by its
+  namespaced name (`HereComesThe.AlphaTest`), as the CLI names them.
+- `scripts/try-in-test-org.sh`, `scripts/a11y-browser-check.mjs`, `scripts/e2e-connect.js` and
+  `scripts/break-rebuild/` build the tab's address, queries' names, action addresses and our
+  components' tags through `scripts/org-namespace.js`. Anonymous Apex needs nothing: code in the
+  org resolves `Camp__c` to its own namespace.
+- The connector finds the namespace itself (`connect/camp.js`, from its static resource).
 
 ## Checks that catch org-only mistakes early (in "LWC Jest and Code Analyzer")
 
@@ -411,8 +423,11 @@ this on this Mac from the project folder:
 scripts/renew-test-org.sh
 ```
 
-It deletes the old test org, creates a new 30-day one, hands its login to GitHub as
-`SFDX_AUTH_URL_CI` (nothing is shown on screen or saved to a file), and prints the new expiry
+It first checks, before deleting anything, that no unknown test org exists, that the Dev Hub has
+the package's namespace (`HereComesThe`, from `sfdx-project.json`) linked to it, and that the
+Dev Hub's daily allowance of new test orgs isn't used up. Then it deletes the old test org,
+creates a new 30-day one with the namespace, hands its login to GitHub as `SFDX_AUTH_URL_CI`
+(nothing is shown on screen or saved to a file), and prints the new org's namespace and expiry
 date. Then re-run the failed check: on the pull request, **Checks** tab → **CI** →
 **Re-run all jobs**. Each renewal is also a clean from-scratch check.
 
