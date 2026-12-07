@@ -130,6 +130,8 @@ public with sharing class ElectiveClear {
       return started;
     }
     deleteForGood(going, campers);
+    // What was cleared in the request, as read to clear it.
+    HeapPeak.note('the rows cleared');
     Result result = new Result();
     result.runs = going.size();
     result.campers = campers.size();

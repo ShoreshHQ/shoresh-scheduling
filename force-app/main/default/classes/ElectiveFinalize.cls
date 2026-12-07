@@ -17,6 +17,9 @@
 public with sharing class ElectiveFinalize {
   // Schedule__c.VersionReason__c of the version Finalize keeps.
   public static final String ELECTIVES_FINALIZED = 'ElectivesFinalized';
+  // What a seat given its names counts as, against the rows one request saves (finalizeRun).
+  @TestVisible
+  private static final Integer NAMED_SEAT_ROWS = 3;
 
   /** Finalize, or refused with the reason. */
   public static ElectiveSeats.RunView finalizeRun(Id runId, Decimal revision) {
@@ -42,10 +45,13 @@ public with sharing class ElectiveFinalize {
     try {
       Id versionId = keepSchedule(state);
       HeldRows named = namedSeats(state);
-      // The version kept is a few rows (its days); the seats and the run are the rest.
+      // The version kept is a few rows (its days); the seats and the run are the rest. A seat named
+      // counts three times: Salesforce takes about three times as long to save it as a new seat
+      // (measured in the namespaced test org, 2026-12-07: 5,980 named in 5.3 s), so one request
+      // stays under half its CPU time (CORE-6.22).
       if (
         !ElectiveSeatSaves.fitsOneSave(
-          named.size() + state.days.stored.size() + 3
+          NAMED_SEAT_ROWS * named.size() + state.days.stored.size() + 3
         )
       ) {
         // ADR 0018 choice 59: the names go on in the background; Final once every seat has them.

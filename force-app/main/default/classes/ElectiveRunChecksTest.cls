@@ -340,9 +340,14 @@ private class ElectiveRunChecksTest {
   @IsTest
   static void finalizeWithALargeSecondProgramIsUnderHalfTheLimits() {
     System.runAs(TestData.scheduler()) {
-      // Chugim in Periods 1 to 4, Monday to Friday, for both bunks: 20 elective times, 100
-      // campers, 2,000 seats, saved in one request.
-      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(100).wholeWeek();
+      // Chugim in Periods 1 to 4, Monday to Friday, for both bunks: 20 elective times, as many
+      // campers as Finalize names in one request (99: 1,980 seats, each counting three rows of
+      // ElectiveSeatSaves' 6,000), saved in one request.
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(
+          (ElectiveSeatSaves.ONE_SAVE_ROWS - 20) /
+          (20 * ElectiveFinalize.NAMED_SEAT_ROWS)
+        )
+        .wholeWeek();
       LargeTeens teens = new LargeTeens(camp);
       Assert.areEqual(LargeCampTestData.LARGE_GROUPS, teens.groups.size());
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDramaAllWeek(1));

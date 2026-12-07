@@ -24,6 +24,11 @@ public with sharing class ElectiveSeatSaves {
   private static final Integer ONE_SAVE_ROWS = 6000;
   @TestVisible
   private static Integer rowBound = ONE_SAVE_ROWS;
+  // What a seat changed in place counts as against ONE_SAVE_ROWS: Salesforce takes about twice as
+  // long to save it as a new seat (measured as above: 5,980 seats moved in one Assign again took
+  // 5.8 to 5.9 s, 5,980 new ones 3.6 to 4.1 s).
+  @TestVisible
+  private static final Integer CHANGED_SEAT_ROWS = 2;
 
   /** Whether a save of this many rows fits one request (else ElectiveBigSave writes it). */
   public static Boolean fitsOneSave(Integer rows) {
@@ -136,7 +141,12 @@ public with sharing class ElectiveSeatSaves {
     // A deleted seat counts twice: deleted, then emptied from the Recycle Bin (plan §3, "Real
     // deletion"), so Assign again at a large camp never fills the camp's Recycle Bin with seats.
     if (
-      !fitsOneSave(inserts.size() + updates.size() + 2 * deletes.size() + 1)
+      !fitsOneSave(
+        inserts.size() +
+          CHANGED_SEAT_ROWS * updates.size() +
+          2 * deletes.size() +
+          1
+      )
     ) {
       // More than one request can write: in the background, a part at a time (ADR 0018 choice 59).
       AssignRows background = new AssignRows(state.run.Id, finished);

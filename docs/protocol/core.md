@@ -305,7 +305,10 @@ These never bend for Shoresh.
   camp); LargeCampClearTest anAiClearOfALargeWeekIsUnderHalfTheLimits,
   anAiUndoOfALargeClearIsUnderHalfTheLimits (on that camp, through POST /v1/clear_cells and
   /v1/undo_last_change); ElectiveLargeCampTest anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits,
-  anAiAssignOfTheLargestOneRequestSaveIsUnderHalfTheLimits (the most seats one request writes itself),
+  anAiAssignOfTheLargestOneRequestSaveIsUnderHalfTheLimits,
+  anAiAssignAgainOfTheLargestOneRequestSaveIsUnderHalfTheLimits,
+  finalizeOfTheLargestOneRequestSaveIsUnderHalfTheLimits, clearOfTheLargestOneRequestSaveIsUnderHalfTheLimits
+  (each at the most one request saves itself),
   aSaveInPartsRunsAsSalesforceRunsIt; ElectiveAssignAgainLargeTest
   anAiAssignAgainOverAFullRunIsUnderHalfTheLimits, anAiReadOfAFullRunIsUnderHalfTheLimits; AssignSeatsBodyTest (Assign's body read typed, its
   fallback); connect.test.js assignBodyIsTheOneApexReadsTyped;
