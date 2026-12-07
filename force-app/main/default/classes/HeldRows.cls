@@ -56,12 +56,20 @@ public with sharing class HeldRows {
     return row;
   }
 
-  /** Every row, as records (a save that fits one request). */
-  public List<SObject> all() {
+  /**
+   * Every row as a record, for a save that fits one request; each row's values are let go of as
+   * its record is made, so the rows are never held both ways at once (CORE-6.22). Taken, none is
+   * held any more.
+   */
+  public List<SObject> takeAll() {
     List<SObject> made = new List<SObject>();
     for (Integer i = 0; i < rows.size(); i++) {
       made.add(get(i));
+      rows[i] = null;
     }
+    rows = new List<List<Object>>();
+    // Every row made a record, to be written.
+    HeapPeak.note('the rows made records');
     return made;
   }
 }

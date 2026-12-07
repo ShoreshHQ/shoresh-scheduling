@@ -52,7 +52,7 @@ public with sharing class ElectiveFinalize {
         new ElectiveFinalizeRows(runId, named, versionId).begin();
         return ElectiveSeats.open(runId);
       }
-      Database.update(named.all(), true, AccessLevel.USER_MODE);
+      Database.update(named.takeAll(), true, AccessLevel.USER_MODE);
       state.bump(ElectiveFinalizeRows.finalFields(versionId));
     } catch (Exception e) {
       Database.rollback(before);

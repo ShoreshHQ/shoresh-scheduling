@@ -46,8 +46,9 @@ private class HeldRowsTest {
     Assert.isNull(made.TimeBlock__c);
     Assert.isFalse(made.isSet(Assignment__c.Locked__c));
     Assert.areEqual(4, made.getPopulatedFieldsAsMap().size());
-    List<SObject> all = held.all();
+    List<SObject> all = held.takeAll();
     Assert.areEqual(2, all.size());
+    Assert.areEqual(0, held.size(), 'Taken, none is held');
     Assert.areEqual(Assignment__c.SObjectType, all[1].getSObjectType());
     Assert.areEqual('b3', ((Assignment__c) all[1]).SpecialBlock__c);
     Assert.isNull(all[1].Id);

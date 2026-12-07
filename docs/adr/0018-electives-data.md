@@ -412,7 +412,7 @@ at a place.
     replaces the unlocked seats, writing only the difference (a seat already at a camper's day and
     time is kept or its offering changed in place; the rest are inserted or deleted), so Assign
     again at 500 campers × 10 times stays well under Salesforce's 10,000 rows per save; a save that
-    would still pass 9,500 rows is written in the background in parts (choice 63; it used to be
+    would still pass 6,000 rows is written in the background in parts (choice 63; it used to be
     refused). It keeps every lock (assigning again fills only what is left), sets
     the run's `TimesFingerprint__c` (a SHA-256 of every cell holding the set), `EngineVersion__c`
     and `Dropped__c` (what did not run below its minimum, as time, activity, how many it had and
@@ -869,11 +869,14 @@ screen, and other programs' electives.
     week: 10,800 to 12,000 seats) passes Salesforce's 10,000 rows a request may write on Assign,
     Assign again, Finalize (its names on every seat) and end-of-season Clear (a season holds
     86,000 seats). Each is checked in full in the request exactly as a small one is (nothing about
-    its checks changes); only past 9,500 rows does the writing go to Batch Apex, a part of 9,000
+    its checks changes); only past 6,000 rows does the writing go to Batch Apex, a part of 9,000
     rows at a time (half that where every row is also emptied from the Recycle Bin), each part its
     own transaction in user mode as the person. Batch Apex rather than chained jobs, which some
     orgs (Developer Edition, as the test org) cap at five. Small camps save in one request as
-    before.
+    before. The bound was 9,500 rows (just under the 10,000) until 2026-12-07: measured in the
+    namespaced test org, an AI's Assign writing 9,480 seats in one request took 4.9 to 5.9 s of
+    the 10 s CPU limit, over CORE-6.22's half, so it is 6,000 (5,980 seats: 3.7 to 3.9 s). A
+    one-request save lets go of each held row's values as its record is made (HeldRows.takeAll).
     - **The run carries the progress** (`SaveDone__c` of `SaveTotal__c`), so the screen and an AI
       show how far it has got: the main button reads "Saving 9,000 of 12,000" (Clear's button
       "Clearing 45,000 of 91,200"), read again every three seconds, then the board as it ended;

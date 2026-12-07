@@ -170,6 +170,60 @@ private class ElectiveLargeCampTest {
     }
   }
 
+  // CORE-6.22: an AI's Assign at the largest size one request saves itself (campers at 20 times:
+  // as many seats as fit ElectiveSeatSaves.fitsOneSave with the run's own row, 5,980 at its 6,000),
+  // confirmed, stays under half the limits, its rows written in the request.
+  @IsTest
+  static void anAiAssignOfTheLargestOneRequestSaveIsUnderHalfTheLimits() {
+    System.runAs(TestData.scheduler()) {
+      Integer campers = (ElectiveSeatSaves.ONE_SAVE_ROWS - 1) / 20;
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(campers).wholeWeek();
+      Map<String, Object> asked = ElectiveSeatsCampKept.assignThroughAnAi(
+        new List<Blob>{
+          ElectiveSeatsCampKept.everyoneInDramaFromAnAi(camp, null)
+        }
+      );
+      Assert.areEqual(200, asked.get('status'), String.valueOf(asked));
+      List<Blob> yes = new List<Blob>{
+        ElectiveSeatsCampKept.everyoneInDramaFromAnAi(
+          camp,
+          (String) asked.get('confirm')
+        )
+      };
+      asked = null;
+      CampLabels.forget();
+      HeapPeak.most = 0;
+
+      Test.startTest();
+      Map<String, Object> done = ElectiveSeatsCampKept.assignThroughAnAi(yes);
+      Integer queries = Limits.getQueries();
+      Integer cpu = Limits.getCpuTime();
+      Integer heap = Limits.getHeapSize();
+      Test.stopTest();
+
+      Assert.areEqual(200, done.get('status'), String.valueOf(done));
+      Assert.areEqual(
+        campers * 20,
+        seatsOf(camp.runId),
+        'Saved in the request'
+      );
+      Assert.isNull(runOf(camp.runId).SaveTotal__c, 'Not in the background');
+      Assert.isTrue(
+        queries < HALF_QUERIES,
+        'Assign used ' + queries + ' queries'
+      );
+      Assert.isTrue(cpu < HALF_CPU_MS, 'Assign used ' + cpu + ' ms of CPU');
+      Assert.isTrue(heap < HALF_HEAP, 'Assign held ' + heap + ' bytes of heap');
+      Assert.isTrue(
+        HeapPeak.most > 0 && HeapPeak.most < HALF_HEAP,
+        'Assign held at most ' +
+          HeapPeak.most +
+          ' bytes of heap, at ' +
+          HeapPeak.mostAt
+      );
+    }
+  }
+
   // ---------------------------------------------------------------- as Salesforce runs it
 
   // ELECT-5.8, CORE-6.22: a save in parts started as Salesforce starts it (Database.executeBatch),
@@ -300,7 +354,7 @@ private class ElectiveLargeCampTest {
         'An Assign is never taken for a Clear'
       );
       // Assign again goes ahead, and puts the stop behind it.
-      ElectiveSeatSaves.rowBound = 9500;
+      ElectiveSeatSaves.rowBound = ElectiveSeatSaves.ONE_SAVE_ROWS;
       ElectiveSeatSaves.AssignRequest again = camp.everyoneInDrama(
         view.revision
       );
@@ -570,7 +624,7 @@ private class ElectiveLargeCampTest {
         view.save.problem
       );
       // Not "still being saved": the next save goes ahead and puts the stop behind it.
-      ElectiveSeatSaves.rowBound = 9500;
+      ElectiveSeatSaves.rowBound = ElectiveSeatSaves.ONE_SAVE_ROWS;
       view = camp.assign(camp.everyoneInDrama(view.revision));
       Assert.areEqual(8, view.seats.size());
       Assert.isNull(view.save);

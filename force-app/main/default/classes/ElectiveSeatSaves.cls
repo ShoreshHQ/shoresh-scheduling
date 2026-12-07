@@ -15,10 +15,15 @@ public with sharing class ElectiveSeatSaves {
   // What worked the seats out (ElectiveRun__c.EngineVersion__c): ADR 0016's engine.
   public static final String ENGINE_VERSION = 'electiveEngine 1';
 
-  // Below Salesforce's 10,000 rows a request may write, with room for the run's own update; a
-  // save past it is written in the background (ElectiveBigSave).
+  // The most rows one request writes itself; a save past it is written in the background
+  // (ElectiveBigSave). Under Salesforce's 10,000 rows a request may write, and low enough that the
+  // whole request stays under half its CPU time (CORE-6.22): measured in the namespaced test org
+  // (2026-12-07), an AI's Assign writing 9,480 seats in one request took 4.9 to 5.9 s of the 10 s,
+  // and one writing 6,980 seats 4.2 to 4.3 s; writing is about 0.6 ms a row.
   @TestVisible
-  private static Integer rowBound = 9500;
+  private static final Integer ONE_SAVE_ROWS = 6000;
+  @TestVisible
+  private static Integer rowBound = ONE_SAVE_ROWS;
 
   /** Whether a save of this many rows fits one request (else ElectiveBigSave writes it). */
   public static Boolean fitsOneSave(Integer rows) {
@@ -144,8 +149,8 @@ public with sharing class ElectiveSeatSaves {
     Savepoint before = Database.setSavepoint();
     try {
       deleteForGood(deletes);
-      Database.update(updates.all(), true, AccessLevel.USER_MODE);
-      Database.insert(inserts.all(), true, AccessLevel.USER_MODE);
+      Database.update(updates.takeAll(), true, AccessLevel.USER_MODE);
+      Database.insert(inserts.takeAll(), true, AccessLevel.USER_MODE);
       state.bump(finished);
     } catch (Exception e) {
       Database.rollback(before);

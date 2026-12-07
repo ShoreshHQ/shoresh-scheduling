@@ -292,7 +292,8 @@ These never bend for Shoresh.
   seats with only what Assign and its count read, ElectiveSeats.openForAssign, read 200 at a time
   as each is made Assign's, and noted once read; the screen's own view
   is unchanged); the
-  seats checked, and the rows to write worked out (ElectiveSeatSaves; held as their values,
+  seats checked, the rows to write worked out, and a one-request save's rows made records to
+  write (ElectiveSeatSaves; held as their values,
   HeldRows, never as records: installed, the namespace makes each record's field names longer,
   repo ADR 0009 rule 7); and every run's view built
   (ElectiveSeats.viewOf). The elective tests, and the AI's clear_week and its Undo, assert the most
@@ -304,6 +305,7 @@ These never bend for Shoresh.
   camp); LargeCampClearTest anAiClearOfALargeWeekIsUnderHalfTheLimits,
   anAiUndoOfALargeClearIsUnderHalfTheLimits (on that camp, through POST /v1/clear_cells and
   /v1/undo_last_change); ElectiveLargeCampTest anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits,
+  anAiAssignOfTheLargestOneRequestSaveIsUnderHalfTheLimits (the most seats one request writes itself),
   aSaveInPartsRunsAsSalesforceRunsIt; ElectiveAssignAgainLargeTest
   anAiAssignAgainOverAFullRunIsUnderHalfTheLimits, anAiReadOfAFullRunIsUnderHalfTheLimits; AssignSeatsBodyTest (Assign's body read typed, its
   fallback); connect.test.js assignBodyIsTheOneApexReadsTyped;
