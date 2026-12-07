@@ -73,21 +73,29 @@ function withNamespace(soql, namespace) {
     .join("");
 }
 
+/** A name with the org's namespace taken off (`HereComesThe__Notes__c` -> `Notes__c`). */
+function bareName(name, namespace) {
+  const own = `${namespace}__`;
+  return namespace &&
+    typeof name === "string" &&
+    name.startsWith(own) &&
+    isBareCustomName(name.slice(own.length))
+    ? name.slice(own.length)
+    : name;
+}
+
 /**
  * Query records with the namespace taken off their names (`HereComesThe__StartDate__c` ->
  * `StartDate__c`, in parent records too), so a tool reads them by the same bare names either way.
  */
 function withoutNamespace(records, namespace) {
   if (!namespace) return records;
-  const own = `${namespace}__`;
   const strip = (value) => {
     if (Array.isArray(value)) return value.map(strip);
     if (!value || typeof value !== "object") return value;
     return Object.fromEntries(
       Object.entries(value).map(([key, v]) => [
-        key.startsWith(own) && isBareCustomName(key.slice(own.length))
-          ? key.slice(own.length)
-          : key,
+        bareName(key, namespace),
         strip(v)
       ])
     );
@@ -139,6 +147,7 @@ module.exports = {
   orgNamespace,
   withNamespace,
   withoutNamespace,
+  bareName,
   tabPath,
   restPath,
   tagPrefix,

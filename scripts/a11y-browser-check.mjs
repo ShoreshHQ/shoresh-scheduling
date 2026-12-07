@@ -191,6 +191,7 @@ const {
 const {
   orgNamespace,
   withNamespace,
+  bareName,
   tabPath,
   tagPrefix,
   ownTags
@@ -199,7 +200,8 @@ const {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 // Our own components, by tag (c-week-editor) or module (c/weekEditor), for telling our errors
 // from Salesforce's; in an org made with the package's namespace, by its name instead
-// (herecomesthe-week-editor, herecomesthe/weekEditor).
+// (herecomesthe-week-editor, herecomesthe/weekEditor). Both are accepted, so this needn't know
+// which the org is: the package's namespace is enough here.
 const OUR_COMPONENTS = (() => {
   const names = readdirSync(join(ROOT, "force-app/main/default/lwc"));
   const tags = names.map((n) =>
@@ -1383,7 +1385,8 @@ async function placeChangesType() {
     );
     const now = await where();
     const step = `Pool to ${to}: the cursor goes with it to its notes in the new section`;
-    if (now.field === "Notes__c" && now.section !== from) {
+    // The box's field as the page names it (HereComesThe__Notes__c in a namespaced org).
+    if (bareName(now.field, NAMESPACE) === "Notes__c" && now.section !== from) {
       results.pass(
         L,
         step,

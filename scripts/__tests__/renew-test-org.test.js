@@ -14,6 +14,7 @@ case "$1 $2" in
   "data query")
     case "$*" in
       *NamespaceRegistry*)
+        if [ -n "$REGISTRY_FAILS" ]; then echo '{"status":1,"message":"no access"}'; exit 1; fi
         jq -cn --arg l "$LINKED" '{status:0,result:{records:($l|split(" ")|map(select(.!=""))|map({NamespacePrefix:.}))}}' ;;
       *Organization*)
         jq -cn --arg n "$NEW_NAMESPACE" '{status:0,result:{records:[{NamespacePrefix:(if $n == "" then null else $n end)}]}}' ;;
@@ -37,7 +38,8 @@ cat > /dev/null; echo secret >> "$STATE/log"
 function renew({
   deleteRemoves,
   linked = "OtherSpace HereComesThe",
-  newNamespace = "HereComesThe"
+  newNamespace = "HereComesThe",
+  registryFails = false
 }) {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), "renew-"));
   const bin = path.join(state, "bin");
@@ -54,7 +56,8 @@ function renew({
       STATE: state,
       DELETE_REMOVES: deleteRemoves ? "1" : "0",
       LINKED: linked,
-      NEW_NAMESPACE: newNamespace
+      NEW_NAMESPACE: newNamespace,
+      REGISTRY_FAILS: registryFails ? "1" : ""
     }
   });
   const log = fs.readFileSync(path.join(state, "log"), "utf8");
@@ -102,6 +105,16 @@ describe("renew-test-org.sh", () => {
     expect(r.active).toBe("old@example.com\n");
     expect(r.out).toContain("Stopping before anything is deleted");
     expect(r.out).toContain("HereComesThe");
+  });
+
+  it("stops before deleting anything, saying so, when the Dev Hub can't be asked about the namespace", () => {
+    const r = renew({ deleteRemoves: true, registryFails: true });
+    expect(r.status).toBe(1);
+    expect(r.log).toBe("");
+    expect(r.active).toBe("old@example.com\n");
+    expect(r.out).toContain(
+      "could not ask the Dev Hub whether the namespace HereComesThe is linked"
+    );
   });
 
   it("says plainly when the new org came without the namespace, and still gives GitHub its login", () => {

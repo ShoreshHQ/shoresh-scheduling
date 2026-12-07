@@ -2,6 +2,7 @@ const {
   orgNamespace,
   withNamespace,
   withoutNamespace,
+  bareName,
   tabPath,
   restPath,
   tagPrefix,
@@ -95,6 +96,16 @@ describe("org-namespace", () => {
       }
     ]);
     expect(withoutNamespace(read, "")).toBe(read);
+  });
+
+  it("takes the namespace off one name, and only the org's own", () => {
+    expect(bareName("HereComesThe__Notes__c", "HereComesThe")).toBe("Notes__c");
+    expect(bareName("Notes__c", "HereComesThe")).toBe("Notes__c");
+    expect(bareName("other__Notes__c", "HereComesThe")).toBe("other__Notes__c");
+    expect(bareName("HereComesThe__Notes__c", "")).toBe(
+      "HereComesThe__Notes__c"
+    );
+    expect(bareName(null, "HereComesThe")).toBeNull();
   });
 
   it("builds the tab's address both ways", () => {

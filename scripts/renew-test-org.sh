@@ -40,8 +40,12 @@ namespace=$(jq -er '.namespace | select(type == "string" and length > 0)' sfdx-p
   echo "Stopping before anything is deleted: sfdx-project.json names no namespace."
   exit 1
 }
-linked=$(sf data query -o "$HUB" -q "SELECT NamespacePrefix FROM NamespaceRegistry WHERE NamespacePrefix = '$namespace'" --json 2>/dev/null |
-  jq -r 'select(.status == 0) | .result.records[].NamespacePrefix' || true)
+registry=$(sf data query -o "$HUB" -q "SELECT NamespacePrefix FROM NamespaceRegistry WHERE NamespacePrefix = '$namespace'" --json 2>/dev/null) &&
+  linked=$(jq -er 'select(.status == 0) | [.result.records[].NamespacePrefix] | join("\n")' <<< "$registry") || {
+  echo "Stopping before anything is deleted: could not ask the Dev Hub whether the namespace $namespace is linked to it."
+  echo "The current test org still works."
+  exit 1
+}
 if ! grep -qxF -- "$namespace" <<< "$linked"; then
   echo "Stopping before anything is deleted: the Dev Hub doesn't show the namespace $namespace as linked to it,"
   echo "so a new test org with it can't be made. The current test org still works."
