@@ -219,22 +219,36 @@ public with sharing class ElectiveSeats {
    * One run as Assign reads it, for the AI's read before Assign (AgentAssignElectiveSeats): the
    * screen's view, each seat with only what Assign and its count read (AssignSeat). A large camp's
    * 12,000 seats as the screen's SeatInfo, and their text, hold more than half of what one request
-   * may (CORE-6.22). The screen's own view is unchanged.
+   * may (CORE-6.22), and so do they all held as records at once: a record holds its fields' names,
+   * each 14 characters longer with the package's namespace. So the seats are read 200 at a time
+   * (ElectiveRunState.SeatsGiven), each made an AssignSeat as it is read.
+   * The screen's own view is unchanged.
    */
   public static Map<String, Object> openForAssign(Id runId) {
-    ElectiveRunState state = new ElectiveRunState(runId);
-    List<Assignment__c> seats = state.seats;
-    state.seats = new List<Assignment__c>();
+    AssignSeats forAssign = new AssignSeats();
+    ElectiveRunState state = new ElectiveRunState.SeatsGiven(runId, forAssign)
+      .state;
     Map<String, Object> view = (Map<String, Object>) JSON.deserializeUntyped(
       JSON.serialize(viewOf(state), true)
     );
-    List<AssignSeat> forAssign = new List<AssignSeat>();
-    for (Integer i = 0; i < seats.size(); i++) {
-      forAssign.add(new AssignSeat(seats[i]));
-      seats[i] = null;
-    }
-    view.put('seats', forAssign);
+    view.put('seats', forAssign.seats);
+    // The run's view and its seats as Assign reads them, held at once.
+    HeapPeak.note('the run\'s seats read for Assign');
     return view;
+  }
+
+  /** Given each of a run's seats in turn (ElectiveRunState.SeatsGiven), the record let go of after. */
+  public interface SeatReader {
+    void read(Assignment__c seat);
+  }
+
+  /** The run's seats as Assign reads them, each made as it is read. */
+  private class AssignSeats implements SeatReader {
+    List<AssignSeat> seats = new List<AssignSeat>();
+
+    public void read(Assignment__c seat) {
+      seats.add(new AssignSeat(seat));
+    }
   }
 
   /**

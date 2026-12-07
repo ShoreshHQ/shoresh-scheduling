@@ -55,6 +55,15 @@ import "can't be read").
    `data-id` on it (the repo's convention; `[data-id="week-editor"]`) or another data attribute,
    and styled by a class. LWC's own error stack (`wcStack`) names components by their drawn tag,
    so the tab's error line compares names without the namespace.
+7. **The namespace makes every record bigger, and Salesforce's refusals keep bare names** (added
+   2026-12-07, the first full run in the namespaced test org). A record's heap counts the name of
+   every field set on it, so each set field costs 14 more bytes (`HereComesThe__`): 12,000 seats
+   held as records grew by more than 1 MB and took two large-camp requests over half the heap
+   (CORE-6.22). A large request never holds thousands of records at once: rows to write are held
+   as their values (`HeldRows`), and a large read turns records into its own shape as it reads them,
+   200 at a time. A user-mode query's refusal names a field or object as the query wrote it, without
+   the namespace ("No such column 'ShrinkShortWeek__c' on entity 'HereComesThe__Season__c'"), so a
+   test matches it with `PackageSchema.localName()`, never the full name (`getName()`, `String.valueOf`).
 
 ## The guards
 

@@ -5,8 +5,9 @@
  * sets the run's own fields, the save ended, and moves its revision on.
  */
 public abstract with sharing class ElectiveGivenRows extends ElectiveBigSave.Work {
-  public List<SObject> updates = new List<SObject>();
-  public List<SObject> inserts = new List<SObject>();
+  // Held as their values, not as records (HeldRows), in the request and between parts.
+  public HeldRows updates = new HeldRows();
+  public HeldRows inserts = new HeldRows();
   // Only the Ids of the rows deleted are kept between parts.
   private List<Id> deletes = new List<Id>();
   private Integer next = 0;
@@ -38,9 +39,9 @@ public abstract with sharing class ElectiveGivenRows extends ElectiveBigSave.Wor
       if (i < deletes.size()) {
         gone.add(deletes[i].getSObjectType().newSObject(deletes[i]));
       } else if (i < deletes.size() + updates.size()) {
-        changed.add(updates[i - deletes.size()]);
+        changed.add(updates.get(i - deletes.size()));
       } else {
-        added.add(inserts[i - deletes.size() - updates.size()].clone(false));
+        added.add(inserts.get(i - deletes.size() - updates.size()));
       }
     }
     ElectiveSeatSaves.deleteForGood(gone);

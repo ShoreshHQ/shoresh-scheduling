@@ -6,11 +6,7 @@
 public with sharing class ElectiveFinalizeRows extends ElectiveGivenRows {
   private Id versionId;
 
-  public ElectiveFinalizeRows(
-    Id runId,
-    List<Assignment__c> named,
-    Id versionId
-  ) {
+  public ElectiveFinalizeRows(Id runId, HeldRows named, Id versionId) {
     super(runId);
     updates = named;
     this.versionId = versionId;
