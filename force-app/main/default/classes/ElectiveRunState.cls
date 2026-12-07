@@ -41,11 +41,16 @@ public with sharing class ElectiveRunState {
   }
 
   /**
-   * The same without its seats, for a read that takes them itself, a part at a time
-   * (ElectiveSeats.openForAssign; CORE-6.22).
+   * The run as it is now, its seats not kept but each given to the reader as it is read (eachSeat),
+   * for a read that never needs them all at once (ElectiveSeats.openForAssign; CORE-6.22).
    */
-  public static ElectiveRunState withoutSeats(Id runId) {
-    return new ElectiveRunState(runId, false);
+  public class SeatsGiven {
+    public final ElectiveRunState state;
+
+    public SeatsGiven(Id runId, ElectiveSeats.SeatReader reader) {
+      state = new ElectiveRunState(runId, false);
+      state.eachSeat(reader);
+    }
   }
 
   private ElectiveRunState(Id runId, Boolean withSeats) {
@@ -268,6 +273,39 @@ public with sharing class ElectiveRunState {
       WITH USER_MODE
       ORDER BY Date__c, TimeBlock__c, SpecialBlock__c, Camper__c
     ];
+  }
+
+  /**
+   * The run's seats as readSeats reads them (the same fields and order), each given to the reader
+   * as it is read, 200 at a time, so a large camp's 12,000 are never all held as records: each
+   * record holds its fields' names, 14 characters longer each with the namespace (CORE-6.22). A
+   * read this way takes longer, so only a read that doesn't need them all at once uses it.
+   */
+  private void eachSeat(ElectiveSeats.SeatReader reader) {
+    for (List<Assignment__c> part : [
+      SELECT
+        Id,
+        Camper__c,
+        Group__c,
+        Date__c,
+        TimeBlock__c,
+        SpecialBlock__c,
+        Offering__c,
+        LinkedChoice__c,
+        Locked__c,
+        ByHand__c,
+        ActivityName__c,
+        LocationName__c,
+        GroupName__c
+      FROM Assignment__c
+      WHERE ElectiveRun__c = :run.Id
+      WITH USER_MODE
+      ORDER BY Date__c, TimeBlock__c, SpecialBlock__c, Camper__c
+    ]) {
+      for (Assignment__c seat : part) {
+        reader.read(seat);
+      }
+    }
   }
 
   // ---------------------------------------------------------------- shared checks

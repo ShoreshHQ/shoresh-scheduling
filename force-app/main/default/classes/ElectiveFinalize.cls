@@ -41,7 +41,7 @@ public with sharing class ElectiveFinalize {
     Savepoint before = Database.setSavepoint();
     try {
       Id versionId = keepSchedule(state);
-      List<Assignment__c> named = namedSeats(state);
+      HeldRows named = namedSeats(state);
       // The version kept is a few rows (its days); the seats and the run are the rest.
       if (
         !ElectiveSeatSaves.fitsOneSave(
@@ -52,7 +52,7 @@ public with sharing class ElectiveFinalize {
         new ElectiveFinalizeRows(runId, named, versionId).begin();
         return ElectiveSeats.open(runId);
       }
-      Database.update(named, true, AccessLevel.USER_MODE);
+      Database.update(named.all(), true, AccessLevel.USER_MODE);
       state.bump(ElectiveFinalizeRows.finalFields(versionId));
     } catch (Exception e) {
       Database.rollback(before);
@@ -172,9 +172,21 @@ public with sharing class ElectiveFinalize {
     );
   }
 
-  /** Each seat with the names it was finalized with, so its downloads never change. */
-  private static List<Assignment__c> namedSeats(ElectiveRunState state) {
-    List<Assignment__c> result = new List<Assignment__c>();
+  /**
+   * Each seat with the names it was finalized with, so its downloads never change; held as their
+   * values (HeldRows), not as records, so a large camp's 12,000 aren't held twice (CORE-6.22).
+   */
+  private static HeldRows namedSeats(ElectiveRunState state) {
+    HeldRows result = new HeldRows(
+      Assignment__c.SObjectType,
+      new List<SObjectField>{
+        Assignment__c.Id,
+        Assignment__c.TimeName__c,
+        Assignment__c.ActivityName__c,
+        Assignment__c.LocationName__c,
+        Assignment__c.GroupName__c
+      }
+    );
     for (Assignment__c seat : state.seats) {
       Offering__c offering = state.offeringsById.get(seat.Offering__c);
       Group__c grp = state.groups.get(seat.Group__c);
@@ -184,13 +196,13 @@ public with sharing class ElectiveFinalize {
         ElectiveSeatChecks.blockOf(seat)
       );
       result.add(
-        new Assignment__c(
-          Id = seat.Id,
-          TimeName__c = at?.blockName?.left(80),
-          ActivityName__c = offering?.Activity__r?.Name?.left(80),
-          LocationName__c = offering?.Activity__r?.Location__r?.Name?.left(80),
-          GroupName__c = grp?.Name?.left(80)
-        )
+        new List<Object>{
+          seat.Id,
+          at?.blockName?.left(80),
+          offering?.Activity__r?.Name?.left(80),
+          offering?.Activity__r?.Location__r?.Name?.left(80),
+          grp?.Name?.left(80)
+        }
       );
     }
     return result;

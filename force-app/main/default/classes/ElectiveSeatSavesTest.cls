@@ -112,4 +112,31 @@ private class ElectiveSeatSavesTest {
       Assert.isTrue(refusal.contains('For support: '), refusal);
     }
   }
+
+  // CORE-6.22: a new seat is held by its values until it is written (ElectiveSeatDifference,
+  // HeldRows): made a record again, it has every field ElectiveSeatChecks.newSeat set, each with
+  // the same value, so none is dropped or swapped.
+  @IsTest
+  static void aNewSeatHeldByItsValuesIsWrittenAsNewSeatMadeIt() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
+      ElectiveRunState state = new ElectiveRunState(camp.runId);
+      ElectiveSeatSaves.SeatIn sent = camp.everyoneInDrama(null).seats[0];
+      Assignment__c made = ElectiveSeatChecks.newSeat(
+        state,
+        sent,
+        ElectiveSeatChecks.offeredAt(state, sent)
+      );
+      ElectiveSeatDifference difference = new ElectiveSeatDifference(state);
+      difference.add(made);
+      Assert.areEqual(1, difference.inserts.size());
+      Map<String, Object> written = difference.inserts.get(0)
+        .getPopulatedFieldsAsMap();
+      Map<String, Object> given = made.getPopulatedFieldsAsMap();
+      for (String field : given.keySet()) {
+        Assert.isTrue(written.containsKey(field), field + ' was dropped');
+        Assert.areEqual(given.get(field), written.get(field), field);
+      }
+    }
+  }
 }

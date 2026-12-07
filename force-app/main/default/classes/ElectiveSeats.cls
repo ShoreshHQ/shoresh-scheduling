@@ -220,39 +220,35 @@ public with sharing class ElectiveSeats {
    * screen's view, each seat with only what Assign and its count read (AssignSeat). A large camp's
    * 12,000 seats as the screen's SeatInfo, and their text, hold more than half of what one request
    * may (CORE-6.22), and so do they all held as records at once: a record holds its fields' names,
-   * each 14 characters longer with the package's namespace. So the seats are read after the rest
-   * of the view, 200 at a time (in the order ElectiveRunState reads them), each made an AssignSeat
-   * as it is read. The screen's own view is unchanged.
+   * each 14 characters longer with the package's namespace. So the seats are read 200 at a time
+   * (ElectiveRunState.SeatsGiven), each made an AssignSeat as it is read.
+   * The screen's own view is unchanged.
    */
   public static Map<String, Object> openForAssign(Id runId) {
-    ElectiveRunState state = ElectiveRunState.withoutSeats(runId);
+    AssignSeats forAssign = new AssignSeats();
+    ElectiveRunState state = new ElectiveRunState.SeatsGiven(runId, forAssign)
+      .state;
     Map<String, Object> view = (Map<String, Object>) JSON.deserializeUntyped(
       JSON.serialize(viewOf(state), true)
     );
-    List<AssignSeat> forAssign = new List<AssignSeat>();
-    for (List<Assignment__c> part : [
-      SELECT
-        Id,
-        Camper__c,
-        Date__c,
-        TimeBlock__c,
-        SpecialBlock__c,
-        Offering__c,
-        LinkedChoice__c,
-        Locked__c
-      FROM Assignment__c
-      WHERE ElectiveRun__c = :state.run.Id
-      WITH USER_MODE
-      ORDER BY Date__c, TimeBlock__c, SpecialBlock__c, Camper__c
-    ]) {
-      for (Assignment__c seat : part) {
-        forAssign.add(new AssignSeat(seat));
-      }
-    }
-    view.put('seats', forAssign);
+    view.put('seats', forAssign.seats);
     // The run's view and its seats as Assign reads them, held at once.
     HeapPeak.note('the run\'s seats read for Assign');
     return view;
+  }
+
+  /** Given each of a run's seats in turn (ElectiveRunState.SeatsGiven), the record let go of after. */
+  public interface SeatReader {
+    void read(Assignment__c seat);
+  }
+
+  /** The run's seats as Assign reads them, each made as it is read. */
+  private class AssignSeats implements SeatReader {
+    List<AssignSeat> seats = new List<AssignSeat>();
+
+    public void read(Assignment__c seat) {
+      seats.add(new AssignSeat(seat));
+    }
   }
 
   /**

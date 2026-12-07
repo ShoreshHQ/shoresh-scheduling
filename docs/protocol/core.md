@@ -290,7 +290,7 @@ These never bend for Shoresh.
   seats sent before they are read, once read, and with the run's seats beside them in Assign's
   preview (AgentAssignElectiveSeats); the run's view and its text for the read before Assign (its
   seats with only what Assign and its count read, ElectiveSeats.openForAssign, read 200 at a time
-  after the rest of the view and noted once read; the screen's own view
+  as each is made Assign's, and noted once read; the screen's own view
   is unchanged); the
   seats checked, and the rows to write worked out (ElectiveSeatSaves; held as their values,
   HeldRows, never as records: installed, the namespace makes each record's field names longer,
