@@ -7,7 +7,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { spawnSync, execFileSync } = require("child_process");
+const { spawnSync } = require("child_process");
 
 const ROOT = path.join(__dirname, "..", "..");
 const SHIPPED = path.join(
@@ -24,6 +24,7 @@ const {
   withoutNamespace,
   restPath
 } = require("../org-namespace");
+const { ciUsingTheOrg } = require("../ci-busy");
 
 /** The test org's namespace ("HereComesThe", or "" for an org made without one), read once. */
 let namespaceRead;
@@ -34,60 +35,22 @@ function namespace() {
 
 // ---------- the org: CI not using it, the lock, the code in it ----------
 
-function ciUsingTheOrg() {
-  for (const status of [
-    "in_progress",
-    "queued",
-    "waiting",
-    "pending",
-    "requested"
-  ]) {
-    const runs = JSON.parse(
-      execFileSync("gh", [
-        "run",
-        "list",
-        "--repo",
-        "ShoreshHQ/shoresh-scheduling",
-        "--status",
-        status,
-        "--json",
-        "databaseId"
-      ])
-    );
-    for (const { databaseId } of runs) {
-      const { jobs } = JSON.parse(
-        execFileSync("gh", [
-          "run",
-          "view",
-          String(databaseId),
-          "--repo",
-          "ShoreshHQ/shoresh-scheduling",
-          "--json",
-          "jobs"
-        ])
-      );
-      // A run that hasn't listed its jobs yet may be about to take the org.
-      if (
-        !jobs.length ||
-        jobs.some((j) => /Scratch org/.test(j.name) && j.status !== "completed")
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 const sleep = (ms) =>
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /** Runs fn holding the org lock, waiting (lock free) while CI or someone else has the org. */
 async function withOrg(fn) {
   let said = false;
+  const told = new Set();
   for (;;) {
     let busy = true;
     try {
-      busy = ciUsingTheOrg();
+      const ci = ciUsingTheOrg();
+      busy = ci.busy;
+      for (const line of ci.ignored) {
+        if (!told.has(line)) console.error(`  ${line}`);
+        told.add(line);
+      }
     } catch {
       // GitHub can't be asked just now: treated as busy, and asked again.
     }
