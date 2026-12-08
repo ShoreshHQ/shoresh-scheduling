@@ -30,6 +30,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import ciApexTests from "./ci-apex-tests.js";
+import ciBusy from "./ci-busy.js";
 import floorsGuard from "./apex-coverage-floors-guard.js";
 
 const { hasTestMethods } = ciApexTests;
@@ -263,34 +264,11 @@ function refuseWhileCiUsesTheOrg() {
   if (process.env.GITHUB_ACTIONS === "true") {
     return;
   }
-  const gh = (ghArgs) =>
-    JSON.parse(
-      execFileSync("gh", [...ghArgs, "--repo", REPO], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-        timeout: 30 * 1000
-      }) || "null"
-    );
   let busy = false;
   try {
-    for (const status of ["in_progress", "queued"]) {
-      for (const run of gh([
-        "run",
-        "list",
-        "--status",
-        status,
-        "--json",
-        "databaseId"
-      ]) || []) {
-        const { jobs = [] } =
-          gh(["run", "view", String(run.databaseId), "--json", "jobs"]) || {};
-        busy ||= jobs.some(
-          (job) =>
-            (job.name || "").includes(ORG_JOB) &&
-            ["in_progress", "queued", "waiting", "pending"].includes(job.status)
-        );
-      }
-    }
+    const ci = ciBusy.ciUsingTheOrg();
+    busy = ci.busy;
+    ci.ignored.forEach((line) => console.log(line));
   } catch (e) {
     console.log(
       `Couldn't check whether CI is using the test org (${(String(e.stderr || "").trim() || e.message || "").split("\n")[0]}), so nothing was run. Check \`gh run list --repo ${REPO}\` by hand, or push and let CI run the tests.`

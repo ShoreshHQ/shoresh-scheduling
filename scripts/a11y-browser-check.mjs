@@ -178,6 +178,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
+const { ciUsingTheOrg } = require("./ci-busy.js");
 const { chromium } = require("playwright-core");
 const { AxeBuilder } = require("@axe-core/playwright");
 const {
@@ -284,22 +285,10 @@ function refuseInCi() {
 
 /** CLAUDE.md: don't use the test org while a CI run is using it. */
 function refuseWhileCiRuns() {
-  const busy = () =>
-    ["in_progress", "queued"].some((status) => {
-      const out = run("gh", [
-        "run",
-        "list",
-        "--repo",
-        "ShoreshHQ/shoresh-scheduling",
-        "--status",
-        status,
-        "--json",
-        "databaseId"
-      ]);
-      return JSON.parse(out).length > 0;
-    });
   try {
-    if (busy()) {
+    const ci = ciUsingTheOrg();
+    ci.ignored.forEach((line) => say(line));
+    if (ci.busy) {
       say("A CI run is using the test org. Try again when it has finished.");
       process.exit(1);
     }

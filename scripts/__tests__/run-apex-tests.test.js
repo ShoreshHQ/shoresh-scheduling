@@ -162,6 +162,18 @@ esac
     `#!/bin/sh
 case "$GH_MODE" in
   fail) echo "could not connect" >&2; exit 1 ;;
+  fresh)
+    case "$*" in
+      *"run list"*"queued"*) echo '[{"databaseId":9,"createdAt":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}]' ;;
+      *"run list"*) echo '[]' ;;
+      *"run view"*) echo '{"jobs":[]}' ;;
+    esac ;;
+  ghost)
+    case "$*" in
+      *"run list"*"queued"*) echo '[{"databaseId":47899624194,"createdAt":"2020-01-01T00:00:00Z"}]' ;;
+      *"run list"*) echo '[]' ;;
+      *"run view"*) echo '{"jobs":[]}' ;;
+    esac ;;
   busy)
     case "$*" in
       *"run list"*"in_progress"*) echo '[{"databaseId":7}]' ;;
@@ -283,6 +295,19 @@ describe("run-apex-tests.mjs", () => {
       expect(one.code).toBe(1);
       expect(calls).toEqual([]);
     }
+  });
+
+  it("stops for a run just queued whose jobs aren't made yet, and names a long-dead run it ignores", async () => {
+    calls = [];
+    const fresh = await run({ GH_MODE: "fresh" });
+    expect(fresh.code).toBe(1);
+    expect(fresh.out).toContain("is using the test org, so nothing was run");
+    expect(calls).toEqual([]);
+    const ghost = await run({ GH_MODE: "ghost" });
+    expect(ghost.out).toContain(
+      "ignored: run 47899624194 queued with no jobs since 2020-01-01T00:00:00Z"
+    );
+    expect(ghost.code).toBe(0);
   });
 
   it("runs when CI's runs in progress aren't using the org, and inside CI doesn't ask", async () => {

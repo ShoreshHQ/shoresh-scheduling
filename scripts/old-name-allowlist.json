@@ -1020,12 +1020,6 @@
     "reason": "the test org alias"
   },
   {
-    "path": "scripts/a11y-browser-check.mjs",
-    "text": "ShoreshHQ/shoresh-scheduling",
-    "bucket": "D",
-    "reason": "GitHub organisation and repository"
-  },
-  {
     "path": "scripts/apex-coverage-floors-renames.json",
     "text": "\"ShoreshVersion\"",
     "bucket": "D",
@@ -1044,12 +1038,6 @@
     "reason": "the test org alias"
   },
   {
-    "path": "scripts/break-rebuild/lib.js",
-    "text": "ShoreshHQ/shoresh-scheduling",
-    "bucket": "D",
-    "reason": "GitHub organisation and repository"
-  },
-  {
     "path": "scripts/break-rebuild/run.js",
     "text": "projects/shoresh-break-rebuild-2026-11.md",
     "bucket": "D",
@@ -1062,22 +1050,10 @@
     "reason": "the test org alias"
   },
   {
-    "path": "scripts/e2e-connect.js",
-    "text": "ShoreshHQ/shoresh-scheduling",
-    "bucket": "D",
-    "reason": "GitHub organisation and repository"
-  },
-  {
     "path": "scripts/large-camp.js",
     "text": "shoresh-test",
     "bucket": "D",
     "reason": "the test org alias"
-  },
-  {
-    "path": "scripts/large-camp.js",
-    "text": "ShoreshHQ/shoresh-scheduling",
-    "bucket": "D",
-    "reason": "GitHub organisation and repository"
   },
   {
     "path": "scripts/make-sample-version.sh",
@@ -1117,6 +1093,12 @@
   },
   {
     "path": "scripts/renew-test-org.sh",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": "scripts/ci-busy.js",
     "text": "ShoreshHQ/shoresh-scheduling",
     "bucket": "D",
     "reason": "GitHub organisation and repository"
