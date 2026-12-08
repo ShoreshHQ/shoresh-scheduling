@@ -450,22 +450,27 @@ function electives() {
       ]
     ]
   );
-  // Swim is over its seats now, so Finalize is refused naming it, even with its preview's own
-  // confirm (ELECT-5.7, #395). The person moves the camper back to Art, and then it finalizes.
+  // Swim is over its seats now, so Finalize is refused naming it (ELECT-5.7, #395), straight
+  // away, with nothing asked and no confirm (API-1.181). So is a Clear of seats still being worked
+  // on. The person moves the camper back to Art, and then it finalizes.
+  step("finalize_electives", at, "refused", [
+    [
+      "ELECT-5.7",
+      has("Not finalized. Swim is over its seats on Monday, Period 1: 3 of 2."),
+      "refused while over its seats, naming it"
+    ],
+    ["API-1.181", (text) => !confirmIn(text), "refused before asking"]
+  ]);
+  const working = step("read_electives_to_clear", {}, "done");
   step(
-    "finalize_electives",
-    {
-      ...at,
-      confirm: confirmIn(step("finalize_electives", at, "asks first"))
-    },
+    "clear_electives",
+    { week: "Week 2", seen: seenIn(working) },
     "refused",
     [
       [
-        "ELECT-5.7",
-        has(
-          "Not finalized. Swim is over its seats on Monday, Period 1: 3 of 2."
-        ),
-        "refused while over its seats, naming it"
+        "API-1.181",
+        (text) => /is still being worked on\./.test(text) && !confirmIn(text),
+        "seats still worked on: refused before asking"
       ]
     ]
   );

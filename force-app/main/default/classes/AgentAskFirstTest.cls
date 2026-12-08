@@ -10,6 +10,9 @@ private class AgentAskFirstTest {
   private static final Integer HALF_CPU_MS = 5000;
   // A large week cleared (clear_week, CORE-6.22): every cell of 40 groups x 10 time blocks x 5 days.
   private static final Integer LARGE_RUNS = 2000;
+  // Whether the stand-in's version is kept as history now (its yes would be refused).
+  private static Boolean keptAsHistory = false;
+  private static final String KEPT = '"First publish" was the published schedule, which is kept as history, so it can\'t be deleted.';
 
   private static String ticket(String body, String state) {
     RestContext.request = new RestRequest();
@@ -247,12 +250,19 @@ private class AgentAskFirstTest {
   }
 
   private static Map<String, Object> send(Map<String, Object> body) {
+    return sendTo(new Deletes(), body);
+  }
+
+  private static Map<String, Object> sendTo(
+    AgentRequest.Change change,
+    Map<String, Object> body
+  ) {
     RestContext.request = new RestRequest();
     RestContext.request.requestURI = '/services/apexrest/v1/delete_version';
     RestContext.request.httpMethod = 'POST';
     RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
     RestContext.response = new RestResponse();
-    AgentRequest.answer(new Deletes());
+    AgentRequest.answer(change);
     Map<String, Object> answered = (Map<String, Object>) JSON.deserializeUntyped(
       RestContext.response.responseBody.toString()
     );
@@ -346,6 +356,204 @@ private class AgentAskFirstTest {
           'A 2,000-run request used ' + each.get('cpu') + ' ms of CPU'
         );
       }
+    }
+  }
+
+  /**
+   * A change that asks first, as a stand-in: refused at its yes while its version is kept as
+   * history; done, it makes a camp and leaves an Undo.
+   */
+  private class Checked implements AgentRequest.Change, AgentAskFirst.Preview {
+    public Set<String> fields() {
+      return new Set<String>{ 'version' };
+    }
+    public String preview(Map<String, Object> body) {
+      return 'This deletes "' + body.get('version') + '".';
+    }
+    public String run(Map<String, Object> body) {
+      if (keptAsHistory) {
+        throw new SchedulingException(KEPT);
+      }
+      TestData.camp('Synthetic Camp Tried');
+      AgentUndoHeld.hold(
+        AgentUndoHeld.entry(UserInfo.getUserId(), 'none', 'Deleted')
+      );
+      return 'Deleted "' + body.get('version') + '".';
+    }
+  }
+
+  private static Integer camps() {
+    return [
+      SELECT COUNT()
+      FROM Camp__c
+      WHERE Name = 'Synthetic Camp Tried'
+      WITH SYSTEM_MODE
+    ];
+  }
+
+  // API-1.181: what the yes would be refused for is refused before asking, in the yes's own words,
+  // with no question and no confirm, and nothing done.
+  @IsTest
+  static void whatTheYesWouldRefuseIsRefusedBeforeAsking() {
+    System.runAs(TestData.scheduler()) {
+      keptAsHistory = true;
+      Test.startTest();
+      Map<String, Object> asked = sendTo(
+        new Checked(),
+        new Map<String, Object>{ 'version' => 'First publish' }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, asked.get('status'), String.valueOf(asked));
+      Assert.isTrue(
+        String.valueOf(asked.get('message')).startsWith(KEPT),
+        String.valueOf(asked)
+      );
+      Assert.isFalse(asked.containsKey('confirm'), String.valueOf(asked));
+      Assert.isFalse(asked.containsKey('preview'), String.valueOf(asked));
+      Assert.areEqual(0, camps());
+    }
+  }
+
+  // API-1.181, API-1.106: trying the change before asking keeps nothing (no row, no Undo
+  // answered); the yes then does it, once.
+  @IsTest
+  static void whatIsTriedBeforeAskingIsTakenBack() {
+    System.runAs(TestData.scheduler()) {
+      keptAsHistory = false;
+      Test.startTest();
+      Map<String, Object> asked = sendTo(
+        new Checked(),
+        new Map<String, Object>{ 'version' => 'First draft' }
+      );
+      Integer afterAsking = camps();
+      Map<String, Object> done = sendTo(
+        new Checked(),
+        new Map<String, Object>{
+          'version' => 'First draft',
+          'confirm' => asked.get('confirm')
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(200, asked.get('status'), String.valueOf(asked));
+      Assert.isNotNull(asked.get('confirm'), String.valueOf(asked));
+      Assert.isFalse(asked.containsKey('undo'), String.valueOf(asked));
+      Assert.areEqual(0, afterAsking, 'nothing kept from the try');
+      Assert.areEqual(200, done.get('status'), String.valueOf(done));
+      Assert.areEqual('Deleted "First draft".', done.get('message'));
+      Assert.isTrue(done.containsKey('undo'), String.valueOf(done));
+      Assert.areEqual(1, camps());
+    }
+  }
+
+  // API-1.181, API-1.106: the yes is checked again, since the camp can change after the question:
+  // kept as history since, the yes is refused with nothing done.
+  @IsTest
+  static void theYesIsCheckedAgain() {
+    System.runAs(TestData.scheduler()) {
+      keptAsHistory = false;
+      Test.startTest();
+      Map<String, Object> asked = sendTo(
+        new Checked(),
+        new Map<String, Object>{ 'version' => 'First publish' }
+      );
+      keptAsHistory = true;
+      Map<String, Object> yes = sendTo(
+        new Checked(),
+        new Map<String, Object>{
+          'version' => 'First publish',
+          'confirm' => asked.get('confirm')
+        }
+      );
+      Test.stopTest();
+      Assert.isNotNull(asked.get('confirm'), String.valueOf(asked));
+      Assert.areEqual(400, yes.get('status'), String.valueOf(yes));
+      Assert.isTrue(
+        String.valueOf(yes.get('message')).startsWith(KEPT),
+        String.valueOf(yes)
+      );
+      Assert.isFalse(yes.containsKey('confirm'), String.valueOf(yes));
+      Assert.areEqual(0, camps());
+    }
+  }
+
+  /** A background save with nothing to write, as a stand-in. */
+  private class NoRows extends ElectiveBigSave.Work {
+    public override Integer write(Integer most) {
+      return 0;
+    }
+    public override void finish() {
+      return;
+    }
+  }
+
+  private static Boolean inRecycleBin(Id campId) {
+    return [
+        SELECT Id
+        FROM Camp__c
+        WHERE Id = :campId AND IsDeleted = TRUE
+        ALL ROWS
+      ]
+      .size() == 1;
+  }
+
+  // API-1.181: while a change is tried before asking, what a rollback can't take back is never
+  // done: no background job starts, nothing is sent, and nothing is emptied from the Recycle Bin.
+  // Not trying, rows are emptied.
+  @IsTest
+  static void whatATryCantTakeBackIsNeverDone() {
+    Camp__c tried = TestData.camp('Synthetic Camp Tried');
+    Camp__c done = TestData.camp('Synthetic Camp Done');
+    // A background save, held by the test rather than started.
+    ElectiveBigSave.holdInTest = true;
+    ElectiveBigSave.begin(new NoRows());
+    Test.startTest();
+    AgentAskFirst.trying = true;
+    Id startedTrying = AgentAskFirst.executeBatch(ElectiveBigSave.held, 1);
+    SendLog.deliver(
+      new List<Delivery__c>{ new Delivery__c() },
+      new List<SendLog.Post>()
+    );
+    Integer sentTrying = Limits.getQueueableJobs();
+    // Emptying the Recycle Bin is a write of its own, after the delete.
+    Integer before = Limits.getDmlStatements();
+    ElectiveSeatSaves.deleteForGood(new List<Camp__c>{ tried });
+    Integer writesTrying = Limits.getDmlStatements() - before;
+    AgentAskFirst.trying = false;
+    before = Limits.getDmlStatements();
+    ElectiveSeatSaves.deleteForGood(new List<Camp__c>{ done });
+    Integer writesAfter = Limits.getDmlStatements() - before;
+    Test.stopTest();
+    Assert.isNotNull(ElectiveBigSave.held, 'a save to start');
+    Assert.isNull(startedTrying, 'no background job while trying');
+    Assert.areEqual(0, sentTrying, 'nothing sent while trying');
+    Assert.areEqual(1, writesTrying, 'deleted, not emptied, while trying');
+    Assert.isTrue(inRecycleBin(tried.Id), 'in the Recycle Bin');
+    Assert.areEqual(2, writesAfter, 'deleted and emptied when not trying');
+  }
+
+  // API-1.181: the test helper that works out a confirm without the try gives the very confirm
+  // and words the question gives, so tests using it hold the yes to the same ticket.
+  @IsTest
+  static void theUntriedConfirmIsTheQuestionsOwn() {
+    System.runAs(TestData.scheduler()) {
+      keptAsHistory = false;
+      Map<String, Object> body = new Map<String, Object>{
+        'version' => 'First draft'
+      };
+      Test.startTest();
+      Map<String, Object> asked = sendTo(new Checked(), body);
+      String untried = AgentAskFirstTestCalls.confirmUntried(
+        new Checked(),
+        body,
+        '/services/apexrest/v1/delete_version'
+      );
+      Test.stopTest();
+      Assert.isNotNull(untried);
+      Assert.areEqual(asked.get('confirm'), untried);
+      Assert.areEqual(
+        asked.get('preview'),
+        AgentAskFirstTestCalls.untriedPreview
+      );
     }
   }
 }

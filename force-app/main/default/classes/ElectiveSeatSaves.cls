@@ -191,7 +191,10 @@ public with sharing class ElectiveSeatSaves {
   public static void deleteForGood(List<SObject> rows) {
     if (!rows.isEmpty()) {
       Database.delete(rows, true, AccessLevel.USER_MODE);
-      Database.emptyRecycleBin(rows);
+      // Tried before asking and taken back (API-1.181): the rows stay where the rollback puts them.
+      if (!AgentAskFirst.trying) {
+        Database.emptyRecycleBin(rows);
+      }
     }
   }
 
