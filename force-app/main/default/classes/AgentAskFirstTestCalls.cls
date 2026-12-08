@@ -87,11 +87,24 @@ public class AgentAskFirstTestCalls {
    * test whose yes alone fills what its limits hold, where the try would be the yes's work twice.
    * The try itself is pinned by AgentAskFirstTest and every answer() above.
    */
+  // The words of the question confirmUntried worked out, as its answer's preview part.
+  public static String untriedPreview;
+
   public static String confirmUntried(
     AgentRequest.Change action,
     Map<String, Object> body
   ) {
+    return confirmUntried(action, body, null);
+  }
+
+  /** The same, for a request sent to this web address (the ticket binds it). */
+  public static String confirmUntried(
+    AgentRequest.Change action,
+    Map<String, Object> body,
+    String address
+  ) {
     RestContext.request = new RestRequest();
+    RestContext.request.requestURI = address;
     RestContext.request.httpMethod = 'POST';
     RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
     RestContext.response = new RestResponse();
@@ -101,8 +114,8 @@ public class AgentAskFirstTestCalls {
     SeasonAsked.bodyIs(sent);
     AgentAskFirst.taken(sent);
     String digest = AgentRequestInOrder.digestOf(sent);
-    String words = ((AgentAskFirst.Preview) action).preview(sent);
-    return AgentAskFirst.ticketFor(words, digest);
+    untriedPreview = ((AgentAskFirst.Preview) action).preview(sent);
+    return AgentAskFirst.ticketFor(untriedPreview, digest);
   }
 
   /** The confirm Shoresh's ask-first answer gave (its own part), or null when it didn't ask. */

@@ -428,12 +428,24 @@ private class AgentSetupTest {
       );
       Integer afterAsking = groupsCalled('Group B');
       String forB = AgentAskFirstTestCalls.confirmIn(RestContext.response);
-      // The second ask in the test's limits: each ask tries the delete as its yes would (API-1.181).
-      Test.startTest();
-      deleteOnce(
-        new Map<String, Object>{ 'kind' => 'group', 'name' => 'Group C' }
+      // Group C's confirm worked out without the try (API-1.181): each ask tries the delete as its
+      // yes would, so the setup's limits hold one ask and the test's the two requests it checks.
+      String forC = AgentAskFirstTestCalls.confirmUntried(
+        new AgentDeleteSetup(),
+        new Map<String, Object>{
+          'season' => [
+            SELECT Name
+            FROM Season__c
+            WHERE Id = :GeneratedTestData.ids.get('Season')
+            WITH SYSTEM_MODE
+          ]
+          .Name,
+          'kind' => 'group',
+          'name' => 'Group C'
+        },
+        '/services/apexrest/v1/delete_from_setup'
       );
-      String forC = AgentAskFirstTestCalls.confirmIn(RestContext.response);
+      Test.startTest();
       List<Object> wrong = deleteOnce(
         new Map<String, Object>{
           'kind' => 'group',

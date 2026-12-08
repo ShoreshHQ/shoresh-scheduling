@@ -37,10 +37,17 @@ private class AgentFinalizeTest {
       String asked = RestContext.response.responseBody.toString();
       String before = status();
       Test.startTest();
+      // The person's yes: the same request with the confirm the ask gave.
       List<Object> finalized = AgentElectivesTestData.send(
         'finalize_electives',
         'POST',
-        AgentElectivesTestData.asked(NONE)
+        AgentElectivesTestData.asked(
+          new Map<String, Object>{
+            AgentAskFirst.FIELD => AgentAskFirstTestCalls.confirmIn(
+              RestContext.response
+            )
+          }
+        )
       );
       List<Object> again = AgentElectivesTestData.send(
         'finalize_electives',
