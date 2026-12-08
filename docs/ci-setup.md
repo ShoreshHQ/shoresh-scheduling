@@ -190,6 +190,14 @@ that works against the test org reads its namespace from the org and works eithe
   org resolves `Camp__c` to its own namespace.
 - The connector finds the namespace itself (`connect/camp.js`, from its static resource).
 
+What the org actually draws (seen 2026-12-08 in the namespaced test org, an unpackaged source
+deploy): the tab's own component is `<herecomesthe-app>`, but every component inside it is still
+`<c-...>` (`c-camp-setup`, `c-menu`, `c-roots`). A managed install may draw them all as
+`<herecomesthe-...>` (Salesforce's LWC Developer Guide, "Use Components From a Managed Package").
+`jest/namespaced-transformer.js` draws all of them as `<herecomesthe-...>`, the stricter of the two
+for product code that finds a component by tag, so it stays. The by-hand screen checks match either
+form (`ownTags` in `scripts/org-namespace.js`: `:is(c-menu, herecomesthe-menu)`).
+
 ## Checks that catch org-only mistakes early (in "LWC Jest and Code Analyzer")
 
 The test org is shared and a full run takes 45 to 65 minutes, so these checks catch, with no org,

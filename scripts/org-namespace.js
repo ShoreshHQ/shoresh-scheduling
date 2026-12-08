@@ -6,7 +6,8 @@
  * `HereComesThe__Camp__c` (Apex code in the org still resolves `Camp__c` itself), the tab is
  * `/lightning/n/HereComesThe__Camp_Setup`, the actions answer at
  * `/services/apexrest/HereComesThe/v1/...`, a page address's fields are `HereComesThe__camp`
- * (`c__camp` without it), and our components are drawn as `<herecomesthe-week-editor>`.
+ * (`c__camp` without it), and our components may be drawn as `<herecomesthe-week-editor>` (a managed install) or
+ * `<c-week-editor>` (an unpackaged deploy: only the tab's own component carries the namespace).
  * The namespace is read from the org itself, never guessed from sfdx-project.json.
  */
 const { spawnSync } = require("child_process");
@@ -127,20 +128,45 @@ function tagPrefix(namespace) {
 }
 
 /**
- * A CSS selector with our components' tags as this org draws them (`c-list-import input` ->
- * `herecomesthe-list-import input`). Quoted text (an attribute's value) is left alone.
+ * A CSS selector with each of our components' tags matching however the org draws it
+ * (`c-list-import input` -> `:is(c-list-import, herecomesthe-list-import) input`). An org made
+ * with the namespace draws the tab's own component under it, but (seen 2026-12-08 in the test org,
+ * an unpackaged source deploy) every component inside it as `c-...`; a managed install may draw
+ * them all as `<herecomesthe-...>` (Salesforce's "Use Components From a Managed Package"). So
+ * both are matched, and a screen check never needs to know which one it is looking at. Quoted text
+ * (an attribute's value) is left alone; without a namespace the selector is returned as it is.
+ *
+ * Self-contained (no outside names), so it can also be sent into a page as source text
+ * (`ownTagsFor.toString()`).
+ * @param {string} selector
+ * @param {string} prefix what a namespaced tag starts with ("herecomesthe"), or "c" / "" for none
  */
-function ownTags(selector, namespace) {
-  if (!namespace) return selector;
-  const prefix = tagPrefix(namespace);
+function ownTagsFor(selector, prefix) {
+  if (!prefix || prefix === "c") return selector;
   return selector
     .split(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/)
     .map((part, i) =>
       i % 2 === 1
         ? part
-        : part.replace(/(^|[^\w-])c-(?=[a-z])/g, `$1${prefix}-`)
+        : part.replace(
+            /(^|[^\w-])c-([a-z][a-z0-9]*(?:-[a-z0-9]+)*)(?![\w-])/g,
+            (all, before, name) => `${before}:is(c-${name}, ${prefix}-${name})`
+          )
     )
     .join("");
+}
+
+function ownTags(selector, namespace) {
+  return ownTagsFor(selector, namespace ? tagPrefix(namespace) : "");
+}
+
+/**
+ * Is this tag (any case, as `tagName` says it) our component `name` ("editable-table"), drawn
+ * `c-editable-table` or `herecomesthe-editable-table`? Self-contained, like ownTagsFor.
+ */
+function isOwnTag(tagName, name, prefix) {
+  const tag = String(tagName).toLowerCase();
+  return tag === `c-${name}` || (!!prefix && tag === `${prefix}-${name}`);
 }
 
 module.exports = {
@@ -151,5 +177,7 @@ module.exports = {
   tabPath,
   restPath,
   tagPrefix,
-  ownTags
+  ownTags,
+  ownTagsFor,
+  isOwnTag
 };

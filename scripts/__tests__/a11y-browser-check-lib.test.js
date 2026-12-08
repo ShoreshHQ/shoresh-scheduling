@@ -10,6 +10,7 @@ const {
   Results,
   renderReport
 } = require("../a11y-browser-check-lib.js");
+const { ownTags } = require("../org-namespace.js");
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -55,6 +56,15 @@ describe("describeFocus", () => {
     ]);
     // Read as if there were no namespace, they aren't ours.
     expect(describeFocus(document).components).toEqual([]);
+  });
+
+  it("finds our components drawn c-... inside a namespaced tab component (an unpackaged deploy)", () => {
+    const { innerRoot } = nested("c");
+    innerRoot.querySelector("button").focus();
+    expect(describeFocus(document, "herecomesthe").components).toEqual([
+      "c-outer",
+      "c-inner"
+    ]);
   });
 
   it("says when focus is in the grid, and uses the text when there is no aria-label", () => {
@@ -235,5 +245,23 @@ describe("Results and renderReport", () => {
     const r = new Results();
     r.pass("Roots", "axe", "No violations.");
     expect(renderReport(r, about)).toContain("Nothing failed.");
+  });
+});
+
+describe("ownTags in a page", () => {
+  it("finds both forms in a real document, as the screen check's selectors do", () => {
+    document.body.innerHTML =
+      '<herecomesthe-app><c-menu></c-menu><herecomesthe-menu id="m2"></herecomesthe-menu><div class="cell-lock"><c-lock id="l1"></c-lock><herecomesthe-lock id="l2"></herecomesthe-lock></div></herecomesthe-app>';
+    const find = (selector) =>
+      [...document.querySelectorAll(ownTags(selector, "HereComesThe"))].map(
+        (el) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : "")
+      );
+    expect(find("c-menu")).toEqual(["c-menu", "herecomesthe-menu#m2"]);
+    expect(find(".cell-lock c-lock")).toEqual([
+      "c-lock#l1",
+      "herecomesthe-lock#l2"
+    ]);
+    expect(find("c-app")).toEqual(["herecomesthe-app"]);
+    expect(find("c-missing")).toEqual([]);
   });
 });

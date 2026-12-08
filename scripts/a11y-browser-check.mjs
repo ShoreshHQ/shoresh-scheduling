@@ -195,7 +195,9 @@ const {
   bareName,
   tabPath,
   tagPrefix,
-  ownTags
+  ownTags,
+  ownTagsFor,
+  isOwnTag
 } = require("./org-namespace.js");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -226,7 +228,7 @@ const SEED = join("scripts", "apex", "sample-version.apex");
 const SEED_NAME = "final String CAMP_NAME = 'Sample Camp (made up)';";
 // The test org's namespace ("HereComesThe", or "" for an org made without one), read before the
 // browser starts (readNamespace). Our components are drawn under it, so every selector naming one
-// goes through drawn(): <c-camp-setup>, or <herecomesthe-camp-setup>.
+// goes through drawn(), which matches it drawn either way (c-camp-setup or herecomesthe-camp-setup).
 let NAMESPACE = "";
 const drawn = (selector) => ownTags(selector, NAMESPACE);
 let APP = "c-camp-setup";
@@ -1231,8 +1233,7 @@ async function bunkMoves() {
       let division = null;
       let field = null;
       while (el) {
-        if (el.tagName === `${window.__ownTag}-editable-table`.toUpperCase())
-          division = el.heading || null;
+        if (window.__isOwn(el, "editable-table")) division = el.heading || null;
         if (el.dataset && el.dataset.field) field = el.dataset.field;
         if (!el.shadowRoot || !el.shadowRoot.activeElement) break;
         el = el.shadowRoot.activeElement;
@@ -1348,8 +1349,7 @@ async function placeChangesType() {
       let section = null;
       let field = null;
       while (el) {
-        if (el.tagName === `${window.__ownTag}-editable-table`.toUpperCase())
-          section = el.dataset.type;
+        if (window.__isOwn(el, "editable-table")) section = el.dataset.type;
         if (el.dataset && el.dataset.field) field = el.dataset.field;
         if (!el.shadowRoot || !el.shadowRoot.activeElement) break;
         el = el.shadowRoot.activeElement;
@@ -1459,7 +1459,7 @@ async function listIntoTable() {
   await pause(1500);
   const seen = await screenEl().evaluate((rail) => {
     const el = rail.parentElement;
-    const list = el.querySelector(`${window.__ownTag}-list-import`);
+    const list = el.querySelector(window.__own("c-list-import"));
     const root = list && list.shadowRoot;
     const row = (name) =>
       root &&
@@ -1531,7 +1531,7 @@ async function listIntoTable() {
   });
   const pressed = await screenEl().evaluate((rail) => {
     const el = rail.parentElement;
-    const root = el.querySelector(`${window.__ownTag}-list-import`).shadowRoot;
+    const root = el.querySelector(window.__own("c-list-import")).shadowRoot;
     const button = root.querySelector("button[data-leave]");
     const tr = button && button.closest("tr");
     return button
@@ -1688,7 +1688,7 @@ async function specialListIntoTable() {
     });
   await pause(1500);
   const seen = await listEl().evaluate((el, name) => {
-    const root = el.querySelector(`${window.__ownTag}-list-import`).shadowRoot;
+    const root = el.querySelector(window.__own("c-list-import")).shadowRoot;
     const visible = (node) => !!node && node.getClientRects().length > 0;
     const row = [...root.querySelectorAll("tr[data-row]")].find(
       (tr) => tr.dataset.row === name
@@ -1790,7 +1790,7 @@ async function pasteIntoTable() {
       .locator(`${screen} > [data-id="setup-rail"]`)
       .evaluate((rail) => {
         const root = rail.parentElement.querySelector(
-          `${window.__ownTag}-list-import`
+          window.__own("c-list-import")
         ).shadowRoot;
         const tr = [...root.querySelectorAll("tr[data-row]")].find(
           (row) => row.dataset.row === "Check pasted bunk"
@@ -1915,7 +1915,7 @@ async function programsListIntoTable() {
   await pause(1500);
   const seen = await screenEl().evaluate((rail, name) => {
     const el = rail.parentElement;
-    const root = el.querySelector(`${window.__ownTag}-list-import`).shadowRoot;
+    const root = el.querySelector(window.__own("c-list-import")).shadowRoot;
     const tr = [...root.querySelectorAll("tr[data-row]")].find(
       (row) => row.dataset.row === name
     );
@@ -2686,7 +2686,7 @@ async function handProblems() {
     .first()
     .evaluate((roots) => {
       const root = roots.shadowRoot || roots;
-      const handHost = root.querySelector(`${window.__ownTag}-roots-hand`);
+      const handHost = root.querySelector(window.__own("c-roots-hand"));
       const handRoot = handHost.shadowRoot || handHost;
       const hand = handRoot
         .querySelector('[data-id="hand"]')
@@ -3022,7 +3022,7 @@ async function openQuestionIds() {
       .filter(Boolean);
     const find = (roots) => {
       for (const root of roots) {
-        const screen = root.querySelector(`${window.__ownTag}-import-screen`);
+        const screen = root.querySelector(window.__own("c-import-screen"));
         if (screen) return screen;
         const deeper = [...root.querySelectorAll("*")]
           .map((el) => el.shadowRoot)
@@ -5343,17 +5343,17 @@ async function measureLocks() {
         );
       };
       const root = g.shadowRoot || g;
-      const dots = root.querySelectorAll(`${window.__ownTag}-dot`).length;
+      const dots = root.querySelectorAll(window.__own("c-dot")).length;
       const cells = [...root.querySelectorAll(".cell_locked")].map((c) => {
         const inner = c.querySelector(".cell-inner");
         const st = getComputedStyle(inner);
         const outlined = /\bcell_(picked|chosen|same|fits|stretching)\b/.test(
           c.className
         );
-        const lock = c.querySelector(`.cell-lock ${window.__ownTag}-lock`);
+        const lock = c.querySelector(window.__own(".cell-lock c-lock"));
         const svg = lock && (lock.shadowRoot || lock).querySelector("svg");
         const nameEl = c.querySelector(".cell-name:not(.slds-assistive-text)");
-        const corner = c.querySelector(`.cell-dot ${window.__ownTag}-dot`);
+        const corner = c.querySelector(window.__own(".cell-dot c-dot"));
         const mark =
           corner &&
           (corner.shadowRoot || corner).querySelector(
@@ -7346,9 +7346,17 @@ async function main() {
     viewport: { width: 1440, height: 900 }
   });
   // What our components' tags start with, for the checks that look inside the page itself.
-  await context.addInitScript((tag) => {
-    window.__ownTag = tag;
-  }, tagPrefix(NAMESPACE));
+  // window.__own(selector) writes a selector naming our components (c-lock) so it matches them
+  // drawn either way, and window.__isOwn(el, "editable-table") tests a tag the same way.
+  await context.addInitScript(
+    `(() => {
+      const ownTagsFor = ${ownTagsFor.toString()};
+      const isOwnTag = ${isOwnTag.toString()};
+      const prefix = ${JSON.stringify(tagPrefix(NAMESPACE))};
+      window.__own = (selector) => ownTagsFor(selector, prefix);
+      window.__isOwn = (el, name) => isOwnTag(el.tagName, name, prefix);
+    })();`
+  );
   page = await context.newPage();
   page.setDefaultTimeout(30000);
   let commit = "unknown";

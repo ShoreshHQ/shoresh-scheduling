@@ -14,7 +14,8 @@
  * Returns null when nothing in the page has focus (focus fell to <body>).
  * @param {Document} doc
  * @param {string} ownTag what our components' tags start with: "c", or the namespace in lower
- *   case in an org made with it (herecomesthe-week-editor). They are named c-... either way.
+ *   case in an org made with it (herecomesthe-week-editor). Either form is found (an unpackaged
+ *   deploy draws most as c-..., a managed install as herecomesthe-...); they are named c-... either way.
  */
 function describeFocus(doc, ownTag = "c") {
   let el = doc.activeElement;
@@ -83,8 +84,12 @@ function describeFocus(doc, ownTag = "c") {
     // Our own components on the way down (c-...), outermost first.
     components: hosts
       .concat(ancestors.map((a) => a.tagName.toLowerCase()).reverse())
-      .filter((t, i, all) => t.startsWith(`${ownTag}-`) && all.indexOf(t) === i)
-      .map((t) => `c-${t.slice(ownTag.length + 1)}`),
+      .filter(
+        (t, i, all) =>
+          (t.startsWith("c-") || t.startsWith(`${ownTag}-`)) &&
+          all.indexOf(t) === i
+      )
+      .map((t) => (t.startsWith("c-") ? t : `c-${t.slice(ownTag.length + 1)}`)),
     inToolbar: ancestors.some((a) => classes(a).includes("toolbar")),
     inDialog: ancestors.some((a) =>
       ["dialog", "alertdialog"].includes(a.getAttribute("role"))
