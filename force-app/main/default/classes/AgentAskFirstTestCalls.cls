@@ -14,6 +14,9 @@
  */
 @IsTest
 public class AgentAskFirstTestCalls {
+  // The words of the question confirmUntried worked out, as its answer's preview part.
+  public static String untriedPreview;
+
   public static void answer(Object door) {
     if (door instanceof AgentRequest.Read) {
       AgentRequest.answer((AgentRequest.Read) door);
@@ -87,9 +90,6 @@ public class AgentAskFirstTestCalls {
    * test whose yes alone fills what its limits hold, where the try would be the yes's work twice.
    * The try itself is pinned by AgentAskFirstTest and every answer() above.
    */
-  // The words of the question confirmUntried worked out, as its answer's preview part.
-  public static String untriedPreview;
-
   public static String confirmUntried(
     AgentRequest.Change action,
     Map<String, Object> body

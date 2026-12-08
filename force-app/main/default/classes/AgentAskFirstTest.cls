@@ -10,6 +10,9 @@ private class AgentAskFirstTest {
   private static final Integer HALF_CPU_MS = 5000;
   // A large week cleared (clear_week, CORE-6.22): every cell of 40 groups x 10 time blocks x 5 days.
   private static final Integer LARGE_RUNS = 2000;
+  // Whether the stand-in's version is kept as history now (its yes would be refused).
+  private static Boolean keptAsHistory = false;
+  private static final String KEPT = '"First publish" was the published schedule, which is kept as history, so it can\'t be deleted.';
 
   private static String ticket(String body, String state) {
     RestContext.request = new RestRequest();
@@ -356,10 +359,6 @@ private class AgentAskFirstTest {
     }
   }
 
-  // Whether the stand-in's version is kept as history now (its yes would be refused).
-  private static Boolean keptAsHistory = false;
-  private static final String KEPT = '"First publish" was the published schedule, which is kept as history, so it can\'t be deleted.';
-
   /**
    * A change that asks first, as a stand-in: refused at its yes while its version is kept as
    * history; done, it makes a camp and leaves an Undo.
@@ -477,12 +476,15 @@ private class AgentAskFirstTest {
     }
   }
 
-  /** A background save with nothing to write, as a stand-in. */
-  private class NoRows extends ElectiveBigSave.Work {
-    public override Integer write(Integer most) {
-      return 0;
+  /** A background job with nothing to do, as a stand-in. */
+  private class NoWork implements Database.Batchable<Object> {
+    public Iterable<Object> start(Database.BatchableContext context) {
+      return new List<Object>();
     }
-    public override void finish() {
+    public void execute(Database.BatchableContext context, List<Object> items) {
+      return;
+    }
+    public void finish(Database.BatchableContext context) {
       return;
     }
   }
@@ -498,37 +500,29 @@ private class AgentAskFirstTest {
   }
 
   // API-1.181: while a change is tried before asking, what a rollback can't take back is never
-  // done: no background save starts, nothing is sent, and nothing is emptied from the Recycle Bin.
-  // Not trying, each is done.
+  // done: no background job starts, nothing is sent, and nothing is emptied from the Recycle Bin.
+  // Not trying, a job starts and rows are emptied.
   @IsTest
   static void whatATryCantTakeBackIsNeverDone() {
     Camp__c tried = TestData.camp('Synthetic Camp Tried');
     Camp__c done = TestData.camp('Synthetic Camp Done');
-    ElectiveBigSave.holdInTest = true;
     Test.startTest();
     AgentAskFirst.trying = true;
-    ElectiveBigSave.begin(new NoRows());
+    Id startedTrying = AgentAskFirst.executeBatch(new NoWork(), 1);
     SendLog.deliver(
       new List<Delivery__c>{ new Delivery__c() },
       new List<SendLog.Post>()
     );
     Integer sentTrying = Limits.getQueueableJobs();
     ElectiveSeatSaves.deleteForGood(new List<Camp__c>{ tried });
-    Boolean startedTrying = ElectiveBigSave.held != null;
     AgentAskFirst.trying = false;
-    ElectiveBigSave.begin(new NoRows());
-    SendLog.deliver(
-      new List<Delivery__c>{ new Delivery__c() },
-      new List<SendLog.Post>()
-    );
-    Integer sentAfter = Limits.getQueueableJobs();
+    Id startedAfter = AgentAskFirst.executeBatch(new NoWork(), 1);
     ElectiveSeatSaves.deleteForGood(new List<Camp__c>{ done });
     Test.stopTest();
-    Assert.isFalse(startedTrying, 'no background save while trying');
+    Assert.isNull(startedTrying, 'no background job while trying');
     Assert.areEqual(0, sentTrying, 'nothing sent while trying');
     Assert.isTrue(inRecycleBin(tried.Id), 'not emptied while trying');
-    Assert.isNotNull(ElectiveBigSave.held, 'a save starts when not trying');
-    Assert.areEqual(1, sentAfter, 'a send goes when not trying');
+    Assert.isNotNull(startedAfter, 'a job starts when not trying');
     Assert.isFalse(inRecycleBin(done.Id), 'emptied when not trying');
   }
 

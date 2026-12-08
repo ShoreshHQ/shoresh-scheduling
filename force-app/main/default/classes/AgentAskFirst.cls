@@ -43,23 +43,40 @@ public with sharing class AgentAskFirst {
     Map<String, Object> body,
     String given
   ) {
-    if (!(change instanceof Preview)) {
-      return change.run(body);
-    }
+    String notYet = change instanceof Preview
+      ? notYet(change, body, given)
+      : null;
+    // Done, on its yes too: checked again then, since the camp may have changed since.
+    return notYet ?? change.run(body);
+  }
+
+  /**
+   * What to answer instead of doing a Preview's change (its question), or null when it goes
+   * ahead: it takes nothing away, or given is the confirm its question gives.
+   */
+  private static String notYet(
+    AgentRequest.Change change,
+    Map<String, Object> body,
+    String given
+  ) {
     // The ticket's request: the body as sent, confirm aside, before the preview reads it; as a
     // digest, so a large camp's request is never held twice over (CORE-6.22).
     String sent = AgentRequestInOrder.digestOf(body);
     String words = ((Preview) change).preview(body);
     if (words == null) {
-      return change.run(body);
+      return null;
     }
     String ticket = ticketFor(words, sent);
-    if (given != null && given.equals(ticket)) {
-      // Checked again at the yes: the camp may have changed since the question.
-      return change.run(body);
+    if (ticket.equals(given)) {
+      return null;
     }
     refuseAsTheYesWould(change, body);
     return question(words, ticket, given);
+  }
+
+  /** Starts a background job, unless a change is being tried (API-1.181): its id, or null. */
+  public static Id executeBatch(Database.Batchable<Object> job, Integer size) {
+    return trying ? null : Database.executeBatch(job, size);
   }
 
   /**
