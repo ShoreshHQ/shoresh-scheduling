@@ -250,11 +250,15 @@ public with sharing class ElectiveClear {
     }
     if (!working.isEmpty()) {
       working.sort();
+      // The screen's advice is the screen's: an AI hears only what is wrong (API-1.105).
       throw new SchedulingException(
-        '"' +
-          String.join(working, '", "') +
-          (working.size() == 1 ? '" is' : '" are') +
-          ' still being worked on. Finalize first, then clear.'
+        AgentRefusal.withFix(
+          '"' +
+            String.join(working, '", "') +
+            (working.size() == 1 ? '" is' : '" are') +
+            ' still being worked on.',
+          'Finalize first, then clear.'
+        )
       );
     }
   }
