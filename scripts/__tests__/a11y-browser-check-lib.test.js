@@ -58,13 +58,19 @@ describe("describeFocus", () => {
     expect(describeFocus(document).components).toEqual([]);
   });
 
-  it("finds our components drawn c-... inside a namespaced tab component (an unpackaged deploy)", () => {
-    const { innerRoot } = nested("c");
-    innerRoot.querySelector("button").focus();
-    expect(describeFocus(document, "herecomesthe").components).toEqual([
-      "c-outer",
-      "c-inner"
-    ]);
+  it("finds components drawn c-... inside a namespaced tab component (an unpackaged deploy)", () => {
+    // As seen in the test org: <herecomesthe-app> outside, <c-...> inside.
+    const outer = document.createElement("herecomesthe-app");
+    document.body.appendChild(outer);
+    const outerRoot = outer.attachShadow({ mode: "open" });
+    outerRoot.innerHTML = "<c-camp-setup></c-camp-setup>";
+    const inner = outerRoot.querySelector("c-camp-setup");
+    inner.attachShadow({ mode: "open" }).innerHTML =
+      '<button data-id="go" aria-label="Go">Go</button>';
+    inner.shadowRoot.querySelector("button").focus();
+    const components = describeFocus(document, "herecomesthe").components;
+    // The tab component is named c-app too, and the screen is found by c-camp-setup.
+    expect(components).toEqual(["c-app", "c-camp-setup"]);
   });
 
   it("says when focus is in the grid, and uses the text when there is no aria-label", () => {

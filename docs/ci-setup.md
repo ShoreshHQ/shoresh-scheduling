@@ -177,7 +177,7 @@ None of them proves the namespaced org works; the test org does. Since Greg's de
 2026-12-06, `scripts/renew-test-org.sh` makes it with the namespace from `sfdx-project.json`, so
 from that renewal on CI deploys and tests Shoresh named as it is once installed
 (`HereComesThe__Camp__c`, the tab `HereComesThe__Camp_Setup`, actions at
-`/services/apexrest/HereComesThe/v1/...`, components drawn as `<herecomesthe-...>`). Everything
+`/services/apexrest/HereComesThe/v1/...`, components drawn as `<herecomesthe-...>` once installed; see the note below). Everything
 that works against the test org reads its namespace from the org and works either way:
 
 - CI's permission set step names `Scheduler`, which the CLI finds by name alone, with or without

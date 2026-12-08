@@ -227,11 +227,14 @@ const CAMP = "Keyboard check camp (made up)";
 const SEED = join("scripts", "apex", "sample-version.apex");
 const SEED_NAME = "final String CAMP_NAME = 'Sample Camp (made up)';";
 // The test org's namespace ("HereComesThe", or "" for an org made without one), read before the
-// browser starts (readNamespace). Our components are drawn under it, so every selector naming one
+// browser starts (readNamespace). An org made with it may draw our components under it, so every selector naming one
 // goes through drawn(), which matches it drawn either way (c-camp-setup or herecomesthe-camp-setup).
 let NAMESPACE = "";
 const drawn = (selector) => ownTags(selector, NAMESPACE);
-let APP = "c-camp-setup";
+// The Shoresh screen's tag as describeFocus names it (always c-...), and as a selector matching it
+// drawn either way (APP, set once the org is read).
+const APP_NAME = "c-camp-setup";
+let APP = APP_NAME;
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // The fixed activity the check deletes and adds again in its camp, so the run's week no longer
 // matches setup (for Update to match setup). Period 6 is free every day on the made-up camp.
@@ -563,7 +566,7 @@ async function tabTo(test, { max = 140, back = false, anywhere = false } = {}) {
   for (let i = 0; i < max; i++) {
     await press(back ? "Shift+Tab" : "Tab", 30);
     const f = await focus();
-    if (f && (anywhere || f.components.includes(APP)) && test(f)) return f;
+    if (f && (anywhere || f.components.includes(APP_NAME)) && test(f)) return f;
   }
   return null;
 }
@@ -954,7 +957,7 @@ async function openRailMenu(re, { max = 60 } = {}) {
   const isWord = named(re, { tag: "button" });
   const now = await focus();
   const word =
-    (now && now.components.includes(APP) && isWord(now) ? now : null) ||
+    (now && now.components.includes(APP_NAME) && isWord(now) ? now : null) ||
     (await tabTo(isWord, { back: true, max })) ||
     (await tabTo(isWord, { max: max * 3 }));
   if (!word) return null;
@@ -6109,7 +6112,7 @@ async function deleteSetupChange(S) {
   const f = await focus();
   if (f && f.inDialog) {
     // Shoresh's own question (c-ask), or Salesforce's confirm box (OK).
-    const own = f.components.includes(APP);
+    const own = f.components.includes(APP_NAME);
     results.pass(
       S,
       `Delete ${SETUP_CHANGE} asks: focus in the question`,
@@ -7326,7 +7329,7 @@ function readNamespace() {
     say(`${e.message} (is it expired? scripts/renew-test-org.sh)`);
     process.exit(1);
   }
-  APP = drawn("c-camp-setup");
+  APP = drawn(APP_NAME);
 }
 
 async function main() {
