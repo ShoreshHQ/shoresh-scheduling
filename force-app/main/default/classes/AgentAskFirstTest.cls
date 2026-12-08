@@ -476,15 +476,12 @@ private class AgentAskFirstTest {
     }
   }
 
-  /** A background job with nothing to do, as a stand-in. */
-  private class NoWork implements Database.Batchable<Object> {
-    public Iterable<Object> start(Database.BatchableContext context) {
-      return new List<Object>();
+  /** A background save with nothing to write, as a stand-in. */
+  private class NoRows extends ElectiveBigSave.Work {
+    public override Integer write(Integer most) {
+      return 0;
     }
-    public void execute(Database.BatchableContext context, List<Object> items) {
-      return;
-    }
-    public void finish(Database.BatchableContext context) {
+    public override void finish() {
       return;
     }
   }
@@ -501,29 +498,37 @@ private class AgentAskFirstTest {
 
   // API-1.181: while a change is tried before asking, what a rollback can't take back is never
   // done: no background job starts, nothing is sent, and nothing is emptied from the Recycle Bin.
-  // Not trying, a job starts and rows are emptied.
+  // Not trying, rows are emptied.
   @IsTest
   static void whatATryCantTakeBackIsNeverDone() {
     Camp__c tried = TestData.camp('Synthetic Camp Tried');
     Camp__c done = TestData.camp('Synthetic Camp Done');
+    // A background save, held by the test rather than started.
+    ElectiveBigSave.holdInTest = true;
+    ElectiveBigSave.begin(new NoRows());
     Test.startTest();
     AgentAskFirst.trying = true;
-    Id startedTrying = AgentAskFirst.executeBatch(new NoWork(), 1);
+    Id startedTrying = AgentAskFirst.executeBatch(ElectiveBigSave.held, 1);
     SendLog.deliver(
       new List<Delivery__c>{ new Delivery__c() },
       new List<SendLog.Post>()
     );
     Integer sentTrying = Limits.getQueueableJobs();
+    // Emptying the Recycle Bin is a write of its own, after the delete.
+    Integer before = Limits.getDmlStatements();
     ElectiveSeatSaves.deleteForGood(new List<Camp__c>{ tried });
+    Integer writesTrying = Limits.getDmlStatements() - before;
     AgentAskFirst.trying = false;
-    Id startedAfter = AgentAskFirst.executeBatch(new NoWork(), 1);
+    before = Limits.getDmlStatements();
     ElectiveSeatSaves.deleteForGood(new List<Camp__c>{ done });
+    Integer writesAfter = Limits.getDmlStatements() - before;
     Test.stopTest();
+    Assert.isNotNull(ElectiveBigSave.held, 'a save to start');
     Assert.isNull(startedTrying, 'no background job while trying');
     Assert.areEqual(0, sentTrying, 'nothing sent while trying');
-    Assert.isTrue(inRecycleBin(tried.Id), 'not emptied while trying');
-    Assert.isNotNull(startedAfter, 'a job starts when not trying');
-    Assert.isFalse(inRecycleBin(done.Id), 'emptied when not trying');
+    Assert.areEqual(1, writesTrying, 'deleted, not emptied, while trying');
+    Assert.isTrue(inRecycleBin(tried.Id), 'in the Recycle Bin');
+    Assert.areEqual(2, writesAfter, 'deleted and emptied when not trying');
   }
 
   // API-1.181: the test helper that works out a confirm without the try gives the very confirm

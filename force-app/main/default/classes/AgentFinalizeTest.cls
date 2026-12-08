@@ -18,36 +18,52 @@ private class AgentFinalizeTest {
     .Status__c;
   }
 
-  // API-1.23, API-1.106: Finalize through an AI asks first, then is the screen's Finalize: the
-  // seats being worked on become the final ones; a second Finalize is refused, nothing changed.
+  // API-1.23, API-1.106: Finalize through an AI asks first, with nothing finalized on the ask.
+  // (The ask tries Finalize as its yes would, API-1.181, so the ask and the yes don't both fit in
+  // one test's limits: the yes is its own test below.)
   @IsTest
-  static void finalizeAsksFirstThenMakesTheSeatsFinal() {
+  static void finalizeAsksFirst() {
     System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
-      // The ask on its own, before the test's limits: it tries Finalize as the yes would
-      // (API-1.181), so the yes's work is in it too.
-      RestContext.request = new RestRequest();
-      RestContext.request.httpMethod = 'POST';
-      RestContext.request.requestBody = Blob.valueOf(
-        JSON.serialize(AgentElectivesTestData.asked(NONE))
-      );
-      RestContext.response = new RestResponse();
-      AgentFinalize.post();
-      String asked = RestContext.response.responseBody.toString();
-      String before = status();
       Test.startTest();
-      // The person's yes: the same request with the confirm the ask gave.
+      Map<String, Object> asked = finalizeAsSent(
+        AgentElectivesTestData.asked(NONE)
+      );
+      Test.stopTest();
+      String said = String.valueOf(asked.get('message'));
+      Assert.areEqual(200, asked.get('status'), said);
+      Assert.isTrue(
+        said.contains('This finalizes Chugim in Week 1'),
+        'The web address asks first: ' + said
+      );
+      Assert.isNotNull(asked.get('confirm'), String.valueOf(asked));
+      Assert.areEqual(
+        ElectiveRunState.COMMITTED,
+        status(),
+        'Nothing finalized on the ask'
+      );
+    }
+  }
+
+  // API-1.23, API-1.106: on the yes (the confirm its question gives), Finalize is the screen's
+  // Finalize: the seats being worked on become the final ones; a second Finalize is refused,
+  // nothing changed.
+  @IsTest
+  static void finalizeOnTheYesMakesTheSeatsFinal() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      Map<String, Object> yes = AgentElectivesTestData.asked(NONE);
+      yes.put(
+        AgentAskFirst.FIELD,
+        AgentAskFirstTestCalls.confirmUntried(new AgentFinalize(), yes)
+      );
+      Test.startTest();
       List<Object> finalized = AgentElectivesTestData.send(
         'finalize_electives',
         'POST',
-        AgentElectivesTestData.asked(
-          new Map<String, Object>{
-            AgentAskFirst.FIELD => AgentAskFirstTestCalls.confirmIn(
-              RestContext.response
-            )
-          }
-        )
+        yes
       );
       List<Object> again = AgentElectivesTestData.send(
         'finalize_electives',
@@ -55,15 +71,6 @@ private class AgentFinalizeTest {
         AgentElectivesTestData.asked(NONE)
       );
       Test.stopTest();
-      Assert.isTrue(
-        asked.contains('This finalizes Chugim in Week 1'),
-        'The web address asks first: ' + asked
-      );
-      Assert.areEqual(
-        ElectiveRunState.COMMITTED,
-        before,
-        'Nothing finalized on the ask'
-      );
       Assert.areEqual(200, finalized[0], String.valueOf(finalized[1]));
       Assert.areEqual('Finalized Chugim in Week 1.', finalized[1]);
       Assert.areEqual(ElectiveRunState.FINAL_STATUS, status());
