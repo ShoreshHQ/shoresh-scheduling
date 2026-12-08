@@ -346,7 +346,9 @@ dialog and tool closes, what the live regions say, whether every toolbar action 
 Tab, and axe-core's findings on each screen. Run it on this Mac from your worktree after
 `npm ci`, with Chrome installed and `sf` signed in to `shoresh-test`: deploy what you want checked
 first, and run it only when no CI run is using the test org (it refuses to start while one is
-running or queued, and always in CI). It signs in with `sf org open --url-only` and never shows,
+running or queued, and always in CI; "using" is decided by `scripts/ci-busy.js`, the one check all five
+by-hand scripts share: an unfinished "Scratch org" job, or a run with no jobs yet made in the last 30
+minutes. An older run with no jobs, like a ghost GitHub never started, is named and ignored). It signs in with `sf org open --url-only` and never shows,
 logs or saves that link. It works on its own made-up camp, _Keyboard check camp (made up)_ (the
 walkthrough's seed under another name, so _Sample Camp (made up)_ is left alone). The first run
 adds one week to it; every later run reuses that week, deleting its drafts and saved versions

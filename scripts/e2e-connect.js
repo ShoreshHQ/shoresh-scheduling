@@ -23,8 +23,9 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { spawnSync, execFileSync } = require("child_process");
+const { spawnSync } = require("child_process");
 const { orgNamespace, withNamespace } = require("./org-namespace");
+const { ciUsingTheOrg } = require("./ci-busy");
 
 const ROOT = path.join(__dirname, "..");
 const SHIPPED = path.join(
@@ -52,42 +53,6 @@ const endsPersonDecides = (text) =>
 const { toolResult, handle } = require(path.join(SHIPPED, "mcp.js"));
 
 // ---------- the org: CI not using it, the lock, the camp ----------
-
-function ciUsingTheOrg() {
-  for (const status of ["in_progress", "queued"]) {
-    const runs = JSON.parse(
-      execFileSync("gh", [
-        "run",
-        "list",
-        "--repo",
-        "ShoreshHQ/shoresh-scheduling",
-        "--status",
-        status,
-        "--json",
-        "databaseId"
-      ])
-    );
-    for (const { databaseId } of runs) {
-      const jobs = JSON.parse(
-        execFileSync("gh", [
-          "run",
-          "view",
-          String(databaseId),
-          "--repo",
-          "ShoreshHQ/shoresh-scheduling",
-          "--json",
-          "jobs"
-        ])
-      ).jobs;
-      if (
-        jobs.some((j) => /Scratch org/.test(j.name) && j.status !== "completed")
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
 
 function apex(file) {
   const out = spawnSync(
@@ -1425,7 +1390,9 @@ function table() {
 }
 
 async function run() {
-  if (ciUsingTheOrg()) {
+  const ci = ciUsingTheOrg();
+  ci.ignored.forEach((line) => console.error(line));
+  if (ci.busy) {
     console.error(
       "A CI Scratch-org job is queued or running; try again when it's done."
     );
