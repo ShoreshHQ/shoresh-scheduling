@@ -4550,7 +4550,8 @@ async function manualBuild(openManual) {
       }
     );
     // A day with something on it is never cleared without the question (WEEK-6.15).
-    if (said && /Cleared/i.test(said) && !asked)
+    // ("Cleared Monday", toolLabel; never "Nothing cleared on …", which rightly asks nothing.)
+    if (said && /^Cleared /.test(said) && !asked)
       results.fail(
         S,
         "Clear day: asked first, naming what it takes off and the version it keeps",
@@ -5003,6 +5004,7 @@ async function holdTile(S) {
     f.components.includes("c-build-palette") &&
     f.dataId !== "palette-filter" &&
     f.type === "button" &&
+    !/, Elective set(,|$)/.test(f.name) &&
     !/\d+ electives?$/.test(f.name);
   const tile = await tabTo(isTile, { max: 200 });
   if (!tile) throw new Error("No drawer tile reached with Tab.");
