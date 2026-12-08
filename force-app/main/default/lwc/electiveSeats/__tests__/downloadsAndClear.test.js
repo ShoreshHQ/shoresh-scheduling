@@ -469,12 +469,17 @@ describe("end-of-season Clear", () => {
   // week whose seats are all final it can.
   it("API-1.181: seats still being worked on are said before Clear is pressed, and Clear stays off", async () => {
     const element = await openClear();
-    expect(text($(element, '[data-id="clear-error"]'))).toBe(
+    const why = $(element, '[data-id="clear-why"]');
+    expect(text(why)).toBe(
       '"Chugim · Week 2" is still being worked on. Finalize first, then clear.'
     );
-    expect($(element, '[data-id="clear-go"]').disabled).toBe(true);
+    const go = $(element, '[data-id="clear-go"]');
+    expect(go.disabled).toBe(true);
+    // Said beside the Clear it is about, not as an alert.
+    expect(go.getAttribute("aria-describedby")).toBe(why.id);
+    expect(why.getAttribute("role")).toBeNull();
     await finalWeekOnly(element);
-    expect($(element, '[data-id="clear-error"]')).toBeNull();
+    expect($(element, '[data-id="clear-why"]')).toBeNull();
     expect($(element, '[data-id="clear-go"]').disabled).toBe(false);
     await expect(element).toBeAccessible();
   });

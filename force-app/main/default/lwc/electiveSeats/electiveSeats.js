@@ -1677,10 +1677,6 @@ export default class ElectiveSeats extends LightningElement {
     if (!working.length) return null;
     return `"${working.join('", "')}" ${working.length === 1 ? "is" : "are"} still being worked on. Finalize first, then clear.`;
   }
-  /** What the Clear panel says: what went wrong, or else why Clear can't go now. */
-  get clearSaid() {
-    return this.clearError || this.clearWorking;
-  }
 
   handleClearScope(event) {
     const key = event.currentTarget.dataset.scope;

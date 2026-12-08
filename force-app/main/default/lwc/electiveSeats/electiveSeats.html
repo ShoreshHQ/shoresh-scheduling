@@ -48,6 +48,7 @@
             class="scheduler-item scheduler-item_danger"
             onclick={handleClearGo}
             disabled={clearDisabled}
+            aria-describedby="clear-why"
             data-id="clear-go"
           >
             <svg class="scheduler-glyph" viewBox="0 0 16 16" aria-hidden="true">
@@ -368,9 +369,14 @@
 
     <template lwc:if={clearing}>
       <div class="clear-body" data-id="clear" onkeydown={handleClearKey}>
-        <template lwc:if={clearSaid}>
+        <template lwc:if={clearError}>
           <div class="message" role="alert" data-id="clear-error">
-            <span>{clearSaid}</span>
+            <span>{clearError}</span>
+          </div>
+        </template>
+        <template lwc:elseif={clearWorking}>
+          <div class="message" id="clear-why" data-id="clear-why">
+            <span>{clearWorking}</span>
           </div>
         </template>
         <template lwc:if={clearView}>

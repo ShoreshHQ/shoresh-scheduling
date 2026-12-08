@@ -19,7 +19,8 @@ public with sharing class AgentAskFirst {
   // What the preview read that the person needn't see (a revision), still part of the ticket.
   private static String state = '';
   // True while a change is tried before asking (API-1.181) and then taken back: what a rollback
-  // can't take back (a background save started, rows emptied from the Recycle Bin) is skipped.
+  // can't take back (a background save started, rows emptied from the Recycle Bin, a send a camp's
+  // Flow makes) is skipped.
   public static Boolean trying = false;
 
   /** Ties the ticket to state too, unsaid: a change since makes the ticket stale. */
@@ -66,7 +67,8 @@ public with sharing class AgentAskFirst {
    * at once, so whatever its yes would be refused for (an elective over its seats at Finalize,
    * seats still being worked on at Clear, a version kept as history) is refused now, in the same
    * words, and nobody is asked a question whose yes can't be done. Nothing it tried is kept: its
-   * rows are rolled back, no background save starts (trying) and its Undo is not answered.
+   * rows are rolled back, no background save starts and nothing is sent (trying), and its Undo is
+   * not answered.
    */
   private static void refuseAsTheYesWould(
     AgentRequest.Change change,

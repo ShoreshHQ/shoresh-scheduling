@@ -476,4 +476,85 @@ private class AgentAskFirstTest {
       Assert.areEqual(0, camps());
     }
   }
+
+  /** A background save with nothing to write, as a stand-in. */
+  private class NoRows extends ElectiveBigSave.Work {
+    public override Integer write(Integer most) {
+      return 0;
+    }
+    public override void finish() {
+      return;
+    }
+  }
+
+  private static Boolean inRecycleBin(Id campId) {
+    return [
+        SELECT Id
+        FROM Camp__c
+        WHERE Id = :campId AND IsDeleted = TRUE
+        ALL ROWS
+      ]
+      .size() == 1;
+  }
+
+  // API-1.181: while a change is tried before asking, what a rollback can't take back is never
+  // done: no background save starts, nothing is sent, and nothing is emptied from the Recycle Bin.
+  // Not trying, each is done.
+  @IsTest
+  static void whatATryCantTakeBackIsNeverDone() {
+    Camp__c tried = TestData.camp('Synthetic Camp Tried');
+    Camp__c done = TestData.camp('Synthetic Camp Done');
+    ElectiveBigSave.holdInTest = true;
+    Test.startTest();
+    AgentAskFirst.trying = true;
+    ElectiveBigSave.begin(new NoRows());
+    SendLog.deliver(
+      new List<Delivery__c>{ new Delivery__c() },
+      new List<SendLog.Post>()
+    );
+    Integer sentTrying = Limits.getQueueableJobs();
+    ElectiveSeatSaves.deleteForGood(new List<Camp__c>{ tried });
+    Boolean startedTrying = ElectiveBigSave.held != null;
+    AgentAskFirst.trying = false;
+    ElectiveBigSave.begin(new NoRows());
+    SendLog.deliver(
+      new List<Delivery__c>{ new Delivery__c() },
+      new List<SendLog.Post>()
+    );
+    Integer sentAfter = Limits.getQueueableJobs();
+    ElectiveSeatSaves.deleteForGood(new List<Camp__c>{ done });
+    Test.stopTest();
+    Assert.isFalse(startedTrying, 'no background save while trying');
+    Assert.areEqual(0, sentTrying, 'nothing sent while trying');
+    Assert.isTrue(inRecycleBin(tried.Id), 'not emptied while trying');
+    Assert.isNotNull(ElectiveBigSave.held, 'a save starts when not trying');
+    Assert.areEqual(1, sentAfter, 'a send goes when not trying');
+    Assert.isFalse(inRecycleBin(done.Id), 'emptied when not trying');
+  }
+
+  // API-1.181: the test helper that works out a confirm without the try gives the very confirm
+  // and words the question gives, so tests using it hold the yes to the same ticket.
+  @IsTest
+  static void theUntriedConfirmIsTheQuestionsOwn() {
+    System.runAs(TestData.scheduler()) {
+      keptAsHistory = false;
+      Map<String, Object> body = new Map<String, Object>{
+        'version' => 'First draft'
+      };
+      Test.startTest();
+      Map<String, Object> asked = sendTo(new Checked(), body);
+      String untried = AgentAskFirstTestCalls.confirmUntried(
+        new Checked(),
+        body,
+        '/services/apexrest/v1/delete_version'
+      );
+      Test.stopTest();
+      Assert.isNotNull(untried);
+      Assert.areEqual(asked.get('confirm'), untried);
+      Assert.areEqual(
+        asked.get('preview'),
+        AgentAskFirstTestCalls.untriedPreview
+      );
+    }
+  }
 }
