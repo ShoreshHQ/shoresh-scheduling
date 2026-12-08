@@ -117,8 +117,8 @@ private class SpecialDayElectivesTest {
       return result;
     }
 
-    SpecialDayPlacing.Request onDay(String day) {
-      SpecialDayPlacing.Request request = new SpecialDayPlacing.Request();
+    SpecialDayRequest onDay(String day) {
+      SpecialDayRequest request = new SpecialDayRequest();
       request.specialDayId = dayId;
       request.weekId = ids.get('Week 1');
       request.day = day;

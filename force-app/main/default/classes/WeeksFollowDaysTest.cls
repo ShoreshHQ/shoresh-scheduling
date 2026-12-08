@@ -59,7 +59,7 @@ private class WeeksFollowDaysTest {
       RowSaves.Result result = SetupTablesController.saveRow(
         new Program__c(Id = ids.get('Main'), Saturday__c = true),
         new Program__c(Id = ids.get('Main'), Saturday__c = false),
-        new ScreenSaves.Extras()
+        new ScreenSaveExtras()
       );
       Test.stopTest();
       Assert.isTrue(result.saved());
@@ -77,7 +77,7 @@ private class WeeksFollowDaysTest {
       RowSaves.Result result = SetupTablesController.saveRow(
         new Program__c(Id = ids.get('Main'), Name = 'Main camp'),
         new Program__c(Id = ids.get('Main'), Name = 'Main'),
-        new ScreenSaves.Extras()
+        new ScreenSaveExtras()
       );
       Assert.isNull(result.weeksFollowed);
       assertMondayToFriday(ids.get('Season'));
@@ -183,7 +183,7 @@ private class WeeksFollowDaysTest {
         SetupTablesController.saveRow(
           new Program__c(Id = ids.get('Main'), Saturday__c = true),
           new Program__c(Id = ids.get('Main'), Saturday__c = false),
-          new ScreenSaves.Extras()
+          new ScreenSaveExtras()
         );
       } catch (AuraHandledException e) {
         refused = e.getMessage();
@@ -245,7 +245,7 @@ private class WeeksFollowDaysTest {
       RowSaves.Result result = SetupTablesController.saveRow(
         new Program__c(Id = ids.get('Main'), Saturday__c = true),
         new Program__c(Id = ids.get('Main'), Saturday__c = false),
-        new ScreenSaves.Extras()
+        new ScreenSaveExtras()
       );
       Assert.isTrue(
         result.weeksFollowed.said.startsWith('The weeks were left as they are'),

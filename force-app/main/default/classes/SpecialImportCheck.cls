@@ -8,7 +8,7 @@ public with sharing class SpecialImportCheck {
   private static final Integer MAX_COLUMNS = 150;
 
   /** Refuses a file read into a shape that can't be a schedule. */
-  public static void check(SpecialScheduleImport.Imported imported) {
+  public static void check(SpecialPlanImported imported) {
     if (!hasBoth(imported)) {
       throw new SchedulingException(
         'No schedule could be read out of that file.'
@@ -32,7 +32,7 @@ public with sharing class SpecialImportCheck {
   }
 
   /** Time blocks and columns, at least one of each. */
-  private static Boolean hasBoth(SpecialScheduleImport.Imported imported) {
+  private static Boolean hasBoth(SpecialPlanImported imported) {
     return imported != null &&
       imported.blocks != null &&
       !imported.blocks.isEmpty() &&
@@ -41,7 +41,7 @@ public with sharing class SpecialImportCheck {
   }
 
   /** Every column has a cell for every time block. */
-  private static void checkColumns(SpecialScheduleImport.Imported imported) {
+  private static void checkColumns(SpecialPlanImported imported) {
     for (SpecialScheduleImport.ImportedColumn column : imported.columns) {
       if (
         column == null ||

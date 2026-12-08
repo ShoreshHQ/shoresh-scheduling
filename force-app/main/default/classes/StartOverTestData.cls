@@ -5,7 +5,7 @@
  */
 @IsTest
 public class StartOverTestData {
-  public static GeneratedWeek.Save cleared(GeneratedWeek.Save save) {
+  public static GeneratedWeekSave cleared(GeneratedWeekSave save) {
     for (GeneratedWeek.Day day : save.days) {
       clear(day);
     }

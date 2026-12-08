@@ -18,25 +18,6 @@
  */
 public with sharing class SpecialScheduleImport {
   /** What the screen read from the file. */
-  public class Imported {
-    @AuraEnabled
-    public List<ImportedBlock> blocks { get; set; }
-    @AuraEnabled
-    public List<ImportedColumn> columns { get; set; }
-    /**
-     * The director said yes to replacing time blocks or stations they changed (asked when an
-     * Outcome came back with asks).
-     */
-    @AuraEnabled
-    public Boolean replaceEdited { get; set; }
-    /**
-     * The director said yes to replacing a plan that can't be read: why, as the question showed it
-     * (an Outcome's unreadable; SpecialPlanState.saidYes, SPECIAL-6.4).
-     */
-    @AuraEnabled
-    public String unreadableSeen { get; set; }
-  }
-
   public class ImportedBlock {
     @AuraEnabled
     public String name { get; set; }
@@ -89,7 +70,11 @@ public with sharing class SpecialScheduleImport {
     public String unreadable;
   }
 
-  public static Outcome apply(Id itemId, Integer revision, Imported imported) {
+  public static Outcome apply(
+    Id itemId,
+    Integer revision,
+    SpecialPlanImported imported
+  ) {
     try {
       FileAgainstPlan against = new FileAgainstPlan(itemId, revision, imported);
       SpecialSchedule.Owner owner = against.owner;
@@ -135,7 +120,7 @@ public with sharing class SpecialScheduleImport {
   public static SpecialImportFrame.FrameChanges editedReplaced(
     Id itemId,
     Integer revision,
-    Imported imported
+    SpecialPlanImported imported
   ) {
     FileAgainstPlan against = new FileAgainstPlan(itemId, revision, imported);
     return against.asks ? against.frame : null;
@@ -150,7 +135,7 @@ public with sharing class SpecialScheduleImport {
     final SpecialImportFrame.FrameChanges frame;
     final Boolean asks;
 
-    FileAgainstPlan(Id itemId, Integer revision, Imported imported) {
+    FileAgainstPlan(Id itemId, Integer revision, SpecialPlanImported imported) {
       SpecialImportCheck.check(imported);
       owner = SpecialSchedule.lockedOwnerOf(itemId);
       plan = SpecialPlans.read(itemId);

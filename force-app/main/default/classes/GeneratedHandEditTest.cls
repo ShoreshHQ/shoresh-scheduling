@@ -29,7 +29,7 @@ private class GeneratedHandEditTest {
 
   /** The first Generate of Week 1 (Gym games in every Period 2), with these notes. */
   private static Id generatedWith(String engineNotes) {
-    GeneratedWeek.Save request = GeneratedTestData.filled(
+    GeneratedWeekSave request = GeneratedTestData.filled(
       GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,
@@ -59,7 +59,7 @@ private class GeneratedHandEditTest {
    * Swim by hand in a group's Monday Lunch (Open after the first Generate), from a screen that
    * read the week at seen; the caller adds the engine's notes it sends.
    */
-  private static GeneratedWeek.HandEdits swimInLunch(
+  private static GeneratedHandEdits swimInLunch(
     Id draftId,
     String groupKey,
     String seen
@@ -68,7 +68,7 @@ private class GeneratedHandEditTest {
     SlotRunsTestData.useBlocks(
       new List<Id>{ ids.get('Period 1'), ids.get('Period 2'), ids.get('Lunch') }
     );
-    GeneratedWeek.HandEdits request = new GeneratedWeek.HandEdits();
+    GeneratedHandEdits request = new GeneratedHandEdits();
     request.scheduleId = draftId;
     request.revision = seen;
     request.edits = new List<SlotEdits.Edit>{
@@ -86,7 +86,7 @@ private class GeneratedHandEditTest {
   }
 
   private static SlotEdits.Result saved(
-    GeneratedWeek.HandEdits request,
+    GeneratedHandEdits request,
     String engineNotes
   ) {
     request.engineNotes = engineNotes;
@@ -167,7 +167,7 @@ private class GeneratedHandEditTest {
       // The camp's setup and first build leave too few queries for the rest outside the test.
       Test.startTest();
       // Someone else rebuilt since this screen read the week, with notes of their own.
-      GeneratedWeek.Save rebuild = GeneratedTestData.filled(
+      GeneratedWeekSave rebuild = GeneratedTestData.filled(
         GeneratedTestData.request(
           GeneratedTestData.inputs(),
           GeneratedSaves.REBUILD,

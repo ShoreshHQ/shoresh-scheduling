@@ -80,7 +80,7 @@ private class LargeCampWeeksFollowTest {
       RowSaves.Result result = SetupTablesController.saveRow(
         new Program__c(Id = ids.get('Main'), Saturday__c = true),
         new Program__c(Id = ids.get('Main'), Saturday__c = false),
-        new ScreenSaves.Extras()
+        new ScreenSaveExtras()
       );
       Integer queries = Limits.getQueries();
       assertUnderHalf('A program\'s new day, saved on Programs', queries);

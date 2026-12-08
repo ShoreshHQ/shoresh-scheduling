@@ -127,7 +127,7 @@ public with sharing class AgentRunsIn {
   private static void cover(
     List<Id> who,
     AgentSetupRecords.Found found,
-    ScreenSaves.Extras extras
+    ScreenSaveExtras extras
   ) {
     SetTimeWho.Who entry = new SetTimeWho.Who();
     entry.target = found.id;

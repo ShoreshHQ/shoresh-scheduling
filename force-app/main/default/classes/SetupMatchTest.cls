@@ -82,12 +82,12 @@ private class SetupMatchTest {
     );
   }
 
-  private static SetupMatch.Ask ask(
+  private static SetupMatchAsk ask(
     List<String> keys,
     String seenRevisions,
     Boolean versionKept
   ) {
-    SetupMatch.Ask ask = new SetupMatch.Ask();
+    SetupMatchAsk ask = new SetupMatchAsk();
     ask.keys = keys;
     ask.seenRevisions = seenRevisions;
     ask.versionKept = versionKept;

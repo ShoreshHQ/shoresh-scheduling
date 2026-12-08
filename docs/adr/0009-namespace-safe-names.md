@@ -64,6 +64,17 @@ import "can't be read").
    200 at a time. A user-mode query's refusal names a field or object as the query wrote it, without
    the namespace ("No such column 'ShrinkShortWeek__c' on entity 'HereComesThe__Season__c'"), so a
    test matches it with `PackageSchema.localName()`, never the full name (`getName()`, `String.valueOf`).
+8. **A screen never sends Apex an inner class** (added 2026-12-08, the first real-browser run in
+   the namespaced test org). An `@AuraEnabled` method whose parameter is typed as an inner class
+   (`SetupMatch.Ask ask`, or `Ask ask` inside `SetupMatch`) can't be found when a screen calls it
+   once the code has the namespace: the call fails as "An internal server error has occurred"
+   before a line of the method runs, even with the parameter empty, and the org's debug log names
+   the method `null` (`HereComesThe.SpecialPlacingController.null`). The same call from Apex works,
+   so Apex tests can't see it, and Jest mocks the call. Every row save from Camp setup, every
+   Generate and seven other actions failed this way. A parameter's type is a top-level class
+   (`SetupMatchAsk`); a list of an inner class (`List<SlotEdits.Edit>`), a record (`SObject`,
+   `Location__c`) and an inner class held as a property of a top-level class all arrive, measured
+   the same day in the same org.
 
 ## The guards
 
@@ -82,6 +93,9 @@ import "can't be read").
 - **`scripts/tag-lookups.js`** (`npm run check:tag-lookups`, the same CI job): fails on a `c-` tag
   in LWC JavaScript strings, template text or regular expressions (or one built from text), or in
   any stylesheet (rule 6). It allows none.
+- **`scripts/apex-aura-inputs.js`** (`npm run check:aura-inputs`, run through its test in CI's "LWC
+  Jest" job; rule CI-7 in `docs/ci-setup.md`): fails on any `@AuraEnabled` method that takes a
+  parameter typed as an inner class (rule 8). It allows none.
 - **Apex tests with the prefix simulated** (CI's "Scratch org deploy and Apex tests" job, on pull
   requests): `ShoreshSchema.simulatedPrefix = 'Shoresh__'` makes
   Shoresh read names as the namespaced package will. Import and Undo are tested with plans and

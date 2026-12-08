@@ -13,18 +13,9 @@
  */
 public with sharing class SeenSaves {
   /** A row's ticket: what its changed fields held when the person saw it, and who it covered. */
-  public class Ticket {
-    /** The changed fields as seen (null for a new row). */
-    @AuraEnabled
-    public SObject seen { get; set; }
-    /** Who it covered (null when the person didn't change who). */
-    @AuraEnabled
-    public List<Id> seenWho { get; set; }
-  }
-
   /** A ticket from what was seen (the screens send theirs as one). */
-  public static Ticket ticket(SObject seen, List<Id> seenWho) {
-    Ticket result = new Ticket();
+  public static SeenTicket ticket(SObject seen, List<Id> seenWho) {
+    SeenTicket result = new SeenTicket();
     result.seen = seen;
     result.seenWho = seenWho;
     return result;
@@ -49,7 +40,7 @@ public with sharing class SeenSaves {
    */
   public static RowSaves.Result row(
     SObject record,
-    Ticket ticket,
+    SeenTicket ticket,
     List<Id> wantedWho
   ) {
     SObject seen = ticket == null ? null : ticket.seen;

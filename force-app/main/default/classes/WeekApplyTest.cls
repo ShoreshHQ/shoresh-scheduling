@@ -255,7 +255,7 @@ private class WeekApplyTest {
       Id target = WeekApplyTestData.drafts('Week 2', 'Generated')[0].Id;
       Test.startTest();
       // A Rebuild that puts something else there.
-      GeneratedWeek.Save over = rebuildOfWeek2();
+      GeneratedWeekSave over = rebuildOfWeek2();
       GeneratedTestData.put(
         over.days[0],
         GeneratedTestData.at(
@@ -267,7 +267,7 @@ private class WeekApplyTest {
       String refused = GeneratedTestData.refusal(over);
       Assert.isTrue(refused.endsWith('is locked.'), refused);
       // A Rebuild around it.
-      GeneratedWeek.Save around = rebuildOfWeek2();
+      GeneratedWeekSave around = rebuildOfWeek2();
       GeneratedTestData.put(
         around.days[0],
         GeneratedTestData.at(
@@ -297,8 +297,8 @@ private class WeekApplyTest {
   }
 
   /** Week 2's Generated draft as read, sent back as a Rebuild. */
-  private static GeneratedWeek.Save rebuildOfWeek2() {
-    GeneratedWeek.Save save = GeneratedTestData.request(
+  private static GeneratedWeekSave rebuildOfWeek2() {
+    GeneratedWeekSave save = GeneratedTestData.request(
       GeneratedScheduleController.getInputs(
         WeekApplyTestData.ids.get('Main'),
         WeekApplyTestData.ids.get('Week 2')

@@ -47,8 +47,8 @@ private class LargeCampLimitsTest {
   }
 
   /** Week 1 as read, every Open cell filled as a generated week would be. */
-  private static GeneratedWeek.Save filledWeek() {
-    GeneratedWeek.Save save = GeneratedTestData.request(
+  private static GeneratedWeekSave filledWeek() {
+    GeneratedWeekSave save = GeneratedTestData.request(
       GeneratedTestData.inputs(),
       GeneratedSaves.GENERATE,
       1
@@ -177,7 +177,7 @@ private class LargeCampLimitsTest {
   @IsTest
   static void aLargeGenerateSaveIsUnderHalfTheLimits() {
     System.runAs(KeptCamp.scheduler(sharedCamp())) {
-      GeneratedWeek.Save save = filledWeek();
+      GeneratedWeekSave save = filledWeek();
       Test.startTest();
       GeneratedWeek.Result result = GeneratedTestData.save(save);
       save = null;
@@ -262,7 +262,7 @@ private class LargeCampLimitsTest {
       SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
         draftId
       );
-      SetupMatch.Ask ask = new SetupMatch.Ask();
+      SetupMatchAsk ask = new SetupMatchAsk();
       ask.keys = SetupMatchTestData.keysOf(preview);
       ask.seenRevisions = preview.revisions;
       ask.versionKept = false;

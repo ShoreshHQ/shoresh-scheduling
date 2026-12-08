@@ -34,7 +34,7 @@ private class GeneratedEngineNotesTest {
 
   /** The same Generate, its whole answer. */
   private static GeneratedWeek.Result generate(String engineNotes) {
-    GeneratedWeek.Save request = GeneratedTestData.filled(
+    GeneratedWeekSave request = GeneratedTestData.filled(
       GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,
@@ -76,7 +76,7 @@ private class GeneratedEngineNotesTest {
       Assert.areEqual(sent, read.engine.notes);
 
       // Start over builds nothing: the notes of the week it replaced go.
-      GeneratedWeek.Save startOver = StartOverTestData.cleared(
+      GeneratedWeekSave startOver = StartOverTestData.cleared(
         GeneratedTestData.request(read, GeneratedSaves.START_OVER, 1)
       );
       GeneratedTestData.save(startOver);
@@ -97,7 +97,7 @@ private class GeneratedEngineNotesTest {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedWith(notes(ids, 'full'));
       Test.startTest();
-      GeneratedWeek.Save rebuild = GeneratedTestData.filled(
+      GeneratedWeekSave rebuild = GeneratedTestData.filled(
         GeneratedTestData.request(
           GeneratedTestData.inputs(),
           GeneratedSaves.REBUILD,

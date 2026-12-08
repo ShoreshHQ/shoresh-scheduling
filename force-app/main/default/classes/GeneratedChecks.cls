@@ -51,7 +51,7 @@ public with sharing class GeneratedChecks {
   public static List<ScheduleGrid> check(
     GeneratedSetup setup,
     List<ScheduleDays.DayGrid> days,
-    GeneratedWeek.Save request
+    GeneratedWeekSave request
   ) {
     Map<Date, GeneratedWeek.Day> byDate = GeneratedFrames.byDate(request.days);
     GeneratedChecks checks = new GeneratedChecks(

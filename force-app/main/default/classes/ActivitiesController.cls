@@ -12,7 +12,7 @@ public with sharing class ActivitiesController {
   public static RowSaves.Result saveActivityDetails(
     Activity__c rules,
     List<Id> whoCanDoIt,
-    SeenSaves.Ticket ticket
+    SeenTicket ticket
   ) {
     try {
       return ActivityDetails.save(rules, whoSent(whoCanDoIt, ticket), ticket);
@@ -58,10 +58,7 @@ public with sharing class ActivitiesController {
   }
 
   /** Who can do it as sent: null (left as it is) when Lightning turned the screen's null into []. */
-  private static List<Id> whoSent(
-    List<Id> whoCanDoIt,
-    SeenSaves.Ticket ticket
-  ) {
+  private static List<Id> whoSent(List<Id> whoCanDoIt, SeenTicket ticket) {
     return whoCanDoIt != null &&
       whoCanDoIt.isEmpty() &&
       ticket?.seenWho == null

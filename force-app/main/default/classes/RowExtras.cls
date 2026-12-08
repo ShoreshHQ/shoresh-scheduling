@@ -6,10 +6,7 @@
 public with sharing class RowExtras {
   private static final String REFUSED = 'These screens can\'t save that.';
 
-  public static void refuseOtherRows(
-    SObject record,
-    ScreenSaves.Extras extras
-  ) {
+  public static void refuseOtherRows(SObject record, ScreenSaveExtras extras) {
     if (extras == null) {
       return;
     }
@@ -31,7 +28,7 @@ public with sharing class RowExtras {
   }
 
   /** Who the director asked this row to cover; null when the row's who isn't being changed. */
-  public static List<Id> wantedWho(ScreenSaves.Extras extras) {
+  public static List<Id> wantedWho(ScreenSaveExtras extras) {
     if (extras == null || extras.who == null || extras.who.isEmpty()) {
       return null;
     }

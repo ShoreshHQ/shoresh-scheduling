@@ -100,19 +100,19 @@ suppressions:
     - rule_selector: "pmd:TooManyFields"
       max_suppressed_violations: 1
       reason: "One answer carrying a run as the screen and the AI show it."
-  # Design rule, not security: SetupMatch.Ask.versionKept is a property ({ get; set; }) because
+  # Design rule, not security: SetupMatchAsk.versionKept is a property ({ get; set; }) because
   # Salesforce fills only properties of a class a screen sends (scripts/apex-aura-inputs.js); PMD
   # counts its setter as a method taking a Boolean.
-  "main/default/classes/SetupMatch.cls":
+  "main/default/classes/SetupMatchAsk.cls":
     - rule_selector: "pmd:AvoidBooleanMethodParameters"
       max_suppressed_violations: 1
-      reason: "The setter of a Boolean property the screen sends (Ask.versionKept)."
-  # The same for SpecialScheduleImport.Imported.replaceEdited: the director's yes to replacing time
+      reason: "The setter of a Boolean property the screen sends (SetupMatchAsk.versionKept)."
+  # The same for SpecialPlanImported.replaceEdited: the director's yes to replacing time
   # blocks or stations they changed (ADR 0014 choice 17).
-  "main/default/classes/SpecialScheduleImport.cls":
+  "main/default/classes/SpecialPlanImported.cls":
     - rule_selector: "pmd:AvoidBooleanMethodParameters"
       max_suppressed_violations: 1
-      reason: "The setter of a Boolean property the screen sends (Imported.replaceEdited)."
+      reason: "The setter of a Boolean property the screen sends (SpecialPlanImported.replaceEdited)."
   # The living dot field animates with requestAnimationFrame, the browser's clock for drawing, which
   # pauses itself in a hidden tab (ADR 0015 choice 13); not a timer. Inline disables are refused,
   # so eslint.config.js turns the rule off for this one file too.

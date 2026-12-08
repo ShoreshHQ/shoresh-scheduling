@@ -12,18 +12,6 @@ public with sharing class SpecialDayPlacing {
   public static final String REPLACE = 'replace';
 
   /** What the screen asks for. answer: REPLACE once the director said yes to the question. */
-  public class Request {
-    @AuraEnabled
-    public Id specialDayId { get; set; }
-    @AuraEnabled
-    public Id weekId { get; set; }
-    // The weekday ("Friday").
-    @AuraEnabled
-    public String day { get; set; }
-    @AuraEnabled
-    public String answer { get; set; }
-  }
-
   public class Placed {
     // A question to answer first: another special day is on that day. Nothing was changed.
     @AuraEnabled
@@ -70,7 +58,7 @@ public with sharing class SpecialDayPlacing {
   }
 
   /** Puts the special day on the week's weekday; asks first before replacing another. */
-  public static Placed putOn(Request request) {
+  public static Placed putOn(SpecialDayRequest request) {
     if (request?.specialDayId?.getSObjectType() != SpecialDay__c.SObjectType) {
       throw new SchedulingException('That can\'t be put on a day.');
     }
@@ -113,7 +101,7 @@ public with sharing class SpecialDayPlacing {
    * just as they were kept (desktop D4.6), and the special day stays saved, so putting it back on
    * gives the same day again. One already off says so and changes nothing.
    */
-  public static Placed takeOff(Request request) {
+  public static Placed takeOff(SpecialDayRequest request) {
     if (request?.specialDayId?.getSObjectType() != SpecialDay__c.SObjectType) {
       throw new SchedulingException('That can\'t be taken off a day.');
     }
@@ -182,7 +170,10 @@ public with sharing class SpecialDayPlacing {
   }
 
   /** The one there (if any) taken off and this one put on, all or none. */
-  private static void put(Request request, List<SpecialDate__c> there) {
+  private static void put(
+    SpecialDayRequest request,
+    List<SpecialDate__c> there
+  ) {
     Savepoint beforePut = Database.setSavepoint();
     try {
       if (!there.isEmpty()) {

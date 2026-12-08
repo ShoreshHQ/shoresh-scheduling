@@ -126,7 +126,7 @@ public class FixedOverExampleCamp {
   }
 
   /** The weeks ticked off in the save, and the saved one's marks ticked back on. */
-  private ScreenSaves.Extras extras() {
+  private ScreenSaveExtras extras() {
     List<Id> backOnWeeks = idsOf(example, 'weeksBackOn');
     List<Id> backOn = new List<Id>(
       new Map<Id, WeekException__c>(
@@ -145,7 +145,7 @@ public class FixedOverExampleCamp {
   /** What AgentFixedOver.of says for the save, as words. */
   private String said() {
     FixedActivity__c fixed = record();
-    ScreenSaves.Extras given = extras();
+    ScreenSaveExtras given = extras();
     AgentSetupRecords.Found found = new AgentSetupRecords.Found();
     found.seasonId = ids.get('Season');
     found.programId = ids.get('Main');

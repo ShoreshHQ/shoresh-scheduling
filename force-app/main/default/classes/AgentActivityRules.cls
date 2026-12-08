@@ -48,7 +48,7 @@ public with sharing class AgentActivityRules {
   }
 
   /** What the activity holds now, as a save's ticket (SeenSaves); who only when chosen. */
-  public static SeenSaves.Ticket ticketNow(Id activityId, List<Id> chosen) {
+  public static SeenTicket ticketNow(Id activityId, List<Id> chosen) {
     return SeenSaves.ticket(
       SeenSaves.asRead(
         [

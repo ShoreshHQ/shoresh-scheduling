@@ -88,22 +88,6 @@ public with sharing class SetupMatch {
     public String problem;
   }
 
-  /**
-   * What an update asks for: the keys chosen, the week's revisions the list was worked out on,
-   * and whether an earlier update in this opening of the list kept a version already. Sent by
-   * the screen, so each is a property ({ get; set; }): Salesforce fills only properties of a
-   * class a Lightning call sends, and left as plain fields every update came in with no
-   * revisions and was refused as changed since (scripts/apex-aura-inputs.js).
-   */
-  public class Ask {
-    @AuraEnabled
-    public List<String> keys { get; set; }
-    @AuraEnabled
-    public String seenRevisions { get; set; }
-    @AuraEnabled
-    public Boolean versionKept { get; set; }
-  }
-
   /** An update's answer: refused (CHANGED_SINCE or SETUP_CHANGED, nothing changed) or made. */
   public class Updated {
     @AuraEnabled
@@ -168,8 +152,8 @@ public with sharing class SetupMatch {
    * the way back is the week as it was before the list's first change that took a placement of
    * the director's.
    */
-  public static Updated make(Id draftId, Ask asked) {
-    Ask ask = asked == null ? new Ask() : asked;
+  public static Updated make(Id draftId, SetupMatchAsk asked) {
+    SetupMatchAsk ask = asked == null ? new SetupMatchAsk() : asked;
     Schedule__c draft = lockedDraft(draftId);
     List<ScheduleDays.DayGrid> current = ScheduleDays.read(draftId);
     Updated result = new Updated();

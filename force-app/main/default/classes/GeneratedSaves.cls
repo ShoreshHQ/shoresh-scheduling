@@ -31,17 +31,17 @@ public with sharing class GeneratedSaves {
     START_OVER
   };
 
-  private GeneratedWeek.Save request;
+  private GeneratedWeekSave request;
   private GeneratedSetup setup;
   private Program__c program;
 
-  private GeneratedSaves(GeneratedWeek.Save request, GeneratedSetup setup) {
+  private GeneratedSaves(GeneratedWeekSave request, GeneratedSetup setup) {
     this.request = request;
     this.setup = setup;
     this.program = setup.program;
   }
 
-  public static GeneratedWeek.Result save(GeneratedWeek.Save request) {
+  public static GeneratedWeek.Result save(GeneratedWeekSave request) {
     if (request == null) {
       throw GeneratedFrames.unreadable();
     }
@@ -63,7 +63,7 @@ public with sharing class GeneratedSaves {
   }
 
   /** Setup as it is now: read after the lock is taken, never before. */
-  private static GeneratedSetup setupNow(GeneratedWeek.Save request) {
+  private static GeneratedSetup setupNow(GeneratedWeekSave request) {
     return new GeneratedSetup(request.programId, request.weekId);
   }
 
