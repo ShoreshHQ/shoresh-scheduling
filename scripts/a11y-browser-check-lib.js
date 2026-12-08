@@ -95,6 +95,16 @@ function describeFocus(doc, ownTag = "c") {
       ["dialog", "alertdialog"].includes(a.getAttribute("role"))
     ),
     inGrid: ancestors.some((a) => a.getAttribute("data-id") === "edit-grid"),
+    // The nearest named group around it, as a screen reader says it on the way in: a rail
+    // picker's button says only its choice ("Week 2"), its group what it chooses ("Week").
+    group: words(
+      (
+        ancestors.find(
+          (a) =>
+            a.getAttribute("role") === "group" && a.getAttribute("aria-label")
+        ) || { getAttribute: () => "" }
+      ).getAttribute("aria-label")
+    ),
     // Set by the toolbar check on each control it expects Tab to reach.
     checkMark: el.getAttribute("data-a11y-check")
   };
@@ -116,7 +126,7 @@ function formatFocus(focus) {
 
 /**
  * Whether focus is where a step expects. `expected` may give any of: dataId, name (exact, or a
- * RegExp), tag, inGrid, inDialog, inToolbar. Nothing focused never matches.
+ * RegExp), tag, group, inGrid, inDialog, inToolbar. Nothing focused never matches.
  */
 function focusMatches(focus, expected) {
   if (!focus) return false;

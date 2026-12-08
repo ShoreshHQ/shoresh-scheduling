@@ -107,6 +107,24 @@ describe("describeFocus", () => {
     expect(describeFocus(document).type).toBe("checkbox");
   });
 
+  // Word walk 2026-11-12 (commit 9f1bc218): a rail picker's button says its choice once
+  // ("Week 2"); what it chooses is the name of the group around it ("Week").
+  it("names the nearest named group around it, across shadow roots", () => {
+    document.body.innerHTML =
+      '<div role="group" aria-label="View"><div role="group" aria-label="Week"><c-pop></c-pop></div></div><button id="alone">Alone</button>';
+    const pop = document.querySelector("c-pop");
+    pop.attachShadow({ mode: "open" }).innerHTML =
+      '<button aria-haspopup="true">Week 2</button>';
+    pop.shadowRoot.querySelector("button").focus();
+    const f = describeFocus(document);
+    expect(f.name).toBe("Week 2");
+    expect(f.group).toBe("Week");
+    expect(focusMatches(f, { name: /^Week 2$/, group: "Week" })).toBe(true);
+    expect(focusMatches(f, { group: "View" })).toBe(false);
+    document.getElementById("alone").focus();
+    expect(describeFocus(document).group).toBe("");
+  });
+
   it("is null when focus fell to the page", () => {
     nested();
     expect(describeFocus(document)).toBeNull();

@@ -364,7 +364,7 @@ first (published schedules are kept history and stay), so the camp gains no more
 deletes and adds again a fixed activity _Assembly_ there so that week stops matching setup, and
 adds a program card and deletes it again. It opens Electives and Elective seats from the menu
 (repo ADR 0018 choice 59) with an elective set of its own, _Check chugim_, made by Apex and
-deleted after, and Bring in choices from Elective seats; `--only electives` runs just that step, and `--only lists` just Import a list on Groups, Programs and Electives. `--headed` shows the browser; screenshots of failures go to a temporary folder
+deleted after, and Import choices from Elective seats' Build menu; `--only electives` runs just that step, and `--only lists` just Import a list on Groups, Programs and Electives. `--headed` shows the browser; screenshots of failures go to a temporary folder
 (`--shots <dir>` to choose).
 
 ## Running Apex tests: one class at a time
