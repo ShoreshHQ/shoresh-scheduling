@@ -162,14 +162,17 @@ async function run() {
     if (await undo.count()) {
       await undo.click();
       await page.waitForTimeout(800);
-      // The confirm says what goes: "Undo <file>?" with OK.
+      // The confirm says what goes: "Undo import of <file>?", with Cancel and "Undo import".
       rec.note(
         "Undo's confirm says, and any other dialog open",
         (await page.locator("[role=dialog]:visible").allInnerTexts()).join(
           " | "
         )
       );
-      await page.getByRole("button", { name: "OK", exact: true }).click();
+      await page
+        .locator("[role=dialog]:visible")
+        .getByRole("button", { name: "Undo import", exact: true })
+        .click();
       await page.waitForTimeout(5000);
       rec.check(
         "SPECIAL-2.8",
@@ -217,14 +220,17 @@ async function run() {
     if (await undoAgain.count()) {
       await undoAgain.click();
       await page.waitForTimeout(800);
-      // The confirm says what goes: "Undo <file>?" with OK.
+      // The confirm says what goes: "Undo import of <file>?", with Cancel and "Undo import".
       rec.note(
         "Undo's confirm says, and any other dialog open",
         (await page.locator("[role=dialog]:visible").allInnerTexts()).join(
           " | "
         )
       );
-      await page.getByRole("button", { name: "OK", exact: true }).click();
+      await page
+        .locator("[role=dialog]:visible")
+        .getByRole("button", { name: "Undo import", exact: true })
+        .click();
       await page.waitForTimeout(5000);
       const said = await panel.innerText();
       rec.check(

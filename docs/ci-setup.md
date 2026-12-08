@@ -177,7 +177,7 @@ None of them proves the namespaced org works; the test org does. Since Greg's de
 2026-12-06, `scripts/renew-test-org.sh` makes it with the namespace from `sfdx-project.json`, so
 from that renewal on CI deploys and tests Shoresh named as it is once installed
 (`HereComesThe__Camp__c`, the tab `HereComesThe__Camp_Setup`, actions at
-`/services/apexrest/HereComesThe/v1/...`, components drawn as `<herecomesthe-...>`). Everything
+`/services/apexrest/HereComesThe/v1/...`, components drawn as `<herecomesthe-...>` once installed; see the note below). Everything
 that works against the test org reads its namespace from the org and works either way:
 
 - CI's permission set step names `Scheduler`, which the CLI finds by name alone, with or without
@@ -189,6 +189,14 @@ that works against the test org reads its namespace from the org and works eithe
   components' tags through `scripts/org-namespace.js`. Anonymous Apex needs nothing: code in the
   org resolves `Camp__c` to its own namespace.
 - The connector finds the namespace itself (`connect/camp.js`, from its static resource).
+
+What the org actually draws (seen 2026-12-08 in the namespaced test org, an unpackaged source
+deploy): the tab's own component is `<herecomesthe-app>`, but every component inside it is still
+`<c-...>` (`c-camp-setup`, `c-menu`, `c-roots`). A managed install may draw them all as
+`<herecomesthe-...>` (Salesforce's LWC Developer Guide, "Use Components From a Managed Package").
+`jest/namespaced-transformer.js` draws all of them as `<herecomesthe-...>`, the stricter of the two
+for product code that finds a component by tag, so it stays. The by-hand screen checks match either
+form (`ownTags` in `scripts/org-namespace.js`: `:is(c-menu, herecomesthe-menu)`).
 
 ## Checks that catch org-only mistakes early (in "LWC Jest and Code Analyzer")
 
