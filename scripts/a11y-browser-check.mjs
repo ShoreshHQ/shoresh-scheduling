@@ -4509,14 +4509,16 @@ async function manualBuild(openManual) {
     // Clear asks first with its preview when the day has anything on it (WEEK-6.15, Greg
     // 2026-11-26), and keeps the week as "Before Clear <day>" on Clear (WEEK-6.14). With
     // nothing to clear, only that is said.
-    await expectLive(
+    let asked = false;
+    const said = await expectLive(
       S,
       "Clear day: it is said",
       /Cleared|Nothing to clear/i,
       async () => {
         await press("Enter");
-        const asked = await waitFocus({ inDialog: true }, 5000);
-        if (!asked || !asked.inDialog) return;
+        const question = await waitFocus({ inDialog: true }, 5000);
+        if (!question || !question.inDialog) return;
+        asked = true;
         const words = await page
           .locator(APP)
           .locator('[role="dialog"], [role="alertdialog"]')
@@ -4524,7 +4526,11 @@ async function manualBuild(openManual) {
           .first()
           .innerText()
           .catch(() => "");
-        if (/Clear \w+day\?/.test(words) && /"Before Clear /.test(words))
+        if (
+          /Clear \w+day\?/.test(words) &&
+          / · \w+day: \S/.test(words) &&
+          /"Before Clear /.test(words)
+        )
           results.pass(
             S,
             "Clear day: asked first, naming what it takes off and the version it keeps",
@@ -4543,6 +4549,13 @@ async function manualBuild(openManual) {
         await press("Enter");
       }
     );
+    // A day with something on it is never cleared without the question (WEEK-6.15).
+    if (said && /Cleared/i.test(said) && !asked)
+      results.fail(
+        S,
+        "Clear day: asked first, naming what it takes off and the version it keeps",
+        `"${said}" was said with no question first.`
+      );
     const f = await expectFocus(S, "Clear day: focus on the line's Undo", {
       dataId: "tool-undo"
     });
@@ -4983,13 +4996,14 @@ async function undoSteps(n, { re = /^Undone: /, done } = {}) {
  */
 async function holdTile(S) {
   // An activity's tile: the elective sets come first in the drawer (ADR 0018 slice E5), and
-  // theirs say how many offerings they have.
+  // theirs say how many electives they have ("Chugim, Elective set, 3 electives": the camp's
+  // Elective word, never "offerings", since commit 9a013035; weekEditor.js electiveTiles).
   const isTile = (f) =>
     f.tag === "button" &&
     f.components.includes("c-build-palette") &&
     f.dataId !== "palette-filter" &&
     f.type === "button" &&
-    !/\d+ offerings?$/.test(f.name);
+    !/\d+ electives?$/.test(f.name);
   const tile = await tabTo(isTile, { max: 200 });
   if (!tile) throw new Error("No drawer tile reached with Tab.");
   const name = tile.name.split(",")[0].trim();
@@ -6645,7 +6659,11 @@ async function electives() {
           );
         if (
           !(await tabTo(
-            named(new RegExp(`^${names.proposed}: Guessed\\. Looks right$`)),
+            named(
+              new RegExp(
+                `^${names.proposed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: Guessed\\. Looks right$`
+              )
+            ),
             { max: 30 }
           ))
         )
@@ -6768,7 +6786,7 @@ async function electivesOnGrid(openManual) {
       }
       // "Check chugim, Elective set, 2 electives": the camp's Elective word, never "offering" on
       // screen (Greg's pick 2026-11-12, commit 9a013035; weekEditor.js electiveTiles).
-      const tile = named(new RegExp(`^${CHECK_SET}, .* electives?$`, "i"), {
+      const tile = named(new RegExp(`^${CHECK_SET}, .* electives?$`), {
         tag: "button"
       });
       if (!(await tabTo(tile, { max: 200 })))
@@ -6943,7 +6961,7 @@ async function electivesImport(E, names) {
   // The button that says what saving does is on the rail, above the table, each count with its
   // kind (word walk W1, commit b340ae5b): "Change 1 elective", in the camp's Elective word.
   if (
-    !(await tabTo(named(/^Change 1 elective$/i, { tag: "button" }), {
+    !(await tabTo(named(/^Change 1 elective$/, { tag: "button" }), {
       max: 40,
       back: true
     }))
@@ -6983,6 +7001,21 @@ System.debug('A11Y_SEATS[' + o.Seats__c.intValue() + ']');
     name: /^Import a list$/
   });
   await press("Enter", 800);
+  // What a choices file read as electives, or as choices, would save: the set's offerings and
+  // their seats, the season's activities, campers and their choices. Read before and after.
+  const campState = () => {
+    const logs = apex(`
+List<String> seats = new List<String>();
+for (Offering__c o : [SELECT Activity__r.Name, Seats__c FROM Offering__c WHERE ElectiveSet__r.Name = '${CHECK_SET}' ORDER BY Activity__r.Name]) seats.add(o.Activity__r.Name + '=' + o.Seats__c);
+Integer activities = [SELECT COUNT() FROM Activity__c WHERE Season__r.Camp__r.Name = '${CAMP}'];
+Integer campers = [SELECT COUNT() FROM Camper__c WHERE Season__r.Camp__r.Name = '${CAMP}'];
+Integer choices = [SELECT COUNT() FROM Preference__c WHERE Camper__r.Season__r.Camp__r.Name = '${CAMP}'];
+System.debug('A11Y_STATE[' + String.join(seats, ';') + '|' + activities + '|' + campers + '|' + choices + ']');
+`);
+    const m = /A11Y_STATE\[([^\]]*)\]/.exec(logs);
+    return m ? m[1] : null;
+  };
+  const before = campState();
   await input.setInputFiles({
     name: "check-choices.csv",
     mimeType: "text/csv",
@@ -6999,23 +7032,24 @@ System.debug('A11Y_SEATS[' + o.Seats__c.intValue() + ']');
     .locator('[data-screen="electives"] [data-id="choices-file"]')
     .textContent();
   // Word walk W4 (commit ab2e9b0b) dropped "Nothing was saved." from the line: that nothing was
-  // saved is read in the org instead (the seats still as Import a list left them).
-  const after = seatsInOrg();
+  // saved is read in the org instead (offerings, seats, activities, campers and choices as before).
+  await pause(1500);
+  const after = campState();
   if (
-    /that file is camper choices, not electives\./i.test(said) &&
-    after &&
-    after[1] === "14"
+    /that file is camper choices, not electives\./.test(said) &&
+    before &&
+    after === before
   )
     results.pass(
       E,
       "A choices file: said, nothing saved",
-      `${said.replace(/\s+/g, " ").trim()} ${names.linked} still 14 seats.`
+      `${said.replace(/\s+/g, " ").trim()} The org unchanged: ${after}.`
     );
   else
     results.fail(
       E,
       "A choices file: said, nothing saved",
-      `Said: "${said}"; ${names.linked}: ${after ? after[1] : "not read"} seats (expected 14).`
+      `Said: "${said}"; the org before ${before}, after ${after}.`
     );
   await axe("Electives, a choices file given to Import a list");
   await press("Enter", 1500);
@@ -7102,8 +7136,9 @@ async function bringInChoices() {
       await chooseOption(new RegExp(`^${CHECK_SET}$`));
       await pause(1500);
     }
-    // Import choices, in the rail's Build menu with Assign again (Greg's words 2026-11-12,
-    // commit 6ef16d90; electiveSeats.html), once a "Bring in choices" button.
+    // Import choices, in the rail's Build menu with Assign again (commit e4861fd5, the rail kept
+    // to one row at 1440; electiveSeats.html), named so in Greg's words 2026-11-12 (commit
+    // 6ef16d90), once a "Bring in choices" button.
     if (!(await openRailMenu(/^Build$/, { max: 20 })))
       throw new Error("Build was not reached with Tab.");
     if (!(await arrowTo(/^Import choices$/)))
