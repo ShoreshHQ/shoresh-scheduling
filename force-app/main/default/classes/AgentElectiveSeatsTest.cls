@@ -268,6 +268,16 @@ private class AgentElectiveSeatsTest {
         SortOrder__c = 1
       );
       Database.insert(link, AccessLevel.USER_MODE);
+      // Its one time, so a seat sent as part of it can be saved (API-1.181: a preview whose yes
+      // would be refused isn't shown).
+      Database.insert(
+        new LinkedChoiceTime__c(
+          LinkedChoice__c = link.Id,
+          Weekday__c = 'Monday',
+          TimeBlock__c = AgentElectivesTestData.ids.get('Period 1')
+        ),
+        AccessLevel.USER_MODE
+      );
       Map<String, Object> linking = everyoneInDramaAsSeen();
       for (Object each : (List<Object>) linking.get('seats')) {
         Map<String, Object> seat = (Map<String, Object>) each;

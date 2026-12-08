@@ -7,6 +7,8 @@
  * person and ask. The ticket is the person, the address,
  * what was asked and that preview, so a ticket for another target, another person, or a
  * camp that changed since (its preview reads differently now) is refused with nothing done.
+ * Nobody is asked a question whose yes would be refused: that refusal is answered instead
+ * (API-1.181), and the yes is checked again when it comes.
  */
 public with sharing class AgentAskFirst {
   public static final String FIELD = 'confirm';
@@ -16,6 +18,9 @@ public with sharing class AgentAskFirst {
   public static Map<String, String> asked;
   // What the preview read that the person needn't see (a revision), still part of the ticket.
   private static String state = '';
+  // True while a change is tried before asking (API-1.181) and then taken back: what a rollback
+  // can't take back (a background save started, rows emptied from the Recycle Bin) is skipped.
+  public static Boolean trying = false;
 
   /** Ties the ticket to state too, unsaid: a change since makes the ticket stale. */
   public static void stateIs(String now) {
@@ -44,23 +49,45 @@ public with sharing class AgentAskFirst {
     // digest, so a large camp's request is never held twice over (CORE-6.22).
     String sent = AgentRequestInOrder.digestOf(body);
     String words = ((Preview) change).preview(body);
-    String notYet = words == null
-      ? null
-      : question(words, ticketFor(words, sent), given);
-    if (notYet != null) {
-      return notYet;
+    if (words == null) {
+      return change.run(body);
     }
-    return change.run(body);
+    String ticket = ticketFor(words, sent);
+    if (given != null && given.equals(ticket)) {
+      // Checked again at the yes: the camp may have changed since the question.
+      return change.run(body);
+    }
+    refuseAsTheYesWould(change, body);
+    return question(words, ticket, given);
   }
 
   /**
-   * Null when given is the confirm this preview gives; otherwise that nothing was done yet, or
-   * refused when given is another. Either way the preview and its confirm go back as parts.
+   * API-1.181: check before asking. The change is tried as the yes would make it and taken back
+   * at once, so whatever its yes would be refused for (an elective over its seats at Finalize,
+   * seats still being worked on at Clear, a version kept as history) is refused now, in the same
+   * words, and nobody is asked a question whose yes can't be done. Nothing it tried is kept: its
+   * rows are rolled back, no background save starts (trying) and its Undo is not answered.
+   */
+  private static void refuseAsTheYesWould(
+    AgentRequest.Change change,
+    Map<String, Object> body
+  ) {
+    Savepoint before = Database.setSavepoint();
+    trying = true;
+    try {
+      change.run(body.clone());
+    } finally {
+      trying = false;
+      Database.rollback(before);
+      AgentUndoHeld.forget();
+    }
+  }
+
+  /**
+   * That nothing was done yet, or refused when given is another confirm. Either way the preview
+   * and its confirm go back as parts.
    */
   private static String question(String words, String ticket, String given) {
-    if (given != null && given.equals(ticket)) {
-      return null;
-    }
     asked = new Map<String, String>{ 'preview' => words, 'confirm' => ticket };
     if (String.isBlank(given)) {
       return NOT_YET + ' ' + words;

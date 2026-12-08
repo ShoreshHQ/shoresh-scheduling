@@ -3322,6 +3322,46 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(after.text).toMatch(/^There's nothing to undo:/);
   });
 
+  // API-1.97: the command line holds no Undo, so its "nothing to undo" says so for the command
+  // line, never that the undo lasts until an AI app is closed; nothing is asked.
+  it("theCommandLinesNothingToUndoIsSaidForTheCommandLine: undo_learned_answer there is refused in its own words, with nothing sent", async () => {
+    const out = [];
+    const err = [];
+    const sent = [];
+    const code = await main(
+      [
+        "undo_learned_answer",
+        "--season",
+        "Summer 2031",
+        "--undo",
+        "forget:a0Learned000009"
+      ],
+      {},
+      { write: (text) => out.push(text) },
+      { write: (text) => err.push(text) },
+      (name, input, options) =>
+        call(name, input, {
+          ...options,
+          learned: learnedModules,
+          run: async (...args) => {
+            sent.push(args);
+            return { status: 200, body: "{}" };
+          }
+        })
+    );
+    expect(code).toBe(2);
+    expect(out.join("")).toBe("");
+    expect(
+      err
+        .join("")
+        .startsWith(
+          "There's nothing to undo: the command line keeps no Undo between commands, as the screen keeps none once its page is closed. Nothing was changed."
+        )
+    ).toBe(true);
+    expect(err.join("")).not.toContain("AI app");
+    expect(sent).toEqual([]);
+  });
+
   it("learnedUndoLastsWhileTheConnectorRuns: only a change or forget made while this connector runs can be undone, each once; anything else is nothing to undo, with nothing asked", async () => {
     const nothing =
       "There's nothing to undo: Undo on What Shoresh has learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";

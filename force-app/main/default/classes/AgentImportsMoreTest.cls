@@ -371,7 +371,9 @@ private class AgentImportsMoreTest {
           }
         }
       };
+      Test.startTest();
       List<Object> asked = post(new AgentImportSpecialSchedule(), file);
+      Test.stopTest();
       Map<String, Object> replacing = file.clone();
       replacing.put('replace_edited', true);
       String confirm = AgentAskFirstTestCalls.confirmFor(

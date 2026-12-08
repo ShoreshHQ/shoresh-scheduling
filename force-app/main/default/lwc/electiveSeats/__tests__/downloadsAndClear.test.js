@@ -248,6 +248,11 @@ describe("end-of-season Clear", () => {
     await choose(element, "download", "clear");
     return element;
   }
+  // Week 1, whose seats are all final: Clear can go there (API-1.181).
+  async function finalWeekOnly(element) {
+    $(element, 'button[data-scope="w1"]').click();
+    await flush();
+  }
   const going = (element, row) =>
     $$(element, `tr[data-row="${row}"] td`).map((td) => {
       const cell = td.querySelector(".clear-cell");
@@ -321,6 +326,7 @@ describe("end-of-season Clear", () => {
 
   it("a large season clears in the background: the Clear button counts up, then it says what went (ADR 0018 choice 59)", async () => {
     const element = await openClear();
+    await finalWeekOnly(element);
     jest.useFakeTimers();
     try {
       clearElectives.mockResolvedValue({
@@ -356,6 +362,7 @@ describe("end-of-season Clear", () => {
 
   it("a large Clear that stopped says how far it got and why, on the Clear screen", async () => {
     const element = await openClear();
+    await finalWeekOnly(element);
     jest.useFakeTimers();
     try {
       clearElectives.mockResolvedValue({
@@ -388,6 +395,7 @@ describe("end-of-season Clear", () => {
 
   it("refused, it says why and draws the season again as it now is", async () => {
     const element = await openClear();
+    await finalWeekOnly(element);
     clearElectives.mockRejectedValue({
       body: {
         message:
@@ -409,6 +417,7 @@ describe("end-of-season Clear", () => {
   // on in the background ended in "Nothing was cleared." as the clear went on.
   it("CORE-6.25: a large Clear the screen loses track of says it can't tell whether it was done, never that nothing was cleared", async () => {
     const element = await openClear();
+    await finalWeekOnly(element);
     jest.useFakeTimers();
     jest.spyOn(console, "error").mockImplementation(() => {});
     try {
@@ -436,6 +445,7 @@ describe("end-of-season Clear", () => {
 
   it("CORE-6.25: a Clear sent with no answer says it can't tell whether it was done", async () => {
     const element = await openClear();
+    await finalWeekOnly(element);
     jest.spyOn(console, "error").mockImplementation(() => {});
     try {
       clearElectives.mockRejectedValue({
@@ -452,6 +462,21 @@ describe("end-of-season Clear", () => {
     } finally {
       console.error.mockRestore();
     }
+  });
+
+  // API-1.181: Clear would be refused while seats it would take are still being worked on, so
+  // the panel says so in Clear's own words before it is pressed, and Clear can't be pressed; on a
+  // week whose seats are all final it can.
+  it("API-1.181: seats still being worked on are said before Clear is pressed, and Clear stays off", async () => {
+    const element = await openClear();
+    expect(text($(element, '[data-id="clear-error"]'))).toBe(
+      '"Chugim · Week 2" is still being worked on. Finalize first, then clear.'
+    );
+    expect($(element, '[data-id="clear-go"]').disabled).toBe(true);
+    await finalWeekOnly(element);
+    expect($(element, '[data-id="clear-error"]')).toBeNull();
+    expect($(element, '[data-id="clear-go"]').disabled).toBe(false);
+    await expect(element).toBeAccessible();
   });
 
   it("a week with nothing can't be cleared", async () => {

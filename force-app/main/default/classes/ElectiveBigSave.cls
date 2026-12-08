@@ -104,7 +104,10 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
   public static void begin(Work work) {
     ElectiveBigSave save = new ElectiveBigSave(work);
     Id jobId;
-    if (Test.isRunningTest() && holdInTest) {
+    if (AgentAskFirst.trying) {
+      // Tried before asking and taken back (API-1.181): nothing starts, and no job is marked.
+      jobId = null;
+    } else if (Test.isRunningTest() && holdInTest) {
       held = save;
     } else {
       // It starts once this request is saved, so it sees the marks below.

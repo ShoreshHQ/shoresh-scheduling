@@ -8,7 +8,9 @@
  * setup record, which asks only for a fixed activity over a recurring one (API-1.147), and an
  * update to match setup or a special schedule's import, which ask only when they replace the
  * person's hand work, and putting a special day on a day, which asks only when it replaces
- * another special day there (API-1.74).
+ * another special day there (API-1.74). Asked and said yes to at once, with nothing changed
+ * between, the yes must be done: one refused then fails the test, as that refusal had to come
+ * instead of the question (API-1.181).
  */
 @IsTest
 public class AgentAskFirstTestCalls {
@@ -36,6 +38,14 @@ public class AgentAskFirstTestCalls {
     RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
     RestContext.response = new RestResponse();
     AgentRequest.answer(action);
+    // API-1.181: nothing changed between the question and this yes, so a refusal now is one the
+    // question could have known: it must have been said instead of asking.
+    Assert.areEqual(
+      200,
+      RestContext.response.statusCode,
+      'Asked first, then refused at the yes: ' +
+      RestContext.response.responseBody?.toString()
+    );
   }
 
   /** A change that asks first, sent as a POST without a confirm: it must ask, not answer done. */
@@ -69,6 +79,30 @@ public class AgentAskFirstTestCalls {
     RestContext.response = new RestResponse();
     AgentRequest.answer(action);
     return confirmIn(RestContext.response);
+  }
+
+  /**
+   * The confirm the question gives for this POST, worked out as the runner does (the body as it
+   * reads it, the preview's words, the ticket) without the try before asking (API-1.181): for a
+   * test whose yes alone fills what its limits hold, where the try would be the yes's work twice.
+   * The try itself is pinned by AgentAskFirstTest and every answer() above.
+   */
+  public static String confirmUntried(
+    AgentRequest.Change action,
+    Map<String, Object> body
+  ) {
+    RestContext.request = new RestRequest();
+    RestContext.request.httpMethod = 'POST';
+    RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
+    RestContext.response = new RestResponse();
+    Map<String, Object> sent = action instanceof AgentRequest.ReadsItsOwnBody
+      ? ((AgentRequest.ReadsItsOwnBody) action).sent()
+      : AgentFields.sent();
+    SeasonAsked.bodyIs(sent);
+    AgentAskFirst.taken(sent);
+    String digest = AgentRequestInOrder.digestOf(sent);
+    String words = ((AgentAskFirst.Preview) action).preview(sent);
+    return AgentAskFirst.ticketFor(words, digest);
   }
 
   /** The confirm Shoresh's ask-first answer gave (its own part), or null when it didn't ask. */

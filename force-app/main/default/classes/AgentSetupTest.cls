@@ -423,12 +423,13 @@ private class AgentSetupTest {
   static void aDeleteIsDoneOnlyWithTheConfirmItsQuestionGave() {
     System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
-      Test.startTest();
       List<Object> asked = deleteOnce(
         new Map<String, Object>{ 'kind' => 'group', 'name' => 'Group B' }
       );
       Integer afterAsking = groupsCalled('Group B');
       String forB = AgentAskFirstTestCalls.confirmIn(RestContext.response);
+      // The second ask in the test's limits: each ask tries the delete as its yes would (API-1.181).
+      Test.startTest();
       deleteOnce(
         new Map<String, Object>{ 'kind' => 'group', 'name' => 'Group C' }
       );

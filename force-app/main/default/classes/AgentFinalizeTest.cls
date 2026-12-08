@@ -25,7 +25,8 @@ private class AgentFinalizeTest {
     System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
-      Test.startTest();
+      // The ask on its own, before the test's limits: it tries Finalize as the yes would
+      // (API-1.181), so the yes's work is in it too.
       RestContext.request = new RestRequest();
       RestContext.request.httpMethod = 'POST';
       RestContext.request.requestBody = Blob.valueOf(
@@ -35,6 +36,7 @@ private class AgentFinalizeTest {
       AgentFinalize.post();
       String asked = RestContext.response.responseBody.toString();
       String before = status();
+      Test.startTest();
       List<Object> finalized = AgentElectivesTestData.send(
         'finalize_electives',
         'POST',
@@ -60,6 +62,89 @@ private class AgentFinalizeTest {
       Assert.areEqual(ElectiveRunState.FINAL_STATUS, status());
       Assert.areEqual(400, again[0], String.valueOf(again[1]));
       Assert.areEqual('Chugim in Week 1 is already finalized.', again[1]);
+    }
+  }
+
+  /** One POST to finalize_electives as sent, no yes added; answers its parts and status. */
+  private static Map<String, Object> finalizeAsSent(Map<String, Object> body) {
+    RestContext.request = new RestRequest();
+    RestContext.request.httpMethod = 'POST';
+    RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
+    RestContext.response = new RestResponse();
+    AgentFinalize.post();
+    Map<String, Object> answered = (Map<String, Object>) JSON.deserializeUntyped(
+      RestContext.response.responseBody.toString()
+    );
+    answered.put('status', RestContext.response.statusCode);
+    return answered;
+  }
+
+  /** Drama limited to one seat, with both campers already in it: over its seats (ELECT-5.7). */
+  private static void dramaOverItsSeats() {
+    Database.update(
+      new Offering__c(
+        Id = AgentElectivesTestData.ids.get('Drama'),
+        NoSeatLimit__c = false,
+        Seats__c = 1
+      ),
+      AccessLevel.USER_MODE
+    );
+  }
+
+  // API-1.181, ELECT-5.7: Finalize while an elective is over its seats is refused straight away,
+  // in Finalize's own words, without asking: no question, no confirm, nothing finalized.
+  @IsTest
+  static void finalizeOverItsSeatsIsRefusedBeforeAsking() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      dramaOverItsSeats();
+      Test.startTest();
+      Map<String, Object> asked = finalizeAsSent(
+        AgentElectivesTestData.asked(NONE)
+      );
+      Test.stopTest();
+      String said = String.valueOf(asked.get('message'));
+      Assert.areEqual(400, asked.get('status'), said);
+      Assert.isTrue(
+        said.startsWith(
+          'Not finalized. Drama is over its seats on Monday, Period 1: 2 of 1.'
+        ),
+        said
+      );
+      Assert.isFalse(said.contains('Move a camper'), said);
+      Assert.isFalse(asked.containsKey('confirm'), String.valueOf(asked));
+      Assert.isFalse(asked.containsKey('preview'), String.valueOf(asked));
+      Assert.areEqual(ElectiveRunState.COMMITTED, status());
+    }
+  }
+
+  // API-1.181, ELECT-5.7: the yes is checked again: an elective put over its seats after the
+  // question refuses the yes, nothing finalized.
+  @IsTest
+  static void finalizeIsCheckedAgainAtTheYes() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      Test.startTest();
+      Map<String, Object> asked = finalizeAsSent(
+        AgentElectivesTestData.asked(NONE)
+      );
+      dramaOverItsSeats();
+      Map<String, Object> yes = finalizeAsSent(
+        AgentElectivesTestData.asked(
+          new Map<String, Object>{ 'confirm' => asked.get('confirm') }
+        )
+      );
+      Test.stopTest();
+      Assert.isNotNull(asked.get('confirm'), String.valueOf(asked));
+      String said = String.valueOf(yes.get('message'));
+      Assert.areEqual(400, yes.get('status'), said);
+      Assert.isTrue(
+        said.startsWith('Not finalized. Drama is over its seats'),
+        said
+      );
+      Assert.areEqual(ElectiveRunState.COMMITTED, status());
     }
   }
 

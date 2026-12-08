@@ -368,9 +368,9 @@
 
     <template lwc:if={clearing}>
       <div class="clear-body" data-id="clear" onkeydown={handleClearKey}>
-        <template lwc:if={clearError}>
+        <template lwc:if={clearSaid}>
           <div class="message" role="alert" data-id="clear-error">
-            <span>{clearError}</span>
+            <span>{clearSaid}</span>
           </div>
         </template>
         <template lwc:if={clearView}>
