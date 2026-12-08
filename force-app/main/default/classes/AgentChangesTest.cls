@@ -311,12 +311,21 @@ private class AgentChangesTest {
     System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
+      // The week as Rebuild kept it, and the week now: an Undo its yes can do (API-1.181).
+      Schedule__c draft = [
+        SELECT Id, Program__c, Week__c, Origin__c, EngineOption__c
+        FROM Schedule__c
+        WHERE Id = :draftId
+        WITH SYSTEM_MODE
+      ];
+      List<ScheduleDays.DayGrid> days = ScheduleDays.read(draftId);
+      Id kept = ManualVersions.keepAutomatically(draft, 'Before Rebuild', days);
       Map<String, Object> entry = new Map<String, Object>{
         'schedule' => String.valueOf(draftId),
         'kind' => AgentUndo.BUILD,
         'label' => 'Rebuild',
-        'seen' => 'after',
-        'version' => String.valueOf(draftId),
+        'seen' => WeekTickets.stamp(days),
+        'version' => String.valueOf(kept),
         'version_name' => 'Before Rebuild',
         'made' => '2026-07-07T18:42:00.000Z'
       };

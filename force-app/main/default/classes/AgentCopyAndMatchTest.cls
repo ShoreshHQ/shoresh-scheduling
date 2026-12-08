@@ -115,9 +115,10 @@ private class AgentCopyAndMatchTest {
         'season' => 'Next summer',
         'seen' => ImportUndo.latest(copyId)
       };
+      // Worked out without the try (API-1.181), so the setup's limits hold it.
       undo.put(
         AgentAskFirst.FIELD,
-        AgentAskFirstTestCalls.confirmFor(new AgentUndoImport(), undo)
+        AgentAskFirstTestCalls.confirmUntried(new AgentUndoImport(), undo)
       );
       Test.startTest();
       List<Object> undone = ask(new AgentUndoImport(), 'POST', undo);
@@ -179,11 +180,14 @@ private class AgentCopyAndMatchTest {
         'POST',
         copyAsk(season, season.Name, seen)
       );
-      List<Object> copied = ask(
-        new AgentCopySeason(),
-        'POST',
-        copyAsk(season, 'Next summer', seen)
+      // The yes with the question's confirm, worked out without the try (API-1.181): the question
+      // above tried the copy already, before the test's limits.
+      Map<String, Object> yes = copyAsk(season, 'Next summer', seen);
+      yes.put(
+        AgentAskFirst.FIELD,
+        AgentAskFirstTestCalls.confirmUntried(new AgentCopySeason(), yes)
       );
+      List<Object> copied = ask(new AgentCopySeason(), 'POST', yes);
       Test.stopTest();
       Assert.isTrue(
         question.contains(

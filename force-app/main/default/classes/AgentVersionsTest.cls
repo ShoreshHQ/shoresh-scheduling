@@ -168,7 +168,8 @@ private class AgentVersionsTest {
         'program' => 'Main',
         'version' => 'Keep'
       };
-      String confirm = AgentAskFirstTestCalls.confirmFor(
+      // Worked out without the try (API-1.181), so the setup's limits hold it.
+      String confirm = AgentAskFirstTestCalls.confirmUntried(
         new AgentDeleteVersion(),
         asked
       );

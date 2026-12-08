@@ -283,6 +283,48 @@ private class AgentElectivesRestTest {
     }
   }
 
+  // API-1.181: Clear while seats are still being worked on is refused straight away, in Clear's
+  // own words, without asking: no question, no confirm, nothing cleared.
+  @IsTest
+  static void clearOfSeatsStillWorkedOnIsRefusedBeforeAsking() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      String season = (String) AgentElectivesTestData.asked(
+          new Map<String, Object>()
+        )
+        .get('season');
+      String stamp = ElectiveSeatsController.clearPicture(
+          AgentElectivesTestData.ids.get('Season')
+        )
+        .stamp;
+      Test.startTest();
+      RestContext.request = new RestRequest();
+      RestContext.request.httpMethod = 'POST';
+      RestContext.request.requestBody = Blob.valueOf(
+        JSON.serialize(
+          new Map<String, Object>{ 'season' => season, 'seen' => stamp }
+        )
+      );
+      RestContext.response = new RestResponse();
+      AgentClearElectives.post();
+      Test.stopTest();
+      Map<String, Object> asked = (Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      );
+      String said = String.valueOf(asked.get('message'));
+      Assert.areEqual(400, RestContext.response.statusCode, said);
+      Assert.isTrue(said.contains(' is still being worked on.'), said);
+      Assert.isFalse(asked.containsKey('confirm'), String.valueOf(asked));
+      Assert.isFalse(asked.containsKey('preview'), String.valueOf(asked));
+      Assert.areEqual(
+        1,
+        [SELECT COUNT() FROM ElectiveRun__c WITH SYSTEM_MODE],
+        'nothing cleared'
+      );
+    }
+  }
+
   /** The camp's own words (CORE-1.0): Chug / Chugim, Spot / Spots, Chanich / Chanichim, Pair / Pairs. */
   private static void campWords() {
     List<CampLabel__c> labels = new List<CampLabel__c>();

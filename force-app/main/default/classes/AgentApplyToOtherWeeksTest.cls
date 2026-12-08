@@ -81,13 +81,14 @@ private class AgentApplyToOtherWeeksTest {
   static void itAsksFirstThenAppliesWithItsConfirm() {
     System.runAs(TestData.scheduler()) {
       numberedCampWithSwim();
-      Test.startTest();
+      // The ask before the test's limits: it tries the apply as the yes would (API-1.181).
       Map<String, Object> first = ask(new Map<String, Object>());
       String words = (String) first.get('message');
       Assert.areEqual(200, first.get('status'), words);
       Assert.isTrue(words.startsWith(AgentAskFirst.NOT_YET), words);
       Assert.isTrue(words.contains('1 cell changes'), words);
       Assert.areEqual(0, manualDraftsOfWeek2(), 'Nothing done yet');
+      Test.startTest();
       Map<String, Object> done = ask(
         new Map<String, Object>{ 'confirm' => first.get('confirm') }
       );
@@ -107,8 +108,9 @@ private class AgentApplyToOtherWeeksTest {
   static void aConfirmFromBeforeAChangeIsRefused() {
     System.runAs(TestData.scheduler()) {
       Id source = numberedCampWithSwim();
-      Test.startTest();
+      // The ask before the test's limits: it tries the apply as the yes would (API-1.181).
       Object confirm = ask(new Map<String, Object>()).get('confirm');
+      Test.startTest();
       SlotEdits.Result saved = ManualBuildController.saveSlots(
         source,
         new List<SlotEdits.Edit>{

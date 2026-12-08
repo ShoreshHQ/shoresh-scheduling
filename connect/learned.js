@@ -220,6 +220,9 @@ let oneCommand = false;
 const UNDO_SENTENCE = /To undo it, use undo_learned_answer with undo "[^"]+"\./;
 const NO_UNDO_HERE =
   "The command line keeps no Undo between commands, as the screen keeps none once its page is closed.";
+// API-1.97: on the command line there is never one to undo, said for the command line.
+const NOTHING_TO_UNDO_HERE =
+  "There's nothing to undo: the command line keeps no Undo between commands, as the screen keeps none once its page is closed. Nothing was changed.";
 
 /** The command line: each command is its own run, with no Undo offered after it. */
 function oneCommandAtATime(on = true) {
@@ -242,7 +245,13 @@ function holdUndo(done, org) {
 /** undo_learned_answer: the screen's own Undo (the server's), only for an undo held here. */
 async function undoLearned(input, { ask, answer }, org) {
   const key = `${org ?? ""}|${String(input.undo ?? "").trim()}`;
-  if (!undos.has(key)) return { ok: false, status: 400, text: NOTHING_TO_UNDO };
+  if (!undos.has(key)) {
+    return {
+      ok: false,
+      status: 400,
+      text: oneCommand ? NOTHING_TO_UNDO_HERE : NOTHING_TO_UNDO
+    };
+  }
   const done = answer(await ask());
   if (done.ok) undos.delete(key);
   return done;

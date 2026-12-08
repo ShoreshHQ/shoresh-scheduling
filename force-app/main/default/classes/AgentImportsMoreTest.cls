@@ -374,14 +374,13 @@ private class AgentImportsMoreTest {
       List<Object> asked = post(new AgentImportSpecialSchedule(), file);
       Map<String, Object> replacing = file.clone();
       replacing.put('replace_edited', true);
-      String confirm = AgentAskFirstTestCalls.confirmFor(
+      // The question's confirm and words worked out without the try (API-1.181), which would do
+      // the import's work twice before the test's limits.
+      String confirm = AgentAskFirstTestCalls.confirmUntried(
         new AgentImportSpecialSchedule(),
         replacing
       );
-      String preview = (String) ((Map<String, Object>) JSON.deserializeUntyped(
-          RestContext.response.responseBody.toString()
-        ))
-        .get('preview');
+      String preview = AgentAskFirstTestCalls.untriedPreview;
       Integer afterAsking = SpecialPlans.read(eventId).revision;
       Map<String, Object> yes = replacing.clone();
       yes.put(AgentAskFirst.FIELD, confirm);

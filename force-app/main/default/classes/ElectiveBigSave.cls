@@ -107,8 +107,9 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
     if (Test.isRunningTest() && holdInTest) {
       held = save;
     } else {
-      // It starts once this request is saved, so it sees the marks below.
-      jobId = Database.executeBatch(save, 1);
+      // It starts once this request is saved, so it sees the marks below; tried before asking
+      // and taken back, it never starts (API-1.181).
+      jobId = AgentAskFirst.executeBatch(save, 1);
     }
     List<ElectiveRun__c> marks = new List<ElectiveRun__c>();
     for (Id runId : work.runIds) {

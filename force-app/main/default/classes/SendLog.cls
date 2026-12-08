@@ -24,6 +24,10 @@ public with sharing class SendLog implements Queueable, Database.AllowsCallouts 
 
   /** Posts the deliveries and keeps the sends, just after this go. */
   public static void deliver(List<Delivery__c> sends, List<Post> deliveries) {
+    // A change tried before asking is taken back (API-1.181): nothing it would send goes out.
+    if (AgentAskFirst.trying) {
+      return;
+    }
     if (!sends.isEmpty() || !deliveries.isEmpty()) {
       System.enqueueJob(new SendLog(sends, deliveries));
     }
