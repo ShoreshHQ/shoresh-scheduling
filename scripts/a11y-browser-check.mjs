@@ -727,10 +727,40 @@ async function expectLive(screen, step, re, action, ms = 20000) {
 const lastPart = (target) =>
   String([].concat(target).flat(Infinity).pop() || "");
 
+/**
+ * What axe is asked to check: the Shoresh screen, as axe needs it named. Its selectors don't reach
+ * into a shadow root, and in the namespaced org the screen sits in the tab component's (the
+ * tab's own `herecomesthe-app` outside, `c-camp-setup` inside), so axe is given the path of
+ * hosts down to it (`[["herecomesthe-app", "c-camp-setup"]]`) when there is one.
+ */
+async function axeInclude() {
+  const path = await page.evaluate(
+    ({ appSelector }) => {
+      const el = document.querySelector(appSelector);
+      if (el) return [];
+      const find = (root) => {
+        const hit = root.querySelector(appSelector);
+        if (hit) return [hit];
+        for (const host of root.querySelectorAll("*")) {
+          if (host.shadowRoot) {
+            const below = find(host.shadowRoot);
+            if (below) return [host, ...below];
+          }
+        }
+        return null;
+      };
+      const chain = find(document);
+      return chain ? chain.map((n) => n.tagName.toLowerCase()) : [];
+    },
+    { appSelector: APP }
+  );
+  return path.length ? [path] : APP;
+}
+
 async function axe(screen) {
   try {
     const r = await new AxeBuilder({ page })
-      .include(APP)
+      .include(await axeInclude())
       .withTags(AXE_TAGS)
       .analyze();
     results.axeVersion = r.testEngine.version;
