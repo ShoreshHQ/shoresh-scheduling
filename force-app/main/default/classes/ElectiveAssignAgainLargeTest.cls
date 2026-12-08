@@ -123,11 +123,14 @@ private class ElectiveAssignAgainLargeTest {
       ElectiveBigSave.holdInTest = true;
       Test.startTest();
       fillTheRun(camp);
+      // The ask tries the whole Assign as its yes would (API-1.181): under half the limits too.
+      startMeasuring();
       Map<String, Object> asked = ElectiveSeatsCampKept.assignThroughAnAi(
         new List<Blob>{
           ElectiveSeatsCampKept.everyoneInDramaFromAnAi(camp, null)
         }
       );
+      assertUnderHalf('Assign again, asked');
       List<Blob> yes = new List<Blob>{
         ElectiveSeatsCampKept.everyoneInDramaFromAnAi(
           camp,
