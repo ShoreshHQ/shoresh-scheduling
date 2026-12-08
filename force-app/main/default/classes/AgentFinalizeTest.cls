@@ -35,7 +35,7 @@ private class AgentFinalizeTest {
       String said = String.valueOf(asked.get('message'));
       Assert.areEqual(200, asked.get('status'), said);
       // The ask tries Finalize as its yes would (API-1.181), so it costs what the yes costs
-      // (measured 61 in shoresh-test, 2026-12-08): well under 100 for one request.
+      // (measured 61 in the test org, 2026-12-08): well under 100 for one request.
       Assert.isTrue(queries < 70, 'The ask used ' + queries + ' queries');
       Assert.isTrue(
         said.contains('This finalizes Chugim in Week 1'),
