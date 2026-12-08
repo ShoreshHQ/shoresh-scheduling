@@ -146,6 +146,9 @@ describe("the five by-hand scripts", () => {
     const text = fs.readFileSync(path.join(__dirname, "..", name), "utf8");
     expect(text).toMatch(/ci-busy/);
     expect(text).toMatch(/ciUsingTheOrg\(\)/);
+    // It acts on the answer (stops or waits) and prints what the check ignored.
+    expect(text).toMatch(/\.busy/);
+    expect(text).toMatch(/\.ignored/);
     expect(text).not.toMatch(/"run",\s*"list"/);
     expect(text).not.toMatch(/"run",\s*"view"/);
   });

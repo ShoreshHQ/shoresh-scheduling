@@ -190,10 +190,7 @@ function clean() {
   const inSeason = (path) =>
     `${path}Season__r.Name = \\'${SEASON}\\' AND ${path}Season__r.Camp__r.Name = \\'${CAMP}\\'`;
   const steps = [
-    [
-      "seats",
-      `SELECT Id FROM Assignment__c WHERE ${inSeason("ElectiveRun__r.")}`
-    ],
+    ["seats", `SELECT Id FROM Assignment__c WHERE ${inSeason("ElectiveRun__r.")}`],
     [
       "choices",
       `SELECT Id FROM Preference__c WHERE ${inSeason("ElectiveRun__r.")}`
@@ -204,7 +201,11 @@ function clean() {
     ],
     // One at a time: a run's emptied seats still count toward Salesforce's cascade limit for a
     // while, so a season deleted with all its runs is refused (DELETE_OPERATION_TOO_LARGE).
-    ["elective runs", `SELECT Id FROM ElectiveRun__c WHERE ${inSeason("")}`, 1],
+    [
+      "elective runs",
+      `SELECT Id FROM ElectiveRun__c WHERE ${inSeason("")}`,
+      1
+    ],
     // The same for the offerings the seats pointed at.
     [
       "offerings",

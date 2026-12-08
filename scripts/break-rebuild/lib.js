@@ -355,7 +355,6 @@ module.exports = {
   ORG,
   PREFIX,
   SHIPPED,
-  ciUsingTheOrg,
   withOrg,
   soql,
   apex,
