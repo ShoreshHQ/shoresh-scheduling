@@ -5656,8 +5656,10 @@ async function publish(S, openScreen) {
     );
     await expectFocusKept(S, "After Publish: focus not lost");
     // Unpublish is in Published's dropdown, beside Publish on the rail.
-    if (!(await openRailMenu(/^Published/)))
-      throw new Error("Published not reached.");
+    // Unpublish is in the menu beside Published, named "Published: options" since 2026-11-12
+    // (commit 9f1bc218; buildScreen.js publishedName), not in Published itself.
+    if (!(await openRailMenu(/^Published: options/)))
+      throw new Error("Published: options not reached.");
     if (!(await tabTo((f2) => f2.dataId === "unpublish", { max: 4 })))
       throw new Error("Unpublish not reached.");
     await press("Enter", 800);
@@ -5666,8 +5668,8 @@ async function publish(S, openScreen) {
       name: /^Cancel$/
     });
     await press("Escape", 600);
-    await expectFocus(S, "Escape: focus back on Published", {
-      name: /^Published/
+    await expectFocus(S, "Escape: focus back on Published: options", {
+      name: /^Published: options/
     });
     await press("Enter", 500);
     if (!(await tabTo((f2) => f2.dataId === "unpublish", { max: 4 })))
@@ -6065,10 +6067,26 @@ async function schedulesRain() {
       await reloadApp();
       await openFromMenu(S, /^Saved versions$/);
       await pickWeek();
-      const monday = await tabTo(
-        named(/^Monday\b.*, rainy day$/, { tag: "button" }),
-        { max: 40 }
+      // A reload stays on the version the tab last showed (Greg 2026-11-12, c/place), so the
+      // check's version is chosen in Versions: its View (once "Open", Greg's pick 2026-11-12).
+      if (!(await tabTo((f) => f.dataId === "versions-button", { max: 40 })))
+        throw new Error("Versions was not reached with Tab.");
+      await press("Enter", 600);
+      const viewRain = named(
+        new RegExp(
+          `^View ${CHECK_RAIN_VERSION.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`
+        ),
+        { tag: "button" }
       );
+      if (!(await tabTo(viewRain, { max: 80 })))
+        throw new Error(
+          `"View ${CHECK_RAIN_VERSION}" was not reached with Tab.`
+        );
+      await press("Enter", 2500);
+      const rainyMonday = named(/^Monday\b.*, rainy day$/, { tag: "button" });
+      const monday =
+        (await tabTo(rainyMonday, { max: 40, back: true })) ||
+        (await tabTo(rainyMonday, { max: 40 }));
       if (monday) {
         results.pass(
           S,
@@ -7014,7 +7032,8 @@ Integer campers = [SELECT COUNT() FROM Camper__c WHERE Season__r.Camp__r.Name = 
 Integer choices = [SELECT COUNT() FROM Preference__c WHERE Camper__r.Season__r.Camp__r.Name = '${CAMP}'];
 System.debug('A11Y_STATE[' + String.join(seats, ';') + '|' + activities + '|' + campers + '|' + choices + ']');
 `);
-    const m = /A11Y_STATE\[([^\]]*)\]/.exec(logs);
+    // [^\]'] skips the line of Apex itself, which the log also echoes.
+    const m = /A11Y_STATE\[([^\]']*)\]/.exec(logs);
     return m ? m[1] : null;
   };
   const before = campState();
