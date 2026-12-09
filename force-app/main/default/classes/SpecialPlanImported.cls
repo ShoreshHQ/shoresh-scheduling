@@ -1,4 +1,7 @@
-/** What the screen read from the file: a special schedule plan, sent to be laid in (SpecialScheduleImport). */
+/**
+ * What the screen read from the file: a special schedule plan, sent to be laid in
+ * (SpecialScheduleImport).
+ */
 public with sharing class SpecialPlanImported {
   @AuraEnabled
   public List<SpecialScheduleImport.ImportedBlock> blocks { get; set; }

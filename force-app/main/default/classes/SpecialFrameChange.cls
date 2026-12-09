@@ -1,4 +1,7 @@
-/** One change to a special schedule's frame (its time blocks or stations), as the screen sends it (SpecialScheduleFrame). */
+/**
+ * One change to a special schedule's frame (its time blocks or stations), as the screen sends it
+ * (SpecialScheduleFrame).
+ */
 public with sharing class SpecialFrameChange {
   /**
    * addBlock, changeBlock, moveBlock, removeBlock; addStation, renameStation, moveStation,
