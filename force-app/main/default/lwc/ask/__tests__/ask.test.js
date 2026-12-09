@@ -114,6 +114,30 @@ describe("c-ask", () => {
     );
   });
 
+  // Word walk W4 (commit ab2e9b0b): a delete with nothing else going asks with its heading alone.
+  it("a question with no lines draws none: no blank band, no Tab stop on nothing", async () => {
+    const element = createElement("c-ask", { is: Ask });
+    element.heading = "Delete Assembly?";
+    element.lines = [];
+    element.confirmLabel = "Delete Assembly";
+    document.body.appendChild(element);
+    await flush();
+    const dialog = q(element, '[data-id="ask"]');
+    expect(q(element, '[data-id="lines"]')).toBeNull();
+    expect(dialog.hasAttribute("aria-describedby")).toBe(false);
+    expect(element.shadowRoot.activeElement).toBe(q(element, '[data-id="no"]'));
+    dialog.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", bubbles: true })
+    );
+    expect(element.shadowRoot.activeElement).toBe(
+      q(element, '[data-id="yes"]')
+    );
+    dialog.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Tab", bubbles: true })
+    );
+    expect(element.shadowRoot.activeElement).toBe(q(element, '[data-id="no"]'));
+  });
+
   it("lets a long list of lines be scrolled with the keyboard", async () => {
     const element = await render();
     const lines = q(element, '[data-id="lines"]');

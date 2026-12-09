@@ -4,7 +4,7 @@
     tabindex="-1"
     aria-modal="true"
     aria-labelledby="ask-title"
-    aria-describedby="ask-lines"
+    aria-describedby={describedBy}
     class="slds-modal slds-fade-in-open"
     data-id="ask"
     onkeydown={handleKeyDown}
@@ -13,31 +13,34 @@
       <div class="slds-modal__header">
         <h2 id="ask-title" class="slds-modal__title">{heading}</h2>
       </div>
-      <!-- Focusable, so a list longer than the screen scrolls with the keyboard too (WCAG 2.1.1). -->
-      <div
-        class="slds-modal__content slds-p-around_medium"
-        id="ask-lines"
-        role="region"
-        aria-labelledby="ask-title"
-        tabindex="0"
-        data-id="lines"
-      >
-        <template for:each={lineItems} for:item="line">
-          <p key={line.key} class={line.className}>
-            <template lwc:if={line.go}>
-              <button
-                type="button"
-                class="ask-link"
-                data-index={line.index}
-                onclick={handleGo}
-              >
-                {line.text}
-              </button>
-            </template>
-            <template lwc:else>{line.text}</template>
-          </p>
-        </template>
-      </div>
+      <!-- Focusable, so a list longer than the screen scrolls with the keyboard too (WCAG 2.1.1).
+           Drawn only with lines: an empty one would be a blank band and a Tab stop on nothing. -->
+      <template lwc:if={hasLines}>
+        <div
+          class="slds-modal__content slds-p-around_medium"
+          id="ask-lines"
+          role="region"
+          aria-labelledby="ask-title"
+          tabindex="0"
+          data-id="lines"
+        >
+          <template for:each={lineItems} for:item="line">
+            <p key={line.key} class={line.className}>
+              <template lwc:if={line.go}>
+                <button
+                  type="button"
+                  class="ask-link"
+                  data-index={line.index}
+                  onclick={handleGo}
+                >
+                  {line.text}
+                </button>
+              </template>
+              <template lwc:else>{line.text}</template>
+            </p>
+          </template>
+        </div>
+      </template>
       <div class="slds-modal__footer">
         <button
           type="button"
