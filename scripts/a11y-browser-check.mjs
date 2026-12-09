@@ -5707,8 +5707,8 @@ delete [SELECT Id FROM SpecialEvent__c WHERE Name = '${CHECK_EVENT}' AND Season_
 /**
  * A special day on Tuesday of the check's week (starting from the regular day, as one added on
  * the Special events screen does), an event with one time block and one station, and a version
- * of the week's Manual Build draft with the event in the first bunk's first time block on Monday:
- * the newest version, so the Saved versions page opens it by itself.
+ * of the week's Manual Build draft with the event in the first bunk's first time block on Monday,
+ * chosen in Saved versions' Versions by the step (openVersion).
  */
 function seedSpecials() {
   clearSpecials();
@@ -5760,10 +5760,28 @@ async function reloadApp() {
 }
 
 /**
+ * Saved versions: the version named `name` opened from Versions by its View (once "Open", Greg's
+ * pick 2026-11-12; versions.js actionName). A reload stays on the version the tab last showed
+ * (Greg 2026-11-12, c/place), so the newest no longer opens by itself.
+ */
+async function openVersion(name) {
+  if (!(await tabTo((f) => f.dataId === "versions-button", { max: 40 })))
+    throw new Error("Versions was not reached with Tab.");
+  await press("Enter", 600);
+  const view = named(
+    new RegExp(`^View ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+    { tag: "button" }
+  );
+  if (!(await tabTo(view, { max: 80 })))
+    throw new Error(`"View ${name}" was not reached with Tab.`);
+  await press("Enter", 2500);
+}
+
+/**
  * The Saved versions page (ADR 0014 slice 5), on the version seedSpecials makes: the Tuesday pill
  * names the special day, and chosen, its line shows under the grid (axe); Monday's event is
- * listed under its grid, its Open reached by Tab shows the event's own schedule with focus on
- * "← Monday" (axe), and Enter there goes back with focus on that Open.
+ * listed under its grid, its View reached by Tab shows the event's own schedule with focus on
+ * "← Monday" (axe), and Enter there goes back with focus on that View.
  */
 async function schedulesPage() {
   const S = "Saved versions";
@@ -5774,11 +5792,15 @@ async function schedulesPage() {
       await reloadApp();
       await openFromMenu(S, /^Saved versions$/);
       await pickWeek();
+      await openVersion(CHECK_VERSION);
       // "Tue" and the special day's flag on the rail, named "Tuesday, Jun 30, <special day>".
       const tuesday = named(new RegExp(`^Tuesday\\b.*, ${CHECK_DAY}$`), {
         tag: "button"
       });
-      if (!(await tabTo(tuesday, { max: 40 })))
+      if (
+        !(await tabTo(tuesday, { max: 40, back: true })) &&
+        !(await tabTo(tuesday, { max: 40 }))
+      )
         throw new Error(
           `No Tuesday pill naming "${CHECK_DAY}" was reached with Tab.`
         );
@@ -5991,8 +6013,8 @@ delete [SELECT Id FROM Schedule__c WHERE Name = '${CHECK_RAIN_VERSION}' AND Stat
 /**
  * A version of the week's Manual Build draft whose first bunk's Monday first time block holds Gym
  * games, switched there by a rainy day (its "|switched" mark, saved by ScheduleDaySaves, which
- * keeps it only while the cell holds Gym games): the newest version, so the Saved versions page opens
- * it by itself.
+ * keeps it only while the cell holds Gym games), chosen in Saved versions' Versions by the step
+ * (openVersion).
  */
 function seedRain() {
   clearRain();
@@ -6063,26 +6085,11 @@ async function schedulesRain() {
     seedRain();
     try {
       // The page keeps the week's versions as it read them: load it again, so the version just
-      // made is in Versions and opens as the newest.
+      // made is in Versions.
       await reloadApp();
       await openFromMenu(S, /^Saved versions$/);
       await pickWeek();
-      // A reload stays on the version the tab last showed (Greg 2026-11-12, c/place), so the
-      // check's version is chosen in Versions: its View (once "Open", Greg's pick 2026-11-12).
-      if (!(await tabTo((f) => f.dataId === "versions-button", { max: 40 })))
-        throw new Error("Versions was not reached with Tab.");
-      await press("Enter", 600);
-      const viewRain = named(
-        new RegExp(
-          `^View ${CHECK_RAIN_VERSION.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`
-        ),
-        { tag: "button" }
-      );
-      if (!(await tabTo(viewRain, { max: 80 })))
-        throw new Error(
-          `"View ${CHECK_RAIN_VERSION}" was not reached with Tab.`
-        );
-      await press("Enter", 2500);
+      await openVersion(CHECK_RAIN_VERSION);
       const rainyMonday = named(/^Monday\b.*, rainy day$/, { tag: "button" });
       const monday =
         (await tabTo(rainyMonday, { max: 40, back: true })) ||
