@@ -11,7 +11,6 @@ public with sharing class SpecialScheduleFrame {
   private final CampLabels labels;
   private final SpecialPlanShape shape;
 
-  /** One change, as the screen sends it. */
   private SpecialScheduleFrame(SpecialSchedule.Owner owner, ScheduleGrid grid) {
     this.owner = owner;
     this.labels = CampLabels.forCamp(owner.campId);

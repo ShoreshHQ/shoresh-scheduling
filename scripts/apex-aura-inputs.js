@@ -31,7 +31,9 @@
  * when a screen calls it: every call fails as "An internal server error has occurred" before a
  * line of it runs, even with the parameter left empty (the org's log names the method `null`;
  * real-browser check in the namespaced test org, 2026-12-08). A top-level class works, and so does
- * a list of an inner class (`List<SlotEdits.Edit>`), so only the parameter's own type counts.
+ * a list of an inner class (`List<SlotEdits.Edit>`, sent filled). A map holding one
+ * (`Map<String, X.Y>`) or a list of lists of one failed too ("No apex action available"), so any
+ * other type that names an inner class (a Set's, unmeasured, among them) fails the check.
  *
  * Usage: node scripts/apex-aura-inputs.js   (exit 1, listing each one, if any is found)
  */
@@ -43,7 +45,9 @@ const ROOT = path.resolve(__dirname, "..");
 const SOURCE = "force-app";
 const MODS =
   "(?:(?:public|global|private|protected|static|transient|final|virtual|override)\\s+)*";
-const ANNOTATION = "@AuraEnabled\\s*(?:\\([^)]*\\))?\\s*";
+// @AuraEnabled, its arguments, and any other annotations after it (`@SuppressWarnings('...')`).
+const ANNOTATION =
+  "@AuraEnabled\\s*(?:\\([^)]*\\))?\\s*(?:@\\w+\\s*(?:\\([^)]*\\))?\\s*)*";
 const TYPE = "([A-Za-z_][\\w.]*(?:\\s*<[\\w.<>,\\s]*>)?)";
 // An @AuraEnabled member: a method ("("), a property ("{") or a field (";" or "=").
 const MEMBER = new RegExp(
@@ -223,8 +227,9 @@ function scanSources(files) {
 /**
  * CI-7: { "force-app/...": [{ line, name, param, type }] } for every @AuraEnabled method of a
  * top-level class that takes a parameter typed as an inner class, ours (`SetupMatch.Ask ask`, or
- * `Ask ask` in SetupMatch itself). Only the parameter's own type counts: a list of one
- * (`List<SlotEdits.Edit>`) reaches Apex, and so does an inner class a top-level class holds.
+ * `Ask ask` in SetupMatch itself, or with the namespace written in front), or any type naming one
+ * other than a plain list of it: `List<SlotEdits.Edit>` reaches Apex, and so does an inner class a
+ * top-level class holds; `Map<String, X.Y>` and `List<List<X.Y>>` don't.
  */
 function scanInnerParams(files) {
   const inner = new Set();
@@ -240,14 +245,17 @@ function scanInnerParams(files) {
   const result = {};
   for (const { rel, outer } of outers) {
     for (const m of outer.members.filter((x) => x.kind === "method")) {
+      const isInner = (name) => {
+        const lower = name.toLowerCase().replace(/^herecomesthe\./, "");
+        return lower.includes(".")
+          ? inner.has(lower)
+          : inner.has(`${outer.name}.${lower}`.toLowerCase());
+      };
       m.params.forEach((type, i) => {
         const bare = type.replace(/\s+/g, "");
-        if (!/^[A-Za-z_][\w.]*$/.test(bare)) return;
-        const lower = bare.toLowerCase();
-        const isInner = lower.includes(".")
-          ? inner.has(lower)
-          : inner.has(`${outer.name}.${bare}`.toLowerCase());
-        if (isInner) {
+        // A plain list of an inner class arrives; anything else naming one doesn't.
+        if (/^List<[A-Za-z_][\w.]*>$/i.test(bare)) return;
+        if ((bare.match(/[A-Za-z_][\w.]*/g) || []).some(isInner)) {
           (result[rel] = result[rel] || []).push({
             line: m.line,
             name: `${outer.name}.${m.name}`,

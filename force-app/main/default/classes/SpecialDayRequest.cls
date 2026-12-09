@@ -1,4 +1,7 @@
-/** A special day put on or taken off a weekday of a week (SpecialDayPlacing). */
+/**
+ * What the screen asks for: a special day put on or taken off a weekday of a week
+ * (SpecialDayPlacing). answer: SpecialDayPlacing.REPLACE once the director said yes to the question.
+ */
 public with sharing class SpecialDayRequest {
   @AuraEnabled
   public Id specialDayId { get; set; }

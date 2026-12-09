@@ -11,7 +11,6 @@ public with sharing class SpecialDayPlacing {
   // The director's answer to "Use this one instead?": yes, replace the special day there.
   public static final String REPLACE = 'replace';
 
-  /** What the screen asks for. answer: REPLACE once the director said yes to the question. */
   public class Placed {
     // A question to answer first: another special day is on that day. Nothing was changed.
     @AuraEnabled

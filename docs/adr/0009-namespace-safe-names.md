@@ -74,7 +74,9 @@ import "can't be read").
    Generate and seven other actions failed this way. A parameter's type is a top-level class
    (`SetupMatchAsk`); a list of an inner class (`List<SlotEdits.Edit>`), a record (`SObject`,
    `Location__c`) and an inner class held as a property of a top-level class all arrive, measured
-   the same day in the same org.
+   the same day in the same org. A map holding an inner class (`Map<String, X.Y>`) or a list of
+   lists of one could not be called either ("No apex action available"), so no parameter type
+   names an inner class except a plain list of one.
 
 ## The guards
 
@@ -95,7 +97,8 @@ import "can't be read").
   any stylesheet (rule 6). It allows none.
 - **`scripts/apex-aura-inputs.js`** (`npm run check:aura-inputs`, run through its test in CI's "LWC
   Jest" job; rule CI-7 in `docs/ci-setup.md`): fails on any `@AuraEnabled` method that takes a
-  parameter typed as an inner class (rule 8). It allows none.
+  parameter typed as an inner class, or any other type naming one except a plain list (rule 8). It
+  allows none.
 - **Apex tests with the prefix simulated** (CI's "Scratch org deploy and Apex tests" job, on pull
   requests): `ShoreshSchema.simulatedPrefix = 'Shoresh__'` makes
   Shoresh read names as the namespaced package will. Import and Undo are tested with plans and

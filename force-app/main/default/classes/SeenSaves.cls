@@ -12,7 +12,6 @@
  * Undo import). Compares with RowSeen's rules.
  */
 public with sharing class SeenSaves {
-  /** A row's ticket: what its changed fields held when the person saw it, and who it covered. */
   /** A ticket from what was seen (the screens send theirs as one). */
   public static SeenTicket ticket(SObject seen, List<Id> seenWho) {
     SeenTicket result = new SeenTicket();

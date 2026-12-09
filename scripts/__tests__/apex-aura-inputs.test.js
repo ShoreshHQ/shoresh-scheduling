@@ -366,6 +366,47 @@ describe("CI-7: no @AuraEnabled method takes an inner class", () => {
     ]);
   });
 
+  it("finds a method with another annotation after @AuraEnabled, and the namespace written in", () => {
+    expect(
+      params([
+        extras,
+        {
+          rel: "Probe.cls",
+          source: `public with sharing class Probe {
+    @AuraEnabled(cacheable=false)
+    @SuppressWarnings('PMD.ExcessiveParameterList')
+    public static void one(HereComesThe.ScreenSaves.Extras extras) {}
+  }`
+        }
+      ])
+    ).toEqual([
+      "Probe.cls Probe.one HereComesThe.ScreenSaves.Extras extras @4"
+    ]);
+  });
+
+  it("finds a map or a list of lists holding an inner class (measured failing 2026-12-08)", () => {
+    expect(
+      params([
+        extras,
+        {
+          rel: "Probe.cls",
+          source: `public with sharing class Probe {
+    @AuraEnabled
+    public static void one(Map<String, ScreenSaves.Piece> pieces) {}
+    @AuraEnabled
+    public static void two(List<List<ScreenSaves.Piece>> pieces) {}
+    @AuraEnabled
+    public static void three(Set<ScreenSaves.Piece> pieces) {}
+  }`
+        }
+      ])
+    ).toEqual([
+      "Probe.cls Probe.one Map<String,ScreenSaves.Piece> pieces @3",
+      "Probe.cls Probe.two List<List<ScreenSaves.Piece>> pieces @5",
+      "Probe.cls Probe.three Set<ScreenSaves.Piece> pieces @7"
+    ]);
+  });
+
   it("passes top-level classes, lists of inner classes, records and what isn't ours", () => {
     expect(
       params([
@@ -384,6 +425,8 @@ describe("CI-7: no @AuraEnabled method takes an inner class", () => {
     public static void a(ScreenSaveExtras extras, List<ScreenSaves.Piece> pieces) {}
     @AuraEnabled
     public static void b(SObject record, List<Location__c> seen, Schema.SObjectType t) {}
+    @AuraEnabled
+    public static void d(Map<String, Object> values, List< ScreenSaves.Piece > spaced) {}
     // Not called by a screen: only @AuraEnabled methods count.
     public static void c(ScreenSaves.Extras extras) {}
   }`

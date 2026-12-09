@@ -17,7 +17,6 @@
  * mode; the plan is saved all at once under its item's lock.
  */
 public with sharing class SpecialScheduleImport {
-  /** What the screen read from the file. */
   public class ImportedBlock {
     @AuraEnabled
     public String name { get; set; }
