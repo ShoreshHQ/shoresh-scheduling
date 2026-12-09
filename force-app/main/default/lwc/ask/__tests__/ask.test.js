@@ -136,6 +136,16 @@ describe("c-ask", () => {
       new KeyboardEvent("keydown", { key: "Tab", bubbles: true })
     );
     expect(element.shadowRoot.activeElement).toBe(q(element, '[data-id="no"]'));
+    dialog.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Tab",
+        shiftKey: true,
+        bubbles: true
+      })
+    );
+    expect(element.shadowRoot.activeElement).toBe(
+      q(element, '[data-id="yes"]')
+    );
   });
 
   it("lets a long list of lines be scrolled with the keyboard", async () => {
