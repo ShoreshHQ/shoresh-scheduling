@@ -36,7 +36,7 @@ public with sharing class SpecialScheduleController {
   public static SpecialSchedule.PlanView changeFrame(
     Id itemId,
     Integer revision,
-    SpecialScheduleFrame.Change change
+    SpecialFrameChange change
   ) {
     try {
       return SpecialScheduleFrame.apply(itemId, revision, change);
@@ -69,7 +69,7 @@ public with sharing class SpecialScheduleController {
   public static SpecialScheduleImport.Outcome importPlan(
     Id itemId,
     Integer revision,
-    SpecialScheduleImport.Imported imported
+    SpecialPlanImported imported
   ) {
     try {
       return SpecialScheduleImport.apply(itemId, revision, imported);

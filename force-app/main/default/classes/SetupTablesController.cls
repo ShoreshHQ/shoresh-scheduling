@@ -12,7 +12,7 @@ public with sharing class SetupTablesController {
   public static RowSaves.Result saveRow(
     SObject record,
     SObject seen,
-    ScreenSaves.Extras extras
+    ScreenSaveExtras extras
   ) {
     return RowSaves.save(record, seen, extras);
   }

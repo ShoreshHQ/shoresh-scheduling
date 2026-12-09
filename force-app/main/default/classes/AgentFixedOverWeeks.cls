@@ -13,7 +13,7 @@ public with sharing class AgentFixedOverWeeks {
   public AgentFixedOverWeeks(
     Id seasonId,
     Id recordId,
-    ScreenSaves.Extras extras
+    ScreenSaveExtras extras
   ) {
     for (Week__c week : [
       SELECT Id
@@ -64,7 +64,7 @@ public with sharing class AgentFixedOverWeeks {
   }
 
   /** The weeks it is off: its marks not ticked back on, and the weeks ticked off in this save. */
-  private Set<Id> fixedOff(Id recordId, ScreenSaves.Extras extras) {
+  private Set<Id> fixedOff(Id recordId, ScreenSaveExtras extras) {
     Set<Id> backOn = new Set<Id>();
     if (extras != null && extras.weeksBackOn != null) {
       backOn.addAll(extras.weeksBackOn);
@@ -83,7 +83,7 @@ public with sharing class AgentFixedOverWeeks {
     return off;
   }
 
-  private static Set<Id> tickedOff(ScreenSaves.Extras extras) {
+  private static Set<Id> tickedOff(ScreenSaveExtras extras) {
     Set<Id> result = new Set<Id>();
     if (extras == null || extras.weeksOff == null) {
       return result;

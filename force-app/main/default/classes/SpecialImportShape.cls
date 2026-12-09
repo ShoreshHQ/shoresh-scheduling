@@ -14,9 +14,7 @@ public with sharing class SpecialImportShape {
   }
 
   /** The file's time blocks as the plan's own ("b1"...), in the file's order. */
-  public static List<ScheduleGrid.Block> blocks(
-    SpecialScheduleImport.Imported imported
-  ) {
+  public static List<ScheduleGrid.Block> blocks(SpecialPlanImported imported) {
     List<ScheduleGrid.Block> result = new List<ScheduleGrid.Block>();
     for (SpecialScheduleImport.ImportedBlock block : imported.blocks) {
       String startTime = SpecialPlanClock.of(block.startTime);
@@ -53,7 +51,7 @@ public with sharing class SpecialImportShape {
   }
 
   /** An event: every column is one of its stations, in the file's order. */
-  public static Columns stations(SpecialScheduleImport.Imported imported) {
+  public static Columns stations(SpecialPlanImported imported) {
     Columns result = new Columns();
     for (SpecialScheduleImport.ImportedColumn column : imported.columns) {
       String name = column.name == null ? '' : column.name.normalizeSpace();
@@ -75,7 +73,7 @@ public with sharing class SpecialImportShape {
    */
   public static Columns forGroups(
     List<ScheduleGrid.GroupRef> groups,
-    SpecialScheduleImport.Imported imported
+    SpecialPlanImported imported
   ) {
     Map<String, Integer> groupAt = new Map<String, Integer>();
     for (Integer g = groups.size() - 1; g >= 0; g--) {

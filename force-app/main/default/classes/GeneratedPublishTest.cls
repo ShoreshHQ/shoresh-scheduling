@@ -197,7 +197,7 @@ private class GeneratedPublishTest {
         )
       );
       // Fill the open cells puts Swim in Group A's Monday Lunch: changed since.
-      GeneratedWeek.Save fill = GeneratedTestData.request(
+      GeneratedWeekSave fill = GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.FILL_OPEN,
         1

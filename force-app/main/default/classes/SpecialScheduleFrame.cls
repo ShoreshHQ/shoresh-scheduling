@@ -11,36 +11,6 @@ public with sharing class SpecialScheduleFrame {
   private final CampLabels labels;
   private final SpecialPlanShape shape;
 
-  /** One change, as the screen sends it. */
-  public class Change {
-    /**
-     * addBlock, changeBlock, moveBlock, removeBlock; addStation, renameStation, moveStation,
-     * removeStation; clear.
-     */
-    @AuraEnabled
-    public String action { get; set; }
-    /** The time block or station changed (its id in the plan). */
-    @AuraEnabled
-    public String targetId { get; set; }
-    @AuraEnabled
-    public String name { get; set; }
-    /** "HH:mm". */
-    @AuraEnabled
-    public String startTime { get; set; }
-    @AuraEnabled
-    public String endTime { get; set; }
-    /** -1 (earlier, or left) or 1 (later, or right). */
-    @AuraEnabled
-    public Integer direction { get; set; }
-    /**
-     * A Clear the person said yes to after the question that the plan can't be read: why, as the
-     * question showed it (SpecialPlanState.saidYes). It replaces that plan with an empty one
-     * (SPECIAL-6.4).
-     */
-    @AuraEnabled
-    public String unreadableSeen { get; set; }
-  }
-
   private SpecialScheduleFrame(SpecialSchedule.Owner owner, ScheduleGrid grid) {
     this.owner = owner;
     this.labels = CampLabels.forCamp(owner.campId);
@@ -51,7 +21,7 @@ public with sharing class SpecialScheduleFrame {
   public static SpecialSchedule.PlanView apply(
     Id itemId,
     Integer revision,
-    Change change
+    SpecialFrameChange change
   ) {
     if (change == null || String.isBlank(change.action)) {
       throw unreadable();
@@ -91,7 +61,7 @@ public with sharing class SpecialScheduleFrame {
     }
   }
 
-  private void make(Change change) {
+  private void make(SpecialFrameChange change) {
     if (change.action.endsWith('Block')) {
       changeBlocks(change);
     } else if (change.action.endsWith('Station')) {
@@ -105,7 +75,7 @@ public with sharing class SpecialScheduleFrame {
 
   // ---------- time blocks ----------
 
-  private void changeBlocks(Change change) {
+  private void changeBlocks(SpecialFrameChange change) {
     ScheduleGrid grid = shape.grid;
     switch on change.action {
       when 'addBlock' {
@@ -152,7 +122,7 @@ public with sharing class SpecialScheduleFrame {
 
   // ---------- stations (an event's columns) ----------
 
-  private void changeStations(Change change) {
+  private void changeStations(SpecialFrameChange change) {
     eventOnly();
     if (change.action == 'addStation') {
       shape.addRow(
@@ -199,7 +169,7 @@ public with sharing class SpecialScheduleFrame {
   // ---------- small things ----------
 
   /** A move's step: -1 or 1. */
-  private static Integer step(Change change) {
+  private static Integer step(SpecialFrameChange change) {
     if (change.direction == null || Math.abs(change.direction) != 1) {
       throw unreadable();
     }

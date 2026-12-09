@@ -11,12 +11,12 @@ private class SpecialPlacingTest {
   private static final Date WEDNESDAY = Date.newInstance(2026, 7, 1);
 
   /** Put this special day on the week's weekday (asking before replacing another). */
-  private static SpecialDayPlacing.Request request(
+  private static SpecialDayRequest request(
     Id specialDayId,
     Id weekId,
     String day
   ) {
-    SpecialDayPlacing.Request asked = new SpecialDayPlacing.Request();
+    SpecialDayRequest asked = new SpecialDayRequest();
     asked.specialDayId = specialDayId;
     asked.weekId = weekId;
     asked.day = day;
@@ -24,9 +24,7 @@ private class SpecialPlacingTest {
   }
 
   /** The same, the answer to the question being yes. */
-  private static SpecialDayPlacing.Request replacing(
-    SpecialDayPlacing.Request asked
-  ) {
+  private static SpecialDayRequest replacing(SpecialDayRequest asked) {
     asked.answer = SpecialDayPlacing.REPLACE;
     return asked;
   }

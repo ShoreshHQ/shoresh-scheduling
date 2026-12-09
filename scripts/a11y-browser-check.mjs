@@ -79,9 +79,9 @@
  *   (Greg, 2026-10-22; ADR 0015 choice 6);
  * - the Saved versions page with special days and events (ADR 0014 slice 5): on a version made for the
  *   check (by Apex) with a special day on Tuesday and an event on Monday, the Tuesday pill names
- *   the special day and its line shows under the grid; an event's "Open <name>" reached by Tab
+ *   the special day and its line shows under the grid; an event's "View <name>" reached by Tab
  *   shows its own schedule with focus on the way back ("← Monday"), and back puts focus on that
- *   Open again; axe on both. In Group View, Tuesday is one block named for the special day, and
+ *   View again; axe on both. In Group View, Tuesday is one block named for the special day, and
  *   Enter on it opens that special day's own schedule (Greg 2026-10-29). The special day, the
  *   event and the version are deleted after;
  * - the Saved versions page's rail (ADR 0005 §14): Versions naming the version on screen, Excel and
@@ -110,14 +110,14 @@
  *   chevron opens its linked choices beside the list with focus on their heading (axe); the
  *   linked choices editor (slice E8) by keyboard: the name typed and left is saved, Space on a
  *   linked period unticks it with focus kept and ticks it back, each in the org (axe); Close
- *   putting focus back on the chevron; a proposed offering's Confirm is not shown at rest and is
- *   shown once Tab reaches it, then saved and said, the
- *   cursor then on the row's offering (Confirm is gone); the
+ *   putting focus back on the chevron; a guessed elective's Looks right is not shown at rest and
+ *   is shown once Tab reaches it, then saved and said, the
+ *   cursor then on the row's first field (Looks right is gone); the
  *   needs-a-look corner on seats not filled in opens its words with the cursor kept on it, and
  *   Escape closes it. Then the rail's Download this list (the offerings in the list's
  *   layout) and Import a list (focus on its heading, axe; the download with one offering's
  *   seats changed read back as that one change, saved and said, and in the org; a choices
- *   file said, nothing saved, Bring in choices taking focus and opening that screen, axe).
+ *   file said, nothing saved in the org, Import choices taking focus and opening that screen, axe).
  *   The check's own elective set is made by Apex first and deleted after.
  *   `--only electives` runs just this step and the next (with the camp's seed), for a change to
  *   those screens; `--only lists` runs just the Import a list steps (Groups, Programs, Special
@@ -127,10 +127,11 @@
  *   puts it down, focus kept on that cell, which reads "<set> (2)" with the set's mark; axe;
  *   Ctrl/Cmd+Z takes it
  *   back. The set is made by Apex first and deleted after;
- * - Bring in choices (electives slice E6; ADR 0017 choices 10 to 21), opened from Elective seats
- *   (it is not a menu entry), starting on the set and week chosen there: a made-up choices sheet chosen, focus on each
- *   card's heading as That's right and Next move on, an unknown name left out by keyboard, the
- *   count said, then Cancel: nothing brought in, said, focus on Choose a file; axe on each card.
+ * - Import choices (electives slice E6; ADR 0017 choices 10 to 21), opened from Elective seats'
+ *   Build menu (it is not a menu entry), starting on the set and week chosen there: a made-up
+ *   choices sheet chosen, focus on each card's heading as That's right and Next move on, an
+ *   unknown name left out by keyboard, the count said, then Cancel: nothing imported, said, focus
+ *   on Choose a file; axe on each card.
  *   It makes the check's elective set once ("Check chugim") and brings in no campers;
  * - Elective seats (electives slice E7; repo ADR 0018 choices 28 to 37), opened from the menu
  *   (slice E11): focus on its heading; Assign seats said; a cell's
@@ -468,13 +469,13 @@ Camp__c camp = [SELECT Id FROM Camp__c WHERE Name = '${CAMP}' LIMIT 1];
 Week__c week = [SELECT Id, Season__c FROM Week__c WHERE Season__r.Camp__c = :camp.Id AND Name = '${week}' ORDER BY StartDate__c DESC LIMIT 1];
 SpecialEvent__c event = new SpecialEvent__c(Season__c = week.Season__c, Name = '${HAND_EVENT}');
 insert event;
-SpecialScheduleFrame.Change block = new SpecialScheduleFrame.Change();
+SpecialFrameChange block = new SpecialFrameChange();
 block.action = 'addBlock';
 block.name = 'Relays';
 block.startTime = '09:00';
 block.endTime = '10:00';
 SpecialScheduleController.changeFrame(event.Id, null, block);
-SpecialScheduleFrame.Change station = new SpecialScheduleFrame.Change();
+SpecialFrameChange station = new SpecialFrameChange();
 station.action = 'addStation';
 station.name = 'Blue';
 SpecialScheduleController.changeFrame(event.Id, 1, station);
@@ -845,7 +846,8 @@ async function pickWeek() {
 /**
  * The week's arrows at the last week (the check's week is the camp's last): '‹' to the week
  * before, then '›' back, which goes dim under focus, so focus should land on the week itself
- * ("Week 3, Week"), never on the page. Ends with the check's week shown again.
+ * ("Week 3", in the group named "Week"), never on the page. Ends with the check's week shown
+ * again.
  */
 async function weekArrowEnd(screen) {
   const toPrevious = named(/^Previous: /, { tag: "button" });
@@ -866,12 +868,15 @@ async function weekArrowEnd(screen) {
     throw new Error(`The '›' arrow back to ${week} was not reached with Tab.`);
   }
   await press("Enter", 2500);
+  // Word walk 2026-11-12 (commit 9f1bc218, railPicker.js buttonName): the picker says its
+  // choice once ("Week 2", not "Week 2, Week"); "Week" is the name of its group.
   await expectFocus(
     screen,
     "Week arrows: at the last week, focus on the week",
     {
       tag: "button",
-      name: new RegExp(`^${week}, Week$`)
+      name: new RegExp(`^${week}$`),
+      group: "Week"
     }
   );
 }
@@ -1137,7 +1142,8 @@ async function askedAboutAWeek(G) {
     !!f &&
     f.tag === "input" &&
     f.type === "checkbox" &&
-    / runs in Week 1$/.test(f.name);
+    // Each tick is read "Bunk 1 · Week 1" (Greg's pick 2026-11-12, commit 2a9e7110).
+    / · Week 1$/.test(f.name);
   const now = await focus();
   const tick = isWeek1(now) ? now : await tabTo(isWeek1, { max: 12 });
   if (!tick || !(await focusedChecked())) {
@@ -1163,7 +1169,7 @@ async function askedAboutAWeek(G) {
   const back = await expectFocus(G, STEP, {
     tag: "input",
     type: "checkbox",
-    name: / runs in Week 1$/
+    name: / · Week 1$/
   });
   if (isWeek1(back)) {
     const kept = await focusedChecked();
@@ -1193,7 +1199,8 @@ async function setupRow() {
   if (!box) throw new Error("No group's name box was reached with Tab.");
   const tick = await tabTo(
     (f) =>
-      f.tag === "input" && f.type === "checkbox" && / runs in /.test(f.name),
+      // "Bunk 1 · Week 6" (Greg's pick 2026-11-12, commit 2a9e7110; editableTable.js weeks).
+      f.tag === "input" && f.type === "checkbox" && / · Week \d+$/.test(f.name),
     { max: 12 }
   );
   if (tick) {
@@ -4158,8 +4165,10 @@ async function guessedMark() {
   const A = "Activities";
   await openFromMenu(A, /^Activities\b/);
   const escaped = guessed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Named with the camp's word for the column, "Times per week" (camp words on every screen,
+  // 2026-11-12, commit a91a0939; campSetup.js readGuessesByRecord), once "How often".
   const markName = new RegExp(
-    `^How often for ${escaped}: guessed from your file$`
+    `^Times per week for ${escaped}: guessed from your file$`
   );
   const mark = await tabTo(named(markName, { tag: "button" }), { max: 200 });
   if (!mark) throw new Error(`${guessed}'s guessed mark was not reached.`);
@@ -4245,8 +4254,16 @@ async function activityChangesPriority() {
   const onPriority = (f) =>
     !!f && f.role === "combobox" && /^Priority/.test(f.name);
   const change = async (want, arrow) => {
+    // When it runs (ADR 0031; the details' grid since 2026-11-26, commit 2f2713cc) comes before
+    // Priority in the details, one tick per time block and day: the Tab budget counts them.
+    const runsBoxes = await shown(
+      'c-activity-details input[data-field="whenItRuns"]'
+    ).count();
     // The cursor stays on Priority after a change, so it may be there already.
-    if (!onPriority(await focus()) && !(await tabTo(onPriority, { max: 20 })))
+    if (
+      !onPriority(await focus()) &&
+      !(await tabTo(onPriority, { max: 20 + runsBoxes }))
+    )
       throw new Error(`${name}'s Priority not reached with Tab.`);
     await press("Enter", 400);
     await press(arrow, 200);
@@ -4489,12 +4506,57 @@ async function manualBuild(openManual) {
     if (!(await arrowTo(/^Clear day$/))) {
       throw new Error("Clear day not reached with the arrows in Edit.");
     }
-    await expectLive(
+    // Clear asks first with its preview when the day has anything on it (WEEK-6.15, Greg
+    // 2026-11-26), and keeps the week as "Before Clear <day>" on Clear (WEEK-6.14). With
+    // nothing to clear, only that is said.
+    let asked = false;
+    const said = await expectLive(
       S,
       "Clear day: it is said",
       /Cleared|Nothing to clear/i,
-      () => press("Enter")
+      async () => {
+        await press("Enter");
+        const question = await waitFocus({ inDialog: true }, 5000);
+        if (!question || !question.inDialog) return;
+        asked = true;
+        const words = await page
+          .locator(APP)
+          .locator('[role="dialog"], [role="alertdialog"]')
+          .filter({ visible: true })
+          .first()
+          .innerText()
+          .catch(() => "");
+        if (
+          /Clear \w+day\?/.test(words) &&
+          / · \w+day: \S/.test(words) &&
+          /"Before Clear /.test(words)
+        )
+          results.pass(
+            S,
+            "Clear day: asked first, naming what it takes off and the version it keeps",
+            words.replace(/\s+/g, " ").trim().slice(0, 160)
+          );
+        else {
+          await shot(S, "Clear day's question");
+          results.fail(
+            S,
+            "Clear day: asked first, naming what it takes off and the version it keeps",
+            `The question said: "${words.replace(/\s+/g, " ").trim()}".`
+          );
+        }
+        if (!(await tabTo(named(/^Clear$/, { inDialog: true }), { max: 6 })))
+          throw new Error("The question's Clear not reached with Tab.");
+        await press("Enter");
+      }
     );
+    // A day with something on it is never cleared without the question (WEEK-6.15).
+    // ("Cleared Monday", toolLabel; never "Nothing cleared on …", which rightly asks nothing.)
+    if (said && /^Cleared /.test(said) && !asked)
+      results.fail(
+        S,
+        "Clear day: asked first, naming what it takes off and the version it keeps",
+        `"${said}" was said with no question first.`
+      );
     const f = await expectFocus(S, "Clear day: focus on the line's Undo", {
       dataId: "tool-undo"
     });
@@ -4935,13 +4997,15 @@ async function undoSteps(n, { re = /^Undone: /, done } = {}) {
  */
 async function holdTile(S) {
   // An activity's tile: the elective sets come first in the drawer (ADR 0018 slice E5), and
-  // theirs say how many offerings they have.
+  // theirs say how many electives they have ("Chugim, Elective set, 3 electives": the camp's
+  // Elective word, never "offerings", since commit 9a013035; weekEditor.js electiveTiles).
   const isTile = (f) =>
     f.tag === "button" &&
     f.components.includes("c-build-palette") &&
     f.dataId !== "palette-filter" &&
     f.type === "button" &&
-    !/\d+ offerings?$/.test(f.name);
+    !/, Elective set(,|$)/.test(f.name) &&
+    !/\d+ electives?$/.test(f.name);
   const tile = await tabTo(isTile, { max: 200 });
   if (!tile) throw new Error("No drawer tile reached with Tab.");
   const name = tile.name.split(",")[0].trim();
@@ -5118,7 +5182,9 @@ async function acceptLine(S) {
     return;
   }
   const line = accept.name.replace(/^Accept: /, "");
-  await expectLive(S, "Accept: it is said", /^Accepted for this visit: /, () =>
+  // Accept is kept with the week since #213 (CORE-6.9; ADR 0008 part 7 item 9): it says
+  // "Accepted: Swim, 3 of 4.", no longer "for this visit".
+  await expectLive(S, "Accept: it is said", /^Accepted: /, () =>
     press("Enter", 500)
   );
   const left = await page
@@ -5590,8 +5656,10 @@ async function publish(S, openScreen) {
     );
     await expectFocusKept(S, "After Publish: focus not lost");
     // Unpublish is in Published's dropdown, beside Publish on the rail.
-    if (!(await openRailMenu(/^Published/)))
-      throw new Error("Published not reached.");
+    // Unpublish is in the menu beside Published, named "Published: options" since 2026-11-12
+    // (commit 9f1bc218; buildScreen.js publishedName), not in Published itself.
+    if (!(await openRailMenu(/^Published: options/)))
+      throw new Error("Published: options not reached.");
     if (!(await tabTo((f2) => f2.dataId === "unpublish", { max: 4 })))
       throw new Error("Unpublish not reached.");
     await press("Enter", 800);
@@ -5600,8 +5668,8 @@ async function publish(S, openScreen) {
       name: /^Cancel$/
     });
     await press("Escape", 600);
-    await expectFocus(S, "Escape: focus back on Published", {
-      name: /^Published/
+    await expectFocus(S, "Escape: focus back on Published: options", {
+      name: /^Published: options/
     });
     await press("Enter", 500);
     if (!(await tabTo((f2) => f2.dataId === "unpublish", { max: 4 })))
@@ -5639,8 +5707,8 @@ delete [SELECT Id FROM SpecialEvent__c WHERE Name = '${CHECK_EVENT}' AND Season_
 /**
  * A special day on Tuesday of the check's week (starting from the regular day, as one added on
  * the Special events screen does), an event with one time block and one station, and a version
- * of the week's Manual Build draft with the event in the first bunk's first time block on Monday:
- * the newest version, so the Saved versions page opens it by itself.
+ * of the week's Manual Build draft with the event in the first bunk's first time block on Monday,
+ * chosen in Saved versions' Versions by the step (openVersion).
  */
 function seedSpecials() {
   clearSpecials();
@@ -5652,13 +5720,13 @@ Id dayId = SetupTablesController.saveRow(new SpecialDay__c(Season__c = week.Seas
 SpecialDates.place(dayId, week.Id, 'Tuesday');
 SpecialEvent__c event = new SpecialEvent__c(Season__c = week.Season__c, Name = '${CHECK_EVENT}');
 insert event;
-SpecialScheduleFrame.Change block = new SpecialScheduleFrame.Change();
+SpecialFrameChange block = new SpecialFrameChange();
 block.action = 'addBlock';
 block.name = 'Relays';
 block.startTime = '09:00';
 block.endTime = '10:00';
 SpecialScheduleController.changeFrame(event.Id, null, block);
-SpecialScheduleFrame.Change station = new SpecialScheduleFrame.Change();
+SpecialFrameChange station = new SpecialFrameChange();
 station.action = 'addStation';
 station.name = 'Blue';
 SpecialScheduleController.changeFrame(event.Id, 1, station);
@@ -5692,10 +5760,28 @@ async function reloadApp() {
 }
 
 /**
+ * Saved versions: the version named `name` opened from Versions by its View (once "Open", Greg's
+ * pick 2026-11-12; versions.js actionName). A reload stays on the version the tab last showed
+ * (Greg 2026-11-12, c/place), so the newest no longer opens by itself.
+ */
+async function openVersion(name) {
+  if (!(await tabTo((f) => f.dataId === "versions-button", { max: 40 })))
+    throw new Error("Versions was not reached with Tab.");
+  await press("Enter", 600);
+  const view = named(
+    new RegExp(`^View ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+    { tag: "button" }
+  );
+  if (!(await tabTo(view, { max: 80 })))
+    throw new Error(`"View ${name}" was not reached with Tab.`);
+  await press("Enter", 2500);
+}
+
+/**
  * The Saved versions page (ADR 0014 slice 5), on the version seedSpecials makes: the Tuesday pill
  * names the special day, and chosen, its line shows under the grid (axe); Monday's event is
- * listed under its grid, its Open reached by Tab shows the event's own schedule with focus on
- * "← Monday" (axe), and Enter there goes back with focus on that Open.
+ * listed under its grid, its View reached by Tab shows the event's own schedule with focus on
+ * "← Monday" (axe), and Enter there goes back with focus on that View.
  */
 async function schedulesPage() {
   const S = "Saved versions";
@@ -5706,11 +5792,15 @@ async function schedulesPage() {
       await reloadApp();
       await openFromMenu(S, /^Saved versions$/);
       await pickWeek();
+      await openVersion(CHECK_VERSION);
       // "Tue" and the special day's flag on the rail, named "Tuesday, Jun 30, <special day>".
       const tuesday = named(new RegExp(`^Tuesday\\b.*, ${CHECK_DAY}$`), {
         tag: "button"
       });
-      if (!(await tabTo(tuesday, { max: 40 })))
+      if (
+        !(await tabTo(tuesday, { max: 40, back: true })) &&
+        !(await tabTo(tuesday, { max: 40 }))
+      )
         throw new Error(
           `No Tuesday pill naming "${CHECK_DAY}" was reached with Tab.`
         );
@@ -5738,11 +5828,12 @@ async function schedulesPage() {
       )
         throw new Error("The Monday pill was not reached with Tab.");
       await press("Enter", 800);
-      const open = named(new RegExp(`^Open ${CHECK_EVENT}$`), {
+      // "View <event>" (Schedules in Greg's words, 2026-11-12, commit 55cce447), once "Open".
+      const open = named(new RegExp(`^View ${CHECK_EVENT}$`), {
         tag: "button"
       });
       if (!(await tabTo(open, { max: 80 })))
-        throw new Error(`"Open ${CHECK_EVENT}" was not reached with Tab.`);
+        throw new Error(`"View ${CHECK_EVENT}" was not reached with Tab.`);
       await press("Enter", 800);
       await expectFocus(
         S,
@@ -5754,9 +5845,9 @@ async function schedulesPage() {
       );
       await axe("Saved versions, an event's own schedule");
       await press("Enter", 800);
-      await expectFocus(S, "Back from the event: focus on its Open again", {
+      await expectFocus(S, "Back from the event: focus on its View again", {
         tag: "button",
-        name: new RegExp(`^Open ${CHECK_EVENT}$`)
+        name: new RegExp(`^View ${CHECK_EVENT}$`)
       });
       // Group View (Greg 2026-10-29): Tuesday is one block named for the special day; Enter on
       // it opens that special day's own schedule.
@@ -5807,22 +5898,29 @@ async function schedulesPage() {
     const named3 =
       / Versions$/.test(order[0]) &&
       order[0] !== "Versions" &&
-      order[1] === "Export to Excel" &&
+      // Excel is named "Download Excel" (Greg's pick 2026-11-12; commit e015bf31, printMenu.js).
+      order[1] === "Download Excel" &&
       /^Print$/.test(order[2]);
+    // Print is a menu since 2026-11-21 (ADR 0005 choice 15: "Print still the filled button"):
+    // its filled look is on the button inside it, so the class is looked for under Print's own
+    // element, through its shadow roots (the printout's [data-id="print"] has no button).
     const filled = await page.evaluate(() => {
-      const find = (root) => {
-        const hit = root.querySelector('[data-id="print"]');
-        if (hit) return hit;
+      const all = (root, out = []) => {
         for (const el of root.querySelectorAll("*")) {
-          if (el.shadowRoot) {
-            const inner = find(el.shadowRoot);
-            if (inner) return inner;
-          }
+          out.push(el);
+          if (el.shadowRoot) all(el.shadowRoot, out);
         }
-        return null;
+        return out;
       };
-      const print = find(document);
-      return !!print && print.classList.contains("scheduler-item_primary");
+      return all(document)
+        .filter((el) => el.getAttribute("data-id") === "print" && el.shadowRoot)
+        .some((print) =>
+          all(print.shadowRoot).some(
+            (el) =>
+              el.tagName === "BUTTON" &&
+              el.classList.contains("scheduler-item_primary")
+          )
+        );
     });
     if (named3 && filled) {
       results.pass(
@@ -5915,8 +6013,8 @@ delete [SELECT Id FROM Schedule__c WHERE Name = '${CHECK_RAIN_VERSION}' AND Stat
 /**
  * A version of the week's Manual Build draft whose first bunk's Monday first time block holds Gym
  * games, switched there by a rainy day (its "|switched" mark, saved by ScheduleDaySaves, which
- * keeps it only while the cell holds Gym games): the newest version, so the Saved versions page opens
- * it by itself.
+ * keeps it only while the cell holds Gym games), chosen in Saved versions' Versions by the step
+ * (openVersion).
  */
 function seedRain() {
   clearRain();
@@ -5987,14 +6085,15 @@ async function schedulesRain() {
     seedRain();
     try {
       // The page keeps the week's versions as it read them: load it again, so the version just
-      // made is in Versions and opens as the newest.
+      // made is in Versions.
       await reloadApp();
       await openFromMenu(S, /^Saved versions$/);
       await pickWeek();
-      const monday = await tabTo(
-        named(/^Monday\b.*, rainy day$/, { tag: "button" }),
-        { max: 40 }
-      );
+      await openVersion(CHECK_RAIN_VERSION);
+      const rainyMonday = named(/^Monday\b.*, rainy day$/, { tag: "button" });
+      const monday =
+        (await tabTo(rainyMonday, { max: 40, back: true })) ||
+        (await tabTo(rainyMonday, { max: 40 }));
       if (monday) {
         results.pass(
           S,
@@ -6101,8 +6200,9 @@ async function scheduleDoor() {
       tag: /^h[1-3]$/,
       name: /^Manual Build$/
     });
+    // The picker says its choice once, its group "Week" (word walk 2026-11-12, commit 9f1bc218).
     const picker = await tabTo(
-      (f) => f.tag === "button" && f.name === `${chosen}, Week`,
+      (f) => f.tag === "button" && f.name === chosen && f.group === "Week",
       { max: 20 }
     );
     if (picker) {
@@ -6138,8 +6238,10 @@ async function deleteSetupChange(S) {
     max: 40
   });
   if (!del) return false;
-  await press("Enter", 1200);
-  const f = await focus();
+  // The question comes after the server's delete preview (SetupDelete, #256, commit 3e6f7036):
+  // waited for, not a fixed pause, as Publish's is.
+  await press("Enter", 300);
+  const f = await waitFocus({ inDialog: true }, 8000);
   if (f && f.inDialog) {
     // Shoresh's own question (c-ask), or Salesforce's confirm box (OK).
     const own = f.components.includes(APP_NAME);
@@ -6460,16 +6562,16 @@ async function editLinkedChoice(E) {
 /**
  * The Electives screen (repo ADR 0018, slice E4), opened from the menu with no page address
  * (slice E11: both electives entries built, not Coming): focus on its heading and axe; an offering's chevron opens its linked choices beside the list, focus on their
- * heading (axe), Close back on the chevron; Confirm on a proposed offering, not shown at rest and
- * shown once Tab reaches it, is saved and said, the
- * cursor kept in its row on its offering; the seats corner opens its words with the cursor kept on it, Escape closing it. Then the check's
+ * heading (axe), Close back on the chevron; Looks right on a guessed elective, not shown at rest
+ * and shown once Tab reaches it, is saved and said, the
+ * cursor kept in its row on its first field; the seats corner opens its words with the cursor kept on it, Escape closing it. Then the check's
  * set is deleted.
  */
 async function electives() {
   const E = "Electives";
   await step(
     E,
-    "Linked choices, Confirm and the seats corner by keyboard",
+    "Linked choices, Looks right and the seats corner by keyboard",
     async () => {
       const names = seedElectivesSetup();
       try {
@@ -6563,8 +6665,10 @@ async function electives() {
             name: new RegExp(`^${names.linked} details$`)
           }
         );
-        // Confirm as the mock-up draws it: faded out at rest, shown under the pointer or with
-        // the keyboard in its row (repo ADR 0018 choice 15).
+        // Looks right (Greg's pick 2026-11-12, commit 9a013035: Guessed + Looks right, never
+        // Proposed/Confirm; named "<activity>: Guessed. Looks right") as the mock-up draws it:
+        // faded out at rest, shown under the pointer or with the keyboard in its row (repo ADR
+        // 0018 choice 15).
         const confirmShown = () =>
           page
             .locator(APP)
@@ -6575,46 +6679,52 @@ async function electives() {
         await pause(300);
         const atRest = await confirmShown();
         if (atRest === 0)
-          results.pass(E, "Confirm at rest: not shown", "Opacity 0.");
+          results.pass(E, "Looks right at rest: not shown", "Opacity 0.");
         else
           results.fail(
             E,
-            "Confirm at rest: not shown",
+            "Looks right at rest: not shown",
             `Opacity ${atRest}; expected 0.`
           );
         if (
-          !(await tabTo(named(new RegExp(`^Confirm ${names.proposed}$`)), {
-            max: 30
-          }))
+          !(await tabTo(
+            named(
+              new RegExp(
+                `^${names.proposed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: Guessed\\. Looks right$`
+              )
+            ),
+            { max: 30 }
+          ))
         )
           throw new Error(
-            `Confirm on ${names.proposed} was not reached with Tab.`
+            `Looks right on ${names.proposed} was not reached with Tab.`
           );
         await pause(300);
         const focused = await confirmShown();
         if (focused === 1)
           results.pass(
             E,
-            "Confirm with the keyboard on it: shown",
+            "Looks right with the keyboard on it: shown",
             "Opacity 1."
           );
         else
           results.fail(
             E,
-            "Confirm with the keyboard on it: shown",
+            "Looks right with the keyboard on it: shown",
             `Opacity ${focused}; expected 1.`
           );
         await expectLive(
           E,
-          "Confirm on a proposed offering: its save is said",
+          "Looks right on a guessed elective: its save is said",
           new RegExp(`^${names.proposed} saved`),
           () => press("Enter", 3000)
         );
-        // Confirm is gone once saved: the cursor stays in the row, on its offering (WCAG 2.4.3).
+        // Looks right is gone once saved: the cursor stays in the row, on its first field, named
+        // with the camp's Elective word since 9a013035 (once "Offering") (WCAG 2.4.3).
         await expectFocus(
           E,
-          "Confirm on a proposed offering: the cursor on the offering's first field",
-          { tag: "button", name: /^Offering\b/ }
+          "Looks right on a guessed elective: the cursor on the row's first field",
+          { tag: "button", name: /^Elective\b/ }
         );
         const mark = named(
           new RegExp(
@@ -6703,7 +6813,9 @@ async function electivesOnGrid(openManual) {
           `The first tile is "${first}".`
         );
       }
-      const tile = named(new RegExp(`^${CHECK_SET}, .* offerings?$`), {
+      // "Check chugim, Elective set, 2 electives": the camp's Elective word, never "offering" on
+      // screen (Greg's pick 2026-11-12, commit 9a013035; weekEditor.js electiveTiles).
+      const tile = named(new RegExp(`^${CHECK_SET}, .* electives?$`), {
         tag: "button"
       });
       if (!(await tabTo(tile, { max: 200 })))
@@ -6789,7 +6901,7 @@ function downloadedRows(path) {
  * keyboard: the download is the offerings in the list's layout; Import a list opens with focus
  * on its heading (axe); the download, edited (one offering's seats), is read back as that one
  * difference, Changed and Saved (said), and saved in the org; then a file of camper choices is
- * not read as offerings: it says so, nothing is saved, focus on Bring in choices (axe), which
+ * not read as electives: it says so, nothing is saved, focus on Import choices (axe), which
  * opens that screen with focus on its heading.
  */
 async function electivesImport(E, names) {
@@ -6819,7 +6931,8 @@ async function electivesImport(E, names) {
   const heading = rows[0].slice(1).join(", ");
   const linked = rows.find((r) => r[0] === CHECK_SET && r[1] === names.linked);
   if (
-    heading === "Activity, Seats, Minimum, Proposed" &&
+    // "Guessed", never "Proposed" (Greg's pick 2026-11-12, commit 9a013035).
+    heading === "Activity, Seats, Minimum, Guessed" &&
     linked &&
     Number(linked[2]) === 12
   )
@@ -6865,30 +6978,35 @@ async function electivesImport(E, names) {
     buffer: Buffer.from(edited, "utf8")
   });
   await pause(1500);
+  // "Use the file's" (Greg's pick 2026-11-12, commit 8f52423a; lists/plan.js changeAllLabel).
   if (
     !(await tabTo(
-      named(/^Change all from this file: 1 change$/, { tag: "button" }),
+      named(/^Use the file's for all: 1 change$/, { tag: "button" }),
       { max: 60, anywhere: true }
     ))
   )
-    throw new Error("Change all from this file: 1 change was not reached.");
+    throw new Error("Use the file's for all: 1 change was not reached.");
   await press("Enter", 600);
-  // The button that says what saving does is on the rail, above the table.
+  // The button that says what saving does is on the rail, above the table, each count with its
+  // kind (word walk W1, commit b340ae5b): "Change 1 elective", in the camp's Elective word.
   if (
-    !(await tabTo(named(/^Change 1$/, { tag: "button" }), {
+    !(await tabTo(named(/^Change 1 elective$/, { tag: "button" }), {
       max: 40,
       back: true
     }))
   )
-    throw new Error("Save (Change 1) was not reached with Shift+Tab.");
+    throw new Error("Save (Change 1 elective) was not reached with Shift+Tab.");
   await expectLive(E, "Import a list: Change 1 saved and said", /^Saved/, () =>
     press("Enter", 3000)
   );
-  const logs = apex(`
+  const seatsInOrg = () => {
+    const logs = apex(`
 Offering__c o = [SELECT Seats__c FROM Offering__c WHERE ElectiveSet__r.Name = '${CHECK_SET}' AND Activity__r.Name = '${names.linked}' LIMIT 1];
 System.debug('A11Y_SEATS[' + o.Seats__c.intValue() + ']');
 `);
-  const seats = /A11Y_SEATS\[(\d+)\]/.exec(logs);
+    return /A11Y_SEATS\[(\d+)\]/.exec(logs);
+  };
+  const seats = seatsInOrg();
   if (seats && seats[1] === "14")
     results.pass(
       E,
@@ -6901,7 +7019,7 @@ System.debug('A11Y_SEATS[' + o.Seats__c.intValue() + ']');
       "Import a list: the change is in the org",
       `${names.linked}: ${seats ? seats[1] : "not read"} seats; expected 14.`
     );
-  // A file of camper choices: said, nothing saved, and Bring in choices offered.
+  // A file of camper choices: said, nothing saved, and Import choices offered.
   if (
     !(await tabTo(named(/^Close$/, { tag: "button" }), { max: 40, back: true }))
   )
@@ -6912,36 +7030,62 @@ System.debug('A11Y_SEATS[' + o.Seats__c.intValue() + ']');
     name: /^Import a list$/
   });
   await press("Enter", 800);
+  // What a choices file read as electives, or as choices, would save: the set's offerings and
+  // their seats, the season's activities, campers and their choices. Read before and after.
+  const campState = () => {
+    const logs = apex(`
+List<String> seats = new List<String>();
+for (Offering__c o : [SELECT Activity__r.Name, Seats__c FROM Offering__c WHERE ElectiveSet__r.Name = '${CHECK_SET}' ORDER BY Activity__r.Name]) seats.add(o.Activity__r.Name + '=' + o.Seats__c);
+Integer activities = [SELECT COUNT() FROM Activity__c WHERE Season__r.Camp__r.Name = '${CAMP}'];
+Integer campers = [SELECT COUNT() FROM Camper__c WHERE Season__r.Camp__r.Name = '${CAMP}'];
+Integer choices = [SELECT COUNT() FROM Preference__c WHERE Camper__r.Season__r.Camp__r.Name = '${CAMP}'];
+System.debug('A11Y_STATE[' + String.join(seats, ';') + '|' + activities + '|' + campers + '|' + choices + ']');
+`);
+    // [^\]'] skips the line of Apex itself, which the log also echoes.
+    const m = /A11Y_STATE\[([^\]']*)\]/.exec(logs);
+    return m ? m[1] : null;
+  };
+  const before = campState();
   await input.setInputFiles({
     name: "check-choices.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(choicesSheet([names.linked, names.proposed]), "utf8")
   });
-  await expectFocus(E, "A choices file: focus on Bring in choices", {
+  // "Import choices", never "Bring in" on screen (Greg's pick 2026-11-12, commits 6ef16d90 and
+  // 9a013035; listImport.html).
+  await expectFocus(E, "A choices file: focus on Import choices", {
     tag: "button",
-    name: /^Bring in choices$/
+    name: /^Import choices$/
   });
   const said = await page
     .locator(APP)
     .locator('[data-screen="electives"] [data-id="choices-file"]')
     .textContent();
+  // Word walk W4 (commit ab2e9b0b) dropped "Nothing was saved." from the line: that nothing was
+  // saved is read in the org instead (offerings, seats, activities, campers and choices as before).
+  await pause(1500);
+  const after = campState();
   if (
-    /that file is camper choices, not offerings\. Nothing was saved\./.test(
-      said
-    )
+    /that file is camper choices, not electives\./.test(said) &&
+    before &&
+    after === before
   )
     results.pass(
       E,
       "A choices file: said, nothing saved",
-      said.replace(/\s+/g, " ").trim()
+      `${said.replace(/\s+/g, " ").trim()} The org unchanged: ${after}.`
     );
   else
-    results.fail(E, "A choices file: said, nothing saved", `Said: "${said}".`);
+    results.fail(
+      E,
+      "A choices file: said, nothing saved",
+      `Said: "${said}"; the org before ${before}, after ${after}.`
+    );
   await axe("Electives, a choices file given to Import a list");
   await press("Enter", 1500);
-  await expectFocus(E, "Bring in choices: that screen, focus on its heading", {
+  await expectFocus(E, "Import choices: that screen, focus on its heading", {
     tag: /^h2$/,
-    name: /^Bring in choices$/
+    name: /^Import choices$/
   });
 }
 
@@ -6989,14 +7133,15 @@ function choicesSheet([first, second]) {
 }
 
 /**
- * Bring in choices, opened as a director does (slice E11): Elective seats from the menu, the
- * check's set and week chosen there, then its Bring in choices, focus on that screen's heading,
+ * Import choices, opened as a director does (slice E11): Elective seats from the menu, the
+ * check's set and week chosen there, then Import choices in its Build menu, focus on that
+ * screen's heading,
  * which starts on the same set and week (ADR 0018 choice 61). Then a sheet chosen, the three
  * cards walked with the keyboard (focus on each card's heading, axe on each), an unknown name
  * left out, the count said, then Cancel: nothing saved.
  */
 async function bringInChoices() {
-  const S = "Bring in choices";
+  const S = "Import choices";
   await step(S, "The cards, by keyboard", async () => {
     const offered = seedElectives();
     await page.goto(new URL(campTab(), page.url()).href, {
@@ -7014,22 +7159,24 @@ async function bringInChoices() {
       .locator(drawn("c-elective-seats"))
       .waitFor({ timeout: 60000 });
     await pause(1500);
-    // The check's week, then its set, on Elective seats.
+    // The check's week, then its set, on Elective seats. The set picker says its choice once,
+    // in the group named "Elective set" (word walk 2026-11-12, commit 9f1bc218).
     await pickWeek();
-    if (await tabTo(named(/, Elective set$/, { tag: "button" }), { max: 10 })) {
+    if (await tabTo(isSetPicker, { max: 10 })) {
       await chooseOption(new RegExp(`^${CHECK_SET}$`));
       await pause(1500);
     }
-    if (
-      !(await tabTo(named(/^Bring in choices$/, { tag: "button" }), {
-        max: 20
-      }))
-    )
-      throw new Error("Bring in choices was not reached with Tab.");
+    // Import choices, in the rail's Build menu with Assign again (commit e4861fd5, the rail kept
+    // to one row at 1440; electiveSeats.html), named so in Greg's words 2026-11-12 (commit
+    // 6ef16d90), once a "Bring in choices" button.
+    if (!(await openRailMenu(/^Build$/, { max: 20 })))
+      throw new Error("Build was not reached with Tab.");
+    if (!(await arrowTo(/^Import choices$/)))
+      throw new Error("Import choices was not reached in Build.");
     await press("Enter", 3000);
     await expectFocus(S, "Opened from Elective seats: focus on its heading", {
       tag: /^h2$/,
-      name: /^Bring in choices$/
+      name: /^Import choices$/
     });
     const setsShown = await page
       .locator(APP)
@@ -7093,10 +7240,11 @@ async function bringInChoices() {
       }))
     )
       throw new Error("Next was not reached with Tab.");
+    // "Ready to import." and "Nothing was imported." (Greg's words 2026-11-12, commit 6ef16d90).
     await expectLive(
       S,
       "Next: the count is ready, and said",
-      /Ready to bring in/,
+      /Ready to import/,
       () => press("Enter")
     );
     await expectFocus(S, "Next: focus on card 3's heading", {
@@ -7113,8 +7261,8 @@ async function bringInChoices() {
       throw new Error("Cancel was not reached with Tab.");
     await expectLive(
       S,
-      "Cancel: nothing brought in, and said",
-      /Nothing was brought in/,
+      "Cancel: nothing imported, and said",
+      /Nothing was imported/,
       () => press("Enter")
     );
     await expectFocus(S, "Cancel: focus on Choose a file", {
@@ -7126,6 +7274,11 @@ async function bringInChoices() {
 // ---------- Elective seats (electives slice E7; repo ADR 0018 choices 28 to 37) ----------
 
 const SEATS_SET = "Check seats";
+// The seats' state menu: "Chugim · Week 1: Draft", never "Committed" (Greg's pick 2026-11-12,
+// commit 6ef16d90; electiveSeats.js stateName).
+const DRAFT_MENU = /(^|: )Draft\b/;
+/** Elective seats' set picker: its button says the set, its group "Elective set" (commit 9f1bc218). */
+const isSetPicker = (f) => f.tag === "button" && f.group === "Elective set";
 const SEATS_ACTIVITIES = ["Check seats archery", "Check seats drama"];
 
 /** The seats check's set, run, campers and activities gone, and its cells taken off the draft. */
@@ -7248,11 +7401,8 @@ async function electiveSeats() {
           .waitFor({ timeout: 60000 });
         await pause(1500);
         await pickWeek();
-        if (
-          !(await tabTo(named(/, Elective set$/, { tag: "button" }), {
-            max: 20
-          }))
-        )
+        // Said once, in its group "Elective set" (word walk 2026-11-12, commit 9f1bc218).
+        if (!(await tabTo(isSetPicker, { max: 20 })))
           throw new Error("The set picker was not reached with Tab.");
         await chooseOption(new RegExp(`^${SEATS_SET}$`));
         await pause(2500);
@@ -7266,7 +7416,8 @@ async function electiveSeats() {
         await expectLive(
           S,
           "Assign seats: how it went is said",
-          /^Seats assigned: /,
+          // "10 of 10 placed." (Greg's words 2026-11-12, commit 6ef16d90).
+          /^\d+ of \d+ placed\.$/,
           () => press("Enter")
         );
         await axe(`${S}: By offering`);
@@ -7328,7 +7479,7 @@ async function seatsDownloadsAndClear(S) {
   const final = await exists('c-rail-pop[data-id="download"]');
   const menu = final
     ? await openRailMenu(/^Download$/, { max: 20 })
-    : await openRailMenu(/^Committed/, { max: 20 });
+    : await openRailMenu(DRAFT_MENU, { max: 20 });
   if (!menu)
     throw new Error("The Download or run menu was not reached with Tab.");
   await axe(final ? `${S}: the Download menu` : `${S}: the run's menu`);
@@ -7347,7 +7498,7 @@ async function seatsDownloadsAndClear(S) {
   await press("Escape", 800);
   await expectFocus(S, "Escape: back on the menu Clear came from", {
     tag: /^button$/,
-    name: final ? /^Download$/ : /^Committed/
+    name: final ? /^Download$/ : DRAFT_MENU
   });
 }
 

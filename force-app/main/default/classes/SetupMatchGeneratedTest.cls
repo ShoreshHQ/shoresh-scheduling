@@ -33,7 +33,7 @@ private class SetupMatchGeneratedTest {
    * fit in one test's queries.
    */
   private static Id generatedWithSwim() {
-    GeneratedWeek.Save request = GeneratedTestData.filled(
+    GeneratedWeekSave request = GeneratedTestData.filled(
       GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,
@@ -78,8 +78,8 @@ private class SetupMatchGeneratedTest {
     return result;
   }
 
-  private static SetupMatch.Ask ask(List<String> keys, String seenRevisions) {
-    SetupMatch.Ask ask = new SetupMatch.Ask();
+  private static SetupMatchAsk ask(List<String> keys, String seenRevisions) {
+    SetupMatchAsk ask = new SetupMatchAsk();
     ask.keys = keys;
     ask.seenRevisions = seenRevisions;
     ask.versionKept = false;

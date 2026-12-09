@@ -62,7 +62,7 @@ private class ActivitiesAndLocationsTest {
     List<Id> whoCanDoIt
   ) {
     // Nothing to read for a new row: it is refused before anything is compared.
-    SeenSaves.Ticket ticket = rules.Id == null
+    SeenTicket ticket = rules.Id == null
       ? null
       : SeenSaves.ticket(
           SeenSaves.asRead(

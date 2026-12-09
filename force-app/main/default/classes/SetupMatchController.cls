@@ -28,7 +28,7 @@ public with sharing class SetupMatchController {
   @AuraEnabled
   public static SetupMatch.Updated updateToMatchSetup(
     Id scheduleId,
-    SetupMatch.Ask ask
+    SetupMatchAsk ask
   ) {
     try {
       return SetupMatch.make(scheduleId, ask);

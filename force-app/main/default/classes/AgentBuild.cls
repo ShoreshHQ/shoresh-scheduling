@@ -90,7 +90,7 @@ global with sharing class AgentBuild implements AgentRequest.Change {
     Boolean first = week.draft == null;
     String action = actionOf(body, first, week.name);
     String change = changeOf(action, week.name, optionOf(body));
-    GeneratedWeek.Save request = requestOf(body, week, action);
+    GeneratedWeekSave request = requestOf(body, week, action);
     GeneratedWeek.Result saved = save(week, request);
     holdUndo(action, change, saved);
     // Notes the server couldn't keep are said, never hidden, as on the screen.
@@ -199,12 +199,12 @@ global with sharing class AgentBuild implements AgentRequest.Change {
   }
 
   /** What the screen's save reads. */
-  private static GeneratedWeek.Save requestOf(
+  private static GeneratedWeekSave requestOf(
     Map<String, Object> body,
     AgentWeeks.Week week,
     String action
   ) {
-    GeneratedWeek.Save request = new GeneratedWeek.Save();
+    GeneratedWeekSave request = new GeneratedWeekSave();
     request.programId = week.program.Id;
     request.weekId = week.weekId;
     request.scheduleId = week.draft?.Id;
@@ -233,7 +233,7 @@ global with sharing class AgentBuild implements AgentRequest.Change {
   /** The screen's own save; what it saved, or a conflict or refusal in its words. */
   private static GeneratedWeek.Result save(
     AgentWeeks.Week week,
-    GeneratedWeek.Save request
+    GeneratedWeekSave request
   ) {
     GeneratedWeek.Result result;
     try {

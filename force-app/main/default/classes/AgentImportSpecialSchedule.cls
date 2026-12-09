@@ -75,7 +75,7 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
   public String run(Map<String, Object> body) {
     AgentSpecials.Found found = this.found ?? AgentSpecials.find(body);
     Integer seen = AgentSpecials.seenOf(body, 'imported');
-    SpecialScheduleImport.Imported imported = importedOf(body);
+    SpecialPlanImported imported = importedOf(body);
     imported.unreadableSeen = askedUnreadable;
     SpecialScheduleImport.Outcome outcome;
     try {
@@ -106,19 +106,17 @@ global with sharing class AgentImportSpecialSchedule implements AgentRequest.Cha
   }
 
   /** The blocks and columns the page's module read from the file. */
-  private static SpecialScheduleImport.Imported importedOf(
-    Map<String, Object> body
-  ) {
-    SpecialScheduleImport.Imported imported;
+  private static SpecialPlanImported importedOf(Map<String, Object> body) {
+    SpecialPlanImported imported;
     try {
-      imported = (SpecialScheduleImport.Imported) JSON.deserialize(
+      imported = (SpecialPlanImported) JSON.deserialize(
         JSON.serialize(
           new Map<String, Object>{
             'blocks' => body.get('blocks'),
             'columns' => body.get('columns')
           }
         ),
-        SpecialScheduleImport.Imported.class
+        SpecialPlanImported.class
       );
     } catch (Exception e) {
       imported = null;

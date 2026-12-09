@@ -112,7 +112,7 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change, AgentA
     if (!seen.equals(now)) {
       throw changedSince(SpecialDates.onDay(day, week.Name), now, labels);
     }
-    SpecialDayPlacing.Request request = new SpecialDayPlacing.Request();
+    SpecialDayRequest request = new SpecialDayRequest();
     request.specialDayId = specialDay.Id;
     request.weekId = week.Id;
     request.day = day;
@@ -141,7 +141,7 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change, AgentA
   }
 
   /** The screen's own action, refused in its words. */
-  private SpecialDayPlacing.Placed placedBy(SpecialDayPlacing.Request request) {
+  private SpecialDayPlacing.Placed placedBy(SpecialDayRequest request) {
     try {
       return action == PUT
         ? SpecialPlacingController.putOnDay(request)

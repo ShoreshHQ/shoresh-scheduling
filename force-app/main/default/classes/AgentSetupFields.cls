@@ -106,7 +106,7 @@ public with sharing class AgentSetupFields {
   /** What a set of fields became: the row's extras (a group sent to no division) and the words. */
   public class Put {
     public AgentSetupRecords.Found found;
-    public ScreenSaves.Extras extras = new ScreenSaves.Extras();
+    public ScreenSaveExtras extras = new ScreenSaveExtras();
     public List<String> said = new List<String>();
     public List<Schema.SObjectField> fields = new List<Schema.SObjectField>();
   }

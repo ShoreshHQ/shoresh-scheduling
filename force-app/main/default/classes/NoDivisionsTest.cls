@@ -24,7 +24,7 @@ private class NoDivisionsTest {
   static void aGroupAddedByHandWithNoDivisionGetsItsOwnHoldingRecord() {
     System.runAs(TestData.scheduler()) {
       Program__c program = newProgram();
-      ScreenSaves.Extras extras = new ScreenSaves.Extras();
+      ScreenSaveExtras extras = new ScreenSaveExtras();
       extras.noDivisionProgram = program.Id;
       Group__c tent = new Group__c(Name = 'Tent 1', Availability__c = 'AllDay');
       Test.startTest();
@@ -165,7 +165,7 @@ private class NoDivisionsTest {
       Program__c program = newProgram();
       Division__c juniors = TestData.division(program.Id, 'Juniors');
       Group__c bunk = TestData.groupIn(juniors.Id, 'Bunk 1');
-      ScreenSaves.Extras extras = new ScreenSaves.Extras();
+      ScreenSaveExtras extras = new ScreenSaveExtras();
       extras.noDivisionProgram = program.Id;
       Test.startTest();
       ScreenSaves.save(

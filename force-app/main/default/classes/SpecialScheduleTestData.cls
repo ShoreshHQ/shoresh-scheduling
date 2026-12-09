@@ -60,35 +60,35 @@ public class SpecialScheduleTestData {
     return new List<SlotEdits.Edit>{ edit };
   }
 
-  public static SpecialScheduleFrame.Change change(
+  public static SpecialFrameChange change(
     String action,
     String targetId,
     String name
   ) {
-    SpecialScheduleFrame.Change change = new SpecialScheduleFrame.Change();
+    SpecialFrameChange change = new SpecialFrameChange();
     change.action = action;
     change.targetId = targetId;
     change.name = name;
     return change;
   }
 
-  public static SpecialScheduleFrame.Change block(
+  public static SpecialFrameChange block(
     String name,
     String startTime,
     String endTime
   ) {
-    SpecialScheduleFrame.Change change = change('addBlock', null, name);
+    SpecialFrameChange change = change('addBlock', null, name);
     change.startTime = startTime;
     change.endTime = endTime;
     return change;
   }
 
-  public static SpecialScheduleFrame.Change move(
+  public static SpecialFrameChange move(
     String action,
     String targetId,
     Integer direction
   ) {
-    SpecialScheduleFrame.Change change = change(action, targetId, null);
+    SpecialFrameChange change = change(action, targetId, null);
     change.direction = direction;
     return change;
   }
@@ -169,10 +169,10 @@ public class SpecialScheduleTestData {
     return column;
   }
 
-  public static SpecialScheduleImport.Imported sportsDay(
+  public static SpecialPlanImported sportsDay(
     List<SpecialScheduleImport.ImportedColumn> columns
   ) {
-    SpecialScheduleImport.Imported imported = new SpecialScheduleImport.Imported();
+    SpecialPlanImported imported = new SpecialPlanImported();
     imported.blocks = new List<SpecialScheduleImport.ImportedBlock>{
       importedBlock('', '09:00', '09:45'),
       importedBlock('Stations', '09:50', '11:20')

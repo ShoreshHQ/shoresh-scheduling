@@ -198,7 +198,7 @@ private class GeneratedLocksTest {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       // Swim two blocks long in Group A's Monday Period 2 and Lunch.
-      GeneratedWeek.Save first = GeneratedTestData.request(
+      GeneratedWeekSave first = GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,
         1
@@ -247,7 +247,7 @@ private class GeneratedLocksTest {
       );
       // Try another that changes the locked cell: refused, nothing written.
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      GeneratedWeek.Save over = GeneratedTestData.filled(
+      GeneratedWeekSave over = GeneratedTestData.filled(
         GeneratedTestData.request(read, GeneratedSaves.TRY_ANOTHER, 2),
         'Soccer'
       );
@@ -281,7 +281,7 @@ private class GeneratedLocksTest {
       Id draftId = generatedWithALock(ids);
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
       // Rebuild around it: saved, and the lock is still there (the server's, not the screen's).
-      GeneratedWeek.Save around = GeneratedTestData.request(
+      GeneratedWeekSave around = GeneratedTestData.request(
         read,
         GeneratedSaves.REBUILD,
         2
@@ -508,7 +508,7 @@ private class GeneratedLocksTest {
           cell(GeneratedTestData.MONDAY, ids.get('Group A'), ids.get('Lunch'))
         }
       );
-      GeneratedWeek.Save fill = GeneratedTestData.request(
+      GeneratedWeekSave fill = GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.FILL_OPEN,
         1
@@ -921,7 +921,7 @@ private class GeneratedLocksTest {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       // Generated with Swim two blocks long in Group A's Monday Period 2 and Lunch, unlocked.
-      GeneratedWeek.Save first = GeneratedTestData.request(
+      GeneratedWeekSave first = GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,
         1

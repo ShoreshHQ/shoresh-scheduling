@@ -117,7 +117,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
     List<String> keys,
     String stamp
   ) {
-    SetupMatch.Ask ask = new SetupMatch.Ask();
+    SetupMatchAsk ask = new SetupMatchAsk();
     ask.keys = keys;
     ask.seenRevisions = stamp;
     // A new opening of the screen's list: it keeps its version when the screen would.

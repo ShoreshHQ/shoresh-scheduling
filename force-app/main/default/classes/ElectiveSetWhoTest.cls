@@ -202,7 +202,7 @@ private class ElectiveSetWhoTest {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id setId = chugim(ids, 'Period 1', null);
-      ScreenSaves.Extras extras = SetTimeTestData.extras(
+      ScreenSaveExtras extras = SetTimeTestData.extras(
         null,
         null,
         new List<SetTimeWho.Who>{

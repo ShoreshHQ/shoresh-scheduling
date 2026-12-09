@@ -26,7 +26,7 @@ public with sharing class SpecialPlanClock {
    */
   public static ScheduleGrid.Block timed(
     ScheduleGrid.Block block,
-    SpecialScheduleFrame.Change change
+    SpecialFrameChange change
   ) {
     String startTime = of(change.startTime);
     String endTime = of(change.endTime);

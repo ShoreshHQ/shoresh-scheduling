@@ -48,6 +48,17 @@ export default class Ask extends LightningElement {
     });
   }
 
+  /**
+   * A question may be its heading alone ("Delete Assembly?" when nothing else goes with it, word
+   * walk W4): then no lines are drawn, nothing describes the dialog, and Tab keeps to the buttons.
+   */
+  get hasLines() {
+    return this.lineItems.length > 0;
+  }
+  get describedBy() {
+    return this.hasLines ? "ask-lines" : null;
+  }
+
   renderedCallback() {
     if (!this.focused) {
       this.focused = true;

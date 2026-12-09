@@ -11,9 +11,7 @@ public with sharing class SpecialPlacingController {
    * another special day is there and the request doesn't say to replace it.
    */
   @AuraEnabled
-  public static SpecialDayPlacing.Placed putOnDay(
-    SpecialDayPlacing.Request request
-  ) {
+  public static SpecialDayPlacing.Placed putOnDay(SpecialDayRequest request) {
     try {
       return SpecialDayPlacing.putOn(request);
     } catch (Exception e) {
@@ -26,9 +24,7 @@ public with sharing class SpecialPlacingController {
    * the special day stays saved (ADR 0014 slice 6).
    */
   @AuraEnabled
-  public static SpecialDayPlacing.Placed takeOffDay(
-    SpecialDayPlacing.Request request
-  ) {
+  public static SpecialDayPlacing.Placed takeOffDay(SpecialDayRequest request) {
     try {
       return SpecialDayPlacing.takeOff(request);
     } catch (Exception e) {

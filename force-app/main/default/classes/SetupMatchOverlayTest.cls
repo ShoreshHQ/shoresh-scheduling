@@ -46,7 +46,7 @@ private class SetupMatchOverlayTest {
   /** Every change the preview lists, made. */
   private static SetupMatch.Updated updateAll(Id draftId) {
     SetupMatch.Preview preview = SetupMatchController.getSetupChanges(draftId);
-    SetupMatch.Ask ask = new SetupMatch.Ask();
+    SetupMatchAsk ask = new SetupMatchAsk();
     ask.keys = SetupMatchTestData.keysOf(preview);
     ask.seenRevisions = preview.revisions;
     ask.versionKept = false;

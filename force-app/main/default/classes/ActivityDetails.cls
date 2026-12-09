@@ -26,7 +26,7 @@ public with sharing class ActivityDetails {
   public static RowSaves.Result save(
     Activity__c rules,
     List<Id> whoCanDoIt,
-    SeenSaves.Ticket ticket
+    SeenTicket ticket
   ) {
     if (rules == null || rules.Id == null) {
       throw new SchedulingException('Save the new row in the table first.');
@@ -72,7 +72,7 @@ public with sharing class ActivityDetails {
   private static void refuseUnseen(
     Activity__c changes,
     List<Id> whoCanDoIt,
-    SeenSaves.Ticket ticket
+    SeenTicket ticket
   ) {
     Set<String> seenFields = ticket?.seen == null
       ? new Set<String>()

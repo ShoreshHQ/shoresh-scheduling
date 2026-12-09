@@ -3,7 +3,9 @@ const {
   scanSources,
   scanCalls,
   scanScreens,
-  scanAdapters
+  scanAdapters,
+  scanInnerParams,
+  scanParams
 } = require("../apex-aura-inputs");
 
 const found = (files) =>
@@ -293,5 +295,147 @@ ${body}
 
   it("finds no mismatch between this repository's build screens and their adapters", () => {
     expect(scanScreens().adapterMismatches).toEqual({});
+  });
+});
+
+describe("CI-7: no @AuraEnabled method takes an inner class", () => {
+  const params = (files) =>
+    Object.entries(scanInnerParams(files)).flatMap(([rel, hits]) =>
+      hits.map((h) => `${rel} ${h.name} ${h.type} ${h.param} @${h.line}`)
+    );
+  // SetupTablesController.saveRow as it was on 2026-12-08: in the namespaced test org every row
+  // save from Camp setup failed as "An internal server error has occurred", the org's log naming
+  // the method `null`.
+  const extras = {
+    rel: "ScreenSaves.cls",
+    source: `public with sharing class ScreenSaves {
+    public class Extras {
+      @AuraEnabled
+      public List<Id> seenWho { get; set; }
+    }
+    public class Piece {
+      @AuraEnabled
+      public Id target { get; set; }
+    }
+  }`
+  };
+
+  it("finds a parameter typed as another class's inner class (saveRow, 2026-12-08)", () => {
+    expect(
+      params([
+        extras,
+        {
+          rel: "SetupTablesController.cls",
+          source: `public with sharing class SetupTablesController {
+    @AuraEnabled
+    public static RowSaves.Result saveRow(
+      SObject record,
+      SObject seen,
+      ScreenSaves.Extras extras
+    ) {
+      return null;
+    }
+  }`
+        }
+      ])
+    ).toEqual([
+      "SetupTablesController.cls SetupTablesController.saveRow ScreenSaves.Extras extras @3"
+    ]);
+  });
+
+  it("finds a parameter typed as the class's own inner class, written either way", () => {
+    expect(
+      params([
+        {
+          rel: "Probe.cls",
+          source: `public with sharing class Probe {
+    public class Ask {
+      @AuraEnabled
+      public String name { get; set; }
+    }
+    @AuraEnabled
+    public static String one(Ask ask) { return null; }
+    @AuraEnabled(cacheable=true)
+    public static String two(Id x, final probe.ask ask) { return null; }
+  }`
+        }
+      ])
+    ).toEqual([
+      "Probe.cls Probe.one Ask ask @7",
+      "Probe.cls Probe.two probe.ask ask @9"
+    ]);
+  });
+
+  it("finds a method with another annotation after @AuraEnabled, and the namespace written in", () => {
+    expect(
+      params([
+        extras,
+        {
+          rel: "Probe.cls",
+          source: `public with sharing class Probe {
+    @AuraEnabled(cacheable=false)
+    @SuppressWarnings('PMD.ExcessiveParameterList')
+    public static void one(HereComesThe.ScreenSaves.Extras extras) {}
+  }`
+        }
+      ])
+    ).toEqual([
+      "Probe.cls Probe.one HereComesThe.ScreenSaves.Extras extras @4"
+    ]);
+  });
+
+  it("finds a map or a list of lists holding an inner class (measured failing 2026-12-08)", () => {
+    expect(
+      params([
+        extras,
+        {
+          rel: "Probe.cls",
+          source: `public with sharing class Probe {
+    @AuraEnabled
+    public static void one(Map<String, ScreenSaves.Piece> pieces) {}
+    @AuraEnabled
+    public static void two(List<List<ScreenSaves.Piece>> pieces) {}
+    @AuraEnabled
+    public static void three(Set<ScreenSaves.Piece> pieces) {}
+  }`
+        }
+      ])
+    ).toEqual([
+      "Probe.cls Probe.one Map<String,ScreenSaves.Piece> pieces @3",
+      "Probe.cls Probe.two List<List<ScreenSaves.Piece>> pieces @5",
+      "Probe.cls Probe.three Set<ScreenSaves.Piece> pieces @7"
+    ]);
+  });
+
+  it("passes top-level classes, lists of inner classes, records and what isn't ours", () => {
+    expect(
+      params([
+        extras,
+        {
+          rel: "ScreenSaveExtras.cls",
+          source: `public with sharing class ScreenSaveExtras {
+    @AuraEnabled
+    public List<ScreenSaves.Piece> around { get; set; }
+  }`
+        },
+        {
+          rel: "Fine.cls",
+          source: `public with sharing class Fine {
+    @AuraEnabled
+    public static void a(ScreenSaveExtras extras, List<ScreenSaves.Piece> pieces) {}
+    @AuraEnabled
+    public static void b(SObject record, List<Location__c> seen, Schema.SObjectType t) {}
+    @AuraEnabled
+    public static void d(Map<String, Object> values, List< ScreenSaves.Piece > spaced) {}
+    // Not called by a screen: only @AuraEnabled methods count.
+    public static void c(ScreenSaves.Extras extras) {}
+  }`
+        }
+      ])
+    ).toEqual([]);
+  });
+
+  it("finds none in this repository", () => {
+    expect(scanParams()).toEqual({});
   });
 });

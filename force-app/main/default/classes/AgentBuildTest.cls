@@ -25,7 +25,7 @@ private class AgentBuildTest {
 
   /** The week as read, filled with Gym games, as the connector sends what the engine built. */
   private static Map<String, Object> built() {
-    GeneratedWeek.Save save = GeneratedTestData.filled(
+    GeneratedWeekSave save = GeneratedTestData.filled(
       GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,
@@ -135,7 +135,7 @@ private class AgentBuildTest {
 
   /** What the connector sends for a Build menu action on the week as it is now. */
   private static Map<String, Object> menuAgain(String action, Integer option) {
-    GeneratedWeek.Save save = GeneratedTestData.request(
+    GeneratedWeekSave save = GeneratedTestData.request(
       GeneratedTestData.inputs(),
       action,
       option

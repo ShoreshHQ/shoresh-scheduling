@@ -424,7 +424,7 @@ private class ElectivesOnGridTest {
 
       Test.startTest();
       // A build never places a set.
-      GeneratedWeek.Save placedByBuild = GeneratedTestData.request(
+      GeneratedWeekSave placedByBuild = GeneratedTestData.request(
         read,
         GeneratedSaves.TRY_ANOTHER,
         1
@@ -456,7 +456,7 @@ private class ElectivesOnGridTest {
       );
       Assert.isTrue(saved.conflicts.isEmpty());
       GeneratedInputs.Inputs now = GeneratedTestData.inputs();
-      GeneratedWeek.Save changed = GeneratedTestData.request(
+      GeneratedWeekSave changed = GeneratedTestData.request(
         now,
         GeneratedSaves.START_OVER,
         1

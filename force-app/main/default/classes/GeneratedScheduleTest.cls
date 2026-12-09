@@ -397,7 +397,7 @@ private class GeneratedScheduleTest {
     Integer option,
     String activity
   ) {
-    GeneratedWeek.Save request = GeneratedTestData.request(
+    GeneratedWeekSave request = GeneratedTestData.request(
       GeneratedTestData.inputs(),
       action,
       option
@@ -530,7 +530,7 @@ private class GeneratedScheduleTest {
   static void namesComeFromSetupNotFromTheScreen() {
     Map<String, Id> ids = camp();
     System.runAs(scheduler(ids)) {
-      GeneratedWeek.Save request = GeneratedTestData.request(
+      GeneratedWeekSave request = GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,
         1

@@ -97,7 +97,7 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
     String seen,
     SlotEdits.Edit edit
   ) {
-    GeneratedWeek.HandEdits request = new GeneratedWeek.HandEdits();
+    GeneratedHandEdits request = new GeneratedHandEdits();
     request.scheduleId = week.draft.Id;
     request.revision = seen;
     request.edits = new List<SlotEdits.Edit>{ edit };
