@@ -111,7 +111,7 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
       );
     }
     AgentSpecials.Found found = AgentSpecials.find(body);
-    SpecialScheduleFrame.Change change = new SpecialScheduleFrame.Change();
+    SpecialFrameChange change = new SpecialFrameChange();
     change.action = ACTIONS.get(asked);
     change.name = AgentFields.text(body, 'name');
     change.unreadableSeen = askedUnreadable;
@@ -140,7 +140,7 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
   private static void aimed(
     Map<String, Object> body,
     AgentSpecials.Found found,
-    SpecialScheduleFrame.Change change
+    SpecialFrameChange change
   ) {
     ScheduleGrid grid = found.grid;
     String asked = AgentFields.text(body, 'action').toLowerCase();
@@ -169,7 +169,7 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
   /** The screen's change at the revision seen; saved since is a conflict. */
   private static SpecialSchedule.PlanView changed(
     AgentSpecials.Found found,
-    SpecialScheduleFrame.Change change,
+    SpecialFrameChange change,
     Integer revision
   ) {
     try {
@@ -193,7 +193,7 @@ global with sharing class AgentSpecialFrame implements AgentRequest.Change, Agen
    */
   private static void timesOf(
     Map<String, Object> body,
-    SpecialScheduleFrame.Change change,
+    SpecialFrameChange change,
     ScheduleGrid.Block block
   ) {
     change.startTime = clock(body, 'start_time', block?.startTime);

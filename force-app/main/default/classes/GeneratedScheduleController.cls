@@ -17,7 +17,7 @@ public with sharing class GeneratedScheduleController {
 
   /** Saves the whole week, or answers with a conflict when someone else saved it since. */
   @AuraEnabled
-  public static GeneratedWeek.Result saveWeek(GeneratedWeek.Save request) {
+  public static GeneratedWeek.Result saveWeek(GeneratedWeekSave request) {
     try {
       return GeneratedSaves.save(request);
     } catch (Exception e) {
@@ -31,7 +31,7 @@ public with sharing class GeneratedScheduleController {
    * nobody else saved the week since (GeneratedHandEdit).
    */
   @AuraEnabled
-  public static SlotEdits.Result saveSlots(GeneratedWeek.HandEdits request) {
+  public static SlotEdits.Result saveSlots(GeneratedHandEdits request) {
     try {
       return GeneratedHandEdit.save(request);
     } catch (Exception e) {

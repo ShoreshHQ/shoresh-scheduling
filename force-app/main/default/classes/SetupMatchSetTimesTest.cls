@@ -32,7 +32,7 @@ private class SetupMatchSetTimesTest {
   /** Every change the preview lists, made. */
   private static SetupMatch.Updated updateAll(Id draftId) {
     SetupMatch.Preview preview = SetupMatchController.getSetupChanges(draftId);
-    SetupMatch.Ask ask = new SetupMatch.Ask();
+    SetupMatchAsk ask = new SetupMatchAsk();
     ask.keys = new List<String>();
     for (SetupMatch.Change change : preview.changes) {
       ask.keys.add(change.key);

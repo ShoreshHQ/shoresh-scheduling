@@ -25,6 +25,16 @@
  * every `adapter.publish({...})` call must send each name a wrapper of that name takes, and no
  * name none of them takes.
  *
+ * And it checks the types a screen sends (CI-7, docs/ci-setup.md; ADR 0009 rule 8): no
+ * @AuraEnabled method may take a parameter whose type is an inner class (`SetupMatch.Ask ask`, or
+ * `Ask ask` inside SetupMatch). With the package's namespace Salesforce can't find such a method
+ * when a screen calls it: every call fails as "An internal server error has occurred" before a
+ * line of it runs, even with the parameter left empty (the org's log names the method `null`;
+ * real-browser check in the namespaced test org, 2026-12-08). A top-level class works, and so does
+ * a list of an inner class (`List<SlotEdits.Edit>`, sent filled). A map holding one
+ * (`Map<String, X.Y>`) or a list of lists of one failed too ("No apex action available"), so any
+ * other type that names an inner class (a Set's, unmeasured, among them) fails the check.
+ *
  * Usage: node scripts/apex-aura-inputs.js   (exit 1, listing each one, if any is found)
  */
 const fs = require("node:fs");
@@ -35,7 +45,9 @@ const ROOT = path.resolve(__dirname, "..");
 const SOURCE = "force-app";
 const MODS =
   "(?:(?:public|global|private|protected|static|transient|final|virtual|override)\\s+)*";
-const ANNOTATION = "@AuraEnabled\\s*(?:\\([^)]*\\))?\\s*";
+// @AuraEnabled, its arguments, and any other annotations after it (`@SuppressWarnings('...')`).
+const ANNOTATION =
+  "@AuraEnabled\\s*(?:\\([^)]*\\))?\\s*(?:@\\w+\\s*(?:\\([^)]*\\))?\\s*)*";
 const TYPE = "([A-Za-z_][\\w.]*(?:\\s*<[\\w.<>,\\s]*>)?)";
 // An @AuraEnabled member: a method ("("), a property ("{") or a field (";" or "=").
 const MEMBER = new RegExp(
@@ -209,6 +221,51 @@ function scanSources(files) {
   }
   for (const hits of Object.values(result))
     hits.sort((a, b) => a.line - b.line);
+  return result;
+}
+
+/**
+ * CI-7: { "force-app/...": [{ line, name, param, type }] } for every @AuraEnabled method of a
+ * top-level class that takes a parameter typed as an inner class, ours (`SetupMatch.Ask ask`, or
+ * `Ask ask` in SetupMatch itself, or with the namespace written in front), or any type naming one
+ * other than a plain list of it: `List<SlotEdits.Edit>` reaches Apex, and so does an inner class a
+ * top-level class holds; `Map<String, X.Y>` and `List<List<X.Y>>` don't.
+ */
+function scanInnerParams(files) {
+  const inner = new Set();
+  const outers = [];
+  for (const { rel, source } of files) {
+    const classes = classesOf(source, path.basename(rel));
+    if (!classes.length) continue;
+    classes
+      .filter((c) => c.name.includes("."))
+      .forEach((c) => inner.add(c.name.toLowerCase()));
+    outers.push({ rel, outer: classes[0] });
+  }
+  const result = {};
+  for (const { rel, outer } of outers) {
+    for (const m of outer.members.filter((x) => x.kind === "method")) {
+      const isInner = (name) => {
+        const lower = name.toLowerCase().replace(/^herecomesthe\./, "");
+        return lower.includes(".")
+          ? inner.has(lower)
+          : inner.has(`${outer.name}.${lower}`.toLowerCase());
+      };
+      m.params.forEach((type, i) => {
+        const bare = type.replace(/\s+/g, "");
+        // A plain list of an inner class arrives; anything else naming one doesn't.
+        if (/^List<[A-Za-z_][\w.]*>$/i.test(bare)) return;
+        if ((bare.match(/[A-Za-z_][\w.]*/g) || []).some(isInner)) {
+          (result[rel] = result[rel] || []).push({
+            line: m.line,
+            name: `${outer.name}.${m.name}`,
+            param: m.paramNames[i],
+            type: bare
+          });
+        }
+      });
+    }
+  }
   return result;
 }
 
@@ -622,8 +679,33 @@ function scan(root = ROOT) {
   return scanSources(files);
 }
 
+/** scanInnerParams over this repository's classes. */
+function scanParams(root = ROOT) {
+  return scanInnerParams(readSources(root, SOURCE, (f) => f.endsWith(".cls")));
+}
+
 function main() {
   let failed = 0;
+  const innerParams = scanParams();
+  const paramFiles = Object.keys(innerParams);
+  if (paramFiles.length) {
+    console.error(
+      "Screen-to-Apex types check failed (CI-7): with the namespace, Salesforce can't find an @AuraEnabled method that takes an inner class, and every call to it fails as an internal server error. Make each parameter's type a top-level class (ADR 0009 rule 8)."
+    );
+    for (const file of paramFiles) {
+      console.error(`  ${file}`);
+      for (const h of innerParams[file]) {
+        console.error(
+          `    line ${h.line}: ${h.name} takes ${h.type} ${h.param}`
+        );
+      }
+    }
+    failed = 1;
+  } else {
+    console.log(
+      "Screen-to-Apex types check passed: no @AuraEnabled method takes an inner class."
+    );
+  }
   const hits = scan();
   const files = Object.keys(hits);
   if (files.length) {
@@ -682,6 +764,8 @@ module.exports = {
   scanCalls,
   scanScreens,
   scanAdapters,
+  scanInnerParams,
+  scanParams,
   callsIn,
   jsCode
 };

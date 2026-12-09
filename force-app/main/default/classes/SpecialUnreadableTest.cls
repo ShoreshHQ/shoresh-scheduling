@@ -42,15 +42,15 @@ private class SpecialUnreadableTest {
   }
 
   /** Clear, with the why the person's yes was given to (seen), or none. */
-  private static SpecialScheduleFrame.Change clear(String seen) {
-    SpecialScheduleFrame.Change change = new SpecialScheduleFrame.Change();
+  private static SpecialFrameChange clear(String seen) {
+    SpecialFrameChange change = new SpecialFrameChange();
     change.action = 'clear';
     change.unreadableSeen = seen;
     return change;
   }
 
   /** The file the screen read: Blue and Gold across, two time blocks down. */
-  private static SpecialScheduleImport.Imported file() {
+  private static SpecialPlanImported file() {
     return SpecialScheduleTestData.sportsDay(
       new List<SpecialScheduleImport.ImportedColumn>{
         SpecialScheduleTestData.column(
@@ -239,7 +239,7 @@ private class SpecialUnreadableTest {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = unreadableColorWar(ids);
       Integer revision = SpecialPlans.read(eventId).revision;
-      SpecialScheduleImport.Imported yes = file();
+      SpecialPlanImported yes = file();
       yes.unreadableSeen = WHY;
       Test.startTest();
       SpecialScheduleImport.Outcome outcome = SpecialScheduleController.importPlan(
@@ -296,7 +296,7 @@ private class SpecialUnreadableTest {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = unreadableColorWar(ids);
       Integer revision = SpecialPlans.read(eventId).revision;
-      SpecialScheduleImport.Imported other = file();
+      SpecialPlanImported other = file();
       other.unreadableSeen = 'it was saved by a newer version of Shoresh';
       Test.startTest();
       String cleared;

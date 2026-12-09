@@ -78,7 +78,7 @@ private class SpecialScheduleFrameTest {
           e.getMessage()
         );
       }
-      SpecialScheduleFrame.Change times = SpecialScheduleTestData.change(
+      SpecialFrameChange times = SpecialScheduleTestData.change(
         'changeBlock',
         'b2',
         'Opening'
@@ -272,7 +272,7 @@ private class SpecialScheduleFrameTest {
     System.runAs(TestData.scheduler()) {
       Id eventId = SpecialScheduleTestData.colorWar(SetTimeTestData.camp());
       Integer revision = SpecialSchedule.open(eventId).revision;
-      SpecialScheduleFrame.Change gone = SpecialScheduleTestData.change(
+      SpecialFrameChange gone = SpecialScheduleTestData.change(
         'renameStation',
         'gone',
         'Red'
@@ -291,7 +291,7 @@ private class SpecialScheduleFrameTest {
   private static String frameRefusal(
     Id eventId,
     Integer revision,
-    SpecialScheduleFrame.Change change
+    SpecialFrameChange change
   ) {
     try {
       SpecialScheduleController.changeFrame(eventId, revision, change);

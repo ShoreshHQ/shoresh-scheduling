@@ -328,11 +328,11 @@ public class GeneratedLimitsTest {
   }
 
   /** Every Open cell filled, the three activities in turn, as a generated week would be. */
-  private static GeneratedWeek.Save built(
+  private static GeneratedWeekSave built(
     GeneratedInputs.Inputs read,
     String action
   ) {
-    GeneratedWeek.Save save = GeneratedTestData.request(read, action, 1);
+    GeneratedWeekSave save = GeneratedTestData.request(read, action, 1);
     List<String> names = new List<String>{ 'Swim', 'Soccer', 'Gym games' };
     Integer turn = 0;
     for (GeneratedWeek.Day day : save.days) {
@@ -381,7 +381,7 @@ public class GeneratedLimitsTest {
   @IsTest
   static void theFirstSaveUsesFewQueries() {
     System.runAs(KeptCamp.scheduler(sharedCamp())) {
-      GeneratedWeek.Save save = built(
+      GeneratedWeekSave save = built(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE
       );
@@ -412,7 +412,7 @@ public class GeneratedLimitsTest {
       // this test's share one limit).
       read.scheduleId = first.scheduleId;
       read.revision = first.revision;
-      GeneratedWeek.Save rebuild = GeneratedTestData.request(
+      GeneratedWeekSave rebuild = GeneratedTestData.request(
         read,
         GeneratedSaves.REBUILD,
         2

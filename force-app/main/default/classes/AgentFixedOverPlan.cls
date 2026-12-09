@@ -16,7 +16,7 @@ public with sharing class AgentFixedOverPlan {
   /** The plan; null when its program or time block isn't one the screen shows. */
   public static AgentFixedOverPlan read(
     SObject record,
-    ScreenSaves.Extras extras,
+    ScreenSaveExtras extras,
     AgentSetupRecords.Found found
   ) {
     SeasonSetupReader.ProgramSetup entry = entryOf(

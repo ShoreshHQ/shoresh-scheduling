@@ -8,7 +8,7 @@
  * and the notes, only when nobody else saved the week since the screen read it.
  */
 public with sharing class GeneratedHandEdit {
-  public static SlotEdits.Result save(GeneratedWeek.HandEdits request) {
+  public static SlotEdits.Result save(GeneratedHandEdits request) {
     if (request == null) {
       throw GeneratedFrames.unreadable();
     }

@@ -26,7 +26,7 @@ private class LockGateTest {
       Test.startTest();
       // Try another that carries Group A's locked Gym games on into its Lunch.
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      GeneratedWeek.Save longer = GeneratedTestData.request(
+      GeneratedWeekSave longer = GeneratedTestData.request(
         read,
         GeneratedSaves.TRY_ANOTHER,
         2

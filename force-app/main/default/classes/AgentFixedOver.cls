@@ -34,7 +34,7 @@ public with sharing class AgentFixedOver {
    */
   public static Ask of(
     SObject record,
-    ScreenSaves.Extras extras,
+    ScreenSaveExtras extras,
     AgentSetupRecords.Found found
   ) {
     if (
@@ -57,7 +57,7 @@ public with sharing class AgentFixedOver {
   /** A new fixed activity, or one whose blocks change or that comes back on in a week. */
   private static Boolean movesOrComesBack(
     SObject record,
-    ScreenSaves.Extras extras
+    ScreenSaveExtras extras
   ) {
     if (record.Id == null) {
       return true;

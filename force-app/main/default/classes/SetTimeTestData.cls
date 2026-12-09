@@ -54,12 +54,12 @@ public class SetTimeTestData {
     return off;
   }
 
-  public static ScreenSaves.Extras extras(
+  public static ScreenSaveExtras extras(
     List<RunsIn.WeekOff> weeksOff,
     List<Id> weeksBackOn,
     List<SetTimeWho.Who> who
   ) {
-    ScreenSaves.Extras result = new ScreenSaves.Extras();
+    ScreenSaveExtras result = new ScreenSaveExtras();
     result.weeksOff = weeksOff;
     result.weeksBackOn = weeksBackOn;
     result.who = who;
@@ -67,7 +67,7 @@ public class SetTimeTestData {
   }
 
   /** Saves as the screens do; returns the Ids. */
-  public static List<Id> save(List<SObject> rows, ScreenSaves.Extras extras) {
+  public static List<Id> save(List<SObject> rows, ScreenSaveExtras extras) {
     return ScreenSaves.save(rows, extras);
   }
 
@@ -76,7 +76,7 @@ public class SetTimeTestData {
   }
 
   /** The message a screen save is refused with; fails the test if it is saved. */
-  public static String refusal(List<SObject> rows, ScreenSaves.Extras extras) {
+  public static String refusal(List<SObject> rows, ScreenSaveExtras extras) {
     try {
       save(rows, extras);
     } catch (AuraHandledException e) {

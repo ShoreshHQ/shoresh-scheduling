@@ -220,7 +220,7 @@ private class AgentCopyAndMatchTest {
 
   /** The generated week with Swim in Group A's Monday Lunch, then Swim deleted from setup. */
   private static Id weekWithSwimGone(Map<String, Id> ids) {
-    GeneratedWeek.Save request = GeneratedTestData.filled(
+    GeneratedWeekSave request = GeneratedTestData.filled(
       GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,

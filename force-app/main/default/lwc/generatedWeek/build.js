@@ -97,7 +97,7 @@ export function engineInputOf(base, { days, terms, setup }) {
   };
 }
 
-/** What the server's save reads (GeneratedWeek.Save), for the week the engine built. */
+/** What the server's save reads (GeneratedWeekSave), for the week the engine built. */
 export function saveRequestOf(loaded, { action, option, days, engineNotes }) {
   return {
     programId: loaded.input.programId,

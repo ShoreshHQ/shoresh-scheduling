@@ -289,7 +289,7 @@ private class RowSavesTest {
           }
         )
       );
-      ScreenSaves.Extras mine = SetTimeTestData.extras(
+      ScreenSaveExtras mine = SetTimeTestData.extras(
         null,
         null,
         new List<SetTimeWho.Who>{
@@ -368,7 +368,7 @@ private class RowSavesTest {
           SetTimeTestData.recurring(ids, 'Bunk swim', 'Period 1')
         }
       )[0];
-      ScreenSaves.Extras groupA = SetTimeTestData.extras(
+      ScreenSaveExtras groupA = SetTimeTestData.extras(
         null,
         null,
         new List<SetTimeWho.Who>{
@@ -404,7 +404,7 @@ private class RowSavesTest {
         Location__c = ids.get('Gym')
       );
       Database.insert(gymOff, AccessLevel.SYSTEM_MODE);
-      List<ScreenSaves.Extras> refused = new List<ScreenSaves.Extras>{
+      List<ScreenSaveExtras> refused = new List<ScreenSaveExtras>{
         // Another row's who.
         SetTimeTestData.extras(
           null,
@@ -424,7 +424,7 @@ private class RowSavesTest {
         // Another row's week ticked again.
         SetTimeTestData.extras(null, new List<Id>{ gymOff.Id }, null)
       };
-      for (ScreenSaves.Extras extras : refused) {
+      for (ScreenSaveExtras extras : refused) {
         try {
           SetupTablesController.saveRow(
             new Location__c(Id = ids.get('Pool'), GroupsThatFit__c = 2),

@@ -86,7 +86,7 @@ public with sharing class AgentRunsInWeeks {
   public static void tick(
     List<Id> weeks,
     AgentSetupRecords.Found found,
-    ScreenSaves.Extras extras
+    ScreenSaveExtras extras
   ) {
     Set<Id> runs = new Set<Id>(weeks);
     Map<Id, Id> off = marksByWeek(found);

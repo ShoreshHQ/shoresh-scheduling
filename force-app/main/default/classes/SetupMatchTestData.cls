@@ -121,7 +121,7 @@ public class SetupMatchTestData {
 
   /** What the screen is told when an update of the preview is refused, or null when it isn't. */
   public static String refusalOf(Id draftId, SetupMatch.Preview preview) {
-    SetupMatch.Ask ask = new SetupMatch.Ask();
+    SetupMatchAsk ask = new SetupMatchAsk();
     ask.keys = new List<String>{ 'any' };
     ask.seenRevisions = preview.revisions;
     ask.versionKept = false;

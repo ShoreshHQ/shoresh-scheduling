@@ -452,7 +452,7 @@ private class AgentSpecialScheduleTest {
 
   /** The page's own Add station, at the revision it opened the plan at. */
   private static Boolean screenAddsStation(Id eventId, Integer opened) {
-    SpecialScheduleFrame.Change change = new SpecialScheduleFrame.Change();
+    SpecialFrameChange change = new SpecialFrameChange();
     change.action = 'addStation';
     change.name = 'Purple';
     try {

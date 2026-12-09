@@ -14,7 +14,7 @@ private class SpecialScheduleImportTest {
         ids.get('Season'),
         'Sports Day'
       );
-      SpecialScheduleImport.Imported imported = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported imported = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column(
             '1st Grade',
@@ -124,7 +124,7 @@ private class SpecialScheduleImportTest {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
-      SpecialScheduleImport.Imported imported = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported imported = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column(
             'Group A',
@@ -182,7 +182,7 @@ private class SpecialScheduleImportTest {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
-      SpecialScheduleImport.Imported imported = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported imported = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column(
             'Group A',
@@ -252,7 +252,7 @@ private class SpecialScheduleImportTest {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
-      SpecialScheduleFrame.Change rename = SpecialScheduleTestData.block(
+      SpecialFrameChange rename = SpecialScheduleTestData.block(
         'Opening',
         '09:00',
         '09:45'
@@ -260,7 +260,7 @@ private class SpecialScheduleImportTest {
       rename.action = 'changeBlock';
       rename.targetId = 'b1';
       SpecialScheduleController.changeFrame(dayId, 1, rename);
-      SpecialScheduleImport.Imported imported = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported imported = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column(
             'Group A',
@@ -348,7 +348,7 @@ private class SpecialScheduleImportTest {
         'Sports Day'
       );
       String tooLong = 'S'.repeat(SpecialActivities.NAME_LIMIT + 1);
-      SpecialScheduleImport.Imported longStation = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported longStation = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column(
             tooLong,
@@ -356,7 +356,7 @@ private class SpecialScheduleImportTest {
           )
         }
       );
-      SpecialScheduleImport.Imported longBlock = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported longBlock = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column(
             '1st Grade',
@@ -368,7 +368,7 @@ private class SpecialScheduleImportTest {
       Test.startTest();
       List<String> said = new List<String>();
       for (
-        SpecialScheduleImport.Imported imported : new List<SpecialScheduleImport.Imported>{
+        SpecialPlanImported imported : new List<SpecialPlanImported>{
           longStation,
           longBlock
         }
@@ -403,22 +403,22 @@ private class SpecialScheduleImportTest {
         'Sports Day'
       );
       List<String> twoCells = new List<String>{ 'Swim', '^' };
-      SpecialScheduleImport.Imported noColumns = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported noColumns = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>()
       );
-      SpecialScheduleImport.Imported noBlocks = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported noBlocks = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column('1st Grade', twoCells)
         }
       );
       noBlocks.blocks.clear();
-      SpecialScheduleImport.Imported shortColumn = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported shortColumn = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column('1st Grade', twoCells),
           SpecialScheduleTestData.column('3rd-4th', new List<String>{ 'Swim' })
         }
       );
-      SpecialScheduleImport.Imported backwards = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported backwards = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column('1st Grade', twoCells)
         }
@@ -428,7 +428,7 @@ private class SpecialScheduleImportTest {
         '11:20',
         '09:50'
       );
-      SpecialScheduleImport.Imported tooManyBlocks = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported tooManyBlocks = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column('1st Grade', twoCells)
         }
@@ -438,7 +438,7 @@ private class SpecialScheduleImportTest {
           SpecialScheduleTestData.importedBlock('', '12:00', '12:30')
         );
       }
-      List<SpecialScheduleImport.Imported> files = new List<SpecialScheduleImport.Imported>{
+      List<SpecialPlanImported> files = new List<SpecialPlanImported>{
         null,
         noColumns,
         noBlocks,
@@ -449,7 +449,7 @@ private class SpecialScheduleImportTest {
 
       Test.startTest();
       List<String> said = new List<String>();
-      for (SpecialScheduleImport.Imported imported : files) {
+      for (SpecialPlanImported imported : files) {
         try {
           SpecialScheduleController.importPlan(eventId, null, imported);
           Assert.fail('A file that is no schedule was imported.');

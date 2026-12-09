@@ -48,7 +48,7 @@ global with sharing class AgentRenameSetup implements AgentRequest.Change {
       result = SetupTablesController.saveRow(
         record,
         seen,
-        new ScreenSaves.Extras()
+        new ScreenSaveExtras()
       );
     } catch (Exception e) {
       // The reason, without the record's name before it: the sentence names it already.

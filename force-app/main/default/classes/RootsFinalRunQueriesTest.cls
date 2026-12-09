@@ -20,7 +20,7 @@ private class RootsFinalRunQueriesTest {
       // Color War put on Tuesday.
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(6);
       ids = camp.ids;
-      SpecialDayPlacing.Request request = new SpecialDayPlacing.Request();
+      SpecialDayRequest request = new SpecialDayRequest();
       request.specialDayId = SpecialScheduleTestData.addDay(
         ids.get('Season'),
         'Color War'

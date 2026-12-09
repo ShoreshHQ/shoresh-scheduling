@@ -51,7 +51,7 @@ public with sharing class RowSaves {
   public static Result save(
     SObject record,
     SObject seen,
-    ScreenSaves.Extras extras
+    ScreenSaveExtras extras
   ) {
     if (record == null) {
       throw ScreenErrors.of('These screens can\'t save that.');
@@ -89,7 +89,7 @@ public with sharing class RowSaves {
   private static Result compare(
     SObject record,
     SObject seen,
-    ScreenSaves.Extras extras
+    ScreenSaveExtras extras
   ) {
     return SeenSaves.row(
       record,
