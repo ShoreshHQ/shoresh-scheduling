@@ -6,7 +6,9 @@ const {
   tabPath,
   restPath,
   tagPrefix,
-  ownTags
+  ownTags,
+  ownTagsFor,
+  isOwnTag
 } = require("../org-namespace");
 
 const answering =
@@ -125,17 +127,43 @@ describe("org-namespace", () => {
     );
   });
 
-  it("names our components' tags as the org draws them, leaving quoted text alone", () => {
+  it("matches our components' tags whether the org draws them c- or namespaced, leaving quoted text alone", () => {
     expect(tagPrefix("")).toBe("c");
     expect(tagPrefix("HereComesThe")).toBe("herecomesthe");
     const selector =
       'c-roots [data-card="c-weeks"] c-roots-glimpse, c-app >> visible=true';
     expect(ownTags(selector, "")).toBe(selector);
     expect(ownTags(selector, "HereComesThe")).toBe(
-      'herecomesthe-roots [data-card="c-weeks"] herecomesthe-roots-glimpse, herecomesthe-app >> visible=true'
+      ':is(c-roots, herecomesthe-roots) [data-card="c-weeks"] :is(c-roots-glimpse, herecomesthe-roots-glimpse), :is(c-app, herecomesthe-app) >> visible=true'
     );
     expect(ownTags("lightning-input, .slds-c-x", "HereComesThe")).toBe(
       "lightning-input, .slds-c-x"
     );
+    expect(ownTags('c-editable-table[data-id="c-x"]', "HereComesThe")).toBe(
+      ':is(c-editable-table, herecomesthe-editable-table)[data-id="c-x"]'
+    );
+  });
+
+  it("tests a tag name either way, in any case", () => {
+    expect(isOwnTag("C-EDITABLE-TABLE", "editable-table", "herecomesthe")).toBe(
+      true
+    );
+    expect(
+      isOwnTag("herecomesthe-editable-table", "editable-table", "herecomesthe")
+    ).toBe(true);
+    expect(isOwnTag("c-editable-table", "editable-table", "c")).toBe(true);
+    expect(isOwnTag("c-editable-tables", "editable-table", "c")).toBe(false);
+    expect(isOwnTag("herecomesthe-editable-table", "editable-table", "")).toBe(
+      false
+    );
+    expect(isOwnTag("slds-c-lock", "lock", "herecomesthe")).toBe(false);
+  });
+
+  it("ownTagsFor works sent into a page as source text", () => {
+    const sent = new Function(`return (${ownTagsFor.toString()});`)();
+    expect(sent("c-lock", "herecomesthe")).toBe(
+      ":is(c-lock, herecomesthe-lock)"
+    );
+    expect(sent("c-lock", "c")).toBe("c-lock");
   });
 });
