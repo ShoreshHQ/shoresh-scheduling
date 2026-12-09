@@ -6238,8 +6238,10 @@ async function deleteSetupChange(S) {
     max: 40
   });
   if (!del) return false;
-  await press("Enter", 1200);
-  const f = await focus();
+  // The question comes after the server's delete preview (SetupDelete, #256, commit 3e6f7036):
+  // waited for, not a fixed pause, as Publish's is.
+  await press("Enter", 300);
+  const f = await waitFocus({ inDialog: true }, 8000);
   if (f && f.inDialog) {
     // Shoresh's own question (c-ask), or Salesforce's confirm box (OK).
     const own = f.components.includes(APP_NAME);
