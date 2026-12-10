@@ -524,12 +524,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     this.buildWeek.loadSetupChanges();
   }
 
-  /** "Set it up" on a cell noted from a file (c/buildScreen). */
-  setUpWith = (request) => this.setUpNoted(request);
-
-  /** "Take off <day>" on a day a special day replaces (c/buildScreen). */
-  takeOffWith = (request) => this.takeOffSpecialDay(request);
-
   refresh() {
     if (
       this.loaded &&
@@ -1429,12 +1423,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     return editorDraftOf(this.loaded, this.week);
   }
 
-  /**
-   * Rainy day (repo docs/adr/0019): the week editor switches the day; first the week, locks and
-   * option too, is kept as an automatic version under the name it gives ("Before rainy Monday").
-   */
-  rainyWith = (name) => this.keepBeforeRain(name);
-
   /** The editor is told of a week from this screen (a read, a build, a Lock) once it is drawn. */
   showInEditor(how) {
     this.editorNews = how;
@@ -1622,9 +1610,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     this.error = event.detail.message;
     this.errorFromRead = false;
   }
-
-  /** Given to Versions, so what it says is read out from this screen's one live region. */
-  announceText = (text) => this.announce(text);
 
   // ---------- setup changed since the week was built (as Manual Build: ADR 0008 part 6) ----------
 

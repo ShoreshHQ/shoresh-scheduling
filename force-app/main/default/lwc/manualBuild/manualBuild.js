@@ -194,9 +194,6 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
     }
   }
 
-  /** Given to Versions, so what it says is read out from this screen's one live region. */
-  announceText = (text) => this.announce(text);
-
   /** The week as the server last sent it, without edits still waiting to save. */
   get server() {
     return this.weekEditor ? this.weekEditor.savedWeek : null;
@@ -372,12 +369,6 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   /** Undo of "Add <name>": the activity taken off again while unused (LOCK-5.5). */
   removeActivityWith = ({ scheduleId, activityId }) =>
     this.adapter.removeAddedActivity({ scheduleId, activityId });
-
-  /** "Set it up" on a cell noted from a file (c/buildScreen). */
-  setUpWith = (request) => this.setUpNoted(request);
-
-  /** "Take off <day>" on a day a special day replaces (c/buildScreen). */
-  takeOffWith = (request) => this.takeOffSpecialDay(request);
 
   refresh() {
     if (
@@ -556,12 +547,6 @@ export default class ManualBuild extends BuildScreen(LightningElement) {
   get applySeen() {
     return this.server ? this.server.revisions : null;
   }
-
-  /**
-   * Rainy day (repo docs/adr/0019): the week editor switches the day; first the week is kept as
-   * an automatic version under the name it gives ("Before rainy Monday"), as on the desktop.
-   */
-  rainyWith = (name) => this.keepBeforeRain(name);
 
   /**
    * The draft as a Restore left it (the version copied into the week being built): Undo and the

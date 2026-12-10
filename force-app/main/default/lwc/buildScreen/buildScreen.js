@@ -8,7 +8,8 @@
  * screen keeps its own fields and what differs, and says it through showsBuiltWeek (a built week
  * with days is shown), weekPickerHeld (the week picker waits on work under way), refresh() (the
  * week read again, when nothing is under way) and its adapter (this.adapter, its weekAdapter.js:
- * where the week is saved, every Apex call that differs between the two screens). What acts on
+ * where the week is saved, every Apex call that differs between the two screens; the two calls
+ * that are the same for both, setUpItem and takeOffDay, are imported here on purpose). What acts on
  * the week (Update to match setup, publish, the Versions list and its actions, a hand edit's
  * save) is c/buildWeek; reading the week stays on each screen.
  */
@@ -40,6 +41,18 @@ function savedWhen(source) {
 
 export const BuildScreen = (Base) =>
   class extends Base {
+    /** Given to Versions, so what it says is read out from this screen's one live region. */
+    announceText = (text) => this.announce(text);
+    /** "Set it up" on a cell noted from a file. */
+    setUpWith = (request) => this.setUpNoted(request);
+    /** "Take off <day>" on a day a special day replaces. */
+    takeOffWith = (request) => this.takeOffSpecialDay(request);
+    /**
+     * Rainy day (repo docs/adr/0019): the week editor switches the day; first the week (on
+     * Generated Schedule its locks and option too) is kept as an automatic version under the
+     * name it gives ("Before rainy Monday"), as on the desktop.
+     */
+    rainyWith = (name) => this.keepBeforeRain(name);
     /** When it was published, on the camp's clock (CORE-6.11). */
     get campTimeZone() {
       return campZone();

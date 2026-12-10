@@ -237,18 +237,21 @@ describe("the counter's lines", () => {
     screen.announce("Started Week 1.");
     expect(screen.editor.say).toHaveBeenCalledWith("Week 1 matches setup.");
     expect(screen.editor.announce).toHaveBeenCalledWith("Started Week 1.");
+    screen.announceText("Version saved.");
+    expect(screen.editor.announce).toHaveBeenCalledWith("Version saved.");
     screen.editor = null;
     expect(() => screen.say("x")).not.toThrow();
     expect(() => screen.announce("x")).not.toThrow();
   });
 });
 
+// Through what the week editor is given (setUpWith, takeOffWith, rainyWith), as both screens give it.
 describe("Set it up, Take off and a rainy day's version", () => {
   it("sets up a noted cell's item on the week's schedule, then reads the week and the season", async () => {
     const screen = new Screen();
     setUpItem.mockResolvedValue({ said: "Set up Carnival." });
     await expect(
-      screen.setUpNoted({ kind: "event", name: "Carnival" })
+      screen.setUpWith({ kind: "event", name: "Carnival" })
     ).resolves.toBe("Set up Carnival.");
     expect(setUpItem).toHaveBeenCalledWith({
       scheduleId: "s1",
@@ -263,7 +266,7 @@ describe("Set it up, Take off and a rainy day's version", () => {
     const screen = new Screen();
     screen.scheduleIdNow = null;
     await expect(
-      screen.setUpNoted({ kind: "event", name: "Carnival" })
+      screen.setUpWith({ kind: "event", name: "Carnival" })
     ).resolves.toBeNull();
     expect(setUpItem).not.toHaveBeenCalled();
     expect(screen.events).toEqual([]);
@@ -274,7 +277,7 @@ describe("Set it up, Take off and a rainy day's version", () => {
     screen.weekId = "w2";
     takeOffDay.mockResolvedValue({ said: "Took Field Day off Monday." });
     await expect(
-      screen.takeOffSpecialDay({ specialDayId: "sd1", day: "2026-07-06" })
+      screen.takeOffWith({ specialDayId: "sd1", day: "2026-07-06" })
     ).resolves.toBe("Took Field Day off Monday.");
     expect(takeOffDay).toHaveBeenCalledWith({
       request: {
@@ -290,7 +293,7 @@ describe("Set it up, Take off and a rainy day's version", () => {
 
   it("keeps the week as a version before a rainy day, then lists it and tells the other screens", async () => {
     const screen = new Screen();
-    await screen.keepBeforeRain("Before rainy Monday");
+    await screen.rainyWith("Before rainy Monday");
     expect(screen.adapter.keepBeforeRain).toHaveBeenCalledWith({
       scheduleId: "s1",
       name: "Before rainy Monday"
