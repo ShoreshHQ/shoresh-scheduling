@@ -21,7 +21,7 @@ public with sharing class ElectiveSeatChange {
 
   public static ElectiveSeats.RunView change(ChangeRequest request) {
     refuseIncomplete(request);
-    change(ElectiveRunSeats.forOneSeat(request.runId), request);
+    changeIn(ElectiveRunSeats.forOneSeat(request.runId), request);
     return ElectiveSeats.open(request.runId);
   }
 
@@ -32,6 +32,10 @@ public with sharing class ElectiveSeatChange {
    */
   public static void change(ElectiveRunSeats run, ChangeRequest request) {
     refuseIncomplete(request);
+    changeIn(run, request);
+  }
+
+  private static void changeIn(ElectiveRunSeats run, ChangeRequest request) {
     ElectiveRunState state = run.state;
     run.readDay(request.day);
     state.refuseUnlessCurrent(request.revision);

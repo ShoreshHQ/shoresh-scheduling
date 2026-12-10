@@ -44,33 +44,32 @@ public with sharing class ElectiveSeatsController {
   @AuraEnabled
   public static ElectiveSeats.RunView changeSeat(String request) {
     try {
-      return ElectiveSeatChange.change(
-        (ElectiveSeatChange.ChangeRequest) parse(
-          request,
-          ElectiveSeatChange.ChangeRequest.class
-        )
-      );
+      return ElectiveSeatChange.change(changeRequest(request));
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }
   }
 
   /**
-   * changeSeat on a run already read and held (ElectiveRunSeats.forOneSeat), for an AI that looked up its camper and
-   * time there: the run is not read again, and holds the seat as saved after.
+   * changeSeat on a run already read and held (ElectiveRunSeats.forOneSeat), for an AI that
+   * looked up its camper and time there: the run is not read again, and holds the seat as saved
+   * after. Named apart from changeSeat, so the screen's call has one method to reach.
    */
-  public static void changeSeat(ElectiveRunSeats run, String request) {
+  public static void changeSeatIn(ElectiveRunSeats run, String request) {
     try {
-      ElectiveSeatChange.change(
-        run,
-        (ElectiveSeatChange.ChangeRequest) parse(
-          request,
-          ElectiveSeatChange.ChangeRequest.class
-        )
-      );
+      ElectiveSeatChange.change(run, changeRequest(request));
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }
+  }
+
+  private static ElectiveSeatChange.ChangeRequest changeRequest(
+    String request
+  ) {
+    return (ElectiveSeatChange.ChangeRequest) parse(
+      request,
+      ElectiveSeatChange.ChangeRequest.class
+    );
   }
 
   /** Finalize: the week's seats fixed, or refused with the reason. */

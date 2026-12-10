@@ -456,6 +456,36 @@ private class AgentElectiveSeatsTest {
     }
   }
 
+  // ELECT-4.5, CORE-6.22: a run read for one seat (an AI's move or lock) holds that day's seats
+  // only, so it refuses to list what is over or to be shown, rather than leave the other days out.
+  @IsTest
+  static void aRunReadForOneSeatNeverListsTheWholeRun() {
+    System.runAs(TestData.scheduler()) {
+      dramaAndOneArcherySeat();
+      Test.startTest();
+      ElectiveRunSeats oneSeat = ElectiveRunSeats.forOneSeat(
+        AgentElectivesTestData.runId
+      );
+      oneSeat.readDay(AgentElectivesTestData.MONDAY);
+      List<String> refused = new List<String>();
+      try {
+        oneSeat.overSeats();
+      } catch (IllegalArgumentException e) {
+        refused.add('over');
+      }
+      try {
+        oneSeat.view();
+      } catch (IllegalArgumentException e) {
+        refused.add('view');
+      }
+      List<String> whole = ElectiveRunSeats.read(AgentElectivesTestData.runId)
+        .overSeats();
+      Test.stopTest();
+      Assert.areEqual(new List<String>{ 'over', 'view' }, refused);
+      Assert.isNotNull(whole, 'a whole run still lists');
+    }
+  }
+
   // API-1.68: an offering over its seats (its seats lowered after Assign) is said in the read,
   // as the screen's "over Seats" problem shows it.
   @IsTest

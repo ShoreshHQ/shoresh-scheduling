@@ -57,7 +57,7 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
     };
     try {
       // The screen's own change of one seat.
-      ElectiveSeatsController.changeSeat(seats, JSON.serialize(request));
+      ElectiveSeatsController.changeSeatIn(seats, JSON.serialize(request));
     } catch (Exception e) {
       String words = ScreenErrors.words(e);
       // Already there: said as it is, nothing changed (not a refusal).

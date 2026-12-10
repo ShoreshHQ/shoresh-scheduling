@@ -96,6 +96,15 @@ public with sharing class ElectiveRunState {
    * second sees the first's revision.
    */
   public static ElectiveRunState held(Id runId) {
+    hold(runId);
+    return new ElectiveRunState(runId);
+  }
+
+  /**
+   * The run held (locked) for a save, so two saves of one run take turns; refused when it is not
+   * there. Every save of a run holds it here (held, ElectiveRunSeats.forOneSeat).
+   */
+  public static void hold(Id runId) {
     if (
       [
           SELECT Id
@@ -108,7 +117,6 @@ public with sharing class ElectiveRunState {
     ) {
       throw notThere();
     }
-    return new ElectiveRunState(runId);
   }
 
   /** The camp's words for this run's messages ("spots"), read on first use (word walk W1). */

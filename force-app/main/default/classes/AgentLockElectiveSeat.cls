@@ -51,7 +51,7 @@ global with sharing class AgentLockElectiveSeat implements AgentRequest.Change {
     );
     try {
       // The screen's own padlock.
-      ElectiveSeatsController.changeSeat(
+      ElectiveSeatsController.changeSeatIn(
         seats,
         JSON.serialize(
           new Map<String, Object>{

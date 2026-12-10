@@ -30,21 +30,12 @@ public with sharing class ElectiveRunSeats {
    * held for it (CORE-6.22).
    */
   public static ElectiveRunSeats forOneSeat(Id runId) {
-    // Held first, so two saves of one run take turns (ElectiveRunState.held).
-    for (ElectiveRun__c found : [
-      SELECT Id
-      FROM ElectiveRun__c
-      WHERE Id = :runId
-      WITH USER_MODE
-      FOR UPDATE
-    ]) {
-      ElectiveRunState.OneDay given = new ElectiveRunState.OneDay(found.Id);
-      ElectiveRunSeats result = new ElectiveRunSeats(given.state);
-      result.dayByDay = given;
-      return result;
-    }
-    // Gone: refused as its read refuses it.
-    return new ElectiveRunSeats(new ElectiveRunState(runId));
+    // Held first, so two saves of one run take turns (ElectiveRunState.hold).
+    ElectiveRunState.hold(runId);
+    ElectiveRunState.OneDay given = new ElectiveRunState.OneDay(runId);
+    ElectiveRunSeats result = new ElectiveRunSeats(given.state);
+    result.dayByDay = given;
+    return result;
   }
 
   /** The day's seats, for a run read for one seat (forOneSeat); a whole run has them all. */
@@ -70,7 +61,20 @@ public with sharing class ElectiveRunSeats {
 
   /** The run as the screen shows it; its seats are handed over to it (state.seats is used up). */
   public ElectiveSeats.RunView view() {
+    wholeRunOnly();
     return ElectiveSeats.viewOf(state);
+  }
+
+  /**
+   * Refused on a run read for one seat (forOneSeat): it holds one day's seats, so a view or an over
+   * list of it would quietly leave the other days out.
+   */
+  private void wholeRunOnly() {
+    if (dayByDay != null) {
+      throw new IllegalArgumentException(
+        'ElectiveRunSeats: a run read for one seat holds one day\'s seats only'
+      );
+    }
   }
 
   // ---------------------------------------------------------------- who sits where
@@ -107,9 +111,10 @@ public with sharing class ElectiveRunSeats {
   /**
    * Each offering over its seats at one of the run's times, as the screen's "over Seats" problems
    * list them: by time, then by offering, as the run reads them. Empty when none is over. Of a
-   * whole run (read, or ElectiveRunState's), never of one read for one seat.
+   * whole run (read, or ElectiveRunState's); refused on one read for one seat (wholeRunOnly).
    */
   public List<String> overSeats() {
+    wholeRunOnly();
     DayWords.use(state.run.Season__c);
     ElectiveSeatCounts counts = counts();
     List<String> lines = new List<String>();
@@ -159,7 +164,10 @@ public with sharing class ElectiveRunSeats {
       : null;
   }
 
-  /** Each offering's "needs its seats chosen" line, in the screen's order (ELECT-4.1). */
+  /**
+   * Each offering's "needs its seats chosen" line, in the screen's order (ELECT-4.1): of the run's
+   * offerings, read whole even for one seat, so it needs none of the seats.
+   */
   public List<String> noSeatsSet() {
     List<String> lines = new List<String>();
     for (Offering__c offering : state.offerings) {
