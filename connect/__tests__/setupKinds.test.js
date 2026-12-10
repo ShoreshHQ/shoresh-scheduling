@@ -101,3 +101,38 @@ describe("the setup fields the AI is told each kind has", () => {
     expect(namesIn(names)).toEqual(offering.fields.map((f) => f.name));
   });
 });
+
+/** A tool's inputs: its own, and the names its "fields" says it sets ("What to set: ..."). */
+function inputsOf(tool) {
+  const { properties } = tool.inputSchema;
+  const fields = properties.fields ? properties.fields.description || "" : "";
+  return [
+    ...Object.keys(properties),
+    ...(withoutBrackets(fields).match(/[a-z]+(?:_[a-z]+)*/g) || [])
+  ];
+}
+
+// API-1.49
+describe("where the AI sets what a kind's own tools don't", () => {
+  const elsewhere = kinds.flatMap((k) =>
+    k.elsewhere.map((e) => [k.kind, e.field, e.how])
+  );
+
+  it.each(elsewhere)(
+    "a %s's %s names tools and inputs the AI has",
+    (term, field, how) => {
+      // "change_season start_date", "archive_season, bring_back_season", "none yet"
+      const words = how.match(/[a-z]+(?:_[a-z]+)+/g) || [];
+      let tool = null;
+      words.forEach((word) => {
+        if (byName(word)) {
+          tool = byName(word);
+          return;
+        }
+        expect(tool).not.toBeNull();
+        expect(inputsOf(tool)).toContain(word);
+      });
+      expect(words.length > 0 || how.includes("none yet")).toBe(true);
+    }
+  );
+});

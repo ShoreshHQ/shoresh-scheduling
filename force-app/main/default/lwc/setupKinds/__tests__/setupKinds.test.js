@@ -16,6 +16,7 @@ import {
   electiveSetColumns,
   locationColumns,
   locationTypeColumns,
+  offeringColumns,
   programColumns,
   specialColumns,
   staffColumns,
@@ -54,6 +55,35 @@ function savedBy(columns) {
     .filter((col) => col.type !== "readonly" && col.type !== "who")
     .flatMap((col) => fieldsOf(col))
     .map((col) => col.fieldName);
+}
+
+/**
+ * What must be given before a row is added, as its table and add_to_setup (API-1.50) each hold
+ * it: of the fields an AI sets on the kind, the ones its table requires that its blank row
+ * (starts) doesn't already fill, and the ones its description requires. The record a row is made
+ * under is left out: a table fills it from where the row is added (a group's division is the
+ * section it is added in), and the AI names it (add_to_setup's division for a group).
+ */
+function requiredBoth(term, columns, starts) {
+  const example = kinds.find((k) => k.kind === term);
+  const parent = bare(setupKind(term).parent);
+  const settable = new Map(
+    example.fields
+      .filter((f) => f.field !== parent)
+      .map((f) => [f.name, f.field])
+  );
+  const byTable = columns
+    .filter((col) => col.type !== "readonly" && col.type !== "who")
+    .flatMap((col) => fieldsOf(col))
+    .filter((col) => col.required && starts[col.fieldName] === undefined)
+    .map((col) => bare(col.fieldName))
+    .filter((field) => [...settable.values()].includes(field))
+    .sort();
+  const described = example.required
+    .map((name) => settable.get(name))
+    .filter(Boolean)
+    .sort();
+  return { byTable, described };
 }
 
 const terms = buildTerms([]);
@@ -138,12 +168,19 @@ describe("Camp Setup's tables save only what their kind's description names", ()
     ["Activity", activityColumns(SETUP, terms, who)],
     ["SpecialDay", specialColumns(SETUP, terms, false)],
     ["SpecialEvent", specialColumns(SETUP, terms, true)],
-    ["ElectiveSet", electiveSetColumns(SETUP, terms)]
+    ["ElectiveSet", electiveSetColumns(SETUP, terms)],
+    ["Offering", offeringColumns(SETUP, terms, [], "es1", () => {})]
   ])("%s", (term, columns) => {
     const saved = savedBy(columns);
     expect(saved.length).toBeGreaterThan(0);
     const allowed = savable(term);
     expect(saved.filter((field) => !allowed.has(field))).toEqual([]);
+    const { byTable, described } = requiredBoth(
+      term,
+      columns,
+      newRowIn(term, "x1")
+    );
+    expect(byTable).toEqual(described);
   });
 
   it.each([
@@ -173,6 +210,12 @@ describe("Camp Setup's tables save only what their kind's description names", ()
         ...Object.keys(table.newRowDefaults || {})
       ];
       expect(sent.filter((field) => !allowed.has(field))).toEqual([]);
+      const { byTable, described } = requiredBoth(
+        kind.term,
+        table.columns,
+        table.newRowDefaults || {}
+      );
+      expect(byTable).toEqual(described);
     });
     document.body.removeChild(element);
   });
