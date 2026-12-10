@@ -50,6 +50,7 @@ function namesIn(piece) {
     .flatMap((name) => (name === "monday to sunday" ? DAYS : [name]));
 }
 
+// API-1.49, API-1.50
 describe("the setup fields the AI is told each kind has", () => {
   const described =
     byName("add_to_setup").inputSchema.properties.fields.description;

@@ -126,6 +126,7 @@ describe("shared setup-kinds description", () => {
   });
 });
 
+// API-1.49
 describe("Camp Setup's tables save only what their kind's description names", () => {
   const who = new Map();
   it.each([
