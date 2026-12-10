@@ -159,7 +159,7 @@ public with sharing class SetupMatch {
     Updated result = new Updated();
     if (
       !WeekTickets.stillAsSeen(
-        WeekTickets.Change.PUBLISH,
+        WeekTickets.Change.WHOLE_WEEK,
         WeekTickets.stamp(current),
         ask.seenRevisions
       )

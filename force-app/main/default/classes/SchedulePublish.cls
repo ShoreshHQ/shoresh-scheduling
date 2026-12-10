@@ -192,7 +192,7 @@ public with sharing class SchedulePublish {
     List<ScheduleDays.DayGrid> days = ScheduleDays.read(draft.Id);
     if (
       !WeekTickets.stillAsSeen(
-        WeekTickets.Change.PUBLISH,
+        WeekTickets.Change.WHOLE_WEEK,
         WeekTickets.stamp(days),
         seenRevisions
       )

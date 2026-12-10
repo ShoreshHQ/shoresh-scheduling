@@ -46,14 +46,14 @@ public with sharing class WeekTickets {
      */
     SAVE,
     /**
-     * A change that takes the week as it is now (Publish, Restore, Update to match setup, Apply
-     * to other weeks): none sent is never as seen; sent empty is a week with no days; capitals
-     * are ignored (Apex's == on text).
+     * A change that takes the whole week as it is now, not a screen's copy of it: Publish, and
+     * also Restore, Update to match setup and Apply to other weeks. None sent is never as seen;
+     * sent empty is a week with no days; capitals are ignored (Apex's == on text).
      */
-    PUBLISH,
+    WHOLE_WEEK,
     /**
      * A preview read again (Apply to other weeks' own): none sent is not known, so not checked
-     * (a preview changes nothing); otherwise as PUBLISH.
+     * (a preview changes nothing); otherwise as WHOLE_WEEK.
      */
     PREVIEW,
     /**
@@ -65,16 +65,20 @@ public with sharing class WeekTickets {
 
   /** Whether the week (now: its stamp, or text made from stamps) is still as the ticket says. */
   public static Boolean stillAsSeen(Change change, String now, String ticket) {
-    if (change == WeekTickets.Change.SAVE) {
-      return (ticket ?? '').equals(now);
+    switch on change {
+      when SAVE {
+        return (ticket ?? '').equals(now);
+      }
+      when LOCK_OR_AI {
+        return SeenSaves.stamp(now, ticket);
+      }
+      when PREVIEW {
+        return ticket == null || now == ticket;
+      }
+      when WHOLE_WEEK {
+        return now == ticket;
+      }
     }
-    if (change == WeekTickets.Change.LOCK_OR_AI) {
-      return SeenSaves.stamp(now, ticket);
-    }
-    if (change == WeekTickets.Change.PREVIEW && ticket == null) {
-      return true;
-    }
-    // PUBLISH, and a PREVIEW with a ticket.
-    return now == ticket;
+    throw new IllegalArgumentException('Say which kind of change this is.');
   }
 }

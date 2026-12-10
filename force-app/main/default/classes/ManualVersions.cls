@@ -93,7 +93,7 @@ public with sharing class ManualVersions {
       List<ScheduleDays.DayGrid> current = ScheduleDays.read(draftId);
       if (
         !WeekTickets.stillAsSeen(
-          WeekTickets.Change.PUBLISH,
+          WeekTickets.Change.WHOLE_WEEK,
           WeekTickets.stamp(current),
           seenRevisions
         )

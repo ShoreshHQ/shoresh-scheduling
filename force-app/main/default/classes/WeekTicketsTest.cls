@@ -69,17 +69,17 @@ private class WeekTicketsTest {
   }
 
   @IsTest
-  static void aPublishTakesEmptyAsAWeekWithNoDaysAndNoTicketAsNever() {
-    WeekTickets.Change publish = WeekTickets.Change.PUBLISH;
-    Assert.isTrue(seen(publish, WEEK, WEEK), 'match');
-    Assert.isFalse(seen(publish, WEEK, WEEK + '1'), 'mismatch');
-    Assert.isFalse(seen(publish, WEEK, null), 'null');
-    Assert.isFalse(seen(publish, WEEK, ''), 'empty');
-    Assert.isTrue(seen(publish, '', ''), 'empty, on no days');
-    Assert.isFalse(seen(publish, '', null), 'null, on no days');
-    Assert.isFalse(seen(publish, '', ' '), 'blank, on no days');
+  static void aWholeWeekChangeTakesEmptyAsAWeekWithNoDaysAndNoTicketAsNever() {
+    WeekTickets.Change wholeWeek = WeekTickets.Change.WHOLE_WEEK;
+    Assert.isTrue(seen(wholeWeek, WEEK, WEEK), 'match');
+    Assert.isFalse(seen(wholeWeek, WEEK, WEEK + '1'), 'mismatch');
+    Assert.isFalse(seen(wholeWeek, WEEK, null), 'null');
+    Assert.isFalse(seen(wholeWeek, WEEK, ''), 'empty');
+    Assert.isTrue(seen(wholeWeek, '', ''), 'empty, on no days');
+    Assert.isFalse(seen(wholeWeek, '', null), 'null, on no days');
+    Assert.isFalse(seen(wholeWeek, '', ' '), 'blank, on no days');
     Assert.isTrue(
-      seen(publish, '2026-06-29:null', '2026-06-29:NULL'),
+      seen(wholeWeek, '2026-06-29:null', '2026-06-29:NULL'),
       'capitals ignored'
     );
   }

@@ -36,8 +36,8 @@ private class AgentSeenTest {
       refusalOf(new Map<String, Object>{ 'seen' => '  ' }, true),
       'blank'
     );
-    Assert.areNotEqual(
-      SAY,
+    Assert.areEqual(
+      'The seen is text, like "seen": "Week 2".',
       refusalOf(new Map<String, Object>{ 'seen' => 3 }, true),
       'not text: refused as any field that is not text'
     );

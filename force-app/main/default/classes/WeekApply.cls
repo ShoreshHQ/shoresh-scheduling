@@ -170,7 +170,7 @@ public with sharing class WeekApply {
     List<ScheduleDays.DayGrid> sourceDays = read.get(source.Id);
     if (
       !WeekTickets.stillAsSeen(
-        WeekTickets.Change.PUBLISH,
+        WeekTickets.Change.WHOLE_WEEK,
         seenOf(sourceDays, read.get(draftId)),
         seen
       )

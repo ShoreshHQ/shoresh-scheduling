@@ -94,7 +94,10 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
     AgentWeeks.requireScheduler();
     season = OutgoingRows.seasonCalled(AgentFields.text(body, 'season'));
     weekId = weekIdOf(season, AgentFields.text(body, 'week'));
-    seen = AgentFields.text(body, 'seen');
+    seen = AgentSeen.ticket(
+      body,
+      'Send the seen read_electives_to_clear gave, so nothing is cleared unseen.'
+    );
     return holdAsSeen(season, seen);
   }
 
@@ -113,11 +116,6 @@ global with sharing class AgentClearElectives implements AgentRequest.Change, Ag
     Season__c season,
     String seen
   ) {
-    if (String.isBlank(seen)) {
-      throw new SchedulingException(
-        'Send the seen read_electives_to_clear gave, so nothing is cleared unseen.'
-      );
-    }
     Integer held = [
         SELECT Id
         FROM ElectiveRun__c
