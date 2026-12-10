@@ -1,0 +1,95 @@
+# Shoresh
+
+Loaded for every session under `~/Dev/Shoresh`: `~/Dev/Shoresh/CLAUDE.md` imports this file
+(change it here, in a PR). Each repo adds its own `CLAUDE.md`.
+
+Shoresh is Greg's venture for camps and community organizations: a free camp-scheduling app on
+the Salesforce AppExchange (step 1), then a freemium operations app (step 2), then a
+Person Relationship Management platform that replaces the stack of separate SaaS tools a
+camp or community organization runs today (step 3). The strategy lives in the wiki
+(`~/Dev/wiki`, start at `index.md`; the build log is `projects/shoresh-scheduling-sf.md`).
+
+## Goal and the check that decides "done"
+
+- A change is done when CI passes on its latest commit, an independent review and the
+  `salesforce-reviewer` agent have read it, and it behaves the way a camp director expects.
+  The desktop app is the spec for that (`shoresh-scheduling/CLAUDE.md`).
+- A known mistake gets fixed at its cause. Never weaken a check or raise a limit to absorb it
+  (CI workflows, test floors, coverage limits, scores, the desktop comparison); if one was
+  loosened anyway, tell Greg in plain words before the batch merges (Greg, 2026-11-27).
+- Finish the piece before reporting: its known rough spots and leftovers get fixed, and a
+  helper's "Not done" list ends empty. Bring Greg only what needs their decision or truly can't
+  be done, and why (2026-10-24, 11-13). Hands-on checks in the test org come after the batch
+  merges, one at a time, run by the coordinator; a single-change helper uses the org only for the
+  compile dry run (`shoresh-scheduling/CLAUDE.md`, "Compile against the test org").
+- Work in your own worktree under `~/Dev/Shoresh/worktrees/`, so this file loads and a
+  restart can't wipe it. Never work in a repo's main checkout.
+
+## How the work runs
+
+- One coordinator session talks and plans with Greg. Each build piece gets its own working
+  session, worktree and PR; the coordinator checks, merges, and builds no features itself
+  (Greg, 2026-10-16).
+- Helpers are for build pieces, independent review, and noisy searches, split by what each
+  needs to know, never by job title. At most 2 to 4 at once on this Mac. Each brief states the
+  goal, what to return, which tools, what not to touch, and for reviewers the full pass criteria.
+- Briefs say "watch CI in the foreground" (`gh run watch`). A helper quiet for 30 minutes gets
+  its PR's CI checked by the coordinator (2026-11-01: a failure sat unseen for 4 hours).
+- A merge reads the PR's checks first, in its own step; the guard blocks a merge until every
+  check has reported and passed (2026-11-06, #300).
+- A settled wiki decision that touches behaviour becomes a numbered protocol rule in the code,
+  pinned by a test that cites it (2026-10-27; `docs/engine/protocol.md` is the model).
+- Every merge fixes the wiki pages it makes untrue, not only the build log: before the build-log
+  line, open the topic pages the PR touches and fix them if the helper didn't. A recorded Greg
+  decision edits every page that states the old answer. A behaviour change whose PR says
+  "Wiki: none" gets a second look. Helpers edit wiki pages; the coordinator commits and pushes
+  `~/Dev/wiki` as the last step of each merge (2026-10-29, 10-30, 11-04).
+- The AI-parity end test comes once every AI action is built: Claude drives ChatGPT through the
+  Shoresh connector on a synthetic camp (Greg, 2026-12-05; Hermes is unused). Per-PR helpers skip
+  synthetic live checks.
+- When filtering Jest output, keep the `Test Suites:` line: a suite that fails to load shows no
+  failing test. A test counts as cover only if it goes through the tool itself, and a failure is
+  "load" only if the same test passes in CI. A long background job gets its own time limit and
+  stops the processes it started.
+
+## Product principles (carry into every Shoresh product)
+
+- Show conflicts and problems to a person; never resolve them silently to look tidy.
+- The user's locks, overrides, and manual choices beat anything generated.
+- Same inputs, same output. Determinism is how users come to trust what they see.
+- Users are camp and community staff, not software operators. They should never need to
+  understand the machinery.
+- If a screen has to explain itself in words, the design didn't do its job. Show it visually;
+  the fewer words explaining what to do, what something means, or how it works, the better.
+- Ask only when the product can't proceed without an answer. Otherwise do what the same action
+  does by hand, and show it.
+- Look and feel already exist: every screen starts from the wiki's design guide
+  (`projects/shoresh-design-guide.md`) and the matching desktop screen, never a new design
+  (Greg, 2026-10-20).
+
+## Stop and ask Greg before
+
+- Registering a Salesforce namespace, promoting a package version to released, or
+  publishing or changing an AppExchange listing.
+- Deleting orgs other than scratch orgs, or dropping fields from a released package.
+
+## Hard boundaries
+
+- Never put Greg's employer's credentials, data, documents, or org configuration on this
+  machine or in any repo or wiki page. General market knowledge is fine.
+- Salesforce: exactly two orgs, the Dev Hub and one test org. Never create a third, not for
+  CI, a prototype, or a quick check. Everything deploys to the one test org.
+  Sole exception (Greg, 2026-10-17; a second added 2026-12-05): namespace orgs, signed up by Greg,
+  used only to register a namespace and link it to the Dev Hub (`Shoresh` and `HereComesThe`).
+- Before Greg signs in to Salesforce, the first step is "turn the VPN off": a VPN sign-in got the
+  only Dev Hub admin frozen on 2026-10-20. A second Dev Hub admin would stop one freeze from
+  locking everyone out; recommend it when it fits.
+
+## Enforced automatically
+
+`~/Dev/dotfiles/claude/hooks/guard.py` blocks these in every session:
+creating a Salesforce scratch org or sandbox; deploying to or testing in `shoresh-test` while a
+CI run is using it (or when CI can't be checked); queueing a full Apex test run; Jest runs
+without `--maxWorkers`; and merging a PR whose checks failed or are still running. The git
+hook in `~/Dev/dotfiles/githooks/pre-push` runs `npm run lint` before every push. If either
+blocks you, follow its message; don't route around it.
