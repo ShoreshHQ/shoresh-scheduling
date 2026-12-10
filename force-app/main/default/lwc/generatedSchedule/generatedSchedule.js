@@ -1,10 +1,6 @@
 import { LightningElement, api } from "lwc";
 import { BuildScreen } from "c/buildScreen";
 import { BuildWeek, runsRefused, runsSaved } from "c/buildWeek";
-import setUpItem from "@salesforce/apex/SpecialPlacingController.setUpItem";
-import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
-import keepWeekBeforeRain from "@salesforce/apex/RainyDayController.keepGeneratedWeek";
-import getWeekSources from "@salesforce/apex/WeekApplyController.getWeekSources";
 import { doneButUnshown, failed, saveFailed } from "c/errors";
 import { notesWithout, whyOf } from "c/engine";
 import {
@@ -224,8 +220,11 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   // is on its way.
   setupAsk = null;
   setupWorking = false;
+  // Where the week is saved (the calls to the server of this screen's own, beside
+  // c/generatedWeek's).
+  adapter = generatedWeekAdapter(this);
   // The week as this screen last read it, and the flows that act on it.
-  buildWeek = new BuildWeek(generatedWeekAdapter(this));
+  buildWeek = new BuildWeek(this.adapter);
   // The setup dots as the editor takes them, worked out once per preview.
   setupDotsMemo = { preview: null, dots: null };
 
@@ -234,15 +233,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     return this._setup;
   }
   set setup(value) {
-    this._setup = value;
-    const programs = this.programOptions.map((o) => o.value);
-    const weeks = this.weekOptions.map((o) => o.value);
-    if (!programs.includes(this.programId)) {
-      this.programId = programs[0];
-    }
-    if (!weeks.includes(this.weekId)) {
-      this.weekId = weeks[0];
-    }
+    this.takeSetup(value);
     // The season was read again (setup changed): read the week's inputs again too. For this same
     // week, a build under way goes on first (it is the director's own action),
     // then the week is read again; a conflict stays until the director answers it (Reload reads
@@ -285,31 +276,13 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     return this._offScreen;
   }
   set offScreen(value) {
-    const back = this._offScreen && !value;
-    this._offScreen = !!value;
-    if (back && this.focusMissed && !this.refresh()) {
-      this.readAfterRun = true;
-    }
+    this.putOffScreen(value);
   }
   _offScreen = false;
   focusMissed = false;
 
-  connectedCallback() {
-    this.onWindowFocus = () => {
-      if (!this._offScreen) {
-        this.refresh();
-        return;
-      }
-      this.focusMissed = true;
-      if (this.isGenerated) {
-        this.buildWeek.loadSetupChanges();
-      }
-    };
-    window.addEventListener("focus", this.onWindowFocus);
-  }
-
   disconnectedCallback() {
-    window.removeEventListener("focus", this.onWindowFocus);
+    super.disconnectedCallback();
     // A build under way stops: nobody is looking.
     this.loadTicket += 1;
     this.weekTicket += 1;
@@ -410,18 +383,7 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
    */
   @api
   openWeek(weekId) {
-    if (!this.weekOptions.some((o) => o.value === weekId)) {
-      return false;
-    }
-    if (weekId === this.weekId) {
-      return true;
-    }
-    if (this.pickerDisabled) {
-      return false;
-    }
-    this.weekId = weekId;
-    this.load();
-    return true;
+    return this.chooseWeek(weekId);
   }
 
   /**
@@ -429,23 +391,8 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
    * season's, and its week, as openWeek. True when that is what is shown.
    */
   @api
-  openPlace({ programId, weekId }) {
-    const program = this.programOptions.some((o) => o.value === programId)
-      ? programId
-      : this.programId;
-    if (program !== this.programId) {
-      if (this.pickerDisabled) {
-        return false;
-      }
-      const sameWeek = weekId === this.weekId;
-      this.programId = program;
-      // The week opens with it; a week that isn't there any more: the program on its week shown.
-      if (sameWeek || !this.openWeek(weekId)) {
-        this.load();
-      }
-      return true;
-    }
-    return this.openWeek(weekId);
+  openPlace(place) {
+    return this.choosePlace(place);
   }
 
   /**
@@ -576,36 +523,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     this.showInEditor(fresh ? "fresh" : "again");
     this.buildWeek.loadSetupChanges();
   }
-
-  /**
-   * "Set it up" on a cell noted from a file as a special event or day (ADR 0014 slice 4): made
-   * on the server from what the file had, then the week and the season are read again (the
-   * Special events screen lists it). Resolves to what to say.
-   */
-  setUpWith = async ({ kind, name }) => {
-    const scheduleId = this.loaded && this.loaded.scheduleId;
-    if (!scheduleId) {
-      return null;
-    }
-    const done = await setUpItem({ scheduleId, kind, name });
-    this.dispatchEvent(new CustomEvent("seasonchanged"));
-    this.load(true);
-    return done && done.said;
-  };
-
-  /**
-   * "Take off <day>" on a day a special day replaces (ADR 0014 slice 6): taken off on the server,
-   * then the week and the season are read again, so the day's own cells are back. Resolves to
-   * what to say.
-   */
-  takeOffWith = async ({ specialDayId, day }) => {
-    const done = await takeOffDay({
-      request: { specialDayId, weekId: this.weekId, day, answer: null }
-    });
-    this.dispatchEvent(new CustomEvent("seasonchanged"));
-    this.load(true);
-    return done && done.said;
-  };
 
   refresh() {
     if (
@@ -1274,22 +1191,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     return this.week && this.weekEditor ? this.weekEditor.measure : null;
   }
 
-  /** An under or over row: that activity, in Activity View. */
-  handleShowActivity(event) {
-    if (this.weekEditor) {
-      this.weekEditor.showActivity(event.detail.activityId);
-    }
-  }
-
-  /** A line was clicked: that group's week, at that cell when it names one (desktop; the editor's showLine). */
-  handleLocate(event) {
-    const line = event.detail;
-    if (!line || !line.groupId || !this.weekEditor) {
-      return;
-    }
-    this.weekEditor.showLine(line);
-  }
-
   // ---------- Lock (decision 3) ----------
 
   /** The cell keyboard focus last reached in the editor's grid, so Lock can offer it. */
@@ -1461,9 +1362,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
 
   // ---------- hand editing (the shared week editor) ----------
 
-  get weekEditor() {
-    return this.template.querySelector('[data-id="week-editor"]');
-  }
   get isActivity() {
     return this.view === "activity";
   }
@@ -1524,16 +1422,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   get editorDraft() {
     return editorDraftOf(this.loaded, this.week);
   }
-
-  /**
-   * Rainy day (repo docs/adr/0019): the week editor switches the day; first the week, locks and
-   * option too, is kept as an automatic version under the name it gives ("Before rainy Monday").
-   */
-  rainyWith = async (name) => {
-    await keepWeekBeforeRain({ scheduleId: this.loaded.scheduleId, name });
-    this.buildWeek.loadVersions();
-    this.tellSchedulesChanged();
-  };
 
   /** The editor is told of a week from this screen (a read, a build, a Lock) once it is drawn. */
   showInEditor(how) {
@@ -1723,20 +1611,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
     this.errorFromRead = false;
   }
 
-  /** Given to Versions, so what it says is read out from this screen's one live region. */
-  announceText = (text) => this.announce(text);
-
-  /**
-   * Read out through the editor's live region, the one on this screen (it is drawn from the
-   * start), so two regions never talk over each other. The same words twice are still read out.
-   */
-  announce(text) {
-    const editor = this.weekEditor;
-    if (editor) {
-      editor.announce(text);
-    }
-  }
-
   // ---------- setup changed since the week was built (as Manual Build: ADR 0008 part 6) ----------
 
   /** A generated week with days is shown: what setup changed is said for it (c/buildScreen). */
@@ -1810,54 +1684,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
   }
 
   /**
-   * Focus back to the button it was on (focusOn) once that is drawn enabled again. Unpublish is
-   * gone once the week has nothing published: Publish then. Update to match setup is gone once
-   * the week matches setup: the grid's cell then (Publish is no place to land after an update).
-   */
-  focusBack() {
-    const id = this.focusOn;
-    this.focusOn = null;
-    if (!this.focusIsLost()) {
-      return;
-    }
-    if (id === "update-to-match") {
-      // The menu's Update to match setup opened the list (ADR 0015 §9): focus goes back to it,
-      // or, once the week matches setup and it is gone, to the grid. After the page has drawn
-      // the menu with what this screen just told it (tellSetupState).
-      Promise.resolve().then(() => {
-        if (this.focusIsLost() && !this.focusMenuUpdate() && this.weekEditor) {
-          this.weekEditor.focusCell(this.focusedCellKey);
-        }
-      });
-      return;
-    }
-    // Unpublish sits in Published's dropdown: back to it while that is open, else to Published,
-    // or to Publish once the week has nothing published.
-    const button =
-      (id === "unpublish"
-        ? this.unpublishTarget()
-        : this.template.querySelector(`[data-id="${id}"]`)) ||
-      this.template.querySelector('[data-id="publish"]');
-    if (button) {
-      button.focus();
-    } else if (this.weekEditor) {
-      this.weekEditor.focusCell(this.focusedCellKey);
-    }
-  }
-
-  /**
-   * Said on the editor's quiet line and read out, as on Manual Build. A short line ("Week 1
-   * matches setup.", "One moment: …") leaves a Rebuild's or Start over's Undo where it is.
-   */
-  say(text) {
-    if (this.weekEditor) {
-      this.weekEditor.say(text);
-    } else {
-      this.announce(text);
-    }
-  }
-
-  /**
    * Said after a new action that changed the week or published it: it replaces the line there
    * (W4), so "Rebuilt Week 1 · Undo" goes once "Published Week 1." is said.
    */
@@ -1888,48 +1714,14 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
 
   // ---------- Copy from another week (WEEK-6.20, Greg 2026-12-05) ----------
 
-  get hasWeekSources() {
-    return this.weekSources.length > 0;
-  }
-  get startFromLabel() {
-    return `Start from another ${this.t.sIn("Week")}`;
-  }
   get copyLabel() {
     return this.otherWeeks.length
       ? `Copy from another ${this.t.sIn("Week")}`
       : null;
   }
-  get weekKey() {
-    return `${this.programId}|${this.weekId}`;
-  }
   /** The week shown: the one week the copy goes onto. */
   get copyWeeks() {
     return [{ value: this.weekId, label: this.weekName }];
-  }
-
-  /** What the week shown can copy from; true once listed. Said when they can't be listed. */
-  async loadWeekSources() {
-    const key = this.weekKey;
-    this.weekSourcesError = null;
-    try {
-      const sources = await getWeekSources({
-        programId: this.programId,
-        weekId: this.weekId
-      });
-      if (key === this.weekKey) {
-        this.weekSources = sources || [];
-      }
-      return key === this.weekKey;
-    } catch (e) {
-      if (key === this.weekKey) {
-        this.weekSources = [];
-        this.weekSourcesError = failed(
-          `Other ${this.t.pIn("Week")} couldn't be listed.`,
-          e
-        );
-      }
-      return false;
-    }
   }
 
   /** The start box's Start from another week: the dialog opens on the one chosen. */
