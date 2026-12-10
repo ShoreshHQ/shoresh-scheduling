@@ -600,6 +600,125 @@ private class AgentElectiveSeatsTest {
     }
   }
 
+  // API-1.68: a camper with no seat yet at that time gets one by the move, made by hand and
+  // locked, through the door's own web address.
+  @IsTest
+  static void aMoveGivesACamperWithNoSeatALockedOne() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      Decimal seen = AgentElectivesTestData.revision();
+      RestContext.request = new RestRequest();
+      RestContext.request.httpMethod = 'POST';
+      RestContext.request.requestBody = Blob.valueOf(
+        JSON.serialize(
+          AgentElectivesTestData.asked(
+            new Map<String, Object>{
+              'camper' => 'Synthetic Camper 1',
+              'day' => 'Monday',
+              'time' => 'Period 1',
+              'elective' => 'Archery',
+              'seen' => AgentElectivesTestData.seen(seen)
+            }
+          )
+        )
+      );
+      RestContext.response = new RestResponse();
+      Test.startTest();
+      AgentMoveElectiveSeat.post();
+      Test.stopTest();
+      Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      );
+      Assert.areEqual(
+        200,
+        RestContext.response.statusCode,
+        String.valueOf(answer)
+      );
+      Assert.areEqual(
+        'Moved Synthetic Camper 1 to Archery, locked.',
+        answer.get('message')
+      );
+      List<Assignment__c> now = AgentElectivesTestData.seats();
+      Assert.areEqual(1, now.size(), 'one new seat, the other camper none');
+      Assert.areEqual(AgentElectivesTestData.campers[0], now[0].Camper__c);
+      Assert.areEqual(
+        AgentElectivesTestData.ids.get('Archery'),
+        now[0].Offering__c
+      );
+      Assert.isTrue(now[0].Locked__c && now[0].ByHand__c, 'by hand, locked');
+      Assert.isTrue(
+        AgentElectivesTestData.revision() > seen,
+        'the run moved on'
+      );
+    }
+  }
+
+  // API-1.68: a move into an elective the set holds but doesn't offer then (still proposed) is
+  // refused in the screen's words, with nothing changed.
+  @IsTest
+  static void aMoveIntoAnElectiveNotOfferedThenIsRefusedWithNothingChanged() {
+    System.runAs(TestData.scheduler()) {
+      dramaAndOneArcherySeat();
+      Database.update(
+        new Offering__c(
+          Id = AgentElectivesTestData.ids.get('Archery'),
+          Proposed__c = true
+        ),
+        AccessLevel.USER_MODE
+      );
+      Decimal seen = AgentElectivesTestData.revision();
+      Test.startTest();
+      List<Object> refused = move('Synthetic Camper 1', 'Archery');
+      Test.stopTest();
+      String said = String.valueOf(refused[1]);
+      Assert.areNotEqual(200, refused[0], said);
+      Assert.isTrue(said.startsWith('That seat wasn\'t changed. '), said);
+      Assert.isTrue(said.contains('not offered then'), said);
+      Assert.areEqual(seen, AgentElectivesTestData.revision(), 'nothing done');
+      for (Assignment__c seat : AgentElectivesTestData.seats()) {
+        Assert.areEqual(
+          AgentElectivesTestData.ids.get('Drama'),
+          seat.Offering__c
+        );
+        Assert.isFalse(seat.Locked__c, 'no seat locked');
+      }
+    }
+  }
+
+  // ELECT-4.5: the screen's change of one seat sent without its time is refused as not sent,
+  // with nothing changed.
+  @IsTest
+  static void aSeatChangeSentWithoutItsTimeIsNotSent() {
+    System.runAs(TestData.scheduler()) {
+      dramaAndOneArcherySeat();
+      Decimal seen = AgentElectivesTestData.revision();
+      ElectiveSeatChange.ChangeRequest noTime = new ElectiveSeatChange.ChangeRequest();
+      noTime.runId = AgentElectivesTestData.runId;
+      noTime.revision = seen;
+      noTime.camperId = AgentElectivesTestData.campers[0];
+      noTime.day = AgentElectivesTestData.MONDAY;
+      noTime.offeringId = AgentElectivesTestData.ids.get('Archery');
+      String screen;
+      Test.startTest();
+      try {
+        ElectiveSeatsController.changeSeat(JSON.serialize(noTime));
+      } catch (Exception e) {
+        screen = ScreenErrors.words(e);
+      }
+      Test.stopTest();
+      Assert.isNotNull(screen, 'refused');
+      Assert.isTrue(
+        screen.startsWith('The change could not be sent. Try again.'),
+        screen
+      );
+      Assert.areEqual(seen, AgentElectivesTestData.revision(), 'nothing done');
+      Assert.areEqual(
+        AgentElectivesTestData.ids.get('Drama'),
+        AgentElectivesTestData.seats()[0].Offering__c
+      );
+    }
+  }
+
   private static List<Object> move(String camper, String elective) {
     return AgentElectivesTestData.send(
       'move_elective_seat',
