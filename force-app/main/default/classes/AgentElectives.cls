@@ -139,14 +139,13 @@ public with sharing class AgentElectives {
    * unreadable, and (409) when it is another run's: a version started or replaced since.
    */
   public static Decimal seenOf(Map<String, Object> body, Run run) {
-    String seen = String.valueOf(body.get('seen') ?? '').trim();
+    String sayIt = 'Send the seen read_elective_seats_now gave, so a change someone made since isn\'t replaced unseen.';
+    String seen = AgentSeen.value(body, sayIt).trim();
     Decimal revision;
     try {
       revision = Decimal.valueOf(seen.substringAfterLast(':'));
     } catch (Exception e) {
-      throw new SchedulingException(
-        'Send the seen read_elective_seats_now gave, so a change someone made since isn\'t replaced unseen.'
-      );
+      throw new SchedulingException(sayIt);
     }
     if (!seen.substringBeforeLast(':').equals(String.valueOf(run.id))) {
       throw changedSince(run);

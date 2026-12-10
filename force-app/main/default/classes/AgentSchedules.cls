@@ -122,7 +122,7 @@ public with sharing class AgentSchedules {
   /**
    * Holds a Generated Schedule week until the request ends and refuses an edit (409, nothing
    * changed) unless the week is still as it was read: its ticket (seen, in field), never the week
-   * read here in its place (WeekTickets.seenBlankNever). Manual Build's save has no ticket: each
+   * read here in its place (WeekTickets LOCK_OR_AI). Manual Build's save has no ticket: each
    * of its runs is made only while its cells hold what was seen. Answers the ticket, for the save.
    */
   public static String holdAsSeen(
@@ -130,16 +130,14 @@ public with sharing class AgentSchedules {
     Map<String, Object> body,
     String field
   ) {
-    String seen = AgentFields.text(body, field);
     if (week.manual) {
-      return seen;
+      return AgentFields.text(body, field);
     }
-    if (String.isBlank(seen)) {
-      throw new SchedulingException(SAY_SEEN);
-    }
+    String seen = AgentSeen.ticket(body, field, SAY_SEEN);
     GeneratedDrafts.lockedToEdit(week.draft.Id);
     if (
-      !WeekTickets.seenBlankNever(
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.LOCK_OR_AI,
         WeekTickets.stamp(ScheduleDays.read(week.draft.Id)),
         seen
       )

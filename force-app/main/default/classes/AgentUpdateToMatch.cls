@@ -45,7 +45,13 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
     SetupMatch.Preview shown = SetupMatchController.getSetupChanges(
       found.draft.Id
     );
-    if (!WeekTickets.seenBlankNever(seenOf(shown.revisions), seen)) {
+    if (
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.LOCK_OR_AI,
+        seenOf(shown.revisions),
+        seen
+      )
+    ) {
       return null;
     }
     List<String> replaced = new List<String>();
@@ -70,18 +76,22 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
 
   public String run(Map<String, Object> body) {
     List<String> keys = keysOf(body.get('changes'));
-    String seen = AgentFields.text(body, 'seen');
-    if (String.isBlank(seen)) {
-      throw new SchedulingException(
-        'Send the seen read_setup_changes gave, so a change someone made since isn\'t replaced unseen.'
-      );
-    }
+    String seen = AgentSeen.ticket(
+      body,
+      'Send the seen read_setup_changes gave, so a change someone made since isn\'t replaced unseen.'
+    );
     AgentWeeks.Week week = found;
     // Held since the preview (eitherOf) as its screen's update holds it (SetupMatch.make), then
     // compared with what was read.
     List<ScheduleDays.DayGrid> days = ScheduleDays.read(week.draft.Id);
     String stamp = WeekTickets.stamp(days);
-    if (!WeekTickets.seenBlankNever(seenOf(stamp), seen)) {
+    if (
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.LOCK_OR_AI,
+        seenOf(stamp),
+        seen
+      )
+    ) {
       throw conflict(week);
     }
     Boolean kept = makeChanges(week, keys, stamp);

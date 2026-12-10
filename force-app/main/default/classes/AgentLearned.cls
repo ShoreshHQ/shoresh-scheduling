@@ -80,13 +80,11 @@ global with sharing class AgentLearned implements AgentRequest.Read {
   }
 
   public static String seenOf(Map<String, Object> body) {
-    if (!body.containsKey('seen') || body.get('seen') == null) {
-      throw new SchedulingException(
-        'Say what read_learned_answers gave as seen, so a change someone made since isn\'t replaced unseen.' +
-        NOTHING
-      );
-    }
-    return String.valueOf(body.get('seen'));
+    return AgentSeen.value(
+      body,
+      'Say what read_learned_answers gave as seen, so a change someone made since isn\'t replaced unseen.' +
+      NOTHING
+    );
   }
 
   /** A field as sent, spaces kept (a pattern's name is as the camp wrote it). */

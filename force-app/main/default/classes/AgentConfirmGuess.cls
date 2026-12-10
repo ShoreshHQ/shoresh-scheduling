@@ -47,12 +47,10 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     CampLabels labels = CampLabels.forCamp(season.Camp__c);
     String term = termOf(AgentFields.text(body, 'kind'), labels);
     String field = fieldOf(AgentFields.text(body, 'field'));
-    if (!body.containsKey('seen') || body.get('seen') == null) {
-      throw new SchedulingException(
-        'Say its value as read_setup_guesses gave it (seen), so a change someone made since isn\'t marked Looks right.'
-      );
-    }
-    String seen = String.valueOf(body.get('seen'));
+    String seen = AgentSeen.value(
+      body,
+      'Say its value as read_setup_guesses gave it (seen), so a change someone made since isn\'t marked Looks right.'
+    );
     AgentGuesses.Entry asked = new AgentGuesses.Entry(
       null,
       term,

@@ -158,7 +158,11 @@ public with sharing class SetupMatch {
     List<ScheduleDays.DayGrid> current = ScheduleDays.read(draftId);
     Updated result = new Updated();
     if (
-      !WeekTickets.seenNullNever(WeekTickets.stamp(current), ask.seenRevisions)
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.PUBLISH,
+        WeekTickets.stamp(current),
+        ask.seenRevisions
+      )
     ) {
       result.refused = CHANGED_SINCE;
       return result;
