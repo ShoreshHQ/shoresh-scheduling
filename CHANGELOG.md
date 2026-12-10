@@ -28,6 +28,12 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- After an import, your AI now says what the screen says: rows it couldn't read ("Not imported"),
+  rows saved without their rain plan or a deleted place, and which hand-changed choices were kept
+  (2026-12-10, #698 in batch 2026-12-10-1).
+- When more than one elective is over its seats, Finalize names the first one the seat list shows
+  (earliest time, then A to Z); your AI's seat moves and locks use far less memory at a large camp
+  (2026-12-10, #702 in batch 2026-12-10-1).
 - Shoresh keeps the record of each send to your other systems for 90 days, then clears it on its
   own the next time a send goes out, in every season the sending user can see. It always keeps each season's latest sends
   (all Settings looks at) and the last send of each thing to each place, so Settings shows failed
