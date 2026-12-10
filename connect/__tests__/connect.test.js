@@ -11,14 +11,12 @@ const {
   readResponse,
   call: callAs,
   check,
-  sfPath,
-  sfCommand,
-  sfEnv,
   signIn,
   importModules,
   TOO_BIG,
   PERSON_DECIDES
 } = require("../client");
+const { sfPath, sfCommand, sfEnv } = require("../sfProcess");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 // A packaged camp: the namespace Salesforce says, handed to the screens' modules.
 const packaged = async () => ({ namespace: "HereComesThe", version: null });
@@ -5059,6 +5057,8 @@ describe("Shoresh for AI tools and the command line", () => {
       ...[
         "cells.js",
         "client.js",
+        "sfProcess.js",
+        "scheduleViewsNamed.js",
         "electives.js",
         "imports.js",
         "learned.js",
@@ -5412,7 +5412,8 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: every request has a time limit; past it sf is stopped and the person hears Salesforce didn't answer, so whether it was done can't be told", async () => {
-    const { REQUEST_TIME, runSf, NO_ANSWER } = require("../client");
+    const { REQUEST_TIME, NO_ANSWER } = require("../client");
+    const { runSf } = require("../sfProcess");
     expect(REQUEST_TIME).toBe(3 * 60 * 1000);
     // Each request is given the limit, a change's and a read's.
     const limits = [];
@@ -5480,7 +5481,8 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: past the time limit nothing sf started is left running, even one started late by a helper that has already ended", async () => {
-    const { runSf, NO_ANSWER } = require("../client");
+    const { NO_ANSWER } = require("../client");
+    const { runSf } = require("../sfProcess");
     if (process.platform === "win32") return;
     // The stand-in starts a second program late, through a helper that ends at once: that program
     // is no longer under sf (the system takes it over), so a reading of what sf started misses it.
@@ -5545,7 +5547,7 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: stopping sf freezes all it started before stopping any, reading again until nothing new turns up", () => {
-    const { stopTree } = require("../client");
+    const { stopTree } = require("../sfProcess");
     const said = [];
     // What ps answers each time it is read: sf (100) started 101; 101, before it was frozen,
     // started 102; then nothing new. 7 is someone else's.
@@ -5579,7 +5581,7 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: on Windows, what sf started is read first, then its tree stopped, then any that outlived its starter; never one made before its starter or whose starter is running", () => {
-    const { stopTree } = require("../client");
+    const { stopTree } = require("../sfProcess");
     const said = [];
     // sf is 100. Each reading is "pid starter made" a line, as PowerShell's.
     const readings = [
@@ -5612,7 +5614,7 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: on Windows, when the reading fails or hasn't sf in it, sf's tree is stopped with taskkill /T, as before", () => {
-    const { stopTree } = require("../client");
+    const { stopTree } = require("../sfProcess");
     const answers = [
       // PowerShell blocked: it can't start at all.
       () => {
@@ -5644,7 +5646,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.168
   it("API-1.168: on Windows, the reading of every process is PowerShell's own, with when each was made", async () => {
     if (process.platform !== "win32") return;
-    const { listProcesses } = require("../client");
+    const { listProcesses } = require("../sfProcess");
     const { execFile } = require("child_process");
     const all = await new Promise((r) => listProcesses(execFile, r));
     const me = all.find(({ pid }) => pid === process.pid);
@@ -5656,7 +5658,7 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: if ps can't be read, what was frozen is stopped, never left frozen", () => {
-    const { stopTree } = require("../client");
+    const { stopTree } = require("../sfProcess");
     for (const ps of [
       () => {
         throw Object.assign(new Error("spawn ENOEXEC"), { code: "ENOEXEC" });
@@ -5706,7 +5708,7 @@ describe("Shoresh for AI tools and the command line", () => {
           const connector = path.join(dir, "connector.js");
           fs.writeFileSync(
             connector,
-            `require(${JSON.stringify(require.resolve("../client"))}).runSf(["x"], "", 0).then(() => process.exit(0));\n`
+            `require(${JSON.stringify(require.resolve("../sfProcess"))}).runSf(["x"], "", 0).then(() => process.exit(0));\n`
           );
           const parent = spawn(process.execPath, [connector], {
             detached: true,
@@ -5744,7 +5746,8 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: an answer bigger than Shoresh reads is said as that, trying again won't help, never as no answer", async () => {
-    const { runSf, ANSWER_TOO_BIG, READ_TOO_BIG } = require("../client");
+    const { ANSWER_TOO_BIG, READ_TOO_BIG } = require("../client");
+    const { runSf } = require("../sfProcess");
     expect(READ_TOO_BIG).toMatch(
       /trying again won't help\. Nothing was changed\./
     );
@@ -5777,12 +5780,8 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.17
   it("API-1.17: the browser sign-in rejects unless sf says it signed in: an error, its port in use, five minutes gone, each with its own sentence", async () => {
-    const {
-      runSf,
-      SIGN_IN_FAILED,
-      SIGN_IN_SLOW,
-      SIGN_IN_PORT
-    } = require("../client");
+    const { SIGN_IN_FAILED, SIGN_IN_SLOW, SIGN_IN_PORT } = require("../client");
+    const { runSf } = require("../sfProcess");
     if (process.platform === "win32") return;
     const signInWith = (script, limit) =>
       withStandInSf(

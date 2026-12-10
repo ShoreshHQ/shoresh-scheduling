@@ -1,0 +1,154 @@
+{
+  "about": "Two groups of one name (DIV-1.4) in a published week, and what Shoresh sends for it: the group and activity schedules' answers as the connector reads them (/v1/group_schedule and /v1/activity_schedule, JSON and CSV). The Apex side (SameNameExamplesTest) publishes the week and checks Shoresh sends exactly these, and that its week view (/v1/week_view) draws the week as published says; the connector (connect/scheduleViewsNamed.js, scheduleViewsNamed.test.js) checks it names each row's groups as the screens head them (shown). A change to either side's shape fails one of them. published: the Main program's day in Week 1 of Camp Willow's Summer 2026 (synthetic, TestCamp): its time blocks, what is placed (kind A: an activity), and each group with its division and its row of cells (an item counting from 1, or ^: the one before carries on).",
+  "published": {
+    "program": "Main",
+    "week": "Week 1",
+    "date": "2026-06-29",
+    "blocks": [
+      {
+        "name": "Period 1",
+        "start": "09:00",
+        "end": "09:45"
+      },
+      {
+        "name": "Lunch",
+        "start": "12:00",
+        "end": "12:45"
+      }
+    ],
+    "items": [
+      {
+        "kind": "A",
+        "name": "Swim"
+      },
+      {
+        "kind": "A",
+        "name": "Arts, Crafts"
+      }
+    ],
+    "groups": [
+      {
+        "name": "Group A",
+        "division": "Juniors",
+        "row": "1,2"
+      },
+      {
+        "name": "Group A",
+        "division": "Seniors",
+        "row": "1,2"
+      },
+      {
+        "name": "Group B",
+        "division": "Juniors",
+        "row": "2,^"
+      }
+    ]
+  },
+  "group_schedule": {
+    "json": {
+      "season": "Summer 2026",
+      "week": "Week 1",
+      "records": [
+        {
+          "week": "Week 1",
+          "date": "2026-06-29",
+          "group": "Group A",
+          "time_block": "Period 1",
+          "start_time": "09:00",
+          "end_time": "09:45",
+          "activity": "Swim",
+          "division": "Juniors"
+        },
+        {
+          "week": "Week 1",
+          "date": "2026-06-29",
+          "group": "Group A",
+          "time_block": "Lunch",
+          "start_time": "12:00",
+          "end_time": "12:45",
+          "activity": "Arts, Crafts",
+          "division": "Juniors"
+        },
+        {
+          "week": "Week 1",
+          "date": "2026-06-29",
+          "group": "Group A",
+          "time_block": "Period 1",
+          "start_time": "09:00",
+          "end_time": "09:45",
+          "activity": "Swim",
+          "division": "Seniors"
+        },
+        {
+          "week": "Week 1",
+          "date": "2026-06-29",
+          "group": "Group A",
+          "time_block": "Lunch",
+          "start_time": "12:00",
+          "end_time": "12:45",
+          "activity": "Arts, Crafts",
+          "division": "Seniors"
+        },
+        {
+          "week": "Week 1",
+          "date": "2026-06-29",
+          "group": "Group B",
+          "time_block": "Period 1",
+          "start_time": "09:00",
+          "end_time": "12:45",
+          "activity": "Arts, Crafts",
+          "division": "Juniors"
+        }
+      ]
+    },
+    "csv": "week,date,group,time_block,start_time,end_time,activity,division\nWeek 1,2026-06-29,Group A,Period 1,09:00,09:45,Swim,Juniors\nWeek 1,2026-06-29,Group A,Lunch,12:00,12:45,\"Arts, Crafts\",Juniors\nWeek 1,2026-06-29,Group A,Period 1,09:00,09:45,Swim,Seniors\nWeek 1,2026-06-29,Group A,Lunch,12:00,12:45,\"Arts, Crafts\",Seniors\nWeek 1,2026-06-29,Group B,Period 1,09:00,12:45,\"Arts, Crafts\",Juniors\n",
+    "shown": [
+      "Group A (Juniors)",
+      "Group A (Juniors)",
+      "Group A (Seniors)",
+      "Group A (Seniors)",
+      "Group B"
+    ]
+  },
+  "activity_schedule": {
+    "json": {
+      "season": "Summer 2026",
+      "week": "Week 1",
+      "records": [
+        {
+          "week": "Week 1",
+          "date": "2026-06-29",
+          "activity": "Arts, Crafts",
+          "time_block": "Period 1",
+          "start_time": "09:00",
+          "end_time": "12:45",
+          "groups": "Group B"
+        },
+        {
+          "week": "Week 1",
+          "date": "2026-06-29",
+          "activity": "Swim",
+          "time_block": "Period 1",
+          "start_time": "09:00",
+          "end_time": "09:45",
+          "groups": "Group A, Group A"
+        },
+        {
+          "week": "Week 1",
+          "date": "2026-06-29",
+          "activity": "Arts, Crafts",
+          "time_block": "Lunch",
+          "start_time": "12:00",
+          "end_time": "12:45",
+          "groups": "Group A, Group A"
+        }
+      ]
+    },
+    "csv": "week,date,activity,time_block,start_time,end_time,groups\nWeek 1,2026-06-29,\"Arts, Crafts\",Period 1,09:00,12:45,Group B\nWeek 1,2026-06-29,Swim,Period 1,09:00,09:45,\"Group A, Group A\"\nWeek 1,2026-06-29,\"Arts, Crafts\",Lunch,12:00,12:45,\"Group A, Group A\"\n",
+    "shown": [
+      "Group B",
+      "Group A (Juniors), Group A (Seniors)",
+      "Group A (Juniors), Group A (Seniors)"
+    ]
+  }
+}
