@@ -18,15 +18,6 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
     'fields'
   };
 
-  // What the table needs before its Add (its required columns), by kind.
-  private static final Map<String, List<String>> REQUIRED = new Map<String, List<String>>{
-    'Week' => new List<String>{ 'start_date', 'end_date' },
-    'Group' => new List<String>{ 'division' },
-    'TimeBlock' => new List<String>{ 'start_time', 'end_time' },
-    'FixedActivity' => new List<String>{ 'time_block' },
-    'RecurringActivity' => new List<String>{ 'time_block' }
-  };
-
   // The new row and its fields, read once for the question and the save.
   private String name;
   private AgentSetupRecords.Found found;
@@ -102,11 +93,8 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
     Map<String, Object> given
   ) {
     List<String> missing = new List<String>();
-    for (
-      String key : REQUIRED.containsKey(found.term)
-        ? REQUIRED.get(found.term)
-        : new List<String>()
-    ) {
+    // What the table needs before its Add (its required columns, SetupKinds).
+    for (String key : SetupKinds.of(found.term).required) {
       if (!given.containsKey(key)) {
         missing.add(key);
       }

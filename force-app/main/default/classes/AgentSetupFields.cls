@@ -1,107 +1,13 @@
 /**
  * The fields of a setup record a person's AI may set (docs/protocol/api.md API-1.49, API-1.50):
- * exactly the ones Camp Setup's tables save for that kind (ScreenSaves), by plain names like
+ * exactly the ones Camp Setup's tables save for that kind (SetupKinds, which ScreenSaves reads
+ * too; SetupKindsTest holds the two together), by plain names like
  * start_time or location, each value read as a camp types it ("9:00 AM", "Pool", "yes"). A field
  * the kind doesn't have, or a value that doesn't read, is refused naming what would; a name two
  * records share is refused naming both, never picked.
  */
 public with sharing class AgentSetupFields {
-  public static final String EARLY_DAY = 'early_day';
-  private static final List<String> DAYS = new List<String>{
-    'monday',
-    'tuesday',
-    'wednesday',
-    'thursday',
-    'friday',
-    'saturday',
-    'sunday'
-  };
-
-  // Each kind's fields by plain name, in the screen's order (its name is rename_in_setup's).
-  private static final Map<String, Map<String, Schema.SObjectField>> FIELDS = new Map<String, Map<String, Schema.SObjectField>>{
-    'Week' => new Map<String, Schema.SObjectField>{
-      'start_date' => Week__c.StartDate__c,
-      'end_date' => Week__c.EndDate__c
-    },
-    'Program' => new Map<String, Schema.SObjectField>{
-      'monday' => Program__c.Monday__c,
-      'tuesday' => Program__c.Tuesday__c,
-      'wednesday' => Program__c.Wednesday__c,
-      'thursday' => Program__c.Thursday__c,
-      'friday' => Program__c.Friday__c,
-      'saturday' => Program__c.Saturday__c,
-      'sunday' => Program__c.Sunday__c
-    },
-    'Division' => new Map<String, Schema.SObjectField>(),
-    'Group' => new Map<String, Schema.SObjectField>{
-      'division' => Group__c.Division__c,
-      'availability' => Group__c.Availability__c
-    },
-    'TimeBlock' => new Map<String, Schema.SObjectField>{
-      'start_time' => TimeBlock__c.StartTime__c,
-      'end_time' => TimeBlock__c.EndTime__c,
-      'part_of_day' => TimeBlock__c.PartOfDay__c
-    },
-    'LocationType' => new Map<String, Schema.SObjectField>(),
-    'Location' => new Map<String, Schema.SObjectField>{
-      'location_type' => Location__c.LocationType__c,
-      'groups_that_fit' => Location__c.GroupsThatFit__c,
-      // Areas of camp (ADR 0031 piece C): plain text, blank for none.
-      'area' => Location__c.Area__c,
-      'notes' => Location__c.Notes__c
-    },
-    // Staff (ADR 0031 piece B): who leads what is set on each activity (who_leads_it).
-    'StaffMember' => new Map<String, Schema.SObjectField>{
-      'notes' => StaffMember__c.Notes__c
-    },
-    'Activity' => new Map<String, Schema.SObjectField>{
-      'location' => Activity__c.Location__c,
-      'length' => Activity__c.Length__c,
-      'times_per_week_min' => Activity__c.TimesPerWeekMin__c,
-      'times_per_week_max' => Activity__c.TimesPerWeekMax__c,
-      'no_weekly_max' => Activity__c.NoWeeklyMax__c,
-      'priority' => Activity__c.Priority__c,
-      'outdoor' => Activity__c.Outdoor__c,
-      'rain_plan' => Activity__c.RainPlan__c,
-      'groups_at_once' => Activity__c.GroupsAtOnce__c,
-      'no_group_limit' => Activity__c.NoGroupLimit__c
-    },
-    'FixedActivity' => new Map<String, Schema.SObjectField>{
-      'time_block' => FixedActivity__c.TimeBlock__c,
-      'last_time_block' => FixedActivity__c.LastTimeBlock__c,
-      'length' => FixedActivity__c.Length__c,
-      EARLY_DAY => FixedActivity__c.EarlyDay__c,
-      'early_blocks' => FixedActivity__c.EarlyBlocks__c,
-      'location' => FixedActivity__c.Location__c
-    },
-    'RecurringActivity' => new Map<String, Schema.SObjectField>{
-      'time_block' => RecurringActivity__c.TimeBlock__c,
-      'last_time_block' => RecurringActivity__c.LastTimeBlock__c,
-      'length' => RecurringActivity__c.Length__c,
-      'location' => RecurringActivity__c.Location__c,
-      'monday' => RecurringActivity__c.Monday__c,
-      'tuesday' => RecurringActivity__c.Tuesday__c,
-      'wednesday' => RecurringActivity__c.Wednesday__c,
-      'thursday' => RecurringActivity__c.Thursday__c,
-      'friday' => RecurringActivity__c.Friday__c,
-      'saturday' => RecurringActivity__c.Saturday__c,
-      'sunday' => RecurringActivity__c.Sunday__c
-    },
-    'SpecialDay' => new Map<String, Schema.SObjectField>{
-      'notes' => SpecialDay__c.Notes__c
-    },
-    'SpecialEvent' => new Map<String, Schema.SObjectField>{
-      'location' => SpecialEvent__c.Location__c,
-      'notes' => SpecialEvent__c.Notes__c
-    },
-    'ElectiveSet' => new Map<String, Schema.SObjectField>(),
-    // Reached only by change_elective, which finds its row by set and activity (API-1.136).
-    'Offering' => new Map<String, Schema.SObjectField>{
-      'seats' => Offering__c.Seats__c,
-      'no_seat_limit' => Offering__c.NoSeatLimit__c,
-      'minimum_to_run' => Offering__c.MinimumToRun__c
-    }
-  };
+  public static final String EARLY_DAY = SetupKinds.EARLY_DAY;
 
   /** What a set of fields became: the row's extras (a group sent to no division) and the words. */
   public class Put {
@@ -113,12 +19,17 @@ public with sharing class AgentSetupFields {
 
   /** The fields a kind has, by plain name. */
   public static List<String> namesOf(String term) {
-    return new List<String>(FIELDS.get(term).keySet());
+    return new List<String>(fieldsOf(term).keySet());
+  }
+
+  /** A kind's fields by plain name, in the screen's order. */
+  private static Map<String, Schema.SObjectField> fieldsOf(String term) {
+    return SetupKinds.of(term).fields;
   }
 
   /** One of a kind's fields by its plain name. */
   public static Schema.SObjectField fieldOf(String term, String key) {
-    return FIELDS.get(term).get(key);
+    return fieldsOf(term).get(key);
   }
 
   /** "A group", "An activity": the kind as a sentence starts it. */
@@ -128,14 +39,7 @@ public with sharing class AgentSetupFields {
 
   /** Whether a kind sits in a program (its program is asked when adding one). */
   public static Boolean inProgram(String term) {
-    return new Set<String>{
-        'Division',
-        'Group',
-        'TimeBlock',
-        'FixedActivity',
-        'RecurringActivity'
-      }
-      .contains(term);
+    return SetupKinds.of(term).inProgram;
   }
 
   /**
@@ -148,7 +52,7 @@ public with sharing class AgentSetupFields {
     AgentSetupRecords.Found found
   ) {
     Map<String, Object> given = given(asked);
-    Map<String, Schema.SObjectField> known = FIELDS.get(found.term);
+    Map<String, Schema.SObjectField> known = fieldsOf(found.term);
     Put result = new Put();
     result.found = found;
     refuseUnknown(given, known, found);
@@ -188,7 +92,7 @@ public with sharing class AgentSetupFields {
 
   /** One field asked: its value as the table would take it, said. */
   private static Object readField(String key, Object asked, Put result) {
-    Schema.SObjectField field = FIELDS.get(result.found.term).get(key);
+    Schema.SObjectField field = fieldsOf(result.found.term).get(key);
     String typed = text(asked);
     if (key == EARLY_DAY) {
       // "Day 3" in a numbered season is stored as that weekday (WEEK-1.7).
@@ -251,7 +155,7 @@ public with sharing class AgentSetupFields {
    */
   public static SObject seen(Id recordId, Object seenAsked, Put changed) {
     Map<String, Object> said = given(seenAsked);
-    Map<String, Schema.SObjectField> known = FIELDS.get(changed.found.term);
+    Map<String, Schema.SObjectField> known = fieldsOf(changed.found.term);
     Map<String, Object> asSeen = new Map<String, Object>();
     List<String> missing = new List<String>();
     for (String key : known.keySet()) {
@@ -279,6 +183,6 @@ public with sharing class AgentSetupFields {
 
   /** The days of the week as a program's fields are named, Monday first. */
   public static List<String> days() {
-    return DAYS;
+    return SetupKinds.days();
   }
 }

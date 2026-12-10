@@ -7,22 +7,7 @@
  */
 public with sharing class AgentSetupRecords {
   // The kinds Camp Setup renames and deletes, by model term, in the screen's order.
-  private static final List<String> KINDS = new List<String>{
-    'Week',
-    'Program',
-    'Division',
-    'Group',
-    'TimeBlock',
-    'LocationType',
-    'Location',
-    'StaffMember',
-    'Activity',
-    'FixedActivity',
-    'RecurringActivity',
-    'SpecialDay',
-    'SpecialEvent',
-    'ElectiveSet'
-  };
+  private static final List<String> KINDS = SetupKinds.foundByName();
 
   /**
    * The record found: its Id and name, its kind in the camp's word, and the camp's words; its
@@ -96,16 +81,10 @@ public with sharing class AgentSetupRecords {
     if (row instanceof Group__c) {
       Division__c division = ((Group__c) row).Division__r;
       return division?.Program__c;
-    } else if (row instanceof Division__c) {
-      return ((Division__c) row).Program__c;
-    } else if (row instanceof TimeBlock__c) {
-      return ((TimeBlock__c) row).Program__c;
-    } else if (row instanceof FixedActivity__c) {
-      return ((FixedActivity__c) row).Program__c;
-    } else if (row instanceof RecurringActivity__c) {
-      return ((RecurringActivity__c) row).Program__c;
     }
-    return null;
+    // A kind in a program is made under it (SetupKinds).
+    SetupKinds.Kind kind = SetupKinds.of(row.getSObjectType());
+    return kind.inProgram ? (Id) row.get(kind.parent) : null;
   }
 
   /** The model term the kind names, by the model's word or the camp's; refused otherwise. */
@@ -307,21 +286,16 @@ public with sharing class AgentSetupRecords {
 
   /** The program a record sits in ('' for a season-wide kind). */
   private static String programOf(SObject row) {
-    Schema.SObjectType kind = row.getSObjectType();
+    SetupKinds.Kind kind = SetupKinds.of(row.getSObjectType());
     SObject program;
-    if (kind == Group__c.SObjectType) {
+    if (kind.term == 'Group') {
       SObject division = row.getSObject(Group__c.Division__c);
       program = division == null
         ? null
         : division.getSObject(Division__c.Program__c);
-    } else if (kind == Division__c.SObjectType) {
-      program = row.getSObject(Division__c.Program__c);
-    } else if (kind == TimeBlock__c.SObjectType) {
-      program = row.getSObject(TimeBlock__c.Program__c);
-    } else if (kind == FixedActivity__c.SObjectType) {
-      program = row.getSObject(FixedActivity__c.Program__c);
-    } else if (kind == RecurringActivity__c.SObjectType) {
-      program = row.getSObject(RecurringActivity__c.Program__c);
+    } else if (kind.inProgram) {
+      // A kind in a program is made under it (SetupKinds).
+      program = row.getSObject(kind.parent);
     }
     return program == null ? '' : (String) program.get('Name');
   }
