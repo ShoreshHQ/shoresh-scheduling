@@ -62,7 +62,8 @@ const APEX_READ_RESOURCES = [
   "FixedOverExamples",
   "NewRowExamples",
   "RuleExamples",
-  "SeatExamples"
+  "SeatExamples",
+  "UndoRecordExamples"
 ];
 const APEX_READ_PATHS = APEX_READ_RESOURCES.map(
   (name) => new RegExp(`^force-app/main/default/staticresources/${name}[./]`)

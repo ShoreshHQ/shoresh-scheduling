@@ -161,20 +161,20 @@ private class LargeCampClearTest {
 
   /** undo_last_change of the clear as the connector sends it: held, with the runs back. */
   private static String clearUndoBody(Id draftId) {
+    // Made as the clear makes it (Manual Build: no revision), with the runs the connector adds.
+    Map<String, Object> held = (Map<String, Object>) JSON.deserializeUntyped(
+      JSON.serialize(
+        AgentUndoRecord.edit(draftId, CLEARED)
+          .after(null)
+          .keeping(null, 'Before Clear Week 1')
+          .record()
+      )
+    );
+    held.put('runs', clearRuns(true));
     Map<String, Object> body = mainWeek();
     body.put(
       'held',
-      new Map<String, Object>{
-        String.valueOf(draftId) => new Map<String, Object>{
-          'schedule' => String.valueOf(draftId),
-          'kind' => AgentUndo.EDIT,
-          'label' => CLEARED,
-          'seen' => null,
-          'version' => null,
-          'version_name' => 'Before Clear Week 1',
-          'runs' => clearRuns(true)
-        }
-      }
+      new Map<String, Object>{ String.valueOf(draftId) => held }
     );
     return JSON.serialize(body);
   }

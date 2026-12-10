@@ -320,15 +320,16 @@ private class AgentChangesTest {
       ];
       List<ScheduleDays.DayGrid> days = ScheduleDays.read(draftId);
       Id kept = ManualVersions.keepAutomatically(draft, 'Before Rebuild', days);
-      Map<String, Object> entry = new Map<String, Object>{
-        'schedule' => String.valueOf(draftId),
-        'kind' => AgentUndo.BUILD,
-        'label' => 'Rebuild',
-        'seen' => WeekTickets.stamp(days),
-        'version' => String.valueOf(kept),
-        'version_name' => 'Before Rebuild',
-        'made' => '2026-07-07T18:42:00.000Z'
-      };
+      // Made as Rebuild makes it, then sent back as the connector holds it, at a known moment.
+      Map<String, Object> entry = (Map<String, Object>) JSON.deserializeUntyped(
+        JSON.serialize(
+          AgentUndoRecord.build(draftId, 'Rebuild')
+            .after(WeekTickets.stamp(days))
+            .keeping(kept, 'Before Rebuild')
+            .record()
+        )
+      );
+      entry.put('made', '2026-07-07T18:42:00.000Z');
       Test.startTest();
       String said = undoAsked(
         week(
