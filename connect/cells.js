@@ -784,7 +784,9 @@ function draftOf(m, body, input) {
     const read = days.filter(
       (day) => !day.problem && !ctx.replaced.get(day.dateValue)
     );
-    // Two groups with the name asked for can't be told apart: refused, as a cell edit is.
+    // Two groups with the name asked for can't be told apart: refused, as a cell edit is. The
+    // name is looked for across the days read, so "none" is said once below for them all, not
+    // per day: only a day that finds two is refused here.
     read.forEach((day) => {
       const named = foundByName(day.groups, input.group, (g) => g.name);
       if (named.length > 1) {
@@ -793,7 +795,8 @@ function draftOf(m, body, input) {
           input.group,
           (g) => [g.name],
           wordsOf(ctx.t, "Group"),
-          " on that day"
+          " on that day",
+          "group"
         );
       }
     });

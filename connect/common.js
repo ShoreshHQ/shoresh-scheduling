@@ -69,7 +69,8 @@ function foundByName(items, asked, nameOf = (item) => item) {
 
 /**
  * The question two or more found for one name ask, in the server's words
- * (FoundByName.sameNameSaid); things: what they are, plural, in the camp's words.
+ * (FoundByName.sameNameSaid, kept in step by RuleExamples.json's sameNameSaid); things: what
+ * they are, plural, in the camp's words.
  */
 function sameNameSaid(names, things) {
   const quoted = names.map((n) => `"${n}"`);
@@ -82,9 +83,9 @@ function sameNameSaid(names, things) {
 }
 
 /**
- * What there is, said after a name that finds nothing (API-1.182; Apex's AgentWeeks.namesSaid):
- * "The groups: Bunk 1, Bunk 2.", with "; " between when a name holds a comma, or "There are no
- * groups yet."
+ * What there is, said after a name that finds nothing (API-1.182): "The groups: Bunk 1, Bunk 2.",
+ * with "; " between when a name holds a comma, or "There are no groups yet." Like Apex's
+ * AgentWeeks.namesSaid, which always joins with ", "; nothing ties the two together.
  */
 function namesSaid(things, names) {
   if (!names.length) return `There are no ${things} yet.`;
@@ -94,8 +95,8 @@ function namesSaid(things, names) {
 
 /**
  * A name that finds nothing, said one way (API-1.182): blank, "Say which group (group)."; else
- * 'There is no group called "Bunk 9" on that day.' (Apex's FoundByName.noneSaid); then what there
- * is (namesSaid). what: { one, many } in the camp's words (CORE-1.0); input: the field that names
+ * 'There is no group called "Bunk 9" on that day.', then what there is (namesSaid). Like Apex's
+ * FoundByName.noneSaid, whose words differ; nothing ties the two together. what: { one, many } in the camp's words (CORE-1.0); input: the field that names
  * one; where: where it was looked for (" on that day"), or nothing.
  */
 function noneSaid(asked, what, names, { where = "", input } = {}) {
