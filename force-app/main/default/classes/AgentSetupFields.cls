@@ -19,17 +19,12 @@ public with sharing class AgentSetupFields {
 
   /** The fields a kind has, by plain name. */
   public static List<String> namesOf(String term) {
-    return new List<String>(fieldsOf(term).keySet());
-  }
-
-  /** A kind's fields by plain name, in the screen's order. */
-  private static Map<String, Schema.SObjectField> fieldsOf(String term) {
-    return SetupKinds.of(term).fields;
+    return new List<String>(SetupKinds.of(term).fields.keySet());
   }
 
   /** One of a kind's fields by its plain name. */
   public static Schema.SObjectField fieldOf(String term, String key) {
-    return fieldsOf(term).get(key);
+    return SetupKinds.of(term).fields.get(key);
   }
 
   /** "A group", "An activity": the kind as a sentence starts it. */
@@ -52,7 +47,7 @@ public with sharing class AgentSetupFields {
     AgentSetupRecords.Found found
   ) {
     Map<String, Object> given = given(asked);
-    Map<String, Schema.SObjectField> known = fieldsOf(found.term);
+    Map<String, Schema.SObjectField> known = SetupKinds.of(found.term).fields;
     Put result = new Put();
     result.found = found;
     refuseUnknown(given, known, found);
@@ -92,7 +87,8 @@ public with sharing class AgentSetupFields {
 
   /** One field asked: its value as the table would take it, said. */
   private static Object readField(String key, Object asked, Put result) {
-    Schema.SObjectField field = fieldsOf(result.found.term).get(key);
+    Schema.SObjectField field = SetupKinds.of(result.found.term)
+      .fields.get(key);
     String typed = text(asked);
     if (key == EARLY_DAY) {
       // "Day 3" in a numbered season is stored as that weekday (WEEK-1.7).
@@ -155,7 +151,8 @@ public with sharing class AgentSetupFields {
    */
   public static SObject seen(Id recordId, Object seenAsked, Put changed) {
     Map<String, Object> said = given(seenAsked);
-    Map<String, Schema.SObjectField> known = fieldsOf(changed.found.term);
+    Map<String, Schema.SObjectField> known = SetupKinds.of(changed.found.term)
+      .fields;
     Map<String, Object> asSeen = new Map<String, Object>();
     List<String> missing = new List<String>();
     for (String key : known.keySet()) {
@@ -183,6 +180,6 @@ public with sharing class AgentSetupFields {
 
   /** The days of the week as a program's fields are named, Monday first. */
   public static List<String> days() {
-    return SetupKinds.days();
+    return SetupKinds.weekdays();
   }
 }
