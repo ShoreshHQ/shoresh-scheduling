@@ -3,53 +3,20 @@
  * its season or program, last in order, with what that table's new row starts with.
  */
 public with sharing class AgentSetupNewRow {
-  // Each kind's order field, and the parent its table's rows sit under (a group: its program,
-  // through its division).
-  private static final Map<String, Schema.SObjectField> ORDER = new Map<String, Schema.SObjectField>{
-    'Week' => Week__c.SortOrder__c,
-    'Program' => Program__c.SortOrder__c,
-    'Division' => Division__c.SortOrder__c,
-    'Group' => Group__c.SortOrder__c,
-    'TimeBlock' => TimeBlock__c.SortOrder__c,
-    'LocationType' => LocationType__c.SortOrder__c,
-    'Location' => Location__c.SortOrder__c,
-    'StaffMember' => StaffMember__c.SortOrder__c,
-    'Activity' => Activity__c.SortOrder__c,
-    'FixedActivity' => FixedActivity__c.SortOrder__c,
-    'RecurringActivity' => RecurringActivity__c.SortOrder__c,
-    'SpecialDay' => SpecialDay__c.SortOrder__c,
-    'SpecialEvent' => SpecialEvent__c.SortOrder__c
-  };
-  private static final Map<String, Schema.SObjectField> PARENT = new Map<String, Schema.SObjectField>{
-    'Week' => Week__c.Season__c,
-    'Program' => Program__c.Season__c,
-    'Division' => Division__c.Program__c,
-    'TimeBlock' => TimeBlock__c.Program__c,
-    'LocationType' => LocationType__c.Season__c,
-    'Location' => Location__c.Season__c,
-    'StaffMember' => StaffMember__c.Season__c,
-    'Activity' => Activity__c.Season__c,
-    'FixedActivity' => FixedActivity__c.Program__c,
-    'RecurringActivity' => RecurringActivity__c.Program__c,
-    'SpecialDay' => SpecialDay__c.Season__c,
-    'SpecialEvent' => SpecialEvent__c.Season__c,
-    'ElectiveSet' => ElectiveSet__c.Season__c
-  };
-
   /**
    * The table's new row: in its season or program, last in order, with what that table's new row
    * starts with (campSetup and program's defaults).
    */
   public static SObject of(AgentSetupRecords.Found found) {
-    Schema.SObjectField order = ORDER.get(found.term);
-    SObject row = found.term == 'Group'
-      ? new Group__c()
-      : PARENT.get(found.term).getDescribe().getSObjectType().newSObject();
-    Boolean inProgram = AgentSetupFields.inProgram(found.term);
-    Id parentId = inProgram ? found.programId : found.seasonId;
-    List<SObject> siblings = siblings(found.term, parentId);
+    // Its order field, and the record it is made under (SetupKinds); a group's table sits under
+    // its program, through its division, which is one of its fields.
+    SetupKinds.Kind kind = SetupKinds.of(found.term);
+    Schema.SObjectField order = kind.order;
+    SObject row = kind.type.newSObject();
+    Id parentId = kind.inProgram ? found.programId : found.seasonId;
+    List<SObject> siblings = siblings(kind, parentId);
     if (found.term != 'Group') {
-      row.put(PARENT.get(found.term), parentId);
+      row.put(kind.parent, parentId);
     }
     if (order != null) {
       // A program starts as Camp Setup starts it: one more than how many there are
@@ -66,7 +33,8 @@ public with sharing class AgentSetupNewRow {
   }
 
   /** The rows already in that table: its season's or program's of that kind. */
-  private static List<SObject> siblings(String term, Id parentId) {
+  private static List<SObject> siblings(SetupKinds.Kind kind, Id parentId) {
+    String term = kind.term;
     if (term == 'Group') {
       return [
         SELECT SortOrder__c
@@ -75,17 +43,16 @@ public with sharing class AgentSetupNewRow {
         WITH USER_MODE
       ];
     }
-    Schema.SObjectField parent = PARENT.get(term);
-    Schema.SObjectType type = parent.getDescribe().getSObjectType();
+    Schema.SObjectField parent = kind.parent;
+    Schema.SObjectType type = kind.type;
     List<String> columns = new List<String>{ 'Id' };
-    if (ORDER.containsKey(term)) {
-      columns.add(PackageSchema.queryName(ORDER.get(term)));
+    if (kind.order != null) {
+      columns.add(PackageSchema.queryName(kind.order));
     }
     if (term == 'Program') {
-      for (String day : AgentSetupFields.days()) {
-        columns.add(
-          PackageSchema.queryName(AgentSetupFields.fieldOf('Program', day))
-        );
+      // A program's fields are its days.
+      for (Schema.SObjectField day : kind.fields.values()) {
+        columns.add(PackageSchema.queryName(day));
       }
     }
     // DIV-1.1: a holding "No division" record is no row of the Divisions table.
@@ -117,8 +84,9 @@ public with sharing class AgentSetupNewRow {
     switch on term {
       when 'Program' {
         // The days the camp's other programs run; Monday to Friday for the first one.
-        for (String day : AgentSetupFields.days()) {
-          Schema.SObjectField field = AgentSetupFields.fieldOf('Program', day);
+        Map<String, Schema.SObjectField> days = SetupKinds.of('Program').fields;
+        for (String day : SetupKinds.weekdays()) {
+          Schema.SObjectField field = days.get(day);
           Boolean runs = siblings.isEmpty() && !day.startsWith('s');
           for (SObject other : siblings) {
             runs = runs || other.get(field) == true;

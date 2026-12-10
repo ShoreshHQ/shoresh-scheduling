@@ -3,6 +3,7 @@ import { LightningElement, api } from "lwc";
 import { looseKey } from "c/importEngine";
 import { numberedWeekday, spokenWeekday } from "c/dayNames";
 import { FIELD, OBJECT } from "c/schema";
+import { orderField } from "c/setupKinds";
 import {
   fieldsOf,
   fromInput,
@@ -2176,8 +2177,9 @@ export default class EditableTable extends LightningElement {
     );
   }
 
+  /** The field its kind's table orders rows by (c/setupKinds); none for an offering. */
   get sortField() {
-    return FIELDS_OF[this.objectApiName].SortOrder;
+    return orderField(this.objectApiName);
   }
 
   /** After the last row: one more than the highest saved, so rows keep their order. */

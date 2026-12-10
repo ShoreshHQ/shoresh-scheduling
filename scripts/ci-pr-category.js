@@ -43,13 +43,15 @@ const SCREEN_ONLY = [
 //   newRows
 //   errors       AgentVersions.failed (failed())
 //   sameLocation AgentSameLocations.keptByDefault (the place the question starts on)
+//   setupKinds   SetupKinds (each setup kind's fields, parent and order)
 const MIRRORED_SCREENS = [
   "weekEditor",
   "campSetup",
   "program",
   "newRows",
   "errors",
-  "sameLocation"
+  "sameLocation",
+  "setupKinds"
 ];
 const MIRRORED_PATHS = MIRRORED_SCREENS.map(
   (name) => new RegExp(`^force-app/main/default/lwc/${name}/`)
@@ -63,7 +65,8 @@ const APEX_READ_RESOURCES = [
   "NewRowExamples",
   "RuleExamples",
   "SeatExamples",
-  "UndoRecordExamples"
+  "UndoRecordExamples",
+  "SetupKinds"
 ];
 const APEX_READ_PATHS = APEX_READ_RESOURCES.map(
   (name) => new RegExp(`^force-app/main/default/staticresources/${name}[./]`)

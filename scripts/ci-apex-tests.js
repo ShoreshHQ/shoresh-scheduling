@@ -48,7 +48,8 @@ const MIRRORED_SCREENS = {
   program: "AgentSetupNewRow",
   newRows: "AgentSetupNewRow",
   errors: "AgentVersions",
-  sameLocation: "AgentSameLocations"
+  sameLocation: "AgentSameLocations",
+  setupKinds: "SetupKinds"
 };
 
 // The Apex tests that read each shared-examples static resource: a change to the examples runs
@@ -64,7 +65,8 @@ const EXAMPLES_READ_BY = {
     "SetTimeClashExamplesTest"
   ],
   SeatExamples: ["ElectiveSeatExamplesTest"],
-  UndoRecordExamples: ["AgentUndoRecordTest"]
+  UndoRecordExamples: ["AgentUndoRecordTest"],
+  SetupKinds: ["SetupKindsTest"]
 };
 
 /** Apex source without comments or strings, so a name in either does not count as a use. */

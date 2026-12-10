@@ -1,0 +1,291 @@
+{
+  "about": "One description per kind of record the setup screens save (Camp Setup's tables, the season form, the Electives list), read only by tests: the server's (SetupKinds, read by ScreenSaves, AgentSetupFields, AgentSetupNewRow, AgentSetupRecords and AgentAddSetup) must say the same (SetupKindsTest), and so must the screens' (c/setupKinds, setupKinds.test.js) and the AI connector's field list (connect setupKinds.test.js). Fields by their local names. object: the record's object. parent: the record it is made under, set when it is added and never changed after (a group's division also changes, as its field). order: the field its table orders it by, set when it is added. named: whether its name is saved with it. foundByName: whether rename_in_setup, change_in_setup, add_to_setup and delete_from_setup find it by its kind and name, in this order. inProgram: whether it sits in a program (add_to_setup asks which). fields: what change_in_setup and add_to_setup set, by plain name, in the screen's order. required: the fields its table needs before Add. elsewhere: what the screen saves that change_in_setup doesn't, with the AI's own way of setting it (API-1.49: the AI sets exactly what the screen saves); 'none yet' marks a field no AI tool sets yet.",
+  "kinds": [
+    {
+      "kind": "Camp",
+      "object": "Camp__c",
+      "parent": null,
+      "order": null,
+      "named": true,
+      "foundByName": false,
+      "inProgram": false,
+      "fields": [],
+      "required": [],
+      "elsewhere": []
+    },
+    {
+      "kind": "Season",
+      "object": "Season__c",
+      "parent": "Camp__c",
+      "order": null,
+      "named": true,
+      "foundByName": false,
+      "inProgram": false,
+      "fields": [],
+      "required": [],
+      "elsewhere": [
+        { "field": "StartDate__c", "how": "change_season start_date" },
+        { "field": "EndDate__c", "how": "change_season end_date" },
+        { "field": "Status__c", "how": "archive_season, bring_back_season" },
+        { "field": "ShrinkShortWeek__c", "how": "change_season short_week" },
+        { "field": "NumberedDays__c", "how": "none yet" }
+      ]
+    },
+    {
+      "kind": "Week",
+      "object": "Week__c",
+      "parent": "Season__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": false,
+      "fields": [
+        { "name": "start_date", "field": "StartDate__c" },
+        { "name": "end_date", "field": "EndDate__c" }
+      ],
+      "required": ["start_date", "end_date"],
+      "elsewhere": []
+    },
+    {
+      "kind": "Program",
+      "object": "Program__c",
+      "parent": "Season__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": false,
+      "fields": [
+        { "name": "monday", "field": "Monday__c" },
+        { "name": "tuesday", "field": "Tuesday__c" },
+        { "name": "wednesday", "field": "Wednesday__c" },
+        { "name": "thursday", "field": "Thursday__c" },
+        { "name": "friday", "field": "Friday__c" },
+        { "name": "saturday", "field": "Saturday__c" },
+        { "name": "sunday", "field": "Sunday__c" }
+      ],
+      "required": [],
+      "elsewhere": []
+    },
+    {
+      "kind": "Division",
+      "object": "Division__c",
+      "parent": "Program__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": true,
+      "fields": [],
+      "required": [],
+      "elsewhere": []
+    },
+    {
+      "kind": "Group",
+      "object": "Group__c",
+      "parent": "Division__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": true,
+      "fields": [
+        { "name": "division", "field": "Division__c" },
+        { "name": "availability", "field": "Availability__c" }
+      ],
+      "required": ["division"],
+      "elsewhere": []
+    },
+    {
+      "kind": "TimeBlock",
+      "object": "TimeBlock__c",
+      "parent": "Program__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": true,
+      "fields": [
+        { "name": "start_time", "field": "StartTime__c" },
+        { "name": "end_time", "field": "EndTime__c" },
+        { "name": "part_of_day", "field": "PartOfDay__c" }
+      ],
+      "required": ["start_time", "end_time"],
+      "elsewhere": []
+    },
+    {
+      "kind": "LocationType",
+      "object": "LocationType__c",
+      "parent": "Season__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": false,
+      "fields": [],
+      "required": [],
+      "elsewhere": []
+    },
+    {
+      "kind": "Location",
+      "object": "Location__c",
+      "parent": "Season__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": false,
+      "fields": [
+        { "name": "location_type", "field": "LocationType__c" },
+        { "name": "groups_that_fit", "field": "GroupsThatFit__c" },
+        { "name": "area", "field": "Area__c" },
+        { "name": "notes", "field": "Notes__c" }
+      ],
+      "required": [],
+      "elsewhere": []
+    },
+    {
+      "kind": "StaffMember",
+      "object": "StaffMember__c",
+      "parent": "Season__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": false,
+      "fields": [{ "name": "notes", "field": "Notes__c" }],
+      "required": [],
+      "elsewhere": []
+    },
+    {
+      "kind": "Activity",
+      "object": "Activity__c",
+      "parent": "Season__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": false,
+      "fields": [
+        { "name": "location", "field": "Location__c" },
+        { "name": "length", "field": "Length__c" },
+        { "name": "times_per_week_min", "field": "TimesPerWeekMin__c" },
+        { "name": "times_per_week_max", "field": "TimesPerWeekMax__c" },
+        { "name": "no_weekly_max", "field": "NoWeeklyMax__c" },
+        { "name": "priority", "field": "Priority__c" },
+        { "name": "outdoor", "field": "Outdoor__c" },
+        { "name": "rain_plan", "field": "RainPlan__c" },
+        { "name": "groups_at_once", "field": "GroupsAtOnce__c" },
+        { "name": "no_group_limit", "field": "NoGroupLimit__c" }
+      ],
+      "required": [],
+      "elsewhere": []
+    },
+    {
+      "kind": "FixedActivity",
+      "object": "FixedActivity__c",
+      "parent": "Program__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": true,
+      "fields": [
+        { "name": "time_block", "field": "TimeBlock__c" },
+        { "name": "last_time_block", "field": "LastTimeBlock__c" },
+        { "name": "length", "field": "Length__c" },
+        { "name": "early_day", "field": "EarlyDay__c" },
+        { "name": "early_blocks", "field": "EarlyBlocks__c" },
+        { "name": "location", "field": "Location__c" }
+      ],
+      "required": ["time_block"],
+      "elsewhere": []
+    },
+    {
+      "kind": "RecurringActivity",
+      "object": "RecurringActivity__c",
+      "parent": "Program__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": true,
+      "fields": [
+        { "name": "time_block", "field": "TimeBlock__c" },
+        { "name": "last_time_block", "field": "LastTimeBlock__c" },
+        { "name": "length", "field": "Length__c" },
+        { "name": "location", "field": "Location__c" },
+        { "name": "monday", "field": "Monday__c" },
+        { "name": "tuesday", "field": "Tuesday__c" },
+        { "name": "wednesday", "field": "Wednesday__c" },
+        { "name": "thursday", "field": "Thursday__c" },
+        { "name": "friday", "field": "Friday__c" },
+        { "name": "saturday", "field": "Saturday__c" },
+        { "name": "sunday", "field": "Sunday__c" }
+      ],
+      "required": ["time_block"],
+      "elsewhere": []
+    },
+    {
+      "kind": "SpecialDay",
+      "object": "SpecialDay__c",
+      "parent": "Season__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": false,
+      "fields": [{ "name": "notes", "field": "Notes__c" }],
+      "required": [],
+      "elsewhere": []
+    },
+    {
+      "kind": "SpecialEvent",
+      "object": "SpecialEvent__c",
+      "parent": "Season__c",
+      "order": "SortOrder__c",
+      "named": true,
+      "foundByName": true,
+      "inProgram": false,
+      "fields": [
+        { "name": "location", "field": "Location__c" },
+        { "name": "notes", "field": "Notes__c" }
+      ],
+      "required": [],
+      "elsewhere": []
+    },
+    {
+      "kind": "ElectiveSet",
+      "object": "ElectiveSet__c",
+      "parent": "Season__c",
+      "order": null,
+      "named": true,
+      "foundByName": true,
+      "inProgram": false,
+      "fields": [],
+      "required": [],
+      "elsewhere": [
+        { "field": "TimeBlock__c", "how": "none yet" },
+        { "field": "LastTimeBlock__c", "how": "none yet" },
+        { "field": "Monday__c", "how": "none yet" },
+        { "field": "Tuesday__c", "how": "none yet" },
+        { "field": "Wednesday__c", "how": "none yet" },
+        { "field": "Thursday__c", "how": "none yet" },
+        { "field": "Friday__c", "how": "none yet" },
+        { "field": "Saturday__c", "how": "none yet" },
+        { "field": "Sunday__c", "how": "none yet" }
+      ]
+    },
+    {
+      "kind": "Offering",
+      "object": "Offering__c",
+      "parent": "ElectiveSet__c",
+      "order": null,
+      "named": false,
+      "foundByName": false,
+      "inProgram": false,
+      "fields": [
+        { "name": "seats", "field": "Seats__c" },
+        { "name": "no_seat_limit", "field": "NoSeatLimit__c" },
+        { "name": "minimum_to_run", "field": "MinimumToRun__c" }
+      ],
+      "required": [],
+      "elsewhere": [
+        {
+          "field": "Activity__c",
+          "how": "change_elective finds the row by it; none yet adds an elective to a set"
+        },
+        { "field": "Proposed__c", "how": "elective_looks_right" }
+      ]
+    }
+  ]
+}

@@ -35,21 +35,9 @@ public with sharing class SeasonContents {
     Assignment__c.SObjectType,
     Schedule__c.SObjectType
   };
+  // The camp word of each kind the setup screens don't describe (SetupKinds names the rest), and
+  // of one said in another word.
   private static final Map<Schema.SObjectType, String> TERM = new Map<Schema.SObjectType, String>{
-    Week__c.SObjectType => 'Week',
-    Program__c.SObjectType => 'Program',
-    Division__c.SObjectType => 'Division',
-    Group__c.SObjectType => 'Group',
-    TimeBlock__c.SObjectType => 'TimeBlock',
-    LocationType__c.SObjectType => 'LocationType',
-    Location__c.SObjectType => 'Location',
-    StaffMember__c.SObjectType => 'StaffMember',
-    Activity__c.SObjectType => 'Activity',
-    FixedActivity__c.SObjectType => 'FixedActivity',
-    RecurringActivity__c.SObjectType => 'RecurringActivity',
-    SpecialDay__c.SObjectType => 'SpecialDay',
-    SpecialEvent__c.SObjectType => 'SpecialEvent',
-    ElectiveSet__c.SObjectType => 'ElectiveSet',
     // Word walk W2: every screen says the camp's Elective word for an offering.
     Offering__c.SObjectType => 'Elective',
     LinkedChoice__c.SObjectType => 'LinkedChoice',
@@ -137,7 +125,9 @@ public with sharing class SeasonContents {
     if (kind == Schedule__c.SObjectType) {
       return count + (one ? ' saved schedule' : ' saved schedules');
     }
-    String term = TERM.get(kind);
+    String term = TERM.containsKey(kind)
+      ? TERM.get(kind)
+      : SetupKinds.of(kind).term;
     return count + ' ' + (one ? labels.singular(term) : labels.plural(term));
   }
 
