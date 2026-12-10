@@ -7,6 +7,7 @@
 import { CHILDREN, childRows, FIELD } from "c/schema";
 import { article } from "c/terms";
 import { areaHeading } from "c/lists";
+import { linkedNames } from "c/electiveDetails";
 import {
   WEEKDAYS,
   firstDayOf,
@@ -27,6 +28,7 @@ const WEEK = FIELD.Week;
 const LOCATION = FIELD.Location;
 const STAFF = FIELD.StaffMember;
 const ACTIVITY = FIELD.Activity;
+const OFFER = FIELD.Offering;
 
 /** Every day a program can run on, in the order the camp's week runs (its programs' days). */
 function campWeek(setup) {
@@ -437,6 +439,114 @@ export function electiveSetColumns(setup, terms) {
       optionsForValues: (values) =>
         who.byProgram.get(programOf.get(values[SET.TimeBlock])) || who.all,
       width: 12
+    }
+  ];
+}
+
+/**
+ * An offering's row, as the approved mock-up draws it (setup-a; desktop ElectiveSetDetail.jsx):
+ * the activity, its seats (a number, "No limit", or nothing while blank), its minimum ("No minimum"
+ * quiet), who can take it and where it happens (the activity's, read only, never typed twice),
+ * and its linked choices. An activity is offered once in a set: the choice leaves out those
+ * already offered there.
+ */
+export function offeringColumns(setup, terms, offerings, setId, addActivity) {
+  const t = terms;
+  const known = setup || {};
+  const activities = known.activities || [];
+  const byId = new Map(activities.map((a) => [a.Id, a]));
+  const offered = new Set(
+    offerings
+      .filter((o) => o[OFFER.ElectiveSet] === setId)
+      .map((o) => o[OFFER.Activity])
+  );
+  const options = activities.map((a) => ({ label: a.Name, value: a.Id }));
+  const locations = new Map((known.locations || []).map((l) => [l.Id, l.Name]));
+  const who = whoNamesOf(setup);
+  const whoIds = (activity) =>
+    childRows(activity, CHILDREN.Activity.Eligibilities).map(
+      (row) =>
+        row[FIELD.ActivityEligibility.Division] ||
+        row[FIELD.ActivityEligibility.Group]
+    );
+  const activityOf = (saved) => byId.get(saved[OFFER.Activity]);
+  // The camp's own word for a minimum, else the mock-up's short "Minimum".
+  const minimum =
+    t.s("MinimumToRun") === "Minimum to run" ? "Minimum" : t.s("MinimumToRun");
+  return [
+    {
+      fieldName: OFFER.Activity,
+      label: t.s("Elective"),
+      type: "picklist",
+      required: true,
+      width: 14,
+      options,
+      optionsFor: (saved) =>
+        options.filter(
+          (o) => o.value === saved[OFFER.Activity] || !offered.has(o.value)
+        ),
+      // Typed, not picked from a list that jumps: a name the season doesn't have is offered as
+      // 'Add "Drama" to activities' (UX pass 2026-11-10), as a choices sheet's Add does.
+      addName: {
+        to: t.pIn("Activity"),
+        make: addActivity
+      }
+    },
+    {
+      fieldName: OFFER.Seats,
+      label: t.p("Seats"),
+      type: "seats",
+      noLimitField: OFFER.NoSeatLimit,
+      noLimitLabel: "No limit",
+      min: 0,
+      width: 10
+    },
+    {
+      fieldName: OFFER.MinimumToRun,
+      label: minimum,
+      type: "number",
+      min: 1,
+      placeholder: "No minimum",
+      width: 8.5
+    },
+    {
+      fieldName: "who",
+      label: "Who",
+      type: "readonly",
+      minWidth: 7,
+      textFor: (saved) => {
+        if (!saved.Id) return "";
+        const ids = whoIds(activityOf(saved));
+        return ids.length
+          ? ids
+              .map((id) => who.get(id))
+              .filter((name) => name)
+              .join(", ")
+          : "Everyone";
+      },
+      exceptionFor: (saved) =>
+        !!saved.Id && whoIds(activityOf(saved)).length > 0
+    },
+    {
+      fieldName: "where",
+      label: "Where",
+      type: "readonly",
+      width: 10,
+      textFor: (saved) => {
+        const activity = saved.Id && activityOf(saved);
+        return (activity && locations.get(activity[ACTIVITY.Location])) || "";
+      },
+      exceptionFor: () => true
+    },
+    {
+      fieldName: "linked",
+      label: t.p("LinkedChoice"),
+      type: "readonly",
+      width: 10,
+      textFor: (saved) => {
+        return saved.Id ? linkedNames(setup, saved.Id).join(", ") : "";
+      },
+      exceptionFor: () => true
     }
   ];
 }
