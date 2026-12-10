@@ -10,7 +10,7 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
 - **Never work in `~/Dev/Shoresh/shoresh-scheduling` itself.** That folder is Greg's local copy: it
   stays on `main`, clean, and is fast-forwarded after every merge. Do all work in your own git
   worktree under `~/Dev/Shoresh/worktrees/` (`git worktree add ~/Dev/Shoresh/worktrees/<name> -b <branch> origin/main`),
-  where the Shoresh-wide rules (`SHORESH.md`, loaded through `~/Dev/Shoresh/CLAUDE.md`) and the guard apply and a restart can't wipe it. Never
+  where the Shoresh-wide rules (`VENTURE-RULES.md`, loaded through `~/Dev/Shoresh/CLAUDE.md`) and the guard apply and a restart can't wipe it. Never
   check out another branch, edit files, stash or commit there. A local hook refuses any commit there.
 - **The desktop app is the spec.** Shoresh began as a desktop app; its code, 166 decision records
   (`docs/adr/`) and Director Guide (`docs/guide/`) answer most product questions. A read-only copy

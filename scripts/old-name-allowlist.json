@@ -1126,5 +1126,35 @@
     "text": "shoresh-scheduling",
     "bucket": "D",
     "reason": "the repository and npm package name"
+  },
+  {
+    "path": "VENTURE-RULES.md",
+    "text": "~/Dev/Shoresh",
+    "bucket": "D",
+    "reason": "Greg's local folders"
+  },
+  {
+    "path": "VENTURE-RULES.md",
+    "text": "projects/shoresh-scheduling-sf.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "VENTURE-RULES.md",
+    "text": "shoresh-scheduling/CLAUDE.md",
+    "bucket": "D",
+    "reason": "Greg's local folders (this repository's checkout)"
+  },
+  {
+    "path": "VENTURE-RULES.md",
+    "text": "projects/shoresh-design-guide.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "VENTURE-RULES.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
   }
 ]
