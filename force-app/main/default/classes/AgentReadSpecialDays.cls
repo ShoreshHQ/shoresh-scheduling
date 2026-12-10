@@ -2,7 +2,7 @@
  * read_special_days: the season's special days and special events as the Special events screen
  * lists them, and where each is (docs/protocol/api.md API-1.73), through an agent or the command
  * line. Web address /v1/read_special_days, GET ?season=. Each week day a special day is on is
- * named with it ('Tuesday of "Week 1"', as the screen says it); a day that isn't named has none.
+ * named with it ('Week 1 · Tuesday', as the screen says it); a day that isn't named has none.
  * What a day has is what put_special_day_on_day and take_special_day_off_day take as seen.
  */
 @RestResource(urlMapping='/v1/read_special_days')
@@ -71,7 +71,7 @@ global with sharing class AgentReadSpecialDays implements AgentRequest.SentenceR
       ': its seen is "none".';
   }
 
-  /** Each special day's and event's week days, as the screen says them ('Tuesday of "Week 1"'). */
+  /** Each special day's and event's week days, as the screen says them ('Week 1 · Tuesday'). */
   private static Map<Id, List<String>> placedAt(Id seasonId) {
     Map<Id, List<String>> result = new Map<Id, List<String>>();
     DayWords.use(seasonId);

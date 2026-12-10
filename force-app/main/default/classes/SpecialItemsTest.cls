@@ -7,8 +7,8 @@
 private class SpecialItemsTest {
   /**
    * Main's camp with Lunch break every day; special days Rainy Day (first) and Color War (on
-   * Thursday of Week 5), added as the screen adds them; Carnival on Tuesday of Week 2 and
-   * Wednesday of Week 1. Returns the ids, the items' among them.
+   * Week 5 · Thursday), added as the screen adds them; Carnival on Week 2 · Tuesday and
+   * Week 1 · Wednesday. Returns the ids, the items' among them.
    */
   private static Map<String, Id> seasonWithItems() {
     Map<String, Id> ids = SetTimeTestData.camp();

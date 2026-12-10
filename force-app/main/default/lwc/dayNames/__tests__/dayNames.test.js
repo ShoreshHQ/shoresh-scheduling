@@ -14,6 +14,7 @@ import {
   numberedWeekday,
   setDayNaming,
   spokenWeekday,
+  weekDayText,
   weekdayName
 } from "c/dayNames";
 import { opened } from "../../scheduleViews/__tests__/data/scheduleFixture";
@@ -86,6 +87,13 @@ describe("a day's number", () => {
     expect(spokenWeekday("Monday")).toBe("Day 2");
     expect(spokenWeekday("Not a day")).toBe("Not a day");
     expect(weekdayName("2027-06-28")).toBe("Monday");
+  });
+
+  // SPECIAL-4.5 (Greg 2026-12-09, "Yes, match the app")
+  it("SPECIAL-4.5: a day of a week is said the week first, then the day, never 'Tuesday of Week 2'", () => {
+    expect(weekDayText("Week 2", "Tuesday")).toBe("Week 2 · Tuesday");
+    nameDaysFor(season(MON_FRI));
+    expect(weekDayText("Week 1", "Wednesday")).toBe("Week 1 · Day 3");
   });
 
   // WEEK-1.5

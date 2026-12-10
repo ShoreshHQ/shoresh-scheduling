@@ -3880,7 +3880,7 @@ async function putOnADay(E, DAY) {
 async function takeOffADay(E, DAY) {
   if (
     !(await tabTo(
-      named(new RegExp(`^Take ${DAY} off \\w+day of `), { tag: "button" }),
+      named(new RegExp(`^Take ${DAY} off .+ · \\w+day$`), { tag: "button" }),
       { max: 6, back: true }
     ))
   )

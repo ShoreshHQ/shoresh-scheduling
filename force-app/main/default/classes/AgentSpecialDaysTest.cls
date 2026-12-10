@@ -38,7 +38,7 @@ private class AgentSpecialDaysTest {
     .Name;
   }
 
-  /** Tuesday of Week 1, as an agent that saw seen asks. */
+  /** Week 1 · Tuesday, as an agent that saw seen asks. */
   private static Map<String, Object> tuesday(
     String season,
     String specialDay,

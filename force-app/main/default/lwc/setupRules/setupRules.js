@@ -1,5 +1,5 @@
 import { CHILDREN, childRows, FIELD, OBJECT } from "c/schema";
-import { spokenWeekday } from "c/dayNames";
+import { spokenWeekday, weekDayText } from "c/dayNames";
 
 // Names as the package has them (c/schema). A fixed or recurring activity's fields come
 // in as `fields` (FIELD.FixedActivity or FIELD.RecurringActivity), whichever it is.
@@ -228,7 +228,7 @@ function specialDayProblems(setup, terms) {
       if (week && !weekdaysIn(week).has(onDay.day)) {
         add(
           "specialOffDay",
-          `On ${spokenWeekday(onDay.day)} of "${week.Name}", which that ${terms.sIn("Week")} no longer has. Take it off that day.`,
+          `On ${weekDayText(week.Name, onDay.day)}, which that ${terms.sIn("Week")} no longer has. Take it off that day.`,
           onDay.day
         );
       }

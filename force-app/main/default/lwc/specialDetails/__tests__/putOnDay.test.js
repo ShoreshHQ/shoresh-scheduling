@@ -89,7 +89,7 @@ describe("c-special-details: put on a day", () => {
 
   it("puts it on the week and day chosen, and says so", async () => {
     putOnDay.mockResolvedValue({
-      said: '"Visiting Day" is on Friday of "Week 2".'
+      said: '"Visiting Day" is on Week 2 · Friday.'
     });
     const element = await render();
     const placed = jest.fn();
@@ -119,7 +119,7 @@ describe("c-special-details: put on a day", () => {
       }
     });
     expect(q(element, "place-said").textContent.trim()).toBe(
-      '"Visiting Day" is on Friday of "Week 2".'
+      '"Visiting Day" is on Week 2 · Friday.'
     );
     expect(placed.mock.calls[0][0].detail).toEqual({ itemId: "sd1" });
     expect(q(element, "place-week")).toBeNull();
@@ -151,11 +151,11 @@ describe("c-special-details: put on a day", () => {
   it("asks before replacing another special day, and replaces it on Use", async () => {
     putOnDay
       .mockResolvedValueOnce({
-        asks: 'Monday of "Week 1" already has the special day "Color War". Use this one instead? "Color War" stays saved.',
+        asks: 'Week 1 · Monday already has the special day "Color War". Use this one instead? "Color War" stays saved.',
         replaces: "Color War"
       })
       .mockResolvedValueOnce({
-        said: '"Visiting Day" is on Monday of "Week 1".'
+        said: '"Visiting Day" is on Week 1 · Monday.'
       });
     const element = await render();
     element.open("sd1");
@@ -180,7 +180,7 @@ describe("c-special-details: put on a day", () => {
       }
     });
     expect(q(element, "place-said").textContent.trim()).toBe(
-      '"Visiting Day" is on Monday of "Week 1".'
+      '"Visiting Day" is on Week 1 · Monday.'
     );
   });
 
