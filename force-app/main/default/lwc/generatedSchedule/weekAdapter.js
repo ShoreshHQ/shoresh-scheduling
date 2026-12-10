@@ -6,10 +6,14 @@ import deleteVersion from "@salesforce/apex/GeneratedScheduleController.deleteVe
 import restoreVersion from "@salesforce/apex/GeneratedScheduleController.restoreVersion";
 import restoreVersionAsNew from "@salesforce/apex/GeneratedScheduleController.restoreVersionAsNew";
 import undoBuild from "@salesforce/apex/GeneratedUndoController.undoBuild";
+import getWeekSources from "@salesforce/apex/WeekApplyController.getWeekSources";
+import keepGeneratedWeek from "@salesforce/apex/RainyDayController.keepGeneratedWeek";
 
 /**
- * Generated Schedule's side of c/buildWeek: the week is loadWeek's answer (loaded), read
- * again whole after an update or a Restore (the server sends back only whether it was done).
+ * Where Generated Schedule's week is saved, beside c/generatedWeek (which reads and saves the
+ * week itself): the calls to the server of this screen's own, and its side of c/buildWeek and
+ * c/buildScreen. The week is loadWeek's answer (loaded), read again whole after an update or a
+ * Restore (the server sends back only whether it was done).
  */
 export function generatedWeekAdapter(host) {
   return {
@@ -21,6 +25,10 @@ export function generatedWeekAdapter(host) {
     busy: () => host.actionsDisabled,
     reading: () => host.reading,
     // Each call spelled out with the Apex method's own parameter names, so CI-3 checks them.
+    weekSources: ({ programId, weekId }) =>
+      getWeekSources({ programId, weekId }),
+    keepBeforeRain: ({ scheduleId, name }) =>
+      keepGeneratedWeek({ scheduleId, name }),
     previewPublish: ({ scheduleId }) => previewPublish({ scheduleId }),
     publish: ({ scheduleId, seenRevisions, seenPublishedId }) =>
       publish({ scheduleId, seenRevisions, seenPublishedId }),

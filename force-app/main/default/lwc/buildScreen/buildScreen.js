@@ -1,13 +1,21 @@
 /**
- * What Generated Schedule and Manual Build show the same way, word for word: choosing a program
- * and week, what's still needed, the setup dots and the menu's Update, applying to other weeks,
- * Publish's buttons and words, and telling the page what changed. Each screen keeps its own
- * fields and what differs, and says it through showsBuiltWeek (a built week with days is shown)
- * and weekPickerHeld (the week picker waits on work under way). What acts on the week (Update to
- * match setup, publish, the Versions list and its actions, a hand edit's save) is
- * c/buildWeek; reading the week stays on each screen.
+ * The week on a build screen (Generated Schedule, Manual Build), written once for both: choosing
+ * a program and week (the pickers, the season read again, the Schedules doorway's openWeek and a
+ * reload's openPlace), what's still needed, the setup dots and the menu's Update, applying to
+ * other weeks, what the week can start from (each answer for a week no longer shown dropped),
+ * Publish's buttons and words, the counter's lines, the editor's quiet line and live region,
+ * focus back after Publish, coming back to the window, and telling the page what changed. Each
+ * screen keeps its own fields and what differs, and says it through showsBuiltWeek (a built week
+ * with days is shown), weekPickerHeld (the week picker waits on work under way), refresh() (the
+ * week read again, when nothing is under way) and its adapter (this.adapter, its weekAdapter.js:
+ * where the week is saved, every Apex call that differs between the two screens). What acts on
+ * the week (Update to match setup, publish, the Versions list and its actions, a hand edit's
+ * save) is c/buildWeek; reading the week stays on each screen.
  */
+import setUpItem from "@salesforce/apex/SpecialPlacingController.setUpItem";
+import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import { campZone } from "c/campClock";
+import { failed } from "c/errors";
 import { publishedWord } from "c/publish";
 import { FIELD } from "c/schema";
 import { stillNeeded, stillNeededSentence } from "c/setupRules";
@@ -91,6 +99,248 @@ export const BuildScreen = (Base) =>
           ? `${source.weekName} · ${this.t.s("PublishedSchedule")}`
           : `${source.weekName} · ${source.name}${source.isVersion ? ` (${this.t.sIn("Version")})${savedWhen(source)}` : ""}`
       }));
+    }
+    /** The program and week shown ("programId|weekId"). */
+    get weekKey() {
+      return `${this.programId}|${this.weekId}`;
+    }
+    /**
+     * The season (setup) as given: the program and week shown stay while they are still the
+     * season's, else the first of each.
+     */
+    takeSetup(value) {
+      this._setup = value;
+      const programs = this.programOptions.map((o) => o.value);
+      const weeks = this.weekOptions.map((o) => o.value);
+      if (!programs.includes(this.programId)) {
+        this.programId = programs[0];
+      }
+      if (!weeks.includes(this.weekId)) {
+        this.weekId = weeks[0];
+      }
+    }
+    /**
+     * Opens a week of the season, as choosing it in the week picker does (the Schedules doorway,
+     * wiki decision 61). Not while the picker waits on work under way (weekPickerHeld): the week
+     * shown stays, and the picker says which it is. True when that week is the one shown.
+     */
+    chooseWeek(weekId) {
+      if (!this.weekOptions.some((o) => o.value === weekId)) {
+        return false;
+      }
+      if (weekId === this.weekId) {
+        return true;
+      }
+      if (this.weekPickerHeld) {
+        return false;
+      }
+      this.weekId = weekId;
+      this.load();
+      return true;
+    }
+    /**
+     * A reload back where the screen was (Greg 2026-11-12; WEEK-6.3): its program, when still the
+     * season's, and its week, as chooseWeek. True when that is what is shown.
+     */
+    choosePlace({ programId, weekId }) {
+      const program = this.programOptions.some((o) => o.value === programId)
+        ? programId
+        : this.programId;
+      if (program !== this.programId) {
+        if (this.weekPickerHeld) {
+          return false;
+        }
+        const sameWeek = weekId === this.weekId;
+        this.programId = program;
+        // The week opens with it; a week that isn't there any more: the program on its week shown.
+        if (sameWeek || !this.chooseWeek(weekId)) {
+          this.load();
+        }
+        return true;
+      }
+      return this.chooseWeek(weekId);
+    }
+    /**
+     * Kept on the page behind another screen of Camp Setup (offScreen): coming back to it reads the
+     * week when a window focus was missed meanwhile; when it can't be read yet (work under way),
+     * once that work is done (WEEK-6.16).
+     */
+    putOffScreen(value) {
+      const back = this._offScreen && !value;
+      this._offScreen = !!value;
+      if (back && this.focusMissed && !this.refresh()) {
+        this.readAfterRun = true;
+      }
+    }
+    /**
+     * Coming back to the browser window reads the week again, so other people's changes show. Off
+     * screen, only what setup changed is read (the small read behind its menu item's dot), not the
+     * week (at a big camp every read counts); the week is read once the screen is shown again.
+     */
+    connectedCallback() {
+      this.onWindowFocus = () => {
+        if (!this._offScreen) {
+          this.refresh();
+          return;
+        }
+        this.focusMissed = true;
+        if (this.adapter.scheduleId()) {
+          this.buildWeek.loadSetupChanges();
+        }
+      };
+      window.addEventListener("focus", this.onWindowFocus);
+    }
+    disconnectedCallback() {
+      window.removeEventListener("focus", this.onWindowFocus);
+    }
+    get hasWeekSources() {
+      return this.weekSources.length > 0;
+    }
+    get startFromLabel() {
+      return `Start from another ${this.t.sIn("Week")}`;
+    }
+    /**
+     * What the week shown can start or copy from (WEEK-6.20); an answer for a week no longer shown
+     * is dropped. True once listed for the week still shown. Said when they can't be listed: then
+     * only what needs no other week is offered.
+     */
+    async loadWeekSources() {
+      const key = this.weekKey;
+      this.weekSourcesError = null;
+      try {
+        const sources = await this.adapter.weekSources({
+          programId: this.programId,
+          weekId: this.weekId
+        });
+        if (key === this.weekKey) {
+          this.weekSources = sources || [];
+        }
+        return key === this.weekKey;
+      } catch (e) {
+        if (key === this.weekKey) {
+          this.weekSources = [];
+          this.weekSourcesError = failed(
+            `Other ${this.t.pIn("Week")} couldn't be listed.`,
+            e
+          );
+        }
+        return false;
+      }
+    }
+    /** The editor that draws and edits the week (drawn from the start). */
+    get weekEditor() {
+      return this.template.querySelector('[data-id="week-editor"]');
+    }
+    /**
+     * Said on the editor's quiet line and read out (its live region, the one on the screen, so two
+     * regions never talk over each other).
+     */
+    say(text) {
+      if (this.weekEditor) {
+        this.weekEditor.say(text);
+      }
+    }
+    /** Read out through the editor's live region. The same words twice are still read out. */
+    announce(text) {
+      const editor = this.weekEditor;
+      if (editor) {
+        editor.announce(text);
+      }
+    }
+    /**
+     * A counter line was chosen: that group's week, at that cell when it names one (desktop; the
+     * editor's showLine). A line naming no group goes nowhere.
+     */
+    handleLocate(event) {
+      const line = event.detail;
+      if (!line || !line.groupId || !this.weekEditor) {
+        return;
+      }
+      this.weekEditor.showLine(line);
+    }
+    /** An under or over row: that activity, in Activity View. */
+    handleShowActivity(event) {
+      if (this.weekEditor) {
+        this.weekEditor.showActivity(event.detail.activityId);
+      }
+    }
+    /**
+     * "Set it up" on a cell noted from a file as a special event or day (ADR 0014 slice 4): made
+     * on the server from what the file had, then the week and the season are read again (the
+     * Special events screen lists it). Resolves to what to say.
+     */
+    async setUpNoted({ kind, name }) {
+      const scheduleId = this.adapter.scheduleId();
+      if (!scheduleId) {
+        return null;
+      }
+      const done = await setUpItem({ scheduleId, kind, name });
+      this.dispatchEvent(new CustomEvent("seasonchanged"));
+      this.load(true);
+      return done && done.said;
+    }
+    /**
+     * "Take off <day>" on a day a special day replaces (ADR 0014 slice 6): taken off on the server,
+     * then the week and the season are read again, so the day's own cells are back. Resolves to
+     * what to say.
+     */
+    async takeOffSpecialDay({ specialDayId, day }) {
+      const done = await takeOffDay({
+        request: { specialDayId, weekId: this.weekId, day, answer: null }
+      });
+      this.dispatchEvent(new CustomEvent("seasonchanged"));
+      this.load(true);
+      return done && done.said;
+    }
+    /**
+     * Rainy day (repo docs/adr/0019): the week editor switches the day; first the week is kept as
+     * an automatic version under the name it gives ("Before rainy Monday"), as on the desktop.
+     */
+    async keepBeforeRain(name) {
+      const adapter = this.adapter;
+      await adapter.keepBeforeRain({ scheduleId: adapter.scheduleId(), name });
+      this.buildWeek.loadVersions();
+      this.tellSchedulesChanged();
+    }
+    /**
+     * Focus back to the button it was on (focusOn) once that is drawn enabled again. Unpublish is
+     * gone once the week has nothing published: Publish then. Update to match setup is gone once
+     * the week matches setup: the grid's cell then (the one last focused, on Generated Schedule;
+     * Publish may not be there, and is no place to land after an update).
+     */
+    focusBack() {
+      const id = this.focusOn;
+      this.focusOn = null;
+      if (!this.focusIsLost()) {
+        return;
+      }
+      if (id === "update-to-match") {
+        // The menu's Update to match setup opened the list (ADR 0015 §9): focus goes back to it,
+        // or, once the week matches setup and it is gone, to the grid. After the page has drawn
+        // the menu with what this screen just told it (tellSetupState).
+        Promise.resolve().then(() => {
+          if (
+            this.focusIsLost() &&
+            !this.focusMenuUpdate() &&
+            this.weekEditor
+          ) {
+            this.weekEditor.focusCell(this.focusedCellKey);
+          }
+        });
+        return;
+      }
+      // Unpublish sits in Published's dropdown: back to it while that is open, else to Published,
+      // or to Publish once the week has nothing published.
+      const button =
+        (id === "unpublish"
+          ? this.unpublishTarget()
+          : this.template.querySelector(`[data-id="${id}"]`)) ||
+        this.template.querySelector('[data-id="publish"]');
+      if (button) {
+        button.focus();
+      } else if (this.weekEditor) {
+        this.weekEditor.focusCell(this.focusedCellKey);
+      }
     }
     handleProgram(event) {
       this.programId = event.detail.value;
