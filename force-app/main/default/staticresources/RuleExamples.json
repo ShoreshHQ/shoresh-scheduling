@@ -1,5 +1,5 @@
 {
-  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: importEngine ruleExamples.test.js and RuleExamplesTest; setTimeClashes, the import's review asking about every clash the save refuses (INGEST-3.16: setTimeClashes.js beside SetTimeClashes, the Apex side in SetTimeClashExamplesTest); foldedNames, a name as camps type it, the connector's too (connect common.test.js). sameLocationKept: the place Camp Setup's \"Same location?\" starts on and the AI's read_same_locations says it would keep (API-1.178: c/sameLocation keptByDefault, AgentSameLocations.keptByDefault in SameLocationExamplesTest); places are in the Locations table's order, and opened is the place whose button opened the question (the screen lists it first). Each example's names are its own, so all of them can sit in one season; groups that fit is always 1 or more, as a place's own rule keeps it. renamedFrom: \"was this renamed?\" (INGEST-2.22, API-4.9), FormerNames.renamedFrom (RuleExamplesTest) and the import screens' similarPairs (importEngine renamedExamples.test.js); a record's history, oldest name first, is replayed through FormerNames.note to give its formerNames, and alsoHadIt names the other records the screens ask about where Apex names only the one that had it most recently.",
+  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: importEngine ruleExamples.test.js and RuleExamplesTest; setTimeClashes, the import's review asking about every clash the save refuses (INGEST-3.16: setTimeClashes.js beside SetTimeClashes, the Apex side in SetTimeClashExamplesTest); foldedNames, a name as camps type it, the connector's too (connect common.test.js). sameNameSaid: the question two or more found for one name ask (API-1.25, API-1.182), FoundByName.sameNameSaid (RuleExamplesTest) and the connector's sameNameSaid (connect common.test.js). sameLocationKept: the place Camp Setup's \"Same location?\" starts on and the AI's read_same_locations says it would keep (API-1.178: c/sameLocation keptByDefault, AgentSameLocations.keptByDefault in SameLocationExamplesTest); places are in the Locations table's order, and opened is the place whose button opened the question (the screen lists it first). Each example's names are its own, so all of them can sit in one season; groups that fit is always 1 or more, as a place's own rule keeps it. renamedFrom: \"was this renamed?\" (INGEST-2.22, API-4.9), FormerNames.renamedFrom (RuleExamplesTest) and the import screens' similarPairs (importEngine renamedExamples.test.js); a record's history, oldest name first, is replayed through FormerNames.note to give its formerNames, and alsoHadIt names the other records the screens ask about where Apex names only the one that had it most recently.",
   "foldedNames": [
     {
       "name": "Arts & Crafts",
@@ -108,6 +108,26 @@
       ],
       "asked": "  ",
       "found": []
+    }
+  ],
+  "sameNameSaid": [
+    {
+      "about": "Two spelled differently: each named, both",
+      "names": ["Week 1", "week 1"],
+      "things": "weeks",
+      "said": "\"Week 1\" and \"week 1\" are both weeks with that name, so Shoresh can't tell which you mean. Nothing was changed."
+    },
+    {
+      "about": "Three or more: each named, all",
+      "names": ["Color War", "ColorWar", "COLOR-WAR"],
+      "things": "special events",
+      "said": "\"Color War\", \"ColorWar\" and \"COLOR-WAR\" are all special events with that name, so Shoresh can't tell which you mean. Nothing was changed."
+    },
+    {
+      "about": "Spelled alike: counted, named once",
+      "names": ["Teens", "Teens"],
+      "things": "programs",
+      "said": "There are 2 programs called \"Teens\", so Shoresh can't tell which you mean. Nothing was changed."
     }
   ],
   "renamedFrom": [

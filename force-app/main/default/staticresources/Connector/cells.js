@@ -11,7 +11,14 @@
  * while the connector runs (undo.js, API-1.14). Only finding the cells by their names is
  * done here.
  */
-const { foldName: fold, foundByName, sameNameSaid } = require("./common");
+const {
+  foldName: fold,
+  foundByName,
+  sameNameSaid,
+  namesSaid,
+  noneSaid,
+  oneNamed
+} = require("./common");
 
 // The most group days a clear's yes dialog names (WEEK-6.15).
 const MOST_ROWS = 20;
@@ -24,12 +31,6 @@ class Refused extends Error {
   }
 }
 
-function namesSaid(things, names) {
-  return names.length
-    ? `The ${things}: ${names.join(", ")}.`
-    : `There are no ${things} yet.`;
-}
-
 /**
  * What a list holds in the camp's words, one and many, as a sentence says them ("Edah", "Edot":
  * CORE-1.0, never the word with "s" added).
@@ -39,37 +40,16 @@ function wordsOf(t, term) {
 }
 
 /**
- * The one found as asked (foundByName: spelled exactly so, else the one that reads the same), or a
- * refusal: two or more named (sameNameSaid), none naming what there is; never guessed. nameOf:
- * the names an item answers to (its name first); what: the list's words (wordsOf).
+ * The index of the one found as asked, or refused as every name is (common.js oneNamed,
+ * API-1.182); never guessed. nameOf: the names an item answers to (its name first); what: the
+ * list's words (wordsOf); where: where it was looked for; input: the field that names it.
  */
-function onlyOne(list, asked, nameOf, what, where) {
-  if (!String(asked ?? "").trim()) {
-    throw new Refused(`Say which ${what.one}.`);
+function onlyOne(list, asked, nameOf, what, where, input) {
+  const found = oneNamed(list, asked, { names: nameOf, ...what, where, input });
+  if (found.problem) {
+    throw new Refused(found.problem);
   }
-  const named = list.flatMap((x, at) =>
-    nameOf(x).map((name) => ({ at, name }))
-  );
-  const found = [
-    ...new Set(foundByName(named, asked, (n) => n.name).map((n) => n.at))
-  ];
-  if (found.length === 1) {
-    return found[0];
-  }
-  if (found.length > 1) {
-    throw new Refused(
-      sameNameSaid(
-        found.map((at) => nameOf(list[at])[0]),
-        what.many
-      )
-    );
-  }
-  throw new Refused(
-    `There is no ${what.one} called "${String(asked).slice(0, 80)}"${where}. ${namesSaid(
-      what.many,
-      list.map((x) => nameOf(x)[0])
-    )}`
-  );
+  return found.at;
 }
 
 /**
@@ -107,29 +87,31 @@ function dayIn(ctx, m, asked, weekName, toolSaysReplaced = false) {
   return d;
 }
 
-function groupIn(ctx, d, asked) {
+function groupIn(ctx, d, asked, input = "group") {
   return onlyOne(
     ctx.week[d].groups,
     asked,
     (g) => [g.name],
     wordsOf(ctx.t, "Group"),
-    " on that day"
+    " on that day",
+    input
   );
 }
 
 /** The time block by its name ("Period 2") or its start ("09:00"). */
-function blockIn(ctx, d, asked) {
+function blockIn(ctx, d, asked, input = "time") {
   const blocks = ctx.week[d].blocks;
   const what = wordsOf(ctx.t, "TimeBlock");
   if (foundByName(blocks, asked, (b) => b.name).length) {
-    return onlyOne(blocks, asked, (b) => [b.name], what, " on that day");
+    return onlyOne(blocks, asked, (b) => [b.name], what, " on that day", input);
   }
   return onlyOne(
     blocks,
     asked,
     (b) => [b.name, String(b.startTime || "").slice(0, 5)],
     what,
-    " on that day"
+    " on that day",
+    input
   );
 }
 
@@ -138,8 +120,8 @@ function cellOf(ctx, m, input, weekName, prefix = "") {
   const day = dayIn(ctx, m, input[`${prefix}day`], weekName);
   return {
     day,
-    group: groupIn(ctx, day, input[`${prefix}group`]),
-    block: blockIn(ctx, day, input[`${prefix}time`])
+    group: groupIn(ctx, day, input[`${prefix}group`], `${prefix}group`),
+    block: blockIn(ctx, day, input[`${prefix}time`], `${prefix}time`)
   };
 }
 
@@ -214,7 +196,9 @@ function sideBySideIn(ctx, m, d, found, lead) {
 /** The range asked for on a day: the groups found, and the time blocks from time to through_time. */
 function rangeIn(ctx, d, groups, input) {
   const top = blockIn(ctx, d, input.time);
-  const bottom = input.through_time ? blockIn(ctx, d, input.through_time) : top;
+  const bottom = input.through_time
+    ? blockIn(ctx, d, input.through_time, "through_time")
+    : top;
   return { day: d, groups, top, bottom };
 }
 
@@ -239,7 +223,7 @@ function copyEdit(capability, ctx, m, input, weekName) {
     ctx,
     m,
     d,
-    asked.map((g) => groupIn(ctx, d, g)),
+    asked.map((g) => groupIn(ctx, d, g, "groups")),
     "Copy groups"
   );
   const copied = m.copyRange(ctx, rangeIn(ctx, d, groups, input));
@@ -325,7 +309,8 @@ function eventEdit(capability, ctx, m, input, weekName) {
     input.event,
     (x) => [x.Name],
     wordsOf(ctx.t, "SpecialEvent"),
-    " in this season"
+    " in this season",
+    "event"
   );
   const event = ctx.events[e];
   const d = dayIn(ctx, m, input.day, weekName);
@@ -339,7 +324,7 @@ function eventEdit(capability, ctx, m, input, weekName) {
     ctx,
     m,
     d,
-    [...new Set(asked.map((g) => groupIn(ctx, d, g)))],
+    [...new Set(asked.map((g) => groupIn(ctx, d, g, "groups")))],
     `Choose ${ctx.t.pIn("Group")}`
   );
   const result = m.placeOverRange(
@@ -408,13 +393,18 @@ function typedOf(ctx, m, asked) {
   }
   const byName = (a, b) => a.localeCompare(b);
   throw new Refused(
-    `There is no ${t.sIn("Activity")} or ${t.sIn("ElectiveSet")} called "${said}" in this season. ${namesSaid(
-      `${t.pIn("Activity")} and ${t.pIn("ElectiveSet")}`,
+    noneSaid(
+      asked,
+      {
+        one: `${t.sIn("Activity")} or ${t.sIn("ElectiveSet")}`,
+        many: `${t.pIn("Activity")} and ${t.pIn("ElectiveSet")}`
+      },
       [
         ...(ctx.draft.activities || []).map((a) => a.name).sort(byName),
         ...ctx.sets.map((e) => e.Name).sort(byName)
-      ]
-    )}`
+      ],
+      { where: " in this season", input: "activity" }
+    )
   );
 }
 
@@ -488,7 +478,7 @@ function lengthStep(ctx, m, from, input) {
   const day = ctx.week[from.day];
   const at = m.placement(day, from.group, from.block);
   const name = ctx.nameOf(at.slot, day);
-  const last = blockIn(ctx, from.day, input.ends_at);
+  const last = blockIn(ctx, from.day, input.ends_at, "ends_at");
   if (!m.canMove(at.slot)) {
     throw new Refused(
       `${m.slotName(ctx, from)} holds ${name}, which has no length to change. Nothing was changed.`
@@ -694,7 +684,8 @@ async function specialCell(
         input.column,
         (g) => [g.name],
         wordsOf(ctx.t, ctx.columns),
-        " in this schedule"
+        " in this schedule",
+        "column"
       ),
       block: blockIn(ctx, 0, input.time)
     };
@@ -816,7 +807,10 @@ function draftOf(m, body, input) {
       !foundByName(groups, input.group).length
     ) {
       throw new Refused(
-        `There is no ${ctx.t.sIn("Group")} called "${String(input.group).slice(0, 80)}" on ${input.week}. ${namesSaid(ctx.t.pIn("Group"), groups)}`
+        noneSaid(input.group, wordsOf(ctx.t, "Group"), groups, {
+          where: ` on ${input.week}`,
+          input: "group"
+        })
       );
     }
   }

@@ -3704,7 +3704,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(said).toEqual({
       ok: false,
       status: 400,
-      text: 'There is no pattern "none" on What Shoresh has learned now. There are no patterns there now.'
+      text: 'There is no pattern called "none" on What Shoresh has learned now. There are no patterns there yet.'
     });
   });
 

@@ -6,7 +6,7 @@
  */
 const { requestFor } = require("./camp");
 const { Refused, lockedCells, draftOf, lockKeysOf } = require("./cells");
-const { foundByName, refused, sameNameSaid } = require("./common");
+const { oneNamed, refused } = require("./common");
 const undoHeld = require("./undo");
 
 /**
@@ -176,23 +176,22 @@ async function weekChecks(capability, input, at, checks, edits) {
     ...lines.look,
     ...lines.notes
   ].filter(m.acceptable);
-  // As every name is found (foundByName): spelled exactly so wins; two found that read
-  // differently are asked about. Lines said word for word alike are one line to the AI, so the
-  // first is accepted.
-  const found = foundByName(shown, String(input.line ?? ""), m.wordsOf);
-  if (new Set(found.map(m.wordsOf)).size > 1) {
-    return refused(
-      sameNameSaid(found.map(m.wordsOf), "lines in this week's checks")
-    );
+  // Lines said word for word alike are one line to the AI, so the first is accepted; then found
+  // and refused as every name is (oneNamed, API-1.182): two found that read differently are
+  // asked about.
+  const firsts = new Map();
+  for (const l of shown) {
+    if (!firsts.has(m.wordsOf(l))) firsts.set(m.wordsOf(l), l);
   }
-  const line = found[0];
-  if (!line) {
-    return {
-      ok: false,
-      status: 400,
-      text: `There is no line "${String(input.line || "").slice(0, 120)}" to accept in this week's checks. The lines that can be accepted: ${shown.map(m.wordsOf).join("; ") || "none"}.`
-    };
-  }
+  const found = oneNamed([...firsts.values()], input.line, {
+    names: m.wordsOf,
+    one: "line",
+    many: "lines that can be accepted",
+    where: " in this week's checks",
+    input: "line"
+  });
+  if (found.problem) return refused(found.problem);
+  const line = found.item;
   const kept = at.answer(
     await at.send(capability.api, {
       ...fields,
