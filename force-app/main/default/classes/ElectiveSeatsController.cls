@@ -55,6 +55,24 @@ public with sharing class ElectiveSeatsController {
     }
   }
 
+  /**
+   * changeSeat on a run already read and held (ElectiveRunSeats.forOneSeat), for an AI that looked up its camper and
+   * time there: the run is not read again, and holds the seat as saved after.
+   */
+  public static void changeSeat(ElectiveRunSeats run, String request) {
+    try {
+      ElectiveSeatChange.change(
+        run,
+        (ElectiveSeatChange.ChangeRequest) parse(
+          request,
+          ElectiveSeatChange.ChangeRequest.class
+        )
+      );
+    } catch (Exception e) {
+      throw ScreenErrors.of(e);
+    }
+  }
+
   /** Finalize: the week's seats fixed, or refused with the reason. */
   @AuraEnabled
   public static ElectiveSeats.RunView finalizeRun(Id runId, Decimal revision) {

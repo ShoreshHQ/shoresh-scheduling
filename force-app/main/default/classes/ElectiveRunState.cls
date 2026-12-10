@@ -53,6 +53,24 @@ public with sharing class ElectiveRunState {
     }
   }
 
+  /**
+   * The run as it is now, with one day's seats only, read once the day is known
+   * (readDay): a change of one seat counts and changes nothing on another day (ElectiveRunSeats
+   * .forOneSeat), so a large camp's 12,000 seats are never all held for it (CORE-6.22).
+   */
+  public class OneDay {
+    public final ElectiveRunState state;
+
+    public OneDay(Id runId) {
+      state = new ElectiveRunState(runId, false);
+    }
+
+    /** The day's seats, as readSeats reads them (the same fields and order). */
+    public void readDay(Date day) {
+      state.readSeatsOn(day);
+    }
+  }
+
   private ElectiveRunState(Id runId, Boolean withSeats) {
     run = readRun(runId);
     save = ElectiveBigSave.progressOf(run);
@@ -270,6 +288,29 @@ public with sharing class ElectiveRunState {
         GroupName__c
       FROM Assignment__c
       WHERE ElectiveRun__c = :run.Id
+      WITH USER_MODE
+      ORDER BY Date__c, TimeBlock__c, SpecialBlock__c, Camper__c
+    ];
+  }
+
+  private void readSeatsOn(Date day) {
+    seats = [
+      SELECT
+        Id,
+        Camper__c,
+        Group__c,
+        Date__c,
+        TimeBlock__c,
+        SpecialBlock__c,
+        Offering__c,
+        LinkedChoice__c,
+        Locked__c,
+        ByHand__c,
+        ActivityName__c,
+        LocationName__c,
+        GroupName__c
+      FROM Assignment__c
+      WHERE ElectiveRun__c = :run.Id AND Date__c = :day
       WITH USER_MODE
       ORDER BY Date__c, TimeBlock__c, SpecialBlock__c, Camper__c
     ];

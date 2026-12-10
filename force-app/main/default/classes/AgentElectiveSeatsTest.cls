@@ -430,9 +430,8 @@ private class AgentElectiveSeatsTest {
       ElectiveSeatsController.changeSeat(JSON.serialize(first));
       // Through an AI, the second goes in too.
       List<Object> over = move('Synthetic Camper 2', 'Archery');
-      List<String> read = ElectiveOverSeats.of(
-        ElectiveSeatsController.openRun(AgentElectivesTestData.runId)
-      );
+      List<String> read = ElectiveRunSeats.read(AgentElectivesTestData.runId)
+        .overSeats();
       Test.stopTest();
       Assert.areEqual(200, over[0], String.valueOf(over[1]));
       Assert.areEqual(

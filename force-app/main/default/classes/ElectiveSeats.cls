@@ -314,7 +314,7 @@ public with sharing class ElectiveSeats {
     return view;
   }
 
-  private static OfferingInfo offeringInfo(Offering__c offering) {
+  public static OfferingInfo offeringInfo(Offering__c offering) {
     OfferingInfo made = new OfferingInfo();
     made.id = offering.Id;
     made.activityId = offering.Activity__c;
@@ -356,7 +356,7 @@ public with sharing class ElectiveSeats {
     return made;
   }
 
-  private static CamperInfo camperInfo(Preference__c pref) {
+  public static CamperInfo camperInfo(Preference__c pref) {
     CamperInfo made = new CamperInfo();
     made.id = pref.Camper__c;
     made.name = pref.Camper__r.Name;
