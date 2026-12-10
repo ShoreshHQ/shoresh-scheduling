@@ -48,7 +48,7 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
       );
     }
     String seen = AgentSchedules.holdAsSeen(week, body, 'revision');
-    Map<String, Object> kept = keepFirst(week, change);
+    Kept kept = keepFirst(week, change);
     SlotEdits.Edit edit = new SlotEdits.Edit();
     edit.runs = runs;
     // One edit, as the screen sends one step: made whole or not at all.
@@ -60,30 +60,33 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
     }
     AgentUndoRecord.Made undo = AgentUndoRecord.edit(week.draft.Id, change)
       .after(result.revision);
-    if (!kept.isEmpty()) {
-      undo.keeping((Id) kept.get('version'), (String) kept.get('version_name'));
+    if (kept != null) {
+      undo.keeping(kept.version, kept.name);
     }
     AgentUndoHeld.hold(undo);
     String said = AgentFields.text(body, 'said');
     return change +
       '.' +
       (String.isBlank(said) ? '' : ' ' + said) +
-      (kept.isEmpty()
+      (kept == null
         ? ''
-        : ' The week as it was is kept in Versions as "' +
-          kept.get('version_name') +
-          '".');
+        : ' The week as it was is kept in Versions as "' + kept.name + '".');
   }
 
-  /**
-   * The version kept before the edit, as the screen keeps one ({ version, version_name } for its
-   * Undo), or none: a hand edit keeps none.
-   */
-  protected virtual Map<String, Object> keepFirst(
-    AgentWeeks.Week week,
-    String change
-  ) {
-    return new Map<String, Object>();
+  /** A version kept before the edit, as the screen keeps one: held with the edit for its Undo. */
+  public class Kept {
+    public final Id version;
+    public final String name;
+
+    public Kept(Id version, String name) {
+      this.version = version;
+      this.name = name;
+    }
+  }
+
+  /** The version kept before the edit, or null: a hand edit keeps none. */
+  protected virtual Kept keepFirst(AgentWeeks.Week week, String change) {
+    return null;
   }
 
   /**

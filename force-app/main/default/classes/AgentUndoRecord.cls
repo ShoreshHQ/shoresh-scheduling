@@ -27,10 +27,10 @@ public with sharing class AgentUndoRecord {
 
   /** A record being made: its kind's maker, then the steps its kind needs, in order. */
   public class Made {
-    private final Map<String, Object> record;
+    private final Map<String, Object> fields;
 
     private Made(Id schedule, String kind, String label) {
-      record = new Map<String, Object>{
+      fields = new Map<String, Object>{
         'schedule' => schedule,
         'kind' => kind,
         'label' => label,
@@ -40,26 +40,29 @@ public with sharing class AgentUndoRecord {
 
     /** The week as the change left it (seen: the revision just after it; null on Manual Build). */
     public Made after(String seen) {
-      record.put(SEEN_KEY, seen);
+      fields.put(SEEN_KEY, seen);
       return this;
     }
 
     /** The version the change's save, or the screen's action, kept first (null: none kept). */
     public Made keeping(Id version, String versionName) {
-      record.put(VERSION_KEY, version);
-      record.put(VERSION_NAME_KEY, versionName);
+      fields.put(VERSION_KEY, version);
+      fields.put(VERSION_NAME_KEY, versionName);
       return this;
     }
 
     /** Only the name of the version kept first, the way back (null: none kept). */
     public Made naming(String versionName) {
-      record.put(VERSION_NAME_KEY, versionName);
+      fields.put(VERSION_NAME_KEY, versionName);
       return this;
     }
 
-    /** The record as the answer carries it. */
+    /**
+     * The record as the answer carries it: the map itself, not a copy, so it is the last step
+     * (AgentUndoHeld.hold); a step after it would change what is held.
+     */
     public Map<String, Object> record() {
-      return record;
+      return fields;
     }
   }
 
@@ -95,13 +98,13 @@ public with sharing class AgentUndoRecord {
     GeneratedWeek.LockChange change
   ) {
     Made lock = new Made(schedule, 'lock', label);
-    lock.record.put('action', change.action);
-    lock.record.put(
+    lock.fields.put('action', change.action);
+    lock.fields.put(
       'dateValue',
       change.dateValue == null ? null : String.valueOf(change.dateValue)
     );
-    lock.record.put('groupId', change.groupId);
-    lock.record.put('blockId', change.blockId);
+    lock.fields.put('groupId', change.groupId);
+    lock.fields.put('blockId', change.blockId);
     return lock;
   }
 
