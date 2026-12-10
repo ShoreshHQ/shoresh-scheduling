@@ -86,13 +86,10 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
     }
     Boolean kept = makeChanges(week, keys, stamp);
     String change = 'Update to match setup';
-    Map<String, Object> undo = AgentUndoHeld.entry(
-      week.draft.Id,
-      'none',
-      change
+    AgentUndoHeld.hold(
+      AgentUndoRecord.none(week.draft.Id, change)
+        .naming(kept ? SetupMatch.BEFORE_UPDATE : null)
     );
-    undo.put('version_name', kept ? SetupMatch.BEFORE_UPDATE : null);
-    AgentUndoHeld.hold(undo);
     return 'Updated ' +
       week.name +
       ' on ' +

@@ -7,6 +7,7 @@
 export { LIST_SCREENS, listScreen, cellText, areaHeading } from "./screens";
 export { eventWords } from "./specialScreen";
 export { seededLines } from "./seeded";
+export { counted, countedKinds, savedLines, undoCounts } from "./saved";
 export { listProposal, KEEP, CHANGE, changeKey, skipKey } from "./proposal";
 export {
   similarCards,

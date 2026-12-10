@@ -7,6 +7,7 @@
 export { LIST_SCREENS, listScreen, cellText, areaHeading } from "./engine.lists.screens.mjs";
 export { eventWords } from "./engine.lists.specialScreen.mjs";
 export { seededLines } from "./engine.lists.seeded.mjs";
+export { counted, countedKinds, savedLines, undoCounts } from "./engine.lists.saved.mjs";
 export { listProposal, KEEP, CHANGE, changeKey, skipKey } from "./engine.lists.proposal.mjs";
 export {
   similarCards,

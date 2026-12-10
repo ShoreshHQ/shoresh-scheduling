@@ -186,24 +186,12 @@ private class DayWordsTest {
       ElectivePeriod period = new ElectivePeriod();
       period.day = CAMP_MONDAY.addDays(1);
       period.blockName = 'Period 3';
-      ElectiveSeats.RunView view = new ElectiveSeats.RunView();
-      view.times = new List<ElectivePeriod>{ period };
-      Assert.areEqual(
-        period,
-        AgentMoveElectiveSeat.timeOf(
-          view,
-          new Map<String, Object>{ 'day' => 'Day 2', 'time' => 'Period 3' },
-          CampLabels.modelTermsOnly()
-        )
+      ElectiveRunNames names = new ElectiveRunNames(
+        new List<ElectivePeriod>{ period },
+        CampLabels.modelTermsOnly()
       );
-      Assert.areEqual(
-        period,
-        AgentMoveElectiveSeat.timeOf(
-          view,
-          new Map<String, Object>{ 'day' => 'Tuesday', 'time' => 'Period 3' },
-          CampLabels.modelTermsOnly()
-        )
-      );
+      Assert.areEqual(period, names.time('Day 2', 'Period 3'));
+      Assert.areEqual(period, names.time('Tuesday', 'Period 3'));
       Assert.areEqual('Day 2, Period 3', period.words());
     }
   }

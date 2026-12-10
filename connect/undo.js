@@ -6,13 +6,14 @@
  * and the person's Yes names the change and that time. Each change's answer says what its Undo
  * needs (AgentUndoHeld: the schedule (a week's draft, or a special day's or event's plan), the
  * change's label, when it was made, the revision just after it, and its kind). A week's hand
- * edit's runs back are worked out here, when Undo is asked, with the editor's own working
- * (history.js, moves.js inverse, locks.js stampLocks, saveQueue.js lockTargetOf): the runs
- * reversed, each cell's lock taken back to what it was before the edit unless a Lock or Unlock
- * chose that cell since (lockChosen).
+ * edit is held as the editor's own hand-edit module leaves it (handEditSave.js heldEdit), and its
+ * runs back are worked out there when Undo is asked (undoOf): the runs reversed, each cell's lock
+ * taken back to what it was before the edit unless a Lock or Unlock chose that cell since
+ * (lockChosen).
  * A special plan's cell edit is held the same way, without locks (its page has none).
  *
- * As the editor's history, each schedule keeps its hand edits, newest last, up to 50:
+ * As the editor's history, each schedule keeps its hand edits, newest last, up to the screen's
+ * limit (history.js LIMIT, which a held edit carries):
  *   - "edit": a hand edit, one more step;
  *   - "lock" (a Lock or Unlock) and "kept" (Set it up): the history goes on past it, as the screen's
  *     does (the week is shown again, Undo kept); the cells a Lock reached keep their locks on any
@@ -22,9 +23,6 @@
  *     or import): the history starts over with that change alone;
  *   - "undone": Undo's own answer; the step leaves, and the one before is next.
  */
-
-// The screen's limit (history.js LIMIT).
-const LIMIT = 50;
 
 // By sign-in, then by schedule: { steps (newest last), locks (the week's locks as the connector
 // last left them, a Set of "date|groupId|blockId", or null), seq (the last step's id), chosenAt
@@ -79,12 +77,15 @@ function stepOf(undo, extra = {}) {
 }
 
 /**
- * What a change just made leaves for Undo. A week's hand edit ("edit") comes with back: { sent
- * (its runs as the server took them), before and after (the week's locks either side of it, or
- * null on Manual Build), rain, rainSeen }; a Lock with keys (the cells its choice reached).
+ * What a change just made leaves for Undo. A week's hand edit ("edit") comes with back, as the
+ * editor's heldEdit makes it: { sent (its runs as the server took them), before and after (the
+ * week's locks either side of it, or null on Manual Build), rain (a rainy day's marks from before
+ * it, or null), limit (how many steps the screen's history keeps) }, and without it nothing is
+ * held; a Lock with keys (the cells its choice reached).
  */
 function hold(org, undo, back = null) {
   if (!undo || !undo.schedule) return;
+  // A hand edit is held only with heldEdit's back: its runs, locks and Undo's limit.
   if (undo.kind === "edit" && !back) return;
   const state = stateOf(org, undo.schedule);
   const steps = state.steps;
@@ -132,15 +133,13 @@ function hold(org, undo, back = null) {
   if (undo.kind === "edit") {
     state.seq += 1;
     const step = stepOf(undo, { id: state.seq });
-    if (back) {
-      step.sent = back.sent;
-      step.before = back.before;
-      step.after = back.after;
-      step.rain = back.rain ? rainBack(back.rain, back.rainSeen) : null;
-      state.locks = back.after;
-    }
+    step.sent = back.sent;
+    step.before = back.before;
+    step.after = back.after;
+    step.rain = back.rain;
+    state.locks = back.after;
     state.steps = [...steps.filter((each) => each.kind === "edit"), step].slice(
-      -LIMIT
+      -back.limit
     );
     return;
   }
@@ -161,25 +160,11 @@ function heldNow(org, m = null) {
     if (!step) continue;
     const { id, sent, before, after, _locksAfterUndo, ...said } = step;
     if (sent && m) {
-      const back = m.inverse(sent);
-      if (before && state.locks) {
-        // The editor's own: each cell the step changed the lock of goes back to before it,
-        // unless a Lock or Unlock chose it since; every other cell keeps the lock it has now.
-        const target = m.lockTargetOf(
-          step,
-          step.id,
-          "undo",
-          state.locks,
-          state.chosenAt
-        );
-        said.runs = m.stampLocks(back, state.locks, target);
-        step._locksAfterUndo = back.reduce(
-          (locks, run) => m.foldRun(locks, run, target),
-          state.locks
-        );
-      } else {
-        said.runs = back;
-      }
+      // The editor's own: the runs back; each cell the step changed the lock of goes back to
+      // before it, unless a Lock or Unlock chose it since; every other cell keeps its lock now.
+      const undo = m.undoOf(step, state.locks, state.chosenAt);
+      said.runs = undo.runs;
+      if (undo.locks) step._locksAfterUndo = undo.locks;
     }
     if (!said.rain) delete said.rain;
     tops[schedule] = { schedule, ...said };
@@ -206,24 +191,11 @@ function forgetAll() {
   held.clear();
 }
 
-/** The locks after a week's hand edit, as the screen folds them (locks.js foldRun). */
-function locksAfter(m, sent, liveLocks) {
-  return liveLocks
-    ? sent.reduce((locks, run) => m.foldRun(locks, run), liveLocks)
-    : null;
-}
-
-/** A rainy day's marks as they were before it. */
-function rainBack(rain, seen) {
-  return rain.map((day) => ({ day: day.day, cells: seen || [] }));
-}
-
 module.exports = {
   takeUndo,
   hold,
   heldNow,
   needsEditor,
   nothingHeld,
-  forgetAll,
-  locksAfter
+  forgetAll
 };

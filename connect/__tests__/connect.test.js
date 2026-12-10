@@ -11,14 +11,12 @@ const {
   readResponse,
   call: callAs,
   check,
-  sfPath,
-  sfCommand,
-  sfEnv,
   signIn,
   importModules,
   TOO_BIG,
   PERSON_DECIDES
 } = require("../client");
+const { sfPath, sfCommand, sfEnv } = require("../sfProcess");
 // A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 // A packaged camp: the namespace Salesforce says, handed to the screens' modules.
 const packaged = async () => ({ namespace: "HereComesThe", version: null });
@@ -2762,6 +2760,7 @@ describe("Shoresh for AI tools and the command line", () => {
         engine: require(`${LWC}/importEngine/importEngine.js`),
         lists: require(`${LWC}/lists/lists.js`),
         table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
         terms: require(`${LWC}/terms/terms.js`),
         screens: require(`${LWC}/screens/screens.js`),
         remembered: require(`${LWC}/remembered/remembered.js`),
@@ -2833,6 +2832,74 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(noRegularDay.text).toMatch(/^Added 2 special days\. To undo/);
   });
 
+  // Word walk W6: what an import saved is said once (c/lists savedLines), for the AI as on the screen.
+  it("anImportSaysWhatItDidNotImport: a row that couldn't be read, and a row saved without its rain plan, are said after the save as Import a list's summary says them", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const imports = async () =>
+      importModules({
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
+      });
+    const read = JSON.stringify({
+      season: "Summer 2026",
+      setup: {
+        season: { Id: "a00000000000001AAA", Name: "Summer 2026" },
+        weeks: [],
+        weekExceptions: [],
+        locationTypes: [],
+        locations: [{ Id: "l1", Name: "Gym", GroupsThatFit__c: 2 }],
+        activities: [],
+        programs: [],
+        schedules: [],
+        labels: []
+      },
+      answers: [],
+      seen: "s1"
+    });
+    const save = async (csv, answers = {}) => {
+      const queue = [
+        `HTTP/1.1 200\n\n${read}`,
+        `HTTP/1.1 200\n\n${JSON.stringify({ message: JSON.stringify({ added: { Activity: 1 } }) })}`
+      ];
+      return call(
+        "import_list",
+        {
+          season: "Summer 2026",
+          list: "activities",
+          file_name: "activities.csv",
+          csv_text: csv,
+          answers,
+          save: true,
+          seen: "s1"
+        },
+        { run: async () => queue.shift(), imports }
+      );
+    };
+    const unread = await save(
+      "Activity,Location,Length\nCanoeing,Gym,1\nDrama,Gym,lots"
+    );
+    expect(unread.text).toMatch(
+      /^Added 1 activity\. Not imported: Drama\. To undo this import, use undo_import/
+    );
+    const m = await imports();
+    const noRainPlan = await save("Activity,Rain plan\nHiking,Movies", {
+      [m.rainAddKey("Movies")]: "skip"
+    });
+    expect(noRainPlan.text).toMatch(
+      /^Added 1 activity\. Hiking · no rain plan\. To undo this import/
+    );
+  });
+
   // API-1.80, API-1.81, API-1.82, API-1.83
   it("importsAsTheScreens: a file is reviewed with the import screen's own modules and saved with its own plan only with the seen, and undo asks first and says the screen's words", async () => {
     const LWC = "../../force-app/main/default/lwc";
@@ -2842,6 +2909,7 @@ describe("Shoresh for AI tools and the command line", () => {
         engine: require(`${LWC}/importEngine/importEngine.js`),
         lists,
         table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
         terms: require(`${LWC}/terms/terms.js`),
         screens: require(`${LWC}/screens/screens.js`),
         remembered: require(`${LWC}/remembered/remembered.js`),
@@ -3868,6 +3936,32 @@ describe("Shoresh for AI tools and the command line", () => {
       text: 'Imported 2 campers to "Chugim · Week 2": 2 new.'
     });
     expect(JSON.parse(savedSeen[2].stdin).save).toBe(true);
+    // Word walk W6: a hand change kept and an activity added are said, as the screen's done lines.
+    const keptAndAdded = await call(
+      "import_choices",
+      { ...input, save: true, seen: "none" },
+      {
+        run: answering(
+          [
+            ok(JSON.stringify(read)),
+            message(check),
+            message({
+              campers: 2,
+              added: 1,
+              handKept: 1,
+              activitiesAdded: 1,
+              runName: "Chugim · Week 2",
+              runId: "r1"
+            })
+          ],
+          []
+        ),
+        choices
+      }
+    );
+    expect(keptAndAdded.text).toBe(
+      'Imported 2 campers to "Chugim · Week 2": 1 new; 1 changed by hand: kept; 1 added as activity.'
+    );
 
     // A week with no schedule yet: said as the screen says it, with the step to take, never a
     // list of none to pick from.
@@ -4391,6 +4485,7 @@ describe("Shoresh for AI tools and the command line", () => {
         engine: require(`${LWC}/importEngine/importEngine.js`),
         lists: require(`${LWC}/lists/lists.js`),
         table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
         terms: require(`${LWC}/terms/terms.js`),
         screens: require(`${LWC}/screens/screens.js`),
         remembered: require(`${LWC}/remembered/remembered.js`),
@@ -4565,6 +4660,7 @@ describe("Shoresh for AI tools and the command line", () => {
         engine: require(`${LWC}/importEngine/importEngine.js`),
         lists: require(`${LWC}/lists/lists.js`),
         table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
         terms: require(`${LWC}/terms/terms.js`),
         screens: require(`${LWC}/screens/screens.js`),
         remembered: require(`${LWC}/remembered/remembered.js`),
@@ -5059,6 +5155,8 @@ describe("Shoresh for AI tools and the command line", () => {
       ...[
         "cells.js",
         "client.js",
+        "sfProcess.js",
+        "scheduleViewsNamed.js",
         "electives.js",
         "imports.js",
         "learned.js",
@@ -5412,7 +5510,8 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: every request has a time limit; past it sf is stopped and the person hears Salesforce didn't answer, so whether it was done can't be told", async () => {
-    const { REQUEST_TIME, runSf, NO_ANSWER } = require("../client");
+    const { REQUEST_TIME, NO_ANSWER } = require("../client");
+    const { runSf } = require("../sfProcess");
     expect(REQUEST_TIME).toBe(3 * 60 * 1000);
     // Each request is given the limit, a change's and a read's.
     const limits = [];
@@ -5480,7 +5579,8 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: past the time limit nothing sf started is left running, even one started late by a helper that has already ended", async () => {
-    const { runSf, NO_ANSWER } = require("../client");
+    const { NO_ANSWER } = require("../client");
+    const { runSf } = require("../sfProcess");
     if (process.platform === "win32") return;
     // The stand-in starts a second program late, through a helper that ends at once: that program
     // is no longer under sf (the system takes it over), so a reading of what sf started misses it.
@@ -5545,7 +5645,7 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: stopping sf freezes all it started before stopping any, reading again until nothing new turns up", () => {
-    const { stopTree } = require("../client");
+    const { stopTree } = require("../sfProcess");
     const said = [];
     // What ps answers each time it is read: sf (100) started 101; 101, before it was frozen,
     // started 102; then nothing new. 7 is someone else's.
@@ -5579,7 +5679,7 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: on Windows, what sf started is read first, then its tree stopped, then any that outlived its starter; never one made before its starter or whose starter is running", () => {
-    const { stopTree } = require("../client");
+    const { stopTree } = require("../sfProcess");
     const said = [];
     // sf is 100. Each reading is "pid starter made" a line, as PowerShell's.
     const readings = [
@@ -5612,7 +5712,7 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: on Windows, when the reading fails or hasn't sf in it, sf's tree is stopped with taskkill /T, as before", () => {
-    const { stopTree } = require("../client");
+    const { stopTree } = require("../sfProcess");
     const answers = [
       // PowerShell blocked: it can't start at all.
       () => {
@@ -5644,7 +5744,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.168
   it("API-1.168: on Windows, the reading of every process is PowerShell's own, with when each was made", async () => {
     if (process.platform !== "win32") return;
-    const { listProcesses } = require("../client");
+    const { listProcesses } = require("../sfProcess");
     const { execFile } = require("child_process");
     const all = await new Promise((r) => listProcesses(execFile, r));
     const me = all.find(({ pid }) => pid === process.pid);
@@ -5656,7 +5756,7 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: if ps can't be read, what was frozen is stopped, never left frozen", () => {
-    const { stopTree } = require("../client");
+    const { stopTree } = require("../sfProcess");
     for (const ps of [
       () => {
         throw Object.assign(new Error("spawn ENOEXEC"), { code: "ENOEXEC" });
@@ -5706,7 +5806,7 @@ describe("Shoresh for AI tools and the command line", () => {
           const connector = path.join(dir, "connector.js");
           fs.writeFileSync(
             connector,
-            `require(${JSON.stringify(require.resolve("../client"))}).runSf(["x"], "", 0).then(() => process.exit(0));\n`
+            `require(${JSON.stringify(require.resolve("../sfProcess"))}).runSf(["x"], "", 0).then(() => process.exit(0));\n`
           );
           const parent = spawn(process.execPath, [connector], {
             detached: true,
@@ -5744,7 +5844,8 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.168
   it("API-1.168: an answer bigger than Shoresh reads is said as that, trying again won't help, never as no answer", async () => {
-    const { runSf, ANSWER_TOO_BIG, READ_TOO_BIG } = require("../client");
+    const { ANSWER_TOO_BIG, READ_TOO_BIG } = require("../client");
+    const { runSf } = require("../sfProcess");
     expect(READ_TOO_BIG).toMatch(
       /trying again won't help\. Nothing was changed\./
     );
@@ -5777,12 +5878,8 @@ describe("Shoresh for AI tools and the command line", () => {
 
   // API-1.17
   it("API-1.17: the browser sign-in rejects unless sf says it signed in: an error, its port in use, five minutes gone, each with its own sentence", async () => {
-    const {
-      runSf,
-      SIGN_IN_FAILED,
-      SIGN_IN_SLOW,
-      SIGN_IN_PORT
-    } = require("../client");
+    const { SIGN_IN_FAILED, SIGN_IN_SLOW, SIGN_IN_PORT } = require("../client");
+    const { runSf } = require("../sfProcess");
     if (process.platform === "win32") return;
     const signInWith = (script, limit) =>
       withStandInSf(
@@ -7113,6 +7210,7 @@ describe("a list import says its days as its own season (WEEK-2.6)", () => {
         engine: require(`${LWC}/importEngine/importEngine.js`),
         lists: require(`${LWC}/lists/lists.js`),
         table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
         terms: require(`${LWC}/terms/terms.js`),
         screens: require(`${LWC}/screens/screens.js`),
         remembered: require(`${LWC}/remembered/remembered.js`),

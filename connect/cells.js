@@ -11,7 +11,6 @@
  * while the connector runs (undo.js, API-1.14). Only finding the cells by their names is
  * done here.
  */
-const { locksAfter } = require("./undo");
 const { foldName: fold, foundByName, sameNameSaid } = require("./common");
 
 // The most group days a clear's yes dialog names (WEEK-6.15).
@@ -596,29 +595,24 @@ async function editCells(
   if (step.nothing) {
     return { ok: true, status: 200, text: step.nothing };
   }
-  const sent = m.serverRunsOf(step.runs, ctx.week);
-  // The one lock gate (LOCK-4.13), as the screen's save queue asks it: nothing that would alter a
-  // locked cell is sent, whichever tool worked it out (the server refuses it too).
-  const kept = m.lockedChange(ctx.liveLocks, sent, ctx.week);
-  if (kept) {
-    const run = step.runs[kept.index];
+  // One hand edit, as the screen's save queue makes it (handEditSave.js): the runs as the server
+  // takes them and the one lock gate (LOCK-4.13: nothing that would alter a locked cell is sent,
+  // whichever tool worked it out; the server refuses it too); sent stamped with the locks the
+  // agent read, as the screen stamps (locks.js runsAsSent; Manual Build has none: its runs go as
+  // its screen sends them).
+  const edit = m.handEdit(step.runs, ctx.week, ctx.liveLocks);
+  if (edit.locked) {
     return {
       ok: false,
       status: 400,
-      text: m.lockedWords(ctx, {
-        day: run.day,
-        group: run.group,
-        block: run.first + kept.block
-      })
+      text: m.lockedWords(ctx, edit.locked)
     };
   }
-  // Manual Build has no locks: its runs go as its screen sends them, without any.
-  const runs = ctx.liveLocks ? m.stampLocks(sent, ctx.liveLocks) : sent;
   const saved = await send(capability.api, {
     ...fields,
     change: step.label,
     said: step.said || "",
-    runs,
+    runs: m.runsAsSent(edit.runs, ctx.liveLocks),
     // The week as the agent read it: the save holds the week and refuses it if changed since.
     ...(input.seen ? { revision: input.seen } : {}),
     // A rainy day's marks, and the day's marks as read.
@@ -629,13 +623,7 @@ async function editCells(
   });
   if (saved.undo && saved.undo.kind === "edit") {
     // Its Undo, as the editor's history holds it: the runs back, while the connector runs.
-    hold(saved.undo, {
-      sent,
-      before: ctx.liveLocks,
-      after: locksAfter(m, sent, ctx.liveLocks),
-      rain: step.rain,
-      rainSeen: step.seen
-    });
+    hold(saved.undo, m.heldEdit(edit, step.rain, step.seen));
   }
   return answer(saved);
 }
@@ -720,14 +708,15 @@ async function specialCell(
   if (step.nothing) {
     return { ok: true, status: 200, text: step.nothing };
   }
-  const sent = m.serverRunsOf(step.runs, ctx.week);
+  // The page has no locks: its runs go as they are (handEditSave.js, as the week's).
+  const edit = m.handEdit(step.runs, ctx.week, null);
   const saved = await send(capability.api, {
     ...fields,
     change: step.label,
-    runs: sent
+    runs: edit.runs
   });
   if (saved.undo && saved.undo.kind === "edit") {
-    hold(saved.undo, { sent, before: null, after: null });
+    hold(saved.undo, m.heldEdit(edit));
   }
   return answer(saved);
 }

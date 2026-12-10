@@ -4,7 +4,6 @@ import {
   MAX_RESENDS,
   SaveQueue,
   doingOf,
-  lockTargetOf,
   locksWithWaiting
 } from "../saveQueue";
 import { History } from "../history";
@@ -144,43 +143,6 @@ describe("locks with the edits still waiting", () => {
     };
     const now = locksWithWaiting(new Set([P2]), [waiting]);
     expect([...now]).toEqual([LUNCH]);
-  });
-});
-
-describe("the locks an Undo or Redo leaves", () => {
-  // The step locked Period 2 (a hand edit locks what it places); Lunch stayed unlocked.
-  const record = { before: new Set(), after: new Set([P2]) };
-
-  it("takes off the lock the step brought, on Undo", () => {
-    const target = lockTargetOf(record, 3, "undo", new Set([P2]), new Map());
-    expect(target.has(P2)).toBe(false);
-  });
-
-  it("puts back the step's lock, on Redo", () => {
-    const target = lockTargetOf(record, 3, "redo", new Set(), new Map());
-    expect(target.has(P2)).toBe(true);
-  });
-
-  it("keeps a lock the director chose from the Lock menu since the step", () => {
-    const chosen = new Map([[P2, 3]]);
-    const target = lockTargetOf(record, 3, "undo", new Set([P2]), chosen);
-    expect(target.has(P2)).toBe(true);
-  });
-
-  it("leaves every cell the step didn't change as it is now", () => {
-    const target = lockTargetOf(
-      record,
-      3,
-      "undo",
-      new Set([P2, LUNCH]),
-      new Map()
-    );
-    expect([...target]).toEqual([LUNCH]);
-  });
-
-  it("is null for an edit, and for a step with no locks kept", () => {
-    expect(lockTargetOf(record, 3, "edit", new Set(), new Map())).toBeNull();
-    expect(lockTargetOf(undefined, 3, "undo", new Set(), new Map())).toBeNull();
   });
 });
 

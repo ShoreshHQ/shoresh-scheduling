@@ -375,9 +375,7 @@ private class AgentAskFirstTest {
         throw new SchedulingException(KEPT);
       }
       TestData.camp('Synthetic Camp Tried');
-      AgentUndoHeld.hold(
-        AgentUndoHeld.entry(UserInfo.getUserId(), 'none', 'Deleted')
-      );
+      AgentUndoHeld.hold(AgentUndoRecord.none(UserInfo.getUserId(), 'Deleted'));
       return 'Deleted "' + body.get('version') + '".';
     }
   }

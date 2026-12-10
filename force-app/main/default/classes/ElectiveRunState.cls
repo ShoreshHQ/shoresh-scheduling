@@ -53,6 +53,40 @@ public with sharing class ElectiveRunState {
     }
   }
 
+  /**
+   * The run as it is now, with one day's seats only, read once the day is known
+   * (readDay): a change of one seat counts and changes nothing on another day (ElectiveRunSeats
+   * .forOneSeat), so a large camp's 12,000 seats are never all held for it (CORE-6.22).
+   */
+  public with sharing class OneDay {
+    public final ElectiveRunState state;
+
+    /**
+     * Held first, so two saves of one run take turns and the second sees the first's revision;
+     * refused when it is not there. Every save of a run is held here (held too).
+     */
+    public OneDay(Id runId) {
+      if (
+        [
+            SELECT Id
+            FROM ElectiveRun__c
+            WHERE Id = :runId
+            WITH USER_MODE
+            FOR UPDATE
+          ]
+          .isEmpty()
+      ) {
+        throw notThere();
+      }
+      state = new ElectiveRunState(runId, false);
+    }
+
+    /** The day's seats, as readSeats reads them (the same fields and order). */
+    public void readDay(Date day) {
+      state.readSeatsOn(day);
+    }
+  }
+
   private ElectiveRunState(Id runId, Boolean withSeats) {
     run = readRun(runId);
     save = ElectiveBigSave.progressOf(run);
@@ -78,19 +112,10 @@ public with sharing class ElectiveRunState {
    * second sees the first's revision.
    */
   public static ElectiveRunState held(Id runId) {
-    if (
-      [
-          SELECT Id
-          FROM ElectiveRun__c
-          WHERE Id = :runId
-          WITH USER_MODE
-          FOR UPDATE
-        ]
-        .isEmpty()
-    ) {
-      throw notThere();
-    }
-    return new ElectiveRunState(runId);
+    // Held as a change of one seat holds it (OneDay), then with all its seats.
+    ElectiveRunState state = new OneDay(runId).state;
+    state.readSeats();
+    return state;
   }
 
   /** The camp's words for this run's messages ("spots"), read on first use (word walk W1). */
@@ -270,6 +295,29 @@ public with sharing class ElectiveRunState {
         GroupName__c
       FROM Assignment__c
       WHERE ElectiveRun__c = :run.Id
+      WITH USER_MODE
+      ORDER BY Date__c, TimeBlock__c, SpecialBlock__c, Camper__c
+    ];
+  }
+
+  private void readSeatsOn(Date day) {
+    seats = [
+      SELECT
+        Id,
+        Camper__c,
+        Group__c,
+        Date__c,
+        TimeBlock__c,
+        SpecialBlock__c,
+        Offering__c,
+        LinkedChoice__c,
+        Locked__c,
+        ByHand__c,
+        ActivityName__c,
+        LocationName__c,
+        GroupName__c
+      FROM Assignment__c
+      WHERE ElectiveRun__c = :run.Id AND Date__c = :day
       WITH USER_MODE
       ORDER BY Date__c, TimeBlock__c, SpecialBlock__c, Camper__c
     ];

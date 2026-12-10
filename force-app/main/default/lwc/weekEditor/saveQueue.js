@@ -14,7 +14,9 @@
  * watches it. It reads and writes: queue and saving (setters that tell the host), draft, server
  * (the week as last saved), lockBase, stepLocks, lockChosenAt, stepRain, history,
  * historyVersion, stepSeq, conflict, and the lines notice, toolNotice, unrepeated and pulseKeys.
- * What it asks of the editor: saveRuns, schedule, toServerRuns, refuseWhileRestoring, edited,
+ * A new change goes through handEditSave.js (handEdit: its runs, the lock gate, its locks either
+ * side), as an AI's does; it is stamped when sent (withLocks), with the locks seen when it was made.
+ * What it asks of the editor: saveRuns, schedule, refuseWhileRestoring, edited,
  * startHistoryOver, the words (t, weekName, checked, say, sayOnce, announce, reportError,
  * slotName, dayGroupName, nameOf, itemFor, whyRowsNow, whyNews), replanTool for a day or week
  * tool, refuseLocked, focusAfterQuestion and undoAdded.
@@ -32,6 +34,7 @@ import {
   unlockedSince,
   withLocks
 } from "./locks";
+import { handEdit, locksAround, lockTargetOf } from "./handEditSave";
 
 // How often an edit is sent again, with nothing new to ask, before it is given up.
 export const MAX_RESENDS = 2;
@@ -51,34 +54,6 @@ export function locksWithWaiting(lockBase, queue) {
   );
 }
 
-/**
- * The locks an Undo or Redo of a step leaves (Greg, 2026-10-18: Undo keeps a Lock the director
- * chose). A cell's lock changes only if the step itself changed it and no Lock-menu choice
- * covered the cell since the step: then it is the step's, from before it (Undo) or after it
- * (Redo). Every other cell keeps the lock it has now (`seen`), whoever set it. record: the
- * step's { before, after } locks; chosenAt: each cell's newest step when a Lock choice covered
- * it. Null for an edit, or a step with no locks kept with it.
- */
-export function lockTargetOf(record, stepId, kind, seen, chosenAt) {
-  if (!record || kind === "edit") {
-    return null;
-  }
-  const target = new Set(seen);
-  const stepLeft = kind === "undo" ? record.before : record.after;
-  const chosenSince = (key) => chosenAt.get(key) >= stepId;
-  [...record.before, ...record.after]
-    .filter((key) => record.before.has(key) !== record.after.has(key))
-    .filter((key) => !chosenSince(key))
-    .forEach((key) => {
-      if (stepLeft.has(key)) {
-        target.add(key);
-      } else {
-        target.delete(key);
-      }
-    });
-  return target;
-}
-
 export const SaveQueue = (Base) =>
   class extends Base {
     /** The locks with the edits still waiting made on top, or null when no locks were passed. */
@@ -95,22 +70,19 @@ export const SaveQueue = (Base) =>
       if (this.refuseWhileRestoring()) {
         return false;
       }
-      const serverRuns = this.toServerRuns(runs);
-      const kept = lockedChange(this.liveLocks, serverRuns, this.schedule.days);
-      if (kept) {
-        const run = runs[kept.index];
-        this.refuseLocked({
-          day: run.day,
-          group: run.group,
-          block: run.first + kept.block
-        });
+      // One hand edit, as the AI's is made too (handEditSave.js): its runs as the server takes
+      // them, the lock gate, and its locks either side. It is stamped when sent (saveNext).
+      const edit = handEdit(runs, this.schedule.days, this.liveLocks);
+      if (edit.locked) {
+        this.refuseLocked(edit.locked);
         return false;
       }
+      const serverRuns = edit.runs;
       this.stepSeq += 1;
       const step = { id: this.stepSeq, runs: serverRuns, label, added };
       this.history.record(step);
       this.historyVersion += 1;
-      this.recordLocks(step.id, serverRuns);
+      this.recordLocks(step.id, edit.locks);
       if (rain) {
         // A rainy day's marks go with its step: its Undo puts back the ones from before.
         this.stepRain.set(step.id, rain);
@@ -123,15 +95,11 @@ export const SaveQueue = (Base) =>
      * The locks before and after a step, kept with it (when locks were passed): what an Undo or a
      * Redo of it leaves (lockTarget).
      */
-    recordLocks(stepId, serverRuns) {
-      const before = this.liveLocks;
-      if (!before) {
+    recordLocks(stepId, locks) {
+      if (!locks) {
         return;
       }
-      this.stepLocks.set(stepId, {
-        before,
-        after: serverRuns.reduce((now, run) => foldRun(now, run), before)
-      });
+      this.stepLocks.set(stepId, locks);
       const kept = new Set(
         [...this.history.undos, ...this.history.redos].map((step) => step.id)
       );
@@ -144,13 +112,7 @@ export const SaveQueue = (Base) =>
     refreshLocks(stepId, serverRuns) {
       const record = this.stepLocks.get(stepId);
       if (record) {
-        this.stepLocks.set(stepId, {
-          before: record.before,
-          after: serverRuns.reduce(
-            (now, run) => foldRun(now, run),
-            record.before
-          )
-        });
+        this.stepLocks.set(stepId, locksAround(record.before, serverRuns));
       }
     }
 

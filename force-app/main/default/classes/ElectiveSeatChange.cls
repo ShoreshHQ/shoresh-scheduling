@@ -21,10 +21,31 @@ public with sharing class ElectiveSeatChange {
 
   public static ElectiveSeats.RunView change(ChangeRequest request) {
     refuseIncomplete(request);
-    ElectiveRunState state = ElectiveRunState.held(request.runId);
+    changeIn(ElectiveRunSeats.forOneSeat(request.runId), request);
+    return ElectiveSeats.open(request.runId);
+  }
+
+  /**
+   * The same change on a run held for one seat (ElectiveRunSeats.forOneSeat: an AI's move or lock
+   * finds its camper and time in it first, so the run is read once); only the change's day's seats
+   * are read, and run holds them as saved after.
+   */
+  public static void change(ElectiveRunSeats run, ChangeRequest request) {
+    refuseIncomplete(request);
+    changeIn(run, request);
+  }
+
+  private static void changeIn(ElectiveRunSeats run, ChangeRequest request) {
+    ElectiveRunState state = run.state;
+    run.readDay(request.day);
     state.refuseUnlessCurrent(request.revision);
     state.groupOf(request.camperId);
-    Assignment__c seat = seatAt(state, request);
+    Assignment__c seat = run.seatAt(
+      request.camperId,
+      request.day,
+      request.blockId
+    );
+    Boolean isNew = seat == null;
     if (movesTo(seat, request)) {
       seat = moved(state, seat, request);
     } else if (seat != null && request.locked != null) {
@@ -42,7 +63,11 @@ public with sharing class ElectiveSeatChange {
       Database.rollback(before);
       throw e;
     }
-    return ElectiveSeats.open(request.runId);
+    if (isNew) {
+      run.added(seat);
+    }
+    // The run, its day's seats and the change, held at once.
+    HeapPeak.note('one seat changed in a run read once');
   }
 
   /** Why nothing changed: the camper already holds that offering then, or the seat is gone. */
@@ -122,28 +147,5 @@ public with sharing class ElectiveSeatChange {
     result.ByHand__c = true;
     result.Locked__c = true;
     return result;
-  }
-
-  private static Assignment__c seatAt(
-    ElectiveRunState state,
-    ChangeRequest request
-  ) {
-    String key = ElectiveSeatChecks.seatKey(
-      request.camperId,
-      request.day,
-      request.blockId
-    );
-    for (Assignment__c seat : state.seats) {
-      if (
-        ElectiveSeatChecks.seatKey(
-          seat.Camper__c,
-          seat.Date__c,
-          ElectiveSeatChecks.blockOf(seat)
-        ) == key
-      ) {
-        return seat;
-      }
-    }
-    return null;
   }
 }

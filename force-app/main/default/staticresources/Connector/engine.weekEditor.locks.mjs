@@ -269,8 +269,17 @@ export function withLocks(entry) {
   }
   return {
     ...entry.edit,
-    runs: stampLocks(entry.edit.runs, entry.seen, entry.locksTarget)
+    runs: runsAsSent(entry.edit.runs, entry.seen, entry.locksTarget)
   };
+}
+
+/**
+ * Runs as they are sent: stamped with the locks seen (and, for an Undo or Redo, the locks to
+ * leave: stampLocks), or as they are when no locks were passed (Manual Build, a special day's
+ * page). The screen's save queue sends this way (withLocks), and so does Shoresh's connector.
+ */
+export function runsAsSent(runs, seen, target) {
+  return seen ? stampLocks(runs, seen, target) : runs;
 }
 
 /**

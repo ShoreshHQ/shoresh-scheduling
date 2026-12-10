@@ -36,9 +36,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
       AgentFields.text(body, 'elective_set')
     );
     Id runId = committedRun(season, electiveSet, week);
-    AgentAskFirst.stateIs(
-      String.valueOf(ElectiveSeatsController.openRun(runId).revision)
-    );
+    AgentAskFirst.stateIs(String.valueOf(ElectiveRunSeats.revisionOf(runId)));
     CampLabels words = IncomingSeason.labelsOf(season.Id);
     return 'This finalizes ' +
       electiveSet.Name +
@@ -68,7 +66,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
     try {
       view = ElectiveSeatsController.finalizeRun(
         runId,
-        ElectiveSeatsController.openRun(runId).revision
+        ElectiveRunSeats.revisionOf(runId)
       );
     } catch (Exception e) {
       throw AgentRefusal.wrapped('Not finalized. ', e);

@@ -141,8 +141,9 @@ const FAMILIES = {
       "weekEditor.rain",
       "weekEditor.moves",
       "weekEditor.commands",
-      // lockTargetOf: the locks an Undo leaves, as the editor's history works them out (undo.js).
-      "weekEditor.saveQueue"
+      // A hand edit from its runs to saved and held for Undo, as the save queue makes it (cells.js,
+      // undo.js).
+      "weekEditor.handEditSave"
     ],
     cant: "can't change several cells",
     handle: byDoes({
@@ -226,6 +227,7 @@ const FAMILIES = {
       "importEngine.importEngine",
       "lists.lists",
       "listImport.table",
+      "listImport.flow",
       "terms.terms",
       "screens.screens",
       "remembered.remembered",
@@ -240,6 +242,7 @@ const FAMILIES = {
       engine,
       lists,
       table,
+      listFlow,
       terms,
       screens,
       remembered,
@@ -253,6 +256,7 @@ const FAMILIES = {
         engine,
         lists,
         table,
+        listFlow,
         terms,
         screens,
         remembered,
@@ -406,7 +410,7 @@ function loadModule(name) {
 /**
  * The Schedules view module (the files family's too), with the camp's namespace on its field
  * names: the published group schedule's rows name two groups of one name with it (DIV-1.4,
- * client.js twinsNamed).
+ * scheduleViewsNamed.js).
  */
 function loadViews(namespace) {
   globalThis.PACKAGE_NAMESPACE = namespace;
@@ -468,6 +472,8 @@ function importModules(m) {
     ...m.engine,
     ...m.lists,
     importTable: m.table.importTable,
+    // Import a list's and the worksheet's review, start to save, as the screen works it out.
+    listFlow: m.listFlow,
     buildTerms: m.terms.buildTerms,
     listed: m.terms.listed,
     screenLabels: m.screens.screenLabels,

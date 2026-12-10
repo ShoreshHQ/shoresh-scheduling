@@ -139,7 +139,7 @@ public with sharing class AgentSpecials {
    * starts over, as the connector's does (API-1.14).
    */
   public static void undoNone(Found found, String change) {
-    AgentUndoHeld.hold(AgentUndoHeld.entry(found.owner.itemId, 'none', change));
+    AgentUndoHeld.hold(AgentUndoRecord.none(found.owner.itemId, change));
   }
 
   /** The plan's revision as the agent reads it and sends it back as seen. */

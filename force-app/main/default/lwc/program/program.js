@@ -11,6 +11,7 @@ import { WEEKDAYS, weekOrder } from "c/importEngine";
 import { spokenWeekday } from "c/dayNames";
 import { moveNote } from "./groupMoves";
 import { fixedOver } from "./fixedOver";
+import { newRowIn } from "c/setupKinds";
 
 /**
  * DIV-1.1 (Greg 2026-10-27): a group may be in no division. It is held alone in a division record
@@ -420,7 +421,7 @@ export default class Program extends LightningElement {
 
   get fixedDefaults() {
     return {
-      [FIXED.Program]: this.programId,
+      ...newRowIn("FixedActivity", this.programId),
       [FIXED.Length]: 1
     };
   }
@@ -428,7 +429,7 @@ export default class Program extends LightningElement {
   get recurringDefaults() {
     // No day ticked: the scheduler ticks at least one (Greg, 2026-10-16).
     const defaults = {
-      [RECURRING.Program]: this.programId,
+      ...newRowIn("RecurringActivity", this.programId),
       [RECURRING.Length]: 1
     };
     WEEKDAYS.forEach((day) => {
@@ -587,13 +588,13 @@ export default class Program extends LightningElement {
 
   get blockDefaults() {
     return {
-      [BLOCK.Program]: this.programId,
+      ...newRowIn("TimeBlock", this.programId),
       [BLOCK.PartOfDay]: ""
     };
   }
 
   get divisionDefaults() {
-    return { [FIELD.Division.Program]: this.programId };
+    return newRowIn("Division", this.programId);
   }
 
   /** The division choices: real divisions, then "No division" (DIV-1.1). */

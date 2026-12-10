@@ -48,7 +48,7 @@ global with sharing class AgentClearCells {
         sentences(body.get('preview'));
     }
 
-    protected override Map<String, Object> keepFirst(
+    protected override AgentCells.Kept keepFirst(
       AgentWeeks.Week week,
       String change
     ) {
@@ -57,10 +57,10 @@ global with sharing class AgentClearCells {
       // said and held for Undo is the one saved.
       String kept = ('Before Clear ' + change.removeStart(CLEARED))
         .abbreviate(SchedulesController.NAME_LIMIT);
-      return new Map<String, Object>{
-        'version' => AgentScreenVersions.keepVersion(week, kept),
-        'version_name' => kept
-      };
+      return new AgentCells.Kept(
+        AgentScreenVersions.keepVersion(week, kept),
+        kept
+      );
     }
   }
 

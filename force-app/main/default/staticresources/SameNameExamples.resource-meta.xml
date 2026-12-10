@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<StaticResource xmlns="http://soap.sforce.com/2006/04/metadata">
+    <cacheControl>Private</cacheControl>
+    <contentType>application/json</contentType>
+    <description>Two groups of one name in a published week, and the schedules Shoresh sends for it, as Shoresh and its AI connector both read them. Read only by tests.</description>
+</StaticResource>
