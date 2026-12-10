@@ -27,7 +27,7 @@ public with sharing class ElectiveFinalize {
     state.refuseUnlessCurrent(revision);
     refuseUnready(state);
     // ELECT-5.7: an offering over its seats is shown while the seats are a draft, and refused here.
-    List<String> over = new ElectiveOverAtFinalize(state).find();
+    List<String> over = new ElectiveRunSeats(state).overSeats();
     if (!over.isEmpty()) {
       throw new SchedulingException(
         AgentRefusal.withFix(over[0], 'Move a camper, then finalize.')

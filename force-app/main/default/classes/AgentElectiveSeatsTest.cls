@@ -430,9 +430,8 @@ private class AgentElectiveSeatsTest {
       ElectiveSeatsController.changeSeat(JSON.serialize(first));
       // Through an AI, the second goes in too.
       List<Object> over = move('Synthetic Camper 2', 'Archery');
-      List<String> read = ElectiveOverSeats.of(
-        ElectiveSeatsController.openRun(AgentElectivesTestData.runId)
-      );
+      List<String> read = ElectiveRunSeats.read(AgentElectivesTestData.runId)
+        .overSeats();
       Test.stopTest();
       Assert.areEqual(200, over[0], String.valueOf(over[1]));
       Assert.areEqual(
@@ -454,6 +453,36 @@ private class AgentElectiveSeatsTest {
         );
         Assert.isTrue(seat.Locked__c && seat.ByHand__c, 'a locked hand move');
       }
+    }
+  }
+
+  // ELECT-4.5, CORE-6.22: a run read for one seat (an AI's move or lock) holds that day's seats
+  // only, so it refuses to list what is over or to be shown, rather than leave the other days out.
+  @IsTest
+  static void aRunReadForOneSeatNeverListsTheWholeRun() {
+    System.runAs(TestData.scheduler()) {
+      dramaAndOneArcherySeat();
+      Test.startTest();
+      ElectiveRunSeats oneSeat = ElectiveRunSeats.forOneSeat(
+        AgentElectivesTestData.runId
+      );
+      oneSeat.readDay(AgentElectivesTestData.MONDAY);
+      List<String> refused = new List<String>();
+      try {
+        oneSeat.overSeats();
+      } catch (IllegalArgumentException e) {
+        refused.add('over');
+      }
+      try {
+        oneSeat.view();
+      } catch (IllegalArgumentException e) {
+        refused.add('view');
+      }
+      List<String> whole = ElectiveRunSeats.read(AgentElectivesTestData.runId)
+        .overSeats();
+      Test.stopTest();
+      Assert.areEqual(new List<String>{ 'over', 'view' }, refused);
+      Assert.isNotNull(whole, 'a whole run still lists');
     }
   }
 
