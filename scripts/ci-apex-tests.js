@@ -48,7 +48,8 @@ const MIRRORED_SCREENS = {
   program: "AgentSetupNewRow",
   newRows: "AgentSetupNewRow",
   errors: "AgentVersions",
-  sameLocation: "AgentSameLocations"
+  sameLocation: "AgentSameLocations",
+  setupKinds: "SetupKinds"
 };
 
 // The Apex tests that read each shared-examples static resource: a change to the examples runs
