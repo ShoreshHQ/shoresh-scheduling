@@ -64,6 +64,7 @@ const APEX_READ_RESOURCES = [
   "FixedOverExamples",
   "NewRowExamples",
   "RuleExamples",
+  "SameNameExamples",
   "SeatExamples",
   "UndoRecordExamples",
   "SetupKinds"
