@@ -302,6 +302,48 @@ private class AgentVersionsTest {
     }
   }
 
+  // API-1.34: someone else saved the week after the AI's restore read it: refused (409) with
+  // nothing restored and no "Before Restore" kept.
+  @IsTest
+  static void aRestoreOnAWeekSavedSinceItWasReadIsRefused() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      GeneratedScheduleController.saveVersion(draftId, 'Plain');
+      // The ticket the restore read, then someone else's save of the week's first day.
+      List<ScheduleDays.DayGrid> read = ScheduleDays.read(draftId);
+      AgentScreenVersions.seenForTest = WeekTickets.stamp(read);
+      ScheduleDaySaves.write(
+        draftId,
+        new List<ScheduleDaySaves.DaySave>{
+          new ScheduleDaySaves.DaySave(
+            read[0].day,
+            read[0].grid,
+            read[0].revision
+          )
+        }
+      );
+      String weekBefore = WeekTickets.stamp(ScheduleDays.read(draftId));
+      Test.startTest();
+      List<Object> refused = post(
+        'restore',
+        new Map<String, Object>{ 'version' => 'Plain' }
+      );
+      Test.stopTest();
+      Assert.areEqual(409, refused[0], String.valueOf(refused[1]));
+      Assert.areEqual(
+        'Someone else changed this week since you opened it, so nothing was restored.',
+        refused[1]
+      );
+      Assert.areEqual(0, named(ManualVersions.BEFORE_RESTORE).size());
+      Assert.areEqual(
+        weekBefore,
+        WeekTickets.stamp(ScheduleDays.read(draftId)),
+        'the week as the other person saved it'
+      );
+    }
+  }
+
   // API-1.33, API-1.34
   @IsTest
   static void restoreStartsAWeekNotBuilt() {

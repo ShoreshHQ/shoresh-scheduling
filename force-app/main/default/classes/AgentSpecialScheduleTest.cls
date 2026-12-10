@@ -570,6 +570,64 @@ private class AgentSpecialScheduleTest {
     }
   }
 
+  // API-1.79: a kind a noted cell can't be set up as is refused at the door's own web address,
+  // naming the kinds there are, with nothing made.
+  @IsTest
+  static void setItUpRefusesAKindItCantSetUp() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id draftId = ManualBuildController.startBlankWeek(
+          ids.get('Main'),
+          ids.get('Week 1')
+        )
+        .schedule.schedule.id;
+      String weekBefore = WeekTickets.stamp(ScheduleDays.read(draftId));
+      RestContext.request = new RestRequest();
+      RestContext.request.httpMethod = 'POST';
+      RestContext.request.requestBody = Blob.valueOf(
+        JSON.serialize(
+          new Map<String, Object>{
+            'season' => seasonName(ids.get('Season')),
+            'week' => 'Week 1',
+            'program' => 'Main',
+            'kind' => 'activity',
+            'name' => 'Carnival'
+          }
+        )
+      );
+      RestContext.response = new RestResponse();
+      Test.startTest();
+      AgentSetUpNoted.post();
+      Test.stopTest();
+      Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      );
+      Assert.areEqual(
+        400,
+        RestContext.response.statusCode,
+        String.valueOf(answer)
+      );
+      Assert.areEqual(
+        'Say the kind (special event, special day or elective set) and the name the cell notes.',
+        answer.get('message')
+      );
+      Assert.areEqual(
+        weekBefore,
+        WeekTickets.stamp(ScheduleDays.read(draftId)),
+        'nothing changed'
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM SpecialEvent__c
+          WHERE Name = 'Carnival'
+          WITH SYSTEM_MODE
+        ]
+      );
+    }
+  }
+
   @IsTest
   static void aTripIsSetUpAsASpecialDay() {
     // SPECIAL-1.5: a trip is set up as a special day, through an AI as on the screen.

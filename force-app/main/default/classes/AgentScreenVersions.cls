@@ -6,6 +6,11 @@
  * screens make. Runs in user mode, as AgentWeeks.
  */
 public with sharing class AgentScreenVersions {
+  // For tests: the week's ticket as read before someone else saved it, the race between this
+  // read and the restore's lock that one test transaction can't make on its own.
+  @TestVisible
+  private static String seenForTest;
+
   /** The week as it is now, kept as the screen keeps it before Rainy day (Auto-saved). */
   public static Id keepVersion(AgentWeeks.Week week, String name) {
     return week.manual
@@ -51,7 +56,8 @@ public with sharing class AgentScreenVersions {
         versionId
       );
     }
-    String seen = WeekTickets.stamp(ScheduleDays.read(week.draft.Id));
+    String seen = seenForTest ??
+      WeekTickets.stamp(ScheduleDays.read(week.draft.Id));
     return week.manual
       ? ManualBuildController.restoreVersion(week.draft.Id, versionId, seen)
           .changedSince != true
