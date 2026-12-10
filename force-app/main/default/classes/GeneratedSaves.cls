@@ -117,7 +117,11 @@ public with sharing class GeneratedSaves {
   private GeneratedWeek.Result again(Schedule__c draft) {
     List<ScheduleDays.DayGrid> days = ScheduleDays.read(draft.Id);
     if (
-      !WeekTickets.seenNullAsEmpty(WeekTickets.stamp(days), request.revision)
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.SAVE,
+        WeekTickets.stamp(days),
+        request.revision
+      )
     ) {
       return conflict(ScheduleDaySaves.CHANGED_SINCE);
     }

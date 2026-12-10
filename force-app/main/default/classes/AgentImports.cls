@@ -142,13 +142,10 @@ public with sharing class AgentImports {
   }
 
   private static String seenOf(Map<String, Object> body) {
-    String seen = AgentFields.text(body, 'seen');
-    if (String.isBlank(seen)) {
-      throw new SchedulingException(
-        'Send the seen the review gave, so a change someone made since isn\'t replaced unseen.'
-      );
-    }
-    return seen;
+    return AgentSeen.ticket(
+      body,
+      'Send the seen the review gave, so a change someone made since isn\'t replaced unseen.'
+    );
   }
 
   /** The plan as the connector sent it: never respaced (a name's own spaces are kept). */

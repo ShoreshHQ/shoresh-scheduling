@@ -76,13 +76,10 @@ global with sharing class AgentUndoImport implements AgentRequest.Change, AgentA
   }
 
   private static String seenOf(Map<String, Object> body) {
-    String seen = AgentFields.text(body, 'seen');
-    if (String.isBlank(seen)) {
-      throw new SchedulingException(
-        'Send the seen read_last_imports gave, so an import made since isn\'t undone unseen.'
-      );
-    }
-    return seen;
+    return AgentSeen.ticket(
+      body,
+      'Send the seen read_last_imports gave, so an import made since isn\'t undone unseen.'
+    );
   }
 
   /**

@@ -44,7 +44,8 @@ global with sharing class AgentLock implements AgentRequest.Change {
   public String run(Map<String, Object> body) {
     AgentWeeks.Week week = AgentSchedules.eitherOf(body);
     AgentSchedules.refuseLocks(week);
-    String seen = seenOf(body);
+    // The week as the AI read it (its ticket): never the week read here in its place.
+    String seen = AgentSeen.ticket(body, AgentSchedules.SAY_SEEN);
     AgentLockScope scope = new AgentLockScope(action, body, week);
     GeneratedWeek.LockChange change = scope.change;
     String place = scope.place;
@@ -84,14 +85,5 @@ global with sharing class AgentLock implements AgentRequest.Change {
         place +
         ' to lock: it is locked already, or holds only Open cells or fixed or recurring activities (lock an Open cell on its own).'
       : 'Nothing in ' + place + ' is locked.';
-  }
-
-  /** The week as the AI read it (its ticket): never the week read here in its place. */
-  private static String seenOf(Map<String, Object> body) {
-    String seen = AgentFields.text(body, 'seen');
-    if (String.isBlank(seen)) {
-      throw new SchedulingException(AgentSchedules.SAY_SEEN);
-    }
-    return seen;
   }
 }
