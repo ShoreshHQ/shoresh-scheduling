@@ -63,6 +63,7 @@ const EXAMPLES_READ_BY = {
     "SameLocationExamplesTest",
     "SetTimeClashExamplesTest"
   ],
+  SameNameExamples: ["SameNameExamplesTest"],
   SeatExamples: ["ElectiveSeatExamplesTest"]
 };
 

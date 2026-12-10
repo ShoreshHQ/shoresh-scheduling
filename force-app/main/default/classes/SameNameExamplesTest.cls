@@ -22,21 +22,27 @@ private class SameNameExamplesTest {
   // DIV-1.4, API-6.6
   @IsTest
   static void theGroupScheduleGoesOutAsTheExamplesSay() {
-    sendsAsTheExamplesSay(
+    Map<String, Object> example = (Map<String, Object>) examples()
+      .get('group_schedule');
+    List<String> answers = sentFor(
       new OutgoingGroupSchedule(),
-      'Read_Group_Schedules',
-      'group_schedule'
+      'Read_Group_Schedules'
     );
+    Assert.areEqual((String) example.get('csv'), answers[1]);
+    sameAnswer((Map<String, Object>) example.get('json'), answers[0]);
   }
 
   // DIV-1.4
   @IsTest
   static void theActivityScheduleGoesOutAsTheExamplesSay() {
-    sendsAsTheExamplesSay(
+    Map<String, Object> example = (Map<String, Object>) examples()
+      .get('activity_schedule');
+    List<String> answers = sentFor(
       new OutgoingActivitySchedule(),
-      'Read_Activity_Schedules',
-      'activity_schedule'
+      'Read_Activity_Schedules'
     );
+    Assert.areEqual((String) example.get('csv'), answers[1]);
+    sameAnswer((Map<String, Object>) example.get('json'), answers[0]);
   }
 
   // DIV-1.4: the week view the connector names the rows on draws the published day as written.
@@ -135,30 +141,33 @@ private class SameNameExamplesTest {
     }
   }
 
-  /** The capability's answer, JSON and CSV, as one sender holding only its permission set. */
-  private static void sendsAsTheExamplesSay(
+  /**
+   * The capability's answer for the examples' published week, as JSON then as CSV, as a sender
+   * holding only its permission set.
+   */
+  private static List<String> sentFor(
     OutgoingDoors.Capability capability,
-    String permissionSet,
-    String key
+    String permissionSet
   ) {
-    Map<String, Object> all = examples();
-    Map<String, Object> published = (Map<String, Object>) all.get('published');
-    Map<String, Object> example = (Map<String, Object>) all.get(key);
+    Map<String, Object> published = (Map<String, Object>) examples()
+      .get('published');
     IncomingTestData camp = new IncomingTestData();
     publish(camp, published);
     User sender = camp.sender(permissionSet);
     String week = (String) published.get('week');
-    String asJson;
-    String asCsv;
+    List<String> answers = new List<String>();
     System.runAs(sender) {
-      asJson = sent(capability, week, false);
-      asCsv = sent(capability, week, true);
+      answers.add(answerOf(capability, week, false));
+      answers.add(answerOf(capability, week, true));
     }
-    Assert.areEqual((String) example.get('csv'), asCsv);
+    return answers;
+  }
+
+  /** The JSON answer: the same season, week and records as the example's. */
+  private static void sameAnswer(Map<String, Object> want, String asJson) {
     Map<String, Object> got = (Map<String, Object>) JSON.deserializeUntyped(
       asJson
     );
-    Map<String, Object> want = (Map<String, Object>) example.get('json');
     Assert.areEqual(want.keySet(), got.keySet(), asJson);
     Assert.areEqual(want.get('season'), got.get('season'));
     Assert.areEqual(want.get('week'), got.get('week'));
@@ -187,7 +196,7 @@ private class SameNameExamplesTest {
   }
 
   /** What the door answers for the week, as the connector asks it. */
-  private static String sent(
+  private static String answerOf(
     OutgoingDoors.Capability capability,
     String week,
     Boolean asCsv
@@ -228,6 +237,36 @@ private class SameNameExamplesTest {
       .StartDate__c,
       'The examples\' day is the first of their week.'
     );
+    ScheduleGrid grid = gridOf(camp, published);
+    placeGroups(grid, programId, (List<Object>) published.get('groups'));
+    Schedule__c schedule = new Schedule__c(
+      Program__c = programId,
+      Week__c = weekId,
+      Name = 'Published',
+      Status__c = 'Published',
+      Origin__c = 'Manual'
+    );
+    PublishedGuard.allow();
+    Database.insert(schedule, AccessLevel.SYSTEM_MODE);
+    Database.insert(
+      new ScheduleDay__c(
+        Schedule__c = schedule.Id,
+        Date__c = day,
+        Part__c = 1,
+        Revision__c = 1,
+        GridFormatVersion__c = ScheduleGrid.FORMAT_VERSION,
+        Grid__c = grid.toText()
+      ),
+      AccessLevel.SYSTEM_MODE
+    );
+    PublishedGuard.done();
+  }
+
+  /** The day's time blocks and what is placed, each activity made in the season. */
+  private static ScheduleGrid gridOf(
+    IncomingTestData camp,
+    Map<String, Object> published
+  ) {
     ScheduleGrid grid = new ScheduleGrid();
     for (Object each : (List<Object>) published.get('blocks')) {
       Map<String, Object> block = (Map<String, Object>) each;
@@ -256,6 +295,18 @@ private class SameNameExamplesTest {
         )
       );
     }
+    return grid;
+  }
+
+  /**
+   * Each group with its row of cells, made in its division (made too) when the program hasn't
+   * one of that name there yet.
+   */
+  private static void placeGroups(
+    ScheduleGrid grid,
+    Id programId,
+    List<Object> placed
+  ) {
     Map<String, Id> divisions = new Map<String, Id>();
     Map<String, Id> groups = new Map<String, Id>();
     for (Group__c grp : [
@@ -267,7 +318,7 @@ private class SameNameExamplesTest {
       divisions.put(grp.Division__r.Name, grp.Division__c);
       groups.put(grp.Division__r.Name + '|' + grp.Name, grp.Id);
     }
-    for (Object each : (List<Object>) published.get('groups')) {
+    for (Object each : placed) {
       Map<String, Object> grp = (Map<String, Object>) each;
       String name = (String) grp.get('name');
       String division = (String) grp.get('division');
@@ -281,26 +332,5 @@ private class SameNameExamplesTest {
       grid.groups.add(new ScheduleGrid.GroupRef(groups.get(key), name));
       grid.rows.add(((String) grp.get('row')).split(',', -1));
     }
-    Schedule__c schedule = new Schedule__c(
-      Program__c = programId,
-      Week__c = weekId,
-      Name = 'Published',
-      Status__c = 'Published',
-      Origin__c = 'Manual'
-    );
-    PublishedGuard.allow();
-    Database.insert(schedule, AccessLevel.SYSTEM_MODE);
-    Database.insert(
-      new ScheduleDay__c(
-        Schedule__c = schedule.Id,
-        Date__c = day,
-        Part__c = 1,
-        Revision__c = 1,
-        GridFormatVersion__c = ScheduleGrid.FORMAT_VERSION,
-        Grid__c = grid.toText()
-      ),
-      AccessLevel.SYSTEM_MODE
-    );
-    PublishedGuard.done();
   }
 }

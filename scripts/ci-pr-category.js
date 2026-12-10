@@ -62,6 +62,7 @@ const APEX_READ_RESOURCES = [
   "FixedOverExamples",
   "NewRowExamples",
   "RuleExamples",
+  "SameNameExamples",
   "SeatExamples"
 ];
 const APEX_READ_PATHS = APEX_READ_RESOURCES.map(
