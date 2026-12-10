@@ -11,9 +11,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # A new push cancels the older run of the same pull request, or of main. The nightly and
-  # by-hand full runs have their own group and are never cancelled by a merge.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # A new push cancels the older run of the same pull request, or of main. A nightly or by-hand
+  # full run gets a group of its own (its run id), so it is never cancelled by a merge, nor
+  # replaced while waiting by a second by-hand run: GitHub keeps only one waiting run per group.
+  # They take turns in the test org at the org job instead (docs/ci-setup.md, CI-8).
+  group: ci-${{ github.event_name }}-${{ github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || 'latest' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
@@ -313,7 +315,8 @@ jobs:
     # keeps only one waiting and cancels it when another arrives (docs/ci-setup.md).
     # A docs-only pull request, or a single change waiting for its batch, never touches the
     # org, so it gets a group of its own and doesn't wait in that line; the check still
-    # reports, and passes.
+    # reports, and passes. Every other run, whatever started it (pull request, nightly,
+    # by hand), is in the one group, so two never use the org at once (CI-8).
     concurrency:
       group: ${{ needs.pr-category.result == 'success' && contains(fromJSON('["docs","later"]'), needs.pr-category.outputs.category) && format('no-test-org-{0}', github.run_id) || 'shared-test-org' }}
       cancel-in-progress: false
@@ -354,6 +357,28 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v7
         if: env.ORG == 'yes'
+        with:
+          # A pull request tests its own head, as it always did. A nightly or by-hand run can
+          # sit in the line behind a long batch run while main moves on, so it takes the branch
+          # as it is NOW, when this step finally runs, not the commit it was triggered on
+          # (2026-12-09: a nightly queued on an old main deployed it over the batch just merged).
+          # A branch name makes checkout fetch that branch's latest commit (docs/ci-setup.md, CI-8).
+          ref: ${{ github.event_name == 'pull_request' && github.sha || github.ref_name }}
+      - name: Say which commit the org gets
+        if: env.ORG == 'yes'
+        run: |
+          sha=$(git rev-parse HEAD)
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            what="this pull request's own commit"
+          else
+            what="$GITHUB_REF_NAME as it was when this job started (the run was triggered on ${GITHUB_SHA})"
+          fi
+          echo "Testing commit $sha: $what"
+          git log -1 --format='%h %s' HEAD
+          {
+            echo "### Commit tested: \`${sha}\`"
+            echo "$what"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Check the shared test org secret is set
         if: env.ORG == 'yes'
         run: |

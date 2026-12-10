@@ -98,7 +98,8 @@ system); open the red one to see why. Every night at 07:15 UTC
 (03:15 New York time in summer, 02:15 in winter) the full check runs on main: deploy and every
 Apex test. Whatever a pull request skipped (all Apex tests for `docs` and `screen`, the ones its
 change can't reach for `full`) is tested by the next morning. It
-waits its turn for the test org like any pull request.
+waits its turn for the test org like any pull request, and tests `main` as it is when its turn
+comes, not as it was when the run was created (below, rule CI-8).
 
 A failed nightly run shows as a red run in the repository's **Actions** tab (filter by event
 "schedule"); GitHub also emails whoever last changed the schedule. The coordinator session
@@ -126,6 +127,24 @@ and with five or six pull requests open, checks kept getting cancelled (2026-10-
 Pushing again to a pull request still cancels that pull request's older check; only the newest
 version of each pull request is checked. A `docs` pull request doesn't join the line at all.
 
+**One line for every trigger, and the current code (rule CI-8; 2026-12-09).** The org check of a
+`batch/` pull request, the nightly run and a by-hand run all wait in the same line
+(`shared-test-org`), so two never deploy or test in the org at once. The line is set on the org
+check alone (a `concurrency` block on that job), not on the whole workflow, on purpose: the
+workflow's own group exists to cancel an older run of the same pull request after a new push, and
+the quick checks must not wait in the org's line. The workflow group also carries the run id for a
+nightly or by-hand run, so a second by-hand run can't replace a waiting one (GitHub keeps one waiting
+run per group). No other run ever cancels a waiting check: `queue: max` keeps every one in the org
+line (only a new push to the same pull request replaces its own older run).
+
+A run that waits can wait an hour or more, and `main` moves meanwhile. On 2026-12-09 the nightly run
+was created on the old `main`, waited behind batch #690, and when its turn came deployed that old
+code over the batch just merged, leaving the org behind `main`. (The two did not overlap: the
+nightly started two seconds after the batch ended.) So a nightly or by-hand run does not test the
+commit it was created on. Its checkout step in the org check takes its branch (`main`) as it is when
+the job starts, and the next step prints which commit that was, in the log and the run summary
+("Commit tested"). A `batch/` pull request still tests its own commit.
+
 ## Numbered CI rules
 
 Rules a guard holds, each with a test that names its number (as the protocol's statements are
@@ -143,6 +162,7 @@ so review reads every workflow change.
 | CI-5 | No permission set Shoresh ships MAY grant an org-wide power: `<userPermissions>`, `<customSettingAccesses>`, `<customMetadataTypeAccesses>`, `<externalCredentialPrincipalAccesses>`, `<externalDataSourceAccesses>`, `<customPermissions>`, `<flowAccesses>`, `<pageAccesses>`, `<emailRoutingAddressAccesses>`, `<servicePresenceStatusAccesses>`, `<agentAccesses>`, or View All Fields, View All or Modify All on any object. The one exception: Shoresh Scheduler's View All and Modify All on `Season__c` (a camp is the organization, so everyone with Shoresh sees every season). Any other need goes on the test's allow-list, by set and grant, with its reason.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | the test itself, on every permission set in the folder                                                                              | `scripts/__tests__/api-access.test.js`                 |
 | CI-6 | A pull request that changes an Apex class no test class reaches (a new class with no test yet, say) MUST run every Apex test class, never none: the name chain would select no test, and the class would be tested only by the next nightly run (architecture review 2026-11-30, 21f). A class the pull request deletes has nothing to test.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `scripts/ci-apex-tests.js` (base branch's copy)                                                                                     | `scripts/__tests__/ci-apex-tests.test.js`              |
 | CI-7 | No `@AuraEnabled` method MAY take a parameter whose own type is an inner class (`SetupMatch.Ask ask`, or `Ask ask` inside `SetupMatch`): with the package's namespace Salesforce can't find such a method when a screen calls it, and every call fails as "An internal server error has occurred" before a line of it runs (2026-12-08, the namespaced test org: every row save from Camp setup and every Generate). Nor MAY it take any other type naming an inner class except a plain list of one: a `Map<String, X.Y>` or `List<List<X.Y>>` parameter failed the same way. The parameter's type is a top-level class; a list of an inner class (`List<SlotEdits.Edit>`) and an inner class held by a top-level class reach Apex and stay allowed (ADR 0009 rule 8).                                                                                                                                                                                                                                                                                                                                                                               | `scripts/apex-aura-inputs.js`                                                                                                       | `scripts/__tests__/apex-aura-inputs.test.js`           |
+| CI-8 | The org check ("Scratch org deploy and Apex tests") MUST run in the one `shared-test-org` line whatever started it, with `cancel-in-progress: false` and `queue: max`, so two runs never use the test org at once and no waiting run is cancelled; only a run that never touches the org (`docs`, `later`) may have a group of its own. A nightly or by-hand run MUST check out its branch's latest commit when the org check starts, not the commit it was created on, and MUST print the commit it tested (2026-12-09: a nightly created before a batch merged deployed the old `main` after it). A pull request tests its own commit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | the workflow itself (`.github/workflows/ci.yml`, job `scratch-org`); review reads every change to it                                | `scripts/__tests__/ci-org-job-queue.test.js`           |
 
 ## Namespace-safety checks (in "LWC Jest and Code Analyzer")
 
