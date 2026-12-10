@@ -671,7 +671,7 @@ private class AgentElectiveSeatsTest {
       List<Object> refused = move('Synthetic Camper 1', 'Archery');
       Test.stopTest();
       String said = String.valueOf(refused[1]);
-      Assert.areNotEqual(200, refused[0], said);
+      Assert.areEqual(400, refused[0], said);
       Assert.isTrue(said.startsWith('That seat wasn\'t changed. '), said);
       Assert.isTrue(said.contains('not offered then'), said);
       Assert.areEqual(seen, AgentElectivesTestData.revision(), 'nothing done');
