@@ -33,6 +33,20 @@ export default class NamePick extends LightningElement {
   open = false;
   highlighted = 0;
 
+  /**
+   * The cursor into its box, as lightning-input's focus() does: a table that puts the cursor back
+   * on a row's first field calls it (editableTable focusRow, after an offering's Looks right,
+   * ADR 0018 choice 15, WCAG 2.4.3). The element itself can't take focus, so without this the
+   * cursor fell to the page.
+   */
+  @api
+  focus() {
+    const box = this.template.querySelector('[data-id="name-input"]');
+    if (box) {
+      box.focus();
+    }
+  }
+
   @api
   get value() {
     return this._value;

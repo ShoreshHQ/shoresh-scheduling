@@ -52,6 +52,15 @@ afterEach(() => {
 });
 
 describe("c-name-pick", () => {
+  // ADR 0018 choice 15 (WCAG 2.4.3): a table puts the cursor back on a row's first field with
+  // focus(); for this one the cursor must land in its box, not fall to the page.
+  it("focus() puts the cursor in its box", async () => {
+    const element = await render({ value: "a2" });
+    element.focus();
+    expect(element.shadowRoot.activeElement).toBe(input(element));
+    expect(input(element).value).toBe("Art");
+  });
+
   it("a name the list doesn't have is offered as Add, and Enter adds it, never another name", async () => {
     const element = await render();
     const change = jest.fn();
