@@ -12,6 +12,9 @@
  * are still renamed, fail when that shape changes on either side.
  */
 
+/** A cell OutgoingRows.csvOf kept as text with a leading ' (one a spreadsheet would run). */
+const KEPT_AS_TEXT = /^'[=+\-@\t\r\n]/;
+
 /** The reads whose rows are named as the screens name them. */
 const NAMED_READS = ["group_schedule", "activity_schedule"];
 
@@ -209,7 +212,7 @@ function csvGroupsNamed(text, shownOf) {
       // A cell kept as text with a leading ' (one a spreadsheet would run) is read without it.
       const plain = (f) => {
         const v = csvValue(cells[at(f)]);
-        return /^'[=+\-@\t\r\n]/.test(v) ? v.slice(1) : v;
+        return KEPT_AS_TEXT.test(v) ? v.slice(1) : v;
       };
       const row = Object.fromEntries(fields.map((f) => [f, plain(f)]));
       const shown = shownOf(row);
@@ -257,7 +260,7 @@ function csvTwinsNamed(text, shownAs) {
     .map((cells, i) => {
       if (i === 0 || cells.length <= Math.max(g, d)) return cells.join(",");
       let name = csvValue(cells[g]);
-      const kept = /^'[=+\-@\t\r\n]/.test(name) ? "'" : "";
+      const kept = KEPT_AS_TEXT.test(name) ? "'" : "";
       if (kept) name = name.slice(1);
       const shown = shownAs.get(twinKey(name, csvValue(cells[d]) || null));
       if (!shown || !csvValue(cells[d])) return cells.join(",");

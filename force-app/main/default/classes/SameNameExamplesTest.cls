@@ -4,7 +4,10 @@
  * of one name, Shoresh sends exactly the group and activity schedules written there, JSON and
  * CSV, and its week view draws the week as written there. The connector names each row's groups
  * from those (DIV-1.4), so a change to their shape here fails this test, never quietly leaves the
- * AI's twins unnamed. Camp Willow's Summer 2026 (synthetic).
+ * AI's twins unnamed. Camp Willow's Summer 2026 (synthetic). The week view is checked only on the
+ * fields scheduleViewsNamed.js reads (block names and times, item kind and name, group name, row,
+ * division, problem): a week-view field it starts reading must be added to these checks. A special
+ * day (OutgoingSpecialDay's rows) is not in the examples yet.
  */
 @IsTest
 private class SameNameExamplesTest {
