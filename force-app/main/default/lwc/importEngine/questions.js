@@ -8,7 +8,12 @@
  * kind something is, which program, files that disagree) come first, as the desktop's hold lane.
  */
 import { article, capital } from "c/terms";
-import { numberedWeekday, spokenWeekday, weekdayNumbered } from "c/dayNames";
+import {
+  numberedWeekday,
+  spokenWeekday,
+  weekDayText,
+  weekdayNumbered
+} from "c/dayNames";
 import { FIELD } from "c/schema";
 import {
   ELECTIVES,
@@ -683,11 +688,15 @@ function everyWeekCard(ask, t) {
 /** INGEST-4.8: a week with two days of their own times. */
 function ownDaysCard(ask, t) {
   const days = dayList(ask.days);
+  // Each day said as the app says a day of a week, "Week 2 · Thursday and Week 2 · Friday" (SPECIAL-4.5).
+  const where = weekOrder(ask.days)
+    .map((day) => weekDayText(ask.week, day))
+    .join(" and ");
   return {
     id: ask.id,
     stage: "preview",
     lane: "hold",
-    title: `Are ${ask.week} · ${days} ${t.pIn("SpecialDay")}, or a second ${t.sIn("Program")}?`,
+    title: `Are ${where} ${t.pIn("SpecialDay")}, or a second ${t.sIn("Program")}?`,
     subject: `${ask.week}: ${days}`,
     subtitle: "Both days have their own times in the file.",
     options: [

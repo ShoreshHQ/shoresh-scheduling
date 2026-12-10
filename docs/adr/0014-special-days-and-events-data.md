@@ -1,5 +1,7 @@
 # 0014: Special days and special events, the data
 
+> Words since 2026-12-09 (Greg, "Yes, match the app"; SPECIAL-4.5): a day of a week is said "Week 2 · Tuesday", so the "Tuesday of \"Week 2\"" wordings quoted below are said that way now.
+
 Status: accepted (2026-10-20; slice 2 added 2026-10-22; slice 3 added 2026-10-22; slice 4 added
 2026-10-22; slice 5 added 2026-10-22; slice 6 added 2026-10-22), Special Events and Special Days slices 1 to 6 of 6 (plan: wiki
 `projects/shoresh-sf-parity-gaps`, "Build plan"). Design source: wiki
