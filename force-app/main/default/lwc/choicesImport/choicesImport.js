@@ -23,6 +23,7 @@ import {
   noScheduleLine,
   countLines,
   groupsOfProgram,
+  importedSaid,
   keptCommentRows,
   notReadRows,
   proposalFor,
@@ -838,28 +839,12 @@ export default class ChoicesImport extends LightningElement {
     );
   }
 
+  /** What Import brought in (review.js importedSaid), as the AI hears it too. */
   get doneText() {
-    if (!this.done) return "";
-    const n = this.done.campers;
-    return `Imported ${n} ${n === 1 ? this.t.sIn("Camper") : this.t.pIn("Camper")} to "${this.done.runName}".`;
+    return this.done ? importedSaid(this.done, this.t).text : "";
   }
   get doneLines() {
-    if (!this.done) return [];
-    const lines = [];
-    lines.push({ key: "new", text: `${this.done.added} new` });
-    if (this.done.handKept) {
-      lines.push({
-        key: "hand",
-        text: `${this.done.handKept} changed by hand: kept`
-      });
-    }
-    if (this.done.activitiesAdded) {
-      lines.push({
-        key: "added",
-        text: `${this.done.activitiesAdded} added as ${this.done.activitiesAdded === 1 ? this.t.sIn("Activity") : this.t.pIn("Activity")}`
-      });
-    }
-    return lines;
+    return this.done ? importedSaid(this.done, this.t).lines : [];
   }
 
   get setWord() {

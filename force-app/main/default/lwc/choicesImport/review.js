@@ -898,3 +898,27 @@ export function countLines({ request, check, set, t, activities }) {
   }
   return lines;
 }
+
+/**
+ * What Import brought in, said once (the screen's done line and the AI's after import_choices):
+ * { text: 'Imported 40 campers to "Chugim · Week 2".', lines: ["38 new", "2 changed by hand:
+ * kept", "1 added as activity"] }. done is Import's answer ({ campers, runName, added,
+ * handKept, activitiesAdded }); a hand change kept and an activity added are never left unsaid.
+ */
+export function importedSaid(done, t) {
+  const n = done.campers;
+  const lines = [{ key: "new", text: `${done.added} new` }];
+  if (done.handKept) {
+    lines.push({ key: "hand", text: `${done.handKept} changed by hand: kept` });
+  }
+  if (done.activitiesAdded) {
+    lines.push({
+      key: "added",
+      text: `${done.activitiesAdded} added as ${done.activitiesAdded === 1 ? t.sIn("Activity") : t.pIn("Activity")}`
+    });
+  }
+  return {
+    text: `Imported ${n} ${n === 1 ? t.sIn("Camper") : t.pIn("Camper")} to "${done.runName}".`,
+    lines
+  };
+}

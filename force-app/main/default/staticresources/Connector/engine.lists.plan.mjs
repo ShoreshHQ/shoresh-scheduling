@@ -15,7 +15,8 @@ import { CHANGE, newValueOf } from "./engine.lists.proposal.mjs";
 import { cellText, listScreen } from "./engine.lists.screens.mjs";
 import { weekRecords } from "./engine.lists.weeks.mjs";
 import { runsRecords } from "./engine.lists.whenItRuns.mjs";
-import { buildTerms, countOf, listed } from "./engine.terms.terms.mjs";
+import { buildTerms, listed } from "./engine.terms.terms.mjs";
+import { counted } from "./engine.lists.saved.mjs";
 
 function quoted(name) {
   return `“${name}”`;
@@ -156,18 +157,6 @@ export function saveListLabel(added, changed, t) {
     parts.push(`${parts.length ? "change" : "Change"} ${changing}`);
   }
   return parts.join(", ") || "Save";
-}
-
-// What a workbook saves that has no camp word of its own, in the camp's words.
-const OWN_WORDS = {
-  CampLabel: () => ["camp word", "camp words"],
-  WeekException: (t) => [`${t.sIn("Week")} off`, `${t.pIn("Week")} off`]
-};
-
-/** "2 Edot", "1 camp word": a count with its kind. */
-function counted(t, n, term) {
-  const own = OWN_WORDS[term] && OWN_WORDS[term](t);
-  return own ? `${n} ${own[n === 1 ? 0 : 1]}` : countOf(t, n, term);
 }
 
 // What each kind of thing a list adds with it is, by the proposal's alsoAdd key.
