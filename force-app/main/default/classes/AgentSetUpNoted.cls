@@ -66,11 +66,12 @@ global with sharing class AgentSetUpNoted implements AgentRequest.Change {
       throw AgentRefusal.wrapped('Nothing was changed. ', e);
     }
     AgentUndoHeld.hold(
-      AgentUndoRecord.kept(
-        week.draft.Id,
-        change,
-        week.manual ? null : WeekTickets.stamp(ScheduleDays.read(week.draft.Id))
-      )
+      AgentUndoRecord.kept(week.draft.Id, change)
+        .after(
+          week.manual
+            ? null
+            : WeekTickets.stamp(ScheduleDays.read(week.draft.Id))
+        )
     );
     return done.said;
   }

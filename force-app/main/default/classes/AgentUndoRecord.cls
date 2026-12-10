@@ -6,7 +6,8 @@
  * kind's shape pinned by staticresources/UndoRecordExamples.json, which the connector's own test
  * reads too (connect/__tests__/undoRecord.test.js).
  * Every record holds its schedule (a week's draft, or a special day's or event's plan), kind,
- * label and when it was made (made); each kind adds what it needs:
+ * label and when it was made (made), made by its kind's maker; each kind adds what it needs, by
+ * the steps below (after, keeping, naming):
  *   - "edit": a hand edit; the connector works its runs back out and holds them (runs, and a
  *     rainy day's marks as they were, rain). seen: the revision just after it; version and
  *     version_name: the version the screen's action kept first (a rainy day, a clear);
@@ -19,157 +20,94 @@
 public with sharing class AgentUndoRecord {
   public static final String EDIT = 'edit';
   public static final String BUILD = 'build';
-  public static final String NONE = 'none';
-  public static final String KEPT = 'kept';
-  public static final String LOCK = 'lock';
-  public static final String UNDONE = 'undone';
 
   private static final String SEEN_KEY = 'seen';
   private static final String VERSION_KEY = 'version';
   private static final String VERSION_NAME_KEY = 'version_name';
 
+  /** A record being made: its kind's maker, then the steps its kind needs, in order. */
+  public class Made {
+    private final Map<String, Object> record;
+
+    private Made(Id schedule, String kind, String label) {
+      record = new Map<String, Object>{
+        'schedule' => schedule,
+        'kind' => kind,
+        'label' => label,
+        'made' => System.now()
+      };
+    }
+
+    /** The week as the change left it (seen: the revision just after it; null on Manual Build). */
+    public Made after(String seen) {
+      record.put(SEEN_KEY, seen);
+      return this;
+    }
+
+    /** The version the change's save, or the screen's action, kept first (null: none kept). */
+    public Made keeping(Id version, String versionName) {
+      record.put(VERSION_KEY, version);
+      record.put(VERSION_NAME_KEY, versionName);
+      return this;
+    }
+
+    /** Only the name of the version kept first, the way back (null: none kept). */
+    public Made naming(String versionName) {
+      record.put(VERSION_NAME_KEY, versionName);
+      return this;
+    }
+
+    /** The record as the answer carries it. */
+    public Map<String, Object> record() {
+      return record;
+    }
+  }
+
   // --- Made: one maker per kind ---
 
-  /** A special day's or event's cell edit: the connector holds its runs back (no revision there). */
-  public static Map<String, Object> edit(Id schedule, String label) {
-    return of(schedule, EDIT, label);
-  }
-
-  /** A week's hand edit, seen the revision just after it. */
-  public static Map<String, Object> edit(
-    Id schedule,
-    String label,
-    String seen
-  ) {
-    Map<String, Object> record = edit(schedule, label);
-    record.put(SEEN_KEY, seen);
-    return record;
-  }
-
-  /** A week's hand edit after which the screen kept a version first (a rainy day, a clear). */
-  public static Map<String, Object> edit(
-    Id schedule,
-    String label,
-    String seen,
-    Id version,
-    String versionName
-  ) {
-    Map<String, Object> record = edit(schedule, label, seen);
-    record.put(VERSION_KEY, version);
-    record.put(VERSION_NAME_KEY, versionName);
-    return record;
+  /** A hand edit: the connector works its runs back out and holds them. */
+  public static Made edit(Id schedule, String label) {
+    return new Made(schedule, EDIT, label);
   }
 
   /** Rebuild or Start over: Undo goes back to the version its save kept. */
-  public static Map<String, Object> build(
-    Id schedule,
-    String label,
-    String seen,
-    Id version,
-    String versionName
-  ) {
-    return withVersion(of(schedule, BUILD, label), seen, version, versionName);
+  public static Made build(Id schedule, String label) {
+    return new Made(schedule, BUILD, label);
   }
 
-  /** A change the screen has no Undo for, nothing kept to name (a special plan's frame change). */
-  public static Map<String, Object> none(Id schedule, String label) {
-    return of(schedule, NONE, label);
+  /** A change the screen has no Undo for. */
+  public static Made none(Id schedule, String label) {
+    return new Made(schedule, 'none', label);
   }
 
-  /** A change the screen has no Undo for, with the version it kept first (null: none kept). */
-  public static Map<String, Object> none(
-    Id schedule,
-    String label,
-    String versionName
-  ) {
-    Map<String, Object> record = none(schedule, label);
-    record.put(VERSION_NAME_KEY, versionName);
-    return record;
-  }
-
-  /** A save of the Build menu's the screen has no Undo for (Generate, Try another, Fill). */
-  public static Map<String, Object> none(
-    Id schedule,
-    String label,
-    String seen,
-    Id version,
-    String versionName
-  ) {
-    return withVersion(none(schedule, label), seen, version, versionName);
-  }
-
-  /** Set it up: the history goes on past it, from the week as it left it (seen; null on Manual Build). */
-  public static Map<String, Object> kept(
-    Id schedule,
-    String label,
-    String seen
-  ) {
-    Map<String, Object> record = of(schedule, KEPT, label);
-    record.put(SEEN_KEY, seen);
-    return record;
+  /** Set it up: the history goes on past it. */
+  public static Made kept(Id schedule, String label) {
+    return new Made(schedule, 'kept', label);
   }
 
   /**
    * A Lock or Unlock: the history goes on past it, leaving each cell the choice reached as chosen
    * (weekEditor lockChosen); the connector works out which cells from the choice.
    */
-  public static Map<String, Object> lock(
+  public static Made lock(
     Id schedule,
     String label,
-    GeneratedWeek.LockChange change,
-    String seen
+    GeneratedWeek.LockChange change
   ) {
-    Map<String, Object> record = of(schedule, LOCK, label);
-    record.put('action', change.action);
-    record.put(
+    Made lock = new Made(schedule, 'lock', label);
+    lock.record.put('action', change.action);
+    lock.record.put(
       'dateValue',
       change.dateValue == null ? null : String.valueOf(change.dateValue)
     );
-    record.put('groupId', change.groupId);
-    record.put('blockId', change.blockId);
-    record.put(SEEN_KEY, seen);
-    return record;
+    lock.record.put('groupId', change.groupId);
+    lock.record.put('blockId', change.blockId);
+    return lock;
   }
 
-  /** Undo's own answer, on a special plan or after a build's Undo (nothing more to go on from). */
-  public static Map<String, Object> undone(Id schedule, String label) {
-    return of(schedule, UNDONE, label);
-  }
-
-  /** Undo's own answer after a hand edit's, seen: the week as it left it, for the step before. */
-  public static Map<String, Object> undone(
-    Id schedule,
-    String label,
-    String seen
-  ) {
-    Map<String, Object> record = undone(schedule, label);
-    record.put(SEEN_KEY, seen);
-    return record;
-  }
-
-  private static Map<String, Object> of(
-    Id schedule,
-    String kind,
-    String label
-  ) {
-    return new Map<String, Object>{
-      'schedule' => schedule,
-      'kind' => kind,
-      'label' => label,
-      'made' => System.now()
-    };
-  }
-
-  private static Map<String, Object> withVersion(
-    Map<String, Object> record,
-    String seen,
-    Id version,
-    String versionName
-  ) {
-    record.put(SEEN_KEY, seen);
-    record.put(VERSION_KEY, version);
-    record.put(VERSION_NAME_KEY, versionName);
-    return record;
+  /** Undo's own answer. */
+  public static Made undone(Id schedule, String label) {
+    return new Made(schedule, 'undone', label);
   }
 
   // --- Read: as the connector sends it back ---
@@ -222,22 +160,22 @@ public with sharing class AgentUndoRecord {
    * the person never says yes to an Undo without knowing which change it is.
    */
   public static String madeSaid(Map<String, Object> record, String zone) {
-    Datetime made = madeOf(record);
-    return made == null
+    Datetime moment = madeOf(record);
+    return moment == null
       ? ' Shoresh can\'t tell when that change was made.'
       : ' It was made on ' +
-        CampClock.say(made, 'EEEE, MMM d, yyyy \'at\' h:mm a', zone) +
+        CampClock.say(moment, 'EEEE, MMM d, yyyy \'at\' h:mm a', zone) +
         '.';
   }
 
   /** The moment held with a change, or null when none was held or it can't be read. */
   private static Datetime madeOf(Map<String, Object> record) {
-    Object made = record?.get('made');
-    if (!(made instanceof String)) {
+    Object sent = record?.get('made');
+    if (!(sent instanceof String)) {
       return null;
     }
     try {
-      return (Datetime) JSON.deserialize(JSON.serialize(made), Datetime.class);
+      return (Datetime) JSON.deserialize(JSON.serialize(sent), Datetime.class);
     } catch (Exception e) {
       return null;
     }

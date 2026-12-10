@@ -72,7 +72,7 @@ global with sharing class AgentLock implements AgentRequest.Change {
     // The screen's Undo goes on past a Lock (its history is kept), leaving each cell the choice
     // reached as chosen (weekEditor lockChosen): the connector holds which (API-1.14).
     AgentUndoHeld.hold(
-      AgentUndoRecord.lock(week.draft.Id, said, change, result.revision)
+      AgentUndoRecord.lock(week.draft.Id, said, change).after(result.revision)
     );
     return said + '.';
   }

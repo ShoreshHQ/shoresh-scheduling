@@ -49,71 +49,61 @@ private class AgentUndoRecordTest {
     return change;
   }
 
-  /** The example's record, made by the maker it names. */
-  private static Map<String, Object> made(Map<String, Object> example) {
-    String make = (String) example.get('make');
-    List<Object> args = (List<Object>) example.get('args');
-    Id schedule = idOf(args[0]);
-    String label = (String) args[1];
-    Integer size = args.size();
-    if (make == AgentUndoRecord.EDIT && size == 2) {
-      return AgentUndoRecord.edit(schedule, label);
+  /** The example's record, made by the maker it names, then its steps in order. */
+  private static Map<String, Object> recordOf(Map<String, Object> example) {
+    AgentUndoRecord.Made making = maker(example);
+    for (Object each : (List<Object>) example.get('steps')) {
+      step(making, (List<Object>) each);
     }
-    if (make == AgentUndoRecord.EDIT && size == 3) {
-      return AgentUndoRecord.edit(schedule, label, (String) args[2]);
+    return making.record();
+  }
+
+  private static AgentUndoRecord.Made maker(Map<String, Object> example) {
+    Id schedule = idOf(example.get('schedule'));
+    String label = (String) example.get('label');
+    switch on (String) example.get('make') {
+      when 'edit' {
+        return AgentUndoRecord.edit(schedule, label);
+      }
+      when 'build' {
+        return AgentUndoRecord.build(schedule, label);
+      }
+      when 'none' {
+        return AgentUndoRecord.none(schedule, label);
+      }
+      when 'kept' {
+        return AgentUndoRecord.kept(schedule, label);
+      }
+      when 'lock' {
+        return AgentUndoRecord.lock(
+          schedule,
+          label,
+          lockChangeOf(example.get('choice'))
+        );
+      }
+      when 'undone' {
+        return AgentUndoRecord.undone(schedule, label);
+      }
     }
-    if (make == AgentUndoRecord.EDIT && size == 5) {
-      return AgentUndoRecord.edit(
-        schedule,
-        label,
-        (String) args[2],
-        idOf(args[3]),
-        (String) args[4]
-      );
-    }
-    if (make == AgentUndoRecord.BUILD) {
-      return AgentUndoRecord.build(
-        schedule,
-        label,
-        (String) args[2],
-        idOf(args[3]),
-        (String) args[4]
-      );
-    }
-    if (make == AgentUndoRecord.NONE && size == 2) {
-      return AgentUndoRecord.none(schedule, label);
-    }
-    if (make == AgentUndoRecord.NONE && size == 3) {
-      return AgentUndoRecord.none(schedule, label, (String) args[2]);
-    }
-    if (make == AgentUndoRecord.NONE && size == 5) {
-      return AgentUndoRecord.none(
-        schedule,
-        label,
-        (String) args[2],
-        idOf(args[3]),
-        (String) args[4]
-      );
-    }
-    if (make == AgentUndoRecord.KEPT) {
-      return AgentUndoRecord.kept(schedule, label, (String) args[2]);
-    }
-    if (make == AgentUndoRecord.LOCK) {
-      return AgentUndoRecord.lock(
-        schedule,
-        label,
-        lockChangeOf(args[2]),
-        (String) args[3]
-      );
-    }
-    if (make == AgentUndoRecord.UNDONE && size == 2) {
-      return AgentUndoRecord.undone(schedule, label);
-    }
-    if (make == AgentUndoRecord.UNDONE && size == 3) {
-      return AgentUndoRecord.undone(schedule, label, (String) args[2]);
-    }
-    Assert.fail('No maker for ' + make + ' with ' + size + ' arguments.');
+    Assert.fail('No maker for ' + example.get('make') + '.');
     return null;
+  }
+
+  private static void step(AgentUndoRecord.Made making, List<Object> step) {
+    switch on (String) step[0] {
+      when 'after' {
+        making.after((String) step[1]);
+      }
+      when 'keeping' {
+        making.keeping(idOf(step[1]), (String) step[2]);
+      }
+      when 'naming' {
+        making.naming((String) step[1]);
+      }
+      when else {
+        Assert.fail('No step ' + step[0] + '.');
+      }
+    }
   }
 
   /** The record as the connector sends it back: through JSON, as the answer carried it. */
@@ -131,7 +121,7 @@ private class AgentUndoRecordTest {
     for (Object each : all) {
       Map<String, Object> example = (Map<String, Object>) each;
       String name = (String) example.get('name');
-      Map<String, Object> back = sentBack(made(example));
+      Map<String, Object> back = sentBack(recordOf(example));
       // When it was made: a time, which the Yes says (API-1.176).
       Assert.isTrue(back.remove('made') instanceof String, name);
       Map<String, Object> expected = new Map<String, Object>();
@@ -144,14 +134,7 @@ private class AgentUndoRecordTest {
       kinds.add((String) record.get('kind'));
     }
     Assert.areEqual(
-      new Set<String>{
-        AgentUndoRecord.EDIT,
-        AgentUndoRecord.BUILD,
-        AgentUndoRecord.NONE,
-        AgentUndoRecord.KEPT,
-        AgentUndoRecord.LOCK,
-        AgentUndoRecord.UNDONE
-      },
+      new Set<String>{ 'edit', 'build', 'none', 'kept', 'lock', 'undone' },
       kinds
     );
   }
@@ -162,7 +145,7 @@ private class AgentUndoRecordTest {
       Map<String, Object> example = (Map<String, Object>) each;
       String name = (String) example.get('name');
       Map<String, Object> record = (Map<String, Object>) example.get('record');
-      Map<String, Object> back = sentBack(made(example));
+      Map<String, Object> back = sentBack(recordOf(example));
       Map<String, Object> held = AgentUndoRecord.heldAt(
         new Map<String, Object>{
           'held' => new Map<String, Object>{ UserInfo.getUserId() => back }
@@ -232,7 +215,9 @@ private class AgentUndoRecordTest {
   @IsTest
   static void aHandEditsRunsBackAreReadOrRefused() {
     Map<String, Object> held = sentBack(
-      AgentUndoRecord.edit(UserInfo.getUserId(), 'Rainy Monday', 'rev-3')
+      AgentUndoRecord.edit(UserInfo.getUserId(), 'Rainy Monday')
+        .after('rev-3')
+        .record()
     );
     held.put(
       'rain',

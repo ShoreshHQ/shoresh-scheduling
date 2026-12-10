@@ -8,9 +8,9 @@ public with sharing class AgentUndoHeld {
   // What the action now running leaves for its Undo; answered with it when done.
   private static Map<String, Object> held;
 
-  /** What this change leaves for its Undo (an AgentUndoRecord). */
-  public static void hold(Map<String, Object> record) {
-    held = record;
+  /** What this change leaves for its Undo, made by its kind's maker (AgentUndoRecord). */
+  public static void hold(AgentUndoRecord.Made made) {
+    held = made.record();
   }
 
   /** A new request: nothing held yet. */

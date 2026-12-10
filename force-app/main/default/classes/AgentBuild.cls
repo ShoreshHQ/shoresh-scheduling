@@ -119,22 +119,11 @@ global with sharing class AgentBuild implements AgentRequest.Change {
       saved.versionId != null &&
       (action == GeneratedSaves.REBUILD ||
       action == GeneratedSaves.START_OVER);
+    AgentUndoRecord.Made undo = undoable
+      ? AgentUndoRecord.build(saved.scheduleId, change)
+      : AgentUndoRecord.none(saved.scheduleId, change);
     AgentUndoHeld.hold(
-      undoable
-        ? AgentUndoRecord.build(
-            saved.scheduleId,
-            change,
-            saved.revision,
-            saved.versionId,
-            kept
-          )
-        : AgentUndoRecord.none(
-            saved.scheduleId,
-            change,
-            saved.revision,
-            saved.versionId,
-            kept
-          )
+      undo.after(saved.revision).keeping(saved.versionId, kept)
     );
   }
 

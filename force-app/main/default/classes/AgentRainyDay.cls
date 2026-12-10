@@ -55,13 +55,9 @@ global with sharing class AgentRainyDay implements AgentRequest.Change {
       throw AgentWeeks.changedSince(change);
     }
     AgentUndoHeld.hold(
-      AgentUndoRecord.edit(
-        week.draft.Id,
-        change,
-        result.revision,
-        versionId,
-        kept
-      )
+      AgentUndoRecord.edit(week.draft.Id, change)
+        .after(result.revision)
+        .keeping(versionId, kept)
     );
     String said = AgentFields.text(body, 'said');
     return change +

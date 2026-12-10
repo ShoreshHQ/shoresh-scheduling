@@ -63,7 +63,8 @@ const EXAMPLES_READ_BY = {
     "SameLocationExamplesTest",
     "SetTimeClashExamplesTest"
   ],
-  SeatExamples: ["ElectiveSeatExamplesTest"]
+  SeatExamples: ["ElectiveSeatExamplesTest"],
+  UndoRecordExamples: ["AgentUndoRecordTest"]
 };
 
 /** Apex source without comments or strings, so a name in either does not count as a use. */

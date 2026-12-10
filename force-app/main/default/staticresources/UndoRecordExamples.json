@@ -1,10 +1,17 @@
 {
-  "about": "What a change through an agent or the command line leaves for undo_last_change (API-1.14, API-1.148, API-1.176): the record Salesforce makes (AgentUndoRecord, one maker per kind, checked by AgentUndoRecordTest) and the connector holds and sends back (connect/undo.js, checked by connect/__tests__/undoRecord.test.js). make and args: the maker and what it is given, in order; SCHEDULE and VERSION stand for a schedule's and a version's record ids; a lock's change is the Lock menu's choice. record: what the answer carries, every key (null ones too), without made (when it was made, a time each side checks on its own). connector: what the connector then holds for the schedule as Undo would send it (holds; null: nothing), after the examples named in after were held first (back: what the connector worked out for it, as cells.js and week.js give it).",
+  "about": "What a change through an agent or the command line leaves for undo_last_change (API-1.14, API-1.148, API-1.176): the record Salesforce makes (AgentUndoRecord, one maker per kind, checked by AgentUndoRecordTest) and the connector holds and sends back (connect/undo.js, checked by connect/__tests__/undoRecord.test.js). make: the kind's maker, given schedule and label (and a lock the Lock menu's choice); steps: what the change adds after, in order (after: the revision just after it; keeping: the version kept first and its name; naming: only the name); SCHEDULE and VERSION stand for a schedule's and a version's record ids. record: what the answer carries, every key (null ones too), without made (when it was made, a time each side checks on its own). connector: what the connector then holds for the schedule as Undo would send it (holds; null: nothing), after the examples named in after were held first (back: what the connector worked out for it, as cells.js and week.js give it).",
   "records": [
     {
       "name": "a cell changed on a week",
       "make": "edit",
-      "args": ["SCHEDULE", "Changed Swim on Monday", "rev-2"],
+      "schedule": "SCHEDULE",
+      "label": "Changed Swim on Monday",
+      "steps": [
+        [
+          "after",
+          "rev-2"
+        ]
+      ],
       "record": {
         "schedule": "SCHEDULE",
         "kind": "edit",
@@ -13,7 +20,11 @@
       },
       "connector": {
         "after": [],
-        "back": { "sent": [], "before": null, "after": null },
+        "back": {
+          "sent": [],
+          "before": null,
+          "after": null
+        },
         "holds": {
           "schedule": "SCHEDULE",
           "kind": "edit",
@@ -28,12 +39,18 @@
     {
       "name": "a rainy day, the week kept first",
       "make": "edit",
-      "args": [
-        "SCHEDULE",
-        "Rainy Monday",
-        "rev-3",
-        "VERSION",
-        "Before rainy Monday"
+      "schedule": "SCHEDULE",
+      "label": "Rainy Monday",
+      "steps": [
+        [
+          "after",
+          "rev-3"
+        ],
+        [
+          "keeping",
+          "VERSION",
+          "Before rainy Monday"
+        ]
       ],
       "record": {
         "schedule": "SCHEDULE",
@@ -45,7 +62,11 @@
       },
       "connector": {
         "after": [],
-        "back": { "sent": [], "before": null, "after": null },
+        "back": {
+          "sent": [],
+          "before": null,
+          "after": null
+        },
         "holds": {
           "schedule": "SCHEDULE",
           "kind": "edit",
@@ -60,7 +81,9 @@
     {
       "name": "a cell changed on a special day's own schedule",
       "make": "edit",
-      "args": ["SCHEDULE", "Changed Archery at 10:00"],
+      "schedule": "SCHEDULE",
+      "label": "Changed Archery at 10:00",
+      "steps": [],
       "record": {
         "schedule": "SCHEDULE",
         "kind": "edit",
@@ -68,7 +91,11 @@
       },
       "connector": {
         "after": [],
-        "back": { "sent": [], "before": null, "after": null },
+        "back": {
+          "sent": [],
+          "before": null,
+          "after": null
+        },
         "holds": {
           "schedule": "SCHEDULE",
           "kind": "edit",
@@ -83,7 +110,19 @@
     {
       "name": "a Rebuild",
       "make": "build",
-      "args": ["SCHEDULE", "Rebuilt Week 2", "rev-5", "VERSION", "Before Rebuild"],
+      "schedule": "SCHEDULE",
+      "label": "Rebuilt Week 2",
+      "steps": [
+        [
+          "after",
+          "rev-5"
+        ],
+        [
+          "keeping",
+          "VERSION",
+          "Before Rebuild"
+        ]
+      ],
       "record": {
         "schedule": "SCHEDULE",
         "kind": "build",
@@ -93,7 +132,9 @@
         "version_name": "Before Rebuild"
       },
       "connector": {
-        "after": ["a cell changed on a week"],
+        "after": [
+          "a cell changed on a week"
+        ],
         "back": null,
         "holds": {
           "schedule": "SCHEDULE",
@@ -109,7 +150,19 @@
     {
       "name": "a Generate, no version kept",
       "make": "none",
-      "args": ["SCHEDULE", "Built Week 2", "rev-1", null, null],
+      "schedule": "SCHEDULE",
+      "label": "Built Week 2",
+      "steps": [
+        [
+          "after",
+          "rev-1"
+        ],
+        [
+          "keeping",
+          null,
+          null
+        ]
+      ],
       "record": {
         "schedule": "SCHEDULE",
         "kind": "none",
@@ -119,7 +172,9 @@
         "version_name": null
       },
       "connector": {
-        "after": ["a cell changed on a week"],
+        "after": [
+          "a cell changed on a week"
+        ],
         "back": null,
         "holds": {
           "schedule": "SCHEDULE",
@@ -135,7 +190,14 @@
     {
       "name": "a Restore, the week kept first",
       "make": "none",
-      "args": ["SCHEDULE", "Restored Monday plan", "Before Restore"],
+      "schedule": "SCHEDULE",
+      "label": "Restored Monday plan",
+      "steps": [
+        [
+          "naming",
+          "Before Restore"
+        ]
+      ],
       "record": {
         "schedule": "SCHEDULE",
         "kind": "none",
@@ -159,7 +221,9 @@
     {
       "name": "a special day's frame changed",
       "make": "none",
-      "args": ["SCHEDULE", "Changed the frame"],
+      "schedule": "SCHEDULE",
+      "label": "Changed the frame",
+      "steps": [],
       "record": {
         "schedule": "SCHEDULE",
         "kind": "none",
@@ -182,7 +246,14 @@
     {
       "name": "a noted trip set up",
       "make": "kept",
-      "args": ["SCHEDULE", "Set up Zoo trip", "rev-6"],
+      "schedule": "SCHEDULE",
+      "label": "Set up Zoo trip",
+      "steps": [
+        [
+          "after",
+          "rev-6"
+        ]
+      ],
       "record": {
         "schedule": "SCHEDULE",
         "kind": "kept",
@@ -190,7 +261,9 @@
         "seen": "rev-6"
       },
       "connector": {
-        "after": ["a cell changed on a week"],
+        "after": [
+          "a cell changed on a week"
+        ],
         "back": null,
         "holds": {
           "schedule": "SCHEDULE",
@@ -206,16 +279,19 @@
     {
       "name": "a cell locked",
       "make": "lock",
-      "args": [
-        "SCHEDULE",
-        "Locked Bunk 3 on Monday at 9:00",
-        {
-          "action": "Lock",
-          "dateValue": "2026-07-06",
-          "groupId": "GROUP",
-          "blockId": "BLOCK"
-        },
-        "rev-7"
+      "schedule": "SCHEDULE",
+      "label": "Locked Bunk 3 on Monday at 9:00",
+      "choice": {
+        "action": "Lock",
+        "dateValue": "2026-07-06",
+        "groupId": "GROUP",
+        "blockId": "BLOCK"
+      },
+      "steps": [
+        [
+          "after",
+          "rev-7"
+        ]
       ],
       "record": {
         "schedule": "SCHEDULE",
@@ -228,8 +304,15 @@
         "seen": "rev-7"
       },
       "connector": {
-        "after": ["a cell changed on a week"],
-        "back": { "keys": ["2026-07-06|GROUP|BLOCK"], "locks": true },
+        "after": [
+          "a cell changed on a week"
+        ],
+        "back": {
+          "keys": [
+            "2026-07-06|GROUP|BLOCK"
+          ],
+          "locks": true
+        },
         "holds": {
           "schedule": "SCHEDULE",
           "kind": "edit",
@@ -244,16 +327,19 @@
     {
       "name": "a group unlocked for the week",
       "make": "lock",
-      "args": [
-        "SCHEDULE",
-        "Unlocked Bunk 3",
-        {
-          "action": "Unlock",
-          "dateValue": null,
-          "groupId": "GROUP",
-          "blockId": null
-        },
-        "rev-8"
+      "schedule": "SCHEDULE",
+      "label": "Unlocked Bunk 3",
+      "choice": {
+        "action": "Unlock",
+        "dateValue": null,
+        "groupId": "GROUP",
+        "blockId": null
+      },
+      "steps": [
+        [
+          "after",
+          "rev-8"
+        ]
       ],
       "record": {
         "schedule": "SCHEDULE",
@@ -266,8 +352,13 @@
         "seen": "rev-8"
       },
       "connector": {
-        "after": ["a Rebuild"],
-        "back": { "keys": [], "locks": false },
+        "after": [
+          "a Rebuild"
+        ],
+        "back": {
+          "keys": [],
+          "locks": false
+        },
         "holds": {
           "schedule": "SCHEDULE",
           "kind": "none",
@@ -282,7 +373,14 @@
     {
       "name": "a week's hand edit undone",
       "make": "undone",
-      "args": ["SCHEDULE", "Changed Swim on Monday", "rev-9"],
+      "schedule": "SCHEDULE",
+      "label": "Changed Swim on Monday",
+      "steps": [
+        [
+          "after",
+          "rev-9"
+        ]
+      ],
       "record": {
         "schedule": "SCHEDULE",
         "kind": "undone",
@@ -290,7 +388,10 @@
         "seen": "rev-9"
       },
       "connector": {
-        "after": ["a rainy day, the week kept first", "a cell changed on a week"],
+        "after": [
+          "a rainy day, the week kept first",
+          "a cell changed on a week"
+        ],
         "back": null,
         "holds": {
           "schedule": "SCHEDULE",
@@ -306,14 +407,18 @@
     {
       "name": "a Rebuild undone",
       "make": "undone",
-      "args": ["SCHEDULE", "Rebuilt Week 2"],
+      "schedule": "SCHEDULE",
+      "label": "Rebuilt Week 2",
+      "steps": [],
       "record": {
         "schedule": "SCHEDULE",
         "kind": "undone",
         "label": "Rebuilt Week 2"
       },
       "connector": {
-        "after": ["a Rebuild"],
+        "after": [
+          "a Rebuild"
+        ],
         "back": null,
         "holds": null
       }

@@ -4,7 +4,7 @@
  * (docs/protocol/api.md API-1.14, API-1.41, API-1.148, API-1.176). Web address
  * /v1/undo_last_change, POST {season, week, program, schedule, held}. Salesforce keeps nothing for
  * it: the connector holds, while it runs, what each change's answer left for its Undo
- * (AgentUndoRecord, AgentUndoHeld), and sends it here as held (by the week's draft). One connector serves every
+ * (AgentUndoRecord), and sends it here as held (by the week's draft). One connector serves every
  * chat of an AI app, so a change from an earlier chat may be the one held: the question the
  * person says yes to names the change and when it was made. What it takes back is the screen's
  * own Undo:
@@ -115,7 +115,7 @@ global with sharing class AgentUndo implements AgentRequest.ReadsItsOwnBody, Age
       throw new AgentWeeks.ConflictException(ScheduleDaySaves.CHANGED_SINCE);
     }
     AgentUndoHeld.hold(
-      AgentUndoRecord.undone(week.draft.Id, label, result.revision)
+      AgentUndoRecord.undone(week.draft.Id, label).after(result.revision)
     );
     return 'Undone: ' + label + '.';
   }

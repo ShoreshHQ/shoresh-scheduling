@@ -49,11 +49,8 @@ global with sharing class AgentRestoreVersion implements AgentRequest.Change {
     if (week.draft != null) {
       // As on the screen, Undo starts over after a Restore; "Before Restore" is the way back.
       AgentUndoHeld.hold(
-        AgentUndoRecord.none(
-          week.draft.Id,
-          'Restored ' + version.name,
-          ManualVersions.BEFORE_RESTORE
-        )
+        AgentUndoRecord.none(week.draft.Id, 'Restored ' + version.name)
+          .naming(ManualVersions.BEFORE_RESTORE)
       );
     }
     return 'Restored ' + version.name + '.';

@@ -58,17 +58,12 @@ public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwn
     if (!result.conflicts.isEmpty()) {
       throw AgentWeeks.changedSince(change);
     }
-    AgentUndoHeld.hold(
-      kept.isEmpty()
-        ? AgentUndoRecord.edit(week.draft.Id, change, result.revision)
-        : AgentUndoRecord.edit(
-            week.draft.Id,
-            change,
-            result.revision,
-            (Id) kept.get('version'),
-            (String) kept.get('version_name')
-          )
-    );
+    AgentUndoRecord.Made undo = AgentUndoRecord.edit(week.draft.Id, change)
+      .after(result.revision);
+    if (!kept.isEmpty()) {
+      undo.keeping((Id) kept.get('version'), (String) kept.get('version_name'));
+    }
+    AgentUndoHeld.hold(undo);
     String said = AgentFields.text(body, 'said');
     return change +
       '.' +
