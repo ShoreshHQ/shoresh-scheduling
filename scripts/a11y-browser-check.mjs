@@ -439,9 +439,10 @@ for (Database.DeleteResult r : Database.delete(gone, false)) {
   if (r.isSuccess()) deleted++;
   else why.add(r.getErrors()[0].getMessage().replace(']', ')'));
 }
-System.debug('A11Y_LEFTOVERS[' + deleted + ' of ' + gone.size() + '|' + String.join(why, ' / ') + ']');
+System.debug('A11Y_LEFTOVERS[' + deleted + ' of ' + gone.size() + ' ~ ' + String.join(why, ' / ') + ']');
 `);
-  const m = /A11Y_LEFTOVERS\[(\d+) of (\d+)\|([^\]]*)\]/.exec(logs);
+  // Not "|": the debug log writes it as &#124;.
+  const m = /A11Y_LEFTOVERS\[(\d+) of (\d+) ~ ([^\]]*)\]/.exec(logs);
   if (!m) throw new Error("The check's leftovers were not reported back.");
   if (m[1] !== m[2])
     throw new Error(
