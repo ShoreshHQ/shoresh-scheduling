@@ -30,8 +30,7 @@ public with sharing class ElectiveRunSeats {
    * held for it (CORE-6.22).
    */
   public static ElectiveRunSeats forOneSeat(Id runId) {
-    // Held first, so two saves of one run take turns (ElectiveRunState.hold).
-    ElectiveRunState.hold(runId);
+    // Held first, so two saves of one run take turns (ElectiveRunState.OneDay).
     ElectiveRunState.OneDay given = new ElectiveRunState.OneDay(runId);
     ElectiveRunSeats result = new ElectiveRunSeats(given.state);
     result.dayByDay = given;

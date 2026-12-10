@@ -58,10 +58,26 @@ public with sharing class ElectiveRunState {
    * (readDay): a change of one seat counts and changes nothing on another day (ElectiveRunSeats
    * .forOneSeat), so a large camp's 12,000 seats are never all held for it (CORE-6.22).
    */
-  public class OneDay {
+  public with sharing class OneDay {
     public final ElectiveRunState state;
 
+    /**
+     * Held first, so two saves of one run take turns and the second sees the first's revision;
+     * refused when it is not there. Every save of a run is held here (held too).
+     */
     public OneDay(Id runId) {
+      if (
+        [
+            SELECT Id
+            FROM ElectiveRun__c
+            WHERE Id = :runId
+            WITH USER_MODE
+            FOR UPDATE
+          ]
+          .isEmpty()
+      ) {
+        throw notThere();
+      }
       state = new ElectiveRunState(runId, false);
     }
 
@@ -96,27 +112,10 @@ public with sharing class ElectiveRunState {
    * second sees the first's revision.
    */
   public static ElectiveRunState held(Id runId) {
-    hold(runId);
-    return new ElectiveRunState(runId);
-  }
-
-  /**
-   * The run held (locked) for a save, so two saves of one run take turns; refused when it is not
-   * there. Every save of a run holds it here (held, ElectiveRunSeats.forOneSeat).
-   */
-  public static void hold(Id runId) {
-    if (
-      [
-          SELECT Id
-          FROM ElectiveRun__c
-          WHERE Id = :runId
-          WITH USER_MODE
-          FOR UPDATE
-        ]
-        .isEmpty()
-    ) {
-      throw notThere();
-    }
+    // Held as a change of one seat holds it (OneDay), then with all its seats.
+    ElectiveRunState state = new OneDay(runId).state;
+    state.readSeats();
+    return state;
   }
 
   /** The camp's words for this run's messages ("spots"), read on first use (word walk W1). */
