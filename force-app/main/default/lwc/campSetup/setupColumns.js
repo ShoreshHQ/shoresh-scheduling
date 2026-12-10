@@ -1,7 +1,7 @@
 /**
  * Camp Setup's tables, column by column: what each setup list shows and saves, from the season's
  * setup and the camp's words. Every column a table saves names a field its kind's description
- * says the screens save (c/setupKinds; setupColumns.test.js holds them to it), so no table shows
+ * says the screens save (c/setupKinds; its setupKinds.test.js holds them to it), so no table shows
  * a field the server would refuse.
  */
 import { CHILDREN, childRows, FIELD } from "c/schema";
