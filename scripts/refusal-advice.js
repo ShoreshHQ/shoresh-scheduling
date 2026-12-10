@@ -9,7 +9,9 @@
  * the reload advice in raw words, to an AI too (73a3f746, 75790b3a); this stops the next one.
  *
  * Fails on, in any Apex class or trigger under force-app that is not a test (`@IsTest`):
- * - "reload the page" (any case) in a string, outside AgentRefusal.cls;
+ * - the word "reload" (any case, "Reloaded" too) or "refresh the page" in a string, outside
+ *   AgentRefusal.cls: the word alone, so advice split across strings ('Reload ' + 'the page.') or
+ *   reworded ('Reload to try again') is found too;
  * - `AgentRefusal.forAgent` written anywhere but AgentRefusal.cls and the doors.
  * Comments never count. Tests may say and set both: they prove the sentences.
  *
@@ -29,7 +31,7 @@ const DOORS = new Set([
   "IncomingDoors",
   "OutgoingDoors"
 ]);
-const ADVICE = /reload the page/i;
+const ADVICE = /\breload|\brefresh the page/i;
 const LISTENER = /\bAgentRefusal\s*\.\s*forAgent\b/gi;
 // A test class: @IsTest (any case, with or without its options) before its first word "class".
 const isTestClass = (code) => /@IsTest\b/i.test(code.split(/\bclass\b/i)[0]);

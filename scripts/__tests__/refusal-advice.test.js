@@ -37,6 +37,20 @@ describe("CI-9: refusal advice", () => {
     expect(hits[0].why).toMatch(/AgentRefusal\.reload/);
   });
 
+  it("finds the advice split across strings or reworded", () => {
+    const hits = scanApex(
+      `public with sharing class SetupDelete {
+        static String a = 'That is gone. Reload ' + 'the page.';
+        static String b = 'That is gone. Reload to try again.';
+        static String c = 'That is gone. Refresh the page.';
+        static String d = 'That was reloaded.';
+        static String e = 'Refresh times are set.';
+      }`,
+      "SetupDelete"
+    );
+    expect(lines(hits)).toEqual([2, 3, 4, 5]);
+  });
+
   it("passes the advice said through AgentRefusal, and the words in comments", () => {
     expect(
       scanApex(

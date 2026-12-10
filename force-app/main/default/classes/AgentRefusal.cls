@@ -2,7 +2,8 @@
  * A refusal said to the person on a screen, or to an AI (docs/protocol/api.md API-1.105). A screen
  * may tell the director what to do next ("First choose another location for that activity"); an AI
  * is told only what is wrong, since a smaller AI reads advice as an instruction and repairs things
- * itself, unasked. The one runner (AgentRequest.answer) marks an action as an agent's.
+ * itself, unasked. The door that answers (AgentRequest, IncomingDoors, OutgoingDoors) says who is
+ * listening.
  */
 public with sharing class AgentRefusal {
   // Set by a door alone, for the request it answers (AgentRequest, IncomingDoors, OutgoingDoors).
@@ -29,7 +30,10 @@ public with sharing class AgentRefusal {
     return withFix(problem, RELOAD + '.');
   }
 
-  /** reload(problem), the screen's advice going on: "Reload the page and try again." (goingOn). */
+  /**
+   * reload(problem), the screen's advice going on: "Reload the page and try again." goingOn is the
+   * rest of that sentence, lowercase and with no period ("and try again"); reloadOr's is the same.
+   */
   public static String reload(String problem, String goingOn) {
     return withFix(problem, RELOAD + ' ' + goingOn + '.');
   }
