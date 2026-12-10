@@ -26,7 +26,7 @@ const edits = async () =>
       "weekEditor/handEdits.js",
       "weekEditor/rain.js",
       "weekEditor/moves.js",
-      "weekEditor/saveQueue.js"
+      "weekEditor/handEditSave.js"
     ].map((f) => require(`${LWC}/${f}`))
   );
 const { camp, SMALL } = require(

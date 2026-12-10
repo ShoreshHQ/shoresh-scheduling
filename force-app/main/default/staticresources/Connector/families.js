@@ -141,8 +141,9 @@ const FAMILIES = {
       "weekEditor.rain",
       "weekEditor.moves",
       "weekEditor.commands",
-      // lockTargetOf: the locks an Undo leaves, as the editor's history works them out (undo.js).
-      "weekEditor.saveQueue"
+      // A hand edit from its runs to saved and held for Undo, as the save queue makes it (cells.js,
+      // undo.js).
+      "weekEditor.handEditSave"
     ],
     cant: "can't change several cells",
     handle: byDoes({
