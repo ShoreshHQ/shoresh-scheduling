@@ -265,10 +265,7 @@ public with sharing class SlotSaves {
     ScheduleDays.DayGrid read = days.get(day);
     if (read == null) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'That day is not in this schedule.',
-          'Reload the page.'
-        )
+        AgentRefusal.reload('That day is not in this schedule.')
       );
     }
     if (read.grid == null) {
@@ -341,10 +338,7 @@ public with sharing class SlotSaves {
         : SlotCells.ofCell(grid, g, b - 1);
       if (!SlotIds.owner(previous).equals(slot.substring(1))) {
         throw new SchedulingException(
-          AgentRefusal.withFix(
-            'That change could not be read.',
-            'Reload the page and try again.'
-          )
+          AgentRefusal.reload('That change could not be read.', 'and try again')
         );
       }
       grid.rows[g][b] = ScheduleGrid.CARRIES_ON;

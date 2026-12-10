@@ -60,6 +60,25 @@ private class RuleExamplesTest {
     }
   }
 
+  // API-1.25, API-1.182: two or more found for one name are asked about in one wording, the
+  // connector's sameNameSaid passing the same examples (connect common.test.js).
+  @IsTest
+  static void twoFoundAreAskedAboutAsTheConnectorAsks() {
+    List<Object> cases = (List<Object>) examples().get('sameNameSaid');
+    Assert.isFalse(cases.isEmpty());
+    for (Object each : cases) {
+      Map<String, Object> example = (Map<String, Object>) each;
+      Assert.areEqual(
+        (String) example.get('said'),
+        FoundByName.sameNameSaid(
+          texts(example.get('names')),
+          (String) example.get('things')
+        ),
+        (String) example.get('about')
+      );
+    }
+  }
+
   // INGEST-2.22, API-4.9: one answer to "was this renamed?", the same fold as the import screens'
   // (importEngine renamedExamples.test.js passes these examples through similarPairs): once,
   // twice, back, capitals and spacing, a name another record has now, an outside system's new item

@@ -221,11 +221,10 @@ public with sharing class ElectiveFinalize {
     ElectiveRunState state = ElectiveRunState.held(runId);
     if (!state.isFinal()) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
+        AgentRefusal.reload(
           '"' +
             state.run.Name +
-            '" isn\'t final, so there is nothing to change back.',
-          'Reload the page.'
+            '" isn\'t final, so there is nothing to change back.'
         )
       );
     }

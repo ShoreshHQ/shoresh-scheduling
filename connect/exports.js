@@ -16,7 +16,12 @@
 const fs = require("fs");
 const path = require("path");
 const { queryFields } = require("./camp");
-const { refused, asTheScreenReads, foundByName } = require("./common");
+const {
+  refused,
+  asTheScreenReads,
+  foundByName,
+  oneNamed
+} = require("./common");
 const { scriptError } = require("./support");
 const words = require("./screenWords");
 
@@ -30,6 +35,14 @@ const WHAT = [
   "division",
   "staff"
 ];
+
+/** The camp's word for what a file of each kind holds a choice of (CORE-1.0). */
+const TERM = {
+  group: "Group",
+  activity: "Activity",
+  location: "Location",
+  division: "Division"
+};
 
 /** The Downloads folder, as a browser saves into it: in the Windows profile folder on Windows. */
 function downloadsFolder(env = process.env, platform = process.platform) {
@@ -98,25 +111,29 @@ function choiceOf(m, choices, input, t) {
     // Only one of the kind: that one, named as itself.
     return { kind, key: named.length === 1 ? named[0].key : m.EVERY };
   }
-  // As the menu names it, "(removed)" left off as a person says it, found as every name is
-  // (foundByName); a day by its name alone, unless something is called what was said.
+  // As the menu names it, "(removed)" left off as a person says it, found and refused as every
+  // name is (oneNamed, API-1.182); a day by its name alone, unless something is called what was
+  // said.
   const said = (label) => label.replace(/ \(removed\)$/, "");
-  const whole = foundByName(named, which, (o) => said(o.label));
-  const matching = whole.length
-    ? whole
-    : foundByName(named, which, (o) => said(o.label).split(",")[0]);
-  if (matching.length > 1) {
-    return {
-      problem: `${matching.length} choices are called ${which}: ${matching.map((o) => o.label).join("; ")}. Say which.`
-    };
-  }
-  const option = matching[0];
-  if (!option) {
-    return {
-      problem: `There is no ${which} to choose. The choices: ${named.map((o) => o.label).join("; ")}.`
-    };
-  }
-  return { kind, key: option.key };
+  // The menu's label itself (as a refusal names it) finds it too.
+  const labels = (o) => [o.label, said(o.label)];
+  const whole = named.some((o) => foundByName(labels(o), which).length);
+  const [one, many] =
+    kind === "day"
+      ? ["day", "days"]
+      : kind === "staff"
+        ? ["staff member", "staff members"]
+        : [t.sIn(TERM[kind]), t.pIn(TERM[kind])];
+  const chosen = oneNamed(named, which, {
+    names: (o) =>
+      whole ? labels(o) : [...labels(o), said(o.label).split(",")[0]],
+    one,
+    many,
+    where: " to choose",
+    input: "which"
+  });
+  if (chosen.problem) return { problem: chosen.problem };
+  return { kind, key: chosen.item.key };
 }
 
 /** The schedule's file, as the Schedules screen's Excel or Print menu makes it. */

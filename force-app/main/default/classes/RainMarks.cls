@@ -101,10 +101,7 @@ public with sharing class RainMarks {
     ScheduleDays.DayGrid read = days.get(day);
     if (read == null) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'That day is not in this schedule.',
-          'Reload the page.'
-        )
+        AgentRefusal.reload('That day is not in this schedule.')
       );
     }
     if (read.grid == null) {
@@ -161,10 +158,7 @@ public with sharing class RainMarks {
 
   private static SchedulingException unreadable() {
     return new SchedulingException(
-      AgentRefusal.withFix(
-        'That change could not be read.',
-        'Reload the page and try again.'
-      )
+      AgentRefusal.reload('That change could not be read.', 'and try again')
     );
   }
 }

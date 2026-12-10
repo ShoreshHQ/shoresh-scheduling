@@ -5,7 +5,8 @@
  * part 5; ADR 0010 "Publish"), and Versions: the list, Save version, rename, delete and Restore
  * (ADR 0008 part 4b; ADR 0010 "Versions").
  *
- * Each screen passes an adapter (its weekAdapter.js):
+ * Each screen passes an adapter (its weekAdapter.js: where the week is saved, which c/buildScreen
+ * reads too, for weekSources and keepBeforeRain):
  * - screen: the component. Read: weekName, t, error, weekEditor, setupPreview, setupAsk,
  *   setupWorking, publishDisabled, editBusy, checked, measure, publishState, publishAsk,
  *   unpublishAsk, programId, weekId, versions, versionsBusy, schedule. Set: setupPreview, setupAsk,

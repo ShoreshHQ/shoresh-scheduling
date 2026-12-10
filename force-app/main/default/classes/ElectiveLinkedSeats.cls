@@ -107,12 +107,12 @@ public with sharing class ElectiveLinkedSeats {
   private SchedulingException refused() {
     CampLabels labels = state.labels();
     return new SchedulingException(
-      AgentRefusal.withFix(
+      AgentRefusal.reload(
         labels.withArticle('Seats').capitalize() +
           ' sent as part of ' +
           labels.withArticle('LinkedChoice') +
           ' doesn\'t match it.',
-        'Reload the page and assign again.'
+        'and assign again'
       )
     );
   }

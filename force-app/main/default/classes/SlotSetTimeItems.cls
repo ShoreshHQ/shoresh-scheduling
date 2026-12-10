@@ -23,10 +23,7 @@ public with sharing class SlotSetTimeItems {
       }
     }
     throw new SchedulingException(
-      AgentRefusal.withFix(
-        'That change could not be read.',
-        'Reload the page and try again.'
-      )
+      AgentRefusal.reload('That change could not be read.', 'and try again')
     );
   }
 

@@ -4,10 +4,18 @@ import unpublish from "@salesforce/apex/ManualBuildController.unpublish";
 import saveVersion from "@salesforce/apex/ManualBuildController.saveVersion";
 import deleteVersion from "@salesforce/apex/ManualBuildController.deleteVersion";
 import restoreVersion from "@salesforce/apex/ManualBuildController.restoreVersion";
+import getDraft from "@salesforce/apex/ManualBuildController.getDraft";
+import startBlankWeek from "@salesforce/apex/ManualBuildController.startBlankWeek";
+import startFromWeek from "@salesforce/apex/ManualBuildController.startFromWeek";
+import saveSlots from "@salesforce/apex/ManualBuildController.saveSlots";
+import getWeekSources from "@salesforce/apex/ManualBuildController.getWeekSources";
+import removeFromManualBuild from "@salesforce/apex/AddedActivityController.removeFromManualBuild";
+import keepManualWeek from "@salesforce/apex/RainyDayController.keepManualWeek";
 
 /**
- * Manual Build's side of c/buildWeek: the week is ManualBuildController's draft, and an
- * update or a Restore sends back the draft as it is now.
+ * Where Manual Build's week is saved: every call to the server of this screen's own, and its side
+ * of c/buildWeek and c/buildScreen. The week is ManualBuildController's draft, and an update or a
+ * Restore sends back the draft as it is now.
  */
 export function manualWeekAdapter(host) {
   return {
@@ -22,6 +30,18 @@ export function manualWeekAdapter(host) {
     busy: () => host.editBusy || host.versionsWorking || host.publishing,
     reading: () => host.reads > 0,
     // Each call spelled out with the Apex method's own parameter names, so CI-3 checks them.
+    getDraft: ({ programId, weekId }) => getDraft({ programId, weekId }),
+    startBlankWeek: ({ programId, weekId }) =>
+      startBlankWeek({ programId, weekId }),
+    startFromWeek: ({ programId, weekId, sourceId }) =>
+      startFromWeek({ programId, weekId, sourceId }),
+    saveSlots: ({ scheduleId, edits }) => saveSlots({ scheduleId, edits }),
+    weekSources: ({ programId, weekId }) =>
+      getWeekSources({ programId, weekId }),
+    removeAddedActivity: ({ scheduleId, activityId }) =>
+      removeFromManualBuild({ scheduleId, activityId }),
+    keepBeforeRain: ({ scheduleId, name }) =>
+      keepManualWeek({ scheduleId, name }),
     previewPublish: ({ scheduleId }) => previewPublish({ scheduleId }),
     publish: ({ scheduleId, seenRevisions, seenPublishedId }) =>
       publish({ scheduleId, seenRevisions, seenPublishedId }),

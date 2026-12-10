@@ -26,9 +26,8 @@ public with sharing class SeasonSetupReader {
         ? CampLabels.modelTermsOnly()
         : CampLabels.forCamp(campId);
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'That ' + labels.singularInSentence('Season') + ' wasn\'t found.',
-          'Reload the page.'
+        AgentRefusal.reload(
+          'That ' + labels.singularInSentence('Season') + ' wasn\'t found.'
         )
       );
     }

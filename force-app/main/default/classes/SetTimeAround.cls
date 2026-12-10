@@ -100,11 +100,10 @@ public with sharing class SetTimeAround {
     Integer length = item.Length__c == null ? 1 : item.Length__c.intValue();
     if (item.TimeBlock__c != seen.seenTimeBlock || length != seen.seenLength) {
       throw FailureKind.conflict(
-        AgentRefusal.withFix(
+        AgentRefusal.reload(
           '"' +
             item.Name +
-            '" was changed by someone else since you saw it. Nothing was saved.',
-          'Reload the page.'
+            '" was changed by someone else since you saw it. Nothing was saved.'
         )
       );
     }
@@ -134,10 +133,9 @@ public with sharing class SetTimeAround {
       if (!copiesOf.containsKey(target)) {
         String name = byTarget.get(target)[0].seenName;
         throw ScreenErrors.of(
-          AgentRefusal.withFix(
+          AgentRefusal.reload(
             (String.isBlank(name) ? 'That' : '"' + name + '"') +
-            ' is no longer there. Nothing was saved.',
-            'Reload the page.'
+            ' is no longer there. Nothing was saved.'
           )
         );
       }

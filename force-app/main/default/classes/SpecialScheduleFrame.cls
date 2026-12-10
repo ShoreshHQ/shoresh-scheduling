@@ -182,10 +182,7 @@ public with sharing class SpecialScheduleFrame {
 
   private static ChangedSinceException changedSince() {
     return new ChangedSinceException(
-      AgentRefusal.withFix(
-        'That was changed by someone else since.',
-        'Reload the page.'
-      )
+      AgentRefusal.reload('That was changed by someone else since.')
     );
   }
 }

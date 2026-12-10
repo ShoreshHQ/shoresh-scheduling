@@ -79,11 +79,10 @@ public with sharing class ElectiveSeatChange {
     return seat != null &&
       seat.Offering__c == request.offeringId
       ? alreadyIn(request.camperId, request.offeringId)
-      : AgentRefusal.withFix(
+      : AgentRefusal.reload(
           'That ' +
             state.labels().singularInSentence('Seats') +
-            ' is no longer there.',
-          'Reload the page.'
+            ' is no longer there.'
         );
   }
 

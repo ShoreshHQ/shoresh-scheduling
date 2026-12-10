@@ -31,7 +31,11 @@ public with sharing class GeneratedHandEdit {
    * whole-week save built on the screen's copy must stay a conflict (the screen reads the week again).
    */
   private static String revisionAfter(SlotSaves.Saved saved, String seen) {
-    return WeekTickets.seenNullAsEmpty(WeekTickets.stamp(saved.read), seen)
+    return WeekTickets.stillAsSeen(
+        WeekTickets.Change.SAVE,
+        WeekTickets.stamp(saved.read),
+        seen
+      )
       ? WeekTickets.afterWrite(saved.read, saved.written)
       : null;
   }

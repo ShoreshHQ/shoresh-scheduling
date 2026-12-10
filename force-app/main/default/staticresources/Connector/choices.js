@@ -9,7 +9,7 @@
  */
 const crypto = require("crypto");
 const { fileOf } = require("./imports");
-const { refused, foundByName, sameNameSaid } = require("./common");
+const { refused, foundByName, oneNamed } = require("./common");
 
 /** The screen's "Not read" rows, as an AI hears them. */
 function notReadLines(rows) {
@@ -18,25 +18,6 @@ function notReadLines(rows) {
         `Not read (${rows.length}): ${rows.map((r) => [r.name, r.where, r.why].filter(Boolean).join(", ")).join("; ")}`
       ]
     : [];
-}
-
-/**
- * The one of the items named as asked (foundByName: spelled exactly so, else the one that reads
- * the same), or a refusal: two or more named (sameNameSaid), none naming them all; what: their
- * words in a sentence, one and many, in the camp's own (CORE-1.0), and the input that names one.
- */
-function oneNamed(items, asked, nameOf, what) {
-  const found = foundByName(items, String(asked ?? ""), nameOf);
-  if (found.length === 1) return { item: found[0] };
-  if (found.length > 1) {
-    return { problem: sameNameSaid(found.map(nameOf), what.many) };
-  }
-  const names = items.map(nameOf).join(", ") || "none";
-  return {
-    problem: asked
-      ? `There is no ${what.one} called ${JSON.stringify(String(asked).slice(0, 80))}. The ${what.many}: ${names}.`
-      : `Say which ${what.one} (${what.input}). The ${what.many}: ${names}.`
-  };
 }
 
 /** The week's working schedules (not saved versions), named as the screen's list names them. */
@@ -126,18 +107,15 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
   const t = m.buildTerms(setup.labels || []);
   const activities = setup.activities || [];
 
-  const set = oneNamed(
-    situation.sets || [],
-    input.elective_set,
-    (s) => s.name,
-    {
-      one: t.sIn("ElectiveSet"),
-      many: t.pIn("ElectiveSet"),
-      input: "elective_set"
-    }
-  );
+  const set = oneNamed(situation.sets || [], input.elective_set, {
+    names: (s) => s.name,
+    one: t.sIn("ElectiveSet"),
+    many: t.pIn("ElectiveSet"),
+    input: "elective_set"
+  });
   if (set.problem) return refused(set.problem);
-  const week = oneNamed(setup.weeks || [], input.week, (w) => w.Name, {
+  const week = oneNamed(setup.weeks || [], input.week, {
+    names: (w) => w.Name,
     one: t.sIn("Week"),
     many: t.pIn("Week"),
     input: "week"
@@ -154,7 +132,8 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
   const schedule =
     schedules.length === 1 && input.schedule === undefined
       ? { item: schedules[0] }
-      : oneNamed(schedules, input.schedule, (s) => s.name, {
+      : oneNamed(schedules, input.schedule, {
+          names: (s) => s.name,
           one: "schedule",
           many: "schedules",
           input: "schedule"

@@ -112,11 +112,7 @@ public with sharing class ActivityOffTimes {
     }
     if (seen == null) {
       throw new SchedulingException(
-        'When it runs' +
-        AgentRefusal.say(
-          ' wasn\'t saved: reload the page and change it again.',
-          ' wasn\'t saved.'
-        )
+        'When it runs' + AgentRefusal.wasNotSaved()
       );
     }
     List<ActivityOffTime__c> wanted = rows(activityId, boxes);

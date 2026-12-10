@@ -3704,7 +3704,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(said).toEqual({
       ok: false,
       status: 400,
-      text: 'There is no pattern "none" on What Shoresh has learned now. There are no patterns there now.'
+      text: 'There is no pattern called "none" on What Shoresh has learned now. There are no patterns there yet.'
     });
   });
 
@@ -6787,6 +6787,29 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(await narrowed({ group: "Bunk 9" })).toMatchObject({
       ok: false,
       text: 'There is no group called "Bunk 9" on Week 1. The groups: Bunk 1, Bunk 2.'
+    });
+    // API-1.182: two groups one name finds on a day are named, as a cell edit names them.
+    const twins = {
+      ...read,
+      inputs: {
+        ...inputs,
+        days: inputs.days.map((day) => ({
+          ...day,
+          groups: day.groups.map((g, i) =>
+            i === 1 ? { ...g, name: "bunk 1" } : g
+          )
+        }))
+      }
+    };
+    expect(
+      await call(
+        "read_week_draft",
+        { ...asked, group: "BUNK 1" },
+        { run: reading(twins), checks, edits }
+      )
+    ).toMatchObject({
+      ok: false,
+      text: '"Bunk 1" and "bunk 1" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.'
     });
 
     // What a cell holds, and a day that can't be read: said, never left out.

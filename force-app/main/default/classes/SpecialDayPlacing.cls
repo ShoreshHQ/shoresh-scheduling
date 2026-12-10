@@ -199,9 +199,8 @@ public with sharing class SpecialDayPlacing {
     ];
     if (weeks.isEmpty()) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'That was not found, or you don\'t have access to it.',
-          'Reload the page.'
+        AgentRefusal.reload(
+          'That was not found, or you don\'t have access to it.'
         )
       );
     }

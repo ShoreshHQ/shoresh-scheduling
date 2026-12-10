@@ -153,14 +153,16 @@ public with sharing class AgentSpecials {
    * Refused, with "Nothing was <done>.", when left out or unreadable.
    */
   public static Integer seenOf(Map<String, Object> body, String done) {
-    String seen = AgentFields.text(body, 'seen');
+    String sayIt =
+      'Nothing was ' +
+      done +
+      '. Send seen as read_special_schedule said it.';
+    String seen = AgentSeen.ticket(body, sayIt);
     if (seen == NEVER_SAVED) {
       return null;
     }
-    if (String.isBlank(seen) || !seen.isNumeric()) {
-      throw new SchedulingException(
-        'Nothing was ' + done + '. Send seen as read_special_schedule said it.'
-      );
+    if (!seen.isNumeric()) {
+      throw new SchedulingException(sayIt);
     }
     return Integer.valueOf(seen);
   }

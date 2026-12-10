@@ -86,13 +86,12 @@ public with sharing class ChoicesImportPlace {
       // In the camp's words, read only for the refusal.
       CampLabels labels = CampLabels.forCamp(campId);
       throw new SchedulingException(
-        AgentRefusal.withFix(
+        AgentRefusal.reload(
           'That ' +
             labels.singularInSentence('ElectiveSet') +
             ', ' +
             labels.singularInSentence('Week') +
-            ' or schedule is no longer there.',
-          'Reload the page.'
+            ' or schedule is no longer there.'
         )
       );
     }

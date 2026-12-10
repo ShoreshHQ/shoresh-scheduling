@@ -92,7 +92,11 @@ public with sharing class ManualVersions {
       Schedule__c version = ManualVersions.versionOf(versionId, draft);
       List<ScheduleDays.DayGrid> current = ScheduleDays.read(draftId);
       if (
-        !WeekTickets.seenNullNever(WeekTickets.stamp(current), seenRevisions)
+        !WeekTickets.stillAsSeen(
+          WeekTickets.Change.WHOLE_WEEK,
+          WeekTickets.stamp(current),
+          seenRevisions
+        )
       ) {
         throw new ManualVersions.ChangedSinceException();
       }

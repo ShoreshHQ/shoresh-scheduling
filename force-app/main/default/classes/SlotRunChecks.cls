@@ -28,9 +28,9 @@ public with sharing class SlotRunChecks {
   public static void checkStartsClean(String firstSlot) {
     if (SlotIds.isCarryOn(firstSlot)) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
+        AgentRefusal.reload(
           'That change would cut into the cell next to it.',
-          'Reload the page and try again.'
+          'and try again'
         )
       );
     }

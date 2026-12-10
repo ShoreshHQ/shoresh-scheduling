@@ -9,7 +9,6 @@
  */
 public with sharing class ScreenErrors {
   private static final String COULD_NOT_SAVE = 'Shoresh couldn\'t tell why. Try again.';
-  private static final String COULD_NOT_OPEN = 'Shoresh couldn\'t tell why. Reload the page to try again.';
   // What every unexplained failure's words start with, whichever fallback says it.
   public static final String NOT_TOLD = 'Shoresh couldn\'t tell why.';
   // Two saves at once: a record of the season was held by another save past Salesforce's wait.
@@ -38,7 +37,7 @@ public with sharing class ScreenErrors {
       return AgentRefusal.withFix(PLAIN.get(code), 'Change that first.');
     }
     if (code == StatusCode.ENTITY_IS_DELETED) {
-      return AgentRefusal.withFix(PLAIN.get(code), 'Reload the page.');
+      return AgentRefusal.reload(PLAIN.get(code));
     }
     return code == StatusCode.STRING_TOO_LONG
       ? AgentRefusal.withFix(PLAIN.get(code), 'Shorten it and save again.')
@@ -66,7 +65,10 @@ public with sharing class ScreenErrors {
     return of(
       FailureKind.keptOverWeb(
         e,
-        messageFor(e, AgentRefusal.say(COULD_NOT_OPEN, COULD_NOT_SAVE))
+        messageFor(
+          e,
+          AgentRefusal.reloadOr(NOT_TOLD, 'to try again', 'Try again.')
+        )
       )
     );
   }

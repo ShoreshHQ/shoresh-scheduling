@@ -28,6 +28,10 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Your AI says the same thing whenever a name finds nothing or more than one: there is no such
+  thing, here are the ones there are. A remembered answer spelled exactly as the AI said wins over
+  a look-alike, and a schedule download also finds a choice by its menu label, like "Pottery
+  (removed)" (2026-12-10, #706 in batch 2026-12-10-2).
 - After an import, your AI now says what the screen says: rows it couldn't read ("Not imported"),
   rows saved without their rain plan or a deleted place, and which hand-changed choices were kept
   (2026-12-10, #698 in batch 2026-12-10-1).

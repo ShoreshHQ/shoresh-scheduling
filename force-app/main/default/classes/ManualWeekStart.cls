@@ -72,10 +72,7 @@ public with sharing class ManualWeekStart {
       SlotEdits.Result saved = SlotSaves.makeWith(draft, copy.edits);
       if (!saved.conflicts.isEmpty()) {
         throw new SchedulingException(
-          AgentRefusal.withFix(
-            'The week could not be copied.',
-            'Reload the page and try again.'
-          )
+          AgentRefusal.reload('The week could not be copied.', 'and try again')
         );
       }
     }

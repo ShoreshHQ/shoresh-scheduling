@@ -143,7 +143,13 @@ public with sharing class WeekApply {
     Id draftId = targetDraftId();
     Map<Id, List<ScheduleDays.DayGrid>> read = readBoth(draftId);
     List<ScheduleDays.DayGrid> sourceDays = read.get(source.Id);
-    if (!WeekTickets.seenNullSkips(WeekTickets.stamp(sourceDays), seenSource)) {
+    if (
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.PREVIEW,
+        WeekTickets.stamp(sourceDays),
+        seenSource
+      )
+    ) {
       outcome.changedSince = true;
       return outcome;
     }
@@ -163,7 +169,11 @@ public with sharing class WeekApply {
     Map<Id, List<ScheduleDays.DayGrid>> read = readBoth(draftId);
     List<ScheduleDays.DayGrid> sourceDays = read.get(source.Id);
     if (
-      !WeekTickets.seenNullNever(seenOf(sourceDays, read.get(draftId)), seen)
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.WHOLE_WEEK,
+        seenOf(sourceDays, read.get(draftId)),
+        seen
+      )
     ) {
       outcome.changedSince = true;
       return outcome;

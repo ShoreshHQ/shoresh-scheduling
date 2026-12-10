@@ -240,9 +240,7 @@ public with sharing class SetupDelete {
   /** The preview, or a refusal to ask about something the person can no longer see. */
   private static Preview found(Preview result) {
     if (result.message == null) {
-      throw ScreenErrors.of(
-        AgentRefusal.withFix('That is no longer there.', 'Reload the page.')
-      );
+      throw ScreenErrors.of(AgentRefusal.reload('That is no longer there.'));
     }
     return result;
   }
@@ -279,9 +277,7 @@ public with sharing class SetupDelete {
       AccessLevel.USER_MODE
     );
     if (found.isEmpty()) {
-      throw ScreenErrors.of(
-        AgentRefusal.withFix('That is no longer there.', 'Reload the page.')
-      );
+      throw ScreenErrors.of(AgentRefusal.reload('That is no longer there.'));
     }
     return (String) found[0].get('Name');
   }

@@ -292,10 +292,84 @@ describe("The words an AI receives", () => {
     );
     expect(refused).toMatchObject({ ok: false, status: 400 });
     expect(refused.text).toBe(
-      'No answer remembered now reads "swim is recurring" on What Shoresh has learned. Nothing was changed.'
+      'There is no answer remembered now called "swim is recurring" on What Shoresh has learned. The answers remembered now: Jul 1: lunch is a fixed activity.'
     );
     expect(none.map((s) => s.address)).toEqual([
       `${V1}read_learned_answers?season=Summer+2031`
     ]);
+  });
+
+  // API-1.25, API-1.182
+  it("aLearnedAnswerSpelledExactlySoWins: of two answers whose lines read alike, the one spelled exactly as the AI said is the one; with neither spelled so, both are named and nothing is sent", async () => {
+    const learned = async () => ({
+      ...require(`${LWC}/learned/history.js`),
+      ...require(`${LWC}/learned/builtIn.js`),
+      ...require(`${LWC}/learned/view.js`),
+      ...require(`${LWC}/patterns/patterns.js`),
+      ...require(`${LWC}/terms/terms.js`)
+    });
+    const answerTo = (id, key) => ({
+      id,
+      question: `kind|${key}`,
+      answer: "fixed",
+      byYou: true,
+      byName: "Pat",
+      answeredOn: "2031-07-01",
+      savedAt: "2031-07-01T10:00:00Z"
+    });
+    const twins = JSON.stringify({
+      camp: "Pine Hollow (made up)",
+      setup: { labels: [] },
+      answers: [
+        answerTo("a0Learned000001", "Lunch"),
+        answerTo("a0Learned000002", "lunch")
+      ],
+      events: []
+    });
+    const read = await call(
+      "read_learned_answers",
+      { season: "Summer 2031" },
+      { run: sfAnswering({ [V1]: [200, twins] }), learned }
+    );
+    const titles = read.text
+      .split("\n")
+      .filter((l) => l.includes("remembered now: seen"))
+      .map((l) => l.slice(l.indexOf(": ") + 2, l.indexOf(" (Answered")));
+    expect(titles).toHaveLength(2);
+    expect(new Set(titles).size).toBe(2);
+    const exact = titles.find((title) => title.startsWith("lunch"));
+
+    const seen = [];
+    const forgot = await call(
+      "forget_learned_answer",
+      { season: "Summer 2031", line: exact, seen: "fixed" },
+      {
+        run: sfAnswering(
+          {
+            [`${V1}read_learned_answers`]: [200, twins],
+            [`${V1}forget_learned_answer`]: [
+              200,
+              JSON.stringify({ message: "Forgot it." })
+            ]
+          },
+          seen
+        ),
+        learned
+      }
+    );
+    expect(forgot).toMatchObject({ ok: true });
+    expect(JSON.parse(seen[1].stdin).answer_id).toBe("a0Learned000002");
+
+    const none = [];
+    const unsure = await call(
+      "forget_learned_answer",
+      { season: "Summer 2031", line: exact.toUpperCase(), seen: "fixed" },
+      { run: sfAnswering({ [V1]: [200, twins] }, none), learned }
+    );
+    expect(unsure).toMatchObject({ ok: false, status: 400 });
+    expect(unsure.text).toMatch(
+      /^".+" and ".+" are both answers remembered now with that name, so Shoresh can't tell which you mean\. Nothing was changed\.$/
+    );
+    expect(none).toHaveLength(1);
   });
 });

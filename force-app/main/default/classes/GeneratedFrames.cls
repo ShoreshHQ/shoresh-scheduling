@@ -5,10 +5,7 @@
 public with sharing class GeneratedFrames {
   public static SchedulingException unreadable() {
     return new SchedulingException(
-      AgentRefusal.withFix(
-        'That change could not be read.',
-        'Reload the page and try again.'
-      )
+      AgentRefusal.reload('That change could not be read.', 'and try again')
     );
   }
 

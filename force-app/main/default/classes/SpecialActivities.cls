@@ -190,9 +190,8 @@ public with sharing class SpecialActivities {
         .isEmpty()
     ) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'That was not found, or you don\'t have access to it.',
-          'Reload the page.'
+        AgentRefusal.reload(
+          'That was not found, or you don\'t have access to it.'
         )
       );
     }

@@ -190,7 +190,13 @@ public with sharing class SchedulePublish {
     // refuses a second first publish of the week made at the same moment.
     Result result = new Result();
     List<ScheduleDays.DayGrid> days = ScheduleDays.read(draft.Id);
-    if (!WeekTickets.seenNullNever(WeekTickets.stamp(days), seenRevisions)) {
+    if (
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.WHOLE_WEEK,
+        WeekTickets.stamp(days),
+        seenRevisions
+      )
+    ) {
       result.draftChanged = true;
       return result;
     }
