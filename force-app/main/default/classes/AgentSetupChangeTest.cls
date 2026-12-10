@@ -756,6 +756,11 @@ private class AgentSetupChangeTest {
         FROM Division__c
         WITH USER_MODE
       ];
+      Integer activitiesBefore = [
+        SELECT COUNT()
+        FROM Activity__c
+        WITH USER_MODE
+      ];
       Test.startTest();
       List<Object> noName = post(
         'add',
@@ -775,7 +780,12 @@ private class AgentSetupChangeTest {
       Assert.areEqual(
         divisionsBefore,
         [SELECT COUNT() FROM Division__c WITH USER_MODE],
-        'nothing added'
+        'no division added'
+      );
+      Assert.areEqual(
+        activitiesBefore,
+        [SELECT COUNT() FROM Activity__c WITH USER_MODE],
+        'no activity added'
       );
     }
   }
