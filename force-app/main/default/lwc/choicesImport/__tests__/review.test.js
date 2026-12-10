@@ -10,6 +10,7 @@ import {
   cantTellApartRows,
   countLines,
   groupsOfProgram,
+  importedSaid,
   keptCommentRows,
   linkedByFold,
   notReadRows,
@@ -708,5 +709,33 @@ describe("a group in no division", () => {
     );
     expect([...groups.divisions.keys()]).toEqual([]);
     expect(groups.byName.size).toBe(1);
+  });
+});
+
+// Word walk W6: what Import brought in is said once, for the screen and the AI alike.
+describe("importedSaid", () => {
+  it("says the count, and a hand change kept and an activity added, never left unsaid", () => {
+    expect(
+      importedSaid({ campers: 1, added: 1, runName: "Chugim · Week 1" }, t)
+    ).toEqual({
+      text: 'Imported 1 camper to "Chugim · Week 1".',
+      lines: [{ key: "new", text: "1 new" }]
+    });
+    const said = importedSaid(
+      {
+        campers: 40,
+        added: 37,
+        handKept: 3,
+        activitiesAdded: 2,
+        runName: "Chugim · Week 1"
+      },
+      t
+    );
+    expect(said.text).toBe('Imported 40 campers to "Chugim · Week 1".');
+    expect(said.lines.map((l) => l.text)).toEqual([
+      "37 new",
+      "3 changed by hand: kept",
+      "2 added as activities"
+    ]);
   });
 });

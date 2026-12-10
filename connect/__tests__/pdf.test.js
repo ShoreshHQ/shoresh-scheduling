@@ -573,6 +573,7 @@ describe("import_last_year with a PDF", () => {
       engine,
       lists: require(`${LWC}/lists/lists.js`),
       table: require(`${LWC}/listImport/table.js`),
+      listFlow: require(`${LWC}/listImport/flow.js`),
       terms: require(`${LWC}/terms/terms.js`),
       screens: require(`${LWC}/screens/screens.js`),
       remembered: require(`${LWC}/remembered/remembered.js`),

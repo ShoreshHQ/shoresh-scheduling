@@ -28,19 +28,10 @@ import {
   UNUSED,
   changeAllCounts,
   changeAllLabel,
-  listPlan,
-  listProposal,
-  questionCards,
+  countedKinds,
   rainAddKey,
-  saveCounts,
-  saveListLabel,
-  waitingFor,
   listRows,
-  workbookCards,
-  workbookPlan,
-  workbookProposal,
-  workbookWaiting,
-  seededLines
+  undoCounts
 } from "c/lists";
 import { screenLabels } from "c/screens";
 import { readChoices } from "c/choicesReader";
@@ -54,16 +45,10 @@ import {
   saveFailed
 } from "c/errors";
 import { ANSWERS_UNREAD, rememberedFor } from "c/remembered";
-import { suggestionsFor, withLearning } from "c/patterns";
 import { downloadWorkbook, fileNameOf, loadSheetJs } from "c/download";
 import { ShowToastEvent } from "lightning/platformShowToastEvent";
 import { importTable } from "./table";
-
-// What a camp workbook saves that has no camp word of its own (part D), in the camp's words.
-const OWN_WORDS = {
-  CampLabel: () => ["camp word", "camp words"],
-  WeekException: (t) => [`${t.sIn("Week")} off`, `${t.pIn("Week")} off`]
-};
+import { listReview, listSaveLabel, listSavePlan, listSaved } from "./flow";
 
 /**
  * "Import a list" on a setup screen (slice 4c): choose an Excel or CSV file, see which column is
@@ -151,7 +136,11 @@ export default class ListImport extends LightningElement {
   rememberedNotes = {};
   // The camp's remembered answers as read before this import's answers: the patterns' source.
   savedRows = [];
-  proposal;
+  // The review as worked out for the answers so far (./flow.js listReview), or null.
+  review = null;
+  get proposal() {
+    return this.review ? this.review.proposal : null;
+  }
   // The floating refusal at the window's foot: one at a time on the page, and Close puts the
   // cursor back where it was (errors floatRefusal).
   floatingError = null;
@@ -366,7 +355,7 @@ export default class ListImport extends LightningElement {
     this.choicesFile = null;
     this.file = null;
     this.sheet = null;
-    this.proposal = null;
+    this.review = null;
     this.error = null;
     this.result = null;
     this.undone = null;
@@ -491,24 +480,19 @@ export default class ListImport extends LightningElement {
 
   recompute() {
     this.reviewSeen = (this.setup && this.setup.seen) || null;
-    if (this.workbook) {
-      this.proposal = workbookProposal({
+    this.review = listReview(
+      {
+        workbook: this.workbook,
+        screenKey: this.screenKey,
         file: this.file,
+        sheet: this.sheet,
         setup: this.setup,
         terms: this.terms,
-        labels: (this.setup && this.setup.labels) || [],
-        answers: this.answers
-      });
-      return;
-    }
-    this.proposal = listProposal({
-      screenKey: this.screenKey,
-      file: this.file,
-      sheet: this.sheet,
-      setup: this.setup,
-      terms: this.terms,
-      answers: this.answers
-    });
+        savedRows: this.savedRows,
+        remembered: this.remembered
+      },
+      this.answers
+    );
   }
 
   answer(id, value) {
@@ -600,14 +584,7 @@ export default class ListImport extends LightningElement {
 
   /** The lists' proposals (a workbook's extra sheets are rows only). */
   get proposals() {
-    if (!this.proposal) {
-      return [];
-    }
-    return this.workbook
-      ? this.proposal.sections.map((s) => {
-          return s.extra ? { rows: s.rows, term: s.term } : s.proposal;
-        })
-      : [this.proposal];
+    return this.review ? this.review.proposals : [];
   }
 
   sectionOf(key, label, p) {
@@ -725,13 +702,11 @@ export default class ListImport extends LightningElement {
   }
 
   get cards() {
-    if (!this.proposal) {
+    if (!this.review) {
       return [];
     }
-    const cards = this.workbook
-      ? workbookCards(this.proposal, this.answers)
-      : questionCards(this.proposal, this.terms, this.answers);
-    const suggestions = this.suggestionsOf(cards);
+    // A pattern's suggestion for each question (MEMO-6.5): pre-selected, still asked.
+    const { cards, suggestions } = this.review;
     return cards.map((card) => {
       let chosen = card.options.find((o) => o.value === card.answer);
       if (!chosen && card.answer && card.daysQuestion) {
@@ -767,17 +742,6 @@ export default class ListImport extends LightningElement {
       };
     });
   }
-  /**
-   * What a pattern in the camp's answers suggests for each question (MEMO-6.5): pre-selected,
-   * still asked. From the answers as read before this import, so it stays while answering.
-   */
-  suggestionsOf(cards) {
-    // A workbook's sheets are not marked (its save does not say which answers were suggested).
-    return this.workbook
-      ? {}
-      : suggestionsFor(cards, this.savedRows, this.remembered);
-  }
-
   /** Questions still to answer (the heading never shows an attention zero: answered cards fold). */
   get openCount() {
     return this.cards.filter((c) => !c.answered).length;
@@ -965,28 +929,6 @@ export default class ListImport extends LightningElement {
   }
 
   /**
-   * Rows saved without the rain plan the file gave them, or without a place (or kind of place)
-   * the camp deleted before, for the summary.
-   */
-  get droppedPlans() {
-    const saved = this.proposals
-      .flatMap((p) => p.rows || [])
-      .filter((r) => ["new", "changed", "unchanged"].includes(r.status));
-    const line = (r, what, kind) => ({
-      key: `dropped-${what}-${r.rowNumber}`,
-      text: `${r.name} · ${r.status === "new" ? "no" : "unchanged"} ${this.terms.sIn(kind)}`
-    });
-    return [
-      ...saved
-        .filter((r) => r.droppedPlan)
-        .map((r) => line(r, "plan", "RainPlan")),
-      ...saved
-        .filter((r) => r.droppedPlace)
-        .map((r) => line(r, "place", r.droppedPlace.kind))
-    ];
-  }
-
-  /**
    * What the camp deleted before and this list leaves out (Greg, decision 45), each with Bring
    * back: rows of the list, and places or kinds of place its rows name.
    */
@@ -1065,12 +1007,7 @@ export default class ListImport extends LightningElement {
   }
 
   get waiting() {
-    if (!this.proposal) {
-      return [];
-    }
-    return this.workbook
-      ? workbookWaiting(this.proposal, this.answers)
-      : waitingFor(this.proposal, this.terms, this.answers);
+    return this.review ? this.review.waiting : [];
   }
   get waitingLines() {
     return this.waiting.map((text, i) => ({ key: `w${i}`, text }));
@@ -1080,13 +1017,7 @@ export default class ListImport extends LightningElement {
   }
   /** The exit says what it does, each count with its kind: "Add 2 Edot and 1 Track, change 2 Bunks". */
   get saveLabel() {
-    if (this.hasWaiting || !this.proposal || !this.proposals.length) {
-      return "Save";
-    }
-    // Everything saving adds, the ticked extras with it. Weeks an added item runs are counted
-    // with the item.
-    const { added, changed } = saveCounts(this.proposals);
-    return saveListLabel(added, changed, this.terms);
+    return listSaveLabel(this.review);
   }
 
   get saveDisabled() {
@@ -1100,34 +1031,14 @@ export default class ListImport extends LightningElement {
     this.error = null;
     let sent = false;
     try {
-      if (this.workbook) {
-        const plan = workbookPlan(
-          this.proposal,
-          this.answers,
-          this.setup.season.Id
-        );
-        sent = true;
-        this.result = await saveWorkbook({
-          plan: JSON.stringify({ ...plan, seen: this.reviewSeen })
-        });
-      } else {
-        const plan = listPlan(
-          this.proposal,
-          this.answers,
-          this.setup.season.Id,
-          `${this.file.name} (${this.screenName})`
-        );
-        const cards = questionCards(this.proposal, this.terms, this.answers);
-        plan.remember = withLearning(
-          plan.remember,
-          cards,
-          this.suggestionsOf(cards)
-        );
-        sent = true;
-        this.result = await saveList({
-          plan: JSON.stringify({ ...plan, seen: this.reviewSeen })
-        });
-      }
+      const plan = JSON.stringify({
+        ...listSavePlan(this.review, this.setup.season.Id),
+        seen: this.reviewSeen
+      });
+      sent = true;
+      this.result = this.workbook
+        ? await saveWorkbook({ plan })
+        : await saveList({ plan });
       this.stage = "done";
       this.focusNext = { selector: '[data-id="saved"]' };
       this.dispatchEvent(new CustomEvent("imported"));
@@ -1149,43 +1060,12 @@ export default class ListImport extends LightningElement {
     }
   }
 
+  /**
+   * What was saved, in the camp's words (./flow.js listSaved): the counts, how the weeks followed,
+   * what new special days left out, the rows not imported and the rows saved without something.
+   */
   get summaryLines() {
-    const t = this.terms;
-    const lines = [];
-    const add = (counts, verb) => {
-      Object.keys(counts || {})
-        .sort()
-        .forEach((term) => {
-          lines.push({
-            key: `${verb}-${term}`,
-            text: `${verb} ${this.counted(counts[term], term)}`
-          });
-        });
-    };
-    add(this.result && this.result.added, "Added");
-    add(this.result && this.result.changed, "Changed");
-    // WEEK-2.7: a program's new days moved the weeks with them (or why they couldn't).
-    if (this.result && this.result.weeksFollowed) {
-      lines.push({ key: "weeks-followed", text: this.result.weeksFollowed });
-    }
-    // SPECIAL-2.6: what the special days added left out of the regular day, as a special day
-    // added in its blank row says it.
-    const seed = this.result && this.result.seeded;
-    if (seed && seed.program) {
-      seededLines(seed, "", t).forEach((text, i) =>
-        lines.push({ key: `seeded-${i}`, text })
-      );
-    }
-    // A row that needed a look and couldn't be read isn't saved: said, never dropped without a
-    // word (word walk W6: Evening track, "whenever"). The worksheet shows its own Not imported.
-    const unread = (this.workbook ? [] : this.proposals)
-      .flatMap((p) => p.rows || [])
-      .filter((row) => row.status === "unreadable")
-      .map((row) => row.name || `Row ${row.rowNumber}`);
-    if (unread.length) {
-      lines.push({ key: "unread", text: `Not imported: ${unread.join(", ")}` });
-    }
-    return lines;
+    return this.review ? listSaved(this.review, this.result) : [];
   }
 
   async handleUndo() {
@@ -1200,10 +1080,7 @@ export default class ListImport extends LightningElement {
       const added = (this.result && this.result.added) || {};
       this.undone = undoMessage(
         await undoImport({ importId: this.result.importId }),
-        Object.keys(added)
-          .sort()
-          .filter((term) => added[term])
-          .map((term) => this.counted(added[term], term))
+        countedKinds(added, this.terms)
       );
       // Undo is gone from the rail: the cursor goes to Close, beside where it was.
       this.focusNext = { selector: '[data-id="done"]' };
@@ -1217,36 +1094,9 @@ export default class ListImport extends LightningElement {
     }
   }
 
-  /** "1 special day", "2 activities": a count in the camp's words. */
-  counted(n, term) {
-    const t = this.terms;
-    const own = OWN_WORDS[term] && OWN_WORDS[term](t);
-    const word = own
-      ? own[n === 1 ? 0 : 1]
-      : n === 1
-        ? t.sIn(term)
-        : t.pIn(term);
-    return `${n} ${word}`;
-  }
-
   /** "Remove 1 special day and 1 special event · put back 2 activities": what Undo does. */
   get undoCounts() {
-    const said = (counts) =>
-      Object.keys(counts || {})
-        .sort()
-        .filter((term) => counts[term])
-        .map((term) => this.counted(counts[term], term))
-        .join(" and ");
-    const parts = [];
-    const added = said(this.result && this.result.added);
-    const changed = said(this.result && this.result.changed);
-    if (added) {
-      parts.push(`Remove ${added}`);
-    }
-    if (changed) {
-      parts.push(`${parts.length ? "put back" : "Put back"} ${changed}`);
-    }
-    return parts.join(" · ");
+    return undoCounts(this.result, this.terms);
   }
 
   get questionsHeading() {

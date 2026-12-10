@@ -350,12 +350,12 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
     save: true
   });
   if (saved.status !== 200) return answer(saved);
-  const done = JSON.parse(answer(saved).text);
-  const n = done.campers;
+  // What Import brought in, as the screen says it once done (review.js importedSaid).
+  const imported = m.importedSaid(JSON.parse(answer(saved).text), t);
   return {
     ok: true,
     status: 200,
-    text: `Imported ${n} ${n === 1 ? t.sIn("Camper") : t.pIn("Camper")} to "${done.runName}": ${done.added} new.`
+    text: `${imported.text.replace(/\.$/, "")}: ${imported.lines.map((l) => l.text).join("; ")}.`
   };
 }
 

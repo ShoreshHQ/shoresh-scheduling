@@ -148,10 +148,7 @@
       <!-- The start: the file, for the set and week on the rail -->
       <template lwc:if={isPick}>
         <template lwc:if={hasNoSets}>
-          <c-empty-state
-            title={noSetsText}
-            data-id="no-sets"
-          ></c-empty-state>
+          <c-empty-state title={noSetsText} data-id="no-sets"></c-empty-state>
         </template>
         <template lwc:elseif={hasNoSchedule}>
           <c-empty-state

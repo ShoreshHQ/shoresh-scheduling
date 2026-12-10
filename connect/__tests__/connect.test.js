@@ -2762,6 +2762,7 @@ describe("Shoresh for AI tools and the command line", () => {
         engine: require(`${LWC}/importEngine/importEngine.js`),
         lists: require(`${LWC}/lists/lists.js`),
         table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
         terms: require(`${LWC}/terms/terms.js`),
         screens: require(`${LWC}/screens/screens.js`),
         remembered: require(`${LWC}/remembered/remembered.js`),
@@ -2833,6 +2834,74 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(noRegularDay.text).toMatch(/^Added 2 special days\. To undo/);
   });
 
+  // Word walk W6: what an import saved is said once (c/lists savedLines), for the AI as on the screen.
+  it("anImportSaysWhatItDidNotImport: a row that couldn't be read, and a row saved without its rain plan, are said after the save as Import a list's summary says them", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const imports = async () =>
+      importModules({
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
+      });
+    const read = JSON.stringify({
+      season: "Summer 2026",
+      setup: {
+        season: { Id: "a00000000000001AAA", Name: "Summer 2026" },
+        weeks: [],
+        weekExceptions: [],
+        locationTypes: [],
+        locations: [{ Id: "l1", Name: "Gym", GroupsThatFit__c: 2 }],
+        activities: [],
+        programs: [],
+        schedules: [],
+        labels: []
+      },
+      answers: [],
+      seen: "s1"
+    });
+    const save = async (csv, answers = {}) => {
+      const queue = [
+        `HTTP/1.1 200\n\n${read}`,
+        `HTTP/1.1 200\n\n${JSON.stringify({ message: JSON.stringify({ added: { Activity: 1 } }) })}`
+      ];
+      return call(
+        "import_list",
+        {
+          season: "Summer 2026",
+          list: "activities",
+          file_name: "activities.csv",
+          csv_text: csv,
+          answers,
+          save: true,
+          seen: "s1"
+        },
+        { run: async () => queue.shift(), imports }
+      );
+    };
+    const unread = await save(
+      "Activity,Location,Length\nCanoeing,Gym,1\nDrama,Gym,lots"
+    );
+    expect(unread.text).toMatch(
+      /^Added 1 activity\. Not imported: Drama\. To undo this import, use undo_import/
+    );
+    const m = await imports();
+    const noRainPlan = await save("Activity,Rain plan\nHiking,Movies", {
+      [m.rainAddKey("Movies")]: "skip"
+    });
+    expect(noRainPlan.text).toMatch(
+      /^Added 1 activity\. Hiking · no rain plan\. To undo this import/
+    );
+  });
+
   // API-1.80, API-1.81, API-1.82, API-1.83
   it("importsAsTheScreens: a file is reviewed with the import screen's own modules and saved with its own plan only with the seen, and undo asks first and says the screen's words", async () => {
     const LWC = "../../force-app/main/default/lwc";
@@ -2842,6 +2911,7 @@ describe("Shoresh for AI tools and the command line", () => {
         engine: require(`${LWC}/importEngine/importEngine.js`),
         lists,
         table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
         terms: require(`${LWC}/terms/terms.js`),
         screens: require(`${LWC}/screens/screens.js`),
         remembered: require(`${LWC}/remembered/remembered.js`),
@@ -3868,6 +3938,32 @@ describe("Shoresh for AI tools and the command line", () => {
       text: 'Imported 2 campers to "Chugim · Week 2": 2 new.'
     });
     expect(JSON.parse(savedSeen[2].stdin).save).toBe(true);
+    // Word walk W6: a hand change kept and an activity added are said, as the screen's done lines.
+    const keptAndAdded = await call(
+      "import_choices",
+      { ...input, save: true, seen: "none" },
+      {
+        run: answering(
+          [
+            ok(JSON.stringify(read)),
+            message(check),
+            message({
+              campers: 2,
+              added: 1,
+              handKept: 1,
+              activitiesAdded: 1,
+              runName: "Chugim · Week 2",
+              runId: "r1"
+            })
+          ],
+          []
+        ),
+        choices
+      }
+    );
+    expect(keptAndAdded.text).toBe(
+      'Imported 2 campers to "Chugim · Week 2": 1 new; 1 changed by hand: kept; 1 added as activity.'
+    );
 
     // A week with no schedule yet: said as the screen says it, with the step to take, never a
     // list of none to pick from.
@@ -4391,6 +4487,7 @@ describe("Shoresh for AI tools and the command line", () => {
         engine: require(`${LWC}/importEngine/importEngine.js`),
         lists: require(`${LWC}/lists/lists.js`),
         table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
         terms: require(`${LWC}/terms/terms.js`),
         screens: require(`${LWC}/screens/screens.js`),
         remembered: require(`${LWC}/remembered/remembered.js`),
@@ -4565,6 +4662,7 @@ describe("Shoresh for AI tools and the command line", () => {
         engine: require(`${LWC}/importEngine/importEngine.js`),
         lists: require(`${LWC}/lists/lists.js`),
         table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
         terms: require(`${LWC}/terms/terms.js`),
         screens: require(`${LWC}/screens/screens.js`),
         remembered: require(`${LWC}/remembered/remembered.js`),
@@ -7113,6 +7211,7 @@ describe("a list import says its days as its own season (WEEK-2.6)", () => {
         engine: require(`${LWC}/importEngine/importEngine.js`),
         lists: require(`${LWC}/lists/lists.js`),
         table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
         terms: require(`${LWC}/terms/terms.js`),
         screens: require(`${LWC}/screens/screens.js`),
         remembered: require(`${LWC}/remembered/remembered.js`),

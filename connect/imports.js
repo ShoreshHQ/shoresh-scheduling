@@ -206,52 +206,35 @@ function questionLines(m, cards, suggestions, remembered) {
   });
 }
 
-/** "Add 3, change 2": what saving does, as the screen's Save button says it. */
-function saveLabel(proposals, t, setup, m) {
-  const { added, changed } = m.saveCounts(proposals);
-  return m.saveListLabel(added, changed, t);
-}
-
-// What a camp workbook saves that has no camp word of its own, in the camp's words.
-const OWN_WORDS = {
-  CampLabel: () => ["camp word", "camp words"],
-  WeekException: (t) => [`${t.sIn("Week")} off`, `${t.pIn("Week")} off`]
-};
-
-/** The screen's summary once saved: "Added 3 activities", "Changed 1 location", and what a new special day left out. */
-function savedWords(result, t, m) {
-  const lines = [];
-  const add = (counts, verb) => {
-    Object.keys(counts || {})
-      .sort()
-      .forEach((term) => {
-        const n = counts[term];
-        const own = OWN_WORDS[term] && OWN_WORDS[term](t);
-        const word = own
-          ? own[n === 1 ? 0 : 1]
-          : n === 1
-            ? t.sIn(term)
-            : t.pIn(term);
-        lines.push(`${verb} ${n} ${word}`);
-      });
-  };
-  add(result.added, "Added");
-  add(result.changed, "Changed");
-  let said = lines.length ? `${lines.join(", ")}.` : "Saved.";
+/**
+ * The screen's summary once saved (c/listImport flow.js listSaved): "Added 3 activities, Changed
+ * 1 location.", how the weeks followed, what a new special day left out, the rows not imported
+ * and the rows saved without something, each as the screen lists it.
+ */
+function savedWords(review, result, t, m) {
+  const lines = m.listFlow.listSaved(review, result);
+  const of = (kind) => lines.filter((l) => l.kind === kind).map((l) => l.text);
+  const sentence = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
+  const counts = of("count");
+  const said = [counts.length ? `${counts.join(", ")}.` : "Saved."];
   // WEEK-2.7: a program's new days moved the weeks with them (or why they couldn't).
-  if (result.weeksFollowed) said = `${said} ${result.weeksFollowed}`;
-  // SPECIAL-2.6: what new special days left out of the regular day, as the screen's summary says.
+  said.push(...of("weeks"));
+  // SPECIAL-2.6: what new special days left out of the regular day. The screen shows what a new
+  // special day started from on its schedule; the AI can't see it, so it hears it.
   const seed = result.seeded;
-  if (!(seed && seed.program)) {
-    return said;
+  if (seed && seed.program) {
+    const blocks = `${seed.timeBlocks} ${seed.timeBlocks === 1 ? t.sIn("TimeBlock") : t.pIn("TimeBlock")}`;
+    const brought = seed.broughtIn || [];
+    const copied = brought.length ? `, with ${m.listed(brought)} copied` : "";
+    said.push(
+      `Each new ${t.sIn("SpecialDay")} starts from ${seed.program}'s ${blocks}${copied}.`,
+      ...of("seeded")
+    );
   }
-  // The screen shows what a new special day started from on its schedule; the AI can't see it,
-  // so it hears it.
-  const blocks = `${seed.timeBlocks} ${seed.timeBlocks === 1 ? t.sIn("TimeBlock") : t.pIn("TimeBlock")}`;
-  const brought = seed.broughtIn || [];
-  const copied = brought.length ? `, with ${m.listed(brought)} copied` : "";
-  const startsFrom = `Each new ${t.sIn("SpecialDay")} starts from ${seed.program}'s ${blocks}${copied}.`;
-  return [said, startsFrom, ...m.seededLines(seed, "", t)].join(" ");
+  // Word walk W6: a row that couldn't be read is said after the save, never dropped without a
+  // word; and a row saved without its rain plan or a place the camp deleted before.
+  said.push(...of("unread").map(sentence), ...of("dropped").map(sentence));
+  return said.join(" ");
 }
 
 /** A field that must be JSON, sent as text that isn't: refused, nothing read or sent (API-1.155). */
@@ -327,42 +310,27 @@ async function importFile(capability, given, { read, send, answer, load }) {
     ])
   );
   const answers = { ...remembered.answers, ...sent };
-  const proposal = workbook
-    ? m.workbookProposal({
-        file,
-        setup,
-        terms: t,
-        labels: setup.labels || [],
-        answers
-      })
-    : m.listProposal({
-        screenKey,
-        file,
-        sheet: input.sheet,
-        setup,
-        terms: t,
-        answers
-      });
-  const cards = workbook
-    ? m.workbookCards(proposal, answers)
-    : m.questionCards(proposal, t, answers);
-  // A workbook's sheets are not marked, as on Roots.
-  const suggestions = workbook
-    ? {}
-    : m.suggestionsFor(cards, body.answers || [], remembered.answers);
-  const waiting = workbook
-    ? m.workbookWaiting(proposal, answers)
-    : m.waitingFor(proposal, t, answers);
+  // The review as the screen works it out (c/listImport flow.js): a workbook's sheets are not
+  // marked with suggestions, as on Roots.
+  const review = m.listFlow.listReview(
+    {
+      workbook,
+      screenKey,
+      file,
+      sheet: input.sheet,
+      setup,
+      terms: t,
+      savedRows: body.answers || [],
+      remembered: remembered.answers
+    },
+    answers
+  );
+  const { proposal, cards, suggestions, waiting } = review;
   const screenName = workbook
     ? "the camp worksheet"
     : m.screenLabels(t)[screenKey];
 
   if (!input.save) {
-    const proposals = workbook
-      ? proposal.sections.map((s) =>
-          s.extra ? { rows: s.rows, term: s.term } : s.proposal
-        )
-      : [proposal];
     const parts = [
       `Review of ${file.name} for ${screenName} in "${body.season}", as the screen shows it. Nothing is saved yet.`
     ];
@@ -408,7 +376,7 @@ async function importFile(capability, given, { read, send, answer, load }) {
     parts.push(
       waiting.length
         ? `Before it can be saved: ${waiting.join("; ")}.`
-        : `Ready to save: ${saveLabel(proposals, t, setup, m)}.`
+        : `Ready to save: ${m.listFlow.listSaveLabel(review)}.`
     );
     parts.push(
       `Give every answer in answers (id to answer) and send the review again; to save, send the same file and answers with save: true and seen: "${body.seen}". Ask the person about anything not plain from the file.`
@@ -421,18 +389,7 @@ async function importFile(capability, given, { read, send, answer, load }) {
       `Nothing was saved. Before it can be saved: ${waiting.join("; ")}.`
     );
   }
-  let plan;
-  if (workbook) {
-    plan = m.workbookPlan(proposal, answers, setup.season.Id);
-  } else {
-    plan = m.listPlan(
-      proposal,
-      answers,
-      setup.season.Id,
-      `${file.name} (${screenName})`
-    );
-    plan.remember = m.withLearning(plan.remember, cards, suggestions);
-  }
+  const plan = m.listFlow.listSavePlan(review, setup.season.Id);
   const saved = await send(capability.api, {
     ...fields,
     seen: String(input.seen).trim(),
@@ -449,7 +406,7 @@ async function importFile(capability, given, { read, send, answer, load }) {
   return {
     ok: true,
     status: 200,
-    text: `${savedWords(result, t, m)} To undo this import, use undo_import (read_last_imports gives its seen): Shoresh asks the person first.`
+    text: `${savedWords(review, result, t, m)} To undo this import, use undo_import (read_last_imports gives its seen): Shoresh asks the person first.`
   };
 }
 
