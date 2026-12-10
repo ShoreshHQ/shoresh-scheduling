@@ -413,7 +413,7 @@ System.debug('A11Y_WEEK[' + week.Name + ']');
 
 /**
  * What the check's own steps add, left in its camp by a run that stopped part way or by a save
- * that answered "can't tell" but went through (runs of 2026-12-08 to 12-10): each step expects to
+ * that answered "can't tell" but went through (runs of 2026-12-08 and 12-09): each step expects to
  * add these afresh, so a leftover one throws it (and the steps after it) off. Only the check's own
  * names, only in the check's camp; "pool" only as the check types it (the seed has "Pool").
  * Returns how many were deleted.
@@ -427,23 +427,25 @@ gone.addAll([SELECT Id FROM Program__c WHERE Season__r.Camp__c = :camp.Id AND Na
 for (Location__c l : [SELECT Id, Name FROM Location__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'pool']) {
   if (l.Name.equals('pool')) gone.add(l);
 }
-// A place left in the check's type goes back to none, as the step leaves Pool.
-List<Location__c> inType = [SELECT Id FROM Location__c WHERE LocationType__r.Name = 'Check type' AND Season__r.Camp__c = :camp.Id];
-for (Location__c l : inType) l.LocationType__c = null;
-update inType;
+// Deleting the type puts a place in it back to none (its lookup clears), as the step leaves Pool.
 gone.addAll([SELECT Id FROM LocationType__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check type']);
+// A special day still on a day can't be deleted: a run stopped between Put on and Take off
+// leaves it on one, so its days go first.
+delete [SELECT Id FROM SpecialDate__c WHERE SpecialDay__r.Name = 'Check day' AND Season__r.Camp__c = :camp.Id];
 gone.addAll([SELECT Id FROM SpecialDay__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check day']);
 Integer deleted = 0;
+List<String> why = new List<String>();
 for (Database.DeleteResult r : Database.delete(gone, false)) {
   if (r.isSuccess()) deleted++;
+  else why.add(r.getErrors()[0].getMessage().replace(']', ')'));
 }
-System.debug('A11Y_LEFTOVERS[' + deleted + ' of ' + gone.size() + ']');
+System.debug('A11Y_LEFTOVERS[' + deleted + ' of ' + gone.size() + '|' + String.join(why, ' / ') + ']');
 `);
-  const m = /A11Y_LEFTOVERS\[(\d+) of (\d+)\]/.exec(logs);
+  const m = /A11Y_LEFTOVERS\[(\d+) of (\d+)\|([^\]]*)\]/.exec(logs);
   if (!m) throw new Error("The check's leftovers were not reported back.");
   if (m[1] !== m[2])
     throw new Error(
-      `Only ${m[1]} of ${m[2]} of the check's leftovers could be deleted: clear them by hand.`
+      `Only ${m[1]} of ${m[2]} of the check's leftovers could be deleted (${m[3]}): clear them by hand.`
     );
   return Number(m[1]);
 }
@@ -851,8 +853,12 @@ async function step(screen, name, body) {
     results.notRun(screen, name, e.message.split("\n")[0]);
     // A question the step left open would keep every later step from the menu: Escape is
     // every question's Cancel (c/ask), so nothing is changed by closing it.
-    for (let i = 0; i < 3 && (await focus())?.inDialog; i++) {
-      await press("Escape", 600);
+    try {
+      for (let i = 0; i < 3 && (await focus())?.inDialog; i++) {
+        await press("Escape", 600);
+      }
+    } catch {
+      // The page itself is gone: the next step says so.
     }
   }
 }
@@ -1057,7 +1063,7 @@ async function arrowTo(re, { max = 20 } = {}) {
  * A setup delete's question, answered yes by keyboard. It opens after the server's delete
  * preview (SetupDelete, #256, commit 3e6f7036), so it is waited for, never looked for once after a
  * fixed pause: a question still on its way when the step looked was left open, and every step
- * after it then failed to reach the menu (run of 2026-12-10).
+ * after it then failed to reach the menu (run of 2026-12-09).
  */
 async function toDeleteQuestionsYes() {
   const asked = await waitFocus({ inDialog: true }, 8000);
@@ -3723,6 +3729,16 @@ async function specialEvents() {
     new RegExp(`^("${DAY}" has no |Not copied, since )`),
     () => press("Enter", 4000)
   );
+  // Those words don't name the day, so its row's own "Check day added" is read too.
+  const saidAdded = (await liveTexts()).some((t) => t === `${DAY} added`);
+  if (saidAdded)
+    results.pass(E, "A special day added: it is said", `Said: "${DAY} added".`);
+  else
+    results.fail(
+      E,
+      "A special day added: it is said",
+      `No live region says "${DAY} added".`
+    );
   if (!(await names()).includes(DAY))
     throw new Error(`"${DAY}" was not added.`);
   const inputs = shown(`${days} lightning-input[data-field="Name"] input`);
