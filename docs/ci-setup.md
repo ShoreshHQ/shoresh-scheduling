@@ -366,7 +366,7 @@ walkthrough's seed under another name, so _Sample Camp (made up)_ is left alone)
 adds one week to it; every later run reuses that week, deleting its drafts and saved versions
 first (published schedules are kept history and stay), so the camp gains no more weeks. It also
 deletes and adds again a fixed activity _Assembly_ there so that week stops matching setup, and
-adds a program card and deletes it again. It opens Electives and Elective seats from the menu
+adds a program card and deletes it again. Each run first deletes what an earlier run left in its camp under the check's own names (a run stopped part way, or a save that went through but answered "can't tell"), so one run can't throw the next off. It opens Electives and Elective seats from the menu
 (repo ADR 0018 choice 59) with an elective set of its own, _Check chugim_, made by Apex and
 deleted after, and Import choices from Elective seats' Build menu; `--only electives` runs just that step, and `--only lists` just Import a list on Groups, Programs and Electives. `--headed` shows the browser; screenshots of failures go to a temporary folder
 (`--shots <dir>` to choose).

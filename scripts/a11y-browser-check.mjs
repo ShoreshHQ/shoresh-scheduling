@@ -3844,7 +3844,9 @@ async function putOnADay(E, DAY) {
   await expectLive(
     E,
     "Put on a day: what was done is said",
-    new RegExp(`^"${DAY}" is on \\w+day of "`),
+    // The day by its week's name, then the weekday: "Week 2 · Tuesday" (word walk W1, commit
+    // a91a0939; SpecialDates.onDay), once 'Tuesday of "Week 2"'.
+    new RegExp(`^"${DAY}" is on .+ · (\\w+day|Day \\d+)\\.$`),
     () => press("Enter", 3000)
   );
   await expectFocus(E, "Put on: focus back on Put on a day", {
