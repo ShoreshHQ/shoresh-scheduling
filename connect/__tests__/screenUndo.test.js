@@ -87,7 +87,7 @@ const ASKS = {
   preview: "This undoes it.",
   confirm: "u1"
 };
-const undoOf = (kind, label, more = {}) => ({
+const undoAnswer = (kind, label, more = {}) => ({
   schedule: SCHEDULE,
   kind,
   label,
@@ -351,11 +351,11 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
     const sf = sfAnswering([
       READ,
-      answer({ message: `${label}.`, undo: undoOf("edit", label) }),
+      answer({ message: `${label}.`, undo: undoAnswer("edit", label) }),
       answer(ASKS),
       answer({
         message: `Undone: ${label}.`,
-        undo: undoOf("undone", label, { seen: "undone" })
+        undo: undoAnswer("undone", label, { seen: "undone" })
       }),
       answer(
         {
@@ -408,12 +408,15 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     const second = "Cleared Swim · Bunk 1 · Monday · Period 1";
     const sf = sfAnswering([
       READ,
-      answer({ message: "1", undo: undoOf("edit", first, { seen: "r2" }) }),
+      answer({ message: "1", undo: undoAnswer("edit", first, { seen: "r2" }) }),
       READ,
-      answer({ message: "2", undo: undoOf("edit", second, { seen: "r3" }) }),
+      answer({
+        message: "2",
+        undo: undoAnswer("edit", second, { seen: "r3" })
+      }),
       answer({
         message: "Undone.",
-        undo: undoOf("undone", second, { seen: "r4" })
+        undo: undoAnswer("undone", second, { seen: "r4" })
       }),
       answer({ message: "Undone." })
     ]);
@@ -436,6 +439,48 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     );
   });
 
+  it("keepsTheScreensLimit: past the screen's history limit, the oldest hand edit leaves Undo, as on the screen", async () => {
+    const { LIMIT } = require(`${LWC}/weekEditor/history.js`);
+    const labels = Array.from({ length: LIMIT + 1 }, (_, i) => `Edit ${i + 1}`);
+    const answers = labels.flatMap((label, i) => [
+      READ,
+      answer({
+        message: label,
+        undo: undoAnswer("edit", label, { seen: `r${i + 2}` })
+      })
+    ]);
+    const sf = sfAnswering(answers);
+    const cell = {
+      ...WEEK,
+      day: "Monday",
+      group: "Bunk 1",
+      time: "Period 2",
+      was: "Art",
+      activity: "Soccer"
+    };
+    for (const [i] of labels.entries()) {
+      await call("change_schedule_cell", { ...cell, seen: `r${i + 1}` }, sf);
+    }
+    const undone = [];
+    for (let i = 0; i < LIMIT; i += 1) {
+      const label = labels[labels.length - 1 - i];
+      answers.push(
+        answer({
+          message: "Undone.",
+          undo: undoAnswer("undone", label, { seen: `u${i}` })
+        })
+      );
+      const at = sf.seen.length;
+      await call("undo_last_change", { ...WEEK, confirm: "c" }, sf);
+      undone.push(sf.seen[at].body.held[SCHEDULE].label);
+    }
+    // The newest LIMIT, newest first; the first edit left Undo when the one past the limit came.
+    expect(undone).toEqual(labels.slice(1).reverse());
+    const at = sf.seen.length;
+    await call("undo_last_change", WEEK, sf);
+    expect(sf.seen[at].body.held).toEqual({});
+  });
+
   it("aRebuildOrStartOverIsUndoneWithTheVersionItsSaveKept: Generate, Try another and Fill the open cells hold no Undo", async () => {
     const checks = async () => ({
       menuForAgent: (read, how) => ({
@@ -449,7 +494,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       answer({ inputs: {}, setup: {}, labels: {} }),
       answer({
         message: `${started}.`,
-        undo: undoOf("build", started, {
+        undo: undoAnswer("build", started, {
           version: "a0S000000000009AAA",
           version_name: "Before Start over"
         })
@@ -474,7 +519,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     const filled = "Placed what fits in the open cells of Week 1";
     const fill = sfAnswering([
       answer({ inputs: {}, setup: {}, labels: {} }),
-      answer({ message: `${filled}.`, undo: undoOf("none", filled) }),
+      answer({ message: `${filled}.`, undo: undoAnswer("none", filled) }),
       answer(
         {
           message: `The screen has no Undo for "${filled}", so nothing was undone.`
@@ -511,7 +556,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     );
     const sf = sfAnswering([
       READ,
-      answer({ message: `${label}.`, undo: undoOf("edit", label) }),
+      answer({ message: `${label}.`, undo: undoAnswer("edit", label) }),
       // Lock Bunk 1 · Monday: the week is read first, as the Lock menu has it.
       `HTTP/1.1 200\n\n${JSON.stringify(edited)}`,
       answer({
@@ -574,10 +619,10 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
     const sf = sfAnswering([
       READ,
-      answer({ message: `${label}.`, undo: undoOf("edit", label) }),
+      answer({ message: `${label}.`, undo: undoAnswer("edit", label) }),
       answer({
         message: '"Carnival" is set up as a special event.',
-        undo: undoOf("kept", "Set up Carnival", { seen: "set up" })
+        undo: undoAnswer("kept", "Set up Carnival", { seen: "set up" })
       }),
       answer(ASKS)
     ]);
@@ -629,7 +674,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       answer({ inputs: {}, setup: {}, labels: {} }),
       answer({
         message: `${started}.`,
-        undo: undoOf("build", started, {
+        undo: undoAnswer("build", started, {
           version: "a0S000000000009AAA",
           version_name: "Before Start over"
         })
@@ -881,7 +926,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       READ,
       answer({
         message: `${label}.`,
-        undo: { ...undoOf("edit", label), schedule: OTHER }
+        undo: { ...undoAnswer("edit", label), schedule: OTHER }
       }),
       READ,
       answer({
@@ -929,7 +974,10 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     const made = "2026-07-06T14:05:00.000Z";
     const sf = sfAnswering([
       READ,
-      answer({ message: `${label}.`, undo: undoOf("edit", label, { made }) }),
+      answer({
+        message: `${label}.`,
+        undo: undoAnswer("edit", label, { made })
+      }),
       answer(ASKS)
     ]);
     await call(

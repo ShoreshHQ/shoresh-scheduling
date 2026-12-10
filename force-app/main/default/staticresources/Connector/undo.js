@@ -80,11 +80,12 @@ function stepOf(undo, extra = {}) {
  * What a change just made leaves for Undo. A week's hand edit ("edit") comes with back, as the
  * editor's heldEdit makes it: { sent (its runs as the server took them), before and after (the
  * week's locks either side of it, or null on Manual Build), rain (a rainy day's marks from before
- * it, or null), limit (how many steps the screen's history keeps) }; a Lock with keys (the cells
- * its choice reached).
+ * it, or null), limit (how many steps the screen's history keeps) }, and without it nothing is
+ * held; a Lock with keys (the cells its choice reached).
  */
 function hold(org, undo, back = null) {
   if (!undo || !undo.schedule) return;
+  // A hand edit is held only with heldEdit's back: its runs, locks and Undo's limit.
   if (undo.kind === "edit" && !back) return;
   const state = stateOf(org, undo.schedule);
   const steps = state.steps;

@@ -596,9 +596,10 @@ async function editCells(
     return { ok: true, status: 200, text: step.nothing };
   }
   // One hand edit, as the screen's save queue makes it (handEditSave.js): the runs as the server
-  // takes them, the one lock gate (LOCK-4.13: nothing that would alter a locked cell is sent,
-  // whichever tool worked it out; the server refuses it too), stamped with the locks the agent
-  // read (Manual Build has none: its runs go as its screen sends them).
+  // takes them and the one lock gate (LOCK-4.13: nothing that would alter a locked cell is sent,
+  // whichever tool worked it out; the server refuses it too); sent stamped with the locks the
+  // agent read, as the screen stamps (locks.js runsAsSent; Manual Build has none: its runs go as
+  // its screen sends them).
   const edit = m.handEdit(step.runs, ctx.week, ctx.liveLocks);
   if (edit.locked) {
     return {
@@ -611,7 +612,7 @@ async function editCells(
     ...fields,
     change: step.label,
     said: step.said || "",
-    runs: edit.request,
+    runs: m.runsAsSent(edit.runs, ctx.liveLocks),
     // The week as the agent read it: the save holds the week and refuses it if changed since.
     ...(input.seen ? { revision: input.seen } : {}),
     // A rainy day's marks, and the day's marks as read.
@@ -712,7 +713,7 @@ async function specialCell(
   const saved = await send(capability.api, {
     ...fields,
     change: step.label,
-    runs: edit.request
+    runs: edit.runs
   });
   if (saved.undo && saved.undo.kind === "edit") {
     hold(saved.undo, m.heldEdit(edit));

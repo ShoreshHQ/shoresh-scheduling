@@ -1,6 +1,7 @@
-// A hand edit from its runs to saved and held for Undo (handEditSave.js): the one path the week
-// editor's save queue and the AI's connector (connect/cells.js, connect/undo.js) both take, so a
-// lock gates, stamps and comes back on Undo the same for both (LOCK-4.13, API-1.14, API-1.38).
+// A hand edit from its runs to saved and held for Undo (handEditSave.js): the runs, the lock gate,
+// the locks either side, the stamp as sent and the locks an Undo leaves, which the week editor's
+// save queue and the AI's connector (connect/cells.js, connect/undo.js) share, and the Undo the
+// connector holds (LOCK-4.13, API-1.14, API-1.38).
 import {
   handEdit,
   heldEdit,
@@ -9,7 +10,7 @@ import {
   undoOf
 } from "../handEditSave";
 import { LIMIT } from "../history";
-import { lockKey } from "../locks";
+import { lockKey, runsAsSent } from "../locks";
 import { inverse } from "../moves";
 import { serverRunsOf } from "../handEdits";
 import { WITH_SOCCER, schedule } from "./data/draftFixture";
@@ -36,7 +37,7 @@ describe("handEdit: the runs sent, the lock gate and the locks either side", () 
   it("sends Manual Build's runs as they are: no locks to stamp or keep", () => {
     const edit = handEdit([SOCCER_AT_P2], week(), null);
     expect(edit.runs).toEqual(serverRunsOf([SOCCER_AT_P2], week()));
-    expect(edit.request).toBe(edit.runs);
+    expect(runsAsSent(edit.runs, null)).toBe(edit.runs);
     expect(edit.locks).toBeNull();
   });
 
@@ -50,8 +51,9 @@ describe("handEdit: the runs sent, the lock gate and the locks either side", () 
       blockIds: ["t2"]
     });
     expect(edit.runs[0].locksBefore).toBeUndefined();
-    expect(edit.request[0].locksBefore).toEqual([""]);
-    expect(edit.request[0].locksAfter).toBeUndefined();
+    const [sent] = runsAsSent(edit.runs, seen);
+    expect(sent.locksBefore).toEqual([""]);
+    expect(sent.locksAfter).toBeUndefined();
     expect(edit.locks.before).toBe(seen);
     expect([...edit.locks.after].sort()).toEqual([P2, LUNCH].sort());
   });
@@ -123,6 +125,14 @@ describe("heldEdit and undoOf: a saved hand edit, held and taken back", () => {
 
   it("undoes Manual Build's edit by its runs back, with no locks", () => {
     const held = heldEdit(handEdit([SOCCER_AT_P2], week(), null));
+    expect(undoOf({ id: 1, ...held }, null, new Map())).toEqual({
+      runs: inverse(held.sent),
+      locks: null
+    });
+  });
+
+  it("undoes an edit held with locks by its runs back alone when no week locks are held now", () => {
+    const held = heldEdit(handEdit([SOCCER_AT_P2], week(), new Set()));
     expect(undoOf({ id: 1, ...held }, null, new Map())).toEqual({
       runs: inverse(held.sent),
       locks: null

@@ -14,7 +14,8 @@
  * watches it. It reads and writes: queue and saving (setters that tell the host), draft, server
  * (the week as last saved), lockBase, stepLocks, lockChosenAt, stepRain, history,
  * historyVersion, stepSeq, conflict, and the lines notice, toolNotice, unrepeated and pulseKeys.
- * A new change goes through handEditSave.js (handEdit), as an AI's does.
+ * A new change goes through handEditSave.js (handEdit: its runs, the lock gate, its locks either
+ * side), as an AI's does; it is stamped when sent (withLocks), with the locks seen when it was made.
  * What it asks of the editor: saveRuns, schedule, refuseWhileRestoring, edited,
  * startHistoryOver, the words (t, weekName, checked, say, sayOnce, announce, reportError,
  * slotName, dayGroupName, nameOf, itemFor, whyRowsNow, whyNews), replanTool for a day or week
@@ -70,7 +71,7 @@ export const SaveQueue = (Base) =>
         return false;
       }
       // One hand edit, as the AI's is made too (handEditSave.js): its runs as the server takes
-      // them, the lock gate, and its locks either side.
+      // them, the lock gate, and its locks either side. It is stamped when sent (saveNext).
       const edit = handEdit(runs, this.schedule.days, this.liveLocks);
       if (edit.locked) {
         this.refuseLocked(edit.locked);

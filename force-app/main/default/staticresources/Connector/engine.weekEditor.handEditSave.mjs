@@ -1,28 +1,32 @@
 /**
- * A hand edit of a week, from the runs worked out (handEdits.js) to saved and held for Undo, in
- * one place. The week editor's save queue (saveQueue.js) and Shoresh's connector for a person's AI
- * (connect/cells.js, connect/undo.js, API-1.14, API-1.38) both go through here, so the two can't
- * gate, stamp or undo an edit differently:
+ * A hand edit of a week, from the runs worked out (handEdits.js) to saved and held for Undo. The
+ * week editor's save queue (saveQueue.js) and Shoresh's connector for a person's AI
+ * (connect/cells.js, connect/undo.js, API-1.14, API-1.38) share:
  *   1. handEdit: the runs as the server takes them (serverRunsOf), the one lock gate (lockedChange,
- *      LOCK-4.13), and the locks before and after the edit (foldRun);
- *   2. the request's runs, stamped with the locks the director saw (stampLocks);
- *   3. heldEdit: what Undo keeps of it (newest last, up to LIMIT steps, history.js);
- *   4. undoOf: its runs back (moves.js inverse), each cell's lock taken back to before the edit
- *      unless a Lock or Unlock chose that cell since (lockTargetOf, Greg 2026-10-18).
+ *      LOCK-4.13), and the locks before and after the edit (locksAround, foldRun);
+ *   2. the stamp as sent: locks.js runsAsSent (the screen's through withLocks);
+ *   3. lockTargetOf: the locks an Undo or Redo leaves (Greg 2026-10-18);
+ *   4. LIMIT: how many steps Undo keeps (history.js).
+ * The connector sends at once and holds its Undo in memory, so heldEdit and undoOf are its own: an
+ * edit held as Undo needs it, and its runs back (moves.js inverse), stamped with the locks now and
+ * lockTargetOf's. The screen makes the same steps on its queue instead (saveQueue.js): an edit, or
+ * an Undo or Redo, waits there and is stamped when it is sent, with the locks the director saw when
+ * they made it (a lock that arrives while it waits is refused, never covered), and its history
+ * keeps Redo and a rainy day's marks either side (stepRain).
  * Locks are cells ("date|groupId|blockId", locks.js lockKey); null locks: Manual Build, which has
  * none, so its runs go as they are. Pure: no screen.
  */
 import { LIMIT } from "./engine.weekEditor.history.mjs";
 import { inverse } from "./engine.weekEditor.moves.mjs";
 import { serverRunsOf } from "./engine.weekEditor.handEdits.mjs";
-import { foldRun, lockedChange, stampLocks } from "./engine.weekEditor.locks.mjs";
+import { foldRun, lockedChange, runsAsSent } from "./engine.weekEditor.locks.mjs";
 
 /**
- * A hand edit as it is sent. runs: the edit's runs ({ day, group, first, before, after }, indexes
- * into week); seen: the locks the director saw (with any edits still waiting made on top), or
- * null. Answers { locked } (the first locked cell it would alter, as { day, group, block }: nothing
- * is sent), or { runs (as the server takes them: what Undo turns back), request (those runs stamped
- * with the locks seen, as sent now), locks ({ before, after } the edit, or null) }.
+ * A new hand edit. runs: the edit's runs ({ day, group, first, before, after }, indexes into
+ * week); seen: the locks the director saw (with any edits still waiting made on top), or null.
+ * Answers { locked } (the first locked cell it would alter, as { day, group, block }: nothing is
+ * sent), or { runs (as the server takes them, unstamped: what Undo turns back; each sender stamps
+ * them with locks.js runsAsSent when it sends), locks ({ before, after } the edit, or null) }.
  */
 export function handEdit(runs, week, seen) {
   const sent = serverRunsOf(runs, week);
@@ -35,7 +39,6 @@ export function handEdit(runs, week, seen) {
   }
   return {
     runs: sent,
-    request: seen ? stampLocks(sent, seen) : sent,
     locks: locksAround(seen, sent)
   };
 }
@@ -109,7 +112,7 @@ export function undoOf(step, locksNow, chosenAt) {
   }
   const target = lockTargetOf(step, step.id, "undo", locksNow, chosenAt);
   return {
-    runs: stampLocks(back, locksNow, target),
+    runs: runsAsSent(back, locksNow, target),
     locks: back.reduce((now, run) => foldRun(now, run, target), locksNow)
   };
 }
