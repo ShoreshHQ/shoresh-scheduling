@@ -5,7 +5,7 @@
  */
 import { csvFile } from "c/importEngine";
 import { buildTerms } from "c/terms";
-import { counted, rainAddKey } from "c/lists";
+import { counted, rainAddKey, savedLines } from "c/lists";
 import { listReview, listSaveLabel, listSavePlan, listSaved } from "../flow";
 
 const t = buildTerms([]);
@@ -97,6 +97,26 @@ describe("listSaved", () => {
       input: { ...review.input, workbook: true }
     };
     expect(texts(listSaved(asWorkbook, { added: {} }))).toEqual([]);
+  });
+
+  it("two sheets' rows with the same row number each get their own line, keyed apart", () => {
+    const row = (name) => ({
+      name,
+      rowNumber: 2,
+      status: "new",
+      droppedPlan: "Movies"
+    });
+    const lines = savedLines({
+      result: {},
+      proposals: [{ rows: [row("Hiking")] }, { rows: [row("Archery")] }],
+      workbook: true,
+      t
+    });
+    expect(texts(lines)).toEqual([
+      "Hiking · no rain plan",
+      "Archery · no rain plan"
+    ]);
+    expect(new Set(lines.map((l) => l.key)).size).toBe(lines.length);
   });
 
   it("a kind with no camp word of its own has its own words, one and many", () => {

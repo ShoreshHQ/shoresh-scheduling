@@ -136,7 +136,9 @@ export default class ListImport extends LightningElement {
   rememberedNotes = {};
   // The camp's remembered answers as read before this import's answers: the patterns' source.
   savedRows = [];
-  // The review as worked out for the answers so far (./flow.js listReview), or null.
+  // The review as worked out for the answers so far (./flow.js listReview), or null. It is
+  // worked out once, in recompute(): anything that changes the answers, file, sheet or setup
+  // calls recompute(), or the questions and the Save label go stale.
   review = null;
   get proposal() {
     return this.review ? this.review.proposal : null;

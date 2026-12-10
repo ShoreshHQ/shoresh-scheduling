@@ -83,17 +83,22 @@ export function savedLines({ result, proposals, workbook, t }) {
   const kept = rows.filter((r) =>
     ["new", "changed", "unchanged"].includes(r.status)
   );
-  const dropped = (r, what, kind) => ({
-    key: `dropped-${what}-${r.rowNumber}`,
+  // Keyed by place in the list, not row number: two sheets of one workbook can share a row number.
+  const dropped = (r, i, what, kind) => ({
+    key: `dropped-${what}-${i}`,
     kind: "dropped",
     text: `${r.name} · ${r.status === "new" ? "no" : "unchanged"} ${t.sIn(kind)}`
   });
-  kept
-    .filter((r) => r.droppedPlan)
-    .forEach((r) => lines.push(dropped(r, "plan", "RainPlan")));
-  kept
-    .filter((r) => r.droppedPlace)
-    .forEach((r) => lines.push(dropped(r, "place", r.droppedPlace.kind)));
+  kept.forEach((r, i) => {
+    if (r.droppedPlan) {
+      lines.push(dropped(r, i, "plan", "RainPlan"));
+    }
+  });
+  kept.forEach((r, i) => {
+    if (r.droppedPlace) {
+      lines.push(dropped(r, i, "place", r.droppedPlace.kind));
+    }
+  });
   return lines;
 }
 
