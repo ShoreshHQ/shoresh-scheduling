@@ -15,22 +15,24 @@ public with sharing class AgentUndoSpecial {
   /** What it takes back (API-1.106); null when nothing can be, so it is refused at once. */
   public static String preview(Map<String, Object> body) {
     AgentSpecials.Found found = AgentSpecials.find(body);
-    Map<String, Object> held = AgentUndoHeld.heldAt(body, found.owner.itemId);
-    if (AgentUndoHeld.kindOf(held) != AgentUndo.EDIT) {
+    Map<String, Object> held = AgentUndoRecord.heldAt(body, found.owner.itemId);
+    if (AgentUndoRecord.kindOf(held) != AgentUndoRecord.EDIT) {
       return null;
     }
     // The runs as sent, their fields in name order: the order they come in never changes the ticket.
     AgentAskFirst.stateIs(
       AgentRequestInOrder.of(
-        JSON.serialize(new Map<String, Object>{ 'runs' => held.get('runs') })
+        JSON.serialize(
+          new Map<String, Object>{ 'runs' => AgentUndoRecord.runsSentOf(held) }
+        )
       )
     );
     return 'This undoes "' +
-      held.get('label') +
+      AgentUndoRecord.labelOf(held) +
       '" in "' +
       found.owner.name +
       '", as its page\'s Undo does: the cells it changed go back to what they held before it.' +
-      AgentUndoHeld.madeSaid(
+      AgentUndoRecord.madeSaid(
         held,
         CampClock.zoneOfSeason(found.owner.seasonId)
       );
@@ -39,13 +41,11 @@ public with sharing class AgentUndoSpecial {
   /** The page's Undo of a cell: its runs back through the page's own save. */
   public static String run(Map<String, Object> body) {
     AgentSpecials.Found found = AgentSpecials.find(body);
-    Map<String, Object> held = AgentUndoHeld.heldAt(body, found.owner.itemId);
+    Map<String, Object> held = AgentUndoRecord.heldAt(body, found.owner.itemId);
     refuseUnlessEdit(found, held);
-    String label = (String) held.get('label');
-    save(found.owner.itemId, AgentUndoHeld.editOf(held), label);
-    AgentUndoHeld.hold(
-      AgentUndoHeld.entry(found.owner.itemId, 'undone', label)
-    );
+    String label = AgentUndoRecord.labelOf(held);
+    save(found.owner.itemId, AgentUndoRecord.editOf(held), label);
+    AgentUndoHeld.hold(AgentUndoRecord.undone(found.owner.itemId, label));
     return 'Undone: ' + label + '.';
   }
 
@@ -61,10 +61,10 @@ public with sharing class AgentUndoSpecial {
           '" made through your AI is held. Undo here lasts until the AI app is closed, as its page\'s lasts only while the page is open.'
       );
     }
-    if (AgentUndoHeld.kindOf(held) != AgentUndo.EDIT) {
+    if (AgentUndoRecord.kindOf(held) != AgentUndoRecord.EDIT) {
       throw new SchedulingException(
         'The page has no Undo for "' +
-          held.get('label') +
+          AgentUndoRecord.labelOf(held) +
           '", so nothing was undone.'
       );
     }

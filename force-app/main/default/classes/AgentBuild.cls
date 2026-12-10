@@ -119,15 +119,23 @@ global with sharing class AgentBuild implements AgentRequest.Change {
       saved.versionId != null &&
       (action == GeneratedSaves.REBUILD ||
       action == GeneratedSaves.START_OVER);
-    Map<String, Object> undo = AgentUndoHeld.entry(
-      saved.scheduleId,
-      undoable ? 'build' : 'none',
-      change
+    AgentUndoHeld.hold(
+      undoable
+        ? AgentUndoRecord.build(
+            saved.scheduleId,
+            change,
+            saved.revision,
+            saved.versionId,
+            kept
+          )
+        : AgentUndoRecord.none(
+            saved.scheduleId,
+            change,
+            saved.revision,
+            saved.versionId,
+            kept
+          )
     );
-    undo.put('seen', saved.revision);
-    undo.put('version', saved.versionId);
-    undo.put('version_name', kept);
-    AgentUndoHeld.hold(undo);
   }
 
   /** The save's action: the Build menu's, asked for on a week built; else Generate or Rebuild. */

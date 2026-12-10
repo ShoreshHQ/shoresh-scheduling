@@ -47,7 +47,7 @@ private class RunsBodyTest {
       ))
       .get('a01');
     Assert.areEqual('edit', entry.get('kind'));
-    SlotEdits.Edit edit = AgentUndoHeld.editOf(entry);
+    SlotEdits.Edit edit = AgentUndoRecord.editOf(entry);
     Assert.areEqual('g1', edit.runs[0].groupId);
     Assert.areEqual(1, edit.rain.size());
   }

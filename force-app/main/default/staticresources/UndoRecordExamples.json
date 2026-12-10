@@ -1,0 +1,322 @@
+{
+  "about": "What a change through an agent or the command line leaves for undo_last_change (API-1.14, API-1.148, API-1.176): the record Salesforce makes (AgentUndoRecord, one maker per kind, checked by AgentUndoRecordTest) and the connector holds and sends back (connect/undo.js, checked by connect/__tests__/undoRecord.test.js). make and args: the maker and what it is given, in order; SCHEDULE and VERSION stand for a schedule's and a version's record ids; a lock's change is the Lock menu's choice. record: what the answer carries, every key (null ones too), without made (when it was made, a time each side checks on its own). connector: what the connector then holds for the schedule as Undo would send it (holds; null: nothing), after the examples named in after were held first (back: what the connector worked out for it, as cells.js and week.js give it).",
+  "records": [
+    {
+      "name": "a cell changed on a week",
+      "make": "edit",
+      "args": ["SCHEDULE", "Changed Swim on Monday", "rev-2"],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "edit",
+        "label": "Changed Swim on Monday",
+        "seen": "rev-2"
+      },
+      "connector": {
+        "after": [],
+        "back": { "sent": [], "before": null, "after": null },
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "edit",
+          "label": "Changed Swim on Monday",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": "rev-2",
+          "version": null,
+          "version_name": null
+        }
+      }
+    },
+    {
+      "name": "a rainy day, the week kept first",
+      "make": "edit",
+      "args": [
+        "SCHEDULE",
+        "Rainy Monday",
+        "rev-3",
+        "VERSION",
+        "Before rainy Monday"
+      ],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "edit",
+        "label": "Rainy Monday",
+        "seen": "rev-3",
+        "version": "VERSION",
+        "version_name": "Before rainy Monday"
+      },
+      "connector": {
+        "after": [],
+        "back": { "sent": [], "before": null, "after": null },
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "edit",
+          "label": "Rainy Monday",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": "rev-3",
+          "version": "VERSION",
+          "version_name": "Before rainy Monday"
+        }
+      }
+    },
+    {
+      "name": "a cell changed on a special day's own schedule",
+      "make": "edit",
+      "args": ["SCHEDULE", "Changed Archery at 10:00"],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "edit",
+        "label": "Changed Archery at 10:00"
+      },
+      "connector": {
+        "after": [],
+        "back": { "sent": [], "before": null, "after": null },
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "edit",
+          "label": "Changed Archery at 10:00",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": null,
+          "version": null,
+          "version_name": null
+        }
+      }
+    },
+    {
+      "name": "a Rebuild",
+      "make": "build",
+      "args": ["SCHEDULE", "Rebuilt Week 2", "rev-5", "VERSION", "Before Rebuild"],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "build",
+        "label": "Rebuilt Week 2",
+        "seen": "rev-5",
+        "version": "VERSION",
+        "version_name": "Before Rebuild"
+      },
+      "connector": {
+        "after": ["a cell changed on a week"],
+        "back": null,
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "build",
+          "label": "Rebuilt Week 2",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": "rev-5",
+          "version": "VERSION",
+          "version_name": "Before Rebuild"
+        }
+      }
+    },
+    {
+      "name": "a Generate, no version kept",
+      "make": "none",
+      "args": ["SCHEDULE", "Built Week 2", "rev-1", null, null],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "none",
+        "label": "Built Week 2",
+        "seen": "rev-1",
+        "version": null,
+        "version_name": null
+      },
+      "connector": {
+        "after": ["a cell changed on a week"],
+        "back": null,
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "none",
+          "label": "Built Week 2",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": "rev-1",
+          "version": null,
+          "version_name": null
+        }
+      }
+    },
+    {
+      "name": "a Restore, the week kept first",
+      "make": "none",
+      "args": ["SCHEDULE", "Restored Monday plan", "Before Restore"],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "none",
+        "label": "Restored Monday plan",
+        "version_name": "Before Restore"
+      },
+      "connector": {
+        "after": [],
+        "back": null,
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "none",
+          "label": "Restored Monday plan",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": null,
+          "version": null,
+          "version_name": "Before Restore"
+        }
+      }
+    },
+    {
+      "name": "a special day's frame changed",
+      "make": "none",
+      "args": ["SCHEDULE", "Changed the frame"],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "none",
+        "label": "Changed the frame"
+      },
+      "connector": {
+        "after": [],
+        "back": null,
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "none",
+          "label": "Changed the frame",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": null,
+          "version": null,
+          "version_name": null
+        }
+      }
+    },
+    {
+      "name": "a noted trip set up",
+      "make": "kept",
+      "args": ["SCHEDULE", "Set up Zoo trip", "rev-6"],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "kept",
+        "label": "Set up Zoo trip",
+        "seen": "rev-6"
+      },
+      "connector": {
+        "after": ["a cell changed on a week"],
+        "back": null,
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "edit",
+          "label": "Changed Swim on Monday",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": "rev-6",
+          "version": null,
+          "version_name": null
+        }
+      }
+    },
+    {
+      "name": "a cell locked",
+      "make": "lock",
+      "args": [
+        "SCHEDULE",
+        "Locked Bunk 3 on Monday at 9:00",
+        {
+          "action": "Lock",
+          "dateValue": "2026-07-06",
+          "groupId": "GROUP",
+          "blockId": "BLOCK"
+        },
+        "rev-7"
+      ],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "lock",
+        "label": "Locked Bunk 3 on Monday at 9:00",
+        "action": "Lock",
+        "dateValue": "2026-07-06",
+        "groupId": "GROUP",
+        "blockId": "BLOCK",
+        "seen": "rev-7"
+      },
+      "connector": {
+        "after": ["a cell changed on a week"],
+        "back": { "keys": ["2026-07-06|GROUP|BLOCK"], "locks": true },
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "edit",
+          "label": "Changed Swim on Monday",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": "rev-7",
+          "version": null,
+          "version_name": null
+        }
+      }
+    },
+    {
+      "name": "a group unlocked for the week",
+      "make": "lock",
+      "args": [
+        "SCHEDULE",
+        "Unlocked Bunk 3",
+        {
+          "action": "Unlock",
+          "dateValue": null,
+          "groupId": "GROUP",
+          "blockId": null
+        },
+        "rev-8"
+      ],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "lock",
+        "label": "Unlocked Bunk 3",
+        "action": "Unlock",
+        "dateValue": null,
+        "groupId": "GROUP",
+        "blockId": null,
+        "seen": "rev-8"
+      },
+      "connector": {
+        "after": ["a Rebuild"],
+        "back": { "keys": [], "locks": false },
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "none",
+          "label": "Rebuilt Week 2",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": "rev-5",
+          "version": "VERSION",
+          "version_name": "Before Rebuild"
+        }
+      }
+    },
+    {
+      "name": "a week's hand edit undone",
+      "make": "undone",
+      "args": ["SCHEDULE", "Changed Swim on Monday", "rev-9"],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "undone",
+        "label": "Changed Swim on Monday",
+        "seen": "rev-9"
+      },
+      "connector": {
+        "after": ["a rainy day, the week kept first", "a cell changed on a week"],
+        "back": null,
+        "holds": {
+          "schedule": "SCHEDULE",
+          "kind": "edit",
+          "label": "Rainy Monday",
+          "made": "2026-12-01T15:42:00.000Z",
+          "seen": "rev-9",
+          "version": "VERSION",
+          "version_name": "Before rainy Monday"
+        }
+      }
+    },
+    {
+      "name": "a Rebuild undone",
+      "make": "undone",
+      "args": ["SCHEDULE", "Rebuilt Week 2"],
+      "record": {
+        "schedule": "SCHEDULE",
+        "kind": "undone",
+        "label": "Rebuilt Week 2"
+      },
+      "connector": {
+        "after": ["a Rebuild"],
+        "back": null,
+        "holds": null
+      }
+    }
+  ]
+}

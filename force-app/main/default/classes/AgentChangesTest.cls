@@ -322,7 +322,7 @@ private class AgentChangesTest {
       Id kept = ManualVersions.keepAutomatically(draft, 'Before Rebuild', days);
       Map<String, Object> entry = new Map<String, Object>{
         'schedule' => String.valueOf(draftId),
-        'kind' => AgentUndo.BUILD,
+        'kind' => AgentUndoRecord.BUILD,
         'label' => 'Rebuild',
         'seen' => WeekTickets.stamp(days),
         'version' => String.valueOf(kept),

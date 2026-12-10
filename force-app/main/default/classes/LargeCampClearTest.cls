@@ -167,7 +167,7 @@ private class LargeCampClearTest {
       new Map<String, Object>{
         String.valueOf(draftId) => new Map<String, Object>{
           'schedule' => String.valueOf(draftId),
-          'kind' => AgentUndo.EDIT,
+          'kind' => AgentUndoRecord.EDIT,
           'label' => CLEARED,
           'seen' => null,
           'version' => null,

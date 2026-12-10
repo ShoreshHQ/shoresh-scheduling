@@ -73,7 +73,7 @@ global with sharing class AgentSpecialCell implements AgentRequest.Change {
     }
     save(found.owner.itemId, edit, change);
     // Its Undo, as the page's history holds it: the connector holds the runs back (API-1.14).
-    AgentUndoHeld.hold(AgentUndoHeld.entry(found.owner.itemId, 'edit', change));
+    AgentUndoHeld.hold(AgentUndoRecord.edit(found.owner.itemId, change));
     return change + '.';
   }
 

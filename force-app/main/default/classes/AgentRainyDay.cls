@@ -54,15 +54,15 @@ global with sharing class AgentRainyDay implements AgentRequest.Change {
     if (!result.conflicts.isEmpty()) {
       throw AgentWeeks.changedSince(change);
     }
-    Map<String, Object> undo = AgentUndoHeld.entry(
-      week.draft.Id,
-      'edit',
-      change
+    AgentUndoHeld.hold(
+      AgentUndoRecord.edit(
+        week.draft.Id,
+        change,
+        result.revision,
+        versionId,
+        kept
+      )
     );
-    undo.put('seen', result.revision);
-    undo.put('version', versionId);
-    undo.put('version_name', kept);
-    AgentUndoHeld.hold(undo);
     String said = AgentFields.text(body, 'said');
     return change +
       (String.isBlank(said) ? '.' : ': ' + said + '.') +
