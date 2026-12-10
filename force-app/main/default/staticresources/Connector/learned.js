@@ -7,7 +7,7 @@
  * the screen gives Change or Forget (an answer remembered now) or Forget pattern (a pattern there
  * now) carries what those actions take back: an answer by its line (API-1.150) or a pattern, and seen.
  */
-const { foldName } = require("./common");
+const { noneSaid, oneNamed, refused } = require("./common");
 
 // LearnedEvents.forCamp reads the newest 5000: a full read means older ones were left out.
 const HISTORY_LIMIT = 5000;
@@ -99,15 +99,19 @@ async function forgetPattern(capability, input, { read, send, answer, load }) {
     (l) => l.pattern === String(input.pattern ?? "").trim()
   );
   if (!line) {
-    return {
-      ok: false,
-      status: 400,
-      text: `There is no pattern ${JSON.stringify(String(input.pattern ?? "").slice(0, 120))} on What Shoresh has learned now. ${
-        there.length
-          ? `The patterns there: ${there.map((p) => JSON.stringify(p)).join(", ")}.`
-          : "There are no patterns there now."
-      }`
-    };
+    // Written exactly as read_learned_answers names it (API-1.96), refused as every name is
+    // (API-1.182).
+    return refused(
+      noneSaid(
+        input.pattern,
+        { one: "pattern", many: "patterns there" },
+        there,
+        {
+          where: " on What Shoresh has learned now",
+          input: "pattern"
+        }
+      )
+    );
   }
   const done = answer(await send(capability.api, input));
   // The question the person is asked names the pattern as the screen shows it, never its key.
@@ -125,8 +129,9 @@ async function forgetPattern(capability, input, { read, send, answer, load }) {
 
 /**
  * The remembered answer the AI named by its line, as read_learned_answers works the lines out
- * (API-1.150): { line } or, when no line or more than one reads so, { refusal }. Shoresh's own
- * Id stays between the connector and Salesforce.
+ * (API-1.150), found as every name is (API-1.25: with its date or without it, spelled exactly so
+ * first): { line } or { refusal }, said as every name is (API-1.182). Shoresh's own Id stays
+ * between the connector and Salesforce.
  */
 async function answerLine(input, { read, answer, load }) {
   const fields = input.season !== undefined ? { season: input.season } : {};
@@ -135,35 +140,26 @@ async function answerLine(input, { read, answer, load }) {
   const body = JSON.parse(got.body);
   const m = await load();
   const setup = body.setup || {};
-  const named = new Map();
+  // One line per answer remembered now, as listed (its date first).
+  const current = new Map();
   for (const line of m.historyLines(
     body.events || [],
     body.answers || [],
     m.buildTerms(setup.labels || []),
     m.speller(setup)
   )) {
-    // As listed, with its date, or without it.
-    const sent = foldName(input.line);
-    if (
-      line.current &&
-      line.answer &&
-      (sent === foldName(line.title) ||
-        sent === foldName(`${line.when}: ${line.title}`))
-    ) {
-      named.set(line.answer.id, line);
-    }
+    if (line.current && line.answer) current.set(line.answer.id, line);
   }
-  const said = JSON.stringify(String(input.line ?? "").slice(0, 120));
-  if (named.size === 1) return { line: [...named.values()][0] };
-  return {
-    refusal: {
-      ok: false,
-      status: 400,
-      text: named.size
-        ? `More than one answer remembered now reads ${said} on What Shoresh has learned, so Shoresh can't tell which one. Nothing was changed.`
-        : `No answer remembered now reads ${said} on What Shoresh has learned. Nothing was changed.`
-    }
-  };
+  const found = oneNamed([...current.values()], input.line, {
+    names: (line) => [`${line.when}: ${line.title}`, line.title],
+    one: "answer remembered now",
+    many: "answers remembered now",
+    where: " on What Shoresh has learned",
+    input: "line"
+  });
+  return found.problem
+    ? { refusal: refused(found.problem) }
+    : { line: found.item };
 }
 
 /** What Salesforce is sent for an answer named by its line: its own Id, never shown. */

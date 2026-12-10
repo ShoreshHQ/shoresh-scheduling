@@ -240,6 +240,13 @@ describe("the screens' files, made on this computer", () => {
     expect(removed.saved).toEqual([
       "Week 1 - Imported from sample-week.xlsx - Pottery (removed).xlsx"
     ]);
+    // API-1.182: the menu's own label, as a refusal names it, chooses it too.
+    const labelled = await make(
+      "download_schedule",
+      { week: "Week 1", what: "activity", which: "Pottery (removed)" },
+      read
+    );
+    expect(labelled.saved).toEqual(removed.saved);
     const unknown = await make(
       "download_schedule",
       { week: "Week 1", what: "group", which: "Cedar" },
@@ -247,9 +254,26 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(unknown.done.ok).toBe(false);
     expect(unknown.done.text).toBe(
-      "There is no Cedar to choose. The choices: Bunk 1; Bunk 2."
+      'There is no Bunk called "Cedar" to choose. The Bunks: Bunk 1, Bunk 2.'
     );
     expect(unknown.saved).toEqual([]);
+    // API-1.182: two of one name are asked about in the server's words, nothing saved.
+    const twin = (o) => ({
+      ...o,
+      days: o.days.map((d) => ({
+        ...d,
+        groups: d.groups.map((g) => ({ ...g, name: "Bunk 1" }))
+      }))
+    });
+    const twins = await make(
+      "download_schedule",
+      { week: "Week 1", what: "group", which: "bunk 1" },
+      { ...read, opened: twin(opened()) }
+    );
+    expect(twins.done.text).toBe(
+      'There are 2 Bunks called "Bunk 1", so Shoresh can\'t tell which you mean. Nothing was changed.'
+    );
+    expect(twins.saved).toEqual([]);
     // A name said exactly wins over another that only starts with it.
     const upper = (o) => ({
       ...o,
