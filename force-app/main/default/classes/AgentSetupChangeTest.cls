@@ -694,6 +694,92 @@ private class AgentSetupChangeTest {
     }
   }
 
+  // API-1.50: a new group without its division is refused at the door's own web address, saying
+  // how to ask for none; nothing is added.
+  @IsTest
+  static void aNewGroupWithoutItsDivisionSaysHowToAskForNone() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      RestContext.request = new RestRequest();
+      RestContext.request.httpMethod = 'POST';
+      RestContext.request.requestBody = Blob.valueOf(
+        JSON.serialize(
+          new Map<String, Object>{
+            'season' => [
+              SELECT Name
+              FROM Season__c
+              WHERE Id = :GeneratedTestData.ids.get('Season')
+              WITH SYSTEM_MODE
+            ]
+            .Name,
+            'kind' => 'group',
+            'name' => 'Group E'
+          }
+        )
+      );
+      RestContext.response = new RestResponse();
+      Test.startTest();
+      AgentAddSetup.post();
+      Test.stopTest();
+      Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      );
+      Assert.areEqual(
+        400,
+        RestContext.response.statusCode,
+        String.valueOf(answer)
+      );
+      Assert.areEqual(
+        'A new group needs these fields too: division ("none" for no division).',
+        answer.get('message')
+      );
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM Group__c WHERE Name = 'Group E' WITH USER_MODE]
+      );
+    }
+  }
+
+  // API-1.50: a new record with no name, or with no program named in a season of two, is refused
+  // asking for it; nothing is added.
+  @IsTest
+  static void aNewRecordWithoutItsNameOrProgramIsAskedFor() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      insert as user new Program__c(
+        Season__c = GeneratedTestData.ids.get('Season'),
+        Name = 'Overnight',
+        SortOrder__c = 9
+      );
+      Integer divisionsBefore = [
+        SELECT COUNT()
+        FROM Division__c
+        WITH USER_MODE
+      ];
+      Test.startTest();
+      List<Object> noName = post(
+        'add',
+        new Map<String, Object>{ 'kind' => 'activity', 'name' => ' ' }
+      );
+      List<Object> noProgram = post(
+        'add',
+        new Map<String, Object>{ 'kind' => 'division', 'name' => 'Teens' }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, noName[0], String.valueOf(noName[1]));
+      Assert.areEqual('Say what to call the new activity (name).', noName[1]);
+      Assert.areEqual(400, noProgram[0], String.valueOf(noProgram[1]));
+      String said = String.valueOf(noProgram[1]);
+      Assert.isTrue(said.startsWith('Say which program (program). '), said);
+      Assert.isTrue(said.contains('Main') && said.contains('Overnight'), said);
+      Assert.areEqual(
+        divisionsBefore,
+        [SELECT COUNT() FROM Division__c WITH USER_MODE],
+        'nothing added'
+      );
+    }
+  }
+
   // API-1.25, API-1.47: the program a new record goes in is found as every name is found
   // (FoundByName): spelled exactly so wins over one that only reads the same, and with neither
   // spelled so both are named, never the first taken.
