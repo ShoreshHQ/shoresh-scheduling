@@ -368,6 +368,42 @@ describe("c-editable-table: an elective set's offerings", () => {
       ).toBeNull();
     });
 
+    // ADR 0018 choice 15 on the Electives screen itself, where the activity is typed into a box
+    // (c/namePick, addName): the cursor must really land in that box, not only be sent there.
+    it("with the activity typed into a box, the cursor lands in the box", async () => {
+      const typed = columns();
+      typed[0] = {
+        ...typed[0],
+        addName: { to: "activities", make: jest.fn() }
+      };
+      const element = render({
+        columns: typed,
+        rowClasses: { o4: "row_proposed" },
+        endActions: CONFIRM
+      });
+      await flush();
+      const button = await confirm(element);
+      element.busy = true;
+      await flush();
+      document.body.focus();
+      button.blur();
+      element.busy = false;
+      element.rowClasses = {};
+      element.endActions = {};
+      element.rows = nsRecord(
+        OFFERINGS.map((o) => (o.Id === "o4" ? { ...o, Proposed__c: false } : o))
+      );
+      await flush();
+      await flush();
+      const pick = element.shadowRoot.querySelector(
+        '[data-id="name-pick"][data-row-key="row-o4"]'
+      );
+      expect(element.shadowRoot.activeElement).toBe(pick);
+      expect(pick.shadowRoot.activeElement).toBe(
+        pick.shadowRoot.querySelector('[data-id="name-input"]')
+      );
+    });
+
     it("the director has moved on meanwhile: the cursor is left where it is", async () => {
       const element = render({
         rowClasses: { o4: "row_proposed" },
