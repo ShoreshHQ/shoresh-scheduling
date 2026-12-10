@@ -82,10 +82,9 @@ public with sharing class ChoicesImportActivities {
         }
         if (choice.a != null && !inSeason.contains(choice.a)) {
           throw new SchedulingException(
-            AgentRefusal.withFix(
+            AgentRefusal.reload(
               ChoicesImport.rowWords(sheetCamper) +
-              'a choice names an activity that is no longer in this season.',
-              'Reload the page.'
+              'a choice names an activity that is no longer in this season.'
             )
           );
         }

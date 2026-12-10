@@ -177,10 +177,7 @@ public with sharing class ElectiveRunState {
   private static SchedulingException notThere() {
     return new SchedulingException(
       // Word-free: with the run gone, Shoresh no longer knows whose camp words to use.
-      AgentRefusal.withFix(
-        'These seats are no longer there.',
-        'Reload the page.'
-      )
+      AgentRefusal.reload('These seats are no longer there.')
     );
   }
 
@@ -385,11 +382,11 @@ public with sharing class ElectiveRunState {
     }
     if (!SeenSaves.revision(run.Revision__c, seenRevision)) {
       throw new ChangedSinceException(
-        AgentRefusal.withFix(
+        AgentRefusal.reload(
           'Someone else changed these ' +
             labels().pluralInSentence('Seats') +
             ' since you opened them.',
-          'Reload the page to see them.'
+          'to see them'
         )
       );
     }
@@ -400,10 +397,7 @@ public with sharing class ElectiveRunState {
     Preference__c pref = byCamper.get(camperId);
     if (pref == null) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'That camper is not in these seats.',
-          'Reload the page.'
-        )
+        AgentRefusal.reload('That camper is not in these seats.')
       );
     }
     return pref.Group__c;

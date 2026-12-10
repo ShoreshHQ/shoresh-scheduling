@@ -54,10 +54,7 @@ public with sharing class WeekApplyPlan {
     prepared.locks = manual ? null : new GeneratedEdits();
     if (!SlotSaves.makeWith(prepared, edits).conflicts.isEmpty()) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'The week could not be applied.',
-          'Reload the page and try again.'
-        )
+        AgentRefusal.reload('The week could not be applied.', 'and try again')
       );
     }
     // As Restore does: the engine's notes were about the week this replaced.

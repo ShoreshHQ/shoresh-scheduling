@@ -52,9 +52,8 @@ public with sharing class ChoicesImportChoices {
     );
     if (ofProgram.size() != groupIds.size()) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'A camper\'s group is not in this schedule\'s program.',
-          'Reload the page.'
+        AgentRefusal.reload(
+          'A camper\'s group is not in this schedule\'s program.'
         )
       );
     }
@@ -70,10 +69,9 @@ public with sharing class ChoicesImportChoices {
         ofProgram.get(sheetCamper.groupId).Division__c != sheetCamper.divisionId
       ) {
         throw new SchedulingException(
-          AgentRefusal.withFix(
+          AgentRefusal.reload(
             ChoicesImport.rowWords(sheetCamper) +
-            'the group is not in the row\'s division.',
-            'Reload the page.'
+            'the group is not in the row\'s division.'
           )
         );
       }

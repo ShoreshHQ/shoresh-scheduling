@@ -118,11 +118,10 @@ public with sharing class LinkedChoiceSaves {
     ];
     if (found.isEmpty()) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
+        AgentRefusal.reload(
           'That ' +
             CampLabels.modelTermsOnly().singularInSentence('Offering') +
-            ' is no longer there.',
-          'Reload the page.'
+            ' is no longer there.'
         )
       );
     }
@@ -190,11 +189,10 @@ public with sharing class LinkedChoiceSaves {
         .isEmpty()
     ) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
+        AgentRefusal.reload(
           'That ' +
             wordsOfGone(choiceId).singularInSentence('LinkedChoice') +
-            ' is no longer there.',
-          'Reload the page.'
+            ' is no longer there.'
         )
       );
     }

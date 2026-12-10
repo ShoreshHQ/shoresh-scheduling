@@ -96,11 +96,7 @@ public with sharing class ActivityLeaders {
     }
     if (seen == null) {
       throw new SchedulingException(
-        'Who leads it' +
-        AgentRefusal.say(
-          ' wasn\'t saved: reload the page and change it again.',
-          ' wasn\'t saved.'
-        )
+        'Who leads it' + AgentRefusal.wasNotSaved()
       );
     }
     List<ActivityLeader__c> wanted = rows(activityId, staffIds);

@@ -112,6 +112,75 @@ private class AgentRefusalTest {
     }
   }
 
+  /** A door refused in one of the screen's reload sentences (said), by its number. */
+  private class Reloads implements AgentRequest.Change {
+    private final Integer said;
+    Reloads(Integer said) {
+      this.said = said;
+    }
+    public Set<String> fields() {
+      return new Set<String>();
+    }
+    public String run(Map<String, Object> body) {
+      List<String> sentences = new List<String>{
+        AgentRefusal.reload('That is no longer there.'),
+        AgentRefusal.reload('That change could not be read.', 'and try again'),
+        AgentRefusal.reloadOr(
+          ScreenErrors.NOT_TOLD,
+          'to try again',
+          'Try again.'
+        ),
+        'Who leads it' + AgentRefusal.wasNotSaved()
+      };
+      throw new SchedulingException(sentences[said]);
+    }
+  }
+
+  /** What a screen hears from the door: its own refusal, word for word. */
+  private static String onScreen(AgentRequest.Change door) {
+    try {
+      door.run(new Map<String, Object>());
+    } catch (SchedulingException e) {
+      return e.getMessage();
+    }
+    return null;
+  }
+
+  // API-1.105, CI-9: the screen's reload advice is said by AgentRefusal alone, and each sentence is
+  // the same word for word as before it moved there: a screen keeps its advice, and an AI, through
+  // the runner, hears the problem alone (or its own "Try again.").
+  @IsTest
+  static void theReloadAdviceIsSaidToTheScreenAlone() {
+    List<String> screen = new List<String>{
+      'That is no longer there. Reload the page.',
+      'That change could not be read. Reload the page and try again.',
+      'Shoresh couldn\'t tell why. Reload the page to try again.',
+      'Who leads it wasn\'t saved: reload the page and change it again.'
+    };
+    List<String> agent = new List<String>{
+      'That is no longer there.',
+      'That change could not be read.',
+      'Shoresh couldn\'t tell why. Try again.',
+      'Who leads it wasn\'t saved.'
+    };
+    System.runAs(TestData.scheduler()) {
+      List<String> heardOnScreen = new List<String>();
+      List<List<Object>> heardByAgent = new List<List<Object>>();
+      Test.startTest();
+      for (Integer i = 0; i < screen.size(); i++) {
+        heardOnScreen.add(onScreen(new Reloads(i)));
+        heardByAgent.add(post(new Reloads(i)));
+      }
+      Test.stopTest();
+      Assert.areEqual(screen, heardOnScreen);
+      for (Integer i = 0; i < agent.size(); i++) {
+        Assert.areEqual(400, heardByAgent[i][0], agent[i]);
+        Assert.areEqual(agent[i], heardByAgent[i][1]);
+      }
+      Assert.isFalse(AgentRefusal.forAgent, 'Only for the request');
+    }
+  }
+
   /** A door whose save is a screen module's own, meeting someone else's save (what). */
   private class Meets implements AgentRequest.Change {
     private final String what;

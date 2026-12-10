@@ -217,11 +217,11 @@ public with sharing class ElectiveSeatSaves {
   ) {
     if (held.Offering__c != offeringId) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
+        AgentRefusal.reload(
           'A locked ' +
             state.labels().singularInSentence('Seats') +
             ' was changed.',
-          'Reload the page and assign again.'
+          'and assign again'
         )
       );
     }

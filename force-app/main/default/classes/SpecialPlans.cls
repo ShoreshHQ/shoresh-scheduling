@@ -185,9 +185,8 @@ public with sharing class SpecialPlans {
     }
     if (item.seasonId == null) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'That was not found, or you don\'t have access to it.',
-          'Reload the page.'
+        AgentRefusal.reload(
+          'That was not found, or you don\'t have access to it.'
         )
       );
     }
