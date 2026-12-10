@@ -120,6 +120,73 @@ private class AgentElectivesRestTest {
     }
   }
 
+  // API-1.66: a seen that names no revision is refused in the verb's own words
+  @IsTest
+  static void aSeenWithNoRevisionIsRefusedInTheVerbsWords() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      Test.startTest();
+      List<Object> refused = AgentElectivesTestData.send(
+        'lock_elective_seat',
+        'POST',
+        AgentElectivesTestData.asked(
+          new Map<String, Object>{
+            'camper' => 'Synthetic Camper 1',
+            'day' => 'Monday',
+            'time' => 'Period 1',
+            'locked' => true,
+            'seen' => 'Week 1'
+          }
+        )
+      );
+      Test.stopTest();
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.areEqual(
+        'Send the seen read_elective_seats_now gave, so a change someone made since isn\'t replaced unseen.',
+        refused[1]
+      );
+      Assert.isFalse(
+        AgentElectivesTestData.seats()[0].Locked__c,
+        'nothing changed'
+      );
+    }
+  }
+
+  // API-1.69: final seats aren't worked on, so a lock there is refused saying so
+  @IsTest
+  static void aLockOnFinalSeatsIsRefusedSayingTheyAreFinal() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.finalized();
+      Test.startTest();
+      List<Object> refused = AgentElectivesTestData.send(
+        'lock_elective_seat',
+        'POST',
+        AgentElectivesTestData.asked(
+          new Map<String, Object>{
+            'camper' => 'Synthetic Camper 1',
+            'day' => 'Monday',
+            'time' => 'Period 1',
+            'locked' => true,
+            'seen' => AgentElectivesTestData.seen(
+              AgentElectivesTestData.revision()
+            )
+          }
+        )
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        'Chugim in Week 1 is finalized, so its seats can\'t change. Change seats (change_seats) is the director\'s choice.',
+        refused[1]
+      );
+      Assert.isFalse(
+        AgentElectivesTestData.seats()[0].Locked__c,
+        'nothing changed'
+      );
+    }
+  }
+
   // API-1.66, API-1.70
   @IsTest
   static void aNewVersionIsTheScreensWithTheFinalRunSeen() {
