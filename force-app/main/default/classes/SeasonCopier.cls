@@ -66,9 +66,8 @@ public with sharing class SeasonCopier implements SetupWrite.Steps {
     }
     if (found.isEmpty()) {
       throw new CopyException(
-        AgentRefusal.withFix(
-          'That was not found, or you don\'t have access to it.',
-          'Reload the page.'
+        AgentRefusal.reload(
+          'That was not found, or you don\'t have access to it.'
         )
       );
     }

@@ -32,10 +32,7 @@ public with sharing class ElectiveClearReading {
     ];
     if (seasons.isEmpty()) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'That season is no longer there.',
-          'Reload the page.'
-        )
+        AgentRefusal.reload('That season is no longer there.')
       );
     }
     picture.seasonName = seasons[0].Name;

@@ -34,21 +34,19 @@ public with sharing class ElectiveSeatChecks {
       : state.live.periodOf(groupId, seat.day, seat.blockId);
     if (at == null) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
+        AgentRefusal.reload(
           state.labels().withArticle('Seats').capitalize() +
             ' is at a time when that camper has no ' +
             state.run.ElectiveSet__r.Name +
-            ' on the schedule.',
-          'Reload the page.'
+            ' on the schedule.'
         )
       );
     }
     if (!at.offeringIds.contains(seat.offeringId)) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
+        AgentRefusal.reload(
           state.labels().withArticle('Seats').capitalize() +
-          ' is in something not offered then.',
-          'Reload the page.'
+          ' is in something not offered then.'
         )
       );
     }

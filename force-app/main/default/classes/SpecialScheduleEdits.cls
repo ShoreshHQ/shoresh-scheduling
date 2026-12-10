@@ -31,10 +31,7 @@ public with sharing class SpecialScheduleEdits {
     if (plan.grid == null) {
       throw new SchedulingException(
         plan.problem == null
-          ? AgentRefusal.withFix(
-              'This schedule has no time blocks yet.',
-              'Reload the page.'
-            )
+          ? AgentRefusal.reload('This schedule has no time blocks yet.')
           : SpecialPlanState.unreadable(plan.problem)
       );
     }
@@ -137,10 +134,7 @@ public with sharing class SpecialScheduleEdits {
   private static void checkCarriesOn(String previous, String slot) {
     if (!SlotIds.owner(previous).equals(slot.substring(1))) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'That change could not be read.',
-          'Reload the page and try again.'
-        )
+        AgentRefusal.reload('That change could not be read.', 'and try again')
       );
     }
   }

@@ -346,10 +346,7 @@ public with sharing class ChoicesImport {
     ];
     if (seasons.isEmpty()) {
       throw new SchedulingException(
-        AgentRefusal.withFix(
-          'That season is no longer there.',
-          'Reload the page.'
-        )
+        AgentRefusal.reload('That season is no longer there.')
       );
     }
     return seasons[0];
