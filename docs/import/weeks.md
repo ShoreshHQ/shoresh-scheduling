@@ -131,7 +131,8 @@ Each rule is clue, meaning, example, test.
 8. **Two days of their own in one week are asked.**
    Clue: rule 3's clue, except that one week has two days with their own times (Thursday and
    Friday of week 2).
-   Meaning: asked "Are Thursday and Friday of Week 2 special days, or a second program?".
+   Meaning: asked "Are Week 2 · Thursday and Week 2 · Friday special days, or a second program?"
+   (each day said as a day of a week, SPECIAL-4.5, Greg 2026-12-09).
    Until answered (or answered a second program) the days stay a program of their own, as
    before; special days joins them as rule 3; leave it out leaves those days out.
    Test: "INGEST-4.8: two days of their own in one week are asked"; counter-case "one day of

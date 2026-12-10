@@ -48,7 +48,7 @@ would have stopped and asked.
 
 > **Director:** It's pouring. Switch Tuesday to rain plans.
 
-1. `rainy_day` for Tuesday of Week 2.
+1. `rainy_day` for Week 2 · Tuesday.
 2. The answer: 9 switched, 2 with no rain plan, 1 "Rain plan full: choose another" (Swim, Bunk 3,
    Period 2).
 3. The AI says: "Tuesday is on rain plans: 9 activities moved indoors. Canoeing and Hiking stayed:

@@ -81,6 +81,15 @@ export function spokenWeekday(weekday) {
   return numberedWeekday(weekday) || weekday;
 }
 
+/**
+ * A day of a week as a person reads it: the week, then the day ("Week 2 · Tuesday", or "Week 2 ·
+ * Day 3" in a numbered season), never "Tuesday of Week 2" (SPECIAL-4.5, Greg 2026-12-09). The
+ * same words as Apex's SpecialDates.onDay.
+ */
+export function weekDayText(weekName, weekday) {
+  return `${weekName} · ${spokenWeekday(weekday)}`;
+}
+
 /** "Wednesday" for a date, however the season says it: what an AI or a file may still name. */
 export function weekdayName(dateValue) {
   return WEEKDAYS[weekdayIndex(dateValue)] || "";

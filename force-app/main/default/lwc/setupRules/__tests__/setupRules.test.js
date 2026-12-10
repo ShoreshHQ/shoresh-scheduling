@@ -812,7 +812,7 @@ describe("special days", () => {
       [
         "specialEvents",
         "Field Day",
-        'On Monday of "Short session", which that Session no longer has. Take it off that day.'
+        "On Short session · Monday, which that Session no longer has. Take it off that day."
       ]
     ]);
   });

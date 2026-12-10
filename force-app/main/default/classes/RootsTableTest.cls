@@ -502,7 +502,7 @@ private class RootsTableTest {
     System.runAs(TestData.scheduler()) {
       Camp__c camp = TestData.camp('Camp Synthetic Lake');
       Season__c season = TestData.fullSeason(camp.Id);
-      // Wednesday of Week 3.
+      // Week 3 · Wednesday.
       RootsTable.todayForTest = Date.newInstance(2026, 7, 15);
       Test.startTest();
       RootsTable.Table table = RootsController.getTable(season.Id);

@@ -12,7 +12,7 @@ private class ScheduleSpecialsTest {
   private static final Date TUESDAY = Date.newInstance(2026, 6, 30);
 
   /**
-   * Field Day (on Tuesday of Week 1, starting from the regular day), Color War (one time block,
+   * Field Day (on Week 1 · Tuesday, starting from the regular day), Color War (one time block,
    * Blue and Gold), and Week 1's Manual Build draft with Color War over Group A's Monday Period 1
    * and 2, made by the scheduler; kept for each test. The draft is written as Manual Build saves
    * one (its days, Monday to Thursday), without the screen's start, which costs more queries than

@@ -4,7 +4,7 @@ import putOnDay from "@salesforce/apex/SpecialPlacingController.putOnDay";
 import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import { saveFailed } from "c/errors";
 import { FIELD } from "c/schema";
-import { numberedWeekday, spokenWeekday } from "c/dayNames";
+import { numberedWeekday, spokenWeekday, weekDayText } from "c/dayNames";
 import { shortClock } from "c/scheduleViews";
 
 export { seededLines } from "c/lists";
@@ -296,7 +296,7 @@ export default class SpecialDetails extends LightningElement {
     return placedDays(this.brief, this.weeks).map((placed) => ({
       ...placed,
       key: `${placed.weekId}|${placed.day}`,
-      offLabel: `Take ${this.name} off ${spokenWeekday(placed.day)} of ${placed.weekName}`
+      offLabel: `Take ${this.name} off ${weekDayText(placed.weekName, placed.day)}`
     }));
   }
 
@@ -535,7 +535,7 @@ export default class SpecialDetails extends LightningElement {
       });
     } catch (e) {
       this.placedSaid = saveFailed(
-        `${this.name} wasn't taken off ${spokenWeekday(placed.day)} of ${placed.weekName}.`,
+        `${this.name} wasn't taken off ${weekDayText(placed.weekName, placed.day)}.`,
         e
       );
     } finally {

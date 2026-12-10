@@ -59,7 +59,7 @@ describe("c-manual-build: take a special day off", () => {
       .mockResolvedValueOnce({ ...draft(), specials: { days: [VISITING_DAY] } })
       .mockResolvedValue({ ...draft(), specials: { days: [] } });
     takeOffDay.mockResolvedValue({
-      said: 'Tuesday of "Week 1" has its regular schedule again. "Visiting Day" stays saved.'
+      said: 'Week 1 · Tuesday has its regular schedule again. "Visiting Day" stays saved.'
     });
     const element = createElement("c-manual-build", {
       is: ManualBuild
@@ -88,7 +88,7 @@ describe("c-manual-build: take a special day off", () => {
     expect(seasonChanged).toHaveBeenCalled();
     expect(getDraft).toHaveBeenCalledTimes(2);
     expect(find(element, '[data-id="notice"]').textContent).toBe(
-      'Tuesday of "Week 1" has its regular schedule again. "Visiting Day" stays saved.'
+      'Week 1 · Tuesday has its regular schedule again. "Visiting Day" stays saved.'
     );
     expect(find(element, '[data-id="special-line"]')).toBeNull();
   });
