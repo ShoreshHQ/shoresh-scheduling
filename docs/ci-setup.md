@@ -132,15 +132,16 @@ version of each pull request is checked. A `docs` pull request doesn't join the 
 (`shared-test-org`), so two never deploy or test in the org at once. The line is set on the org
 check alone (a `concurrency` block on that job), not on the whole workflow, on purpose: the
 workflow's own group exists to cancel an older run of the same pull request after a new push, and
-the quick checks must not wait in the org's line. No other run ever cancels a waiting check:
-`queue: max` keeps every one (only a new push to the same pull request replaces its own older
-run).
+the quick checks must not wait in the org's line. The workflow group also carries the run id for a
+nightly or by-hand run, so a second by-hand run can't replace a waiting one (GitHub keeps one waiting
+run per group). No other run ever cancels a waiting check: `queue: max` keeps every one in the org
+line (only a new push to the same pull request replaces its own older run).
 
 A run that waits can wait an hour or more, and `main` moves meanwhile. On 2026-12-09 the nightly run
 was created on the old `main`, waited behind batch #690, and when its turn came deployed that old
 code over the batch just merged, leaving the org behind `main`. (The two did not overlap: the
 nightly started two seconds after the batch ended.) So a nightly or by-hand run does not test the
-commit it was created on. Its first step in the org check checks out its branch (`main`) as it is when
+commit it was created on. Its checkout step in the org check takes its branch (`main`) as it is when
 the job starts, and the next step prints which commit that was, in the log and the run summary
 ("Commit tested"). A `batch/` pull request still tests its own commit.
 

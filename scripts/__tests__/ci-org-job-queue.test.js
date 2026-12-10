@@ -42,18 +42,19 @@ describe("CI-8: the org job", () => {
     expect(JOB.env.ORG).toContain("'no' || 'yes'");
   });
 
-  it("does not put the workflow-level group in the way of the org line", () => {
-    // The workflow's group may cancel older pull request runs, never anything in the org line:
-    // the nightly and by-hand runs are never cancelled.
-    expect(WORKFLOW.concurrency["cancel-in-progress"]).toContain(
-      "github.event_name == 'pull_request'"
-    );
-    expect(WORKFLOW.concurrency["cancel-in-progress"]).not.toContain(
-      "schedule"
-    );
-    expect(WORKFLOW.concurrency["cancel-in-progress"]).not.toContain(
-      "workflow_dispatch"
-    );
+  it("never cancels or replaces a waiting nightly or by-hand run at the workflow level", () => {
+    // The workflow's group may cancel older pull request or push runs. A nightly or by-hand run
+    // has its own group (its run id): GitHub keeps one waiting run per group, so a shared group
+    // would let a second by-hand run replace the first while it waits.
+    const cancel = WORKFLOW.concurrency["cancel-in-progress"];
+    expect(cancel).toContain("github.event_name == 'pull_request'");
+    expect(cancel).toContain("github.event_name == 'push'");
+    expect(cancel).not.toContain("schedule");
+    expect(cancel).not.toContain("workflow_dispatch");
+    const group = WORKFLOW.concurrency.group;
+    expect(group).toContain("github.event_name == 'schedule'");
+    expect(group).toContain("github.event_name == 'workflow_dispatch'");
+    expect(group).toContain("&& github.run_id ||");
   });
 
   it("checks out the branch's latest commit for a nightly or by-hand run, the pull request's own for a pull request", () => {

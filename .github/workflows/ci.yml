@@ -11,9 +11,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # A new push cancels the older run of the same pull request, or of main. The nightly and
-  # by-hand full runs have their own group and are never cancelled by a merge.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # A new push cancels the older run of the same pull request, or of main. A nightly or by-hand
+  # full run gets a group of its own (its run id), so it is never cancelled by a merge, nor
+  # replaced while waiting by a second by-hand run: GitHub keeps only one waiting run per group.
+  # They take turns in the test org at the org job instead (docs/ci-setup.md, CI-8).
+  group: ci-${{ github.event_name }}-${{ github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || 'latest' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
