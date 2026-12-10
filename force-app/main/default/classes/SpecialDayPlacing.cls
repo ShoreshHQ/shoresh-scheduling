@@ -135,7 +135,7 @@ public with sharing class SpecialDayPlacing {
   }
 
   /**
-   * 'Friday of "Week 3" already has the special day "Color War". Use this one instead? "Color
+   * 'Week 3 · Friday already has the special day "Color War". Use this one instead? "Color
    * War" stays saved.'
    */
   private static Placed question(

@@ -644,7 +644,7 @@ describe("review of PR 176: days of their own that clash", () => {
       (c) => c.id === "ownDays|Week 2"
     );
     expect(card.title).toBe(
-      "Are Thursday and Friday of Week 2 special days, or a second program?"
+      "Are Week 2 · Thursday and Friday special days, or a second program?"
     );
     expect(card.answer).toBeNull();
     expect(p.reading.timetables.length).toBeGreaterThan(1);

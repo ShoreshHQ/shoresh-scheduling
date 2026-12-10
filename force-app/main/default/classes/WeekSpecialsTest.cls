@@ -171,7 +171,7 @@ private class WeekSpecialsTest {
       }
       Assert.isTrue(found, 'The event is in Monday\'s list');
       List<SpecialDate__c> days = eventDays(carnival);
-      Assert.areEqual(1, days.size(), 'On Monday of Week 1');
+      Assert.areEqual(1, days.size(), 'On Week 1 · Monday');
       Assert.areEqual('Monday', days[0].Day__c);
       Assert.areEqual(ids.get('Week 1'), days[0].Week__c);
 
@@ -200,7 +200,7 @@ private class WeekSpecialsTest {
     }
   }
 
-  /** Carnival placed on Monday of Week 1 in the Main program's draft; its draft's id. */
+  /** Carnival placed on Week 1 · Monday in the Main program's draft; its draft's id. */
   private static Id draftWithCarnival(Map<String, Id> ids, Id carnival) {
     ManualBuildViews.DraftView view = blankWeek(ids);
     Id draftId = view.schedule.schedule.id;
@@ -216,7 +216,7 @@ private class WeekSpecialsTest {
         new List<String>{ 'S:' + carnival }
       )
     );
-    Assert.areEqual(1, eventDays(carnival).size(), 'On Monday of Week 1');
+    Assert.areEqual(1, eventDays(carnival).size(), 'On Week 1 · Monday');
     return draftId;
   }
 
@@ -281,7 +281,7 @@ private class WeekSpecialsTest {
       Test.stopTest();
 
       List<SpecialDate__c> days = eventDays(carnival);
-      Assert.areEqual(1, days.size(), 'Back on Monday of Week 1');
+      Assert.areEqual(1, days.size(), 'Back on Week 1 · Monday');
       Assert.areEqual('Monday', days[0].Day__c);
     }
   }

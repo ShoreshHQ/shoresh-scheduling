@@ -89,7 +89,7 @@ describe("c-special-details: take off a day", () => {
     jest.clearAllMocks();
   });
 
-  it("lists each day a special day is on, each with its own Take off", async () => {
+  it("SPECIAL-4.5: lists each day a special day is on, each with its own Take off, said Week 2 · Tuesday", async () => {
     const element = await render();
     const days = all(element, "placed-day");
     expect(days.map((d) => d.querySelector("span").textContent)).toEqual([
@@ -99,8 +99,8 @@ describe("c-special-details: take off a day", () => {
     expect(
       all(element, "take-off").map((b) => b.getAttribute("aria-label"))
     ).toEqual([
-      "Take Visiting Day off Friday of Week 1",
-      "Take Visiting Day off Tuesday of Week 2"
+      "Take Visiting Day off Week 1 · Friday",
+      "Take Visiting Day off Week 2 · Tuesday"
     ]);
   });
 
@@ -112,7 +112,7 @@ describe("c-special-details: take off a day", () => {
 
   it("takes it off, says what comes back, and puts the cursor on Put back", async () => {
     takeOffDay.mockResolvedValue({
-      said: 'Tuesday of "Week 2" has its regular schedule again. "Visiting Day" stays saved.'
+      said: 'Week 2 · Tuesday has its regular schedule again. "Visiting Day" stays saved.'
     });
     const element = await render();
     const placed = jest.fn();
@@ -128,7 +128,7 @@ describe("c-special-details: take off a day", () => {
       }
     });
     expect(q(element, "place-said").textContent.trim()).toBe(
-      'Tuesday of "Week 2" has its regular schedule again. "Visiting Day" stays saved.'
+      'Week 2 · Tuesday has its regular schedule again. "Visiting Day" stays saved.'
     );
     expect(placed.mock.calls[0][0].detail).toEqual({ itemId: "sd1" });
     const back = q(element, "put-back");
@@ -142,7 +142,7 @@ describe("c-special-details: take off a day", () => {
   it("Put back puts it on that day again", async () => {
     takeOffDay.mockResolvedValue({ said: "off" });
     putOnDay.mockResolvedValue({
-      said: '"Visiting Day" is on Tuesday of "Week 2".'
+      said: '"Visiting Day" is on Week 2 · Tuesday.'
     });
     const element = await render();
     all(element, "take-off")[1].click();
@@ -158,7 +158,7 @@ describe("c-special-details: take off a day", () => {
       }
     });
     expect(q(element, "place-said").textContent.trim()).toBe(
-      '"Visiting Day" is on Tuesday of "Week 2".'
+      '"Visiting Day" is on Week 2 · Tuesday.'
     );
     expect(q(element, "put-back")).toBeNull();
   });
@@ -167,7 +167,7 @@ describe("c-special-details: take off a day", () => {
   it("asks before putting back over a special day put there since", async () => {
     takeOffDay.mockResolvedValue({ said: "off" });
     putOnDay.mockResolvedValue({
-      asks: 'Tuesday of "Week 2" already has the special day "Color War". Use this one instead? "Color War" stays saved.',
+      asks: 'Week 2 · Tuesday already has the special day "Color War". Use this one instead? "Color War" stays saved.',
       replaces: "Color War"
     });
     const element = await render();
@@ -190,7 +190,7 @@ describe("c-special-details: take off a day", () => {
       all(element, "take-off")[0].click();
       await flush();
       expect(q(element, "place-said").textContent).toMatch(
-        /^Shoresh can't tell whether Visiting Day was taken off Friday of Week 1\./
+        /^Shoresh can't tell whether Visiting Day was taken off Week 1 · Friday\./
       );
     } finally {
       console.error.mockRestore();
@@ -203,7 +203,7 @@ describe("c-special-details: take off a day", () => {
     all(element, "take-off")[0].click();
     await flush();
     expect(q(element, "place-said").textContent).toMatch(
-      /^Visiting Day wasn't taken off Friday of Week 1\./
+      /^Visiting Day wasn't taken off Week 1 · Friday\./
     );
     expect(q(element, "put-back")).toBeNull();
     expect(all(element, "take-off")).toHaveLength(2);

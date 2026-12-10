@@ -410,7 +410,7 @@ private class SpecialPlacingTest {
       Assert.areEqual('S', item.kind);
       Assert.areEqual(String.valueOf(made[0].Id), item.id);
       Assert.areEqual(mondayGrid.rows[0][0], mondayGrid.rows[1][0], 'One item');
-      // And it is on Monday of Week 1, as the grid holds it.
+      // And it is on Week 1 · Monday, as the grid holds it.
       List<SpecialDate__c> days = daysOf(ids.get('Week 1'));
       Assert.areEqual(1, days.size());
       Assert.areEqual('Color War', days[0].SpecialEvent__r.Name);

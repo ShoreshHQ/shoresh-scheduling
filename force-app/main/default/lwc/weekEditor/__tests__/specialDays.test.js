@@ -239,7 +239,7 @@ describe("c-week-editor: special days and events", () => {
         false
       );
       return Promise.resolve(
-        'Tuesday of "Week 1" has its regular schedule again. "Visiting Day" stays saved.'
+        'Week 1 · Tuesday has its regular schedule again. "Visiting Day" stays saved.'
       );
     });
     const { element } = await render([SWIM], ["1,,", "1,,"], { takeOffWith });
@@ -252,7 +252,7 @@ describe("c-week-editor: special days and events", () => {
       day: "Tuesday"
     });
     expect(q(element, '[data-id="notice"]').textContent).toBe(
-      'Tuesday of "Week 1" has its regular schedule again. "Visiting Day" stays saved.'
+      'Week 1 · Tuesday has its regular schedule again. "Visiting Day" stays saved.'
     );
     expect(q(element, '[data-id="special-line"]')).toBeNull();
     expect(grid(element)).not.toBeNull();

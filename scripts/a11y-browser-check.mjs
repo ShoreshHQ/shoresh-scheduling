@@ -3783,7 +3783,7 @@ async function putOnADay(E, DAY) {
   await expectLive(
     E,
     "Put on a day: what was done is said",
-    new RegExp(`^"${DAY}" is on \\w+day of "`),
+    new RegExp(`^"${DAY}" is on .+ · \\w+day\\.`),
     () => press("Enter", 3000)
   );
   await expectFocus(E, "Put on: focus back on Put on a day", {
@@ -3800,7 +3800,7 @@ async function putOnADay(E, DAY) {
 async function takeOffADay(E, DAY) {
   if (
     !(await tabTo(
-      named(new RegExp(`^Take ${DAY} off \\w+day of `), { tag: "button" }),
+      named(new RegExp(`^Take ${DAY} off .+ · \\w+day$`), { tag: "button" }),
       { max: 6, back: true }
     ))
   )

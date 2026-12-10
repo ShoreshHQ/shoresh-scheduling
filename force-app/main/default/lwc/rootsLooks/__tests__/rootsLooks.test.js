@@ -510,7 +510,7 @@ describe("c/rootsLooks: what needs a look", () => {
           screen: "specialEvents",
           kind: "specialOffDay",
           name: "Carnival Night",
-          why: "On Saturday of Week 2, which that Week no longer has.",
+          why: "On Week 2 · Saturday, which that Week no longer has.",
           of: "sd1",
           day
         }

@@ -687,7 +687,7 @@ function ownDaysCard(ask, t) {
     id: ask.id,
     stage: "preview",
     lane: "hold",
-    title: `Are ${days} of ${ask.week} ${t.pIn("SpecialDay")}, or a second ${t.sIn("Program")}?`,
+    title: `Are ${ask.week} · ${days} ${t.pIn("SpecialDay")}, or a second ${t.sIn("Program")}?`,
     subject: `${ask.week}: ${days}`,
     subtitle: "Both days have their own times in the file.",
     options: [
