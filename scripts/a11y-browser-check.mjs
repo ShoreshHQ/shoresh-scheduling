@@ -45,8 +45,8 @@
  *   back on it;
  * - Special events (ADR 0014 choices 11 and 12): a special day added by keyboard says what it
  *   started from; its details open from its chevron with focus on their heading; its schedule
- *   opens from Open schedule with focus on its name, a name typed into a cell is saved and said,
- *   and the way back puts focus on Open schedule (choices 14 and 15); "Put on a day" puts it on
+ *   opens from View schedule with focus on its name, a name typed into a cell is saved and said,
+ *   and the way back puts focus on View schedule (choices 14 and 15); "Put on a day" puts it on
  *   a week's day by keyboard, what was done said and focus back on Put on a day (slice 4); its
  *   Take off under Placed on takes it off that day by keyboard, what comes back said and focus on
  *   Put back (slice 6); Close puts focus back on the chevron; then it is deleted again;
@@ -332,8 +332,9 @@ function apex(code) {
     throw new Error("Anonymous Apex gave no answer from the test org.");
   }
   if (!result || !result.success) {
+    const where = result && result.line > 0 ? ` (line ${result.line})` : "";
     throw new Error(
-      `Anonymous Apex failed: ${(result && (result.compileProblem || result.exceptionMessage)) || "no reason given"}`
+      `Anonymous Apex failed: ${(result && (result.compileProblem || result.exceptionMessage || result.exceptionStackTrace)) || "no reason given"}${where}`
     );
   }
   return result.logs || "";
@@ -408,6 +409,43 @@ System.debug('A11Y_WEEK[' + week.Name + ']');
       : `Added ${week[1]} to "${CAMP}"; the check works on it.`
   );
   return week[1];
+}
+
+/**
+ * What the check's own steps add, left in its camp by a run that stopped part way or by a save
+ * that answered "can't tell" but went through (runs of 2026-12-08 to 12-10): each step expects to
+ * add these afresh, so a leftover one throws it (and the steps after it) off. Only the check's own
+ * names, only in the check's camp; "pool" only as the check types it (the seed has "Pool").
+ * Returns how many were deleted.
+ */
+function clearLeftovers() {
+  const logs = apex(`
+Camp__c camp = [SELECT Id FROM Camp__c WHERE Name = '${CAMP}' LIMIT 1];
+List<SObject> gone = new List<SObject>();
+gone.addAll([SELECT Id FROM Group__c WHERE Division__r.Program__r.Season__r.Camp__c = :camp.Id AND Name IN ('Check new bunk', 'Check pasted bunk')]);
+gone.addAll([SELECT Id FROM Program__c WHERE Season__r.Camp__c = :camp.Id AND Name IN ('Check program', 'Check import program')]);
+for (Location__c l : [SELECT Id, Name FROM Location__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'pool']) {
+  if (l.Name.equals('pool')) gone.add(l);
+}
+// A place left in the check's type goes back to none, as the step leaves Pool.
+List<Location__c> inType = [SELECT Id FROM Location__c WHERE LocationType__r.Name = 'Check type' AND Season__r.Camp__c = :camp.Id];
+for (Location__c l : inType) l.LocationType__c = null;
+update inType;
+gone.addAll([SELECT Id FROM LocationType__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check type']);
+gone.addAll([SELECT Id FROM SpecialDay__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check day']);
+Integer deleted = 0;
+for (Database.DeleteResult r : Database.delete(gone, false)) {
+  if (r.isSuccess()) deleted++;
+}
+System.debug('A11Y_LEFTOVERS[' + deleted + ' of ' + gone.size() + ']');
+`);
+  const m = /A11Y_LEFTOVERS\[(\d+) of (\d+)\]/.exec(logs);
+  if (!m) throw new Error("The check's leftovers were not reported back.");
+  if (m[1] !== m[2])
+    throw new Error(
+      `Only ${m[1]} of ${m[2]} of the check's leftovers could be deleted: clear them by hand.`
+    );
+  return Number(m[1]);
 }
 
 /**
@@ -811,6 +849,11 @@ async function step(screen, name, body) {
   } catch (e) {
     await shot(screen, name);
     results.notRun(screen, name, e.message.split("\n")[0]);
+    // A question the step left open would keep every later step from the menu: Escape is
+    // every question's Cancel (c/ask), so nothing is changed by closing it.
+    for (let i = 0; i < 3 && (await focus())?.inDialog; i++) {
+      await press("Escape", 600);
+    }
   }
 }
 
@@ -1010,6 +1053,22 @@ async function arrowTo(re, { max = 20 } = {}) {
   return null;
 }
 
+/**
+ * A setup delete's question, answered yes by keyboard. It opens after the server's delete
+ * preview (SetupDelete, #256, commit 3e6f7036), so it is waited for, never looked for once after a
+ * fixed pause: a question still on its way when the step looked was left open, and every step
+ * after it then failed to reach the menu (run of 2026-12-10).
+ */
+async function toDeleteQuestionsYes() {
+  const asked = await waitFocus({ inDialog: true }, 8000);
+  if (!asked || !asked.inDialog) throw new Error("No delete question opened.");
+  const go = await tabTo(
+    (g) => g.inDialog && (g.dataId === "yes" || /^(OK|Delete)\b/.test(g.name)),
+    { max: 6, anywhere: true }
+  );
+  if (!go) throw new Error("The delete question's button not reached.");
+}
+
 // Screens visited earlier stay in the page, hidden: only what is on screen counts.
 const shown = (selector) =>
   page.locator(APP).locator(drawn(`${selector} >> visible=true`));
@@ -1019,6 +1078,9 @@ const grid = (f) => f.inGrid;
 // What Update to match setup says when it ends: done, matches, or refused.
 const UPDATE_SAID =
   /Updated |matches setup|nothing was updated|was not updated/;
+// What a build says when it ends: "Week 2 generated. 171 of 171 placed." ("Filled 3 of 4." until
+// Greg's words of 2026-11-12, commit 55cce447; generatedSchedule.js).
+const BUILD_SAID = /\d+ of \d+ placed\./;
 // "✓ Saved" (c-saved-mark) or "Saved …", never "… not saved".
 const SAVED = /^(✓ )?Saved\b/;
 
@@ -1441,12 +1503,8 @@ async function placeChangesType() {
   await rows.nth(row).focus();
   if (!(await tabTo(named(new RegExp(`^Delete ${TYPE}$`)), { max: 10 })))
     throw new Error(`"${TYPE}"'s delete not reached with Tab.`);
-  await press("Enter", 1200);
-  const go = await tabTo(
-    (g) => g.inDialog && (g.dataId === "yes" || /^(OK|Delete)\b/.test(g.name)),
-    { max: 6, anywhere: true }
-  );
-  if (!go) throw new Error("The delete question's button not reached.");
+  await press("Enter", 300);
+  await toDeleteQuestionsYes();
   await press("Enter", 3000);
   if ((await typeNames()).includes(TYPE))
     throw new Error(`"${TYPE}" was not deleted: delete it by hand.`);
@@ -3632,8 +3690,8 @@ async function campSetup() {
 
 /**
  * Special events (ADR 0014 choices 11 and 12): axe on the screen; a special day typed into the
- * Special days section's blank row and added with Enter, what it started from read out (role
- * status); its chevron opens its details beside the list with focus on their heading, axe on
+ * Special days section's blank row and added with Enter, what it left out of the regular day
+ * read out (role status); its chevron opens its details beside the list with focus on their heading, axe on
  * them open, Close putting focus back on the chevron; then the row's delete and the question's
  * button delete it again (only the special day this step added).
  */
@@ -3654,10 +3712,15 @@ async function specialEvents() {
   }
   await shown(`${days} [data-row-key="add"][data-field="Name"] input`).focus();
   await type(DAY);
+  // What it left out of the regular day is said, never quietly dropped ("Not copied, since they
+  // don't run every day: …"), or that it has no time blocks; what it started from shows on its
+  // schedule, so it is no longer said (word walk W4, commit ab2e9b0b: never '"Field Day" starts
+  // from …'; lists/seeded.js). The check's camp has Library time and Morning meeting on some days
+  // only, so something is always left out.
   await expectLive(
     E,
-    "A special day added: what it started from is said",
-    new RegExp(`^"${DAY}" (starts from|has no)`),
+    "A special day added: what it left out is said",
+    new RegExp(`^("${DAY}" has no |Not copied, since )`),
     () => press("Enter", 4000)
   );
   if (!(await names()).includes(DAY))
@@ -3700,28 +3763,26 @@ async function specialEvents() {
   await inputs.nth(at).focus();
   if (!(await tabTo(named(new RegExp(`^Delete ${DAY}$`)), { max: 20 })))
     throw new Error(`"${DAY}"'s delete not reached with Tab.`);
-  await press("Enter", 1200);
-  const go = await tabTo(
-    (g) => g.inDialog && (g.dataId === "yes" || /^(OK|Delete)\b/.test(g.name)),
-    { max: 6, anywhere: true }
-  );
-  if (!go) throw new Error("The delete question's button not reached.");
+  await press("Enter", 300);
+  await toDeleteQuestionsYes();
   await press("Enter", 3000);
   if ((await names()).includes(DAY))
     throw new Error(`"${DAY}" was not deleted: delete it by hand.`);
 }
 
 /**
- * The schedule inside a special day (ADR 0014 choices 14 and 15), from its details: Open schedule
+ * The schedule inside a special day (ADR 0014 choices 14 and 15), from its details: View schedule
  * opens it with focus on its name, axe looks at it, a name typed into a cell is saved and said,
- * and "Special events" goes back with focus on Open schedule. The cell typed in is the special
+ * and "Special events" goes back with focus on View schedule. The cell typed in is the special
  * day's own, which the step deletes after.
  */
 async function specialSchedule(E, DAY) {
-  if (!(await tabTo(named(/^Open schedule$/, { tag: "button" }), { max: 12 })))
-    throw new Error("Open schedule was not reached with Tab.");
+  // "View schedule": opening is View, "Open" is the empty cell's word (Greg's pick 2026-11-12,
+  // commit 55cce447; specialDetails.html).
+  if (!(await tabTo(named(/^View schedule$/, { tag: "button" }), { max: 12 })))
+    throw new Error("View schedule was not reached with Tab.");
   await press("Enter", 3000);
-  await expectFocus(E, "Open schedule: focus on the schedule's name", {
+  await expectFocus(E, "View schedule: focus on the schedule's name", {
     tag: /^h[1-3]$/,
     name: new RegExp(`^${DAY}$`)
   });
@@ -3753,14 +3814,14 @@ async function specialSchedule(E, DAY) {
   )
     throw new Error("The schedule's way back was not reached with Tab.");
   await press("Enter", 2000);
-  await expectFocus(E, "Back to Special events: focus on Open schedule", {
+  await expectFocus(E, "Back to Special events: focus on View schedule", {
     tag: "button",
-    name: /^Open schedule$/
+    name: /^View schedule$/
   });
 }
 
 /**
- * Put on a day (ADR 0014 slice 4), in the special day's details: from Open schedule, Shift+Tab
+ * Put on a day (ADR 0014 slice 4), in the special day's details: from View schedule, Shift+Tab
  * reaches "Put on a day"; Enter opens the week and day with focus on the week (axe looks at it);
  * Tab reaches "Put on" and Enter puts it on the first week's first day, what was done said (role
  * status) and focus back on "Put on a day".
@@ -3867,12 +3928,8 @@ async function programRow() {
   await inputs().nth(at).focus();
   if (!(await tabTo(named(new RegExp(`^Delete ${NAME}$`)), { max: 20 })))
     throw new Error(`"${NAME}"'s delete not reached with Tab.`);
-  await press("Enter", 1200);
-  const go = await tabTo(
-    (g) => g.inDialog && (g.dataId === "yes" || /^(OK|Delete)\b/.test(g.name)),
-    { max: 6, anywhere: true }
-  );
-  if (!go) throw new Error("The delete question's button not reached.");
+  await press("Enter", 300);
+  await toDeleteQuestionsYes();
   await expectLive(
     P,
     `Deleting ${NAME}: it is said`,
@@ -4253,12 +4310,12 @@ async function activityChangesPriority() {
   /** Priority, by keyboard: Enter opens it, the arrow picks the other, Enter chooses it. */
   const onPriority = (f) =>
     !!f && f.role === "combobox" && /^Priority/.test(f.name);
+  // When it runs (ADR 0031; the details' grid since 2026-11-26, commit 2f2713cc) sits between the
+  // details' Close and Priority, one tick per time block and day: Tab budgets count them.
+  const whenItRunsTicks = () =>
+    shown('c-activity-details input[data-field="whenItRuns"]').count();
   const change = async (want, arrow) => {
-    // When it runs (ADR 0031; the details' grid since 2026-11-26, commit 2f2713cc) comes before
-    // Priority in the details, one tick per time block and day: the Tab budget counts them.
-    const runsBoxes = await shown(
-      'c-activity-details input[data-field="whenItRuns"]'
-    ).count();
+    const runsBoxes = await whenItRunsTicks();
     // The cursor stays on Priority after a change, so it may be there already.
     if (
       !onPriority(await focus()) &&
@@ -4291,7 +4348,7 @@ async function activityChangesPriority() {
   await change(to, to === "High" ? "ArrowUp" : "ArrowDown");
   if (
     !(await tabTo(named(/^Close .* details$/, { tag: "button" }), {
-      max: 20,
+      max: 20 + (await whenItRunsTicks()),
       back: true
     }))
   )
@@ -4307,7 +4364,7 @@ async function activityChangesPriority() {
   await change(from, from === "High" ? "ArrowUp" : "ArrowDown");
   if (
     !(await tabTo(named(/^Close .* details$/, { tag: "button" }), {
-      max: 20,
+      max: 20 + (await whenItRunsTicks()),
       back: true
     }))
   )
@@ -5236,12 +5293,12 @@ async function generated(openGenerated) {
       throw new Error("Generate not reached.");
     // How long Generate takes in the org's page (Lightning and its sandbox around the engine),
     // to set beside npm run time:engine:browser (docs/engine/protocol.md); from Enter to
-    // "Filled", so it includes saving the week.
+    // "171 of 171 placed.", so it includes saving the week.
     const generateStarted = Date.now();
     await expectLive(
       S,
       "Generate: it is said when it ends",
-      /Filled \d+ of \d+/,
+      BUILD_SAID,
       () => press("Enter"),
       90000
     );
@@ -5274,7 +5331,7 @@ async function generated(openGenerated) {
       await expectLive(
         S,
         "Rebuild: it is said when it ends",
-        /Filled \d+ of \d+/,
+        BUILD_SAID,
         () => press("Enter"),
         90000
       );
@@ -5316,7 +5373,7 @@ async function generated(openGenerated) {
     await expectLive(
       S,
       "Start over: it is said when it ends",
-      /Filled \d+ of \d+/,
+      BUILD_SAID,
       () => press("Enter"),
       90000
     );
@@ -6250,12 +6307,7 @@ async function deleteSetupChange(S) {
       `Delete ${SETUP_CHANGE} asks: focus in the question`,
       `Focus on ${formatFocus(f)}${own ? "" : ", in Salesforce's own confirm box (lightning-confirm), not c-ask"}.`
     );
-    const go = await tabTo(
-      (g) =>
-        g.inDialog && (g.dataId === "yes" || /^(OK|Delete)\b/.test(g.name)),
-      { max: 6, anywhere: true }
-    );
-    if (!go) throw new Error("The delete question's button not reached.");
+    await toDeleteQuestionsYes();
     await expectLive(
       S,
       `Deleting ${SETUP_CHANGE}: it is said`,
@@ -6724,7 +6776,9 @@ async function electives() {
         await expectFocus(
           E,
           "Looks right on a guessed elective: the cursor on the row's first field",
-          { tag: "button", name: /^Elective\b/ }
+          // The activity is typed into a box since 2026-11-10 (commit 7bddf4e4, c/namePick), once
+          // a picklist's button.
+          { tag: "input", name: /^Elective\b/ }
         );
         const mark = named(
           new RegExp(
@@ -7518,6 +7572,11 @@ async function main() {
   refuseWhileCiRuns();
   readNamespace();
   week = seedCamp();
+  const leftovers = clearLeftovers();
+  if (leftovers)
+    say(
+      `Deleted ${leftovers} record(s) an earlier run of the check left behind.`
+    );
   guessed = seedGuess();
   seedPlacedWeek();
   if (!only) seedHandEvent();
