@@ -209,9 +209,9 @@ public with sharing class SetupKinds {
     }
   }
 
-  /** Every kind, in the screens' order. */
+  /** Every kind, in the screens' order (a copy: the description itself can't be changed). */
   public static List<Kind> all() {
-    return ALL;
+    return ALL.clone();
   }
 
   /** The kind of that model term; null for one the screens don't save. */
@@ -237,30 +237,48 @@ public with sharing class SetupKinds {
 
   /** The days of the week as a program's fields are named, Monday first. */
   public static List<String> weekdays() {
-    return DAYS;
+    return DAYS.clone();
   }
 
-  /** One kind of record, as the screens save it. */
+  /**
+   * One kind of record, as the screens save it. Read only: what ScreenSaves allows comes from
+   * here, so nothing outside can change it (its lists are handed out as copies).
+   */
   public class Kind {
     /** The model term, as the camp's words name it ('TimeBlock'). */
-    public String term;
-    public Schema.SObjectType type;
+    public String term { get; private set; }
+    public Schema.SObjectType type { get; private set; }
     /** The record it is made under: set on a new row, never changed after (null for a camp). */
-    public Schema.SObjectField parent;
+    public Schema.SObjectField parent { get; private set; }
     /** The field its table orders it by, set on a new row (null for a kind with none). */
-    public Schema.SObjectField order;
+    public Schema.SObjectField order { get; private set; }
     /** Whether its name is saved with it (an offering's is not: it is its activity's). */
-    public Boolean named = true;
+    public Boolean named { get; private set; }
     /** Whether an AI's setup tools find it by kind and name (rename, change, add, delete). */
-    public Boolean foundByName = false;
+    public Boolean foundByName { get; private set; }
     /** Whether it sits in a program (add_to_setup asks which). */
-    public Boolean inProgram = false;
+    public Boolean inProgram { get; private set; }
     /** What an AI sets, by plain name, in the screen's order. */
-    public Map<String, Schema.SObjectField> fields = new Map<String, Schema.SObjectField>();
+    public Map<String, Schema.SObjectField> fields {
+      get {
+        return fieldsByName.clone();
+      }
+    }
     /** What its table needs before Add, by plain name. */
-    public List<String> required = new List<String>();
+    public List<String> required {
+      get {
+        return requiredNames.clone();
+      }
+    }
     /** What the screen saves that change_in_setup doesn't (an AI sets it another way, or none yet). */
-    public Set<Schema.SObjectField> elsewhere = new Set<Schema.SObjectField>();
+    public Set<Schema.SObjectField> elsewhere {
+      get {
+        return elsewhereFields.clone();
+      }
+    }
+    private Map<String, Schema.SObjectField> fieldsByName = new Map<String, Schema.SObjectField>();
+    private List<String> requiredNames = new List<String>();
+    private Set<Schema.SObjectField> elsewhereFields = new Set<Schema.SObjectField>();
     private Set<Schema.SObjectField> savedFields;
 
     private Kind(
@@ -271,6 +289,9 @@ public with sharing class SetupKinds {
       this.term = term;
       this.type = type;
       this.parent = parent;
+      named = true;
+      foundByName = false;
+      inProgram = false;
     }
 
     /** Ordered in its table by that field. */
@@ -280,24 +301,24 @@ public with sharing class SetupKinds {
     }
 
     private Kind field(String name, Schema.SObjectField field) {
-      fields.put(name, field);
+      fieldsByName.put(name, field);
       return this;
     }
 
     private Kind days(List<Schema.SObjectField> mondayFirst) {
       for (Integer i = 0; i < DAYS.size(); i++) {
-        fields.put(DAYS[i], mondayFirst[i]);
+        fieldsByName.put(DAYS[i], mondayFirst[i]);
       }
       return this;
     }
 
     private Kind requires(List<String> names) {
-      required.addAll(names);
+      requiredNames.addAll(names);
       return this;
     }
 
     private Kind savedElsewhere(List<Schema.SObjectField> saved) {
-      elsewhere.addAll(saved);
+      elsewhereFields.addAll(saved);
       return this;
     }
 
@@ -320,8 +341,8 @@ public with sharing class SetupKinds {
     }
 
     /**
-     * Every field the screens may save on it (its Id aside; its parent only on a new row). Read
-     * once per kind and request.
+     * Every field the screens may save on it (its Id aside; its parent only on a new row). Worked
+     * out once per kind and request; a copy is handed out.
      */
     public Set<Schema.SObjectField> saved() {
       if (savedFields == null) {
@@ -332,10 +353,10 @@ public with sharing class SetupKinds {
         if (order != null) {
           savedFields.add(order);
         }
-        savedFields.addAll(fields.values());
-        savedFields.addAll(elsewhere);
+        savedFields.addAll(fieldsByName.values());
+        savedFields.addAll(elsewhereFields);
       }
-      return savedFields;
+      return savedFields.clone();
     }
   }
 }

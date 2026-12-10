@@ -7,6 +7,8 @@
  * records share is refused naming both, never picked.
  */
 public with sharing class AgentSetupFields {
+  // EARLY_DAY, namesOf, fieldOf and inProgram read SetupKinds; they stay here for the agent
+  // classes that read a kind's fields through this one (AgentReadSetup, AgentChangeSetup, ...).
   public static final String EARLY_DAY = SetupKinds.EARLY_DAY;
 
   /** What a set of fields became: the row's extras (a group sent to no division) and the words. */
@@ -176,10 +178,5 @@ public with sharing class AgentSetupFields {
     put(seen, asSeen, changed.found);
     AgentSetupNotes.seenAsTyped(seen, changed.fields);
     return seen;
-  }
-
-  /** The days of the week as a program's fields are named, Monday first. */
-  public static List<String> days() {
-    return SetupKinds.weekdays();
   }
 }

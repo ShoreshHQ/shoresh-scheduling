@@ -50,10 +50,9 @@ public with sharing class AgentSetupNewRow {
       columns.add(PackageSchema.queryName(kind.order));
     }
     if (term == 'Program') {
-      for (String day : AgentSetupFields.days()) {
-        columns.add(
-          PackageSchema.queryName(AgentSetupFields.fieldOf('Program', day))
-        );
+      // A program's fields are its days.
+      for (Schema.SObjectField day : kind.fields.values()) {
+        columns.add(PackageSchema.queryName(day));
       }
     }
     // DIV-1.1: a holding "No division" record is no row of the Divisions table.
@@ -85,8 +84,9 @@ public with sharing class AgentSetupNewRow {
     switch on term {
       when 'Program' {
         // The days the camp's other programs run; Monday to Friday for the first one.
-        for (String day : AgentSetupFields.days()) {
-          Schema.SObjectField field = AgentSetupFields.fieldOf('Program', day);
+        Map<String, Schema.SObjectField> days = SetupKinds.of('Program').fields;
+        for (String day : SetupKinds.weekdays()) {
+          Schema.SObjectField field = days.get(day);
           Boolean runs = siblings.isEmpty() && !day.startsWith('s');
           for (SObject other : siblings) {
             runs = runs || other.get(field) == true;

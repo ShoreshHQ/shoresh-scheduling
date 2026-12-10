@@ -157,7 +157,10 @@ private class SetupKindsTest {
     return result;
   }
 
-  /** Whether the screens' save refuses a new row of that kind with that field set. */
+  /**
+   * Whether the screens' save refuses a new row of that kind with that field set, as a field the
+   * screens can't change. Any other failure is no refusal of the field: it fails the test.
+   */
   private static Boolean refused(
     Schema.SObjectType type,
     Schema.SObjectField field
@@ -166,7 +169,12 @@ private class SetupKindsTest {
     row.put(field, null);
     try {
       ScreenSaves.refuseWhatCannotBeSaved(new List<SObject>{ row });
-    } catch (Exception e) {
+    } catch (AuraHandledException e) {
+      Assert.areEqual(
+        'These screens can\'t change that.',
+        e.getMessage(),
+        String.valueOf(field)
+      );
       return true;
     }
     return false;
