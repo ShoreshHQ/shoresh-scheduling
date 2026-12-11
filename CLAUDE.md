@@ -41,8 +41,8 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   `gh run list --repo ShoreshHQ/shoresh-scheduling --status in_progress` (and `--status queued`), and
   wait until no "Scratch org deploy and Apex tests" job is running.
 - **Salesforce skills** in `.claude/skills/` are a vetted copy of Salesforce's sf-skills
-  (`.claude/skills/SOURCES.md`). Each starts with "Shoresh overrides (these win)": those lines and
-  this file beat the skill text. Never install sf-skills plugins.
+  (`.claude/skills/SOURCES.md`). Each starts with "Shoresh overrides (these win)": those lines,
+  this file and `.claude/rules/` beat the skill text. Never install sf-skills plugins.
 - **Apex and field-name lessons are in `.claude/rules/`** (`apex.md`, `names.md`); they load when
   matching files are touched. If they haven't loaded, read them before changing those files. Every
   reviewer reads them in full alongside the diff.
