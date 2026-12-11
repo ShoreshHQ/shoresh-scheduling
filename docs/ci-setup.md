@@ -333,7 +333,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   give the Jest packages (preset, transformer, wire adapters) that same LWC, and
   `jest/__tests__/lwc-version.test.js` fails when they differ from what sfdx-lwc-jest pins: on a
   new sfdx-lwc-jest, move the overrides to its LWC. The connector's views are a different thing:
-  they bundle their own engine, the project's `lwc` package (9.5.1), built by
+  they bundle their own engine, the project's `lwc` package (9.6.1), built by
   `scripts/build-connect.js`. `jest/lwc-resolver.js` loads LWC 9's CommonJS build, because
   sfdx-lwc-jest 8.0.0 points Jest at the ES module build no test can load (sfdx-lwc-jest #528, fix
   in #529): remove the file, and point `resolver` in `jest.config.js` and
