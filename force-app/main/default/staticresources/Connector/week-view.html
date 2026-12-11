@@ -992,6 +992,21 @@ for (const propName of REFLECTIVE_GLOBAL_PROPERTY_SET) {
 }
 
 /*
+ * Copyright (c) 2026, Salesforce, Inc.
+ * All rights reserved.
+ * SPDX-License-Identifier: MIT
+ * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
+ */
+const lockerModeComponents = new WeakSet();
+/**
+ * Returns true if the constructor was registered via `registerLockerModeComponent`.
+ * @param Ctor
+ */
+function isLockerModeComponent(Ctor) {
+  return lockerModeComponents.has(Ctor);
+}
+
+/*
  * Copyright (c) 2018, salesforce.com, inc.
  * All rights reserved.
  * SPDX-License-Identifier: MIT
@@ -1358,7 +1373,7 @@ class ReactiveProxyHandler extends BaseProxyHandler {
     valueMutated(originalTarget, key);
     return true;
   }
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 const getterMap = new WeakMap();
 const setterMap = new WeakMap();
@@ -1405,7 +1420,7 @@ class ReadOnlyHandler extends BaseProxyHandler {
     /* istanbul ignore next */
     return false;
   }
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 function defaultValueIsObservable(value) {
   // intentionally checking for null
@@ -1586,6 +1601,11 @@ const LightningElement = function () {
     // Thrown when doing something like `new LightningElement()` or
     // `class Foo extends LightningElement {}; new Foo()`
     throw new TypeError('Illegal constructor');
+  }
+  if (!new.target && !lwcRuntimeFlags.LEGACY_LOCKER_ENABLED &&
+  // Even if Locker is disabled at a page level, some individual components still run in Locker mode
+  !isLockerModeComponent(vmBeingConstructed.def.ctor)) {
+    throw new Error('LightningElement must be constructed.');
   }
   // This is a no-op unless Lightning DevTools are enabled.
   instrumentInstance(this, vmBeingConstructed);
@@ -2592,7 +2612,7 @@ function createAttributeChangedCallback(attributeToPropMap, superAttributeChange
 }
 function HTMLBridgeElementFactory(SuperClass, publicProperties, methods, observedFields, proto, hasCustomSuperClass) {
   const HTMLBridgeElement = class extends SuperClass {
-    /*LWC compiler v9.5.1*/
+    /*LWC compiler v9.6.1*/
   };
   // generating the hash table for attributes to avoid duplicate fields and facilitate validation
   // and false positives in case of inheritance.
@@ -5999,10 +6019,7 @@ function flushRehydrationQueue() {
     try {
       // We want to prevent rehydration from occurring when nodes are detached from the DOM as this can trigger
       // unintended side effects, like lifecycle methods being called multiple times.
-      // For backwards compatibility, we use a flag to control the check.
-      // 1. When flag is off, always rehydrate (legacy behavior)
-      // 2. When flag is on, only rehydrate when the VM state is connected (fixed behavior)
-      if (!lwcRuntimeFlags.DISABLE_DETACHED_REHYDRATION || vm.state === 1 /* VMState.connected */) {
+      if (vm.state === 1 /* VMState.connected */) {
         rehydrate(vm);
       }
     } catch (error) {
@@ -6533,7 +6550,7 @@ function createBaseUpgradableConstructor() {
     formStateRestoreCallback(state, reason) {
       runFormStateRestoreCallback(this, state, reason);
     }
-    /*LWC compiler v9.5.1*/
+    /*LWC compiler v9.6.1*/
   };
   BaseHTMLElement = HTMLElement; // cache to track if it changes
 }
@@ -6548,7 +6565,7 @@ const createUpgradableConstructor = isFormAssociated => {
   // Using a BaseUpgradableConstructor superclass here is a perf optimization to avoid
   // re-defining the same logic (connectedCallback, disconnectedCallback, etc.) over and over.
   class UpgradableConstructor extends BaseUpgradableConstructor {
-    /*LWC compiler v9.5.1*/
+    /*LWC compiler v9.6.1*/
   }
   if (isFormAssociated) {
     // Perf optimization - the vast majority of components have formAssociated=false,
@@ -6592,6 +6609,7 @@ const createCustomElement = (tagName, upgradeCallback, useNativeLifecycle, isFor
  * A factory function that produces a renderer.
  * Renderer encapsulates operations that are required to render an LWC component into the underlying
  * runtime environment. In the case of @lwc/enigne-dom, it is meant to be used in a DOM environment.
+ * A renderer can only be directly invoked once.
  * @param baseRenderer Either null or the base renderer imported from 'lwc'.
  * @returns The created renderer
  * @example
@@ -6599,6 +6617,15 @@ const createCustomElement = (tagName, upgradeCallback, useNativeLifecycle, isFor
  * const customRenderer = rendererFactory(renderer);
  */
 function rendererFactory(baseRenderer) {
+  if (typeof rendererFactory === 'function' && !lwcRuntimeFlags.DISABLE_RENDERER_FACTORY_GUARD) {
+    const seal = Symbol.for('@lwc/engine-dom:rendererFactory:sealed');
+    if (Object.prototype.hasOwnProperty.call(rendererFactory, seal)) {
+      throw new Error('Cannot call rendererFactory more than once.');
+    }
+    Object.defineProperty(rendererFactory, seal, {
+      value: true
+    });
+  }
   // Type assertion because this is replaced by rollup with an object, not a string.
   // See `injectInlineRenderer` in /scripts/rollup/rollup.config.js
   const renderer = function (exports) {
@@ -6682,7 +6709,7 @@ function rendererFactory(baseRenderer) {
     function isNull(obj) {
       return obj === null;
     }
-    /** version: 9.5.1 */
+    /** version: 9.6.1 */
 
     /*
      * Copyright (c) 2024, Salesforce, Inc.
@@ -6713,7 +6740,7 @@ function rendererFactory(baseRenderer) {
         this.setNewContext = setNewContext;
         this.setDisconnectedCallback = setDisconnectedCallback;
       }
-      /*LWC compiler v9.5.1*/
+      /*LWC compiler v9.6.1*/
     }
     function registerContextConsumer(elm, adapterContextToken, subscriptionPayload) {
       dispatchEvent(elm, new WireContextSubscriptionEvent(adapterContextToken, subscriptionPayload));
@@ -6971,83 +6998,6 @@ rendererFactory(null),
 const ElementDescriptors = getOwnPropertyDescriptors(Element.prototype);
 ElementDescriptors.attachShadow.value;
 ElementDescriptors.shadowRoot.get;
-function clearNode(node) {
-  const childNodes = renderer.getChildNodes(node);
-  for (let i = childNodes.length - 1; i >= 0; i--) {
-    renderer.remove(childNodes[i], node);
-  }
-}
-/**
- * The real `buildCustomElementConstructor`. Should not be accessible to external users!
- * @internal
- * @param Ctor LWC constructor to build
- * @returns A Web Component class
- * @see {@linkcode deprecatedBuildCustomElementConstructor}
- */
-function buildCustomElementConstructor(Ctor) {
-  var _a;
-  const HtmlPrototype = getComponentHtmlPrototype(Ctor);
-  const {
-    observedAttributes
-  } = HtmlPrototype;
-  const {
-    attributeChangedCallback
-  } = HtmlPrototype.prototype;
-  return _a = class extends HTMLElement {
-    constructor() {
-      super();
-      if (!isNull(this.shadowRoot)) {
-        clearNode(this.shadowRoot);
-      }
-      // Compute renderMode/shadowMode in advance. This must be done before `createVM` because `createVM` may
-      // mutate the element.
-      const {
-        shadowMode,
-        renderMode
-      } = computeShadowAndRenderMode(Ctor, renderer);
-      // Native shadow components are allowed to have pre-existing `childNodes` before upgrade. This supports
-      // use cases where a custom element has declaratively-defined slotted content, e.g.:
-      // https://github.com/salesforce/lwc/issues/3639
-      const isNativeShadow = renderMode === 1 /* RenderMode.Shadow */ && shadowMode === 0 /* ShadowMode.Native */;
-      if (!isNativeShadow && this.childNodes.length > 0) {
-        clearNode(this);
-      }
-      createVM(this, Ctor, renderer, {
-        mode: 'open',
-        owner: null,
-        tagName: this.tagName
-      });
-    }
-    connectedCallback() {
-      connectRootElement(this);
-    }
-    disconnectedCallback() {
-      disconnectRootElement(this);
-    }
-    attributeChangedCallback(name, oldValue, newValue) {
-      if (!lwcRuntimeFlags.ENABLE_LEGACY_ATTRIBUTE_CHANGED_CALLBACK || this instanceof BaseBridgeElement) {
-        // W-17420330
-        attributeChangedCallback.call(this, name, oldValue, newValue);
-      }
-    }
-    formAssociatedCallback(form) {
-      runFormAssociatedCallback(this, form);
-    }
-    formDisabledCallback(disabled) {
-      runFormDisabledCallback(this, disabled);
-    }
-    formResetCallback() {
-      runFormResetCallback(this);
-    }
-    formStateRestoreCallback(state, reason) {
-      runFormStateRestoreCallback(this, state, reason);
-    }
-    /*LWC compiler v9.5.1*/
-  }, _a.observedAttributes = observedAttributes,
-  // Note CustomElementConstructor is not upgraded by LWC and inherits directly from HTMLElement which means it calls the native
-  // attachInternals API.
-  _a.formAssociated = Boolean(Ctor.formAssociated), _a;
-}
 
 /*
  * Copyright (c) 2018, salesforce.com, inc.
@@ -7169,6 +7119,89 @@ function createElement(sel, options) {
  * SPDX-License-Identifier: MIT
  * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
  */
+function clearNode(node) {
+  const childNodes = renderer.getChildNodes(node);
+  for (let i = childNodes.length - 1; i >= 0; i--) {
+    renderer.remove(childNodes[i], node);
+  }
+}
+/**
+ * The internal `buildCustomElementConstructor`. Should not be accessible to external users!
+ * @internal
+ * @param Ctor LWC constructor to build
+ * @returns A Web Component class
+ */
+function buildCustomElementConstructor(Ctor) {
+  var _a;
+  const HtmlPrototype = getComponentHtmlPrototype(Ctor);
+  const {
+    observedAttributes
+  } = HtmlPrototype;
+  const {
+    attributeChangedCallback
+  } = HtmlPrototype.prototype;
+  return _a = class extends HTMLElement {
+    constructor() {
+      super();
+      if (!isNull(this.shadowRoot)) {
+        clearNode(this.shadowRoot);
+      }
+      // Compute renderMode/shadowMode in advance. This must be done before `createVM` because `createVM` may
+      // mutate the element.
+      const {
+        shadowMode,
+        renderMode
+      } = computeShadowAndRenderMode(Ctor, renderer);
+      // Native shadow components are allowed to have pre-existing `childNodes` before upgrade. This supports
+      // use cases where a custom element has declaratively-defined slotted content, e.g.:
+      // https://github.com/salesforce/lwc/issues/3639
+      const isNativeShadow = renderMode === 1 /* RenderMode.Shadow */ && shadowMode === 0 /* ShadowMode.Native */;
+      if (!isNativeShadow && this.childNodes.length > 0) {
+        clearNode(this);
+      }
+      createVM(this, Ctor, renderer, {
+        mode: 'open',
+        owner: null,
+        tagName: this.tagName
+      });
+    }
+    connectedCallback() {
+      connectRootElement(this);
+    }
+    disconnectedCallback() {
+      disconnectRootElement(this);
+    }
+    attributeChangedCallback(name, oldValue, newValue) {
+      if (!lwcRuntimeFlags.ENABLE_LEGACY_ATTRIBUTE_CHANGED_CALLBACK || this instanceof BaseBridgeElement) {
+        // W-17420330
+        attributeChangedCallback.call(this, name, oldValue, newValue);
+      }
+    }
+    formAssociatedCallback(form) {
+      runFormAssociatedCallback(this, form);
+    }
+    formDisabledCallback(disabled) {
+      runFormDisabledCallback(this, disabled);
+    }
+    formResetCallback() {
+      runFormResetCallback(this);
+    }
+    formStateRestoreCallback(state, reason) {
+      runFormStateRestoreCallback(this, state, reason);
+    }
+    /*LWC compiler v9.6.1*/
+  }, _a.observedAttributes = observedAttributes,
+  // Note CustomElementConstructor is not upgraded by LWC and inherits directly from HTMLElement which means it calls the native
+  // attachInternals API.
+  _a.formAssociated = Boolean(Ctor.formAssociated), _a;
+}
+
+/*
+ * Copyright (c) 2018, salesforce.com, inc.
+ * All rights reserved.
+ * SPDX-License-Identifier: MIT
+ * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
+ */
 const ComponentConstructorToCustomElementConstructorMap = new Map();
 function getCustomElementConstructor(Ctor) {
   if (Ctor === LightningElement) {
@@ -7196,29 +7229,29 @@ defineProperty(LightningElement, 'CustomElementConstructor', {
 });
 freeze(LightningElement);
 seal(LightningElement.prototype);
-/** version: 9.5.1 */function stylesheet$3() {
+/** version: 9.6.1 */function stylesheet$3() {
   var shadowSelector = "";
   return ((":host {" )) + "--scheduler-color-primary-50: #f6f8f5;--scheduler-color-primary-100: #f3f5f2;--scheduler-color-primary-150: #f1f3ef;--scheduler-color-primary-200: #eff1ee;--scheduler-color-primary-250: #ebede9;--scheduler-color-primary-300: #e6e9e4;--scheduler-color-primary-400: #d8dcd4;--scheduler-color-primary-500: #aeb6a7;--scheduler-color-primary-700: #808d74;--scheduler-color-highlight: #1f6651;--scheduler-color-highlight-press: #18503f;--scheduler-color-text: #26231b;--scheduler-surface-page: var(--scheduler-color-primary-100);--scheduler-surface-shelf: var(--scheduler-color-primary-200);--scheduler-surface-grid: var(--scheduler-color-primary-250);--scheduler-surface-drawer: var(--scheduler-color-primary-300);--scheduler-surface-hover: var(--scheduler-color-primary-150);--scheduler-edge: var(--scheduler-color-primary-400);--scheduler-rule: var(--scheduler-color-primary-400);--scheduler-shade: var(--scheduler-color-primary-700);--scheduler-text-1: var(--scheduler-color-text);--scheduler-text-2: #504f47;--scheduler-u: clamp(3px, calc(100vw / 360), 5px);--scheduler-s1: calc(var(--scheduler-u) * 1);--scheduler-s2: calc(var(--scheduler-u) * 2);--scheduler-s3: calc(var(--scheduler-u) * 3);--scheduler-s4: calc(var(--scheduler-u) * 4);--scheduler-s5: calc(var(--scheduler-u) * 6);--scheduler-s6: calc(var(--scheduler-u) * 8);--scheduler-space-word: var(--scheduler-s1);--scheduler-space-in-group: var(--scheduler-s1);--scheduler-space-group-side: var(--scheduler-s2);--scheduler-space-control-x: var(--scheduler-s2);--scheduler-control-h: var(--scheduler-s6);--scheduler-space-page-margin: var(--scheduler-s3);--scheduler-space-gutter: var(--scheduler-s3);--scheduler-space-pad: var(--scheduler-s3);--scheduler-space-cell-gap: var(--scheduler-s2);--scheduler-short-h: calc(var(--scheduler-u) * 7);--scheduler-tile-h: calc(var(--scheduler-u) * 14);--scheduler-head-w: max(calc(var(--scheduler-u) * 24), 92px);--scheduler-menu-w: calc(var(--scheduler-u) * 52);--scheduler-radius-piece: var(--scheduler-s3);--scheduler-radius: var(--scheduler-s2);--scheduler-piece-edge: 0 0 0 1px var(--scheduler-edge);--scheduler-raise:\n 0 0 0 1px rgba(128, 141, 116, 0.22), 0 1px 2px rgba(128, 141, 116, 0.22);--scheduler-well-in: inset 0 1px 2px rgba(128, 141, 116, 0.16);--scheduler-pop-shadow:\n 0 0 0 1px rgba(128, 141, 116, 0.22), 0 1px 2px rgba(128, 141, 116, 0.22),\n 0 8px 24px -8px rgba(128, 141, 116, 0.4);--scheduler-card-rest:\n 0 0 0 1px rgba(128, 141, 116, 0.24),\n 0 1px 0 1px var(--scheduler-color-primary-400),\n 0 2px 0 1px var(--scheduler-color-primary-300),\n 0 6px 14px -8px rgba(128, 141, 116, 0.45);--scheduler-card-lift:\n 0 0 0 1px rgba(128, 141, 116, 0.26),\n 0 1px 0 1px var(--scheduler-color-primary-400),\n 0 2px 0 1px var(--scheduler-color-primary-300),\n 0 20px 32px -14px rgba(128, 141, 116, 0.62);--scheduler-flow: cubic-bezier(0.42, 0, 0.18, 1);--scheduler-t-lift: 280ms;--scheduler-focus-ring:\n 0 0 0 2px var(--scheduler-color-primary-50),\n 0 0 0 4px var(--scheduler-color-highlight);--scheduler-font-sans:\n \"Inter\", -apple-system, BlinkMacSystemFont, system-ui, \"Segoe UI\", Roboto,\n sans-serif;--scheduler-font-mono:\n \"JetBrains Mono\", ui-monospace, \"SF Mono\", Menlo, Consolas, monospace;--scheduler-font-size: 13px;--scheduler-font-size-title: 14px;--scheduler-font-size-label: 11px;--slds-c-button-brand-color-background: var(--scheduler-color-highlight);--slds-c-button-brand-color-border: var(--scheduler-color-highlight);--slds-c-button-brand-color-background-hover: var(\n --scheduler-color-highlight-press\n );--slds-c-button-brand-color-border-hover: var(\n --scheduler-color-highlight-press\n );--slds-c-button-brand-color-background-active: var(\n --scheduler-color-highlight-press\n );--slds-c-button-brand-text-color: var(--scheduler-color-primary-50);--slds-c-button-neutral-color-background: var(--scheduler-color-primary-50);--slds-c-button-neutral-color-border: var(--scheduler-edge);--slds-c-button-neutral-color-background-hover: var(\n --scheduler-surface-hover\n );--slds-c-button-text-color: var(--scheduler-color-highlight);--slds-c-button-text-color-hover: var(--scheduler-color-highlight-press);--slds-c-button-radius-border: var(--scheduler-radius);--slds-c-input-radius-border: var(--scheduler-radius);--slds-c-input-color-border: var(--scheduler-edge);--slds-c-input-text-color: var(--scheduler-text-1);--slds-c-input-color-border-focus: var(--scheduler-color-highlight);--slds-c-input-shadow-focus: 0 0 0 1px var(--scheduler-color-highlight);--slds-c-combobox-radius-border: var(--scheduler-radius);--slds-c-checkbox-color-background-checked: var(--scheduler-color-highlight);--slds-c-checkbox-color-border-checked: var(--scheduler-color-highlight);--slds-c-spinner-color-background: var(--scheduler-color-highlight);--slds-g-color-brand-base-50: var(--scheduler-color-highlight);--slds-g-color-brand-base-40: var(--scheduler-color-highlight-press);--slds-g-color-accent-1: var(--scheduler-color-highlight);--slds-g-color-accent-container-1: var(--scheduler-color-highlight);--slds-g-color-accent-container-2: var(--scheduler-color-highlight-press);--slds-s-link-color: var(--scheduler-color-highlight);--slds-s-link-color-hover: var(--scheduler-color-highlight-press);--slds-s-link-color-active: var(--scheduler-color-highlight-press);--scheduler-danger: #b44e48;--scheduler-danger-text: #a3443e;--scheduler-danger-tint: #faf0ef;--slds-g-color-error-base-40: var(--scheduler-danger-text);--slds-g-color-error-1: var(--scheduler-danger-text);--slds-g-color-error-base-50: var(--scheduler-danger);--slds-g-color-error-base-95: var(--scheduler-danger-tint);--slds-g-color-error-base-30: var(--scheduler-danger-text);--slds-g-color-error-base-90: var(--scheduler-danger-tint);--slds-g-color-error-base-80: var(--scheduler-danger-tint);--slds-g-color-error-base-70: var(--scheduler-danger);--slds-g-color-error-base-60: var(--scheduler-danger);--slds-g-color-error-container-1: var(--scheduler-danger-tint);--slds-g-color-error-container-2: var(--scheduler-danger-tint);--slds-g-color-on-error-1: var(--scheduler-danger-text);--slds-g-color-on-error-2: var(--scheduler-danger-text);--slds-g-color-border-error-1: var(--scheduler-danger);--slds-g-color-border-error-2: var(--scheduler-danger-text);--scheduler-primary: #173b63;--scheduler-secondary: #2f6b58;--scheduler-caution: #b8833a;--scheduler-caution-mark: #a87835;--scheduler-success: #4c8a63;--scheduler-caution-tint: #f6efe4;--scheduler-text: #1e2a34;--scheduler-text-secondary: #5c6670;--scheduler-anchor: #5c6b7a;}.scheduler-num" + shadowSelector + " {font-variant-numeric: tabular-nums;}.scheduler-raised" + shadowSelector + " {background: var(--scheduler-color-primary-50);box-shadow: var(--scheduler-raise);border-radius: var(--scheduler-radius);}.scheduler-hairline" + shadowSelector + " {height: 1px;background: var(--scheduler-rule);flex: none;border: 0;margin: 0;}.scheduler-look-mark" + shadowSelector + " {display: inline-block;flex: none;width: 6px;height: 6px;border-radius: 50%;background: var(--scheduler-caution-mark);}.scheduler-changed-mark" + shadowSelector + " {display: inline-block;flex: none;box-sizing: border-box;width: 7px;height: 7px;border-radius: 50%;border: 1.5px solid var(--scheduler-caution-mark);background: transparent;}.scheduler-guess-mark" + shadowSelector + " {display: inline-block;flex: none;width: 8px;height: 8px;background: var(--scheduler-color-text);border-top-right-radius: 2px;clip-path: polygon(0 0, 100% 0, 100% 100%);}@media (forced-colors: active) {.scheduler-look-mark" + shadowSelector + ", .scheduler-guess-mark" + shadowSelector + " {forced-color-adjust: none;background: CanvasText;}.scheduler-changed-mark" + shadowSelector + " {forced-color-adjust: none;border-color: CanvasText;}}.scheduler-item" + shadowSelector + " {box-sizing: border-box;display: inline-flex;flex: none;align-items: center;gap: var(--scheduler-space-word);height: var(--scheduler-control-h);margin: 0;padding: 0 var(--scheduler-space-control-x);border: 0;border-radius: var(--scheduler-radius);background: transparent;color: var(--scheduler-text-2);font-family: var(--scheduler-font-sans);font-size: var(--scheduler-font-size);font-weight: 400;line-height: 1.25;white-space: nowrap;cursor: pointer;}.scheduler-item:hover:not(:disabled)" + shadowSelector + " {background: var(--scheduler-surface-hover);}.scheduler-item:focus-visible" + shadowSelector + " {outline: none;box-shadow: var(--scheduler-focus-ring);}.scheduler-item:disabled" + shadowSelector + " {cursor: default;opacity: 0.55;}.scheduler-item_value" + shadowSelector + ",.scheduler-item[aria-pressed=\"true\"]" + shadowSelector + " {color: var(--scheduler-text-1);font-weight: 500;}.scheduler-item.scheduler-raised:focus-visible" + shadowSelector + " {box-shadow: var(--scheduler-raise), var(--scheduler-focus-ring);}.scheduler-item_icon" + shadowSelector + " {width: var(--scheduler-control-h);padding: 0;justify-content: center;}.scheduler-item_primary" + shadowSelector + " {padding: 0 var(--scheduler-s4);background: var(--scheduler-color-highlight);color: var(--scheduler-color-primary-50);font-weight: 500;box-shadow: 0 1px 2px rgba(128, 141, 116, 0.35);}.scheduler-item_primary:hover:not(:disabled)" + shadowSelector + " {background: var(--scheduler-color-highlight-press);}.scheduler-item_primary:focus-visible" + shadowSelector + " {box-shadow: var(--scheduler-focus-ring);}.scheduler-item_danger" + shadowSelector + " {padding: 0 var(--scheduler-s4);background: var(--scheduler-danger);color: var(--scheduler-surface-grid);font-weight: 500;}.scheduler-item_danger:hover:not(:disabled)" + shadowSelector + " {background: var(--scheduler-danger-text);}.scheduler-item_danger:focus-visible" + shadowSelector + " {box-shadow: var(--scheduler-focus-ring);}.scheduler-item" + shadowSelector + " b" + shadowSelector + ",.scheduler-pop-row" + shadowSelector + " b" + shadowSelector + " {color: var(--scheduler-text-1);font-weight: 500;font-variant-numeric: tabular-nums;}.scheduler-chevron" + shadowSelector + " {display: block;flex: none;width: 12px;height: 12px;fill: none;stroke: currentColor;stroke-width: 1.5;stroke-linecap: round;stroke-linejoin: round;}.scheduler-glyph" + shadowSelector + " {display: block;flex: none;width: 16px;height: 16px;fill: none;stroke: currentColor;stroke-width: 1.5;stroke-linecap: round;stroke-linejoin: round;}.scheduler-rail-line" + shadowSelector + " {flex: none;width: 1px;height: var(--scheduler-s4);margin: 0 var(--scheduler-space-group-side);background: var(--scheduler-rule);}.scheduler-pop" + shadowSelector + " {box-sizing: border-box;position: absolute;top: calc(100% + var(--scheduler-s2));z-index: 50;min-width: calc(var(--scheduler-u) * 56);padding: var(--scheduler-s1);border-radius: var(--scheduler-radius-piece);background: var(--scheduler-color-primary-50);box-shadow: var(--scheduler-pop-shadow);color: var(--scheduler-text-1);font-family: var(--scheduler-font-sans);font-size: var(--scheduler-font-size);font-weight: 400;line-height: 1.25;text-align: left;}.scheduler-pop-row" + shadowSelector + " {box-sizing: border-box;display: flex;align-items: center;gap: var(--scheduler-space-word);width: 100%;min-height: var(--scheduler-control-h);margin: 0;padding: 0 var(--scheduler-space-control-x);border: 0;border-radius: var(--scheduler-radius);background: transparent;color: var(--scheduler-text-1);font-family: var(--scheduler-font-sans);font-size: var(--scheduler-font-size);font-weight: 400;text-align: left;white-space: nowrap;}button.scheduler-pop-row" + shadowSelector + " {cursor: pointer;}button.scheduler-pop-row:hover:not(:disabled)" + shadowSelector + ",button.scheduler-pop-row:focus-visible" + shadowSelector + " {outline: none;background: var(--scheduler-surface-grid);}button.scheduler-pop-row:focus-visible" + shadowSelector + " {box-shadow: inset 0 0 0 2px var(--scheduler-color-highlight);}button.scheduler-pop-row:disabled" + shadowSelector + " {color: var(--scheduler-text-2);cursor: default;opacity: 0.6;}.scheduler-pop-row[aria-checked=\"true\"]" + shadowSelector + " {font-weight: 500;}.scheduler-pop-row[aria-checked=\"true\"]" + shadowSelector + "::after {content: \"\";flex: none;width: 6px;height: 6px;margin-left: auto;border-radius: 50%;background: var(--scheduler-color-highlight);}.scheduler-pop-head" + shadowSelector + " {color: var(--scheduler-text-2);}.scheduler-pop-end" + shadowSelector + " {display: inline-flex;align-items: center;gap: var(--scheduler-space-word);margin-left: auto;padding-left: var(--scheduler-s4);color: var(--scheduler-text-2);font-variant-numeric: tabular-nums;}.scheduler-pop-row_inner" + shadowSelector + " {padding-left: calc(var(--scheduler-space-control-x) + var(--scheduler-s4));}.scheduler-pop-divider" + shadowSelector + " {height: 1px;margin: var(--scheduler-s1) calc(-1 * var(--scheduler-s1));border: 0;background: var(--scheduler-rule);}.scheduler-refusal" + shadowSelector + " {margin: 0;font-size: var(--scheduler-font-size);color: var(--scheduler-danger-text);}.scheduler-refusal_float" + shadowSelector + " {position: fixed;z-index: 9000;bottom: calc(\n var(--scheduler-space-page-margin) + var(--scheduler-float-lift, 0px)\n );left: 50%;transform: translateX(-50%);display: flex;align-items: baseline;gap: var(--scheduler-s3);box-sizing: border-box;width: max-content;max-width: min(640px, calc(100vw - 32px));padding: var(--scheduler-s2) var(--scheduler-s3);background: var(--scheduler-surface-grid);border: 1px solid var(--scheduler-danger);border-radius: var(--scheduler-radius);box-shadow: var(--scheduler-raise);}";
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 stylesheet$3.$nativeOnly$ = true;
 var stylesheet0 = [stylesheet$3];function stylesheet$2() {
   var shadowSelector = "";
   return ((":host {" )) + "display: block;background: var(--scheduler-surface-page);color: var(--scheduler-text-1);font-family: var(--scheduler-font-sans);font-size: var(--scheduler-font-size);}.page" + shadowSelector + " {padding: 12px;}.title" + shadowSelector + ",.program" + shadowSelector + ",.day-name" + shadowSelector + " {margin: 0 0 8px;font-weight: 600;font-size: var(--scheduler-font-size);}.program" + shadowSelector + ",.day-name" + shadowSelector + " {color: var(--scheduler-text-2);}.day" + shadowSelector + " {margin-bottom: 20px;}.problem" + shadowSelector + " {color: var(--scheduler-text-2);}";
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 stylesheet$2.$nativeOnly$ = true;
 var _implicitStylesheets$2 = [stylesheet0, stylesheet$2];function stylesheet$1() {
   var shadowSelector = "";
   var suffixToken = "";
   return [".frame-scroll", shadowSelector, " {position: relative;overflow-x: auto;font-family: var(--scheduler-font-sans);font-size: var(--scheduler-font-size);line-height: 1.25;color: var(--scheduler-text-1);}.frame", shadowSelector, " {width: 100%;padding: 3px;box-sizing: border-box;}.grid", shadowSelector, " {display: grid;gap: var(--scheduler-space-cell-gap);}.grid_header", shadowSelector, " {margin-bottom: var(--scheduler-space-cell-gap);}.row", shadowSelector, " {display: contents;}.head", shadowSelector, " {min-height: var(--scheduler-control-h);display: flex;align-items: center;justify-content: center;min-width: 0;color: var(--scheduler-text-2);font-weight: 400;}.head-name", shadowSelector, " {overflow: hidden;text-overflow: ellipsis;white-space: nowrap;}.head-name_two", shadowSelector, " {display: flex;flex-direction: column;align-items: center;max-width: 100%;}.head-line", shadowSelector, " {max-width: 100%;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;}.row-head", shadowSelector, " {display: flex;align-items: center;min-width: 0;padding-left: var(--scheduler-space-control-x);color: var(--scheduler-text-2);font-variant-numeric: tabular-nums;white-space: nowrap;}.block-time", shadowSelector, " {overflow: hidden;text-overflow: ellipsis;}.head-name_gone", shadowSelector, ",.row-head_gone", shadowSelector, " .block-time", shadowSelector, ",.cell-name_gone", shadowSelector, " {text-decoration: line-through;color: var(--scheduler-text-2);}.cell", shadowSelector, " {position: relative;min-width: 0;border-radius: var(--scheduler-radius);}.cell-inner", shadowSelector, " {position: relative;box-sizing: border-box;height: 100%;padding: var(--scheduler-s2);border-radius: var(--scheduler-radius);display: flex;flex-direction: column;justify-content: center;align-items: center;text-align: center;gap: 2px;}.cell_activity", shadowSelector, " .cell-inner", shadowSelector, ",.cell_set-time", shadowSelector, " .cell-inner", shadowSelector, ",.cell_not-set-up", shadowSelector, " .cell-inner", shadowSelector, ",.cell_event", shadowSelector, " .cell-inner", shadowSelector, ",.cell_problem", shadowSelector, " .cell-inner", shadowSelector, ",.cell_activity-here", shadowSelector, " .cell-inner", shadowSelector, " {background: var(--scheduler-color-primary-50);box-shadow: var(--scheduler-raise);}.cell-name", shadowSelector, " {font-weight: 500;letter-spacing: -0.005em;hyphens: auto;overflow-wrap: anywhere;}.cell_set-time", shadowSelector, " .cell-inner", shadowSelector, " {flex-direction: row;gap: var(--scheduler-s2);}.set-lock", shadowSelector, " {display: inline-flex;flex: none;line-height: 0;color: var(--scheduler-text-2);}.cell_locked", shadowSelector, " .cell-inner", shadowSelector, " {padding-top: 18px;padding-bottom: 18px;}.cell-lock", shadowSelector, " {position: absolute;right: 6px;bottom: 6px;display: inline-flex;line-height: 0;}.cell-lock", shadowSelector, " .cell-padlock", shadowSelector, " {color: inherit;}@media (forced-colors: active) {.cell-lock", shadowSelector, " .cell-padlock", shadowSelector, " {color: CanvasText;}}.lock", shadowSelector, " {width: 12px;height: 12px;fill: none;stroke: currentColor;stroke-width: 1.5;stroke-linecap: round;stroke-linejoin: round;transform: translateY(-0.5px);}.cell_slim", shadowSelector, " .cell-inner", shadowSelector, " {padding-top: 0;padding-bottom: 0;}.cell_not-set-up", shadowSelector, " .cell-inner", shadowSelector, " {outline: 1px dashed var(--scheduler-text-2);outline-offset: -4px;}.cell_not-set-up", shadowSelector, " .cell-name", shadowSelector, " {font-style: italic;}.cell_open", shadowSelector, " .cell-inner", shadowSelector, ",.cell_locked-empty", shadowSelector, " .cell-inner", shadowSelector, ",.cell_away", shadowSelector, " .cell-inner", shadowSelector, ",.cell_activity-none", shadowSelector, " .cell-inner", shadowSelector, " {background: var(--scheduler-surface-drawer);box-shadow: var(--scheduler-well-in);}.cell_away", shadowSelector, " .cell-inner", shadowSelector, " {background: repeating-linear-gradient(\n 135deg,\n var(--scheduler-surface-drawer) 0 5px,\n var(--scheduler-color-primary-400) 5px 6px\n );}.cell-group", shadowSelector, " {font-weight: 500;}.cell_problem", shadowSelector, " .cell-name", shadowSelector, " {color: var(--scheduler-text-2);}.cell_activity:hover", shadowSelector, " .cell-inner", shadowSelector, ",.cell_set-time:hover", shadowSelector, " .cell-inner", shadowSelector, ",.cell_not-set-up:hover", shadowSelector, " .cell-inner", shadowSelector, ",.cell_event:hover", shadowSelector, " .cell-inner", shadowSelector, " {background: var(--scheduler-surface-hover);}.cell_open:hover", shadowSelector, " .cell-inner", shadowSelector, " {background: var(--scheduler-color-primary-400);}.cell:focus", shadowSelector, " {outline: none;}.cell:focus-visible", shadowSelector, " .cell-inner", shadowSelector, " {box-shadow: var(--scheduler-focus-ring);}.cell-open", shadowSelector, " {all: unset;box-sizing: border-box;width: 100%;height: 100%;cursor: pointer;font-weight: 600;}.cell-open:focus-visible", shadowSelector, " {box-shadow: var(--scheduler-focus-ring);}.cell_located", shadowSelector, " .cell-inner", shadowSelector, " {box-shadow: var(--scheduler-focus-ring);}.cell_picked", shadowSelector, " .cell-inner", shadowSelector, " {outline: 2px solid var(--scheduler-color-highlight);outline-offset: 1px;}.cell_chosen", shadowSelector, " .cell-inner", shadowSelector, " {outline: 2px solid var(--scheduler-color-highlight);outline-offset: 1px;background-image: linear-gradient(\n rgba(31, 102, 81, 0.14),\n rgba(31, 102, 81, 0.14)\n );}.cell_same", shadowSelector, " .cell-inner", shadowSelector, " {outline: 1.5px solid rgba(31, 102, 81, 0.45);outline-offset: 1px;}.cell_fits", shadowSelector, " .cell-inner", shadowSelector, " {outline: 1.5px dashed var(--scheduler-color-highlight);outline-offset: -5px;}.cell_saving", shadowSelector, " .cell-inner", shadowSelector, " {opacity: 0.6;}.cell[draggable=\"true\"]", shadowSelector, " {cursor: grab;}.handle", shadowSelector, " {position: absolute;left: 50%;bottom: -8px;width: 48px;height: 24px;transform: translateX(-50%);cursor: ns-resize;touch-action: none;z-index: 1;}.handle-bar", shadowSelector, " {position: absolute;left: 12px;right: 12px;top: 6px;height: 4px;border-radius: 2px;background: var(--scheduler-color-primary-500);opacity: 0;}.cell:hover", shadowSelector, " .handle-bar", shadowSelector, ",.cell:focus-visible", shadowSelector, " .handle-bar", shadowSelector, ",.cell_stretching", shadowSelector, " .handle-bar", shadowSelector, " {opacity: 1;}.cell_stretching", shadowSelector, " {z-index: 2;cursor: ns-resize;}.cell_stretching", shadowSelector, " .cell-inner", shadowSelector, " {background: var(--scheduler-color-primary-50);outline: 2px solid var(--scheduler-color-highlight);outline-offset: -2px;}.cell_stretch-blocked", shadowSelector, " .cell-inner", shadowSelector, " {opacity: 0.35;}.cell_stretch-blocked", shadowSelector, "::after {content: attr(data-ghost);position: absolute;top: 0;bottom: 0;left: var(--ghost-left, 0);width: var(--ghost-width, 100%);box-sizing: border-box;border-radius: var(--scheduler-radius);border: 2px dashed var(--scheduler-text-2);display: flex;align-items: center;justify-content: center;padding: 0 6px;font-weight: 500;color: var(--scheduler-text-2);text-decoration: line-through;pointer-events: none;z-index: 3;}.cell_pulse", shadowSelector, " .cell-inner", shadowSelector, "::after,.cell_pulse2", shadowSelector, " .cell-inner", shadowSelector, "::after {content: \"\";position: absolute;inset: 0;border-radius: var(--scheduler-radius);border: 1px solid var(--scheduler-text-2);opacity: 0;pointer-events: none;z-index: 4;animation: flag-changed-ack", suffixToken, " 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;}.cell_pulse2", shadowSelector, " .cell-inner", shadowSelector, "::after {animation-name: flag-changed-ack2", suffixToken, ";}@keyframes flag-changed-ack2", suffixToken, " {0% {opacity: 0.55;transform: scale(1);}100% {opacity: 0;transform: scale(1.015);}}@keyframes flag-changed-ack", suffixToken, " {0% {opacity: 0.55;transform: scale(1);}100% {opacity: 0;transform: scale(1.015);}}@media (prefers-reduced-motion: reduce) {.cell_pulse", shadowSelector, " .cell-inner", shadowSelector, "::after, .cell_pulse2", shadowSelector, " .cell-inner", shadowSelector, "::after {animation: none;opacity: 0;}}.legend", shadowSelector, " {display: flex;flex-wrap: wrap;gap: var(--scheduler-s4);margin: var(--scheduler-s3) 0 0;padding-left: calc(\n var(--scheduler-head-w) + var(--scheduler-space-cell-gap) + 3px\n );color: var(--scheduler-text-2);}.legend-entry", shadowSelector, " {display: inline-flex;align-items: center;gap: var(--scheduler-space-word);}.legend-mark", shadowSelector, " {display: inline-block;width: 12px;height: 12px;border-radius: 3px;}.legend-mark_away", shadowSelector, " {background: repeating-linear-gradient(\n 135deg,\n var(--scheduler-surface-drawer) 0 2px,\n var(--scheduler-color-primary-500) 2px 3px\n );}.legend-mark_not-set-up", shadowSelector, " {background: var(--scheduler-color-primary-50);border: 1px dashed var(--scheduler-text-2);box-sizing: border-box;}.legend-mark_gone", shadowSelector, " {width: 14px;height: 1.5px;border-radius: 0;background: var(--scheduler-text-2);}.event-name", shadowSelector, " {display: inline-flex;align-items: center;gap: var(--scheduler-s2);}.flag", shadowSelector, " {flex: none;width: 12px;height: 12px;fill: none;stroke: var(--scheduler-text-2);stroke-width: 1.5;stroke-linecap: round;stroke-linejoin: round;}.event-where", shadowSelector, " {color: var(--scheduler-text-2);}.cell_plan", shadowSelector, " .cell-inner", shadowSelector, " {flex-direction: row;gap: var(--scheduler-s2);background: transparent;box-shadow: inset 0 0 0 1px var(--scheduler-edge);}"].join('');
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 stylesheet$1.$nativeOnly$ = true;
 var _implicitStylesheets$1 = [stylesheet0, stylesheet$1];function stylesheet() {
   var shadowSelector = "";
   return ((":host {" )) + "display: inline-flex;flex: none;color: var(--scheduler-text-2);}.lock" + shadowSelector + " {display: block;width: 12px;height: 12px;fill: none;stroke: currentColor;stroke-width: 1.5;stroke-linecap: round;stroke-linejoin: round;transform: translateY(-0.5px);}";
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 stylesheet.$nativeOnly$ = true;
 var _implicitStylesheets = [stylesheet0, stylesheet];const $fragment1$2 = parseFragment`<svg class="lock${0}" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false" data-id="lock"${2}><rect x="2.25" y="5.25" width="7.5" height="5.5" rx="1.5"${3}/><path d="M4 5.25V3.75a2 2 0 0 1 4 0v1.5"${3}/></svg>`;
@@ -7226,7 +7259,7 @@ const $fragment2$2 = parseFragment`<span class="slds-assistive-text${0}" data-id
 function tmpl$2($api, $cmp, $slotset, $ctx) {
   const {st: api_static_fragment, d: api_dynamic_text, sp: api_static_part, fr: api_fragment} = $api;
   return [api_static_fragment($fragment1$2, 1), $cmp.label ? api_fragment(2, [api_static_fragment($fragment2$2, 4, [api_static_part(1, null, api_dynamic_text($cmp.label))])], 0) : null];
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 var _tmpl$2 = registerTemplate(tmpl$2);
 tmpl$2.stylesheets = [];
@@ -7247,7 +7280,7 @@ class Lock extends LightningElement {
     super(...args);
     this.label = void 0;
   }
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 registerDecorators(Lock, {
   publicProps: {
@@ -7465,7 +7498,7 @@ function tmpl$1($api, $cmp, $slotset, $ctx) {
       className: api_normalize_class_name(entry.className)
     }, null), api_static_part(2, null, api_dynamic_text(entry.label))]);
   }))], 0) : null])];
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 var _tmpl$1 = registerTemplate(tmpl$1);
 tmpl$1.stylesheets = [];
@@ -9467,7 +9500,7 @@ class ScheduleGrid extends LightningElement {
       }
     }));
   }
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 registerDecorators(ScheduleGrid, {
   publicProps: {
@@ -9526,7 +9559,7 @@ function tmpl($api, $cmp, $slotset, $ctx) {
       })], 0) : null]);
     })]));
   })]))];
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 var _tmpl = registerTemplate(tmpl);
 tmpl.stylesheets = [];
@@ -9689,7 +9722,7 @@ class WeekView extends LightningElement {
       };
     });
   }
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 registerDecorators(WeekView, {
   publicProps: {
