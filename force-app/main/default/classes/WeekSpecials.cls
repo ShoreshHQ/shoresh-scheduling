@@ -108,14 +108,6 @@ public with sharing class WeekSpecials {
     for (SpecialDate__c row : placed) {
       dayIds.add(row.SpecialDay__c);
     }
-    Map<Id, SpecialPlans.Plan> plans = SpecialPlans.readAll(dayIds);
-    List<ScheduleDays.DayGrid> grids = new List<ScheduleDays.DayGrid>();
-    List<ReplacedDay> withOthers = new List<ReplacedDay>();
-    List<ScheduleDays.DayGrid> wholes = new List<ScheduleDays.DayGrid>();
-    Set<Id> groupIds = new Set<Id>();
-    for (Group__c grp : groups) {
-      groupIds.add(grp.Id);
-    }
     for (SpecialDate__c row : placed) {
       Date onDate = SpecialDates.dateOf(
         week.StartDate__c,
@@ -133,38 +125,58 @@ public with sharing class WeekSpecials {
       replaced.name = row.SpecialDay__r.Name;
       replaced.notes = row.SpecialDay__r.Notes__c;
       result.days.add(replaced);
-      SpecialPlans.Plan plan = plans.get(row.SpecialDay__c);
-      ScheduleDays.DayGrid grid = new ScheduleDays.DayGrid();
-      grid.day = onDate;
-      grid.grid = plan.grid == null ? null : onlyGroups(plan.grid, groupIds);
-      grid.problem = plan.problem;
-      grids.add(grid);
-      if (
-        plan.grid != null &&
-        grid.grid.groups.size() < plan.grid.groups.size()
-      ) {
-        ScheduleDays.DayGrid whole = new ScheduleDays.DayGrid();
-        whole.day = onDate;
-        whole.grid = plan.grid;
-        wholes.add(whole);
-        withOthers.add(replaced);
-      }
     }
-    Integer planCount = grids.size();
-    grids.addAll(wholes);
+    addPlans(result.days, SpecialPlans.readAll(dayIds), groups);
+    sortByDate(result.days);
+    return result;
+  }
+
+  /**
+   * Each day's plan, with only the program's groups, and whole when it has others; one look-up of
+   * the groups and items for all of them.
+   */
+  private static void addPlans(
+    List<ReplacedDay> days,
+    Map<Id, SpecialPlans.Plan> plans,
+    List<Group__c> groups
+  ) {
+    Set<Id> groupIds = new Map<Id, Group__c>(groups).keySet();
+    List<ScheduleDays.DayGrid> grids = new List<ScheduleDays.DayGrid>();
     List<Boolean> notEvents = new List<Boolean>();
-    while (notEvents.size() < grids.size()) {
+    // Two for each day: what is shown, then all of it.
+    for (ReplacedDay replaced : days) {
+      SpecialPlans.Plan plan = plans.get(replaced.specialDayId);
+      grids.add(
+        dayOf(
+          replaced,
+          plan,
+          plan.grid == null ? null : onlyGroups(plan.grid, groupIds)
+        )
+      );
+      grids.add(dayOf(replaced, plan, plan.grid));
+      notEvents.add(false);
       notEvents.add(false);
     }
     // Its time blocks are its own (never "removed"), its groups and items looked up.
     List<ScheduleViews.DayView> views = SpecialPlanDay.ofAll(grids, notEvents);
-    for (Integer i = 0; i < planCount; i++) {
-      result.days[i].plan = views[i];
+    for (Integer i = 0; i < days.size(); i++) {
+      days[i].plan = views[2 * i];
+      ScheduleViews.DayView whole = views[2 * i + 1];
+      if (whole.groups.size() > days[i].plan.groups.size()) {
+        days[i].whole = whole;
+      }
     }
-    for (Integer i = 0; i < withOthers.size(); i++) {
-      withOthers[i].whole = views[planCount + i];
-    }
-    sortByDate(result.days);
+  }
+
+  private static ScheduleDays.DayGrid dayOf(
+    ReplacedDay replaced,
+    SpecialPlans.Plan plan,
+    ScheduleGrid grid
+  ) {
+    ScheduleDays.DayGrid result = new ScheduleDays.DayGrid();
+    result.day = replaced.dateValue;
+    result.grid = grid;
+    result.problem = plan.problem;
     return result;
   }
 
