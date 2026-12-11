@@ -4,7 +4,7 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { CAPABILITIES, byName } = require("../capabilities");
+const { CAPABILITIES, byName, annotationsOf } = require("../capabilities");
 const {
   requestFor,
   sfArgs,
@@ -6209,10 +6209,11 @@ describe("Shoresh for AI tools and the command line", () => {
     // Last, the AI's code mode, its function list made from the same ACTIONS (API-1.119).
     expect(listed.pop()).toEqual(require("../script").scriptTool(forTheAi));
     expect(listed.map(({ _meta, ...tool }) => tool)).toEqual(
-      forTheAi.map(({ name, description, inputSchema }) => ({
+      forTheAi.map(({ name, description, inputSchema, title, hints }) => ({
         name,
         description,
-        inputSchema
+        inputSchema,
+        annotations: annotationsOf({ title, hints })
       }))
     );
   });

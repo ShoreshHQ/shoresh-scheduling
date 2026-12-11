@@ -552,8 +552,39 @@ function linkedChange(name, description, properties, required) {
   };
 }
 
+/**
+ * What an AI app is told of a tool before it calls it (MCP's annotations, API-1.183), so it can
+ * ask the person before a change and not before a read. Every entry below names its title and one
+ * of these, judged from what its code does, never from GET or POST; in doubt, REPLACES. They change
+ * nothing Shoresh does: it asks first as it always has (API-1.106, API-1.153).
+ */
+const hints = (
+  onlyReads,
+  takesAway,
+  sameTwice = false,
+  goesOutside = false
+) => ({
+  onlyReads,
+  takesAway,
+  sameTwice,
+  goesOutside
+});
+// Changes nothing, in the camp or on this computer.
+const LOOKS = hints(true, false, true);
+// Changes something, but nothing that was there is lost (a file it saves included).
+const ADDS = hints(false, false);
+// May delete, clear, hide or write over something, even where a version or Undo brings it back.
+const REPLACES = hints(false, true);
+// The same request sent twice does no more than once.
+const ADDS_SAME = hints(false, false, true);
+const REPLACES_SAME = hints(false, true, true);
+// Replaces, and may set off the camp's own Salesforce Flow, which sends it outside (ADR 0024).
+const PUBLISHES = hints(false, true, false, true);
+
 const CAPABILITIES = [
   {
+    title: "List seasons",
+    hints: LOOKS,
     name: "list_seasons",
     api: "seasons",
     method: "GET",
@@ -564,6 +595,8 @@ const CAPABILITIES = [
     inputSchema: { type: "object", properties: {}, additionalProperties: false }
   },
   {
+    title: "Name your camp",
+    hints: ADDS,
     name: "create_camp",
     api: "create_camp",
     method: "POST",
@@ -579,6 +612,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Add a blank season",
+    hints: ADDS,
     name: "create_season",
     api: "create_season",
     method: "POST",
@@ -611,6 +646,8 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
+    title: "Delete a season",
+    hints: REPLACES,
     name: "delete_season",
     api: "delete_season",
     method: "POST",
@@ -630,6 +667,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Archive a season",
+    hints: REPLACES_SAME,
     name: "archive_season",
     api: "archive_season",
     method: "POST",
@@ -649,6 +688,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Bring back an archived season",
+    hints: ADDS_SAME,
     name: "bring_back_season",
     api: "bring_back_season",
     method: "POST",
@@ -667,33 +708,52 @@ const CAPABILITIES = [
       additionalProperties: false
     }
   },
-  read(
-    "read_group_schedule",
-    "group_schedule",
-    `Read a week's published schedule: what each group does, day by day and time by time. ${VIEW_ATTACHED} ${ONLY_THE_SCHEDULE}`,
-    `One row per group per activity, day by day, as published in Shoresh. ${VIEW_ATTACHED} ${ONLY_THE_SCHEDULE}`,
-    { showsWeek: true }
-  ),
-  read(
-    "read_activity_schedule",
-    "activity_schedule",
-    `Read a week's published schedule by activity: where each activity runs and which groups have it. ${VIEW_ATTACHED} ${ONLY_THE_SCHEDULE}`,
-    `One row per activity per time it runs, as published in Shoresh. ${VIEW_ATTACHED} ${ONLY_THE_SCHEDULE}`,
-    { showsWeek: true }
-  ),
-  read(
-    "read_electives_offered",
-    "electives_offered",
-    "Read the electives offered in a week, with their seats.",
-    "The electives offered, as set up in Shoresh. It holds no findings or problems."
-  ),
-  read(
-    "read_final_elective_seats",
-    "elective_seats",
-    "Read which camper has a seat in which elective, for a week whose seats are finalized.",
-    "Each camper's seat, as finalized in Shoresh. It holds no findings or problems."
-  ),
   {
+    title: "Read a week's schedule by group",
+    hints: LOOKS,
+    ...read(
+      "read_group_schedule",
+      "group_schedule",
+      `Read a week's published schedule: what each group does, day by day and time by time. ${VIEW_ATTACHED} ${ONLY_THE_SCHEDULE}`,
+      `One row per group per activity, day by day, as published in Shoresh. ${VIEW_ATTACHED} ${ONLY_THE_SCHEDULE}`,
+      { showsWeek: true }
+    )
+  },
+  {
+    title: "Read a week's schedule by activity",
+    hints: LOOKS,
+    ...read(
+      "read_activity_schedule",
+      "activity_schedule",
+      `Read a week's published schedule by activity: where each activity runs and which groups have it. ${VIEW_ATTACHED} ${ONLY_THE_SCHEDULE}`,
+      `One row per activity per time it runs, as published in Shoresh. ${VIEW_ATTACHED} ${ONLY_THE_SCHEDULE}`,
+      { showsWeek: true }
+    )
+  },
+  {
+    title: "Read the electives offered in a week",
+    hints: LOOKS,
+    ...read(
+      "read_electives_offered",
+      "electives_offered",
+      "Read the electives offered in a week, with their seats.",
+      "The electives offered, as set up in Shoresh. It holds no findings or problems."
+    )
+  },
+  {
+    title: "Read final elective seats",
+    hints: LOOKS,
+    ...read(
+      "read_final_elective_seats",
+      "elective_seats",
+      "Read which camper has a seat in which elective, for a week whose seats are finalized.",
+      "Each camper's seat, as finalized in Shoresh. It holds no findings or problems."
+    )
+  },
+  {
+    title: "Change a schedule cell",
+    hints: REPLACES,
+
     ...change(
       "change_schedule_cell",
       "schedule_cell",
@@ -733,6 +793,9 @@ const CAPABILITIES = [
     does: "edit"
   },
   {
+    title: "Move or swap schedule cells",
+    hints: REPLACES,
+
     ...change(
       "move_cell",
       "move_cell",
@@ -755,6 +818,9 @@ const CAPABILITIES = [
     does: "edit"
   },
   {
+    title: "Make a schedule cell longer or shorter",
+    hints: REPLACES,
+
     ...change(
       "change_cell_length",
       "move_cell",
@@ -779,6 +845,9 @@ const CAPABILITIES = [
     does: "edit"
   },
   {
+    title: "Take something out of the schedule",
+    hints: REPLACES,
+
     ...change(
       "take_out_cell",
       "take_out_cell",
@@ -798,6 +867,9 @@ const CAPABILITIES = [
     does: "edit"
   },
   {
+    title: "Copy and paste schedule cells",
+    hints: REPLACES,
+
     ...change(
       "copy_cells",
       "copy_cells",
@@ -835,6 +907,9 @@ const CAPABILITIES = [
     does: "edit"
   },
   {
+    title: "Clear a day of Manual Build",
+    hints: REPLACES,
+
     // As Clear day asks on Manual Build (WEEK-6.15).
     asksFirst: true,
     ...change(
@@ -858,6 +933,9 @@ const CAPABILITIES = [
     does: "edit"
   },
   {
+    title: "Clear a week of Manual Build",
+    hints: REPLACES,
+
     // As Clear week asks on Manual Build (WEEK-6.15).
     asksFirst: true,
     ...change(
@@ -873,6 +951,9 @@ const CAPABILITIES = [
     does: "edit"
   },
   {
+    title: "Switch a day to rain plans",
+    hints: REPLACES,
+
     // API-1.65: worked out here with the week editor's own rainy day, as copy_cells is.
     ...change(
       "rainy_day",
@@ -894,6 +975,9 @@ const CAPABILITIES = [
     does: "edit"
   },
   {
+    title: "Undo the last change",
+    hints: REPLACES,
+
     asksFirst: true,
     // It names a week, or a special day's or event's own schedule (special).
     ...nothingRequired(
@@ -919,6 +1003,9 @@ const CAPABILITIES = [
     does: "undo"
   },
   {
+    title: "Build a week",
+    hints: REPLACES,
+
     ...change(
       "build_week",
       "build_week",
@@ -926,35 +1013,53 @@ const CAPABILITIES = [
     ),
     family: "build"
   },
-  buildMenuAction(
-    "try_another_option",
-    "TryAnother",
-    "Build the next option of a week already built, as Generated Schedule's Try another does: the week is built fresh, so hand edits that aren't locked are replaced; locked cells are kept. As on the screen, the week as it was is kept in Versions first (\"Before Try another\"), and there is no Undo: restore that version to go back."
-  ),
-  buildMenuAction(
-    "bring_back_option",
-    "BringBack",
-    "Bring back an earlier option of a week already built, as the Option rows in Generated Schedule's Build menu do: that option is built again on the week as set up now, so hand edits that aren't locked are replaced; locked cells are kept. As on the screen, the week as it was is kept in Versions first (\"Before Try another\"), and there is no Undo: restore that version to go back. An option above the one the week is on hasn't been tried: try_another_option builds the next one.",
-    {
-      option: {
-        type: "number",
-        description:
-          "The option's number, like 1: from 1 up to the option the week is on."
-      }
-    },
-    ["option"]
-  ),
-  buildMenuAction(
-    "fill_open_cells",
-    "FillOpen",
-    "Fill a built week's open cells, as Fill the open cells in Generated Schedule's Build menu does: every filled cell stays as it is, and a cell locked empty stays empty. As on the screen, no version is kept and there is no Undo."
-  ),
-  buildMenuAction(
-    "start_over_week",
-    "StartOver",
-    'Start a built week over, as Start over in Generated Schedule\'s Build menu does: every activity is cleared and every lock lifted; everything else in a cell stays (fixed and recurring activities, elective sets, special events, things not set up yet), and a day a special day replaces stays as it is. As on the screen, the week as it was is kept in Versions first ("Before Start over"), and undo_last_change brings it back until the AI app is closed.'
-  ),
   {
+    title: "Try another option for a week",
+    hints: REPLACES,
+    ...buildMenuAction(
+      "try_another_option",
+      "TryAnother",
+      "Build the next option of a week already built, as Generated Schedule's Try another does: the week is built fresh, so hand edits that aren't locked are replaced; locked cells are kept. As on the screen, the week as it was is kept in Versions first (\"Before Try another\"), and there is no Undo: restore that version to go back."
+    )
+  },
+  {
+    title: "Bring back an earlier option",
+    hints: REPLACES,
+    ...buildMenuAction(
+      "bring_back_option",
+      "BringBack",
+      "Bring back an earlier option of a week already built, as the Option rows in Generated Schedule's Build menu do: that option is built again on the week as set up now, so hand edits that aren't locked are replaced; locked cells are kept. As on the screen, the week as it was is kept in Versions first (\"Before Try another\"), and there is no Undo: restore that version to go back. An option above the one the week is on hasn't been tried: try_another_option builds the next one.",
+      {
+        option: {
+          type: "number",
+          description:
+            "The option's number, like 1: from 1 up to the option the week is on."
+        }
+      },
+      ["option"]
+    )
+  },
+  {
+    title: "Fill a week's open cells",
+    hints: REPLACES,
+    ...buildMenuAction(
+      "fill_open_cells",
+      "FillOpen",
+      "Fill a built week's open cells, as Fill the open cells in Generated Schedule's Build menu does: every filled cell stays as it is, and a cell locked empty stays empty. As on the screen, no version is kept and there is no Undo."
+    )
+  },
+  {
+    title: "Start a week over",
+    hints: REPLACES,
+    ...buildMenuAction(
+      "start_over_week",
+      "StartOver",
+      'Start a built week over, as Start over in Generated Schedule\'s Build menu does: every activity is cleared and every lock lifted; everything else in a cell stays (fixed and recurring activities, elective sets, special events, things not set up yet), and a day a special day replaces stays as it is. As on the screen, the week as it was is kept in Versions first ("Before Start over"), and undo_last_change brings it back until the AI app is closed.'
+    )
+  },
+  {
+    title: "Read the electives list",
+    hints: LOOKS,
     name: "read_electives_list",
     // Used on this computer, never sent.
     localFields: ["activity"],
@@ -980,6 +1085,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Change an elective's seats or minimum to run",
+    hints: REPLACES,
     name: "change_elective",
     api: "change_elective",
     method: "POST",
@@ -1012,6 +1119,8 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
+    title: "Delete an elective",
+    hints: REPLACES,
     name: "delete_elective",
     api: "delete_elective",
     method: "POST",
@@ -1031,6 +1140,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Read linked choices",
+    hints: LOOKS,
     name: "read_linked_choices",
     // Used on this computer, never sent.
     localFields: ["activity"],
@@ -1055,71 +1166,81 @@ const CAPABILITIES = [
       additionalProperties: false
     }
   },
-  linkedChange(
-    "make_linked_choice",
-    "Make a linked choice of an activity an elective set offers, as + Linked choice and the first time block picked do in the editor. It needs at least one time block, so the set must sit on a schedule. Left out, the name is the editor's own: the activity's for its first, then the activity and the time block.",
-    {
-      ...LINKED_SET,
-      activity: {
-        type: "string",
-        description: "The activity it is of, like Pottery."
-      },
-      name: {
-        type: "string",
-        description:
-          "What a sheet says to choose it. Leave it out for the editor's own name."
-      },
-      times: LINKED_TIMES("Its time blocks."),
-      applies_to: LINKED_APPLIES_TO,
-      divisions: LINKED_DIVISIONS(
-        "With Only these or All except: the divisions it names."
-      )
-    },
-    ["activity", "times"]
-  ),
-  linkedChange(
-    "change_linked_choice",
-    "Change a linked choice, as the editor's fields do: its name, who it applies to, a time block or a division ticked or unticked. A change says only what it changes, so ticking twice is the same as once and two people ticking different time blocks never undo each other.",
-    {
-      ...LINKED_CHOICE,
-      new_name: { type: "string", description: "What to call it now." },
-      applies_to: LINKED_APPLIES_TO,
-      times_on: LINKED_TIMES("Time blocks to tick."),
-      times_off: {
-        ...LINKED_TIMES("Time blocks to untick."),
-        description: "Time blocks to untick: ones it has now."
-      },
-      divisions_on: LINKED_DIVISIONS(
-        "Divisions to tick, with Only these or All except."
-      ),
-      divisions_off: LINKED_DIVISIONS(
-        "Divisions to untick, with Only these or All except."
-      ),
-      seen: {
-        type: "object",
-        properties: {
-          applies_to: {
-            type: "string",
-            description:
-              "Who it applied to as read_linked_choices gave it: All, Only these or All except."
-          },
-          times: {
-            ...LINKED_TIMES(
-              "The time blocks it had as read_linked_choices gave them."
-            ),
-            description:
-              "The time blocks it had as read_linked_choices gave them: one of these may be ticked back with times_on where the set no longer sits."
-          }
+  {
+    title: "Make a linked choice",
+    hints: ADDS,
+    ...linkedChange(
+      "make_linked_choice",
+      "Make a linked choice of an activity an elective set offers, as + Linked choice and the first time block picked do in the editor. It needs at least one time block, so the set must sit on a schedule. Left out, the name is the editor's own: the activity's for its first, then the activity and the time block.",
+      {
+        ...LINKED_SET,
+        activity: {
+          type: "string",
+          description: "The activity it is of, like Pottery."
         },
-        additionalProperties: false,
-        description:
-          "With applies_to: who it applied to when you read it. If someone changed it since, nothing is changed; read it again."
-      }
-    },
-    ["name"]
-  ),
+        name: {
+          type: "string",
+          description:
+            "What a sheet says to choose it. Leave it out for the editor's own name."
+        },
+        times: LINKED_TIMES("Its time blocks."),
+        applies_to: LINKED_APPLIES_TO,
+        divisions: LINKED_DIVISIONS(
+          "With Only these or All except: the divisions it names."
+        )
+      },
+      ["activity", "times"]
+    )
+  },
+  {
+    title: "Change a linked choice",
+    hints: REPLACES_SAME,
+    ...linkedChange(
+      "change_linked_choice",
+      "Change a linked choice, as the editor's fields do: its name, who it applies to, a time block or a division ticked or unticked. A change says only what it changes, so ticking twice is the same as once and two people ticking different time blocks never undo each other.",
+      {
+        ...LINKED_CHOICE,
+        new_name: { type: "string", description: "What to call it now." },
+        applies_to: LINKED_APPLIES_TO,
+        times_on: LINKED_TIMES("Time blocks to tick."),
+        times_off: {
+          ...LINKED_TIMES("Time blocks to untick."),
+          description: "Time blocks to untick: ones it has now."
+        },
+        divisions_on: LINKED_DIVISIONS(
+          "Divisions to tick, with Only these or All except."
+        ),
+        divisions_off: LINKED_DIVISIONS(
+          "Divisions to untick, with Only these or All except."
+        ),
+        seen: {
+          type: "object",
+          properties: {
+            applies_to: {
+              type: "string",
+              description:
+                "Who it applied to as read_linked_choices gave it: All, Only these or All except."
+            },
+            times: {
+              ...LINKED_TIMES(
+                "The time blocks it had as read_linked_choices gave them."
+              ),
+              description:
+                "The time blocks it had as read_linked_choices gave them: one of these may be ticked back with times_on where the set no longer sits."
+            }
+          },
+          additionalProperties: false,
+          description:
+            "With applies_to: who it applied to when you read it. If someone changed it since, nothing is changed; read it again."
+        }
+      },
+      ["name"]
+    )
+  },
   {
     asksFirst: true,
+    title: "Delete a linked choice",
+    hints: REPLACES,
     name: "delete_linked_choice",
     api: "delete_linked_choice",
     method: "POST",
@@ -1133,6 +1254,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Read a week's draft",
+    hints: LOOKS,
     name: "read_week_draft",
     // Used on this computer, never sent.
     localFields: ["day", "group"],
@@ -1163,6 +1286,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Read a week's checks",
+    hints: LOOKS,
     name: "read_week_checks",
     api: "week_checks",
     method: "GET",
@@ -1180,6 +1305,9 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Accept a line of a week's checks",
+    hints: REPLACES,
+
     ...act(
       "accept_line",
       "accept_line",
@@ -1197,25 +1325,31 @@ const CAPABILITIES = [
     family: "checks",
     does: "counter"
   },
-  act(
-    "start_manual_week",
-    "start_manual_week",
-    "Start a week on Manual Build, as that screen does, without asking first: Start a blank week (its fixed and recurring activities placed, everything else Open), or, with from_week, Start from another week (the week begins as that one, matched by weekday). Only a week not started on Manual Build yet can be started. It is done as you, with your own access. What couldn't be placed or copied comes back in the screen's words: pass it on to the person.",
-    {
-      ...WEEK_FIELDS,
-      from_week: {
-        type: "string",
-        description:
-          "The week to start from, like Week 1. Leave it out to start a blank week."
-      },
-      from: {
-        type: "string",
-        description:
-          "Which of that week's schedules to start from: Manual Build, its published schedule, or a version's name. Leave it out when that week has only one; Shoresh lists them when it has more."
-      }
-    }
-  ),
   {
+    title: "Start a week on Manual Build",
+    hints: ADDS,
+    ...act(
+      "start_manual_week",
+      "start_manual_week",
+      "Start a week on Manual Build, as that screen does, without asking first: Start a blank week (its fixed and recurring activities placed, everything else Open), or, with from_week, Start from another week (the week begins as that one, matched by weekday). Only a week not started on Manual Build yet can be started. It is done as you, with your own access. What couldn't be placed or copied comes back in the screen's words: pass it on to the person.",
+      {
+        ...WEEK_FIELDS,
+        from_week: {
+          type: "string",
+          description:
+            "The week to start from, like Week 1. Leave it out to start a blank week."
+        },
+        from: {
+          type: "string",
+          description:
+            "Which of that week's schedules to start from: Manual Build, its published schedule, or a version's name. Leave it out when that week has only one; Shoresh lists them when it has more."
+        }
+      }
+    )
+  },
+  {
+    title: "List a week's versions",
+    hints: LOOKS,
     name: "list_versions",
     api: "versions",
     method: "GET",
@@ -1231,37 +1365,52 @@ const CAPABILITIES = [
       additionalProperties: false
     }
   },
-  act(
-    "save_version",
-    "save_version",
-    "Save the week as it is now as a version under a name, as the Versions panel's Save version on Generated Schedule or Manual Build does, without asking first: its cells, locks and option are kept. It is done as you, with your own access.",
-    {
-      ...EITHER_WEEK,
-      name: {
-        type: "string",
-        description: "The version's name, like Before the trip."
-      }
-    },
-    ["name"]
-  ),
-  act(
-    "restore_version",
-    "restore_version",
-    "Restore one of a week's versions, as the Versions panel's Restore on Generated Schedule or Manual Build does, without asking first: the week as it is now is kept first as a version called Before Restore (restore that to go back), then the version's cells, locks and option become the week's. It is how to take back anything undo_last_change can't: a change from before the AI app was last closed, or one the screen has no Undo for. It is done as you, with your own access.",
-    { ...VERSION_FIELDS, schedule: EITHER_WEEK.schedule },
-    ["version"]
-  ),
-  act(
-    "rename_version",
-    "rename_version",
-    "Give one of a week's versions a new name, as the Versions panel's rename does, without asking first. It is done as you, with your own access.",
-    {
-      ...VERSION_FIELDS,
-      name: { type: "string", description: "The new name." }
-    },
-    ["version", "name"]
-  ),
   {
+    title: "Save a version of a week",
+    hints: ADDS,
+    ...act(
+      "save_version",
+      "save_version",
+      "Save the week as it is now as a version under a name, as the Versions panel's Save version on Generated Schedule or Manual Build does, without asking first: its cells, locks and option are kept. It is done as you, with your own access.",
+      {
+        ...EITHER_WEEK,
+        name: {
+          type: "string",
+          description: "The version's name, like Before the trip."
+        }
+      },
+      ["name"]
+    )
+  },
+  {
+    title: "Restore a version of a week",
+    hints: REPLACES,
+    ...act(
+      "restore_version",
+      "restore_version",
+      "Restore one of a week's versions, as the Versions panel's Restore on Generated Schedule or Manual Build does, without asking first: the week as it is now is kept first as a version called Before Restore (restore that to go back), then the version's cells, locks and option become the week's. It is how to take back anything undo_last_change can't: a change from before the AI app was last closed, or one the screen has no Undo for. It is done as you, with your own access.",
+      { ...VERSION_FIELDS, schedule: EITHER_WEEK.schedule },
+      ["version"]
+    )
+  },
+  {
+    title: "Rename a version",
+    hints: REPLACES,
+    ...act(
+      "rename_version",
+      "rename_version",
+      "Give one of a week's versions a new name, as the Versions panel's rename does, without asking first. It is done as you, with your own access.",
+      {
+        ...VERSION_FIELDS,
+        name: { type: "string", description: "The new name." }
+      },
+      ["version", "name"]
+    )
+  },
+  {
+    title: "Delete a version",
+    hints: REPLACES,
+
     asksFirst: true,
     ...act(
       "delete_version",
@@ -1272,6 +1421,9 @@ const CAPABILITIES = [
     )
   },
   {
+    title: "Apply a week to another week",
+    hints: REPLACES,
+
     asksFirst: true,
     ...act(
       "apply_to_other_weeks",
@@ -1292,19 +1444,30 @@ const CAPABILITIES = [
       ["to_week"]
     )
   },
-  act(
-    "publish_week",
-    "publish_week",
-    "Publish a week's Generated Schedule or Manual Build, as that screen's Publish button does, without asking first. It publishes the week as it is at that moment, edits made since you read it included, so read its checks right before (read_week_checks). It is done as you, with your own access. If the week is published from its other screen at the same moment, nothing is published and Shoresh says why in one sentence: pass that on to the person.",
-    EITHER_WEEK
-  ),
-  act(
-    "unpublish_week",
-    "unpublish_week",
-    "Unpublish a week's Generated Schedule or Manual Build, as that screen's Unpublish does, without asking first: nothing is published for the week then, and the schedule it had is kept as a version marked Published (republish with publish_week). It is done as you, with your own access. If the week is published or unpublished from its other screen at the same moment, nothing is changed and Shoresh says why in one sentence: pass that on to the person.",
-    EITHER_WEEK
-  ),
   {
+    title: "Publish a week",
+    hints: PUBLISHES,
+    ...act(
+      "publish_week",
+      "publish_week",
+      "Publish a week's Generated Schedule or Manual Build, as that screen's Publish button does, without asking first. It publishes the week as it is at that moment, edits made since you read it included, so read its checks right before (read_week_checks). It is done as you, with your own access. If the week is published from its other screen at the same moment, nothing is published and Shoresh says why in one sentence: pass that on to the person.",
+      EITHER_WEEK
+    )
+  },
+  {
+    title: "Unpublish a week",
+    hints: REPLACES,
+    ...act(
+      "unpublish_week",
+      "unpublish_week",
+      "Unpublish a week's Generated Schedule or Manual Build, as that screen's Unpublish does, without asking first: nothing is published for the week then, and the schedule it had is kept as a version marked Published (republish with publish_week). It is done as you, with your own access. If the week is published or unpublished from its other screen at the same moment, nothing is changed and Shoresh says why in one sentence: pass that on to the person.",
+      EITHER_WEEK
+    )
+  },
+  {
+    title: "Lock schedule cells",
+    hints: ADDS_SAME,
+
     ...act(
       "lock_cells",
       "lock_cells",
@@ -1317,6 +1480,9 @@ const CAPABILITIES = [
     does: "lock"
   },
   {
+    title: "Unlock schedule cells",
+    hints: REPLACES_SAME,
+
     ...act(
       "unlock_cells",
       "unlock_cells",
@@ -1328,6 +1494,9 @@ const CAPABILITIES = [
     does: "lock"
   },
   {
+    title: "Finalize elective seats",
+    hints: PUBLISHES,
+
     asksFirst: true,
     ...act(
       "finalize_electives",
@@ -1346,6 +1515,8 @@ const CAPABILITIES = [
   },
   {
     // A read: GET, its fields in the web address (API-1.66).
+    title: "Read elective seats as they are now",
+    hints: LOOKS,
     name: "read_elective_seats_now",
     api: "elective_seats_now",
     method: "GET",
@@ -1362,6 +1533,8 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
+    title: "Assign elective seats",
+    hints: REPLACES,
     name: "assign_elective_seats",
     api: "assign_elective_seats",
     method: "POST",
@@ -1375,71 +1548,85 @@ const CAPABILITIES = [
       additionalProperties: false
     }
   },
-  act(
-    "move_elective_seat",
-    "move_elective_seat",
-    "Move one camper's elective seat to another elective at the same time, as dragging their name (or Move to) on the Elective seats screen does: the seat is moved by hand and locked, so assigning again keeps it. Read the seats first with read_elective_seats_now and send its seen. It is done as you, with your own access. If someone changed the seats since, nothing is changed and Shoresh says so; read them again before the next move.",
-    {
-      ...ELECTIVE_RUN,
-      camper: {
-        type: "string",
-        description:
-          "The camper's name, or their number like #12, as read_elective_seats_now gives it."
+  {
+    title: "Move a camper's elective seat",
+    hints: REPLACES,
+    ...act(
+      "move_elective_seat",
+      "move_elective_seat",
+      "Move one camper's elective seat to another elective at the same time, as dragging their name (or Move to) on the Elective seats screen does: the seat is moved by hand and locked, so assigning again keeps it. Read the seats first with read_elective_seats_now and send its seen. It is done as you, with your own access. If someone changed the seats since, nothing is changed and Shoresh says so; read them again before the next move.",
+      {
+        ...ELECTIVE_RUN,
+        camper: {
+          type: "string",
+          description:
+            "The camper's name, or their number like #12, as read_elective_seats_now gives it."
+        },
+        day: {
+          type: "string",
+          description:
+            "The day, like Monday or Day 3, or its date like 2026-06-29."
+        },
+        time: {
+          type: "string",
+          description: "The time block's name, like Period 2."
+        },
+        elective: {
+          type: "string",
+          description: "The elective to move them to, as offered at that time."
+        },
+        seen: ELECTIVE_SEEN
       },
-      day: {
-        type: "string",
-        description:
-          "The day, like Monday or Day 3, or its date like 2026-06-29."
+      ["camper", "day", "time", "elective", "seen"]
+    )
+  },
+  {
+    title: "Lock or unlock a camper's elective seat",
+    hints: REPLACES,
+    ...act(
+      "lock_elective_seat",
+      "lock_elective_seat",
+      "Lock or unlock one camper's elective seat without moving it, as the padlock on the Elective seats screen's roster does: a locked seat stays when seats are assigned again. Read the seats first with read_elective_seats_now and send its seen. It is done as you, with your own access. If someone changed the seats since, nothing is changed and Shoresh says so; read them again before the next change.",
+      {
+        ...ELECTIVE_RUN,
+        camper: {
+          type: "string",
+          description:
+            "The camper's name, or their number like #12, as read_elective_seats_now gives it."
+        },
+        day: {
+          type: "string",
+          description:
+            "The day, like Monday or Day 3, or its date like 2026-06-29."
+        },
+        time: {
+          type: "string",
+          description: "The time block's name, like Period 2."
+        },
+        locked: {
+          type: "boolean",
+          description: "true to lock the seat, false to unlock it."
+        },
+        seen: ELECTIVE_SEEN
       },
-      time: {
-        type: "string",
-        description: "The time block's name, like Period 2."
-      },
-      elective: {
-        type: "string",
-        description: "The elective to move them to, as offered at that time."
-      },
-      seen: ELECTIVE_SEEN
-    },
-    ["camper", "day", "time", "elective", "seen"]
-  ),
-  act(
-    "lock_elective_seat",
-    "lock_elective_seat",
-    "Lock or unlock one camper's elective seat without moving it, as the padlock on the Elective seats screen's roster does: a locked seat stays when seats are assigned again. Read the seats first with read_elective_seats_now and send its seen. It is done as you, with your own access. If someone changed the seats since, nothing is changed and Shoresh says so; read them again before the next change.",
-    {
-      ...ELECTIVE_RUN,
-      camper: {
-        type: "string",
-        description:
-          "The camper's name, or their number like #12, as read_elective_seats_now gives it."
-      },
-      day: {
-        type: "string",
-        description:
-          "The day, like Monday or Day 3, or its date like 2026-06-29."
-      },
-      time: {
-        type: "string",
-        description: "The time block's name, like Period 2."
-      },
-      locked: {
-        type: "boolean",
-        description: "true to lock the seat, false to unlock it."
-      },
-      seen: ELECTIVE_SEEN
-    },
-    ["camper", "day", "time", "locked", "seen"]
-  ),
-  act(
-    "change_seats",
-    "change_seats",
-    "Change a week's final elective seats, as the Elective seats screen's Change seats does: a new draft to work on, with the campers' choices, locks and moves made by hand; the final seats stay as they were until the draft is finalized. Read the seats first with read_elective_seats_now (it says when they are finalized) and send its seen. It is done as you, with your own access.",
-    { ...ELECTIVE_RUN, seen: ELECTIVE_SEEN },
-    ["seen"]
-  ),
+      ["camper", "day", "time", "locked", "seen"]
+    )
+  },
+  {
+    title: "Start a new draft of final elective seats",
+    hints: ADDS,
+    ...act(
+      "change_seats",
+      "change_seats",
+      "Change a week's final elective seats, as the Elective seats screen's Change seats does: a new draft to work on, with the campers' choices, locks and moves made by hand; the final seats stay as they were until the draft is finalized. Read the seats first with read_elective_seats_now (it says when they are finalized) and send its seen. It is done as you, with your own access.",
+      { ...ELECTIVE_RUN, seen: ELECTIVE_SEEN },
+      ["seen"]
+    )
+  },
   {
     // A read: GET, its fields in the web address (API-1.71).
+    title: "Read what clearing electives would take",
+    hints: LOOKS,
     name: "read_electives_to_clear",
     api: "electives_to_clear",
     method: "GET",
@@ -1456,6 +1643,8 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
+    title: "Clear electives at the end of the season",
+    hints: REPLACES,
     name: "clear_electives",
     api: "clear_electives",
     method: "POST",
@@ -1480,19 +1669,26 @@ const CAPABILITIES = [
       additionalProperties: false
     }
   },
-  setup(
-    "rename_in_setup",
-    "rename_in_setup",
-    "Rename one thing in a season's setup, as Camp Setup's tables do when a name is changed: a week, program, division, group, time block, location type, location, staff member, activity, fixed activity, recurring activity, special day, special event or elective set. It is done as you, with your own access. If someone else changed it since, nothing is saved and Shoresh says so.",
-    {
-      new_name: {
-        type: "string",
-        description: "What to call it now."
-      }
-    },
-    ["new_name"]
-  ),
   {
+    title: "Rename something in Camp Setup",
+    hints: REPLACES,
+    ...setup(
+      "rename_in_setup",
+      "rename_in_setup",
+      "Rename one thing in a season's setup, as Camp Setup's tables do when a name is changed: a week, program, division, group, time block, location type, location, staff member, activity, fixed activity, recurring activity, special day, special event or elective set. It is done as you, with your own access. If someone else changed it since, nothing is saved and Shoresh says so.",
+      {
+        new_name: {
+          type: "string",
+          description: "What to call it now."
+        }
+      },
+      ["new_name"]
+    )
+  },
+  {
+    title: "Delete something from Camp Setup",
+    hints: REPLACES,
+
     asksFirst: true,
     ...setup(
       "delete_from_setup",
@@ -1501,6 +1697,9 @@ const CAPABILITIES = [
     )
   },
   {
+    title: "Read what a delete would take",
+    hints: LOOKS,
+
     // A read: GET, its fields in the web address (API-1.102).
     ...setup(
       "read_delete_question",
@@ -1512,6 +1711,9 @@ const CAPABILITIES = [
       "Camp Setup's question before its Delete, word for word. It holds no findings or problems."
   },
   {
+    title: "Read something in Camp Setup",
+    hints: LOOKS,
+
     // A read: GET, its fields in the web address (API-1.49).
     ...setup(
       "read_from_setup",
@@ -1524,6 +1726,9 @@ const CAPABILITIES = [
       "What it holds now, as Camp Setup shows it, then what needs a look in the season's setup, as Camp Setup and Roots show it (each with the screen that fixes it). Tell the person about anything that needs a look; never say setup is fine while it lists something."
   },
   {
+    title: "Change something in Camp Setup",
+    hints: REPLACES,
+
     // Only for a fixed activity over a recurring one (API-1.147), as Camp Setup asks.
     asksFirst: true,
     ...setup(
@@ -1542,6 +1747,9 @@ const CAPABILITIES = [
     )
   },
   {
+    title: "Add something to Camp Setup",
+    hints: REPLACES,
+
     // Only for a fixed activity over a recurring one (API-1.147), as Camp Setup asks.
     asksFirst: true,
     ...addedRecord(
@@ -1553,6 +1761,8 @@ const CAPABILITIES = [
   },
   {
     // A read: GET, its fields in the web address (API-1.51).
+    title: "Read an activity's details",
+    hints: LOOKS,
     name: "read_activity_details",
     api: "read_activity_details",
     method: "GET",
@@ -1568,6 +1778,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Change an activity's details",
+    hints: REPLACES,
     name: "change_activity_details",
     api: "change_activity_details",
     method: "POST",
@@ -1594,6 +1806,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Fill in a season's weeks",
+    hints: ADDS,
     name: "fill_in_weeks",
     api: "fill_in_weeks",
     method: "POST",
@@ -1615,6 +1829,8 @@ const CAPABILITIES = [
   },
   {
     // A read: GET, its fields in the web address (API-1.56).
+    title: "Read your camp's words",
+    hints: LOOKS,
     name: "read_camp_words",
     api: "read_camp_words",
     method: "GET",
@@ -1629,6 +1845,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Change your camp's words",
+    hints: REPLACES,
     name: "change_camp_words",
     api: "change_camp_words",
     method: "POST",
@@ -1654,6 +1872,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Change a season's name or dates",
+    hints: REPLACES,
     name: "change_season",
     api: "change_season",
     method: "POST",
@@ -1680,6 +1900,8 @@ const CAPABILITIES = [
   },
   {
     // A read: GET, its fields in the web address (API-1.58).
+    title: "Read locations that may be the same",
+    hints: LOOKS,
     name: "read_same_locations",
     api: "read_same_locations",
     method: "GET",
@@ -1699,6 +1921,8 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
+    title: "Merge locations",
+    hints: REPLACES,
     name: "merge_locations",
     api: "merge_locations",
     method: "POST",
@@ -1734,6 +1958,8 @@ const CAPABILITIES = [
   },
   {
     // A read: GET, its fields in the web address (API-1.59).
+    title: "Read what was guessed in Camp Setup",
+    hints: LOOKS,
     name: "read_setup_guesses",
     api: "read_setup_guesses",
     method: "GET",
@@ -1748,6 +1974,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Mark a guessed value in Camp Setup as right",
+    hints: REPLACES_SAME,
     name: "mark_looks_right",
     api: "mark_looks_right",
     method: "POST",
@@ -1790,6 +2018,8 @@ const CAPABILITIES = [
   },
   {
     // A read: GET, its fields in the web address (API-1.100).
+    title: "Read guessed electives",
+    hints: LOOKS,
     name: "read_guessed_electives",
     api: "read_guessed_electives",
     method: "GET",
@@ -1804,6 +2034,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Say a guessed elective looks right",
+    hints: REPLACES_SAME,
     name: "elective_looks_right",
     api: "elective_looks_right",
     method: "POST",
@@ -1835,6 +2067,8 @@ const CAPABILITIES = [
   },
   {
     // A read: GET, its fields in the web address (API-1.61).
+    title: "Read what a season's copy would look like",
+    hints: LOOKS,
     name: "read_season_copy",
     api: "read_season_copy",
     method: "GET",
@@ -1857,6 +2091,8 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
+    title: "Copy a season",
+    hints: ADDS,
     name: "copy_season",
     api: "copy_season",
     method: "POST",
@@ -1887,6 +2123,8 @@ const CAPABILITIES = [
   },
   {
     // A read: GET, its fields in the web address (API-1.63).
+    title: "Read what changed in setup",
+    hints: LOOKS,
     name: "read_setup_changes",
     api: "read_setup_changes",
     method: "GET",
@@ -1904,6 +2142,8 @@ const CAPABILITIES = [
   {
     // Only when it replaces what was chosen by hand.
     asksFirst: true,
+    title: "Update a week to match setup",
+    hints: REPLACES,
     name: "update_to_match_setup",
     api: "update_to_match_setup",
     method: "POST",
@@ -1931,6 +2171,8 @@ const CAPABILITIES = [
   },
   {
     // A read: GET, its fields in the web address (API-1.73).
+    title: "Read special days and special events",
+    hints: LOOKS,
     name: "read_special_days",
     api: "read_special_days",
     method: "GET",
@@ -1945,6 +2187,9 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Put a special day on a day",
+    hints: REPLACES,
+
     // API-1.74: only when another special day is on that day (the screen's "Use this one instead?").
     asksFirst: true,
     ...specialDay(
@@ -1952,11 +2197,18 @@ const CAPABILITIES = [
       'Put a special day on a day of a week, as "Put on a day" on the Special events screen does: that day then has the special day\'s own schedule for the whole camp, and the week\'s own cells for it are kept, out of sight, until it is taken off. A day holds one special day: when another is there, Shoresh asks the screen\'s question ("Use this one instead?") before replacing it (the one replaced stays saved). Read it first with read_special_days and send what that day has as seen. It is done as you, with your own access. If someone else changed that day since, nothing is changed and Shoresh says so. take_special_day_off_day undoes it.'
     )
   },
-  specialDay(
-    "take_special_day_off_day",
-    "Take a special day off a day of a week, as \"Take off\" on the Special events screen, Manual Build or Generated Schedule does: the day has its regular schedule again, the week's own cells just as they were, and the special day stays saved. Read it first with read_special_days and send that special day's name as seen. It is done as you, with your own access. If someone else changed that day since, nothing is changed and Shoresh says so. put_special_day_on_day puts it back."
-  ),
   {
+    title: "Take a special day off a day",
+    hints: REPLACES,
+    ...specialDay(
+      "take_special_day_off_day",
+      "Take a special day off a day of a week, as \"Take off\" on the Special events screen, Manual Build or Generated Schedule does: the day has its regular schedule again, the week's own cells just as they were, and the special day stays saved. Read it first with read_special_days and send that special day's name as seen. It is done as you, with your own access. If someone else changed that day since, nothing is changed and Shoresh says so. put_special_day_on_day puts it back."
+    )
+  },
+  {
+    title: "Put a special event on the schedule",
+    hints: REPLACES,
+
     // API-1.75: worked out here with the week editor's own special events, as copy_cells is.
     ...change(
       "place_special_event",
@@ -1993,6 +2245,8 @@ const CAPABILITIES = [
   },
   {
     // A read: GET, its fields in the web address (API-1.76).
+    title: "Read a special day's or event's schedule",
+    hints: LOOKS,
     name: "read_special_schedule",
     api: "read_special_schedule",
     method: "GET",
@@ -2008,6 +2262,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Change a cell of a special schedule",
+    hints: REPLACES,
     name: "change_special_schedule_cell",
     api: "change_special_schedule_cell",
     method: "POST",
@@ -2045,6 +2301,8 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
+    title: "Change a special schedule's times or stations",
+    hints: REPLACES,
     name: "change_special_schedule_frame",
     api: "change_special_schedule_frame",
     method: "POST",
@@ -2102,63 +2360,81 @@ const CAPABILITIES = [
       additionalProperties: false
     }
   },
-  change(
-    "set_it_up",
-    "set_it_up",
-    "Set up what a cell notes as \"not set up yet\" after an import, as Set it up on Generated Schedule or Manual Build does: a special event (the season's of that name, made if there is none, and the week's cells naming it hold it), a special day (made if there is none, and put on each weekday the cells had it, unless another special day is there; a trip is set up as a special day), or an elective set (as a special event). As on the screen, no version is kept and it has no Undo of its own (undo_last_change goes on past it to your edits before); a special event or special day it made stays in setup, and a special day it put on a day stays there (take_special_day_off_day takes it off).",
-    {
-      kind: {
-        type: "string",
-        description:
-          "special event, special day or elective set: what the cell notes (a trip: special day)."
-      },
-      name: {
-        type: "string",
-        description: "The name the cell notes."
-      }
-    },
-    ["kind", "name"],
-    ON_EITHER,
-    EITHER_WEEK
-  ),
-  importFile(
-    "import_list",
-    "import_list",
-    "Import a list into one setup screen's list, as that screen's Import a list does: the file's rows are read, set against what the season has, and reviewed exactly as the screen reviews them, with the same code (which column is which, questions such as whether two similar names are the same thing, each difference from what is set up to Keep or Change, new rows to add or leave out, what is added with the list because rows name it). Send the file first without save: the answer is the review, its questions and its seen. Answer the questions (ask the person about anything the file doesn't make plain), send again until nothing is waiting, then send the same file and answers with save: true and the seen. It is done as you, with your own access, all or none. If someone changed the setup since the review, nothing is saved. undo_import undoes it. This is how a person's AI imports divisions, groups, activities or any other setup list; campers' elective choices and bunks are imported with import_choices.",
-    {
-      list: {
-        type: "string",
-        enum: [
-          "programs",
-          "divisions",
-          "groups",
-          "time_blocks",
-          "locations",
-          "staff",
-          "activities",
-          "fixed_activities",
-          "recurring_activities",
-          "electives",
-          "special_events"
-        ],
-        description:
-          "Which screen's list: programs, divisions, groups, time blocks, locations, staff, activities, fixed activities, recurring activities, electives (not camper choices), or special events (special days and events, by Type)."
-      },
-      sheet: {
-        type: "string",
-        description:
-          "For a file of several sheets: the sheet to read, when the review read another."
-      }
-    },
-    ["list"]
-  ),
-  bringInChoicesFile(),
-  importFile(
-    "import_worksheet",
-    "import_worksheet",
-    "Import the whole-camp worksheet, as Roots' Import worksheet does: every sheet it knows (programs, divisions, groups, time blocks, location types, locations, staff, activities, fixed and recurring activities, weeks, the weeks things run in, camp words) reviewed together exactly as the screen reviews them, with the same code, then saved together and undone together. Send the file first without save: the answer is the review, its questions and its seen. Answer the questions (ask the person about anything the file doesn't make plain), send again until nothing is waiting, then send the same file and answers with save: true and the seen. It is done as you, with your own access, all or none. If someone changed the setup since the review, nothing is saved. undo_import undoes it."
-  ),
   {
+    title: "Set up something noted on the schedule",
+    hints: REPLACES,
+    ...change(
+      "set_it_up",
+      "set_it_up",
+      "Set up what a cell notes as \"not set up yet\" after an import, as Set it up on Generated Schedule or Manual Build does: a special event (the season's of that name, made if there is none, and the week's cells naming it hold it), a special day (made if there is none, and put on each weekday the cells had it, unless another special day is there; a trip is set up as a special day), or an elective set (as a special event). As on the screen, no version is kept and it has no Undo of its own (undo_last_change goes on past it to your edits before); a special event or special day it made stays in setup, and a special day it put on a day stays there (take_special_day_off_day takes it off).",
+      {
+        kind: {
+          type: "string",
+          description:
+            "special event, special day or elective set: what the cell notes (a trip: special day)."
+        },
+        name: {
+          type: "string",
+          description: "The name the cell notes."
+        }
+      },
+      ["kind", "name"],
+      ON_EITHER,
+      EITHER_WEEK
+    )
+  },
+  {
+    title: "Import a list",
+    hints: REPLACES,
+    ...importFile(
+      "import_list",
+      "import_list",
+      "Import a list into one setup screen's list, as that screen's Import a list does: the file's rows are read, set against what the season has, and reviewed exactly as the screen reviews them, with the same code (which column is which, questions such as whether two similar names are the same thing, each difference from what is set up to Keep or Change, new rows to add or leave out, what is added with the list because rows name it). Send the file first without save: the answer is the review, its questions and its seen. Answer the questions (ask the person about anything the file doesn't make plain), send again until nothing is waiting, then send the same file and answers with save: true and the seen. It is done as you, with your own access, all or none. If someone changed the setup since the review, nothing is saved. undo_import undoes it. This is how a person's AI imports divisions, groups, activities or any other setup list; campers' elective choices and bunks are imported with import_choices.",
+      {
+        list: {
+          type: "string",
+          enum: [
+            "programs",
+            "divisions",
+            "groups",
+            "time_blocks",
+            "locations",
+            "staff",
+            "activities",
+            "fixed_activities",
+            "recurring_activities",
+            "electives",
+            "special_events"
+          ],
+          description:
+            "Which screen's list: programs, divisions, groups, time blocks, locations, staff, activities, fixed activities, recurring activities, electives (not camper choices), or special events (special days and events, by Type)."
+        },
+        sheet: {
+          type: "string",
+          description:
+            "For a file of several sheets: the sheet to read, when the review read another."
+        }
+      },
+      ["list"]
+    )
+  },
+  {
+    title: "Import campers' elective choices",
+    hints: REPLACES,
+    ...bringInChoicesFile()
+  },
+  {
+    title: "Import the whole-camp worksheet",
+    hints: REPLACES,
+    ...importFile(
+      "import_worksheet",
+      "import_worksheet",
+      "Import the whole-camp worksheet, as Roots' Import worksheet does: every sheet it knows (programs, divisions, groups, time blocks, location types, locations, staff, activities, fixed and recurring activities, weeks, the weeks things run in, camp words) reviewed together exactly as the screen reviews them, with the same code, then saved together and undone together. Send the file first without save: the answer is the review, its questions and its seen. Answer the questions (ask the person about anything the file doesn't make plain), send again until nothing is waiting, then send the same file and answers with save: true and the seen. It is done as you, with your own access, all or none. If someone changed the setup since the review, nothing is saved. undo_import undoes it."
+    )
+  },
+  {
+    title: "Import last year's schedule",
+    hints: REPLACES,
     name: "import_last_year",
     api: "import_last_year",
     method: "POST",
@@ -2214,6 +2490,8 @@ const CAPABILITIES = [
   {
     // Only when it replaces time blocks or stations the person changed.
     asksFirst: true,
+    title: "Import a special day's or event's schedule",
+    hints: REPLACES,
     name: "import_special_schedule",
     api: "import_special_schedule",
     method: "POST",
@@ -2264,6 +2542,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Read the last imports",
+    hints: LOOKS,
     name: "read_last_imports",
     api: "read_last_imports",
     method: "GET",
@@ -2279,6 +2559,8 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
+    title: "Undo the last import",
+    hints: REPLACES,
     name: "undo_import",
     api: "undo_import",
     method: "POST",
@@ -2305,6 +2587,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Read failed sends",
+    hints: LOOKS,
     name: "read_failed_sends",
     api: "read_failed_sends",
     method: "GET",
@@ -2319,6 +2603,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Look up a support code",
+    hints: LOOKS,
     name: "read_support_code",
     api: "read_support_code",
     method: "GET",
@@ -2343,6 +2629,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Download a schedule",
+    hints: ADDS,
     name: "download_schedule",
     // Used on this computer, never sent.
     localFields: ["as", "what", "which"],
@@ -2393,6 +2681,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Download a special day's or event's schedule",
+    hints: ADDS,
     name: "download_special_schedule",
     api: "special_schedule_file",
     method: "GET",
@@ -2422,6 +2712,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Download elective files",
+    hints: ADDS,
     name: "download_elective_files",
     // Used on this computer, never sent.
     localFields: ["file"],
@@ -2454,6 +2746,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Download Camp Setup",
+    hints: ADDS,
     name: "download_setup",
     // Used on this computer, never sent.
     localFields: ["list"],
@@ -2494,6 +2788,8 @@ const CAPABILITIES = [
   },
   {
     // What Shoresh has learned (API-1.93): the screen's own list, worked out with its own modules.
+    title: "Read what Shoresh has learned",
+    hints: LOOKS,
     name: "read_learned_answers",
     api: "read_learned_answers",
     method: "GET",
@@ -2510,6 +2806,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Change a remembered answer",
+    hints: REPLACES,
     name: "change_learned_answer",
     api: "change_learned_answer",
     method: "POST",
@@ -2539,6 +2837,8 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
+    title: "Forget a remembered answer",
+    hints: REPLACES,
     name: "forget_learned_answer",
     api: "forget_learned_answer",
     method: "POST",
@@ -2562,6 +2862,8 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
+    title: "Forget a pattern Shoresh has learned",
+    hints: REPLACES,
     name: "forget_learned_pattern",
     api: "forget_learned_pattern",
     method: "POST",
@@ -2587,6 +2889,8 @@ const CAPABILITIES = [
     }
   },
   {
+    title: "Undo a change to what Shoresh has learned",
+    hints: REPLACES,
     name: "undo_learned_answer",
     api: "undo_learned_answer",
     method: "POST",
@@ -2645,4 +2949,20 @@ for (const c of CAPABILITIES) {
 
 const byName = (name) => CAPABILITIES.find((c) => c.name === name);
 
-module.exports = { CAPABILITIES, byName, ASKS_FIRST_SAID, ASKS_ON_SCREEN };
+/** A tool's annotations as MCP's tools/list gives them (API-1.183). */
+const annotationsOf = ({ title, hints: says }) => ({
+  title,
+  readOnlyHint: says.onlyReads,
+  destructiveHint: says.takesAway,
+  idempotentHint: says.sameTwice,
+  openWorldHint: says.goesOutside
+});
+
+module.exports = {
+  CAPABILITIES,
+  byName,
+  annotationsOf,
+  hints,
+  ASKS_FIRST_SAID,
+  ASKS_ON_SCREEN
+};
