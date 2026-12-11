@@ -472,6 +472,40 @@ private class WeekApplyTest {
     }
   }
 
+  // WEEK-6.2: a week never goes onto itself, on the preview or the apply: refused, nothing changed.
+  @IsTest
+  static void aWeekOntoItselfIsRefusedOnThePreviewAndTheApply() {
+    System.runAs(TestData.scheduler()) {
+      WeekApplyTestData.camp();
+      Id source = WeekApplyTestData.manualDraft('Week 1');
+      String before = WeekTickets.stamp(ScheduleDays.read(source));
+      Test.startTest();
+      for (Boolean applying : new List<Boolean>{ false, true }) {
+        try {
+          if (applying) {
+            WeekApplyController.applyToWeek(
+              source,
+              WeekApplyTestData.ids.get('Week 1'),
+              before + '|' + before
+            );
+          } else {
+            WeekApplyController.previewApply(
+              source,
+              WeekApplyTestData.ids.get('Week 1'),
+              before
+            );
+          }
+          Assert.fail('Expected a refusal');
+        } catch (AuraHandledException e) {
+          Assert.isTrue(e.getMessage().contains('itself'), e.getMessage());
+        }
+      }
+      Test.stopTest();
+      Assert.areEqual(before, WeekTickets.stamp(ScheduleDays.read(source)));
+      Assert.areEqual(1, WeekApplyTestData.drafts('Week 1', 'Manual').size());
+    }
+  }
+
   // WEEK-6.2, WEEK-6.19 (Greg 2026-12-10): a named-days season has it too: shown first, nothing
   // changed, then copied by weekday into a new draft.
   @IsTest
