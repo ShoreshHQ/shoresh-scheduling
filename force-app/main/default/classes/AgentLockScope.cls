@@ -12,6 +12,8 @@ public with sharing class AgentLockScope {
   // The week, and the camp's words for what is refused (CORE-1.0), read only when refusing.
   private AgentWeeks.Week week;
   private CampLabels campWords;
+  // What the screen calls the week's groups; read when one is named.
+  private AgentLockNames shown;
 
   /** The scope body names in the week, for action (Lock or Unlock). */
   public AgentLockScope(
@@ -34,9 +36,10 @@ public with sharing class AgentLockScope {
     }
     List<String> names = new List<String>();
     if (String.isNotBlank(groupAsked)) {
+      shown = new AgentLockNames(week.program.Id, days, timeAsked);
       ScheduleGrid.GroupRef found = groupIn(gridsOf(days, grid), groupAsked);
       change.groupId = found.id;
-      names.add(found.name);
+      names.add(shown.nameOf(found));
     }
     if (change.dateValue != null) {
       names.add(DayWords.say(change.dateValue));
@@ -146,18 +149,22 @@ public with sharing class AgentLockScope {
     List<ScheduleGrid> grids,
     String asked
   ) {
-    List<String> names = new List<String>();
+    Set<String> names = new Set<String>();
     for (ScheduleGrid each : grids) {
-      List<String> here = new List<String>();
-      for (ScheduleGrid.GroupRef g : each.groups) {
-        here.add(g.name);
-        if (!names.contains(g.name)) {
-          names.add(g.name);
-        }
+      List<String> shownHere = shown.shownIn(each);
+      names.addAll(shownHere);
+      List<Integer> found = shown.called(each, asked);
+      if (found.size() > 1) {
+        // By the names that tell them apart, with the division the screen shows (DIV-1.4).
+        throw new SchedulingException(
+          FoundByName.sameNameSaid(
+            FoldedNames.namesAt(shownHere, found),
+            words().pluralInSentence('Group')
+          )
+        );
       }
-      Integer found = onlyOne(here, asked, 'Group');
-      if (found >= 0) {
-        return each.groups[found];
+      if (!found.isEmpty()) {
+        return each.groups[found[0]];
       }
     }
     throw new SchedulingException(
@@ -166,7 +173,10 @@ public with sharing class AgentLockScope {
         ' called "' +
         asked.left(80) +
         '" in this schedule. ' +
-        AgentWeeks.namesSaid(words().pluralInSentence('Group'), names)
+        AgentWeeks.namesSaid(
+          words().pluralInSentence('Group'),
+          new List<String>(names)
+        )
     );
   }
 

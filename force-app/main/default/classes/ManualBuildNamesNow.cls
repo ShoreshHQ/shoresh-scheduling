@@ -1,8 +1,9 @@
 /**
- * A setup rename shows the new name, with no dot (Greg, Manual Build round 2 #3): a Manual Build
+ * A setup rename shows the new name, with no dot (Greg, Manual Build round 2 #3): a
  * draft's time blocks, groups, activities and fixed and recurring activities are shown by their
- * names in setup now, on opening the week (ManualBuildViews) and in the week every save sends back
- * (SlotSaves.save), and Publish puts out what the screen shows (SchedulePublish), so the director
+ * names in setup now (Manual Build's, and Generated Schedule's since WEEK-6.21), on opening the
+ * week (ManualBuildViews, GeneratedInputs) and in the week every save and Lock sends back
+ * (SlotSaves, GeneratedLocks), and Publish puts out what the screen shows (SchedulePublish), so the director
  * sees what staff will read. What is saved keeps the names it was saved with. Anything deleted
  * since keeps its saved name, and so does a time block whose times changed: its row shows the
  * week's times, and a name that is its new time range would contradict them (Update to match

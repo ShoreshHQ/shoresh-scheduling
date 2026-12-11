@@ -178,9 +178,13 @@ public with sharing class SpecialScheduleImport {
     SpecialSchedule.Owner owner,
     SpecialPlans.Plan plan
   ) {
-    return plan.grid == null
-      ? SpecialSchedule.emptyGrid(owner, null).groups
-      : plan.grid.groups;
+    if (plan.grid == null) {
+      return SpecialSchedule.emptyGrid(owner, null).groups;
+    }
+    // A file names them as setup has them now, and as the screen shows them (SPECIAL-1.8).
+    ScheduleGrid named = ScheduleGrid.fromText(plan.grid.toText());
+    SpecialNamesNow.apply(named);
+    return named.groups;
   }
 
   /**

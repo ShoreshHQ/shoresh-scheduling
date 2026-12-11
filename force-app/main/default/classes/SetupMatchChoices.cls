@@ -5,6 +5,9 @@
  * Open cell kept empty by a Lock, a fixed activity cleared by hand among them (LOCKED_EMPTY). A
  * change that takes any keeps the week as a version first, and its line names the locks it takes
  * (SetupMatchLines.withLock). Manual Build's draft has no locks, so only PLACED is asked there.
+ * Generated Schedule can't tell an unlocked placement the director left from one a build made, so
+ * both are asked of alike, but only a lock shows it was chosen by hand (byHand): what is said of
+ * the others never claims it.
  */
 public with sharing class SetupMatchChoices {
   public static final String PLACED = 'placed';
@@ -13,11 +16,17 @@ public with sharing class SetupMatchChoices {
 
   private SetupMatchCells before;
   private SetupMatchLocks locks;
+  private SetupMatchRules rules;
 
-  /** before: the draft's day; locks: its locks. */
-  public SetupMatchChoices(SetupMatchCells before, SetupMatchLocks locks) {
+  /** before: the draft's day; locks: its locks; rules: whose draft it is (built). */
+  public SetupMatchChoices(
+    SetupMatchCells before,
+    SetupMatchLocks locks,
+    SetupMatchRules rules
+  ) {
     this.before = before;
     this.locks = locks;
+    this.rules = rules;
   }
 
   /** The kind of choice a draft cell ("groupId|blockId") holds, or null when none. */
@@ -33,6 +42,26 @@ public with sharing class SetupMatchChoices {
   public Boolean takesAny(List<String> cells) {
     for (String cell : cells) {
       if (at(cell) != null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Whether the draft shows one of the cells was chosen by hand: a lock, or on Manual Build any
+   * placement but an elective set, which a new week puts at its own time (BlankWeek).
+   */
+  public Boolean byHand(List<String> cells) {
+    for (String cell : cells) {
+      String choice = at(cell);
+      if (
+        choice == LOCKED ||
+        choice == LOCKED_EMPTY ||
+        (choice == PLACED &&
+        !rules.built &&
+        SlotIds.electiveIn(SlotIds.owner(before.at(cell))) == null)
+      ) {
         return true;
       }
     }

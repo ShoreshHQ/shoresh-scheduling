@@ -12,6 +12,8 @@ public with sharing class WeekApplyKeep {
   private GeneratedSetup setup;
   private String sourceWeekName;
   public List<String> lines = new List<String>();
+  // What lines call the groups (DIV-1.4).
+  public GroupNamesShown shown;
 
   /** source: the draft being applied (Week__c, Week__r.Name); setup: the target week's. */
   public WeekApplyKeep(GeneratedSetup setup, Schedule__c source) {
@@ -76,14 +78,18 @@ public with sharing class WeekApplyKeep {
     Set<Id> away = new Set<Id>();
     for (Group__c grp : setup.groups) {
       if (targetAway.contains(grp.Id)) {
-        say(grp.Name + ': away this ' + weekWord() + ', stays as it is');
+        say(nameOf(grp) + ': away this ' + weekWord() + ', stays as it is');
         away.add(grp.Id);
       } else if (sourceAway.contains(grp.Id)) {
-        say(grp.Name + ': away in ' + sourceWeekName + ', stays as it is');
+        say(nameOf(grp) + ': away in ' + sourceWeekName + ', stays as it is');
         away.add(grp.Id);
       }
     }
     return away;
+  }
+
+  private String nameOf(Group__c grp) {
+    return shown == null ? grp.Name : shown.nameOf(grp.Id, grp.Name);
   }
 
   /** A target group the source day has no row for: its row stays. */

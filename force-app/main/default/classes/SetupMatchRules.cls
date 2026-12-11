@@ -22,6 +22,10 @@ public with sharing class SetupMatchRules {
   // The draft's placed special events, special days and elective sets (withPlaced); null when
   // not looked for.
   private SetupMatchPlaced placed;
+  // What lines call the week's groups (shownOver); null until given its days.
+  private GroupNamesShown shown;
+  // The draft is Generated Schedule's: an unlocked activity is one the build placed.
+  public Boolean built = false;
 
   public SetupMatchRules(GeneratedSetup setup) {
     this.setup = setup;
@@ -57,6 +61,12 @@ public with sharing class SetupMatchRules {
   /** The draft's placed records, so one deleted since is said (SetupMatchPlaced). */
   public SetupMatchRules withPlaced(List<ScheduleDays.DayGrid> days) {
     placed = new SetupMatchPlaced(days);
+    return this;
+  }
+
+  /** The week's days, the draft's and setup's, so two groups of one name are told apart (DIV-1.4). */
+  public SetupMatchRules shownOver(List<ScheduleGrid> grids) {
+    shown = new GroupNamesShown(grids, groups.values());
     return this;
   }
 
@@ -115,10 +125,16 @@ public with sharing class SetupMatchRules {
     return grp != null && block != null && SetTimePlan.atCamp(grp, block);
   }
 
-  /** The group's name now, or null when it is no longer in the program. */
+  /**
+   * The group's name now, with its division when another has it too (DIV-1.4), or null when it is
+   * no longer in the program.
+   */
   public String groupName(Id groupId) {
     Group__c grp = groups.get(groupId);
-    return grp == null ? null : grp.Name;
+    if (grp == null) {
+      return null;
+    }
+    return shown == null ? grp.Name : shown.nameOf(groupId, grp.Name);
   }
 
   /** "Period 5 is no longer set up". */

@@ -107,10 +107,7 @@ public with sharing class WeekSpecials {
     Map<Id, SpecialPlans.Plan> plans = SpecialPlans.readAll(dayIds);
     List<ScheduleDays.DayGrid> grids = new List<ScheduleDays.DayGrid>();
     List<Boolean> notEvents = new List<Boolean>();
-    Set<Id> groupIds = new Set<Id>();
-    for (Group__c grp : groups) {
-      groupIds.add(grp.Id);
-    }
+    Set<Id> groupIds = new Map<Id, Group__c>(groups).keySet();
     for (SpecialDate__c row : placed) {
       Date onDate = SpecialDates.dateOf(
         week.StartDate__c,
@@ -136,8 +133,13 @@ public with sharing class WeekSpecials {
       grids.add(grid);
       notEvents.add(false);
     }
-    // Its time blocks are its own (never "removed"), its groups and items looked up.
-    List<ScheduleViews.DayView> views = SpecialPlanDay.ofAll(grids, notEvents);
+    // By setup's names now, as the rest of the week (SPECIAL-1.8). Its time blocks are its own
+    // (never "removed"), its groups and items looked up.
+    List<ScheduleViews.DayView> views = SpecialPlanDay.ofAll(
+      grids,
+      notEvents,
+      SpecialNamesNow.withGroups(grids, groups)
+    );
     for (Integer i = 0; i < views.size(); i++) {
       result.days[i].plan = views[i];
     }

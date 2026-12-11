@@ -417,4 +417,54 @@ private class PublishedChangesTest {
     Assert.areEqual('9:00 AM – 10:45 AM', BlockRange.of(first, timed));
     Assert.areEqual('10:00 AM – 12:45 PM', BlockRange.of(timed, lunch));
   }
+
+  // DIV-1.4: of two groups that shared a name when published, the renamed one is said with its
+  // division, as it was.
+  @IsTest
+  static void aRenameOfOneOfTwoGroupsThatSharedANameSaysWhich() {
+    String prefix = Schema.sObjectType.Group__c.getKeyPrefix();
+    Id first = Id.valueOf(prefix + '000000000001');
+    Id second = Id.valueOf(prefix + '000000000002');
+    List<Group__c> groups = new List<Group__c>{
+      new Group__c(
+        Id = first,
+        Name = 'Bunk 9',
+        Division__r = new Division__c(Name = 'Juniors')
+      ),
+      new Group__c(
+        Id = second,
+        Name = 'Bunk 1',
+        Division__r = new Division__c(Name = 'Seniors')
+      )
+    };
+    List<ScheduleDays.DayGrid> sides = new List<ScheduleDays.DayGrid>();
+    for (String firstName : new List<String>{ 'Bunk 1', 'Bunk 9' }) {
+      ScheduleDays.DayGrid side = day(
+        MONDAY,
+        items(),
+        new List<List<String>>{ row('1', '', ''), row('', '', '') }
+      );
+      side.grid.groups[0] = new ScheduleGrid.GroupRef(first, firstName);
+      side.grid.groups[1] = new ScheduleGrid.GroupRef(second, 'Bunk 1');
+      sides.add(side);
+    }
+    List<ScheduleDays.DayGrid> published = new List<ScheduleDays.DayGrid>{
+      sides[0]
+    };
+    List<ScheduleDays.DayGrid> draft = new List<ScheduleDays.DayGrid>{
+      sides[1]
+    };
+    PublishedChanges.Changes changes = PublishedChanges.none(30);
+    changes.nameGroups(published, draft, groups);
+    PublishedChanges.addBetween(changes, published, draft);
+    Assert.areEqual(
+      new List<String>{ 'Renamed: Bunk 1 (Juniors) → Bunk 9' },
+      changes.lines
+    );
+    Assert.areEqual(
+      'Bunk 9',
+      groups[0].Name,
+      'The groups given are not changed'
+    );
+  }
 }
