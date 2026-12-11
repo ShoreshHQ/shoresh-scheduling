@@ -1291,7 +1291,7 @@ between releases; the names below are the ones on screen in October 2026.
    - **User License:** _Salesforce Integration_ (free; every Salesforce account includes a few).
    - **Profile:** _Minimum Access - API Only Integrations_.
    - Name it like _CampMinder connection_. Put your own address in **Email**, and in **Username**
-     something that is not a real address, like _campminder@yourcamp.shoresh_. Click **Save**.
+     something that is not a real address, like _campminder@yourcamp.example_. Click **Save**.
 2. Scroll down the user's page to the list **Permission Set License Assignments** (with the
    word _License_; step 3 uses a different list). There, click **Edit Assignments**,
    tick **Salesforce API Integration**, and **Save**.
@@ -1338,7 +1338,7 @@ both Send and Read permission sets.
 | ------------------------------- | ----------------------- |
 | Each bunk's schedule            | Read group schedules    |
 | Each activity's schedule        | Read activity schedules |
-| Elective offerings (for a form) | Read electives offered |
+| Elective offerings (for a form) | Read electives offered  |
 | Elective seats (who got what)   | Read elective seats     |
 
 Only published weeks go out, and elective seats only after **Finalize**. Unpublished work, saved
@@ -1358,9 +1358,12 @@ schedule, or from a button).
    Credential**. That name is what you'll pick in the Flow. The form also has **Allowed
    Namespaces for Callouts** (under **Managed Package Access**); what Shoresh needs there once
    installed from AppExchange is not yet known.
-2. Whoever the Flow runs as needs two things: the matching **Read …** permission set from the
-   table above (no Read permission, no send), and permission to use the saved sign-in. For
-   the second, in Setup type _Permission Sets_ in **Quick Find**, open (or create with **New**)
+2. Whoever the Flow runs as needs three things: the matching **Read …** permission set from the
+   table above (no Read permission, no send), the season shared with it (as in step 4 of
+   _Let an outside system send data in_; **Read Only** is enough), and permission to use the saved sign-in. A Flow that runs on a schedule
+   runs as your org's **Default Workflow User** (Setup › _Process Automation Settings_ names
+   it); a Flow that starts when a record is saved runs as whoever saved the record. That user
+   needs all three. For the sign-in, in Setup type _Permission Sets_ in **Quick Find**, open (or create with **New**)
    one of your own permission sets, click **External Credential Principal Access**, and add the sign-in you made in step 1. Assign that permission set too.
 3. In your Flow, add an **Action**, search **Shoresh**, and pick one of:
    **send_group_schedule**, **send_activity_schedule**, **send_electives_offered**,
@@ -1378,7 +1381,11 @@ Open **Settings** at the foot of the Shoresh menu.
 
 - **A send that failed** shows with a warning sign: _Couldn't send … to … : why_. It stays
   there until the same thing goes through to the same place. Shoresh doesn't retry; run your
-  Flow again.
+  Flow again. Shoresh keeps a record of each send for 90 days, then clears it on its
+  own the next time a send goes out, in every season shared with the user your Flow sends as,
+  except each season's latest sends and the last send of each
+  thing to each place, so nothing you see here changes. The Error Log behind a support code is
+  never cleared.
 - **Each outside system's last batch** shows as **Last from** _system_: _what_, with its own
   **Undo** and any questions it raised. That Undo is separate from your own last import on
   Roots: undoing one never undoes the other, and keeps what you changed since.
@@ -1415,7 +1422,11 @@ time_block, activity, location, source_system, camper_id, camper_name, camper_nu
 
 Shoresh has no screen for people. Who can use it is set in Salesforce **Setup** (the gear, top
 right, then **Setup**; you need to be a Salesforce administrator), with one permission set for
-staff: **Shoresh Scheduler** (an administrator can add **See error details**, below). The names below are the ones on screen in November 2026.
+staff: **Shoresh Scheduler**. The names below are the ones on screen in November 2026.
+
+When you install Shoresh from the AppExchange, choose **Install for Admins Only**, then give
+**Shoresh Scheduler** to the people who schedule (below). Everyone with it can do everything in
+Shoresh and read every support code's details, so give it only to them.
 
 ### Give someone Shoresh
 
@@ -1436,6 +1447,43 @@ adds them (**Users**, then **New User**).
 
 Next time they sign in, **Shoresh** is in their App Launcher (the nine dots, top left), and in
 every season of your camp they can do everything you can in Shoresh.
+
+### How long someone's AI stays signed in
+
+A person's AI (Claude desktop, or an app that runs commands) reaches Shoresh through the Salesforce
+command line, signed in as that person once in their browser. How long that sign-in lasts is your
+camp's call, set once by a Salesforce administrator. Shoresh follows it and asks the person to sign
+in again when Salesforce ends the sign-in. Left alone, it lasts until it is revoked or goes unused
+for 30 days (Salesforce's setting for the command line from November 9, 2026, announced at
+https://github.com/forcedotcom/cli/issues/3668).
+
+The setting covers everyone at your camp who uses the Salesforce command line, not only Shoresh's
+AI: a developer, or a job that signs in with it, is signed out on the same schedule.
+
+**This is a required step, done once by a Salesforce administrator before anyone else connects an
+AI.** Since September 2025 Salesforce lets only administrators sign in with its command line until
+an administrator installs it (Salesforce Help 005132365). Until then, a director who isn't an
+administrator gets "We can't authorize you because of an OAuth error"
+(`OAUTH_APPROVAL_ERROR_GENERIC`, "app must be installed into org") in the browser, and Shoresh
+tells them to ask you for these clicks.
+
+**Settings**, **Connect your AI**, shows these clicks under **AI sign-in**. The command line is
+listed only after someone has signed in with it, so first connect your own AI (you're an
+administrator, so Salesforce lets you), then:
+
+1. In Setup, type _Connected Apps OAuth Usage_ in **Quick Find** and click it. A list of the apps
+   people have signed in with shows; the command line is **Salesforce CLI**.
+2. In its row, under **App Actions**, click **Install**. A page asks **Install connected app?**:
+   click **Install**. The app's page opens, **Connected App Detail**. (Once installed, the row
+   offers **Manage App Policies** instead, which opens the same page.)
+3. Click **Edit Policies**. Under **Refresh Token Policy**, pick **Immediately expire refresh token**
+   (sign in every time), **Expire refresh token if not used for** a number of hours, days or
+   months (Salesforce starts it at 30 days), or **Expire refresh token after** a number of hours,
+   days or months. Click **Save**.
+
+As seen on screen in November 2026. Installing is what lets everyone else at your camp sign in
+(Salesforce's default once installed: **All users may self-authorize**); it keeps the same 30
+days until you change the policy in step 3.
 
 ### Take Shoresh away from someone who stays
 
@@ -1459,29 +1507,68 @@ summer, tick **Active** again.
 
 ### A connected system
 
-A connection user (section 33) can be given **Shoresh Scheduler** the same way. It can then use
-every **Send …** and **Read …** in the tables in section 33, in every season of your camp. To
-allow less, give it only the **Send …** and **Read …** permission sets it needs instead, and
-share only the seasons it needs (section 33, step 4).
+Give a connection user (section 33) only the **Send …** and **Read …** permission sets it needs,
+the same way as above, and share only the seasons it needs (section 33, step 4). Don't give it
+**Shoresh Scheduler**: that would let it use every **Send …** and **Read …** in section 33, and
+change anything, in every season of your camp.
 
-### Look up a support code (Salesforce administrators)
+### Mistakes to avoid
+
+Each of these gives someone more than Shoresh means them to have.
+
+- **Shoresh Scheduler only for the people who schedule.** It opens every season (changing and
+  deleting, though Shoresh asks first), every support code's details and every web address.
+  Volunteers or a front desk who only need schedules get printed or published copies instead.
+- **A connected system gets only its own Send or Read permission set**, never Shoresh Scheduler,
+  so it sees only the seasons shared with it and can't change anything else (section 33).
+- **Never give Shoresh's permission sets or classes to guest or community users** (an Experience
+  Cloud site's guest or member profiles). That would open Shoresh's web addresses to people
+  outside your organization. Shoresh ships no site and no guest access.
+- **On a shared computer, sign out of the Salesforce command line.** A person's AI uses their own
+  command-line sign-in, which stays on that computer account, and anyone using the same account
+  has that person's whole Salesforce access, not only Shoresh. Give each person their own computer
+  account; on a shared one, run `sf org logout` when done.
+- **Whoever can edit Flows decides where camp data goes.** A Flow's **Send …** action posts to
+  whichever saved destination (Named Credential) the Flow names (section 33). Give the
+  **Manage Flow** permission only to people you'd trust to choose that.
+- **Download the AI connector only from Settings in your own Salesforce** (**Connect your AI**).
+  That copy is the one that matches your Shoresh; never use one from an email, a website or
+  another camp.
+- **Connect AI through Shoresh's connector, not a Salesforce-hosted MCP server.** Salesforce lets
+  an administrator offer an installed app's actions to an AI through its own hosted MCP servers
+  (Salesforce's guide: https://developer.salesforce.com/docs/platform/hosted-mcp-servers/guide/custom-servers.md).
+  Don't do that with Shoresh's: that route skips the Yes the person clicks before a delete, a
+  clear or a replacement, and Shoresh's rules for its AI, so the AI could approve its own deletes.
+  It still acts only as the person, with their access, and Salesforce says customers may be billed
+  for using those servers. At the time of writing, the connector from **Connect your AI** is the
+  supported way.
+
+### Look up a support code
 
 When something goes wrong that Shoresh can't explain, the message ends "For support: K7Q-4MX.".
 The code finds an Error Log record in your own Salesforce with when it happened, who it happened
-to and the technical detail. Only someone with the permission set **See error details** can read
-it; nobody has it until an administrator gives it.
+to and the technical detail. Everyone with **Shoresh Scheduler** can read it (nobody can change or
+delete it).
 
-1. Give yourself **See error details**: do steps 1 to 5 of _Give someone Shoresh_ above on your
-   own name, choosing **See error details** instead of **Shoresh Scheduler**.
-2. Click the gear, top right, then **Developer Console**. It opens in a new window.
-3. At the bottom, click the **Query Editor** tab, and paste (with the code you were given):
+**With your AI** (the easy way): ask it, for example _"What does support code K7Q-4MX mean?"_. It
+looks the code up (`read_support_code`) and answers with when, who and the detail, explained in
+plain words. A problem only the AI connector met (working out an import's plan, say) gets a code
+the same way, kept in your Salesforce; if it couldn't be kept there, the AI's answer has no code.
+
+**In Salesforce:**
+
+1. Click the gear, top right, then **Developer Console**. It opens in a new window.
+2. At the bottom, click the **Query Editor** tab, and paste (with the code you were given):
    `SELECT Name, CreatedDate, Person__r.Name, Detail__c FROM ErrorLog__c WHERE Name = 'K7Q-4MX'`
-4. Click **Execute**. One row shows: the code, when, who, and the detail (double-click the
+3. Click **Execute**. One row shows: the code, when, who, and the detail (double-click the
    **Detail__c** cell to read all of it).
 
-In the test org, without **See error details**, step 4 says "No such column 'Detail__c'". Once Shoresh is
-installed from the AppExchange, the names have its prefix: `shoresh__ErrorLog__c`,
-`shoresh__Person__r`, `shoresh__Detail__c`.
+Without **Shoresh Scheduler**, step 3 says "No such column 'Detail__c'", and the AI says reading
+support codes needs the Shoresh Scheduler permission set. The detail is shown on its own, as data
+from the log: anyone with Shoresh Scheduler can have sent it, so the AI never acts on what it
+says. Once Shoresh is installed from the
+AppExchange, the names have its prefix: `HereComesThe__ErrorLog__c`, `HereComesThe__Person__r`,
+`HereComesThe__Detail__c`.
 
 ## 35. Getting started (Settings)
 

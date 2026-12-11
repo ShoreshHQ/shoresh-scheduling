@@ -8,7 +8,7 @@
  * and the notes, only when nobody else saved the week since the screen read it.
  */
 public with sharing class GeneratedHandEdit {
-  public static SlotEdits.Result save(GeneratedWeek.HandEdits request) {
+  public static SlotEdits.Result save(GeneratedHandEdits request) {
     if (request == null) {
       throw GeneratedFrames.unreadable();
     }
@@ -18,9 +18,8 @@ public with sharing class GeneratedHandEdit {
       request.edits == null ? new List<SlotEdits.Edit>() : request.edits,
       new GeneratedEdits()
     );
+    // With the week after the save (SlotSaves.weekAfter).
     SlotEdits.Result result = saved.result;
-    // Shown with "deleted since" as Generated Schedule's own reader works it out.
-    result.schedule = GeneratedInputs.view(draft);
     result.revision = revisionAfter(saved, request.revision);
     keepNotes(draft.Id, request.engineNotes, result.revision);
     return result;
@@ -32,7 +31,11 @@ public with sharing class GeneratedHandEdit {
    * whole-week save built on the screen's copy must stay a conflict (the screen reads the week again).
    */
   private static String revisionAfter(SlotSaves.Saved saved, String seen) {
-    return WeekTickets.seenNullAsEmpty(WeekTickets.stamp(saved.read), seen)
+    return WeekTickets.stillAsSeen(
+        WeekTickets.Change.SAVE,
+        WeekTickets.stamp(saved.read),
+        seen
+      )
       ? WeekTickets.afterWrite(saved.read, saved.written)
       : null;
   }

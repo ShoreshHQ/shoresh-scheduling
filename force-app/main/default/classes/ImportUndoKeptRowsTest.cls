@@ -7,12 +7,12 @@
 private class ImportUndoKeptRowsTest {
   @IsTest
   static void aRowIsKeptOnlyWithAKeptItem() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.placesAndActivities(season.Id);
-      ids.putAll(ShoreshTestData.lastSeasonIds);
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.placesAndActivities(season.Id);
+      ids.putAll(TestData.lastSeasonIds);
       ActivityOffTime__c off = new ActivityOffTime__c(
         Activity__c = ids.get('Swim'),
         TimeBlock__c = ids.get('Lunch'),

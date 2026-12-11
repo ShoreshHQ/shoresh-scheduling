@@ -11,29 +11,6 @@ public with sharing class SpecialScheduleFrame {
   private final CampLabels labels;
   private final SpecialPlanShape shape;
 
-  /** One change, as the screen sends it. */
-  public class Change {
-    /**
-     * addBlock, changeBlock, moveBlock, removeBlock; addStation, renameStation, moveStation,
-     * removeStation; clear.
-     */
-    @AuraEnabled
-    public String action { get; set; }
-    /** The time block or station changed (its id in the plan). */
-    @AuraEnabled
-    public String targetId { get; set; }
-    @AuraEnabled
-    public String name { get; set; }
-    /** "HH:mm". */
-    @AuraEnabled
-    public String startTime { get; set; }
-    @AuraEnabled
-    public String endTime { get; set; }
-    /** -1 (earlier, or left) or 1 (later, or right). */
-    @AuraEnabled
-    public Integer direction { get; set; }
-  }
-
   private SpecialScheduleFrame(SpecialSchedule.Owner owner, ScheduleGrid grid) {
     this.owner = owner;
     this.labels = CampLabels.forCamp(owner.campId);
@@ -44,32 +21,39 @@ public with sharing class SpecialScheduleFrame {
   public static SpecialSchedule.PlanView apply(
     Id itemId,
     Integer revision,
-    Change change
+    SpecialFrameChange change
   ) {
     if (change == null || String.isBlank(change.action)) {
       throw unreadable();
     }
     SpecialSchedule.Owner owner = SpecialSchedule.lockedOwnerOf(itemId);
     SpecialPlans.Plan plan = SpecialPlans.read(itemId);
-    SpecialScheduleFrame frame = new SpecialScheduleFrame(
-      owner,
-      plan.grid == null ? SpecialSchedule.emptyGrid(owner, null) : plan.grid
-    );
-    frame.checkCurrent(plan, revision);
-    frame.make(change);
-    SpecialPlans.write(itemId, frame.shape.finish(), plan.revision);
+    try {
+      // The person's Clear of a plan that can't be read, on their yes: it starts over empty.
+      if (
+        change.action == 'clear' &&
+        SpecialPlanState.saidYes(plan, change.unreadableSeen)
+      ) {
+        plan.grid = null;
+      }
+      SpecialScheduleFrame frame = new SpecialScheduleFrame(
+        owner,
+        plan.grid == null ? SpecialSchedule.emptyGrid(owner, null) : plan.grid
+      );
+      frame.checkCurrent(plan, revision);
+      frame.make(change);
+      SpecialPlans.write(itemId, frame.shape.finish(), plan.revision);
+    } finally {
+      SpecialPlanState.forget(itemId);
+    }
     return SpecialSchedule.reread(owner);
   }
 
   /** Refused when the plan can't be read, or was saved since the screen read it. */
   private void checkCurrent(SpecialPlans.Plan plan, Integer revision) {
-    if (plan.problem != null) {
-      throw new ShoreshException(
-        'This schedule could not be read: ' + plan.problem + '.'
-      );
-    }
+    SpecialPlanState.refuseUnreadable(plan);
     if (plan.revision != revision) {
-      throw new ShoreshException(
+      throw new ChangedSinceException(
         'Someone else changed this ' +
           labels.singularInSentence(owner.term) +
           ' since you opened it. Open it again to see their changes, then make yours.'
@@ -77,7 +61,7 @@ public with sharing class SpecialScheduleFrame {
     }
   }
 
-  private void make(Change change) {
+  private void make(SpecialFrameChange change) {
     if (change.action.endsWith('Block')) {
       changeBlocks(change);
     } else if (change.action.endsWith('Station')) {
@@ -91,7 +75,7 @@ public with sharing class SpecialScheduleFrame {
 
   // ---------- time blocks ----------
 
-  private void changeBlocks(Change change) {
+  private void changeBlocks(SpecialFrameChange change) {
     ScheduleGrid grid = shape.grid;
     switch on change.action {
       when 'addBlock' {
@@ -119,7 +103,7 @@ public with sharing class SpecialScheduleFrame {
 
   private void removeBlock(Integer b) {
     if (shape.grid.blocks.size() == 1 && !shape.grid.groups.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'This schedule needs at least one ' +
           labels.singularInSentence('TimeBlock') +
           '. Add another first.'
@@ -138,7 +122,7 @@ public with sharing class SpecialScheduleFrame {
 
   // ---------- stations (an event's columns) ----------
 
-  private void changeStations(Change change) {
+  private void changeStations(SpecialFrameChange change) {
     eventOnly();
     if (change.action == 'addStation') {
       shape.addRow(
@@ -172,7 +156,7 @@ public with sharing class SpecialScheduleFrame {
   /** A special day's columns are the camp's groups: they are changed in setup, not here. */
   private void eventOnly() {
     if (!owner.isEvent()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'A ' +
           labels.singularInSentence('SpecialDay') +
           ' has a column for every ' +
@@ -185,23 +169,20 @@ public with sharing class SpecialScheduleFrame {
   // ---------- small things ----------
 
   /** A move's step: -1 or 1. */
-  private static Integer step(Change change) {
+  private static Integer step(SpecialFrameChange change) {
     if (change.direction == null || Math.abs(change.direction) != 1) {
       throw unreadable();
     }
     return change.direction;
   }
 
-  private static ShoreshException unreadable() {
-    return new ShoreshException('That change could not be read.');
+  private static SchedulingException unreadable() {
+    return new SchedulingException('That change could not be read.');
   }
 
-  private static ShoreshException changedSince() {
-    return new ShoreshException(
-      AgentRefusal.withFix(
-        'That was changed by someone else since.',
-        'Reload the page.'
-      )
+  private static ChangedSinceException changedSince() {
+    return new ChangedSinceException(
+      AgentRefusal.reload('That was changed by someone else since.')
     );
   }
 }

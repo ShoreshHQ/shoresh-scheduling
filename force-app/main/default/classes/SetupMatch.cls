@@ -88,22 +88,6 @@ public with sharing class SetupMatch {
     public String problem;
   }
 
-  /**
-   * What an update asks for: the keys chosen, the week's revisions the list was worked out on,
-   * and whether an earlier update in this opening of the list kept a version already. Sent by
-   * the screen, so each is a property ({ get; set; }): Salesforce fills only properties of a
-   * class a Lightning call sends, and left as plain fields every update came in with no
-   * revisions and was refused as changed since (scripts/apex-aura-inputs.js).
-   */
-  public class Ask {
-    @AuraEnabled
-    public List<String> keys { get; set; }
-    @AuraEnabled
-    public String seenRevisions { get; set; }
-    @AuraEnabled
-    public Boolean versionKept { get; set; }
-  }
-
   /** An update's answer: refused (CHANGED_SINCE or SETUP_CHANGED, nothing changed) or made. */
   public class Updated {
     @AuraEnabled
@@ -168,13 +152,17 @@ public with sharing class SetupMatch {
    * the way back is the week as it was before the list's first change that took a placement of
    * the director's.
    */
-  public static Updated make(Id draftId, Ask asked) {
-    Ask ask = asked == null ? new Ask() : asked;
+  public static Updated make(Id draftId, SetupMatchAsk asked) {
+    SetupMatchAsk ask = asked == null ? new SetupMatchAsk() : asked;
     Schedule__c draft = lockedDraft(draftId);
     List<ScheduleDays.DayGrid> current = ScheduleDays.read(draftId);
     Updated result = new Updated();
     if (
-      !WeekTickets.seenNullNever(WeekTickets.stamp(current), ask.seenRevisions)
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.WHOLE_WEEK,
+        WeekTickets.stamp(current),
+        ask.seenRevisions
+      )
     ) {
       result.refused = CHANGED_SINCE;
       return result;
@@ -183,7 +171,7 @@ public with sharing class SetupMatch {
     GeneratedSetup setup = new GeneratedSetup(draft.Program__c, draft.Week__c);
     Plan plan = planFor(setup, current);
     if (plan.preview.problem != null) {
-      throw new ShoreshException(plan.preview.problem);
+      throw new SchedulingException(plan.preview.problem);
     }
     plan.chosen = new Set<String>(
       ask.keys == null ? new List<String>() : ask.keys
@@ -280,13 +268,13 @@ public with sharing class SetupMatch {
     BlankWeek.Week target;
     try {
       target = setup.blankWeekOfItsOwn();
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       // The week can't be laid out from setup now (no time blocks, no group at camp, no day it
       // runs, or no access to its set-time items): said, never guessed at.
       plan.preview.problem = e.getMessage();
       return plan;
     }
-    SetupMatchRules rules = new SetupMatchRules(setup);
+    SetupMatchRules rules = new SetupMatchRules(setup).withPlaced(draftDays);
     plan.preview.closedActivityIds.addAll(rules.closed);
     plan.preview.awayGroupIds.addAll(setup.away());
     Map<Date, ScheduleGrid> targetByDay = new Map<Date, ScheduleGrid>();
@@ -348,7 +336,7 @@ public with sharing class SetupMatch {
       schedule.Origin__c == GeneratedDrafts.GENERATED);
   }
 
-  private static ShoreshException notFound() {
-    return new ShoreshException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
+  private static SchedulingException notFound() {
+    return new SchedulingException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
   }
 }

@@ -46,6 +46,37 @@ import "can't be read").
 5. **Refuse, don't guess.** A name that resolves to no field, or one field sent twice in two
    spellings, is refused plainly. The editable table refuses an object it doesn't know with an
    error card rather than editing or saving half-right.
+6. **Never find or style one of our components by its `c-` tag** (added 2026-12-06). A template
+   writes `<c-week-editor>`, but installed with the namespace Salesforce draws
+   `<herecomesthe-week-editor>` (Salesforce's "Use Components From a Managed Package" shows a
+   managed component as `<namespace-name>`). So `querySelector("c-week-editor")`, `closest`,
+   `matches`, a `tagName === "C-NAME-PICK"` comparison or a `c-` name in any built selector finds
+   nothing there, and a stylesheet rule naming `c-lock` may not apply. A child is found by a
+   `data-id` on it (the repo's convention; `[data-id="week-editor"]`) or another data attribute,
+   and styled by a class. LWC's own error stack (`wcStack`) names components by their drawn tag,
+   so the tab's error line compares names without the namespace.
+7. **The namespace makes every record bigger, and Salesforce's refusals keep bare names** (added
+   2026-12-07, the first full run in the namespaced test org). A record's heap counts the name of
+   every field set on it, so each set field costs 14 more bytes (`HereComesThe__`): 12,000 seats
+   held as records grew by more than 1 MB and took two large-camp requests over half the heap
+   (CORE-6.22). A large request never holds thousands of records at once: rows to write are held
+   as their values (`HeldRows`), and a large read turns records into its own shape as it reads them,
+   200 at a time. A user-mode query's refusal names a field or object as the query wrote it, without
+   the namespace ("No such column 'ShrinkShortWeek__c' on entity 'HereComesThe__Season__c'"), so a
+   test matches it with `PackageSchema.localName()`, never the full name (`getName()`, `String.valueOf`).
+8. **A screen never sends Apex an inner class** (added 2026-12-08, the first real-browser run in
+   the namespaced test org). An `@AuraEnabled` method whose parameter is typed as an inner class
+   (`SetupMatch.Ask ask`, or `Ask ask` inside `SetupMatch`) can't be found when a screen calls it
+   once the code has the namespace: the call fails as "An internal server error has occurred"
+   before a line of the method runs, even with the parameter empty, and the org's debug log names
+   the method `null` (`HereComesThe.SpecialPlacingController.null`). The same call from Apex works,
+   so Apex tests can't see it, and Jest mocks the call. Every row save from Camp setup, every
+   Generate and seven other actions failed this way. A parameter's type is a top-level class
+   (`SetupMatchAsk`); a list of an inner class (`List<SlotEdits.Edit>`), a record (`SObject`,
+   `Location__c`) and an inner class held as a property of a top-level class all arrive, measured
+   the same day in the same org. A map holding an inner class (`Map<String, X.Y>`) or a list of
+   lists of one could not be called either ("No apex action available"), so no parameter type
+   names an inner class except a plain list of one.
 
 ## The guards
 
@@ -59,7 +90,15 @@ import "can't be read").
   every schema import named `Shoresh__…`. Tests hand records in through `nsRecord()` and check
   what a component sends through `bareRecord()` (`jest/namespace.js`), which fails on a bare or
   undefined name. New components are covered automatically; an exclusion needs a reason in
-  `jest.namespaced.config.js`.
+  `jest.namespaced.config.js`. The same run draws our components under the namespace's tag
+  (`jest/namespaced-transformer.js`; rule 6), so a `c-` tag lookup in a component fails here.
+- **`scripts/tag-lookups.js`** (`npm run check:tag-lookups`, the same CI job): fails on a `c-` tag
+  in LWC JavaScript strings, template text or regular expressions (or one built from text), or in
+  any stylesheet (rule 6). It allows none.
+- **`scripts/apex-aura-inputs.js`** (`npm run check:aura-inputs`, run through its test in CI's "LWC
+  Jest" job; rule CI-7 in `docs/ci-setup.md`): fails on any `@AuraEnabled` method that takes a
+  parameter typed as an inner class, or any other type naming one except a plain list (rule 8). It
+  allows none.
 - **Apex tests with the prefix simulated** (CI's "Scratch org deploy and Apex tests" job, on pull
   requests): `ShoreshSchema.simulatedPrefix = 'Shoresh__'` makes
   Shoresh read names as the namespaced package will. Import and Undo are tested with plans and

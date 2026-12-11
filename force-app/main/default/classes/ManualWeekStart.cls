@@ -71,11 +71,8 @@ public with sharing class ManualWeekStart {
       draft.rules = rules.rulesFor(copy.edits);
       SlotEdits.Result saved = SlotSaves.makeWith(draft, copy.edits);
       if (!saved.conflicts.isEmpty()) {
-        throw new ShoreshException(
-          AgentRefusal.withFix(
-            'The week could not be copied.',
-            'Reload the page and try again.'
-          )
+        throw new SchedulingException(
+          AgentRefusal.reload('The week could not be copied.', 'and try again')
         );
       }
     }
@@ -94,7 +91,7 @@ public with sharing class ManualWeekStart {
       WITH USER_MODE
     ];
     if (found.isEmpty() || !canStartFrom(found[0], programId)) {
-      throw new ShoreshException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
+      throw new SchedulingException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
     }
     return found[0];
   }

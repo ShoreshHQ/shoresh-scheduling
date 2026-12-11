@@ -31,7 +31,7 @@ global with sharing class AgentMakeLinkedChoice implements AgentRequest.Change {
     Offering__c offering = refs.offeringOf(AgentFields.text(body, 'activity'));
     LinkedChoicePlaces.Places places = refs.places();
     if (places.complete && places.cells.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         refs.electiveSet.Name +
           ' isn\'t on any schedule, so no ' +
           refs.word() +
@@ -40,29 +40,24 @@ global with sharing class AgentMakeLinkedChoice implements AgentRequest.Change {
     }
     List<Object> periods = AgentFields.listOf(body, 'times');
     if (periods.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say its time blocks (times): a ' + refs.word() + ' starts with one.'
       );
     }
     LinkedChoiceSaves.Edit edit = new LinkedChoiceSaves.Edit();
     edit.offeringId = offering.Id;
     edit.name = AgentFields.text(body, 'name');
-    AgentLinkedChoiceRefs.refuseLongName(edit.name);
     edit.appliesTo = AgentLinkedChoiceRefs.appliesToOf(body) ?? 'All';
     edit.periodsOn = new AgentLinkedPeriods(refs)
       .of(periods, new AgentLinkedPeriods(refs).placed());
-    List<Object> divisions = AgentFields.listOf(body, 'divisions');
-    // The editor has no divisions to tick while it applies to All.
-    if (edit.appliesTo == 'All' && !divisions.isEmpty()) {
-      throw new ShoreshException(
-        'It applies to All, so it names no ' +
-          refs.labels.pluralInSentence('Division') +
-          '. Nothing was changed.'
-      );
-    }
     edit.divisionsOn = new AgentLinkedDivisions(refs)
-      .idsOf(divisions, new AgentLinkedDivisions(refs).offered());
-    LinkedChoiceSaves.save(edit);
+      .idsOf(
+        AgentFields.listOf(body, 'divisions'),
+        new AgentLinkedDivisions(refs).offered()
+      );
+    // ELECT-4.12: the name, the All rule and where the set sits are checked by the editor's own
+    // save, in its words, with where the set sits as read here.
+    LinkedChoiceSaves.save(edit, refs.places());
     return 'Made the ' + refs.word() + ' "' + edit.name + '".';
   }
 }

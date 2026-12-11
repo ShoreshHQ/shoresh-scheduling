@@ -9,14 +9,16 @@ public class LinkedChoicesMenu {
   public Map<String, Id> ids;
   public Id setId;
   public Id dramaId;
+  // Week 1's Manual Build, where Chugim sits.
+  public Id manualId;
 
   public LinkedChoicesMenu() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    ShoreshTestData.fullSeason(camp.Id);
-    ids = ShoreshTestData.lastSeasonIds.clone();
+    Camp__c camp = TestData.camp('Camp Willow');
+    TestData.fullSeason(camp.Id);
+    ids = TestData.lastSeasonIds.clone();
     List<Activity__c> activities = new List<Activity__c>{
-      ShoreshTestData.activity(ids.get('Season'), 'Archery', null),
-      ShoreshTestData.activity(ids.get('Season'), 'Drama', null)
+      TestData.activity(ids.get('Season'), 'Archery', null),
+      TestData.activity(ids.get('Season'), 'Drama', null)
     };
     Database.insert(activities, AccessLevel.USER_MODE);
     ElectiveSet__c chugim = new ElectiveSet__c(
@@ -40,7 +42,8 @@ public class LinkedChoicesMenu {
       Origin__c = 'Manual'
     );
     Database.insert(manual, AccessLevel.USER_MODE);
-    Schedule__c kept = ShoreshTestData.savedVersion(
+    manualId = manual.Id;
+    Schedule__c kept = TestData.savedVersion(
       ids.get('Main'),
       ids.get('Week 1'),
       'Week 1, kept'
@@ -72,8 +75,31 @@ public class LinkedChoicesMenu {
     );
   }
 
+  /** Week 1 runs to Sunday, with Chugim in Saturday's and Sunday's Period 1 for Group A. */
+  public void onTheWeekend() {
+    Database.update(
+      new Week__c(Id = ids.get('Week 1'), EndDate__c = MONDAY.addDays(6)),
+      AccessLevel.SYSTEM_MODE
+    );
+    ScheduleDaySaves.write(
+      manualId,
+      new List<ScheduleDaySaves.DaySave>{
+        new ScheduleDaySaves.DaySave(
+          MONDAY.addDays(5),
+          grid(new List<String>{ '1,', ',' }),
+          null
+        ),
+        new ScheduleDaySaves.DaySave(
+          MONDAY.addDays(6),
+          grid(new List<String>{ '1,', ',' }),
+          null
+        )
+      }
+    );
+  }
+
   /** A day with Chugim where a row says '1' (Period 1, Lunch). */
-  ScheduleGrid grid(List<String> rows) {
+  public ScheduleGrid grid(List<String> rows) {
     ScheduleGrid result = new ScheduleGrid();
     result.blocks.add(
       new ScheduleGrid.Block(ids.get('Period 1'), 'Period 1')
@@ -146,7 +172,7 @@ public class LinkedChoicesMenu {
       WHERE Id = :ids.get('Season')
       WITH SYSTEM_MODE
     ];
-    Schedule__c schedule = ShoreshTestData.version(
+    Schedule__c schedule = TestData.version(
       ids.get('Main'),
       ids.get('Week 1'),
       'Imported'

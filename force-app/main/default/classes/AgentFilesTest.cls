@@ -50,10 +50,10 @@ private class AgentFilesTest {
   @IsTest
   static void aFileDoorNeverTellsAnAiToReloadThePage() {
     Id dayId;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       dayId = SpecialScheduleTestData.campWithFieldDay().get('Field Day');
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       List<Object> answer = read(
         new PlanRead(dayId),
         new Map<String, String>()
@@ -70,7 +70,7 @@ private class AgentFilesTest {
   // API-1.86
   @IsTest
   static void aScheduleFileIsTheScreensOpenOfTheVersionNamedOrTheNewest() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       GeneratedScheduleController.saveVersion(draftId, 'Plain');
@@ -128,7 +128,7 @@ private class AgentFilesTest {
   // API-1.87
   @IsTest
   static void aSpecialScheduleFileIsThePagesOwnRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.colorWar(ids);
       Map<String, String> asked = new Map<String, String>{
@@ -162,18 +162,21 @@ private class AgentFilesTest {
     return asked;
   }
 
-  // API-1.88
+  // API-1.88; API-1.105: the AI is told what is wrong, never to finalize first.
   @IsTest
   static void anElectiveFileIsRefusedBeforeFinalize() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Test.startTest();
       List<Object> before = read(new AgentElectiveFile(), electiveAsked());
       Test.stopTest();
       Assert.areEqual(400, before[0]);
-      Assert.isTrue(
-        String.valueOf(before[1]).contains('isn\'t finalized yet'),
-        String.valueOf(before[1])
+      String said = String.valueOf(
+        ((Map<String, Object>) before[1]).get('message')
+      );
+      Assert.areEqual(
+        'Chugim in Week 1 isn\'t finalized yet, so it has no rosters or files to download.',
+        said
       );
     }
   }
@@ -181,7 +184,7 @@ private class AgentFilesTest {
   // API-1.88
   @IsTest
   static void anElectiveFileIsTheScreensDownloadOfTheFinalRun() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.finalized();
       Test.startTest();
@@ -207,7 +210,7 @@ private class AgentFilesTest {
   // API-1.89
   @IsTest
   static void aSetupFileIsTheScreensSetupRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id seasonId = GeneratedTestData.ids.get('Season');
       Test.startTest();

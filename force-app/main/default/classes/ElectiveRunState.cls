@@ -37,6 +37,57 @@ public with sharing class ElectiveRunState {
 
   /** The run as it is now, or refused when it is not there. */
   public ElectiveRunState(Id runId) {
+    this(runId, true);
+  }
+
+  /**
+   * The run as it is now, its seats not kept but each given to the reader as it is read (eachSeat),
+   * for a read that never needs them all at once (ElectiveSeats.openForAssign; CORE-6.22).
+   */
+  public class SeatsGiven {
+    public final ElectiveRunState state;
+
+    public SeatsGiven(Id runId, ElectiveSeats.SeatReader reader) {
+      state = new ElectiveRunState(runId, false);
+      state.eachSeat(reader);
+    }
+  }
+
+  /**
+   * The run as it is now, with one day's seats only, read once the day is known
+   * (readDay): a change of one seat counts and changes nothing on another day (ElectiveRunSeats
+   * .forOneSeat), so a large camp's 12,000 seats are never all held for it (CORE-6.22).
+   */
+  public with sharing class OneDay {
+    public final ElectiveRunState state;
+
+    /**
+     * Held first, so two saves of one run take turns and the second sees the first's revision;
+     * refused when it is not there. Every save of a run is held here (held too).
+     */
+    public OneDay(Id runId) {
+      if (
+        [
+            SELECT Id
+            FROM ElectiveRun__c
+            WHERE Id = :runId
+            WITH USER_MODE
+            FOR UPDATE
+          ]
+          .isEmpty()
+      ) {
+        throw notThere();
+      }
+      state = new ElectiveRunState(runId, false);
+    }
+
+    /** The day's seats, as readSeats reads them (the same fields and order). */
+    public void readDay(Date day) {
+      state.readSeatsOn(day);
+    }
+  }
+
+  private ElectiveRunState(Id runId, Boolean withSeats) {
     run = readRun(runId);
     save = ElectiveBigSave.progressOf(run);
     readGroups();
@@ -51,7 +102,9 @@ public with sharing class ElectiveRunState {
       shown.offer(offerings, openness);
     }
     readChoices();
-    readSeats();
+    if (withSeats) {
+      readSeats();
+    }
   }
 
   /**
@@ -59,19 +112,10 @@ public with sharing class ElectiveRunState {
    * second sees the first's revision.
    */
   public static ElectiveRunState held(Id runId) {
-    if (
-      [
-          SELECT Id
-          FROM ElectiveRun__c
-          WHERE Id = :runId
-          WITH USER_MODE
-          FOR UPDATE
-        ]
-        .isEmpty()
-    ) {
-      throw notThere();
-    }
-    return new ElectiveRunState(runId);
+    // Held as a change of one seat holds it (OneDay), then with all its seats.
+    ElectiveRunState state = new OneDay(runId).state;
+    state.readSeats();
+    return state;
   }
 
   /** The camp's words for this run's messages ("spots"), read on first use (word walk W1). */
@@ -130,13 +174,10 @@ public with sharing class ElectiveRunState {
     return found[0];
   }
 
-  private static ShoreshException notThere() {
-    return new ShoreshException(
+  private static SchedulingException notThere() {
+    return new SchedulingException(
       // Word-free: with the run gone, Shoresh no longer knows whose camp words to use.
-      AgentRefusal.withFix(
-        'These seats are no longer there.',
-        'Reload the page.'
-      )
+      AgentRefusal.reload('These seats are no longer there.')
     );
   }
 
@@ -256,12 +297,68 @@ public with sharing class ElectiveRunState {
     ];
   }
 
+  private void readSeatsOn(Date day) {
+    seats = [
+      SELECT
+        Id,
+        Camper__c,
+        Group__c,
+        Date__c,
+        TimeBlock__c,
+        SpecialBlock__c,
+        Offering__c,
+        LinkedChoice__c,
+        Locked__c,
+        ByHand__c,
+        ActivityName__c,
+        LocationName__c,
+        GroupName__c
+      FROM Assignment__c
+      WHERE ElectiveRun__c = :run.Id AND Date__c = :day
+      WITH USER_MODE
+      ORDER BY Date__c, TimeBlock__c, SpecialBlock__c, Camper__c
+    ];
+  }
+
+  /**
+   * The run's seats as readSeats reads them (the same fields and order), each given to the reader
+   * as it is read, 200 at a time, so a large camp's 12,000 are never all held as records: each
+   * record holds its fields' names, 14 characters longer each with the namespace (CORE-6.22). A
+   * read this way takes longer, so only a read that doesn't need them all at once uses it.
+   */
+  private void eachSeat(ElectiveSeats.SeatReader reader) {
+    for (List<Assignment__c> part : [
+      SELECT
+        Id,
+        Camper__c,
+        Group__c,
+        Date__c,
+        TimeBlock__c,
+        SpecialBlock__c,
+        Offering__c,
+        LinkedChoice__c,
+        Locked__c,
+        ByHand__c,
+        ActivityName__c,
+        LocationName__c,
+        GroupName__c
+      FROM Assignment__c
+      WHERE ElectiveRun__c = :run.Id
+      WITH USER_MODE
+      ORDER BY Date__c, TimeBlock__c, SpecialBlock__c, Camper__c
+    ]) {
+      for (Assignment__c seat : part) {
+        reader.read(seat);
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- shared checks
 
   /** A save to a final run, or one whose screen saw another revision, is refused. */
   public void refuseUnlessCurrent(Decimal seenRevision) {
     if (isFinal()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' +
           run.Name +
           AgentRefusal.withFix(
@@ -273,7 +370,7 @@ public with sharing class ElectiveRunState {
       );
     }
     if (save != null && save.isSaving()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           labels().plural('Seats') +
             ' are still being saved (' +
@@ -284,12 +381,12 @@ public with sharing class ElectiveRunState {
       );
     }
     if (!SeenSaves.revision(run.Revision__c, seenRevision)) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
+      throw new ChangedSinceException(
+        AgentRefusal.reload(
           'Someone else changed these ' +
             labels().pluralInSentence('Seats') +
             ' since you opened them.',
-          'Reload the page to see them.'
+          'to see them'
         )
       );
     }
@@ -299,11 +396,8 @@ public with sharing class ElectiveRunState {
   public Id groupOf(Id camperId) {
     Preference__c pref = byCamper.get(camperId);
     if (pref == null) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
-          'That camper is not in these seats.',
-          'Reload the page.'
-        )
+      throw new SchedulingException(
+        AgentRefusal.reload('That camper is not in these seats.')
       );
     }
     return pref.Group__c;

@@ -12,7 +12,7 @@ public with sharing class LearnedAnswers {
   @TestVisible
   private static Boolean refuseSave = false;
 
-  /** The pattern templates (c/shoreshPatterns TEMPLATES): a forgotten pattern names one. */
+  /** The pattern templates (c/patterns TEMPLATES): a forgotten pattern names one. */
   private static final Set<String> TEMPLATES = new Set<String>{
     'numbered',
     'meal',
@@ -44,7 +44,7 @@ public with sharing class LearnedAnswers {
     /** When it was saved: one import's answers are saved together (the patterns' imports). */
     @AuraEnabled
     public Datetime savedAt;
-    /** The question's shape when it was answered (c/shoreshPatterns), or none. */
+    /** The question's shape when it was answered (c/patterns), or none. */
     @AuraEnabled
     public String shape;
     /** It agreed with the suggestion its question showed (repo ADR 0021 choice 11). */
@@ -55,12 +55,17 @@ public with sharing class LearnedAnswers {
     public Boolean fromLearned;
   }
 
-  /** The camp's remembered answers, newest first. One query, whatever the number. */
+  /**
+   * The camp's remembered answers, newest first, at most 5,000, with what Shoresh guessed read
+   * through the records it is about (LearnedGuesses: MEMO-8.1, MEMO-8.3). Two queries, five more
+   * when Shoresh guessed something.
+   */
   public static List<Learned> forCamp(Id campId) {
-    List<Learned> result = new List<Learned>();
-    for (ImportAnswer__c row : [
+    Integer most = LearnedGuesses.MAX_ROWS;
+    List<ImportAnswer__c> answers = [
       SELECT
         Id,
+        Guess__c,
         QuestionKey__c,
         Answer__c,
         Shape__c,
@@ -73,11 +78,13 @@ public with sharing class LearnedAnswers {
         CreatedBy.IsActive,
         Camp__r.TimeZone__c
       FROM ImportAnswer__c
-      WHERE Camp__c = :campId
+      WHERE Camp__c = :campId AND Guess__c = NULL
       WITH USER_MODE
       ORDER BY CreatedDate DESC, Id DESC
-      LIMIT 5000
-    ]) {
+      LIMIT :most
+    ];
+    List<Learned> result = new List<Learned>();
+    for (ImportAnswer__c row : LearnedGuesses.withGuesses(answers, campId)) {
       result.add(learnedOf(row));
     }
     return result;
@@ -95,7 +102,7 @@ public with sharing class LearnedAnswers {
       return null;
     }
     if (!LearnedChoices.allows(row.QuestionKey__c, answer)) {
-      throw new ShoreshException(CANNOT);
+      throw new SchedulingException(CANNOT);
     }
     ImportAnswer__c replaced = new ImportAnswer__c(
       Camp__c = campId,
@@ -112,7 +119,7 @@ public with sharing class LearnedAnswers {
     try {
       Database.delete(row, true, AccessLevel.USER_MODE);
       if (refuseSave) {
-        throw new ShoreshException('Refused.');
+        throw new SchedulingException('Refused.');
       }
       UserModeWrites.save(new List<ImportAnswer__c>{ replaced });
       LearnedEvents.save(
@@ -168,7 +175,7 @@ public with sharing class LearnedAnswers {
       String.isBlank(antecedent) ||
       antecedent.length() > MAX_ANTECEDENT
     ) {
-      throw new ShoreshException('That isn\'t a pattern Shoresh knows.');
+      throw new SchedulingException('That isn\'t a pattern Shoresh knows.');
     }
     String question = markerOf(template, antecedent);
     String key = ImportAnswers.keyOf(campId, question);
@@ -212,7 +219,7 @@ public with sharing class LearnedAnswers {
   }
 
   /**
-   * One part of a key, as c/shoreshPatterns keyPart writes it: "\" and "|" each after a "\", so
+   * One part of a key, as c/patterns keyPart writes it: "\" and "|" each after a "\", so
    * the screen reads the part back whole.
    */
   @TestVisible

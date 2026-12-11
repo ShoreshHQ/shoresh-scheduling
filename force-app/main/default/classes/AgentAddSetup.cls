@@ -18,15 +18,6 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
     'fields'
   };
 
-  // What the table needs before its Add (its required columns), by kind.
-  private static final Map<String, List<String>> REQUIRED = new Map<String, List<String>>{
-    'Week' => new List<String>{ 'start_date', 'end_date' },
-    'Group' => new List<String>{ 'division' },
-    'TimeBlock' => new List<String>{ 'start_time', 'end_time' },
-    'FixedActivity' => new List<String>{ 'time_block' },
-    'RecurringActivity' => new List<String>{ 'time_block' }
-  };
-
   // The new row and its fields, read once for the question and the save.
   private String name;
   private AgentSetupRecords.Found found;
@@ -64,9 +55,7 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
       // The setup table's own Add: one new row (ADR 0011).
       result = SetupTablesController.saveRow(record, null, put.extras);
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' + name + '" not added. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('"' + name + '" not added. ', e);
     }
     return 'Added the ' +
       found.kind +
@@ -83,7 +72,7 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
     found = AgentSetupRecords.kindIn(body);
     name = AgentFields.text(body, 'name');
     if (String.isBlank(name)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what to call the new ' + found.kind + ' (name).'
       );
     }
@@ -104,17 +93,14 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
     Map<String, Object> given
   ) {
     List<String> missing = new List<String>();
-    for (
-      String key : REQUIRED.containsKey(found.term)
-        ? REQUIRED.get(found.term)
-        : new List<String>()
-    ) {
+    // What the table needs before its Add (its required columns, SetupKinds).
+    for (String key : SetupKinds.of(found.term).required) {
       if (!given.containsKey(key)) {
         missing.add(key);
       }
     }
     if (!missing.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'A new ' +
           found.kind +
           ' needs these fields too: ' +
@@ -137,23 +123,26 @@ global with sharing class AgentAddSetup implements AgentRequest.Change, AgentAsk
       FROM Program__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY SortOrder__c NULLS LAST, Name, Id
     ];
     List<String> names = new List<String>();
     for (Program__c program : programs) {
       names.add(program.Name);
-      if (
-        String.isNotBlank(asked) &&
-        IncomingBatch.fold(program.Name) == IncomingBatch.fold(asked)
-      ) {
-        return program.Id;
-      }
+    }
+    // As every name is found (FoundByName): two that read the same are asked about, never the first.
+    Integer at = FoundByName.at(
+      names,
+      asked,
+      found.labels.pluralInSentence('Program')
+    );
+    if (at >= 0) {
+      return programs[at].Id;
     }
     if (String.isBlank(asked) && programs.size() == 1) {
       return programs[0].Id;
     }
     String word = found.labels.singularInSentence('Program');
-    throw new ShoreshException(
+    throw new SchedulingException(
       (String.isBlank(asked)
         ? 'Say which ' + word + ' (program). '
         : 'There is no ' +

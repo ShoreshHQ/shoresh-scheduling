@@ -1,7 +1,10 @@
 # Where these skills come from
 
 - **Upstream:** https://github.com/forcedotcom/sf-skills
-- **Commit:** `625863fbdee9cf4647cc964ccf6ea99b71373a83` (2026-10-16)
+- **Commit:** `625863fbdee9cf4647cc964ccf6ea99b71373a83` (2026-10-16) for every skill except
+  platform-apex-generate and platform-apex-test-generate, which are at
+  `b757b21a206bd963b747f9088e147f2fb777986a` (2026-11-27, release 1.72.0; refreshed 2026-11-29,
+  see "Refresh 2026-11-29" below).
 - **License:** Apache License 2.0, Copyright (c) 2026 Salesforce, Inc. Full text:
   [LICENSE.txt](LICENSE.txt). Upstream has no NOTICE file and the skills carry no per-file
   license headers; attribution is in the repo's `NOTICE`.
@@ -47,6 +50,41 @@ description is shortened the same way.
   `dx-code-analyzer-run/scripts/*` (read Code Analyzer results; `list-rules.js` and
   `describe-rule.js` call `sf code-analyzer rules`).
 
+## Refresh 2026-11-29
+
+Upstream compared from `625863fb` to `b757b21a` (21 commits). Only three of these skills changed
+upstream; nothing was removed upstream.
+
+- **platform-apex-generate** (upstream `60584749`, `640f6f9b`): Step 6 uses the dx-code-analyzer-run
+  skill instead of a `run_code_analyzer` MCP tool; Step 1 points to `integration-apex-symbol-table-query`;
+  new `references/dml-declarations.md` and `assets/invocable-action-extension.invocableactionextension-meta.xml`
+  (optional Flow "DML declaration" file for an `@InvocableMethod` that always writes records), and
+  `assets/invocable.cls` mentions it; leftover merge-conflict marker removed from `assets/abstract.cls`;
+  wording trims.
+- **platform-apex-test-generate** (upstream `60584749`, `a9054f94`): lists the only real `Assert`
+  methods (no `areSame`), warns that `trigger` is a reserved word, points to
+  `integration-apex-symbol-table-query`.
+- Both get a new override line: `integration-apex-symbol-table-query` is not in the public repo and
+  not installed, so read the class source (platform-docs-get for built-in types).
+  platform-apex-generate also gets two: no InvocableActionExtension files or `package.xml` without an
+  ADR, and actions never return exception type names (`e.getTypeName()`); people and the AI get
+  Shoresh's plain words, or a support code (CORE-6.15).
+- **platform-soql-query** (unchanged upstream): new override line to ignore its `WITH SECURITY_ENFORCED`
+  examples and use user mode.
+- **Every override block**: the API version line no longer hard-codes 67.0; it points to the version
+  in `sfdx-project.json`.
+- **Not taken:** platform-custom-field-generate's formula-field rewrite (upstream `4e573924`; the repo
+  has no formula fields), so it stays at `625863fb`. No new skills added.
+- **experience-accessibility-validate: kept as it is.** Upstream also ships a copy inside
+  `plugins/builder/experience-lwc/skills/`, which looked newer, but its reference files are the
+  2026-08-27 text. Upstream's loose copy (the one here) was revised on 2026-09-18 (`2678b925`): the
+  per-file false-positive rules moved into `SKILL.md`, the tables reviewer was rewritten, form-label
+  and group-naming rules were added, and `scripts/contrast-ratio.py` was dropped. The plugin copy's
+  `SKILL.md` matches upstream's loose `SKILL.md` word for word (ours differs from it only by the
+  shortened description and the override block), so ours is already upstream's newest text. Its
+  `contrast-ratio.py` was read in full (standard library only, no network, prints to stdout, writes
+  no files) but not added, since the references here no longer call it.
+
 ## Not copied
 
 - Skipped by the vetting: platform-apex-test-run (says "synchronous is the default", which is
@@ -61,4 +99,6 @@ description is shortened the same way.
 ## Updating
 
 Re-vet before moving to a newer commit: diff upstream between the two commits for these folders,
-re-apply the removals above, keep the override sections, update the commit here and in the wiki.
+re-apply the removals above, keep the override sections, update the commit here and in the wiki,
+and update the sf-skills line in the repo's `NOTICE` and in
+`force-app/main/default/staticresources/Connector/NOTICE.txt` (the connector's copy).

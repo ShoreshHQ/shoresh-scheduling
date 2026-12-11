@@ -12,12 +12,19 @@ public with sharing class WeekApplyPlan {
   private Boolean manual;
   private WeekApplyKeep keep;
 
-  /** source: the draft being applied (its Origin__c and Week__r.Name). */
-  public WeekApplyPlan(GeneratedSetup setup, Schedule__c source) {
+  /**
+   * source: the schedule being applied (its Week__r.Name); screen: the draft it goes onto, Manual
+   * Build's (ManualDrafts.MANUAL) or Generated Schedule's.
+   */
+  public WeekApplyPlan(
+    GeneratedSetup setup,
+    Schedule__c source,
+    String screen
+  ) {
     this.setup = setup;
     this.source = source;
+    manual = screen == ManualDrafts.MANUAL;
     rules = new ManualWeekStart(setup);
-    manual = source.Origin__c == ManualDrafts.MANUAL;
     keep = new WeekApplyKeep(setup, source);
   }
 
@@ -46,11 +53,8 @@ public with sharing class WeekApplyPlan {
     // On Generated Schedule what it fills is locked, as a hand edit's is (WEEK-6.2).
     prepared.locks = manual ? null : new GeneratedEdits();
     if (!SlotSaves.makeWith(prepared, edits).conflicts.isEmpty()) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
-          'The week could not be applied.',
-          'Reload the page and try again.'
-        )
+      throw new SchedulingException(
+        AgentRefusal.reload('The week could not be applied.', 'and try again')
       );
     }
     // As Restore does: the engine's notes were about the week this replaced.
@@ -83,6 +87,8 @@ public with sharing class WeekApplyPlan {
     );
     keep.lines.clear();
     WeekApplyClear clear = new WeekApplyClear(rules, keep);
+    // On Generated Schedule what is already the same is locked too (WEEK-6.20).
+    clear.relock = !manual;
     ManualWeekCopy copy = new ManualWeekCopy(rules);
     copy.noSuchDay = 'that week has no such day';
     copy.skipGroups = clear.away();

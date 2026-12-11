@@ -38,8 +38,8 @@ private class AgentGuessesTest {
 
   /** A new camp's week, imported with what Camp Setup marks as guessed (as SetupGuessesTest). */
   private static Season__c guessedCamp() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    Season__c season = TestData.season(camp.Id, 'Summer 2027');
     Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
     plan.put(
       'guessed',
@@ -50,7 +50,9 @@ private class AgentGuessesTest {
         guessed('Group', 'G|Bunk 1', new List<Object>{ 'division' })
       }
     );
-    ImportController.saveSetup(JSON.serialize(plan));
+    ImportController.saveSetup(
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+    );
     return season;
   }
 
@@ -98,7 +100,7 @@ private class AgentGuessesTest {
   // API-1.59
   @IsTest
   static void readSaysWhatCampSetupMarksWithItsValueNow() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       guessedCamp();
       Test.startTest();
       List<Object> read = ask(
@@ -127,7 +129,7 @@ private class AgentGuessesTest {
   // API-1.60
   @IsTest
   static void looksRightIsTheMarksOwnWithTheValueSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       guessedCamp();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -170,10 +172,41 @@ private class AgentGuessesTest {
     }
   }
 
+  // API-1.60, API-1.25: a guess named by a look-alike ("S-W-I-M" for Swim) is found as every name
+  // is found; its own record is then locked and the guesses read again before Looks right
+  // (review of #645).
+  @IsTest
+  static void aLookAlikeNameIsLockedAndReadAgainBeforeLooksRight() {
+    System.runAs(TestData.scheduler()) {
+      guessedCamp();
+      Test.startTest();
+      Integer before = Limits.getQueries();
+      List<Object> done = ask(
+        new AgentConfirmGuess(),
+        'POST',
+        confirm(
+          new List<String>{
+            'Activity',
+            'S-W-I-M',
+            'how often',
+            '1 to 2 a week'
+          }
+        )
+      );
+      Integer queries = Limits.getQueries() - before;
+      Test.stopTest();
+      Assert.areEqual(200, done[0], String.valueOf(done[1]));
+      Assert.isTrue(
+        queries < 61,
+        'A look-alike read twice still stays under 100 queries: ' + queries
+      );
+    }
+  }
+
   // API-1.60
   @IsTest
   static void aGuessChangedOrSeenOtherwiseIsRefusedWithNothingChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = guessedCamp();
       Id hall = [
         SELECT Id
@@ -210,7 +243,80 @@ private class AgentGuessesTest {
       Assert.areEqual(400, noSeen[0], String.valueOf(noSeen[1]));
       Assert.areEqual(409, stale[0], String.valueOf(stale[1]));
       Assert.areEqual(409, changed[0], String.valueOf(changed[1]));
-      Assert.areEqual(6, remembered(), 'a refusal forgets no guess');
+      // MEMO-8.2: Hall's guess went with the change itself; no refusal forgot one.
+      Assert.areEqual(5, remembered(), 'a refusal forgets no guess');
+    }
+  }
+
+  // API-1.60, MEMO-8.1: two groups of one name in one program (each in its own division), both
+  // guessed, are told apart by the value the AI read; the other stays marked.
+  @IsTest
+  static void twoGroupsOfOneNameInAProgramAreToldApartByTheValueSeen() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
+      Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
+      // No Lunch: six groups would be more than Hall's 4 at Lunch, and the import refuses it.
+      plan.put('fixedActivities', new List<Object>());
+      List<Object> guesses = new List<Object>();
+      for (String division : new List<String>{ 'Juniors', 'Seniors' }) {
+        ImportTestPlans.add(
+          plan,
+          'groups',
+          ImportTestPlans.entry(
+            new List<Object>{
+              'key',
+              'G|Cabin A ' + division,
+              'divisionKey',
+              'D|P0|' + division,
+              'name',
+              'Cabin A',
+              'sortOrder',
+              9
+            }
+          )
+        );
+        guesses.add(
+          guessed(
+            'Group',
+            'G|Cabin A ' + division,
+            new List<Object>{ 'division' }
+          )
+        );
+      }
+      plan.put('guessed', guesses);
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
+      Id inJuniors = [
+        SELECT Id
+        FROM Group__c
+        WHERE Name = 'Cabin A' AND Division__r.Name = 'Juniors'
+        WITH USER_MODE
+      ]
+      .Id;
+
+      Test.startTest();
+      List<Object> done = ask(
+        new AgentConfirmGuess(),
+        'POST',
+        confirm(new List<String>{ 'group', 'Cabin A', 'division', 'Seniors' })
+      );
+      Test.stopTest();
+
+      Assert.areEqual(200, done[0], String.valueOf(done[1]));
+      List<ImportAnswer__c> left = [
+        SELECT Guess__c
+        FROM ImportAnswer__c
+        WHERE Guess__c != NULL
+        WITH SYSTEM_MODE
+      ];
+      Assert.areEqual(1, left.size());
+      Assert.areEqual(
+        SetupGuessValues.guessOf(inJuniors, SetupGuessValues.DIVISION),
+        left[0].Guess__c,
+        'the Juniors Cabin A is still marked'
+      );
     }
   }
 
@@ -242,7 +348,7 @@ private class AgentGuessesTest {
     String asked;
     try {
       AgentConfirmGuess.onlyOne(standing, bunkIn(null, null));
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       asked = e.getMessage();
     }
     Assert.isTrue(
@@ -259,7 +365,7 @@ private class AgentGuessesTest {
   // words ("Edot that fit"), never the input's name groups_that_fit.
   @IsTest
   static void looksRightSaysTheFieldInTheCampsWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = guessedCamp();
       Database.insert(
         new CampLabel__c(

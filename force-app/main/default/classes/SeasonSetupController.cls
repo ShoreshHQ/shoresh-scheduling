@@ -67,9 +67,14 @@ public with sharing class SeasonSetupController {
     }
   }
 
-  /** Creates new records and updates existing ones, all or none. Returns the Ids in order. */
+  /**
+   * Creates new records (a camp, a season, an activity), all or none. Returns the Ids in order.
+   * A record that is already saved is changed only by a save that says what the person saw
+   * (SetupTablesController.saveRow; CORE-6.26), so it is refused here.
+   */
   @AuraEnabled
   public static List<Id> saveRecords(List<SObject> records) {
+    SeenRequired.refuseSaved(records);
     return ScreenSaves.save(records, null, null);
   }
 
@@ -89,9 +94,13 @@ public with sharing class SeasonSetupController {
     SetupDelete.remove(recordId);
   }
 
-  /** Saves the camp's own words. A term with both words blank goes back to the model term. */
+  /**
+   * Saves the camp's own words sent, each only while it is as the person saw it (CORE-6.26), and
+   * answers the camp's words as they are now. A term with both words blank goes back to the
+   * model term.
+   */
   @AuraEnabled
-  public static void saveCampLabels(
+  public static List<CampLabels.TermLabel> saveCampLabels(
     Id campId,
     List<CampLabels.TermLabel> labels
   ) {
@@ -100,7 +109,7 @@ public with sharing class SeasonSetupController {
       throw ScreenErrors.of(blocked);
     }
     try {
-      CampLabels.save(campId, labels);
+      return CampLabels.save(campId, labels);
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }
@@ -116,17 +125,10 @@ public with sharing class SeasonSetupController {
     }
   }
 
-  /** A program's days changed: the weeks follow them (repo ADR 0028; WEEK-2.7). */
-  @AuraEnabled
-  public static SeasonWeeksFollow.Followed followProgramDays(Id seasonId) {
-    try {
-      return SeasonWeeksFollow.followProgramDays(seasonId);
-    } catch (Exception e) {
-      throw ScreenErrors.of(e);
-    }
-  }
-
-  /** Undo of followProgramDays: the weeks back on their dates (moved: its answer's moved). */
+  /**
+   * Undo of the weeks following a program's new days, which its row save did in the same save
+   * (SetupWrite rule 5): the weeks back on their dates (moved: its answer's moved).
+   */
   @AuraEnabled
   public static void putWeeksBack(String moved) {
     try {

@@ -7,7 +7,7 @@
  * /v1/move_cell, /v1/take_out_cell and /v1/copy_cells (AgentCell, AgentMoveCell,
  * AgentTakeOutCell, AgentCopyCells), each POST {season, week, program, change, said, runs,
  * revision}. The edit is worked out where the screen works it
- * out, outside Salesforce: the connector runs the week editor's own module (c/shoreshWeekEditor
+ * out, outside Salesforce: the connector runs the week editor's own module (c/weekEditor
  * handEdits.js) on the week as it read it, and sends the runs the screen would send, with the
  * screen's words for them (change, and said: what stayed or was left out). This makes them the
  * screen's own hand edit (GeneratedHandEdit: the same save, conflicts and
@@ -15,9 +15,9 @@
  * change is never replaced unseen. As on the screen, no version is kept, except before a day or
  * week is cleared (AgentClearCells: "Before Clear Monday", WEEK-6.14): the answer gives the
  * week's revision after the edit, so the connector can hold its Undo (the runs back, as the
- * editor's history holds them) for the rest of the conversation (AgentUndo, API-1.14).
+ * editor's history holds them) while the connector runs (AgentUndo, API-1.14).
  */
-public virtual with sharing class AgentCells implements AgentRequest.Change {
+public virtual with sharing class AgentCells implements AgentRequest.ReadsItsOwnBody {
   private static final Set<String> FIELDS = new Set<String>{
     'season',
     'week',
@@ -33,52 +33,60 @@ public virtual with sharing class AgentCells implements AgentRequest.Change {
     return FIELDS;
   }
 
+  /** The body, its runs read typed in one pass (RunsBody, CORE-6.22). */
+  public Map<String, Object> sent() {
+    return RunsBody.ofRequest();
+  }
+
   public String run(Map<String, Object> body) {
     AgentWeeks.Week week = AgentSchedules.eitherOf(body);
     String change = AgentFields.text(body, 'change');
-    List<SlotEdits.Run> runs = runsOf(body.get('runs'));
+    List<SlotEdits.Run> runs = editRunsOf(body.get('runs'));
     if (String.isBlank(change) || runs.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
       );
     }
     String seen = AgentSchedules.holdAsSeen(week, body, 'revision');
-    Map<String, Object> kept = keepFirst(week, change);
+    Kept kept = keepFirst(week, change);
     SlotEdits.Edit edit = new SlotEdits.Edit();
     edit.runs = runs;
     // One edit, as the screen sends one step: made whole or not at all.
     SlotEdits.Result result = AgentSchedules.saveEdit(week, seen, edit);
+    // The runs, the week saved and its view, held at once (a large week's clear, CORE-6.22).
+    HeapPeak.note('the edit saved');
     if (!result.conflicts.isEmpty()) {
       throw AgentWeeks.changedSince(change);
     }
-    Map<String, Object> undo = AgentUndoHeld.entry(
-      week.draft.Id,
-      'edit',
-      change
-    );
-    undo.put('seen', result.revision);
-    undo.putAll(kept);
+    AgentUndoRecord.Made undo = AgentUndoRecord.edit(week.draft.Id, change)
+      .after(result.revision);
+    if (kept != null) {
+      undo.keeping(kept.version, kept.name);
+    }
     AgentUndoHeld.hold(undo);
     String said = AgentFields.text(body, 'said');
     return change +
       '.' +
       (String.isBlank(said) ? '' : ' ' + said) +
-      (kept.isEmpty()
+      (kept == null
         ? ''
-        : ' The week as it was is kept in Versions as "' +
-          kept.get('version_name') +
-          '".');
+        : ' The week as it was is kept in Versions as "' + kept.name + '".');
   }
 
-  /**
-   * The version kept before the edit, as the screen keeps one ({ version, version_name } for its
-   * Undo), or none: a hand edit keeps none.
-   */
-  protected virtual Map<String, Object> keepFirst(
-    AgentWeeks.Week week,
-    String change
-  ) {
-    return new Map<String, Object>();
+  /** A version kept before the edit, as the screen keeps one: held with the edit for its Undo. */
+  public class Kept {
+    public final Id version;
+    public final String name;
+
+    public Kept(Id version, String name) {
+      this.version = version;
+      this.name = name;
+    }
+  }
+
+  /** The version kept before the edit, or null: a hand edit keeps none. */
+  protected virtual Kept keepFirst(AgentWeeks.Week week, String change) {
+    return null;
   }
 
   /**
@@ -90,7 +98,7 @@ public virtual with sharing class AgentCells implements AgentRequest.Change {
     String seen,
     SlotEdits.Edit edit
   ) {
-    GeneratedWeek.HandEdits request = new GeneratedWeek.HandEdits();
+    GeneratedHandEdits request = new GeneratedHandEdits();
     request.scheduleId = week.draft.Id;
     request.revision = seen;
     request.edits = new List<SlotEdits.Edit>{ edit };
@@ -98,8 +106,31 @@ public virtual with sharing class AgentCells implements AgentRequest.Change {
     return GeneratedHandEdit.save(request);
   }
 
-  /** The runs as the screen sends them (SlotEdits.Run); anything else is refused. */
+  /**
+   * A change's runs (runsOf), never an Undo's: one naming the locks it leaves (locksAfter, which
+   * only an Undo or Redo sends, AgentUndo) is refused, so a change an AI sends never passes the
+   * lock gate as an Undo would (LockGate, LOCK-4.13).
+   */
+  public static List<SlotEdits.Run> editRunsOf(Object sent) {
+    List<SlotEdits.Run> runs = runsOf(sent);
+    for (SlotEdits.Run run : runs) {
+      if (run.locksAfter != null) {
+        throw new SchedulingException(
+          'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
+        );
+      }
+    }
+    return runs;
+  }
+
+  /**
+   * The runs as the screen sends them (SlotEdits.Run), read typed already with the body
+   * (RunsBody) or now; anything else is refused.
+   */
   public static List<SlotEdits.Run> runsOf(Object sent) {
+    if (sent instanceof List<SlotEdits.Run>) {
+      return (List<SlotEdits.Run>) sent;
+    }
     if (!(sent instanceof List<Object>)) {
       return new List<SlotEdits.Run>();
     }

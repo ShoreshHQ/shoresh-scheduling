@@ -7,7 +7,7 @@
  */
 @IsTest
 private class GeneratedHandEditTest {
-  /** Notes as the screen keeps them (c/shoreshEngine notes.js): one Open cell, Group A's Lunch. */
+  /** Notes as the screen keeps them (c/engine notes.js): one Open cell, Group A's Lunch. */
   private static String notes(Map<String, Id> ids, String why) {
     return JSON.serialize(
       new Map<String, Object>{
@@ -29,7 +29,7 @@ private class GeneratedHandEditTest {
 
   /** The first Generate of Week 1 (Gym games in every Period 2), with these notes. */
   private static Id generatedWith(String engineNotes) {
-    GeneratedWeek.Save request = GeneratedTestData.filled(
+    GeneratedWeekSave request = GeneratedTestData.filled(
       GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,
@@ -59,7 +59,7 @@ private class GeneratedHandEditTest {
    * Swim by hand in a group's Monday Lunch (Open after the first Generate), from a screen that
    * read the week at seen; the caller adds the engine's notes it sends.
    */
-  private static GeneratedWeek.HandEdits swimInLunch(
+  private static GeneratedHandEdits swimInLunch(
     Id draftId,
     String groupKey,
     String seen
@@ -68,7 +68,7 @@ private class GeneratedHandEditTest {
     SlotRunsTestData.useBlocks(
       new List<Id>{ ids.get('Period 1'), ids.get('Period 2'), ids.get('Lunch') }
     );
-    GeneratedWeek.HandEdits request = new GeneratedWeek.HandEdits();
+    GeneratedHandEdits request = new GeneratedHandEdits();
     request.scheduleId = draftId;
     request.revision = seen;
     request.edits = new List<SlotEdits.Edit>{
@@ -86,7 +86,7 @@ private class GeneratedHandEditTest {
   }
 
   private static SlotEdits.Result saved(
-    GeneratedWeek.HandEdits request,
+    GeneratedHandEdits request,
     String engineNotes
   ) {
     request.engineNotes = engineNotes;
@@ -96,7 +96,7 @@ private class GeneratedHandEditTest {
   // LOCK-1.1
   @IsTest
   static void aHandEditIsMadeLockedAndAnsweredWithTheWeekAndItsRevision() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = generatedWith(null);
       Test.startTest();
@@ -129,7 +129,7 @@ private class GeneratedHandEditTest {
 
   @IsTest
   static void aHandEditKeepsTheNotesItSendsOrLeavesThemAsTheyAre() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       String built = notes(ids, 'full');
       Id draftId = generatedWith(built);
@@ -160,14 +160,14 @@ private class GeneratedHandEditTest {
 
   @IsTest
   static void aHandEditFromAnOlderReadLeavesTheNewerNotes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedWith(notes(ids, 'full'));
       String seen = revisionNow(draftId);
       // The camp's setup and first build leave too few queries for the rest outside the test.
       Test.startTest();
       // Someone else rebuilt since this screen read the week, with notes of their own.
-      GeneratedWeek.Save rebuild = GeneratedTestData.filled(
+      GeneratedWeekSave rebuild = GeneratedTestData.filled(
         GeneratedTestData.request(
           GeneratedTestData.inputs(),
           GeneratedSaves.REBUILD,
@@ -190,11 +190,11 @@ private class GeneratedHandEditTest {
 
   @IsTest
   static void noRequestIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       try {
         GeneratedHandEdit.save(null);
         Assert.fail('A missing request must be refused.');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.areEqual(GeneratedTestData.UNREADABLE, e.getMessage());
       }
     }

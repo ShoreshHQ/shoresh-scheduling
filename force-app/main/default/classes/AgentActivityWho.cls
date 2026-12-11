@@ -109,7 +109,13 @@ public with sharing class AgentActivityWho {
       FROM Division__c
       WHERE Program__r.Season__c = :seasonId AND NoDivision__c = FALSE
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY
+        Program__r.SortOrder__c NULLS LAST,
+        Program__r.Name,
+        Program__c,
+        SortOrder__c NULLS LAST,
+        Name,
+        Id
     ]) {
       if (programId == null || division.Program__c == programId) {
         result.add(division);
@@ -120,7 +126,16 @@ public with sharing class AgentActivityWho {
       FROM Group__c
       WHERE Division__r.Program__r.Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY
+        Division__r.Program__r.SortOrder__c NULLS LAST,
+        Division__r.Program__r.Name,
+        Division__r.Program__c,
+        Division__r.SortOrder__c NULLS LAST,
+        Division__r.Name,
+        Division__c,
+        SortOrder__c NULLS LAST,
+        Name,
+        Id
     ]) {
       if (programId == null || row.Division__r.Program__c == programId) {
         result.add(row);
@@ -134,24 +149,19 @@ public with sharing class AgentActivityWho {
     String name,
     AgentSetupRecords.Found found
   ) {
-    List<Integer> at = new List<Integer>();
-    for (Integer i = 0; i < names.size(); i++) {
-      if (IncomingBatch.fold(names[i]) == IncomingBatch.fold(name)) {
-        at.add(i);
-      }
-    }
-    if (at.size() == 1) {
-      return at[0];
-    }
-    if (at.size() > 1) {
-      throw new ShoreshException(
-        'More than one is called "' +
-          name.left(80) +
-          '", so Shoresh can\'t tell which you mean. Nothing was changed.'
-      );
-    }
     CampLabels labels = found.labels;
-    throw new ShoreshException(
+    // As every name is found (FoundByName): two found are asked about naming each.
+    Integer at = FoundByName.at(
+      names,
+      name,
+      labels.pluralInSentence('Division') +
+        ' or ' +
+        labels.pluralInSentence('Group')
+    );
+    if (at >= 0) {
+      return at;
+    }
+    throw new SchedulingException(
       'There is no ' +
         labels.singularInSentence('Division') +
         ' or ' +

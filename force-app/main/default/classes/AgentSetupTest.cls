@@ -51,7 +51,7 @@ private class AgentSetupTest {
   // (here in an archived season, whose records can't be changed); nothing is renamed.
   @IsTest
   static void aRefusedRenameNamesTheRecordOnceByTheNameItHas() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       SeasonArchive.archive(GeneratedTestData.ids.get('Season'));
       String season = [
@@ -84,9 +84,9 @@ private class AgentSetupTest {
 
   // API-1.11: every change through an agent is refused in the same words without the access
   @IsTest
-  static void someoneWithoutShoreshRenamesNothing() {
+  static void someoneWithoutTheAppRenamesNothing() {
     String season;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       season = [
         SELECT Name
@@ -95,7 +95,7 @@ private class AgentSetupTest {
       ]
       .Name;
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       Test.startTest();
       List<Object> renamed = post(
         'rename',
@@ -114,7 +114,7 @@ private class AgentSetupTest {
 
   @IsTest
   static void renamingIsTheSetupTablesRowSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> renamed = post(
@@ -176,7 +176,7 @@ private class AgentSetupTest {
 
   @IsTest
   static void aRenameThatOnlyChangesCaseIsSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> renamed = post(
@@ -200,7 +200,7 @@ private class AgentSetupTest {
   // found; otherwise both are named, and their programs only when they are in different ones.
   @IsTest
   static void lookAlikeSetupRecordsAreFoundExactlyOrRefusedNamingBoth() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Program__c twin = new Program__c(
         Season__c = ids.get('Season'),
@@ -306,12 +306,12 @@ private class AgentSetupTest {
       );
       Assert.areEqual(400, groups[0], String.valueOf(groups[1]));
       Assert.areEqual(
-        '"GROUP A!" and "Group A" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
+        '"Group A" and "GROUP A!" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
         groups[1]
       );
       Assert.areEqual(400, divisions[0], String.valueOf(divisions[1]));
       Assert.areEqual(
-        'More than one division is called "Juniors". Say which program (program): MAIN!, Main.',
+        'More than one division is called "Juniors". Say which program (program): Main, MAIN!.',
         divisions[1]
       );
       Assert.areEqual(200, inTwin[0], String.valueOf(inTwin[1]));
@@ -342,7 +342,7 @@ private class AgentSetupTest {
   // API-1.48
   @IsTest
   static void deletingIsCampSetupsDeleteWithItsRefusals() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> inUse = post(
@@ -421,18 +421,31 @@ private class AgentSetupTest {
   // with nothing deleted; the confirm the question gave (fields in any order) deletes.
   @IsTest
   static void aDeleteIsDoneOnlyWithTheConfirmItsQuestionGave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
-      Test.startTest();
       List<Object> asked = deleteOnce(
         new Map<String, Object>{ 'kind' => 'group', 'name' => 'Group B' }
       );
       Integer afterAsking = groupsCalled('Group B');
       String forB = AgentAskFirstTestCalls.confirmIn(RestContext.response);
-      deleteOnce(
-        new Map<String, Object>{ 'kind' => 'group', 'name' => 'Group C' }
+      // Group C's confirm worked out without the try (API-1.181): each ask tries the delete as its
+      // yes would, so the setup's limits hold one ask and the test's the two requests it checks.
+      String forC = AgentAskFirstTestCalls.confirmUntried(
+        new AgentDeleteSetup(),
+        new Map<String, Object>{
+          'season' => [
+            SELECT Name
+            FROM Season__c
+            WHERE Id = :GeneratedTestData.ids.get('Season')
+            WITH SYSTEM_MODE
+          ]
+          .Name,
+          'kind' => 'group',
+          'name' => 'Group C'
+        },
+        '/services/apexrest/v1/delete_from_setup'
       );
-      String forC = AgentAskFirstTestCalls.confirmIn(RestContext.response);
+      Test.startTest();
       List<Object> wrong = deleteOnce(
         new Map<String, Object>{
           'kind' => 'group',
@@ -489,7 +502,7 @@ private class AgentSetupTest {
   // the old confirm deletes nothing.
   @IsTest
   static void aDeleteConfirmIsForTheRecordShownNotOneNamedTheSameSince() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       deleteOnce(
@@ -555,13 +568,10 @@ private class AgentSetupTest {
   // what the screen refuses, with nothing deleted.
   @IsTest
   static void theAiAsksCampSetupsQuestionBeforeADelete() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       // Teens: a program nothing else uses (Main's groups are in "Who can do it").
-      Id teens = ShoreshTestData.program(
-          GeneratedTestData.ids.get('Season'),
-          'Teens'
-        )
+      Id teens = TestData.program(GeneratedTestData.ids.get('Season'), 'Teens')
         .Id;
       Database.insert(
         new Schedule__c(
@@ -606,7 +616,7 @@ private class AgentSetupTest {
 
   @IsTest
   static void aBlankStartSomeoneElseBeatIsSaidSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id program = GeneratedTestData.ids.get('Main');
       Id week = GeneratedTestData.ids.get('Week 1');
@@ -630,6 +640,77 @@ private class AgentSetupTest {
       Assert.areEqual(
         'Someone else started this week; nothing was copied.',
         AgentStartWeek.someoneElse(CampLabels.modelTermsOnly(), true)
+      );
+    }
+  }
+
+  // API-1.48, API-1.177: a delete Camp Setup's question allows but its save refuses (deleting
+  // Lunch would leave a fixed activity running past the end of the day) is refused in the save's
+  // words, nothing removed, as a refusal (400), not a conflict or a failure Shoresh can't explain.
+  @IsTest
+  static void aDeleteTheSaveRefusesIsSaidInItsWordsWithNothingRemoved() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      FixedActivity__c rest = SetTimeTestData.fixed(ids, 'Rest', 'Period 2');
+      rest.Length__c = 2;
+      SetTimeTestData.save(new List<SObject>{ rest });
+      String season = [
+        SELECT Name
+        FROM Season__c
+        WHERE Id = :ids.get('Season')
+        WITH SYSTEM_MODE
+      ]
+      .Name;
+      Test.startTest();
+      List<Object> refused = post(
+        'delete',
+        new Map<String, Object>{
+          'season' => season,
+          'kind' => 'time_block',
+          'name' => 'Lunch'
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.isTrue(
+        String.valueOf(refused[1])
+          .startsWith(
+            '"Lunch" not deleted. Nothing was removed. "Rest" takes 2 time blocks, which would run past the last time block of Main.'
+          ),
+        String.valueOf(refused[1])
+      );
+      Assert.areEqual(
+        1,
+        [
+          SELECT COUNT()
+          FROM TimeBlock__c
+          WHERE Id = :ids.get('Lunch')
+          WITH SYSTEM_MODE
+        ]
+      );
+    }
+  }
+
+  // API-1.48: a bunk deleted from setup through an AI says, as Camp Setup's Delete does, how many
+  // schedules it was in, which keep its name.
+  @IsTest
+  static void aDeletedBunkSaysTheSchedulesItWasIn() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      GeneratedTestData.generated();
+      Test.startTest();
+      List<Object> deleted = post(
+        'delete',
+        new Map<String, Object>{ 'kind' => 'group', 'name' => 'Group B' }
+      );
+      Test.stopTest();
+      Assert.areEqual(200, deleted[0], String.valueOf(deleted[1]));
+      Assert.isTrue(
+        Pattern.matches(
+          'Deleted "Group B"\\. It was in \\d+ schedules?; they keep its name\\.',
+          String.valueOf(deleted[1])
+        ),
+        String.valueOf(deleted[1])
       );
     }
   }

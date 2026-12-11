@@ -2,11 +2,12 @@ import { LightningElement, api } from "lwc";
 import {
   dailyGrid,
   days,
+  withDivisionsOf,
   withRaindrops,
   withSpecials
-} from "c/shoreshScheduleViews";
-import { buildTerms } from "c/shoreshTerms";
-import { setDayNaming } from "c/shoreshDayNames";
+} from "c/scheduleViews";
+import { buildTerms } from "c/terms";
+import { setDayNaming } from "c/dayNames";
 
 // Salesforce's .slds-assistive-text, as SLDS has it.
 const ASSISTIVE =
@@ -14,11 +15,11 @@ const ASSISTIVE =
 
 /**
  * Shoresh's own view of a published week in an AI chat (docs/protocol/api.md API-1.26): each day's
- * Daily View, drawn by the Schedules screen's own grid (c/shoreshScheduleGrid) from the Schedules
- * screen's own view module (c/shoreshScheduleViews), on what /v1/week_view answers: the same
+ * Daily View, drawn by the Schedules screen's own grid (c/scheduleGrid) from the Schedules
+ * screen's own view module (c/scheduleViews), on what /v1/week_view answers: the same
  * days the screen opens, with the camp's words. Nothing here works anything out of its own.
  *
- * week: { season, week, labels, programs: [{ program, view }] }.
+ * week: { season, week, labels, programs: [{ program, view }], groupDivisions }.
  */
 export default class WeekView extends LightningElement {
   @api week;
@@ -28,17 +29,15 @@ export default class WeekView extends LightningElement {
    * outside Salesforce doesn't have: given here, the same rule, inside each grid.
    */
   renderedCallback() {
-    this.template
-      .querySelectorAll("c-shoresh-schedule-grid")
-      .forEach((grid) => {
-        const root = grid.shadowRoot;
-        if (root && !root.querySelector("style[data-assistive]")) {
-          const style = document.createElement("style");
-          style.dataset.assistive = "";
-          style.textContent = ASSISTIVE;
-          root.appendChild(style);
-        }
-      });
+    this.template.querySelectorAll("c-schedule-grid").forEach((grid) => {
+      const root = grid.shadowRoot;
+      if (root && !root.querySelector("style[data-assistive]")) {
+        const style = document.createElement("style");
+        style.dataset.assistive = "";
+        style.textContent = ASSISTIVE;
+        root.appendChild(style);
+      }
+    });
   }
 
   get title() {
@@ -52,9 +51,13 @@ export default class WeekView extends LightningElement {
     const t = buildTerms(this.week.labels);
     setDayNaming(this.week.dayNaming);
     const many = this.week.programs.length > 1;
+    const divisionOf = new Map(Object.entries(this.week.groupDivisions || {}));
     return this.week.programs.map((p, i) => {
-      // As the Schedules page shows a published week (shoreshSchedules: shown).
-      const shown = withRaindrops(withSpecials(p.view));
+      // As the Schedules page shows a published week (schedules: shown), two groups of
+      // one name with their divisions (DIV-1.4).
+      const shown = withRaindrops(
+        withDivisionsOf(withSpecials(p.view), divisionOf)
+      );
       return {
         key: String(i),
         name: many ? p.program : null,

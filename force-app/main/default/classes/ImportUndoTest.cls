@@ -8,7 +8,7 @@ private class ImportUndoTest {
   // test (keptSeason). The tests that need a full season still build their own.
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Season__c season;
     System.runAs(scheduler) {
       season = seasonWithWeek();
@@ -33,9 +33,9 @@ private class ImportUndoTest {
   }
 
   private static Season__c seasonWithWeek() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-    ShoreshTestData.weeks(season.Id, 1);
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    Season__c season = TestData.season(camp.Id, 'Summer 2027');
+    TestData.weeks(season.Id, 1);
     return season;
   }
 
@@ -50,7 +50,9 @@ private class ImportUndoTest {
         LIMIT 1
       ]
     );
-    return ImportController.saveSetup(JSON.serialize(plan));
+    return ImportController.saveSetup(
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+    );
   }
 
   /** How many of a kind of record (with a Season__c field) the season has. */
@@ -117,8 +119,12 @@ private class ImportUndoTest {
           new List<Object>{ 'key', 'kind|Library', 'answer', 'recurring' }
         )
       );
-      ImportController.saveSetup(JSON.serialize(plan));
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
       List<ImportAnswers.Answer> answers = ImportController.getAnswers(
         season.Camp__c
       );
@@ -127,7 +133,9 @@ private class ImportUndoTest {
       Assert.areEqual('recurring', answers[0].answer);
       Map<String, Object> forget = ImportTestPlans.emptyPlan(season.Id);
       ((List<Object>) forget.get('forget')).add('kind|Library');
-      ImportController.saveSetup(JSON.serialize(forget));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(forget))
+      );
       Assert.areEqual(0, ImportController.getAnswers(season.Camp__c).size());
     }
   }
@@ -207,7 +215,7 @@ private class ImportUndoTest {
         WHERE Season__c = :season.Id
         LIMIT 1
       ];
-      ShoreshTestData.saveWeekExceptions(
+      TestData.saveWeekExceptions(
         new List<WeekException__c>{
           new WeekException__c(Week__c = week.Id, Group__c = bunk1.Id)
         },
@@ -241,8 +249,8 @@ private class ImportUndoTest {
   static void undoPutsBackWhatTheImportChanged() {
     // Its own camp (a full season), made by the scheduler setup made.
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       TimeBlock__c period1 = [
         SELECT Id, EndTime__c
         FROM TimeBlock__c
@@ -266,7 +274,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Assert.areEqual(
         Time.newInstance(9, 50, 0, 0),
@@ -289,7 +297,9 @@ private class ImportUndoTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
       ImportSetupSaves.Result first = ImportController.saveSetup(
-        JSON.serialize(ImportTestPlans.newCamp(season.Id))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(ImportTestPlans.newCamp(season.Id))
+        )
       );
       Map<String, Object> second = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
@@ -307,7 +317,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result later = ImportController.saveSetup(
-        JSON.serialize(second)
+        ImportTestStamps.lastYearSeen(JSON.serialize(second))
       );
       // The earlier import is dated before: an undone record can't be dated after its change.
       Test.setCreatedDate(first.importId, Datetime.now().addMinutes(-1));
@@ -411,15 +421,15 @@ private class ImportUndoTest {
   static void numbersAndDaysArePutBack() {
     // Its own camp (a full season), made by the scheduler setup made.
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       Program__c main = [
         SELECT Id, Friday__c
         FROM Program__c
         WHERE Season__c = :season.Id
         LIMIT 1
       ];
-      Activity__c swim = ShoreshTestData.activity(season.Id, 'Swim', null);
+      Activity__c swim = TestData.activity(season.Id, 'Swim', null);
       Database.insert(swim, AccessLevel.SYSTEM_MODE);
       Map<String, Object> plan = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
@@ -444,7 +454,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Test.startTest();
       ImportUndo.Result undone = ImportController.undoImport(result.importId);
@@ -465,8 +475,8 @@ private class ImportUndoTest {
   @IsTest
   static void aGroupImportedInNoDivisionIsUndone() {
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       Program__c main = [
         SELECT Id
         FROM Program__c
@@ -509,7 +519,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Assert.isTrue(
         [SELECT Division__r.NoDivision__c FROM Group__c WHERE Name = 'Tent 1']
@@ -534,8 +544,8 @@ private class ImportUndoTest {
   @IsTest
   static void aGroupMovedOutOfNoDivisionGoesBackIntoNoDivision() {
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       Group__c groupA = [
         SELECT Id, Division__c, Division__r.Program__c
         FROM Group__c
@@ -566,7 +576,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Assert.areEqual(
         0,
@@ -593,8 +603,8 @@ private class ImportUndoTest {
   static void aGroupMovedIntoANewDivisionGoesHomeAndTheDivisionGoes() {
     // Its own camp (a full season), made by the scheduler setup made.
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
       Program__c main = [
         SELECT Id
         FROM Program__c
@@ -639,7 +649,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Test.startTest();
       ImportUndo.Result undone = ImportController.undoImport(result.importId);
@@ -669,7 +679,9 @@ private class ImportUndoTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
       ImportSetupSaves.Result built = ImportController.saveSetup(
-        JSON.serialize(ImportTestPlans.newCamp(season.Id))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(ImportTestPlans.newCamp(season.Id))
+        )
       );
       Map<String, Object> versionOnly = ImportTestPlans.emptyPlan(season.Id);
       Program__c main = [
@@ -742,7 +754,7 @@ private class ImportUndoTest {
       }
       ((List<Object>) versionOnly.get('versions')).add(version);
       ImportSetupSaves.Result later = ImportController.saveSetup(
-        JSON.serialize(versionOnly)
+        ImportTestStamps.lastYearSeen(JSON.serialize(versionOnly))
       );
       Test.setCreatedDate(built.importId, Datetime.now().addMinutes(-1));
       Test.startTest();
@@ -781,16 +793,18 @@ private class ImportUndoTest {
         new List<Object>{ 'key', 'L|Barn', 'name', 'Barn', 'groupsThatFit', 1 }
       )
     );
-    return ImportController.saveSetup(JSON.serialize(plan));
+    return ImportController.saveSetup(
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+    );
   }
 
   @IsTest
   static void aRefusalStopsTheWholeUndoAndSaysWhy() {
     // Its own camp (a full season), made by the scheduler setup made.
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Activity__c swim = ShoreshTestData.activity(season.Id, 'Swim', null);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Activity__c swim = TestData.activity(season.Id, 'Swim', null);
       Database.insert(swim, AccessLevel.SYSTEM_MODE);
       ImportSetupSaves.Result result = swimLengthImport(season, swim);
       // What Undo would put back is now refused by a rule (length at least 1).
@@ -834,9 +848,9 @@ private class ImportUndoTest {
   static void aChangedRecordDeletedSinceIsNamed() {
     // Its own camp (a full season), made by the scheduler setup made.
     System.runAs(scheduler(KeptCamp.keptIds())) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Activity__c swim = ShoreshTestData.activity(season.Id, 'Swim', null);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Activity__c swim = TestData.activity(season.Id, 'Swim', null);
       Database.insert(swim, AccessLevel.SYSTEM_MODE);
       ImportSetupSaves.Result result = swimLengthImport(season, swim);
       Database.delete(swim, AccessLevel.USER_MODE);
@@ -854,8 +868,24 @@ private class ImportUndoTest {
     Map<String, Id> kept = KeptCamp.keptIds();
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
+      // Two small imports: which is last is the point, not what they bring in.
+      Map<String, Object> shed = ImportTestPlans.emptyPlan(season.Id);
+      ImportTestPlans.add(
+        shed,
+        'locations',
+        ImportTestPlans.entry(
+          new List<Object>{
+            'key',
+            'L|Shed',
+            'name',
+            'Shed',
+            'groupsThatFit',
+            1
+          }
+        )
+      );
       ImportSetupSaves.Result first = ImportController.saveSetup(
-        JSON.serialize(ImportTestPlans.newCamp(season.Id))
+        ImportTestStamps.lastYearSeen(JSON.serialize(shed))
       );
       Map<String, Object> second = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
@@ -873,11 +903,13 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result later = ImportController.saveSetup(
-        JSON.serialize(second)
+        ImportTestStamps.lastYearSeen(JSON.serialize(second))
       );
       Datetime sameSecond = Datetime.now().addMinutes(-1);
       Test.setCreatedDate(first.importId, sameSecond);
       Test.setCreatedDate(later.importId, sameSecond);
+      // The Undos, each a request of its own, with limits apart from the two imports.
+      Test.startTest();
       Assert.areEqual(later.importId, ImportUndo.latest(season.Id));
       try {
         ImportController.undoImport(first.importId);
@@ -886,6 +918,7 @@ private class ImportUndoTest {
         Assert.areEqual('Only the last import can be undone.', e.getMessage());
       }
       ImportController.undoImport(later.importId);
+      Test.stopTest();
       Assert.areEqual(0, [SELECT COUNT() FROM Location__c WHERE Name = 'Barn']);
     }
   }
@@ -896,7 +929,9 @@ private class ImportUndoTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
       ImportSetupSaves.Result first = ImportController.saveSetup(
-        JSON.serialize(ImportTestPlans.newCamp(season.Id))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(ImportTestPlans.newCamp(season.Id))
+        )
       );
       Map<String, Object> second = ImportTestPlans.emptyPlan(season.Id);
       ImportTestPlans.add(
@@ -914,7 +949,7 @@ private class ImportUndoTest {
         )
       );
       ImportSetupSaves.Result later = ImportController.saveSetup(
-        JSON.serialize(second)
+        ImportTestStamps.lastYearSeen(JSON.serialize(second))
       );
       Test.setCreatedDate(first.importId, Datetime.now().addMinutes(-1));
       Test.startTest();
@@ -933,7 +968,7 @@ private class ImportUndoTest {
       );
       // The next import brings Undo back, for that import.
       ImportSetupSaves.Result next = ImportController.saveSetup(
-        JSON.serialize(second)
+        ImportTestStamps.lastYearSeen(JSON.serialize(second))
       );
       Assert.areEqual(
         next.importId,
@@ -949,7 +984,9 @@ private class ImportUndoTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(ImportTestPlans.newCamp(season.Id))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(ImportTestPlans.newCamp(season.Id))
+        )
       );
       Program__c main = [
         SELECT Id

@@ -17,13 +17,19 @@ public class ElectiveSeatsCamp {
   public List<Id> campers = new List<Id>();
 
   public ElectiveSeatsCamp(Integer camperCount) {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     campId = camp.Id;
-    ShoreshTestData.fullSeason(camp.Id);
-    ids = ShoreshTestData.lastSeasonIds.clone();
+    TestData.fullSeason(camp.Id);
+    ids = TestData.lastSeasonIds.clone();
     makeMenu();
     makeSchedule();
     makeRun(camperCount);
+  }
+
+  // For ElectiveSeatsCampKept: this camp as a class's @TestSetup kept it, nothing made.
+  @TestVisible
+  private ElectiveSeatsCamp() {
+    return;
   }
 
   private void makeMenu() {
@@ -36,7 +42,7 @@ public class ElectiveSeatsCamp {
         'Ceramics'
       }
     ) {
-      activities.add(ShoreshTestData.activity(ids.get('Season'), name, null));
+      activities.add(TestData.activity(ids.get('Season'), name, null));
     }
     Database.insert(activities, AccessLevel.USER_MODE);
     for (Activity__c activity : activities) {

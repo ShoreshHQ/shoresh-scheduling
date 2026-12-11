@@ -14,11 +14,11 @@ public with sharing class RowSeen {
     }
     Schema.SObjectType kind = record.getSObjectType();
     if (seen.getSObjectType() != kind) {
-      throw new ShoreshException('These screens can\'t save that.');
+      throw new SchedulingException('These screens can\'t save that.');
     }
     Set<String> sent = record.getPopulatedFieldsAsMap().keySet();
     for (String name : seen.getPopulatedFieldsAsMap().keySet()) {
-      Schema.SObjectField field = ShoreshSchema.field(kind, name);
+      Schema.SObjectField field = PackageSchema.field(kind, name);
       if (name != 'Id' && field != null && sent.contains(name)) {
         result.put(name, field);
       }
@@ -34,19 +34,19 @@ public with sharing class RowSeen {
   ) {
     Set<String> columns = new Set<String>{ 'Id', 'Name' };
     for (Schema.SObjectField field : fields) {
-      columns.add(ShoreshSchema.queryName(field));
+      columns.add(PackageSchema.queryName(field));
     }
     List<SObject> found = Database.queryWithBinds(
       'SELECT ' +
         String.join(new List<String>(columns), ', ') +
         ' FROM ' +
-        ShoreshSchema.queryName(record.getSObjectType()) +
+        PackageSchema.queryName(record.getSObjectType()) +
         ' WHERE Id = :recordId FOR UPDATE',
       new Map<String, Object>{ 'recordId' => record.Id },
       AccessLevel.USER_MODE
     );
     if (found.isEmpty()) {
-      throw new ShoreshException(goneMessage(nameOf(record, seen)));
+      throw new SchedulingException(goneMessage(nameOf(record, seen)));
     }
     return found[0];
   }

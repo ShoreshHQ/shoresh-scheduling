@@ -1,5 +1,5 @@
 /**
- * A name as camps type it (docs/protocol/api.md API-1.25), as AgentWeeks.named (AgentNamed) finds a program,
+ * A name as camps type it (docs/protocol/api.md API-1.25), as AgentWeeks.named (FoundByName) finds a program,
  * elective set or special day: exactly so wins, one that reads the same is taken, and two that
  * read the same are refused naming both, never one picked silently. Records in memory only.
  */
@@ -16,7 +16,7 @@ private class AgentWeeksNamedTest {
   private static String refusal(List<SObject> rows, String asked) {
     try {
       AgentWeeks.named(rows, asked, 'Program');
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       return e.getMessage();
     }
     return null;

@@ -9,12 +9,15 @@ public with sharing class AgentFields {
     Object parsed;
     try {
       Blob sent = RestContext.request.requestBody;
-      parsed = sent == null ? null : JSON.deserializeUntyped(sent.toString());
+      String text = sent?.toString();
+      parsed = text == null ? null : JSON.deserializeUntyped(text);
+      // The body as sent, its text and as read, held at once (a large camp's seats, CORE-6.22).
+      HeapPeak.note('the body read');
     } catch (JSONException e) {
       parsed = null;
     }
     if (!(parsed instanceof Map<String, Object>)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send what to do by name, like {"season": "Summer 2026"}.'
       );
     }
@@ -40,7 +43,7 @@ public with sharing class AgentFields {
       }
       List<String> known = new List<String>(fields);
       known.sort();
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Shoresh doesn\'t know the field "' +
           name.left(40) +
           '". The fields are: ' +
@@ -59,7 +62,7 @@ public with sharing class AgentFields {
     if (value instanceof List<Object>) {
       return (List<Object>) value;
     }
-    throw new ShoreshException('The ' + field + ' is a list.');
+    throw new SchedulingException('The ' + field + ' is a list.');
   }
 
   /** A field as text ('' when left out); a value that isn't text is refused. */
@@ -69,55 +72,10 @@ public with sharing class AgentFields {
       return '';
     }
     if (!(value instanceof String)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'The ' + field + ' is text, like "' + field + '": "Week 2".'
       );
     }
     return ((String) value).normalizeSpace();
-  }
-
-  /** Whether two or more of the names read as asked (as camps type names). */
-  public static Boolean twoReadAs(List<String> names, String asked) {
-    Integer alike = 0;
-    for (String name : names) {
-      if (IncomingBatch.fold(name) == IncomingBatch.fold(asked)) {
-        alike++;
-      }
-    }
-    return alike > 1;
-  }
-
-  /**
-   * Where the one name that reads as asked is (as camps type names), or -1 when none does. Two
-   * that read the same are refused, naming both: Shoresh never picks one silently. aWhat: what
-   * they are, with its article, in the camp's words ("a group", "an Edah": CORE-1.0).
-   */
-  public static Integer onlyOne(
-    List<String> names,
-    String asked,
-    String aWhat
-  ) {
-    Integer found = -1;
-    if (String.isBlank(asked)) {
-      return found;
-    }
-    for (Integer i = 0; i < names.size(); i++) {
-      if (IncomingBatch.fold(names[i]) != IncomingBatch.fold(asked)) {
-        continue;
-      }
-      if (found >= 0) {
-        throw new ShoreshException(
-          '"' +
-            names[found] +
-            '" and "' +
-            names[i] +
-            '" are both ' +
-            aWhat +
-            ' called that on that day, so Shoresh can\'t tell which you mean. Nothing was changed.'
-        );
-      }
-      found = i;
-    }
-    return found;
   }
 }

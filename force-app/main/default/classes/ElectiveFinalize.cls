@@ -17,6 +17,9 @@
 public with sharing class ElectiveFinalize {
   // Schedule__c.VersionReason__c of the version Finalize keeps.
   public static final String ELECTIVES_FINALIZED = 'ElectivesFinalized';
+  // What a seat given its names counts as, against the rows one request saves (finalizeRun).
+  @TestVisible
+  private static final Integer NAMED_SEAT_ROWS = 3;
 
   /** Finalize, or refused with the reason. */
   public static ElectiveSeats.RunView finalizeRun(Id runId, Decimal revision) {
@@ -24,15 +27,15 @@ public with sharing class ElectiveFinalize {
     state.refuseUnlessCurrent(revision);
     refuseUnready(state);
     // ELECT-5.7: an offering over its seats is shown while the seats are a draft, and refused here.
-    List<String> over = new ElectiveOverAtFinalize(state).find();
+    List<String> over = new ElectiveRunSeats(state).overSeats();
     if (!over.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(over[0], 'Move a camper, then finalize.')
       );
     }
     List<String> clashes = new ElectivePlaceClashes(state).find();
     if (!clashes.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Double-booked on the schedule (' +
           String.join(clashes, '; ') +
           AgentRefusal.withFix(').', 'Fix it, then finalize.')
@@ -41,18 +44,21 @@ public with sharing class ElectiveFinalize {
     Savepoint before = Database.setSavepoint();
     try {
       Id versionId = keepSchedule(state);
-      List<Assignment__c> named = namedSeats(state);
-      // The version kept is a few rows (its days); the seats and the run are the rest.
+      HeldRows named = namedSeats(state);
+      // The version kept is a few rows (its days); the seats and the run are the rest. A seat named
+      // counts three times, so the largest Finalize one request saves stays under half its CPU time
+      // (CORE-6.22). Measured in the namespaced test org, 2026-12-07: 5,980 named took 5.0 to 6.7 s;
+      // 1,980, the most now, 2.0 to 2.3 s.
       if (
         !ElectiveSeatSaves.fitsOneSave(
-          named.size() + state.days.stored.size() + 3
+          NAMED_SEAT_ROWS * named.size() + state.days.stored.size() + 3
         )
       ) {
         // ADR 0018 choice 59: the names go on in the background; Final once every seat has them.
         new ElectiveFinalizeRows(runId, named, versionId).begin();
         return ElectiveSeats.open(runId);
       }
-      Database.update(named, true, AccessLevel.USER_MODE);
+      Database.update(named.takeAll(), true, AccessLevel.USER_MODE);
       state.bump(ElectiveFinalizeRows.finalFields(versionId));
     } catch (Exception e) {
       Database.rollback(before);
@@ -86,7 +92,7 @@ public with sharing class ElectiveFinalize {
 
   private static void refuseUnready(ElectiveRunState state) {
     if (state.seats.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.say(
           'Assign ' + state.labels().pluralInSentence('Seats') + ' first.',
           'No ' +
@@ -96,7 +102,7 @@ public with sharing class ElectiveFinalize {
       );
     }
     if (state.live.fingerprint() != state.run.TimesFingerprint__c) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentRefusal.withFix(
           'Schedule changed since ' +
             state.labels().pluralInSentence('Seats') +
@@ -112,7 +118,7 @@ public with sharing class ElectiveFinalize {
         ElectiveSeatChecks.blockOf(seat)
       );
       if (at == null || !at.offeringIds.contains(seat.Offering__c)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           AgentRefusal.withFix(
             notFitting(state, seat, at),
             'Move it, or assign again, then finalize.'
@@ -172,9 +178,21 @@ public with sharing class ElectiveFinalize {
     );
   }
 
-  /** Each seat with the names it was finalized with, so its downloads never change. */
-  private static List<Assignment__c> namedSeats(ElectiveRunState state) {
-    List<Assignment__c> result = new List<Assignment__c>();
+  /**
+   * Each seat with the names it was finalized with, so its downloads never change; held as their
+   * values (HeldRows), not as records, so a large camp's 12,000 aren't held twice (CORE-6.22).
+   */
+  private static HeldRows namedSeats(ElectiveRunState state) {
+    HeldRows result = new HeldRows(
+      Assignment__c.SObjectType,
+      new List<SObjectField>{
+        Assignment__c.Id,
+        Assignment__c.TimeName__c,
+        Assignment__c.ActivityName__c,
+        Assignment__c.LocationName__c,
+        Assignment__c.GroupName__c
+      }
+    );
     for (Assignment__c seat : state.seats) {
       Offering__c offering = state.offeringsById.get(seat.Offering__c);
       Group__c grp = state.groups.get(seat.Group__c);
@@ -184,13 +202,13 @@ public with sharing class ElectiveFinalize {
         ElectiveSeatChecks.blockOf(seat)
       );
       result.add(
-        new Assignment__c(
-          Id = seat.Id,
-          TimeName__c = at?.blockName?.left(80),
-          ActivityName__c = offering?.Activity__r?.Name?.left(80),
-          LocationName__c = offering?.Activity__r?.Location__r?.Name?.left(80),
-          GroupName__c = grp?.Name?.left(80)
-        )
+        new List<Object>{
+          seat.Id,
+          at?.blockName?.left(80),
+          offering?.Activity__r?.Name?.left(80),
+          offering?.Activity__r?.Location__r?.Name?.left(80),
+          grp?.Name?.left(80)
+        }
       );
     }
     return result;
@@ -202,12 +220,11 @@ public with sharing class ElectiveFinalize {
   public static ElectiveSeats.RunView startNewVersion(Id runId) {
     ElectiveRunState state = ElectiveRunState.held(runId);
     if (!state.isFinal()) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
+      throw new SchedulingException(
+        AgentRefusal.reload(
           '"' +
             state.run.Name +
-            '" isn\'t final, so there is nothing to change back.',
-          'Reload the page.'
+            '" isn\'t final, so there is nothing to change back.'
         )
       );
     }
@@ -250,7 +267,7 @@ public with sharing class ElectiveFinalize {
       LIMIT 1
     ];
     if (!working.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' + run.Name + '" is already being changed. Choose Draft in its menu.'
       );
     }

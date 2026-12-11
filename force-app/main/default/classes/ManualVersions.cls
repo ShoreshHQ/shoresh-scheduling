@@ -92,7 +92,11 @@ public with sharing class ManualVersions {
       Schedule__c version = ManualVersions.versionOf(versionId, draft);
       List<ScheduleDays.DayGrid> current = ScheduleDays.read(draftId);
       if (
-        !WeekTickets.seenNullNever(WeekTickets.stamp(current), seenRevisions)
+        !WeekTickets.stillAsSeen(
+          WeekTickets.Change.WHOLE_WEEK,
+          WeekTickets.stamp(current),
+          seenRevisions
+        )
       ) {
         throw new ManualVersions.ChangedSinceException();
       }
@@ -169,7 +173,7 @@ public with sharing class ManualVersions {
       CampLabels labels = CampLabels.forCamp(
         draft.Program__r.Season__r.Camp__c
       );
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' +
           version.Name +
           '" was the ' +
@@ -204,7 +208,7 @@ public with sharing class ManualVersions {
       found[0].Program__c != draft.Program__c ||
       found[0].Week__c != draft.Week__c
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That ' +
           labels.singularInSentence('Version') +
           ' was not found. It may have been deleted.'
@@ -234,7 +238,7 @@ public with sharing class ManualVersions {
   ) {
     for (ScheduleDays.DayGrid day : days) {
       if (day.grid == null) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'A day could not be read (' +
             day.problem +
             '), so nothing was changed.'

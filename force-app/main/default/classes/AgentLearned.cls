@@ -1,7 +1,7 @@
 /**
- * "What Shoresh has learned" (c/shoreshLearned, LearnedController) through an agent or the command
+ * "What Shoresh has learned" (c/learned, LearnedController) through an agent or the command
  * line (docs/protocol/api.md API-1.93 to API-1.97). The screen's list is worked out where the
- * screen works it out, outside Salesforce (the connector runs c/shoreshLearned history.js), so
+ * screen works it out, outside Salesforce (the connector runs c/learned history.js), so
  * the read answers what the screen reads, as JSON:
  *   GET /v1/read_learned_answers?season=  the season's setup (the camp's words and names), the
  *       camp's remembered answers (LearnedController.getLearned) and their history
@@ -59,7 +59,7 @@ global with sharing class AgentLearned implements AgentRequest.Read {
     try {
       answerId = Id.valueOf(raw(body, 'answer_id'));
     } catch (Exception e) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say the answer as read_learned_answers names it (answer_id).' + NOTHING
       );
     }
@@ -80,13 +80,11 @@ global with sharing class AgentLearned implements AgentRequest.Read {
   }
 
   public static String seenOf(Map<String, Object> body) {
-    if (!body.containsKey('seen') || body.get('seen') == null) {
-      throw new ShoreshException(
-        'Say what read_learned_answers gave as seen, so a change someone made since isn\'t replaced unseen.' +
-        NOTHING
-      );
-    }
-    return String.valueOf(body.get('seen'));
+    return AgentSeen.value(
+      body,
+      'Say what read_learned_answers gave as seen, so a change someone made since isn\'t replaced unseen.' +
+      NOTHING
+    );
   }
 
   /** A field as sent, spaces kept (a pattern's name is as the camp wrote it). */
@@ -103,7 +101,7 @@ global with sharing class AgentLearned implements AgentRequest.Read {
   }
 
   /** A refusal from the screen's own action, in its words: nothing was changed. */
-  public static ShoreshException refused(Exception e) {
-    return new ShoreshException(ScreenErrors.words(e) + NOTHING);
+  public static Exception refused(Exception e) {
+    return AgentRefusal.wrapped('', e, NOTHING);
   }
 }

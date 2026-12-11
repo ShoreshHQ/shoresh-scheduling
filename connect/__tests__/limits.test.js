@@ -9,7 +9,7 @@ const { fileOf } = require("../imports");
 const { call: callAs, importModules } = require("../client");
 
 const LWC = path.resolve(__dirname, "../../force-app/main/default/lwc");
-const engine = require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`);
+const engine = require(`${LWC}/importEngine/importEngine.js`);
 const call = (name, input, options) =>
   callAs(name, input, {
     camp: async () => ({ namespace: "", version: null }),
@@ -81,16 +81,17 @@ describe("import_list and import_last_year with a file over a limit", () => {
   const imports = async () =>
     importModules({
       engine,
-      lists: require(`${LWC}/shoreshLists/shoreshLists.js`),
-      table: require(`${LWC}/shoreshListImport/table.js`),
-      terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-      screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-      remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-      patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-      choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-      flow: require(`${LWC}/shoreshImport/flow.js`),
-      summary: require(`${LWC}/shoreshImport/summary.js`),
-      fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+      lists: require(`${LWC}/lists/lists.js`),
+      table: require(`${LWC}/listImport/table.js`),
+      listFlow: require(`${LWC}/listImport/flow.js`),
+      terms: require(`${LWC}/terms/terms.js`),
+      screens: require(`${LWC}/screens/screens.js`),
+      remembered: require(`${LWC}/remembered/remembered.js`),
+      patterns: require(`${LWC}/patterns/patterns.js`),
+      choices: require(`${LWC}/choicesReader/choicesReader.js`),
+      flow: require(`${LWC}/importScreen/flow.js`),
+      summary: require(`${LWC}/importScreen/summary.js`),
+      fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
     });
   const setup = {
     season: { Id: "a00000000000001AAA", Name: "Summer 2026" },

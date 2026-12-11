@@ -4,6 +4,9 @@
  * (SeasonWeeks.programDays, WeekCalendar). In user mode.
  */
 public with sharing class SeasonWeeksFollow {
+  /** Weeks saved as they are, in user mode. */
+  public static final SetupWrite.WeekSaves IN_USER_MODE = new WeeksFollowSave.InUserMode();
+
   /** A week whose dates followed the programs' days (followProgramDays): now, and before. */
   public class Moved {
     @AuraEnabled
@@ -36,6 +39,17 @@ public with sharing class SeasonWeeksFollow {
    * next build uses its new days.
    */
   public static Followed followProgramDays(Id seasonId) {
+    return followProgramDays(seasonId, IN_USER_MODE);
+  }
+
+  /**
+   * The same, the weeks saved through saves (an import's, so its Undo puts them back; SetupWrite
+   * rule 5), or IN_USER_MODE.
+   */
+  public static Followed followProgramDays(
+    Id seasonId,
+    SetupWrite.WeekSaves saves
+  ) {
     Season__c season = [
       SELECT
         Id,
@@ -133,7 +147,7 @@ public with sharing class SeasonWeeksFollow {
         '.';
       return result;
     }
-    Database.update(changed, AccessLevel.USER_MODE);
+    WeeksFollowSave.save(changed, saves, labels);
     result.said = saidOf(
       result.moved,
       lastWeek(weeks, ranges, season.EndDate__c),
@@ -163,19 +177,12 @@ public with sharing class SeasonWeeksFollow {
     return null;
   }
 
-  /** Undo of followProgramDays: each week back on the dates it had. */
+  /**
+   * Undo of followProgramDays: each week back on the dates it had, only while it still has the
+   * dates the following gave it (WeeksPutBack, CORE-6.26).
+   */
   public static void putBack(List<Moved> moved) {
-    List<Week__c> back = new List<Week__c>();
-    for (Moved week : moved) {
-      back.add(
-        new Week__c(
-          Id = week.weekId,
-          StartDate__c = week.wasStart,
-          EndDate__c = week.wasEnd
-        )
-      );
-    }
-    Database.update(back, AccessLevel.USER_MODE);
+    WeeksPutBack.putBack(moved);
   }
 
   /**

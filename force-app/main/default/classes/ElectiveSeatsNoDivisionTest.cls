@@ -8,7 +8,7 @@ private class ElectiveSeatsNoDivisionTest {
   // ELECT-4.10
   @IsTest
   static void bunksInNoDivisionAtOneTimeShareOneSessionAndItsSeats() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       // Each bunk in No division: held alone in a record of its own (DIV-1.1).
       update as user new Division__c(

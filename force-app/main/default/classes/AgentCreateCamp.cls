@@ -20,7 +20,7 @@ global with sharing class AgentCreateCamp implements AgentRequest.Change {
   public String run(Map<String, Object> body) {
     String name = AgentFields.text(body, 'name');
     if (String.isBlank(name)) {
-      throw new ShoreshException('Say the camp\'s name (name).');
+      throw new SchedulingException('Say the camp\'s name (name).');
     }
     AgentLinkedChoiceRefs.refuseLongName(name);
     List<String> camps = new List<String>();
@@ -28,7 +28,7 @@ global with sharing class AgentCreateCamp implements AgentRequest.Change {
       camps.add(camp.Name);
     }
     if (!camps.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'A camp is set up already: ' +
           String.join(camps, ', ') +
           '. Nothing was changed.'
@@ -39,9 +39,7 @@ global with sharing class AgentCreateCamp implements AgentRequest.Change {
         new List<SObject>{ new Camp__c(Name = name) }
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Camp not created. Nothing was saved. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Camp not created. Nothing was saved. ', e);
     }
     return 'Created the camp "' + name + '".';
   }

@@ -7,6 +7,7 @@ metadata:
   minApiVersion: "66.0"
   relatedSkills:
     - "platform-apex-generate"
+    - "integration-apex-symbol-table-query"
   cliTools:
     - tool: ["sf"]
       semver: ">=2.0.0"
@@ -17,14 +18,15 @@ metadata:
 Where this skill disagrees with these lines, these lines win.
 
 - Run tests only as `sf apex run test --synchronous --class-names <Class> --target-org shoresh-test` or `node scripts/run-apex-tests.mjs`. Never `RunLocalTests`, `RunAllTestsInOrg`, `--test-level` on deploy, or any run without `--synchronous` (queued runs spend the org's 500-a-day limit).
-- Test data lives in `ShoreshTestData`; extend it, don't create a `TestDataFactory`.
+- Test data lives in `TestData`; extend it, don't create a `TestDataFactory`.
 - Never `@IsTest(SeeAllData=true)`. Test data is synthetic, never real campers, families or staff.
 - Data access is user mode: SOQL `WITH USER_MODE`, DML `insert as user` / `Database.*(…, AccessLevel.USER_MODE)`, dynamic SOQL `Database.queryWithBinds(…, AccessLevel.USER_MODE)`. `WITH SYSTEM_MODE` / `without sharing` only for the trigger integrity checks described in `docs/adr/0001-calendar-and-structure-build-choices.md` (point 6); anything else needs an ADR line.
 - Project rules in the repo's `CLAUDE.md` override this skill; where they disagree, they win.
 - The only org is `shoresh-test` (plus the Dev Hub). Never create, delete or switch orgs. Don't use `shoresh-test` while a CI "Scratch org deploy and Apex tests" job is running (`gh run list --repo ShoreshHQ/shoresh-scheduling --status in_progress`, and `--status queued`).
-- API version comes from `sfdx-project.json` (67.0), not the version this skill names.
+- API version is the version in `sfdx-project.json`, not the version this skill names.
 - Don't run `npx …@latest`, `npm i -g`, `pip`, `curl | bash` or `sf plugins install`. Ask first, and add pinned dev dependencies through a PR.
 - No MCP tools this skill mentions are installed; use the local fallback it describes.
+- The `integration-apex-symbol-table-query` skill isn't installed (it isn't in the public sf-skills repo); for signatures, read the class source in `force-app`; for built-in platform types use the platform-docs-get skill.
 - Scratch output (reports, scan results, temp files) goes to the session scratchpad, never the repo.
 - Make technical choices yourself; don't stop to ask Greg (the product owner, not a programmer) to confirm them.
 
@@ -39,6 +41,8 @@ Generate production-ready Apex test classes and run disciplined test-fix loops w
 3. **Isolate test data** — every `@TestSetup` must delegate record creation to a `TestDataFactory` class. If none exists, create one first. Never build record lists inline in `@TestSetup`. Never rely on org data (`SeeAllData=false`) or hardcoded IDs. For duplicate rule handling, see [references/test-data-factory.md](references/test-data-factory.md)
 4. **Assert meaningfully** — use exact expected values computed from test data setup. NEVER use range assertions or approximate counts when the value is deterministic. Always include failure messages. See [references/assertion-patterns.md](references/assertion-patterns.md)
 5. **Use `Assert` class only** — `Assert.areEqual`, `Assert.isTrue`, `Assert.fail`, etc. Never use legacy `System.assert`, `System.assertEquals`, or `System.assertNotEquals`
+   - Only these `Assert` methods exist: `areEqual`, `areNotEqual`, `isTrue`, `isFalse`, `isNull`, `isNotNull`, `fail`, `isInstanceOfType`, `isNotInstanceOfType`. There is no `areSame` / `areNotSame` -- to check identity or equality of SObjects, compare `Id` or specific fields with `Assert.areEqual`
+   - `trigger` is a reserved word in Apex -- never use it as a variable name (e.g., use `cronTrigger` for a `CronTrigger` record; query `CronTrigger` fields `CronExpression`, `State`, `TimesTriggered`, `NextFireTime`, and `CronJobDetail.Name` from that variable)
 6. **Mock external boundaries** — use `HttpCalloutMock` for callouts, `Test.setFixedSearchResults` for SOSL, DML mock classes for database isolation. Design for testability via constructor injection. See [references/mocking-patterns.md](references/mocking-patterns.md)
 7. **Test negative paths** — validate error handling and exception scenarios, not just happy paths
 8. **Wrap with start/stop** — pair `Test.startTest()` with `Test.stopTest()` to reset governor limits and force async execution
@@ -67,7 +71,7 @@ Always wrap the code under test in `Test.startTest()` / `Test.stopTest()`:
 
 Before generating or fixing tests, identify:
 
-- the target production class(es) under test
+- the target production class(es) under test; use the `integration-apex-symbol-table-query` skill to get their exact method signatures, fields, and inner types rather than inferring them. If the org does not support it (API v67.0+ required) or the call fails, read the source instead
 - existing test classes, test data factories, and setup helpers
 - desired test scope (single class, specific methods, suite, or local tests)
 - coverage threshold (75% minimum for deploy, 90%+ recommended)

@@ -28,6 +28,8 @@ public with sharing class WeekTriggerHandler {
       week.Key__c = keyOf(week);
       seasonIds.add(week.Season__c);
     }
+    // Weeks a save writes itself are as it writes them: they don't follow its programs' days.
+    SetupWrite.weeksWritten(seasonIds);
 
     // Friendly duplicate check; the unique key is the backstop. Weeks in this save are
     // compared with their new dates, so swapping two weeks' dates in one save is fine.
@@ -81,15 +83,48 @@ public with sharing class WeekTriggerHandler {
     }
     // System mode on purpose: a special date means nothing without its week, and whoever may
     // delete the week must not be stopped by one they cannot see. Salesforce checks the
-    // restrict-delete lookup after this runs.
-    List<SpecialDate__c> onDays = [
-      SELECT Id
-      FROM SpecialDate__c
-      WHERE Week__c IN :deletable
+    // restrict-delete lookup after this runs. Read with the week's schedules, in the same query.
+    List<SpecialDate__c> onDays = new List<SpecialDate__c>();
+    Set<Id> withSchedules = new Set<Id>();
+    for (Week__c week : [
+      SELECT
+        Id,
+        (SELECT Id FROM SpecialDates__r),
+        (SELECT Id FROM Schedules__r LIMIT 1)
+      FROM Week__c
+      WHERE Id IN :deletable
       WITH SYSTEM_MODE
-    ];
+    ]) {
+      if (!week.Schedules__r.isEmpty()) {
+        withSchedules.add(week.Id);
+        continue;
+      }
+      for (SpecialDate__c onDay : week.SpecialDates__r) {
+        onDays.add(onDay);
+      }
+    }
+    refuseWithSchedules(oldWeeks, withSchedules);
     if (!onDays.isEmpty()) {
       Database.delete(onDays, true, AccessLevel.SYSTEM_MODE);
+    }
+  }
+
+  /**
+   * CLOSE-1.2: a week whose drafts or versions are still there is refused, as the restrict-delete
+   * lookup always refused it (ADR 0005: only the screens' Delete takes them with it), in words
+   * that say why and where. On the screens they are deleted first, so none is left by then.
+   */
+  private static void refuseWithSchedules(
+    Map<Id, Week__c> oldWeeks,
+    Set<Id> withSchedules
+  ) {
+    for (Id weekId : withSchedules) {
+      Week__c week = oldWeeks.get(weekId);
+      week.addError(
+        '"' +
+          week.Name +
+          '" can\'t be deleted here: it has schedules saved for it. Delete it on Camp Setup, which deletes them with it.'
+      );
     }
   }
 

@@ -49,11 +49,9 @@ global with sharing class AgentFillWeeks implements AgentRequest.Change {
       // Camp Setup's own "Fill in weeks".
       SeasonSetupController.addWeeksFromSeasonDates(seasonId);
     } catch (Exception e) {
-      throw new ShoreshException(
-        'No ' +
-          labels.pluralInSentence('Week') +
-          ' added. ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        'No ' + labels.pluralInSentence('Week') + ' added. ',
+        e
       );
     }
     return added(season, labels);
@@ -69,7 +67,7 @@ global with sharing class AgentFillWeeks implements AgentRequest.Change {
       }
     }
     if (!missing.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say the season\'s dates as list_seasons gave them (seen: ' +
           String.join(missing, ', ') +
           '), so dates someone changed since aren\'t used.'
@@ -87,7 +85,7 @@ global with sharing class AgentFillWeeks implements AgentRequest.Change {
       FROM Week__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY StartDate__c, SortOrder__c
+      ORDER BY StartDate__c, SortOrder__c, Id
     ]) {
       said.add(
         week.Name +
@@ -123,7 +121,7 @@ global with sharing class AgentFillWeeks implements AgentRequest.Change {
         String.valueOf(Date.valueOf(text))
       );
     } catch (Exception e) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give the season\'s dates as dates like 2026-07-06.'
       );
     }

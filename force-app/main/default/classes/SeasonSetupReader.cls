@@ -6,6 +6,10 @@
  * and programs have saved schedules, its special days and events (SpecialItems), and its
  * elective sets (ElectiveMenus).
  * Runs in user mode, so the scheduler sees only what they are allowed to see.
+ *
+ * Its ORDER BY clauses are the screens' order. A person's AI lists the same records in the same
+ * order (the Agent classes repeat these clauses, as static SOQL can't share one);
+ * AgentListOrderTest checks activities, locations and divisions.
  */
 public with sharing class SeasonSetupReader {
   // Outside systems whose last batch Roots offers to undo: more than a camp ever connects.
@@ -21,10 +25,9 @@ public with sharing class SeasonSetupReader {
       CampLabels labels = campId == null
         ? CampLabels.modelTermsOnly()
         : CampLabels.forCamp(campId);
-      throw new ShoreshException(
-        AgentRefusal.withFix(
-          'That ' + labels.singularInSentence('Season') + ' wasn\'t found.',
-          'Reload the page.'
+      throw new SchedulingException(
+        AgentRefusal.reload(
+          'That ' + labels.singularInSentence('Season') + ' wasn\'t found.'
         )
       );
     }
@@ -300,7 +303,10 @@ public with sharing class SeasonSetupReader {
    * The season's activities, with who can do each, when each can't run (its off times, ADR
    * 0031 A2) and who leads each (piece B), as every screen gets them. Manual Build's
    * draft carries them too, and "Add <name>" sends back the one it added, so its checks read the
-   * same records as the setup screen, as fresh as the draft.
+   * same records as the setup screen, as fresh as the draft. Generated Schedule's engine reads
+   * these same records (GeneratedInputs, through GeneratedSetup), so this is the one list of an
+   * activity's fields and children: a field or child added here reaches every screen and the
+   * engine (GeneratedInputsTest).
    */
   public static List<Activity__c> activitiesOf(Id seasonId) {
     return [
@@ -324,7 +330,9 @@ public with sharing class SeasonSetupReader {
         SortOrder__c,
         FormerNames__c,
         CreatedDate,
-        (SELECT Id, Division__c, Group__c FROM Eligibilities__r),
+        // With its activity, so Generated Schedule's engine reads the rows as one list
+        // (GeneratedInputs) without querying them again.
+        (SELECT Id, Activity__c, Division__c, Group__c FROM Eligibilities__r),
         (
           SELECT Id, TimeBlock__c, Day__c
           FROM OffTimes__r
@@ -347,6 +355,13 @@ public with sharing class SeasonSetupReader {
   public class SeasonSetup {
     @AuraEnabled
     public Season__c season;
+    /**
+     * The setup's stamp as read (AgentImportStamp), only in the read a list or worksheet review
+     * starts from (ImportController.getSetupToReview): its save hands it back, and is refused if
+     * the setup changed since (CORE-6.29).
+     */
+    @AuraEnabled
+    public String seen;
     @AuraEnabled
     public List<Week__c> weeks;
     @AuraEnabled

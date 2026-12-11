@@ -11,17 +11,15 @@ const {
   readResponse,
   call: callAs,
   check,
-  sfPath,
-  sfCommand,
-  sfEnv,
   signIn,
   importModules,
   TOO_BIG,
   PERSON_DECIDES
 } = require("../client");
-// A camp without a namespace, as the test org is; namespaces are camp.test.js's.
+const { sfPath, sfCommand, sfEnv } = require("../sfProcess");
+// A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 // A packaged camp: the namespace Salesforce says, handed to the screens' modules.
-const packaged = async () => ({ namespace: "shoresh", version: null });
+const packaged = async () => ({ namespace: "HereComesThe", version: null });
 // What sf prints when the sign-in named isn't there.
 const SIGNED_OUT =
   "Error (NamedOrgNotFoundError): Parsing --target-org\n\tNo authorization information found for nobody.";
@@ -30,7 +28,7 @@ const call = (name, input, options) =>
     camp: async () => ({ namespace: "", version: null }),
     ...options
   });
-const { tools, handle, orgFrom, hostFrom } = require("../mcp");
+const { tools, handle, orgFrom, hostFrom, WEEK_VIEW } = require("../mcp");
 const { parse, main } = require("../cli");
 
 const CLASSES = path.resolve(__dirname, "../../force-app/main/default/classes");
@@ -47,19 +45,50 @@ const OUTSIDE_SYSTEMS_ONLY = [
 ];
 // The Versions panel's own words module, as the connector runs it (shipped by build-connect.js).
 const versionWords = async () =>
-  require("../../force-app/main/default/lwc/shoreshVersions/words.js");
+  require("../../force-app/main/default/lwc/versions/words.js");
+
+/**
+ * A tool family's screen modules (connect/families.js), from their source, merged as the
+ * connector merges them: the same list the connector loads and build-connect.js ships.
+ */
+const familyModules = (family) =>
+  Object.assign(
+    {},
+    ...require("../families").FAMILIES[family].modules.map((name) =>
+      require(`../../force-app/main/default/lwc/${name.replace(".", "/")}.js`)
+    )
+  );
 
 /** A stand-in for `sf api request rest --include`: answers status and body, and records each call. */
 const sfAnswering =
   (status, body, seen = []) =>
   async (args, stdin) => {
     seen.push({ args, stdin });
-    // Where Shoresh is (camp.js), as Salesforce answers it: no namespace, as in the test org.
+    // Where Shoresh is (camp.js), as Salesforce answers it: no namespace, as in an org deployed without it.
     if (String(args[3]).startsWith("/services/data/")) {
       return 'HTTP/1.1 200\ncontent-type: application/json\n\n{"records":[]}';
     }
     return `HTTP/1.1 ${status}\ncontent-type: application/json\n\n${body}`;
   };
+
+/**
+ * Runs fn(dir) with a stand-in `sf` (the script script(dir) writes) first on the PATH, as runSf
+ * finds it; the folder is removed after.
+ */
+async function withStandInSf(script, fn) {
+  const dir = fs.mkdtempSync(
+    path.join(require("os").tmpdir(), "connector-sf-")
+  );
+  fs.writeFileSync(path.join(dir, "sf"), script(dir), { mode: 0o755 });
+  const before = process.env.PATH;
+  process.env.PATH = `${dir}${path.delimiter}${before}`;
+  try {
+    return await fn(dir);
+  } finally {
+    process.env.PATH = before;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
 
 const callTool = (name, args, run) =>
   handle(
@@ -74,11 +103,11 @@ const callTool = (name, args, run) =>
 
 /** What Shoresh has learned's own modules, as the connector runs them. */
 const learnedModules = async () => ({
-  ...require("../../force-app/main/default/lwc/shoreshLearned/history.js"),
-  ...require("../../force-app/main/default/lwc/shoreshLearned/builtIn.js"),
-  ...require("../../force-app/main/default/lwc/shoreshLearned/view.js"),
-  ...require("../../force-app/main/default/lwc/shoreshPatterns/shoreshPatterns.js"),
-  ...require("../../force-app/main/default/lwc/shoreshTerms/shoreshTerms.js")
+  ...require("../../force-app/main/default/lwc/learned/history.js"),
+  ...require("../../force-app/main/default/lwc/learned/builtIn.js"),
+  ...require("../../force-app/main/default/lwc/learned/view.js"),
+  ...require("../../force-app/main/default/lwc/patterns/patterns.js"),
+  ...require("../../force-app/main/default/lwc/terms/terms.js")
 });
 
 /**
@@ -125,13 +154,15 @@ describe("Shoresh for AI tools and the command line", () => {
       .map((m) => m[1])
       // What Shoresh's view of a week draws: part of a schedule read, not an action (API-1.26).
       .filter((a) => a !== "week_view")
+      // Where the connector keeps a support code of its own: no action of the AI's (API-1.166).
+      .filter((a) => a !== "keep_support_code")
       // Other systems' own doors, never a person's AI's (API-1.6).
       .filter((a) => !OUTSIDE_SYSTEMS_ONLY.includes(a))
       .sort();
     expect([...new Set(CAPABILITIES.map((c) => c.api))].sort()).toEqual(
       addresses
     );
-    expect(CAPABILITIES).toHaveLength(100);
+    expect(CAPABILITIES).toHaveLength(101);
     for (const c of CAPABILITIES) {
       expect(
         requestFor(c, { season: "S", week: "W", records: [] }).path
@@ -252,6 +283,27 @@ describe("Shoresh for AI tools and the command line", () => {
       "--method",
       "POST"
     ]);
+    expect(JSON.parse(seen[0].stdin)).toEqual(asked);
+  });
+
+  // API-1.180, WEEK-6.20 (Greg 2026-12-05): with from, apply_to_other_weeks is Generated
+  // Schedule's Copy from another week, sent to the same web address as Apply to other weeks.
+  it("API-1.180: apply_to_other_weeks takes from, the week's schedule to copy, and sends it as asked", async () => {
+    const capability = byName("apply_to_other_weeks");
+    expect(capability.inputSchema.properties.from.type).toBe("string");
+    expect(capability.inputSchema.required).toEqual(["week", "to_week"]);
+    expect(capability.description).toMatch(/Copy from another week/);
+    expect(capability.description).not.toMatch(/^In a numbered-days season/);
+    const seen = [];
+    const asked = {
+      week: "Week 1",
+      to_week: "Week 2",
+      from: "Published schedule"
+    };
+    await call("apply_to_other_weeks", asked, {
+      run: sfAnswering(200, JSON.stringify({ message: "Done" }), seen)
+    });
+    expect(seen[0].args[3]).toBe("/services/apexrest/v1/apply_to_other_weeks");
     expect(JSON.parse(seen[0].stdin)).toEqual(asked);
   });
 
@@ -395,13 +447,16 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.8
   // API-1.126
   it("signInOnlyWhenSignedOut: a person is told to sign in only when sf says the sign-in is gone; otherwise that Salesforce didn't answer", async () => {
+    // A read changed nothing, so it says so (a change can't tell: camp.test.js, API-1.126).
     const noAnswer =
-      "Salesforce didn't answer just now, so Shoresh can't tell whether this was done. Try again in a moment; if it was a change, read first to see whether it went through.";
+      "Salesforce didn't answer just now. Nothing was changed. Try again in a moment.";
     for (const out of [
       "",
       "Error (ETIMEDOUT): socket hang up",
       "Error: Command failed: sf api request rest",
-      "Error (RefreshTokenAuthError): Error authenticating with the refresh token due to: connect ETIMEDOUT"
+      "Error (RefreshTokenAuthError): Error authenticating with the refresh token due to: connect ETIMEDOUT",
+      // A web page while Salesforce is down: not a sign-in.
+      "Error (1): HTTP response contains html content.\nCheck that the org exists and can be reached.\n\nHTTP status code: 503.\nREST API Status Codes and Error Responses:"
     ]) {
       await expect(
         call(
@@ -414,7 +469,10 @@ describe("Shoresh for AI tools and the command line", () => {
     for (const out of [
       SIGNED_OUT,
       "Error (RefreshTokenAuthError): Error authenticating with the refresh token due to: expired access/refresh token",
-      "ENOENT"
+      "ENOENT",
+      // The sign-in's org is gone: Salesforce answers its address with a page and 420.
+      "Error (1): HTTP response contains html content.\nCheck that the org exists and can be reached.\n\nHTTP status code: 420.\nREST API Status Codes and Error Responses:",
+      "Error (ERROR_HTTP_420): <html><head><title>Org not found</title></head></html>"
     ]) {
       await expect(
         call(
@@ -546,7 +604,7 @@ describe("Shoresh for AI tools and the command line", () => {
       "--method",
       "POST"
     ]);
-    // Nothing held in this conversation: Salesforce keeps nothing for Undo (API-1.14).
+    // Nothing held by the connector yet: Salesforce keeps nothing for Undo (API-1.14).
     expect(JSON.parse(seen[1].stdin)).toEqual({
       season: "Summer 2026",
       week: "Week 1",
@@ -631,7 +689,9 @@ describe("Shoresh for AI tools and the command line", () => {
       expect(asked).toEqual([
         { action: buildAction, week: "Week 1", option: input.option }
       ]);
-      expect(seen[1].args[3]).toBe("/services/apexrest/shoresh/v1/build_week");
+      expect(seen[1].args[3]).toBe(
+        "/services/apexrest/HereComesThe/v1/build_week"
+      );
       expect(JSON.parse(seen[1].stdin).action).toBe(buildAction);
       expect(done.ok).toBe(true);
       expect(done.text).toBe("Done with Week 1. 3 of 4 placed.");
@@ -694,7 +754,7 @@ describe("Shoresh for AI tools and the command line", () => {
       {},
       { run: runOf(seenRead), offerings, camp: packaged }
     );
-    expect(seenRead[0].args[3]).toContain("/shoresh/v1/electives_list");
+    expect(seenRead[0].args[3]).toContain("/HereComesThe/v1/electives_list");
     expect(JSON.parse(said.text).offerings[0].activity).toBe("Swim");
     const none = await call(
       "read_electives_list",
@@ -754,7 +814,7 @@ describe("Shoresh for AI tools and the command line", () => {
       { season: "Summer 2026", activity: "Pottery" },
       { run: runOf(seenRead), linked, camp: packaged }
     );
-    expect(seenRead[0].args[3]).toContain("/shoresh/v1/linked_choices");
+    expect(seenRead[0].args[3]).toContain("/HereComesThe/v1/linked_choices");
     expect(JSON.parse(said.text).how).toEqual({ activity: "Pottery" });
 
     const seen = [];
@@ -806,7 +866,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const seen = [];
     const answers = [
       `HTTP/1.1 200\ncontent-type: application/json\n\n${JSON.stringify({
-        inputs: { shoresh__Thing__c: 1 },
+        inputs: { herecomesthe__Thing__c: 1 },
         setup: {},
         labels: []
       })}`,
@@ -826,21 +886,21 @@ describe("Shoresh for AI tools and the command line", () => {
     const built = await call(
       "build_week",
       { season: "Summer 2026", week: "Week 1" },
-      { run, engine, camp: packaged }
+      { run, build: engine, camp: packaged }
     );
     expect(seen[0].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/build_week?season=Summer+2026&week=Week+1",
+      "/services/apexrest/HereComesThe/v1/build_week?season=Summer+2026&week=Week+1",
       "--method",
       "GET"
     ]);
     expect(asked).toEqual([
       {
-        namespace: "shoresh",
-        read: { inputs: { shoresh__Thing__c: 1 }, setup: {}, labels: [] }
+        namespace: "HereComesThe",
+        read: { inputs: { herecomesthe__Thing__c: 1 }, setup: {}, labels: [] }
       }
     ]);
     expect(seen[1].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/build_week",
+      "/services/apexrest/HereComesThe/v1/build_week",
       "--method",
       "POST"
     ]);
@@ -877,7 +937,7 @@ describe("Shoresh for AI tools and the command line", () => {
           countedSeen.push({ args, stdin });
           return counted.shift();
         },
-        engine,
+        build: engine,
         camp: packaged,
         checks: async () => ({
           buildTerms: () => ({}),
@@ -905,7 +965,7 @@ describe("Shoresh for AI tools and the command line", () => {
       }
     );
     expect(countedSeen[2].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/week_checks?season=Summer+2026&week=Week+1",
+      "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026&week=Week+1",
       "--method",
       "GET"
     ]);
@@ -924,7 +984,7 @@ describe("Shoresh for AI tools and the command line", () => {
       { season: "Summer 2026", week: "Week 1" },
       {
         run: async () => broken.shift(),
-        engine,
+        build: engine,
         camp: packaged,
         checks: async () => ({ nameDaysFor: () => {} })
       }
@@ -940,7 +1000,7 @@ describe("Shoresh for AI tools and the command line", () => {
           400,
           '{"message":"There is no week called \\"Week 9\\" that you can see."}'
         ),
-        engine
+        build: engine
       }
     );
     expect(refused.text).toBe(
@@ -953,7 +1013,7 @@ describe("Shoresh for AI tools and the command line", () => {
         { season: "Summer 2026", week: "Week 1" },
         {
           run: sfAnswering(200, '{"inputs":{}}', cannot),
-          engine: async () => ({
+          build: async () => ({
             buildForAgent: () => ({
               ok: false,
               error: "That option can't be built."
@@ -969,7 +1029,7 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.30, API-1.31
   it("checksHereAcceptThere: read_week_checks reads what the counter reads and answers the counter's words; accept_line keeps only a line it lists, through /v1/accept_line", async () => {
     const read = {
-      inputs: { shoresh__Thing__c: 1 },
+      inputs: { herecomesthe__Thing__c: 1 },
       setup: {},
       labels: [],
       setup_changes: { dots: [{ key: "d|g|b", words: "Setup changed" }] },
@@ -1028,7 +1088,7 @@ describe("Shoresh for AI tools and the command line", () => {
       camp: packaged
     });
     expect(seen[0].args.slice(3, 6)).toEqual([
-      "/services/apexrest/shoresh/v1/week_checks?season=Summer+2026&week=Week+1&program=Main",
+      "/services/apexrest/HereComesThe/v1/week_checks?season=Summer+2026&week=Week+1&program=Main",
       "--method",
       "GET"
     ]);
@@ -1064,7 +1124,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(byName("lock_cells").inputSchema.required).toContain("seen");
     expect(byName("unlock_cells").inputSchema.required).toContain("seen");
     delete read.inputs.revision;
-    expect(handed[0].namespace).toBe("shoresh");
+    expect(handed[0].namespace).toBe("HereComesThe");
     expect([...handed[0].given.setupDots]).toEqual([
       ["d|g|b", "Setup changed"]
     ]);
@@ -1101,6 +1161,27 @@ describe("Shoresh for AI tools and the command line", () => {
       "--method",
       "POST"
     ]);
+    // API-1.25: two lines said word for word alike are one line to the AI: the first is accepted,
+    // not asked about (review of #645, A7).
+    const twice = async (namespace) => ({
+      ...(await checks(namespace)),
+      checkLines: () => ({
+        open: [],
+        under: [swim, { ...swim }],
+        over: [],
+        look: [],
+        notes: []
+      })
+    });
+    const alike = await call(
+      "accept_line",
+      { ...asked, line: "Swim: 2 of 4" },
+      {
+        run: answers(['HTTP/1.1 200\n\n{"message":"Accepted."}']),
+        checks: twice
+      }
+    );
+    expect(alike).toMatchObject({ ok: true, text: "Accepted: Swim, 2 of 4." });
     expect(JSON.parse(seen[1].stdin)).toEqual({
       ...asked,
       line: { k: "under|a1|2|4", s: "under|a1", n: 2 }
@@ -1148,7 +1229,7 @@ describe("Shoresh for AI tools and the command line", () => {
           }),
           seen
         ),
-        versionWords
+        versions: versionWords
       }
     );
     expect(seen[0].args[3]).toBe(
@@ -1192,7 +1273,7 @@ describe("Shoresh for AI tools and the command line", () => {
         }),
         seen
       ),
-      versionWords
+      versions: versionWords
     });
     expect(seen[0].args.slice(3, 6)).toEqual([
       "/services/apexrest/v1/versions?season=Summer+2026&week=Week+1",
@@ -1236,7 +1317,7 @@ describe("Shoresh for AI tools and the command line", () => {
           versions: rows
         })
       ),
-      versionWords
+      versions: versionWords
     });
     expect(JSON.parse(camps.text).versions[0].says).toBe(
       "Generated Schedule · Auto-saved · Oct 31, 12:40 PM"
@@ -1251,7 +1332,7 @@ describe("Shoresh for AI tools and the command line", () => {
           versions: []
         })
       ),
-      versionWords
+      versions: versionWords
     });
     expect(JSON.parse(none.text).versions).toBe("None yet");
   });
@@ -1353,13 +1434,13 @@ describe("Shoresh for AI tools and the command line", () => {
         409,
         JSON.stringify({
           message:
-            "Someone else published or unpublished this week since, so nothing was unpublished."
+            "Someone else published or unpublished this week at the same moment, so nothing was unpublished."
         })
       )
     });
     expect(conflict.ok).toBe(false);
     expect(conflict.text).toBe(
-      "Someone else published or unpublished this week since, so nothing was unpublished."
+      "Someone else published or unpublished this week at the same moment, so nothing was unpublished."
     );
   });
 
@@ -1395,25 +1476,11 @@ describe("Shoresh for AI tools and the command line", () => {
   // WEEK-1.7
   it("numberedDaysForAnAi: in a numbered season an AI may name the number, the date or the weekday, and its answers say the number", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const edits = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshGeneratedWeek/build.js",
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshGeneratedSchedule/counter.js",
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/measure.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
-    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
+    const { FIELD } = require(`${LWC}/schema/schema.js`);
     const inputs = camp({ ...SMALL, scheduleId: "a0S000000000001AAA" });
     const [swim, art] = inputs.activities.map((a) => a.Id);
     inputs.days = inputs.days.map((day) => ({
@@ -1476,23 +1543,10 @@ describe("Shoresh for AI tools and the command line", () => {
   // LOCK-4.1
   it("cellContextAsTheScreensEditor: a lock on any block of an activity locks all of it for an AI too", () => {
     const LWC = "../../force-app/main/default/lwc";
-    const m = Object.assign(
-      {},
-      ...[
-        "shoreshGeneratedWeek/build.js",
-        "shoreshTerms/shoreshTerms.js",
-        "shoreshGeneratedSchedule/counter.js",
-        "shoreshGeneratedSchedule/locks.js",
-        "shoreshWeekEditor/measure.js",
-        "shoreshWeekEditor/specials.js",
-        "shoreshWeekEditor/slotEdits.js",
-        "shoreshWeekEditor/locks.js",
-        "shoreshWeekEditor/handEdits.js"
-      ].map((f) => require(`${LWC}/${f}`))
-    );
+    const m = familyModules("edits");
     const { contextOf, lockedCells } = require("../cells");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // Bunk 2 on Monday: Swim for Periods 2 and 3, with only Period 3 locked.
     const inputs = camp({ ...SMALL, scheduleId: "a0S000000000001AAA" });
@@ -1534,23 +1588,9 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.38, API-1.39, API-1.40, API-1.138
   it("severalCellsAsTheGridDoes: move_cell, take_out_cell and copy_cells work the edit out with the week editor's own module and send its runs and words to their own addresses", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const edits = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshGeneratedWeek/build.js",
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshGeneratedSchedule/counter.js",
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/measure.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // Two days; Bunk 1: Flagpole, Swim, Art, Open; Bunk 2: Flagpole, Art, Swim, Open (locked
     // in Period 2 on Monday).
@@ -1925,8 +1965,76 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(conflict.done.text).toMatch(/^Changed by someone else since/);
   });
 
+  // LOCK-4.13
+  it("theConnectorsOwnLockGate: a step that would alter a locked cell is never sent, even when the step's builder didn't check the lock", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const { camp, SMALL } = require(
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
+    );
+    // Bunk 2's Monday Period 2 (Swim) is locked.
+    const inputs = camp({ ...SMALL, scheduleId: "a0S000000000001AAA" });
+    const [swim, art] = inputs.activities.map((a) => a.Id);
+    inputs.days = inputs.days.map((day) => ({
+      ...day,
+      items: [
+        ...day.items,
+        { id: swim, name: "Swim", kind: "A", gone: false },
+        { id: art, name: "Art", kind: "A", gone: false }
+      ],
+      rows: ["1,2,3,", "1,3,2,"],
+      locks: day.dateValue === "2026-06-29" ? ["", ",,1,"] : ["", ""]
+    }));
+    const real = familyModules("edits");
+    // A builder that forgot its own lock check (a tool to come): Art over the locked Swim.
+    const edits = async () => ({
+      ...real,
+      moveStep: (ctx) => ({
+        runs: [
+          {
+            day: ctx.week.findIndex((d) => d.dateValue === "2026-06-29"),
+            group: 1,
+            first: 2,
+            before: [`A:${swim}`],
+            after: [`A:${art}`]
+          }
+        ],
+        label: "Moved Art to Bunk 2 · Monday · Period 2"
+      })
+    });
+    const seen = [];
+    const done = await call(
+      "move_cell",
+      {
+        season: "Summer 2026",
+        week: "Week 1",
+        program: "Main",
+        day: "Monday",
+        group: "Bunk 1",
+        time: "Period 2",
+        was: "Art",
+        to_day: "Monday",
+        to_group: "Bunk 1",
+        to_time: "Period 3"
+      },
+      {
+        run: async (args, stdin) => {
+          seen.push({ args, stdin });
+          return `HTTP/1.1 200\n\n${JSON.stringify({ inputs, setup: {}, labels: [] })}`;
+        },
+        edits
+      }
+    );
+    expect(done).toEqual({
+      ok: false,
+      status: 400,
+      text: "Bunk 2 · Monday · Period 2 is locked."
+    });
+    // Only the week was read: nothing was sent to be saved.
+    expect(seen).toHaveLength(1);
+  });
+
   // API-1.73, API-1.74
-  it("specialDaysWithWhatWasSeen: special days are read by season in the web address, put on and taken off a day with what the day had as seen, and a replace asks the person first", async () => {
+  it("specialDaysWithWhatWasSeen: special days are read by season in the web address, put on and taken off a day with what the day had as seen, and a replace is asked by Shoresh, never given by the AI", async () => {
     for (const name of ["put_special_day_on_day", "take_special_day_off_day"]) {
       expect(byName(name).inputSchema.required).toEqual([
         "special_day",
@@ -1935,9 +2043,12 @@ describe("Shoresh for AI tools and the command line", () => {
         "seen"
       ]);
     }
-    expect(byName("put_special_day_on_day").description).toMatch(
-      /ask the person, and only if they say yes send it again with replace: true/
-    );
+    const put = byName("put_special_day_on_day");
+    expect(put.asksFirst).toBe(true);
+    expect(put.description).toMatch(/Use this one instead\?/);
+    expect(put.inputSchema.properties.replace).toBeUndefined();
+    expect(put.inputSchema.properties.confirm).toBeDefined();
+    expect(byName("take_special_day_off_day").asksFirst).toBeUndefined();
     const read = [];
     await call(
       "read_special_days",
@@ -1953,7 +2064,6 @@ describe("Shoresh for AI tools and the command line", () => {
         special_day: "Visiting Day",
         week: "Week 1",
         day: "Tuesday",
-        replace: true,
         seen: "Field Day"
       },
       take_special_day_off_day: {
@@ -1976,23 +2086,9 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.75
   it("specialEventAsTheScreensEditor: place_special_event works the cells out with the week editor's own special events and sends its runs and words", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const edits = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshGeneratedWeek/build.js",
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshGeneratedSchedule/counter.js",
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/measure.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // Flag, Period 1 to 3. Bunk 1: Flagpole, Swim, Art, Open; Bunk 2: Flagpole, Art, Swim, Open
     // (locked in Period 2 on Monday).
@@ -2131,23 +2227,9 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.154
   it("takeOutASpecialEvent: take_out_cell on a special event clears the cell drawn as one with it, every bunk side by side, as Delete on the screen's Daily View does", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const edits = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshGeneratedWeek/build.js",
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshGeneratedSchedule/counter.js",
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/measure.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // Flag, Period 1 to 3. A Zoo trip over both bunks, Period 2 to 3, every day (Bunk 2's
     // Monday Period 2 locked).
@@ -2256,8 +2338,10 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(
       byName("change_special_schedule_frame").inputSchema.required
     ).toEqual(["special", "action", "seen"]);
-    expect(byName("change_special_schedule_frame").description).toMatch(
-      /ask the person first/
+    // API-1.153: Shoresh asks, once; the description never has the AI ask as well.
+    expect(byName("change_special_schedule_frame").asksFirst).toBe(true);
+    expect(byName("change_special_schedule_frame").description).not.toMatch(
+      /ask the person/i
     );
     expect(
       byName("change_special_schedule_cell").inputSchema.required
@@ -2299,18 +2383,8 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.66, API-1.67, API-1.68
   it("electiveSeatsAsTheSeatsScreen: the seats are read with their fields in the web address, assigned with the screen's own modules and the seats seen, and a move sends what was seen", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const electives = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshElectiveEngine/shoreshElectiveEngine.js",
-          "shoreshElectiveSeats/seats.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
-    const { runView } = require(
-      `${LWC}/shoreshElectiveSeats/__tests__/data/run.js`
-    );
+    const electives = async () => familyModules("electives");
+    const { runView } = require(`${LWC}/electiveSeats/__tests__/data/run.js`);
     expect(byName("assign_elective_seats").inputSchema.required).toEqual([
       "week",
       "seen"
@@ -2443,10 +2517,101 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(JSON.parse(moved[0].stdin)).toEqual(move);
   });
 
+  // API-1.67, CORE-6.22: the body Assign sends is the one Shoresh reads typed in one pass
+  // (AssignSeatsBody): exactly its fields, each seat's and each dropped offering's, and the very
+  // body AssignSeatsBodyTest reads, so a field added on either side fails here.
+  it("assignBodyIsTheOneApexReadsTyped: the body the connector sends has exactly the fields AssignSeatsBody reads typed, as AssignSeatsBodyTest's body", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const { runView } = require(`${LWC}/electiveSeats/__tests__/data/run.js`);
+    // The screens' made-up Ids as Salesforce Ids, so the typed read takes them.
+    const SF_IDS = {
+      r1: "a0B000000000001",
+      e1: "a0C000000000001",
+      w1: "a0D000000000001",
+      s1: "a0E000000000001",
+      b1: "a0F000000000001",
+      d1: "a0G000000000001",
+      g1: "a0H000000000001",
+      g2: "a0H000000000002",
+      o1: "a0J000000000001",
+      o2: "a0J000000000002",
+      o3: "a0J000000000003",
+      o4: "a0J000000000004",
+      a1: "a0K000000000001",
+      a2: "a0K000000000002",
+      a3: "a0K000000000003",
+      a4: "a0K000000000004",
+      c1: "a05000000000001",
+      c2: "a05000000000002",
+      c3: "a05000000000003",
+      c4: "a05000000000004"
+    };
+    const view = JSON.parse(
+      JSON.stringify(runView()).replace(
+        /\b(r1|e1|w1|s1|b1|d1|g[12]|o[1-4]|a[1-4]|c[1-4])\b/g,
+        (id) => SF_IDS[id]
+      )
+    );
+    const asked = {
+      season: "Summer 2026",
+      week: "Week 1",
+      elective_set: "Chugim"
+    };
+    const seen = `${view.run.id}:${view.revision}`;
+    const queue = [
+      `HTTP/1.1 200\n\n${JSON.stringify({ view, labels: [] })}`,
+      `HTTP/1.1 200\n\n${JSON.stringify({ message: "Seats assigned in Chugim in Week 1." })}`,
+      `HTTP/1.1 200\n\n${JSON.stringify({ view: { ...view, revision: 2 }, labels: [] })}`
+    ];
+    const sent = [];
+    await call(
+      "assign_elective_seats",
+      { ...asked, seen, confirm: "t1" },
+      {
+        run: async (args, stdin) => {
+          sent.push(stdin);
+          return queue.shift();
+        },
+        electives: async () => familyModules("electives")
+      }
+    );
+    const body = JSON.parse(sent[1]);
+    const fieldsOf = (source, cls) => {
+      const block = new RegExp(`class ${cls} \\{([\\s\\S]*?)\\n  \\}`).exec(
+        source
+      )[1];
+      return [
+        ...block.matchAll(/^\s+(?:public\s+)?[\w<>.]+\s+(\w+)(?:\s*=[^;]*)?;/gm)
+      ]
+        .map((m) => m[1])
+        .sort();
+    };
+    const read = (file) => fs.readFileSync(path.join(CLASSES, file), "utf8");
+    const saves = read("ElectiveSeatSaves.cls");
+    expect(Object.keys(body).sort()).toEqual(
+      fieldsOf(read("AssignSeatsBody.cls"), "AsSent")
+    );
+    expect(body.seats.length).toBeGreaterThan(0);
+    for (const each of body.seats) {
+      expect(Object.keys(each).sort()).toEqual(fieldsOf(saves, "SeatIn"));
+    }
+    expect(body.seats.some((each) => each.linkedChoiceId === null)).toBe(true);
+    expect(body.dropped.length).toBeGreaterThan(0);
+    for (const each of body.dropped) {
+      expect(Object.keys(each).sort()).toEqual(fieldsOf(saves, "DroppedIn"));
+    }
+    // The very body AssignSeatsBodyTest feeds the typed read.
+    const apex = /String CONNECTOR_BODY = '([^']*)';/.exec(
+      read("AssignSeatsBodyTest.cls")
+    );
+    expect(apex && apex[1]).toBe(JSON.stringify(body));
+  });
+
   // API-1.69, API-1.70, API-1.71, API-1.72
-  it("restOfElectiveSeatsWithWhatWasSeen: a lock, a new version and the Clear send what was seen, the Clear's picture is read with the season in the web address, and the Clear says to ask first", async () => {
-    expect(byName("clear_electives").description).toMatch(
-      /ask the person first/
+  it("restOfElectiveSeatsWithWhatWasSeen: a lock, a new version and the Clear send what was seen, the Clear's picture is read with the season in the web address, and the Clear asks first through Shoresh alone", async () => {
+    expect(byName("clear_electives").asksFirst).toBe(true);
+    expect(byName("clear_electives").description).not.toMatch(
+      /ask the person/i
     );
     const read = [];
     await call(
@@ -2488,25 +2653,10 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.65
   it("rainyDayAsTheScreensEditor: rainy_day works the day out with the week editor's own rainy day and sends its runs, marks, words and the day's marks as read", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const { nsRecord } = require("shoresh-jest/namespace");
-    const edits = async () =>
-      Object.assign(
-        {},
-        ...[
-          "shoreshGeneratedWeek/build.js",
-          "shoreshTerms/shoreshTerms.js",
-          "shoreshGeneratedSchedule/counter.js",
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/measure.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js",
-          "shoreshWeekEditor/rain.js"
-        ].map((f) => require(`${LWC}/${f}`))
-      );
+    const { nsRecord } = require("test-support/namespace");
+    const edits = async () => familyModules("edits");
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     // SMALL with Soccer outdoors (Art its rain plan) in both bunks' Monday Period 1, Bunk 2's
     // locked; a mark from before on the day.
@@ -2607,17 +2757,18 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const imports = async () =>
       importModules({
-        engine: require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-        lists: require(`${LWC}/shoreshLists/shoreshLists.js`),
-        table: require(`${LWC}/shoreshListImport/table.js`),
-        terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-        screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-        remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-        patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-        choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-        flow: require(`${LWC}/shoreshImport/flow.js`),
-        summary: require(`${LWC}/shoreshImport/summary.js`),
-        fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
       });
     const read = JSON.stringify({
       season: "Summer 2026",
@@ -2681,23 +2832,92 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(noRegularDay.text).toMatch(/^Added 2 special days\. To undo/);
   });
 
+  // Word walk W6: what an import saved is said once (c/lists savedLines), for the AI as on the screen.
+  it("anImportSaysWhatItDidNotImport: a row that couldn't be read, and a row saved without its rain plan, are said after the save as Import a list's summary says them", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const imports = async () =>
+      importModules({
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
+      });
+    const read = JSON.stringify({
+      season: "Summer 2026",
+      setup: {
+        season: { Id: "a00000000000001AAA", Name: "Summer 2026" },
+        weeks: [],
+        weekExceptions: [],
+        locationTypes: [],
+        locations: [{ Id: "l1", Name: "Gym", GroupsThatFit__c: 2 }],
+        activities: [],
+        programs: [],
+        schedules: [],
+        labels: []
+      },
+      answers: [],
+      seen: "s1"
+    });
+    const save = async (csv, answers = {}) => {
+      const queue = [
+        `HTTP/1.1 200\n\n${read}`,
+        `HTTP/1.1 200\n\n${JSON.stringify({ message: JSON.stringify({ added: { Activity: 1 } }) })}`
+      ];
+      return call(
+        "import_list",
+        {
+          season: "Summer 2026",
+          list: "activities",
+          file_name: "activities.csv",
+          csv_text: csv,
+          answers,
+          save: true,
+          seen: "s1"
+        },
+        { run: async () => queue.shift(), imports }
+      );
+    };
+    const unread = await save(
+      "Activity,Location,Length\nCanoeing,Gym,1\nDrama,Gym,lots"
+    );
+    expect(unread.text).toMatch(
+      /^Added 1 activity\. Not imported: Drama\. To undo this import, use undo_import/
+    );
+    const m = await imports();
+    const noRainPlan = await save("Activity,Rain plan\nHiking,Movies", {
+      [m.rainAddKey("Movies")]: "skip"
+    });
+    expect(noRainPlan.text).toMatch(
+      /^Added 1 activity\. Hiking · no rain plan\. To undo this import/
+    );
+  });
+
   // API-1.80, API-1.81, API-1.82, API-1.83
   it("importsAsTheScreens: a file is reviewed with the import screen's own modules and saved with its own plan only with the seen, and undo asks first and says the screen's words", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const lists = require(`${LWC}/shoreshLists/shoreshLists.js`);
+    const lists = require(`${LWC}/lists/lists.js`);
     const imports = async () =>
       importModules({
-        engine: require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
+        engine: require(`${LWC}/importEngine/importEngine.js`),
         lists,
-        table: require(`${LWC}/shoreshListImport/table.js`),
-        terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-        screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-        remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-        patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-        choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-        flow: require(`${LWC}/shoreshImport/flow.js`),
-        summary: require(`${LWC}/shoreshImport/summary.js`),
-        fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+        table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
       });
     const setup = {
       season: { Id: "a00000000000001AAA", Name: "Summer 2026" },
@@ -2858,6 +3078,18 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(saved.done.text).toMatch(
       /^Added 1 activity, Changed 1 activity\. To undo this import, use undo_import/
     );
+    // WEEK-2.7: a program's new days moved the weeks with them: said after what was saved.
+    const followed = await send(
+      { ...file, answers, save: true, seen: "s1" },
+      JSON.stringify({
+        added: { Activity: 1 },
+        changed: { Week: 2 },
+        weeksFollowed: "Week 1 and Week 2 now run Monday to Saturday."
+      })
+    );
+    expect(followed.done.text).toMatch(
+      /^Added 1 activity, Changed 2 weeks\. Week 1 and Week 2 now run Monday to Saturday\. To undo this import/
+    );
     // Someone changed it while it saved: Shoresh's own refusal.
     const conflict = await send(
       { ...file, answers, save: true, seen: "s1" },
@@ -2892,7 +3124,8 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(last[0].args[3]).toBe(
       "/services/apexrest/v1/read_last_imports?season=Summer+2026"
     );
-    expect(byName("undo_import").description).toMatch(/ask the person first/);
+    expect(byName("undo_import").asksFirst).toBe(true);
+    expect(byName("undo_import").description).not.toMatch(/ask the person/i);
     expect(byName("undo_import").inputSchema.required).toEqual(["seen"]);
     const undone = [];
     const result = {
@@ -2982,11 +3215,11 @@ describe("Shoresh for AI tools and the command line", () => {
       events: []
     });
     const modules = async () => ({
-      ...require(`${LWC}/shoreshLearned/history.js`),
-      ...require(`${LWC}/shoreshLearned/builtIn.js`),
-      ...require(`${LWC}/shoreshLearned/view.js`),
-      ...require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`)
+      ...require(`${LWC}/learned/history.js`),
+      ...require(`${LWC}/learned/builtIn.js`),
+      ...require(`${LWC}/learned/view.js`),
+      ...require(`${LWC}/patterns/patterns.js`),
+      ...require(`${LWC}/terms/terms.js`)
     });
     const answering = (message, sent) => async (args, stdin) => {
       sent.push({ args, stdin });
@@ -3076,11 +3309,11 @@ describe("Shoresh for AI tools and the command line", () => {
           sent
         ),
         learned: async () => ({
-          ...require(`${LWC}/shoreshLearned/history.js`),
-          ...require(`${LWC}/shoreshLearned/builtIn.js`),
-          ...require(`${LWC}/shoreshLearned/view.js`),
-          ...require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-          ...require(`${LWC}/shoreshTerms/shoreshTerms.js`)
+          ...require(`${LWC}/learned/history.js`),
+          ...require(`${LWC}/learned/builtIn.js`),
+          ...require(`${LWC}/learned/view.js`),
+          ...require(`${LWC}/patterns/patterns.js`),
+          ...require(`${LWC}/terms/terms.js`)
         })
       }
     );
@@ -3103,10 +3336,12 @@ describe("Shoresh for AI tools and the command line", () => {
     ]) {
       expect(byName(name).inputSchema.required).toContain("seen");
     }
-    expect(byName("forget_learned_answer").description).toContain(
+    expect(byName("forget_learned_answer").asksFirst).toBe(true);
+    expect(byName("forget_learned_answer").description).not.toContain(
       "Ask the person first"
     );
-    expect(byName("forget_learned_pattern").description).toContain(
+    expect(byName("forget_learned_pattern").asksFirst).toBe(true);
+    expect(byName("forget_learned_pattern").description).not.toContain(
       "Ask the person first"
     );
     expect(byName("undo_learned_answer").inputSchema.required).toEqual([
@@ -3152,13 +3387,53 @@ describe("Shoresh for AI tools and the command line", () => {
       { run: sfAnswering(200, "{}") }
     );
     expect(after.ok).toBe(false);
-    expect(after.text).toMatch(/^There's nothing to undo in this conversation/);
+    expect(after.text).toMatch(/^There's nothing to undo:/);
   });
 
-  it("learnedUndoLastsTheConversation: only a change or forget made while this connector runs can be undone, each once; anything else is nothing to undo, with nothing asked", async () => {
+  // API-1.97: the command line holds no Undo, so its "nothing to undo" says so for the command
+  // line, never that the undo lasts until an AI app is closed; nothing is asked.
+  it("theCommandLinesNothingToUndoIsSaidForTheCommandLine: undo_learned_answer there is refused in its own words, with nothing sent", async () => {
+    const out = [];
+    const err = [];
+    const sent = [];
+    const code = await main(
+      [
+        "undo_learned_answer",
+        "--season",
+        "Summer 2031",
+        "--undo",
+        "forget:a0Learned000009"
+      ],
+      {},
+      { write: (text) => out.push(text) },
+      { write: (text) => err.push(text) },
+      (name, input, options) =>
+        call(name, input, {
+          ...options,
+          learned: learnedModules,
+          run: async (...args) => {
+            sent.push(args);
+            return { status: 200, body: "{}" };
+          }
+        })
+    );
+    expect(code).toBe(2);
+    expect(out.join("")).toBe("");
+    expect(
+      err
+        .join("")
+        .startsWith(
+          "There's nothing to undo: the command line keeps no Undo between commands, as the screen keeps none once its page is closed. Nothing was changed."
+        )
+    ).toBe(true);
+    expect(err.join("")).not.toContain("AI app");
+    expect(sent).toEqual([]);
+  });
+
+  it("learnedUndoLastsWhileTheConnectorRuns: only a change or forget made while this connector runs can be undone, each once; anything else is nothing to undo, with nothing asked", async () => {
     const nothing =
-      "There's nothing to undo in this conversation: Undo on What Shoresh has learned is only for a change, forget or forget pattern made in it, as the screen offers Undo only while its page is open. Nothing was changed.";
-    // An undo from another conversation (the connector didn't make it): refused, nothing sent.
+      "There's nothing to undo: Undo on What Shoresh has learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";
+    // An undo the connector didn't give (made before it started): refused, nothing sent.
     const before = [];
     const earlier = await call(
       "undo_learned_answer",
@@ -3168,7 +3443,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(earlier).toEqual({ ok: false, status: 400, text: nothing });
     expect(before).toEqual([]);
 
-    // A forget made now gives its undo, held for this conversation.
+    // A forget made now gives its undo, held while the connector runs.
     await call(
       "forget_learned_answer",
       { season: "Summer 2031", line: LUNCH, seen: "fixed" },
@@ -3415,11 +3690,11 @@ describe("Shoresh for AI tools and the command line", () => {
           sent
         ),
         learned: async () => ({
-          ...require(`${LWC}/shoreshLearned/history.js`),
-          ...require(`${LWC}/shoreshLearned/builtIn.js`),
-          ...require(`${LWC}/shoreshLearned/view.js`),
-          ...require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-          ...require(`${LWC}/shoreshTerms/shoreshTerms.js`)
+          ...require(`${LWC}/learned/history.js`),
+          ...require(`${LWC}/learned/builtIn.js`),
+          ...require(`${LWC}/learned/view.js`),
+          ...require(`${LWC}/patterns/patterns.js`),
+          ...require(`${LWC}/terms/terms.js`)
         })
       }
     );
@@ -3429,7 +3704,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(said).toEqual({
       ok: false,
       status: 400,
-      text: 'There is no pattern "none" on What Shoresh has learned now. There are no patterns there now.'
+      text: 'There is no pattern called "none" on What Shoresh has learned now. There are no patterns there yet.'
     });
   });
 
@@ -3437,13 +3712,13 @@ describe("Shoresh for AI tools and the command line", () => {
   it("importsChoicesAsTheSeatsScreen: a choices file is read and reviewed with the screen's own modules, checked by the screen's own check, and imported only with save and the run as seen", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const choices = async () => ({
-      ...require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-      ...require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-      ...require(`${LWC}/shoreshChoicesImport/review.js`),
-      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-      ...require(`${LWC}/shoreshSchema/shoreshSchema.js`)
+      ...require(`${LWC}/importEngine/importEngine.js`),
+      ...require(`${LWC}/choicesReader/choicesReader.js`),
+      ...require(`${LWC}/choicesImport/review.js`),
+      ...require(`${LWC}/terms/terms.js`),
+      ...require(`${LWC}/schema/schema.js`)
     });
-    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
+    const { FIELD } = require(`${LWC}/schema/schema.js`);
     const S = FIELD.Schedule;
     const read = {
       season: "Summer 2027",
@@ -3521,6 +3796,31 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(review.ok).toBe(true);
     expect(review.text).toContain("2 campers: 2 new\n"); // no "0 already here" (CORE-6.13)
+
+    // API-1.25: a week is found as every name is found (foundByName): "Week 2" beside "week 2" is
+    // the one spelled so, never "There is no Week 2"; with neither spelled so, both are named.
+    const twins = {
+      ...read,
+      setup: {
+        ...read.setup,
+        weeks: [...read.setup.weeks, { Id: "w3", Name: "week 2" }]
+      }
+    };
+    const exactWeek = await call("import_choices", input, {
+      run: answering([ok(JSON.stringify(twins)), message(check)], []),
+      choices
+    });
+    expect(exactWeek.ok).toBe(true);
+    const neitherWeek = await call(
+      "import_choices",
+      { ...input, week: "WEEK-2" },
+      { run: answering([ok(JSON.stringify(twins))], []), choices }
+    );
+    expect(neitherWeek).toMatchObject({
+      ok: false,
+      status: 400,
+      text: '"Week 2" and "week 2" are both weeks with that name, so Shoresh can\'t tell which you mean. Nothing was changed.'
+    });
 
     // A name Shoresh doesn't have: the review says what the screen starts it at, for the AI to
     // offer the person (UX pass 2026-11-10: the screen starts every name at an answer).
@@ -3636,6 +3936,32 @@ describe("Shoresh for AI tools and the command line", () => {
       text: 'Imported 2 campers to "Chugim · Week 2": 2 new.'
     });
     expect(JSON.parse(savedSeen[2].stdin).save).toBe(true);
+    // Word walk W6: a hand change kept and an activity added are said, as the screen's done lines.
+    const keptAndAdded = await call(
+      "import_choices",
+      { ...input, save: true, seen: "none" },
+      {
+        run: answering(
+          [
+            ok(JSON.stringify(read)),
+            message(check),
+            message({
+              campers: 2,
+              added: 1,
+              handKept: 1,
+              activitiesAdded: 1,
+              runName: "Chugim · Week 2",
+              runId: "r1"
+            })
+          ],
+          []
+        ),
+        choices
+      }
+    );
+    expect(keptAndAdded.text).toBe(
+      'Imported 2 campers to "Chugim · Week 2": 1 new; 1 changed by hand: kept; 1 added as activity.'
+    );
 
     // A week with no schedule yet: said as the screen says it, with the step to take, never a
     // list of none to pick from.
@@ -3718,17 +4044,123 @@ describe("Shoresh for AI tools and the command line", () => {
     });
   });
 
+  // ELECT-2.11
+  it("importChoicesCountsDayOneFromThisCamp: a sheet's Day 1 is this camp's first day, whatever camp was read before", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const choices = async () => ({
+      ...require(`${LWC}/importEngine/importEngine.js`),
+      ...require(`${LWC}/choicesReader/choicesReader.js`),
+      ...require(`${LWC}/choicesImport/review.js`),
+      ...require(`${LWC}/terms/terms.js`),
+      ...require(`${LWC}/schema/schema.js`)
+    });
+    const { FIELD } = require(`${LWC}/schema/schema.js`);
+    const { countDaysFrom } = require(`${LWC}/dayNames/dayNames.js`);
+    const P = FIELD.Program;
+    const S = FIELD.Schedule;
+    // A camp running Sunday to Thursday: its Day 1 is Sunday.
+    const read = {
+      season: "Summer 2027",
+      setup: {
+        season: { Id: "s1" },
+        labels: [],
+        weeks: [{ Id: "w2", Name: "Week 2" }],
+        programs: [
+          {
+            program: {
+              Id: "p1",
+              Name: "Main",
+              [P.Sunday]: true,
+              [P.Monday]: true,
+              [P.Tuesday]: true,
+              [P.Wednesday]: true,
+              [P.Thursday]: true
+            },
+            divisions: [
+              {
+                division: { Id: "d1", Name: "Juniors" },
+                groups: [{ Id: "g1", Name: "Bunk 1" }]
+              }
+            ]
+          }
+        ],
+        schedules: [
+          {
+            Id: "m2",
+            [S.Week]: "w2",
+            [S.Status]: "Draft",
+            [S.Origin]: "Manual",
+            [S.Program]: "p1"
+          }
+        ],
+        activities: [{ Id: "a1", Name: "Swim" }],
+        electives: {}
+      },
+      situation: {
+        sets: [{ id: "e1", name: "Chugim", activityIds: ["a1"] }],
+        runs: [],
+        answers: []
+      }
+    };
+    const ok = (body) =>
+      `HTTP/1.1 200\ncontent-type: application/json\n\n${body}`;
+    const check = {
+      runId: null,
+      runName: null,
+      runRevision: null,
+      isFinal: false,
+      known: 0,
+      added: 1,
+      handChanged: [],
+      differs: [],
+      renamed: [],
+      notOnSheet: 0
+    };
+    const seen = [];
+    const answers = [
+      ok(JSON.stringify(read)),
+      ok(JSON.stringify({ message: JSON.stringify(check) }))
+    ];
+    // Another camp, read before in this process, starts on Monday.
+    countDaysFrom(1);
+    const review = await call(
+      "import_choices",
+      {
+        season: "Summer 2027",
+        elective_set: "Chugim",
+        week: "Week 2",
+        file_name: "days.csv",
+        csv_text:
+          "Camper,Bunk,Day,Period,Rank,Activity\nAvery Madeup,Bunk 1,Day 1,Period 1,1,Swim\n"
+      },
+      {
+        run: async (args, stdin) => {
+          seen.push({ args, stdin });
+          return answers.shift();
+        },
+        choices
+      }
+    );
+    expect(review.ok).toBe(true);
+    const asked = JSON.parse(seen[1].stdin);
+    expect(asked.request.campers[0].choices[0]).toMatchObject({
+      n: "Swim",
+      d: "Sunday",
+      p: "Period 1"
+    });
+  });
+
   // ELECT-2.7 (Greg 2026-11-21): two campers may share a name; the AI answers as the screen.
   it("twoCampersMayShareAName: rows the person calls different campers come in as two, and a name two campers have is asked by row", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const choices = async () => ({
-      ...require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-      ...require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-      ...require(`${LWC}/shoreshChoicesImport/review.js`),
-      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-      ...require(`${LWC}/shoreshSchema/shoreshSchema.js`)
+      ...require(`${LWC}/importEngine/importEngine.js`),
+      ...require(`${LWC}/choicesReader/choicesReader.js`),
+      ...require(`${LWC}/choicesImport/review.js`),
+      ...require(`${LWC}/terms/terms.js`),
+      ...require(`${LWC}/schema/schema.js`)
     });
-    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
+    const { FIELD } = require(`${LWC}/schema/schema.js`);
     const S = FIELD.Schedule;
     const read = {
       season: "Summer 2027",
@@ -3904,13 +4336,13 @@ describe("Shoresh for AI tools and the command line", () => {
   it("bringInChoicesStartsAsTheScreenStarts: a new name starts at the screen's answer and only an answer that differs is remembered; the file's fingerprint is the screen's", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const choices = async () => ({
-      ...require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-      ...require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-      ...require(`${LWC}/shoreshChoicesImport/review.js`),
-      ...require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-      ...require(`${LWC}/shoreshSchema/shoreshSchema.js`)
+      ...require(`${LWC}/importEngine/importEngine.js`),
+      ...require(`${LWC}/choicesReader/choicesReader.js`),
+      ...require(`${LWC}/choicesImport/review.js`),
+      ...require(`${LWC}/terms/terms.js`),
+      ...require(`${LWC}/schema/schema.js`)
     });
-    const { FIELD } = require(`${LWC}/shoreshSchema/shoreshSchema.js`);
+    const { FIELD } = require(`${LWC}/schema/schema.js`);
     const S = FIELD.Schedule;
     const read = {
       season: "Summer 2027",
@@ -4050,17 +4482,18 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const imports = async () =>
       importModules({
-        engine: require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-        lists: require(`${LWC}/shoreshLists/shoreshLists.js`),
-        table: require(`${LWC}/shoreshListImport/table.js`),
-        terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-        screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-        remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-        patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-        choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-        flow: require(`${LWC}/shoreshImport/flow.js`),
-        summary: require(`${LWC}/shoreshImport/summary.js`),
-        fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
       });
     const m = await imports();
     const name = "maple-grove-2026-all-camp.xlsx";
@@ -4224,17 +4657,18 @@ describe("Shoresh for AI tools and the command line", () => {
     const LWC = "../../force-app/main/default/lwc";
     const imports = async () =>
       importModules({
-        engine: require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-        lists: require(`${LWC}/shoreshLists/shoreshLists.js`),
-        table: require(`${LWC}/shoreshListImport/table.js`),
-        terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-        screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-        remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-        patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-        choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-        flow: require(`${LWC}/shoreshImport/flow.js`),
-        summary: require(`${LWC}/shoreshImport/summary.js`),
-        fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
       });
     const setup = {
       season: { Id: "a00000000000001AAA", Name: "Summer 2026" },
@@ -4279,7 +4713,7 @@ describe("Shoresh for AI tools and the command line", () => {
       const sent = [];
       const queue = [
         `HTTP/1.1 200\n\n${read}`,
-        `HTTP/1.1 200\n\n${JSON.stringify({ message: JSON.stringify({ added: { Group: 2 }, changed: {}, removed: {}, leftAsIs: [], openNotKept: 0 }) })}`
+        `HTTP/1.1 200\n\n${JSON.stringify({ message: JSON.stringify({ added: { Group: 2 }, changed: {}, removed: {}, leftAsIs: [], openNotKept: 0, weeksFollowed: "Week 1 and Week 2 now run Monday to Saturday." }) })}`
       ];
       const done = await call("import_last_year", input, {
         run: async (args, stdin) => {
@@ -4313,6 +4747,10 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(saved.sent[1].args[3]).toBe(
       "/services/apexrest/v1/import_last_year"
+    );
+    // WEEK-2.7: how the weeks followed a program's new days is said with what was saved.
+    expect(saved.done.text).toContain(
+      "Week 1 and Week 2 now run Monday to Saturday."
     );
     // The screen's own plan, from its own steps.
     const m = await imports();
@@ -4474,18 +4912,16 @@ describe("Shoresh for AI tools and the command line", () => {
     );
   });
 
-  it("engineShipsWithTheConnector: ShoreshConnect carries Generated Schedule's own build module and its counter's modules, unchanged but for where their imports point", () => {
+  it("engineShipsWithTheConnector: Connector carries Generated Schedule's own build module and its counter's modules, unchanged but for where their imports point", () => {
     const {
       engineFiles,
-      ENGINE_ENTRY,
-      CHECKS_ENTRIES,
-      VERSIONS_ENTRY,
+      entriesOf,
       flatName,
       PDFJS_FILES,
       TO
     } = require("../../scripts/build-connect");
     const engine = engineFiles();
-    expect(Object.keys(engine)).toContain(flatName(ENGINE_ENTRY));
+    expect(Object.keys(engine)).toContain(flatName("generatedWeek/build.js"));
     expect(
       fs
         .readdirSync(TO)
@@ -4514,31 +4950,21 @@ describe("Shoresh for AI tools and the command line", () => {
         .replace(/ from "[^"]+";$/gm, "")
         .replace(/^import "[^"]+";$/gm, "");
     // The build module, and the counter's own modules a week's checks are read with (API-1.30).
-    for (const entry of [ENGINE_ENTRY, ...CHECKS_ENTRIES, VERSIONS_ENTRY]) {
+    for (const entry of [
+      ...entriesOf("build"),
+      ...entriesOf("checks"),
+      ...entriesOf("versions")
+    ]) {
       const source = fs.readFileSync(path.join(lwc, entry), "utf8");
       expect(unpointed(engine[flatName(entry)])).toBe(unpointed(source));
     }
   });
 
-  it("everyModuleTheConnectorLoadsShips: each screen module connect/client.js loads is one scripts/build-connect.js ships", () => {
+  it("everyModuleTheConnectorLoadsShips: each screen module a tool family loads is one scripts/build-connect.js ships, and families are the only place modules are loaded", () => {
     const { engineFiles } = require("../../scripts/build-connect");
+    const { FAMILIES } = require("../families");
     const shipped = Object.keys(engineFiles());
-    const source = fs.readFileSync(
-      path.join(__dirname, "../client.js"),
-      "utf8"
-    );
-    const calls = [
-      ...source.matchAll(/loadModules\(\s*namespace,\s*\[([^\]]*)\]/g)
-    ];
-    // Every call is read (all but the function's own line), so a new loader can't slip past.
-    expect(calls.length).toBe(source.match(/\bloadModules\(/g).length - 1);
-    // Each list holds only names written out, so none is skipped.
-    for (const [, list] of calls) {
-      expect(list.replace(/"[^"]+"/g, "").replace(/[\s,]/g, "")).toBe("");
-    }
-    const loaded = calls.flatMap(([, list]) =>
-      [...list.matchAll(/"([^"]+)"/g)].map(([, name]) => name)
-    );
+    const loaded = Object.values(FAMILIES).flatMap((f) => f.modules);
     expect(loaded.length).toBeGreaterThan(10);
     for (const name of loaded) {
       expect([name, shipped.includes(`engine.${name}.mjs`)]).toEqual([
@@ -4546,6 +4972,77 @@ describe("Shoresh for AI tools and the command line", () => {
         true
       ]);
     }
+    // No other connector file imports a screen's module itself, so none can slip past.
+    for (const f of fs.readdirSync(path.join(__dirname, ".."))) {
+      if (!f.endsWith(".js") || f === "families.js") continue;
+      const source = fs.readFileSync(path.join(__dirname, "..", f), "utf8");
+      expect([f, /engine\.\$\{|import\(/.test(source)]).toEqual([
+        f,
+        /^pdfPages\.js$/.test(f)
+      ]);
+    }
+  });
+
+  // A capability names its family, and what the family does with it where it does several.
+  it("everyToolNamesItsFamily: a tool done by a family names one there is, and a does it has", () => {
+    const { FAMILIES } = require("../families");
+    const families = CAPABILITIES.filter((c) => c.family);
+    expect(families.length).toBe(44);
+    for (const c of families) {
+      const { handle } = FAMILIES[c.family] ?? {};
+      expect([c.name, typeof handle]).toEqual([c.name, "function"]);
+      const known = handle.does
+        ? handle.does.includes(c.does)
+        : c.does === undefined;
+      expect([c.name, c.does, known]).toEqual([c.name, c.does, true]);
+    }
+    // Every family is used, and every one of its does.
+    for (const [name, { handle }] of Object.entries(FAMILIES)) {
+      const tools = families.filter((c) => c.family === name);
+      expect([name, tools.length > 0]).toEqual([name, true]);
+      for (const does of handle.does ?? []) {
+        expect([name, does, tools.some((c) => c.does === does)]).toEqual([
+          name,
+          does,
+          true
+        ]);
+      }
+    }
+  });
+
+  // What an AI sees of every tool stays exactly as it was before the tool families
+  // (data/tools-list.json, made from main at 62ba108b): each tool's tools/list entry (name,
+  // description, input schema, the week view) and its capability's AI-facing fields, in order.
+  // A change to a tool's words or fields updates the fixture in the same change.
+  it("toolsAsTheAiSeesThem: the tools/list answer and each capability are as before, in the same order", () => {
+    const crypto = require("crypto");
+    const hash = (v) =>
+      crypto.createHash("sha256").update(JSON.stringify(v)).digest("hex");
+    const FIELDS = [
+      "name",
+      "api",
+      "method",
+      "description",
+      "onScreen",
+      "about",
+      "inputSchema",
+      "asksFirst",
+      "showsWeek",
+      "buildAction",
+      "localFields",
+      "importsWorkbook"
+    ];
+    const asSeen = (c) =>
+      Object.fromEntries(
+        FIELDS.filter((f) => c[f] !== undefined).map((f) => [f, c[f]])
+      );
+    const before = require("./data/tools-list.json");
+    expect(
+      Object.entries(Object.fromEntries(tools().map((t) => [t.name, hash(t)])))
+    ).toEqual(Object.entries(before.tools));
+    expect(CAPABILITIES.map((c) => [c.name, hash(asSeen(c))])).toEqual(
+      Object.entries(before.capabilities)
+    );
   });
 
   // API-1.22, API-1.23
@@ -4607,7 +5104,7 @@ describe("Shoresh for AI tools and the command line", () => {
     ).toBeNull();
     const names = tools()
       .map((t) => t.name)
-      .filter((n) => n !== "run_shoresh_script");
+      .filter((n) => n !== "run_script");
     expect(names).toEqual(CAPABILITIES.map((c) => c.name));
     for (const name of names) {
       const words = [name, "--season", "S", "--week", "W"].slice(
@@ -4634,7 +5131,7 @@ describe("Shoresh for AI tools and the command line", () => {
     });
     expect(() => parse(["delete_everything"])).toThrow(/Usage/);
     expect(orgFrom(["node", "mcp.js", "--org", "a"], {})).toBe("a");
-    expect(orgFrom(["node", "mcp.js"], { SHORESH_ORG: "b" })).toBe("b");
+    expect(orgFrom(["node", "mcp.js"], { CONNECTOR_ORG: "b" })).toBe("b");
   });
   // API-1.105
   it("refusalsLeaveItToThePerson: no sentence only an AI hears tells it to change something first", () => {
@@ -4658,6 +5155,8 @@ describe("Shoresh for AI tools and the command line", () => {
       ...[
         "cells.js",
         "client.js",
+        "sfProcess.js",
+        "scheduleViewsNamed.js",
         "electives.js",
         "imports.js",
         "learned.js",
@@ -4695,14 +5194,18 @@ describe("Shoresh for AI tools and the command line", () => {
     const done = await call("undo_import", { season: "Summer 2026" }, { run });
     expect(done).toEqual({ ok: false, status: 500, text: TOO_BIG });
     expect(TOO_BIG).toBe(
-      require("../../force-app/main/default/lwc/shoreshErrors/shoreshErrors.js")
-        .TOO_BIG
+      require("../../force-app/main/default/lwc/errors/errors.js").TOO_BIG
     );
   });
 
   // API-1.157
   it("carriesItsLicences: the connector carries Shoresh's licence and NOTICE, with the licence texts of what it bundles", () => {
-    const { TO, LICENSE_FILE, NOTICE_FILE } = require("../../scripts/build-connect");
+    const {
+      TO,
+      LICENSE_FILE,
+      NOTICE_FILE,
+      VIEW_ENGINE
+    } = require("../../scripts/build-connect");
     const ROOT = path.resolve(__dirname, "../..");
     const read = (...p) => fs.readFileSync(path.join(...p), "utf8");
     expect(read(TO, LICENSE_FILE)).toBe(read(ROOT, "LICENSE"));
@@ -4713,13 +5216,21 @@ describe("Shoresh for AI tools and the command line", () => {
     }
     // Every bundled library the views carry is named in NOTICE and Settings' Legal, LWC at the
     // engine version the views were built with (each view marks it), so an upgrade can't go stale.
-    const { parts } = require("../../force-app/main/default/lwc/shoreshAbout/aboutText.js").LEGAL;
-    const { version } = require("@lwc/engine-dom/package.json");
+    const { parts } =
+      require("../../force-app/main/default/lwc/about/aboutText.js").LEGAL;
+    const { version } = JSON.parse(
+      fs.readFileSync(path.join(VIEW_ENGINE, "../../package.json"), "utf8")
+    );
     for (const view of ["week-view.html", "print-view.html"]) {
       const text = read(TO, view);
-      expect([view, text.includes(`/** version: ${version} */`)]).toEqual([view, true]);
+      expect([view, text.includes(`/** version: ${version} */`)]).toEqual([
+        view,
+        true
+      ]);
       expect(notice).toContain(`Lightning Web Components ${version}`);
-      expect(parts.some((p) => p.startsWith(`Lightning Web Components ${version},`))).toBe(true);
+      expect(
+        parts.some((p) => p.startsWith(`Lightning Web Components ${version},`))
+      ).toBe(true);
       if (/Microsoft Corporation/.test(text)) {
         expect(notice).toContain("tslib");
         expect(parts.some((p) => p.startsWith("tslib,"))).toBe(true);
@@ -4728,7 +5239,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(notice).toContain("SheetJS Community Edition 0.20.3");
   });
 
-  it("shipsInsideThePackage: the connector is the ShoreshConnect static resource, the same files as connect/, needing only Node", () => {
+  it("shipsInsideThePackage: the connector is the Connector static resource, the same files as connect/, needing only Node", () => {
     const { connectorFiles, FROM, TO } = require("../../scripts/build-connect");
     expect(
       fs
@@ -4739,7 +5250,8 @@ describe("Shoresh for AI tools and the command line", () => {
             !f.endsWith(".mjs") &&
             !f.endsWith(".cjs") &&
             !f.endsWith(".html") &&
-            !f.endsWith(".txt")
+            !f.endsWith(".txt") &&
+            !f.startsWith("skill.")
         )
         .sort()
     ).toEqual(connectorFiles());
@@ -4767,13 +5279,48 @@ describe("Shoresh for AI tools and the command line", () => {
         ]);
       }
     }
-    expect(fs.readFileSync(path.join(FROM, "shoresh.js"), "utf8")).toMatch(
+    expect(fs.readFileSync(path.join(FROM, "connector.js"), "utf8")).toMatch(
       /^#!\/usr\/bin\/env node\n/
     );
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(__dirname, "../../package.json"), "utf8")
     );
     expect(pkg.bin).toBeUndefined(); // nothing fetched from GitHub or a registry
+  });
+
+  // API-1.163
+  it("shipsTheSkill: every file of connect/skill ships in the static resource, flat, unchanged, and nothing else named skill.", () => {
+    const { skillFiles, TO } = require("../../scripts/build-connect");
+    const files = skillFiles();
+    expect(Object.keys(files)).toContain("skill.camp-scheduling.SKILL.md");
+    expect(
+      fs
+        .readdirSync(TO)
+        .filter((f) => f.startsWith("skill."))
+        .sort()
+    ).toEqual(Object.keys(files).sort());
+    for (const [f, from] of Object.entries(files)) {
+      expect([f, fs.readFileSync(path.join(TO, f), "utf8")]).toEqual([
+        f,
+        fs.readFileSync(from, "utf8")
+      ]);
+    }
+  });
+
+  // API-1.163
+  it("refusesTwoSkillFilesWithOneFlatName: a/b.md and a.b.md would overwrite each other, so the build stops", () => {
+    const os = require("os");
+    const { skillFiles } = require("../../scripts/build-connect");
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "skill-"));
+    try {
+      fs.mkdirSync(path.join(root, "a"));
+      fs.writeFileSync(path.join(root, "a", "b.md"), "one");
+      fs.writeFileSync(path.join(root, "a.b.md"), "two");
+      // a.b.md is refused outright: only a plain name.md ships, so no two files share one.
+      expect(() => skillFiles(root)).toThrow("Skill file a.b.md can't ship");
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   // API-1.15
@@ -4961,6 +5508,524 @@ describe("Shoresh for AI tools and the command line", () => {
     ]);
   });
 
+  // API-1.168
+  it("API-1.168: every request has a time limit; past it sf is stopped and the person hears Salesforce didn't answer, so whether it was done can't be told", async () => {
+    const { REQUEST_TIME, NO_ANSWER } = require("../client");
+    const { runSf } = require("../sfProcess");
+    expect(REQUEST_TIME).toBe(3 * 60 * 1000);
+    // Each request is given the limit, a change's and a read's.
+    const limits = [];
+    const run = async (args, stdin, timeout) => {
+      limits.push([args[5], timeout]);
+      return 'HTTP/1.1 200\ncontent-type: application/json\n\n{"message":"Done"}';
+    };
+    await call(
+      "publish_week",
+      { season: "Summer 2026", week: "Week 1" },
+      { run }
+    );
+    await call("list_seasons", {}, { run });
+    expect(limits).toEqual([
+      ["POST", REQUEST_TIME],
+      ["GET", REQUEST_TIME]
+    ]);
+    // The setup's test read too.
+    limits.length = 0;
+    await check({ org: "shoresh", run });
+    expect(limits.map(([, t]) => t)).toEqual([REQUEST_TIME, REQUEST_TIME]);
+    if (process.platform === "win32") return;
+    // A stand-in sf that never answers and, like a wrapper script, doesn't exec what it starts:
+    // at the limit (here half a second) the whole group is stopped, the program it started
+    // included, and it is said as no answer.
+    await withStandInSf(
+      (dir) =>
+        `#!/bin/sh\n[ "$1" = warm ] && exit 0\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\nwait\n`,
+      async (dir) => {
+        // macOS checks a newly written program the first time it starts (here 0.2 to over 0.5
+        // seconds), so a stand-in started cold could be stopped before its first line ran and
+        // never say its number. One start beforehand takes that check out of the half second.
+        require("child_process").execFileSync(path.join(dir, "sf"), ["warm"]);
+        const started = Date.now();
+        await expect(
+          call(
+            "publish_week",
+            { season: "Summer 2026", week: "Week 1" },
+            { run: (args, stdin) => runSf(args, stdin, 500) }
+          )
+        ).rejects.toThrow(NO_ANSWER);
+        expect(Date.now() - started).toBeLessThan(10000);
+        // Both were stopped; the system clears a stopped program away in its own time (an orphan
+        // is cleared by the system's first process, later on a busy machine), so this waits for
+        // that, up to 5 seconds, rather than a fixed 200 ms.
+        const gone = (pid) => {
+          try {
+            process.kill(pid, 0);
+            return false;
+          } catch (e) {
+            return e.code === "ESRCH";
+          }
+        };
+        for (const f of ["pid", "child"]) {
+          const pid = Number(fs.readFileSync(path.join(dir, f), "utf8"));
+          const until = Date.now() + 5000;
+          while (!gone(pid) && Date.now() < until) {
+            await new Promise((r) => setTimeout(r, 50));
+          }
+          expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
+        }
+      }
+    );
+  });
+
+  // API-1.168
+  it("API-1.168: past the time limit nothing sf started is left running, even one started late by a helper that has already ended", async () => {
+    const { NO_ANSWER } = require("../client");
+    const { runSf } = require("../sfProcess");
+    if (process.platform === "win32") return;
+    // The stand-in starts a second program late, through a helper that ends at once: that program
+    // is no longer under sf (the system takes it over), so a reading of what sf started misses it.
+    await withStandInSf(
+      (dir) =>
+        `#!/bin/sh\n[ "$1" = warm ] && exit 0\necho $$ > "${dir}/pid"\nsleep 30 &\necho $! > "${dir}/child"\n( sleep 0.1; sleep 30 & echo $! > "${dir}/late" ) &\nwait\n`,
+      async (dir) => {
+        // macOS's first-start check kept out of the half second (as above).
+        require("child_process").execFileSync(path.join(dir, "sf"), ["warm"]);
+        const alive = (pid) => {
+          try {
+            process.kill(pid, 0);
+            return true;
+          } catch (e) {
+            return e.code !== "ESRCH";
+          }
+        };
+        const pids = [];
+        try {
+          // One left running would keep sf's output open, so the person would hear nothing until
+          // it ended: waited for 5 seconds at most. The limit (1.5 s) leaves the late one, started
+          // at 0.1 s, time to start first.
+          let waited;
+          const heard = await Promise.race([
+            call(
+              "publish_week",
+              { season: "Summer 2026", week: "Week 1" },
+              { run: (args, stdin) => runSf(args, stdin, 1500) }
+            ).then(
+              () => "an answer",
+              (e) => e.message
+            ),
+            new Promise((r) => {
+              waited = setTimeout(() => r("nothing in 5 seconds"), 5000);
+            })
+          ]);
+          clearTimeout(waited);
+          expect(heard).toBe(NO_ANSWER);
+          for (const f of ["pid", "child", "late"]) {
+            pids.push(Number(fs.readFileSync(path.join(dir, f), "utf8")));
+          }
+          // Cleared away by the system in its own time, up to 5 seconds (as above).
+          for (const pid of pids) {
+            const until = Date.now() + 5000;
+            while (alive(pid) && Date.now() < until) {
+              await new Promise((r) => setTimeout(r, 50));
+            }
+            expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
+          }
+        } finally {
+          // Only the programs this stand-in said it started, if any is still running.
+          for (const f of ["pid", "child", "late"]) {
+            const file = path.join(dir, f);
+            const pid =
+              fs.existsSync(file) && Number(fs.readFileSync(file, "utf8"));
+            if (pid && alive(pid)) process.kill(pid, "SIGKILL");
+          }
+        }
+      }
+    );
+  });
+
+  // API-1.168
+  it("API-1.168: stopping sf freezes all it started before stopping any, reading again until nothing new turns up", () => {
+    const { stopTree } = require("../sfProcess");
+    const said = [];
+    // What ps answers each time it is read: sf (100) started 101; 101, before it was frozen,
+    // started 102; then nothing new. 7 is someone else's.
+    const readings = [
+      "  100     1\n  101   100\n    7     1\n",
+      "  100     1\n  101   100\n  102   101\n    7     1\n",
+      "  100     1\n  101   100\n  102   101\n    7     1\n"
+    ];
+    stopTree(100, "darwin", {
+      exists: () => true,
+      kill: (pid, sig) => said.push(`${sig} ${pid}`),
+      execFile: (file, args, ...rest) => {
+        said.push("ps");
+        rest[rest.length - 1](null, readings.shift());
+      }
+    });
+    expect(said).toEqual([
+      "SIGSTOP -100",
+      "SIGSTOP 100",
+      "ps",
+      "SIGSTOP 101",
+      "ps",
+      "SIGSTOP 102",
+      "ps",
+      "SIGKILL -100",
+      "SIGKILL 100",
+      "SIGKILL 101",
+      "SIGKILL 102"
+    ]);
+  });
+
+  // API-1.168
+  it("API-1.168: on Windows, what sf started is read first, then its tree stopped, then any that outlived its starter; never one made before its starter or whose starter is running", () => {
+    const { stopTree } = require("../sfProcess");
+    const said = [];
+    // sf is 100. Each reading is "pid starter made" a line, as PowerShell's.
+    const readings = [
+      // Before: 101 is sf's. 103's starter number is 100's, but it was made before sf (a reused
+      // number). 105's starter, 7, is running.
+      "7 1 10\r\n100 50 1000\r\n101 100 1500\r\n103 100 500\r\n105 7 2000\r\n",
+      // After taskkill /T: 102, started by 101 after the first reading, outlived it. 106 was made
+      // before 101, so a reused number's.
+      "7 1 10\r\n102 101 1600\r\n103 100 500\r\n106 101 1400\r\n",
+      // 101's number is another running program's now: what it started (109) stays.
+      "101 50 1700\r\n109 101 1800\r\n103 100 500\r\n106 101 1400\r\n"
+    ];
+    stopTree(100, "win32", {
+      execFile: (file, args, opts, done) => {
+        said.push(
+          file === "taskkill" ? `stop ${args.slice(1).join(" ")}` : "read"
+        );
+        done(null, file === "taskkill" ? "" : readings.shift());
+      }
+    });
+    expect(said).toEqual([
+      "read",
+      "stop 100 /T /F",
+      "read",
+      "stop 102 /T /F",
+      "read"
+    ]);
+    expect(readings).toEqual([]);
+  });
+
+  // API-1.168
+  it("API-1.168: on Windows, when the reading fails or hasn't sf in it, sf's tree is stopped with taskkill /T, as before", () => {
+    const { stopTree } = require("../sfProcess");
+    const answers = [
+      // PowerShell blocked: it can't start at all.
+      () => {
+        throw Object.assign(new Error("spawn powershell.exe EACCES"), {
+          code: "EACCES"
+        });
+      },
+      // It starts but fails.
+      (done) => done(new Error("blocked by policy"), ""),
+      // It answers, without sf in it.
+      (done) => done(null, "7 1 10\r\n101 100 1500\r\n")
+    ];
+    for (const answer of answers) {
+      const said = [];
+      stopTree(100, "win32", {
+        execFile: (file, args, opts, done) => {
+          if (file === "taskkill") {
+            said.push(`stop ${args.slice(1).join(" ")}`);
+            return done(null, "");
+          }
+          said.push("read");
+          answer(done);
+        }
+      });
+      expect(said).toEqual(["read", "stop 100 /T /F"]);
+    }
+  });
+
+  // API-1.168
+  it("API-1.168: on Windows, the reading of every process is PowerShell's own, with when each was made", async () => {
+    if (process.platform !== "win32") return;
+    const { listProcesses } = require("../sfProcess");
+    const { execFile } = require("child_process");
+    const all = await new Promise((r) => listProcesses(execFile, r));
+    const me = all.find(({ pid }) => pid === process.pid);
+    expect(me).toBeDefined();
+    expect(me.parent).toBe(process.ppid);
+    expect(me.created).toBeGreaterThan(Date.now() - 24 * 60 * 60 * 1000);
+    expect(me.created).toBeLessThanOrEqual(Date.now());
+  });
+
+  // API-1.168
+  it("API-1.168: if ps can't be read, what was frozen is stopped, never left frozen", () => {
+    const { stopTree } = require("../sfProcess");
+    for (const ps of [
+      () => {
+        throw Object.assign(new Error("spawn ENOEXEC"), { code: "ENOEXEC" });
+      },
+      (file, args, done) => done(new Error("ps failed"), "")
+    ]) {
+      const said = [];
+      stopTree(100, "linux", {
+        exists: () => true,
+        kill: (pid, sig) => said.push(`${sig} ${pid}`),
+        execFile: ps
+      });
+      expect(said).toEqual([
+        "SIGSTOP -100",
+        "SIGSTOP 100",
+        "SIGKILL -100",
+        "SIGKILL 100"
+      ]);
+    }
+  });
+
+  // API-1.168
+  it("API-1.168: Ctrl-C, closing the terminal, or the AI app stopping the connector stops sf too, and the connector ends as before", async () => {
+    if (process.platform === "win32") return;
+    const { spawn } = require("child_process");
+    const alive = (pid) => {
+      try {
+        process.kill(pid, 0);
+        return true;
+      } catch (e) {
+        return e.code !== "ESRCH";
+      }
+    };
+    const until = async (test) => {
+      const end = Date.now() + 5000;
+      while (!test() && Date.now() < end) {
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    };
+    for (const sig of ["SIGINT", "SIGHUP", "SIGTERM"]) {
+      await withStandInSf(
+        (dir) =>
+          `#!/bin/sh\n[ "$1" = warm ] && exit 0\necho $$ > "${dir}/pid"\nexec sleep 30\n`,
+        async (dir) => {
+          require("child_process").execFileSync(path.join(dir, "sf"), ["warm"]);
+          // The connector, waiting on sf, run as a terminal runs it: in a group of its own.
+          const connector = path.join(dir, "connector.js");
+          fs.writeFileSync(
+            connector,
+            `require(${JSON.stringify(require.resolve("../sfProcess"))}).runSf(["x"], "", 0).then(() => process.exit(0));\n`
+          );
+          const parent = spawn(process.execPath, [connector], {
+            detached: true,
+            stdio: "ignore",
+            env: { ...process.env } // the stand-in first on the PATH, as Jest holds it
+          });
+          const ended = new Promise((r) =>
+            parent.on("exit", (code, signal) => r(signal ?? code))
+          );
+          const pidFile = path.join(dir, "pid");
+          let sf = 0;
+          try {
+            await until(
+              () =>
+                fs.existsSync(pidFile) &&
+                fs.readFileSync(pidFile, "utf8").trim()
+            );
+            sf = Number(fs.readFileSync(pidFile, "utf8"));
+            // As Ctrl-C (or the terminal closing) reaches the connector's group, not sf's.
+            process.kill(-parent.pid, sig);
+            expect(await ended).toBe(sig);
+            await until(() => !alive(sf));
+            expect(() => process.kill(sf, 0)).toThrow(/ESRCH/);
+          } finally {
+            // Only what this test started, if any is still running.
+            if (sf && alive(sf)) process.kill(sf, "SIGKILL");
+            if (parent.exitCode === null && parent.signalCode === null) {
+              parent.kill("SIGKILL");
+            }
+          }
+        }
+      );
+    }
+  });
+
+  // API-1.168
+  it("API-1.168: an answer bigger than Shoresh reads is said as that, trying again won't help, never as no answer", async () => {
+    const { ANSWER_TOO_BIG, READ_TOO_BIG } = require("../client");
+    const { runSf } = require("../sfProcess");
+    expect(READ_TOO_BIG).toMatch(
+      /trying again won't help\. Nothing was changed\./
+    );
+    expect(ANSWER_TOO_BIG).toMatch(/trying again won't help/);
+    expect(ANSWER_TOO_BIG).toMatch(/can't tell whether this was done/);
+    if (process.platform === "win32") return;
+    await withStandInSf(
+      () =>
+        `#!/bin/sh\nprintf 'HTTP/1.1 200\\n\\n'\nhead -c 5000 /dev/zero | tr '\\0' x\n`,
+      async () => {
+        // A change: the answer came, so it may have been done.
+        await expect(
+          call(
+            "publish_week",
+            { season: "Summer 2026", week: "Week 1" },
+            { run: (args, stdin) => runSf(args, stdin, 0, 1000) }
+          )
+        ).rejects.toThrow(ANSWER_TOO_BIG);
+        // A read: nothing was changed, and trying again won't help.
+        await expect(
+          call(
+            "list_seasons",
+            {},
+            { run: (args, stdin) => runSf(args, stdin, 0, 1000) }
+          )
+        ).rejects.toThrow(READ_TOO_BIG);
+      }
+    );
+  });
+
+  // API-1.17
+  it("API-1.17: the browser sign-in rejects unless sf says it signed in: an error, its port in use, five minutes gone, each with its own sentence", async () => {
+    const { SIGN_IN_FAILED, SIGN_IN_SLOW, SIGN_IN_PORT } = require("../client");
+    const { runSf } = require("../sfProcess");
+    if (process.platform === "win32") return;
+    const signInWith = (script, limit) =>
+      withStandInSf(
+        () => script,
+        () =>
+          signIn("shoresh", "maple-grove.my.salesforce.com", (args, stdin) =>
+            runSf(args, stdin, limit ?? 10000)
+          )
+      );
+    await expect(
+      signInWith(
+        "#!/bin/sh\necho 'Successfully authorized dana@example.com with org ID 00D000000000001'\n"
+      )
+    ).resolves.toBeUndefined();
+    // A My Domain that isn't there: sf fails.
+    await expect(
+      signInWith(
+        "#!/bin/sh\necho 'Error (ENOTFOUND): getaddrinfo ENOTFOUND maple-grov.my.salesforce.com' >&2\nexit 1\n"
+      )
+    ).rejects.toThrow(SIGN_IN_FAILED);
+    // Another sign-in holds sf's port, as sf says it.
+    await expect(
+      signInWith(
+        "#!/bin/sh\necho 'Error (EADDRINUSE): Cannot start the OAuth redirect server on port 1717.' >&2\nexit 1\n"
+      )
+    ).rejects.toThrow(SIGN_IN_PORT);
+    // Nobody signs in before the limit.
+    await expect(signInWith("#!/bin/sh\nsleep 30\n", 300)).rejects.toThrow(
+      SIGN_IN_SLOW
+    );
+    // sf ends without a word of a sign-in.
+    await expect(signInWith("#!/bin/sh\nexit 0\n")).rejects.toThrow(
+      SIGN_IN_FAILED
+    );
+  });
+
+  // API-1.169
+  it("API-1.169: Salesforce letting only admins sign in until the command line's app is installed is said in camp words, with the admin's clicks, wherever it shows", async () => {
+    const { APP_NOT_INSTALLED } = require("../client");
+    // Salesforce's own words for it (Help 005132365), as sf prints them.
+    const refused =
+      "Error (OAUTH_APPROVAL_ERROR_GENERIC): app must be installed into org";
+    expect(APP_NOT_INSTALLED).toBe(
+      `${require("../../force-app/main/default/lwc/connectAi/prompt.js").APP_NOT_INSTALLED} Then ask again.`
+    );
+    expect(APP_NOT_INSTALLED).toContain(
+      "Setup, Connected Apps OAuth Usage, Salesforce CLI, Install, Install"
+    );
+    // The browser sign-in.
+    await expect(
+      signIn("shoresh", "maple-grove.my.salesforce.com", async () => refused)
+    ).rejects.toThrow(APP_NOT_INSTALLED);
+    await expect(
+      signIn("shoresh", undefined, async () => "app must be installed into org")
+    ).rejects.toThrow(APP_NOT_INSTALLED);
+    // An action, never "sign in again".
+    await expect(
+      call("list_seasons", {}, { org: "camp", run: async () => refused })
+    ).rejects.toThrow(APP_NOT_INSTALLED);
+    // The setup's test read.
+    expect(
+      (await check({ org: "shoresh", run: async () => refused })).text
+    ).toBe(APP_NOT_INSTALLED);
+  });
+
+  // API-1.17
+  it("API-1.17: a sign-in that failed is said on the next call, once; the call after opens Salesforce's sign-in page again", async () => {
+    const { APP_NOT_INSTALLED } = require("../client");
+    const message = {
+      jsonrpc: "2.0",
+      id: 5,
+      method: "tools/call",
+      params: { name: "read_group_schedule", arguments: {} }
+    };
+    const opened = [];
+    let failWith;
+    const sf = {
+      installed: async () => true,
+      signIn: async (org, host) => {
+        opened.push(host);
+        throw failWith;
+      }
+    };
+    const options = {
+      org: "shoresh",
+      browserSignIn: true,
+      host: "maple-grove.my.salesforce.com",
+      callFn: async () => {
+        throw new Error('Couldn\'t reach Salesforce as "shoresh".');
+      },
+      sf,
+      log: () => {}
+    };
+    const text = async () =>
+      (await handle(message, options)).result.content[0].text;
+    const settle = async () => {
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    };
+    const opening =
+      "Your browser has opened at Salesforce's sign-in page. Sign in and click Allow, then ask me again.";
+    for (const [failed, said] of [
+      [new Error(APP_NOT_INSTALLED), APP_NOT_INSTALLED],
+      [
+        new Error(
+          "That isn't a Salesforce address, like camp.my.salesforce.com."
+        ),
+        "That isn't a Salesforce address, like camp.my.salesforce.com."
+      ],
+      // Anything else: a fixed sentence, never JavaScript's words.
+      [
+        new TypeError("Cannot read properties of undefined (reading 'map')"),
+        "Salesforce's sign-in didn't finish, so Shoresh isn't connected yet. Check that the Salesforce address in Shoresh's settings in Claude is your camp's (or leave it empty), then ask me again."
+      ]
+    ]) {
+      failWith = failed;
+      opened.length = 0;
+      expect(await text()).toBe(opening);
+      await settle();
+      expect(await text()).toBe(said);
+      expect(opened).toHaveLength(1);
+      expect(await text()).toBe(opening);
+      await settle();
+      expect(opened).toHaveLength(2);
+      // Said, then the page again: leave it said-and-cleared for the next case.
+      expect(await text()).toBe(said);
+    }
+    // A failure followed by a sign-in that worked (another way, or a later try) is forgotten: the
+    // next time they are signed out, the page opens, with no old news.
+    failWith = new Error(APP_NOT_INSTALLED);
+    let signedIn = false;
+    options.callFn = async () => {
+      if (signedIn) return { ok: true, status: 200, text: "the schedule" };
+      throw new Error('Couldn\'t reach Salesforce as "shoresh".');
+    };
+    expect(await text()).toBe(opening);
+    await settle();
+    signedIn = true;
+    expect(await text()).toBe("the schedule");
+    signedIn = false;
+    opened.length = 0;
+    expect(await text()).toBe(opening);
+    expect(opened).toHaveLength(1);
+    await settle();
+    expect(await text()).toBe(APP_NOT_INSTALLED);
+  });
+
   // API-1.15
   it("findsSfOnWindowsWithoutAShell: sf.cmd's own node script is started directly, never through cmd.exe", () => {
     const env = {
@@ -5064,20 +6129,20 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // API-1.17
-  it("theExtensionIsTheSameConnector: the static resource's manifest.json makes it a Claude desktop extension running shoresh.js", () => {
+  it("theExtensionIsTheSameConnector: the static resource's manifest.json makes it a Claude desktop extension running connector.js", () => {
     const { RESOURCE } = require("../../scripts/build-connect");
     const manifest = JSON.parse(
       fs.readFileSync(path.join(RESOURCE, "manifest.json"), "utf8")
     );
     expect(manifest.server).toEqual({
       type: "node",
-      entry_point: "shoresh.js",
+      entry_point: "connector.js",
       mcp_config: {
         command: "node",
-        args: ["${__dirname}/shoresh.js", "--org", "shoresh"],
+        args: ["${__dirname}/connector.js", "--org", "shoresh"],
         env: {
-          SHORESH_SIGN_IN: "browser",
-          SHORESH_SALESFORCE: "${user_config.salesforce_address}"
+          CONNECTOR_SIGN_IN: "browser",
+          CONNECTOR_SALESFORCE: "${user_config.salesforce_address}"
         }
       }
     });
@@ -5097,7 +6162,7 @@ describe("Shoresh for AI tools and the command line", () => {
     const code = require("../code");
     const names = tools()
       .map((t) => t.name)
-      .filter((n) => n !== "run_shoresh_script");
+      .filter((n) => n !== "run_script");
     expect(
       Object.keys(code)
         .filter((k) => k !== "ACTIONS")
@@ -5159,8 +6224,12 @@ describe("Shoresh for AI tools and the command line", () => {
       );
       expect(schema.properties.week).toBeUndefined();
     }
+    // API-1.153: Shoresh asks, once; the description never has the AI ask as well.
     expect(byName("delete_from_setup").description).toMatch(
-      /Ask the person first/
+      /When Shoresh asks first/
+    );
+    expect(byName("delete_from_setup").description).not.toMatch(
+      /ask the person/i
     );
     const asked = {
       season: "Summer 2026",
@@ -5359,8 +6428,9 @@ describe("Shoresh for AI tools and the command line", () => {
       "name",
       "seen"
     ]);
-    expect(byName("merge_locations").description).toMatch(
-      /ask the person first/
+    expect(byName("merge_locations").asksFirst).toBe(true);
+    expect(byName("merge_locations").description).not.toMatch(
+      /ask the person/i
     );
     const read = [];
     await call(
@@ -5604,27 +6674,8 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.123
   it("draftReadAsItsScreen: read_week_draft reads what the counter reads at its own address, gives the counter and, on Generated Schedule, seen ahead of compact rows laid out with the cell edits' own reading (the grid's padlocks, away, Open, kinds, special days, days not read), and narrows the rows to a day or group", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const modules = (files) => async () =>
-      Object.assign({}, ...files.map((f) => require(`${LWC}/${f}`)));
-    const shared = [
-      "shoreshGeneratedWeek/build.js",
-      "shoreshTerms/shoreshTerms.js",
-      "shoreshGeneratedSchedule/counter.js",
-      "shoreshWeekEditor/measure.js"
-    ];
-    const checks = modules([
-      ...shared,
-      "shoreshWeekEditor/manualChecks.js",
-      "shoreshWeekChecks/lines.js"
-    ]);
-    const edits = modules([
-      ...shared,
-      "shoreshGeneratedSchedule/locks.js",
-      "shoreshWeekEditor/specials.js",
-      "shoreshWeekEditor/slotEdits.js",
-      "shoreshWeekEditor/locks.js",
-      "shoreshWeekEditor/handEdits.js"
-    ]);
+    const checks = async () => familyModules("checks");
+    const edits = async () => familyModules("edits");
     const reading =
       (body, seen = []) =>
       async (args) => {
@@ -5635,7 +6686,7 @@ describe("Shoresh for AI tools and the command line", () => {
     // Generated Schedule: Bunk 1 Flagpole, Swim, Art, Open; Bunk 2 Flagpole, Art, Swim (locked
     // on Monday), Open (mornings only, so away).
     const { camp, SMALL } = require(
-      `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+      `${LWC}/generatedSchedule/__tests__/data/camp.js`
     );
     const inputs = camp({ ...SMALL, scheduleId: "a0S000000000001AAA" });
     const [swim, art] = inputs.activities.map((a) => a.Id);
@@ -5736,6 +6787,29 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(await narrowed({ group: "Bunk 9" })).toMatchObject({
       ok: false,
       text: 'There is no group called "Bunk 9" on Week 1. The groups: Bunk 1, Bunk 2.'
+    });
+    // API-1.182: two groups one name finds on a day are named, as a cell edit names them.
+    const twins = {
+      ...read,
+      inputs: {
+        ...inputs,
+        days: inputs.days.map((day) => ({
+          ...day,
+          groups: day.groups.map((g, i) =>
+            i === 1 ? { ...g, name: "bunk 1" } : g
+          )
+        }))
+      }
+    };
+    expect(
+      await call(
+        "read_week_draft",
+        { ...asked, group: "BUNK 1" },
+        { run: reading(twins), checks, edits }
+      )
+    ).toMatchObject({
+      ok: false,
+      text: '"Bunk 1" and "bunk 1" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.'
     });
 
     // What a cell holds, and a day that can't be read: said, never left out.
@@ -5844,9 +6918,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(locked).toEqual(["Bunk 2 · Monday · Period 2"]);
 
     // Manual Build: no locks and no seen; Tuesday is a special day, said by its name.
-    const fixture = require(
-      `${LWC}/shoreshWeekEditor/__tests__/data/draftFixture.js`
-    );
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
     const draft = {
       ...fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]),
       specials: { days: [{ dateValue: "2026-06-30", name: "Color War" }] }
@@ -5894,17 +6966,7 @@ describe("Shoresh for AI tools and the command line", () => {
   /** read_week_draft on a Manual Build week of Bunk 1 and Bunk 2, changed by `change`. */
   const draftAnswer = async (change, extra = {}) => {
     const LWC = "../../force-app/main/default/lwc";
-    const modules = (files) => async () =>
-      Object.assign({}, ...files.map((f) => require(`${LWC}/${f}`)));
-    const shared = [
-      "shoreshGeneratedWeek/build.js",
-      "shoreshTerms/shoreshTerms.js",
-      "shoreshGeneratedSchedule/counter.js",
-      "shoreshWeekEditor/measure.js"
-    ];
-    const fixture = require(
-      `${LWC}/shoreshWeekEditor/__tests__/data/draftFixture.js`
-    );
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
     const draft = fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]);
     draft.schedule.days = draft.schedule.days.map(change);
     return call(
@@ -5919,19 +6981,8 @@ describe("Shoresh for AI tools and the command line", () => {
       {
         run: async () =>
           `HTTP/1.1 200\n\n${JSON.stringify({ draft, setup: {}, labels: [], accepted: "[]" })}`,
-        checks: modules([
-          ...shared,
-          "shoreshWeekEditor/manualChecks.js",
-          "shoreshWeekChecks/lines.js"
-        ]),
-        edits: modules([
-          ...shared,
-          "shoreshGeneratedSchedule/locks.js",
-          "shoreshWeekEditor/specials.js",
-          "shoreshWeekEditor/slotEdits.js",
-          "shoreshWeekEditor/locks.js",
-          "shoreshWeekEditor/handEdits.js"
-        ])
+        checks: async () => familyModules("checks"),
+        edits: async () => familyModules("edits")
       }
     );
   };
@@ -5963,7 +7014,7 @@ describe("Shoresh for AI tools and the command line", () => {
     ]);
     expect(await draftAnswer(twoBunkOnes, { group: "bunk 1" })).toMatchObject({
       ok: false,
-      text: 'Two groups are called "bunk 1" on that day. Nothing was changed.'
+      text: 'There are 2 groups called "Bunk 1", so Shoresh can\'t tell which you mean. Nothing was changed.'
     });
   });
 
@@ -5984,30 +7035,9 @@ describe("Shoresh for AI tools and the command line", () => {
   // API-1.44, API-1.45, API-1.143
   it("manualBuildAsItsScreen: on a Manual Build week, read_week_checks measures the draft as its week editor does, and move_cell works the edit out with the editor's own module and sends it without locks", async () => {
     const LWC = "../../force-app/main/default/lwc";
-    const modules = (files) => async () =>
-      Object.assign({}, ...files.map((f) => require(`${LWC}/${f}`)));
-    const shared = [
-      "shoreshGeneratedWeek/build.js",
-      "shoreshTerms/shoreshTerms.js",
-      "shoreshGeneratedSchedule/counter.js",
-      "shoreshWeekEditor/measure.js"
-    ];
-    const checks = modules([
-      ...shared,
-      "shoreshWeekEditor/manualChecks.js",
-      "shoreshWeekChecks/lines.js"
-    ]);
-    const edits = modules([
-      ...shared,
-      "shoreshGeneratedSchedule/locks.js",
-      "shoreshWeekEditor/specials.js",
-      "shoreshWeekEditor/slotEdits.js",
-      "shoreshWeekEditor/locks.js",
-      "shoreshWeekEditor/handEdits.js"
-    ]);
-    const fixture = require(
-      `${LWC}/shoreshWeekEditor/__tests__/data/draftFixture.js`
-    );
+    const checks = async () => familyModules("checks");
+    const edits = async () => familyModules("edits");
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
     // Bunk 1: Flagpole, Soccer, Open on Monday; Flagpole, Open, Open on Tuesday.
     const draft = fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]);
     const read = { draft, setup: {}, labels: [], accepted: "[]" };
@@ -6077,8 +7107,8 @@ describe("Shoresh for AI tools and the command line", () => {
     }
 
     // API-1.143: Clear day and Clear week, as Manual Build's Edit menu runs them.
-    const { toolRuns } = require(`${LWC}/shoreshWeekEditor/tools.js`);
-    const { serverRunsOf } = require(`${LWC}/shoreshWeekEditor/handEdits.js`);
+    const { toolRuns } = require(`${LWC}/weekEditor/tools.js`);
+    const { serverRunsOf } = require(`${LWC}/weekEditor/handEdits.js`);
     const asTheScreen = (tool) =>
       serverRunsOf(
         toolRuns(tool, draft.schedule.days, { isAway: () => false }).runs,
@@ -6200,20 +7230,21 @@ describe("a list import says its days as its own season (WEEK-2.6)", () => {
     const LWC = "../../force-app/main/default/lwc";
     const imports = async () =>
       importModules({
-        engine: require(`${LWC}/shoreshImportEngine/shoreshImportEngine.js`),
-        lists: require(`${LWC}/shoreshLists/shoreshLists.js`),
-        table: require(`${LWC}/shoreshListImport/table.js`),
-        terms: require(`${LWC}/shoreshTerms/shoreshTerms.js`),
-        screens: require(`${LWC}/shoreshScreens/shoreshScreens.js`),
-        remembered: require(`${LWC}/shoreshRemembered/shoreshRemembered.js`),
-        patterns: require(`${LWC}/shoreshPatterns/shoreshPatterns.js`),
-        choices: require(`${LWC}/shoreshChoicesReader/shoreshChoicesReader.js`),
-        flow: require(`${LWC}/shoreshImport/flow.js`),
-        summary: require(`${LWC}/shoreshImport/summary.js`),
-        fromFile: require(`${LWC}/shoreshSpecialSchedule/fromFile.js`)
+        engine: require(`${LWC}/importEngine/importEngine.js`),
+        lists: require(`${LWC}/lists/lists.js`),
+        table: require(`${LWC}/listImport/table.js`),
+        listFlow: require(`${LWC}/listImport/flow.js`),
+        terms: require(`${LWC}/terms/terms.js`),
+        screens: require(`${LWC}/screens/screens.js`),
+        remembered: require(`${LWC}/remembered/remembered.js`),
+        patterns: require(`${LWC}/patterns/patterns.js`),
+        choices: require(`${LWC}/choicesReader/choicesReader.js`),
+        flow: require(`${LWC}/importScreen/flow.js`),
+        summary: require(`${LWC}/importScreen/summary.js`),
+        fromFile: require(`${LWC}/specialSchedule/fromFile.js`)
       });
     // A camp read before, whose week starts on Monday: what the call must not lean on.
-    require(`${LWC}/shoreshDayNames/shoreshDayNames.js`).setDayNaming({
+    require(`${LWC}/dayNames/dayNames.js`).setDayNaming({
       numbered: true,
       firstDay: 1
     });
@@ -6300,5 +7331,180 @@ describe("a list import says its days as its own season (WEEK-2.6)", () => {
       { run: async () => `HTTP/1.1 200\n\n${read}`, imports }
     );
     expect(chosen.text).toContain('"Location" → Rain plan');
+  });
+});
+
+// API-1.161
+describe("both MCP revisions are answered (API-1.161)", () => {
+  const META = { "io.modelcontextprotocol/protocolVersion": "2026-07-28" };
+  const listSeasons = (meta) =>
+    handle(
+      {
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: { name: "list_seasons", arguments: {}, ...meta }
+      },
+      {
+        callFn: (n, input, opts) =>
+          call(n, input, {
+            ...opts,
+            run: sfAnswering(200, '{"text":"Summer 2026 (now)."}')
+          })
+      }
+    );
+
+  it("theOldHandshakeIsAnsweredAsBefore: initialize gets 2025-06-18, and its answers have no 2026-07-28 fields", async () => {
+    const init = await handle({
+      jsonrpc: "2.0",
+      id: 0,
+      method: "initialize",
+      params: { protocolVersion: "2025-06-18" }
+    });
+    expect(init.result.protocolVersion).toBe("2025-06-18");
+    expect(init.result.serverInfo.name).toBe("shoresh");
+    expect(init.result.resultType).toBeUndefined();
+    const listed = await handle({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/list"
+    });
+    expect(listed.result).toEqual({ tools: tools() });
+    const called = await listSeasons({});
+    expect(called.result.resultType).toBeUndefined();
+    expect(called.result.content.map((c) => c.text).join("\n")).toContain(
+      "Summer 2026"
+    );
+    expect(called.result.isError).toBe(false);
+  });
+
+  it("serverDiscoverSaysTheSame: 2026-07-28's discover names its revision and declares what initialize does, and Skills over MCP (API-1.164)", async () => {
+    const init = await handle({
+      jsonrpc: "2.0",
+      id: 0,
+      method: "initialize",
+      params: {}
+    });
+    const found = await handle({
+      jsonrpc: "2.0",
+      id: "discover-1",
+      method: "server/discover",
+      params: {
+        _meta: {
+          ...META,
+          "io.modelcontextprotocol/clientCapabilities": {}
+        }
+      }
+    });
+    expect(found.result).toEqual({
+      resultType: "complete",
+      supportedVersions: ["2026-07-28"],
+      capabilities: {
+        ...init.result.capabilities,
+        extensions: {
+          ...init.result.capabilities.extensions,
+          "io.modelcontextprotocol/skills": { directoryRead: false }
+        }
+      },
+      _meta: { "io.modelcontextprotocol/serverInfo": init.result.serverInfo },
+      instructions: init.result.instructions,
+      ttlMs: 0,
+      cacheScope: "private"
+    });
+  });
+
+  it("eachRequestNamesItsRevision: a 2026-07-28 tool list and tool call are the same tools and answers", async () => {
+    const listed = await handle({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/list",
+      params: { _meta: META }
+    });
+    expect(listed.result).toEqual({
+      resultType: "complete",
+      tools: tools(),
+      ttlMs: 0,
+      cacheScope: "private"
+    });
+    const before = await listSeasons({});
+    const now = await listSeasons({ _meta: META });
+    expect(now.result).toEqual({ resultType: "complete", ...before.result });
+    const pages = await handle({
+      jsonrpc: "2.0",
+      id: 2,
+      method: "resources/list",
+      params: { _meta: META }
+    });
+    expect(pages.result).toEqual({
+      resultType: "complete",
+      resources: [WEEK_VIEW],
+      ttlMs: 0,
+      cacheScope: "private"
+    });
+  });
+
+  it("anUnknownRevisionIsRefusedWithTheOnesKnown: -32022 names the revision asked and the ones answered", async () => {
+    const callFn = jest.fn();
+    for (const method of ["server/discover", "tools/list", "tools/call"]) {
+      const refused = await handle(
+        {
+          jsonrpc: "2.0",
+          id: 4,
+          method,
+          params: {
+            name: "list_seasons",
+            arguments: {},
+            _meta: { "io.modelcontextprotocol/protocolVersion": "1900-01-01" }
+          }
+        },
+        { callFn }
+      );
+      expect(refused.error).toEqual({
+        code: -32022,
+        message: "Unsupported protocol version",
+        data: {
+          supported: ["2026-07-28", "2025-06-18"],
+          requested: "1900-01-01"
+        }
+      });
+    }
+    expect(callFn).not.toHaveBeenCalled();
+  });
+
+  it("theOldRevisionIsAnsweredAsBeforeHoweverItIsNamed: initialize with any _meta, and 2025-06-18 named on a request, get the old answers", async () => {
+    for (const named of ["2026-07-28", "1900-01-01"]) {
+      const init = await handle({
+        jsonrpc: "2.0",
+        id: 0,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          _meta: { "io.modelcontextprotocol/protocolVersion": named }
+        }
+      });
+      expect(init.result.protocolVersion).toBe("2025-06-18");
+      expect(init.result.resultType).toBeUndefined();
+    }
+    const listed = await handle({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/list",
+      params: {
+        _meta: { "io.modelcontextprotocol/protocolVersion": "2025-06-18" }
+      }
+    });
+    expect(listed.result).toEqual({ tools: tools() });
+  });
+
+  it("aMissingPageIsEachRevisionsOwnError: -32002 under 2025-06-18, -32602 under 2026-07-28", async () => {
+    const ask = (meta) =>
+      handle({
+        jsonrpc: "2.0",
+        id: 5,
+        method: "resources/read",
+        params: { uri: "ui://connector/nothing.html", ...meta }
+      });
+    expect((await ask({})).error.code).toBe(-32002);
+    expect((await ask({ _meta: META })).error.code).toBe(-32602);
   });
 });

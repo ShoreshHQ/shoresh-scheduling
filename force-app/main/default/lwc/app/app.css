@@ -1,0 +1,14 @@
+@import "c/tokens";
+
+:host {
+  display: block;
+  min-height: 100%;
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+}
+
+/* The line stays at the foot; the screens' refusals are raised above it (tokens). */
+.app-line {
+  bottom: var(--scheduler-space-page-margin);
+  z-index: 9001;
+}

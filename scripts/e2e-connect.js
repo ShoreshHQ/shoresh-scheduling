@@ -6,7 +6,7 @@
  *
  *   node scripts/e2e-connect.js
  *
- * It runs the connector as a camp gets it (the ShoreshConnect static resource's shoresh.js and
+ * It runs the connector as a camp gets it (the Connector static resource's connector.js and
  * code.js, so the build engine and the screens' modules are there), on its own made-up camp,
  * "E2E Pinecrest (made up)", made by scripts/apex/e2e-pinecrest-seed.apex and taken out again
  * by scripts/apex/e2e-pinecrest-cleanup.apex. Every command names that camp's season, so no other
@@ -23,56 +23,36 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { spawnSync, execFileSync } = require("child_process");
+const { spawnSync } = require("child_process");
+const { orgNamespace, withNamespace } = require("./org-namespace");
+const { ciUsingTheOrg } = require("./ci-busy");
 
 const ROOT = path.join(__dirname, "..");
 const SHIPPED = path.join(
   ROOT,
-  "force-app/main/default/staticresources/ShoreshConnect"
+  "force-app/main/default/staticresources/Connector"
 );
 const ORG = "shoresh-test";
 const LOCK = "/tmp/shoresh-test-org.lock";
 const SEASON = "E2E Pinecrest Summer 2027";
-const { PERSON_DECIDES, NOT_YET } = require(path.join(SHIPPED, "client.js"));
+const { PERSON_DECIDES } = require(path.join(SHIPPED, "client.js"));
+// Shoresh's own words that an ask-first answer did nothing yet (AgentAskFirst.NOT_YET, its message
+// part, API-1.106). The connector stopped reading them in #480, which took its copy away.
+const NOT_YET = "Nothing has been done yet.";
+// A refusal that already says "Nothing was changed." ends with the person-decides sentence without
+// its own "Nothing else was changed." (API-1.105, #482), as the connector says it (client.js toAgent).
+const PERSON_DECIDES_ONLY = PERSON_DECIDES.replace(
+  /^Nothing else was changed\. /,
+  ""
+);
+/** A refusal ends with API-1.105's sentence that the person decides, "Nothing" said once. */
+const endsPersonDecides = (text) =>
+  text.includes(`Nothing was changed. ${PERSON_DECIDES_ONLY}`) ||
+  (text.includes(PERSON_DECIDES) &&
+    !/nothing was changed\.\s*Nothing else was changed\./i.test(text));
 const { toolResult, handle } = require(path.join(SHIPPED, "mcp.js"));
 
 // ---------- the org: CI not using it, the lock, the camp ----------
-
-function ciUsingTheOrg() {
-  for (const status of ["in_progress", "queued"]) {
-    const runs = JSON.parse(
-      execFileSync("gh", [
-        "run",
-        "list",
-        "--repo",
-        "ShoreshHQ/shoresh-scheduling",
-        "--status",
-        status,
-        "--json",
-        "databaseId"
-      ])
-    );
-    for (const { databaseId } of runs) {
-      const jobs = JSON.parse(
-        execFileSync("gh", [
-          "run",
-          "view",
-          String(databaseId),
-          "--repo",
-          "ShoreshHQ/shoresh-scheduling",
-          "--json",
-          "jobs"
-        ])
-      ).jobs;
-      if (
-        jobs.some((j) => /Scratch org/.test(j.name) && j.status !== "completed")
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
 
 function apex(file) {
   const out = spawnSync(
@@ -105,7 +85,7 @@ const listDownloads = () =>
 function cli(args) {
   const run = spawnSync(
     process.execPath,
-    [path.join(SHIPPED, "shoresh.js"), ...args, "--org", ORG],
+    [path.join(SHIPPED, "connector.js"), ...args, "--org", ORG],
     { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }
   );
   return { code: run.status, out: run.stdout, err: run.stderr };
@@ -117,7 +97,7 @@ const SECRET =
   /frontdoor\.jsp|secur\/|login\.salesforce\.com|sid=|access_token|Bearer |00D[A-Za-z0-9]{12,15}![A-Za-z0-9._]+/;
 
 /** The rule checks for one command's answer: [ruleId, passed, why] each. */
-function checksFor(action, takesSeason, said, expect, csv) {
+function checksFor(action, takesSeason, said, expect, csv, local) {
   const { code, out, err } = said;
   const kind = KIND[code] ?? `exit ${code}`;
   const text = code === 2 || code === 1 ? err : out;
@@ -140,7 +120,7 @@ function checksFor(action, takesSeason, said, expect, csv) {
   if (code === 2) {
     checks.push([
       "API-1.105",
-      text.includes(PERSON_DECIDES),
+      endsPersonDecides(text),
       "a refusal ends with the person decides"
     ]);
   }
@@ -151,7 +131,14 @@ function checksFor(action, takesSeason, said, expect, csv) {
       "a preview says nothing was done and gives a confirm"
     ]);
   }
-  if (takesSeason && code !== 1) {
+  if (local) {
+    // A refusal made on this computer before Shoresh is asked names no season: none was used.
+    checks.push([
+      "API-1.110",
+      code === 2 && !/^Season used: /m.test(out + err),
+      "refused here, naming no season"
+    ]);
+  } else if (takesSeason && code !== 1) {
     const used = /^Season used: (.*)\.$/m.exec(out + err)?.[1];
     checks.push([
       "API-1.108",
@@ -166,8 +153,11 @@ function checksFor(action, takesSeason, said, expect, csv) {
 const rows = [];
 const ctx = {};
 
-/** Runs one command, holds its answer to the rules, and keeps it for later steps. */
-function step(action, input = {}, expect = "done", more = []) {
+/**
+ * Runs one command, holds its answer to the rules, and keeps it for later steps. local: the
+ * connector refuses it on this computer, before Shoresh is asked (API-1.110).
+ */
+function step(action, input = {}, expect = "done", more = [], local = false) {
   const args = [action];
   const schema = require(path.join(SHIPPED, "capabilities.js")).byName(action)
     .inputSchema.properties;
@@ -188,7 +178,8 @@ function step(action, input = {}, expect = "done", more = []) {
     Boolean(schema.season),
     said,
     expect,
-    input.as_csv === true
+    input.as_csv === true,
+    local
   );
   const text = said.code === 0 || said.code === 3 ? said.out : said.err;
   for (const [id, holds, why] of more) checks.push([id, holds(text), why]);
@@ -229,11 +220,24 @@ const confirmIn = (text) => /confirm: "([^"]+)"/.exec(text)?.[1];
 /** A seen an answer gave in words: seen: "x" or seen: x. */
 const seenIn = (text) => /seen: "?([^"\s]+?)"?(?:[\s.,;]|$)/.exec(text)?.[1];
 
-/** How many of a query's rows the org has now (read as the signed-in person). */
+/**
+ * How many of a query's rows the org has now (read as the signed-in person). Names are written
+ * bare and given the org's namespace here, when it was made with one (scripts/org-namespace.js).
+ */
+let namespaceRead;
 function count(soql) {
+  if (namespaceRead === undefined) namespaceRead = orgNamespace(ORG);
   const out = spawnSync(
     "sf",
-    ["data", "query", "--query", soql, "--target-org", ORG, "--json"],
+    [
+      "data",
+      "query",
+      "--query",
+      withNamespace(soql, namespaceRead),
+      "--target-org",
+      ORG,
+      "--json"
+    ],
     { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }
   );
   return JSON.parse(out.stdout || "{}").result?.totalSize ?? -1;
@@ -282,6 +286,7 @@ function electives() {
   const sheetReview = step("import_choices", sheet, "done", [
     ["API-1.117", has("- 3 campers: "), "reviewed as the screen counts it"]
   ]);
+  // Said in the screen's own word, Import (#391).
   step(
     "import_choices",
     { ...sheet, save: true, seen: seenIn(sheetReview) },
@@ -289,7 +294,7 @@ function electives() {
     [
       [
         "API-1.117",
-        has('Brought in 3 campers to "Chugim · Week 2"'),
+        has('Imported 3 campers to "Chugim · Week 2"'),
         "the week's electives started"
       ]
     ]
@@ -445,6 +450,43 @@ function electives() {
       ]
     ]
   );
+  // Swim is over its seats now, so Finalize is refused naming it (ELECT-5.7, #395), straight
+  // away, with nothing asked and no confirm (API-1.181). So is a Clear of seats still being worked
+  // on. The person moves the camper back to Art, and then it finalizes.
+  step("finalize_electives", at, "refused", [
+    [
+      "ELECT-5.7",
+      has("Not finalized. Swim is over its seats on Monday, Period 1: 3 of 2."),
+      "refused while over its seats, naming it"
+    ],
+    ["API-1.181", (text) => !confirmIn(text), "refused before asking"]
+  ]);
+  const working = step("read_electives_to_clear", {}, "done");
+  step(
+    "clear_electives",
+    { week: "Week 2", seen: seenIn(working) },
+    "refused",
+    [
+      [
+        "API-1.181",
+        (text) => /is still being worked on\./.test(text) && !confirmIn(text),
+        "seats still worked on: refused before asking"
+      ]
+    ]
+  );
+  step(
+    "move_elective_seat",
+    {
+      ...at,
+      camper: inArt,
+      day: "Monday",
+      time: "Period 1",
+      elective: "Art",
+      seen: now()
+    },
+    "done",
+    [["API-1.68", has(`Moved ${inArt} to Art, locked.`), "moved back"]]
+  );
   ticketed("finalize_electives", at, "Finalized Chugim in Week 2");
   step("read_final_elective_seats", { week: "Week 2" }, "done", [
     ["API-6.2", has('"camper_name": "Casey Madeup"'), "finalized seats go out"]
@@ -463,10 +505,11 @@ function electives() {
   const clear = step("read_electives_to_clear", {}, "done", [
     ["API-1.71", has("3 campers in all"), "what the Clear would take"]
   ]);
+  // Said as the screen's own Clear says it, in the camp's words (API-1.72, CORE-1.0, #423).
   ticketed(
     "clear_electives",
     { week: "Week 2", seen: seenIn(clear) },
-    "Cleared: 1 run, 3 campers"
+    "Cleared these seats and 3 campers."
   );
   landed(
     "campers cleared",
@@ -663,11 +706,7 @@ function everyCommand() {
     "any"
   );
   step("read_guessed_electives");
-  step(
-    "elective_looks_right",
-    { activity: "Swim", seen: "guessed" },
-    "any"
-  );
+  step("elective_looks_right", { activity: "Swim", seen: "guessed" }, "any");
   const copy = step("read_season_copy", { start_date: "2028-07-03" }, "any");
   step(
     "copy_season",
@@ -685,11 +724,7 @@ function everyCommand() {
   const checks = step("read_week_checks", week);
   ctx.seen = said(checks, "seen");
   const finding = /"([^"]+: \d+ of \d+)"/.exec(checks)?.[1];
-  step(
-    "accept_line",
-    { ...week, line: finding ?? "Swim: 1 of 2" },
-    "any"
-  );
+  step("accept_line", { ...week, line: finding ?? "Swim: 1 of 2" }, "any");
   step("publish_week", week);
   const csv = step("read_group_schedule", { ...week, as_csv: true });
   step("read_group_schedule", week);
@@ -774,11 +809,7 @@ function everyCommand() {
     "any"
   );
   ctx.seen = said(step("read_week_checks", week), "seen");
-  step(
-    "rainy_day",
-    { ...week, day: "Friday", seen: ctx.seen },
-    "any"
-  );
+  step("rainy_day", { ...week, day: "Friday", seen: ctx.seen }, "any");
   ctx.seen = said(step("read_week_checks", week), "seen");
   step(
     "lock_cells",
@@ -1000,24 +1031,39 @@ function everyCommand() {
   step("download_elective_files", week, "any");
   step("download_setup", {}, "any");
   // Learned answers.
+  // An answer is named by its line on What Shoresh has learned, never by its Id (API-1.150, #468).
   const learned = step("read_learned_answers", {}, "any");
-  const answerId = said(learned, "answer_id");
+  // A remembered answer's line, before its (how) and [mark], and its seen (connect/learned.js
+  // lineText).
+  const knew = learned.indexOf("What Shoresh already knew");
+  const remembered =
+    /^- (.+?) \([^()]*\)(?: \[[^\]]*\])? - remembered now: seen ("(?:[^"\\]|\\.)*")/m.exec(
+      knew < 0 ? learned : learned.slice(0, knew)
+    );
+  const line = remembered?.[1];
+  const seen = remembered ? JSON.parse(remembered[2]) : "x";
   step(
     "change_learned_answer",
-    {
-      answer_id: answerId ?? "none",
-      answer: "x",
-      seen: said(learned, "seen") ?? "x"
-    },
+    { line: line ?? "none", answer: "x", seen },
     "any"
   );
-  step(
-    "forget_learned_answer",
-    { answer_id: answerId ?? "none", seen: said(learned, "seen") ?? "x" },
-    "any"
-  );
+  step("forget_learned_answer", { line: line ?? "none", seen }, "any");
   step("forget_learned_pattern", { pattern: "none", seen: "x" }, "any");
-  step("undo_learned_answer", { undo: "none" }, "any");
+  // The command line holds no Undo between commands, so this is refused here, nothing asked
+  // (API-1.97).
+  step(
+    "undo_learned_answer",
+    { undo: "none" },
+    "refused",
+    [
+      [
+        "API-1.97",
+        (t) => t.startsWith("There's nothing to undo"),
+        "nothing asked"
+      ]
+    ],
+    true
+  );
   // The ask-first previews from earlier were never confirmed: nothing was taken away.
   ctx.unconfirmed = [ctx.deleteConfirm].filter(Boolean).length;
 }
@@ -1025,7 +1071,7 @@ function everyCommand() {
 // ---------- code mode: one script, several calls ----------
 
 async function codeMode() {
-  const shoresh = require(path.join(SHIPPED, "code.js"));
+  const camp = require(path.join(SHIPPED, "code.js"));
   const opt = { org: ORG };
   const week = { season: SEASON, week: "Week 1" };
   const add = (what, checks, answer) =>
@@ -1036,7 +1082,7 @@ async function codeMode() {
       said: String(answer.text).slice(0, 200)
     });
 
-  const published = await shoresh.publish_week(week, opt);
+  const published = await camp.publish_week(week, opt);
   add(
     "publish_week",
     [
@@ -1049,7 +1095,7 @@ async function codeMode() {
     published
   );
 
-  const seasons = await shoresh.list_seasons({}, opt);
+  const seasons = await camp.list_seasons({}, opt);
   add(
     "list_seasons",
     [
@@ -1063,7 +1109,7 @@ async function codeMode() {
   );
 
   // The same read through code mode and the command line: the same lines (API-1.114, 1.110).
-  const read = await shoresh.read_group_schedule(week, opt);
+  const read = await camp.read_group_schedule(week, opt);
   const typed = cli([
     "read_group_schedule",
     "--season",
@@ -1087,7 +1133,7 @@ async function codeMode() {
     read
   );
 
-  const saved = await shoresh.save_version(
+  const saved = await camp.save_version(
     { ...week, name: "E2E code mode" },
     opt
   );
@@ -1103,7 +1149,7 @@ async function codeMode() {
     saved
   );
 
-  const preview = await shoresh.delete_version(
+  const preview = await camp.delete_version(
     { ...week, version: "E2E code mode" },
     opt
   );
@@ -1124,7 +1170,7 @@ async function codeMode() {
     preview
   );
 
-  const wrong = await shoresh.delete_version(
+  const wrong = await camp.delete_version(
     { ...week, version: "E2E code mode", confirm: "not-the-one" },
     opt
   );
@@ -1145,7 +1191,7 @@ async function codeMode() {
     wrong
   );
 
-  const versions = await shoresh.list_versions(week, opt);
+  const versions = await camp.list_versions(week, opt);
   add(
     "list_versions",
     [
@@ -1160,7 +1206,7 @@ async function codeMode() {
 
   // The round trip, once, on this script's own version (the check is the person here).
   const ticket = confirmIn(preview.text);
-  const done = await shoresh.delete_version(
+  const done = await camp.delete_version(
     { ...week, version: "E2E code mode", confirm: ticket },
     opt
   );
@@ -1177,7 +1223,7 @@ async function codeMode() {
   );
 }
 
-// ---------- code mode for an AI: run_shoresh_script through MCP (API-1.118 to API-1.122) ----------
+// ---------- code mode for an AI: run_script through MCP (API-1.118 to API-1.122) ----------
 
 async function aiCodeMode() {
   let id = 0;
@@ -1201,16 +1247,14 @@ async function aiCodeMode() {
     });
 
   const listed = (await mcp("tools/list")).tools.find(
-    (t) => t.name === "run_shoresh_script"
+    (t) => t.name === "run_script"
   );
   add(
     "tools/list",
     [
       [
         "API-1.119",
-        Boolean(
-          listed?.description.includes("- shoresh.read_group_schedule({")
-        ),
+        Boolean(listed?.description.includes("- camp.read_group_schedule({")),
         "lists the functions"
       ]
     ],
@@ -1227,14 +1271,14 @@ async function aiCodeMode() {
   const week = JSON.stringify({ season: SEASON, week: "Week 1" });
   const script = [
     ...reads.map(
-      ([name, input]) => `await shoresh.${name}(${JSON.stringify(input)});`
+      ([name, input]) => `await camp.${name}(${JSON.stringify(input)});`
     ),
-    `await shoresh.save_version({ ...${week}, name: "E2E ai script" });`,
-    `const p = await shoresh.delete_version({ ...${week}, version: "E2E ai script" });`,
+    `await camp.save_version({ ...${week}, name: "E2E ai script" });`,
+    `const p = await camp.delete_version({ ...${week}, version: "E2E ai script" });`,
     "print(p.asksFirst ? 'asks first' : 'done');",
     "return p.season;"
   ].join("\n");
-  const ran = await tool("run_shoresh_script", { script });
+  const ran = await tool("run_script", { script });
   const oneByOne = [];
   for (const [name, input] of reads)
     oneByOne.push([name, input, await tool(name, input)]);
@@ -1257,37 +1301,50 @@ async function aiCodeMode() {
       ],
       [
         "API-1.122",
-        ran.includes(NOT_YET) && ran.includes("Printed:\nasks first"),
-        "the preview's text is in the answer"
+        ran.includes(NOT_YET) &&
+          ran.includes("Printed:\nasks first") &&
+          !/confirm"?\s*:\s*"[^"]+"/.test(ran),
+        "the preview's text is in the answer, without its confirm"
       ]
     ],
     ran
   );
 
-  // The person said yes to that preview (the check is the person here): the script sends its confirm.
-  const ticket = confirmIn(ran);
-  const done = await tool("run_shoresh_script", {
-    script: `const d = await shoresh.delete_version({ ...${week}, version: "E2E ai script", confirm: ${JSON.stringify(ticket ?? "")} });
-const v = await shoresh.list_versions(${week});
-return { done: d.ok && !d.asksFirst, gone: !v.text.includes("E2E ai script") };`
+  // A confirm a script sends is left out, so nothing is done in a script without the person's own
+  // yes (API-1.122, Greg 2026-11-21, #452). Here the script holds the very confirm the command
+  // line's preview gave for this version, which would delete it if it were sent.
+  const ticket = confirmIn(
+    step(
+      "delete_version",
+      { season: SEASON, week: "Week 1", version: "E2E ai script" },
+      "asks first"
+    )
+  );
+  const done = await tool("run_script", {
+    script: `const d = await camp.delete_version({ ...${week}, version: "E2E ai script", confirm: ${JSON.stringify(ticket ?? "")} });
+const v = await camp.list_versions(${week});
+return { asksFirst: d.asksFirst === true, notYet: d.text.startsWith(${JSON.stringify(NOT_YET)}), kept: v.text.includes("E2E ai script") };`
   });
   add(
     "confirm",
     [
       [
         "API-1.122",
-        Boolean(ticket) && done.includes('Returned: {"done":true,"gone":true}'),
-        "the confirm it got deleted only that version"
+        Boolean(ticket) &&
+          done.includes(
+            'Returned: {"asksFirst":true,"notYet":true,"kept":true}'
+          ),
+        "a confirm sent in a script is left out: it asks first, nothing done"
       ]
     ],
     done
   );
 
-  const fenced = await tool("run_shoresh_script", {
+  const fenced = await tool("run_script", {
     script: "return typeof require + typeof process + typeof fetch;"
   });
-  const limit = await tool("run_shoresh_script", {
-    script: `for (let i = 0; i < 41; i++) await shoresh.list_seasons({});`
+  const limit = await tool("run_script", {
+    script: `for (let i = 0; i < 41; i++) await camp.list_seasons({});`
   });
   add(
     "sandbox and limits",
@@ -1295,7 +1352,7 @@ return { done: d.ok && !d.asksFirst, gone: !v.text.includes("E2E ai script") };`
       [
         "API-1.118",
         fenced.includes("Returned: undefinedundefinedundefined"),
-        "nothing beyond shoresh"
+        "nothing beyond camp"
       ],
       [
         "API-1.121",
@@ -1333,7 +1390,9 @@ function table() {
 }
 
 async function run() {
-  if (ciUsingTheOrg()) {
+  const ci = ciUsingTheOrg();
+  ci.ignored.forEach((line) => console.error(line));
+  if (ci.busy) {
     console.error(
       "A CI Scratch-org job is queued or running; try again when it's done."
     );

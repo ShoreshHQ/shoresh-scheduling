@@ -1,0 +1,23 @@
+@import "c/tokens";
+
+/* The arrows and the choice: one group, items 4 apart. A long program, set or schedule name
+   stops at 20em (less on a phone), so the rail keeps to the frame at every width; in the open
+   menu it is whole, wrapping at 32em (less on a phone). */
+:host {
+  display: inline-flex;
+  flex: none;
+  --scheduler-pop-label-max: min(20em, calc(100vw - 10rem));
+  --scheduler-pop-max: min(32em, calc(100vw - 4rem));
+}
+
+.scheduler-pop-row {
+  white-space: normal;
+  padding-top: var(--scheduler-s1);
+  padding-bottom: var(--scheduler-s1);
+}
+
+.picker {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-space-in-group);
+}

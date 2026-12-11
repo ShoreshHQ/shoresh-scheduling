@@ -7,22 +7,7 @@
  */
 public with sharing class AgentSetupRecords {
   // The kinds Camp Setup renames and deletes, by model term, in the screen's order.
-  private static final List<String> KINDS = new List<String>{
-    'Week',
-    'Program',
-    'Division',
-    'Group',
-    'TimeBlock',
-    'LocationType',
-    'Location',
-    'StaffMember',
-    'Activity',
-    'FixedActivity',
-    'RecurringActivity',
-    'SpecialDay',
-    'SpecialEvent',
-    'ElectiveSet'
-  };
+  private static final List<String> KINDS = SetupKinds.foundByName();
 
   /**
    * The record found: its Id and name, its kind in the camp's word, and the camp's words; its
@@ -63,7 +48,7 @@ public with sharing class AgentSetupRecords {
     Id seasonId = result.seasonId;
     String name = AgentFields.text(body, 'name');
     if (String.isBlank(name)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which ' + labels.singularInSentence(term) + ' (name).'
       );
     }
@@ -73,7 +58,7 @@ public with sharing class AgentSetupRecords {
       // The program named, found among the season's as API-1.25 finds a name.
       rows = inProgram(
         rows,
-        AgentNamed.one(rowsOf('Program', seasonId), programName, 'Program').Id
+        FoundByName.one(rowsOf('Program', seasonId), programName, 'Program').Id
       );
     }
     SObject row = onlyOne(
@@ -95,17 +80,11 @@ public with sharing class AgentSetupRecords {
   private static Id programIdOf(SObject row) {
     if (row instanceof Group__c) {
       Division__c division = ((Group__c) row).Division__r;
-      return division == null ? null : division.Program__c;
-    } else if (row instanceof Division__c) {
-      return ((Division__c) row).Program__c;
-    } else if (row instanceof TimeBlock__c) {
-      return ((TimeBlock__c) row).Program__c;
-    } else if (row instanceof FixedActivity__c) {
-      return ((FixedActivity__c) row).Program__c;
-    } else if (row instanceof RecurringActivity__c) {
-      return ((RecurringActivity__c) row).Program__c;
+      return division?.Program__c;
     }
-    return null;
+    // A kind in a program is made under it (SetupKinds).
+    SetupKinds.Kind kind = SetupKinds.of(row.getSObjectType());
+    return kind.inProgram ? (Id) row.get(kind.parent) : null;
   }
 
   /** The model term the kind names, by the model's word or the camp's; refused otherwise. */
@@ -124,7 +103,7 @@ public with sharing class AgentSetupRecords {
       }
       said.add(own.toLowerCase());
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       (String.isBlank(kind)
           ? 'Say what kind of thing it is (kind). '
           : 'Shoresh\'s setup has no kind "' + kind.left(40) + '". ') +
@@ -143,7 +122,7 @@ public with sharing class AgentSetupRecords {
           FROM Week__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY StartDate__c, SortOrder__c, Id
         ];
       }
       when 'Program' {
@@ -152,7 +131,7 @@ public with sharing class AgentSetupRecords {
           FROM Program__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'Division' {
@@ -162,7 +141,13 @@ public with sharing class AgentSetupRecords {
           FROM Division__c
           WHERE Program__r.Season__c = :seasonId AND NoDivision__c = FALSE
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            Program__r.SortOrder__c NULLS LAST,
+            Program__r.Name,
+            Program__c,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'Group' {
@@ -171,7 +156,16 @@ public with sharing class AgentSetupRecords {
           FROM Group__c
           WHERE Division__r.Program__r.Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            Division__r.Program__r.SortOrder__c NULLS LAST,
+            Division__r.Program__r.Name,
+            Division__r.Program__c,
+            Division__r.SortOrder__c NULLS LAST,
+            Division__r.Name,
+            Division__c,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'TimeBlock' {
@@ -180,7 +174,13 @@ public with sharing class AgentSetupRecords {
           FROM TimeBlock__c
           WHERE Program__r.Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            Program__r.SortOrder__c NULLS LAST,
+            Program__r.Name,
+            Program__c,
+            StartTime__c,
+            SortOrder__c,
+            Id
         ];
       }
       when 'LocationType' {
@@ -189,7 +189,7 @@ public with sharing class AgentSetupRecords {
           FROM LocationType__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'Location' {
@@ -198,7 +198,12 @@ public with sharing class AgentSetupRecords {
           FROM Location__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            LocationType__r.SortOrder__c NULLS LAST,
+            LocationType__r.Name NULLS LAST,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'StaffMember' {
@@ -207,7 +212,7 @@ public with sharing class AgentSetupRecords {
           FROM StaffMember__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'Activity' {
@@ -216,7 +221,7 @@ public with sharing class AgentSetupRecords {
           FROM Activity__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'FixedActivity' {
@@ -225,7 +230,13 @@ public with sharing class AgentSetupRecords {
           FROM FixedActivity__c
           WHERE Program__r.Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            Program__r.SortOrder__c NULLS LAST,
+            Program__r.Name,
+            Program__c,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'RecurringActivity' {
@@ -234,7 +245,13 @@ public with sharing class AgentSetupRecords {
           FROM RecurringActivity__c
           WHERE Program__r.Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            Program__r.SortOrder__c NULLS LAST,
+            Program__r.Name,
+            Program__c,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'SpecialDay' {
@@ -243,7 +260,7 @@ public with sharing class AgentSetupRecords {
           FROM SpecialDay__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'SpecialEvent' {
@@ -252,7 +269,7 @@ public with sharing class AgentSetupRecords {
           FROM SpecialEvent__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when else {
@@ -261,7 +278,7 @@ public with sharing class AgentSetupRecords {
           FROM ElectiveSet__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY Name
+          ORDER BY Name, Id
         ];
       }
     }
@@ -269,21 +286,16 @@ public with sharing class AgentSetupRecords {
 
   /** The program a record sits in ('' for a season-wide kind). */
   private static String programOf(SObject row) {
-    Schema.SObjectType kind = row.getSObjectType();
+    SetupKinds.Kind kind = SetupKinds.of(row.getSObjectType());
     SObject program;
-    if (kind == Group__c.SObjectType) {
+    if (kind.term == 'Group') {
       SObject division = row.getSObject(Group__c.Division__c);
       program = division == null
         ? null
         : division.getSObject(Division__c.Program__c);
-    } else if (kind == Division__c.SObjectType) {
-      program = row.getSObject(Division__c.Program__c);
-    } else if (kind == TimeBlock__c.SObjectType) {
-      program = row.getSObject(TimeBlock__c.Program__c);
-    } else if (kind == FixedActivity__c.SObjectType) {
-      program = row.getSObject(FixedActivity__c.Program__c);
-    } else if (kind == RecurringActivity__c.SObjectType) {
-      program = row.getSObject(RecurringActivity__c.Program__c);
+    } else if (kind.inProgram) {
+      // A kind in a program is made under it (SetupKinds).
+      program = row.getSObject(kind.parent);
     }
     return program == null ? '' : (String) program.get('Name');
   }
@@ -297,18 +309,18 @@ public with sharing class AgentSetupRecords {
    */
   private static SObject onlyOne(List<SObject> rows, List<String> words) {
     String name = words[3];
-    List<SObject> found = AgentNamed.called(rows, name);
+    List<SObject> found = FoundByName.called(rows, name);
     if (found.size() == 1) {
       return found[0];
     }
     if (found.isEmpty()) {
-      throw new ShoreshException(AgentNamed.noneSaid(words, name, rows));
+      throw new SchedulingException(FoundByName.noneSaid(words, name, rows));
     }
     List<String> programs = new List<String>();
     for (SObject row : found) {
       programs.add(programOf(row));
     }
-    throw new ShoreshException(AgentNamed.manySaid(found, programs, words));
+    throw new SchedulingException(manySaid(found, programs, words));
   }
 
   /** The rows in that program. */
@@ -320,5 +332,30 @@ public with sharing class AgentSetupRecords {
       }
     }
     return result;
+  }
+
+  /**
+   * Two or more setup rows found for a name (programs: each one's program, blank for none): in
+   * different programs, asked which program; otherwise each row named. words: the kind, singular
+   * then plural, then the camp's Program word, then the name asked.
+   */
+  private static String manySaid(
+    List<SObject> found,
+    List<String> programs,
+    List<String> words
+  ) {
+    Set<String> apart = new Set<String>(programs);
+    if (apart.contains('') || apart.size() < found.size()) {
+      return FoundByName.sameNameSaid(found, words[1]);
+    }
+    return 'More than one ' +
+      words[0] +
+      ' is called "' +
+      words[3].left(80) +
+      '". Say which ' +
+      words[2] +
+      ' (program): ' +
+      String.join(programs, ', ') +
+      '.';
   }
 }

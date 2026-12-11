@@ -1,15 +1,16 @@
 /**
  * Turns anything that went wrong into a plain message the scheduler sees on screen: the why.
  * The screen puts what didn't happen in front of it, in the desktop's shape (writeErrorMessage.js:
- * what failed, then the cause; c/shoreshErrors failed()). Shoresh's own messages
- * (ShoreshException, trigger and validation messages) are shown as they are; the platform's own
+ * what failed, then the cause; c/errors failed()). Shoresh's own messages
+ * (SchedulingException, trigger and validation messages) are shown as they are; the platform's own
  * wording never is: it names objects and fields. Unknown problems say Shoresh couldn't tell why,
  * rather than guess, with a support code whose detail is kept in the camp's org (ErrorCodes,
  * CORE-6.15).
  */
 public with sharing class ScreenErrors {
   private static final String COULD_NOT_SAVE = 'Shoresh couldn\'t tell why. Try again.';
-  private static final String COULD_NOT_OPEN = 'Shoresh couldn\'t tell why. Reload the page to try again.';
+  // What every unexplained failure's words start with, whichever fallback says it.
+  public static final String NOT_TOLD = 'Shoresh couldn\'t tell why.';
   // Two saves at once: a record of the season was held by another save past Salesforce's wait.
   private static final String BUSY = 'Another save in this season is still going. Try again in a moment.';
   // How Salesforce words a held record when a read for a save (FOR UPDATE) waits too long.
@@ -36,7 +37,7 @@ public with sharing class ScreenErrors {
       return AgentRefusal.withFix(PLAIN.get(code), 'Change that first.');
     }
     if (code == StatusCode.ENTITY_IS_DELETED) {
-      return AgentRefusal.withFix(PLAIN.get(code), 'Reload the page.');
+      return AgentRefusal.reload(PLAIN.get(code));
     }
     return code == StatusCode.STRING_TOO_LONG
       ? AgentRefusal.withFix(PLAIN.get(code), 'Shorten it and save again.')
@@ -45,7 +46,7 @@ public with sharing class ScreenErrors {
 
   /** For a save or delete that went wrong. */
   public static AuraHandledException of(Exception e) {
-    return of(messageFor(e, COULD_NOT_SAVE));
+    return of(FailureKind.keptOverWeb(e, messageFor(e, COULD_NOT_SAVE)));
   }
 
   /**
@@ -61,7 +62,15 @@ public with sharing class ScreenErrors {
    * reload, so it hears "Try again" (API-1.105).
    */
   public static AuraHandledException ofLoading(Exception e) {
-    return of(messageFor(e, AgentRefusal.say(COULD_NOT_OPEN, COULD_NOT_SAVE)));
+    return of(
+      FailureKind.keptOverWeb(
+        e,
+        messageFor(
+          e,
+          AgentRefusal.reloadOr(NOT_TOLD, 'to try again', 'Try again.')
+        )
+      )
+    );
   }
 
   /**
@@ -70,7 +79,7 @@ public with sharing class ScreenErrors {
    */
   public static AuraHandledException of(String message) {
     if (overWeb) {
-      throw new ShoreshException(message);
+      throw new SchedulingException(message);
     }
     AuraHandledException e = new AuraHandledException(message);
     e.setMessage(message);
@@ -78,7 +87,7 @@ public with sharing class ScreenErrors {
   }
 
   private static String messageFor(Exception e, String fallback) {
-    if (e instanceof AuraHandledException || e instanceof ShoreshException) {
+    if (e instanceof AuraHandledException || e instanceof SchedulingException) {
       return e.getMessage();
     }
     if (e instanceof UserModeWrites.SaveException) {
@@ -135,8 +144,8 @@ public with sharing class ScreenErrors {
   }
 
   /** Something Shoresh can't explain: "Shoresh couldn't tell why. Try again.", with a code. */
-  public static ShoreshException unexplained(String detail) {
-    return new ShoreshException(ErrorCodes.said(COULD_NOT_SAVE, detail));
+  public static SchedulingException unexplained(String detail) {
+    return new UnexplainedException(ErrorCodes.said(COULD_NOT_SAVE, detail));
   }
 
   /**

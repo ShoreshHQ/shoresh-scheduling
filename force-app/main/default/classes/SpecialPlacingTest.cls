@@ -11,12 +11,12 @@ private class SpecialPlacingTest {
   private static final Date WEDNESDAY = Date.newInstance(2026, 7, 1);
 
   /** Put this special day on the week's weekday (asking before replacing another). */
-  private static SpecialDayPlacing.Request request(
+  private static SpecialDayRequest request(
     Id specialDayId,
     Id weekId,
     String day
   ) {
-    SpecialDayPlacing.Request asked = new SpecialDayPlacing.Request();
+    SpecialDayRequest asked = new SpecialDayRequest();
     asked.specialDayId = specialDayId;
     asked.weekId = weekId;
     asked.day = day;
@@ -24,9 +24,7 @@ private class SpecialPlacingTest {
   }
 
   /** The same, the answer to the question being yes. */
-  private static SpecialDayPlacing.Request replacing(
-    SpecialDayPlacing.Request asked
-  ) {
+  private static SpecialDayRequest replacing(SpecialDayRequest asked) {
     asked.answer = SpecialDayPlacing.REPLACE;
     return asked;
   }
@@ -44,7 +42,7 @@ private class SpecialPlacingTest {
   // SPECIAL-4.1
   @IsTest
   static void aSpecialDayGoesOnADayAndAsksBeforeReplacingAnother() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id visiting = SpecialScheduleTestData.addDay(
         ids.get('Season'),
@@ -116,7 +114,7 @@ private class SpecialPlacingTest {
   // SPECIAL-4.2
   @IsTest
   static void takingASpecialDayOffGivesTheDayBackAsItWas() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id week = ids.get('Week 1');
       ManualBuildViews.DraftView started = ManualBuildController.startBlankWeek(
@@ -189,7 +187,7 @@ private class SpecialPlacingTest {
   // SPECIAL-4.2
   @IsTest
   static void takingOffLeavesAnotherSpecialDayWhereItIs() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id visiting = SpecialScheduleTestData.addDay(
         ids.get('Season'),
@@ -224,7 +222,7 @@ private class SpecialPlacingTest {
 
   @IsTest
   static void aWeekdayTheWeekDoesNotHaveIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Week__c shortWeek = new Week__c(
         Season__c = ids.get('Season'),
@@ -277,10 +275,56 @@ private class SpecialPlacingTest {
     return draftId;
   }
 
+  // SPECIAL-1.4, API-1.25: "Set it up" finds the season's special event as every name is found
+  // (FoundByName): "Color War" and "ColorWar" may both be there (each kind's names are unique only
+  // with capitals and spaces at either end aside), so the one spelled so is the one, and with
+  // neither spelled so both are named, never one picked by whichever comes first.
+  @IsTest
+  static void setItUpTakesTheOneSpelledSoAndAsksAboutTwoLookAlikes() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      List<SpecialEvent__c> events = new List<SpecialEvent__c>{
+        new SpecialEvent__c(Season__c = ids.get('Season'), Name = 'ColorWar'),
+        new SpecialEvent__c(Season__c = ids.get('Season'), Name = 'Color War')
+      };
+      insert as user events;
+      Test.startTest();
+      SpecialNamed.Named exact = SpecialPlacingController.setUpNamed(
+        ids.get('Season'),
+        'S',
+        'Color War'
+      );
+      String refusal;
+      try {
+        SpecialPlacingController.setUpNamed(
+          ids.get('Season'),
+          'S',
+          'color war'
+        );
+      } catch (AuraHandledException e) {
+        refusal = e.getMessage();
+      }
+      Test.stopTest();
+      Assert.areEqual(events[1].Id, exact.itemId);
+      Assert.areEqual(
+        '"Color War" and "ColorWar" are both special events with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
+        refusal
+      );
+      Assert.areEqual(
+        2,
+        [
+          SELECT COUNT()
+          FROM SpecialEvent__c
+          WHERE Season__c = :ids.get('Season')
+        ]
+      );
+    }
+  }
+
   // SPECIAL-1.4
   @IsTest
   static void rootsListsWhatLastYearsScheduleNamedUntilItIsSetUpByName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id draftId = draftNoting(
         ids,
@@ -327,7 +371,7 @@ private class SpecialPlacingTest {
 
   @IsTest
   static void settingUpANotedEventMakesItAndPointsItsCellsAtIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id draftId = draftNoting(
         ids,
@@ -366,7 +410,7 @@ private class SpecialPlacingTest {
       Assert.areEqual('S', item.kind);
       Assert.areEqual(String.valueOf(made[0].Id), item.id);
       Assert.areEqual(mondayGrid.rows[0][0], mondayGrid.rows[1][0], 'One item');
-      // And it is on Monday of Week 1, as the grid holds it.
+      // And it is on Week 1 · Monday, as the grid holds it.
       List<SpecialDate__c> days = daysOf(ids.get('Week 1'));
       Assert.areEqual(1, days.size());
       Assert.areEqual('Color War', days[0].SpecialEvent__r.Name);
@@ -376,7 +420,7 @@ private class SpecialPlacingTest {
 
   @IsTest
   static void settingUpANotedSpecialDayPutsItOnTheDaysTheFileHadIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id draftId = draftNoting(
         ids,
@@ -415,7 +459,7 @@ private class SpecialPlacingTest {
   @IsTest
   static void aTripIsSetUpAsASpecialDayOnTheDaysTheFileHadIt() {
     // Greg 2026-11-12 (SPECIAL-1.5): a trip a file noted is a special day.
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id draftId = draftNoting(
         ids,
@@ -444,7 +488,7 @@ private class SpecialPlacingTest {
 
   @IsTest
   static void rootsOffersATripLastYearsScheduleNamedAsASpecialDay() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id draftId = draftNoting(
         ids,
@@ -477,7 +521,7 @@ private class SpecialPlacingTest {
 
   @IsTest
   static void settingUpADayAlreadyTakenLeavesTheOtherSpecialDay() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id draftId = draftNoting(
         ids,

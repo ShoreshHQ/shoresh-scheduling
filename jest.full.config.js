@@ -6,5 +6,5 @@ const base = require("./jest.config");
 
 module.exports = {
   ...base,
-  globals: { ...(base.globals || {}), SHORESH_JEST_FULL: true }
+  globals: { ...(base.globals || {}), JEST_FULL: true }
 };

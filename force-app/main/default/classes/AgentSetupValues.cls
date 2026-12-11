@@ -61,7 +61,7 @@ public with sharing class AgentSetupValues {
     if (NO.contains(said)) {
       return false;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'Say yes or no for ' + words(key) + ' (' + key + ').'
     );
   }
@@ -70,7 +70,7 @@ public with sharing class AgentSetupValues {
     try {
       return Date.valueOf(asked);
     } catch (Exception e) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give the ' + words(key) + ' as a date like 2026-07-06.'
       );
     }
@@ -79,7 +79,7 @@ public with sharing class AgentSetupValues {
   /** The screens' number boxes take whole numbers, none below zero. */
   private static Decimal numberOf(String key, String asked) {
     if (!asked.isNumeric()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give the ' + words(key) + ' as a whole number, like 2.'
       );
     }
@@ -101,7 +101,7 @@ public with sharing class AgentSetupValues {
       }
       labels.add(entry.getLabel());
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'The ' + words(key) + ' is one of: ' + String.join(labels, ', ') + '.'
     );
   }

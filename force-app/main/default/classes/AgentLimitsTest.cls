@@ -20,7 +20,7 @@ private class AgentLimitsTest {
 
   @TestSetup
   static void makeCamp() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = GeneratedLimitsTest.bigCamp();
@@ -189,7 +189,11 @@ private class AgentLimitsTest {
       FROM Schedule__c
       WHERE Week__c = :weekId AND Status__c = :SchedulePublish.PUBLISHED
       WITH USER_MODE
-      ORDER BY Program__r.SortOrder__c, Program__r.Name, Id
+      ORDER BY
+        Program__r.SortOrder__c NULLS LAST,
+        Program__r.Name,
+        Program__c,
+        Id
       LIMIT :most
     ];
   }

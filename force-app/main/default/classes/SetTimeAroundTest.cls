@@ -52,7 +52,7 @@ private class SetTimeAroundTest {
     )[0];
   }
 
-  private static String refusalOf(SObject record, ScreenSaves.Extras extras) {
+  private static String refusalOf(SObject record, ScreenSaveExtras extras) {
     try {
       SetupTablesController.saveRow(record, null, extras);
     } catch (AuraHandledException e) {
@@ -69,7 +69,7 @@ private class SetTimeAroundTest {
    */
   @IsTest
   static void core39AFixedActivityOverARecurringOneKeepsItAtItsOtherTimeBlocks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id fieldDayId = fieldDay(ids);
 
@@ -78,7 +78,7 @@ private class SetTimeAroundTest {
       );
       Assert.isTrue(refused.contains('"Field day"'), refused);
 
-      ScreenSaves.Extras around = new ScreenSaves.Extras();
+      ScreenSaveExtras around = new ScreenSaveExtras();
       around.around = fieldDayAround(ids, fieldDayId);
       Test.startTest();
       RowSaves.Result result = SetupTablesController.saveRow(
@@ -137,12 +137,12 @@ private class SetTimeAroundTest {
    */
   @IsTest
   static void core39ARecurringActivityChangedSinceOrGoneSavesNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id fieldDayId = fieldDay(ids);
       // Someone else made it 2 long.
       update as user new RecurringActivity__c(Id = fieldDayId, Length__c = 2);
-      ScreenSaves.Extras around = new ScreenSaves.Extras();
+      ScreenSaveExtras around = new ScreenSaveExtras();
       around.around = fieldDayAround(ids, fieldDayId);
       String changed = refusalOf(
         SetTimeTestData.fixed(ids, 'Rest', 'Period 2'),

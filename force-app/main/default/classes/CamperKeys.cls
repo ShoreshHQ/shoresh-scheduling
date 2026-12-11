@@ -147,14 +147,14 @@ public with sharing class CamperKeys {
     }
     List<String> names = new List<String>{ 'Id' };
     for (SObjectField field : fields) {
-      names.add(ShoreshSchema.queryName(field));
+      names.add(PackageSchema.queryName(field));
     }
     return new Map<Id, Camper__c>(
       (List<Camper__c>) Database.queryWithBinds(
         'SELECT ' +
           String.join(names, ', ') +
           ' FROM ' +
-          ShoreshSchema.queryName(Camper__c.SObjectType) +
+          PackageSchema.queryName(Camper__c.SObjectType) +
           ' WHERE Id IN :ids',
         new Map<String, Object>{ 'ids' => ids },
         AccessLevel.USER_MODE

@@ -3,7 +3,7 @@
  * copy of the connector is the camp's own. Every web address the connector asks is made here.
  *
  * A packaged Shoresh's actions are at /services/apexrest/<namespace>/v1/<api> (ADR 0024). The
- * namespace isn't guessed: Salesforce says it, as the prefix of the package's own ShoreshConnect
+ * namespace isn't guessed: Salesforce says it, as the prefix of the package's own Connector
  * static resource (none where Shoresh isn't packaged, as in the test org). The same record's
  * description names the connector version the camp ships (scripts/build-connect.js writes it), so
  * a download older or newer than the camp's says so instead of working the camp's data with other
@@ -12,9 +12,13 @@
 const fs = require("fs");
 const path = require("path");
 
+// Only Shoresh's own copy (API-1.170): the package's (namespace HereComesThe), or, where Shoresh isn't
+// packaged (the unpackaged build the test org deploys), the org's own unpackaged one. Another
+// package's resource of that name is never picked, and the package's wins over a look-alike.
 const QUERY =
-  // The package's own first, should the camp also have one of that name outside it.
-  "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'ShoreshConnect' ORDER BY NamespacePrefix NULLS LAST LIMIT 1";
+  "SELECT NamespacePrefix, Description FROM StaticResource WHERE Name = 'Connector' AND (NamespacePrefix = 'HereComesThe' OR NamespacePrefix = null) ORDER BY NamespacePrefix NULLS LAST LIMIT 1";
+// Which Salesforce this is, for the person's Yes (API-1.171): its name, and whether it is a sandbox.
+const SALESFORCE_QUERY = "SELECT Name, IsSandbox FROM Organization LIMIT 1";
 const API_VERSION = "v67.0";
 
 /** "This copy of Shoresh's connector <can't do what>. Download it again from Settings in Shoresh." */
@@ -62,6 +66,29 @@ async function campOf(ask) {
     namespace: record.NamespacePrefix || "",
     version: versionIn(record.Description)
   };
+}
+
+/**
+ * Which Salesforce ask(request) reaches: { name, sandbox }, or null when Salesforce didn't say.
+ */
+async function salesforceOf(ask) {
+  const read = await ask({
+    path: `/services/data/${API_VERSION}/query?${new URLSearchParams({ q: SALESFORCE_QUERY })}`,
+    method: "GET"
+  });
+  let record;
+  try {
+    record = read.status === 200 && JSON.parse(read.body).records[0];
+  } catch {
+    record = null;
+  }
+  const name = record && String(record.Name ?? "").trim();
+  return name ? { name, sandbox: record.IsSandbox === true } : null;
+}
+
+/** The Salesforce a Yes acts in, as the person reads it: "Maple Grove Day Camp (a sandbox)". */
+function salesforceSaid(where) {
+  return `${where.name}${where.sandbox ? " (a sandbox)" : ""}`;
 }
 
 /**
@@ -138,8 +165,11 @@ function requestFor(capability, input = {}, namespace = "") {
 }
 
 module.exports = {
+  QUERY,
   queryFields,
   campOf,
+  salesforceOf,
+  salesforceSaid,
   notCampsOwn,
   ownVersion,
   downloadAgain,

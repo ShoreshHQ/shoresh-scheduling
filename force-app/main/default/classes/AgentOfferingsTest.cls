@@ -46,7 +46,7 @@ private class AgentOfferingsTest {
   // API-1.135
   @IsTest
   static void anAgentReadsWhatTheListReads() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Test.startTest();
       RestContext.request = new RestRequest();
@@ -77,7 +77,7 @@ private class AgentOfferingsTest {
   // API-1.136, ELECT-4.1
   @IsTest
   static void anAgentChangesARowThroughTheTablesSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Test.startTest();
       // Drama starts with No limit: taking it off and setting seats and a minimum go together.
@@ -126,7 +126,7 @@ private class AgentOfferingsTest {
   // API-1.136
   @IsTest
   static void anAgentIsRefusedWhatTheRowRefuses() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Test.startTest();
       // Drama has No limit: its seats can't be typed.
@@ -191,7 +191,7 @@ private class AgentOfferingsTest {
   // API-1.137
   @IsTest
   static void anAgentsDeleteOfARowAsksTheScreensQuestionAndKeepsTheActivity() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       made(menu);
       Map<String, Object> asked = menu.at(
@@ -222,7 +222,7 @@ private class AgentOfferingsTest {
   // API-1.136, ELECT-4.5, API-1.137
   @IsTest
   static void fewerSeatsThanCampersIsSavedAndADeleteIsRefusedWhileSeatsUseIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Offering__c row = [SELECT Id FROM Offering__c WHERE Id = :menu.dramaId];
       update as system new Offering__c(

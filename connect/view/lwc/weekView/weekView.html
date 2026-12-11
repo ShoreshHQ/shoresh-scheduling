@@ -13,11 +13,11 @@
               <p class="problem" role="alert">{day.problem}</p>
             </template>
             <template lwc:elseif={day.grid}>
-              <c-shoresh-schedule-grid
+              <c-schedule-grid
                 grid={day.grid}
                 corner={day.corner}
                 label={day.heading}
-              ></c-shoresh-schedule-grid>
+              ></c-schedule-grid>
             </template>
           </section>
         </template>

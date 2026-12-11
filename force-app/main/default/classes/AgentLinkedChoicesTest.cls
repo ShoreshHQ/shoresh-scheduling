@@ -37,10 +37,79 @@ private class AgentLinkedChoicesTest {
     return [SELECT Id FROM LinkedChoice__c WHERE Name = 'Drama' LIMIT 1].Id;
   }
 
+  // CORE-6.26 (review of #648): who a linked choice applies to is changed only as the AI read
+  // it; a colleague's change since is a conflict, nothing saved; and it must be said.
+  @IsTest
+  static void appliesToChangedSinceTheAiReadItIsAConflict() {
+    System.runAs(TestData.scheduler()) {
+      LinkedChoicesMenu menu = new LinkedChoicesMenu();
+      Id choiceId = made(menu);
+      // A colleague makes it Only these after the AI read All.
+      Database.update(
+        new LinkedChoice__c(Id = choiceId, AppliesTo__c = 'OnlyThese'),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      List<Object> stale = LinkedChoicesMenu.sent(
+        new AgentChangeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'name' => 'Drama',
+            'applies_to' => 'All except',
+            'seen' => new Map<String, Object>{ 'applies_to' => 'All' }
+          }
+        )
+      );
+      List<Object> unsaid = LinkedChoicesMenu.sent(
+        new AgentChangeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'name' => 'Drama',
+            'applies_to' => 'All except'
+          }
+        )
+      );
+      List<Object> blank = LinkedChoicesMenu.sent(
+        new AgentChangeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'name' => 'Drama',
+            'applies_to' => 'All except',
+            'seen' => new Map<String, Object>{ 'applies_to' => '' }
+          }
+        )
+      );
+      Test.stopTest();
+      Assert.areEqual(409, stale[0], String.valueOf(stale[1]));
+      Assert.areEqual(
+        'Changed by someone else since you opened it: "Drama" now applies to Only these. Read it again.',
+        String.valueOf(stale[1])
+      );
+      for (List<Object> refused : new List<List<Object>>{ unsaid, blank }) {
+        Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+        Assert.isTrue(
+          String.valueOf(refused[1])
+            .startsWith('Say who it applied to when you read it'),
+          String.valueOf(refused[1])
+        );
+      }
+      Assert.areEqual(
+        'OnlyThese',
+        [
+          SELECT AppliesTo__c
+          FROM LinkedChoice__c
+          WHERE Id = :choiceId
+          WITH SYSTEM_MODE
+        ]
+        .AppliesTo__c
+      );
+    }
+  }
+
   // API-1.131
   @IsTest
   static void anAgentReadsWhatTheEditorReads() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Test.startTest();
       RestContext.request = new RestRequest();
@@ -81,7 +150,7 @@ private class AgentLinkedChoicesTest {
   // API-1.132
   @IsTest
   static void anAgentMakesOneThroughTheEditorsSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Test.startTest();
       List<Object> answer = LinkedChoicesMenu.sent(
@@ -118,7 +187,7 @@ private class AgentLinkedChoicesTest {
   // API-1.132
   @IsTest
   static void anAgentIsRefusedWhatTheEditorDoesntOffer() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Test.startTest();
       Map<String, Object> notThere = new Map<String, Object>{
@@ -193,7 +262,7 @@ private class AgentLinkedChoicesTest {
   // doesn't have; nothing is made or changed.
   @IsTest
   static void whatIsntThereIsRefusedSayingWhatIs() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       made(menu);
       Map<String, Object> times = new Map<String, Object>{
@@ -294,7 +363,7 @@ private class AgentLinkedChoicesTest {
   // API-1.132
   @IsTest
   static void aSetOnNoScheduleHasNothingToMakeOneOn() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Database.delete(
         [SELECT Id FROM Schedule__c WHERE Origin__c = 'Manual'],
@@ -323,7 +392,7 @@ private class AgentLinkedChoicesTest {
   // API-1.133
   @IsTest
   static void anAgentChangesOneThroughTheEditorsSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       Test.startTest();
@@ -334,6 +403,8 @@ private class AgentLinkedChoicesTest {
             'name' => 'drama',
             'new_name' => 'Drama double',
             'applies_to' => 'All except',
+            // Who it applied to as the AI read it (CORE-6.26).
+            'seen' => new Map<String, Object>{ 'applies_to' => 'All' },
             'times_on' => LinkedChoicesMenu.periods('Tuesday', 'Lunch'),
             'times_off' => LinkedChoicesMenu.periods('Monday', 'Period 1'),
             'divisions_on' => new List<Object>{ 'Juniors' }
@@ -370,7 +441,7 @@ private class AgentLinkedChoicesTest {
   // API-1.132
   @IsTest
   static void whatTwoProgramsShareIsAskedAboutNeverPicked() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Program__c teen = new Program__c(
         Season__c = menu.ids.get('Season'),
@@ -418,7 +489,7 @@ private class AgentLinkedChoicesTest {
         try {
           divisions.idsOf(new List<Object>{ 'Juniors' }, offered);
           Assert.fail('A division two programs share was picked');
-        } catch (ShoreshException e) {
+        } catch (SchedulingException e) {
           // The same words whichever order they come in.
           Assert.isTrue(
             e.getMessage().contains(' and Teen both have'),
@@ -445,7 +516,7 @@ private class AgentLinkedChoicesTest {
       try {
         periods.of(asked, offered);
         Assert.fail('A time block two programs share was picked');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         // In a fixed order, so the same ask gets the same words.
         Assert.isTrue(
           e.getMessage().startsWith('Main and Teen both have'),
@@ -462,7 +533,7 @@ private class AgentLinkedChoicesTest {
   // API-1.133: asked through the tool itself; what it holds settles it, so nothing is asked.
   @IsTest
   static void unTickingAPeriodItHoldsAsksNothingWhenTwoProgramsShareTheName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Program__c teen = new Program__c(
         Season__c = menu.ids.get('Season'),
@@ -481,15 +552,21 @@ private class AgentLinkedChoicesTest {
         EndTime__c = period.EndTime__c
       );
       Database.insert(block, AccessLevel.USER_MODE);
-      LinkedChoiceSaves.Period teens = new LinkedChoiceSaves.Period();
-      teens.weekday = 'Monday';
-      teens.blockId = block.Id;
       LinkedChoiceSaves.Edit first = new LinkedChoiceSaves.Edit();
       first.offeringId = menu.dramaId;
       first.name = 'Drama';
-      first.periodsOn.add(teens);
       first.periodsOn.add(menu.period('Tuesday', 'Period 1'));
       Id choiceId = save(first);
+      // Teen's Monday Period 1, held although Chugim isn't placed there (as after an import or a
+      // schedule changed since): the editor's save offers only where the set sits (ELECT-4.12).
+      Database.insert(
+        new LinkedChoiceTime__c(
+          LinkedChoice__c = choiceId,
+          Weekday__c = 'Monday',
+          TimeBlock__c = block.Id
+        ),
+        AccessLevel.USER_MODE
+      );
       Test.startTest();
       // Main's Period 1 sits on Monday too, so the name alone is two places.
       List<Object> answer = LinkedChoicesMenu.sent(
@@ -512,7 +589,7 @@ private class AgentLinkedChoicesTest {
   // API-1.133: asked through the tool itself, as for a period.
   @IsTest
   static void unTickingADivisionItNamesAsksNothingWhenTwoProgramsShareTheName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       Program__c teen = new Program__c(
@@ -528,6 +605,8 @@ private class AgentLinkedChoicesTest {
       LinkedChoiceSaves.Edit named = new LinkedChoiceSaves.Edit();
       named.id = choiceId;
       named.appliesTo = 'OnlyThese';
+      // What the editor showed before (CORE-6.26).
+      named.seenAppliesTo = 'All';
       named.divisionsOn.add(menu.ids.get('Juniors'));
       save(named);
       Test.startTest();
@@ -549,7 +628,7 @@ private class AgentLinkedChoicesTest {
   // API-1.133
   @IsTest
   static void anAgentsTickTwiceIsOneTick() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       Test.startTest();
@@ -590,7 +669,7 @@ private class AgentLinkedChoicesTest {
   // API-1.133
   @IsTest
   static void aNameTwoShareIsAskedAboutAndDivisionsNeedOnlyThese() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       made(menu);
       Test.startTest();
@@ -642,7 +721,7 @@ private class AgentLinkedChoicesTest {
   // API-1.134
   @IsTest
   static void anAgentsDeleteAsksTheScreensQuestionAndTakesItsRows() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       Map<String, Object> asked = menu.at(
@@ -675,7 +754,7 @@ private class AgentLinkedChoicesTest {
   // missing; nothing is changed.
   @IsTest
   static void aChoiceNamedUnderAnotherActivitySaysWhichItIsLinkedTo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       LinkedChoicesMenu menu = new LinkedChoicesMenu();
       Id choiceId = made(menu);
       // A second "Drama" of Drama, as the editor allows: Drama is still said once.
@@ -707,6 +786,63 @@ private class AgentLinkedChoicesTest {
         answer[1]
       );
       Assert.areEqual('Drama', saved(choiceId).Name);
+    }
+  }
+
+  // API-1.25, API-1.132: the elective set is found as every name is found (FoundByName): spelled
+  // exactly so wins over a look-alike earlier by name, never the first that reads the same; with
+  // none spelled so, two look-alikes are asked about naming both, nothing changed.
+  @IsTest
+  static void aLookAlikeSetIsNeverTakenForTheOneNamed() {
+    System.runAs(TestData.scheduler()) {
+      LinkedChoicesMenu menu = new LinkedChoicesMenu();
+      Database.insert(
+        new ElectiveSet__c(
+          Season__c = menu.ids.get('Season'),
+          Name = 'Chug-im'
+        ),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      List<Object> exact = LinkedChoicesMenu.sent(
+        new AgentMakeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'activity' => 'Drama',
+            'name' => 'Drama',
+            'times' => LinkedChoicesMenu.periods('Monday', 'Period 1')
+          }
+        )
+      );
+      List<Object> neither = LinkedChoicesMenu.sent(
+        new AgentMakeLinkedChoice(),
+        menu.at(
+          new Map<String, Object>{
+            'elective_set' => 'CHUG-IM',
+            'activity' => 'Drama',
+            'name' => 'Drama 2',
+            'times' => LinkedChoicesMenu.periods('Monday', 'Period 1')
+          }
+        )
+      );
+      Test.stopTest();
+      Assert.areEqual(200, exact[0], String.valueOf(exact[1]));
+      Assert.areEqual(
+        menu.setId,
+        [SELECT ElectiveSet__c FROM LinkedChoice__c WHERE Name = 'Drama']
+        .ElectiveSet__c
+      );
+      Assert.areEqual(400, neither[0], String.valueOf(neither[1]));
+      String both = ' are both elective sets with that name, so Shoresh can\'t tell which you mean. Nothing was changed.';
+      Assert.isTrue(
+        neither[1] == '"Chug-im" and "Chugim"' + both ||
+          neither[1] == '"Chugim" and "Chug-im"' + both,
+        String.valueOf(neither[1])
+      );
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM LinkedChoice__c WHERE Name = 'Drama 2']
+      );
     }
   }
 }

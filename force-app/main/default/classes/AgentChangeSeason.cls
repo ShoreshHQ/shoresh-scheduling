@@ -3,7 +3,7 @@
  * as Camp Setup's season form saves it, through an agent or the command line (docs/protocol/api.md
  * API-1.57, API-1.142). Web address /v1/change_season, POST {season, fields: {name, start_date,
  * end_date, short_week}, seen}. It is the
- * form's own save (SeasonSetupController.saveRecords), the two dates sent together as the form
+ * season box's own save (SetupTablesController.saveRow, with what was seen), the two dates sent together as the form
  * sends them, done only while each field changed still holds what the AI read in list_seasons
  * (the name with its capitals), with the season locked; otherwise refused (409), nothing saved.
  */
@@ -24,6 +24,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
   // The season's word in the camp's words, and the refusal's start, once the season is read.
   private String word;
   private String notSaved;
+  private Id campId;
 
   @HttpPost
   global static void post() {
@@ -47,6 +48,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
       WITH USER_MODE
       FOR UPDATE
     ];
+    campId = now.Camp__c;
     word = CampLabels.forCamp(now.Camp__c).singularInSentence('Season');
     notSaved = '"' + now.Name + '" not saved. ';
     refuseUnknown(given);
@@ -64,10 +66,15 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
     }
     AgentSeasonDates.together(record, given, now);
     try {
-      // Camp Setup's own season form save.
-      SeasonSetupController.saveRecords(new List<SObject>{ record });
+      // Camp Setup's own season box save: a row save with the fields as the AI saw them, as
+      // they are now that the season is locked (CORE-6.26).
+      SetupTablesController.saveRow(
+        record,
+        SeenRequired.asNow(record, now),
+        null
+      );
     } catch (Exception e) {
-      throw new ShoreshException(notSaved + ScreenErrors.words(e));
+      throw AgentRefusal.wrapped(notSaved, e);
     }
     return 'Changed the ' +
       word +
@@ -85,7 +92,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
     Season__c now
   ) {
     if (!seen.containsKey(key)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         notSaved +
           'Say the ' +
           word +
@@ -117,7 +124,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
     Set<String> known = new Set<String>(KEYS);
     for (String key : given.keySet()) {
       if (!known.contains(key)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           notSaved +
             AgentSetupFields.aOrAn(word) +
             ' has no field "' +
@@ -127,7 +134,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
       }
     }
     if (given.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what to change (fields): name, start_date, end_date, short_week.'
       );
     }
@@ -149,7 +156,9 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
   private Boolean lowersOf(String asked) {
     String said = asked.toLowerCase();
     if (said != 'keep' && said != 'lower') {
-      throw new ShoreshException(notSaved + 'Say keep or lower (short_week).');
+      throw new SchedulingException(
+        notSaved + 'Say keep or lower (short_week).'
+      );
     }
     return said == 'lower';
   }
@@ -157,13 +166,14 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
   /** The form refuses a blank name or date; a date is read as list_seasons gives them. */
   private void put(Season__c record, String key, String asked) {
     if (String.isBlank(asked) || asked == '(blank)') {
-      throw new ShoreshException(
+      throw new SchedulingException(
         notSaved + 'Give the ' + key.replace('_', ' ') + '; it can\'t be blank.'
       );
     }
     if (key == 'name') {
-      // An AI finds a season by name: a second of one name would lock it out of both (API-1.57).
-      AgentCopySeason.refuseTaken(asked, record.Id);
+      // A name another season of the camp has is refused, as the screens refuse it (WEEK-1.8,
+      // API-1.57); another camp's season of that name is told apart by its camp (API-1.175).
+      AgentCopySeason.refuseTaken(asked, campId, record.Id);
       record.Name = asked;
       return;
     }
@@ -175,7 +185,7 @@ global with sharing class AgentChangeSeason implements AgentRequest.Change {
     try {
       day = Date.valueOf(asked);
     } catch (Exception e) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         notSaved +
           'Give the ' +
           key.replace('_', ' ') +

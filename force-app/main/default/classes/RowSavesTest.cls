@@ -5,7 +5,7 @@ private class RowSavesTest {
   // The camp is built once for the class (setup) and read back in each test (camp()).
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> built;
     System.runAs(scheduler) {
       built = SetTimeTestData.camp();
@@ -78,7 +78,7 @@ private class RowSavesTest {
       );
       Assert.isNull(result.id);
       Assert.areEqual(
-        new List<String>{ ShoreshTestData.packagedName(Activity__c.Length__c) },
+        new List<String>{ TestData.packagedName(Activity__c.Length__c) },
         result.changed
       );
       Assert.areEqual(2, result.theirs.get(Activity__c.Length__c));
@@ -145,9 +145,7 @@ private class RowSavesTest {
       );
       Assert.isNull(result.id);
       Assert.areEqual(
-        new List<String>{
-          ShoreshTestData.packagedName(Location__c.GroupsThatFit__c)
-        },
+        new List<String>{ TestData.packagedName(Location__c.GroupsThatFit__c) },
         result.changed
       );
       Assert.areEqual(4, result.theirs.get(Location__c.GroupsThatFit__c));
@@ -291,7 +289,7 @@ private class RowSavesTest {
           }
         )
       );
-      ScreenSaves.Extras mine = SetTimeTestData.extras(
+      ScreenSaveExtras mine = SetTimeTestData.extras(
         null,
         null,
         new List<SetTimeWho.Who>{
@@ -370,7 +368,7 @@ private class RowSavesTest {
           SetTimeTestData.recurring(ids, 'Bunk swim', 'Period 1')
         }
       )[0];
-      ScreenSaves.Extras groupA = SetTimeTestData.extras(
+      ScreenSaveExtras groupA = SetTimeTestData.extras(
         null,
         null,
         new List<SetTimeWho.Who>{
@@ -406,7 +404,7 @@ private class RowSavesTest {
         Location__c = ids.get('Gym')
       );
       Database.insert(gymOff, AccessLevel.SYSTEM_MODE);
-      List<ScreenSaves.Extras> refused = new List<ScreenSaves.Extras>{
+      List<ScreenSaveExtras> refused = new List<ScreenSaveExtras>{
         // Another row's who.
         SetTimeTestData.extras(
           null,
@@ -426,7 +424,7 @@ private class RowSavesTest {
         // Another row's week ticked again.
         SetTimeTestData.extras(null, new List<Id>{ gymOff.Id }, null)
       };
-      for (ScreenSaves.Extras extras : refused) {
+      for (ScreenSaveExtras extras : refused) {
         try {
           SetupTablesController.saveRow(
             new Location__c(Id = ids.get('Pool'), GroupsThatFit__c = 2),
@@ -460,7 +458,7 @@ private class RowSavesTest {
         SELECT COUNT()
         FROM SetupEntityAccess
         WHERE
-          Parent.Name = 'Shoresh_Scheduler'
+          Parent.Name = 'Scheduler'
           AND SetupEntityId IN (
             SELECT Id
             FROM ApexClass
@@ -473,7 +471,7 @@ private class RowSavesTest {
   @IsTest
   static void someoneWithoutAccessCannotSaveARow() {
     build();
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         save(
           new Location__c(Id = ids.get('Pool'), GroupsThatFit__c = 2),

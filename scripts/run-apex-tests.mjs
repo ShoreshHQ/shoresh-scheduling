@@ -3,6 +3,10 @@
  * Runs every Apex test class in force-app, one class at a time and directly (synchronously),
  * then prints one line per class (with its seconds), a summary, and the code coverage of the
  * classes and triggers in force-app, read from the org's running totals after the last class.
+ * Running every class, it first clears those totals (ApexCodeCoverageAggregate), so lines only an
+ * earlier run covered don't count: the figure is this run's, as a package version build would
+ * measure it. Run by hand (outside CI), it first checks with `gh` that no CI job is using the test
+ * org, and stops if one is or if it can't tell: the two runs would wipe each other's totals.
  * It starts the Salesforce CLI twice, to read its login (twice more if the session expires
  * mid-run), and runs each class through the same
  * Tooling API call `sf apex run test --synchronous --code-coverage` makes: starting the CLI and
@@ -26,6 +30,8 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import ciApexTests from "./ci-apex-tests.js";
+import ciBusy from "./ci-busy.js";
+import floorsGuard from "./apex-coverage-floors-guard.js";
 
 const { hasTestMethods } = ciApexTests;
 
@@ -128,11 +134,11 @@ function connect() {
 }
 
 /**
- * Calls the org's Tooling API. Returns { ok, body } (body parsed from JSON when it is JSON).
- * Logs in again once if the session has expired.
+ * Calls the org's Tooling API (or, with api "data", its REST API). Returns { ok, body } (body
+ * parsed from JSON when it is JSON). Logs in again once if the session has expired.
  */
-async function tooling(path, init = {}, retried = false) {
-  const url = `${session.instanceUrl}/services/data/v${session.apiVersion}/tooling/${path}`;
+async function tooling(path, init = {}, retried = false, api = "tooling") {
+  const url = `${session.instanceUrl}/services/data/v${session.apiVersion}/${api === "tooling" ? "tooling/" : ""}${path}`;
   let response;
   let text;
   try {
@@ -164,7 +170,7 @@ async function tooling(path, init = {}, retried = false) {
   }
   if (response.status === 401 && !retried) {
     connect();
-    return tooling(path, init, true);
+    return tooling(path, init, true, api);
   }
   if (!response.ok) {
     // Errors come back as [{ errorCode, message }].
@@ -192,6 +198,28 @@ function orgBusy(out) {
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * The org's namespace ("HereComesThe" when the test org was made with the package's, "" without
+ * one), read before any class runs. Not guessed: unread, the run stops.
+ */
+async function readNamespace() {
+  const out = await tooling(
+    `query/?q=${encodeURIComponent("SELECT NamespacePrefix FROM Organization")}`,
+    {},
+    false,
+    "data"
+  );
+  const records =
+    out.ok && Array.isArray(out.body.records) ? out.body.records : null;
+  if (!records || records.length !== 1) {
+    console.log(
+      `Could not read the test org's namespace: ${out.body.message || "no answer"}`
+    );
+    process.exit(1);
+  }
+  session.namespace = records[0].NamespacePrefix || "";
+}
+
 /** Runs one class, waiting (up to 3 minutes) while the shared org is busy. */
 async function runClass(name) {
   let out = await runOnce(name);
@@ -211,11 +239,79 @@ function runOnce(name) {
   return tooling("runTestsSynchronous/", {
     method: "POST",
     body: JSON.stringify({
-      tests: [{ className: name }],
+      // In an org made with the package's namespace, its classes are named with it
+      // (HereComesThe.AlphaTest), as the CLI names them.
+      tests: [
+        { className: session.namespace ? `${session.namespace}.${name}` : name }
+      ],
       testLevel: "RunSpecifiedTests",
       skipCodeCoverage: false
     })
   });
+}
+
+const REPO = "ShoreshHQ/shoresh-scheduling";
+const ORG_JOB = "Scratch org deploy and Apex tests";
+
+/**
+ * Run by hand (not inside CI), stops before touching the org while a CI job is using it or waiting
+ * for it, or when that can't be checked: a run here would wipe CI's coverage totals mid-run, and
+ * CI's would wipe this one's (CLAUDE.md, "Don't use shoresh-test while a CI run is using it"). The
+ * same check as the session guard (dotfiles claude/hooks/guard.py, ci_using_test_org). CI's own
+ * runs take turns through the workflow's queue instead.
+ */
+function refuseWhileCiUsesTheOrg() {
+  if (process.env.GITHUB_ACTIONS === "true") {
+    return;
+  }
+  let busy = false;
+  try {
+    const ci = ciBusy.ciUsingTheOrg();
+    busy = ci.busy;
+    ci.ignored.forEach((line) => console.log(line));
+  } catch (e) {
+    console.log(
+      `Couldn't check whether CI is using the test org (${(String(e.stderr || "").trim() || e.message || "").split("\n")[0]}), so nothing was run. Check \`gh run list --repo ${REPO}\` by hand, or push and let CI run the tests.`
+    );
+    process.exit(1);
+  }
+  if (busy) {
+    console.log(
+      `A CI "${ORG_JOB}" job is using the test org, so nothing was run: running here would wipe its coverage totals. Run this again once it has finished.`
+    );
+    process.exit(1);
+  }
+}
+
+/**
+ * Clears the org's running coverage totals (ApexCodeCoverageAggregate) before a run of every
+ * class: without it, lines covered by an earlier run in this shared org (a test since changed or
+ * deleted, a session's run) still counted. Stops the run if they can't be cleared, rather than
+ * report a figure that may read high.
+ */
+async function clearCoverageTotals() {
+  const rows = await queryAll(
+    "SELECT Id FROM ApexCodeCoverageAggregate",
+    "Could not clear the test org's old coverage totals"
+  );
+  const ids = rows.map((r) => r.Id).filter(Boolean);
+  for (let i = 0; i < ids.length; i += 10) {
+    const outs = await Promise.all(
+      ids.slice(i, i + 10).map((id) =>
+        tooling(`sobjects/ApexCodeCoverageAggregate/${id}`, {
+          method: "DELETE"
+        })
+      )
+    );
+    const failed = outs.find((out) => !out.ok);
+    if (failed) {
+      console.log(
+        `Could not clear the test org's old coverage totals: ${failed.body.message}`
+      );
+      process.exit(1);
+    }
+  }
+  console.log(`Cleared the test org's old coverage totals (${ids.length}).\n`);
 }
 
 // The test classes that ran (their ids), for reading coverage at the end.
@@ -260,14 +356,16 @@ function summarize(out) {
 }
 
 /** Every record a Tooling API query returns, following its pages. */
-async function queryAll(soql) {
+async function queryAll(soql, failed) {
   const records = [];
   let next = `query/?q=${encodeURIComponent(soql)}`;
   while (next) {
     const out = await tooling(next);
     if (!out.ok) {
       console.log(
-        `Could not read coverage: ${out.body.message}\n(A deploy to the test org while this run was going can cause this; run it again.)`
+        failed
+          ? `${failed}: ${out.body.message}`
+          : `Could not read coverage: ${out.body.message}\n(A deploy to the test org while this run was going can cause this; run it again.)`
       );
       process.exit(1);
     }
@@ -352,10 +450,70 @@ function blockStatements(source, isTrigger) {
 }
 
 /**
+ * Code (strings already blanked) with each annotation taken out: `@Name` and its arguments in
+ * balanced brackets, over several lines too, so `@InvocableVariable(label='' required=true)` isn't
+ * read as a field given a value.
+ */
+function withoutAnnotations(code) {
+  let out = "";
+  for (let i = 0; i < code.length; i++) {
+    const name = code[i] === "@" ? /^@\w+\s*/.exec(code.slice(i)) : null;
+    if (!name) {
+      out += code[i];
+      continue;
+    }
+    let j = i + name[0].length;
+    if (code[j] === "(") {
+      let depth = 0;
+      for (; j < code.length; j++) {
+        if (code[j] === "(") depth++;
+        else if (code[j] === ")" && --depth === 0) {
+          j++;
+          break;
+        }
+      }
+    }
+    out += " ";
+    i = j - 1;
+  }
+  return out;
+}
+
+/**
+ * Class-level fields given a value (`global Boolean sent = false;`, `static final Map<..> M = new
+ * Map<..>{ ... };`), which Salesforce counts as executable lines. Reads the class body one brace
+ * deep, every nested block (a method's body, a property's accessors, an initialiser's braces)
+ * collapsed to `{}`.
+ */
+function initialisedFields(source) {
+  const code = withoutAnnotations(
+    source.replace(/'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/.*$/gm, (m) =>
+      m[0] === "'" ? "''" : " "
+    )
+  );
+  let depth = 0;
+  let body = "";
+  for (const ch of code) {
+    if (ch === "{") {
+      if (depth === 1) body += "{";
+      depth += 1;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth === 1) body += "}";
+    } else if (depth === 1) {
+      body += ch;
+    }
+  }
+  return body.split(/;|\{\}/).filter((part) => /[^=!<>]=(?![=>])/.test(part))
+    .length;
+}
+
+/**
  * Coverage of the repository's classes and triggers from these runs. One no run touched counts
- * as 0%, with its statements (lines ending in ";") as an estimate of its lines. One the org
- * counts no lines in, with no statement inside a method or block (only fields, as
- * IncomingResult), has nothing to run and counts nothing.
+ * as 0%, with its statements (lines ending in ";") as an estimate of its lines. One with no
+ * statement inside a method or block (only fields, as IncomingResult) has nothing to run and
+ * counts nothing, when the org counts no lines in it or, with no row, when no class-level field
+ * is given a value.
  */
 function coverage(lines) {
   let covered = 0;
@@ -365,23 +523,34 @@ function coverage(lines) {
   codeUnderTest().forEach((file) => {
     const seen = lines.get(baseName(file));
     const source = readFileSync(file, "utf8");
+    const isTrigger = file.endsWith(".trigger");
+    const blocks = blockStatements(source, isTrigger);
+    // The org kept a row but counts no lines in it, and nothing sits inside a method or block
+    // (only fields, as IncomingResult): nothing to run.
+    if (seen && seen.size === 0 && blocks === 0) {
+      return;
+    }
+    // No row at all (cleared totals keep none for a class no test touched): nothing to run only
+    // if there is also no field given a value at class level, which Salesforce counts as a line
+    // (`global Boolean sent = false;`, a constant map).
     if (
-      seen &&
-      (seen.size > 0 ||
-        blockStatements(source, file.endsWith(".trigger")) === 0)
+      !seen &&
+      blocks === 0 &&
+      (isTrigger || initialisedFields(source) === 0)
     ) {
+      return;
+    }
+    if (seen && seen.size > 0) {
       let hits = 0;
       seen.forEach((hit) => {
         hits += hit ? 1 : 0;
       });
       covered += hits;
       total += seen.size;
-      if (seen.size > 0) {
-        classes.push({
-          name: baseName(file),
-          percent: (100 * hits) / seen.size
-        });
-      }
+      classes.push({
+        name: baseName(file),
+        percent: (100 * hits) / seen.size
+      });
       return;
     }
     const statements = withoutComments(source)
@@ -402,8 +571,9 @@ function coverage(lines) {
 
 /**
  * Class name -> its pinned floor (%), from FLOORS_FILE; none when there is no file. Stops the run
- * on a file that isn't { "Class": a number from 0 to 89 }, so a typo can't switch a class's
- * check off.
+ * on a file that isn't { "Class": a whole number from 0 to 89 }, so a typo can't switch a class's
+ * check off. The floors guard (scripts/apex-coverage-floors-guard.js) holds that rule, so CI's quick
+ * check refuses the same values before any org run.
  */
 function floors() {
   let pinned;
@@ -420,14 +590,11 @@ function floors() {
     pinned === null || typeof pinned !== "object" || Array.isArray(pinned)
       ? ["(not a list of classes)"]
       : Object.keys(pinned).filter(
-          (name) =>
-            !Number.isFinite(pinned[name]) ||
-            pinned[name] < 0 ||
-            pinned[name] >= MIN_CLASS_COVERAGE
+          (name) => !floorsGuard.goodFloor(pinned[name], MIN_CLASS_COVERAGE)
         );
   if (wrong.length > 0) {
     console.log(
-      `${FLOORS_FILE} needs a number from 0 to ${MIN_CLASS_COVERAGE - 1} for each class: ${wrong.join(", ")}`
+      `${FLOORS_FILE} needs a whole number from 0 to ${MIN_CLASS_COVERAGE - 1} for each class: ${wrong.join(", ")}`
     );
     process.exit(1);
   }
@@ -445,7 +612,12 @@ if (classes.length === 0) {
   console.log(anyApex ? "No Apex test classes found." : "No Apex yet.");
   process.exit(anyApex ? 1 : 0);
 }
+refuseWhileCiUsesTheOrg();
 connect();
+await readNamespace();
+if (!only) {
+  await clearCoverageTotals();
+}
 console.log(`Running ${classes.length} Apex test classes, one at a time:\n`);
 let ran = 0;
 let failedTests = 0;

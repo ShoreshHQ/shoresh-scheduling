@@ -131,7 +131,7 @@ private class RainyDayTest {
   // CLOSE-5.2
   @IsTest
   static void theVersionIsKeptFirstAsAutoSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       Test.startTest();
@@ -161,7 +161,7 @@ private class RainyDayTest {
 
   @IsTest
   static void theSwitchSavesItsCellsAndItsMarksAsOneEdit() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       Test.startTest();
@@ -184,7 +184,7 @@ private class RainyDayTest {
 
   @IsTest
   static void aMarkGoesWhenItsCellChangesAndStaysWhenAnotherDoes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       save(draftId, switchMonday());
@@ -219,7 +219,7 @@ private class RainyDayTest {
 
   @IsTest
   static void undoPutsTheCellsBackAndTakesTheMarksAway() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       save(draftId, switchMonday());
@@ -241,7 +241,7 @@ private class RainyDayTest {
 
   @IsTest
   static void aMarkOnACellThatDoesNotHoldItsActivityIsNotKept() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       Test.startTest();
@@ -269,7 +269,7 @@ private class RainyDayTest {
 
   @IsTest
   static void aGarbledMarkIsRefusedWithNothingSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       Test.startTest();
@@ -300,7 +300,7 @@ private class RainyDayTest {
 
   @IsTest
   static void restoringBeforeRainyBringsTheDayBackWithoutMarks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       Id versionId = RainyDayController.keepManualWeek(
@@ -325,7 +325,7 @@ private class RainyDayTest {
   // CLOSE-4.9: Manual Build's draft says what is closed this week, so a switch never picks it.
   @IsTest
   static void theDraftListsTheActivitiesAndPlacesClosedThisWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       startWeek();
       insert new List<WeekException__c>{
@@ -358,7 +358,7 @@ private class RainyDayTest {
 
   @IsTest
   static void generatedReadsWhichActivitiesAreOutdoorsAndTheirRainPlans() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ids = GeneratedTestData.camp();
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
@@ -390,7 +390,7 @@ private class RainyDayTest {
 
   @IsTest
   static void onGeneratedTheVersionKeepsItsOriginAndALockKeepsTheMarks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id draftId = markedGeneratedWeek();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -429,7 +429,7 @@ private class RainyDayTest {
   // CLOSE-6.4
   @IsTest
   static void aRebuildKeepsTheMarksInItsVersionAndUndoBringsThemBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id draftId = markedGeneratedWeek();
       Test.startTest();
       GeneratedWeek.Result rebuilt = GeneratedTestData.save(
@@ -464,7 +464,7 @@ private class RainyDayTest {
   // CLOSE-6.4
   @IsTest
   static void publishCarriesTheMarksToTheSchedulesPage() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       save(draftId, switchMonday());
@@ -549,7 +549,7 @@ private class RainyDayTest {
 
   @IsTest
   static void aRaindropGoneSincePublishIsPublished() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       save(draftId, switchMonday());
@@ -567,7 +567,7 @@ private class RainyDayTest {
 
   @IsTest
   static void aRaindropRestoredSincePublishIsPublished() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       save(draftId, switchMonday());
@@ -590,7 +590,7 @@ private class RainyDayTest {
   // CLOSE-6.4
   @IsTest
   static void aVersionKeepsTheMarksAndRestoreBringsThemBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       save(draftId, switchMonday());
@@ -629,7 +629,7 @@ private class RainyDayTest {
   // CLOSE-6.4
   @IsTest
   static void startingFromAnotherWeekCopiesTheCellsButStartsDry() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       camp();
       Id draftId = soccerMorning();
       save(draftId, switchMonday());

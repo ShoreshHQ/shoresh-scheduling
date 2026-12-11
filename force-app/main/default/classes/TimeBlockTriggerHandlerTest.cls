@@ -5,9 +5,9 @@
 @IsTest
 private class TimeBlockTriggerHandlerTest {
   private static Id programId() {
-    Camp__c camp = ShoreshTestData.camp('Test Camp');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    return ShoreshTestData.program(season.Id, 'Main').Id;
+    Camp__c camp = TestData.camp('Test Camp');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    return TestData.program(season.Id, 'Main').Id;
   }
 
   private static TimeBlock__c saved(Id blockId) {
@@ -21,7 +21,7 @@ private class TimeBlockTriggerHandlerTest {
   @IsTest
   static void aBlankNameIsSavedAsTheTimeRange() {
     // The scheduler makes the camp, so it is theirs to see under sharing.
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Id programId;
     System.runAs(scheduler) {
       programId = programId();
@@ -52,7 +52,7 @@ private class TimeBlockTriggerHandlerTest {
   @IsTest
   static void noPartOfDayFollowsTheStartTimeFromNoon() {
     // The scheduler makes the camp, so it is theirs to see under sharing.
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Id programId;
     System.runAs(scheduler) {
       programId = programId();
@@ -84,7 +84,7 @@ private class TimeBlockTriggerHandlerTest {
   @IsTest
   static void aPartOfDayTheDirectorChoseIsKept() {
     // The scheduler makes the camp, so it is theirs to see under sharing.
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Id programId;
     System.runAs(scheduler) {
       programId = programId();
@@ -108,7 +108,7 @@ private class TimeBlockTriggerHandlerTest {
   @IsTest
   static void aRangeNameFollowsNewTimesButAChosenNameStays() {
     // The scheduler makes the camp, so it is theirs to see under sharing.
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Id programId;
     System.runAs(scheduler) {
       programId = programId();
@@ -131,7 +131,7 @@ private class TimeBlockTriggerHandlerTest {
           )
         }
       );
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new TimeBlock__c(
             Id = ids[0],
@@ -141,7 +141,9 @@ private class TimeBlockTriggerHandlerTest {
             Id = ids[1],
             EndTime__c = Time.newInstance(10, 50, 0, 0)
           )
-        }
+        },
+        null,
+        null
       );
       Assert.areEqual('9:00 AM – 9:50 AM', saved(ids[0]).Name);
       Assert.areEqual('Swim time', saved(ids[1]).Name);

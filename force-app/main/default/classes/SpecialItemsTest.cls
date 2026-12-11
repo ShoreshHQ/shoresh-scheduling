@@ -7,8 +7,8 @@
 private class SpecialItemsTest {
   /**
    * Main's camp with Lunch break every day; special days Rainy Day (first) and Color War (on
-   * Thursday of Week 5), added as the screen adds them; Carnival on Tuesday of Week 2 and
-   * Wednesday of Week 1. Returns the ids, the items' among them.
+   * Week 5 · Thursday), added as the screen adds them; Carnival on Week 2 · Tuesday and
+   * Week 1 · Wednesday. Returns the ids, the items' among them.
    */
   private static Map<String, Id> seasonWithItems() {
     Map<String, Id> ids = SetTimeTestData.camp();
@@ -47,7 +47,7 @@ private class SpecialItemsTest {
 
   @IsTest
   static void theSeasonReadBringsItemsInOrderInFourQueries() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = seasonWithItems();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -73,7 +73,7 @@ private class SpecialItemsTest {
 
   @IsTest
   static void eachItemComesWithItsPlanInBriefAndItsDays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = seasonWithItems();
       SpecialItems.Setup setup = SpecialItems.forSeason(ids.get('Season'));
 
@@ -101,9 +101,58 @@ private class SpecialItemsTest {
     }
   }
 
+  // SPECIAL-6.5: one answer to what a plan is. A special day that has only the fixed and recurring
+  // activities it started with is saved but empty (never drawn as planned); one with something
+  // the director put in is planned; nothing saved is none; one that can't be read says so.
+  @IsTest
+  static void eachItemSaysWhatItsPlanIs() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = seasonWithItems();
+      Id rainy = ids.get('Rainy Day');
+      SpecialPlans.Plan started = SpecialPlans.read(rainy);
+      ScheduleGrid grid = started.grid;
+      grid.items.add(new ScheduleGrid.Item('T', '', 'Zoo trip'));
+      List<String> first = new List<String>();
+      for (Integer b = 0; b < grid.blocks.size(); b++) {
+        first.add(b == 0 ? String.valueOf(grid.items.size()) : '');
+      }
+      grid.rows[0] = first;
+      SpecialPlans.write(rainy, grid, started.revision);
+      Id broken = addDay(ids.get('Season'), 'Visiting Day', 3);
+      PlanPart__c part = [
+        SELECT Id
+        FROM PlanPart__c
+        WHERE SpecialDay__c = :broken
+        WITH USER_MODE
+        LIMIT 1
+      ];
+      part.Plan__c = 'not a grid';
+      Database.update(part, AccessLevel.USER_MODE);
+
+      Test.startTest();
+      Map<Id, SpecialItems.Brief> briefs = new Map<Id, SpecialItems.Brief>();
+      for (
+        SpecialItems.Brief brief : SpecialItems.forSeason(ids.get('Season'))
+          .briefs
+      ) {
+        briefs.put(brief.itemId, brief);
+      }
+      Test.stopTest();
+
+      Assert.areEqual('planned', briefs.get(rainy).planState);
+      Assert.areEqual('empty', briefs.get(ids.get('Color War')).planState);
+      Assert.isTrue(
+        briefs.get(ids.get('Color War')).planned,
+        'Its schedule is saved, with Lunch break in it'
+      );
+      Assert.areEqual('none', briefs.get(ids.get('Carnival')).planState);
+      Assert.areEqual('unreadable', briefs.get(broken).planState);
+    }
+  }
+
   @IsTest
   static void aCarriedOnItemIsNamedOnceInEachOfItsTimeBlocks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       FixedActivity__c morning = SetTimeTestData.fixed(
         ids,
@@ -134,9 +183,9 @@ private class SpecialItemsTest {
 
   @IsTest
   static void aSeasonWithNoneReadsInTwoQueries() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Integer before = Limits.getQueries();
       SpecialItems.Setup setup = SpecialItems.forSeason(season.Id);
       Assert.isTrue(Limits.getQueries() - before <= 2);
@@ -147,7 +196,7 @@ private class SpecialItemsTest {
 
   @IsTest
   static void theScreensDeleteRefusesOneOnADayAndDeletesOneThatIsNot() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id fieldDay = SetupTablesController.saveRow(
           new SpecialDay__c(Season__c = ids.get('Season'), Name = 'Field Day'),
@@ -190,7 +239,7 @@ private class SpecialItemsTest {
 
   @IsTest
   static void theScreensSaveOnlyTheFieldsTheyShow() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       try {
         SetupTablesController.saveRow(

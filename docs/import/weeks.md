@@ -9,7 +9,7 @@ day has its own time blocks. Settled product rules: recognise it, do it, and sho
 notes; ask only on a genuine split, never resolve one silently; one week's shape comes from the
 grid (ADR 0022).
 
-Code: `force-app/main/default/lwc/shoreshImportEngine/` (`weekLabels.js`; `sheets.js`
+Code: `force-app/main/default/lwc/importEngine/` (`weekLabels.js`; `sheets.js`
 `splitWeekColumn`; `layouts.js` `pageWeek`; `structure.js` `weekDayShapes`; `version.js`
 `mapWeeks`, `specialDayFor`; the note in `plan.js` `importNotes`; the save in Apex
 `ImportSpecialDayWrites`). Tests: `__tests__/weeks.test.js`; the
@@ -131,7 +131,8 @@ Each rule is clue, meaning, example, test.
 8. **Two days of their own in one week are asked.**
    Clue: rule 3's clue, except that one week has two days with their own times (Thursday and
    Friday of week 2).
-   Meaning: asked "Are Thursday and Friday of Week 2 special days, or a second program?".
+   Meaning: asked "Are Week 2 · Thursday and Week 2 · Friday special days, or a second program?"
+   (each day said as a day of a week, SPECIAL-4.5, Greg 2026-12-09).
    Until answered (or answered a second program) the days stay a program of their own, as
    before; special days joins them as rule 3; leave it out leaves those days out.
    Test: "INGEST-4.8: two days of their own in one week are asked"; counter-case "one day of
@@ -313,6 +314,20 @@ Each rule is clue, meaning, example, test.
     Meaning: that date is never read as the week; the rest of the title still is. Example: "Chugim ·
     Week A · Final Oct 14" names no week, and "Chugim · Week 2 · Final Oct 14" names Week 2. Test:
     `weeks.test.js`, "the day an elective file was finalized…".
+
+19. **Where two files disagree about a cell, the answer is the cell** (ADR 0006 §5 and §11;
+    mutation testing, 2026-12-04).
+    Clue: two files describe one cell (the same group, week, day and time block, rule 2)
+    differently: "Art" in the all-camp file, "Soccer" in Bunk 3's own file.
+    Meaning: one question, "the files disagree", naming which file says what, with each version
+    and "Leave out" ("That cell is left out."). A version answered is that cell's only
+    placement; Leave out puts nothing from either file in it, and every other cell is read as
+    before. Cells the files agree on are read once and asked nothing. Leave out is not
+    remembered: the next import of those files asks again (ADR 0006 §11).
+    Test: `reading.test.js` "files that cover the same week" ("asks which is right where they
+    disagree, and uses the answer"; "INGEST-4.19: Leave out puts nothing from either file in that
+    cell, and the rest as read"; counter-case "files that agree raise nothing"). Code:
+    `reading.js` `crossCheck`, `settleCells`; `questions.js` (the card).
 
 ## Known limits
 

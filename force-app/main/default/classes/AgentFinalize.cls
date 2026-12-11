@@ -36,9 +36,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
       AgentFields.text(body, 'elective_set')
     );
     Id runId = committedRun(season, electiveSet, week);
-    AgentAskFirst.stateIs(
-      String.valueOf(ElectiveSeatsController.openRun(runId).revision)
-    );
+    AgentAskFirst.stateIs(String.valueOf(ElectiveRunSeats.revisionOf(runId)));
     CampLabels words = IncomingSeason.labelsOf(season.Id);
     return 'This finalizes ' +
       electiveSet.Name +
@@ -68,10 +66,10 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
     try {
       view = ElectiveSeatsController.finalizeRun(
         runId,
-        ElectiveSeatsController.openRun(runId).revision
+        ElectiveRunSeats.revisionOf(runId)
       );
     } catch (Exception e) {
-      throw new ShoreshException('Not finalized. ' + ScreenErrors.words(e));
+      throw AgentRefusal.wrapped('Not finalized. ', e);
     }
     if (view.save != null) {
       return 'Finalizing ' +
@@ -102,7 +100,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
         finalOnly = true;
       }
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       finalOnly
         ? electiveSet.Name + ' in ' + week.Name + ' is already finalized.'
         : 'Not finalized. No ' +
@@ -118,7 +116,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
       FROM ElectiveSet__c
       WHERE Season__c = :season.Id
       WITH USER_MODE
-      ORDER BY Name
+      ORDER BY Name, Id
     ];
     if (String.isBlank(name) && sets.size() == 1) {
       return sets[0];
@@ -129,7 +127,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
         names.add(each.Name);
       }
       CampLabels words = IncomingSeason.labelsOf(season.Id);
-      throw new ShoreshException(
+      throw new SchedulingException(
         sets.isEmpty()
           ? season.Name +
             ' has no ' +

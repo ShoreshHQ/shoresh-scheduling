@@ -8,13 +8,13 @@
 private class SpecialScheduleImportTest {
   @IsTest
   static void anEventIsImportedFromAFile() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id eventId = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
         'Sports Day'
       );
-      SpecialScheduleImport.Imported imported = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported imported = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column(
             '1st Grade',
@@ -87,7 +87,7 @@ private class SpecialScheduleImportTest {
 
   @IsTest
   static void aSpecialDaysImportFillsTheGroupsItNames() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id dayId = SpecialScheduleTestData.addDay(ids.get('Season'), 'Field Day');
       // Nothing brought in (no fixed activities), so it is empty and can be imported.
@@ -121,10 +121,10 @@ private class SpecialScheduleImportTest {
   // Once the director types a cell, an import is refused.
   @IsTest
   static void aSeededSpecialDayIsImportedIntoAndSaysWhatWasReplaced() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
-      SpecialScheduleImport.Imported imported = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported imported = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column(
             'Group A',
@@ -179,10 +179,10 @@ private class SpecialScheduleImportTest {
   // that activity, held as the special day holds it when it starts; never a stray new activity.
   @IsTest
   static void aFixedActivityInTheFileIsTheCampsOwnNotANewActivity() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
-      SpecialScheduleImport.Imported imported = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported imported = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column(
             'Group A',
@@ -249,10 +249,10 @@ private class SpecialScheduleImportTest {
   // saved), names each change, and replaces them only once the director says yes.
   @IsTest
   static void anImportAsksBeforeReplacingTimeBlocksTheDirectorChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
-      SpecialScheduleFrame.Change rename = SpecialScheduleTestData.block(
+      SpecialFrameChange rename = SpecialScheduleTestData.block(
         'Opening',
         '09:00',
         '09:45'
@@ -260,7 +260,7 @@ private class SpecialScheduleImportTest {
       rename.action = 'changeBlock';
       rename.targetId = 'b1';
       SpecialScheduleController.changeFrame(dayId, 1, rename);
-      SpecialScheduleImport.Imported imported = SpecialScheduleTestData.sportsDay(
+      SpecialPlanImported imported = SpecialScheduleTestData.sportsDay(
         new List<SpecialScheduleImport.ImportedColumn>{
           SpecialScheduleTestData.column(
             'Group A',
@@ -310,7 +310,7 @@ private class SpecialScheduleImportTest {
   // An event's time blocks and stations are all the director's: an import that changes them asks.
   @IsTest
   static void anEventsImportAsksBeforeReplacingItsStations() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id eventId = SpecialScheduleTestData.colorWar(SetTimeTestData.camp());
       SpecialScheduleImport.Outcome asked = SpecialScheduleController.importPlan(
         eventId,
@@ -334,6 +334,147 @@ private class SpecialScheduleImportTest {
       );
       Assert.areEqual(new List<String>(), asked.frame.removed);
       Assert.areEqual(4, SpecialPlans.read(eventId).revision, 'Nothing saved');
+    }
+  }
+
+  // SPECIAL-2.9: a time block or station named past the name limit in the file is refused,
+  // naming it, nothing saved; never cut short to 80 characters.
+  @IsTest
+  static void aNameTooLongInTheFileIsRefusedByName() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id eventId = SpecialScheduleTestData.addEvent(
+        ids.get('Season'),
+        'Sports Day'
+      );
+      String tooLong = 'S'.repeat(SpecialActivities.NAME_LIMIT + 1);
+      SpecialPlanImported longStation = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column(
+            tooLong,
+            new List<String>{ 'Swim', '^' }
+          )
+        }
+      );
+      SpecialPlanImported longBlock = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column(
+            '1st Grade',
+            new List<String>{ 'Swim', '^' }
+          )
+        }
+      );
+      longBlock.blocks[1].name = tooLong;
+      Test.startTest();
+      List<String> said = new List<String>();
+      for (
+        SpecialPlanImported imported : new List<SpecialPlanImported>{
+          longStation,
+          longBlock
+        }
+      ) {
+        try {
+          SpecialScheduleController.importPlan(eventId, null, imported);
+          Assert.fail('A name past the limit was saved.');
+        } catch (AuraHandledException e) {
+          said.add(e.getMessage());
+        }
+      }
+      Test.stopTest();
+      String expected =
+        '"' +
+        tooLong +
+        '" is too long: keep names to ' +
+        SpecialActivities.NAME_LIMIT +
+        ' characters or fewer.';
+      Assert.areEqual(new List<String>{ expected, expected }, said);
+      Assert.isNull(SpecialPlans.read(eventId).revision);
+    }
+  }
+
+  // ADR 0014 choice 17: a file read into a shape that can't be one schedule is refused in plain
+  // words before anything is matched or saved (SpecialImportCheck).
+  @IsTest
+  static void aFileThatCantBeAScheduleIsRefusedInPlainWords() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id eventId = SpecialScheduleTestData.addEvent(
+        ids.get('Season'),
+        'Sports Day'
+      );
+      List<String> twoCells = new List<String>{ 'Swim', '^' };
+      SpecialPlanImported noColumns = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>()
+      );
+      SpecialPlanImported noBlocks = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column('1st Grade', twoCells)
+        }
+      );
+      noBlocks.blocks.clear();
+      SpecialPlanImported shortColumn = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column('1st Grade', twoCells),
+          SpecialScheduleTestData.column('3rd-4th', new List<String>{ 'Swim' })
+        }
+      );
+      SpecialPlanImported backwards = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column('1st Grade', twoCells)
+        }
+      );
+      backwards.blocks[1] = SpecialScheduleTestData.importedBlock(
+        'Stations',
+        '11:20',
+        '09:50'
+      );
+      SpecialPlanImported tooManyBlocks = SpecialScheduleTestData.sportsDay(
+        new List<SpecialScheduleImport.ImportedColumn>{
+          SpecialScheduleTestData.column('1st Grade', twoCells)
+        }
+      );
+      for (Integer i = 0; i < 40; i++) {
+        tooManyBlocks.blocks.add(
+          SpecialScheduleTestData.importedBlock('', '12:00', '12:30')
+        );
+      }
+      List<SpecialPlanImported> files = new List<SpecialPlanImported>{
+        null,
+        noColumns,
+        noBlocks,
+        shortColumn,
+        backwards,
+        tooManyBlocks
+      };
+
+      Test.startTest();
+      List<String> said = new List<String>();
+      for (SpecialPlanImported imported : files) {
+        try {
+          SpecialScheduleController.importPlan(eventId, null, imported);
+          Assert.fail('A file that is no schedule was imported.');
+        } catch (AuraHandledException e) {
+          said.add(e.getMessage());
+        }
+      }
+      Test.stopTest();
+
+      String nothingRead = 'No schedule could be read out of that file.';
+      Assert.areEqual(
+        new List<String>{
+          nothingRead,
+          nothingRead,
+          nothingRead,
+          'That file could not be read. Try again.',
+          'A time in that file could not be read. Check its times and try again.',
+          'That file is too big to be one schedule. Check it is the right file.'
+        },
+        said
+      );
+      Assert.isNull(
+        SpecialPlans.read(eventId).revision,
+        'Nothing was saved from any of them'
+      );
     }
   }
 

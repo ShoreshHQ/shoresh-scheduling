@@ -1,0 +1,219 @@
+@import "c/tokens";
+
+/*
+ * What Shoresh has learned, in the setup screens' grammar (camp words, ADR 0015): the rail, the
+ * hairline, then one running list, newest first, its lines as quiet rows on the page (desktop LearnedScreen.jsx: no cards, a rule between rows, the actions on
+ * the right of the who-and-when line).
+ */
+:host {
+  display: block;
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  line-height: 1.25;
+  color: var(--scheduler-text-1);
+}
+
+.rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s1);
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-space-pad);
+}
+
+.rail-title {
+  margin: 0;
+  padding: 0 var(--scheduler-space-control-x);
+  font-size: var(--scheduler-font-size);
+  font-weight: 600;
+}
+
+.rail-count {
+  display: inline-flex;
+  align-items: center;
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
+  white-space: pre;
+}
+
+.rail-count b {
+  color: var(--scheduler-text-1);
+  font-weight: 500;
+}
+
+/* The search: a well, as camp words' boxes. */
+.well {
+  box-sizing: border-box;
+  height: var(--scheduler-control-h);
+  margin: 0;
+  padding: 0 var(--scheduler-space-control-x);
+  border: 0;
+  border-radius: var(--scheduler-radius);
+  background: var(--scheduler-color-primary-250);
+  box-shadow: var(--scheduler-well-in);
+  font: inherit;
+  color: var(--scheduler-text-1);
+  outline: none;
+}
+
+.well::placeholder {
+  color: var(--scheduler-text-2);
+  opacity: 1;
+}
+
+.well:focus-visible {
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+.search {
+  width: calc(var(--scheduler-u) * 60);
+  max-width: 100%;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-s5);
+  padding: var(--scheduler-space-pad);
+}
+
+.note,
+.load-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s1);
+  margin: 0;
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
+}
+
+.load-error {
+  color: var(--scheduler-danger-text);
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x);
+  border-bottom: 1px solid var(--scheduler-rule);
+}
+
+.row:hover,
+.row:focus-within {
+  background: var(--scheduler-surface-hover);
+}
+
+.line1,
+.line2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--scheduler-s2);
+}
+
+.title {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--scheduler-text-2);
+}
+
+/* A row's result ("Forgotten", "Updated"): a quiet mark, as the menu's "Coming". */
+.flag {
+  flex: none;
+  padding: 0 var(--scheduler-s1);
+  border: 1px solid var(--scheduler-edge);
+  border-radius: var(--scheduler-s1);
+  color: var(--scheduler-text-2);
+  font-family: var(--scheduler-font-mono);
+  font-size: var(--scheduler-font-size-label);
+  line-height: 16px;
+}
+
+.actions,
+.choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--scheduler-s1);
+  margin-left: auto;
+}
+
+.choices {
+  margin-left: 0;
+}
+
+/* Row actions are quiet words in the highlight, Forget too: it has Undo (Greg 2026-11-12: no pink). */
+.link {
+  color: var(--scheduler-color-highlight);
+  font-weight: 500;
+}
+
+.editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--scheduler-s2);
+  padding-top: var(--scheduler-s1);
+}
+
+.row-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s1);
+  margin: 0;
+  color: var(--scheduler-danger-text);
+}
+
+/* What Shoresh already knew: quieter. */
+.row_knew .title {
+  color: var(--scheduler-text-2);
+  font-weight: 400;
+}
+
+/* A pattern's progress: three dots, filled as answers agree (the words say the same). */
+.meter {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--scheduler-text-2);
+}
+
+.dot_on {
+  background: var(--scheduler-primary);
+  box-shadow: none;
+}
+
+.line_progress {
+  justify-content: flex-start;
+}
+
+.help {
+  display: flex;
+  align-items: baseline;
+  gap: var(--scheduler-s5);
+  padding: var(--scheduler-space-pad);
+}
+
+.version {
+  color: var(--scheduler-text-2);
+}

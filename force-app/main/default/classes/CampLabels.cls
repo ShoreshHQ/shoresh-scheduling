@@ -191,9 +191,12 @@ public with sharing class CampLabels {
     return CampLabelSaves.whyCannotEdit(campId);
   }
 
-  /** Saves a camp's words from the label editor, all or none (CampLabelSaves). */
-  public static void save(Id campId, List<TermLabel> rows) {
-    CampLabelSaves.save(campId, rows);
+  /**
+   * Saves a camp's words, all or none, each only while it is as seen; answers the words as they
+   * are now (CampLabelSaves).
+   */
+  public static List<TermLabel> save(Id campId, List<TermLabel> rows) {
+    return CampLabelSaves.save(campId, rows);
   }
 
   /** The English plural of a standard word, the screens' one rule (CampWordRules.pluralOf). */
@@ -220,8 +223,14 @@ public with sharing class CampLabels {
     // apex-aura-inputs-ok: shown to the screen only; never read back.
     @AuraEnabled
     public Boolean isCustom;
+    // Read only: a save finds the camp's record for the term itself (CORE-1.37).
     @AuraEnabled
     public Id labelId { get; set; }
+    /**
+     * A save only: the word as it showed when the person saw it, "Bunk / Bunks" (CORE-6.26).
+     */
+    @AuraEnabled
+    public String seen { get; set; }
 
     private String cleaned(String word) {
       return String.isBlank(word) ? '' : word.trim();
@@ -255,6 +264,6 @@ public with sharing class CampLabels {
     }
   }
 
-  public class LabelException extends ShoreshException {
+  public class LabelException extends SchedulingException {
   }
 }

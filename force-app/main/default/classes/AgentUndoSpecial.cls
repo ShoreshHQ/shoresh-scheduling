@@ -1,7 +1,7 @@
 /**
  * undo_last_change for a special day's or event's own schedule (docs/protocol/api.md
- * API-1.14, API-1.77), asked with special (and kind) instead of a week: its page's Undo. The
- * connector holds a cell's runs back for the conversation, as the page's history does, and sends
+ * API-1.14, API-1.77, API-1.176), asked with special (and kind) instead of a week: its page's
+ * Undo. The connector holds a cell's runs back while it runs, as the page's history does, and sends
  * them as held (by the plan's item); they go back through the page's own save
  * (SpecialScheduleController.saveCells), each made only where its cells still hold what the
  * change left, as the page's history sends them. A frame change or an import has no Undo there.
@@ -15,33 +15,37 @@ public with sharing class AgentUndoSpecial {
   /** What it takes back (API-1.106); null when nothing can be, so it is refused at once. */
   public static String preview(Map<String, Object> body) {
     AgentSpecials.Found found = AgentSpecials.find(body);
-    Map<String, Object> held = AgentUndoHeld.heldAt(body, found.owner.itemId);
-    if (AgentUndoHeld.kindOf(held) != AgentUndo.EDIT) {
+    Map<String, Object> held = AgentUndoRecord.heldAt(body, found.owner.itemId);
+    if (AgentUndoRecord.kindOf(held) != AgentUndoRecord.EDIT) {
       return null;
     }
     // The runs as sent, their fields in name order: the order they come in never changes the ticket.
     AgentAskFirst.stateIs(
       AgentRequestInOrder.of(
-        JSON.serialize(new Map<String, Object>{ 'runs' => held.get('runs') })
+        JSON.serialize(
+          new Map<String, Object>{ 'runs' => AgentUndoRecord.runsSentOf(held) }
+        )
       )
     );
     return 'This undoes "' +
-      held.get('label') +
+      AgentUndoRecord.labelOf(held) +
       '" in "' +
       found.owner.name +
-      '", as its page\'s Undo does: the cells it changed go back to what they held before it.';
+      '", as its page\'s Undo does: the cells it changed go back to what they held before it.' +
+      AgentUndoRecord.madeSaid(
+        held,
+        CampClock.zoneOfSeason(found.owner.seasonId)
+      );
   }
 
   /** The page's Undo of a cell: its runs back through the page's own save. */
   public static String run(Map<String, Object> body) {
     AgentSpecials.Found found = AgentSpecials.find(body);
-    Map<String, Object> held = AgentUndoHeld.heldAt(body, found.owner.itemId);
+    Map<String, Object> held = AgentUndoRecord.heldAt(body, found.owner.itemId);
     refuseUnlessEdit(found, held);
-    String label = (String) held.get('label');
-    save(found.owner.itemId, AgentUndoHeld.editOf(held), label);
-    AgentUndoHeld.hold(
-      AgentUndoHeld.entry(found.owner.itemId, 'undone', label)
-    );
+    String label = AgentUndoRecord.labelOf(held);
+    save(found.owner.itemId, AgentUndoRecord.editOf(held), label);
+    AgentUndoHeld.hold(AgentUndoRecord.undone(found.owner.itemId, label));
     return 'Undone: ' + label + '.';
   }
 
@@ -51,16 +55,16 @@ public with sharing class AgentUndoSpecial {
     Map<String, Object> held
   ) {
     if (held == null) {
-      throw new ShoreshException(
-        'Nothing to undo: this conversation hasn\'t changed "' +
+      throw new SchedulingException(
+        'Nothing to undo: no change to "' +
           found.owner.name +
-          '". Its page\'s Undo lasts only while the page is open, and Undo here only for the conversation that made the change.'
+          '" made through your AI is held. Undo here lasts until the AI app is closed, as its page\'s lasts only while the page is open.'
       );
     }
-    if (AgentUndoHeld.kindOf(held) != AgentUndo.EDIT) {
-      throw new ShoreshException(
+    if (AgentUndoRecord.kindOf(held) != AgentUndoRecord.EDIT) {
+      throw new SchedulingException(
         'The page has no Undo for "' +
-          held.get('label') +
+          AgentUndoRecord.labelOf(held) +
           '", so nothing was undone.'
       );
     }
@@ -75,9 +79,7 @@ public with sharing class AgentUndoSpecial {
         new List<SlotEdits.Edit>{ edit }
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Nothing was undone. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Nothing was undone. ', e);
     }
     if (!result.conflicts.isEmpty()) {
       throw new AgentWeeks.ConflictException(

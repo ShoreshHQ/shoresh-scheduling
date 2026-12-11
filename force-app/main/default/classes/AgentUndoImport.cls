@@ -57,9 +57,9 @@ global with sharing class AgentUndoImport implements AgentRequest.Change, AgentA
     try {
       result = ImportController.undoImport(last ?? lastAsRead(body));
     } catch (Exception e) {
-      throw new ShoreshException(
-        'That import could not be undone. Nothing was changed. ' +
-        ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        'That import could not be undone. Nothing was changed. ',
+        e
       );
     }
     return JSON.serialize(result, true);
@@ -76,13 +76,10 @@ global with sharing class AgentUndoImport implements AgentRequest.Change, AgentA
   }
 
   private static String seenOf(Map<String, Object> body) {
-    String seen = AgentFields.text(body, 'seen');
-    if (String.isBlank(seen)) {
-      throw new ShoreshException(
-        'Send the seen read_last_imports gave, so an import made since isn\'t undone unseen.'
-      );
-    }
-    return seen;
+    return AgentSeen.ticket(
+      body,
+      'Send the seen read_last_imports gave, so an import made since isn\'t undone unseen.'
+    );
   }
 
   /**
@@ -96,7 +93,7 @@ global with sharing class AgentUndoImport implements AgentRequest.Change, AgentA
   ) {
     Import__c last = standing(season.Id, source);
     if (last == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is no import to undo in "' +
           season.Name +
           '"' +

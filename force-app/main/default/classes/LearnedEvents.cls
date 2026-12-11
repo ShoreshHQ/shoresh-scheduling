@@ -2,7 +2,7 @@
  * The history behind "What Shoresh has learned" (repo ADR 0023): one LearnedEvent__c for each
  * thing that happens to what a camp remembers, written in the same transaction as the change it
  * records, never edited. Who and when are the record's own Created By and date. The screen
- * (c/shoreshLearned history.js) lists them newest first and works out the patterns' steps from
+ * (c/learned history.js) lists them newest first and works out the patterns' steps from
  * them; nothing here is shown as it is stored.
  *
  * What: answered (an import or a setup screen saved a new answer), changed (on the screen),

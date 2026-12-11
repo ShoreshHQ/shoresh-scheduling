@@ -8,7 +8,7 @@
  * the key of one added in the same save, or an Id); only the fields ImportListRows lists are
  * written.
  */
-public with sharing class ImportListSaves implements SetupWrite.Steps {
+public with sharing class ImportListSaves implements SetupWrite.Steps, SetupWrite.WeekSaves {
   // Kinds in the order they depend on each other.
   private static final List<String> ORDER = new List<String>{
     // A camp workbook's weeks first, and the weeks items are off last (part D, INGEST-1.8).
@@ -31,8 +31,6 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
     'SpecialEvent',
     'WeekException'
   };
-  // What Undo needs must fit in the import's record (Import__c long text fields).
-  private static final Integer LOG_LIMIT = 131072;
 
   private ImportPlan plan;
   private ImportKeys keys;
@@ -41,19 +39,28 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
   private List<ImportPlan.Entry> weeksBackOn = new List<ImportPlan.Entry>();
   private Id campId;
 
-  /** One screen's list. */
-  public static ImportSetupSaves.Result save(String planText) {
-    return new ImportListSaves(new ImportPlan(planText), false).run();
+  private String seen;
+
+  /**
+   * One screen's list, with the setup's stamp its review was read with: seen, or (null) its
+   * plan's own (CORE-6.29).
+   */
+  public static ImportSetupSaves.Result save(String planText, String seen) {
+    return new ImportListSaves(new ImportPlan(planText), false, seen).run();
   }
 
   /** A camp workbook (part D): every list, the weeks, the weeks items run, the camp's words. */
-  public static ImportSetupSaves.Result saveWorkbook(String planText) {
-    return new ImportListSaves(new ImportPlan(planText), true).run();
+  public static ImportSetupSaves.Result saveWorkbook(
+    String planText,
+    String seen
+  ) {
+    return new ImportListSaves(new ImportPlan(planText), true, seen).run();
   }
 
-  private ImportListSaves(ImportPlan plan, Boolean workbook) {
+  private ImportListSaves(ImportPlan plan, Boolean workbook, String seen) {
     this.plan = plan;
     this.workbook = workbook;
+    this.seen = seen ?? plan.text('seen');
   }
 
   private ImportSetupSaves.Result run() {
@@ -66,17 +73,20 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
       FOR UPDATE
     ];
     if (seasons.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That ' +
           CampLabels.modelTermsOnly().singularInSentence('Season') +
           ' was not found, or you do not have access to it.'
       );
     }
+    // Nothing overwritten unseen: the setup still as the review read it, once the season is ours.
+    ImportSeen.refuseChanged(plan.seasonId, seasons[0].Camp__c, seen);
     keys = new ImportKeys(
       plan.seasonId,
       CampLabels.forCamp(seasons[0].Camp__c)
     );
     writer = new ImportWriter(keys);
+    writer.seen = new ImportSeenRows().forListsAndWorksheets();
     campId = seasons[0].Camp__c;
     SetupWrite.run(SetupWrite.Kind.SAVE, this);
     return writer.result;
@@ -107,7 +117,14 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
       extras.campWords(plan.entries('campWords'));
     }
     ImportAnswers.save(campId, plan);
+    // A program's new days: the weeks follow, kept with the rest for Undo (SetupWrite rule 5).
+    writer.result.weeksFollowed = ImportSetupSaves.followDays(this);
     writer.result.importId = record();
+  }
+
+  /** Rule 5's weeks, saved as this import's change so its Undo puts them back. */
+  public void saveWeeks(List<Week__c> weeks) {
+    writer.amend(weeks);
   }
 
   private Map<String, List<ImportPlan.Entry>> byKind() {
@@ -148,7 +165,6 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
     if (entries == null) {
       return;
     }
-    Schema.SObjectType type = ImportFields.ofTerm(kind);
     List<SObject> rows = new List<SObject>();
     // Links to records of the same kind added in this save: written once those exist.
     List<List<Object>> later = new List<List<Object>>();
@@ -161,7 +177,7 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
       rows.add(row);
     }
     writeChanged(kind, entries, rows);
-    writeLater(type, rows, later);
+    writeLater(entries, rows, later);
     // SPECIAL-2.6: a special day the list adds starts from the regular day, as one by hand.
     new ImportListSeeds(writer.result).seed(kind, entries, rows);
     if (kind == 'Activity' || kind == 'RecurringActivity') {
@@ -189,8 +205,12 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
     writer.write(kind, writing, written);
   }
 
+  /**
+   * Links to records of the same kind added in this save, written once those exist; an existing
+   * record's compared with what its review showed (its entry, CORE-6.29).
+   */
   private void writeLater(
-    Schema.SObjectType type,
+    List<ImportPlan.Entry> entries,
     List<SObject> rows,
     List<List<Object>> later
   ) {
@@ -198,30 +218,31 @@ public with sharing class ImportListSaves implements SetupWrite.Steps {
       return;
     }
     List<SObject> linked = new List<SObject>();
+    List<ImportPlan.Entry> linkedEntries = new List<ImportPlan.Entry>();
     for (List<Object> link : later) {
-      SObject row = type.newSObject(rows[(Integer) link[0]].Id);
+      Integer i = (Integer) link[0];
+      SObject row = rows[i].getSObjectType().newSObject(rows[i].Id);
       row.put((Schema.SObjectField) link[1], keys.of((String) link[2]));
       linked.add(row);
+      linkedEntries.add(entries[i]);
     }
-    writer.amend(linked);
+    writer.amend(linked, linkedEntries);
   }
 
   /** The import's own record: its file, and what it created and changed (for Undo). */
   private Id record() {
-    String created = JSON.serialize(writer.created);
-    String changed = JSON.serialize(writer.changed);
-    if (created.length() > LOG_LIMIT || changed.length() > LOG_LIMIT) {
-      throw new ShoreshException(
+    return ImportLog.record(
+      plan,
+      writer.logged(
         workbook
           ? 'This worksheet is too big to be undone later, so nothing was saved. Import its sheets on their own screens.'
           : 'This list is too long to be undone later, so nothing was saved. Split it into two files and import each one.'
-      );
-    }
-    return ImportLog.record(plan, created, changed);
+      )
+    );
   }
 
-  public static ShoreshException unreadable() {
-    return new ShoreshException(
+  public static SchedulingException unreadable() {
+    return new SchedulingException(
       'The import could not be read. Start it again.'
     );
   }

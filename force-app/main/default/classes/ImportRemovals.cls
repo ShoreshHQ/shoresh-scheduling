@@ -35,7 +35,7 @@ public with sharing class ImportRemovals {
     );
     for (Integer i = 0; i < outcomes.size(); i++) {
       if (!outcomes[i].isSuccess()) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           records[i].get('Name') +
             ' could not be removed, so nothing was saved. ' +
             ScreenErrors.messageOf(outcomes[i].getErrors()[0])
@@ -57,7 +57,7 @@ public with sharing class ImportRemovals {
       Id recordId = entry.id();
       String name = nameOf(entry);
       if (recordId == null || !allowed.contains(recordId)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           name +
           ' was made or changed by hand, so this import does not remove it. Nothing was saved.'
         );
@@ -94,7 +94,7 @@ public with sharing class ImportRemovals {
       }
     }
     if (!inUse.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         inUse.values()[0] + ', so it can\'t be removed. Nothing was saved.'
       );
     }

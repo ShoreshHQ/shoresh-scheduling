@@ -240,10 +240,9 @@ public with sharing class SpecialDates {
       ];
     }
     if (found.isEmpty()) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
-          'That was not found, or you don\'t have access to it.',
-          'Reload the page.'
+      throw new SchedulingException(
+        AgentRefusal.reload(
+          'That was not found, or you don\'t have access to it.'
         )
       );
     }

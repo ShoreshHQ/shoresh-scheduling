@@ -70,7 +70,7 @@ private class WeekendDaysTest {
   // WEEK-1.1
   @IsTest
   static void aSundayToThursdayProgramsBlankWeekStartsOnSunday() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Sunday 5 July to Thursday 9 July 2026.
       Date sunday = Date.newInstance(2026, 7, 5);
       Map<String, Id> ids = campOn(
@@ -106,7 +106,7 @@ private class WeekendDaysTest {
   // WEEK-1.1
   @IsTest
   static void aProgramThatRunsEveryDayHasSevenDaysAndItsSaturdayItems() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Saturday 4 July to Friday 10 July 2026.
       Date saturday = Date.newInstance(2026, 7, 4);
       Map<String, Id> ids = campOn(EVERY_DAY, saturday, saturday.addDays(6));
@@ -134,7 +134,7 @@ private class WeekendDaysTest {
 
   @IsTest
   static void aRecurringActivityOnSundayRunsWhenItsProgramRunsSunday() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Date sunday = Date.newInstance(2026, 7, 5);
       Map<String, Id> ids = campOn(
         SUNDAY_TO_THURSDAY,
@@ -162,7 +162,7 @@ private class WeekendDaysTest {
   }
 
   private static Season__c season(Date startDate, Date endDate) {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
     Season__c season = new Season__c(
       Name = 'Summer 2026',
       Camp__c = camp.Id,
@@ -201,7 +201,7 @@ private class WeekendDaysTest {
   // WEEK-2.1
   @IsTest
   static void fillInWeeksFollowsASundayToThursdayProgram() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Sunday 28 June to Thursday 9 July 2026.
       Season__c s = season(
         Date.newInstance(2026, 6, 28),
@@ -223,7 +223,7 @@ private class WeekendDaysTest {
   // WEEK-2.1
   @IsTest
   static void fillInWeeksGivesASevenDayProgramSevenDayWeeks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Saturday 27 June to Friday 10 July 2026.
       Season__c s = season(
         Date.newInstance(2026, 6, 27),
@@ -283,14 +283,16 @@ private class WeekendDaysTest {
   // WEEK-2.3
   @IsTest
   static void importingASundayToThursdayGridAddsSundayWeeksAndKeepsSunday() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c s = season(
         Date.newInstance(2026, 6, 28),
         Date.newInstance(2026, 7, 9)
       );
       Test.startTest();
       ImportController.saveSetup(
-        JSON.serialize(importOn(s, SUNDAY_TO_THURSDAY, 2))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(importOn(s, SUNDAY_TO_THURSDAY, 2))
+        )
       );
       Test.stopTest();
       List<Week__c> weeks = weeksOf(s.Id);
@@ -323,14 +325,16 @@ private class WeekendDaysTest {
 
   @IsTest
   static void importingASevenDayGridAddsSevenDayWeeks() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Saturday 27 June to Friday 10 July 2026.
       Season__c s = season(
         Date.newInstance(2026, 6, 27),
         Date.newInstance(2026, 7, 10)
       );
       Test.startTest();
-      ImportController.saveSetup(JSON.serialize(importOn(s, EVERY_DAY, 2)));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(importOn(s, EVERY_DAY, 2)))
+      );
       Test.stopTest();
       List<Week__c> weeks = weeksOf(s.Id);
       Assert.areEqual(2, weeks.size());

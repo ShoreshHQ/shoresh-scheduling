@@ -88,9 +88,7 @@ global with sharing class AgentChangeActivityRules implements AgentRequest.Chang
         results.add(runs.save(found.id));
       }
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' + found.name + '" not saved. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('"' + found.name + '" not saved. ', e);
     }
     return results;
   }
@@ -105,7 +103,7 @@ global with sharing class AgentChangeActivityRules implements AgentRequest.Chang
       }
     }
     if (given.isEmpty() || asked != null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         (asked == null
             ? 'Say what to change (fields).'
             : 'The details have no field "' + asked.left(40) + '".') +
@@ -160,7 +158,7 @@ global with sharing class AgentChangeActivityRules implements AgentRequest.Chang
           AgentActivityRules.asStored(key, text)
         );
     if (key == 'early_week_count' && value != null && (Decimal) value < 1) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give the early week count as a whole number, 1 or more.'
       );
     }

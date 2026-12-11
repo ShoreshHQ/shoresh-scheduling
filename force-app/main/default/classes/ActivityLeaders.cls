@@ -48,7 +48,7 @@ public with sharing class ActivityLeaders {
         staffId == null ||
         staffId.getSObjectType() != StaffMember__c.SObjectType
       ) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'Who leads it can only name this ' +
             labels(activityId).singularInSentence('Season') +
             '\'s ' +
@@ -92,15 +92,11 @@ public with sharing class ActivityLeaders {
     List<Id> seen
   ) {
     if (activityId == null) {
-      throw new ShoreshException('Save the new row in the table first.');
+      throw new SchedulingException('Save the new row in the table first.');
     }
     if (seen == null) {
-      throw new ShoreshException(
-        'Who leads it' +
-        AgentRefusal.say(
-          ' wasn\'t saved: reload the page and change it again.',
-          ' wasn\'t saved.'
-        )
+      throw new SchedulingException(
+        'Who leads it' + AgentRefusal.wasNotSaved()
       );
     }
     List<ActivityLeader__c> wanted = rows(activityId, staffIds);
@@ -112,7 +108,7 @@ public with sharing class ActivityLeaders {
       FOR UPDATE
     ];
     if (held.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That was not found, or you do not have access to it.'
       );
     }

@@ -3,8 +3,8 @@
  * spacing ("Pool" and "pool") become one (ADR 0012; desktop
  * docs/adr/2026-08-15-locations-merge-and-delete-rehome.md, "merge is a delete that re-points").
  * The director picks the place to keep and how many groups fit there. Everything that points
- * at the others moves to it: activities, fixed and recurring activities, the next season's
- * copies, and their "Open in" weeks; then the others are deleted. All or none, in user mode.
+ * at the others moves to it: activities, fixed and recurring activities, special events, the next
+ * season's copies, and their "Open in" weeks (API-1.58); then the others are deleted. All or none, in user mode.
  * Salesforce's Recycle Bin can bring a deleted place back (empty).
  */
 public with sharing class LocationMerge {
@@ -71,9 +71,10 @@ public with sharing class LocationMerge {
         new Location__c(Id = keepId, GroupsThatFit__c = groupsThatFit),
         AccessLevel.USER_MODE
       );
-      for (Id other : others) {
-        WeekExceptions.deleteWithWeeks(other);
-      }
+      // MEMO-8.2: how many groups fit is the director's pick now, even the number guessed; the
+      // others' guesses go with them (their triggers).
+      SetupGuessForget.picked(keepId, SetupGuessValues.FITS);
+      WeekExceptions.deleteWithWeeks(others);
     }
   }
 
@@ -149,40 +150,55 @@ public with sharing class LocationMerge {
       : name.replaceAll(SPACES, ' ').trim().toLowerCase('en');
   }
 
+  /**
+   * Everything at the others moves to the kept place, read in one query with the lists inside it
+   * (each a restrict-delete lookup that would otherwise stop the others' delete): activities,
+   * fixed and recurring activities, special events, and the next season's copies.
+   */
   private static void moveReferences(Id keepId, Set<Id> others) {
-    List<SObject> moved = new List<SObject>();
-    for (Activity__c row : [
-      SELECT Id
-      FROM Activity__c
-      WHERE Location__c IN :others
-      WITH USER_MODE
-    ]) {
-      moved.add(new Activity__c(Id = row.Id, Location__c = keepId));
-    }
-    for (FixedActivity__c row : [
-      SELECT Id
-      FROM FixedActivity__c
-      WHERE Location__c IN :others
-      WITH USER_MODE
-    ]) {
-      moved.add(new FixedActivity__c(Id = row.Id, Location__c = keepId));
-    }
-    for (RecurringActivity__c row : [
-      SELECT Id
-      FROM RecurringActivity__c
-      WHERE Location__c IN :others
-      WITH USER_MODE
-    ]) {
-      moved.add(new RecurringActivity__c(Id = row.Id, Location__c = keepId));
-    }
-    for (Location__c row : [
-      SELECT Id
+    // One list per kind, saved kind after kind (a save of mixed kinds takes at most ten runs).
+    List<SObject> activities = new List<SObject>();
+    List<SObject> fixedItems = new List<SObject>();
+    List<SObject> recurringItems = new List<SObject>();
+    List<SObject> events = new List<SObject>();
+    List<SObject> copies = new List<SObject>();
+    for (Location__c place : [
+      SELECT
+        Id,
+        (SELECT Id FROM Activities__r),
+        (SELECT Id FROM FixedActivities__r),
+        (SELECT Id FROM RecurringActivities__r),
+        (SELECT Id FROM SpecialEvents__r),
+        (SELECT Id FROM Copies__r)
       FROM Location__c
-      WHERE CopiedFrom__c IN :others
+      WHERE Id IN :others
       WITH USER_MODE
     ]) {
-      moved.add(new Location__c(Id = row.Id, CopiedFrom__c = keepId));
+      // Each list walked in a loop, so one of any length is read in parts.
+      for (Activity__c row : place.Activities__r) {
+        activities.add(new Activity__c(Id = row.Id, Location__c = keepId));
+      }
+      for (FixedActivity__c row : place.FixedActivities__r) {
+        fixedItems.add(new FixedActivity__c(Id = row.Id, Location__c = keepId));
+      }
+      for (RecurringActivity__c row : place.RecurringActivities__r) {
+        recurringItems.add(
+          new RecurringActivity__c(Id = row.Id, Location__c = keepId)
+        );
+      }
+      for (SpecialEvent__c row : place.SpecialEvents__r) {
+        events.add(new SpecialEvent__c(Id = row.Id, Location__c = keepId));
+      }
+      for (Location__c row : place.Copies__r) {
+        copies.add(new Location__c(Id = row.Id, CopiedFrom__c = keepId));
+      }
     }
+    List<SObject> moved = new List<SObject>();
+    moved.addAll(activities);
+    moved.addAll(fixedItems);
+    moved.addAll(recurringItems);
+    moved.addAll(events);
+    moved.addAll(copies);
     Database.update(moved, AccessLevel.USER_MODE);
   }
 

@@ -7,63 +7,33 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { spawnSync, execFileSync } = require("child_process");
+const { spawnSync } = require("child_process");
 
 const ROOT = path.join(__dirname, "..", "..");
 const SHIPPED = path.join(
   ROOT,
-  "force-app/main/default/staticresources/ShoreshConnect"
+  "force-app/main/default/staticresources/Connector"
 );
 const ORG = "shoresh-test";
 const LOCK = "/tmp/shoresh-test-org.lock";
 const PREFIX = "BR ";
 const code = require(path.join(SHIPPED, "code.js"));
+const {
+  orgNamespace,
+  withNamespace,
+  withoutNamespace,
+  restPath
+} = require("../org-namespace");
+const { ciUsingTheOrg } = require("../ci-busy");
+
+/** The test org's namespace ("HereComesThe", or "" for an org made without one), read once. */
+let namespaceRead;
+function namespace() {
+  if (namespaceRead === undefined) namespaceRead = orgNamespace(ORG);
+  return namespaceRead;
+}
 
 // ---------- the org: CI not using it, the lock, the code in it ----------
-
-function ciUsingTheOrg() {
-  for (const status of [
-    "in_progress",
-    "queued",
-    "waiting",
-    "pending",
-    "requested"
-  ]) {
-    const runs = JSON.parse(
-      execFileSync("gh", [
-        "run",
-        "list",
-        "--repo",
-        "ShoreshHQ/shoresh-scheduling",
-        "--status",
-        status,
-        "--json",
-        "databaseId"
-      ])
-    );
-    for (const { databaseId } of runs) {
-      const { jobs } = JSON.parse(
-        execFileSync("gh", [
-          "run",
-          "view",
-          String(databaseId),
-          "--repo",
-          "ShoreshHQ/shoresh-scheduling",
-          "--json",
-          "jobs"
-        ])
-      );
-      // A run that hasn't listed its jobs yet may be about to take the org.
-      if (
-        !jobs.length ||
-        jobs.some((j) => /Scratch org/.test(j.name) && j.status !== "completed")
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
 
 const sleep = (ms) =>
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -71,10 +41,16 @@ const sleep = (ms) =>
 /** Runs fn holding the org lock, waiting (lock free) while CI or someone else has the org. */
 async function withOrg(fn) {
   let said = false;
+  const told = new Set();
   for (;;) {
     let busy = true;
     try {
-      busy = ciUsingTheOrg();
+      const ci = ciUsingTheOrg();
+      busy = ci.busy;
+      for (const line of ci.ignored) {
+        if (!told.has(line)) console.error(`  ${line}`);
+        told.add(line);
+      }
     } catch {
       // GitHub can't be asked just now: treated as busy, and asked again.
     }
@@ -121,11 +97,22 @@ function sfJson(args) {
   }
 }
 
-/** Every record of a query (read as the admin unless as names another signed-in person). */
+/**
+ * Every record of a query (read as the admin unless as names another signed-in person). Names are
+ * written bare and records come back by bare names: the org's namespace, when it has one, goes on
+ * and comes off here.
+ */
 function soql(query, as = ORG) {
-  const said = sfJson(["data", "query", "-q", query, "--target-org", as]);
+  const said = sfJson([
+    "data",
+    "query",
+    "-q",
+    withNamespace(query, namespace()),
+    "--target-org",
+    as
+  ]);
   if (!said.result) throw new Error(`Query refused: ${query}: ${said.message}`);
-  return said.result.records;
+  return withoutNamespace(said.result.records, namespace());
 }
 
 /** Runs anonymous Apex as the admin; throws what it says if it fails. */
@@ -152,9 +139,9 @@ function apex(source) {
 function classesOffBranch() {
   const dir = path.join(ROOT, "force-app/main/default/classes");
   const inOrg = new Map(
-    soql("SELECT Name, Body FROM ApexClass WHERE NamespacePrefix = null").map(
-      (c) => [c.Name, c.Body]
-    )
+    soql(
+      `SELECT Name, Body FROM ApexClass WHERE NamespacePrefix = ${namespace() ? `'${namespace()}'` : "null"}`
+    ).map((c) => [c.Name, c.Body])
   );
   return fs
     .readdirSync(dir)
@@ -218,7 +205,7 @@ async function sendAsSystem(door, input = {}, as = ORG) {
   if (!api) throw new Error(`No outside system's door ${door}`);
   const { sfArgs, readResponse } = require(path.join(SHIPPED, "client.js"));
   const request = {
-    path: `/services/apexrest/v1/${api}`,
+    path: restPath(namespace(), api),
     method: "POST",
     body: JSON.stringify({ records: input.records ?? [] })
   };
@@ -306,7 +293,7 @@ delete [SELECT Id FROM Camper__c WHERE Season__c IN :s];
 delete [SELECT Id FROM SpecialEvent__c WHERE Season__c IN :s];
 delete [SELECT Id FROM SpecialDay__c WHERE Season__c IN :s];
 delete [SELECT Id FROM Import__c WHERE Season__c IN :s];
-delete [SELECT Id FROM Send__c WHERE Season__c IN :s];
+delete [SELECT Id FROM Delivery__c WHERE Season__c IN :s];
 delete [SELECT Id FROM FixedActivity__c WHERE Program__r.Season__c IN :s];
 delete [SELECT Id FROM RecurringActivity__c WHERE Program__r.Season__c IN :s];
 delete [SELECT Id FROM Activity__c WHERE Season__c IN :s];
@@ -368,7 +355,6 @@ module.exports = {
   ORG,
   PREFIX,
   SHIPPED,
-  ciUsingTheOrg,
   withOrg,
   soql,
   apex,
@@ -381,5 +367,6 @@ module.exports = {
   makeCamp,
   cleanup,
   esc,
-  Record
+  Record,
+  namespace
 };

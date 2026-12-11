@@ -9,6 +9,17 @@
  */
 @IsTest
 private class ElectiveLargeCampTest {
+  // Half of Salesforce's limits for one request (CORE-6.22): queries under 50 of 100, CPU under 5
+  // of 10 s, heap under 3 of 6 MB, read where the save holds the most (HeapPeak.most)
+  // and after the request.
+  private static final Integer HALF_QUERIES = 50;
+  private static final Integer HALF_CPU_MS = 5000;
+  private static final Integer HALF_HEAP = 3 * 1024 * 1024;
+  // What the request a test measures used (Test.startTest to its end).
+  private static Integer measuredQueries;
+  private static Integer measuredCpu;
+  private static Integer measuredHeap;
+
   /** Runs a save the test held, part by part, then its end (a test can run one batch part only). */
   private static void runHeldSave() {
     ElectiveBigSave save = ElectiveBigSave.held;
@@ -67,7 +78,7 @@ private class ElectiveLargeCampTest {
   // ELECT-5.8: a full-size week is written in parts, its progress shown, other saves refused meanwhile.
   @IsTest
   static void aWeekOfTwelveThousandSeatsIsAssignedInParts() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(600).wholeWeek();
       String sent = JSON.serialize(camp.everyoneInDramaAllWeek(1));
       ElectiveBigSave.holdInTest = true;
@@ -106,12 +117,268 @@ private class ElectiveLargeCampTest {
     }
   }
 
+  // CORE-6.22, ELECT-5.8, API-1.67: an AI's Assign of a full-size week (600 campers, 12,000 seats)
+  // through its web address, confirmed, stays under half the limits and starts the save in parts.
+  @IsTest
+  static void anAiAssignOfTwelveThousandSeatsIsUnderHalfTheLimits() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(600).wholeWeek();
+      ElectiveBigSave.holdInTest = true;
+      Map<String, Object> asked = ElectiveSeatsCampKept.assignThroughAnAi(
+        new List<Blob>{
+          ElectiveSeatsCampKept.everyoneInDramaFromAnAi(camp, null)
+        }
+      );
+      Assert.areEqual(200, asked.get('status'), String.valueOf(asked));
+      Assert.isTrue(
+        ((String) asked.get('preview'))
+          .contains('12000 seats placed from the campers\' choices'),
+        (String) asked.get('preview')
+      );
+      List<Blob> yes = new List<Blob>{
+        ElectiveSeatsCampKept.everyoneInDramaFromAnAi(
+          camp,
+          (String) asked.get('confirm')
+        )
+      };
+      asked = null;
+      CampLabels.forget();
+      HeapPeak.most = 0;
+
+      Test.startTest();
+      Map<String, Object> done = ElectiveSeatsCampKept.assignThroughAnAi(yes);
+      Integer queries = Limits.getQueries();
+      Integer cpu = Limits.getCpuTime();
+      Integer heap = Limits.getHeapSize();
+      Test.stopTest();
+
+      Assert.areEqual(200, done.get('status'), String.valueOf(done));
+      Assert.isTrue(
+        ((String) done.get('message')).contains('are being saved'),
+        (String) done.get('message')
+      );
+      Assert.areEqual(12000, runOf(camp.runId).SaveTotal__c.intValue());
+      Assert.isTrue(
+        queries < HALF_QUERIES,
+        'Assign used ' + queries + ' queries'
+      );
+      Assert.isTrue(cpu < HALF_CPU_MS, 'Assign used ' + cpu + ' ms of CPU');
+      Assert.isTrue(heap < HALF_HEAP, 'Assign held ' + heap + ' bytes of heap');
+      Assert.isTrue(
+        HeapPeak.most > 0 && HeapPeak.most < HALF_HEAP,
+        'Assign held at most ' +
+          HeapPeak.most +
+          ' bytes of heap, at ' +
+          HeapPeak.mostAt
+      );
+    }
+  }
+
+  /**
+   * An AI's Assign of every camper in Drama all week, asked then confirmed through its web address;
+   * the confirmed request alone measured (between Test.startTest and Test.stopTest).
+   */
+  private static Map<String, Object> assignMeasured(ElectiveSeatsCamp camp) {
+    Map<String, Object> asked = ElectiveSeatsCampKept.assignThroughAnAi(
+      new List<Blob>{
+        ElectiveSeatsCampKept.everyoneInDramaFromAnAi(camp, null)
+      }
+    );
+    Assert.areEqual(200, asked.get('status'), String.valueOf(asked));
+    List<Blob> yes = new List<Blob>{
+      ElectiveSeatsCampKept.everyoneInDramaFromAnAi(
+        camp,
+        (String) asked.get('confirm')
+      )
+    };
+    asked = null;
+    CampLabels.forget();
+    HeapPeak.most = 0;
+
+    Test.startTest();
+    Map<String, Object> done = ElectiveSeatsCampKept.assignThroughAnAi(yes);
+    measuredQueries = Limits.getQueries();
+    measuredCpu = Limits.getCpuTime();
+    measuredHeap = Limits.getHeapSize();
+    Test.stopTest();
+    Assert.areEqual(200, done.get('status'), String.valueOf(done));
+    Assert.isNull(runOf(camp.runId).SaveTotal__c, 'Saved in the request');
+    return done;
+  }
+
+  // CORE-6.22: an AI's Assign at the largest size one request saves itself (campers at 20 times:
+  // as many seats as fit ElectiveSeatSaves.fitsOneSave with the run's own row, 5,980 at its 6,000),
+  // confirmed, stays under half the limits, its rows written in the request.
+  @IsTest
+  static void anAiAssignOfTheLargestOneRequestSaveIsUnderHalfTheLimits() {
+    System.runAs(TestData.scheduler()) {
+      Integer campers = (ElectiveSeatSaves.ONE_SAVE_ROWS - 1) / 20;
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(campers).wholeWeek();
+      assignMeasured(camp);
+      Assert.areEqual(campers * 20, seatsOf(camp.runId));
+      assertUnderHalf('Assign');
+    }
+  }
+
+  // CORE-6.22: an AI's Assign again at the largest size one request saves itself, every seat there
+  // moved to another elective (2,980 at 6,000, each counting twice), stays under half the limits,
+  // its rows written in the request.
+  @IsTest
+  static void anAiAssignAgainOfTheLargestOneRequestSaveIsUnderHalfTheLimits() {
+    System.runAs(TestData.scheduler()) {
+      // 20 seats a camper, each moved counting as ElectiveSeatSaves.CHANGED_SEAT_ROWS.
+      Integer campers =
+        (ElectiveSeatSaves.ONE_SAVE_ROWS - 1) /
+        (20 * ElectiveSeatSaves.CHANGED_SEAT_ROWS);
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(campers).wholeWeek();
+      Database.insert(
+        ElectiveSeatsCampKept.weekSeatsInPottery(camp, 0, campers * 20),
+        AccessLevel.SYSTEM_MODE
+      );
+      assignMeasured(camp);
+      Assert.areEqual(
+        campers * 20,
+        [
+          SELECT COUNT()
+          FROM Assignment__c
+          WHERE
+            ElectiveRun__c = :camp.runId
+            AND Offering__c = :camp.ids.get('o:Drama')
+        ],
+        'Every seat moved'
+      );
+      assertUnderHalf('Assign again');
+    }
+  }
+
+  /** The request measured used under half of the limits (its peak read by HeapPeak). */
+  private static void assertUnderHalf(String what) {
+    Integer queries = measuredQueries;
+    Integer cpu = measuredCpu;
+    Integer heap = measuredHeap;
+    Assert.isTrue(
+      queries < HALF_QUERIES,
+      what + ' used ' + queries + ' queries'
+    );
+    Assert.isTrue(cpu < HALF_CPU_MS, what + ' used ' + cpu + ' ms of CPU');
+    Assert.isTrue(heap < HALF_HEAP, what + ' held ' + heap + ' bytes of heap');
+    Assert.isTrue(
+      HeapPeak.most > 0 && HeapPeak.most < HALF_HEAP,
+      what +
+        ' held at most ' +
+        HeapPeak.most +
+        ' bytes of heap, at ' +
+        HeapPeak.mostAt
+    );
+  }
+
+  // CORE-6.22: Finalize at the largest size one request saves itself (each seat named counting
+  // three rows, with its version's days and the run, within ElectiveSeatSaves.fitsOneSave: 1,980
+  // seats at its 6,000) stays under half the limits, the run Final in the request.
+  @IsTest
+  static void finalizeOfTheLargestOneRequestSaveIsUnderHalfTheLimits() {
+    System.runAs(TestData.scheduler()) {
+      // 20 seats a camper, each counting as ElectiveFinalize.NAMED_SEAT_ROWS; room for the rest.
+      Integer campers =
+        (ElectiveSeatSaves.ONE_SAVE_ROWS - 20) /
+        (20 * ElectiveFinalize.NAMED_SEAT_ROWS);
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(campers).wholeWeek();
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDramaAllWeek(1));
+      CampLabels.forget();
+      HeapPeak.most = 0;
+
+      Test.startTest();
+      view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
+      measuredQueries = Limits.getQueries();
+      measuredCpu = Limits.getCpuTime();
+      measuredHeap = Limits.getHeapSize();
+      Test.stopTest();
+
+      Assert.areEqual('Final', view.run.status, 'Final in the request');
+      Assert.areEqual(campers * 20, view.seats.size());
+      assertUnderHalf('Finalize');
+    }
+  }
+
+  // CORE-6.22: end-of-season Clear at the largest size one request clears itself (each row counted
+  // twice, deleted then emptied from the Recycle Bin: the run, its seats and choices, and the
+  // campers within ElectiveSeatSaves.fitsOneSave) stays under half the limits, done in the request.
+  @IsTest
+  static void clearOfTheLargestOneRequestSaveIsUnderHalfTheLimits() {
+    System.runAs(TestData.scheduler()) {
+      // A camper's 20 seats, choice and camper: 22 rows, counted twice; and the run.
+      Integer campers = (ElectiveSeatSaves.ONE_SAVE_ROWS / 2 - 1) / 22;
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(campers).wholeWeek();
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDramaAllWeek(1));
+      // Finalized first (its names more than one request saves: written here, part by part).
+      ElectiveBigSave.holdInTest = true;
+      ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
+      runHeldSave();
+      ElectiveBigSave.holdInTest = false;
+      Id seasonId = camp.ids.get('Season');
+      ElectiveClear.ClearRequest request = new ElectiveClear.ClearRequest();
+      request.seasonId = seasonId;
+      request.stamp = ElectiveSeatsController.clearPicture(seasonId).stamp;
+      CampLabels.forget();
+      HeapPeak.most = 0;
+
+      Test.startTest();
+      ElectiveClear.Result result = ElectiveSeatsController.clearElectives(
+        JSON.serialize(request)
+      );
+      measuredQueries = Limits.getQueries();
+      measuredCpu = Limits.getCpuTime();
+      measuredHeap = Limits.getHeapSize();
+      Test.stopTest();
+
+      Assert.areEqual(1, result.runs, 'Cleared in the request');
+      Assert.isNull(result.picture.save, 'Not in the background');
+      Assert.areEqual(0, seatsOf(camp.runId));
+      assertUnderHalf('Clear');
+    }
+  }
+
+  // ---------------------------------------------------------------- as Salesforce runs it
+
+  // ELECT-5.8, CORE-6.22: a save in parts started as Salesforce starts it (Database.executeBatch),
+  // its state carried from part to end, its job kept on the run while it saves and cleared after.
+  @IsTest
+  static void aSaveInPartsRunsAsSalesforceRunsIt() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
+      // Past a bound of 5 rows, so it is saved in the background; one part holds all 8.
+      ElectiveSeatSaves.rowBound = 5;
+      ElectiveBigSave.part = 100;
+
+      Test.startTest();
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+      ElectiveRun__c saving = runOf(camp.runId);
+      Test.stopTest();
+
+      Assert.areEqual(8, view.save.total.intValue());
+      Assert.areEqual(0, view.save.done.intValue(), 'Checked, then saving');
+      Assert.isNotNull(saving.SaveJob__c, 'The job is kept while it saves');
+      Assert.areEqual(
+        'Completed',
+        [SELECT Status FROM AsyncApexJob WHERE Id = :saving.SaveJob__c].Status
+      );
+      ElectiveRun__c run = runOf(camp.runId);
+      Assert.areEqual(8, seatsOf(camp.runId));
+      Assert.isNull(run.SaveProblem__c, 'Its count carried to the end');
+      Assert.isNull(run.SaveTotal__c, 'The save is over');
+      Assert.isNull(run.SaveJob__c);
+      Assert.areEqual(2, run.Revision__c.intValue());
+      Assert.areEqual(64, run.TimesFingerprint__c.length());
+      Assert.isNull(ElectiveSeatsController.openRun(camp.runId).save);
+    }
+  }
+
   // ---------------------------------------------------------------- in small parts
 
   // ELECT-5.8, ELECT-5.10: Assign again in parts writes the same seats, and empties what goes.
   @IsTest
   static void assignAgainInPartsWritesTheSameSeatsAndEmptiesWhatGoes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       Assert.areEqual(8, view.seats.size());
@@ -155,7 +422,7 @@ private class ElectiveLargeCampTest {
   // ELECT-5.9: a part that fails stops the save, keeping how far it got and why.
   @IsTest
   static void aPartThatFailsStopsTheSaveWithWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeatSaves.rowBound = 5;
       ElectiveBigSave.part = 3;
@@ -201,7 +468,7 @@ private class ElectiveLargeCampTest {
         'An Assign is never taken for a Clear'
       );
       // Assign again goes ahead, and puts the stop behind it.
-      ElectiveSeatSaves.rowBound = 9500;
+      ElectiveSeatSaves.rowBound = ElectiveSeatSaves.ONE_SAVE_ROWS;
       ElectiveSeatSaves.AssignRequest again = camp.everyoneInDrama(
         view.revision
       );
@@ -215,7 +482,7 @@ private class ElectiveLargeCampTest {
 
   @IsTest
   static void aPartThatDiedWithoutAWordStopsTheSaveAtTheEnd() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeatSaves.rowBound = 5;
       ElectiveBigSave.part = 3;
@@ -243,7 +510,7 @@ private class ElectiveLargeCampTest {
 
   @IsTest
   static void aCountThatIsNotThisSavesStopsIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(4);
       ElectiveSeatSaves.rowBound = 5;
       ElectiveBigSave.part = 3;
@@ -269,7 +536,7 @@ private class ElectiveLargeCampTest {
 
   @IsTest
   static void finalizeInPartsIsFinalOnceEverySeatHasItsNames() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(6);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       ElectiveSeatSaves.rowBound = 5;
@@ -301,7 +568,7 @@ private class ElectiveLargeCampTest {
 
   @IsTest
   static void finalizeStoppedTakesItsVersionAwayAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(6);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       ElectiveSeatSaves.rowBound = 5;
@@ -338,7 +605,7 @@ private class ElectiveLargeCampTest {
 
   @IsTest
   static void clearInPartsTakesTheSeatsThenTheRunAndCampers() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(6);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       view = ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
@@ -406,7 +673,7 @@ private class ElectiveLargeCampTest {
   // stopped there (900 seats and 3,600 choices in one part).
   @IsTest
   static void aClearPartOfSeatsAndChoicesTogetherTakesThemAll() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2100);
       ElectiveSeatSaves.AssignRequest one = new ElectiveSeatSaves.AssignRequest();
       one.runId = camp.runId;
@@ -447,7 +714,7 @@ private class ElectiveLargeCampTest {
   // ELECT-5.9: a job Salesforce ended is shown stopped, never saving for ever.
   @IsTest
   static void aSaveSalesforceStoppedWithoutAWordIsShownStoppedNotSavingForEver() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     ElectiveSeatsCamp camp;
     Id jobId;
     System.runAs(scheduler) {
@@ -471,7 +738,7 @@ private class ElectiveLargeCampTest {
         view.save.problem
       );
       // Not "still being saved": the next save goes ahead and puts the stop behind it.
-      ElectiveSeatSaves.rowBound = 9500;
+      ElectiveSeatSaves.rowBound = ElectiveSeatSaves.ONE_SAVE_ROWS;
       view = camp.assign(camp.everyoneInDrama(view.revision));
       Assert.areEqual(8, view.seats.size());
       Assert.isNull(view.save);

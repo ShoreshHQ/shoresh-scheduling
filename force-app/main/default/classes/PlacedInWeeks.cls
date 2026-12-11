@@ -2,8 +2,9 @@
  * How many cells a group, activity, or location already has in a week's Manual Build and
  * Generated Schedule drafts, so turning it off for that week can ask first (Shoresh desktop
  * ExclusionConfirmDialog.jsx: "Placed in N slots in <week>.", shown as "cells", the design guide's word). As on the desktop, a cell is one
- * time block of one group: an activity two blocks long counts two. A location counts the cells
- * of the activities that use it. Versions and published schedules are not counted: they don't
+ * time block of one group: an activity two blocks long counts two. A fixed or recurring
+ * activity counts its own cells, as an activity does (WEEK-6.17). A location counts the cells of
+ * the activities, fixed activities and recurring activities that use it. Versions and published schedules are not counted: they don't
  * change. Read in user mode: the days are listed first (their Ids and dates), then their text is
  * read a few at a time (ScheduleDayTexts), as GroupPlacements does. A day that can't be read, or
  * days past the reader's budget, are said, never counted as nothing (the question would be
@@ -34,9 +35,28 @@ public with sharing class PlacedInWeeks {
     return placedFor(asks, cellsByWeek(weekIds, locationsOf(locationIds)));
   }
 
-  /** The activities at these locations: activity -> location. */
+  /** What is placed at these locations (activities, fixed and recurring ones): item -> location. */
   private static Map<Id, Id> locationsOf(Set<Id> locationIds) {
     Map<Id, Id> locationOf = new Map<Id, Id>();
+    if (locationIds.isEmpty()) {
+      return locationOf;
+    }
+    for (FixedActivity__c fixedItem : [
+      SELECT Id, Location__c
+      FROM FixedActivity__c
+      WHERE Location__c IN :locationIds
+      WITH USER_MODE
+    ]) {
+      locationOf.put(fixedItem.Id, fixedItem.Location__c);
+    }
+    for (RecurringActivity__c recurring : [
+      SELECT Id, Location__c
+      FROM RecurringActivity__c
+      WHERE Location__c IN :locationIds
+      WITH USER_MODE
+    ]) {
+      locationOf.put(recurring.Id, recurring.Location__c);
+    }
     for (Activity__c activity : [
       SELECT Id, Location__c
       FROM Activity__c
@@ -68,7 +88,7 @@ public with sharing class PlacedInWeeks {
     );
     if (!tally.complete) {
       // Shoresh's own refusal (CORE-6.15): no support code.
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Shoresh couldn\'t count every cell placed in these weeks. Turn them off a few weeks at a time.'
       );
     }
@@ -87,7 +107,7 @@ public with sharing class PlacedInWeeks {
     public override void take(List<ScheduleDay__c> parts) {
       ScheduleDays.DayGrid day = gridOf(parts);
       if (day.grid == null) {
-        throw new ShoreshException(
+        throw new UnexplainedException(
           ErrorCodes.said(
             'Shoresh couldn\'t read a day of ' +
               parts[0].Schedule__r.Week__r.Name +
@@ -140,10 +160,11 @@ public with sharing class PlacedInWeeks {
           continue;
         }
         add(counts, groupId);
-        if (item.kind == 'A') {
-          Id activityId = asId(item.id);
-          add(counts, activityId);
-          add(counts, locationOf.get(activityId));
+        // An activity, fixed activity or recurring activity: its own cells, and its location's.
+        if (item.kind == 'A' || item.kind == 'F' || item.kind == 'R') {
+          Id itemId = asId(item.id);
+          add(counts, itemId);
+          add(counts, locationOf.get(itemId));
         }
       }
     }

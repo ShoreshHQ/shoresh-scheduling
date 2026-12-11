@@ -18,27 +18,56 @@ private class AgentFinalizeTest {
     .Status__c;
   }
 
-  // API-1.23, API-1.106: Finalize through an AI asks first, then is the screen's Finalize: the
-  // seats being worked on become the final ones; a second Finalize is refused, nothing changed.
+  // API-1.23, API-1.106: Finalize through an AI asks first, with nothing finalized on the ask.
+  // (The ask tries Finalize as its yes would, API-1.181, so the ask and the yes don't both fit in
+  // one test's limits: the yes is its own test below.)
   @IsTest
-  static void finalizeAsksFirstThenMakesTheSeatsFinal() {
-    System.runAs(ShoreshTestData.scheduler()) {
+  static void finalizeAsksFirst() {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Test.startTest();
-      RestContext.request = new RestRequest();
-      RestContext.request.httpMethod = 'POST';
-      RestContext.request.requestBody = Blob.valueOf(
-        JSON.serialize(AgentElectivesTestData.asked(NONE))
+      Map<String, Object> asked = finalizeAsSent(
+        AgentElectivesTestData.asked(NONE)
       );
-      RestContext.response = new RestResponse();
-      AgentFinalize.post();
-      String asked = RestContext.response.responseBody.toString();
-      String before = status();
+      Integer queries = Limits.getQueries();
+      Test.stopTest();
+      String said = String.valueOf(asked.get('message'));
+      Assert.areEqual(200, asked.get('status'), said);
+      // The ask tries Finalize as its yes would (API-1.181), so it costs what the yes costs
+      // (measured 61 in the test org, 2026-12-08): well under 100 for one request.
+      Assert.isTrue(queries < 70, 'The ask used ' + queries + ' queries');
+      Assert.isTrue(
+        said.contains('This finalizes Chugim in Week 1'),
+        'The web address asks first: ' + said
+      );
+      Assert.isNotNull(asked.get('confirm'), String.valueOf(asked));
+      Assert.areEqual(
+        ElectiveRunState.COMMITTED,
+        status(),
+        'Nothing finalized on the ask'
+      );
+    }
+  }
+
+  // API-1.23, API-1.106: on the yes (the confirm its question gives), Finalize is the screen's
+  // Finalize: the seats being worked on become the final ones; a second Finalize is refused,
+  // nothing changed.
+  @IsTest
+  static void finalizeOnTheYesMakesTheSeatsFinal() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      Map<String, Object> yes = AgentElectivesTestData.asked(NONE);
+      yes.put(
+        AgentAskFirst.FIELD,
+        AgentAskFirstTestCalls.confirmUntried(new AgentFinalize(), yes)
+      );
+      Test.startTest();
       List<Object> finalized = AgentElectivesTestData.send(
         'finalize_electives',
         'POST',
-        AgentElectivesTestData.asked(NONE)
+        yes
       );
       List<Object> again = AgentElectivesTestData.send(
         'finalize_electives',
@@ -46,15 +75,6 @@ private class AgentFinalizeTest {
         AgentElectivesTestData.asked(NONE)
       );
       Test.stopTest();
-      Assert.isTrue(
-        asked.contains('This finalizes Chugim in Week 1'),
-        'The web address asks first: ' + asked
-      );
-      Assert.areEqual(
-        ElectiveRunState.COMMITTED,
-        before,
-        'Nothing finalized on the ask'
-      );
       Assert.areEqual(200, finalized[0], String.valueOf(finalized[1]));
       Assert.areEqual('Finalized Chugim in Week 1.', finalized[1]);
       Assert.areEqual(ElectiveRunState.FINAL_STATUS, status());
@@ -63,11 +83,94 @@ private class AgentFinalizeTest {
     }
   }
 
+  /** One POST to finalize_electives as sent, no yes added; answers its parts and status. */
+  private static Map<String, Object> finalizeAsSent(Map<String, Object> body) {
+    RestContext.request = new RestRequest();
+    RestContext.request.httpMethod = 'POST';
+    RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
+    RestContext.response = new RestResponse();
+    AgentFinalize.post();
+    Map<String, Object> answered = (Map<String, Object>) JSON.deserializeUntyped(
+      RestContext.response.responseBody.toString()
+    );
+    answered.put('status', RestContext.response.statusCode);
+    return answered;
+  }
+
+  /** Drama limited to one seat, with both campers already in it: over its seats (ELECT-5.7). */
+  private static void dramaOverItsSeats() {
+    Database.update(
+      new Offering__c(
+        Id = AgentElectivesTestData.ids.get('Drama'),
+        NoSeatLimit__c = false,
+        Seats__c = 1
+      ),
+      AccessLevel.USER_MODE
+    );
+  }
+
+  // API-1.181, ELECT-5.7: Finalize while an elective is over its seats is refused straight away,
+  // in Finalize's own words, without asking: no question, no confirm, nothing finalized.
+  @IsTest
+  static void finalizeOverItsSeatsIsRefusedBeforeAsking() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      dramaOverItsSeats();
+      Test.startTest();
+      Map<String, Object> asked = finalizeAsSent(
+        AgentElectivesTestData.asked(NONE)
+      );
+      Test.stopTest();
+      String said = String.valueOf(asked.get('message'));
+      Assert.areEqual(400, asked.get('status'), said);
+      Assert.isTrue(
+        said.startsWith(
+          'Not finalized. Drama is over its seats on Monday, Period 1: 2 of 1.'
+        ),
+        said
+      );
+      Assert.isFalse(said.contains('Move a camper'), said);
+      Assert.isFalse(asked.containsKey('confirm'), String.valueOf(asked));
+      Assert.isFalse(asked.containsKey('preview'), String.valueOf(asked));
+      Assert.areEqual(ElectiveRunState.COMMITTED, status());
+    }
+  }
+
+  // API-1.181, ELECT-5.7: the yes is checked again: an elective put over its seats after the
+  // question refuses the yes, nothing finalized.
+  @IsTest
+  static void finalizeIsCheckedAgainAtTheYes() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      Test.startTest();
+      Map<String, Object> asked = finalizeAsSent(
+        AgentElectivesTestData.asked(NONE)
+      );
+      dramaOverItsSeats();
+      Map<String, Object> yes = finalizeAsSent(
+        AgentElectivesTestData.asked(
+          new Map<String, Object>{ 'confirm' => asked.get('confirm') }
+        )
+      );
+      Test.stopTest();
+      Assert.isNotNull(asked.get('confirm'), String.valueOf(asked));
+      String said = String.valueOf(yes.get('message'));
+      Assert.areEqual(400, yes.get('status'), said);
+      Assert.isTrue(
+        said.startsWith('Not finalized. Drama is over its seats'),
+        said
+      );
+      Assert.areEqual(ElectiveRunState.COMMITTED, status());
+    }
+  }
+
   // API-1.23: with no elective set named, a season with two is asked which, naming both, and
   // nothing is finalized.
   @IsTest
   static void finalizeAsksWhichSetWhenTheSeasonHasTwo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Database.insert(
@@ -98,7 +201,7 @@ private class AgentFinalizeTest {
   // API-1.70: seats still being worked on can't be reopened as a new draft; nothing is made.
   @IsTest
   static void seatsStillADraftAreNotReopened() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Map<String, Object> seen = new Map<String, Object>{
@@ -157,7 +260,7 @@ private class AgentFinalizeTest {
   // API-1.66: a big save of seats still being written is read with how far it has got.
   @IsTest
   static void aBigSaveStillGoingIsReadWithHowFar() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       bigSave(9000, 12000, null);
       Test.startTest();
@@ -173,7 +276,7 @@ private class AgentFinalizeTest {
   // API-1.66: a big save that stopped is read with how far it got and why.
   @IsTest
   static void aBigSaveThatStoppedIsReadWithWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       bigSave(9000, 12000, 'Salesforce stopped it before the end.');
       Test.startTest();
@@ -209,7 +312,7 @@ private class AgentFinalizeTest {
   // API-1.71: a big clear still going is read with how far it has got.
   @IsTest
   static void aBigClearStillGoingIsReadWithHowFar() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       String read = clearNow(null);
       Assert.isTrue(
         read.contains('Still clearing: 9,000 of 12,000 gone.'),
@@ -221,7 +324,7 @@ private class AgentFinalizeTest {
   // API-1.71: a big clear that stopped is read with how far it got and why.
   @IsTest
   static void aBigClearThatStoppedIsReadWithWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       String read = clearNow('Salesforce stopped it before the end.');
       Assert.isTrue(
         read.contains(

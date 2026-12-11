@@ -13,14 +13,14 @@ private class RootsFinalRunQueriesTest {
 
   @TestSetup
   static void makeCamp() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       // Chugim on Monday and Tuesday's Period 1 for Group A and B (one division), six campers;
       // Color War put on Tuesday.
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(6);
       ids = camp.ids;
-      SpecialDayPlacing.Request request = new SpecialDayPlacing.Request();
+      SpecialDayRequest request = new SpecialDayRequest();
       request.specialDayId = SpecialScheduleTestData.addDay(
         ids.get('Season'),
         'Color War'

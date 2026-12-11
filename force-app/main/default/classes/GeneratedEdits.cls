@@ -2,7 +2,10 @@
  * What a hand edit on Generated Schedule adds to Manual Build's slot saves (SlotSaves.RunLocks,
  * for GeneratedHandEdit and for Apply to other weeks on a Generated draft): a run is
  * made only if its cells' locks are still as the screen saw them (locksBefore), so nobody's Lock
- * is removed or covered unseen; and every cell an edit changes is locked when it holds something
+ * is removed or covered unseen (the block just before a run that makes the placement there longer
+ * or shorter too, previousLock); a run that would change what a lock keeps is refused whatever the
+ * screen saw (LockGate, LOCK-4.13: a tool, an AI or anything else sending one), except an Undo or
+ * Redo (locksAfter), the person's own step taken back or made again; and every cell an edit changes is locked when it holds something
  * (its whole placement), unlocked when it is left Open (Greg, 2026-10-17: hand edits are locks),
  * except a cell a fixed or recurring activity is cleared from, which is locked empty (Greg,
  * 2026-10-26: a set time the director cleared by hand is never filled by a build);
@@ -10,7 +13,11 @@
  * own locks taken back or made again, a Lock set or removed since kept; Greg, 2026-10-18).
  */
 public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
-  /** Whether the run's cells are locked now exactly as the screen saw them. */
+  /**
+   * Whether the run's cells, and the block just before it when the run makes the placement there
+   * longer or shorter (previousLock), are locked now exactly as the screen saw them; refused when,
+   * as seen, the run would change what a lock keeps (LockGate), unless it is an Undo or Redo.
+   */
   public Boolean asSeen(SlotSaves.RunAt made, ScheduleGrid grid) {
     SlotEdits.Run run = made.run;
     List<Integer> at = made.at;
@@ -23,7 +30,37 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
         return false;
       }
     }
+    if (run.locksAfter == null) {
+      LockGate.RowChange change = new LockGate.RowChange(
+        made.start ?? grid,
+        run.day,
+        at[0]
+      );
+      change.was = made.was;
+      change.now = rowAfter(made);
+      // The block just before the run (a placement it makes longer or shorter): locked there and
+      // not seen locked (previousLock), it was locked since the screen looked, a conflict; seen
+      // locked, the run is refused below, as any change a lock keeps.
+      Integer kept = LockGate.firstKept(change);
+      if (
+        kept >= 0 &&
+        kept < at[1] &&
+        !ScheduleGridLocks.LOCKED.equals(run.previousLock)
+      ) {
+        return false;
+      }
+      LockGate.refuseKept(change);
+    }
     return true;
+  }
+
+  /** The run's group's row once the run is made (as SlotSaves writes it). */
+  private static List<String> rowAfter(SlotSaves.RunAt made) {
+    List<String> row = new List<String>(made.was);
+    for (Integer i = 0; i < made.run.after.size(); i++) {
+      row[made.at[1] + i] = SlotIds.normal(made.run.after[i]);
+    }
+    return row;
   }
 
   /**
@@ -39,9 +76,8 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
       return;
     }
     List<Integer> at = made.at;
-    List<String> now = SlotIds.ofRow(grid, at[0]);
     for (Integer b = at[1]; b < at[1] + made.run.after.size(); b++) {
-      if (!now[b].equals(made.was[b])) {
+      if (!SlotCells.ofCell(grid, at[0], b).equals(made.was[b])) {
         lockChanged(made.was, grid, new List<Integer>{ at[0], b });
       }
     }
@@ -58,7 +94,7 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
     Integer b = cell[1];
     // Locks never change what a row holds, so the row after the run is read as it is.
     if (
-      SlotIds.ofRow(grid, cell[0])[b] == SlotIds.OPEN &&
+      SlotCells.ofCell(grid, cell[0], b) == SlotIds.OPEN &&
       SlotIds.isSetTime(was[b])
     ) {
       // A fixed or recurring activity cleared or moved away by hand: locked empty, so no build

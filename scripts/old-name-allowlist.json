@@ -1,0 +1,1166 @@
+[
+  {
+    "path": ".claude/agents/salesforce-reviewer.md",
+    "text": "projects/shoresh-design-guide.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": ".claude/rules/apex.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/design-systems-slds-apply/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/design-systems-slds-apply/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/dx-code-analyzer-run/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/dx-code-analyzer-run/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/experience-accessibility-validate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/experience-accessibility-validate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/experience-lds-best-practices-apply/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/experience-lds-best-practices-apply/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/experience-lwc-base-components-integrate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/experience-lwc-base-components-integrate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/experience-lwc-generate/SKILL.md",
+    "text": "projects/shoresh-design-guide.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": ".claude/skills/experience-lwc-generate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/experience-lwc-generate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/experience-lwc-security-validate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/experience-lwc-security-validate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/platform-apex-generate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/platform-apex-generate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/platform-apex-logs-debug/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/platform-apex-logs-debug/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/platform-apex-test-generate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/platform-apex-test-generate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/platform-custom-field-generate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/platform-custom-field-generate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/platform-custom-object-generate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/platform-custom-object-generate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/platform-custom-tab-generate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/platform-custom-tab-generate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/platform-docs-get/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/platform-docs-get/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/platform-permission-set-generate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/platform-permission-set-generate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/platform-soql-query/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/platform-soql-query/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".claude/skills/platform-validation-rule-generate/SKILL.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": ".claude/skills/platform-validation-rule-generate/SKILL.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": ".github/workflows/ci.yml",
+    "text": "\"shoresh\"",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "~/Dev/Shoresh/",
+    "bucket": "D",
+    "reason": "Greg's local folders"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "~/Dev/Shoresh/shoresh-desktop",
+    "bucket": "D",
+    "reason": "Greg's local folders (the desktop app)"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "~/Dev/Shoresh/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "Greg's local folders"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "projects/shoresh-desktop-behaviour-index.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "projects/shoresh-scheduling-data-model.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "projects/shoresh-scheduling-sf.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "shoresh-devhub",
+    "bucket": "D",
+    "reason": "the Dev Hub alias"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "Shoresh-wide",
+    "bucket": "C2",
+    "reason": "prose (the venture-wide instructions file)"
+  },
+  {
+    "path": "CLAUDE.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": "connect/__tests__/connect.test.js",
+    "text": "\"shoresh\"",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name) and the MCP server name a person sees in their AI app (visible name)"
+  },
+  {
+    "path": "connect/__tests__/skillsOverMcp.test.js",
+    "text": "\"name\":\"shoresh\"",
+    "bucket": "C1",
+    "reason": "the MCP server name a person sees in their AI app (visible name)"
+  },
+  {
+    "path": "connect/__tests__/skillsOverMcp.test.js",
+    "text": "SKILL.mdShoresh: made-up line",
+    "bucket": "C1",
+    "reason": "a made-up line posing as the connector's own \"Shoresh:\" message (injection test)"
+  },
+  {
+    "path": "connect/__tests__/skillsOverMcp.test.js",
+    "text": "xShoresh: made-up line",
+    "bucket": "C1",
+    "reason": "a made-up line posing as the connector's own \"Shoresh:\" message (injection test)"
+  },
+  {
+    "path": "connect/__tests__/support.test.js",
+    "text": ".shoresh/connect",
+    "bucket": "C1",
+    "reason": "the connector folder on a camp computer"
+  },
+  {
+    "path": "connect/__tests__/support.test.js",
+    "text": "Claude/Shoresh/",
+    "bucket": "C1",
+    "reason": "Claude desktop's extension folder, named from the display name (a made-up stack trace)"
+  },
+  {
+    "path": "connect/__tests__/support.test.js",
+    "text": "dana/Shoresh/",
+    "bucket": "C1",
+    "reason": "a made-up folder in a stack trace"
+  },
+  {
+    "path": "connect/__tests__/yes.test.js",
+    "text": "\"shoresh\"",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "connect/__tests__/yes.test.js",
+    "text": "30, 'Shoresh'",
+    "bucket": "C1",
+    "reason": "the Windows yes/no dialog title a person sees"
+  },
+  {
+    "path": "connect/client.js",
+    "text": "imshoresh@gmail.com",
+    "bucket": "C1",
+    "reason": "the support email address people are shown"
+  },
+  {
+    "path": "connect/connector.js",
+    "text": "--org shoresh",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "connect/mcp.js",
+    "text": "mcp-server-Shoresh.log",
+    "bucket": "C1",
+    "reason": "Claude desktop's log, named from the display name"
+  },
+  {
+    "path": "connect/mcp.js",
+    "text": "name: \"shoresh\"",
+    "bucket": "C1",
+    "reason": "the MCP server name a person sees in their AI app (visible name)"
+  },
+  {
+    "path": "connect/skill/camp-scheduling/SKILL.md",
+    "text": "Shoresh.mcpb",
+    "bucket": "C1",
+    "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "connect/view/print.html",
+    "text": "<title>Shoresh</title>",
+    "bucket": "C1",
+    "reason": "the page title of the week view and printout"
+  },
+  {
+    "path": "connect/view/week.html",
+    "text": "<title>Shoresh</title>",
+    "bucket": "C1",
+    "reason": "the page title of the week view and printout"
+  },
+  {
+    "path": "connect/view/week.html",
+    "text": "name: \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the app name the week view gives the chat app (appInfo)"
+  },
+  {
+    "path": "connect/yes.js",
+    "text": "${seconds}, 'Shoresh'",
+    "bucket": "C1",
+    "reason": "the Windows yes/no dialog title a person sees"
+  },
+  {
+    "path": "connect/yes.js",
+    "text": "title \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the Mac yes/no dialog title a person sees"
+  },
+  {
+    "path": "docs/adr/**",
+    "anyText": true,
+    "bucket": "D",
+    "reason": "decision records are history: they keep the names of their time"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "\"shoresh\"",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "`--shoresh-x`",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "`c/shoreshX`",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "`Shoresh__`",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "`SHORESH_X`",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "`Shoresh.mcpb`",
+    "bucket": "C2",
+    "reason": "describes the old-name check and what it catches"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "shoresh-devhub",
+    "bucket": "D",
+    "reason": "the Dev Hub alias"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "docs/ci-setup.md",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": "docs/design/README.md",
+    "text": "~/Dev/Shoresh/",
+    "bucket": "D",
+    "reason": "Greg's local folders"
+  },
+  {
+    "path": "docs/design/README.md",
+    "text": "projects/shoresh-scheduling-sf.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "docs/engine/protocol.md",
+    "text": "projects/shoresh-sf-engine-care-plan.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "docs/import/classification.md",
+    "text": "if shoresh searches",
+    "bucket": "C2",
+    "reason": "Greg's words, quoted"
+  },
+  {
+    "path": "docs/import/classification.md",
+    "text": "then shoresh should",
+    "bucket": "C2",
+    "reason": "Greg's words, quoted"
+  },
+  {
+    "path": "docs/import/corpus.md",
+    "text": "projects/shoresh-sf-ingestion-plan.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "docs/import/review.md",
+    "text": "projects/shoresh-sf-ingestion-plan.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "docs/protocol/api.md",
+    "text": "projects/shoresh-api.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "docs/protocol/api/connector.md",
+    "text": "mcp-server-Shoresh.log",
+    "bucket": "C1",
+    "reason": "Claude desktop's log, named from the display name"
+  },
+  {
+    "path": "docs/protocol/api/connector.md",
+    "text": "shoresh-api",
+    "bucket": "D",
+    "reason": "a wiki page name"
+  },
+  {
+    "path": "docs/protocol/api/connector.md",
+    "text": "Shoresh.mcpb",
+    "bucket": "C1",
+    "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "docs/protocol/api/outside-systems.md",
+    "text": "shoresh-api",
+    "bucket": "D",
+    "reason": "a wiki page name"
+  },
+  {
+    "path": "docs/protocol/api/reads.md",
+    "text": "mcp-server-Shoresh.log",
+    "bucket": "C1",
+    "reason": "Claude desktop's log, named from the display name"
+  },
+  {
+    "path": "docs/protocol/core.md",
+    "text": "projects/shoresh-protocol.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "docs/protocol/elect.md",
+    "text": "projects/shoresh-protocol.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "docs/protocol/memo.md",
+    "text": "projects/shoresh-protocol.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "docs/protocol/memo.md",
+    "text": "projects/shoresh-sf-learned-plan.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "docs/protocol/pub.md",
+    "text": "projects/shoresh-protocol.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "docs/security-review/README.md",
+    "text": "Shoresh-only",
+    "bucket": "C2",
+    "reason": "prose"
+  },
+  {
+    "path": "docs/security-review/reviewer-notes.md",
+    "text": "Shoresh-only",
+    "bucket": "C2",
+    "reason": "prose"
+  },
+  {
+    "path": "docs/security-review/reviewer-notes.md",
+    "text": "Shoresh.mcpb",
+    "bucket": "C1",
+    "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "docs/try-camp-setup.md",
+    "text": "~/Dev/Shoresh/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "Greg's local folders"
+  },
+  {
+    "path": "force-app/main/default/applications/Camp_Scheduling.app-meta.xml",
+    "text": "<label>Shoresh</label>",
+    "bucket": "C1",
+    "reason": "the app label in the App Launcher"
+  },
+  {
+    "path": "force-app/main/default/classes/AssignSeatsBody.cls",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "force-app/main/default/classes/ElectiveAssignAgainLargeTest.cls",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "force-app/main/default/classes/GeneratedLimitsTest.cls",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingActivity.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingCamper.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingCamperElectiveChoice.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingCamperGroup.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingDivision.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingGroup.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/IncomingStaff.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/OutgoingActivitySchedule.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/OutgoingElectiveSeats.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/OutgoingElectivesOffered.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/OutgoingGroupSchedule.cls",
+    "text": "category='Shoresh'",
+    "bucket": "C1",
+    "reason": "the Flow Builder action category an admin sees"
+  },
+  {
+    "path": "force-app/main/default/classes/RunsBody.cls",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "force-app/main/default/lwc/about/__tests__/about.test.js",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": "force-app/main/default/lwc/about/aboutText.js",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": "force-app/main/default/lwc/app/app.js-meta.xml",
+    "text": "<masterLabel>Shoresh</masterLabel>",
+    "bucket": "C1",
+    "reason": "the component label in Setup"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/__tests__/connectAi.test.js",
+    "text": "--alias shoresh",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/__tests__/connectAi.test.js",
+    "text": "--org shoresh",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/__tests__/connectAi.test.js",
+    "text": "--target-org shoresh",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/__tests__/connectAi.test.js",
+    "text": ".shoresh/connect",
+    "bucket": "C1",
+    "reason": "the connector folder on a camp computer"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/__tests__/connectAi.test.js",
+    "text": "Shoresh.mcpb",
+    "bucket": "C1",
+    "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/__tests__/connectAi.test.js",
+    "text": "user shoresh --",
+    "bucket": "C1",
+    "reason": "the MCP server name a person sees in their AI app (visible name)"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/connectAi.html",
+    "text": "Shoresh.mcpb",
+    "bucket": "C1",
+    "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/connectAi.js",
+    "text": "Shoresh.mcpb",
+    "bucket": "C1",
+    "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/prompt.js",
+    "text": "--alias shoresh",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/prompt.js",
+    "text": "--org shoresh",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/prompt.js",
+    "text": "--target-org shoresh",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/prompt.js",
+    "text": ".shoresh/connect",
+    "bucket": "C1",
+    "reason": "the connector folder on a camp computer"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/prompt.js",
+    "text": "\"shoresh\"",
+    "bucket": "C1",
+    "reason": "the MCP server name a person sees in their AI app (visible name)"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/prompt.js",
+    "text": "user shoresh --",
+    "bucket": "C1",
+    "reason": "the MCP server name a person sees in their AI app (visible name)"
+  },
+  {
+    "path": "force-app/main/default/lwc/download/workbook.js",
+    "text": "|| \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the default download file name (Shoresh.xlsx)"
+  },
+  {
+    "path": "force-app/main/default/lwc/engine/__tests__/data/settledRules.js",
+    "text": "projects/shoresh-sf-engine-care-plan.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "force-app/main/default/lwc/errors/errors.js",
+    "text": "imshoresh@gmail.com",
+    "bucket": "C1",
+    "reason": "the support email address people are shown"
+  },
+  {
+    "path": "force-app/main/default/lwc/importEngine/electives.js",
+    "text": "shoresh-sf-electives-plan",
+    "bucket": "D",
+    "reason": "a wiki page name"
+  },
+  {
+    "path": "force-app/main/default/lwc/learned/__tests__/learned.test.js",
+    "text": "imshoresh@gmail.com",
+    "bucket": "C1",
+    "reason": "the support email address people are shown"
+  },
+  {
+    "path": "force-app/main/default/lwc/menu/menu.html",
+    "text": "aria-label=\"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the menu name a screen reader says"
+  },
+  {
+    "path": "force-app/main/default/lwc/patterns/campWords.js",
+    "text": "projects/shoresh-sf-learned-plan.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "force-app/main/default/lwc/tokens/tokens.css",
+    "text": "shoresh-design-guide.md",
+    "bucket": "D",
+    "reason": "a wiki page name"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/client.js",
+    "text": "imshoresh@gmail.com",
+    "bucket": "C1",
+    "reason": "the support email address people are shown"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/connector.js",
+    "text": "--org shoresh",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name) (generated copy)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/engine.download.workbook.mjs",
+    "text": "|| \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the default download file name (Shoresh.xlsx)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/engine.errors.errors.mjs",
+    "text": "imshoresh@gmail.com",
+    "bucket": "C1",
+    "reason": "the support email address people are shown"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/engine.importEngine.electives.mjs",
+    "text": "shoresh-sf-electives-plan",
+    "bucket": "D",
+    "reason": "a wiki page name"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/engine.patterns.campWords.mjs",
+    "text": "projects/shoresh-sf-learned-plan.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/manifest.json",
+    "text": "\"display_name\": \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the extension name a person sees when installing it"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/manifest.json",
+    "text": "\"name\": \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the extension author a person sees (also part of its id)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/manifest.json",
+    "text": "\"shoresh\"",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/mcp.js",
+    "text": "mcp-server-Shoresh.log",
+    "bucket": "C1",
+    "reason": "Claude desktop's log, named from the display name"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/mcp.js",
+    "text": "name: \"shoresh\"",
+    "bucket": "C1",
+    "reason": "the MCP server name a person sees in their AI app (visible name) (generated copy)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/NOTICE.txt",
+    "text": "Shoresh.mcpb",
+    "bucket": "C1",
+    "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/print-view.html",
+    "text": "<title>Shoresh</title>",
+    "bucket": "C1",
+    "reason": "the page title of the week view and printout"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/skill.camp-scheduling.SKILL.md",
+    "text": "Shoresh.mcpb",
+    "bucket": "C1",
+    "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/week-view.html",
+    "text": "<title>Shoresh</title>",
+    "bucket": "C1",
+    "reason": "the page title of the week view and printout"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/week-view.html",
+    "text": "name: \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the app name the week view gives the chat app (appInfo)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/yes.js",
+    "text": "${seconds}, 'Shoresh'",
+    "bucket": "C1",
+    "reason": "the Windows yes/no dialog title a person sees (generated copy)"
+  },
+  {
+    "path": "force-app/main/default/staticresources/Connector/yes.js",
+    "text": "title \"Shoresh\"",
+    "bucket": "C1",
+    "reason": "the Mac yes/no dialog title a person sees (generated copy)"
+  },
+  {
+    "path": "force-app/main/default/tabs/Camp_Setup.tab-meta.xml",
+    "text": "<label>Shoresh</label>",
+    "bucket": "C1",
+    "reason": "the tab label"
+  },
+  {
+    "path": "jest/desktop-engine/README.md",
+    "text": "ShoreshHQ",
+    "bucket": "D",
+    "reason": "GitHub organisation"
+  },
+  {
+    "path": "NOTICE",
+    "text": "Shoresh.mcpb",
+    "bucket": "C1",
+    "reason": "the desktop extension file a person downloads"
+  },
+  {
+    "path": "package-lock.json",
+    "text": "shoresh-scheduling",
+    "bucket": "D",
+    "reason": "the repository and npm package name"
+  },
+  {
+    "path": "package.json",
+    "text": "shoresh-scheduling",
+    "bucket": "D",
+    "reason": "the repository and npm package name"
+  },
+  {
+    "path": "prototypes/platform-checks/README.md",
+    "text": "projects/shoresh-scheduling-data-model.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "prototypes/platform-checks/README.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "README.md",
+    "text": "projects/shoresh-scheduling-data-model",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "README.md",
+    "text": "projects/shoresh-scheduling-sf",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "README.md",
+    "text": "shoresh-devhub",
+    "bucket": "D",
+    "reason": "the Dev Hub alias"
+  },
+  {
+    "path": "scripts/__tests__/old-name.test.js",
+    "anyText": true,
+    "bucket": "D",
+    "reason": "the old-name check itself: its rule, its list and its made-up examples"
+  },
+  {
+    "path": "scripts/__tests__/renew-test-org.test.js",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "scripts/a11y-browser-check.mjs",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "scripts/apex-coverage-floors-renames.json",
+    "text": "\"ShoreshVersion\"",
+    "bucket": "D",
+    "reason": "the record of the rename that carries its coverage floor over (Greg, 2026-12-05: \"Yes, carry it over\")"
+  },
+  {
+    "path": "scripts/break-rebuild/lib.js",
+    "text": "projects/shoresh-break-rebuild-2026-11.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "scripts/break-rebuild/lib.js",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "scripts/break-rebuild/run.js",
+    "text": "projects/shoresh-break-rebuild-2026-11.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "scripts/e2e-connect.js",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "scripts/large-camp.js",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "scripts/make-sample-version.sh",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "scripts/old-name-allowlist.json",
+    "anyText": true,
+    "bucket": "D",
+    "reason": "the old-name check itself: its rule, its list and its made-up examples"
+  },
+  {
+    "path": "scripts/old-name.js",
+    "anyText": true,
+    "bucket": "D",
+    "reason": "the old-name check itself: its rule, its list and its made-up examples"
+  },
+  {
+    "path": "scripts/renew-test-org.sh",
+    "text": "shoresh-devhub",
+    "bucket": "D",
+    "reason": "the Dev Hub alias"
+  },
+  {
+    "path": "scripts/renew-test-org.sh",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "scripts/renew-test-org.sh",
+    "text": "ShoreshHQ",
+    "bucket": "D",
+    "reason": "GitHub organisation"
+  },
+  {
+    "path": "scripts/renew-test-org.sh",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": "scripts/ci-busy.js",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": "scripts/run-apex-tests.mjs",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "scripts/run-apex-tests.mjs",
+    "text": "ShoreshHQ/shoresh-scheduling",
+    "bucket": "D",
+    "reason": "GitHub organisation and repository"
+  },
+  {
+    "path": "scripts/try-in-test-org.sh",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
+    "path": "sfdx-project.json",
+    "text": "shoresh-scheduling",
+    "bucket": "D",
+    "reason": "the repository and npm package name"
+  },
+  {
+    "path": "VENTURE-RULES.md",
+    "text": "~/Dev/Shoresh",
+    "bucket": "D",
+    "reason": "Greg's local folders"
+  },
+  {
+    "path": "VENTURE-RULES.md",
+    "text": "projects/shoresh-scheduling-sf.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "VENTURE-RULES.md",
+    "text": "shoresh-scheduling/CLAUDE.md",
+    "bucket": "D",
+    "reason": "Greg's local folders (this repository's checkout)"
+  },
+  {
+    "path": "VENTURE-RULES.md",
+    "text": "projects/shoresh-design-guide.md",
+    "bucket": "D",
+    "reason": "a wiki page name (the venture's wiki, outside the product)"
+  },
+  {
+    "path": "VENTURE-RULES.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  }
+]

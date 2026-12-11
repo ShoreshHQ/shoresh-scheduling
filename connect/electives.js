@@ -2,7 +2,7 @@
  * assign_elective_seats (API-1.67): Assign seats on the Elective seats screen, worked out here
  * exactly as the screen works it out. The run is read as the screen reads it (GET
  * /v1/assign_elective_seats: ElectiveSeatsController.openRun and the camp's words), the seats placed
- * with the screen's own modules (c/shoreshElectiveSeats seats.js and c/shoreshElectiveEngine,
+ * with the screen's own modules (c/electiveSeats seats.js and c/electiveEngine,
  * shipped beside this file: planSeats), and
  * saved through the screen's own save (POST /v1/assign_elective_seats) with the run as the agent
  * read it (seen). Shoresh asks first (API-1.106): sent without confirm, nothing is saved and its

@@ -14,46 +14,8 @@ public with sharing class ArchivedSeasons {
   private static Map<Id, String> archived;
   // A record -> its season, kept for the request (a record never moves to another season).
   private static Map<Id, Id> seasonOfRecord = new Map<Id, Id>();
-
-  // Records that name their season. Imports and sends are logs of what came and went, not the
-  // season's contents, so they are left out.
-  private static final Map<Schema.SObjectType, Schema.SObjectField> SEASON_FIELD = new Map<Schema.SObjectType, Schema.SObjectField>{
-    Activity__c.SObjectType => Activity__c.Season__c,
-    Camper__c.SObjectType => Camper__c.Season__c,
-    Coverage__c.SObjectType => Coverage__c.Season__c,
-    ElectiveRun__c.SObjectType => ElectiveRun__c.Season__c,
-    ElectiveSet__c.SObjectType => ElectiveSet__c.Season__c,
-    LocationType__c.SObjectType => LocationType__c.Season__c,
-    Location__c.SObjectType => Location__c.Season__c,
-    PlanPart__c.SObjectType => PlanPart__c.Season__c,
-    Program__c.SObjectType => Program__c.Season__c,
-    SpecialDate__c.SObjectType => SpecialDate__c.Season__c,
-    SpecialDay__c.SObjectType => SpecialDay__c.Season__c,
-    SpecialEvent__c.SObjectType => SpecialEvent__c.Season__c,
-    StaffMember__c.SObjectType => StaffMember__c.Season__c,
-    Week__c.SObjectType => Week__c.Season__c
-  };
-
-  // Records whose season is their parent's, through this lookup.
-  private static final Map<Schema.SObjectType, Schema.SObjectField> PARENT_FIELD = new Map<Schema.SObjectType, Schema.SObjectField>{
-    Division__c.SObjectType => Division__c.Program__c,
-    Group__c.SObjectType => Group__c.Division__c,
-    TimeBlock__c.SObjectType => TimeBlock__c.Program__c,
-    FixedActivity__c.SObjectType => FixedActivity__c.Program__c,
-    RecurringActivity__c.SObjectType => RecurringActivity__c.Program__c,
-    Schedule__c.SObjectType => Schedule__c.Program__c,
-    ScheduleDay__c.SObjectType => ScheduleDay__c.Schedule__c,
-    PublishedPlan__c.SObjectType => PublishedPlan__c.Schedule__c,
-    WeekException__c.SObjectType => WeekException__c.Week__c,
-    ActivityEligibility__c.SObjectType => ActivityEligibility__c.Activity__c,
-    ActivityOffTime__c.SObjectType => ActivityOffTime__c.Activity__c,
-    ActivityLeader__c.SObjectType => ActivityLeader__c.Activity__c,
-    Offering__c.SObjectType => Offering__c.ElectiveSet__c,
-    LinkedChoice__c.SObjectType => LinkedChoice__c.ElectiveSet__c,
-    LinkedChoiceTime__c.SObjectType => LinkedChoiceTime__c.LinkedChoice__c,
-    Assignment__c.SObjectType => Assignment__c.ElectiveRun__c,
-    Preference__c.SObjectType => Preference__c.ElectiveRun__c
-  };
+  // Which records are in a season, and each one's link up to it, are SeasonRecords' (imports and
+  // sends, logs of what came and went, are not the season's contents).
 
   /**
    * Called first in a before trigger of a season's records: each row inside an archived season
@@ -143,10 +105,11 @@ public with sharing class ArchivedSeasons {
 
   private static Id seasonOf(SObject row, Map<Id, Id> parents) {
     Schema.SObjectType kind = row.getSObjectType();
-    if (SEASON_FIELD.containsKey(kind)) {
-      return (Id) row.get(SEASON_FIELD.get(kind));
+    Schema.SObjectField seasonField = SeasonRecords.seasonField(kind);
+    if (seasonField != null) {
+      return (Id) row.get(seasonField);
     }
-    return parents.get((Id) row.get(PARENT_FIELD.get(kind)));
+    return parents.get((Id) row.get(SeasonRecords.parentField(kind)));
   }
 
   /** The season of each parent the rows name (none for rows that name their season). */
@@ -154,7 +117,9 @@ public with sharing class ArchivedSeasons {
     List<SObject> rows,
     List<SObject> olds
   ) {
-    Schema.SObjectField parentField = PARENT_FIELD.get(rows.getSObjectType());
+    Schema.SObjectField parentField = SeasonRecords.parentField(
+      rows.getSObjectType()
+    );
     Set<Id> parentIds = new Set<Id>();
     if (parentField != null) {
       for (SObject row : rows) {
@@ -178,7 +143,7 @@ public with sharing class ArchivedSeasons {
         'SELECT Id, ' +
         pathToSeason(kind) +
         ' FROM ' +
-        ShoreshSchema.queryName(kind) +
+        PackageSchema.queryName(kind) +
         ' WHERE Id IN :unknown';
       for (
         SObject record : Database.queryWithBinds(
@@ -204,24 +169,25 @@ public with sharing class ArchivedSeasons {
   private static String pathToSeason(Schema.SObjectType kind) {
     List<String> path = new List<String>();
     Schema.SObjectType at = kind;
-    while (!SEASON_FIELD.containsKey(at)) {
-      Schema.DescribeFieldResult up = PARENT_FIELD.get(at).getDescribe();
+    while (SeasonRecords.seasonField(at) == null) {
+      Schema.DescribeFieldResult up = SeasonRecords.parentField(at)
+        .getDescribe();
       path.add(up.getRelationshipName());
       at = up.getReferenceTo()[0];
     }
-    path.add(ShoreshSchema.queryName(SEASON_FIELD.get(at)));
+    path.add(PackageSchema.queryName(SeasonRecords.seasonField(at)));
     return String.join(path, '.');
   }
 
   /** The season a record read by pathToSeason holds, walking up its parents. */
   private static Id seasonIn(SObject record) {
     SObject at = record;
-    while (!SEASON_FIELD.containsKey(at.getSObjectType())) {
-      at = at.getSObject(PARENT_FIELD.get(at.getSObjectType()));
+    while (SeasonRecords.seasonField(at.getSObjectType()) == null) {
+      at = at.getSObject(SeasonRecords.parentField(at.getSObjectType()));
       if (at == null) {
         return null;
       }
     }
-    return (Id) at.get(SEASON_FIELD.get(at.getSObjectType()));
+    return (Id) at.get(SeasonRecords.seasonField(at.getSObjectType()));
   }
 }

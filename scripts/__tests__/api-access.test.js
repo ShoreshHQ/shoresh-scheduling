@@ -142,7 +142,7 @@ describe("the API's access pieces", () => {
 
   // API-4.7
   it("schedulerHoldsWhatEveryCapabilitySetGives: Shoresh Scheduler has every object and field access the capability sets give", () => {
-    const scheduler = read("Shoresh_Scheduler");
+    const scheduler = read("Scheduler");
     const objects = new Map(scheduler.objects.map((o) => [o.object, o]));
     const fields = new Map(scheduler.fields.map((f) => [f.field, f]));
     let checked = 0;
@@ -179,10 +179,10 @@ describe("the API's access pieces", () => {
       read(name)
         .objects.filter((o) => o.all)
         .map((o) => o.object);
-    expect(all("Shoresh_Scheduler")).toEqual(["Season__c"]);
+    expect(all("Scheduler")).toEqual(["Season__c"]);
     const season = fs
       .readFileSync(
-        path.join(DIR, "Shoresh_Scheduler.permissionset-meta.xml"),
+        path.join(DIR, "Scheduler.permissionset-meta.xml"),
         "utf8"
       )
       .match(
@@ -192,5 +192,130 @@ describe("the API's access pieces", () => {
       tag(season, "viewAllRecords"),
       tag(season, "modifyAllRecords")
     ]).toEqual(["true", "true"]);
+  });
+});
+
+// CI-5 (docs/ci-setup.md): no permission set Shoresh ships grants an org-wide power. User
+// permissions (Modify All Data, View Setup, API Enabled...), custom settings, custom metadata,
+// external credentials and data sources, flows, pages, email routing, presence statuses, agents
+// and custom permissions reach past Shoresh's own records, as do View All Fields and View All or
+// Modify All on an object; a reviewer reads any of them as a grant to justify. The one exception:
+// Shoresh Scheduler's View All and Modify All on Season__c (a camp is the organization, so
+// everyone with Shoresh sees every season; reviewer-notes.md, "Permission choices"). Each set is
+// read from the folder, so a new or removed set is covered as it is.
+describe("CI-5: no org-wide powers in a permission set", () => {
+  const ORG_WIDE = [
+    "userPermissions",
+    "customSettingAccesses",
+    "customMetadataTypeAccesses",
+    "externalCredentialPrincipalAccesses",
+    "externalDataSourceAccesses",
+    "customPermissions",
+    "flowAccesses",
+    "pageAccesses",
+    "emailRoutingAddressAccesses",
+    "servicePresenceStatusAccesses",
+    "agentAccesses"
+  ];
+  // Flags inside an object's access that reach every record or field of it.
+  const ALL_OF_AN_OBJECT = [
+    "viewAllRecords",
+    "modifyAllRecords",
+    "viewAllFields"
+  ];
+  // A future need goes here, by set and element (or set/flag/object), with its reason.
+  const ALLOWED = {
+    "Scheduler/viewAllRecords/Season__c":
+      "a camp is the organization: everyone with Shoresh sees every season (product decision)",
+    "Scheduler/modifyAllRecords/Season__c":
+      "a camp is the organization: everyone with Shoresh changes every season (product decision)"
+  };
+
+  const grants = (sets) =>
+    sets.flatMap(([name, xml]) => {
+      const found = ORG_WIDE.filter((t) => new RegExp(`<${t}>`).test(xml)).map(
+        (t) => `${name}/${t}`
+      );
+      for (const block of xml.match(
+        /<objectPermissions>[\s\S]*?<\/objectPermissions>/g
+      ) || []) {
+        const object = tag(block, "object");
+        for (const flag of ALL_OF_AN_OBJECT) {
+          if (tag(block, flag) === "true")
+            found.push(`${name}/${flag}/${object}`);
+        }
+      }
+      return found.filter((key) => !(key in ALLOWED));
+    });
+
+  it("fails a set that grants one, unless it is allowed with a reason", () => {
+    expect(
+      grants([
+        [
+          "Example",
+          "<PermissionSet><userPermissions><enabled>true</enabled><name>ViewSetup</name></userPermissions><customPermissions><enabled>true</enabled><name>X</name></customPermissions><flowAccesses><enabled>true</enabled><flow>F</flow></flowAccesses></PermissionSet>"
+        ],
+        ["Plain", "<PermissionSet><objectPermissions/></PermissionSet>"]
+      ])
+    ).toEqual([
+      "Example/userPermissions",
+      "Example/customPermissions",
+      "Example/flowAccesses"
+    ]);
+    for (const reason of Object.values(ALLOWED)) {
+      expect(reason).toMatch(/\S{3,}/);
+    }
+  });
+
+  it("fails View All, Modify All or View All Fields on any object but Shoresh Scheduler's Season__c", () => {
+    const objects = (name, object, flags) => [
+      name,
+      `<PermissionSet><objectPermissions><allowRead>true</allowRead>${flags}<object>${object}</object></objectPermissions></PermissionSet>`
+    ];
+    expect(
+      grants([
+        objects(
+          "Scheduler",
+          "Season__c",
+          "<modifyAllRecords>true</modifyAllRecords><viewAllRecords>true</viewAllRecords>"
+        ),
+        objects(
+          "Scheduler",
+          "Week__c",
+          "<viewAllRecords>true</viewAllRecords>"
+        ),
+        objects(
+          "Send_Campers",
+          "Season__c",
+          "<modifyAllRecords>true</modifyAllRecords>"
+        ),
+        objects(
+          "Send_Staff",
+          "StaffMember__c",
+          "<viewAllFields>true</viewAllFields>"
+        ),
+        objects(
+          "Read_Group_Schedules",
+          "Season__c",
+          "<viewAllRecords>false</viewAllRecords>"
+        )
+      ])
+    ).toEqual([
+      "Scheduler/viewAllRecords/Week__c",
+      "Send_Campers/modifyAllRecords/Season__c",
+      "Send_Staff/viewAllFields/StaffMember__c"
+    ]);
+  });
+
+  it("no permission set in this repository grants one", () => {
+    const sets = fs
+      .readdirSync(DIR)
+      .filter((f) => f.endsWith(".permissionset-meta.xml"))
+      .map((f) => [
+        f.replace(".permissionset-meta.xml", ""),
+        fs.readFileSync(path.join(DIR, f), "utf8")
+      ]);
+    expect(sets.length).toBeGreaterThan(0);
+    expect(grants(sets)).toEqual([]);
   });
 });

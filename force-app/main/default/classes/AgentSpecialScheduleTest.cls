@@ -138,7 +138,7 @@ private class AgentSpecialScheduleTest {
   // the page's own save, only while the cells hold what was read.
   @IsTest
   static void aCellIsTheScreensSaveOnlyWhileItHoldsWhatWasRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -187,7 +187,7 @@ private class AgentSpecialScheduleTest {
   // what each cell holds, and the revision as seen; a plan never saved is "none".
   @IsTest
   static void aSpecialScheduleIsReadAsItsPageShowsIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       SpecialScheduleTestData.addEvent(ids.get('Season'), 'Tug of War');
@@ -225,7 +225,7 @@ private class AgentSpecialScheduleTest {
   // conversation, made through the page's own save; nothing held is said.
   @IsTest
   static void aCellIsUndoneAsItsPageUndoesIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -274,9 +274,60 @@ private class AgentSpecialScheduleTest {
       Assert.isTrue(
         String.valueOf(nothing[1])
           .startsWith(
-            'Nothing to undo: this conversation hasn\'t changed "Color War".'
+            'Nothing to undo: no change to "Color War" made through your AI is held.'
           ),
         String.valueOf(nothing[1])
+      );
+    }
+  }
+
+  // API-1.176: a special schedule's Undo question names the change and when it was made.
+  @IsTest
+  static void aSpecialCellsUndoQuestionSaysWhenItWasMade() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
+      SpecialScheduleTestData.colorWar(ids);
+      String season = seasonName(ids.get('Season'));
+      Map<String, Object> placing = typed(
+        at(season, 0, 'Relays'),
+        'Placed Swim · Blue · Color War · Relays',
+        new List<Object>{ 'A:' + ids.get('Swim') }
+      );
+      Test.startTest();
+      ask(new AgentSpecialCell(), 'POST', placing);
+      Map<String, Object> held = AgentUndoTestCalls.manualHeld(
+        AgentUndoTestCalls.undoIn(RestContext.response),
+        (List<Object>) placing.get('runs')
+      );
+      Object made = held.get('made');
+      held.put('made', '2026-07-07T18:42:00.000Z');
+      RestContext.request = new RestRequest();
+      RestContext.request.httpMethod = 'POST';
+      RestContext.request.requestBody = Blob.valueOf(
+        JSON.serialize(
+          colorWar(
+            season,
+            new Map<String, Object>{ 'held' => AgentUndoTestCalls.held(held) }
+          )
+        )
+      );
+      RestContext.response = new RestResponse();
+      AgentRequest.answer(new AgentUndo());
+      String said = (String) ((Map<String, Object>) JSON.deserializeUntyped(
+          RestContext.response.responseBody.toString()
+        ))
+        .get('preview');
+      Test.stopTest();
+      Assert.isInstanceOfType(made, String.class, 'The change says when');
+      Assert.isTrue(
+        said.startsWith(
+          'This undoes "Placed Swim · Blue · Color War · Relays" in "Color War"'
+        ),
+        said
+      );
+      Assert.isTrue(
+        said.endsWith(' It was made on Tuesday, Jul 7, 2026 at 2:42 PM.'),
+        said
       );
     }
   }
@@ -285,7 +336,7 @@ private class AgentSpecialScheduleTest {
   // event's refuses it in the screen's words, with nothing changed.
   @IsTest
   static void aCellOfASpecialDayTakesAnElectiveSetAndAnEventsRefusesIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.colorWar(ids);
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -335,7 +386,7 @@ private class AgentSpecialScheduleTest {
   // API-1.78
   @IsTest
   static void theFrameIsTheScreensChangeAtTheRevisionSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -401,7 +452,7 @@ private class AgentSpecialScheduleTest {
 
   /** The page's own Add station, at the revision it opened the plan at. */
   private static Boolean screenAddsStation(Id eventId, Integer opened) {
-    SpecialScheduleFrame.Change change = new SpecialScheduleFrame.Change();
+    SpecialFrameChange change = new SpecialFrameChange();
     change.action = 'addStation';
     change.name = 'Purple';
     try {
@@ -421,7 +472,7 @@ private class AgentSpecialScheduleTest {
   // changed it; the page still open at 5 is refused in its own words. Nothing is overwritten.
   @IsTest
   static void aSpecialPlanIsChangedOnlyAtTheRevisionEachSideRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -463,7 +514,7 @@ private class AgentSpecialScheduleTest {
   // API-1.79, API-1.148: the screen's Set it up and nothing else: no version, and no Undo.
   @IsTest
   static void setItUpIsTheScreensAndKeepsNoVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id draftId = ManualBuildController.startBlankWeek(
           ids.get('Main'),
@@ -519,10 +570,68 @@ private class AgentSpecialScheduleTest {
     }
   }
 
+  // API-1.79: a kind a noted cell can't be set up as is refused at the door's own web address,
+  // naming the kinds there are, with nothing made.
+  @IsTest
+  static void setItUpRefusesAKindItCantSetUp() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      Id draftId = ManualBuildController.startBlankWeek(
+          ids.get('Main'),
+          ids.get('Week 1')
+        )
+        .schedule.schedule.id;
+      String weekBefore = WeekTickets.stamp(ScheduleDays.read(draftId));
+      RestContext.request = new RestRequest();
+      RestContext.request.httpMethod = 'POST';
+      RestContext.request.requestBody = Blob.valueOf(
+        JSON.serialize(
+          new Map<String, Object>{
+            'season' => seasonName(ids.get('Season')),
+            'week' => 'Week 1',
+            'program' => 'Main',
+            'kind' => 'activity',
+            'name' => 'Carnival'
+          }
+        )
+      );
+      RestContext.response = new RestResponse();
+      Test.startTest();
+      AgentSetUpNoted.post();
+      Test.stopTest();
+      Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      );
+      Assert.areEqual(
+        400,
+        RestContext.response.statusCode,
+        String.valueOf(answer)
+      );
+      Assert.areEqual(
+        'Say the kind (special event, special day or elective set) and the name the cell notes.',
+        answer.get('message')
+      );
+      Assert.areEqual(
+        weekBefore,
+        WeekTickets.stamp(ScheduleDays.read(draftId)),
+        'nothing changed'
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM SpecialEvent__c
+          WHERE Name = 'Carnival'
+          WITH SYSTEM_MODE
+        ]
+      );
+    }
+  }
+
   @IsTest
   static void aTripIsSetUpAsASpecialDay() {
     // SPECIAL-1.5: a trip is set up as a special day, through an AI as on the screen.
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id draftId = ManualBuildController.startBlankWeek(
           ids.get('Main'),
@@ -567,7 +676,7 @@ private class AgentSpecialScheduleTest {
   // plurals: its special days and events, an event's stations and its time blocks.
   @IsTest
   static void aSpecialScheduleIsRefusedInTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.colorWar(ids);
       String season = seasonName(ids.get('Season'));
@@ -659,6 +768,46 @@ private class AgentSpecialScheduleTest {
           String.valueOf(each[0])
         );
       }
+    }
+  }
+
+  // API-1.76, API-1.25: a special day or event is found as every name is found (FoundByName):
+  // spelled exactly so wins over a look-alike ("Color War" beside "ColorWar"); a special day and
+  // an event may share a name exactly (each kind's names are its own), and then the AI is asked
+  // which kind, never told "on that day", and kind finds it.
+  @IsTest
+  static void aSpecialIsFoundAsSpelledAndASharedNameIsAskedByKind() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
+      SpecialScheduleTestData.colorWar(ids);
+      SpecialScheduleTestData.addEvent(ids.get('Season'), 'ColorWar');
+      insert as user new SpecialDay__c(
+        Season__c = ids.get('Season'),
+        Name = 'Color War'
+      );
+      String season = seasonName(ids.get('Season'));
+      Test.startTest();
+      List<Object> both = readSchedule(
+        new Map<String, Object>{ 'season' => season, 'special' => 'Color War' }
+      );
+      List<Object> event = readSchedule(
+        new Map<String, Object>{
+          'season' => season,
+          'special' => 'Color War',
+          'kind' => 'special event'
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, both[0], String.valueOf(both[1]));
+      Assert.areEqual(
+        'There are 2 special days or special events called "Color War", so Shoresh can\'t tell which you mean. Say which with kind ("special day" or "special event"). Nothing was changed.',
+        both[1]
+      );
+      Assert.areEqual(200, event[0], String.valueOf(event[1]));
+      Assert.isTrue(
+        String.valueOf(event[1]).startsWith('"Color War" (special event).'),
+        String.valueOf(event[1])
+      );
     }
   }
 }

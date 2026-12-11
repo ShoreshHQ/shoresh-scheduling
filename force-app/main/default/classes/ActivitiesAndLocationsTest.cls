@@ -10,7 +10,7 @@ private class ActivitiesAndLocationsTest {
   // meet the scheduler's own access, not an administrator's.
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids = new Map<String, Id>();
     System.runAs(scheduler) {
       Season__c season = seasonWithEverything(ids);
@@ -31,9 +31,9 @@ private class ActivitiesAndLocationsTest {
   }
 
   private static Season__c seasonWithEverything(Map<String, Id> ids) {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.fullSeason(camp.Id);
-    ids.putAll(ShoreshTestData.placesAndActivities(season.Id));
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.fullSeason(camp.Id);
+    ids.putAll(TestData.placesAndActivities(season.Id));
     return season;
   }
 
@@ -49,7 +49,7 @@ private class ActivitiesAndLocationsTest {
 
   private static String saveError(SObject record) {
     try {
-      SeasonSetupController.saveRecords(new List<SObject>{ record });
+      ScreenSaves.save(new List<SObject>{ record }, null, null);
     } catch (AuraHandledException e) {
       return e.getMessage();
     }
@@ -62,7 +62,7 @@ private class ActivitiesAndLocationsTest {
     List<Id> whoCanDoIt
   ) {
     // Nothing to read for a new row: it is refused before anything is compared.
-    SeenSaves.Ticket ticket = rules.Id == null
+    SeenTicket ticket = rules.Id == null
       ? null
       : SeenSaves.ticket(
           SeenSaves.asRead(
@@ -99,9 +99,9 @@ private class ActivitiesAndLocationsTest {
 
   @IsTest
   static void aSchedulerSetsUpPlacesAndActivities() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       List<Id> typeIds = SeasonSetupController.saveRecords(
         new List<SObject>{
           new LocationType__c(Season__c = season.Id, Name = 'Court')
@@ -117,7 +117,7 @@ private class ActivitiesAndLocationsTest {
           )
         }
       );
-      Activity__c tennis = ShoreshTestData.activity(
+      Activity__c tennis = TestData.activity(
         season.Id,
         'Tennis',
         locationIds[0]
@@ -230,10 +230,16 @@ private class ActivitiesAndLocationsTest {
         ),
         AccessLevel.SYSTEM_MODE
       );
+      // Sent as the screen sends it, with the platform's names (namespaced once it has one).
       Activity__c sent = (Activity__c) JSON.deserialize(
-        '{"Id":"' +
-          ids.get('Swim') +
-          '","Name":"Renamed","EarlyWeekCount__c":null,"EarlyWeekByDay__c":null}',
+        JSON.serialize(
+          new Map<String, Object>{
+            'Id' => ids.get('Swim'),
+            'Name' => 'Renamed',
+            PackageSchema.queryName(Activity__c.EarlyWeekCount__c) => null,
+            PackageSchema.queryName(Activity__c.EarlyWeekByDay__c) => null
+          }
+        ),
         Activity__c.class
       );
       saveDetails(sent, new List<Id>());
@@ -267,7 +273,7 @@ private class ActivitiesAndLocationsTest {
     Map<String, Id> ids = new Map<String, Id>();
     Season__c season = sharedSeason(ids);
     System.runAs(KeptCamp.scheduler(ids)) {
-      Activity__c base = ShoreshTestData.activity(season.Id, 'Art', null);
+      Activity__c base = TestData.activity(season.Id, 'Art', null);
 
       Activity__c maxBelowMin = base.clone();
       maxBelowMin.TimesPerWeekMin__c = 3;
@@ -316,8 +322,8 @@ private class ActivitiesAndLocationsTest {
     Season__c season = sharedSeason(ids);
     System.runAs(KeptCamp.scheduler(ids)) {
       Map<String, Id> otherIds = new Map<String, Id>();
-      Season__c other = ShoreshTestData.fullSeason(season.Camp__c);
-      otherIds.putAll(ShoreshTestData.placesAndActivities(other.Id));
+      Season__c other = TestData.fullSeason(season.Camp__c);
+      otherIds.putAll(TestData.placesAndActivities(other.Id));
 
       Assert.isTrue(
         saveError(
@@ -362,7 +368,7 @@ private class ActivitiesAndLocationsTest {
         LIMIT 1
       ];
       try {
-        ShoreshTestData.saveWeekExceptions(
+        TestData.saveWeekExceptions(
           new List<WeekException__c>{
             new WeekException__c(
               Week__c = otherWeek.Id,
@@ -393,11 +399,13 @@ private class ActivitiesAndLocationsTest {
           new LocationType__c(Season__c = season.Id, Name = 'Court')
         }
       );
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new LocationType__c(Id = ids.get('Field'), Name = 'Court'),
           new LocationType__c(Id = courtIds[0], Name = 'Field')
-        }
+        },
+        null,
+        null
       );
       Assert.areEqual(
         'Court',
@@ -463,7 +471,7 @@ private class ActivitiesAndLocationsTest {
         WHERE Season__c = :season.Id
         LIMIT 1
       ];
-      ShoreshTestData.saveWeekExceptions(
+      TestData.saveWeekExceptions(
         new List<WeekException__c>{
           new WeekException__c(Week__c = week.Id, Location__c = ids.get('Gym')),
           new WeekException__c(
@@ -556,8 +564,8 @@ private class ActivitiesAndLocationsTest {
         new WeekException__c(Week__c = week.Id, Location__c = ids.get('Pool')),
         new WeekException__c(Week__c = week.Id, Activity__c = ids.get('Swim'))
       };
-      ShoreshTestData.saveWeekExceptions(marks, new List<Id>());
-      ShoreshTestData.saveWeekExceptions(marks, new List<Id>());
+      TestData.saveWeekExceptions(marks, new List<Id>());
+      TestData.saveWeekExceptions(marks, new List<Id>());
       Assert.areEqual(
         2,
         [
@@ -570,7 +578,7 @@ private class ActivitiesAndLocationsTest {
         ]
       );
       try {
-        ShoreshTestData.saveWeekExceptions(
+        TestData.saveWeekExceptions(
           new List<WeekException__c>{
             new WeekException__c(
               Week__c = week.Id,
@@ -731,7 +739,7 @@ private class ActivitiesAndLocationsTest {
 
   @IsTest
   static void aSchedulerCanCopyASeasonWithActivities() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       Map<String, Id> ids = new Map<String, Id>();
       Season__c season = seasonWithEverything(ids);
@@ -794,7 +802,7 @@ private class ActivitiesAndLocationsTest {
       new Season__c(Id = KeptCamp.keptIds().get('Season')),
       AccessLevel.SYSTEM_MODE
     );
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = new Map<String, Id>();
       Season__c season = seasonWithEverything(ids);
       SeasonSetupController.deleteRecord(season.Id);
@@ -831,7 +839,7 @@ private class ActivitiesAndLocationsTest {
     Map<String, Id> ids = new Map<String, Id>();
     Season__c season = sharedSeason(ids);
     System.runAs(KeptCamp.scheduler(ids)) {
-      Activity__c art = ShoreshTestData.activity(season.Id, 'Art', null);
+      Activity__c art = TestData.activity(season.Id, 'Art', null);
       art.GroupsAtOnce__c = 0;
       Assert.areEqual(
         '"Art": Must be 1 or more, or tick No limit.',

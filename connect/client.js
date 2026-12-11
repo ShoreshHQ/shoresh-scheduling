@@ -4,44 +4,32 @@
  * sign-in store (`sf org login web` once), so it has exactly that person's access (API-1.7). This
  * code never sees, keeps or shows the sign-in (API-1.8).
  */
-const { execFile } = require("child_process");
-const path = require("path");
 const { byName } = require("./capabilities");
+const { NO_TIME, TOO_MUCH, runSf } = require("./sfProcess");
 const {
-  Refused,
-  editCells,
-  lockedCells,
-  draftOf,
-  lockKeysOf,
-  specialCell
-} = require("./cells");
-const { assignElectiveSeats } = require("./electives");
-const { readLinkedChoices, saveLinkedChoice } = require("./linked");
-const { readOfferings, changeOffering } = require("./offerings");
-const { importFile, undoImport } = require("./imports");
-const { importLastYear } = require("./lastYear");
-const { importSpecialSchedule } = require("./specialFile");
-const { makeFile } = require("./exports");
-const { foldName } = require("./common");
-const {
-  readLearned,
-  forgetPattern,
-  forgetAnswer,
-  changeAnswer,
-  holdUndo,
-  undoLearned
-} = require("./learned");
-const { bringInChoices } = require("./choices");
+  FAMILIES,
+  loadFamily,
+  loadViews,
+  importModules,
+  exportModules
+} = require("./families");
 const undoHeld = require("./undo");
+const { namesTwins, namedAsShown } = require("./scheduleViewsNamed");
 const { forAi } = require("./screenWords");
 const {
   campOf,
+  salesforceOf,
   notCampsOwn,
-  downloadAgain,
   read,
   send,
   requestFor
 } = require("./camp");
+const {
+  supportSaid,
+  scriptError,
+  scriptDetail,
+  NOTHING_HAPPENED
+} = require("./support");
 
 /** The sf command line's words for one request; the body goes in on standard input. */
 function sfArgs(request, org) {
@@ -60,156 +48,6 @@ function sfArgs(request, org) {
   if (request.body !== undefined) args.push("--body", "-");
   if (org) args.push("--target-org", org);
   return args;
-}
-
-/**
- * Where sf is looked for: the PATH it was given, then the folders the Salesforce installer,
- * Homebrew and npm use, since a desktop app starts the connector with a short PATH. Node's own
- * folder too, for an sf installed with npm. On Windows, the Salesforce installer's folder and
- * npm's.
- */
-function sfPath(
-  env = process.env,
-  node = process.execPath,
-  platform = process.platform
-) {
-  if (platform === "win32") {
-    const win = path.win32;
-    return [
-      env.PATH ?? env.Path,
-      win.dirname(node),
-      env.ProgramFiles && win.join(env.ProgramFiles, "sf", "bin"),
-      env.APPDATA && win.join(env.APPDATA, "npm")
-    ]
-      .filter(Boolean)
-      .join(win.delimiter);
-  }
-  const home = env.HOME || env.USERPROFILE || "";
-  return [
-    env.PATH,
-    path.dirname(node),
-    "/usr/local/bin",
-    "/opt/homebrew/bin",
-    home && path.posix.join(home, ".npm-global", "bin"),
-    "/usr/bin",
-    "/bin"
-  ]
-    .filter(Boolean)
-    .join(path.posix.delimiter);
-}
-
-/**
- * The program to start for sf, and its words. On Windows sf is a .cmd file, which Node can only
- * start through cmd.exe, where camp data in a request could be read as commands. So the node
- * script that sf.cmd starts (bin\run.js) is started directly instead, with the node it would use,
- * as Salesforce's own sf.cmd picks them: an update `sf update` put in
- * %LOCALAPPDATA%\sf\client\<version>\bin first; then, for the Salesforce installer
- * (bin\sf.cmd), its client\bin\node.exe and run.js, or node.exe and run.js beside sf.cmd; or, for
- * npm (sf.cmd beside node_modules\@salesforce\cli), the node.exe beside it or on the PATH, else
- * this one. Elsewhere, sf itself. Not found: sf, which then isn't there (ENOENT).
- */
-function sfCommand(
-  args,
-  {
-    platform = process.platform,
-    env = process.env,
-    dirs = sfPath(env, process.execPath, platform),
-    exists = require("fs").existsSync,
-    read = (f) => require("fs").readFileSync(f, "utf8"),
-    node = process.execPath
-  } = {}
-) {
-  if (platform !== "win32") return { file: "sf", args };
-  const win = path.win32;
-  const start = (bin) => {
-    const run = win.join(bin, "run.js");
-    return exists(run) && exists(win.join(bin, "node.exe"))
-      ? {
-          file: win.join(bin, "node.exe"),
-          args: ["--no-deprecation", run, ...args]
-        }
-      : null;
-  };
-  // An update: client\bin\sf.cmd hands over to "%~dp0..\<version>\bin\sf.cmd".
-  const client = env.LOCALAPPDATA && win.join(env.LOCALAPPDATA, "sf", "client");
-  const updated = client && win.join(client, "bin", "sf.cmd");
-  if (updated && exists(updated)) {
-    let said = "";
-    try {
-      said = read(updated);
-    } catch {
-      // unreadable: the installed copy, as below
-    }
-    const version = /%~dp0\.\.\\([\w.-]+)\\bin\\sf\.cmd/.exec(said);
-    const found = version && start(win.join(client, version[1], "bin"));
-    if (found) return found;
-  }
-  const folders = dirs.split(win.delimiter).filter(Boolean);
-  const nodeOnPath =
-    folders.map((d) => win.join(d, "node.exe")).find((f) => exists(f)) || node;
-  for (const dir of folders) {
-    if (!exists(win.join(dir, "sf.cmd"))) continue;
-    const installed = start(win.join(dir, "..", "client", "bin")) || start(dir);
-    if (installed) return installed;
-    const npm = win.join(
-      dir,
-      "node_modules",
-      "@salesforce",
-      "cli",
-      "bin",
-      "run.js"
-    );
-    if (exists(npm)) {
-      const beside = win.join(dir, "node.exe");
-      return {
-        file: exists(beside) ? beside : nodeOnPath,
-        args: ["--no-deprecation", npm, ...args]
-      };
-    }
-  }
-  return { file: "sf", args };
-}
-
-/** The environment sf runs in: this one, with the PATH it is looked for on (one, on Windows). */
-function sfEnv(env = process.env, platform = process.platform) {
-  const out = {};
-  for (const [k, v] of Object.entries(env)) {
-    if (k.toUpperCase() !== "PATH") out[k] = v;
-  }
-  out.PATH = sfPath(env, process.execPath, platform);
-  out.SF_DISABLE_AUTOUPDATE = "true";
-  return out;
-}
-
-/**
- * Runs sf; answers its standard output, or, when that has no answer in it, what sf said went wrong
- * (so a sign-in that is gone can be told from Salesforce not answering, API-1.126).
- */
-function runSf(args, stdin, timeout = 0) {
-  return new Promise((resolve) => {
-    const env = sfEnv();
-    const sf = sfCommand(args, { dirs: env.PATH });
-    const child = execFile(
-      sf.file,
-      sf.args,
-      {
-        maxBuffer: 16 * 1024 * 1024,
-        timeout,
-        env,
-        windowsHide: true
-      },
-      (error, stdout, stderr) =>
-        resolve(
-          /^HTTP\//m.test(stdout ?? "")
-            ? stdout
-            : [stdout, stderr, error?.code ?? error?.message]
-                .filter(Boolean)
-                .join("\n")
-        )
-    );
-    child.stdin.on("error", () => {}); // sf missing: answered by the callback
-    child.stdin.end(stdin ?? "");
-  });
 }
 
 /**
@@ -285,224 +123,163 @@ async function callOnce(
   {
     org,
     run = runSf,
-    engine = loadEngine,
-    checks = loadChecks,
-    versionWords = loadVersionWords,
-    edits = loadEdits,
-    electives = loadElectives,
-    linked = loadLinked,
-    offerings = loadOfferings,
-    imports = loadImports,
-    files = loadExports,
-    learned = loadLearned,
-    choices = choiceModules,
     camp = campFor,
-    folder
+    folder,
+    mayRead,
+    namesSalesforce = false,
+    ...loaders
   } = {}
 ) {
   const capability = byName(name);
   if (!capability) throw new Error(`Shoresh has no action called "${name}".`);
-  // What a change's answer leaves for its Undo is held here, for this conversation (undo.js);
+  // What a change's answer leaves for its Undo is held here, while the connector runs (undo.js);
   // a hand edit's is held with its runs back by editCells, which knows them.
+  // Whether a change Shoresh did in this call answered done (its support code aside), so a script
+  // error after it never says nothing happened (API-1.126, API-1.166).
+  let changed = false;
   const asked = async (request) => {
-    const { response, undo } = undoHeld.takeUndo(await ask(request, org, run));
+    let got;
+    try {
+      got = await ask(request, org, run);
+    } catch (e) {
+      // A read before any change was done: nothing was changed, so it says so (API-1.126).
+      throw request.method === "GET" && !changed ? asARead(e) : e;
+    }
+    const { response, undo } = undoHeld.takeUndo(got);
+    if (
+      request.method !== "GET" &&
+      response.status === 200 &&
+      !askedIn(response.body) &&
+      !/\/v1\/keep_support_code$/.test(request.path)
+    ) {
+      changed = true;
+    }
     if (undo && undo.kind !== "edit" && undo.kind !== "lock") {
       undoHeld.hold(org, undo);
     }
     return undo ? { ...response, undo } : response;
   };
-  const said = await camp(org, asked);
-  // Not read: where Shoresh is (its namespace) isn't known, so nothing is sent (API-1.155).
-  if (said.read === false) return campUnread(said.response);
-  const old = notCampsOwn(said);
-  if (old) return { ok: false, status: 400, text: old };
-  const { namespace } = said;
-  const at = {
-    read: (api, fields) => asked(read(namespace, api, fields)),
-    send: (api, body) => asked(send(namespace, api, body)),
-    answer
-  };
-  const request = requestFor(capability, input, namespace);
-  if (capability.buildsWithEngine) {
-    return build(
-      capability,
-      input,
-      at,
-      () => engine(namespace),
-      () => checks(namespace)
-    );
-  }
-  if (capability.readsDraft) {
-    return readDraft(
-      capability,
-      input,
-      at,
-      () => checks(namespace),
-      () => edits(namespace)
-    );
-  }
-  if (capability.checksWithEngine) {
-    return weekChecks(
-      capability,
-      input,
-      at,
-      () => checks(namespace),
-      () => edits(namespace)
-    );
-  }
-  if (capability.editsWithEngine) {
-    return editCells(capability, input, {
-      ...at,
-      load: () => edits(namespace),
-      hold: (undo, back) => undoHeld.hold(org, undo, back)
+  // Where a support code is kept: through the camp's Shoresh once it is known (API-1.166).
+  let keep = (api, body) => keepThrough(org, run, api, body);
+  try {
+    // The camp read sends nothing: Salesforce not answering it, or answering with a page of its
+    // own, is said as nothing changed (API-1.155), not as can't tell.
+    const said = await camp(org, async (request) => {
+      try {
+        return await asked(request);
+      } catch (e) {
+        if (e.noAnswer) return e.response ?? { status: 0, body: "" };
+        throw e;
+      }
     });
-  }
-  if (capability.typesSpecialCell) {
-    return specialCell(capability, input, {
-      ...at,
-      load: () => edits(namespace),
-      hold: (undo, back) => undoHeld.hold(org, undo, back)
-    });
-  }
-  if (capability.undoesLast) {
-    // What this conversation holds goes with it: Salesforce keeps nothing for Undo (API-1.14).
-    const body = JSON.parse(request.body);
-    const m = undoHeld.needsEditor(org) ? await edits(namespace) : null;
-    return answer(
-      await asked({
-        ...request,
-        body: JSON.stringify({ ...body, held: undoHeld.heldNow(org, m) })
-      })
-    );
-  }
-  if (capability.locksCells) {
-    return lockCells(request, input, {
-      ...at,
+    // Not read: where Shoresh is (its namespace) isn't known, so nothing is sent (API-1.155).
+    if (said.read === false) return campUnread(said.response);
+    const old = notCampsOwn(said);
+    if (old) return { ok: false, status: 400, text: old };
+    const { namespace } = said;
+    const at = {
+      read: (api, fields) => asked(read(namespace, api, fields)),
+      send: (api, body) => asked(send(namespace, api, body)),
+      answer
+    };
+    keep = at.send;
+    const done = await actAs(capability, input, {
+      at,
       asked,
+      namespace,
       org,
-      load: () => edits(namespace)
+      folder,
+      mayRead,
+      loaders
+    });
+    // Shoresh asks first, and the person is asked on their screen (namesSalesforce, over MCP):
+    // which Salesforce, read fresh each time, so their Yes names the one this sign-in reaches now
+    // (API-1.171).
+    if (namesSalesforce && done?.ok && done.asks) {
+      let where = null;
+      try {
+        where = await salesforceOf(asked);
+      } catch {
+        where = null;
+      }
+      if (where) return { ...done, salesforce: where };
+    }
+    return done;
+  } catch (e) {
+    // The connector's own script failing (a bug), which Salesforce never saw: said as the screens
+    // say it, with a support code when it could be kept (support.js, CORE-6.15, API-1.166). Only
+    // after a change Shoresh answered done can't it tell; before, nothing was changed.
+    if (!scriptError(e)) throw e;
+    return {
+      ok: false,
+      status: 500,
+      text: await supportSaid(
+        changed ? CANT_TELL : NOTHING_HAPPENED,
+        scriptDetail(name, e),
+        { send: keep }
+      )
+    };
+  }
+}
+
+/** A support code kept through the camp's Shoresh, read as campFor reads it (API-1.166). */
+async function keepThrough(org, run, api, body) {
+  const said = await campFor(org, (request) => ask(request, org, run));
+  if (said.read === false) return null;
+  return ask(send(said.namespace, api, body), org, run);
+}
+
+/** One action done as the person, once where Shoresh is (its namespace) is known. */
+async function actAs(
+  capability,
+  input,
+  { at, asked, namespace, org, folder, mayRead, loaders }
+) {
+  const request = requestFor(capability, input, namespace);
+  if (capability.family) {
+    // A family's modules, its own unless another is named; a test hands in its own by family.
+    const load = (family = capability.family) =>
+      loaders[family]
+        ? loaders[family](namespace)
+        : loadFamily(family, namespace);
+    return FAMILIES[capability.family].handle(capability, input, {
+      at,
+      asked,
+      request,
+      org,
+      folder,
+      mayRead,
+      load
     });
   }
-  if (capability.readsOfferings) {
-    return readOfferings(capability, input, {
-      ...at,
-      load: () => offerings(namespace)
-    });
-  }
-  if (capability.changesOffering) {
-    return changeOffering(capability, input, {
-      ...at,
-      load: () => offerings(namespace)
-    });
-  }
-  if (capability.readsLinkedChoices) {
-    return readLinkedChoices(capability, input, {
-      ...at,
-      load: () => linked(namespace)
-    });
-  }
-  if (capability.savesLinkedChoice) {
-    return saveLinkedChoice(capability, input, {
-      ...at,
-      load: () => linked(namespace)
-    });
-  }
-  if (capability.assignsWithEngine) {
-    return assignElectiveSeats(capability, input, {
-      ...at,
-      load: () => electives(namespace)
-    });
-  }
-  if (capability.importsWithEngine) {
-    return importFile(capability, input, {
-      ...at,
-      load: () => imports(namespace)
-    });
-  }
-  if (capability.importsChoices) {
-    return bringInChoices(capability, input, {
-      ...at,
-      load: () => choices(namespace)
-    });
-  }
-  if (capability.importsLastYear) {
-    return importLastYear(capability, input, {
-      ...at,
-      load: () => imports(namespace)
-    });
-  }
-  if (capability.importsSpecialSchedule) {
-    return importSpecialSchedule(capability, input, {
-      ...at,
-      load: () => imports(namespace)
-    });
-  }
-  if (capability.makesFile) {
-    return makeFile(capability, input, {
-      ...at,
-      load: () => files(namespace),
-      ...(folder ? { folder } : {})
-    });
-  }
-  if (capability.readsLearned) {
-    return readLearned(capability, input, {
-      ...at,
-      load: () => learned(namespace)
-    });
-  }
-  if (capability.forgetsPattern) {
-    return holdUndo(
-      await forgetPattern(capability, input, {
-        ...at,
-        load: () => learned(namespace)
-      }),
-      org
-    );
-  }
-  if (capability.changesAnswer) {
-    return holdUndo(
-      await changeAnswer(capability, input, {
-        ...at,
-        load: () => learned(namespace)
-      }),
-      org
-    );
-  }
-  if (capability.forgetsAnswer) {
-    return holdUndo(
-      await forgetAnswer(capability, input, {
-        ...at,
-        load: () => learned(namespace)
-      }),
-      org
-    );
-  }
-  if (capability.undoesLearned) {
-    return undoLearned(input, { ask: () => asked(request), answer }, org);
-  }
-  if (capability.undoesImport) {
-    return undoImport(capability, input, {
-      ...at,
-      load: () => imports(namespace)
-    });
-  }
-  if (capability.listsVersions) {
-    return listVersions(capability, await asked(request), () =>
-      versionWords(namespace)
-    );
-  }
-  const done = answer(await asked(request));
-  if (!done.ok || !capability.about || input.as_csv) return done;
-  done.about = capability.about;
+  const done = answer(await asked(request), capability.noAccess);
+  if (!done.ok || !capability.about) return done;
+  const named = namesTwins(capability.api);
+  if (input.as_csv && !named) return done;
+  let weekView;
   if (capability.showsWeek) {
     // The view is extra: the read stands without it.
     try {
-      const view = await asked(requestFor(WEEK_VIEW, input, namespace));
-      if (view.status === 200) done.weekView = JSON.parse(view.body);
+      const view = await asked(
+        requestFor(WEEK_VIEW, { ...input, as_csv: undefined }, namespace)
+      );
+      if (view.status === 200) weekView = JSON.parse(view.body);
     } catch {
       // no view this time
     }
-    done.specialDays = specialDaysOf(done.weekView);
+  }
+  if (named) {
+    // DIV-1.4: two groups of one name named with their divisions (scheduleViewsNamed.js).
+    done.text = await namedAsShown(capability.api, done.text, weekView, {
+      asCsv: input.as_csv,
+      loadViews: () => (loaders.views ?? loadViews)(namespace)
+    });
+  }
+  if (input.as_csv) return done;
+  done.about = capability.about;
+  if (capability.showsWeek) {
+    if (weekView) done.weekView = weekView;
+    done.specialDays = specialDaysOf(weekView);
   }
   return done;
 }
@@ -536,48 +313,6 @@ function specialDaysOf(view) {
   );
 }
 
-/**
- * lock_cells and unlock_cells (API-1.37), the Lock menu's own save. While this conversation holds
- * an Undo, the week is read first, as the screen's menu has it, so the cells the choice reaches
- * are known (lockKeysOf): an Undo of an earlier step leaves them as chosen, and goes on past the
- * Lock, as the screen's does (API-1.14).
- */
-async function lockCells(request, input, { read, asked, org, load }) {
-  if (undoHeld.nothingHeld(org)) return answer(await asked(request));
-  const fields = {};
-  for (const field of ["season", "week", "program", "schedule"]) {
-    if (input[field] !== undefined) fields[field] = input[field];
-  }
-  let before = null;
-  try {
-    const got = await read("week_checks", fields);
-    if (got.status === 200) before = JSON.parse(got.body);
-  } catch {
-    // Read below as the answer says; without it no Undo is risked past the Lock.
-  }
-  const done = await asked(request);
-  if (done.undo && done.undo.kind === "lock") {
-    let keys = null;
-    if (
-      before &&
-      before.inputs &&
-      before.inputs.scheduleId === done.undo.schedule
-    ) {
-      try {
-        keys = lockKeysOf(await load(), before, done.undo);
-      } catch {
-        keys = null;
-      }
-    }
-    undoHeld.hold(
-      org,
-      done.undo,
-      keys ? { keys, locks: done.undo.action === "Lock" } : null
-    );
-  }
-  return answer(done);
-}
-
 /** What Shoresh's own view of a week draws: the Schedules screen's published week (API-1.26). */
 const WEEK_VIEW = { api: "week_view", method: "GET" };
 
@@ -596,6 +331,21 @@ async function campFor(org, asked) {
 }
 
 /**
+ * An error a tool call met outside its own work (a bug, or the computer refusing something), not
+ * one of Shoresh's sentences (API-1.166): said as the screens say it, with a support code only
+ * when the camp's org kept it, its detail in the connector's log. Only after a change Shoresh
+ * answered done (`changed`) can't it tell whether it was done (API-1.126); otherwise it didn't
+ * work, and nothing was changed.
+ */
+async function supportFor(name, e, { org, run = runSf, changed = false } = {}) {
+  return supportSaid(
+    changed ? CANT_TELL : NOTHING_HAPPENED,
+    scriptDetail(String(name), e),
+    { send: (api, body) => keepThrough(org, run, api, body) }
+  );
+}
+
+/**
  * Why nothing was sent when the camp couldn't be read (API-1.155): Salesforce's own refusal (a
  * sign-in or access it refused) as any answer says it; otherwise it didn't answer.
  */
@@ -605,18 +355,32 @@ function campUnread(response) {
   return { ok: false, status: 503, text: CAMP_UNREAD };
 }
 
-/** One request as the person; Salesforce's status and Shoresh's answer. */
+/**
+ * One request as the person; Salesforce's status and Shoresh's answer. Each has REQUEST_TIME to be
+ * answered (API-1.168). Salesforce answering for itself with a 5xx (a 502, 503 or 504, its own
+ * SERVER_UNAVAILABLE, or a page that isn't Shoresh's) is Salesforce not answering: whether a
+ * change was done can't be told (API-1.126). Thrown with that response, so the camp read, which
+ * sends nothing, can say nothing was changed (API-1.155).
+ */
 async function ask(request, org, run) {
-  const out = await run(sfArgs(request, org), request.body);
+  const out = await run(sfArgs(request, org), request.body, REQUEST_TIME);
   const response = readResponse(out);
   if (!response) {
+    // The camp's Salesforce lets only admins sign in with the command line until it is installed.
+    if (APP_NOT_INSTALLED_SAID.test(out)) throw new Error(APP_NOT_INSTALLED);
     // Told to sign in only when sf says the sign-in isn't there (or sf itself isn't, ENOENT).
     if (SIGNED_OUT.test(out)) {
       throw new Error(
         `Couldn't reach Salesforce${org ? ` as "${org}"` : ""}. Sign in once with: sf org login web${org ? ` --alias ${org}` : ""}`
       );
     }
-    throw new Error(NO_ANSWER);
+    // The answer came but was too big to read: said as it is, never as no answer.
+    if (out === TOO_MUCH) {
+      const e = new Error(ANSWER_TOO_BIG);
+      e.tooBig = true;
+      throw e;
+    }
+    throw noAnswer();
   }
   if (stoppedByLimit(response)) {
     return {
@@ -624,29 +388,103 @@ async function ask(request, org, run) {
       body: JSON.stringify({ message: TOO_BIG })
     };
   }
+  if (notOurAnswer(response)) throw noAnswer(response);
   return response;
 }
 
+/**
+ * A read's own words for Salesforce not answering it, or answering too much (API-1.126,
+ * API-1.168): nothing was changed, so it never says it can't tell. Other errors as they are.
+ */
+function asARead(e) {
+  if (!e?.noAnswer && !e?.tooBig) return e;
+  const read = new Error(e.tooBig ? READ_TOO_BIG : READ_NO_ANSWER);
+  Object.assign(read, { noAnswer: e.noAnswer, tooBig: e.tooBig });
+  if (e.response) read.response = e.response;
+  return read;
+}
+
+/**
+ * Salesforce didn't answer (API-1.126), marked so a request that sent nothing (the camp read) can
+ * say nothing was changed (API-1.155); with Salesforce's own response when it gave one.
+ */
+function noAnswer(response) {
+  const e = new Error(NO_ANSWER);
+  e.noAnswer = true;
+  if (response) e.response = response;
+  return e;
+}
+
+/**
+ * A 5xx Shoresh didn't answer itself (API-1.126): any 502, 503 or 504 (a gateway or Salesforce
+ * down), and any other 5xx whose body isn't Shoresh's own { message } (AgentRequest's 500 is).
+ */
+function notOurAnswer(response) {
+  if (response.status < 500) return false;
+  if ([502, 503, 504].includes(response.status)) return true;
+  try {
+    const parsed = JSON.parse(response.body);
+    return !(
+      parsed &&
+      !Array.isArray(parsed) &&
+      typeof parsed.message === "string" &&
+      Object.keys(parsed)
+        .filter((key) => key !== "season")
+        .join() === "message"
+    );
+  } catch {
+    return true;
+  }
+}
+
+// How long one request may take before sf is stopped and the person is told Salesforce didn't
+// answer (API-1.168): generous, so a big import's save still fits.
+const REQUEST_TIME = 3 * 60 * 1000;
+// A read Salesforce didn't answer, or answered with more than Shoresh reads: nothing was changed.
+const READ_NO_ANSWER =
+  "Salesforce didn't answer just now. Nothing was changed. Try again in a moment.";
+const READ_TOO_BIG =
+  "Salesforce's answer was too big for Shoresh to read at once, so trying again won't help. Nothing was changed. Open Help in Settings, or write to imshoresh@gmail.com.";
+// Said for it (API-1.168): the answer came, so a change may have been done; it would be as big again.
+const ANSWER_TOO_BIG =
+  "Salesforce's answer was too big for Shoresh to read, so trying again won't help, and Shoresh can't tell whether this was done. If it was a change, read first to see whether it went through. Open Help in Settings, or write to imshoresh@gmail.com.";
+
+// Salesforce refusing a person who isn't an admin until the camp installs the command line's own
+// app (Salesforce Help 005132365): "OAUTH_APPROVAL_ERROR_GENERIC", "app must be installed into org".
+const APP_NOT_INSTALLED_SAID =
+  /OAUTH_APPROVAL_ERROR_GENERIC|app must be installed into org/i;
+// Said in the camp's words, with the admin's clicks (API-1.169, API-1.162).
+const APP_NOT_INSTALLED =
+  "Your Salesforce lets only its admins connect an AI until an admin allows it. Ask your Salesforce admin to connect their own AI to Shoresh once, then click Setup, Connected Apps OAuth Usage, Salesforce CLI, Install, Install. Then ask again.";
+
 // What sf says when its sign-in is missing, expired or refused (API-1.126): a refresh that failed
-// for the network ("due to: connect ETIMEDOUT") is not one.
+// for the network ("due to: connect ETIMEDOUT") is not one. A sign-in whose org is gone is one:
+// Salesforce answers that org's address with a web page and status 420 (sf says it either way,
+// as html content or as ERROR_HTTP_420); any other page (a 503 while Salesforce is down) is
+// Salesforce not answering.
 const SIGNED_OUT =
-  /ENOENT|NamedOrgNotFound|NoOrgFound|NoDefaultEnv|No authorization information|No default (target|environment)|expired access\/refresh token|invalid_grant|inactive user|authentication failure|INVALID_SESSION_ID|Session expired/i;
+  /ENOENT|NamedOrgNotFound|NoOrgFound|NoDefaultEnv|No authorization information|No default (target|environment)|expired access\/refresh token|invalid_grant|inactive user|authentication failure|INVALID_SESSION_ID|Session expired|HTTP status code: 420\b|ERROR_HTTP_420\b/i;
 
 // Signed in, but Salesforce didn't answer (API-1.126): never a sign-in, and never "nothing changed".
 const NO_ANSWER =
   "Salesforce didn't answer just now, so Shoresh can't tell whether this was done. Try again in a moment; if it was a change, read first to see whether it went through.";
 
+// A change was done in this call, then the connector's own script failed: whether all of it was
+// done can't be told (API-1.126, API-1.166).
+const CANT_TELL =
+  "Shoresh can't tell whether this was done. Read first to see whether it went through before trying again.";
+
 // Salesforce didn't say where Shoresh is, so the action was never sent (API-1.155).
 const CAMP_UNREAD =
   "Salesforce didn't answer just now. Try again in a moment; nothing was changed.";
 
-// The screens' own sentence for it (shoreshErrors TOO_BIG; connect.test.js keeps the two the same).
+// The screens' own sentence for it (errors TOO_BIG; connect.test.js keeps the two the same).
 const TOO_BIG =
   "This camp is bigger than Salesforce lets Shoresh handle in one go, so trying again won't help. Open Help in Settings, or write to imshoresh@gmail.com.";
 
 /**
  * A Salesforce limit stopped the request (a big import, undo or copy): Apex can't catch that, so
- * Salesforce answers it itself. Said as the screens say it (shoreshErrors).
+ * Salesforce answers it itself. Said as the screens say it (errors).
  */
 function stoppedByLimit(response) {
   return (
@@ -655,12 +493,20 @@ function stoppedByLimit(response) {
   );
 }
 
-function answer(response) {
+/**
+ * Shoresh's answer as { ok, status, text }; noAccess: the tool's own words for Salesforce refusing
+ * its class (a tool only Shoresh Scheduler opens, API-1.167), instead of NO_PERMISSION_SET.
+ */
+function answer(response, noAccess) {
   const ok = response.status >= 200 && response.status < 300;
   const asks = askedIn(response.body);
   return asks
     ? { ok, status: response.status, text: withConfirm(asks, ok), asks }
-    : { ok, status: response.status, text: answerText(response.body) };
+    : {
+        ok,
+        status: response.status,
+        text: answerText(response.body, noAccess)
+      };
 }
 
 /**
@@ -692,606 +538,6 @@ function withConfirm({ said, confirm }, first) {
 }
 
 /**
- * build_week (API-1.19): reads what Generate reads (GET /v1/build_week), builds the week here with
- * Generated Schedule's own engine module (shipped beside this file, API-1.20), and saves it through
- * the screen's own save (POST /v1/build_week). The engine's refusal comes back in its own words.
- * An action of the screen's Build menu (API-1.127 to API-1.130) goes the same way, worked out by
- * the screen's buildMenu.js, and ends with the count the screen says.
- */
-async function build(capability, input, at, engine, checks) {
-  const fields = JSON.parse(requestFor(capability, input).body);
-  const query = {};
-  for (const field of ["season", "week", "program"]) {
-    if (fields[field] !== undefined) query[field] = fields[field];
-  }
-  const got = await at.read(capability.api, query);
-  if (got.status !== 200) return answer(got);
-  const inputs = JSON.parse(got.body);
-  const built = capability.buildAction
-    ? (await checks()).menuForAgent(inputs, {
-        action: capability.buildAction,
-        week: input.week,
-        option: input.option
-      })
-    : (await engine()).buildForAgent(inputs);
-  if (!built.ok) return { ok: false, status: 400, text: built.error };
-  if (built.unchanged) {
-    return { ok: true, status: 200, text: built.unchanged };
-  }
-  const saved = answer(
-    await at.send(capability.api, { ...fields, ...built.save })
-  );
-  if (!saved.ok) return saved;
-  if (built.said) {
-    // A Build menu action already ends with its own count (API-1.127 to API-1.130).
-    return { ...saved, text: `${saved.text} ${built.said}` };
-  }
-  return {
-    ...saved,
-    text: `${saved.text}${await counterAfter(fields, at, checks)}`
-  };
-}
-
-/**
- * What the counter shows of a week just built, as the screen shows it beside the grid (UX pass
- * 2026-11-10: build_week said only "Built Week 2.", so an AI had nothing to pass on): its
- * "N of M placed", then every line to look at in the counter's words, then its notes. A counter
- * that can't be read adds nothing; the build itself is saved and said.
- */
-async function counterAfter(fields, at, checks) {
-  const query = {};
-  for (const field of ["season", "week", "program"]) {
-    if (fields[field] !== undefined) query[field] = fields[field];
-  }
-  // The week is saved by now: nothing here may make it look as if the build failed (an AI would
-  // build it again), so any trouble reading the counter adds nothing.
-  try {
-    const got = await at.read("week_checks", query);
-    if (!got || got.status !== 200) return "";
-    const m = await checks();
-    const { measure, accepted, groupWords, activity } = counterOf(
-      m,
-      JSON.parse(got.body)
-    );
-    const words = m.counterWords(measure, accepted, groupWords, activity);
-    // A line's own full stop goes, so the list ends with one ("…kept as it was..").
-    const said = (rows) => rows.map((l) => l.line.replace(/\.$/, ""));
-    const look = said([
-      ...(words.open || []),
-      ...((words.under && words.under.lines) || []),
-      ...((words.over && words.over.lines) || []),
-      ...(words.to_look_at || [])
-    ]);
-    // Notes are the counter's own heading, not something to look at.
-    const notes = said(words.notes || []);
-    return (
-      ` ${words.placed}.` +
-      (look.length ? ` To look at: ${look.join("; ")}.` : "") +
-      (notes.length ? ` Notes: ${notes.join("; ")}.` : "")
-    );
-  } catch {
-    return "";
-  }
-}
-
-/**
- * read_week_checks and accept_line (API-1.30, API-1.31, API-1.44): reads what Generated
- * Schedule or Manual Build reads to show its counter (GET /v1/week_checks), works the counter out here with the screen's own
- * modules (shipped beside this file), and answers it in the counter's words (on Generated
- * Schedule with its locked cells and the week as read, seen, which its cell edits, lock_cells and
- * unlock_cells hand back); to accept, finds
- * the line named among those shown and keeps it through the counter's own save
- * (POST /v1/accept_line).
- */
-async function weekChecks(capability, input, at, checks, edits) {
-  const fields = {};
-  for (const field of ["season", "week", "program", "schedule"]) {
-    if (input[field] !== undefined) fields[field] = input[field];
-  }
-  const got = await at.read("week_checks", fields);
-  if (got.status !== 200) return answer(got);
-  const body = JSON.parse(got.body);
-  const m = await checks();
-  const { measure, accepted, groupWords, activity } = counterOf(m, body);
-  if (capability.name === "read_week_checks") {
-    const words = m.counterWords(measure, accepted, groupWords, activity);
-    // A Generated Schedule week as read (its revision): its edits, locks and unlocks hand it
-    // back. Its locked cells, as the screen shows each with its lock.
-    const seen = body.inputs && body.inputs.revision;
-    const read = seen
-      ? { ...words, locked: lockedCells(await edits(), body), seen }
-      : words;
-    return {
-      ok: true,
-      status: 200,
-      about: capability.about,
-      text: JSON.stringify(read, null, 2)
-    };
-  }
-  const lines = m.checkLines(measure, accepted, groupWords);
-  const shown = [
-    ...lines.open,
-    ...lines.under,
-    ...lines.over,
-    ...lines.look,
-    ...lines.notes
-  ].filter(m.acceptable);
-  const line = shown.find(
-    (l) => foldName(m.wordsOf(l)) === foldName(input.line)
-  );
-  if (!line) {
-    return {
-      ok: false,
-      status: 400,
-      text: `There is no line "${String(input.line || "").slice(0, 120)}" to accept in this week's checks. The lines that can be accepted: ${shown.map(m.wordsOf).join("; ") || "none"}.`
-    };
-  }
-  const kept = answer(
-    await at.send(capability.api, {
-      ...fields,
-      line: JSON.parse(m.keptLine(line))
-    })
-  );
-  return kept.ok ? { ...kept, text: `Accepted: ${m.saidOf(line)}.` } : kept;
-}
-
-/**
- * read_week_draft (API-1.123): reads the week as its screen opens it (GET /v1/read_week_draft,
- * what the counter reads), lays out its cells as the published read's rows with the cell edits'
- * own reading of it (cells.js draftOf), and adds the counter in its words and, on Generated
- * Schedule, the week as read (seen) that its cell edits, lock_cells and unlock_cells hand back.
- */
-async function readDraft(capability, input, at, checks, edits) {
-  const fields = {};
-  for (const field of ["season", "week", "program", "schedule"]) {
-    if (input[field] !== undefined) fields[field] = input[field];
-  }
-  const got = await at.read(capability.api, fields);
-  if (got.status !== 200) return answer(got);
-  const body = JSON.parse(got.body);
-  const m = { ...(await checks()), ...(await edits()) };
-  const { measure, accepted, groupWords, activity } = counterOf(m, body);
-  const seen = body.inputs && body.inputs.revision;
-  let draft;
-  try {
-    draft = draftOf(m, body, input);
-  } catch (e) {
-    if (e instanceof Refused) {
-      return { ok: false, status: e.status, text: e.message };
-    }
-    throw e;
-  }
-  // What matters most comes first and the rows are compact: a client that cuts a long answer
-  // loses cells, never the problems or seen.
-  const read = {
-    ...(body.season ? { season: body.season } : {}),
-    week: input.week,
-    schedule: body.draft ? "Manual Build" : "Generated Schedule",
-    checks: m.counterWords(measure, accepted, groupWords, activity),
-    ...(seen ? { seen } : {}),
-    ...draft
-  };
-  return {
-    ok: true,
-    status: 200,
-    about: capability.about,
-    text: JSON.stringify(read)
-  };
-}
-
-/**
- * The counter's measure and the lines accepted with the week, as Generated Schedule hands them
- * on: the page checks the week (counter.js), the week editor measures it (measure.js) and the
- * counter reads the week's accepts (lines.js).
- */
-function counterOf(m, body) {
-  m.nameDaysFor(body.setup);
-  const terms = m.buildTerms(body.labels);
-  // An under or over row's unit in the camp's word, as the counter says it ("2 Bunks short").
-  const named = terms && typeof terms.sIn === "function";
-  const groupWords = named
-    ? { one: terms.sIn("Group"), many: terms.pIn("Group") }
-    : undefined;
-  // The priorities rows in the camp's Activity word, as the counter says them.
-  const activity = named ? terms.sIn("Activity") : undefined;
-  const dots = (body.setup_changes && body.setup_changes.dots) || [];
-  const setupDots = new Map(dots.map((dot) => [dot.key, dot.words]));
-  if (body.draft) {
-    // Manual Build (API-1.44): its draft checked as its week editor checks it (manualChecks.js).
-    return {
-      measure: m.manualMeasure(body.draft, {
-        t: terms,
-        setup: body.setup,
-        setupDots
-      }),
-      accepted: m.readKept(body.accepted),
-      groupWords,
-      activity
-    };
-  }
-  const loaded = m.loadedOf(body.inputs || {});
-  const { draft, checked } = m.counterWeek(loaded, {
-    terms,
-    setup: body.setup
-  });
-  const measure = m.weekMeasure({
-    checked,
-    draft,
-    weekDays: draft.schedule.days,
-    setupDots,
-    planName: null
-  });
-  return {
-    measure,
-    accepted: m.readKept(body.accepted),
-    groupWords,
-    activity
-  };
-}
-
-/**
- * list_versions (API-1.32): the Versions panel's own list (GET /v1/versions), each version said
- * in the panel's words (its own module, shipped beside this file) and when it was saved as the
- * panel shows it ("Oct 31, 3:40 PM", on the camp's clock), with saved as Shoresh keeps it, to
- * name one of two that share a name.
- */
-async function listVersions(capability, got, versionWords) {
-  if (got.status !== 200) return answer(got);
-  const body = JSON.parse(got.body);
-  const { metaOf, canDelete } = await versionWords();
-  // On the camp's clock (CORE-6.11), as the panel says it; this computer's when the camp has none.
-  const when = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: body.time_zone || undefined
-  });
-  const versions = body.versions.map((version) => {
-    const { meta, showSaved } = metaOf(version);
-    return {
-      name: version.name,
-      says: showSaved
-        ? `${meta} · ${when.format(new Date(version.savedAt))}`
-        : meta,
-      saved: version.savedAt,
-      can_delete: body.built && canDelete(version)
-    };
-  });
-  return {
-    ok: true,
-    status: 200,
-    about: capability.about,
-    text: JSON.stringify(
-      {
-        week: body.week,
-        program: body.program,
-        versions: versions.length ? versions : "None yet"
-      },
-      null,
-      2
-    )
-  };
-}
-
-/** One of the screens' own modules ("shoreshTerms.shoreshTerms"), as scripts/build-connect.js ships it beside this file. */
-function loadModule(name) {
-  return import(
-    require("url").pathToFileURL(path.join(__dirname, `engine.${name}.mjs`))
-      .href
-  );
-}
-
-/**
- * The screens' own modules, with the camp's namespace on the field names they use (the shipped
- * schema module reads it); missing ones say what this copy can't do.
- */
-async function loadModules(namespace, names, cant) {
-  globalThis.SHORESH_NAMESPACE = namespace;
-  try {
-    return await Promise.all(names.map(loadModule));
-  } catch {
-    throw new Error(downloadAgain(cant));
-  }
-}
-
-/** The Versions panel's words module, as scripts/build-connect.js ships it. */
-async function loadVersionWords(namespace) {
-  const [words] = await loadModules(
-    namespace,
-    ["shoreshVersions.words"],
-    "can't list a week's versions"
-  );
-  return words;
-}
-
-/** Generated Schedule's own build module, as scripts/build-connect.js ships it beside this file. */
-async function loadEngine(namespace) {
-  const [engine] = await loadModules(
-    namespace,
-    ["shoreshGeneratedWeek.build"],
-    "has no build engine"
-  );
-  return engine;
-}
-
-/** The screens' own modules the counter is worked out with, as scripts/build-connect.js ships them. */
-async function loadChecks(namespace) {
-  const modules = await loadModules(
-    namespace,
-    [
-      "shoreshGeneratedWeek.build",
-      "shoreshTerms.shoreshTerms",
-      "shoreshGeneratedSchedule.counter",
-      "shoreshGeneratedSchedule.buildMenu",
-      "shoreshWeekEditor.measure",
-      "shoreshWeekEditor.manualChecks",
-      "shoreshWeekChecks.lines"
-    ],
-    "can't read a week's checks"
-  );
-  return Object.assign({}, ...modules);
-}
-
-/**
- * The screens' own modules an edit of several cells is worked out with (API-1.38): the week opened
- * as Generated Schedule opens it, and the week editor's edits, as scripts/build-connect.js ships them.
- */
-async function loadEdits(namespace) {
-  const modules = await loadModules(
-    namespace,
-    [
-      "shoreshGeneratedWeek.build",
-      "shoreshTerms.shoreshTerms",
-      "shoreshGeneratedSchedule.counter",
-      "shoreshGeneratedSchedule.locks",
-      "shoreshWeekEditor.measure",
-      "shoreshWeekEditor.specials",
-      "shoreshWeekEditor.slotEdits",
-      "shoreshWeekEditor.locks",
-      "shoreshWeekEditor.handEdits",
-      "shoreshWeekEditor.rain",
-      "shoreshWeekEditor.moves"
-    ],
-    "can't change several cells"
-  );
-  return Object.assign({}, ...modules);
-}
-
-/**
- * The Elective seats screen's own modules seats are assigned with (API-1.67), as
- * scripts/build-connect.js ships them.
- */
-async function loadElectives(namespace) {
-  const modules = await loadModules(
-    namespace,
-    [
-      "shoreshTerms.shoreshTerms",
-      "shoreshElectiveEngine.shoreshElectiveEngine",
-      "shoreshElectiveSeats.seats"
-    ],
-    "can't assign elective seats"
-  );
-  return Object.assign({}, ...modules);
-}
-
-/** The linked choices editor's own module (API-1.131), as scripts/build-connect.js ships it. */
-async function loadLinked(namespace) {
-  const [module] = await loadModules(
-    namespace,
-    ["shoreshElectiveDetails.linkedChoices"],
-    "can't read or change linked choices"
-  );
-  return module;
-}
-
-/** The Electives list's own module (API-1.135), as scripts/build-connect.js ships it. */
-async function loadOfferings(namespace) {
-  const [module] = await loadModules(
-    namespace,
-    ["shoreshElectiveDetails.offerings"],
-    "can't read or change electives"
-  );
-  return module;
-}
-
-/**
- * Import choices' own modules (API-1.117), as scripts/build-connect.js ships them: the reader,
- * the review's working, the import engine's files and names, the camp's words and field names.
- */
-async function choiceModules(namespace) {
-  const modules = await loadModules(
-    namespace,
-    [
-      "shoreshImportEngine.shoreshImportEngine",
-      "shoreshChoicesReader.shoreshChoicesReader",
-      "shoreshChoicesImport.review",
-      "shoreshTerms.shoreshTerms",
-      "shoreshSchema.shoreshSchema"
-    ],
-    "can't import elective choices"
-  );
-  return Object.assign({}, ...modules);
-}
-
-/**
- * The import screens' own modules a file is reviewed and saved with (API-1.80, API-1.81), as
- * scripts/build-connect.js ships them. Each module's own names, so the list's questionCards is
- * the one Import a list asks with (Import last year's has the same name).
- */
-async function loadImports(namespace) {
-  const [
-    engine,
-    lists,
-    table,
-    terms,
-    screens,
-    remembered,
-    patterns,
-    choices,
-    flow,
-    summary,
-    fromFile
-  ] = await loadModules(
-    namespace,
-    [
-      "shoreshImportEngine.shoreshImportEngine",
-      "shoreshLists.shoreshLists",
-      "shoreshListImport.table",
-      "shoreshTerms.shoreshTerms",
-      "shoreshScreens.shoreshScreens",
-      "shoreshRemembered.shoreshRemembered",
-      "shoreshPatterns.shoreshPatterns",
-      "shoreshChoicesReader.shoreshChoicesReader",
-      "shoreshImport.flow",
-      "shoreshImport.summary",
-      "shoreshSpecialSchedule.fromFile"
-    ],
-    "can't import a file"
-  );
-  return importModules({
-    engine,
-    lists,
-    table,
-    terms,
-    screens,
-    remembered,
-    patterns,
-    choices,
-    flow,
-    summary,
-    fromFile
-  });
-}
-
-/**
- * "What Shoresh has learned"'s own modules its list is worked out with (API-1.93), as
- * scripts/build-connect.js ships them.
- */
-async function loadLearned(namespace) {
-  const modules = await loadModules(
-    namespace,
-    [
-      "shoreshLearned.history",
-      "shoreshLearned.builtIn",
-      "shoreshLearned.view",
-      "shoreshPatterns.shoreshPatterns",
-      "shoreshTerms.shoreshTerms"
-    ],
-    "can't read what Shoresh has learned"
-  );
-  return Object.assign({}, ...modules);
-}
-
-/**
- * The screens' own modules their files are made with (API-1.86 to API-1.89), SheetJS as the
- * screens save Excel files with it, and the printout page, as scripts/build-connect.js ships them.
- */
-async function loadExports(namespace) {
-  const [
-    scheduleExport,
-    views,
-    offerings,
-    electives,
-    workbook,
-    lists,
-    screens,
-    terms,
-    weeks
-  ] = await loadModules(
-    namespace,
-    [
-      "shoreshScheduleExport.shoreshScheduleExport",
-      "shoreshScheduleViews.shoreshScheduleViews",
-      "shoreshElectiveDetails.offerings",
-      "shoreshElectiveSeats.downloads",
-      "shoreshDownload.workbook",
-      "shoreshLists.shoreshLists",
-      "shoreshScreens.shoreshScreens",
-      "shoreshTerms.shoreshTerms",
-      "shoreshImportEngine.weeks"
-    ],
-    "can't make a file"
-  );
-  return exportModules({
-    scheduleExport,
-    views,
-    offerings,
-    electives,
-    workbook,
-    lists,
-    screens,
-    terms,
-    weeks,
-    XLSX: require("./engine.SheetJS.cjs"),
-    printPage: () =>
-      require("fs").readFileSync(
-        path.join(__dirname, "print-view.html"),
-        "utf8"
-      )
-  });
-}
-
-/** The names the file actions use, each from its own module. */
-function exportModules(m) {
-  return {
-    nameDaysFor: m.weeks.nameDaysFor,
-    scheduleSheets: m.scheduleExport.scheduleSheets,
-    printChoices: m.scheduleExport.printChoices,
-    pagesFor: m.scheduleExport.pagesFor,
-    sheetsFor: m.scheduleExport.sheetsFor,
-    fileTitle: m.scheduleExport.fileTitle,
-    EVERY: m.scheduleExport.EVERY,
-    withRaindrops: m.views.withRaindrops,
-    withSpecials: m.views.withSpecials,
-    withDivisionNames: m.views.withDivisionNames,
-    offeringNames: m.offerings.offeringNames,
-    readDownload: m.electives.readDownload,
-    downloadTitle: m.electives.downloadTitle,
-    rosterPages: m.electives.rosterPages,
-    rosterSheets: m.electives.rosterSheets,
-    camperScheduleSheets: m.electives.camperScheduleSheets,
-    fullReportSheets: m.electives.fullReportSheets,
-    campersSheets: m.electives.campersSheets,
-    workbookBytes: m.workbook.workbookBytes,
-    fileNameOf: m.workbook.fileNameOf,
-    listRows: m.lists.listRows,
-    campWorkbookSheets: m.lists.campWorkbookSheets,
-    LIST_SCREENS: m.lists.LIST_SCREENS,
-    screenLabels: m.screens.screenLabels,
-    buildTerms: m.terms.buildTerms,
-    XLSX: m.XLSX,
-    printPage: m.printPage
-  };
-}
-
-/** The names the import actions use, each from its own module. */
-function importModules(m) {
-  return {
-    ...m.engine,
-    ...m.lists,
-    importTable: m.table.importTable,
-    buildTerms: m.terms.buildTerms,
-    listed: m.terms.listed,
-    screenLabels: m.screens.screenLabels,
-    rememberedByKey: m.remembered.rememberedByKey,
-    suggestionsFor: m.patterns.suggestionsFor,
-    withLearning: m.patterns.withLearning,
-    readChoices: m.choices.readChoices,
-    // Import last year's questions: the engine's, as its screen asks them (the list's
-    // questionCards above has the same name).
-    yearCards: m.engine.questionCards,
-    // Import last year's own steps and counts (API-1.84).
-    ...m.flow,
-    comingIn: m.summary.comingIn,
-    countTiles: m.summary.countTiles,
-    // A special schedule's own file reading (API-1.85).
-    pagesOf: m.fromFile.pagesOf,
-    planFromPage: m.fromFile.planFromPage
-  };
-}
-
-/**
  * Said to an AI after every refusal and conflict (API-1.105): what is wrong is the person's to
  * decide, so the AI tells them instead of changing something else to get around it.
  */
@@ -1313,7 +559,7 @@ function toAgent(answer) {
     ? { ...answer, text }
     : {
         ...answer,
-        text: `${text} ${/nothing was changed\.\s*$/i.test(text) ? PERSON_DECIDES_ONLY : PERSON_DECIDES}`
+        text: `${text} ${/nothing was changed\.\s*$|can't tell whether this was done/i.test(text) ? PERSON_DECIDES_ONLY : PERSON_DECIDES}`
       };
 }
 
@@ -1321,7 +567,7 @@ const NO_PERMISSION_SET =
   "Your Salesforce account doesn't have the Shoresh permission set for this, so nothing was done. A Salesforce admin can give it to you: Shoresh Scheduler for a person, or the one Send or Read permission set for a connection.";
 
 /** Shoresh's answer as text; a refusal's sentence on its own. */
-function answerText(text) {
+function answerText(text, noAccess = NO_PERMISSION_SET) {
   try {
     const parsed = JSON.parse(text);
     // Salesforce's own refusal names Shoresh's insides: said in words a person can act on (API-1.105).
@@ -1329,7 +575,7 @@ function answerText(text) {
       Array.isArray(parsed) &&
       /access to the Apex class/.test(String(parsed[0]?.message))
     ) {
-      return NO_PERMISSION_SET;
+      return noAccess;
     }
     if (
       parsed &&
@@ -1356,7 +602,11 @@ async function sfInstalled(run = runSf) {
 
 /**
  * Opens the person's browser at Salesforce's own sign-in page and waits (up to five minutes)
- * while they sign in; sf keeps the sign-in under `org`. Nothing it prints is kept (API-1.8).
+ * while they sign in; sf keeps the sign-in under `org`. Nothing it prints is kept (API-1.8): it is
+ * only looked at for whether the sign-in was made (sf says "Successfully authorized"), and if not,
+ * why, which rejects with that sentence (API-1.17): Salesforce refusing a person until the camp
+ * installs the command line's app (API-1.169), sign-in's own port in use, five minutes gone, or
+ * anything else. An address that isn't Salesforce's rejects before the browser opens.
  * host: the camp's My Domain host; without one, Salesforce's usual sign-in page.
  */
 async function signIn(org, host, run = runSf) {
@@ -1369,8 +619,25 @@ async function signIn(org, host, run = runSf) {
     }
     args.push("--instance-url", `https://${host}`);
   }
-  await run(args, "", 5 * 60 * 1000);
+  const out = String((await run(args, "", SIGN_IN_TIME)) ?? "");
+  if (/Successfully authorized/i.test(out)) return;
+  if (APP_NOT_INSTALLED_SAID.test(out)) throw new Error(APP_NOT_INSTALLED);
+  if (/EADDRINUSE|Cannot start the OAuth redirect server on port/i.test(out)) {
+    throw new Error(SIGN_IN_PORT);
+  }
+  if (out === NO_TIME) throw new Error(SIGN_IN_SLOW);
+  throw new Error(SIGN_IN_FAILED);
 }
+
+// How long a browser sign-in may take (API-1.17).
+const SIGN_IN_TIME = 5 * 60 * 1000;
+// Why a browser sign-in didn't finish, as the person hears it on the next call (API-1.17).
+const SIGN_IN_FAILED =
+  "Salesforce's sign-in didn't finish, so Shoresh isn't connected yet. Check that the Salesforce address in Shoresh's settings in Claude is your camp's (or leave it empty), then ask me again.";
+const SIGN_IN_SLOW =
+  "Salesforce's sign-in page waited five minutes without a sign-in, so Shoresh isn't connected yet. Ask me again to open it once more.";
+const SIGN_IN_PORT =
+  "Salesforce's sign-in couldn't start, because another sign-in to Salesforce is already open on this computer. Finish or close it (or the program using it), then ask me again.";
 
 /**
  * The test read the setup ends with (API-1.15): one read as the person, answered as one plain
@@ -1379,7 +646,9 @@ async function signIn(org, host, run = runSf) {
  */
 async function check({ org, run = runSf } = {}) {
   const asked = async (request) =>
-    readResponse(await run(sfArgs(request, org), request.body)) ?? {
+    readResponse(
+      await run(sfArgs(request, org), request.body, REQUEST_TIME)
+    ) ?? {
       status: 0,
       body: ""
     };
@@ -1394,9 +663,12 @@ async function check({ org, run = runSf } = {}) {
   const old = notCampsOwn(said);
   if (old) return { ok: false, text: old };
   const request = requestFor(byName("read_group_schedule"), {}, said.namespace);
-  const out = await run(sfArgs(request, org));
+  const out = await run(sfArgs(request, org), undefined, REQUEST_TIME);
   const response = readResponse(out);
   if (!response) {
+    if (APP_NOT_INSTALLED_SAID.test(out)) {
+      return { ok: false, text: APP_NOT_INSTALLED };
+    }
     return {
       ok: false,
       text: SIGNED_OUT.test(out)
@@ -1424,6 +696,16 @@ async function check({ org, run = runSf } = {}) {
 
 module.exports = {
   TOO_BIG,
+  NO_ANSWER,
+  APP_NOT_INSTALLED,
+  REQUEST_TIME,
+  SIGN_IN_FAILED,
+  SIGN_IN_SLOW,
+  SIGN_IN_PORT,
+  ANSWER_TOO_BIG,
+  READ_NO_ANSWER,
+  READ_TOO_BIG,
+  supportFor,
   PERSON_DECIDES,
   toAgent,
   answer,
@@ -1434,9 +716,6 @@ module.exports = {
   readResponse,
   call,
   check,
-  sfPath,
-  sfCommand,
-  sfEnv,
   sfInstalled,
   signIn
 };

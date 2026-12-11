@@ -1,10 +1,19 @@
 /**
- * A season's special event, special day or elective set by name, spaces and capitals aside (names
- * are unique in a season, ADR 0014 choice 7, ADR 0018 choice 5), made when there is none: what
+ * A season's special event, special day or elective set by name, found as every name is found
+ * (FoundByName: spelled exactly so, else the one that reads the same; two that read the same, as
+ * "Color War" and "ColorWar" may, are asked about, never one picked), made when there is none
+ * (names are unique in a season, ADR 0014 choice 7, ADR 0018 choice 5): what
  * "Set it up" points an imported cell at (SpecialSetUp, ADR 0014 slice 4, ADR 0018 slice E5), and
  * what Roots' card for a name last year's schedule gave sets up (repo ADR 0027). In user mode.
  */
 public with sharing class SpecialNamed {
+  // Each kind's word, for a question naming two of one name.
+  private static final Map<Schema.SObjectType, String> TERMS = new Map<Schema.SObjectType, String>{
+    SpecialEvent__c.SObjectType => 'SpecialEvent',
+    SpecialDay__c.SObjectType => 'SpecialDay',
+    ElectiveSet__c.SObjectType => 'ElectiveSet'
+  };
+
   /** A special day or event set up from Roots (RootsNoted): made by name, put on no day. */
   public class Named {
     @AuraEnabled
@@ -24,7 +33,7 @@ public with sharing class SpecialNamed {
     if (
       String.isBlank(trimmed) || (kind != 'S' && kind != 'D' && kind != 'T')
     ) {
-      throw new ShoreshException('That can\'t be set up here.');
+      throw new SchedulingException('That can\'t be set up here.');
     }
     SObject record = kind != 'S'
       ? (SObject) specialDay(seasonId, trimmed)
@@ -40,15 +49,19 @@ public with sharing class SpecialNamed {
 
   /** The season's event of that name, or a new one. */
   public static SpecialEvent__c event(Id seasonId, String name) {
-    for (SpecialEvent__c event : [
-      SELECT Id, Name
-      FROM SpecialEvent__c
-      WHERE Season__c = :seasonId
-      WITH USER_MODE
-    ]) {
-      if (NotedItems.loose(event.Name) == NotedItems.loose(name)) {
-        return event;
-      }
+    SpecialEvent__c found = (SpecialEvent__c) named(
+      [
+        SELECT Id, Name
+        FROM SpecialEvent__c
+        WHERE Season__c = :seasonId
+        WITH USER_MODE
+        ORDER BY Name, Id
+      ],
+      name,
+      seasonId
+    );
+    if (found != null) {
+      return found;
     }
     SpecialEvent__c event = new SpecialEvent__c(
       Name = name,
@@ -63,15 +76,19 @@ public with sharing class SpecialNamed {
    * made from a file is named as the file had it, its offerings added on the Electives screen).
    */
   public static ElectiveSet__c electiveSet(Id seasonId, String name) {
-    for (ElectiveSet__c electiveSet : [
-      SELECT Id, Name
-      FROM ElectiveSet__c
-      WHERE Season__c = :seasonId
-      WITH USER_MODE
-    ]) {
-      if (NotedItems.loose(electiveSet.Name) == NotedItems.loose(name)) {
-        return electiveSet;
-      }
+    ElectiveSet__c found = (ElectiveSet__c) named(
+      [
+        SELECT Id, Name
+        FROM ElectiveSet__c
+        WHERE Season__c = :seasonId
+        WITH USER_MODE
+        ORDER BY Name, Id
+      ],
+      name,
+      seasonId
+    );
+    if (found != null) {
+      return found;
     }
     ElectiveSet__c electiveSet = new ElectiveSet__c(
       Name = name,
@@ -86,15 +103,19 @@ public with sharing class SpecialNamed {
    * one added on the Special events screen does (SpecialDaySeed, ADR 0014 choice 12).
    */
   public static SpecialDay__c specialDay(Id seasonId, String name) {
-    for (SpecialDay__c specialDay : [
-      SELECT Id, Name
-      FROM SpecialDay__c
-      WHERE Season__c = :seasonId
-      WITH USER_MODE
-    ]) {
-      if (NotedItems.loose(specialDay.Name) == NotedItems.loose(name)) {
-        return specialDay;
-      }
+    SpecialDay__c found = (SpecialDay__c) named(
+      [
+        SELECT Id, Name
+        FROM SpecialDay__c
+        WHERE Season__c = :seasonId
+        WITH USER_MODE
+        ORDER BY Name, Id
+      ],
+      name,
+      seasonId
+    );
+    if (found != null) {
+      return found;
     }
     SpecialDay__c specialDay = new SpecialDay__c(
       Name = name,
@@ -103,5 +124,20 @@ public with sharing class SpecialNamed {
     Database.insert(specialDay, AccessLevel.USER_MODE);
     SpecialDaySeed.seed(specialDay.Id);
     return specialDay;
+  }
+
+  /** The one of these found by name, or null; two found are asked about in the camp's words. */
+  private static SObject named(List<SObject> rows, String name, Id seasonId) {
+    List<SObject> found = FoundByName.called(rows, name);
+    if (found.size() > 1) {
+      throw new SchedulingException(
+        FoundByName.sameNameSaid(
+          found,
+          IncomingSeason.labelsOf(seasonId)
+            .pluralInSentence(TERMS.get(found[0].getSObjectType()))
+        )
+      );
+    }
+    return found.isEmpty() ? null : found[0];
   }
 }

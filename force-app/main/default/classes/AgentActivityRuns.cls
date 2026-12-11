@@ -21,8 +21,11 @@ public with sharing class AgentActivityRuns {
 
   // Each box of the season's grids by its key ("<time block Id>|Monday"): its words.
   private Map<String, String> wordsByKey = new Map<String, String>();
-  // Each way a box may be named, folded: its key (the weekday itself as well as Day 3).
-  private Map<String, String> keyByWords = new Map<String, String>();
+  // Each way a box may be named (the weekday itself as well as Day 3), and that box's key, in
+  // the same order, found as every name is found (FoundByName).
+  private List<String> boxWords = new List<String>();
+  private List<String> boxKeys = new List<String>();
+  private FoldedNames boxesFolded;
 
   /** The boxes of the season's grids (days are said as DayWords is set to say them). */
   public AgentActivityRuns(Id seasonId) {
@@ -37,11 +40,15 @@ public with sharing class AgentActivityRuns {
         Friday__c,
         Saturday__c,
         Sunday__c,
-        (SELECT Id, Name FROM TimeBlocks__r ORDER BY SortOrder__c, Name)
+        (
+          SELECT Id, Name
+          FROM TimeBlocks__r
+          ORDER BY StartTime__c, SortOrder__c, Id
+        )
       FROM Program__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY SortOrder__c NULLS LAST, Name, Id
     ];
     for (Program__c program : programs) {
       String ofProgram = programs.size() > 1 ? ' (' + program.Name + ')' : '';
@@ -58,14 +65,14 @@ public with sharing class AgentActivityRuns {
             DayWords.sayWeekday(weekday) +
             ofProgram;
           wordsByKey.put(key, words);
-          keyByWords.put(IncomingBatch.fold(words), key);
-          keyByWords.put(
-            IncomingBatch.fold(block.Name + ', ' + weekday + ofProgram),
-            key
-          );
+          boxWords.add(words);
+          boxKeys.add(key);
+          boxWords.add(block.Name + ', ' + weekday + ofProgram);
+          boxKeys.add(key);
         }
       }
     }
+    boxesFolded = new FoldedNames(boxWords);
   }
 
   /** The boxes asked for (askedIn), as the save takes them. */
@@ -122,27 +129,49 @@ public with sharing class AgentActivityRuns {
       if (String.isBlank(name) || folded == WHENEVER || folded == '(blank)') {
         continue;
       }
-      if (!keyByWords.containsKey(folded)) {
-        List<String> offered = wordsByKey.values();
-        offered.sort();
-        throw new ShoreshException(
-          'When it runs has no box "' +
-            name.left(80) +
-            '". Say "whenever", or the times it can\'t run, each like "' +
-            (offered.isEmpty() ? 'Period 1, Monday' : offered[0]) +
-            '".'
-        );
-      }
-      keys.add(keyByWords.get(folded));
+      keys.add(keyOf(name));
     }
     return keys;
+  }
+
+  /** The one box a name finds (FoundByName); two are asked about, none refused naming one. */
+  private String keyOf(String name) {
+    Set<String> found = new Set<String>();
+    for (Integer i : boxesFolded.called(name.normalizeSpace())) {
+      found.add(boxKeys[i]);
+    }
+    if (found.size() > 1) {
+      throw new SchedulingException(twoSaid(found));
+    }
+    if (found.isEmpty()) {
+      List<String> offered = wordsByKey.values();
+      offered.sort();
+      throw new SchedulingException(
+        'When it runs has no box "' +
+          name.left(80) +
+          '". Say "whenever", or the times it can\'t run, each like "' +
+          (offered.isEmpty() ? 'Period 1, Monday' : offered[0]) +
+          '".'
+      );
+    }
+    return new List<String>(found)[0];
+  }
+
+  /** Two boxes found for one name (time blocks named alike), named so the AI can say which. */
+  private String twoSaid(Set<String> found) {
+    List<String> named = new List<String>();
+    for (String key : found) {
+      named.add(wordsByKey.get(key));
+    }
+    named.sort();
+    return FoundByName.sameNameSaid(named, 'boxes of When it runs');
   }
 
   /** What was seen, said as the read says it (in any order, any case). */
   public String asShown(Object seen) {
     try {
       return said(keysOf(seen));
-    } catch (ShoreshException e) {
+    } catch (SchedulingException e) {
       // Not a box there now: it can't be what the activity holds now.
       return String.valueOf(seen);
     }

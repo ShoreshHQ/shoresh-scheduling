@@ -18,7 +18,7 @@ public with sharing class GeneratedCellRules {
   /** Fixed and recurring activities stay where setup put them. */
   public void checkNotSetTime(String was, String slot) {
     if (SlotIds.isSetTime(was) || SlotIds.isSetTime(slot)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         labels.plural('FixedActivity') +
           ' and ' +
           labels.pluralInSentence('RecurringActivity') +
@@ -35,7 +35,7 @@ public with sharing class GeneratedCellRules {
     Group__c grp = groups.get(Id.valueOf(at[0]));
     TimeBlock__c block = blocks.get(Id.valueOf(at[1]));
     if (grp != null && block != null && !SetTimePlan.atCamp(grp, block)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         grp.Name + ' isn\'t at camp in ' + block.Name + '.'
       );
     }

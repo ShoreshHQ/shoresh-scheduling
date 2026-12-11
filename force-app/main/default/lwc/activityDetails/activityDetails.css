@@ -1,0 +1,278 @@
+/*
+ * The values are the design system's (c/tokens), inherited from the camp setup page that
+ * holds this panel: importing the module again here would only repeat them. Its classes don't
+ * reach in here, so the × is the rail's square item written out (.scheduler-item_icon).
+ *
+ * The details zone of docs/design/setup/activities.html: beside the list, one hairline from it,
+ * 384 wide at 1440 (here 72 units, 288, so the five columns keep their room), its fields one under
+ * another a step apart. It slides in from the row's side when an activity is opened. ADR 0015
+ * choice 12.
+ */
+:host {
+  display: block;
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+}
+
+.panel {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-s4);
+  width: calc(var(--scheduler-u) * 72);
+  max-width: 100%;
+  min-height: 100%;
+  padding: var(--scheduler-space-pad);
+  border-left: 1px solid var(--scheduler-rule);
+  animation: slide-in 160ms ease-out;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--scheduler-s4));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  height: var(--scheduler-control-h);
+  padding-left: var(--scheduler-space-control-x);
+}
+
+/* Positioned, so its " details" for screen readers is cut off with a long name, not left
+   hanging past the page's edge. */
+.panel-title {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.panel-saved {
+  flex: none;
+}
+
+.panel-close {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--scheduler-control-h);
+  height: var(--scheduler-control-h);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--scheduler-radius);
+  background: transparent;
+  color: var(--scheduler-text-2);
+  cursor: pointer;
+}
+
+/* A bare tool (ADR 0015 choice 12): the secondary words at rest, the highlight under the
+   pointer and with keyboard focus. No other hue. */
+.panel-close:hover {
+  background: var(--scheduler-surface-hover);
+  color: var(--scheduler-color-highlight);
+}
+
+.panel-close:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
+  color: var(--scheduler-color-highlight);
+}
+
+.field {
+  display: block;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Two fields side by side (a count and its day, length and priority). */
+.pair {
+  display: flex;
+  gap: var(--scheduler-s2);
+  align-items: flex-start;
+}
+
+.pair-part {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A number with its unit beside it: "1 time block". */
+.number-with-unit {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--scheduler-s2);
+}
+
+.number-unit {
+  padding-bottom: var(--scheduler-s2);
+  color: var(--scheduler-text-2);
+  white-space: nowrap;
+}
+
+.pair-tick {
+  align-self: flex-end;
+  padding-bottom: var(--scheduler-s2);
+}
+
+.ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--scheduler-s2) var(--scheduler-s4);
+}
+
+/* The two choices sit as one set, each half the width (the mock-up's well with a raised choice). */
+.set {
+  display: block;
+}
+
+.field_grow {
+  flex: 1;
+}
+
+/* When it runs: a program's days across, its time blocks down, one tick per box. The ticks are
+   the recurring activities' day ticks (editableTable.css .chip): on is the highlight tint
+   (the grid's filled state) with a tick, off an empty slot. */
+.runs {
+  width: auto;
+  border-collapse: collapse;
+}
+
+.runs + .runs {
+  margin-top: var(--scheduler-s2);
+}
+
+.runs-caption {
+  text-align: left;
+  caption-side: top;
+}
+
+.runs-day {
+  padding: 0 1px var(--scheduler-s1);
+  color: var(--scheduler-text-2);
+  font-family: var(--scheduler-font-mono);
+  font-size: var(--scheduler-font-size-label);
+  font-weight: 400;
+  text-align: center;
+}
+
+.runs-block {
+  max-width: calc(var(--scheduler-u) * 24);
+  padding-right: var(--scheduler-s2);
+  overflow: hidden;
+  color: var(--scheduler-text-2);
+  font-weight: 400;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runs-cell {
+  padding: 1px;
+}
+
+.chip {
+  position: relative;
+  display: block;
+  margin: 0;
+  cursor: pointer;
+}
+
+.chip-box {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chip-face {
+  position: relative;
+  display: block;
+  width: var(--scheduler-s5);
+  height: calc(var(--scheduler-u) * 5);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--scheduler-edge);
+}
+
+.chip-box:checked + .chip-face {
+  background: rgba(31, 102, 81, 0.14);
+  box-shadow: none;
+}
+
+/* These boxes hold no letter, so ticked also carries a tick in the deep highlight: on and off
+   differ by more than a tint (WCAG 1.4.11). */
+.chip-box:checked + .chip-face::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 4px;
+  height: 8px;
+  margin-left: -2px;
+  border: solid var(--scheduler-color-highlight-press);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.chip-box:focus-visible + .chip-face {
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+.chip-box:disabled,
+.chip-box:disabled + .chip-face {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* Someone else changed the field: the setup tables' question, laid out as theirs (ADR 0011
+   choice 5; editableTable.css). */
+.conflict-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.conflict-where {
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.conflict-choices {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+}
+
+.conflict-choices dt {
+  color: var(--scheduler-text-2);
+}
+
+.conflict-choices dd {
+  font-weight: 600;
+}

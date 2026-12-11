@@ -2,7 +2,7 @@
  * A week's versions through an agent or the command line (docs/protocol/api.md API-1.32 to
  * API-1.35): /v1/versions answers the Versions panel's own list, and save, restore, rename and
  * delete are the panel's own server actions, refused in its words, on GeneratedTestData's camp.
- * The list's words are the panel's own module (Jest shoreshVersions, connect.test.js).
+ * The list's words are the panel's own module (Jest versions, connect.test.js).
  */
 @IsTest
 private class AgentVersionsTest {
@@ -89,7 +89,7 @@ private class AgentVersionsTest {
   // API-1.32
   @IsTest
   static void theListIsThePanels() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> before = readList();
@@ -115,7 +115,7 @@ private class AgentVersionsTest {
   // API-1.108: list_versions says which season it used, here with none named.
   @IsTest
   static void theListSaysTheSeasonItUsed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> read = readList(
@@ -132,7 +132,7 @@ private class AgentVersionsTest {
   // API-1.152: a field the list doesn't take is refused, naming the ones it does, never ignored.
   @IsTest
   static void aFieldTheListDoesntTakeIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> read = readList(
@@ -158,7 +158,7 @@ private class AgentVersionsTest {
   // its name, the old confirm deletes nothing.
   @IsTest
   static void aDeleteConfirmIsForTheVersionShownNotOneNamedTheSameSince() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       GeneratedTestData.generated();
       post('save', new Map<String, Object>{ 'name' => 'Keep' });
@@ -168,7 +168,8 @@ private class AgentVersionsTest {
         'program' => 'Main',
         'version' => 'Keep'
       };
-      String confirm = AgentAskFirstTestCalls.confirmFor(
+      // Worked out without the try (API-1.181), so the setup's limits hold it.
+      String confirm = AgentAskFirstTestCalls.confirmUntried(
         new AgentDeleteVersion(),
         asked
       );
@@ -195,7 +196,7 @@ private class AgentVersionsTest {
   // API-1.33
   @IsTest
   static void saveRenameDeleteAreThePanels() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       GeneratedTestData.generated();
       Test.startTest();
@@ -239,7 +240,7 @@ private class AgentVersionsTest {
   // API-1.33
   @IsTest
   static void aPublishedVersionIsKept() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       SchedulePublish.Preview first = GeneratedScheduleController.previewPublish(
@@ -270,7 +271,7 @@ private class AgentVersionsTest {
   // API-1.34
   @IsTest
   static void restoreKeepsBeforeRestore() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       List<String> asSaved = GeneratedTestData.slots(
@@ -301,10 +302,52 @@ private class AgentVersionsTest {
     }
   }
 
+  // API-1.34: someone else saved the week after the AI's restore read it: refused (409) with
+  // nothing restored and no "Before Restore" kept.
+  @IsTest
+  static void aRestoreOnAWeekSavedSinceItWasReadIsRefused() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      GeneratedScheduleController.saveVersion(draftId, 'Plain');
+      // The ticket the restore read, then someone else's save of the week's first day.
+      List<ScheduleDays.DayGrid> read = ScheduleDays.read(draftId);
+      AgentScreenVersions.seenForTest = WeekTickets.stamp(read);
+      ScheduleDaySaves.write(
+        draftId,
+        new List<ScheduleDaySaves.DaySave>{
+          new ScheduleDaySaves.DaySave(
+            read[0].day,
+            read[0].grid,
+            read[0].revision
+          )
+        }
+      );
+      String weekBefore = WeekTickets.stamp(ScheduleDays.read(draftId));
+      Test.startTest();
+      List<Object> refused = post(
+        'restore',
+        new Map<String, Object>{ 'version' => 'Plain' }
+      );
+      Test.stopTest();
+      Assert.areEqual(409, refused[0], String.valueOf(refused[1]));
+      Assert.areEqual(
+        'Someone else changed this week since you opened it, so nothing was restored.',
+        refused[1]
+      );
+      Assert.areEqual(0, named(ManualVersions.BEFORE_RESTORE).size());
+      Assert.areEqual(
+        weekBefore,
+        WeekTickets.stamp(ScheduleDays.read(draftId)),
+        'the week as the other person saved it'
+      );
+    }
+  }
+
   // API-1.33, API-1.34
   @IsTest
   static void restoreStartsAWeekNotBuilt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       SlotRunsTestData.useBlocks(
         new List<Id>{
@@ -348,7 +391,7 @@ private class AgentVersionsTest {
   // API-1.35
   @IsTest
   static void versionNamesAreNeverGuessed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       GeneratedScheduleController.saveVersion(draftId, 'Twin');

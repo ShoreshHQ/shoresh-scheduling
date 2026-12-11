@@ -42,12 +42,12 @@ private class AgentArchiveSeasonTest {
   // archive_season then archives it, named only.
   @IsTest
   static void aPublishedSeasonIsArchivedNotDeleted() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c summer = ShoreshTestData.season(camp.Id, 'Summer');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c summer = TestData.season(camp.Id, 'Summer');
       PublishedTestData.schedule(
-        ShoreshTestData.program(summer.Id, 'Main').Id,
-        ShoreshTestData.weeks(summer.Id, 1)[0].Id
+        TestData.program(summer.Id, 'Main').Id,
+        TestData.weeks(summer.Id, 1)[0].Id
       );
       Test.startTest();
       List<Object> refused = sent(new AgentDeleteSeason(), season('Summer'));
@@ -86,9 +86,9 @@ private class AgentArchiveSeasonTest {
   // saying to delete it instead, with nothing changed.
   @IsTest
   static void aSeasonNeverPublishedIsNotArchived() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c summer = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c summer = TestData.season(camp.Id, 'Summer 2027');
       Test.startTest();
       List<Object> refused = sent(
         new AgentArchiveSeason(),
@@ -108,9 +108,9 @@ private class AgentArchiveSeasonTest {
   // wrong; delete_season on it is refused before anyone is asked.
   @IsTest
   static void anAisChangeInAnArchivedSeasonIsRefusedSayingWhy() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c summer = ShoreshTestData.season(camp.Id, 'Summer');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c summer = TestData.season(camp.Id, 'Summer');
       SeasonArchive.archive(summer.Id);
       Test.startTest();
       List<Object> renamed = sent(
@@ -143,9 +143,9 @@ private class AgentArchiveSeasonTest {
   // API-1.145, WEEK-1.12: bring_back_season brings an archived season back, named only.
   @IsTest
   static void anArchivedSeasonIsBroughtBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c summer = ShoreshTestData.season(camp.Id, 'Summer');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c summer = TestData.season(camp.Id, 'Summer');
       SeasonArchive.archive(summer.Id);
       Test.startTest();
       Boolean marked =

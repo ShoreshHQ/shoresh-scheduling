@@ -10,7 +10,7 @@
     "test:unit": "sfdx-lwc-jest -- --passWithNoTests",
     "test:apex": "node scripts/run-apex-tests.mjs",
     "test:unit:namespaced": "sfdx-lwc-jest -- --config jest.namespaced.config.js",
-    "test:engine:full": "sfdx-lwc-jest -- --config jest.full.config.js force-app/main/default/lwc/shoreshEngine",
+    "test:engine:full": "sfdx-lwc-jest -- --config jest.full.config.js force-app/main/default/lwc/engine",
     "score:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-corpus-score.mjs",
     "time:engine:browser": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/engine-browser-timing.mjs",
     "test:unit:watch": "sfdx-lwc-jest --watch",
@@ -21,7 +21,12 @@
     "check:name-clash": "node scripts/apex-name-clash.js",
     "check:reserved-words": "node scripts/apex-reserved-words.js",
     "check:aura-inputs": "node scripts/apex-aura-inputs.js",
+    "check:refusal-advice": "node scripts/refusal-advice.js",
     "check:salesforce-insides": "node scripts/salesforce-insides.js",
+    "check:lwc-size": "node scripts/lwc-file-size.js",
+    "check:system-mode": "node scripts/system-mode-register.js",
+    "check:old-name": "node scripts/old-name.js",
+    "check:tag-lookups": "node scripts/tag-lookups.js",
     "prettier": "prettier --write \"**/*.{cls,cmp,component,css,html,js,json,md,page,trigger,xml,yaml,yml}\"",
     "prettier:verify": "prettier --check \"**/*.{cls,cmp,component,css,html,js,json,md,page,trigger,xml,yaml,yml}\""
   },
@@ -31,14 +36,19 @@
     "@lwc/eslint-plugin-lwc": "^3.1.0",
     "@lwc/rollup-plugin": "^9.5.1",
     "@prettier/plugin-xml": "^3.4.1",
+    "@sa11y/assert": "8.1.1",
+    "@sa11y/format": "8.1.1",
     "@sa11y/jest": "8.1.1",
+    "@sa11y/matcher": "8.1.1",
     "@salesforce/eslint-config-lwc": "^4.0.0",
     "@salesforce/eslint-plugin-aura": "^3.0.0",
     "@salesforce/eslint-plugin-lightning": "^2.0.0",
-    "@salesforce/sfdx-lwc-jest": "^7.0.2",
+    "@salesforce/sfdx-lwc-jest": "8.0.0",
     "eslint": "^9.29.0",
     "eslint-plugin-import": "^2.31.0",
     "eslint-plugin-jest": "^28.14.0",
+    "js-yaml": "^4.3.2",
+    "lwc": "9.5.1",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "4.10.38",
     "playwright-core": "1.63.0",
@@ -47,5 +57,19 @@
     "rollup": "^4.64.7",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "overrides": {
+    "@lwc/jest-preset": {
+      "@lwc/compiler": "9.3.4",
+      "@lwc/engine-dom": "9.3.4",
+      "@lwc/engine-server": "9.3.4",
+      "@lwc/synthetic-shadow": "9.3.4"
+    },
+    "@lwc/jest-transformer": {
+      "@lwc/compiler": "9.3.4"
+    },
+    "@salesforce/wire-service-jest-util": {
+      "@lwc/engine-dom": "9.3.4"
+    }
+  }
 }

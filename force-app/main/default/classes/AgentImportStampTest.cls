@@ -9,9 +9,9 @@ private class AgentImportStampTest {
   // API-1.80
   @IsTest
   static void theStampStaysTheSameWhileNothingChanges() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Cedar Brook (made up)');
-      Id seasonId = ShoreshTestData.fullSeason(camp.Id).Id;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Cedar Brook (made up)');
+      Id seasonId = TestData.fullSeason(camp.Id).Id;
       Test.startTest();
       String first = AgentImportStamp.of(seasonId, camp.Id);
       String last = AgentImportStamp.withSchedules(seasonId, camp.Id);
@@ -23,27 +23,29 @@ private class AgentImportStampTest {
       Assert.areEqual(32, last.length());
       Assert.areEqual(last, AgentImportStamp.withSchedules(seasonId, camp.Id));
       Assert.isTrue(last.startsWith(first), 'the setup\'s stamp, then more');
-      // Bound: 7 queries for the setup's stamp, 9 for Import last year's: 16 (2026-11-25).
-      Assert.isTrue(queries < 21, 'queries: ' + queries);
-      // A list inside a query counts once against its own limit of 300: 18 for the setup's stamp,
-      // 23 for Import last year's: 41 (2026-11-25).
-      Assert.isTrue(lists < 46, 'lists inside queries: ' + lists);
+      // Bound: 8 queries for the setup's stamp, 9 for Import last year's: 17 (2026-12-03; was 19
+      // before Import last year's read the season and its programs once for both halves).
+      Assert.isTrue(queries < 19, 'queries: ' + queries);
+      // A list inside a query counts once against its own limit of 300: 25 for the setup's stamp,
+      // 29 for Import last year's: 54 (2026-11-30; was 41 before the stamp counted who leads an
+      // activity, when it can't run, linked choices' periods, special days and events).
+      Assert.isTrue(lists < 59, 'lists inside queries: ' + lists);
     }
   }
 
   // API-1.80, API-1.81: a record added or removed anywhere the review read gives another stamp.
   @IsTest
   static void aRecordAddedOrRemovedInsideGivesAnotherStamp() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Cedar Brook (made up)');
-      Id seasonId = ShoreshTestData.fullSeason(camp.Id).Id;
-      Map<String, Id> made = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Cedar Brook (made up)');
+      Id seasonId = TestData.fullSeason(camp.Id).Id;
+      Map<String, Id> made = TestData.lastSeasonIds;
       Set<String> seen = new Set<String>{
         AgentImportStamp.of(seasonId, camp.Id)
       };
       Test.startTest();
       // A group, inside a division inside a program.
-      ShoreshTestData.groupIn(made.get('Juniors'), 'Group C');
+      TestData.groupIn(made.get('Juniors'), 'Group C');
       Assert.isTrue(seen.add(AgentImportStamp.of(seasonId, camp.Id)), 'group');
       // A week off, inside a week.
       Database.delete(
@@ -77,21 +79,109 @@ private class AgentImportStampTest {
     }
   }
 
+  // API-1.80: every kind an import writes is in the setup's stamp: who leads an activity, when it
+  // can't run, a linked choice's periods, a special event and a special day each give another
+  // stamp.
+  @IsTest
+  static void everyKindAnImportWritesGivesAnotherStamp() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Cedar Brook (made up)');
+      Id seasonId = TestData.fullSeason(camp.Id).Id;
+      Map<String, Id> made = TestData.lastSeasonIds.clone();
+      made.putAll(TestData.placesAndActivities(seasonId));
+      StaffMember__c dana = new StaffMember__c(
+        Season__c = seasonId,
+        Name = 'Dana'
+      );
+      ElectiveSet__c chugim = new ElectiveSet__c(
+        Season__c = seasonId,
+        Name = 'Chugim'
+      );
+      Database.insert(new List<SObject>{ dana, chugim }, AccessLevel.USER_MODE);
+      Offering__c swim = new Offering__c(
+        ElectiveSet__c = chugim.Id,
+        Activity__c = made.get('Swim'),
+        Seats__c = 12
+      );
+      Database.insert(swim, AccessLevel.USER_MODE);
+      LinkedChoice__c doubleSwim = new LinkedChoice__c(
+        ElectiveSet__c = chugim.Id,
+        Name = 'Swim double',
+        Offering__c = swim.Id,
+        AppliesTo__c = 'OnlyThese',
+        SortOrder__c = 1
+      );
+      Database.insert(doubleSwim, AccessLevel.USER_MODE);
+      Set<String> seen = new Set<String>{
+        AgentImportStamp.of(seasonId, camp.Id)
+      };
+      Test.startTest();
+      Database.insert(
+        new ActivityLeader__c(
+          Activity__c = made.get('Swim'),
+          StaffMember__c = dana.Id
+        ),
+        AccessLevel.USER_MODE
+      );
+      Assert.isTrue(
+        seen.add(AgentImportStamp.of(seasonId, camp.Id)),
+        'who leads it'
+      );
+      Database.insert(
+        new ActivityOffTime__c(
+          Activity__c = made.get('Swim'),
+          TimeBlock__c = made.get('Lunch'),
+          Day__c = 'Monday'
+        ),
+        AccessLevel.USER_MODE
+      );
+      Assert.isTrue(
+        seen.add(AgentImportStamp.of(seasonId, camp.Id)),
+        'when it can\'t run'
+      );
+      Database.insert(
+        new LinkedChoiceTime__c(
+          LinkedChoice__c = doubleSwim.Id,
+          Weekday__c = 'Monday',
+          TimeBlock__c = made.get('Period 1')
+        ),
+        AccessLevel.USER_MODE
+      );
+      Assert.isTrue(
+        seen.add(AgentImportStamp.of(seasonId, camp.Id)),
+        'a linked choice\'s period'
+      );
+      Database.insert(
+        new SpecialEvent__c(Season__c = seasonId, Name = 'Color war'),
+        AccessLevel.USER_MODE
+      );
+      Assert.isTrue(
+        seen.add(AgentImportStamp.of(seasonId, camp.Id)),
+        'a special event'
+      );
+      Database.insert(
+        new SpecialDay__c(Season__c = seasonId, Name = 'Visiting day'),
+        AccessLevel.USER_MODE
+      );
+      Assert.isTrue(
+        seen.add(AgentImportStamp.of(seasonId, camp.Id)),
+        'a special day'
+      );
+      Test.stopTest();
+    }
+  }
+
   // API-1.84: Import last year's stamp also covers the weeks' schedules; the setup's does not.
   @IsTest
   static void importLastYearsStampAlsoSeesTheWeeksSchedules() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Cedar Brook (made up)');
-      Id seasonId = ShoreshTestData.fullSeason(camp.Id).Id;
-      Map<String, Id> made = ShoreshTestData.lastSeasonIds;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Cedar Brook (made up)');
+      Id seasonId = TestData.fullSeason(camp.Id).Id;
+      Map<String, Id> made = TestData.lastSeasonIds;
       String setup = AgentImportStamp.of(seasonId, camp.Id);
       String withSchedules = AgentImportStamp.withSchedules(seasonId, camp.Id);
       Test.startTest();
-      ShoreshTestData.savedVersion(
-        made.get('Main'),
-        made.get('Week 1'),
-        'Kept'
-      );
+      TestData.savedVersion(made.get('Main'), made.get('Week 1'), 'Kept');
       String setupAfter = AgentImportStamp.of(seasonId, camp.Id);
       String withSchedulesAfter = AgentImportStamp.withSchedules(
         seasonId,
@@ -107,10 +197,10 @@ private class AgentImportStampTest {
   // division read, and a 202nd seen.
   @IsTest
   static void moreThan200InOneListAreAllRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Cedar Brook (made up)');
-      Id seasonId = ShoreshTestData.fullSeason(camp.Id).Id;
-      Id divisionId = ShoreshTestData.lastSeasonIds.get('Juniors');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Cedar Brook (made up)');
+      Id seasonId = TestData.fullSeason(camp.Id).Id;
+      Id divisionId = TestData.lastSeasonIds.get('Juniors');
       List<Group__c> groups = new List<Group__c>();
       for (Integer i = 0; i < 199; i++) {
         groups.add(
@@ -126,7 +216,7 @@ private class AgentImportStampTest {
       String before = AgentImportStamp.of(seasonId, camp.Id);
       Test.startTest();
       ImportKeys keys = new ImportKeys(seasonId, CampLabels.forCamp(camp.Id));
-      ShoreshTestData.groupIn(divisionId, 'Bunk 199');
+      TestData.groupIn(divisionId, 'Bunk 199');
       String after = AgentImportStamp.of(seasonId, camp.Id);
       Test.stopTest();
       Assert.areEqual(

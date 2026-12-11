@@ -11,7 +11,7 @@ fixtures/plant-camp.xlsx`): divisions come from each sheet's heading, CIT is its
 in the import's notes, never done silently; anything they do not cover is still asked
 (ADR 0006 §8).
 
-Code: `force-app/main/default/lwc/shoreshImportEngine/` (`structure.js` `ownDivisions`,
+Code: `force-app/main/default/lwc/importEngine/` (`structure.js` `ownDivisions`,
 `names.js` `readWithoutAsking`, applied in `reading.js`, notes in `plan.js` `importNotes`).
 Tests: `__tests__/names.test.js`; Greg's camp in `__tests__/corpus.test.js`.
 
@@ -101,10 +101,10 @@ Each rule is clue, meaning, example, test.
    its lines are kept as before, so one group's own title repeated in a file per week ("Otters")
    stays its name. A date in a dropped note ("June 2") is not read as the page's week.
    Every line read as no page's name or schedule (a dropped note, a title line the page is not
-   named by, a title line with no grid under it, a footnote starting "*") is listed once in the
+   named by, a title line with no grid under it, a footnote starting "\*") is listed once in the
    import's notes ("Good to know"): "“DRAFT v3” was left out." (Greg, 2026-11-04, build log
    decision 69; the desktop drops them quietly). A special day's or event's import says them in
-   its own lines: "Left out: “DRAFT v3”, “* Bring water”." A sheet with no schedule is said as
+   its own lines: "Left out: “DRAFT v3”, “\* Bring water”." A sheet with no schedule is said as
    before, its lines not listed.
    Example: a sheet per group, each starting "Questions? Ask the head counselor": the groups are
    named by their sheets; days stacked on one sheet, "DRAFT v3" under each day's title: each
@@ -116,9 +116,9 @@ Each rule is clue, meaning, example, test.
    group's only title, the same in a file per week, or on sheets named for weeks, is still its
    name; a single page's two title lines keep the last, as before (known limit below); a title
    that names its page is not listed; a sheet with no schedule is said once, its lines not
-   listed; `shoreshSpecialSchedule.test.js` "INGEST-2.7: a line read as no schedule's is said as
+   listed; `specialSchedule.test.js` "INGEST-2.7: a line read as no schedule's is said as
    left out". Code: `sheets.js` `notesAboveEveryPage`, `readSheet` (`skipped`); `plan.js`
-   `importNotes`; `shoreshSpecialSchedule` `importSaid`.
+   `importNotes`; `specialSchedule` `importSaid`.
 
 8. **A page whose layout is unsure takes its file's sure layout** (level-3 corpus, 2026-10-28).
    Clue: a page rule 6 leaves unsure (its blocks do not call the full roll: a group gone home
@@ -136,7 +136,7 @@ Each rule is clue, meaning, example, test.
    Clue: a new group (not one the camp has, not left out) whose cells are all in the morning, on
    two days or more, in a timetable where other groups have cells read in both the morning and
    the afternoon: every afternoon cell blank on every day it is in the files. The morning and afternoon are the time blocks' part of
-   the day, as the engine reads it (`shoreshEngine/setup.js` `atCamp`): the camp's own for a
+   the day, as the engine reads it (`engine/setup.js` `atCamp`): the camp's own for a
    block it has, else the import's (a block starting before noon is in the morning, `plan.js`).
    The mirror: all its cells in the afternoon.
    Meaning: the group comes in Morning only (Afternoon only), the same choice as on the Groups
@@ -183,7 +183,7 @@ Each rule is clue, meaning, example, test.
     (L5-001).
     Test: `weird.test.js` "INGEST-2.11: …" (stood upright; a merged cell). Counter-case: an
     upright grid with a time column is read as before. A special day's schedule from a file
-    turns sheets itself and reads them as written (`c/shoreshSpecialSchedule` `fromFile.js`).
+    turns sheets itself and reads them as written (`c/specialSchedule` `fromFile.js`).
     Code: `sheets.js` `standUpright`.
 
 12. **The time written in every cell** (level-5 corpus, 2026-10-28).
@@ -253,8 +253,28 @@ Each rule is clue, meaning, example, test.
     "Half the period each" brings the cell in as one activity, named as written (a period is not
     split in two); "The group splits" makes it a choice of the two, as "A choice of" does; or
     leave it out. Two names the files never use alone keep the question "one activity or a
-    choice of".
-    Test: `weird.test.js` "INGEST-2.18: …". Code: `electives.js` `readElectives`,
+    choice of". Answered either way, a room written for the cell (rule 27, or after "@") is split
+    the same way (import battle test, 2026-11-28), but only when every part is a place in its own
+    right: written on its own as a room (a second line, or after "@") somewhere in the files, or a
+    location the camp already has. "Art/Soccer" over "Room 12/Field B" lists Room 12 for Art and
+    Field B for Soccer under Locations (rule 33), and the cell's own activity is at neither.
+    Otherwise the room line is one room, as written, offered for the director to tick or not:
+    "Art/Soccer" over "Arts/Crafts Room" lists "Arts/Crafts Room", never "Arts" and "Crafts Room".
+    Rooms that don't line up one to one are each listed for the cell ("Room 12/Field B/Gym" under
+    "Art/Soccer"), never as one joined place. One room under both ("Gym") is the cell's place, as
+    before: half each, the activity named as written is at it; the group splits, each of the two
+    is. A room an activity gets this way counts as any other cell's room (rule 33: Art at Gym in
+    its own cells and at Room 12 here is asked where it usually is). Only a cell asked and
+    answered as two activities is split this way; "One activity" on the "one activity or a choice
+    of" question keeps its room line whole, as before. It was one place made of both rooms,
+    "Room 12/Field B", offered for every such cell.
+    Test: `weird.test.js` "INGEST-2.18: …"; `reading.test.js` "INGEST-2.18: …" (unanswered, only
+    the real places; half each and the group splits, each room for its activity; a room line
+    whose parts are not each a place stays whole; a part the camp has is a place; one activity on
+    the general question stays whole; rooms that don't line up, each for the cell; one room under
+    both, the cell's place, and when the group splits each activity's) and "INGEST-2.33: a split
+    cell's room counts …". Code: `electives.js` `readElectives`, `placesAlone`, `splitPlaces`;
+    `proposal.js` `placesFor`;
     `questions.js` `twoActivitiesCard`.
 
 19. **An activity shown only by colour is asked** (level-5 corpus, 2026-10-28).
@@ -296,14 +316,20 @@ Each rule is clue, meaning, example, test.
     renamed." "Same" reads it as Gaga; "Different" adds Gym games; or leave it out. Never added
     again unasked. A rename keeps the old name (the record's Former Names, newest first, ten at
     most); capitals or spacing alone are no new name, a name given back is no longer a former
-    one, and a copied season keeps them. A group's or division's old name is asked about in
+    one, and a copied season keeps them: Undo of that copy, and the import screens in the new
+    season, read the copy's record as any other (an import's record names every field it wrote,
+    former names too). A group's or division's old name is asked about in
     Import last year only when it can mean one (one name now had it, and none has it now), since
-    that import pairs bare names. Outside systems have their own rule (API-4.9).
+    that import pairs bare names. An outside system sending an old name gets the same answer
+    under its own rule (API-4.9).
     Test: `weird.test.js` "INGEST-2.22: …"; `lists.test.js` "asks about a name the camp has
-    renamed since"; `FormerNamesTest`. Counter-cases: a name no one renamed is added as before;
-    a name the camp still has (a second "Gym games" set up) is that one, not asked; "Bunk 1"
+    renamed since"; `FormerNamesTest`; `ImportUndoAsItWasTest`
+    `ingest510ACopyAfterARenameIsReadAndUndoneWhole`; the shared examples
+    (`RuleExamples.json` `renamedFrom`: `RuleExamplesTest`
+    `aRenameIsFoundAsTheImportScreensFindIt` and `renamedExamples.test.js`). Counter-cases: a name no one renamed is
+    added as before; a name the camp still has, capitals, spacing and punctuation aside as imports match names (a second "Gym Games" set up), is that one, not asked; "Bunk 1"
     renamed in two divisions, or kept in another, is read as before. Code:
-    `names.js` `formerNamesOf`, `similarPairs`; `FormerNames.cls`.
+    `names.js` `formerNamesOf`, `similarPairs`; `FormerNames.cls` (`renamedFrom`, the Apex answer).
 
 23. **A note line under a grid that mentions a time** (import battle test, 2026-11-27).
     Clue: a line alone in its row, in the time column, that has a time in it but does not start
@@ -397,7 +423,9 @@ Each rule is clue, meaning, example, test.
     under remembered answers). Counter-cases: a few two-line cells, rooms that each hold one
     activity, or under a fifth of the cells keep both lines in the name, with no place; two
     activities in a cell are no activity and room; a second line under every activity is no room; a
-    heading on two lines stays the group's name.
+    heading on two lines stays the group's name. Two activities over two rooms ("Art/Soccer" over
+    "Room 12/Field B") are read as one cell and its room line, split with the cell when each part
+    is a place in its own right, else one room as written (rule 18).
     Code: `sheets.js` `writesRooms`, `sectionToPage`.
 
 28. **A cell over blocks written a line for each gives each block its line** (import battle test,
@@ -476,10 +504,11 @@ Each rule is clue, meaning, example, test.
     desktop proposes one merge per pair (`src/ingest/nearDuplicateNames.js`
     `findNameVariantCandidates`).
     Test: `names.test.js` "INGEST-2.31: …"; `kinds.test.js` (in camp words). Counter-cases: kept
-    apart, all three stay; two spellings are still one pair; a spelling paired with a name the
+    apart, all three stay and none is renamed, also with a capitals slip (rule 2) read as one of
+    them; two spellings are still one pair; a spelling paired with a name the
     camp has, or a pair answered alone, keeps the pairs' questions. Code: `names.js` `spellingGroups`,
     `spellingAnswers`, `mergesFrom`; `reading.js`; `questions.js` `pairCards`, `spellingCard`;
-    `plan.js` `answersToKeep`; `shoreshLearned/kinds.js` `spellings`.
+    `plan.js` `answersToKeep`; `learned/kinds.js` `spellings`.
 
 32. **A division gone after Lunch still calls a roll** (Greg, 2026-11-27: "Especially if we know
     there is a mistake, why not fix it?").
@@ -511,11 +540,13 @@ Each rule is clue, meaning, example, test.
     Clue: cells that name a place the camp does not have, as a room on the second line (rule 27)
     or after "@" ("Archery @ Field").
     Meaning: the review lists each such place under Locations, unticked, with the activities it is
-    written for: one question, "are these places?". Only a place ticked comes in, and only then is
+    written for, each once (a Lunch in three programs reads "Lunch"; it was "Lunch, Lunch,
+    Lunch"): one question, "are these places?". Only a place ticked comes in, and only then is
     an activity linked to it. An activity, set time or Lunch written at two places or more, one or
     more of which come in, is asked "Where is “Archery” usually?" (in each program, for a set
     time in two), one of them or "No usual location", which it is until the director picks one;
-    a pick whose place is later left out is none again. Unticked or unanswered, the activity has
+    a pick whose place is later left out is none again. A room written under a split cell counts
+    for each of its activities the same way (rule 18). Unticked or unanswered, the activity has
     no place, and its name never takes the room text; the review says a place only when it comes
     in. A place the camp already has, by name, is the place of an item written only there, as
     before.
@@ -527,10 +558,10 @@ Each rule is clue, meaning, example, test.
     Test: `reading.test.js` "INGEST-2.33: …" (rooms unticked; ticked, each activity at its room; a
     room not ticked stays out; two rooms ticked asks the usual one, none until picked, the pick its
     place; one room ticked is asked too; a pick unticked is none again; no room ticked asks
-    nothing; "@" places the same; a set time in two programs is asked in each; the review names a
-    room only once it comes in); `kinds.test.js` (the usual place in
-    camp words). Code: `items.js` `placesOf`; `proposal.js` `placesFor`; `questions.js`
-    `usualPlaceCard`; `shoreshLearned/kinds.js` `usualPlace`.
+    nothing; "@" places the same; a set time in two programs is asked in each; a place lists each
+    activity once; a split cell's room counts toward the usual place; the review names a room
+    only once it comes in); `kinds.test.js` (the usual place in camp words). Code: `items.js` `placesOf`; `proposal.js` `placesFor`; `questions.js`
+    `usualPlaceCard`; `learned/kinds.js` `usualPlace`.
 
 34. **An activity named with its weeks runs in those weeks** (Greg, 2026-11-27: "Set the
     weeks."; refines rule 26, which kept "Weeks 1, 3, 5-7" as part of the name).
@@ -560,6 +591,95 @@ Each rule is clue, meaning, example, test.
     written without weeks elsewhere, every week named, or none the season has: every week. Code:
     `text.js` `weeksNote`, `cellName`; `weeksWritten.js`; `proposal.js`; `plan.js` (`offWeeks`,
     `importNotes`); `ImportItemWrites.cls` `saveWeeksOff`.
+
+35. **A time Excel keeps as a fraction of a day is a time, in both readers** (architecture
+    review, 2026-11-30).
+    Clue: a cell that is only a decimal under 1, as a General-format cell or a CSV saved from Excel
+    shows a time: "0.375" (9:00), "0.4375" (10:30), "0.5" (noon), "0.3854166666666667" (9:15).
+    Meaning: it is that time, read the same by Import last year's schedule reader and by Bring in
+    choices (one module, `cellMeaning.js`, both readers use). Six decimals or more is Excel's
+    rounding of a time, read to the nearest minute, as before; fewer is a time only when it falls
+    exactly on a five-minute mark, so "0.1" (2:24) and "0.3" stay the numbers they are. Only 9:15-style
+    long fractions were read before: a time column of round times stayed numbers, and the sheet
+    was read with no times or not at all.
+    Test: `__tests__/cellMeaning.test.js` "INGEST-2.35: …" (each fraction; the schedule reader's
+    time blocks; the choices reader's periods). Counter-cases: "0.1", "0.3", "0.05", "0.0", "1.5",
+    "12" and a name are not times. Code: `cellMeaning.js` `cellText`; `sheets.js`;
+    `choicesReader/cells.js` `cellAt`.
+
+36. **A time block named by its number is a time block, in both readers** (architecture review,
+    2026-11-30).
+    Clue: a row label that starts by naming a block with its number: "Period 2", "Per 2",
+    "Per. 2", "P2", "Period #2", "Block 3a", "Session 4", "Activity 1", "Perek 1", "Chug 2", or
+    the number first, "1st Period", "2nd Block".
+    Meaning: a time block, read the same by both readers (`cellMeaning.js` `numberedBlock`), in a
+    row label or a choices sheet's column heading ("Monday 1st Period" is Monday, Period 1). On a
+    schedule with no times written it is a block with no times, left out with what is in it and
+    said, as "Period 1" always was; a choices planner reads its row as
+    that period ("P1" and "1st Period" are Period 1). Before, the schedule reader knew only
+    "Period 2", "Block 2" and four other words with the number after them, and the choices reader
+    only "Period", "Per", "Block" and "P", so a schedule written "P1, P2, P3" was not read at all.
+    Test: `__tests__/cellMeaning.test.js` "INGEST-2.36: …" (each label; the schedule reader's rows;
+    the choices reader's periods; the choices reader's headings, "Monday 1st Period"). Counter-cases:
+    "P.E.", "Pool", "Periodic table", "Bunk 2" and "2nd" name no block; "1st Session" or "P2"
+    alone in its row, with no time, is a title line naming the grid under it, as before
+    (`reading.test.js` "INGEST-2.36 counter-case: …"). Code: `cellMeaning.js` `numberedBlock`; `text.js` `looksLikeBlockLabel`,
+    `labelStartsWithBlock`; `choicesReader/planner.js`, `headings.js` `periodLabel`.
+
+37. **A row of one name across every group, with no time, is a time block** (architecture review,
+    2026-11-30).
+    Clue: inside a grid, after its first time block, a row whose label has no time and whose every
+    filled cell, two or more, is that label ("Lunch | Lunch | Lunch | Lunch"), with a time block
+    after it.
+    Meaning: a time block with no times, left out with what is in it and said ("Lunch has no times
+    in the file, so it is left out with what is in it."), never the next grid's heading row: the
+    groups under it stay the groups above it. Before, it was read as a heading, so the afternoon
+    was filed under a group called "Lunch", without a question. A row naming different things is
+    still the next grid's heading, as before; a "Lunch" written once across a merged row is a title
+    line, as before; and a division written across every column with a heading after it
+    ("Seniors | Seniors | Seniors", then "Time | Oak | Pine") is a banner over the next grid, as
+    before.
+    Test: `__tests__/reading.test.js` "INGEST-2.37: …". Counter-cases: "a row naming different
+    things is the next grid's heading, as before"; "a division written across every column above
+    the next grid is no time block". Code: `sheets.js` `SectionReader.isUntimedBlock`.
+
+38. **One choice written two ways in two lists is one activity** (architecture review,
+    2026-11-30).
+    Clue: two elective lists the director reads as choices name one choice in two spellings that
+    read as one name (rule 2's fold): "Arts & Crafts" in one, "Arts and Crafts" in the other.
+    Meaning: one activity, named as the files first write it, and each list's offering points at
+    it. Before, the second offering pointed at an activity that was never made, and the save
+    refused the whole import.
+    Test: `__tests__/electives.test.js` "INGEST-2.38: …". Code: `electives.js` `electiveRecords`.
+
+39. **A day heading, and a choice written with a slash, read alike in both readers**
+    (architecture review, 2026-11-30, and its review).
+    Clue: a heading cell that names a day and little else ("Monday", "TUESDAY 6/30", "Wed - Rain
+    plan", "Day 3"); a choices cell with a slash and no spaces around it ("Archery/Swim").
+    Meaning: a day heading is up to three words after the day's name, or two after its number, in
+    thirty characters at most, the same on a schedule (the row that starts the next grid) and on a
+    choices planner (its days row); the planner read one word only before. A choices cell
+    "Archery/Swim" is two choices only when every part is one of the camp's activities; else it is
+    one name ("Arts/Crafts"), as before. A schedule cell still splits on "/" as rule 26 says.
+    Test: `__tests__/cellMeaning.test.js` "INGEST-2.39: …". Counter-cases: "Monday Night Live
+    Show" heads no day; "Arts/Crafts" and "Archery/Crafts" stay one name. Code: `text.js`
+    `dayHeadingOf`; `sheets.js` `dayHeading`; `choicesReader/planner.js`,
+    `cells.js` `choicesInCell`.
+
+40. **Leave it out on two names adds neither** (ADR 0006 §8 and §11; mutation testing,
+    2026-12-04).
+    Clue: a question about two names that may be one ("Robins" all week, "Robinns" once), answered
+    "Leave it out for now".
+    Meaning: neither name is added this time, and nothing under either: an activity's cells, a
+    group (no group record is made, and none of its cells is read), or a division (none of its
+    groups is made). The card says so ("Neither is added this time."). Beside a name the camp
+    already has, only the file's spelling is left out ("“Robinns” is not added this time.") and
+    the camp's name stays as it is. Answered the same, the names are one, made once under the
+    name kept.
+    Test: `names.test.js` "INGEST-2.40: …" (a group's two names; a division's two names;
+    counter-case: answered the same, the group is made once); `classify.test.js` "merges only as
+    answered, and leave-out leaves both out" (an activity's). Code: `reading.js`
+    `leftOutByPairs`, `applyNames`; `questions.js` `pairCards`.
 
 ## With the classification rules
 

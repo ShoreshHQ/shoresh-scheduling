@@ -5,16 +5,18 @@
 @IsTest
 private class ImportSupersededCellsTest {
   private static Season__c newSeason() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    return ShoreshTestData.season(camp.Id, 'Summer 2027');
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    return TestData.season(camp.Id, 'Summer 2027');
   }
 
   /** A first import bringing one week in as its imported version. */
   private static void importedWeek(Season__c season) {
-    List<Week__c> weeks = ShoreshTestData.weeks(season.Id, 1);
+    List<Week__c> weeks = TestData.weeks(season.Id, 1);
     Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
     ImportTestPlans.addVersion(plan, weeks[0]);
-    ImportController.saveSetup(JSON.serialize(plan));
+    ImportController.saveSetup(
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+    );
   }
 
   /** The imported week's one day, with its version's name. */
@@ -33,7 +35,7 @@ private class ImportSupersededCellsTest {
   // INGEST-5.8: a day changed since only in capitals is an edit; Undo keeps it and names it.
   @IsTest
   static void ingest58UndoKeepsADayChangedOnlyInCapitals() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       importedWeek(season);
       ScheduleDay__c day = importedDay(season.Id);
@@ -60,7 +62,7 @@ private class ImportSupersededCellsTest {
   // INGEST-5.8: a day deleted since has nothing to put back, and Undo's summary says so.
   @IsTest
   static void ingest58UndoNamesADayDeletedSince() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = newSeason();
       importedWeek(season);
       ScheduleDay__c day = importedDay(season.Id);

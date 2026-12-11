@@ -8,7 +8,7 @@
 private class SpecialScheduleTest {
   @IsTest
   static void aSpecialDayOpensWithItsOwnTimeBlocksAndTheCampsGroups() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
 
       Test.startTest();
@@ -56,7 +56,7 @@ private class SpecialScheduleTest {
 
   @IsTest
   static void cellsAreFilledAsManualBuildFillsThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
       String swim = 'A:' + ids.get('Swim');
@@ -106,7 +106,7 @@ private class SpecialScheduleTest {
   // no group holds it any more.
   @IsTest
   static void aBroughtInCellIsTypedOverAndPutBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
       String swim = 'A:' + ids.get('Swim');
@@ -174,7 +174,7 @@ private class SpecialScheduleTest {
   // refused with nothing saved.
   @IsTest
   static void onlyWhatTheDayStartedWithIsPutBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id dayId = ids.get('Field Day');
       // Mondays only: not brought in.
@@ -209,7 +209,7 @@ private class SpecialScheduleTest {
   // An event starts with no fixed or recurring activity, so it takes none by Id.
   @IsTest
   static void anEventTakesNoFixedActivity() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id lunch = SetTimeTestData.save(
         new List<SObject>{ SetTimeTestData.fixed(ids, 'Lunch break', 'Lunch') }
@@ -253,14 +253,10 @@ private class SpecialScheduleTest {
 
   @IsTest
   static void anActivityOfAnotherSeasonIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
-      Season__c other = ShoreshTestData.season(ids.get('Camp'), 'Other');
-      Activity__c elsewhere = ShoreshTestData.activity(
-        other.Id,
-        'Archery',
-        null
-      );
+      Season__c other = TestData.season(ids.get('Camp'), 'Other');
+      Activity__c elsewhere = TestData.activity(other.Id, 'Archery', null);
       Database.insert(elsewhere, AccessLevel.USER_MODE);
       try {
         SpecialScheduleController.saveCells(
@@ -285,7 +281,7 @@ private class SpecialScheduleTest {
 
   @IsTest
   static void anActivityAddedFromACellIsKeptForSpecialDays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       ManualBuildViews.ActivityOption option = SpecialScheduleController.addActivity(
         ids.get('Field Day'),
@@ -305,10 +301,10 @@ private class SpecialScheduleTest {
   @IsTest
   static void someoneWithoutAccessIsRefused() {
     Id dayId;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       dayId = SpecialScheduleTestData.campWithFieldDay().get('Field Day');
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         SpecialScheduleController.openPlan(dayId);
         Assert.fail('Not theirs to open');

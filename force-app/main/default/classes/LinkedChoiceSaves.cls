@@ -4,7 +4,9 @@
  * each click: a linked choice made with its first period, its name, who it applies to, a period
  * ticked or unticked, a division ticked or unticked. A change says only what it changes, so a
  * period ticked twice is the same as once and two people ticking different periods never undo
- * each other. All or none, in user mode; LinkedChoiceTriggers keep the rows inside the season.
+ * each other. Every door checks the same things here (ELECT-4.12, LinkedChoiceChecks): the
+ * screen's editor and an AI's make and change. All or none, in user mode; LinkedChoiceTriggers
+ * keep the rows inside the season.
  */
 public with sharing class LinkedChoiceSaves {
   public static final Set<String> APPLIES_TO = new Set<String>{
@@ -29,8 +31,15 @@ public with sharing class LinkedChoiceSaves {
     public Id offeringId;
     public String name;
     public String appliesTo;
+    // What the name and who it applies to showed when the person changed them (CORE-6.26).
+    public String seenName;
+    public String seenAppliesTo;
     public List<Period> periodsOn = new List<Period>();
     public List<Period> periodsOff = new List<Period>();
+    // Periods the person saw it holding (the editor while its details are open; an AI as it
+    // read it): one may be ticked back where the set no longer sits (ELECT-4.12, ADR 0018
+    // choice 42).
+    public List<Period> seenPeriods = new List<Period>();
     public List<Id> divisionsOn = new List<Id>();
     public List<Id> divisionsOff = new List<Id>();
   }
@@ -43,6 +52,14 @@ public with sharing class LinkedChoiceSaves {
 
   /** Saves one gesture; returns the linked choice's Id. */
   public static Id save(Edit edit) {
+    return save(edit, null);
+  }
+
+  /**
+   * The same, where the caller has already read where the set sits (an AI's request, which
+   * found the periods and divisions it names there); null reads it if a tick needs it.
+   */
+  public static Id save(Edit edit, LinkedChoicePlaces.Places places) {
     if (edit == null || (edit.id == null && edit.offeringId == null)) {
       throw ScreenRequests.notSent(
         'That change',
@@ -50,9 +67,12 @@ public with sharing class LinkedChoiceSaves {
       );
     }
     refuseUnknownValues(edit);
+    LinkedChoiceChecks.refuseLongName(edit.name);
     Savepoint before = Database.setSavepoint();
     try {
-      LinkedChoice__c choice = edit.id == null ? made(edit) : changed(edit);
+      LinkedChoice__c choice = edit.id == null
+        ? made(edit, places)
+        : changed(edit, places);
       LinkedChoiceRows.savePeriods(choice, edit);
       LinkedChoiceRows.saveDivisions(choice, edit);
       return choice.Id;
@@ -80,25 +100,34 @@ public with sharing class LinkedChoiceSaves {
   }
 
   /** A new linked choice of the offering, after the set's others. */
-  private static LinkedChoice__c made(Edit edit) {
+  private static LinkedChoice__c made(
+    Edit edit,
+    LinkedChoicePlaces.Places places
+  ) {
     List<Offering__c> found = [
-      SELECT Id, ElectiveSet__c, ElectiveSet__r.Season__r.Camp__c
+      SELECT
+        Id,
+        ElectiveSet__c,
+        ElectiveSet__r.Id,
+        ElectiveSet__r.Name,
+        ElectiveSet__r.Season__c,
+        ElectiveSet__r.Season__r.Camp__c
       FROM Offering__c
       WHERE Id = :edit.offeringId
       WITH USER_MODE
     ];
     if (found.isEmpty()) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
+      throw new SchedulingException(
+        AgentRefusal.reload(
           'That ' +
             CampLabels.modelTermsOnly().singularInSentence('Offering') +
-            ' is no longer there.',
-          'Reload the page.'
+            ' is no longer there.'
         )
       );
     }
     Offering__c offering = found[0];
     refuseBlankName(edit.name, offering.ElectiveSet__r.Season__r.Camp__c);
+    new LinkedChoiceChecks(offering.ElectiveSet__r, null, places).refuse(edit);
     List<AggregateResult> most = [
       SELECT MAX(SortOrder__c) highest
       FROM LinkedChoice__c
@@ -118,12 +147,19 @@ public with sharing class LinkedChoiceSaves {
   }
 
   /** The linked choice with its name and who it applies to as the gesture says. */
-  private static LinkedChoice__c changed(Edit edit) {
+  private static LinkedChoice__c changed(
+    Edit edit,
+    LinkedChoicePlaces.Places places
+  ) {
     LinkedChoice__c choice = held(edit.id);
+    LinkedChoiceSeen.refuseChanged(edit, choice);
+    if (edit.name != null) {
+      refuseBlankName(edit.name, choice.ElectiveSet__r.Season__r.Camp__c);
+    }
+    new LinkedChoiceChecks(choice.ElectiveSet__r, choice, places).refuse(edit);
     LinkedChoice__c changes = new LinkedChoice__c(Id = choice.Id);
     Boolean changing = false;
     if (edit.name != null) {
-      refuseBlankName(edit.name, choice.ElectiveSet__r.Season__r.Camp__c);
       changes.Name = edit.name.trim();
       changing = true;
     }
@@ -152,16 +188,22 @@ public with sharing class LinkedChoiceSaves {
         ]
         .isEmpty()
     ) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
-          'That linked choice is no longer there.',
-          'Reload the page.'
+      throw new SchedulingException(
+        AgentRefusal.reload(
+          'That ' +
+            wordsOfGone(choiceId).singularInSentence('LinkedChoice') +
+            ' is no longer there.'
         )
       );
     }
     return [
       SELECT
         Id,
+        Name,
+        AppliesTo__c,
+        ElectiveSet__c,
+        ElectiveSet__r.Id,
+        ElectiveSet__r.Name,
         ElectiveSet__r.Season__c,
         ElectiveSet__r.Season__r.Camp__c,
         (SELECT Id, Weekday__c, TimeBlock__c FROM Times__r),
@@ -172,11 +214,31 @@ public with sharing class LinkedChoiceSaves {
     ];
   }
 
+  /**
+   * The camp's words for a linked choice deleted since (read from the Recycle Bin, in user mode);
+   * the standard words when even that can't say which camp it was in.
+   */
+  private static CampLabels wordsOfGone(Id choiceId) {
+    for (LinkedChoice__c gone : [
+      SELECT ElectiveSet__r.Season__r.Camp__c
+      FROM LinkedChoice__c
+      WHERE Id = :choiceId
+      WITH USER_MODE
+      ALL ROWS
+    ]) {
+      Id campId = gone.ElectiveSet__r?.Season__r?.Camp__c;
+      if (campId != null) {
+        return CampLabels.forCamp(campId);
+      }
+    }
+    return CampLabels.modelTermsOnly();
+  }
+
   /** A linked choice's name is what a sheet says, so it can't be blank. */
   private static void refuseBlankName(String name, Id campId) {
     if (String.isBlank(name)) {
       CampLabels labels = CampLabels.forCamp(campId);
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give the ' +
           labels.singularInSentence('LinkedChoice') +
           ' a name: it is what a sheet says to choose it.'

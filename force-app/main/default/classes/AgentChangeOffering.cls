@@ -45,9 +45,7 @@ global with sharing class AgentChangeOffering implements AgentRequest.Change {
       // The setup table's own save of one row (ADR 0011).
       result = SetupTablesController.saveRow(record, seen, put.extras);
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' + found.name + '" not saved. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('"' + found.name + '" not saved. ', e);
     }
     if (!result.saved()) {
       throw new AgentWeeks.ConflictException(
@@ -91,7 +89,7 @@ global with sharing class AgentChangeOffering implements AgentRequest.Change {
         put.fields.contains(AgentSetupFields.fieldOf('Offering', key)) &&
         !said.containsKey(key)
       ) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'Say what ' +
             key +
             ' held when you read it (seen), as read_electives_list gives it, so a change someone made since isn\'t overwritten.'
@@ -102,7 +100,7 @@ global with sharing class AgentChangeOffering implements AgentRequest.Change {
 
   private static void refuseNothingAsked(AgentSetupFields.Put put) {
     if (put.fields.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what to change (fields). Its fields: ' +
           String.join(AgentSetupFields.namesOf('Offering'), ', ') +
           '.'
@@ -120,7 +118,7 @@ global with sharing class AgentChangeOffering implements AgentRequest.Change {
       ? record.NoSeatLimit__c
       : now.NoSeatLimit__c;
     if (noLimit && put.fields.contains(Offering__c.Seats__c)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' +
           now.Activity__r.Name +
           '" has No limit, so it has no ' +

@@ -3,9 +3,9 @@
  * (API-1.86 to API-1.89): every file a screen's Download, Excel or Print makes, made here on the
  * person's own computer exactly as the screen makes it. What the screen reads before its file is
  * read (GET /v1/<api>); the file is worked out with the screen's own modules (shipped beside this
- * file: c/shoreshScheduleExport, c/shoreshElectiveSeats downloads.js, c/shoreshLists export.js),
+ * file: c/scheduleExport, c/electiveSeats downloads.js, c/lists export.js),
  * turned into an Excel file by the same code and SheetJS copy the screen uses
- * (c/shoreshDownload workbook.js), and saved in the person's Downloads folder (API-1.90). Nothing
+ * (c/download workbook.js), and saved in the person's Downloads folder (API-1.90). Nothing
  * is sent anywhere else.
  *
  * Print: the screen hands its printout component the pages and asks the browser to print. Here
@@ -16,7 +16,13 @@
 const fs = require("fs");
 const path = require("path");
 const { queryFields } = require("./camp");
-const { refused, asTheScreenReads } = require("./common");
+const {
+  refused,
+  asTheScreenReads,
+  foundByName,
+  oneNamed
+} = require("./common");
+const { scriptError } = require("./support");
 const words = require("./screenWords");
 
 /** What a file holds, as the screens' Excel and Print menus offer it (PUB-6.6). */
@@ -29,6 +35,14 @@ const WHAT = [
   "division",
   "staff"
 ];
+
+/** The camp's word for what a file of each kind holds a choice of (CORE-1.0). */
+const TERM = {
+  group: "Group",
+  activity: "Activity",
+  location: "Location",
+  division: "Division"
+};
 
 /** The Downloads folder, as a browser saves into it: in the Windows profile folder on Windows. */
 function downloadsFolder(env = process.env, platform = process.platform) {
@@ -62,8 +76,8 @@ function printoutPage(page, printout) {
   // Inside a script: no "</script>" can end it early.
   const data = JSON.stringify(printout).replace(/</g, "\\u003c");
   return page.replace(
-    "window.SHORESH_PRINTOUT = /* SHORESH_PRINTOUT */ null;",
-    () => `window.SHORESH_PRINTOUT = ${data};`
+    "window.PRINTOUT = /* PRINTOUT */ null;",
+    () => `window.PRINTOUT = ${data};`
   );
 }
 
@@ -91,33 +105,35 @@ function choiceOf(m, choices, input, t) {
   if (!found) {
     return { problem: `This ${t.sIn("Week")} has no ${kind} to choose.` };
   }
-  const which = String(input.which || "")
-    .trim()
-    .toLowerCase();
+  const which = String(input.which || "").trim();
   const named = found.options.filter((o) => o.key !== m.EVERY);
-  if (!which || which === "every" || which === "all") {
+  if (!which || ["every", "all"].includes(which.toLowerCase())) {
     // Only one of the kind: that one, named as itself.
     return { kind, key: named.length === 1 ? named[0].key : m.EVERY };
   }
-  // As the menu names it, "(removed)" left off as a person says it; a day by its name alone,
-  // unless something is called exactly what was said.
-  const said = (label) => label.toLowerCase().replace(/ \(removed\)$/, "");
-  const exact = named.filter((o) => said(o.label) === which);
-  const matching = exact.length
-    ? exact
-    : named.filter((o) => said(o.label).split(",")[0] === which);
-  if (matching.length > 1) {
-    return {
-      problem: `${matching.length} choices are called ${which}: ${matching.map((o) => o.label).join("; ")}. Say which.`
-    };
-  }
-  const option = matching[0];
-  if (!option) {
-    return {
-      problem: `There is no ${which} to choose. The choices: ${named.map((o) => o.label).join("; ")}.`
-    };
-  }
-  return { kind, key: option.key };
+  // As the menu names it, "(removed)" left off as a person says it, found and refused as every
+  // name is (oneNamed, API-1.182); a day by its name alone, unless something is called what was
+  // said.
+  const said = (label) => label.replace(/ \(removed\)$/, "");
+  // The menu's label itself (as a refusal names it) finds it too.
+  const labels = (o) => [o.label, said(o.label)];
+  const whole = named.some((o) => foundByName(labels(o), which).length);
+  const [one, many] =
+    kind === "day"
+      ? ["day", "days"]
+      : kind === "staff"
+        ? ["staff member", "staff members"]
+        : [t.sIn(TERM[kind]), t.pIn(TERM[kind])];
+  const chosen = oneNamed(named, which, {
+    names: (o) =>
+      whole ? labels(o) : [...labels(o), said(o.label).split(",")[0]],
+    one,
+    many,
+    where: " to choose",
+    input: "which"
+  });
+  if (chosen.problem) return { problem: chosen.problem };
+  return { kind, key: chosen.item.key };
 }
 
 /** The schedule's file, as the Schedules screen's Excel or Print menu makes it. */
@@ -267,8 +283,10 @@ async function makeFile(
   const t = m.buildTerms((body.setup && body.setup.labels) || []);
   let made;
   try {
-    made = MAKERS[capability.makesFile](m, body, input, t);
+    made = MAKERS[capability.does](m, body, input, t);
   } catch (e) {
+    // A bug is said with a support code (client.js, API-1.166), never in JavaScript's words.
+    if (scriptError(e)) throw e;
     // The screen's own refusal (a cell longer than Excel holds), in its words.
     return refused(e.message);
   }
@@ -299,4 +317,7 @@ async function makeFile(
   };
 }
 
-module.exports = { makeFile, downloadsFolder };
+// The files a tool can make, each its `does` (families.js).
+const FILES_MADE = Object.keys(MAKERS);
+
+module.exports = { makeFile, downloadsFolder, FILES_MADE };

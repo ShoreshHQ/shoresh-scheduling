@@ -31,6 +31,9 @@ public with sharing class RowSaves {
     /** A special day just added: what it started from (SpecialDaySeed). */
     @AuraEnabled
     public SpecialDaySeed.Seed seeded;
+    /** A program's days changed: what its season's weeks did following them (WEEK-2.7), or null. */
+    @AuraEnabled
+    public SeasonWeeksFollow.Followed weeksFollowed;
 
     public Boolean saved() {
       return changed.isEmpty() &&
@@ -48,7 +51,7 @@ public with sharing class RowSaves {
   public static Result save(
     SObject record,
     SObject seen,
-    ScreenSaves.Extras extras
+    ScreenSaveExtras extras
   ) {
     if (record == null) {
       throw ScreenErrors.of('These screens can\'t save that.');
@@ -57,6 +60,7 @@ public with sharing class RowSaves {
     ScreenSaves.refuseWhatCannotBeSaved(new List<SObject>{ record });
     // Week ticks and who it covers are for this row only.
     RowExtras.refuseOtherRows(record, extras);
+    SeenRequired.refuseUnseen(record, seen);
     // A special day added here starts from the camp's regular day, in the same save.
     Boolean newSpecialDay =
       record.Id == null &&
@@ -68,6 +72,8 @@ public with sharing class RowSaves {
         : compare(record, seen, extras);
       if (result.saved()) {
         result.id = ScreenSaves.save(new List<SObject>{ record }, extras)[0];
+        // A program's new days: the weeks followed them in the same save (SetupWrite rule 5).
+        result.weeksFollowed = SetupWrite.weeksFollowed();
         if (newSpecialDay) {
           result.seeded = SpecialDaySeed.seed(result.id);
         }
@@ -83,7 +89,7 @@ public with sharing class RowSaves {
   private static Result compare(
     SObject record,
     SObject seen,
-    ScreenSaves.Extras extras
+    ScreenSaveExtras extras
   ) {
     return SeenSaves.row(
       record,

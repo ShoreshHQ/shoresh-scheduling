@@ -190,7 +190,13 @@ public with sharing class SchedulePublish {
     // refuses a second first publish of the week made at the same moment.
     Result result = new Result();
     List<ScheduleDays.DayGrid> days = ScheduleDays.read(draft.Id);
-    if (!WeekTickets.seenNullNever(WeekTickets.stamp(days), seenRevisions)) {
+    if (
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.WHOLE_WEEK,
+        WeekTickets.stamp(days),
+        seenRevisions
+      )
+    ) {
       result.draftChanged = true;
       return result;
     }
@@ -408,13 +414,13 @@ public with sharing class SchedulePublish {
     List<ScheduleDays.DayGrid> days
   ) {
     if (days.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is nothing to publish yet, so nothing was published.'
       );
     }
     for (ScheduleDays.DayGrid day : days) {
       if (day.grid == null) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           DayWords.say(day.day) +
             ' could not be read (' +
             day.problem +

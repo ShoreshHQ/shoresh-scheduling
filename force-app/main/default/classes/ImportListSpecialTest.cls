@@ -57,7 +57,9 @@ private class ImportListSpecialTest {
   }
 
   private static ImportSetupSaves.Result save(Map<String, Object> sent) {
-    return ImportController.saveList(JSON.serialize(sent));
+    return ImportController.saveList(
+      ImportTestPlans.asSeen(JSON.serialize(sent))
+    );
   }
 
   private static String refusal(Map<String, Object> sent) {
@@ -81,7 +83,7 @@ private class ImportListSpecialTest {
   // SPECIAL-2.3, SPECIAL-2.6
   @IsTest
   static void addsSpecialDaysStartedFromTheRegularDayAndEventsAtTheirPlaceWithinBounds() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Main: Period 1, Period 2, Lunch; three groups; runs Monday to Thursday; six weeks.
       Map<String, Id> ids = SetTimeTestData.camp();
       Id seasonId = ids.get('Season');
@@ -118,14 +120,19 @@ private class ImportListSpecialTest {
         );
       }
 
+      // The review's stamp is read before the save, as the screen reads it with the setup.
+      String sent = ImportTestPlans.asSeen(
+        JSON.serialize(plan(seasonId, records))
+      );
       Test.startTest();
       Integer before = Limits.getQueries();
-      ImportSetupSaves.Result result = save(plan(seasonId, records));
+      ImportSetupSaves.Result result = ImportController.saveList(sent);
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
 
-      // Bound: measured 23 (2026-11-25).
-      Assert.isTrue(used < 28, 'Queries for a 60-item list: ' + used);
+      // Bound: measured 31 (2026-12-01, with #649's stamp; 23 before the save compared the setup
+      // with what the review read, CORE-6.29).
+      Assert.isTrue(used < 35, 'Queries for a 60-item list: ' + used);
       Assert.areEqual(30, result.added.get('SpecialDay'));
       Assert.areEqual(30, result.added.get('SpecialEvent'));
       Assert.areEqual(1, result.added.get('Location'));
@@ -175,9 +182,9 @@ private class ImportListSpecialTest {
   // SPECIAL-2.3
   @IsTest
   static void changesOnlyNotesAndAnEventsPlaceAndNeverRenamesOrPlacesASpecialDay() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Season__c season = ShoreshTestData.season(
-        ShoreshTestData.camp('Cedar Bend (made up)').Id,
+    System.runAs(TestData.scheduler()) {
+      Season__c season = TestData.season(
+        TestData.camp('Cedar Bend (made up)').Id,
         'Summer 2027'
       );
       Location__c lake = new Location__c(
@@ -274,13 +281,13 @@ private class ImportListSpecialTest {
   // SPECIAL-2.3
   @IsTest
   static void aSpecialItemOfAnotherSeasonIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Season__c season = ShoreshTestData.season(
-        ShoreshTestData.camp('Cedar Bend (made up)').Id,
+    System.runAs(TestData.scheduler()) {
+      Season__c season = TestData.season(
+        TestData.camp('Cedar Bend (made up)').Id,
         'Summer 2027'
       );
-      Season__c other = ShoreshTestData.season(
-        ShoreshTestData.camp('Birch Run (made up)').Id,
+      Season__c other = TestData.season(
+        TestData.camp('Birch Run (made up)').Id,
         'Summer 2027'
       );
       SpecialEvent__c carnival = new SpecialEvent__c(
@@ -320,7 +327,7 @@ private class ImportListSpecialTest {
   // SPECIAL-2.8
   @IsTest
   static void undoRemovesWhatTheListAddedAndKeepsOnesWorkedOnSince() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id seasonId = ids.get('Season');
       Location__c lake = new Location__c(
@@ -453,9 +460,9 @@ private class ImportListSpecialTest {
   // SPECIAL-2.7
   @IsTest
   static void deletingASpecialDayOrEventOnTheScreenIsRememberedForTheList() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Cedar Bend (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Cedar Bend (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       SpecialDay__c colorWar = new SpecialDay__c(
         Season__c = season.Id,
         Name = 'Color War'

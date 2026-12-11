@@ -63,9 +63,7 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
       // The Copy season page's own Copy.
       SeasonSetupController.copySeason(season.Id, name, start);
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' + season.Name + '" not copied. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('"' + season.Name + '" not copied. ', e);
     }
     return 'Copied "' +
       season.Name +
@@ -89,17 +87,17 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
     Date start = dateOf(AgentFields.text(body, 'start_date'));
     Map<String, Object> seen = AgentSetupFields.given(body.get('seen'));
     if (seen.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Send the dates read_season_copy said as seen, so a change someone made since isn\'t copied unseen.'
       );
     }
     lock(season.Id);
-    refuseTaken(name);
+    refuseTaken(name, season.Camp__c, null);
     Map<String, String> now;
     try {
       now = seenOf(SeasonSetupController.previewCopy(season.Id, start));
     } catch (Exception e) {
-      throw new ShoreshException(ScreenErrors.words(e));
+      throw AgentRefusal.wrapped('', e);
     }
     if (!sameAs(now, seen)) {
       throw new AgentWeeks.ConflictException(
@@ -127,7 +125,7 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
     try {
       return Date.valueOf(asked.trim());
     } catch (Exception e) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give the new first day (start_date) as a date like 2027-06-28.'
       );
     }
@@ -157,33 +155,19 @@ global with sharing class AgentCopySeason implements AgentRequest.Change, AgentA
   }
 
   /**
-   * A name a season the person sees already has is refused: the AI, and every season named
-   * after it, could no longer tell the two apart (OutgoingRows.seasonCalled).
+   * A name another season of the camp already has is refused, in the camp's word, as the screens
+   * refuse it (SeasonNames, WEEK-1.8): a season's name is its camp's own, and an AI names another
+   * camp's season with its camp (API-1.175). itself: the season being renamed, whose capitals may
+   * change.
    */
-  public static void refuseTaken(String name) {
-    refuseTaken(name, null);
-  }
-
-  /** The same, but for the season being renamed itself, whose capitals may change. */
-  public static void refuseTaken(String name, Id itself) {
+  public static void refuseTaken(String name, Id campId, Id itself) {
     if (String.isBlank(name)) {
       return; // The page's own Copy says to give it a name.
     }
-    if (
-      ![
-          SELECT Id
-          FROM Season__c
-          WHERE Name = :name AND Id != :itself
-          WITH USER_MODE
-          LIMIT 1
-        ]
-        .isEmpty()
-    ) {
-      throw new ShoreshException(
-        'There is already a season called "' +
-          name.left(80) +
-          '". Nothing was changed.'
-      );
+    try {
+      SeasonNames.refuseTaken(name, campId, itself);
+    } catch (SchedulingException e) {
+      throw new SchedulingException(e.getMessage() + ' Nothing was changed.');
     }
   }
 

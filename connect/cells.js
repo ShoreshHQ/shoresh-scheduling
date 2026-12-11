@@ -3,16 +3,22 @@
  * place_special_event (API-1.11, API-1.38 to API-1.40, API-1.45, API-1.65, API-1.75): an edit of one or several
  * cells of a Generated Schedule or Manual Build week, worked out here exactly as the screen's grid works it out. The week is
  * read as Generated Schedule reads it (GET /v1/week_checks, the counter's own read), opened as the
- * screen opens it (c/shoreshGeneratedSchedule counter.js), and the edit made with the week
- * editor's own module (c/shoreshWeekEditor handEdits.js, shipped beside this file): the same
- * moves, swaps, pastes, refusals and words. Its runs then go to the screen's own save
+ * screen opens it (c/generatedSchedule counter.js), and the edit made with the week
+ * editor's own modules (c/weekEditor commands.js and handEdits.js, shipped beside this
+ * file): the same commands, moves, swaps, pastes, refusals and words. Its runs then go to the screen's own save
  * (POST /v1/schedule_cell, /v1/move_cell, /v1/take_out_cell, /v1/copy_cells or
  * /v1/rainy_day), and, as the screen's history does, its runs back are held for Undo
- * for the rest of the conversation (undo.js, API-1.14). Only finding the cells by their names is
+ * while the connector runs (undo.js, API-1.14). Only finding the cells by their names is
  * done here.
  */
-const { locksAfter } = require("./undo");
-const { foldName: fold } = require("./common");
+const {
+  foldName: fold,
+  foundByName,
+  sameNameSaid,
+  namesSaid,
+  noneSaid,
+  oneNamed
+} = require("./common");
 
 // The most group days a clear's yes dialog names (WEEK-6.15).
 const MOST_ROWS = 20;
@@ -25,12 +31,6 @@ class Refused extends Error {
   }
 }
 
-function namesSaid(things, names) {
-  return names.length
-    ? `The ${things}: ${names.join(", ")}.`
-    : `There are no ${things} yet.`;
-}
-
 /**
  * What a list holds in the camp's words, one and many, as a sentence says them ("Edah", "Edot":
  * CORE-1.0, never the word with "s" added).
@@ -40,30 +40,16 @@ function wordsOf(t, term) {
 }
 
 /**
- * The one that reads as asked, or a refusal naming what there is (never guessed); what: the
- * list's words (wordsOf).
+ * The index of the one found as asked, or refused as every name is (common.js oneNamed,
+ * API-1.182); never guessed. nameOf: the names an item answers to (its name first); what: the
+ * list's words (wordsOf); where: where it was looked for; input: the field that names it.
  */
-function onlyOne(list, asked, nameOf, what, where) {
-  if (!fold(asked)) {
-    throw new Refused(`Say which ${what.one}.`);
+function onlyOne(list, asked, nameOf, what, where, input) {
+  const found = oneNamed(list, asked, { names: nameOf, ...what, where, input });
+  if (found.problem) {
+    throw new Refused(found.problem);
   }
-  const found = list.filter((x) =>
-    nameOf(x).some((n) => fold(n) === fold(asked))
-  );
-  if (found.length === 1) {
-    return list.indexOf(found[0]);
-  }
-  if (found.length > 1) {
-    throw new Refused(
-      `Two ${what.many} are called "${String(asked).slice(0, 80)}"${where}. Nothing was changed.`
-    );
-  }
-  throw new Refused(
-    `There is no ${what.one} called "${String(asked).slice(0, 80)}"${where}. ${namesSaid(
-      what.many,
-      list.map((x) => nameOf(x)[0])
-    )}`
-  );
+  return found.at;
 }
 
 /**
@@ -101,30 +87,31 @@ function dayIn(ctx, m, asked, weekName, toolSaysReplaced = false) {
   return d;
 }
 
-function groupIn(ctx, d, asked) {
+function groupIn(ctx, d, asked, input = "group") {
   return onlyOne(
     ctx.week[d].groups,
     asked,
     (g) => [g.name],
     wordsOf(ctx.t, "Group"),
-    " on that day"
+    " on that day",
+    input
   );
 }
 
 /** The time block by its name ("Period 2") or its start ("09:00"). */
-function blockIn(ctx, d, asked) {
+function blockIn(ctx, d, asked, input = "time") {
   const blocks = ctx.week[d].blocks;
   const what = wordsOf(ctx.t, "TimeBlock");
-  const byName = blocks.filter((b) => fold(b.name) === fold(asked));
-  if (byName.length) {
-    return onlyOne(blocks, asked, (b) => [b.name], what, " on that day");
+  if (foundByName(blocks, asked, (b) => b.name).length) {
+    return onlyOne(blocks, asked, (b) => [b.name], what, " on that day", input);
   }
   return onlyOne(
     blocks,
     asked,
     (b) => [b.name, String(b.startTime || "").slice(0, 5)],
     what,
-    " on that day"
+    " on that day",
+    input
   );
 }
 
@@ -133,8 +120,8 @@ function cellOf(ctx, m, input, weekName, prefix = "") {
   const day = dayIn(ctx, m, input[`${prefix}day`], weekName);
   return {
     day,
-    group: groupIn(ctx, day, input[`${prefix}group`]),
-    block: blockIn(ctx, day, input[`${prefix}time`])
+    group: groupIn(ctx, day, input[`${prefix}group`], `${prefix}group`),
+    block: blockIn(ctx, day, input[`${prefix}time`], `${prefix}time`)
   };
 }
 
@@ -195,72 +182,65 @@ function contextOf(m, body) {
   };
 }
 
+/** Groups found on a day (their indexes), side by side as it shows them, or refused in words (lead). */
+function sideBySideIn(ctx, m, d, found, lead) {
+  const groups = m.sideBySide(found);
+  if (!groups) {
+    throw new Refused(
+      `${lead} side by side, as the day shows them: ${ctx.week[d].groups.map((x) => x.name).join(", ")}.`
+    );
+  }
+  return groups;
+}
+
+/** The range asked for on a day: the groups found, and the time blocks from time to through_time. */
+function rangeIn(ctx, d, groups, input) {
+  const top = blockIn(ctx, d, input.time);
+  const bottom = input.through_time
+    ? blockIn(ctx, d, input.through_time, "through_time")
+    : top;
+  return { day: d, groups, top, bottom };
+}
+
+/** A tool's step (toolStep's) as an edit: its runs and words, or nothing to change. */
+function toolEdit(step) {
+  if (step.nothing) {
+    return { nothing: step.nothing };
+  }
+  return { runs: step.result.runs, label: step.label, said: step.said };
+}
+
 /**
  * copy_cells as the screen's Daily View copies and pastes: the cells of the groups and times
  * asked for (one cell per placement, a placement chosen whole, as the grid chooses a block of
- * cells), pasted with their top left at the cell asked for, on that day's grid.
+ * cells), pasted with their top left at the cell asked for, on that day's grid (commands.js
+ * copyRange and pasteOnDay).
  */
-function copyTool(ctx, m, input, weekName) {
+function copyEdit(capability, ctx, m, input, weekName) {
   const d = dayIn(ctx, m, input.day, weekName);
-  const groups = (Array.isArray(input.groups) ? input.groups : [input.groups])
-    .map((g) => groupIn(ctx, d, g))
-    .sort((a, b) => a - b);
-  groups.forEach((g, i) => {
-    if (i > 0 && g !== groups[i - 1] + 1) {
-      throw new Refused(
-        `Copy groups side by side, as the day shows them: ${ctx.week[d].groups.map((x) => x.name).join(", ")}.`
-      );
-    }
-  });
-  let top = blockIn(ctx, d, input.time);
-  let bottom = input.through_time ? blockIn(ctx, d, input.through_time) : top;
-  if (bottom < top) {
-    [top, bottom] = [bottom, top];
-  }
-  const day = ctx.week[d];
-  groups.forEach((g) => {
-    const first = m.placement(day, g, top);
-    const last = m.placement(day, g, bottom);
-    top = Math.min(top, first.first);
-    bottom = Math.max(bottom, last.first + last.length - 1);
-  });
-  const cells = [];
-  groups.forEach((g) => {
-    for (let b = top; b <= bottom; b++) {
-      if (m.placement(day, g, b).first === b) {
-        cells.push({ row: b, column: g, slot: { day: d, group: g, block: b } });
-      }
-    }
-  });
-  const copied = m.copyStep(ctx, cells, (slot, x) =>
-    x.items.find((i) => m.identity(i) === m.owner(slot))
+  const asked = Array.isArray(input.groups) ? input.groups : [input.groups];
+  const groups = sideBySideIn(
+    ctx,
+    m,
+    d,
+    asked.map((g) => groupIn(ctx, d, g, "groups")),
+    "Copy groups"
   );
+  const copied = m.copyRange(ctx, rangeIn(ctx, d, groups, input));
   if (copied.refused) {
     throw new Refused(copied.refused);
   }
   const to = cellOf(ctx, m, input, weekName, "to_");
-  const slotAt = (row, column) => {
-    const target = ctx.week[to.day];
-    return target.groups[column] && target.blocks[row]
-      ? { day: to.day, group: column, block: row }
-      : null;
-  };
-  return m.pasteTool(
-    ctx,
-    copied.clip,
-    { row: to.block, column: to.group },
-    slotAt,
-    m.slotName(ctx, to)
-  );
+  return toolEdit(m.pasteOnDay(ctx, copied.clip, to));
 }
 
 /**
- * clear_day and clear_week (API-1.143) as Manual Build's Edit menu clears (shoreshManualBuild
+ * clear_day and clear_week (API-1.143) as Manual Build's Edit menu clears (manualBuild
  * handleClearDay, handleClearGroupDay, handleClearWeek): the day for every group, or for one
- * group, or the whole week, by the week editor's own tool, with the screen's own preview
- * (handEdits.js clearPreview) for Shoresh to ask first. Generated Schedule has no such tool.
+ * group, or the whole week, by the week editor's own command (commands.js clearCommand), with the
+ * screen's own preview for Shoresh to ask first. Generated Schedule has no such tool.
  */
-function clearStep(capability, ctx, m, input, weekName) {
+function clearEdit(capability, ctx, m, input, weekName) {
   if (ctx.liveLocks) {
     throw new Refused(
       `Clear ${capability.name === "clear_week" ? "week" : "day"} is on Manual Build only. Nothing was changed.`
@@ -268,30 +248,23 @@ function clearStep(capability, ctx, m, input, weekName) {
   }
   let tool;
   if (capability.name === "clear_week") {
-    tool = {
-      kind: "clear",
-      dates: ctx.week.map((day) => day.dateValue),
-      name: weekName,
-      inWeek: true
-    };
+    tool = m.clearWeekTool(ctx, weekName);
   } else {
     // The screen offers Clear day on a special day too; its tool says it is left as it is.
     const d = dayIn(ctx, m, input.day, weekName, true);
-    const day = ctx.week[d];
-    const name = ctx.dayNameOf(day.dateValue);
-    tool = { kind: "clear", dates: [day.dateValue], name };
-    if (input.group !== undefined) {
-      const grp = day.groups[groupIn(ctx, d, input.group)];
-      tool = { ...tool, groupId: grp.id, name: `${grp.name} · ${name}` };
-    }
+    tool = m.clearDayTool(
+      ctx,
+      d,
+      input.group === undefined ? undefined : groupIn(ctx, d, input.group)
+    );
   }
-  const step = m.toolStep(ctx, tool);
+  const step = m.clearCommand(ctx, tool);
   if (step.nothing) {
     return { nothing: step.nothing };
   }
   // Asked first as the screen asks it (WEEK-6.15): its own preview, said by Shoresh for the yes.
   // The person's yes dialog doesn't scroll, so it names at most MOST_ROWS group days.
-  const { lines, rows } = m.clearPreview(ctx, step);
+  const { lines, rows } = step.preview;
   const preview =
     rows > MOST_ROWS
       ? [
@@ -300,61 +273,44 @@ function clearStep(capability, ctx, m, input, weekName) {
           ...lines.slice(rows)
         ]
       : lines;
-  return {
-    runs: step.result.runs,
-    label: step.label,
-    said: step.said,
-    preview
-  };
+  return { ...toolEdit(step), preview };
 }
 
 /**
- * rainy_day as the screen's Edit > Rainy day… does (shoreshWeekEditor rainyTool and
- * runRainyDay): the day's outdoor activities switched to their rain plans by the editor's own tool,
- * locked cells (Generated) left as they are. With the marks it leaves on the day ("Rain plan full",
- * switched), and the day's marks as read (seen).
+ * rainy_day as the screen's Edit > Rainy day… does (weekEditor runRainyDay, by the
+ * editor's own command, commands.js rainyDay): the day's outdoor activities switched to their rain
+ * plans, locked cells (Generated) left as they are. With the marks it leaves on the day ("Rain
+ * plan full", switched), and the day's marks as read (seen).
  */
-function rainyDay(ctx, m, input, weekName) {
+function rainyEdit(capability, ctx, m, input, weekName) {
   const day = ctx.week[dayIn(ctx, m, input.day, weekName)];
-  const name = ctx.dayNameOf(day.dateValue);
-  const step = m.toolStep(ctx, {
-    kind: "rain",
-    dates: [day.dateValue],
-    name,
-    label: `Rainy ${name}`,
-    model: m.rainModel(ctx.draft, ctx.week, ctx.electivePlaces),
-    // A Lock beats a switch (Generated): the cells locked now are left as they are.
-    locks: ctx.liveLocks ? new Set(ctx.liveLocks) : null
-  });
+  const step = m.rainyDay(ctx, ctx.draft, day.dateValue);
   if (step.nothing) {
     return { nothing: step.nothing };
   }
-  const before = day.rain || [];
+  const { date, before, after } = step.marks;
   return {
-    runs: step.result.runs,
-    label: step.label,
-    said: step.said,
-    rain: [
-      { day: day.dateValue, cells: m.marksAfter(before, step.result.marks) }
-    ],
+    ...toolEdit(step),
+    rain: [{ day: date, cells: after }],
     seen: before
   };
 }
 
 /**
  * place_special_event as choosing a special event from the screen's list puts it over the cells
- * chosen (shoreshWeekEditor placeEvent): the groups side by side and times asked for on one day,
- * widened to whole placements (rowsCovered), each group's cells holding the event (placeOverStep: a
+ * chosen (weekEditor placeEvent, commands.js placeOverRange): the groups side by side and
+ * times asked for on one day, widened to whole placements, each group's cells holding the event (a
  * fixed or recurring activity is covered, as a hand edit may; a locked cell refuses it), labelled
  * as the screen labels it ("Placed Color War · Bunk 1 to Bunk 2 · Monday · Period 1 to Period 2").
  */
-function placeEvent(ctx, m, input, weekName) {
+function eventEdit(capability, ctx, m, input, weekName) {
   const e = onlyOne(
     ctx.events,
     input.event,
     (x) => [x.Name],
     wordsOf(ctx.t, "SpecialEvent"),
-    " in this season"
+    " in this season",
+    "event"
   );
   const event = ctx.events[e];
   const d = dayIn(ctx, m, input.day, weekName);
@@ -364,61 +320,28 @@ function placeEvent(ctx, m, input, weekName) {
       `Say which ${ctx.t.pIn("Group")} (groups), like ${ctx.t.s("Group")} 3.`
     );
   }
-  const groups = [...new Set(asked.map((g) => groupIn(ctx, d, g)))].sort(
-    (a, b) => a - b
+  const groups = sideBySideIn(
+    ctx,
+    m,
+    d,
+    [...new Set(asked.map((g) => groupIn(ctx, d, g, "groups")))],
+    `Choose ${ctx.t.pIn("Group")}`
   );
-  groups.forEach((g, i) => {
-    if (i > 0 && g !== groups[i - 1] + 1) {
-      throw new Refused(
-        `Choose ${ctx.t.pIn("Group")} side by side, as the day shows them: ${ctx.week[d].groups.map((x) => x.name).join(", ")}.`
-      );
-    }
-  });
-  let top = blockIn(ctx, d, input.time);
-  let bottom = input.through_time ? blockIn(ctx, d, input.through_time) : top;
-  if (bottom < top) {
-    [top, bottom] = [bottom, top];
-  }
-  const cells = [];
-  groups.forEach((g) => {
-    for (let b = top; b <= bottom; b++) {
-      cells.push({ slot: { day: d, group: g, block: b } });
-    }
-  });
-  const rows = m
-    .rowsCovered(ctx.week, cells)
-    .sort((a, b) => a.day - b.day || a.group - b.group);
-  const result = m.placeOverStep(ctx, rows, `S:${event.Id}`, event.Name);
+  const result = m.placeOverRange(
+    ctx,
+    rangeIn(ctx, d, groups, input),
+    `S:${event.Id}`,
+    event.Name
+  );
   if (result.refused) {
     throw new Refused(result.refused);
   }
   if (!result.runs.length) {
     return {
-      nothing: `Nothing to place: ${m.rangeName(ctx, rows)} already holds ${event.Name}.`
+      nothing: `Nothing to place: ${m.rangeName(ctx, result.rows)} already holds ${event.Name}.`
     };
   }
   return { runs: result.runs, label: result.label };
-}
-
-/**
- * The ones spelled exactly as asked when any of the season's names is (exact); otherwise the ones
- * that read the same (AgentNamed.called).
- */
-function called(list, nameOf, asked, exact) {
-  return exact
-    ? list.filter((x) => nameOf(x) === asked)
-    : list.filter((x) => fold(nameOf(x)) === fold(asked));
-}
-
-/** Two or more that read the same, named, in the server's words (AgentNamed.sameNameSaid). */
-function sameNameSaid(names, things) {
-  const quoted = names.map((n) => `"${n}"`);
-  const unsure = ", so Shoresh can't tell which you mean. Nothing was changed.";
-  if (new Set(quoted).size === 1) {
-    return `There are ${quoted.length} ${things} called ${quoted[0]}${unsure}`;
-  }
-  const last = quoted.pop();
-  return `${quoted.join(", ")} and ${last} are ${quoted.length === 1 ? "both" : "all"} ${things} with that name${unsure}`;
 }
 
 /**
@@ -428,10 +351,17 @@ function sameNameSaid(names, things) {
  */
 function typedOf(ctx, m, asked) {
   const all = ctx.draft.activities || [];
-  const exact =
-    all.some((a) => a.name === asked) || ctx.sets.some((e) => e.Name === asked);
-  const activities = called(all, (a) => a.name, asked, exact);
-  const sets = called(ctx.sets, (e) => e.Name, asked, exact);
+  // One list, so a name spelled exactly as one of either wins over look-alikes of both.
+  const found = foundByName(
+    [
+      ...all.map((activity) => ({ activity, name: activity.name })),
+      ...ctx.sets.map((set) => ({ set, name: set.Name }))
+    ],
+    asked,
+    (x) => x.name
+  );
+  const activities = found.filter((x) => x.activity).map((x) => x.activity);
+  const sets = found.filter((x) => x.set).map((x) => x.set);
   const said = String(asked).slice(0, 80);
   const { t } = ctx;
   if (activities.length && sets.length) {
@@ -463,13 +393,18 @@ function typedOf(ctx, m, asked) {
   }
   const byName = (a, b) => a.localeCompare(b);
   throw new Refused(
-    `There is no ${t.sIn("Activity")} or ${t.sIn("ElectiveSet")} called "${said}" in this season. ${namesSaid(
-      `${t.pIn("Activity")} and ${t.pIn("ElectiveSet")}`,
+    noneSaid(
+      asked,
+      {
+        one: `${t.sIn("Activity")} or ${t.sIn("ElectiveSet")}`,
+        many: `${t.pIn("Activity")} and ${t.pIn("ElectiveSet")}`
+      },
       [
         ...(ctx.draft.activities || []).map((a) => a.name).sort(byName),
         ...ctx.sets.map((e) => e.Name).sort(byName)
-      ]
-    )}`
+      ],
+      { where: " in this season", input: "activity" }
+    )
   );
 }
 
@@ -478,10 +413,10 @@ function typedOf(ctx, m, asked) {
  * editor's pick): Open clears the placement there and an activity goes in for its full length,
  * from the placement's first time block, into Open cells after it (placeStep: "(2 of 3)" when it
  * runs out of room, "in place of" a fixed or recurring activity it covers); an elective set holds
- * each time block of the placement on its own (placeElective: rowsCovered, placeOverStep). One
+ * each time block of the placement on its own (placeElective: commands.js placeOver). One
  * group's cell, as Group View types in it.
  */
-function typeStep(ctx, m, input, weekName) {
+function typeEdit(capability, ctx, m, input, weekName) {
   return typedIn(ctx, m, input, cellOf(ctx, m, input, weekName));
 }
 
@@ -494,10 +429,9 @@ function typedIn(ctx, m, input, slot) {
   if (asked && fold(asked) !== "open") {
     const typed = typedOf(ctx, m, asked);
     if (typed.set) {
-      const rows = m.rowsCovered(ctx.week, [{ slot }]);
-      const result = m.placeOverStep(
+      const result = m.placeOver(
         ctx,
-        rows,
+        [{ slot }],
         `E:${typed.set.Id}`,
         typed.set.Name,
         true
@@ -507,7 +441,7 @@ function typedIn(ctx, m, input, slot) {
       }
       if (!result.runs.length) {
         return {
-          nothing: `Nothing to change: ${m.rangeName(ctx, rows)} already holds ${now}.`
+          nothing: `Nothing to change: ${m.rangeName(ctx, result.rows)} already holds ${now}.`
         };
       }
       return { runs: result.runs, label: result.label };
@@ -544,7 +478,7 @@ function lengthStep(ctx, m, from, input) {
   const day = ctx.week[from.day];
   const at = m.placement(day, from.group, from.block);
   const name = ctx.nameOf(at.slot, day);
-  const last = blockIn(ctx, from.day, input.ends_at);
+  const last = blockIn(ctx, from.day, input.ends_at, "ends_at");
   if (!m.canMove(at.slot)) {
     throw new Refused(
       `${m.slotName(ctx, from)} holds ${name}, which has no length to change. Nothing was changed.`
@@ -562,51 +496,62 @@ function lengthStep(ctx, m, from, input) {
   return { runs: step.runs, label: step.label, said: null };
 }
 
-/** The edit asked for, worked out by the screen's own module: { runs, label, said } or a refusal. */
-function stepOf(capability, ctx, m, input, weekName) {
-  if (capability.name === "place_special_event") {
-    return placeEvent(ctx, m, input, weekName);
-  }
-  if (capability.name === "rainy_day") {
-    return rainyDay(ctx, m, input, weekName);
-  }
-  if (capability.name === "clear_day" || capability.name === "clear_week") {
-    return clearStep(capability, ctx, m, input, weekName);
-  }
-  if (capability.name === "change_schedule_cell") {
-    return typeStep(ctx, m, input, weekName);
-  }
-  if (capability.name === "copy_cells") {
-    const step = m.toolStep(ctx, copyTool(ctx, m, input, weekName));
-    if (step.nothing) {
-      return { nothing: step.nothing };
-    }
-    return { runs: step.result.runs, label: step.label, said: step.said };
-  }
+/** The cell asked for, refused unless it still holds what the agent saw (checkWas). */
+function seenCell(ctx, m, input, weekName) {
   const from = cellOf(ctx, m, input, weekName);
   checkWas(ctx, m, from, input.was);
-  if (capability.name === "change_cell_length") {
-    return lengthStep(ctx, m, from, input);
-  }
-  const step =
-    capability.name === "move_cell"
-      ? m.moveStep(ctx, from, cellOf(ctx, m, input, weekName, "to_"))
-      : // What has no move of its own (a special event or elective set, API-1.154) goes as
-        // Delete on the screen does.
-        m.takeOutStep(ctx, from) || m.deleteStep(ctx, from);
+  return from;
+}
+
+/** A step of the week editor's as an edit: its runs and label, a refusal, or nothing (said). */
+function stepEdit(step, nothing) {
   if (!step || (step.runs && !step.runs.length)) {
-    return {
-      nothing:
-        capability.name === "move_cell"
-          ? "Put back: it is already there. Nothing was changed."
-          : `Nothing to take out: ${m.slotName(ctx, from)} is Open.`
-    };
+    return { nothing };
   }
   if (step.refused) {
     throw new Refused(step.refused);
   }
   return { runs: step.runs, label: step.label, said: null };
 }
+
+/** change_cell_length (lengthStep). */
+function lengthEdit(capability, ctx, m, input, weekName) {
+  return lengthStep(ctx, m, seenCell(ctx, m, input, weekName), input);
+}
+
+/** move_cell as dragging a cell to another does (the week editor's moveStep). */
+function moveEdit(capability, ctx, m, input, weekName) {
+  const from = seenCell(ctx, m, input, weekName);
+  return stepEdit(
+    m.moveStep(ctx, from, cellOf(ctx, m, input, weekName, "to_")),
+    "Put back: it is already there. Nothing was changed."
+  );
+}
+
+/**
+ * take_out_cell as taking a cell out does (takeOutStep); what has no move of its own (a special
+ * event or elective set, API-1.154) goes as Delete on the screen does.
+ */
+function takeOutEdit(capability, ctx, m, input, weekName) {
+  const from = seenCell(ctx, m, input, weekName);
+  return stepEdit(
+    m.takeOutStep(ctx, from) || m.deleteStep(ctx, from),
+    `Nothing to take out: ${m.slotName(ctx, from)} is Open.`
+  );
+}
+
+/** Each edit tool, by name: { runs, label, said } or a refusal, worked out by the screen's own modules. */
+const EDITS = {
+  place_special_event: eventEdit,
+  rainy_day: rainyEdit,
+  clear_day: clearEdit,
+  clear_week: clearEdit,
+  change_schedule_cell: typeEdit,
+  copy_cells: copyEdit,
+  change_cell_length: lengthEdit,
+  move_cell: moveEdit,
+  take_out_cell: takeOutEdit
+};
 
 /**
  * The edit, made as the person: read, worked out here, saved through the screen's own save.
@@ -630,7 +575,7 @@ async function editCells(
   const weekName = body.week_name ?? input.week;
   let step;
   try {
-    step = stepOf(capability, ctx, m, input, weekName);
+    step = EDITS[capability.name](capability, ctx, m, input, weekName);
   } catch (e) {
     if (e instanceof Refused) {
       return { ok: false, status: e.status, text: e.message };
@@ -640,14 +585,24 @@ async function editCells(
   if (step.nothing) {
     return { ok: true, status: 200, text: step.nothing };
   }
-  const sent = m.serverRunsOf(step.runs, ctx.week);
-  // Manual Build has no locks: its runs go as its screen sends them, without any.
-  const runs = ctx.liveLocks ? m.stampLocks(sent, ctx.liveLocks) : sent;
+  // One hand edit, as the screen's save queue makes it (handEditSave.js): the runs as the server
+  // takes them and the one lock gate (LOCK-4.13: nothing that would alter a locked cell is sent,
+  // whichever tool worked it out; the server refuses it too); sent stamped with the locks the
+  // agent read, as the screen stamps (locks.js runsAsSent; Manual Build has none: its runs go as
+  // its screen sends them).
+  const edit = m.handEdit(step.runs, ctx.week, ctx.liveLocks);
+  if (edit.locked) {
+    return {
+      ok: false,
+      status: 400,
+      text: m.lockedWords(ctx, edit.locked)
+    };
+  }
   const saved = await send(capability.api, {
     ...fields,
     change: step.label,
     said: step.said || "",
-    runs,
+    runs: m.runsAsSent(edit.runs, ctx.liveLocks),
     // The week as the agent read it: the save holds the week and refuses it if changed since.
     ...(input.seen ? { revision: input.seen } : {}),
     // A rainy day's marks, and the day's marks as read.
@@ -657,21 +612,15 @@ async function editCells(
     ...(input.confirm === undefined ? {} : { confirm: input.confirm })
   });
   if (saved.undo && saved.undo.kind === "edit") {
-    // Its Undo, as the editor's history holds it: the runs back, for this conversation only.
-    hold(saved.undo, {
-      sent,
-      before: ctx.liveLocks,
-      after: locksAfter(m, sent, ctx.liveLocks),
-      rain: step.rain,
-      rainSeen: step.seen
-    });
+    // Its Undo, as the editor's history holds it: the runs back, while the connector runs.
+    hold(saved.undo, m.heldEdit(edit, step.rain, step.seen));
   }
   return answer(saved);
 }
 
 /**
  * A special day's or event's own schedule as its page hands it to the week editor
- * (shoreshSpecialSchedule: planName, takesElectives, its activities; no locks, nothing away), from
+ * (specialSchedule: planName, takesElectives, its activities; no locks, nothing away), from
  * what the page opens (GET /v1/change_special_schedule_cell). One day; its columns are the day's
  * groups.
  */
@@ -706,7 +655,7 @@ function specialContextOf(m, body) {
  * change_special_schedule_cell (API-1.77) as typing in a cell on its page does: the page types
  * through the same week editor as the week screens (typedIn), so the runs are its steps'; they go
  * to the page's own save (POST /v1/change_special_schedule_cell), and, as the page's history does,
- * their runs back are held for Undo for the conversation (undo.js, API-1.14).
+ * their runs back are held for Undo while the connector runs (undo.js, API-1.14).
  */
 async function specialCell(
   capability,
@@ -735,7 +684,8 @@ async function specialCell(
         input.column,
         (g) => [g.name],
         wordsOf(ctx.t, ctx.columns),
-        " in this schedule"
+        " in this schedule",
+        "column"
       ),
       block: blockIn(ctx, 0, input.time)
     };
@@ -749,14 +699,15 @@ async function specialCell(
   if (step.nothing) {
     return { ok: true, status: 200, text: step.nothing };
   }
-  const sent = m.serverRunsOf(step.runs, ctx.week);
+  // The page has no locks: its runs go as they are (handEditSave.js, as the week's).
+  const edit = m.handEdit(step.runs, ctx.week, null);
   const saved = await send(capability.api, {
     ...fields,
     change: step.label,
-    runs: sent
+    runs: edit.runs
   });
   if (saved.undo && saved.undo.kind === "edit") {
-    hold(saved.undo, { sent, before: null, after: null });
+    hold(saved.undo, m.heldEdit(edit));
   }
   return answer(saved);
 }
@@ -833,18 +784,19 @@ function draftOf(m, body, input) {
     const read = days.filter(
       (day) => !day.problem && !ctx.replaced.get(day.dateValue)
     );
-    // Two groups with the name asked for can't be told apart: refused, as a cell edit is.
+    // Two groups with the name asked for can't be told apart: refused, as a cell edit is. The
+    // name is looked for across the days read, so "none" is said once below for them all, not
+    // per day: only a day that finds two is refused here.
     read.forEach((day) => {
-      const named = day.groups.filter(
-        (g) => fold(g.name) === fold(input.group)
-      );
+      const named = foundByName(day.groups, input.group, (g) => g.name);
       if (named.length > 1) {
         onlyOne(
           day.groups,
           input.group,
           (g) => [g.name],
           wordsOf(ctx.t, "Group"),
-          " on that day"
+          " on that day",
+          "group"
         );
       }
     });
@@ -855,10 +807,13 @@ function draftOf(m, body, input) {
     if (
       read.length &&
       !days.some((day) => day.problem) &&
-      !groups.some((name) => fold(name) === fold(input.group))
+      !foundByName(groups, input.group).length
     ) {
       throw new Refused(
-        `There is no ${ctx.t.sIn("Group")} called "${String(input.group).slice(0, 80)}" on ${input.week}. ${namesSaid(ctx.t.pIn("Group"), groups)}`
+        noneSaid(input.group, wordsOf(ctx.t, "Group"), groups, {
+          where: ` on ${input.week}`,
+          input: "group"
+        })
       );
     }
   }
@@ -879,8 +834,11 @@ function draftOf(m, body, input) {
       unread.push({ date, day: dayName, problem: day.problem });
       return;
     }
+    const asked = input.group
+      ? new Set(foundByName(day.groups, input.group, (x) => x.name))
+      : null;
     day.groups.forEach((group, g) => {
-      if (input.group && fold(group.name) !== fold(input.group)) return;
+      if (asked && !asked.has(group)) return;
       const named = day.groups.filter((x) => fold(x.name) === fold(group.name));
       if (named.length > 1) sameNamed.add(group.name);
       let b = 0;
@@ -933,9 +891,9 @@ function draftOf(m, body, input) {
 
 /**
  * The cells a Lock or Unlock reached (change: as setLocks took it), as the screen's Lock menu
- * works them out for the same choice (shoreshGeneratedSchedule locks.js weekCells and
+ * works them out for the same choice (generatedSchedule locks.js weekCells and
  * lockChoices: keys), on the week as read before it: what an Undo of an earlier step leaves as
- * chosen (shoreshWeekEditor lockChosen). Null when the menu offers no such choice.
+ * chosen (weekEditor lockChosen). Null when the menu offers no such choice.
  */
 function lockKeysOf(m, body, change) {
   const ctx = contextOf(m, body);

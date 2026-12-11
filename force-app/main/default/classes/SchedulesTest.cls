@@ -16,9 +16,9 @@ private class SchedulesTest {
 
   private static Camp camp() {
     Camp result = new Camp();
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    result.seasonId = ShoreshTestData.fullSeason(camp.Id).Id;
-    result.ids = ShoreshTestData.placesAndActivities(result.seasonId);
+    Camp__c camp = TestData.camp('Camp Willow');
+    result.seasonId = TestData.fullSeason(camp.Id).Id;
+    result.ids = TestData.placesAndActivities(result.seasonId);
     result.program = [
       SELECT Id
       FROM Program__c
@@ -58,7 +58,7 @@ private class SchedulesTest {
   }
 
   private static ScheduleGrid grid(Camp c) {
-    return ShoreshTestData.grid(c.blocks, c.groups, c.ids);
+    return TestData.grid(c.blocks, c.groups, c.ids);
   }
 
   private static ScheduleDaySaves.DaySave save(
@@ -75,9 +75,9 @@ private class SchedulesTest {
 
   @IsTest
   static void daysAreSavedAndReadBackInDateOrder() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = ShoreshTestData.savedVersion(
+      Schedule__c version = TestData.savedVersion(
         c.program.Id,
         c.weeks[0].Id,
         'Saved by hand'
@@ -99,9 +99,9 @@ private class SchedulesTest {
 
   @IsTest
   static void aSaveFromAnOlderCopyIsRefusedAndNothingIsSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = ShoreshTestData.savedVersion(
+      Schedule__c version = TestData.savedVersion(
         c.program.Id,
         c.weeks[0].Id,
         'V'
@@ -123,7 +123,7 @@ private class SchedulesTest {
           new List<ScheduleDaySaves.DaySave>{ save(c, 1, null), save(c, 0, 1) }
         );
         Assert.fail('refused');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.isTrue(e.getMessage().contains('Open it again'), e.getMessage());
       }
       // A "new" day that someone else already saved is refused too.
@@ -133,7 +133,7 @@ private class SchedulesTest {
           new List<ScheduleDaySaves.DaySave>{ save(c, 0, null) }
         );
         Assert.fail('refused');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.isNotNull(e.getMessage());
       }
       Test.stopTest();
@@ -145,13 +145,9 @@ private class SchedulesTest {
 
   @IsTest
   static void aSaveNamingTheSameDayTwiceIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = ShoreshTestData.version(
-        c.program.Id,
-        c.weeks[0].Id,
-        'V'
-      );
+      Schedule__c version = TestData.version(c.program.Id, c.weeks[0].Id, 'V');
       try {
         ScheduleDaySaves.write(
           version.Id,
@@ -161,7 +157,7 @@ private class SchedulesTest {
           }
         );
         Assert.fail('refused');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.isTrue(e.getMessage().contains('same day twice'));
       }
       Assert.areEqual(0, ScheduleDays.read(version.Id).size());
@@ -170,20 +166,16 @@ private class SchedulesTest {
 
   @IsTest
   static void aDayOutsideTheWeekIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = ShoreshTestData.version(
-        c.program.Id,
-        c.weeks[0].Id,
-        'V'
-      );
+      Schedule__c version = TestData.version(c.program.Id, c.weeks[0].Id, 'V');
       try {
         ScheduleDaySaves.write(
           version.Id,
           new List<ScheduleDaySaves.DaySave>{ save(c, 7, null) }
         );
         Assert.fail('refused');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.isTrue(e.getMessage().contains('Week 1'), e.getMessage());
       }
     }
@@ -191,9 +183,9 @@ private class SchedulesTest {
 
   @IsTest
   static void aBigDayIsStoredInPartsAndShrinksBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = ShoreshTestData.savedVersion(
+      Schedule__c version = TestData.savedVersion(
         c.program.Id,
         c.weeks[0].Id,
         'V'
@@ -238,9 +230,9 @@ private class SchedulesTest {
 
   @IsTest
   static void aDayThatCannotBeReadSaysWhyInsteadOfShowingHalf() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = ShoreshTestData.savedVersion(
+      Schedule__c version = TestData.savedVersion(
         c.program.Id,
         c.weeks[0].Id,
         'V'
@@ -284,29 +276,30 @@ private class SchedulesTest {
         view.days.size(),
         'one bad day does not hide the rest'
       );
-      Assert.isTrue(view.days[0].problem.contains('grid format'));
+      // In the camp's words, never the grid's own rule (API-1.177 review: no machinery words).
+      Assert.areEqual(ScheduleDays.DAMAGED, view.days[0].problem);
       Assert.isTrue(view.days[1].problem.contains('newer version'));
-      Assert.isTrue(view.days[2].problem.contains('no revision'));
+      Assert.areEqual(ScheduleDays.DAMAGED, view.days[2].problem);
       Assert.areEqual(0, view.days[1].rows.size());
     }
   }
 
   @IsTest
   static void theVersionsListShowsAProgramsVersionsForTheWeekNewestFirst() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c older = ShoreshTestData.version(
+      Schedule__c older = TestData.version(
         c.program.Id,
         c.weeks[0].Id,
         'Imported from 2025.xlsx'
       );
-      Schedule__c newer = ShoreshTestData.version(
+      Schedule__c newer = TestData.version(
         c.program.Id,
         c.weeks[0].Id,
         'Before my changes'
       );
       Test.setCreatedDate(older.Id, Datetime.now().addDays(-2));
-      ShoreshTestData.version(c.program.Id, c.weeks[1].Id, 'Another week');
+      TestData.version(c.program.Id, c.weeks[1].Id, 'Another week');
       Database.insert(
         new Schedule__c(
           Program__c = c.program.Id,
@@ -332,9 +325,9 @@ private class SchedulesTest {
   // PUB-6.11
   @IsTest
   static void theSavedVersionsPageListsTheWeeksPublishedScheduleWithItsVersions() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = ShoreshTestData.version(
+      Schedule__c version = TestData.version(
         c.program.Id,
         c.weeks[0].Id,
         'Before my changes'
@@ -378,9 +371,9 @@ private class SchedulesTest {
 
   @IsTest
   static void anOpenedVersionShowsWhatWasSavedAndWhatIsGoneSince() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = ShoreshTestData.savedVersion(
+      Schedule__c version = TestData.savedVersion(
         c.program.Id,
         c.weeks[0].Id,
         'V'
@@ -423,9 +416,9 @@ private class SchedulesTest {
 
   @IsTest
   static void aVersionCanBeRenamed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Schedule__c version = ShoreshTestData.version(
+      Schedule__c version = TestData.version(
         c.program.Id,
         c.weeks[0].Id,
         'Imported from summer.xlsx'
@@ -452,14 +445,14 @@ private class SchedulesTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshAccessCannotSeeOrRenameVersions() {
+  static void someoneWithoutAccessCannotSeeOrRenameVersions() {
     Camp c;
     Schedule__c version;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       c = camp();
-      version = ShoreshTestData.version(c.program.Id, c.weeks[0].Id, 'V');
+      version = TestData.version(c.program.Id, c.weeks[0].Id, 'V');
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       for (Integer attempt = 0; attempt < 3; attempt++) {
         try {
           if (attempt == 0) {
@@ -479,11 +472,11 @@ private class SchedulesTest {
 
   @IsTest
   static void aScheduleWeekMustBeInItsProgramsSeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
-      Camp__c other = ShoreshTestData.camp('Camp Birch');
-      Season__c otherSeason = ShoreshTestData.season(other.Id, 'Elsewhere');
-      List<Week__c> otherWeeks = ShoreshTestData.weeks(otherSeason.Id, 1);
+      Camp__c other = TestData.camp('Camp Birch');
+      Season__c otherSeason = TestData.season(other.Id, 'Elsewhere');
+      List<Week__c> otherWeeks = TestData.weeks(otherSeason.Id, 1);
       Database.SaveResult result = Database.insert(
         new Schedule__c(
           Program__c = c.program.Id,

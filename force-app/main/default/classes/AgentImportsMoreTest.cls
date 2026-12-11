@@ -9,8 +9,8 @@ private class AgentImportsMoreTest {
   private static final String SEASON = 'Summer 2032 (made up)';
 
   private static Id camp() {
-    Camp__c record = ShoreshTestData.camp('Cedar Brook (made up)');
-    return ShoreshTestData.season(record.Id, SEASON).Id;
+    Camp__c record = TestData.camp('Cedar Brook (made up)');
+    return TestData.season(record.Id, SEASON).Id;
   }
 
   /** A GET of what the screen reads; answers its seen. */
@@ -67,7 +67,7 @@ private class AgentImportsMoreTest {
   // API-1.84
   @IsTest
   static void lastYearIsTheScreensSaveOnlyWhileTheSetupIsAsRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       String seen = seenBy('lastYear');
       Test.startTest();
@@ -82,8 +82,9 @@ private class AgentImportsMoreTest {
         save(seen, ImportTestPlans.newCamp(seasonId))
       );
       Assert.areEqual(200, saved[0], String.valueOf(saved[1]));
-      // Bound: the screen's own save: measured 41 (2026-11-25).
-      Assert.isTrue(saving < 46, 'one save within the limit: ' + saving);
+      // Bound: the screen's own save, which compares the stamp itself: measured 39 (2026-12-03; was
+      // 41 when the door compared it before the save).
+      Assert.isTrue(saving < 44, 'one save within the limit: ' + saving);
       Map<String, Object> result = (Map<String, Object>) JSON.deserializeUntyped(
         (String) saved[1]
       );
@@ -103,7 +104,7 @@ private class AgentImportsMoreTest {
   // API-1.81: a whole camp's worksheet, many rows a sheet, in one request through the door.
   @IsTest
   static void aLargeWorksheetSavesWithinOneRequestsQueryLimit() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id seasonId = camp();
       List<Object> records = largeCamp();
       String seen = seenBy('worksheet');
@@ -263,7 +264,7 @@ private class AgentImportsMoreTest {
   // API-1.85
   @IsTest
   static void aSpecialScheduleFromAFileIsThePagesImportAtTheRevisionRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       String season = [
@@ -335,7 +336,7 @@ private class AgentImportsMoreTest {
   // replace_edited it is the page's question; with it, nothing is done until the person's yes.
   @IsTest
   static void replacingWhatThePersonMadeIsDoneOnlyWithTheirYes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id eventId = SpecialScheduleTestData.colorWar(ids);
       Integer revision = SpecialPlans.read(eventId).revision;
@@ -373,14 +374,13 @@ private class AgentImportsMoreTest {
       List<Object> asked = post(new AgentImportSpecialSchedule(), file);
       Map<String, Object> replacing = file.clone();
       replacing.put('replace_edited', true);
-      String confirm = AgentAskFirstTestCalls.confirmFor(
+      // The question's confirm and words worked out without the try (API-1.181), which would do
+      // the import's work twice before the test's limits.
+      String confirm = AgentAskFirstTestCalls.confirmUntried(
         new AgentImportSpecialSchedule(),
         replacing
       );
-      String preview = (String) ((Map<String, Object>) JSON.deserializeUntyped(
-          RestContext.response.responseBody.toString()
-        ))
-        .get('preview');
+      String preview = AgentAskFirstTestCalls.untriedPreview;
       Integer afterAsking = SpecialPlans.read(eventId).revision;
       Map<String, Object> yes = replacing.clone();
       yes.put(AgentAskFirst.FIELD, confirm);

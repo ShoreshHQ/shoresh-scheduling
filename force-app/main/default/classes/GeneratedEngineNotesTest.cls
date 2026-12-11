@@ -7,7 +7,7 @@
  */
 @IsTest
 private class GeneratedEngineNotesTest {
-  /** Notes as the screen keeps them (c/shoreshEngine notes.js): one Open cell, Group A's Lunch. */
+  /** Notes as the screen keeps them (c/engine notes.js): one Open cell, Group A's Lunch. */
   private static String notes(Map<String, Id> ids, String why) {
     return JSON.serialize(
       new Map<String, Object>{
@@ -34,7 +34,7 @@ private class GeneratedEngineNotesTest {
 
   /** The same Generate, its whole answer. */
   private static GeneratedWeek.Result generate(String engineNotes) {
-    GeneratedWeek.Save request = GeneratedTestData.filled(
+    GeneratedWeekSave request = GeneratedTestData.filled(
       GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,
@@ -62,7 +62,7 @@ private class GeneratedEngineNotesTest {
 
   @IsTest
   static void aBuildKeepsItsNotesAndTheWeekReadsThemBackWithNoExtraQuery() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       String sent = notes(ids, 'full');
       GeneratedWeek.Result first = generate(sent);
@@ -76,7 +76,7 @@ private class GeneratedEngineNotesTest {
       Assert.areEqual(sent, read.engine.notes);
 
       // Start over builds nothing: the notes of the week it replaced go.
-      GeneratedWeek.Save startOver = StartOverTestData.cleared(
+      GeneratedWeekSave startOver = StartOverTestData.cleared(
         GeneratedTestData.request(read, GeneratedSaves.START_OVER, 1)
       );
       GeneratedTestData.save(startOver);
@@ -93,11 +93,11 @@ private class GeneratedEngineNotesTest {
 
   @IsTest
   static void aRebuildKeepsItsOwnNotesNotTheWeeksBefore() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedWith(notes(ids, 'full'));
       Test.startTest();
-      GeneratedWeek.Save rebuild = GeneratedTestData.filled(
+      GeneratedWeekSave rebuild = GeneratedTestData.filled(
         GeneratedTestData.request(
           GeneratedTestData.inputs(),
           GeneratedSaves.REBUILD,
@@ -116,7 +116,7 @@ private class GeneratedEngineNotesTest {
 
   @IsTest
   static void notesTooLongOrOfAnotherShapeAreNotKeptButTheWeekIsSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       String tooLong =
@@ -207,7 +207,7 @@ private class GeneratedEngineNotesTest {
 
   @IsTest
   static void aRestoredWeekKeepsNoNotes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedWith(notes(ids, 'full'));
       Id mine = GeneratedScheduleController.saveVersion(draftId, 'Mine');
@@ -227,13 +227,13 @@ private class GeneratedEngineNotesTest {
 
   @IsTest
   static void theSchedulerCanReadAndKeepTheNotes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       DescribeFieldResult field = Schedule__c.EngineNotes__c.getDescribe();
       Assert.isTrue(field.isAccessible());
       Assert.isTrue(field.isUpdateable());
       Assert.isTrue(field.isCreateable());
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       Assert.isFalse(Schedule__c.EngineNotes__c.getDescribe().isAccessible());
     }
   }

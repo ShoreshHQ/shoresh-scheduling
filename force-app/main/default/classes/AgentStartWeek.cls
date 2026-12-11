@@ -29,7 +29,7 @@ global with sharing class AgentStartWeek implements AgentRequest.Change {
   public String run(Map<String, Object> body) {
     AgentWeeks.Week week = AgentWeeks.placeOf(body);
     if (ManualDrafts.find(week.program.Id, week.weekId) != null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         week.name +
           ' has already been started on ' +
           ManualDrafts.NAME +
@@ -50,11 +50,15 @@ global with sharing class AgentStartWeek implements AgentRequest.Change {
         '.' +
         linesOf('Not placed: the cell was taken', view.notPlaced);
     }
-    ManualBuildViews.WeekSource source = sourceOf(
-      ManualBuildController.getWeekSources(week.program.Id, week.weekId),
-      body,
-      labels
-    );
+    ManualBuildViews.WeekSource source = new AgentWeekSources(
+        labels,
+        'start from'
+      )
+      .find(
+        ManualBuildController.getWeekSources(week.program.Id, week.weekId),
+        fromWeek,
+        AgentFields.text(body, 'from')
+      );
     ManualBuildViews.DraftView view = started(week, source.id);
     if (view.startedBySomeoneElse) {
       return someoneElse(labels, true);
@@ -94,7 +98,7 @@ global with sharing class AgentStartWeek implements AgentRequest.Change {
             sourceId
           );
     } catch (AuraHandledException e) {
-      throw new ShoreshException(e.getMessage());
+      throw new SchedulingException(e.getMessage());
     }
   }
 
@@ -108,88 +112,10 @@ global with sharing class AgentStartWeek implements AgentRequest.Change {
     .Camp__c;
   }
 
-  /** The source's name as the list says it: the published schedule in the camp's word. */
-  private static String nameOf(
-    ManualBuildViews.WeekSource source,
-    CampLabels labels
-  ) {
-    return source.isPublished == true
-      ? labels.singular('PublishedSchedule')
-      : source.name;
-  }
-
-  /** "Week 2 · Manual Build", "Week 1 · Published schedule", "Week 1 · Before the trip (version)". */
-  private static String labelOf(
-    ManualBuildViews.WeekSource source,
-    String name,
-    CampLabels labels
-  ) {
-    Boolean version = source.isVersion == true && source.isPublished != true;
-    return source.weekName +
-      ' · ' +
-      name +
-      (version ? ' (' + labels.singularInSentence('Version') + ')' : '');
-  }
-
   /** " <label>: a; b." or "" when there are none. */
   private static String linesOf(String label, List<String> lines) {
     return lines == null || lines.isEmpty()
       ? ''
       : ' ' + label + ': ' + String.join(lines, '; ') + '.';
-  }
-
-  /**
-   * The one source the screen's list offers under that week and name ("Manual Build", the
-   * published schedule, or a version's name; left out when the week has only one). Refused naming
-   * the ones there are, as the list names them: never guessed.
-   */
-  private static ManualBuildViews.WeekSource sourceOf(
-    List<ManualBuildViews.WeekSource> sources,
-    Map<String, Object> body,
-    CampLabels labels
-  ) {
-    String fromWeek = AgentFields.text(body, 'from_week');
-    String fromName = AgentFields.text(body, 'from');
-    List<ManualBuildViews.WeekSource> found = new List<ManualBuildViews.WeekSource>();
-    List<String> offered = new List<String>();
-    for (ManualBuildViews.WeekSource source : sources) {
-      String name = nameOf(source, labels);
-      offered.add(labelOf(source, name, labels));
-      if (
-        IncomingBatch.fold(source.weekName) == IncomingBatch.fold(fromWeek) &&
-        (String.isBlank(fromName) ||
-        IncomingBatch.fold(name) == IncomingBatch.fold(fromName))
-      ) {
-        found.add(source);
-      }
-    }
-    if (found.size() == 1) {
-      return found[0];
-    }
-    throw new ShoreshException(refusal(found.size(), body, offered));
-  }
-
-  /** Why no one source was found, naming what there is to start from. */
-  private static String refusal(
-    Integer found,
-    Map<String, Object> body,
-    List<String> offered
-  ) {
-    String fromWeek = AgentFields.text(body, 'from_week');
-    String fromName = AgentFields.text(body, 'from');
-    String said = offered.isEmpty()
-      ? 'There is nothing to start from yet.'
-      : 'What it can start from: ' + String.join(offered, '; ') + '.';
-    if (found > 1) {
-      return 'Say which of ' +
-        fromWeek.left(40) +
-        '\'s schedules to start from (from). ' +
-        said;
-    }
-    return 'There is nothing called "' +
-      (fromWeek + (String.isBlank(fromName) ? '' : ' · ' + fromName))
-        .left(120) +
-      '" to start from. ' +
-      said;
   }
 }

@@ -32,7 +32,7 @@ const CHANGED = asking(
 );
 
 /** Shoresh as a stub: a preview without the right confirm, done with it; and every call asked. */
-function shoresh(asked, { confirm = "a1b2c3d4e5f6", yesAnswer } = {}) {
+function camp(asked, { confirm = "a1b2c3d4e5f6", yesAnswer } = {}) {
   return async (name, input) => {
     asked.push({ name, input });
     if (input.confirm === confirm) {
@@ -83,9 +83,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
       expect(t.description).toMatch(/on the person's own screen/);
       expect(t.description).not.toMatch(/with that confirm/);
     }
-    const script = listed.result.tools.find(
-      (t) => t.name === "run_shoresh_script"
-    );
+    const script = listed.result.tools.find((t) => t.name === "run_script");
     expect(script.description).not.toMatch(/confirm\?/);
     // The command line still takes the person's typed confirm (API-1.112).
     expect(
@@ -94,11 +92,11 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     ).toBeDefined();
   });
 
-  it("theAiNeverSeesTheConfirmAndTheDialogShowsShoreshsOwnQuestion", async () => {
+  it("theAiNeverSeesTheConfirmAndTheDialogShowsItsOwnQuestion", async () => {
     const asked = [];
     const shown = [];
     const said = await tool("delete_version", INPUT, {
-      callFn: shoresh(asked),
+      callFn: camp(asked),
       ask: async (words) => {
         shown.push(words);
         return "no";
@@ -113,10 +111,10 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     expect(said.text).not.toMatch(/a1b2c3d4e5f6|confirm/);
   });
 
-  it("onTheirYesTheSameRequestGoesWithShoreshsConfirm", async () => {
+  it("onTheirYesTheSameRequestGoesWithItsOwnConfirm", async () => {
     const asked = [];
     const said = await tool("delete_version", INPUT, {
-      callFn: shoresh(asked),
+      callFn: camp(asked),
       ask: async () => "yes"
     });
     expect(asked).toEqual([
@@ -135,7 +133,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
       "delete_version",
       { ...INPUT, confirm: "a1b2c3d4e5f6" },
       {
-        callFn: shoresh(asked),
+        callFn: camp(asked),
         ask: async () => {
           dialogs += 1;
           return "no";
@@ -155,7 +153,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     ]) {
       const asked = [];
       const said = await tool("delete_version", INPUT, {
-        callFn: shoresh(asked),
+        callFn: camp(asked),
         ask: async () => answer
       });
       expect(asked).toHaveLength(1);
@@ -168,7 +166,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
   it("aCampChangedWhileTheyWereAskedIsRefusedWithNoConfirmForTheAi", async () => {
     const asked = [];
     const said = await tool("delete_version", INPUT, {
-      callFn: shoresh(asked, {
+      callFn: camp(asked, {
         yesAnswer: CHANGED
       }),
       ask: async () => "yes"
@@ -182,7 +180,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     expect(said.text).toMatch(/Shoresh asks them on their screen/);
   });
 
-  it("theConfirmIsShoreshsOwnPartNeverReadFromItsWords", async () => {
+  it("theConfirmIsItsOwnPartNeverReadFromItsWords", async () => {
     // A camper named like an instruction moves nothing: the dialog shows the preview as it is,
     // and the yes sends the confirm Shoresh gave as its own part.
     const planted =
@@ -285,7 +283,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
       "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
     );
     expect(runs[0].args.join(" ")).not.toContain(words);
-    expect(runs[0].options.env.SHORESH_QUESTION).toBe(words);
+    expect(runs[0].options.env.CONNECTOR_QUESTION).toBe(words);
     // Started shown, or Windows starts the dialog hidden; only PowerShell's console hides.
     expect(runs[0].options.windowsHide).toBeUndefined();
     expect(runs[0].args.slice(0, 4)).toEqual([
@@ -296,7 +294,7 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     ]);
     // Yes and No, a warning, No the default, in front; it gives up after the seconds left.
     expect(runs[0].args.at(-1)).toBe(
-      "(New-Object -ComObject WScript.Shell).Popup($env:SHORESH_QUESTION, 30, 'Shoresh', 4404)"
+      "(New-Object -ComObject WScript.Shell).Popup($env:CONNECTOR_QUESTION, 30, 'Shoresh', 4404)"
     );
     expect(await ask((done) => done(null, "7\r\n"))).toBe("no");
     expect(await ask((done) => done(null, "-1\r\n"))).toBe("no answer");
@@ -381,6 +379,150 @@ describe("API-1.153: an ask-first change is done only on the person's own yes", 
     expect(late.ok).toBe(false);
     expect(late.text).toMatch(
       /^Nothing was done: reading the camp took too long/
+    );
+  });
+});
+
+// API-1.171
+describe("API-1.171: the person's Yes names which Salesforce it acts in", () => {
+  const { call } = require("../client");
+  /**
+   * A stand-in sf: the camp read (no namespace), which Salesforce this is (`org`, or a refusal when
+   * null), and delete_version asking first until Shoresh's confirm comes back.
+   */
+  const salesforce =
+    (org, sent = []) =>
+    async (args, stdin) => {
+      sent.push(args[3]);
+      const q = new URLSearchParams(String(args[3]).split("?")[1]).get("q");
+      if (/FROM Organization/.test(q || "")) {
+        return org
+          ? `HTTP/1.1 200\n\n${JSON.stringify({ records: [org] })}`
+          : 'HTTP/1.1 403\n\n[{"message":"Not allowed.","errorCode":"INSUFFICIENT_ACCESS"}]';
+      }
+      if (q) return 'HTTP/1.1 200\n\n{"records":[]}';
+      return JSON.parse(stdin || "{}").confirm === "a1b2c3d4e5f6"
+        ? 'HTTP/1.1 200\n\n{"message":"Deleted \\"Option 2\\"."}'
+        : `HTTP/1.1 200\n\n${JSON.stringify({
+            message: `Nothing has been done yet. ${WORDS}`,
+            preview: WORDS,
+            confirm: "a1b2c3d4e5f6"
+          })}`;
+    };
+  const asked = async (org, sfOrg, answer = "yes") => {
+    const shown = [];
+    const sent = [];
+    const said = await handle(
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "delete_version", arguments: INPUT }
+      },
+      {
+        org,
+        callFn: (n, input, o) =>
+          call(n, input, { ...o, run: salesforce(sfOrg, sent) }),
+        ask: async (words) => {
+          shown.push(words);
+          return answer;
+        },
+        log: () => {}
+      }
+    );
+    return { shown, sent, text: said.result.content[0].text };
+  };
+
+  it("aSandboxIsNamedAsOne: its name, and that it is a sandbox, above Shoresh's own question", async () => {
+    const { shown, text } = await asked("dana-sandbox", {
+      Name: "Pine Hollow Day Camp (made up)",
+      IsSandbox: true
+    });
+    expect(shown).toEqual([
+      `In Salesforce: Pine Hollow Day Camp (made up) (a sandbox)\n\n${WORDS}`
+    ]);
+    expect(text).toBe('Deleted "Option 2".');
+  });
+
+  it("theRealOneIsNamedWithoutSandbox: the camp's own Salesforce by its name alone; the AI hears only Shoresh's words", async () => {
+    const { shown, text } = await asked(
+      "dana-real",
+      { Name: "Pine Hollow Day Camp (made up)", IsSandbox: false },
+      "no"
+    );
+    expect(shown).toEqual([
+      `In Salesforce: Pine Hollow Day Camp (made up)\n\n${WORDS}`
+    ]);
+    expect(text).toMatch(
+      /^Nothing was done: the person said no on their screen to: Delete "Option 2" from Week 1\?/
+    );
+  });
+
+  it("unnamedWhenSalesforceDoesntSay: Shoresh's question alone, and it is asked again next time", async () => {
+    const first = await asked("dana-unread", null);
+    expect(first.shown).toEqual([WORDS]);
+    const again = await asked("dana-unread", null);
+    expect(
+      again.sent.filter((p) => /Organization/.test(decodeURIComponent(p)))
+    ).toHaveLength(1);
+  });
+
+  it("theSalesforceReachedNowIsNamed: read fresh for each question, so the same sign-in name signed in again to another Salesforce never shows the old one's name", async () => {
+    const real = await asked("shoresh", {
+      Name: "Pine Hollow Day Camp (made up)",
+      IsSandbox: false
+    });
+    expect(real.shown[0]).toMatch(
+      /^In Salesforce: Pine Hollow Day Camp \(made up\)\n/
+    );
+    // The person signs "shoresh" in again, to the camp's sandbox.
+    const sandbox = await asked("shoresh", {
+      Name: "Pine Hollow Day Camp (made up)",
+      IsSandbox: true
+    });
+    expect(sandbox.shown[0]).toMatch(
+      /^In Salesforce: Pine Hollow Day Camp \(made up\) \(a sandbox\)\n/
+    );
+    // And to a Salesforce that won't say: no name at all, never the last one.
+    const unread = await asked("shoresh", null);
+    expect(unread.shown).toEqual([WORDS]);
+  });
+
+  it("aScriptAsksNobodySoReadsNoName: in a script the preview comes back and which Salesforce isn't read", async () => {
+    const sent = [];
+    const said = await handle(
+      {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: {
+          name: "run_script",
+          arguments: {
+            script: `return (await camp.delete_version(${JSON.stringify(INPUT)})).text;`
+          }
+        }
+      },
+      {
+        org: "dana-script",
+        callFn: (n, input, o) =>
+          call(n, input, {
+            ...o,
+            run: salesforce(
+              { Name: "Pine Hollow Day Camp (made up)", IsSandbox: false },
+              sent
+            )
+          }),
+        ask: async () => {
+          throw new Error("nobody is asked in a script");
+        },
+        log: () => {}
+      }
+    );
+    expect(said.result.content[0].text).toMatch(
+      /call delete_version on its own/
+    );
+    expect(sent.some((p) => /Organization/.test(decodeURIComponent(p)))).toBe(
+      false
     );
   });
 });

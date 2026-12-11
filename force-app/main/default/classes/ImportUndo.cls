@@ -81,7 +81,10 @@ public with sharing class ImportUndo {
 
   /** An import's log is the server's (ImportLog): one without it is never acted on. */
   private static Import__c withLog(Import__c done) {
-    if (String.isBlank(done.Created__c) || String.isBlank(done.Changed__c)) {
+    if (
+      String.isBlank(ImportLogged.createdOf(done)) ||
+      String.isBlank(ImportLogged.changedOf(done))
+    ) {
       throw ImportFields.unreadableLog();
     }
     return done;
@@ -91,12 +94,12 @@ public with sharing class ImportUndo {
    * Why Undo stopped, with the record and the reason in Shoresh's words (ScreenErrors: never the
    * platform's own wording): nothing was undone.
    */
-  public static ShoreshException refused(
+  public static SchedulingException refused(
     String name,
     String what,
     Database.Error error
   ) {
-    return new ShoreshException(
+    return new SchedulingException(
       'Nothing was undone. ' +
         name +
         ': ' +
@@ -121,7 +124,11 @@ public with sharing class ImportUndo {
           Id,
           Season__c,
           Created__c,
+          Created2__c,
+          Created3__c,
           Changed__c,
+          Changed2__c,
+          Changed3__c,
           UndoneAt__c,
           Open__c,
           Source__c,
@@ -132,13 +139,13 @@ public with sharing class ImportUndo {
       ];
     }
     if (found.isEmpty() || found[0].UndoneAt__c != null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That import was already undone, or it was not found.'
       );
     }
     Import__c done = found[0];
     if (latestFrom(done.Season__c, done.Source__c) != done.Id) {
-      throw new ShoreshException('Only the last import can be undone.');
+      throw new SchedulingException('Only the last import can be undone.');
     }
     return done;
   }
@@ -156,7 +163,7 @@ public with sharing class ImportUndo {
       FOR UPDATE
     ];
     if (locked.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That import was already undone, or it was not found.'
       );
     }
@@ -175,7 +182,7 @@ public with sharing class ImportUndo {
       FOR UPDATE
     ];
     if (locked.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That camp was not found, or you do not have access to it.'
       );
     }

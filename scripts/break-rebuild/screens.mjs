@@ -16,8 +16,13 @@ const {
   sfJson,
   call,
   ORG,
-  Record
+  Record,
+  namespace
 } = require("./lib");
+const { tabPath, ownTags } = require("../org-namespace");
+// Our components as the org draws them: <c-list-import>, or <herecomesthe-list-import> in an org
+// made with the namespace.
+const own = (selector) => ownTags(selector, namespace());
 const { importMaple, names, count, draft } = require("./kit");
 
 const rec = new Record("E1");
@@ -40,7 +45,7 @@ async function run() {
       ORG,
       "--url-only",
       "--path",
-      `/lightning/n/Shoresh_Camp_Setup?c__camp=${campId}`
+      tabPath(namespace(), { camp: campId })
     ]).result.url;
     browser = await chromium.launch({ channel: "chrome", headless: true });
     page = await (
@@ -61,7 +66,7 @@ async function run() {
     };
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
     await page
-      .locator("c-shoresh-app, c-shoresh-roots")
+      .locator(own("c-app, c-roots"))
       .first()
       .waitFor({ timeout: 120000 });
     await page.waitForTimeout(4000);
@@ -80,10 +85,10 @@ async function run() {
     const csv =
       "Name,Type,Where,Notes\nLake day,Special day,,Bring towels\nCampfire,Event,Field,Bring wood\nNo kind here,,,\nField trip,Special day,Barn,\n";
     await panel
-      .locator('c-shoresh-list-import input[data-id="file"]')
+      .locator(own('c-list-import input[data-id="file"]'))
       .setInputFiles(file(csv));
     await page.waitForTimeout(2000);
-    const shown = await panel.locator("c-shoresh-list-import").innerText();
+    const shown = await panel.locator(own("c-list-import")).innerText();
     // Shown in the review now; never saved (read back after the save below).
     rec.check(
       "SPECIAL-2.4",
@@ -113,7 +118,7 @@ async function run() {
       specials() === "",
       specials()
     );
-    await panel.locator('c-shoresh-list-import [data-id="save"]').click();
+    await panel.locator(own('c-list-import [data-id="save"]')).click();
     await page.waitForTimeout(5000);
     const after = await panel.innerText();
     rec.check(
@@ -147,7 +152,7 @@ async function run() {
     );
 
     // Undo this import: the panel's own Undo, read back.
-    const undo = panel.locator('c-shoresh-list-import [data-id="undo"]');
+    const undo = panel.locator(own('c-list-import [data-id="undo"]'));
     rec.check(
       "SPECIAL-2.8",
       "the panel offers Undo",
@@ -157,14 +162,17 @@ async function run() {
     if (await undo.count()) {
       await undo.click();
       await page.waitForTimeout(800);
-      // The confirm says what goes: "Undo <file>?" with OK.
+      // The confirm says what goes: "Undo import of <file>?", with Cancel and "Undo import".
       rec.note(
         "Undo's confirm says, and any other dialog open",
         (await page.locator("[role=dialog]:visible").allInnerTexts()).join(
           " | "
         )
       );
-      await page.getByRole("button", { name: "OK", exact: true }).click();
+      await page
+        .locator("[role=dialog]:visible")
+        .getByRole("button", { name: "Undo import", exact: true })
+        .click();
       await page.waitForTimeout(5000);
       rec.check(
         "SPECIAL-2.8",
@@ -182,18 +190,18 @@ async function run() {
 
     // A special day whose schedule was saved since is kept and named.
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.locator("c-shoresh-app, c-shoresh-roots").first().waitFor();
+    await page.locator(own("c-app, c-roots")).first().waitFor();
     await page.waitForTimeout(4000);
     await openScreen(/^Special events/);
     await panel.getByRole("button", { name: "Import a list" }).click();
     await page.waitForTimeout(800);
     await panel
-      .locator('c-shoresh-list-import input[data-id="file"]')
+      .locator(own('c-list-import input[data-id="file"]'))
       .setInputFiles(
         file("Name,Type,Where,Notes\nLake day,Special day,,Bring towels\n")
       );
     await page.waitForTimeout(2000);
-    await panel.locator('c-shoresh-list-import [data-id="save"]').click();
+    await panel.locator(own('c-list-import [data-id="save"]')).click();
     await page.waitForTimeout(5000);
     const put = await call("put_special_day_on_day", {
       season,
@@ -208,18 +216,21 @@ async function run() {
       put.kind === "done",
       put.text
     );
-    const undoAgain = panel.locator('c-shoresh-list-import [data-id="undo"]');
+    const undoAgain = panel.locator(own('c-list-import [data-id="undo"]'));
     if (await undoAgain.count()) {
       await undoAgain.click();
       await page.waitForTimeout(800);
-      // The confirm says what goes: "Undo <file>?" with OK.
+      // The confirm says what goes: "Undo import of <file>?", with Cancel and "Undo import".
       rec.note(
         "Undo's confirm says, and any other dialog open",
         (await page.locator("[role=dialog]:visible").allInnerTexts()).join(
           " | "
         )
       );
-      await page.getByRole("button", { name: "OK", exact: true }).click();
+      await page
+        .locator("[role=dialog]:visible")
+        .getByRole("button", { name: "Undo import", exact: true })
+        .click();
       await page.waitForTimeout(5000);
       const said = await panel.innerText();
       rec.check(
@@ -337,7 +348,7 @@ async function numbered() {
       ORG,
       "--url-only",
       "--path",
-      `/lightning/n/Shoresh_Camp_Setup?c__camp=${campId}`
+      tabPath(namespace(), { camp: campId })
     ]).result.url;
     browser = await chromium.launch({ channel: "chrome", headless: true });
     page = await (
@@ -346,7 +357,7 @@ async function numbered() {
     page.setDefaultTimeout(45000);
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
     await page
-      .locator("c-shoresh-app, c-shoresh-roots")
+      .locator(own("c-app, c-roots"))
       .first()
       .waitFor({ timeout: 120000 });
     await page.waitForTimeout(4000);
@@ -370,7 +381,7 @@ async function numbered() {
     );
     await page.keyboard.press("Escape");
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.locator("c-shoresh-app, c-shoresh-roots").first().waitFor();
+    await page.locator(own("c-app, c-roots")).first().waitFor();
     await page.waitForTimeout(4000);
 
     // Import last year: Day 1 to Day 6 files show the "days by number" tile; nothing saved yet.
@@ -380,11 +391,14 @@ async function numbered() {
       .click();
     await page.waitForTimeout(1500);
     await page
-      .locator('c-shoresh-import input[type="file"]')
+      .locator(own('c-import-screen input[type="file"]'))
       .first()
       .setInputFiles([dayFile("Aleph", 0), dayFile("Bet", 1)]);
     await page.waitForTimeout(6000);
-    const review = await page.locator("c-shoresh-import").first().innerText();
+    const review = await page
+      .locator(own("c-import-screen"))
+      .first()
+      .innerText();
     rec.note("Import last year, numbered files", review.slice(0, 1200));
     rec.check(
       "WEEK-2.6",
@@ -417,7 +431,7 @@ async function numbered() {
     });
     await call("build_week", { season, week: "Week 1" });
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.locator("c-shoresh-app, c-shoresh-roots").first().waitFor();
+    await page.locator(own("c-app, c-roots")).first().waitFor();
     await page.waitForTimeout(4000);
     await page
       .getByRole("link", { name: /^Generated Schedule/ })
@@ -425,7 +439,7 @@ async function numbered() {
       .click();
     await page.waitForTimeout(5000);
     await page
-      .locator('c-shoresh-generated-schedule [data-id="versions"]:visible')
+      .locator(own('c-generated-schedule [data-id="versions"]:visible'))
       .first()
       .click();
     await page.waitForTimeout(2000);
@@ -529,7 +543,7 @@ async function rotating() {
       ORG,
       "--url-only",
       "--path",
-      `/lightning/n/Shoresh_Camp_Setup?c__camp=${campId}`
+      tabPath(namespace(), { camp: campId })
     ]).result.url;
     browser = await chromium.launch({ channel: "chrome", headless: true });
     page = await (
@@ -540,7 +554,7 @@ async function rotating() {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 120000 });
     await page
-      .locator("c-shoresh-app, c-shoresh-roots")
+      .locator(own("c-app, c-roots"))
       .first()
       .waitFor({ timeout: 120000 });
     await page.waitForTimeout(4000);
@@ -549,7 +563,7 @@ async function rotating() {
       .first()
       .click();
     await page.waitForTimeout(5000);
-    const screen = page.locator("c-shoresh-generated-schedule");
+    const screen = page.locator(own("c-generated-schedule"));
 
     // Apply to other weeks: Weeks 2 and 3 ticked, applied, Close.
     await screen.locator('[data-id="versions"]:visible').first().click();

@@ -92,16 +92,21 @@ global with sharing class AgentSameLocations implements AgentRequest.SentenceRea
   ) {
     String key = LocationMerge.sameNameKey(name);
     if (String.isBlank(key)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which ' + labels.singularInSentence('Location') + ' (name).'
       );
     }
     List<Location__c> rows = [
-      SELECT Id, Name, GroupsThatFit__c
+      SELECT Id, Name, GroupsThatFit__c, LocationType__c
       FROM Location__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY
+        LocationType__r.SortOrder__c NULLS LAST,
+        LocationType__r.Name NULLS LAST,
+        SortOrder__c NULLS LAST,
+        Name,
+        Id
     ];
     Map<Id, Place> found = new Map<Id, Place>();
     for (Location__c row : rows) {
@@ -112,7 +117,7 @@ global with sharing class AgentSameLocations implements AgentRequest.SentenceRea
       }
     }
     if (found.size() < 2) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Fewer than two ' +
           labels.pluralInSentence('Location') +
           ' are called "' +

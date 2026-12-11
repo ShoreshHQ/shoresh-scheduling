@@ -7,12 +7,14 @@
 private class ImportWeeksOffTest {
   @IsTest
   static void aNewActivitysWeeksOffComeInAndUndoTakesThemAway() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      Id week = ShoreshTestData.weeks(season.Id, 1)[0].Id;
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
+      Id week = TestData.weeks(season.Id, 1)[0].Id;
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(swimOffIn(season.Id, week))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(swimOffIn(season.Id, week))
+        )
       );
       List<WeekException__c> off = [
         SELECT Activity__r.Name

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Puts this branch's Shoresh into the one test org and opens the Shoresh tab.
 # Uses the existing test org (alias shoresh-test); never creates another one.
-# Usage: scripts/try-in-test-org.sh
+# Usage: scripts/try-in-test-org.sh (needs sf and jq)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ALIAS=shoresh-test
@@ -12,12 +12,18 @@ fi
 echo "Putting Shoresh into the test org..."
 sf project deploy start --source-dir force-app --target-org "$ALIAS" --ignore-conflicts --wait 30 > /dev/null
 # Giving yourself the Shoresh permission set fails harmlessly if you already have it.
-if ! out=$(sf org assign permset --name Shoresh_Scheduler --target-org "$ALIAS" --json 2>&1); then
+if ! out=$(sf org assign permset --name Scheduler --target-org "$ALIAS" --json 2>&1); then
   if ! grep -q "Duplicate PermissionSetAssignment" <<< "$out"; then
     echo "Could not give you the Shoresh permission set:"
     echo "$out"
     exit 1
   fi
 fi
+# Made with the package's namespace, the org names the tab with it (HereComesThe__Camp_Setup).
+namespace=$(sf data query --query "SELECT NamespacePrefix FROM Organization" --target-org "$ALIAS" --json |
+  jq -er '.result.records[0] | .NamespacePrefix // ""') || {
+  echo "Shoresh is in the test org, but its namespace couldn't be read to open the tab."
+  exit 1
+}
 echo "Opening the Shoresh tab in your browser."
-sf org open --target-org "$ALIAS" --path /lightning/n/Shoresh_Camp_Setup
+sf org open --target-org "$ALIAS" --path "/lightning/n/${namespace:+${namespace}__}Camp_Setup"

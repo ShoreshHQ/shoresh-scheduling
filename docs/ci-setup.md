@@ -36,8 +36,10 @@ How the coordinator puts a batch in:
    (`git merge --no-ff`), in the order its track needs. If only the connector's built files or
    its version clash, take main's side, run `node scripts/build-connect.js` once, and commit.
    Any other clash: leave that change out and send it back to its track.
-3. Run lint, then open a pull request from the batch branch to main listing each pull request
-   in it. It runs every check, the test org included, judged against main as above.
+3. Add the batch's line to `CHANGELOG.md` under Unreleased (Added, Changed, Fixed or Security):
+   what changed, in a camp director's words, with the date and the batch number. A batch of only
+   CI, tests or docs a director never sees adds none. Run lint, then open a pull request from the
+   batch branch to main listing each pull request in it. It runs every check, the test org included, judged against main as above.
 4. Green: merge the batch pull request with a merge commit, never squash
    (`gh pr merge <n> --merge --match-head-commit <sha>`). Each pull request in it shows as
    merged, since its commits are now on main; close any that doesn't, with a link to the batch.
@@ -71,14 +73,15 @@ The deploy is always whole, so every class still compiles. But a pull request ru
 Apex test classes its change can reach (`scripts/ci-apex-tests.js`, also the base branch's
 copy): a test class runs if it names a changed class, or names a class that names one, and so on.
 A change to a screen Apex repeats counts as a change to the Apex class that repeats it. A change
-to shared examples (`ShoreshCellExamples`, `ShoreshFixedOverExamples`, `ShoreshNewRowExamples`, `ShoreshRuleExamples`, `ShoreshSeatExamples`) runs
+to shared examples (`CellExamples`, `FixedOverExamples`, `NewRowExamples`, `RuleExamples`, `SeatExamples`) runs
 the Apex test that reads them (`EXAMPLES_READ_BY`), never every class; a test keeps that list to every Apex class that
 queries a static resource by name (`FROM StaticResource WHERE Name = '…'`), the way both read them. A pull
 request that touches only electives runs a handful of classes in a few minutes; one that changes
-nothing any test reaches runs none.
+no Apex class runs none.
 
 It runs every class instead whenever in doubt: a test data builder (`*TestData`, such as
-`ShoreshTestData`), a trigger, an object or field, a permission set, `sfdx-project.json`,
+`TestData`), a trigger, a class a trigger calls or any class such a class uses, directly
+or through others (rule CI-1 below), a changed class no test class reaches (rule CI-6 below), an object or field, a permission set, `sfdx-project.json`,
 `package.json`, CI files or `scripts/`, any other path outside the Apex classes, more than 40
 test classes reached, or the selection itself failing. The log lists each chosen class with the
 chain that reached it (`AgentElectivesTest <- AgentElectives <- ElectiveClear`), and the
@@ -95,7 +98,8 @@ system); open the red one to see why. Every night at 07:15 UTC
 (03:15 New York time in summer, 02:15 in winter) the full check runs on main: deploy and every
 Apex test. Whatever a pull request skipped (all Apex tests for `docs` and `screen`, the ones its
 change can't reach for `full`) is tested by the next morning. It
-waits its turn for the test org like any pull request.
+waits its turn for the test org like any pull request, and tests `main` as it is when its turn
+comes, not as it was when the run was created (below, rule CI-8).
 
 A failed nightly run shows as a red run in the repository's **Actions** tab (filter by event
 "schedule"); GitHub also emails whoever last changed the schedule. The coordinator session
@@ -123,27 +127,98 @@ and with five or six pull requests open, checks kept getting cancelled (2026-10-
 Pushing again to a pull request still cancels that pull request's older check; only the newest
 version of each pull request is checked. A `docs` pull request doesn't join the line at all.
 
+**One line for every trigger, and the current code (rule CI-8; 2026-12-09).** The org check of a
+`batch/` pull request, the nightly run and a by-hand run all wait in the same line
+(`shared-test-org`), so two never deploy or test in the org at once. The line is set on the org
+check alone (a `concurrency` block on that job), not on the whole workflow, on purpose: the
+workflow's own group exists to cancel an older run of the same pull request after a new push, and
+the quick checks must not wait in the org's line. The workflow group also carries the run id for a
+nightly or by-hand run, so a second by-hand run can't replace a waiting one (GitHub keeps one waiting
+run per group). No other run ever cancels a waiting check: `queue: max` keeps every one in the org
+line (only a new push to the same pull request replaces its own older run).
+
+A run that waits can wait an hour or more, and `main` moves meanwhile. On 2026-12-09 the nightly run
+was created on the old `main`, waited behind batch #690, and when its turn came deployed that old
+code over the batch just merged, leaving the org behind `main`. (The two did not overlap: the
+nightly started two seconds after the batch ended.) So a nightly or by-hand run does not test the
+commit it was created on. Its checkout step in the org check takes its branch (`main`) as it is when
+the job starts, and the next step prints which commit that was, in the log and the run summary
+("Commit tested"). A `batch/` pull request still tests its own commit.
+
+## Numbered CI rules
+
+Rules a guard holds, each with a test that names its number (as the protocol's statements are
+proved, `docs/protocol/README.md`). A guard run from the base branch's copy can't be loosened by
+editing that guard in the pull request it judges. The workflow itself is the pull request's own,
+though: a pull request that edits `.github/workflows/ci.yml` could drop a step or change what runs,
+so review reads every workflow change.
+
+| Rule | Statement                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Guard                                                                                                                               | Test                                                   |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| CI-1 | A pull request that changes a class a trigger calls, or any class such a class uses (directly or through others), MUST run every Apex test class: a test reaches a trigger by saving a record, never by naming it, so the name chain can't find those tests (2026-11-29: 22 of the 30 classes the triggers call selected no test).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `scripts/ci-apex-tests.js` (base branch's copy)                                                                                     | `scripts/__tests__/ci-apex-tests.test.js`              |
+| CI-2 | A pull request MUST NOT lower a floor in `scripts/apex-coverage-floors.json` or add a class to it (a class not in it needs 90%); it may raise one or take a class out. A renamed class keeps its floor only through an entry in `scripts/apex-coverage-floors-renames.json` (old name -> new name; Greg, 2026-12-05: "Yes, carry it over"): the old name gone from the floors file and from `force-app`, the new name with no floor and no class on the base branch, and the same floor. Every floor MUST be a whole number from 0 to 89 (under `MIN_CLASS_COVERAGE`): a class at 90% or more leaves the file, and the runner refuses any other value (it imports the guard's `goodFloor`). Nor may it lower `MIN_COVERAGE` or `MIN_CLASS_COVERAGE` in `scripts/run-apex-tests.mjs`, or point its `FLOORS_FILE` at another file. Other changes to the runner's logic are review's to read.                                                                                                                                                                                                                                                            | `scripts/apex-coverage-floors-guard.js` in "Code Analyzer and Apex file checks", base branch's copy against the base branch's files | `scripts/__tests__/apex-coverage-floors-guard.test.js` |
+| CI-3 | Every call a screen makes to an imported Apex method (and every `@wire`'s parameters) MUST send exactly that method's parameter names: Salesforce drops a name the method doesn't take, and the parameter arrives empty with no error. A call whose function is handed on (an adapter, a helper) or given a variable can't be read, nor what a `...spread` holds (the names beside it are checked), so none MAY be left in a screen: where it is handed on, the call is spelled out with the method's names (`publish: ({ scheduleId, seenRevisions, seenPublishedId }) => publish({ scheduleId, seenRevisions, seenPublishedId })`), or a comment above it says why it is right as it is (2026-11-30: 16 such calls, Publish and Restore among them, were checked nowhere). The step before an adapter's wrapper is checked the same way: every `adapter.publish({...})` (and each other call to a `weekAdapter.js` wrapper) MUST send each name a wrapper of that name takes, and no name none of them takes.                                                                                                                                       | `scripts/apex-aura-inputs.js`                                                                                                       | `scripts/__tests__/apex-aura-inputs.test.js`           |
+| CI-4 | Every class or trigger outside the tests that uses system mode MUST be named in the register of `docs/security-review/reviewer-notes.md` (the notes the security reviewer checks Shoresh against: the first name of an item in its Where column; a name in parentheses or prose doesn't count), and its count of system-mode sites MUST equal its pin in `scripts/system-mode-sites.json`, so a new site in a registered class needs its reason added too. System mode: `SYSTEM_MODE`; a `Database.*` read or save (cursors, Immediate and Async saves included) or `Search.query`/`find`/`suggest` without `USER_MODE`; `Database.emptyRecycleBin`; a save statement (`insert rows;`, `update(rows);`, after a brace-less `do` too) not `as user`; a query without `WITH USER_MODE`; `Database.getDeleted`/`getUpdated`, `Approval.process`/`lock`/`unlock`, `Flow.Interview`; `without sharing`; `inherited sharing` other than the four inner classes the notes name (modifiers in any order). And every top-level class, and every inner class Salesforce starts on its own (Queueable, Batchable, Schedulable, Finalizer), MUST say its sharing. | `scripts/system-mode-register.js` in "Code Analyzer and Apex file checks"                                                           | `scripts/__tests__/system-mode-register.test.js`       |
+| CI-5 | No permission set Shoresh ships MAY grant an org-wide power: `<userPermissions>`, `<customSettingAccesses>`, `<customMetadataTypeAccesses>`, `<externalCredentialPrincipalAccesses>`, `<externalDataSourceAccesses>`, `<customPermissions>`, `<flowAccesses>`, `<pageAccesses>`, `<emailRoutingAddressAccesses>`, `<servicePresenceStatusAccesses>`, `<agentAccesses>`, or View All Fields, View All or Modify All on any object. The one exception: Shoresh Scheduler's View All and Modify All on `Season__c` (a camp is the organization, so everyone with Shoresh sees every season). Any other need goes on the test's allow-list, by set and grant, with its reason.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | the test itself, on every permission set in the folder                                                                              | `scripts/__tests__/api-access.test.js`                 |
+| CI-6 | A pull request that changes an Apex class no test class reaches (a new class with no test yet, say) MUST run every Apex test class, never none: the name chain would select no test, and the class would be tested only by the next nightly run (architecture review 2026-11-30, 21f). A class the pull request deletes has nothing to test.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `scripts/ci-apex-tests.js` (base branch's copy)                                                                                     | `scripts/__tests__/ci-apex-tests.test.js`              |
+| CI-7 | No `@AuraEnabled` method MAY take a parameter whose own type is an inner class (`SetupMatch.Ask ask`, or `Ask ask` inside `SetupMatch`): with the package's namespace Salesforce can't find such a method when a screen calls it, and every call fails as "An internal server error has occurred" before a line of it runs (2026-12-08, the namespaced test org: every row save from Camp setup and every Generate). Nor MAY it take any other type naming an inner class except a plain list of one: a `Map<String, X.Y>` or `List<List<X.Y>>` parameter failed the same way. The parameter's type is a top-level class; a list of an inner class (`List<SlotEdits.Edit>`) and an inner class held by a top-level class reach Apex and stay allowed (ADR 0009 rule 8).                                                                                                                                                                                                                                                                                                                                                                               | `scripts/apex-aura-inputs.js`                                                                                                       | `scripts/__tests__/apex-aura-inputs.test.js`           |
+| CI-8 | The org check ("Scratch org deploy and Apex tests") MUST run in the one `shared-test-org` line whatever started it, with `cancel-in-progress: false` and `queue: max`, so two runs never use the test org at once and no waiting run is cancelled; only a run that never touches the org (`docs`, `later`) may have a group of its own. A nightly or by-hand run MUST check out its branch's latest commit when the org check starts, not the commit it was created on, and MUST print the commit it tested (2026-12-09: a nightly created before a batch merged deployed the old `main` after it). A pull request tests its own commit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | the workflow itself (`.github/workflows/ci.yml`, job `scratch-org`); review reads every change to it                                | `scripts/__tests__/ci-org-job-queue.test.js`           |
+| CI-9 | No Apex class or trigger outside the tests MAY say the screen's reload advice (the word "reload" or "refresh the page", any case, in a string, so advice split across strings or reworded counts too) except `AgentRefusal`, and none but `AgentRefusal` and the doors (`AgentRequest`, `IncomingDoors`, `OutgoingDoors`) MAY name `AgentRefusal.forAgent`: a refusal an AI hears never tells it to reload (API-1.105), so the advice is voiced by `AgentRefusal` for whoever the answering door says is listening (`reload`, `reloadOr`, `wasNotSaved`, `withFix`, `say`). Two sweeps found refusals that said it in raw words, to an AI too (73a3f746, 75790b3a). Comments don't count; tests may say and set both.                                                                                                                                                                                                                                                                                                                                                                                                                                 | `scripts/refusal-advice.js` (`npm run check:refusal-advice`)                                                                        | `scripts/__tests__/refusal-advice.test.js`             |
+
 ## Namespace-safety checks (in "LWC Jest and Code Analyzer")
 
-The package has the namespace `Shoresh` (registered with a capital S, linked to the Dev Hub
-2026-11-26), so in the packaged app Salesforce names every custom field `Shoresh__Field__c`, so code that writes `StartDate__c` as text finds nothing (blank cells, failed
-saves). Every such spelling has been replaced; two checks keep it that way
-(`docs/adr/0009-namespace-safe-names.md`):
+The package has the namespace `HereComesThe` (registered in that exact case and linked to the Dev Hub; it replaced `Shoresh`
+on 2026-12-05), so in the packaged app Salesforce names every custom field `HereComesThe__Field__c`, so code that writes `StartDate__c` as text finds nothing (blank cells, failed
+saves). Every such spelling has been replaced; two checks keep it that way, and a third does the
+same for our components' tags (`docs/adr/0009-namespace-safe-names.md`):
 
 - **No names written as text** (`npm run check:namespace`, `scripts/namespace-safety.js`): fails
   on any name ending `__c`, `__r`, `__mdt`, `__e`, `__Share`, `__History`, `__x` or `__b` written
   as text in LWC JavaScript or templates, or in an Apex string literal, and on Apex `getName()`.
-  Tests, comments, `c/shoreshSchema` and `ShoreshSchema.cls` don't count. It allows none.
+  Tests, comments, `c/schema` and `PackageSchema.cls` don't count. It allows none.
 - **Namespaced Jest run** (`npm run test:unit:namespaced`): every component's tests run with every
-  `@salesforce/schema` import named `Shoresh__...`; new components are included automatically.
+  `@salesforce/schema` import named `HereComesThe__...`; new components are included automatically.
   Tests hand records in through `nsRecord()` and check what is sent through `bareRecord()`
   (`jest/namespace.js`). The engine's seed sweeps (listed in `jest.namespaced.config.js`) are left
   out of this run only: they read setup through the same code the other suites already cover here.
+  Our components are drawn here as they are once installed, `<herecomesthe-week-editor>` rather
+  than `<c-week-editor>` (`jest/namespaced-transformer.js`): templates make the namespace's tag,
+  and tests and `jest/` helpers find and make components by it (their `c-` names are rewritten, in
+  upper case for a tagName),
+  while a component's own JavaScript is left as written, so a component that finds a child by its
+  `c-` tag finds nothing and its tests fail.
+- **No component found or styled by its `c-` tag** (`npm run check:tag-lookups`,
+  `scripts/tag-lookups.js`): fails on a `c-name` (any case, so tagName comparisons too) in any
+  string, template text or regular expression of LWC JavaScript, on one that ends in `c-` (a tag
+  built from text), or in any stylesheet under `force-app` outside comments. Find a child by a
+  `data-id` on it (or a ref), and style it by a class. Templates, tests and the connector's source
+  in `connect/` (its pages are built outside Salesforce, where the tag is always `c-`) aren't read.
+  It catches stylesheets, which no Jest run can check.
 
-Neither proves the namespaced org works. The test org is still created without the namespace
-(`--no-namespace` in `scripts/renew-test-org.sh`), so CI keeps checking the same un-namespaced app
-it always has; the first real namespaced check is a package version (`sf package version create
---code-coverage`), which needs Greg's go-ahead.
+None of them proves the namespaced org works; the test org does. Since Greg's decision of
+2026-12-06, `scripts/renew-test-org.sh` makes it with the namespace from `sfdx-project.json`, so
+from that renewal on CI deploys and tests Shoresh named as it is once installed
+(`HereComesThe__Camp__c`, the tab `HereComesThe__Camp_Setup`, actions at
+`/services/apexrest/HereComesThe/v1/...`, components drawn as `<herecomesthe-...>` once installed; see the note below). Everything
+that works against the test org reads its namespace from the org and works either way:
+
+- CI's permission set step names `Scheduler`, which the CLI finds by name alone, with or without
+  the namespace.
+- `scripts/run-apex-tests.mjs` reads the org's namespace first and runs each class by its
+  namespaced name (`HereComesThe.AlphaTest`), as the CLI names them.
+- `scripts/try-in-test-org.sh`, `scripts/a11y-browser-check.mjs`, `scripts/e2e-connect.js` and
+  `scripts/break-rebuild/` build the tab's address, queries' names, action addresses and our
+  components' tags through `scripts/org-namespace.js`. Anonymous Apex needs nothing: code in the
+  org resolves `Camp__c` to its own namespace.
+- The connector finds the namespace itself (`connect/camp.js`, from its static resource).
+
+What the org actually draws (seen 2026-12-08 in the namespaced test org, an unpackaged source
+deploy): the tab's own component is `<herecomesthe-app>`, but every component inside it is still
+`<c-...>` (`c-camp-setup`, `c-menu`, `c-roots`). A managed install may draw them all as
+`<herecomesthe-...>` (Salesforce's LWC Developer Guide, "Use Components From a Managed Package").
+`jest/namespaced-transformer.js` draws all of them as `<herecomesthe-...>`, the stricter of the two
+for product code that finds a component by tag, so it stays. The by-hand screen checks match either
+form (`ownTags` in `scripts/org-namespace.js`: `:is(c-menu, herecomesthe-menu)`).
 
 ## Checks that catch org-only mistakes early (in "LWC Jest and Code Analyzer")
 
@@ -159,7 +234,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   `QuestionKey__c` lookup keys (`ProtectSensitiveData`: not secrets) and Jest tests that fake
   real browser events (`AvoidLwcBubblesComposedTrue`). Suppression paths are relative to
   `force-app`, the scanned folder. Suppressed findings are not in the reports.
-- **The connector, linted and scanned from its source.** It ships as the `ShoreshConnect` static
+- **The connector, linted and scanned from its source.** It ships as the `Connector` static
   resource, and the scan above skips static resources. So `npm run lint` also covers `connect/`
   and `scripts/` with Node's rules (`eslint.config.js`; the week view's component under
   `connect/view/lwc` gets the screens' rules). In the shipped connector, `child_process` gives only
@@ -194,22 +269,76 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   `scripts/apex-reserved-words.js`): a local, parameter, field, class, interface or enum named
   with one of Salesforce's Apex reserved keywords, ignoring case (`Integer number`, #46;
   `List<String> into`). The list is the Apex Developer Guide's "Reserved Keywords" page; its
-  special keywords that can be names (`count`, `first`, `order`, ...) are allowed.
+  special keywords that can be names (`count`, `first`, `order`, ...) are allowed. The same script
+  fails an Apex test that builds a DmlException by hand (`new DmlException(...)`): `getNumDml()` on
+  one throws an UnexpectedException no catch can stop, seen only in the org.
 - **What a screen sends to Apex arrives** (`npm run check:aura-inputs`,
   `scripts/apex-aura-inputs.js`; runs in CI as part of the Jest step, through
   `scripts/__tests__/apex-aura-inputs.test.js`). A class an `@AuraEnabled` method takes, and every
   class it holds, has properties (`{ get; set; }`), not plain fields: Salesforce leaves a plain
   field empty with no error, and Apex tests and Jest never see it (every Update to match setup was
-  refused that way, real-browser check 2026-10-20). Opt out a field the server never reads, on one
-  of the three lines above it: `// apex-aura-inputs-ok: <why>`.
+  refused that way, real-browser check 2026-10-20). And every call a screen makes sends exactly
+  the Apex method's parameter names (rule CI-3 above). Opt out a field the server never reads, or a
+  call that is right as it is, on one of the three lines above it: `// apex-aura-inputs-ok: <why>`.
+  And no method takes a parameter typed as an inner class, or a map or other collection of one
+  other than a plain list (rule CI-7 above; with the namespace such a method can't be called from
+  a screen). CI-7 allows none, with no opt-out.
+- **Only AgentRefusal says the screen's reload advice** (`npm run check:refusal-advice`,
+  `scripts/refusal-advice.js`; runs in CI as part of the Jest step, through
+  `scripts/__tests__/refusal-advice.test.js`; rule CI-9 above). An AI has no page, so a refusal it
+  hears never says "Reload the page" (API-1.105). A refusal says its problem and leaves the screen's
+  advice to `AgentRefusal` (`reload(problem)`, `reload(problem, 'and try again')`, `reloadOr`,
+  `wasNotSaved`, `withFix`, `say`), which voices it for whoever the answering door says is listening; only the doors set
+  `AgentRefusal.forAgent`. No opt-out.
+- **Every class that uses system mode is in the security-review register**
+  (`npm run check:system-mode`, `scripts/system-mode-register.js`; rule CI-4 below).
 - **Only one stylesheet reaches inside Salesforce's fields** (`npm run check:salesforce-insides`,
-  `scripts/salesforce-insides.js`): any static resource stylesheet other than `ShoreshTable.css`,
+  `scripts/salesforce-insides.js`): any static resource stylesheet other than `Table.css`,
   or a light DOM component's CSS, that names an SLDS class (`.slds-input`) fails. How Salesforce
   builds its fields inside isn't supported and may change (ADR 0015 choice 11).
+- **No component file near Salesforce's size limit** (`npm run check:lwc-size`,
+  `scripts/lwc-file-size.js`): any component JavaScript file under `force-app` (a component's
+  own modules included, its `__tests__` left out) over 120,000 bytes fails, naming the file and
+  its size. Salesforce refuses one over 128 KB (131,072 bytes), and only the org checks it, so a
+  file that grew past it would fail the next deploy or package version with no warning before
+  (quality review 2026-11-29: Camp Setup's file was 129,995 bytes). Over the limit, move part of
+  the file into a module of its own (Camp Setup's `setupSaves.js` and `seasonSaves.js`).
+- **The old name stays out of internal names** (`npm run check:old-name`, `scripts/old-name.js`;
+  rename of 2026-12-05, ADR 0033): every tracked file's text and every tracked path is read for
+  "shoresh" in any case. The visible word Shoresh on its own (screens, Setup labels, the
+  connector's words, prose) passes; anything else (`c/shoreshX`, `--shoresh-x`, `Shoresh__`,
+  `SHORESH_X`, a path) fails unless `scripts/old-name-allowlist.json` names that file and that
+  exact text, with a reason and its bucket (D: must stay, such as the `shoresh-test` alias or the
+  GitHub org; C1: the visible name in a form the rule can't tell apart, such as `Shoresh.mcpb`;
+  C2: prose). An entry that covers nothing fails too. The list only shrinks: a second step runs the
+  base branch's `scripts/old-name-allowlist-guard.js` and refuses a pull request that adds an
+  entry, unless its description has a line "Old-name allowlist widened: <path> <text> (why)". The step reads the description as it was when the run started, so after adding the line push a commit; re-running the job is not enough.
 - **Accessibility in Jest** (`@sa11y/jest`, axe-core rules): the main screens' render tests
   (Manual Build, Generated, Schedules, Versions, the setup screen and its tables) end with
   `await expect(element).toBeAccessible()`. jsdom has no layout, so focus loss, contrast and
-  tap-target size are still review items.
+  tap-target size are still review items. sa11y leaves axe's menu and list structure rules out
+  of Jest; `jest/sa11y-setup.js` runs them too (a menu item outside its menu, a menu holding
+  something other than items, a list item outside its list). axe passes a menu with nothing in
+  it, so each screen's rail menus are checked open with their items counted (`menus.test.js` in
+  Camp Setup, Generated Schedule and Elective seats; Rail picker's and Print menu's own tests).
+  Camp Setup's season menu uses `toHaveAccessibleStructure()`, the structure rules alone: sa11y's
+  whole check over that page takes about 4 s on a Mac, past Jest's limit on CI, and Camp Setup's
+  own tests already run it; what that leaves unchecked is written there. The rules still off, and
+  why, are in that file.
+- **Jest runs the LWC camps run**: Salesforce's current release line, which is the LWC
+  `@salesforce/sfdx-lwc-jest` pins for it (it is published per Salesforce release; its npm
+  dist-tags name them). 8.0.0 pins LWC 9.3.4, the 9.3 line Winter '27 runs (sfdx-lwc-jest's own
+  "bump LWC deps for winter27", 3144e169, not yet released, moves to 9.3.6); npm still tags 8.0.0
+  `prerelease` (its `summer26` and `latest` tags are 7.9.0, on LWC 8.28.2). `overrides` in `package.json`
+  give the Jest packages (preset, transformer, wire adapters) that same LWC, and
+  `jest/__tests__/lwc-version.test.js` fails when they differ from what sfdx-lwc-jest pins: on a
+  new sfdx-lwc-jest, move the overrides to its LWC. The connector's views are a different thing:
+  they bundle their own engine, the project's `lwc` package (9.5.1), built by
+  `scripts/build-connect.js`. `jest/lwc-resolver.js` loads LWC 9's CommonJS build, because
+  sfdx-lwc-jest 8.0.0 points Jest at the ES module build no test can load (sfdx-lwc-jest #528, fix
+  in #529): remove the file, and point `resolver` in `jest.config.js` and
+  `jest/namespaced-resolver.js` back at sfdx-lwc-jest's own, once a release resolves `lwc`
+  itself.
 
 Not covered: anything else only the org's compiler knows (types, method signatures), and
 sharing and query limits at run time.
@@ -217,7 +346,7 @@ sharing and query limits at run time.
 ## Engine branch coverage (in "LWC Jest")
 
 The LWC Jest job runs `npm run test:unit:coverage`: every test, measuring branch coverage of the
-three engines (`shoreshEngine`, `shoreshElectiveEngine`, `shoreshImportEngine`), each folder as a
+three engines (`engine`, `electiveEngine`, `importEngine`), each folder as a
 whole. It fails when one drops under its line in `jest.config.js` (`coverageThreshold`). The code
 review of 2026-11-25 set the bar at 90%. The Generated Schedule and import engines are held at 90%
 (92.2% and 90.2% that day); the elective engine at its level that day, 89.9% (the seat matching's
@@ -238,7 +367,12 @@ seeds. Run the full sweep before changing the engine (docs/engine/protocol.md).
 
 The connector (`connect/`) runs on the director's own computer, so its Jest suite also runs on
 Windows and macOS runners, besides Linux: one check per system ("Connector on ubuntu-24.04",
-"windows-2025", "macos-15"), all counted in "LWC Jest and Code Analyzer". Each then installs the Salesforce command line with npm and has the
+"windows-2025", "macos-15"), all counted in "LWC Jest and Code Analyzer". Those run Node 22; Linux
+also runs the suite on Node 20, the oldest the connector's manifest allows (`>=20.0.0`), and on
+Node 26, the newest LTS ("Connector on ubuntu-24.04, Node 20", "..., Node 26"), since a
+director's computer or Claude desktop may run either. It is named by number, not `current` (that
+gave a Node 27 alpha whose npm 12 refuses to download the `xlsx` package from SheetJS's site,
+2026-11-29); raise it when a newer LTS comes out. Each then installs the Salesforce command line with npm and has the
 connector find and start it, as it does on a director's computer. Not covered: the Salesforce
 installer's Windows layout and its updates (unit-tested only, from Salesforce's own Windows files), the Yes dialogs (nobody can click them in CI), and
 a real sign-in.
@@ -252,15 +386,17 @@ dialog and tool closes, what the live regions say, whether every toolbar action 
 Tab, and axe-core's findings on each screen. Run it on this Mac from your worktree after
 `npm ci`, with Chrome installed and `sf` signed in to `shoresh-test`: deploy what you want checked
 first, and run it only when no CI run is using the test org (it refuses to start while one is
-running or queued, and always in CI). It signs in with `sf org open --url-only` and never shows,
+running or queued, and always in CI; "using" is decided by `scripts/ci-busy.js`, the one check all five
+by-hand scripts share: an unfinished "Scratch org" job, or a run with no jobs yet made in the last 30
+minutes. An older run with no jobs, like a ghost GitHub never started, is named and ignored). It signs in with `sf org open --url-only` and never shows,
 logs or saves that link. It works on its own made-up camp, _Keyboard check camp (made up)_ (the
 walkthrough's seed under another name, so _Sample Camp (made up)_ is left alone). The first run
 adds one week to it; every later run reuses that week, deleting its drafts and saved versions
 first (published schedules are kept history and stay), so the camp gains no more weeks. It also
 deletes and adds again a fixed activity _Assembly_ there so that week stops matching setup, and
-adds a program card and deletes it again. It opens Electives and Elective seats from the menu
+adds a program card and deletes it again. Each run first deletes what an earlier run left in its camp under the check's own names (a run stopped part way, or a save that went through but answered "can't tell"), so one run can't throw the next off. It opens Electives and Elective seats from the menu
 (repo ADR 0018 choice 59) with an elective set of its own, _Check chugim_, made by Apex and
-deleted after, and Bring in choices from Elective seats; `--only electives` runs just that step, and `--only lists` just Import a list on Groups, Programs and Electives. `--headed` shows the browser; screenshots of failures go to a temporary folder
+deleted after, and Import choices from Elective seats' Build menu; `--only electives` runs just that step, and `--only lists` just Import a list on Groups, Programs and Electives. `--headed` shows the browser; screenshots of failures go to a temporary folder
 (`--shots <dir>` to choose).
 
 ## Running Apex tests: one class at a time
@@ -273,8 +409,8 @@ The check fails below 75% in all, or below 90% in any one class. The classes tha
 when that check came in (2026-11-25) are pinned at their coverage then in
 `scripts/apex-coverage-floors.json` (rounded down): each must stay at or above its floor. A floor
 may only go up and a class leaves the file once it reaches 90%; the run names any floor that can
-be raised, and nothing but review stops a floor from being lowered, so a pull request that lowers
-one must say why. CI uses the same script. Add `--class-names A,B` to run only those classes (coverage is
+be raised, and a pull request that lowers a floor or adds a class fails (rule CI-2 below). CI
+uses the same script. Add `--class-names A,B` to run only those classes (coverage is
 then shown, not required).
 
 Why: a queued run (`sf apex run test --test-level RunLocalTests`) counts every test class
@@ -285,11 +421,40 @@ Direct single-class runs do not count against that allowance. **Never queue a fu
 `RunLocalTests` run in the test org.** To see what is left:
 `sf org list limits --target-org shoresh-test` (`DailyAsyncApexTests`).
 
-Coverage is read once, after the last class, from the org's running totals for this
-repository's classes and triggers, so it is close to, but not exactly, what a single full run
-would report. The script starts the Salesforce CLI only twice (to read the login; twice more if the session expires mid-run) and sends each
+A run of every class first clears the org's running coverage totals
+(`ApexCodeCoverageAggregate`), then reads them once, after the last class, for this repository's
+classes and triggers: the figure is this run's alone, not lines an earlier run in the shared org
+covered (a test since changed or deleted, a session's run). If the totals can't be cleared, the run
+stops before any class. A `--class-names` run leaves them alone. Run by hand (outside CI), the
+script first checks with `gh` that no CI "Scratch org deploy and Apex tests" job is running or
+waiting, and stops if one is, or if it can't tell: the two runs would wipe each other's totals.
+The first batch or nightly run measured this way may fail floors that were pinned from the old
+accumulated totals: that is the stricter figure, as intended, and the fix is tests. Lowering a floor is a
+loosened check: it needs Greg's say first. A class with only fields (no statement
+inside a method or block, as `IncomingResult`) has nothing to run and counts nothing, unless a
+class-level field is given a value (`global Boolean sent = false;`, a constant map): Salesforce
+counts that as a line, so with no row such a class counts as not run. The script starts the Salesforce CLI only twice (to read the login; twice more if the session expires mid-run) and sends each
 class's run itself, with the same call the CLI's `--synchronous` run makes; each class's line
 shows how many seconds it took.
+
+## Dependency updates (Dependabot)
+
+`.github/dependabot.yml` opens one pull request a week for the npm packages' minor and patch
+updates, grouped, and one for the GitHub Actions' minor and patch updates. Each major update gets
+a pull request of its own, so it is judged on its own (2026-11-29: the first grouped pull request,
+#623, held five major updates, and `@babel/eslint-parser` refusing eslint 10 failed `npm ci` in
+every job). Each is a single change like any other: the
+quick checks and reviews, then it joins a batch (its org check says `later`; "Changes go in as
+batches" above). pdf.js (`pdfjs-dist`) and SheetJS (`xlsx`) ship inside the connector as copied files, so an
+update to either MUST rebuild the connector in the same pull request
+(`node scripts/build-connect.js`): `connect.test.js` fails when the shipped pdf.js differs from
+the installed `pdfjs-dist`. The connector copies SheetJS from the `SheetJS` static resource, the
+copy the screens use, so an `xlsx` update also replaces that file with the same version. SheetJS
+comes from SheetJS's own site, not the npm registry, so Dependabot doesn't see its updates: check
+them by hand. A major update of `pdfjs-dist` or `xlsx` also gets a security look before it joins
+a batch: both read outside files (the PDF reader parses a schedule PDF from the person's computer,
+SheetJS reads imported workbooks), so read its release notes for changes to how files are parsed
+and check the PDF reader's settings (eval off, its own process, memory and time limits) still hold.
 
 ## When the test org expires (every 30 days)
 
@@ -300,8 +465,11 @@ this on this Mac from the project folder:
 scripts/renew-test-org.sh
 ```
 
-It deletes the old test org, creates a new 30-day one, hands its login to GitHub as
-`SFDX_AUTH_URL_CI` (nothing is shown on screen or saved to a file), and prints the new expiry
+It first checks, before deleting anything, that no unknown test org exists, that the Dev Hub has
+the package's namespace (`HereComesThe`, from `sfdx-project.json`) linked to it, and that the
+Dev Hub's daily allowance of new test orgs isn't used up. Then it deletes the old test org,
+creates a new 30-day one with the namespace, hands its login to GitHub as `SFDX_AUTH_URL_CI`
+(nothing is shown on screen or saved to a file), and prints the new org's namespace and expiry
 date. Then re-run the failed check: on the pull request, **Checks** tab → **CI** →
 **Re-run all jobs**. Each renewal is also a clean from-scratch check.
 

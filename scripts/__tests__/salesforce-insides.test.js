@@ -3,7 +3,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { findInsides } = require("../salesforce-insides");
 
-// ADR 0015 choice 11 (2026-11-13): only ShoreshTable.css styles inside Salesforce's fields.
+// ADR 0015 choice 11 (2026-11-13): only Table.css styles inside Salesforce's fields.
 describe("salesforce-insides", () => {
   let root;
   const write = (rel, text) => {
@@ -20,23 +20,20 @@ describe("salesforce-insides", () => {
 
   const RES = "force-app/main/default/staticresources";
 
-  it("the repo as it is passes: ShoreshTable.css alone", () => {
+  it("the repo as it is passes: Table.css alone", () => {
     expect(findInsides()).toEqual([]);
   });
 
-  it("ShoreshTable.css may; any other stylesheet naming an SLDS class fails, with its line", () => {
+  it("Table.css may; any other stylesheet naming an SLDS class fails, with its line", () => {
+    write(`${RES}/Table.css`, ".herecomesthe-cell .slds-input { color: red; }\n");
     write(
-      `${RES}/ShoreshTable.css`,
-      ".shoresh-cell .slds-input { color: red; }\n"
-    );
-    write(
-      `${RES}/ShoreshDateBox.css`,
-      "/* .slds-input in a comment is fine */\n.shoresh-date .slds-button_icon {\n  width: 1.5rem;\n}\n"
+      `${RES}/DateBox.css`,
+      "/* .slds-input in a comment is fine */\n.scheduler-date .slds-button_icon {\n  width: 1.5rem;\n}\n"
     );
     write(`${RES}/Nested/inner.css`, "a > .slds-select { border: 0; }\n");
     expect(findInsides(root)).toEqual([
-      `${RES}/Nested/inner.css:1: a > .slds-select { border: 0; }`,
-      `${RES}/ShoreshDateBox.css:2: .shoresh-date .slds-button_icon {`
+      `${RES}/DateBox.css:2: .scheduler-date .slds-button_icon {`,
+      `${RES}/Nested/inner.css:1: a > .slds-select { border: 0; }`
     ]);
   });
 
@@ -74,7 +71,7 @@ describe("salesforce-insides", () => {
 
   it("Salesforce's supported styling hooks and our own classes are fine", () => {
     write(
-      `${RES}/ShoreshPrint.css`,
+      `${RES}/Print.css`,
       ".grid { --slds-c-input-color-border: transparent; color: var(--slds-g-color-error-1); }\n"
     );
     expect(findInsides(root)).toEqual([]);

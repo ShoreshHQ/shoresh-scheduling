@@ -2,30 +2,42 @@
  * import_last_year (API-1.84): Import last year, worked out here exactly as the screen works it
  * out. What the screen reads before the files (GET /v1/import_last_year: the setup and the
  * camp's words, remembered answers, what earlier imports brought in, and the stamp as seen) is
- * read; the files the agent gives as data are reviewed with the screen's own steps
- * (c/shoreshImport flow.js: the proposal, answers filled in on their own from steady patterns, the
- * questions that can wait, the plan Add saves) and words (c/shoreshImportEngine questionCards,
- * readAsGroups, foundLists, importNotes; c/shoreshImport summary.js). With save: true, the
+ * read; the files the agent gives as data are reviewed with the screen's own review
+ * (c/importScreen flow.js reviewStarted and reviewChanged: the proposal, answers filled in on their
+ * own from steady patterns, the questions that can wait, the plan Add saves or why it can't be
+ * made, in the screen's words, with a support code only when the connector kept it) and words (c/importEngine
+ * questionCards, readAsGroups, foundLists, importNotes; c/importScreen summary.js). With save: true, the
  * screen's own save (POST /v1/import_last_year) with the seen, compared while the season is
  * locked. Questions that can wait are left for later, as Add does ("Add 58, 3 for later").
  */
-const {
-  fileOf,
-  notJson,
-  aiWord,
-  engineWord
-} = require("./imports");
+const { fileOf, notJson, aiWord, engineWord } = require("./imports");
 const { asTheScreenReads, changedSince, refused } = require("./common");
 const { pdfFile } = require("./pdf");
+const { supportSaid, withoutCode } = require("./support");
 
-/** The person's answers over the review's: an empty answer takes one back (an unticked place). */
-function answered(m, answers, given) {
-  const out = { ...answers };
-  Object.entries(given || {}).forEach(([id, value]) => {
-    if (value === "" || value === null || value === undefined) delete out[id];
-    else out[id] = engineWord(m, String(value));
-  });
-  return out;
+/**
+ * Why the plan Add would save can't be worked out, in the screen's sentence, with a support code
+ * when the connector could keep one in the camp's org (support.js, CORE-6.15, API-1.84). The
+ * screen's module already wrote the script error to the connector's log under the same code.
+ */
+function planErrorSaid(state, send) {
+  return supportSaid(
+    state.planError,
+    `import_last_year: the plan Add would save couldn't be worked out (c/importScreen flow.js). The screen's sentence: ${withoutCode(state.planError)} The script error is in this computer's connector log under this code.`,
+    { send }
+  );
+}
+
+/** The person's answers in the engine's words: an empty answer takes one back (an unticked place). */
+function answered(m, given) {
+  return Object.fromEntries(
+    Object.entries(given || {}).map(([id, value]) => [
+      id,
+      value === "" || value === null || value === undefined
+        ? null
+        : engineWord(m, String(value))
+    ])
+  );
 }
 
 /** The review as the screen has it after the files are read and the person's answers given. */
@@ -43,37 +55,24 @@ function reviewOf(m, body, input, files) {
     versionUses: before.versionUses || {}
   };
   const remembered = m.rememberedByKey(body.answers || []);
-  const askAgain = [].concat(input.ask_again || []).map(String);
   // Read: what the camp answered before, then what steady patterns fill in (MEMO-5.1).
-  let state = m.recomputed(flow, remembered.answers, {});
-  state = m.appliedOnItsOwn(flow, state, {
+  const started = m.reviewStarted(flow, {
     savedRows: body.answers || [],
-    remembered: remembered.answers,
-    autoUndone: []
+    remembered: remembered.answers
   });
-  // A file's layout, chosen by its name, for every page of it.
-  const layouts = {};
-  Object.entries(input.layouts || {}).forEach(([file, layout]) => {
-    state.proposal.reading.pages
-      .filter((p) => p.file === file)
-      .forEach((p) => {
-        layouts[p.key] = engineWord(m, layout);
-      });
+  // A file's layout by its name, an auto-applied answer undone (asked again) and the person's own
+  // answers, as the screen changes its review.
+  const state = m.reviewChanged(started, {
+    layouts: Object.fromEntries(
+      Object.entries(input.layouts || {}).map(([file, layout]) => [
+        file,
+        engineWord(m, layout)
+      ])
+    ),
+    askAgain: [].concat(input.ask_again || []).map(String),
+    answers: answered(m, input.answers)
   });
-  flow.layouts = layouts;
-  // Undo of an auto-applied answer: asked again (and never filled in again in this import).
-  const autoApplied = { ...state.autoApplied };
-  const answers = { ...state.answers };
-  askAgain.forEach((id) => {
-    if (autoApplied[id]) {
-      delete answers[id];
-      delete autoApplied[id];
-    }
-  });
-  // The person's own answers are theirs, not filled in on their own.
-  Object.keys(input.answers || {}).forEach((id) => delete autoApplied[id]);
-  state = m.recomputed(flow, answered(m, answers, input.answers), autoApplied);
-  return { flow, t, remembered, state };
+  return { flow: state.input, t, remembered, state };
 }
 
 /** A question, its id and choices, as the screen asks it. */
@@ -98,10 +97,13 @@ function questionLine(m, card, suggestion, remembered, auto) {
   return `[id ${JSON.stringify(card.id)}] ${card.title} Answer with ${how}.${state}${wait}`;
 }
 
-/** The review in words, part by part as the screen shows it. */
-function reviewText(m, body, review, input) {
+/**
+ * The review in words, part by part as the screen shows it; planError: why the plan can't be
+ * made, as said (planErrorSaid), or null.
+ */
+function reviewText(m, body, review, input, planError) {
   const { flow, t, remembered, state } = review;
-  const { proposal, answers, autoApplied } = state;
+  const { proposal, answers, autoApplied, plan, kept } = state;
   const cards = m.yearCards(proposal, t, answers);
   const suggestions = m.suggestionsFor(
     cards,
@@ -176,7 +178,8 @@ function reviewText(m, body, review, input) {
         : `Not in these files: ${item.name} · ${t.sIn(item.kind)}${item.program ? ` · ${item.program}` : ""}${item.alsoOut.length ? ` · also taken out of ${item.alsoOut.join(", ")}` : ""} (${item.answer === "remove" ? "Remove" : "Keep"} chosen; answer ${JSON.stringify(item.key)}: "keep" or "remove")`
     );
   });
-  const plan = m.planNow(flow, proposal, answers);
+  // Where the screen's counts would be: why the plan Add would save can't be worked out.
+  if (planError) parts.push(planError);
   const tiles = m.comingIn(plan, t);
   if (tiles.length) {
     parts.push(
@@ -184,7 +187,6 @@ function reviewText(m, body, review, input) {
     );
   }
   // As Add saves it (INGEST-5.5): never a week or version the save won't add.
-  const kept = m.keptNow(flow, proposal, answers);
   (kept.versions || []).forEach((v) =>
     parts.push(
       `Last year's schedule: ${v.weekName}${v.programName ? ` (${v.programName})` : ""}, kept as a version, ${v.name}`
@@ -204,11 +206,12 @@ function reviewText(m, body, review, input) {
   const must = open.filter((c) => !m.leaveable(c)).length;
   const added = tiles.reduce((sum, x) => sum + x.count, 0);
   const label = m.saveLabel(open.length, must, added);
-  parts.push(
-    must > 0
-      ? `Before it can be saved: ${label}, ${must} of them can't wait.`
-      : `Ready to save: ${label}.`
-  );
+  // When the plan can't be made, the sentence that says why stands alone.
+  if (must > 0) {
+    parts.push(`Before it can be saved: ${label}, ${must} of them can't wait.`);
+  } else if (!planError) {
+    parts.push(`Ready to save: ${label}.`);
+  }
   parts.push(
     `Give every answer in answers (id to answer) and send the review again ${input.open_questions === true ? "with open_questions: true (no files)" : "with the same files"}; to save, send them with save: true and seen: "${body.seen}". Ask the person about anything not plain from the files.`
   );
@@ -229,6 +232,8 @@ function savedText(m, t, result, plan) {
     said(result.removed, "Removed")
   ].filter((x) => x);
   if (!lines.length) lines.push("Saved.");
+  // WEEK-2.7: a program's new days moved the weeks with them (or why they couldn't).
+  if (result.weeksFollowed) lines.push(result.weeksFollowed);
   (result.leftAsIs || []).forEach((name) =>
     lines.push(
       `${name} was changed since you opened the files; it was left as it is.`
@@ -246,12 +251,16 @@ function savedText(m, t, result, plan) {
     );
   }
   lines.push(
-    "To undo this import, use undo_import (read_last_imports gives its seen), after asking the person."
+    "To undo this import, use undo_import (read_last_imports gives its seen): Shoresh asks the person first."
   );
   return lines.join(" ");
 }
 
-async function importLastYear(capability, given, { read, send, answer, load }) {
+async function importLastYear(
+  capability,
+  given,
+  { read, send, answer, load, mayRead }
+) {
   // The command line types these as JSON (cli.js typed): text here is refused (API-1.155).
   for (const field of ["answers", "layouts"]) {
     if (typeof given[field] === "string") return notJson(field);
@@ -296,7 +305,7 @@ async function importLastYear(capability, given, { read, send, answer, load }) {
     for (const given of input.files) {
       let f = given || {};
       if (f.pdf_path !== undefined) {
-        const pdf = await pdfFile(f, m);
+        const pdf = await pdfFile(f, m, mayRead);
         if (pdf.problem) return refused(pdf.problem);
         f = pdf.file;
         unclear.push(...pdf.unclear.map((u) => `${f.file_name}: ${u}`));
@@ -307,14 +316,20 @@ async function importLastYear(capability, given, { read, send, answer, load }) {
     }
   }
   const review = reviewOf(m, body, input, files);
-  const { flow, t, remembered, state } = review;
+  const { t, state } = review;
   if (m.foundNothing(state.proposal, state.answers)) {
     return refused(
       `${files.map((f) => f.name).join(", ")}: no schedule Shoresh could read was found. Nothing was imported.`
     );
   }
   if (!input.save) {
-    const text = reviewText(m, body, review, input);
+    const text = reviewText(
+      m,
+      body,
+      review,
+      input,
+      state.planError ? await planErrorSaid(state, send) : null
+    );
     return {
       ok: true,
       status: 200,
@@ -332,12 +347,14 @@ async function importLastYear(capability, given, { read, send, answer, load }) {
       `Nothing was saved. ${must.length} ${must.length === 1 ? "question" : "questions"} can't wait: ${must.map((c) => c.title).join(" ")}`
     );
   }
-  const plan = m.savePlan(flow, state.proposal, state.answers, {
-    autoApplied: state.autoApplied,
-    savedRows: body.answers || [],
-    remembered: remembered.answers
-  });
-  if (!plan) return refused("Nothing was saved: the plan could not be made.");
+  const plan = m.reviewSavePlan(state);
+  if (!plan) {
+    return refused(
+      state.planError
+        ? `Nothing was saved. ${await planErrorSaid(state, send)}`
+        : "Nothing was saved: the plan could not be made."
+    );
+  }
   const saved = answer(
     await send(capability.api, {
       ...fields,

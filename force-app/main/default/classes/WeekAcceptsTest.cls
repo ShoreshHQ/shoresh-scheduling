@@ -21,7 +21,7 @@ private class WeekAcceptsTest {
 
   @IsTest
   static void anAcceptIsReadBackOnALaterVisit() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -41,7 +41,7 @@ private class WeekAcceptsTest {
 
   @IsTest
   static void acceptingTheSameLineAgainReplacesTheEarlierAccept() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -59,7 +59,7 @@ private class WeekAcceptsTest {
 
   @IsTest
   static void aRebuildClearsTheAcceptedLines() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       WeekAccepts.accept(draftId, line('under|a1|2|4', 'under|a1', 2));
@@ -113,7 +113,7 @@ private class WeekAcceptsTest {
 
   @IsTest
   static void aLineWithNoKeyIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();

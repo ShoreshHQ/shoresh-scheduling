@@ -75,7 +75,7 @@ private class AgentUnpublishLockTest {
   // API-1.36
   @IsTest
   static void unpublishIsTheScreens() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
@@ -109,7 +109,7 @@ private class AgentUnpublishLockTest {
   // API-1.36
   @IsTest
   static void unpublishNeedsABuiltWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> refused = post('unpublish', new Map<String, Object>());
@@ -122,7 +122,7 @@ private class AgentUnpublishLockTest {
   // API-1.37
   @IsTest
   static void lockAndUnlockAreTheMenus() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -191,7 +191,7 @@ private class AgentUnpublishLockTest {
   // API-1.37
   @IsTest
   static void lockNamesAreNeverGuessed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       GeneratedTestData.generated();
       Test.startTest();
@@ -225,7 +225,7 @@ private class AgentUnpublishLockTest {
   // never read as every group's Tuesday; every group and every day only when said ("all").
   @IsTest
   static void aLockScopeLeftOutIsRefusedNeverWidened() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -264,7 +264,7 @@ private class AgentUnpublishLockTest {
   // Monday.
   @IsTest
   static void unlockCellsIsItsOwnWebAddress() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       String beforeLock = GeneratedTestData.weekNow();
@@ -313,7 +313,7 @@ private class AgentUnpublishLockTest {
   // refused and the person's lock stays.
   @IsTest
   static void anAiUnlockMadeFromAnOlderReadLeavesThePersonsLock() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       String aiRead = GeneratedTestData.weekNow();
@@ -365,7 +365,7 @@ private class AgentUnpublishLockTest {
   // (never "Edahs"), in a Lock's refusals, as on every screen.
   @IsTest
   static void lockRefusalsSayTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       GeneratedTestData.generated();
       Id campId = [

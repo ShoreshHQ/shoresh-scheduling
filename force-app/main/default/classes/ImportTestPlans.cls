@@ -1,5 +1,5 @@
 /**
- * Import plans for tests, built the way the import screen builds them (c/shoreshImportEngine
+ * Import plans for tests, built the way the import screen builds them (c/importEngine
  * planFor). Made-up camp only.
  */
 @IsTest
@@ -11,6 +11,42 @@ public class ImportTestPlans {
     'Thursday',
     'Friday'
   };
+
+  /**
+   * A plan as the screen sends it once its review is read (CORE-6.29): the setup's stamp as it is
+   * now (seen), and each camp word with what it shows now, unless the test said otherwise.
+   */
+  public static String asSeen(String planText) {
+    Map<String, Object> plan = (Map<String, Object>) JSON.deserializeUntyped(
+      planText
+    );
+    Id seasonId = (Id) (String) plan.get('seasonId');
+    Id campId = [
+      SELECT Camp__c
+      FROM Season__c
+      WHERE Id = :seasonId
+      WITH SYSTEM_MODE
+    ]
+    .Camp__c;
+    if (!plan.containsKey('seen')) {
+      plan.put('seen', AgentImportStamp.of(seasonId, campId));
+    }
+    Object words = plan.get('campWords');
+    if (words instanceof List<Object>) {
+      Map<String, String> shown = new Map<String, String>();
+      for (CampLabels.TermLabel row : CampLabels.forCamp(campId).all()) {
+        shown.put(row.term, CampLabelSaves.shown(row));
+      }
+      for (Object word : (List<Object>) words) {
+        Map<String, Object> entry = (Map<String, Object>) word;
+        if (!entry.containsKey('seen')) {
+          entry.put('seen', shown.get((String) entry.get('term')));
+        }
+      }
+    }
+    ImportTestSeen.fill(plan.get('records'));
+    return JSON.serialize(plan);
+  }
 
   public static Map<String, Object> entry(List<Object> pairs) {
     Map<String, Object> result = new Map<String, Object>();
@@ -295,8 +331,8 @@ public class ImportTestPlans {
 
   /**
    * A plan or an import's log as the namespaced package will spell it: every custom name (a key,
-   * or text such as a log's object or field, ending in __c) given ShoreshSchema's prefix. Set
-   * ShoreshSchema.simulatedPrefix = 'Shoresh__' first.
+   * or text such as a log's object or field, ending in __c) given PackageSchema's prefix. Set
+   * PackageSchema.simulatedPrefix = 'HereComesThe__' first.
    */
   public static Object packaged(Object value) {
     return packagedValue(JSON.deserializeUntyped(JSON.serialize(value)));
@@ -325,9 +361,23 @@ public class ImportTestPlans {
   }
 
   private static String packagedText(String text) {
-    String prefix = ShoreshSchema.prefix();
+    String prefix = PackageSchema.prefix();
     Boolean customName = Pattern.matches('[A-Za-z][A-Za-z0-9_]*__c', text);
     return customName && !text.startsWith(prefix) ? prefix + text : text;
+  }
+
+  /**
+   * The imports with Created__c and Changed__c each holding the whole of their half, read back
+   * from all its fields (ImportLogged), for tests that read a log.
+   */
+  public static List<Import__c> wholeLogs(List<Import__c> imports) {
+    for (Import__c done : imports) {
+      String created = ImportLogged.createdOf(done);
+      String changed = ImportLogged.changedOf(done);
+      done.Created__c = created;
+      done.Changed__c = changed;
+    }
+    return imports;
   }
 
   /**
@@ -336,16 +386,28 @@ public class ImportTestPlans {
    */
   public static Import__c packageLog(Id importId) {
     Import__c done = [
-      SELECT Id, Created__c, Changed__c
+      SELECT
+        Id,
+        Created__c,
+        Created2__c,
+        Created3__c,
+        Changed__c,
+        Changed2__c,
+        Changed3__c
       FROM Import__c
       WHERE Id = :importId
     ];
-    done.Created__c = JSON.serialize(
-      packaged(JSON.deserializeUntyped(done.Created__c))
-    );
-    done.Changed__c = JSON.serialize(
-      packaged(JSON.deserializeUntyped(done.Changed__c))
-    );
+    // Read back whole and kept again across the fields as an import keeps it (ImportLogged).
+    ImportLogged.fitting(
+        JSON.serialize(
+          packaged(JSON.deserializeUntyped(ImportLogged.createdOf(done)))
+        ),
+        JSON.serialize(
+          packaged(JSON.deserializeUntyped(ImportLogged.changedOf(done)))
+        ),
+        'too big'
+      )
+      .putInto(done);
     Database.update(done, AccessLevel.SYSTEM_MODE);
     return done;
   }

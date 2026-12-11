@@ -51,10 +51,9 @@ public with sharing class ChoicesImportChoices {
       ]
     );
     if (ofProgram.size() != groupIds.size()) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
-          'A camper\'s group is not in this schedule\'s program.',
-          'Reload the page.'
+      throw new SchedulingException(
+        AgentRefusal.reload(
+          'A camper\'s group is not in this schedule\'s program.'
         )
       );
     }
@@ -69,11 +68,10 @@ public with sharing class ChoicesImportChoices {
         sheetCamper.divisionId != null &&
         ofProgram.get(sheetCamper.groupId).Division__c != sheetCamper.divisionId
       ) {
-        throw new ShoreshException(
-          AgentRefusal.withFix(
+        throw new SchedulingException(
+          AgentRefusal.reload(
             ChoicesImport.rowWords(sheetCamper) +
-            'the group is not in the row\'s division.',
-            'Reload the page.'
+            'the group is not in the row\'s division.'
           )
         );
       }
@@ -83,7 +81,7 @@ public with sharing class ChoicesImportChoices {
   private static void refuseUnreadable(ChoicesImport.SheetCamper sheetCamper) {
     for (ChoicesImport.SheetChoice choice : sheetCamper.choices) {
       if (!KINDS.contains(choice.k) || String.isBlank(choice.n)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           ChoicesImport.rowWords(sheetCamper) +
           'a choice could not be read. Choose the file again.'
         );

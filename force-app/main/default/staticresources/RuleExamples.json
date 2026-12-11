@@ -1,0 +1,2105 @@
+{
+  "about": "Rules written in both Apex and the screens. Both sides' tests read these examples: importEngine ruleExamples.test.js and RuleExamplesTest; setTimeClashes, the import's review asking about every clash the save refuses (INGEST-3.16: setTimeClashes.js beside SetTimeClashes, the Apex side in SetTimeClashExamplesTest); foldedNames, a name as camps type it, the connector's too (connect common.test.js). sameNameSaid: the question two or more found for one name ask (API-1.25, API-1.182), FoundByName.sameNameSaid (RuleExamplesTest) and the connector's sameNameSaid (connect common.test.js). sameLocationKept: the place Camp Setup's \"Same location?\" starts on and the AI's read_same_locations says it would keep (API-1.178: c/sameLocation keptByDefault, AgentSameLocations.keptByDefault in SameLocationExamplesTest); places are in the Locations table's order, and opened is the place whose button opened the question (the screen lists it first). Each example's names are its own, so all of them can sit in one season; groups that fit is always 1 or more, as a place's own rule keeps it. renamedFrom: \"was this renamed?\" (INGEST-2.22, API-4.9), FormerNames.renamedFrom (RuleExamplesTest) and the import screens' similarPairs (importEngine renamedExamples.test.js); a record's history, oldest name first, is replayed through FormerNames.note to give its formerNames, and alsoHadIt names the other records the screens ask about where Apex names only the one that had it most recently.",
+  "foldedNames": [
+    {
+      "name": "Arts & Crafts",
+      "fold": "artsandcrafts"
+    },
+    {
+      "name": "Arts + Crafts",
+      "fold": "artsandcrafts"
+    },
+    {
+      "name": "  Bunk-3 (Girls) ",
+      "fold": "bunk3girls"
+    },
+    {
+      "name": "ÉCOLE d'été",
+      "fold": "écoledété"
+    },
+    {
+      "name": "Day-Camp",
+      "fold": "daycamp"
+    },
+    {
+      "name": "Swim – Deep End",
+      "fold": "swimdeepend"
+    },
+    {
+      "name": "",
+      "fold": ""
+    }
+  ],
+  "foundByName": [
+    {
+      "about": "Spelled exactly so wins over one that only reads the same",
+      "names": [
+        "Day Camp",
+        "Day-Camp",
+        "Teens"
+      ],
+      "asked": "Day-Camp",
+      "found": [
+        1
+      ]
+    },
+    {
+      "about": "With none spelled so, the one that reads the same is the one",
+      "names": [
+        "Arts & Crafts",
+        "Teens"
+      ],
+      "asked": "arts and crafts",
+      "found": [
+        0
+      ]
+    },
+    {
+      "about": "Two that read the same, none spelled so: both, asked about",
+      "names": [
+        "Color War",
+        "ColorWar",
+        "Teens"
+      ],
+      "asked": "color war",
+      "found": [
+        0,
+        1
+      ]
+    },
+    {
+      "about": "Capitals count in the exact spelling: one spelled so wins over its twin in other capitals",
+      "names": [
+        "Week 1",
+        "week 1"
+      ],
+      "asked": "Week 1",
+      "found": [
+        0
+      ]
+    },
+    {
+      "about": "Two spelled exactly alike: both, asked about",
+      "names": [
+        "Teens",
+        "Teens",
+        "TEENS!"
+      ],
+      "asked": "Teens",
+      "found": [
+        0,
+        1
+      ]
+    },
+    {
+      "about": "Nothing reads the same: none, said as no such",
+      "names": [
+        "Teens",
+        "Juniors"
+      ],
+      "asked": "Seniors",
+      "found": []
+    },
+    {
+      "about": "A blank name finds nothing",
+      "names": [
+        "Teens",
+        "!!"
+      ],
+      "asked": "  ",
+      "found": []
+    }
+  ],
+  "sameNameSaid": [
+    {
+      "about": "Two spelled differently: each named, both",
+      "names": ["Week 1", "week 1"],
+      "things": "weeks",
+      "said": "\"Week 1\" and \"week 1\" are both weeks with that name, so Shoresh can't tell which you mean. Nothing was changed."
+    },
+    {
+      "about": "Three or more: each named, all",
+      "names": ["Color War", "ColorWar", "COLOR-WAR"],
+      "things": "special events",
+      "said": "\"Color War\", \"ColorWar\" and \"COLOR-WAR\" are all special events with that name, so Shoresh can't tell which you mean. Nothing was changed."
+    },
+    {
+      "about": "Spelled alike: counted, named once",
+      "names": ["Teens", "Teens"],
+      "things": "programs",
+      "said": "There are 2 programs called \"Teens\", so Shoresh can't tell which you mean. Nothing was changed."
+    }
+  ],
+  "renamedFrom": [
+    {
+      "about": "A name a person renamed is found as the record's name now, capitals and punctuation aside",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": [
+            "Gym games"
+          ]
+        },
+        {
+          "name": "Archery",
+          "formerNames": []
+        }
+      ],
+      "asked": "GYM-GAMES",
+      "renamedTo": "Gaga"
+    },
+    {
+      "about": "\"&\" reads as \"and\" in a former name too",
+      "records": [
+        {
+          "name": "Crafts",
+          "formerNames": [
+            "Arts & Crafts"
+          ]
+        }
+      ],
+      "asked": "arts and crafts",
+      "renamedTo": "Crafts"
+    },
+    {
+      "about": "An older former name still counts",
+      "records": [
+        {
+          "name": "Swim lessons",
+          "formerNames": [
+            "Swim",
+            "Free swim"
+          ]
+        }
+      ],
+      "asked": "free swim",
+      "renamedTo": "Swim lessons"
+    },
+    {
+      "about": "A name no record had is no rename",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": [
+            "Gym games"
+          ]
+        }
+      ],
+      "asked": "Archery",
+      "renamedTo": null
+    },
+    {
+      "about": "A record's name now is no rename",
+      "records": [
+        {
+          "name": "Gym games",
+          "formerNames": []
+        }
+      ],
+      "asked": "Gym games",
+      "renamedTo": null
+    },
+    {
+      "about": "Renamed twice: the first name finds it by its name now (INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gaga ball",
+          "formerNames": ["Gaga", "Gym games"],
+          "history": ["Gym games", "Gaga", "Gaga ball"]
+        }
+      ],
+      "asked": "Gym games",
+      "renamedTo": "Gaga ball"
+    },
+    {
+      "about": "Renamed twice: the name in between finds it too (INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gaga ball",
+          "formerNames": ["Gaga", "Gym games"],
+          "history": ["Gym games", "Gaga", "Gaga ball"]
+        }
+      ],
+      "asked": "gaga",
+      "renamedTo": "Gaga ball"
+    },
+    {
+      "about": "Renamed back: the name given back is its name now, no rename (INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gym games",
+          "formerNames": ["Gaga"],
+          "history": ["Gym games", "Gaga", "Gym games"]
+        }
+      ],
+      "asked": "GYM GAMES",
+      "renamedTo": null
+    },
+    {
+      "about": "Renamed back: the name it had in between is a former one (INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gym games",
+          "formerNames": ["Gaga"],
+          "history": ["Gym games", "Gaga", "Gym games"]
+        }
+      ],
+      "asked": "Gaga",
+      "renamedTo": "Gym games"
+    },
+    {
+      "about": "A change of capitals or spacing only keeps no former name (INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gym  Games",
+          "formerNames": [],
+          "history": ["Gym games", "Gym  Games"]
+        }
+      ],
+      "asked": "gym games",
+      "renamedTo": null
+    },
+    {
+      "about": "A change of punctuation keeps the old name, but the name now reads as it: no rename (INGEST-2.2, INGEST-2.22)",
+      "records": [
+        {
+          "name": "Gym-games",
+          "formerNames": ["Gym games"],
+          "history": ["Gym games", "Gym-games"]
+        }
+      ],
+      "asked": "Gym games",
+      "renamedTo": null
+    },
+    {
+      "about": "Another record is called it now, capitals aside: that one, no rename (INGEST-2.22: the camp has nothing called that now)",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": ["Gym games"],
+          "history": ["Gym games", "Gaga"]
+        },
+        {
+          "name": "Gym Games",
+          "formerNames": []
+        }
+      ],
+      "asked": "gym games",
+      "renamedTo": null
+    },
+    {
+      "about": "A new item sent under a name a record had before is that record's old name: a question, never a second record (API-4.9)",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": ["Gym games"],
+          "history": ["Gym games", "Gaga"]
+        },
+        {
+          "name": "Archery",
+          "formerNames": []
+        }
+      ],
+      "asked": "Gym games ",
+      "renamedTo": "Gaga"
+    },
+    {
+      "about": "Two had the name: Apex names the one that had it most recently, and the screens ask about each (alsoHadIt) (INGEST-2.22, API-4.9)",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": ["Gym games"]
+        },
+        {
+          "name": "Dodgeball",
+          "formerNames": ["Ball games", "Gym games"],
+          "history": ["Gym games", "Ball games", "Dodgeball"]
+        }
+      ],
+      "asked": "Gym games",
+      "renamedTo": "Gaga",
+      "alsoHadIt": ["Dodgeball"]
+    },
+    {
+      "about": "No records: no rename",
+      "records": [],
+      "asked": "Gym games",
+      "renamedTo": null
+    },
+    {
+      "about": "A blank name is no rename",
+      "records": [
+        {
+          "name": "Gaga",
+          "formerNames": ["Gym games"]
+        }
+      ],
+      "asked": "  ",
+      "renamedTo": null
+    }
+  ],
+  "deletedLinkedChoices": [
+    {
+      "activity": "Archery",
+      "days": [
+        "Monday",
+        "Wednesday"
+      ],
+      "blocks": [
+        "Period 1",
+        "Period 2"
+      ],
+      "name": "Archery|Monday+Wednesday|Period 1+Period 2"
+    },
+    {
+      "activity": "Swim",
+      "days": [
+        "Friday"
+      ],
+      "blocks": [
+        "Lunch"
+      ],
+      "name": "Swim|Friday|Lunch"
+    }
+  ],
+  "learnedChoices": [
+    {
+      "question": "kind|Main|Lunch",
+      "answers": [
+        "activity",
+        "fixed",
+        "recurring"
+      ]
+    },
+    {
+      "question": "similar|activity|archery|archary|Archery|Archary",
+      "answers": [
+        "a",
+        "b",
+        "different"
+      ]
+    },
+    {
+      "question": "ampm|Main|5:00",
+      "answers": [
+        "evening",
+        "morning"
+      ]
+    },
+    {
+      "question": "tueThu|Main|T",
+      "answers": [
+        "Thursday",
+        "Tuesday"
+      ]
+    },
+    {
+      "question": "dash|Main|Monday|Friday",
+      "answers": [
+        "list",
+        "range"
+      ]
+    },
+    {
+      "question": "programDay|Main|Sunday",
+      "answers": [
+        "add",
+        "drop"
+      ]
+    },
+    {
+      "question": "list|Chugim",
+      "answers": [
+        "one",
+        "several"
+      ]
+    },
+    {
+      "question": "cross|Bunk 1|Swim",
+      "answers": []
+    },
+    {
+      "question": "change|activity|Archery|2",
+      "answers": [
+        "change",
+        "keep"
+      ]
+    },
+    {
+      "question": "change|block|Main|Period 1|9:00-9:45",
+      "answers": []
+    },
+    {
+      "question": "move|Sam Levi|Bunk 1|Bunk 2",
+      "answers": []
+    }
+  ],
+  "atCamp": [
+    {
+      "availability": "AllDay",
+      "partOfDay": "Morning",
+      "atCamp": true
+    },
+    {
+      "availability": "AllDay",
+      "partOfDay": "Afternoon",
+      "atCamp": true
+    },
+    {
+      "availability": "MorningOnly",
+      "partOfDay": "Morning",
+      "atCamp": true
+    },
+    {
+      "availability": "MorningOnly",
+      "partOfDay": "Afternoon",
+      "atCamp": false
+    },
+    {
+      "availability": "AfternoonOnly",
+      "partOfDay": "Morning",
+      "atCamp": false
+    },
+    {
+      "availability": "AfternoonOnly",
+      "partOfDay": "Afternoon",
+      "atCamp": true
+    },
+    {
+      "availability": null,
+      "partOfDay": "Afternoon",
+      "atCamp": true
+    },
+    {
+      "availability": "AllDay",
+      "partOfDay": null,
+      "atCamp": true
+    },
+    {
+      "availability": "MorningOnly",
+      "partOfDay": null,
+      "atCamp": false
+    },
+    {
+      "availability": "AfternoonOnly",
+      "partOfDay": null,
+      "atCamp": false
+    }
+  ],
+  "setTimeClashes": [
+    {
+      "about": "Lunch for everyone and Archery for Cedar at another time: nothing to refuse",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Lunch",
+          "kind": "fixed",
+          "block": "Lunch",
+          "length": 1
+        },
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ]
+        }
+      ],
+      "first": null,
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "Past the last time block",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Campfire",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 2,
+          "days": [
+            "Monday"
+          ],
+          "groups": []
+        }
+      ],
+      "first": {
+        "kind": "PAST_END",
+        "item": "Campfire"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "A day the program doesn't run",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Hike",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Saturday"
+          ],
+          "groups": [
+            "Oak"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "CLOSED_DAY",
+        "item": "Hike",
+        "day": "Saturday"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "A recurring activity in a fixed activity's time block (INGEST-3.11)",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Lunch",
+          "kind": "fixed",
+          "block": "Lunch",
+          "length": 1
+        },
+        {
+          "name": "Field day",
+          "kind": "recurring",
+          "block": "Lunch",
+          "length": 1,
+          "days": [
+            "Friday"
+          ],
+          "groups": []
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Field day",
+        "other": "Lunch",
+        "group": "Cedar",
+        "block": "Lunch",
+        "day": "Friday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "Two recurring activities with one group at once",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 2",
+          "length": 1,
+          "days": [
+            "Monday",
+            "Wednesday"
+          ],
+          "groups": [
+            "Cedar",
+            "Birch"
+          ]
+        },
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 2",
+          "length": 1,
+          "days": [
+            "Wednesday"
+          ],
+          "groups": [
+            "Birch"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Swim",
+        "other": "Archery",
+        "group": "Birch",
+        "block": "Period 2",
+        "day": "Wednesday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "The same, in a season with no weeks yet",
+      "weeks": [],
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 2",
+          "length": 1,
+          "days": [
+            "Monday",
+            "Wednesday"
+          ],
+          "groups": [
+            "Cedar",
+            "Birch"
+          ]
+        },
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 2",
+          "length": 1,
+          "days": [
+            "Wednesday"
+          ],
+          "groups": [
+            "Birch"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Swim",
+        "other": "Archery",
+        "group": "Birch",
+        "block": "Period 2",
+        "day": "Wednesday",
+        "week": null
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "A morning-only group is not there in the afternoon, so it takes no afternoon block twice",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Rest",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Maple"
+          ]
+        },
+        {
+          "name": "Art",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Maple"
+          ]
+        }
+      ],
+      "first": null,
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "Two items that never share a week with the group there",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "off": {
+        "Cedar": [
+          "Week 2"
+        ]
+      },
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ],
+          "weeksOff": [
+            "Week 1"
+          ]
+        },
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ]
+        }
+      ],
+      "first": null,
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "locations": {}
+    },
+    {
+      "about": "A fixed activity's early day holds the block before it that day (CORE-3.7)",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "items": [
+        {
+          "name": "Dismissal",
+          "kind": "fixed",
+          "block": "Period 3",
+          "length": 1,
+          "earlyDay": "Friday",
+          "early": 1
+        },
+        {
+          "name": "Pizza",
+          "kind": "recurring",
+          "block": "Lunch",
+          "length": 1,
+          "days": [
+            "Friday"
+          ],
+          "groups": [
+            "Oak"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Pizza",
+        "other": "Dismissal",
+        "group": "Oak",
+        "block": "Lunch",
+        "day": "Friday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "More groups at a place at once than fit",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "locations": {
+        "Archery range": 1
+      },
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ],
+          "location": "Archery range"
+        },
+        {
+          "name": "Target practice",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Birch"
+          ],
+          "location": "Archery range"
+        }
+      ],
+      "first": {
+        "kind": "OVER_LOCATION",
+        "item": "Archery",
+        "location": "Archery range",
+        "count": 2,
+        "block": "Period 1",
+        "day": "Monday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {}
+    },
+    {
+      "about": "A place closed that week counts no one",
+      "weeks": [
+        "Week 1"
+      ],
+      "off": {
+        "Archery range": [
+          "Week 1"
+        ]
+      },
+      "locations": {
+        "Archery range": 1
+      },
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ],
+          "location": "Archery range"
+        },
+        {
+          "name": "Target practice",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Birch"
+          ],
+          "location": "Archery range"
+        }
+      ],
+      "first": null,
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      }
+    },
+    {
+      "about": "Several clashes: past the last time block first, then one group twice, then too many at a place, as the save looks",
+      "weeks": [
+        "Week 1"
+      ],
+      "locations": {
+        "Range": 1
+      },
+      "items": [
+        {
+          "name": "Campfire",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 2,
+          "days": [
+            "Monday"
+          ],
+          "groups": []
+        },
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ],
+          "location": "Range"
+        },
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ]
+        },
+        {
+          "name": "Target practice",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Birch"
+          ],
+          "location": "Range"
+        }
+      ],
+      "first": {
+        "kind": "PAST_END",
+        "item": "Campfire"
+      },
+      "all": [
+        "PAST_END",
+        "SAME_GROUP",
+        "OVER_LOCATION"
+      ],
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {}
+    },
+    {
+      "about": "A place two programs share: their time blocks overlap on the clock",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "programs": {
+        "Teens": {
+          "days": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "blocks": [
+            [
+              "Block A",
+              "09:30",
+              "10:15",
+              "Morning"
+            ],
+            [
+              "Block B",
+              "13:00",
+              "13:45",
+              "Afternoon"
+            ]
+          ],
+          "groups": [
+            [
+              "Pine",
+              "AllDay"
+            ],
+            [
+              "Spruce",
+              "AllDay"
+            ]
+          ]
+        }
+      },
+      "locations": {
+        "Range": 1
+      },
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ],
+          "location": "Range"
+        },
+        {
+          "name": "Target",
+          "kind": "recurring",
+          "block": "Block A",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Pine"
+          ],
+          "location": "Range",
+          "program": "Teens"
+        }
+      ],
+      "first": {
+        "kind": "OVER_LOCATION",
+        "item": "Target",
+        "location": "Range",
+        "count": 2,
+        "block": "Block A",
+        "day": "Monday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {}
+    },
+    {
+      "about": "An afternoon-only group takes no morning block, so two items there for it are no clash; in the afternoon they are",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "programs": {
+        "Main": {
+          "days": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday"
+          ],
+          "blocks": [
+            [
+              "Period 1",
+              "09:00",
+              "09:45",
+              "Morning"
+            ],
+            [
+              "Period 3",
+              "13:00",
+              "13:45",
+              "Afternoon"
+            ]
+          ],
+          "groups": [
+            [
+              "Cedar",
+              "AllDay"
+            ],
+            [
+              "Aspen",
+              "AfternoonOnly"
+            ]
+          ]
+        }
+      },
+      "items": [
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Aspen"
+          ]
+        },
+        {
+          "name": "Art",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Aspen"
+          ]
+        },
+        {
+          "name": "Music",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 1,
+          "days": [
+            "Tuesday"
+          ],
+          "groups": [
+            "Aspen"
+          ]
+        },
+        {
+          "name": "Drama",
+          "kind": "recurring",
+          "block": "Period 3",
+          "length": 1,
+          "days": [
+            "Tuesday"
+          ],
+          "groups": [
+            "Aspen"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Drama",
+        "other": "Music",
+        "group": "Aspen",
+        "block": "Period 3",
+        "day": "Tuesday",
+        "week": "Week 1"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "off": {},
+      "locations": {}
+    },
+    {
+      "about": "A group away the first week clashes in the next",
+      "weeks": [
+        "Week 1",
+        "Week 2"
+      ],
+      "off": {
+        "Cedar": [
+          "Week 1"
+        ]
+      },
+      "items": [
+        {
+          "name": "Archery",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ]
+        },
+        {
+          "name": "Swim",
+          "kind": "recurring",
+          "block": "Period 1",
+          "length": 1,
+          "days": [
+            "Monday"
+          ],
+          "groups": [
+            "Cedar"
+          ]
+        }
+      ],
+      "first": {
+        "kind": "SAME_GROUP",
+        "item": "Swim",
+        "other": "Archery",
+        "group": "Cedar",
+        "block": "Period 1",
+        "day": "Monday",
+        "week": "Week 2"
+      },
+      "program": {
+        "days": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ],
+        "blocks": [
+          [
+            "Period 1",
+            "09:00",
+            "09:45",
+            "Morning"
+          ],
+          [
+            "Period 2",
+            "10:00",
+            "10:45",
+            "Morning"
+          ],
+          [
+            "Lunch",
+            "12:00",
+            "12:45",
+            "Afternoon"
+          ],
+          [
+            "Period 3",
+            "13:00",
+            "13:45",
+            "Afternoon"
+          ]
+        ],
+        "groups": [
+          [
+            "Cedar",
+            "AllDay"
+          ],
+          [
+            "Birch",
+            "AllDay"
+          ],
+          [
+            "Maple",
+            "MorningOnly"
+          ],
+          [
+            "Oak",
+            "AllDay"
+          ]
+        ]
+      },
+      "locations": {}
+    }
+  ],
+  "sameLocationKept": [
+    {
+      "name": "the most activities",
+      "places": [
+        {
+          "name": "Pool",
+          "fits": 3,
+          "activities": 1
+        },
+        {
+          "name": "pool",
+          "fits": 1,
+          "activities": 2
+        }
+      ],
+      "opened": 0,
+      "kept": "pool"
+    },
+    {
+      "name": "as many activities: the most that fit",
+      "places": [
+        {
+          "name": "Court",
+          "fits": 1,
+          "activities": 2
+        },
+        {
+          "name": "COURT",
+          "fits": 3,
+          "activities": 2
+        }
+      ],
+      "opened": 0,
+      "kept": "COURT"
+    },
+    {
+      "name": "all alike: the first in the table, opened from the second",
+      "places": [
+        {
+          "name": "Gym",
+          "fits": 2,
+          "activities": 1
+        },
+        {
+          "name": "gym",
+          "fits": 2,
+          "activities": 1
+        }
+      ],
+      "opened": 1,
+      "kept": "Gym"
+    },
+    {
+      "name": "all alike, one group each: the first in the table, opened from the last",
+      "places": [
+        {
+          "name": "Field",
+          "fits": 1,
+          "activities": 0
+        },
+        {
+          "name": "field",
+          "fits": 1,
+          "activities": 0
+        },
+        {
+          "name": "FIELD",
+          "fits": 1,
+          "activities": 0
+        }
+      ],
+      "opened": 2,
+      "kept": "Field"
+    },
+    {
+      "name": "a tie after the first: the earlier of the two in the table",
+      "places": [
+        {
+          "name": "Barn",
+          "fits": 1,
+          "activities": 0
+        },
+        {
+          "name": "barn",
+          "fits": 4,
+          "activities": 3
+        },
+        {
+          "name": "BARN",
+          "fits": 4,
+          "activities": 3
+        }
+      ],
+      "opened": 2,
+      "kept": "barn"
+    }
+  ]
+}

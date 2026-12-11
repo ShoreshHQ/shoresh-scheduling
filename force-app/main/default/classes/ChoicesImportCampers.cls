@@ -64,7 +64,7 @@ public with sharing class ChoicesImportCampers {
     );
     for (Integer i = 0; i < results.size(); i++) {
       if (!results[i].isSuccess()) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           ChoicesImport.rowWords(request.campers[freshAt[i]]) +
           ScreenErrors.messageOf(results[i].getErrors()[0])
         );

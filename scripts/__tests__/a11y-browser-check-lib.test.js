@@ -10,19 +10,22 @@ const {
   Results,
   renderReport
 } = require("../a11y-browser-check-lib.js");
+const { ownTags } = require("../org-namespace.js");
 
 afterEach(() => {
   document.body.innerHTML = "";
 });
 
-/** <c-outer> with a shadow root holding a toolbar, and <c-inner> inside it with a button. */
-function nested() {
-  const outer = document.createElement("c-outer");
+/**
+ * <c-outer> with a shadow root holding a toolbar, and <c-inner> inside it with a button; drawn
+ * with another tag start (`herecomesthe`) as an org made with the namespace draws them.
+ */
+function nested(tag = "c") {
+  const outer = document.createElement(`${tag}-outer`);
   document.body.appendChild(outer);
   const outerRoot = outer.attachShadow({ mode: "open" });
-  outerRoot.innerHTML =
-    '<div class="toolbar"><c-inner></c-inner></div><div data-id="edit-grid"><div tabindex="0" data-id="cell">Swim</div></div>';
-  const inner = outerRoot.querySelector("c-inner");
+  outerRoot.innerHTML = `<div class="toolbar"><${tag}-inner></${tag}-inner><lightning-x></lightning-x></div><div data-id="edit-grid"><div tabindex="0" data-id="cell">Swim</div></div>`;
+  const inner = outerRoot.querySelector(`${tag}-inner`);
   const innerRoot = inner.attachShadow({ mode: "open" });
   innerRoot.innerHTML =
     '<button data-id="versions-button" aria-label="Versions">Versions ▾</button>';
@@ -41,6 +44,33 @@ describe("describeFocus", () => {
     expect(f.inToolbar).toBe(true);
     expect(f.inGrid).toBe(false);
     expect(f.inDialog).toBe(false);
+  });
+
+  // Greg, 2026-12-06: the test org is made with the package's namespace.
+  it("names our components c-... in an org that draws them under the namespace", () => {
+    const { innerRoot } = nested("herecomesthe");
+    innerRoot.querySelector("button").focus();
+    expect(describeFocus(document, "herecomesthe").components).toEqual([
+      "c-outer",
+      "c-inner"
+    ]);
+    // Read as if there were no namespace, they aren't ours.
+    expect(describeFocus(document).components).toEqual([]);
+  });
+
+  it("finds components drawn c-... inside a namespaced tab component (an unpackaged deploy)", () => {
+    // As seen in the test org: <herecomesthe-app> outside, <c-...> inside.
+    const outer = document.createElement("herecomesthe-app");
+    document.body.appendChild(outer);
+    const outerRoot = outer.attachShadow({ mode: "open" });
+    outerRoot.innerHTML = "<c-camp-setup></c-camp-setup>";
+    const inner = outerRoot.querySelector("c-camp-setup");
+    inner.attachShadow({ mode: "open" }).innerHTML =
+      '<button data-id="go" aria-label="Go">Go</button>';
+    inner.shadowRoot.querySelector("button").focus();
+    const components = describeFocus(document, "herecomesthe").components;
+    // The tab component is named c-app too, and the screen is found by c-camp-setup.
+    expect(components).toEqual(["c-app", "c-camp-setup"]);
   });
 
   it("says when focus is in the grid, and uses the text when there is no aria-label", () => {
@@ -77,6 +107,24 @@ describe("describeFocus", () => {
     expect(describeFocus(document).type).toBe("checkbox");
   });
 
+  // Word walk 2026-11-12 (commit 9f1bc218): a rail picker's button says its choice once
+  // ("Week 2"); what it chooses is the name of the group around it ("Week").
+  it("names the nearest named group around it, across shadow roots", () => {
+    document.body.innerHTML =
+      '<div role="group" aria-label="View"><div role="group" aria-label="Week"><c-pop></c-pop></div></div><button id="alone">Alone</button>';
+    const pop = document.querySelector("c-pop");
+    pop.attachShadow({ mode: "open" }).innerHTML =
+      '<button aria-haspopup="true">Week 2</button>';
+    pop.shadowRoot.querySelector("button").focus();
+    const f = describeFocus(document);
+    expect(f.name).toBe("Week 2");
+    expect(f.group).toBe("Week");
+    expect(focusMatches(f, { name: /^Week 2$/, group: "Week" })).toBe(true);
+    expect(focusMatches(f, { group: "View" })).toBe(false);
+    document.getElementById("alone").focus();
+    expect(describeFocus(document).group).toBe("");
+  });
+
   it("is null when focus fell to the page", () => {
     nested();
     expect(describeFocus(document)).toBeNull();
@@ -93,7 +141,7 @@ describe("describeFocus", () => {
     innerRoot.querySelector("button").focus();
     // What Playwright does: send the source and evaluate it in the page.
     const inPage = new Function(
-      `return (${describeFocus.toString()})(document);`
+      `return (${describeFocus.toString()})(document, "c");`
     );
     expect(inPage()).toEqual(describeFocus(document));
   });
@@ -106,7 +154,7 @@ describe("formatFocus and focusMatches", () => {
     dataId: "no",
     role: null,
     name: "Cancel",
-    components: ["c-shoresh-ask"],
+    components: ["c-ask"],
     inToolbar: false,
     inDialog: true,
     inGrid: false,
@@ -221,5 +269,23 @@ describe("Results and renderReport", () => {
     const r = new Results();
     r.pass("Roots", "axe", "No violations.");
     expect(renderReport(r, about)).toContain("Nothing failed.");
+  });
+});
+
+describe("ownTags in a page", () => {
+  it("finds both forms in a real document, as the screen check's selectors do", () => {
+    document.body.innerHTML =
+      '<herecomesthe-app><c-menu></c-menu><herecomesthe-menu id="m2"></herecomesthe-menu><div class="cell-lock"><c-lock id="l1"></c-lock><herecomesthe-lock id="l2"></herecomesthe-lock></div></herecomesthe-app>';
+    const find = (selector) =>
+      [...document.querySelectorAll(ownTags(selector, "HereComesThe"))].map(
+        (el) => el.tagName.toLowerCase() + (el.id ? `#${el.id}` : "")
+      );
+    expect(find("c-menu")).toEqual(["c-menu", "herecomesthe-menu#m2"]);
+    expect(find(".cell-lock c-lock")).toEqual([
+      "c-lock#l1",
+      "herecomesthe-lock#l2"
+    ]);
+    expect(find("c-app")).toEqual(["herecomesthe-app"]);
+    expect(find("c-missing")).toEqual([]);
   });
 });

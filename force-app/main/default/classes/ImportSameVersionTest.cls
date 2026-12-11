@@ -71,15 +71,17 @@ private class ImportSameVersionTest {
 
   @IsTest
   static void theSameFilesAgainKeepTheirVersionOnceAndADifferenceKeepsANewOne() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Season__c season = ShoreshTestData.season(
-        ShoreshTestData.camp('Maple Grove (made up)').Id,
+    System.runAs(TestData.scheduler()) {
+      Season__c season = TestData.season(
+        TestData.camp('Maple Grove (made up)').Id,
         'Summer 2027'
       );
-      Week__c week = ShoreshTestData.weeks(season.Id, 1)[0];
+      Week__c week = TestData.weeks(season.Id, 1)[0];
       Map<String, Object> plan = ImportTestPlans.newCamp(season.Id);
       ImportTestPlans.addVersion(plan, week);
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
       Schedule__c first = imported(week.Id)[0];
       week = [
         SELECT Id, Season__c, StartDate__c
@@ -89,10 +91,14 @@ private class ImportSameVersionTest {
       ];
       Test.startTest();
       ImportSetupSaves.Result same = ImportController.saveSetup(
-        JSON.serialize(againFrom(first, week, null))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(againFrom(first, week, null))
+        )
       );
       ImportSetupSaves.Result changed = ImportController.saveSetup(
-        JSON.serialize(againFrom(first, week, '2,2,'))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(againFrom(first, week, '2,2,'))
+        )
       );
       Test.stopTest();
       Assert.isNull(same.added.get('Version'), String.valueOf(same.added));

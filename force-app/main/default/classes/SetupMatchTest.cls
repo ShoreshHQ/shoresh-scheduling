@@ -82,12 +82,12 @@ private class SetupMatchTest {
     );
   }
 
-  private static SetupMatch.Ask ask(
+  private static SetupMatchAsk ask(
     List<String> keys,
     String seenRevisions,
     Boolean versionKept
   ) {
-    SetupMatch.Ask ask = new SetupMatch.Ask();
+    SetupMatchAsk ask = new SetupMatchAsk();
     ask.keys = keys;
     ask.seenRevisions = seenRevisions;
     ask.versionKept = versionKept;
@@ -108,7 +108,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aWeekAsSetupMakesItShowsNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Test.startTest();
@@ -131,7 +131,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aDeletedActivityGetsADotAndUpdateClearsItAfterKeepingAVersion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Database.delete(ids.get('Swim'), AccessLevel.SYSTEM_MODE);
@@ -181,7 +181,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void oneOpeningOfTheListKeepsOneVersionWhateverItsUpdates() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       place('Group B', 'Period 1', 'Soccer');
@@ -222,7 +222,7 @@ private class SetupMatchTest {
   // CLOSE-6.1
   @IsTest
   static void anActivityClosedThisWeekGetsADotInTheCampsWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Database.insert(
@@ -252,7 +252,7 @@ private class SetupMatchTest {
   // CLOSE-6.1
   @IsTest
   static void anActivityClosedByItsPlaceGetsADotNamingThePlace() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Database.insert(
@@ -282,7 +282,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aFixedActivityAddedSinceCanBePlacedOneCellAtATime() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Test.startTest();
@@ -342,7 +342,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aFixedActivityWhereTheDirectorPlacedSomethingSaysWhatGoes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Test.startTest();
@@ -375,7 +375,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aRenameShowsTheNewNameWithNoDot() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Database.update(
@@ -406,7 +406,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aRenameStillShowsAfterAnEdit() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       started(ids);
       rename(ids);
@@ -441,7 +441,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aRenameIsWhatPublishPutsOut() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       SchedulePublish.Preview first = ManualBuildController.previewPublish(
@@ -484,7 +484,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aBunkAndABlockRenamedAloneArePublishedToo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       SchedulePublish.Preview first = ManualBuildController.previewPublish(
@@ -531,7 +531,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aSaveMarksGoneOnlyWhatWasDeletedFromSetup() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       started(ids);
       Database.delete(ids.get('Swim'), AccessLevel.SYSTEM_MODE);
@@ -584,11 +584,11 @@ private class SetupMatchTest {
 
   @IsTest
   static void aTimeBlockAddedIsOneChangeForTheDayAndKeepsWhatFits() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Test.startTest();
-      ShoreshTestData.timeBlock(ids.get('Main'), 'Period 3', 11);
+      TestData.timeBlock(ids.get('Main'), 'Period 3', 11);
       SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
         draftId
       );
@@ -624,7 +624,7 @@ private class SetupMatchTest {
   // CLOSE-6.1
   @IsTest
   static void aGroupAwayThisWeekIsOneChangeForTheDayNamingWhatGoes() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Database.insert(
@@ -665,7 +665,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aGroupNowAtCampMorningsOnlyLosesItsAfternoon() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       place('Group B', 'Lunch', 'Soccer');
@@ -690,7 +690,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aWeekSavedSinceThePreviewIsNotUpdated() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Test.startTest();
@@ -717,7 +717,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void setupChangedAgainSinceThePreviewIsNotUpdated() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Test.startTest();
@@ -762,7 +762,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void onlyAManualBuildDraftIsCompared() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Id versionId = ManualBuildController.saveVersion(draftId, 'Kept');
@@ -779,7 +779,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aTimeBlockAtNewTimesIsOneChangeForTheDayAndUpdateTakesThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       // Renamed and moved half an hour, in the same order.
@@ -836,7 +836,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aGroupNoLongerInTheProgramSaysSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       // Group C has nothing else that would stop its delete.
@@ -860,7 +860,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aTimeBlockNoLongerSetUpSaysSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       SetupMatchTestData.deleteDeferred(
@@ -884,7 +884,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aTimeBlockAddedInsideAPlacementSaysItsBlocksChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       // Soccer runs Period 2 and Lunch for Group B; a period at 11 goes between them.
@@ -907,7 +907,7 @@ private class SetupMatchTest {
       );
       Assert.isTrue(result.conflicts.isEmpty());
       Test.startTest();
-      ShoreshTestData.timeBlock(ids.get('Main'), 'Period 3', 11);
+      TestData.timeBlock(ids.get('Main'), 'Period 3', 11);
       SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
         draftId
       );
@@ -927,7 +927,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aFixedActivityEndedSinceIsNotSetUpThereNow() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       // Start places Assembly in every group's Period 1.
       Id assembly = addFixed(ids, 'Assembly', 'Period 1');
@@ -956,7 +956,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aFixedActivityWhoseGroupChangedSaysWhyItsGroupChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       // Start places Assembly in every group's Lunch.
       addFixed(ids, 'Assembly', 'Lunch');
@@ -995,7 +995,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aDayTheProgramNoLongerRunsIsOneChange() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       Program__c main = new Program__c(Id = ids.get('Main'));
@@ -1020,7 +1020,7 @@ private class SetupMatchTest {
   // WEEK-6.6
   @IsTest
   static void aShortenedWeeksLostDaysAreShownThenTakenOffWithTheWeekKeptFirst() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       // Swim on Wednesday too: a day the week loses with something on it (an Open cell has no dot).
@@ -1117,7 +1117,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void aWeekThatCantBeLaidOutFromSetupSaysWhyAndUpdatesNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       // Main has no time blocks now: the week can't be laid out from setup to compare.
@@ -1152,7 +1152,7 @@ private class SetupMatchTest {
 
   @IsTest
   static void newTimesTakenByAnUpdateArePublished() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetupMatchTestData.camp();
       Id draftId = started(ids);
       SchedulePublish.Preview first = ManualBuildController.previewPublish(

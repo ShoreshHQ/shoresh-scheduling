@@ -6,7 +6,7 @@ private class SeasonSetupControllerTest {
 
   @IsTest
   static void loadsTheWholeSeasonForTheScreen() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new CampLabel__c(
         Camp__c = camp.Id,
@@ -16,8 +16,8 @@ private class SeasonSetupControllerTest {
       ),
       AccessLevel.SYSTEM_MODE
     );
-    Season__c season = ShoreshTestData.fullSeason(camp.Id);
-    User scheduler = ShoreshTestData.scheduler();
+    Season__c season = TestData.fullSeason(camp.Id);
+    User scheduler = TestData.scheduler();
     // The camp admin shares the season with the scheduler, as a sharing rule would.
     Database.insert(
       new Season__Share(
@@ -61,9 +61,9 @@ private class SeasonSetupControllerTest {
   // API-4.10: a season shared with no one is every scheduler's, as the camp is one organization.
   @IsTest
   static void aSeasonSharedWithNoOneIsShownToEveryScheduler() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    System.runAs(ShoreshTestData.scheduler()) {
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
       Assert.areEqual(1, SeasonSetupController.getSeasons(camp.Id).size());
       Assert.areEqual(
         'Summer 2026',
@@ -75,8 +75,8 @@ private class SeasonSetupControllerTest {
   // WEEK-2.7
   @IsTest
   static void theWeeksFollowAProgramsNewDaysAndGoBackOnUndo() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    User scheduler = ShoreshTestData.scheduler();
+    Camp__c camp = TestData.camp('Camp Willow');
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       // Two weeks, Monday 29 June to Saturday 11 July 2026; Main runs Monday to Friday.
       Id seasonId = SeasonSetupController.saveRecords(
@@ -105,12 +105,13 @@ private class SeasonSetupControllerTest {
       SeasonSetupController.addWeeksFromSeasonDates(seasonId);
 
       Test.startTest();
-      SeasonSetupController.saveRecords(
-        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) }
+      ScreenSaves.save(
+        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) },
+        null,
+        null
       );
-      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
-        seasonId
-      );
+      // The weeks followed in the same save (SetupWrite rule 5).
+      SeasonWeeksFollow.Followed followed = SetupWrite.weeksFollowed();
       List<Week__c> after = weeksOf(seasonId);
       SeasonSetupController.putWeeksBack(JSON.serialize(followed.moved));
       Test.stopTest();
@@ -131,8 +132,8 @@ private class SeasonSetupControllerTest {
   // didn't move.
   @IsTest
   static void aLastWeekTheSeasonsEndCutsShortIsSaidToStopThere() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    User scheduler = ShoreshTestData.scheduler();
+    Camp__c camp = TestData.camp('Camp Willow');
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       // Two weeks, Monday 29 June to Friday 10 July 2026; Main runs Monday to Friday.
       Id seasonId = SeasonSetupController.saveRecords(
@@ -161,12 +162,13 @@ private class SeasonSetupControllerTest {
       SeasonSetupController.addWeeksFromSeasonDates(seasonId);
 
       Test.startTest();
-      SeasonSetupController.saveRecords(
-        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) }
+      ScreenSaves.save(
+        new List<SObject>{ new Program__c(Id = programId, Saturday__c = true) },
+        null,
+        null
       );
-      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
-        seasonId
-      );
+      // The weeks followed in the same save (SetupWrite rule 5).
+      SeasonWeeksFollow.Followed followed = SetupWrite.weeksFollowed();
       Test.stopTest();
 
       Assert.areEqual(
@@ -184,7 +186,7 @@ private class SeasonSetupControllerTest {
   // WEEK-2.7
   @IsTest
   static void aWeekWhoseScheduleHoldsADayItWouldLoseIsLeftAsItIs() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Main runs Monday to Thursday; Week 1's Manual Build holds those days.
       Map<String, Id> ids = SetTimeTestData.camp();
       ManualBuildController.startBlankWeek(ids.get('Main'), ids.get('Week 1'));
@@ -203,7 +205,7 @@ private class SeasonSetupControllerTest {
       }
 
       Test.startTest();
-      SeasonWeeksFollow.Followed followed = SeasonSetupController.followProgramDays(
+      SeasonWeeksFollow.Followed followed = SeasonWeeksFollow.followProgramDays(
         ids.get('Season')
       );
       Test.stopTest();
@@ -240,8 +242,8 @@ private class SeasonSetupControllerTest {
 
   @IsTest
   static void schedulerSetsUpASeasonFromScratch() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    User scheduler = ShoreshTestData.scheduler();
+    Camp__c camp = TestData.camp('Camp Willow');
+    User scheduler = TestData.scheduler();
     System.runAs(scheduler) {
       Season__c season = new Season__c(
         Name = 'Summer 2026',
@@ -293,9 +295,12 @@ private class SeasonSetupControllerTest {
         }
       );
 
-      // Edit an existing record.
-      SeasonSetupController.saveRecords(
-        new List<SObject>{ new Program__c(Id = programId, Friday__c = false) }
+      // Edit an existing record: Main no longer runs on Friday, so the weeks follow its days in
+      // the same save, as on Programs (WEEK-2.7, SetupWrite rule 5).
+      ScreenSaves.save(
+        new List<SObject>{ new Program__c(Id = programId, Friday__c = false) },
+        null,
+        null
       );
 
       SeasonSetupReader.SeasonSetup setup = SeasonSetupController.getSeasonSetup(
@@ -303,7 +308,16 @@ private class SeasonSetupControllerTest {
       );
       Assert.areEqual(6, setup.weeks.size());
       Assert.areEqual('Week 1', setup.weeks[0].Name);
-      Assert.areEqual(Date.newInstance(2026, 7, 3), setup.weeks[0].EndDate__c);
+      // Monday 29 June to Thursday 2 July: the week follows the days Main now runs.
+      Assert.areEqual(
+        Date.newInstance(2026, 6, 29),
+        setup.weeks[0].StartDate__c
+      );
+      Assert.areEqual(Date.newInstance(2026, 7, 2), setup.weeks[0].EndDate__c);
+      Assert.areEqual(
+        'Week 1, Week 2, Week 3, Week 4, Week 5, Week 6 now run Monday to Thursday.',
+        SetupWrite.weeksFollowed().said
+      );
       Assert.isFalse(setup.programs[0].program.Friday__c);
       Assert.areEqual(2, setup.programs[0].divisions[0].groups.size());
       Assert.areEqual(1, setup.programs[0].timeBlocks.size());
@@ -313,8 +327,8 @@ private class SeasonSetupControllerTest {
   // WEEK-2.2
   @IsTest
   static void weeksFromSeasonDatesUseTheCampsWordAndOnlyFillAnEmptySeason() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       Database.insert(
         new CampLabel__c(
           Camp__c = camp.Id,
@@ -324,7 +338,7 @@ private class SeasonSetupControllerTest {
         ),
         AccessLevel.SYSTEM_MODE
       );
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       SeasonSetupController.addWeeksFromSeasonDates(season.Id);
       Assert.areEqual(
         'Session 1',
@@ -344,9 +358,9 @@ private class SeasonSetupControllerTest {
 
   @IsTest
   static void saveErrorsComeBackAsMessagesAndSaveNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Date monday = Date.newInstance(2026, 6, 29);
       try {
         SeasonSetupController.saveRecords(
@@ -378,8 +392,8 @@ private class SeasonSetupControllerTest {
   }
 
   @IsTest
-  static void onlyShoreshSetupRecordsCanBeSavedOrDeleted() {
-    System.runAs(ShoreshTestData.scheduler()) {
+  static void onlyOwnSetupRecordsCanBeSavedOrDeleted() {
+    System.runAs(TestData.scheduler()) {
       try {
         SeasonSetupController.saveRecords(
           new List<SObject>{ new Account(Name = 'Not ours') }
@@ -388,7 +402,7 @@ private class SeasonSetupControllerTest {
       } catch (AuraHandledException e) {
         Assert.areEqual('These screens can\'t save that.', errorOf(e));
       }
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+      Camp__c camp = TestData.camp('Camp Willow');
       try {
         SeasonSetupController.deleteRecord(camp.Id);
         Assert.fail('Camps are not deleted from these screens');
@@ -400,11 +414,11 @@ private class SeasonSetupControllerTest {
 
   @IsTest
   static void deletingExplainsWhatIsInTheWay() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       // Swim is open only to Group A.
-      ShoreshTestData.placesAndActivities(season.Id);
+      TestData.placesAndActivities(season.Id);
       Group__c used = [
         SELECT Id
         FROM Group__c
@@ -439,6 +453,10 @@ private class SeasonSetupControllerTest {
     String words
   ) {
     for (CampLabels.TermLabel row : labels) {
+      // Each word is sent with what it showed when read (CORE-6.26).
+      if (row.seen == null) {
+        row.seen = CampLabelSaves.shown(row);
+      }
       if (row.term == term) {
         row.singular = words.substringBefore('/');
         row.plural = words.substringAfter('/');
@@ -448,8 +466,8 @@ private class SeasonSetupControllerTest {
 
   @IsTest
   static void campLabelsAreSavedChangedAndCleared() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       List<CampLabels.TermLabel> labels = SeasonSetupController.getLabels(
         camp.Id
       );
@@ -475,8 +493,8 @@ private class SeasonSetupControllerTest {
 
   @IsTest
   static void typingTheStandardWordsIsTheSameAsClearingThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       List<CampLabels.TermLabel> labels = SeasonSetupController.getLabels(
         camp.Id
       );
@@ -488,8 +506,8 @@ private class SeasonSetupControllerTest {
 
   @IsTest
   static void halfALabelIsRefusedAndNothingIsSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       List<CampLabels.TermLabel> labels = SeasonSetupController.getLabels(
         camp.Id
       );
@@ -510,9 +528,9 @@ private class SeasonSetupControllerTest {
 
   @IsTest
   static void copyThroughTheScreen() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       SeasonCopier.Preview preview = SeasonSetupController.previewCopy(
         season.Id,
         Date.newInstance(2027, 6, 28)
@@ -556,18 +574,20 @@ private class SeasonSetupControllerTest {
   // the screens' setup (the engine's input) and is carried to a copied season.
   @IsTest
   static void theShortWeekChoiceSavesReachesTheScreenAndIsCopied() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Assert.isFalse(
         SeasonSetupController.getSeasonSetupInCamp(camp.Id, season.Id)
           .season.ShrinkShortWeek__c,
         'Keep is the default'
       );
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Season__c(Id = season.Id, ShrinkShortWeek__c = true)
-        }
+        },
+        null,
+        null
       );
       Assert.isTrue(
         SeasonSetupController.getSeasonSetupInCamp(camp.Id, season.Id)
@@ -594,11 +614,11 @@ private class SeasonSetupControllerTest {
 
   @IsTest
   static void anySchedulerCanChangeCampWords() {
-    User creator = ShoreshTestData.scheduler();
-    User other = ShoreshTestData.scheduler();
+    User creator = TestData.scheduler();
+    User other = TestData.scheduler();
     Camp__c camp;
     System.runAs(creator) {
-      camp = ShoreshTestData.camp('Camp Willow');
+      camp = TestData.camp('Camp Willow');
     }
     System.runAs(other) {
       Assert.isNull(SeasonSetupController.campWordsBlockedReason(camp.Id));
@@ -612,11 +632,11 @@ private class SeasonSetupControllerTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshAccessCannotChangeCampWords() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+  static void someoneWithoutAccessCannotChangeCampWords() {
+    Camp__c camp = TestData.camp('Camp Willow');
     List<CampLabels.TermLabel> labels = CampLabels.forCamp(camp.Id).all();
     setWords(labels, 'Group', 'Bunk/Bunks');
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       String expected = 'Only an admin can change camp words.';
       Assert.areEqual(
         expected,
@@ -635,9 +655,9 @@ private class SeasonSetupControllerTest {
   // API-4.10: every scheduler can do to a season what the one who made it can, deleting included.
   @IsTest
   static void aSchedulerCanDeleteASeasonSomeoneElseMade() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    System.runAs(ShoreshTestData.scheduler()) {
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
       SeasonSetupController.deleteRecord(season.Id);
     }
     Assert.areEqual(0, [SELECT COUNT() FROM Season__c WITH SYSTEM_MODE]);
@@ -645,8 +665,8 @@ private class SeasonSetupControllerTest {
 
   @IsTest
   static void aSeasonWithNoWeekdaysSaysSoInsteadOfDoingNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       Season__c season = new Season__c(
         Name = 'A weekend',
         Camp__c = camp.Id,
@@ -660,6 +680,57 @@ private class SeasonSetupControllerTest {
       } catch (AuraHandledException e) {
         Assert.isTrue(errorOf(e).contains('to fill in'), errorOf(e));
       }
+    }
+  }
+
+  // WEEK-2.7: a season with no weeks has none to follow; one whose days need another number of
+  // weeks says so and leaves them; one already on its days moves nothing.
+  @IsTest
+  static void theWeeksFollowOnlyWhenThereAreAsManyToMove() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c empty = TestData.season(camp.Id, 'Summer 2026');
+      TestData.program(empty.Id, 'Main');
+      Season__c full = TestData.season(camp.Id, 'Summer 2027');
+      Program__c main = TestData.program(full.Id, 'Main');
+      SeasonSetupController.addWeeksFromSeasonDates(full.Id);
+      Integer weeks = [
+        SELECT COUNT()
+        FROM Week__c
+        WHERE Season__c = :full.Id
+        WITH SYSTEM_MODE
+      ];
+      Test.startTest();
+      SeasonWeeksFollow.Followed none = SeasonWeeksFollow.followProgramDays(
+        empty.Id
+      );
+      SeasonWeeksFollow.Followed same = SeasonWeeksFollow.followProgramDays(
+        full.Id
+      );
+      // One week fewer than the season's days hold: left as they are, and said.
+      Database.delete(
+        [
+          SELECT Id
+          FROM Week__c
+          WHERE Season__c = :full.Id
+          WITH SYSTEM_MODE
+          ORDER BY StartDate__c DESC
+          LIMIT 1
+        ],
+        AccessLevel.USER_MODE
+      );
+      SeasonWeeksFollow.Followed fewer = SeasonWeeksFollow.followProgramDays(
+        full.Id
+      );
+      Test.stopTest();
+      Assert.isTrue(none.moved.isEmpty());
+      Assert.isNull(none.said);
+      Assert.isTrue(same.moved.isEmpty());
+      Assert.isNull(same.said);
+      Assert.isTrue(fewer.moved.isEmpty());
+      Assert.isTrue(fewer.said.contains('were left as they are'), fewer.said);
+      Assert.isTrue(fewer.said.contains(', not ' + (weeks - 1)), fewer.said);
+      Assert.isNotNull(main.Id);
     }
   }
 }

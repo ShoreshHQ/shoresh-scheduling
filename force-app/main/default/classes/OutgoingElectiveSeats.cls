@@ -129,10 +129,10 @@ global with sharing class OutgoingElectiveSeats implements OutgoingDoors.Capabil
 
   /** The week's finalized runs, or refused when none is final yet. */
   private static Set<Id> finalRuns(Season__c season, String week) {
-    OutgoingRows.weekIn(season, week);
+    Id weekId = OutgoingRows.weekIn(season, week).Id;
     Set<Id> finalRuns = new Set<Id>();
     for (ElectiveRun__c run : [
-      SELECT Id, Week__r.Name
+      SELECT Id, Week__c
       FROM ElectiveRun__c
       WHERE
         Season__c = :season.Id
@@ -140,12 +140,13 @@ global with sharing class OutgoingElectiveSeats implements OutgoingDoors.Capabil
       WITH USER_MODE
       LIMIT 1000
     ]) {
-      if (OutgoingRows.sameWeek(run.Week__r.Name, week)) {
+      // The week found, never a look-alike of it (FoundByName).
+      if (run.Week__c == weekId) {
         finalRuns.add(run.Id);
       }
     }
     if (finalRuns.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'No elective seats in "' +
           week.left(80) +
           '" are final yet. Seats go out once they are finalized.'

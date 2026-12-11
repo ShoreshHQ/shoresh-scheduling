@@ -6,7 +6,7 @@
 private class ImportUndoBuiltWeeksTest {
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Season__c season;
     System.runAs(scheduler) {
       season = seasonWithWeek();
@@ -31,9 +31,9 @@ private class ImportUndoBuiltWeeksTest {
   }
 
   private static Season__c seasonWithWeek() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-    ShoreshTestData.weeks(season.Id, 1);
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    Season__c season = TestData.season(camp.Id, 'Summer 2027');
+    TestData.weeks(season.Id, 1);
     return season;
   }
 
@@ -48,7 +48,9 @@ private class ImportUndoBuiltWeeksTest {
         LIMIT 1
       ]
     );
-    return ImportController.saveSetup(JSON.serialize(plan));
+    return ImportController.saveSetup(
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+    );
   }
 
   /** How many of a kind of record (with a Season__c field) the season has. */

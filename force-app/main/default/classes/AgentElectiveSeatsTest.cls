@@ -11,7 +11,7 @@ private class AgentElectiveSeatsTest {
   // API-1.66
   @IsTest
   static void theSeatsReadAreTheScreensRunWithItsSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Test.startTest();
       List<Object> read = AgentElectivesTestData.send(
@@ -49,7 +49,7 @@ private class AgentElectiveSeatsTest {
   // API-1.67
   @IsTest
   static void assignIsTheScreensAssignWithTheSeatsSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       Decimal seen = AgentElectivesTestData.revision();
       Test.startTest();
@@ -156,7 +156,7 @@ private class AgentElectiveSeatsTest {
   // API-1.106
   @IsTest
   static void assignAsksFirstAndIsDoneOnlyWithItsOwnConfirm() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       lockedCamper();
       Decimal seen = AgentElectivesTestData.revision();
       Map<String, Object> body = everyoneInDramaAsSeen();
@@ -191,7 +191,7 @@ private class AgentElectiveSeatsTest {
   // API-1.106 (its own test, so each request has its own query limits)
   @IsTest
   static void anotherAssignsConfirmIsRefusedWithNothingDone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       lockedCamper();
       Decimal seen = AgentElectivesTestData.revision();
       Map<String, Object> body = everyoneInDramaAsSeen();
@@ -222,7 +222,7 @@ private class AgentElectiveSeatsTest {
   // API-1.106
   @IsTest
   static void assignSaysOnlyTheSeatsThatChange() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id locked = lockedCamper();
       Map<String, Object> archery = everyoneInDramaAsSeen();
       for (Object each : (List<Object>) archery.get('seats')) {
@@ -258,7 +258,7 @@ private class AgentElectiveSeatsTest {
   // API-1.106
   @IsTest
   static void aSeatOnlyLinkedDifferentlyStaysInItsElective() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id locked = lockedCamper();
       LinkedChoice__c link = new LinkedChoice__c(
         ElectiveSet__c = AgentElectivesTestData.ids.get('Chugim'),
@@ -268,6 +268,16 @@ private class AgentElectiveSeatsTest {
         SortOrder__c = 1
       );
       Database.insert(link, AccessLevel.USER_MODE);
+      // Its one time, so a seat sent as part of it can be saved (API-1.181: a preview whose yes
+      // would be refused isn't shown).
+      Database.insert(
+        new LinkedChoiceTime__c(
+          LinkedChoice__c = link.Id,
+          Weekday__c = 'Monday',
+          TimeBlock__c = AgentElectivesTestData.ids.get('Period 1')
+        ),
+        AccessLevel.USER_MODE
+      );
       Map<String, Object> linking = everyoneInDramaAsSeen();
       for (Object each : (List<Object>) linking.get('seats')) {
         Map<String, Object> seat = (Map<String, Object>) each;
@@ -295,7 +305,7 @@ private class AgentElectiveSeatsTest {
   // API-1.68
   @IsTest
   static void aMoveIsTheScreensMoveLockedWithTheSeatsSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       ElectiveSeatSaves.AssignRequest request = new ElectiveSeatSaves.AssignRequest();
       request.runId = AgentElectivesTestData.runId;
@@ -377,7 +387,7 @@ private class AgentElectiveSeatsTest {
   // API-1.68: a move to the seat a camper holds says so truthfully, to the AI and on screen.
   @IsTest
   static void aMoveToTheSeatHeldSaysSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       dramaAndOneArcherySeat();
       Test.startTest();
       List<Object> already = move('Synthetic Camper 1', 'Drama');
@@ -406,7 +416,7 @@ private class AgentElectiveSeatsTest {
   // said over its seats, on screen and to the AI (Greg, 2026-11-07).
   @IsTest
   static void aMoveIntoAFullOfferingGoesOverAndIsSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       dramaAndOneArcherySeat();
       Test.startTest();
       // On screen, the first camper takes Archery's one seat.
@@ -420,9 +430,8 @@ private class AgentElectiveSeatsTest {
       ElectiveSeatsController.changeSeat(JSON.serialize(first));
       // Through an AI, the second goes in too.
       List<Object> over = move('Synthetic Camper 2', 'Archery');
-      List<String> read = ElectiveOverSeats.of(
-        ElectiveSeatsController.openRun(AgentElectivesTestData.runId)
-      );
+      List<String> read = ElectiveRunSeats.read(AgentElectivesTestData.runId)
+        .overSeats();
       Test.stopTest();
       Assert.areEqual(200, over[0], String.valueOf(over[1]));
       Assert.areEqual(
@@ -447,11 +456,41 @@ private class AgentElectiveSeatsTest {
     }
   }
 
+  // ELECT-4.5, CORE-6.22: a run read for one seat (an AI's move or lock) holds that day's seats
+  // only, so it refuses to list what is over or to be shown, rather than leave the other days out.
+  @IsTest
+  static void aRunReadForOneSeatNeverListsTheWholeRun() {
+    System.runAs(TestData.scheduler()) {
+      dramaAndOneArcherySeat();
+      Test.startTest();
+      ElectiveRunSeats oneSeat = ElectiveRunSeats.forOneSeat(
+        AgentElectivesTestData.runId
+      );
+      oneSeat.readDay(AgentElectivesTestData.MONDAY);
+      List<String> refused = new List<String>();
+      try {
+        oneSeat.overSeats();
+      } catch (IllegalArgumentException e) {
+        refused.add('over');
+      }
+      try {
+        oneSeat.view();
+      } catch (IllegalArgumentException e) {
+        refused.add('view');
+      }
+      List<String> whole = ElectiveRunSeats.read(AgentElectivesTestData.runId)
+        .overSeats();
+      Test.stopTest();
+      Assert.areEqual(new List<String>{ 'over', 'view' }, refused);
+      Assert.isNotNull(whole, 'a whole run still lists');
+    }
+  }
+
   // API-1.68: an offering over its seats (its seats lowered after Assign) is said in the read,
   // as the screen's "over Seats" problem shows it.
   @IsTest
   static void theSeatsReadSaysAnOfferingOverItsSeats() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       List<Object> seats = AgentElectivesTestData.everyoneInDrama();
       for (Object each : seats) {
@@ -492,7 +531,7 @@ private class AgentElectiveSeatsTest {
   // ELECT-4.1: 0 seats is no limit, so no one is over it, and that is said, as the screen shows it.
   @IsTest
   static void theSeatsReadNeverSaysAnOfferingWithNoSeatsSetIsOver() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       List<Object> seats = AgentElectivesTestData.everyoneInDrama();
       for (Object each : seats) {
@@ -540,7 +579,7 @@ private class AgentElectiveSeatsTest {
   // ELECT-4.1: 0 seats is no limit, so a move into it is never full, and that is said.
   @IsTest
   static void aMoveIntoAnOfferingWithNoSeatsSetIsNeverFull() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       dramaAndOneArcherySeat();
       Database.update(
         new Offering__c(
@@ -557,6 +596,125 @@ private class AgentElectiveSeatsTest {
         'Moved Synthetic Camper 1 to Archery, locked. ' +
         'Choose how many seats "Archery" has: none are set, so it is seated with no limit.',
         moved[1]
+      );
+    }
+  }
+
+  // API-1.68: a camper with no seat yet at that time gets one by the move, made by hand and
+  // locked, through the door's own web address.
+  @IsTest
+  static void aMoveGivesACamperWithNoSeatALockedOne() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      Decimal seen = AgentElectivesTestData.revision();
+      RestContext.request = new RestRequest();
+      RestContext.request.httpMethod = 'POST';
+      RestContext.request.requestBody = Blob.valueOf(
+        JSON.serialize(
+          AgentElectivesTestData.asked(
+            new Map<String, Object>{
+              'camper' => 'Synthetic Camper 1',
+              'day' => 'Monday',
+              'time' => 'Period 1',
+              'elective' => 'Archery',
+              'seen' => AgentElectivesTestData.seen(seen)
+            }
+          )
+        )
+      );
+      RestContext.response = new RestResponse();
+      Test.startTest();
+      AgentMoveElectiveSeat.post();
+      Test.stopTest();
+      Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      );
+      Assert.areEqual(
+        200,
+        RestContext.response.statusCode,
+        String.valueOf(answer)
+      );
+      Assert.areEqual(
+        'Moved Synthetic Camper 1 to Archery, locked.',
+        answer.get('message')
+      );
+      List<Assignment__c> now = AgentElectivesTestData.seats();
+      Assert.areEqual(1, now.size(), 'one new seat, the other camper none');
+      Assert.areEqual(AgentElectivesTestData.campers[0], now[0].Camper__c);
+      Assert.areEqual(
+        AgentElectivesTestData.ids.get('Archery'),
+        now[0].Offering__c
+      );
+      Assert.isTrue(now[0].Locked__c && now[0].ByHand__c, 'by hand, locked');
+      Assert.isTrue(
+        AgentElectivesTestData.revision() > seen,
+        'the run moved on'
+      );
+    }
+  }
+
+  // API-1.68: a move into an elective the set holds but doesn't offer then (still proposed) is
+  // refused in the screen's words, with nothing changed.
+  @IsTest
+  static void aMoveIntoAnElectiveNotOfferedThenIsRefusedWithNothingChanged() {
+    System.runAs(TestData.scheduler()) {
+      dramaAndOneArcherySeat();
+      Database.update(
+        new Offering__c(
+          Id = AgentElectivesTestData.ids.get('Archery'),
+          Proposed__c = true
+        ),
+        AccessLevel.USER_MODE
+      );
+      Decimal seen = AgentElectivesTestData.revision();
+      Test.startTest();
+      List<Object> refused = move('Synthetic Camper 1', 'Archery');
+      Test.stopTest();
+      String said = String.valueOf(refused[1]);
+      Assert.areEqual(400, refused[0], said);
+      Assert.isTrue(said.startsWith('That seat wasn\'t changed. '), said);
+      Assert.isTrue(said.contains('not offered then'), said);
+      Assert.areEqual(seen, AgentElectivesTestData.revision(), 'nothing done');
+      for (Assignment__c seat : AgentElectivesTestData.seats()) {
+        Assert.areEqual(
+          AgentElectivesTestData.ids.get('Drama'),
+          seat.Offering__c
+        );
+        Assert.isFalse(seat.Locked__c, 'no seat locked');
+      }
+    }
+  }
+
+  // ELECT-4.5: the screen's change of one seat sent without its time is refused as not sent,
+  // with nothing changed.
+  @IsTest
+  static void aSeatChangeSentWithoutItsTimeIsNotSent() {
+    System.runAs(TestData.scheduler()) {
+      dramaAndOneArcherySeat();
+      Decimal seen = AgentElectivesTestData.revision();
+      ElectiveSeatChange.ChangeRequest noTime = new ElectiveSeatChange.ChangeRequest();
+      noTime.runId = AgentElectivesTestData.runId;
+      noTime.revision = seen;
+      noTime.camperId = AgentElectivesTestData.campers[0];
+      noTime.day = AgentElectivesTestData.MONDAY;
+      noTime.offeringId = AgentElectivesTestData.ids.get('Archery');
+      String screen;
+      Test.startTest();
+      try {
+        ElectiveSeatsController.changeSeat(JSON.serialize(noTime));
+      } catch (Exception e) {
+        screen = ScreenErrors.words(e);
+      }
+      Test.stopTest();
+      Assert.isNotNull(screen, 'refused');
+      Assert.isTrue(
+        screen.startsWith('The change could not be sent. Try again.'),
+        screen
+      );
+      Assert.areEqual(seen, AgentElectivesTestData.revision(), 'nothing done');
+      Assert.areEqual(
+        AgentElectivesTestData.ids.get('Drama'),
+        AgentElectivesTestData.seats()[0].Offering__c
       );
     }
   }

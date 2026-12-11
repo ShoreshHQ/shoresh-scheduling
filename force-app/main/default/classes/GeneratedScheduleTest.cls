@@ -11,7 +11,7 @@ private class GeneratedScheduleTest {
   // The camp is built once for the class (setup) and read back in each test (camp()).
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = GeneratedTestData.camp();
@@ -181,7 +181,7 @@ private class GeneratedScheduleTest {
     Map<String, Id> ids = camp();
     System.runAs(scheduler(ids)) {
       // An activity with every rule the engine reads set away from the hand-add values.
-      Activity__c hike = ShoreshTestData.activity(
+      Activity__c hike = TestData.activity(
         ids.get('Season'),
         'Hike',
         ids.get('Field A')
@@ -397,7 +397,7 @@ private class GeneratedScheduleTest {
     Integer option,
     String activity
   ) {
-    GeneratedWeek.Save request = GeneratedTestData.request(
+    GeneratedWeekSave request = GeneratedTestData.request(
       GeneratedTestData.inputs(),
       action,
       option
@@ -530,7 +530,7 @@ private class GeneratedScheduleTest {
   static void namesComeFromSetupNotFromTheScreen() {
     Map<String, Id> ids = camp();
     System.runAs(scheduler(ids)) {
-      GeneratedWeek.Save request = GeneratedTestData.request(
+      GeneratedWeekSave request = GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE,
         1

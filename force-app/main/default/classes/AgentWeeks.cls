@@ -9,7 +9,7 @@ public with sharing class AgentWeeks {
   public static final String NO_ACCESS = 'You can\'t change schedules in Shoresh. A Salesforce admin can give you the "Shoresh Scheduler" permission set.';
 
   /** Someone else's change got in the way: nothing was changed (answered 409). */
-  public class ConflictException extends Exception {
+  public class ConflictException extends ChangedSinceException {
   }
 
   /** Someone saved the week since the AI read it (LOCK-4.8). */
@@ -39,7 +39,7 @@ public with sharing class AgentWeeks {
   public static Week weekOf(Map<String, Object> body) {
     Week result = placeOf(body);
     if (result.draft == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         result.name + ' hasn\'t been built for ' + result.program.Name + ' yet.'
       );
     }
@@ -76,7 +76,7 @@ public with sharing class AgentWeeks {
       !Schedule__c.SObjectType.getDescribe(SObjectDescribeOptions.DEFERRED)
         .isUpdateable()
     ) {
-      throw new ShoreshException(NO_ACCESS);
+      throw new SchedulingException(NO_ACCESS);
     }
   }
 
@@ -91,7 +91,7 @@ public with sharing class AgentWeeks {
       FROM Program__c
       WHERE Season__c = :season.Id
       WITH USER_MODE
-      ORDER BY SortOrder__c, Name
+      ORDER BY SortOrder__c NULLS LAST, Name, Id
     ];
     if (String.isBlank(name) && programs.size() == 1) {
       return programs[0];
@@ -103,7 +103,7 @@ public with sharing class AgentWeeks {
       }
       // The camp's Program words (CORE-1.0), read only when refusing.
       CampLabels words = IncomingSeason.labelsOf(season.Id);
-      throw new ShoreshException(
+      throw new SchedulingException(
         programs.isEmpty()
           ? season.Name +
             ' has no ' +
@@ -121,10 +121,10 @@ public with sharing class AgentWeeks {
 
   /**
    * The one record of that name (as camps type names), or refused in plain words, never one
-   * picked silently (API-1.25): AgentNamed.
+   * picked silently (API-1.25): FoundByName.
    */
   public static SObject named(List<SObject> rows, String name, String term) {
-    return AgentNamed.one(rows, name, term);
+    return FoundByName.one(rows, name, term);
   }
 
   /** "The programs: Main, Teens." or "There are no programs yet." (things: the plural). */
@@ -141,21 +141,21 @@ public with sharing class AgentWeeks {
     String weekName
   ) {
     if (String.isBlank(asked)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which day (day), like ' + DayWords.sayWeekday('Monday') + '.'
       );
     }
     for (ScheduleDays.DayGrid day : days) {
       if (isDayAsked(day.day, asked)) {
         if (day.grid == null) {
-          throw new ShoreshException(
+          throw new SchedulingException(
             'This day could not be read: ' + day.problem + '.'
           );
         }
         return day;
       }
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       weekName + ' has no day "' + asked.left(40) + '" in its schedule.'
     );
   }

@@ -9,9 +9,9 @@ private class ImportFillWeeksTest {
   private static final Date FIRST_MONDAY = Date.newInstance(2026, 6, 29);
 
   private static Season__c seasonWithoutWeeks() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
     // 29 June to 7 August 2026: six weeks.
-    return ShoreshTestData.season(camp.Id, 'Summer 2026');
+    return TestData.season(camp.Id, 'Summer 2026');
   }
 
   /** The plan the screen sends: six weeks to fill, and last year's week in the second one. */
@@ -42,11 +42,13 @@ private class ImportFillWeeksTest {
 
   @IsTest
   static void theWeeksAreAddedAndLastYearsWeekIsKeptInTheOneChosen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = seasonWithoutWeeks();
       Test.startTest();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(planFillingWeeks(season, 6))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(planFillingWeeks(season, 6))
+        )
       );
       Test.stopTest();
       List<Week__c> weeks = [
@@ -71,10 +73,12 @@ private class ImportFillWeeksTest {
 
   @IsTest
   static void undoRemovesTheWeeksItAdded() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = seasonWithoutWeeks();
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(planFillingWeeks(season, 6))
+        ImportTestStamps.lastYearSeen(
+          JSON.serialize(planFillingWeeks(season, 6))
+        )
       );
       Test.startTest();
       ImportController.undoImport(result.importId);
@@ -97,11 +101,15 @@ private class ImportFillWeeksTest {
   // WEEK-2.3
   @IsTest
   static void weeksThatNoLongerMatchTheSeasonsDatesAreRefusedAndNothingIsSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = seasonWithoutWeeks();
       Test.startTest();
       try {
-        ImportController.saveSetup(JSON.serialize(planFillingWeeks(season, 5)));
+        ImportController.saveSetup(
+          ImportTestStamps.lastYearSeen(
+            JSON.serialize(planFillingWeeks(season, 5))
+          )
+        );
         Assert.fail('Weeks the season no longer gives were added.');
       } catch (AuraHandledException e) {
         Assert.isTrue(e.getMessage().contains('dates changed'), e.getMessage());
@@ -121,12 +129,12 @@ private class ImportFillWeeksTest {
   // WEEK-2.6
   @IsTest
   static void aFileSayingDay3MakesASeasonWithNothingInItNumberedAndUndoPutsItBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c season = seasonWithoutWeeks();
       Map<String, Object> plan = planFillingWeeks(season, 6);
       plan.put('numberDays', true);
       ImportSetupSaves.Result result = ImportController.saveSetup(
-        JSON.serialize(plan)
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
       );
       Assert.isTrue(
         [SELECT NumberedDays__c FROM Season__c WHERE Id = :season.Id]

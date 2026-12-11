@@ -11,12 +11,12 @@ private class ImportElectivesTest {
 
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Season__c season;
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      season = ShoreshTestData.season(camp.Id, 'Summer 2027');
-      ShoreshTestData.weeks(season.Id, 1);
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      season = TestData.season(camp.Id, 'Summer 2027');
+      TestData.weeks(season.Id, 1);
     }
     KeptCamp.keepIds(
       new Map<String, Id>{
@@ -192,7 +192,9 @@ private class ImportElectivesTest {
   }
 
   private static ImportSetupSaves.Result save(Map<String, Object> plan) {
-    return ImportController.saveSetup(JSON.serialize(plan));
+    return ImportController.saveSetup(
+      ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+    );
   }
 
   private static List<LinkedChoice__c> linkedChoices(Id seasonId) {
@@ -216,18 +218,20 @@ private class ImportElectivesTest {
     Map<String, Id> kept = KeptCamp.keptIds();
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
-      Map<String, Object> plan = planWithElectives(season);
+      String sent = ImportTestStamps.lastYearSeen(
+        JSON.serialize(planWithElectives(season))
+      );
       Test.startTest();
-      ImportSetupSaves.Result result = save(plan);
+      ImportSetupSaves.Result result = ImportController.saveSetup(sent);
       Integer queries = Limits.getQueries();
       Test.stopTest();
 
       Assert.areEqual(1, result.added.get('ElectiveSet'));
       Assert.areEqual(2, result.added.get('Offering'));
       Assert.areEqual(2, result.added.get('LinkedChoice'));
-      // Bound: the screen's own save of sets, offerings and linked choices: measured 45
-      // (2026-11-25).
-      Assert.isTrue(queries < 50, 'queries: ' + queries);
+      // Bound: the screen's own save of sets, offerings and linked choices: measured 53
+      // (2026-12-03; was 45 before the save compared Import last year's stamp, CORE-6.33).
+      Assert.isTrue(queries < 58, 'queries: ' + queries);
       ElectiveSet__c chugim = [
         SELECT
           Id,
@@ -340,8 +344,11 @@ private class ImportElectivesTest {
     System.runAs(scheduler(kept)) {
       Season__c season = keptSeason(kept);
 
+      String sent = ImportTestStamps.lastYearSeen(
+        JSON.serialize(planWithWhoAndDoublePeriod(season))
+      );
       Test.startTest();
-      ImportSetupSaves.Result result = save(planWithWhoAndDoublePeriod(season));
+      ImportSetupSaves.Result result = ImportController.saveSetup(sent);
       ElectiveSet__c chugim = chugimWithWho(season.Id);
       ImportController.undoImport(result.importId);
       Test.stopTest();
@@ -429,6 +436,100 @@ private class ImportElectivesTest {
       Test.stopTest();
       Assert.isTrue(remaining.isEmpty(), 'marks left: ' + remaining);
     }
+  }
+
+  // MEMO-8.1: a time block or elective set renamed keeps the periods' marks.
+  @IsTest
+  static void linkedPeriodsStayMarkedThroughARename() {
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(scheduler(kept)) {
+      Season__c season = keptSeason(kept);
+      save(planWithElectives(season));
+      List<LinkedChoice__c> linked = linkedChoices(season.Id);
+      TimeBlock__c first = [
+        SELECT Id
+        FROM TimeBlock__c
+        WHERE Program__r.Season__c = :season.Id AND Name = 'Period 1'
+        WITH USER_MODE
+      ];
+      ElectiveSet__c chugim = [
+        SELECT Id
+        FROM ElectiveSet__c
+        WHERE Season__c = :season.Id
+        WITH USER_MODE
+        LIMIT 1
+      ];
+      Test.startTest();
+      for (
+        List<SObject> pair : new List<List<SObject>>{
+          new List<SObject>{
+            new TimeBlock__c(Id = first.Id, Name = 'First period'),
+            new TimeBlock__c(Id = first.Id, Name = 'Period 1')
+          },
+          new List<SObject>{
+            new ElectiveSet__c(Id = chugim.Id, Name = 'Chugim A'),
+            new ElectiveSet__c(Id = chugim.Id, Name = 'Chugim')
+          }
+        }
+      ) {
+        Assert.isTrue(
+          SetupTablesController.saveRow(pair[0], pair[1], null).saved()
+        );
+      }
+      Set<Id> marked = periodMarks(season.Id);
+      Test.stopTest();
+      Assert.areEqual(
+        new Set<Id>{ linked[0].Id, linked[1].Id },
+        marked,
+        'both linked choices still marked'
+      );
+    }
+  }
+
+  // MEMO-8.3: a linked choice deleted, or its elective set, shows no mark and no line.
+  @IsTest
+  static void aDeletedLinkedChoiceOrSetShowsNoMark() {
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(scheduler(kept)) {
+      Season__c season = keptSeason(kept);
+      save(planWithElectives(season));
+      List<LinkedChoice__c> linked = linkedChoices(season.Id);
+      Test.startTest();
+      SeasonSetupController.deleteRecord(linked[0].Id);
+      Set<Id> afterOne = periodMarks(season.Id);
+      Integer listedAfterOne = linkedLines(kept.get('Camp'));
+      SeasonSetupController.deleteRecord(
+        [
+          SELECT Id
+          FROM ElectiveSet__c
+          WHERE Season__c = :season.Id
+          WITH USER_MODE
+          LIMIT 1
+        ]
+        .Id
+      );
+      Set<Id> afterSet = periodMarks(season.Id);
+      Integer listedAfterSet = linkedLines(kept.get('Camp'));
+      Test.stopTest();
+      Assert.areEqual(new Set<Id>{ linked[1].Id }, afterOne);
+      Assert.areEqual(1, listedAfterOne);
+      Assert.isTrue(afterSet.isEmpty(), 'marks left: ' + afterSet);
+      Assert.areEqual(0, listedAfterSet);
+    }
+  }
+
+  /** Linked choices' guesses on What Shoresh has learned. */
+  private static Integer linkedLines(Id campId) {
+    Integer result = 0;
+    for (LearnedAnswers.Learned row : LearnedController.getLearned(campId)) {
+      if (
+        row.question.startsWith(SetupGuessValues.PREFIX) &&
+        row.question.contains('|LinkedChoice|')
+      ) {
+        result++;
+      }
+    }
+    return result;
   }
 
   private static Set<Id> periodMarks(Id seasonId) {

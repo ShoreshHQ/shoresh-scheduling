@@ -69,7 +69,7 @@ public with sharing class ActivityOffTimes {
         ? null
         : box.substringAfter(SEPARATOR);
       if (blockId == null || WeekCalendar.indexOfWeekday(weekday) < 0) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'When it runs can only name days and time blocks of this season.'
         );
       }
@@ -108,15 +108,11 @@ public with sharing class ActivityOffTimes {
     List<String> seen
   ) {
     if (activityId == null) {
-      throw new ShoreshException('Save the new row in the table first.');
+      throw new SchedulingException('Save the new row in the table first.');
     }
     if (seen == null) {
-      throw new ShoreshException(
-        'When it runs' +
-        AgentRefusal.say(
-          ' wasn\'t saved: reload the page and change it again.',
-          ' wasn\'t saved.'
-        )
+      throw new SchedulingException(
+        'When it runs' + AgentRefusal.wasNotSaved()
       );
     }
     List<ActivityOffTime__c> wanted = rows(activityId, boxes);
@@ -128,7 +124,7 @@ public with sharing class ActivityOffTimes {
       FOR UPDATE
     ];
     if (held.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That was not found, or you do not have access to it.'
       );
     }

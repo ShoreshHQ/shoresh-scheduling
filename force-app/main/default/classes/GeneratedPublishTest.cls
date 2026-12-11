@@ -98,7 +98,7 @@ private class GeneratedPublishTest {
   // PUB-4.1
   @IsTest
   static void publishingCopiesTheGeneratedWeekLocksAndAll() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       lockGroupAPeriod2(ids, draftId);
@@ -149,7 +149,7 @@ private class GeneratedPublishTest {
 
   @IsTest
   static void openingTheWeekShowsThePublishedScheduleAndWhetherItChangedSince() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Assert.isNull(GeneratedTestData.inputs().published);
@@ -183,7 +183,7 @@ private class GeneratedPublishTest {
 
   @IsTest
   static void aBuildAnswersWithThePublishedScheduleBesideTheWeekAsSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       publishNow(draftId);
@@ -197,7 +197,7 @@ private class GeneratedPublishTest {
         )
       );
       // Fill the open cells puts Swim in Group A's Monday Lunch: changed since.
-      GeneratedWeek.Save fill = GeneratedTestData.request(
+      GeneratedWeekSave fill = GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.FILL_OPEN,
         1
@@ -222,7 +222,7 @@ private class GeneratedPublishTest {
 
   @IsTest
   static void aWeekWithNothingPublishedAnswersABuildWithNone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       GeneratedWeek.Result first = GeneratedTestData.save(
@@ -243,7 +243,7 @@ private class GeneratedPublishTest {
 
   @IsTest
   static void publishingAgainAndUnpublishingKeepTheOldCopiesAsHistory() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Id firstId = publishNow(draftId).published.id;
@@ -297,7 +297,7 @@ private class GeneratedPublishTest {
   // PUB-1.1
   @IsTest
   static void oneWeekHasOnePublishedScheduleWhicheverScheduleIsPublished() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id manualId = ManualBuildController.startBlankWeek(
           ids.get('Main'),
@@ -335,7 +335,7 @@ private class GeneratedPublishTest {
 
   @IsTest
   static void aWeekSavedSinceThePreviewIsNotPublished() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
@@ -356,7 +356,7 @@ private class GeneratedPublishTest {
 
   @IsTest
   static void onlyTheWeeksGeneratedDraftIsPublishedHere() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       GeneratedTestData.generated();
       Test.startTest();
@@ -393,7 +393,7 @@ private class GeneratedPublishTest {
 
   @IsTest
   static void aGeneratedWeekPublishesTheNamesItWasSavedWith() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       // Renamed in setup since: Generated Schedule shows the week by its saved names, so

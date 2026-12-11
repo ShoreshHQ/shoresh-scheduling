@@ -17,13 +17,13 @@ private class CampClockTest {
   // version name written on either clock is still read as Publish's.
   @IsTest
   static void aTimeIsSaidOnTheCampsClockNotThePersons() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       camp.TimeZone__c = 'America/Los_Angeles';
       Database.update(camp, AccessLevel.SYSTEM_MODE);
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c main = ShoreshTestData.program(season.Id, 'Main');
-      Program__c teens = ShoreshTestData.program(season.Id, 'Teens');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Program__c main = TestData.program(season.Id, 'Main');
+      Program__c teens = TestData.program(season.Id, 'Teens');
       Test.startTest();
       Integer before = Limits.getQueries();
       Assert.areEqual('America/Los_Angeles', CampClock.zoneOfProgram(main.Id));

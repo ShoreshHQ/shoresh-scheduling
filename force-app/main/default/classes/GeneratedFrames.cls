@@ -3,12 +3,9 @@
  * day of the draft once, each on its own time blocks and groups, and every stored day readable.
  */
 public with sharing class GeneratedFrames {
-  public static ShoreshException unreadable() {
-    return new ShoreshException(
-      AgentRefusal.withFix(
-        'That change could not be read.',
-        'Reload the page and try again.'
-      )
+  public static SchedulingException unreadable() {
+    return new SchedulingException(
+      AgentRefusal.reload('That change could not be read.', 'and try again')
     );
   }
 
@@ -16,7 +13,7 @@ public with sharing class GeneratedFrames {
   public static void checkReadable(List<ScheduleDays.DayGrid> days) {
     for (ScheduleDays.DayGrid day : days) {
       if (day.grid == null) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           DayWords.say(day.day) + ' could not be read: ' + day.problem + '.'
         );
       }

@@ -5,7 +5,13 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { CAPABILITIES, byName } = require("../capabilities");
+const {
+  CAPABILITIES,
+  byName,
+  ASKS_FIRST_SAID,
+  ASKS_ON_SCREEN
+} = require("../capabilities");
+const { tools } = require("../mcp");
 
 const CLASSES = path.join(__dirname, "../../force-app/main/default/classes");
 
@@ -73,7 +79,8 @@ describe("actions and their Apex", () => {
     "%s is a hand edit the connector holds the runs back of, or a build",
     (name, capability) => {
       expect(
-        Boolean(capability.editsWithEngine || capability.buildsWithEngine)
+        capability.family === "build" ||
+          (capability.family === "edits" && capability.does === "edit")
       ).toBe(true);
     }
   );
@@ -122,14 +129,16 @@ describe("actions and their Apex", () => {
       "import_special_schedule",
       // API-1.147: only a fixed activity over a recurring one asks.
       "add_to_setup",
-      "change_in_setup"
+      "change_in_setup",
+      // API-1.74: only when another special day is on that day.
+      "put_special_day_on_day"
     ].map((name) => [name])
   )("API-1.106: %s asks first, enforced by its Apex", (name) => {
     const capability = CAPABILITIES.find((each) => each.name === name);
     expect(capability.asksFirst).toBe(true);
     expect(ASKING.has(atAddress.get(capability.api))).toBe(true);
     expect(capability.inputSchema.properties.confirm).toBeDefined();
-    expect(capability.description).toMatch(/Shoresh asks first/);
+    expect(capability.description).toMatch(/When Shoresh asks first/);
     expect(capability.description).not.toMatch(/without asking first/);
   });
 
@@ -152,4 +161,47 @@ describe("actions and their Apex", () => {
   )("API-1.106: %s says it takes work away, so Shoresh asks", (name, each) => {
     expect(each.asksFirst).toBe(true);
   });
+
+  // API-1.153: the person is asked once. An ask-first tool's description says how Shoresh asks in
+  // one sentence written from its asksFirst flag (the command line's, or over MCP the person's own
+  // screen), never in its own words, and never has the AI ask them in the chat as well.
+  const AI_ASKS =
+    /ask (the person|them)( first| exactly|,)|after asking|ask the person\b/i;
+  it.each(
+    CAPABILITIES.filter((each) => each.asksFirst).map((each) => [
+      each.name,
+      each
+    ])
+  )(
+    "API-1.153: %s asks the person once, in Shoresh's one sentence",
+    (name, each) => {
+      const own = each.description.replace(ASKS_FIRST_SAID, "");
+      expect(own).not.toMatch(AI_ASKS);
+      expect(each.description.split(ASKS_FIRST_SAID)).toHaveLength(2);
+      const overMcp = tools().find((tool) => tool.name === name);
+      expect(overMcp.description.split(ASKS_ON_SCREEN)).toHaveLength(2);
+      expect(overMcp.description.replace(ASKS_ON_SCREEN, "")).not.toMatch(
+        AI_ASKS
+      );
+      expect(overMcp.description).toMatch(/don't ask them in the chat first/);
+      expect(overMcp.inputSchema.properties.confirm).toBeUndefined();
+    }
+  );
+
+  // API-1.177: a failure an AI door says in its own words keeps its kind (AgentRefusal.wrapped), so
+  // it has one status from every door; none flattens it into a plain refusal, and none picks a
+  // conflict by matching a sentence.
+  it.each([...sources.keys()].map((name) => [name]))(
+    "API-1.177: %s never says a failure in its own words without its kind",
+    (name) => {
+      const source = sources.get(name);
+      expect(source).not.toMatch(
+        /throw new SchedulingException\([^;]*ScreenErrors\.words\(e\)/
+      );
+      expect(source).not.toMatch(
+        /return new SchedulingException\([^;]*ScreenErrors\.words\(e\)/
+      );
+      expect(source).not.toMatch(/words\.startsWith\('Someone else changed/);
+    }
+  );
 });

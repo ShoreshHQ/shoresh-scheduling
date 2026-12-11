@@ -15,28 +15,20 @@ private class SetupDeletionsTest {
 
   @IsTest
   static void aDeleteOnASetupScreenIsRememberedForTheCamp() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c program = ShoreshTestData.program(season.Id, 'Juniors');
-      Division__c division = ShoreshTestData.division(program.Id, 'Main');
-      Group__c bunk = ShoreshTestData.groupIn(division.Id, 'Bunk 3');
-      TimeBlock__c block = ShoreshTestData.timeBlock(
-        program.Id,
-        'Period 2',
-        10
-      );
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Program__c program = TestData.program(season.Id, 'Juniors');
+      Division__c division = TestData.division(program.Id, 'Main');
+      Group__c bunk = TestData.groupIn(division.Id, 'Bunk 3');
+      TimeBlock__c block = TestData.timeBlock(program.Id, 'Period 2', 10);
       Location__c pool = new Location__c(
         Season__c = season.Id,
         Name = 'Pool',
         GroupsThatFit__c = 1
       );
       Database.insert(pool, AccessLevel.SYSTEM_MODE);
-      Activity__c archery = ShoreshTestData.activity(
-        season.Id,
-        'Archery',
-        null
-      );
+      Activity__c archery = TestData.activity(season.Id, 'Archery', null);
       Database.insert(archery, AccessLevel.SYSTEM_MODE);
       StaffMember__c dana = new StaffMember__c(
         Season__c = season.Id,
@@ -85,17 +77,17 @@ private class SetupDeletionsTest {
 
   @IsTest
   static void aProgramIsRememberedWithTheGroupsThatGoWithIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c program = ShoreshTestData.program(season.Id, 'Juniors');
-      Division__c main = ShoreshTestData.division(program.Id, 'Main');
-      Division__c lake = ShoreshTestData.division(program.Id, 'Lakeside');
-      ShoreshTestData.groupIn(main.Id, 'Bunk 1');
-      ShoreshTestData.groupIn(main.Id, 'Bunk 2');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Program__c program = TestData.program(season.Id, 'Juniors');
+      Division__c main = TestData.division(program.Id, 'Main');
+      Division__c lake = TestData.division(program.Id, 'Lakeside');
+      TestData.groupIn(main.Id, 'Bunk 1');
+      TestData.groupIn(main.Id, 'Bunk 2');
       // The same name in two divisions is remembered once.
-      ShoreshTestData.groupIn(lake.Id, 'Bunk 2');
-      ShoreshTestData.timeBlock(program.Id, 'Period 1', 9);
+      TestData.groupIn(lake.Id, 'Bunk 2');
+      TestData.timeBlock(program.Id, 'Period 1', 9);
 
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -125,14 +117,14 @@ private class SetupDeletionsTest {
 
   @IsTest
   static void aDivisionIsRememberedWithItsGroups() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c program = ShoreshTestData.program(season.Id, 'Juniors');
-      Division__c lake = ShoreshTestData.division(program.Id, 'Lakeside');
-      Division__c main = ShoreshTestData.division(program.Id, 'Main');
-      ShoreshTestData.groupIn(lake.Id, 'Bunk 7');
-      ShoreshTestData.groupIn(main.Id, 'Bunk 1');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Program__c program = TestData.program(season.Id, 'Juniors');
+      Division__c lake = TestData.division(program.Id, 'Lakeside');
+      Division__c main = TestData.division(program.Id, 'Main');
+      TestData.groupIn(lake.Id, 'Bunk 7');
+      TestData.groupIn(main.Id, 'Bunk 1');
       Test.startTest();
       SeasonSetupController.deleteRecord(lake.Id);
       Test.stopTest();
@@ -149,14 +141,14 @@ private class SetupDeletionsTest {
 
   @IsTest
   static void deletingTheSameNameTwiceIsOneAnswer() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Activity__c first = ShoreshTestData.activity(season.Id, 'Swim', null);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Activity__c first = TestData.activity(season.Id, 'Swim', null);
       Database.insert(first, AccessLevel.SYSTEM_MODE);
       SeasonSetupController.deleteRecord(first.Id);
       // Made again by hand, then deleted again.
-      Activity__c second = ShoreshTestData.activity(season.Id, 'Swim', null);
+      Activity__c second = TestData.activity(season.Id, 'Swim', null);
       Database.insert(second, AccessLevel.SYSTEM_MODE);
       Test.startTest();
       SeasonSetupController.deleteRecord(second.Id);
@@ -167,11 +159,11 @@ private class SetupDeletionsTest {
 
   @IsTest
   static void aRefusedDeleteRemembersNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
       // placesAndActivities needs the full season's groups (Swim is open to Group A).
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.placesAndActivities(season.Id);
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.placesAndActivities(season.Id);
       Test.startTest();
       try {
         // Swim happens at the Pool: the location can't go yet.
@@ -187,9 +179,9 @@ private class SetupDeletionsTest {
 
   @IsTest
   static void aSeasonDeleteIsNotRemembered() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Test.startTest();
       SeasonSetupController.deleteRecord(season.Id);
       Test.stopTest();
@@ -199,17 +191,19 @@ private class SetupDeletionsTest {
 
   @IsTest
   static void anImportThatBringsItBackForgetsTheDeletion() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      ShoreshTestData.weeks(season.Id, 1);
-      Activity__c swim = ShoreshTestData.activity(season.Id, 'Swim', null);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      TestData.weeks(season.Id, 1);
+      Activity__c swim = TestData.activity(season.Id, 'Swim', null);
       Database.insert(swim, AccessLevel.SYSTEM_MODE);
       SeasonSetupController.deleteRecord(swim.Id);
       Map<String, Object> plan = ImportTestPlans.emptyPlan(season.Id);
       ((List<Object>) plan.get('forget')).add('deleted|Activity||Swim');
       Test.startTest();
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
       Test.stopTest();
       Assert.areEqual(0, answersOf(camp.Id).size());
     }

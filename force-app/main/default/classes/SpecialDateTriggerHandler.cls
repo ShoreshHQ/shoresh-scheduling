@@ -143,7 +143,7 @@ public with sharing class SpecialDateTriggerHandler {
     }
 
     /**
-     * 'Tuesday of "Week 2" already has the special day "Color War". Take it off first, or choose
+     * 'Week 2 · Tuesday already has the special day "Color War". Take it off first, or choose
      * another day.' Rows in this save are compared with their new values, so moving two in one
      * save is fine.
      */

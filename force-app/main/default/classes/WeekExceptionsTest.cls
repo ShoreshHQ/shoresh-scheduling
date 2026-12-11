@@ -26,9 +26,9 @@ private class WeekExceptionsTest {
   // CLOSE-1.1
   @IsTest
   static void marksAreAddedAndClearedTogether() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Map<String, Id> groups = groupIds(season.Id);
       WeekException__c existing = [
         SELECT Id
@@ -37,7 +37,7 @@ private class WeekExceptionsTest {
         LIMIT 1
       ];
 
-      ShoreshTestData.saveWeekExceptions(
+      TestData.saveWeekExceptions(
         new List<WeekException__c>{
           new WeekException__c(
             Week__c = weekId(season.Id, 1),
@@ -66,11 +66,11 @@ private class WeekExceptionsTest {
 
   @IsTest
   static void aRefusedMarkLeavesEverythingAsItWas() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Season__c other = ShoreshTestData.season(camp.Id, 'Other');
-      Week__c otherWeek = ShoreshTestData.weeks(other.Id, 1)[0];
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Season__c other = TestData.season(camp.Id, 'Other');
+      Week__c otherWeek = TestData.weeks(other.Id, 1)[0];
       WeekException__c existing = [
         SELECT Id
         FROM WeekException__c
@@ -78,7 +78,7 @@ private class WeekExceptionsTest {
         LIMIT 1
       ];
       try {
-        ShoreshTestData.saveWeekExceptions(
+        TestData.saveWeekExceptions(
           new List<WeekException__c>{
             new WeekException__c(
               Week__c = otherWeek.Id,
@@ -104,11 +104,11 @@ private class WeekExceptionsTest {
 
   @IsTest
   static void onlyWeekExceptionsCanBeCleared() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       try {
-        ShoreshTestData.saveWeekExceptions(null, new List<Id>{ season.Id });
+        TestData.saveWeekExceptions(null, new List<Id>{ season.Id });
         Assert.fail('A season is not a week exception');
       } catch (AuraHandledException e) {
         Assert.areEqual('These screens can\'t delete that.', e.getMessage());
@@ -123,11 +123,11 @@ private class WeekExceptionsTest {
 
   @IsTest
   static void deletingAGroupClearsItsOwnUntickedWeeks() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Map<String, Id> groups = groupIds(season.Id);
-      ShoreshTestData.saveWeekExceptions(
+      TestData.saveWeekExceptions(
         new List<WeekException__c>{
           new WeekException__c(
             Week__c = weekId(season.Id, 1),
@@ -148,13 +148,9 @@ private class WeekExceptionsTest {
 
   @IsTest
   static void deletingADivisionOrProgramClearsItsGroupsUntickedWeeks() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Season__c first = ShoreshTestData.fullSeason(
-        ShoreshTestData.camp('Camp Willow').Id
-      );
-      Season__c second = ShoreshTestData.fullSeason(
-        ShoreshTestData.camp('Camp Birch').Id
-      );
+    System.runAs(TestData.scheduler()) {
+      Season__c first = TestData.fullSeason(TestData.camp('Camp Willow').Id);
+      Season__c second = TestData.fullSeason(TestData.camp('Camp Birch').Id);
       Assert.areEqual(2, marksLeft());
       Division__c division = [
         SELECT Id
@@ -178,11 +174,11 @@ private class WeekExceptionsTest {
 
   @IsTest
   static void aRefusedDeleteKeepsTheUntickedWeeks() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       // Swim is open only to Group A, which has Week 3 unticked.
-      ShoreshTestData.placesAndActivities(season.Id);
+      TestData.placesAndActivities(season.Id);
       try {
         SeasonSetupController.deleteRecord(groupIds(season.Id).get('Group A'));
         Assert.fail('A group in who can do it is kept');
@@ -196,9 +192,9 @@ private class WeekExceptionsTest {
 
   @IsTest
   static void theScreenGetsTheSeasonsMarks() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       SeasonSetupReader.SeasonSetup setup = SeasonSetupController.getSeasonSetup(
         season.Id
       );
@@ -213,13 +209,13 @@ private class WeekExceptionsTest {
   // CLOSE-1.1
   @IsTest
   static void markingTheSameGroupAndWeekTwiceKeepsOneMark() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
       Id groupA = groupIds(season.Id).get('Group A');
       Id week3 = weekId(season.Id, 3);
       // Group A is already marked for Week 3; mark it again, twice in one save.
-      ShoreshTestData.saveWeekExceptions(
+      TestData.saveWeekExceptions(
         new List<WeekException__c>{
           new WeekException__c(Week__c = week3, Group__c = groupA),
           new WeekException__c(Week__c = week3, Group__c = groupA)
@@ -235,9 +231,9 @@ private class WeekExceptionsTest {
 
   @IsTest
   static void clearingAMarkAlreadyClearedElsewhereIsFine() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      TestData.fullSeason(camp.Id);
       WeekException__c existing = [
         SELECT Id
         FROM WeekException__c
@@ -245,10 +241,7 @@ private class WeekExceptionsTest {
         LIMIT 1
       ];
       Database.delete(existing, AccessLevel.SYSTEM_MODE);
-      ShoreshTestData.saveWeekExceptions(
-        null,
-        new List<Id>{ existing.Id, null }
-      );
+      TestData.saveWeekExceptions(null, new List<Id>{ existing.Id, null });
       Assert.areEqual(
         0,
         [SELECT COUNT() FROM WeekException__c WITH SYSTEM_MODE]
@@ -257,14 +250,14 @@ private class WeekExceptionsTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshAccessCannotMarkWeeks() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c season = ShoreshTestData.fullSeason(camp.Id);
+  static void someoneWithoutAccessCannotMarkWeeks() {
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c season = TestData.fullSeason(camp.Id);
     Id groupB = groupIds(season.Id).get('Group B');
     Id week1 = weekId(season.Id, 1);
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
-        ShoreshTestData.saveWeekExceptions(
+        TestData.saveWeekExceptions(
           new List<WeekException__c>{
             new WeekException__c(Week__c = week1, Group__c = groupB)
           },
@@ -278,10 +271,11 @@ private class WeekExceptionsTest {
     Assert.areEqual(1, [SELECT COUNT() FROM WeekException__c WITH SYSTEM_MODE]);
   }
 
-  // A delete from a record page, a Flow or Data Loader: the record's own marks go with it.
+  // CLOSE-1.2: a delete from a record page, a Flow or Data Loader: the record's own marks go
+  // with it (ADR 0004 §16).
   @IsTest
   static void marksGoWithARecordDeletedOutsideTheScreens() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id week = weekId(ids.get('Season'), 2);
       Database.insert(
@@ -316,6 +310,104 @@ private class WeekExceptionsTest {
         [SELECT COUNT() FROM RecurringActivity__c WITH SYSTEM_MODE],
         'Rest went, its who-it-covers rows with it'
       );
+    }
+  }
+
+  // CLOSE-1.2: a division deleted outside the screens while its groups have weeks off is refused,
+  // as it always was (ADR 0004 §16 takes only a record's own marks), now in words that say why and
+  // where; nothing is deleted.
+  @IsTest
+  static void aDivisionDeletedOutsideTheScreensIsRefusedInPlainWords() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = new TestCamp().build();
+      CampLabels.TermLabel bunk = new CampLabels.TermLabel();
+      bunk.term = 'Group';
+      bunk.singular = 'Bunk';
+      bunk.plural = 'Bunks';
+      bunk.seen = 'Group / Groups';
+      SeasonSetupController.saveCampLabels(
+        ids.get('Camp'),
+        new List<CampLabels.TermLabel>{ bunk }
+      );
+      Test.startTest();
+      Database.DeleteResult result = Database.delete(
+        ids.get('Juniors'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Test.stopTest();
+      Assert.isFalse(result.isSuccess());
+      Assert.areEqual(
+        '"Juniors" can\'t be deleted here: some of its Bunks have weeks off. Delete it on Camp Setup, which deletes those with it.',
+        result.getErrors()[0].getMessage()
+      );
+      Assert.areEqual(1, marksLeft(), 'Group A is still off in Week 3');
+      Assert.areEqual(2, [SELECT COUNT() FROM Group__c WITH SYSTEM_MODE]);
+    }
+  }
+
+  // CLOSE-1.2: a week deleted outside the screens while it has schedules saved for it is refused,
+  // as it always was (ADR 0005: only the screens' Delete takes them), now in words that say why
+  // and where; the schedule is kept.
+  @IsTest
+  static void aWeekWithSchedulesDeletedOutsideTheScreensIsRefusedInPlainWords() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = new TestCamp().build();
+      Database.insert(
+        new Schedule__c(
+          Program__c = ids.get('Main'),
+          Week__c = ids.get('Week 2'),
+          Name = 'Week 2',
+          Status__c = 'Draft',
+          Origin__c = 'Manual'
+        ),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      Database.DeleteResult result = Database.delete(
+        ids.get('Week 2'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Test.stopTest();
+      Assert.isFalse(result.isSuccess());
+      Assert.areEqual(
+        '"Week 2" can\'t be deleted here: it has schedules saved for it. Delete it on Camp Setup, which deletes them with it.',
+        result.getErrors()[0].getMessage()
+      );
+      Assert.areEqual(
+        1,
+        [
+          SELECT COUNT()
+          FROM Schedule__c
+          WHERE Week__c = :ids.get('Week 2')
+          WITH SYSTEM_MODE
+        ]
+      );
+    }
+  }
+
+  // CLOSE-1.2, WEEK-1.10: a division in an archived season keeps its marks, and its delete is
+  // refused with the archived season's words alone.
+  @IsTest
+  static void anArchivedDivisionsDeleteSaysOnlyThatItIsArchived() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = new TestCamp().build();
+      SeasonArchive.archive(ids.get('Season'));
+      Test.startTest();
+      Database.DeleteResult result = Database.delete(
+        ids.get('Juniors'),
+        false,
+        AccessLevel.USER_MODE
+      );
+      Test.stopTest();
+      Assert.isFalse(result.isSuccess());
+      Assert.areEqual(1, result.getErrors().size(), String.valueOf(result));
+      Assert.areEqual(
+        '"Summer 2026" is archived, so it can\'t be changed. Bring it back first.',
+        result.getErrors()[0].getMessage()
+      );
+      Assert.areEqual(1, marksLeft(), 'Group A is still off in Week 3');
     }
   }
 }

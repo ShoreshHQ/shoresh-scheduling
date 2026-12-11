@@ -6,9 +6,9 @@
 private class ImportEarlyDayTest {
   @IsTest
   static void aFixedActivitysEarlyDayIsSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      Season__c season = TestData.season(camp.Id, 'Summer 2027');
       Map<String, Object> plan = new Map<String, Object>{
         'seasonId' => season.Id
       };
@@ -91,7 +91,9 @@ private class ImportEarlyDayTest {
         )
       );
       Test.startTest();
-      ImportController.saveSetup(JSON.serialize(plan));
+      ImportController.saveSetup(
+        ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+      );
       Test.stopTest();
 
       FixedActivity__c saved = SeasonSetupController.getSeasonSetup(season.Id)

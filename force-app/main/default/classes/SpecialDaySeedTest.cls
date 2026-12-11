@@ -35,7 +35,7 @@ private class SpecialDaySeedTest {
   // SPECIAL-2.1
   @IsTest
   static void aNewSpecialDayStartsFromTheRegularDay() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Main: Period 1 (9:00), Period 2 (10:00), Lunch (12:00); Juniors (Group A, Group B) and
       // Seniors (Group C); runs Monday to Thursday; six weeks.
       Map<String, Id> ids = SetTimeTestData.camp();
@@ -77,8 +77,8 @@ private class SpecialDaySeedTest {
         )
       );
       // Another program's campfire, in a time block Main doesn't have: left out.
-      Program__c teens = ShoreshTestData.program(seasonId, 'Teens');
-      TimeBlock__c late = ShoreshTestData.timeBlock(teens.Id, 'Late', 14);
+      Program__c teens = TestData.program(seasonId, 'Teens');
+      TimeBlock__c late = TestData.timeBlock(teens.Id, 'Late', 14);
       SetTimeTestData.save(
         new List<SObject>{
           new FixedActivity__c(
@@ -131,7 +131,7 @@ private class SpecialDaySeedTest {
   // SPECIAL-5.1
   @IsTest
   static void theSameSetupAlwaysGivesTheSamePlan() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       SetTimeTestData.save(
         new List<SObject>{ SetTimeTestData.fixed(ids, 'Lunch break', 'Lunch') }
@@ -148,9 +148,9 @@ private class SpecialDaySeedTest {
   // SPECIAL-2.1
   @IsTest
   static void withNoTimeBlocksItStartsEmpty() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       RowSaves.Result result = add(season.Id, 'Field Day');
       Assert.isNull(result.seeded.program);
       Assert.areEqual(0, result.seeded.timeBlocks);
@@ -161,11 +161,11 @@ private class SpecialDaySeedTest {
   // SPECIAL-2.1
   @IsTest
   static void aMorningOnlyGroupKeepsItsAfternoonOpen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // fullSeason's Group A and Group B come in the morning only.
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      Map<String, Id> ids = ShoreshTestData.lastSeasonIds;
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      Map<String, Id> ids = TestData.lastSeasonIds;
       SetTimeTestData.save(
         new List<SObject>{
           new FixedActivity__c(
@@ -193,7 +193,7 @@ private class SpecialDaySeedTest {
 
   @IsTest
   static void anEventIsAddedWithoutAPlan() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       RowSaves.Result result = SetupTablesController.saveRow(
         new SpecialEvent__c(
@@ -221,7 +221,7 @@ private class SpecialDaySeedTest {
 
   @IsTest
   static void aSecondSpecialDayWithTheSameNameIsRefusedAndNothingIsSaved() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       add(ids.get('Season'), 'Field Day');
       try {

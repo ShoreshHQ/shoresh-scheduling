@@ -47,15 +47,10 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     CampLabels labels = CampLabels.forCamp(season.Camp__c);
     String term = termOf(AgentFields.text(body, 'kind'), labels);
     String field = fieldOf(AgentFields.text(body, 'field'));
-    if (!body.containsKey('seen') || body.get('seen') == null) {
-      throw new ShoreshException(
-        'Say its value as read_setup_guesses gave it (seen), so a change someone made since isn\'t marked Looks right.'
-      );
-    }
-    String seen = String.valueOf(body.get('seen'));
-    // Locked first: no one else's save of a record by that name can come between the read and
-    // Looks right, so one read of the guesses is what is compared and confirmed.
-    lockNamed(term, season.Id, AgentFields.text(body, 'name'));
+    String seen = AgentSeen.value(
+      body,
+      'Say its value as read_setup_guesses gave it (seen), so a change someone made since isn\'t marked Looks right.'
+    );
     AgentGuesses.Entry asked = new AgentGuesses.Entry(
       null,
       term,
@@ -63,10 +58,9 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     );
     asked.name = AgentFields.text(body, 'name');
     asked.field = field;
-    AgentGuesses.Entry now = onlyOne(
-      AgentGuesses.standing(season.Id, labels),
-      asked
-    );
+    // What the AI read tells two of one name in one place apart (AgentGuessTwins.holding).
+    asked.value = seen;
+    AgentGuesses.Entry now = lockedAndFound(season.Id, labels, asked);
     // "2 to 3 a week" is what was read; capitals count in names (Apex's == ignores case).
     if (!SeenSaves.value(now.value, seen)) {
       throw new AgentWeeks.ConflictException(
@@ -81,7 +75,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
       // The mark's own Looks right.
       SetupGuessesController.confirmGuess(now.recordId, now.guessField);
     } catch (Exception e) {
-      throw new ShoreshException(ScreenErrors.words(e) + NOTHING);
+      throw AgentRefusal.wrapped('', e, NOTHING);
     }
     return 'Marked Looks right: the ' +
       now.kind +
@@ -103,13 +97,20 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     List<AgentGuesses.Entry> standing,
     AgentGuesses.Entry asked
   ) {
-    List<AgentGuesses.Entry> matched = new List<AgentGuesses.Entry>();
-    List<String> places = new List<String>();
+    List<AgentGuesses.Entry> kindAndPlace = new List<AgentGuesses.Entry>();
+    List<String> names = new List<String>();
     for (AgentGuesses.Entry entry : standing) {
       if (matches(entry, asked)) {
-        matched.add(entry);
-        places.add(entry.place);
+        kindAndPlace.add(entry);
+        names.add(entry.name);
       }
+    }
+    // The name as every name is found (FoundByName): spelled exactly so wins over a look-alike.
+    List<AgentGuesses.Entry> matched = new List<AgentGuesses.Entry>();
+    List<String> places = new List<String>();
+    for (Integer i : FoundByName.called(names, asked.name)) {
+      matched.add(kindAndPlace[i]);
+      places.add(kindAndPlace[i].place);
     }
     if (matched.isEmpty()) {
       throw new AgentWeeks.ConflictException(
@@ -122,10 +123,12 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
           ' read_setup_guesses says what is marked.'
       );
     }
+    // MEMO-8.1: two groups of one name in one program, each in its own division.
+    matched = AgentGuessTwins.holding(matched, asked.value);
     if (matched.size() > 1) {
       places.sort();
       Boolean bunk = asked.term == 'Group';
-      throw new ShoreshException(
+      throw new SchedulingException(
         'More than one "' +
           asked.name.left(80) +
           '" is marked. Say which ' +
@@ -139,7 +142,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     return matched[0];
   }
 
-  /** The same kind, field and name (capitals and spacing aside), in the place asked, if any. */
+  /** The same kind and field, in the place asked, if any (capitals and spacing aside). */
   private static Boolean matches(
     AgentGuesses.Entry entry,
     AgentGuesses.Entry asked
@@ -147,7 +150,6 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     Boolean anyPlace = String.isBlank(asked.place);
     return entry.term == asked.term &&
       entry.field == asked.field &&
-      IncomingBatch.fold(entry.name) == IncomingBatch.fold(asked.name) &&
       (anyPlace ||
       (entry.place != null &&
       IncomingBatch.fold(entry.place) == IncomingBatch.fold(asked.place)));
@@ -172,7 +174,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
       return 'LinkedChoice';
     }
     said.add('linked choice');
-    throw new ShoreshException(
+    throw new SchedulingException(
       (String.isBlank(kind)
           ? 'Say what kind of thing it is (kind). '
           : 'Shoresh doesn\'t guess a "' + kind.left(40) + '". ') +
@@ -187,7 +189,7 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     if (FIELD_NAMES.contains(asked)) {
       return asked;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       (String.isBlank(field)
           ? 'Say which field (field). '
           : 'Shoresh doesn\'t guess "' + field.left(40) + '". ') +
@@ -197,46 +199,26 @@ global with sharing class AgentConfirmGuess implements AgentRequest.Change {
     );
   }
 
-  /** The season's records of that kind and name (SOQL compares names without capitals). */
-  private static Integer lockNamed(String term, Id seasonId, String name) {
-    String given = name.normalizeSpace();
-    if (term == 'Activity') {
-      return [
-          SELECT Id
-          FROM Activity__c
-          WHERE Season__c = :seasonId AND Name = :given
-          WITH USER_MODE
-          FOR UPDATE
-        ]
-        .size();
+  /**
+   * The guess asked, its record locked. Locked first: the records spelled as asked, so no one
+   * else's save of them comes between the read and Looks right. A look-alike found instead
+   * (onlyOne, as every name is found) is locked then, and the guesses read again.
+   */
+  private static AgentGuesses.Entry lockedAndFound(
+    Id seasonId,
+    CampLabels labels,
+    AgentGuesses.Entry asked
+  ) {
+    Set<Id> locked = AgentGuessLocks.named(asked.term, seasonId, asked.name);
+    AgentGuesses.Entry found = onlyOne(
+      AgentGuesses.standing(seasonId, labels),
+      asked
+    );
+    if (locked.contains(found.recordId)) {
+      return found;
     }
-    if (term == 'Location') {
-      return [
-          SELECT Id
-          FROM Location__c
-          WHERE Season__c = :seasonId AND Name = :given
-          WITH USER_MODE
-          FOR UPDATE
-        ]
-        .size();
-    }
-    if (term == 'Group') {
-      return [
-          SELECT Id
-          FROM Group__c
-          WHERE Division__r.Program__r.Season__c = :seasonId AND Name = :given
-          WITH USER_MODE
-          FOR UPDATE
-        ]
-        .size();
-    }
-    return [
-        SELECT Id
-        FROM LinkedChoice__c
-        WHERE ElectiveSet__r.Season__c = :seasonId AND Name = :given
-        WITH USER_MODE
-        FOR UPDATE
-      ]
-      .size();
+    AgentGuessLocks.record(found.recordId);
+    // Read again, it is found by its own name (spelled so, it wins), or it is no longer guessed.
+    return onlyOne(AgentGuesses.standing(seasonId, labels), found);
   }
 }

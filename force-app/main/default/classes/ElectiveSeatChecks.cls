@@ -33,22 +33,20 @@ public with sharing class ElectiveSeatChecks {
       ? null
       : state.live.periodOf(groupId, seat.day, seat.blockId);
     if (at == null) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
+      throw new SchedulingException(
+        AgentRefusal.reload(
           state.labels().withArticle('Seats').capitalize() +
             ' is at a time when that camper has no ' +
             state.run.ElectiveSet__r.Name +
-            ' on the schedule.',
-          'Reload the page.'
+            ' on the schedule.'
         )
       );
     }
     if (!at.offeringIds.contains(seat.offeringId)) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
+      throw new SchedulingException(
+        AgentRefusal.reload(
           state.labels().withArticle('Seats').capitalize() +
-          ' is in something not offered then.',
-          'Reload the page.'
+          ' is in something not offered then.'
         )
       );
     }
@@ -75,7 +73,10 @@ public with sharing class ElectiveSeatChecks {
     return seat;
   }
 
-  /** A new seat for the run, at the time checked. */
+  /**
+   * A new seat for the run, at the time checked. A field set here is held by ElectiveSeatDifference's
+   * inserts too, until the seat is written.
+   */
   public static Assignment__c newSeat(
     ElectiveRunState state,
     ElectiveSeatSaves.SeatIn seat,

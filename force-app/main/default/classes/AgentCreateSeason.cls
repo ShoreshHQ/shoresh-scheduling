@@ -28,11 +28,11 @@ global with sharing class AgentCreateSeason implements AgentRequest.Change {
     String first = AgentFields.text(body, 'start_date');
     String last = AgentFields.text(body, 'end_date');
     if (String.isBlank(name) || String.isBlank(first) || String.isBlank(last)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say its name, first day and last day (name, start_date, end_date).'
       );
     }
-    AgentCopySeason.refuseTaken(name);
+    AgentCopySeason.refuseTaken(name, camp.Id, null);
     AgentLinkedChoiceRefs.refuseLongName(name);
     Season__c season = new Season__c(
       Camp__c = camp.Id,
@@ -47,9 +47,7 @@ global with sharing class AgentCreateSeason implements AgentRequest.Change {
       );
       OutgoingRows.usedIs(new Season__c(Id = made[0], Name = name));
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Season not created. Nothing was saved. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Season not created. Nothing was saved. ', e);
     }
     return 'Created the season "' +
       name +
@@ -63,15 +61,17 @@ global with sharing class AgentCreateSeason implements AgentRequest.Change {
     List<Camp__c> camps = SeasonSetupController.getCamps();
     List<String> names = new List<String>();
     for (Camp__c camp : camps) {
-      if (IncomingBatch.fold(camp.Name) == IncomingBatch.fold(asked)) {
-        return camp;
-      }
       names.add(camp.Name);
+    }
+    // As every name is found (FoundByName): two that read the same are asked about, never the first.
+    Integer at = FoundByName.at(names, asked, 'camps');
+    if (at >= 0) {
+      return camps[at];
     }
     if (String.isBlank(asked) && camps.size() == 1) {
       return camps[0];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       camps.isEmpty()
         ? 'There is no camp yet. Nothing was changed.'
         : (String.isBlank(asked)
@@ -92,7 +92,7 @@ global with sharing class AgentCreateSeason implements AgentRequest.Change {
       read = null;
     }
     if (read == null || String.valueOf(read) != asked) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give ' + field + ' as a date that exists, like 2027-06-28.'
       );
     }

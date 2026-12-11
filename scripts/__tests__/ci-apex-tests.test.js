@@ -1,6 +1,11 @@
 const fs = require("fs");
 const path = require("path");
-const { select, EXAMPLES_READ_BY } = require("../ci-apex-tests");
+const {
+  select,
+  hasTestMethods,
+  MIRRORED_SCREENS,
+  EXAMPLES_READ_BY
+} = require("../ci-apex-tests");
 
 const DIR = "force-app/main/default/classes";
 
@@ -19,7 +24,7 @@ const CLASSES = {
   // Names in comments and strings are not uses.
   UnrelatedTest:
     "@IsTest private class UnrelatedTest { // ElectiveClear\n @IsTest static void t() { String s = 'AgentElectives'; } }",
-  ShoreshTestData: "@IsTest public class ShoreshTestData { }",
+  TestData: "@IsTest public class TestData { }",
   CellExamplesTest:
     "@IsTest private class CellExamplesTest { @IsTest static void t() { } }"
 };
@@ -49,17 +54,15 @@ describe("ci-apex-tests", () => {
 
   it("a screen Apex repeats runs its Apex class's tests", () => {
     expect(
-      select(
-        ["force-app/main/default/lwc/shoreshWeekEditor/shoreshWeekEditor.js"],
-        CLASSES
-      ).tests
+      select(["force-app/main/default/lwc/weekEditor/weekEditor.js"], CLASSES)
+        .tests
     ).toEqual(["AgentCellTest"]);
   });
 
   it("shared examples run the Apex test that reads them, and only it; other static resources add nothing", () => {
     for (const f of [
-      "force-app/main/default/staticresources/ShoreshCellExamples.json",
-      "force-app/main/default/staticresources/ShoreshCellExamples.resource-meta.xml"
+      "force-app/main/default/staticresources/CellExamples.json",
+      "force-app/main/default/staticresources/CellExamples.resource-meta.xml"
     ]) {
       const r = select([f], CLASSES);
       expect([r.tests, r.reason]).toEqual([
@@ -69,7 +72,7 @@ describe("ci-apex-tests", () => {
     }
     expect(
       select(
-        ["force-app/main/default/staticresources/ShoreshConnect/manifest.json"],
+        ["force-app/main/default/staticresources/Connector/manifest.json"],
         CLASSES
       ).tests
     ).toEqual([]);
@@ -90,25 +93,121 @@ describe("ci-apex-tests", () => {
     expect(read).toEqual(EXAMPLES_READ_BY);
   });
 
+  // The maps name screens and resources as text, which no compiler checks: a renamed screen or
+  // resource would silently stop choosing its Apex tests.
+  it("every screen and resource the maps name exists", () => {
+    const root = path.join(__dirname, "../../force-app/main/default");
+    const screens = fs.readdirSync(path.join(root, "lwc"));
+    const resources = fs
+      .readdirSync(path.join(root, "staticresources"))
+      .filter((f) => f.endsWith(".resource-meta.xml"))
+      .map((f) => f.replace(".resource-meta.xml", ""));
+    for (const screen of Object.keys(MIRRORED_SCREENS)) {
+      expect(screens).toContain(screen);
+    }
+    for (const resource of Object.keys(EXAMPLES_READ_BY)) {
+      expect(resources).toContain(resource);
+    }
+  });
+
   it("a test data builder runs everything", () => {
     const r = select(
-      [`${DIR}/ElectiveClear.cls`, `${DIR}/ShoreshTestData.cls`],
+      [`${DIR}/ElectiveClear.cls`, `${DIR}/TestData.cls`],
       CLASSES
     );
     expect(r.tests).toBe("all");
-    expect(r.reason).toContain("ShoreshTestData");
+    expect(r.reason).toContain("TestData");
   });
 
   it.each([
     "force-app/main/default/triggers/WeekTrigger.trigger",
     "force-app/main/default/objects/Week__c/fields/StartDate__c.field-meta.xml",
-    "force-app/main/default/permissionsets/Shoresh_Scheduler.permissionset-meta.xml",
+    "force-app/main/default/permissionsets/Scheduler.permissionset-meta.xml",
     "sfdx-project.json",
     ".github/workflows/ci.yml",
     "scripts/ci-apex-tests.js",
     "package.json"
   ])("%s runs everything", (file) => {
     expect(select([`${DIR}/AgentCell.cls`, file], CLASSES).tests).toBe("all");
+  });
+
+  // CI-1 (docs/ci-setup.md): a test reaches a trigger by saving a record, never by naming it.
+  describe("CI-1: a class a trigger calls runs everything", () => {
+    const camp = {
+      ...CLASSES,
+      FormerNames: "public class FormerNames { }",
+      ActivityTriggerHandler:
+        "public class ActivityTriggerHandler { void a() { FormerNames.keep(); } }",
+      FormerNamesTest:
+        "@IsTest private class FormerNamesTest { @IsTest static void t() { FormerNames f; } }"
+    };
+    const triggers = {
+      ActivityTrigger:
+        "trigger ActivityTrigger on Activity__c (before insert) { ActivityTriggerHandler.run(); }",
+      // A name in a trigger's comment is not a call.
+      WeekTrigger:
+        "trigger WeekTrigger on Week__c (before insert) { // AgentCell\n }"
+    };
+
+    it("a handler, and a class a handler reaches, run everything, saying why", () => {
+      const r = select([`${DIR}/ActivityTriggerHandler.cls`], camp, triggers);
+      expect(r.tests).toBe("all");
+      expect(r.reason).toContain(
+        "ActivityTriggerHandler runs inside ActivityTrigger"
+      );
+      const through = select([`${DIR}/FormerNames.cls`], camp, triggers);
+      expect(through.tests).toBe("all");
+      expect(through.reason).toContain(
+        "ActivityTriggerHandler <- FormerNames runs inside ActivityTrigger"
+      );
+    });
+
+    it("a class no trigger reaches still runs only its tests", () => {
+      expect(select([`${DIR}/AgentCell.cls`], camp, triggers).tests).toEqual([
+        "AgentCellTest"
+      ]);
+    });
+
+    it("changing ActivityTriggerHandler, or any class a trigger calls, never selects 0 tests in this repository", () => {
+      const read = (dir, ext) => {
+        const full = path.join(__dirname, "../../", dir);
+        return Object.fromEntries(
+          fs
+            .readdirSync(full)
+            .filter((f) => f.endsWith(ext))
+            .map((f) => [
+              f.slice(0, -ext.length),
+              fs.readFileSync(path.join(full, f), "utf8")
+            ])
+        );
+      };
+      const classes = read(DIR, ".cls");
+      const repoTriggers = read("force-app/main/default/triggers", ".trigger");
+      expect(
+        select([`${DIR}/ActivityTriggerHandler.cls`], classes, repoTriggers)
+          .tests
+      ).toBe("all");
+      const zero = Object.keys(classes).filter((name) => {
+        if (hasTestMethods(classes[name])) return false;
+        const r = select([`${DIR}/${name}.cls`], classes, repoTriggers);
+        return r.tests !== "all" && r.tests.length === 0;
+      });
+      // A class no test and no trigger reaches would select none: there is none today.
+      expect(zero).toEqual([]);
+    });
+  });
+
+  // CI-6 (docs/ci-setup.md): a changed class no test reaches is tested by running everything.
+  it("CI-6: a changed class that no test class reaches runs everything, never none", () => {
+    const withNew = {
+      ...CLASSES,
+      BrandNew: "public class BrandNew { }"
+    };
+    const r = select([`${DIR}/BrandNew.cls`, `${DIR}/AgentCell.cls`], withNew);
+    expect(r.tests).toBe("all");
+    expect(r.reason).toContain("no test class reaches BrandNew");
+    // A deleted class (no longer in the pull request) has nothing to test.
+    expect(select([`${DIR}/Gone.cls`], CLASSES).tests).toEqual([]);
   });
 
   it("no changed files runs everything", () => {

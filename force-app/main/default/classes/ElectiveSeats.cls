@@ -215,6 +215,68 @@ public with sharing class ElectiveSeats {
     return viewOf(new ElectiveRunState(runId));
   }
 
+  /**
+   * One run as Assign reads it, for the AI's read before Assign (AgentAssignElectiveSeats): the
+   * screen's view, each seat with only what Assign and its count read (AssignSeat). A large camp's
+   * 12,000 seats as the screen's SeatInfo, and their text, hold more than half of what one request
+   * may (CORE-6.22), and so do they all held as records at once: a record holds its fields' names,
+   * each 14 characters longer with the package's namespace. So the seats are read 200 at a time
+   * (ElectiveRunState.SeatsGiven), each made an AssignSeat as it is read.
+   * The screen's own view is unchanged.
+   */
+  public static Map<String, Object> openForAssign(Id runId) {
+    AssignSeats forAssign = new AssignSeats();
+    ElectiveRunState state = new ElectiveRunState.SeatsGiven(runId, forAssign)
+      .state;
+    Map<String, Object> view = (Map<String, Object>) JSON.deserializeUntyped(
+      JSON.serialize(viewOf(state), true)
+    );
+    view.put('seats', forAssign.seats);
+    // The run's view and its seats as Assign reads them, held at once.
+    HeapPeak.note('the run\'s seats read for Assign');
+    return view;
+  }
+
+  /** Given each of a run's seats in turn (ElectiveRunState.SeatsGiven), the record let go of after. */
+  public interface SeatReader {
+    void read(Assignment__c seat);
+  }
+
+  /** The run's seats as Assign reads them, each made as it is read. */
+  private class AssignSeats implements SeatReader {
+    List<AssignSeat> seats = new List<AssignSeat>();
+
+    public void read(Assignment__c seat) {
+      seats.add(new AssignSeat(seat));
+    }
+  }
+
+  /**
+   * A seat as Assign reads it (c/electiveSeats seats.js: its locks, its count): the
+   * screen's SeatInfo without what only the screen shows; locked only when it is (left out, it
+   * reads as not locked).
+   */
+  public class AssignSeat {
+    public Id id;
+    public Id camperId;
+    public Date day;
+    public String blockId;
+    public Id offeringId;
+    public Id linkedChoiceId;
+    public Boolean locked;
+
+    AssignSeat(Assignment__c seat) {
+      id = seat.Id;
+      camperId = seat.Camper__c;
+      day = seat.Date__c;
+      blockId = ElectiveSeatChecks.blockOf(seat);
+      offeringId = seat.Offering__c;
+      linkedChoiceId = seat.LinkedChoice__c;
+      locked = seat.Locked__c == true ? true : null;
+    }
+  }
+
+  /** The run as the screen shows it, its seats taken from state (state.seats is used up). */
   public static RunView viewOf(ElectiveRunState state) {
     RunView view = new RunView();
     ElectiveRun__c run = state.run;
@@ -241,13 +303,18 @@ public with sharing class ElectiveSeats {
     for (Preference__c pref : state.preferences) {
       view.campers.add(camperInfo(pref));
     }
-    for (Assignment__c seat : state.seats) {
-      view.seats.add(seatInfo(seat));
+    // The run's seats are handed over to the view as they go in, so a large camp's 12,000 are
+    // never held twice (CORE-6.22): its callers read nothing of state.seats after.
+    for (Integer i = 0; i < state.seats.size(); i++) {
+      view.seats.add(seatInfo(state.seats[i]));
+      state.seats[i] = null;
     }
+    // Every seat of the run read and in its view (after a save, with the save's own rows held).
+    HeapPeak.note('a run view built');
     return view;
   }
 
-  private static OfferingInfo offeringInfo(Offering__c offering) {
+  public static OfferingInfo offeringInfo(Offering__c offering) {
     OfferingInfo made = new OfferingInfo();
     made.id = offering.Id;
     made.activityId = offering.Activity__c;
@@ -289,7 +356,7 @@ public with sharing class ElectiveSeats {
     return made;
   }
 
-  private static CamperInfo camperInfo(Preference__c pref) {
+  public static CamperInfo camperInfo(Preference__c pref) {
     CamperInfo made = new CamperInfo();
     made.id = pref.Camper__c;
     made.name = pref.Camper__r.Name;

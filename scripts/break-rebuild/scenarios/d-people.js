@@ -29,7 +29,7 @@ const ALIAS = "br-person";
 
 function makePerson() {
   const stamp = Date.now();
-  const username = `br.person.${stamp}@example.com.shoresh`;
+  const username = `br.person.${stamp}@example.com.scheduling`;
   const file = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "br-user-")),
     "user.json"
@@ -72,7 +72,7 @@ function makePerson() {
 
 /** Any made-up person a stopped run left active: they hold the org's one free licence. */
 function leftOver() {
-  apex(`List<User> left = [SELECT Id FROM User WHERE Username LIKE 'br.person.%@example.com.shoresh' AND IsActive = true];
+  apex(`List<User> left = [SELECT Id FROM User WHERE Username LIKE 'br.person.%@example.com.scheduling' AND IsActive = true];
 for (User u : left) { u.IsActive = false; }
 update left;`);
 }
@@ -201,7 +201,7 @@ module.exports = [
         );
 
         // Scheduler, nothing shared: every season of the organization is theirs (API-4.10).
-        setAccess(person, [season], ["Shoresh_Scheduler"], null);
+        setAccess(person, [season], ["Scheduler"], null);
         said = await call("list_seasons", {}, as);
         rec.check(
           "API-4.10",
@@ -504,7 +504,7 @@ module.exports = [
         return { out, missing };
       };
       try {
-        setAccess(person, [season], ["Shoresh_Scheduler"], null);
+        setAccess(person, [season], ["Scheduler"], null);
         let said = await call("list_seasons", {}, as);
         rec.check(
           "API-4.10",

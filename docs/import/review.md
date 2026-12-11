@@ -10,10 +10,10 @@ updates a season an earlier import filled. Settled product rules (Greg, 2026-10-
 reviewable list with a one-click change; save what is settled and keep the rest open, guessing
 nothing; a second import updates, and never changes what the director made or changed by hand.
 
-Code: `force-app/main/default/lwc/shoreshImportEngine/` (`review.js` `readAsGroups`; `items.js`
+Code: `force-app/main/default/lwc/importEngine/` (`review.js` `readAsGroups`; `items.js`
 `verdictFor`, `kindsThatFit`; `structure.js` `weekDayShapes`; `reading.js` and `people.js` for
-the notes the list reads); the screen `force-app/main/default/lwc/shoreshImport/`. Tests:
-`shoreshImportEngine/__tests__/review.test.js`, `__tests__/availability.test.js`, `shoreshImport/__tests__/shoreshImport.test.js`.
+the notes the list reads); the screen `force-app/main/default/lwc/importScreen/`. Tests:
+`importEngine/__tests__/review.test.js`, `__tests__/availability.test.js`, `importScreen/__tests__/importScreen.test.js`.
 
 ## The rules
 
@@ -73,7 +73,8 @@ Each rule is clue, meaning, example, test.
    wait left out, so it never promises a week or version the save won't add. When that setup
    can't be worked out, Add stays off and the review says so where its counts would be ("This
    file can't be added yet." with one support code), for as long as Add is off for it: never a
-   greyed Add with no reason.
+   greyed Add with no reason. An AI importing the files hears the same sentence without the
+   support code, which only the screen can keep (API-1.84).
    **The kept file** (review of #177): only the files the director chose, as read, linked to the
    import's record only (no other sharing), so it is visible to users who can see the season
    (an import is a detail of its season). It is kept only while its questions are open: it is
@@ -83,7 +84,8 @@ Each rule is clue, meaning, example, test.
    nothing it decides is guessed"; "INGEST-5.5: an open division choice can wait for later, and
    its bunk is not guessed"; "INGEST-5.5: while a question waits, the review never promises a
    week or version the save won't add"; planFails.test.js "INGEST-5.5: Add is off with the reason
-   and a support code, never greyed with none"; Roots "INGEST-5.5: the last import's questions kept for later wait
+   and a support code, never greyed with none"; connect lastYear.test.js
+   "aPlanThatCantBeMadeIsSaidWithTheCodeTheConnectorKept"; Roots "INGEST-5.5: the last import's questions kept for later wait
    on Roots"; Apex `ImportReviewTest` `ingest55OpenQuestionsAreKeptWithTheFilesAndShownOnRoots`.
    Counter-case: "an import with no questions left shows none".
 
@@ -204,7 +206,14 @@ Each rule is clue, meaning, example, test.
     import's own kept version is the import's, and goes with it. A copied season that keeps
     anything stays, with what it keeps. A holding record of a group with no division (DIV-1.1) comes back
     as a new holding record of the same name, which the director never sees. Too big a camp for
-    Salesforce to undo (or import) in one go changes nothing and says so plainly. Undo puts back
+    Salesforce to undo (or import) in one go changes nothing and says so plainly, and so does an
+    import, a batch or a copy whose record would be too big for Undo to keep, even across the
+    three fields it has for each half of it (a list, a workbook, Import last year's file or
+    files, Copy season: each says so in its own words, with what to do instead). A large camp's
+    whole setup, copied, fits and is undone whole. What an
+    import writes is described once per kind of record (`ImportKind`): Undo reads only that,
+    and an import or copy writing a field the description doesn't list is refused before
+    anything is saved, so Undo can always read back what an import kept. Undo puts back
     one kind of record a call, since Salesforce refuses one save of more than ten kinds, or whose
     rows switch kind more than ten times counted 200 at a time (#465): an import that changed a
     dozen kinds, or a large camp's who lists of both kinds, undoes whole. Import a list's
@@ -219,10 +228,16 @@ Each rule is clue, meaning, example, test.
     `ingest510ACopyChangedSinceKeepsTheChangeAndItsSeason`,
     `ingest510WhatTriggersWorkedOutGoesBackToo`; `AgentCopyAndMatchTest`
     `ingest510TheAisCopyIsUndoneByTheAisUndo`; `ImportUndoKindsTest`
-    `ingest510AnImportThatChangedElevenKindsIsAllPutBack`; `ImportUndoWhoTest`
+    `ingest510AnImportThatChangedElevenKindsIsAllPutBack`; `ImportUndoAsItWasTest`
+    `ingest510ACopyAfterARenameIsReadAndUndoneWhole`; `ImportFieldsTest`
+    `ingest510AFieldUndoCouldNotReadIsRefusedAsItIsWritten`,
+    `ingest510ACopyTooBigToUndoCopiesNothingAndSaysSo`,
+    `ingest510FilesTooBigToUndoSaveNothingAndSaySo`; `LargeCampCopyTest`
+    `ingest510ALargeCampsCopyNeedsMoreThanOneFieldUnderHalfTheLimits`,
+    `ingest510UndoOfALargeCampsCopyTakesItAllAwayUnderHalfTheLimits`; `ImportUndoWhoTest`
     `ingest510ALargeCampsWhoListsOfBothKindsAreAllUndone`; screen "INGEST-5.10: saves the list once every
     difference is answered, then its Undo names what it removes and puts back"; screen "a camp too big for one request says so,
-    and that trying again won't help" (`shoreshErrors`).
+    and that trying again won't help" (`errors`).
 
 11. **Days said by number are listed as what each became.**
     Clue: the files say their days by number ("Day 1" to "Day 6", WEEK-2.6), read as the camp's
@@ -260,9 +275,9 @@ Each rule is clue, meaning, example, test.
     English, Hebrew or Swedish browser; next year, from a Hebrew browser, that set is found, not
     made again.
     Test: "INGEST-5.12: in any browser language: a list mixing Hebrew and English makes the same
-    plan, and finds the camp's set again" (`shoreshImportEngine/__tests__/electives.test.js`).
-    Code: `shoreshImportEngine/order.js` (`compareNames`, `compareNumbered`), `compareText` in
-    `c/shoreshTerms`.
+    plan, and finds the camp's set again" (`importEngine/__tests__/electives.test.js`).
+    Code: `importEngine/order.js` (`compareNames`, `compareNumbered`), `compareText` in
+    `c/terms`.
 
 13. **Divisions counted are the ones the director sees** (import battle test, 2026-11-27).
     Clue: groups in no division; each is held by a record that is no division (DIV-1.1), which the
@@ -270,8 +285,8 @@ Each rule is clue, meaning, example, test.
     Meaning: those records are counted neither under "Comes in" nor under "Added": "4 Divisions"
     added in a camp with none to see read as a mistake. The desktop shows every division it adds
     (each group alone its own visible division); here they are hidden, so they are not counted.
-    Test: `shoreshImport.test.js` "INGEST-5.13: …". Code: `summary.js` `comingIn`,
-    `withoutHolders`; `shoreshImport.js` `addedTiles`.
+    Test: `importScreen.test.js` "INGEST-5.13: …". Code: `summary.js` `comingIn`,
+    `withoutHolders`; `importScreen.js` `addedTiles`.
 
 14. **An answer survives a program left out** (import battle test, 2026-11-27).
     Clue: "Is Lunch at a set time, or an activity?" answered while the files make two programs
@@ -287,12 +302,12 @@ Each rule is clue, meaning, example, test.
     Clue: after Add, the kept version's line under Last year's schedule.
     Meaning: "Saved versions →" opens that screen; it was the words "View it on Saved versions",
     which read as a link and did nothing.
-    Test: `shoreshImport.test.js` (the version kept, "INGEST-5.15: a link that opens Saved
-    versions"). Code: `shoreshImport` `handleToVersions`; `shoreshCampSetup.html` (navigate).
+    Test: `importScreen.test.js` (the version kept, "INGEST-5.15: a link that opens Saved
+    versions"). Code: `importScreen` `handleToVersions`; `campSetup.html` (navigate).
 
 16. **A name added more than once says when and for whom** (import battle test, 2026-11-27).
     Clue: a tile opened into its names, one name several times ("Free Swim" for three groups at
     three times).
     Meaning: each such name says its time block and its groups: "Free Swim · 1:15 – 1:55 PM ·
     Otters" (two groups named, then "and 3 more"). A name added once stays as it is.
-    Test: `shoreshImport.test.js` "INGEST-5.16: …". Code: `summary.js` `namesOf`.
+    Test: `importScreen.test.js` "INGEST-5.16: …". Code: `summary.js` `namesOf`.

@@ -42,6 +42,11 @@ public with sharing class SlotEdits {
     // whose cells are locked otherwise now is a conflict, so no one's Lock goes unseen.
     @AuraEnabled
     public List<String> locksBefore { get; set; }
+    // Generated Schedule only, for a run that makes the placement in the block just before it
+    // longer or shorter: that block's lock as the screen saw it ('1' locked, '' not). Locked there
+    // and seen, the run is refused (LockGate, LOCK-4.13); locked there and not seen, a conflict.
+    @AuraEnabled
+    public String previousLock { get; set; }
     // Generated Schedule only, for an Undo or Redo: each cell's lock to leave (the step's own
     // locks taken back or made again, a Lock set or removed since kept). Left out, what the run
     // changes is locked when filled.
@@ -62,11 +67,8 @@ public with sharing class SlotEdits {
     public Boolean onBlocks(List<String> dayBlockIds, Integer first) {
       if (blockIds == null || blockIds.isEmpty()) {
         // Every run names its blocks: one that doesn't wasn't sent by the screen as it is now.
-        throw new ShoreshException(
-          AgentRefusal.withFix(
-            'That change could not be read.',
-            'Reload the page and try again.'
-          )
+        throw new SchedulingException(
+          AgentRefusal.reload('That change could not be read.', 'and try again')
         );
       }
       return blockIds.size() == after.size() &&

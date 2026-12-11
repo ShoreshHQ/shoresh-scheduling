@@ -6,33 +6,35 @@
 @IsTest
 private class ImportLogTest {
   private static Season__c season() {
-    Camp__c camp = ShoreshTestData.camp('Birch Hollow (made up)');
-    return ShoreshTestData.season(camp.Id, 'Summer 2026');
+    Camp__c camp = TestData.camp('Birch Hollow (made up)');
+    return TestData.season(camp.Id, 'Summer 2026');
   }
 
   /** A workbook that only adds a week (Jun 29 2026, in the season). */
   private static ImportSetupSaves.Result importAWeek(Id seasonId) {
     return ImportController.saveWorkbook(
-      JSON.serialize(
-        new Map<String, Object>{
-          'seasonId' => seasonId,
-          'files' => 'camp.xlsx',
-          'records' => new List<Object>{
-            new Map<String, Object>{
-              'kind' => 'Week',
-              'key' => 'Week:2026-06-29',
-              'fields' => new Map<String, Object>{
-                'Name' => 'Week 1',
-                'StartDate__c' => '2026-06-29',
-                'EndDate__c' => '2026-07-03'
-              },
-              'refs' => new Map<String, Object>()
-            }
-          },
-          'campWords' => new List<Object>(),
-          'remember' => new List<Object>(),
-          'forget' => new List<Object>()
-        }
+      ImportTestPlans.asSeen(
+        JSON.serialize(
+          new Map<String, Object>{
+            'seasonId' => seasonId,
+            'files' => 'camp.xlsx',
+            'records' => new List<Object>{
+              new Map<String, Object>{
+                'kind' => 'Week',
+                'key' => 'Week:2026-06-29',
+                'fields' => new Map<String, Object>{
+                  'Name' => 'Week 1',
+                  'StartDate__c' => '2026-06-29',
+                  'EndDate__c' => '2026-07-03'
+                },
+                'refs' => new Map<String, Object>()
+              }
+            },
+            'campWords' => new List<Object>(),
+            'remember' => new List<Object>(),
+            'forget' => new List<Object>()
+          }
+        )
       )
     );
   }
@@ -49,7 +51,10 @@ private class ImportLogTest {
   /** The platform's refusal for an object the person has no permission on, nothing else. */
   private static void expectNoAccess(TypeException e, String operation) {
     Assert.areEqual(
-      'DML operation ' + operation + ' not allowed on Import__c',
+      'DML operation ' +
+        operation +
+        ' not allowed on ' +
+        PackageSchema.queryName(Import__c.SObjectType),
       e.getMessage()
     );
   }
@@ -60,7 +65,7 @@ private class ImportLogTest {
    */
   @IsTest
   static void aSchedulerCantEditOrDeleteAnImportsRecordButImportAndUndoWork() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c s = season();
       ImportSetupSaves.Result result = importAWeek(s.Id);
       expectRefused(new Import__c(Id = result.importId, Created__c = '{}'));
@@ -96,24 +101,26 @@ private class ImportLogTest {
   /** Weeks added between the preview and the save: said plainly, not "add one at a time". */
   @IsTest
   static void weeksAddedSinceThePreviewAreSaidPlainly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c s = season();
-      ShoreshTestData.weeks(s.Id, 1);
+      TestData.weeks(s.Id, 1);
       try {
         ImportController.saveWorkbook(
-          JSON.serialize(
-            new Map<String, Object>{
-              'seasonId' => s.Id,
-              'files' => 'camp.xlsx',
-              'records' => new List<Object>(),
-              'campWords' => new List<Object>(),
-              'fillWeeks' => new List<Object>{
-                new Map<String, Object>{
-                  'start' => '2026-06-29',
-                  'name' => 'Week 1'
+          ImportTestPlans.asSeen(
+            JSON.serialize(
+              new Map<String, Object>{
+                'seasonId' => s.Id,
+                'files' => 'camp.xlsx',
+                'records' => new List<Object>(),
+                'campWords' => new List<Object>(),
+                'fillWeeks' => new List<Object>{
+                  new Map<String, Object>{
+                    'start' => '2026-06-29',
+                    'name' => 'Week 1'
+                  }
                 }
               }
-            }
+            )
           )
         );
         Assert.fail('weeks added since the preview must be refused');
@@ -129,7 +136,7 @@ private class ImportLogTest {
   /** No one adds an import by hand: a blank one would become "the last import". */
   @IsTest
   static void aSchedulerCantAddAnImportByHand() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c s = season();
       try {
         Database.insert(new Import__c(Season__c = s.Id), AccessLevel.USER_MODE);
@@ -144,7 +151,7 @@ private class ImportLogTest {
   /** Deleting a season still works with imports in it: they go with it (master-detail). */
   @IsTest
   static void aSchedulerDeletingASeasonDeletesItsImportsToo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Season__c s = season();
       importAWeek(s.Id);
       Assert.areEqual(

@@ -42,7 +42,7 @@ function asTheScreenReads(value, key = "") {
 /**
  * A name as camps type it (API-1.25): letters and digits only, lower case, with "&" and "+" read as
  * "and". The import's foldName and Apex's IncomingBatch.fold are the same rule; all three pass
- * ShoreshRuleExamples.json's foldedNames.
+ * RuleExamples.json's foldedNames.
  */
 function foldName(name) {
   return String(name || "")
@@ -51,4 +51,107 @@ function foldName(name) {
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
-module.exports = { changedSince, refused, asTheScreenReads, foldName };
+/**
+ * The one way a name finds what it names (API-1.25; Apex's FoundByName, its twin): the items
+ * spelled exactly as asked; with none spelled so, the ones that read the same (foldName); else
+ * none. One found is the one; two or more are asked about (sameNameSaid), never one picked.
+ * nameOf: an item's name (the item itself by default). Both pass RuleExamples.json's
+ * foundByName.
+ */
+function foundByName(items, asked, nameOf = (item) => item) {
+  const list = items || [];
+  if (!String(asked ?? "").trim()) return [];
+  const exact = list.filter((item) => nameOf(item) === asked);
+  if (exact.length) return exact;
+  const folded = foldName(asked);
+  return folded ? list.filter((item) => foldName(nameOf(item)) === folded) : [];
+}
+
+/**
+ * The question two or more found for one name ask, in the server's words
+ * (FoundByName.sameNameSaid, kept in step by RuleExamples.json's sameNameSaid); things: what
+ * they are, plural, in the camp's words.
+ */
+function sameNameSaid(names, things) {
+  const quoted = names.map((n) => `"${n}"`);
+  const unsure = ", so Shoresh can't tell which you mean. Nothing was changed.";
+  if (new Set(quoted).size === 1) {
+    return `There are ${quoted.length} ${things} called ${quoted[0]}${unsure}`;
+  }
+  const last = quoted.pop();
+  return `${quoted.join(", ")} and ${last} are ${quoted.length === 1 ? "both" : "all"} ${things} with that name${unsure}`;
+}
+
+/**
+ * What there is, said after a name that finds nothing (API-1.182): "The groups: Bunk 1, Bunk 2.",
+ * with "; " between when a name holds a comma, or "There are no groups yet." Like Apex's
+ * AgentWeeks.namesSaid, which always joins with ", "; nothing ties the two together.
+ */
+function namesSaid(things, names) {
+  if (!names.length) return `There are no ${things} yet.`;
+  const between = names.some((n) => String(n).includes(",")) ? "; " : ", ";
+  return `The ${things}: ${names.join(between)}.`;
+}
+
+/**
+ * A name that finds nothing, said one way (API-1.182): blank, "Say which group (group)."; else
+ * 'There is no group called "Bunk 9" on that day.', then what there is (namesSaid). Like Apex's
+ * FoundByName.noneSaid, whose words differ; nothing ties the two together. what: { one, many } in the camp's words (CORE-1.0); input: the field that names
+ * one; where: where it was looked for (" on that day"), or nothing.
+ */
+function noneSaid(asked, what, names, { where = "", input } = {}) {
+  const said = String(asked ?? "").trim();
+  const first = said
+    ? `There is no ${what.one} called "${said.slice(0, 80)}"${where}.`
+    : `Say which ${what.one}${input ? ` (${input})` : ""}.`;
+  return `${first} ${namesSaid(what.many, names)}`;
+}
+
+/**
+ * The one item a name finds (foundByName), or why not, said one way (API-1.182): { item, at }, or
+ * { problem }: two or more found, the server's question naming each (sameNameSaid); none (or a
+ * blank name), noneSaid. names: the names an item answers to, its own name first (a string or a
+ * list; the item itself by default); one, many, where, input: as noneSaid.
+ */
+function oneNamed(
+  items,
+  asked,
+  { names = (item) => item, one, many, where, input }
+) {
+  const list = items || [];
+  const namesOf = (item) => [].concat(names(item));
+  const named = list.flatMap((item, at) =>
+    namesOf(item).map((name) => ({ at, name }))
+  );
+  const found = [
+    ...new Set(foundByName(named, asked, (n) => n.name).map((n) => n.at))
+  ];
+  if (found.length === 1) return { item: list[found[0]], at: found[0] };
+  const own = (at) => namesOf(list[at])[0];
+  if (found.length > 1) {
+    return { problem: sameNameSaid(found.map(own), many) };
+  }
+  return {
+    problem: noneSaid(
+      asked,
+      { one, many },
+      list.map((_, at) => own(at)),
+      {
+        where,
+        input
+      }
+    )
+  };
+}
+
+module.exports = {
+  changedSince,
+  refused,
+  asTheScreenReads,
+  foldName,
+  foundByName,
+  sameNameSaid,
+  namesSaid,
+  noneSaid,
+  oneNamed
+};

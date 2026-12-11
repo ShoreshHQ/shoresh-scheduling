@@ -155,3 +155,22 @@ row, "no exceptions". The desktop has no undo for row edits either: only Trash f
 - `saveRecords` stays for the program form and Needs attention fixes. `saveRowsAndWeeks` and
   `saveRowsWeeksAndWho` are removed: nothing called them, and they saved without the compare
   and set (tests call `ScreenSaves.save` directly).
+  _Reopened 2026-11-30 (architecture review, candidate #4; protocol CORE-6.26 to CORE-6.32):_
+  keeping `saveRecords` for forms and fixes left choice 5's rule, nothing overwritten unseen, at
+  the AI's doors only. Each AI door compared what the AI had read and then called the same save
+  the screens call without any compare, so the screens could overwrite what the AI (or a
+  colleague) had just changed: the Camp words screen sent every word on each save and put an AI's
+  change back when the director next left a box; the season box and a Needs-a-look fix saved last
+  write wins (the fix outside the row queue, so it could race a row save of the same item); a
+  worksheet or list import saved over edits made after it was opened; and Merge took places as
+  they were, whatever the question had shown. The rule now lives in the shared saves: every save
+  of a saved record carries what the person saw and the save compares it under a lock.
+  `saveRecords` only creates; the season box and the fixes are row saves (`saveRow`) with what
+  each field showed; camp words have one save (`CampLabelSaves`, which the worksheet's camp words
+  now use too) that takes only the words changed, each with the word as it showed; a list or
+  worksheet save carries the setup's stamp as its review read it; Merge carries each place as the
+  question showed it; a linked choice's name and who it applies to, and the weeks' Undo after they
+  followed a program's days, carry what they showed too. The AI's doors hand what they read to
+  the same saves. The screen's Import last year, the one gap left then, carries its stamp too
+  since 2026-12-03 (CORE-6.33). The choice of the
+  time stays as written above.

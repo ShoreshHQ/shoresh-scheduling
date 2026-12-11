@@ -10,7 +10,7 @@ const os = require("os");
 const path = require("path");
 const { byName } = require("../capabilities");
 const { call: callAs, exportModules } = require("../client");
-// A camp without a namespace, as the test org is; namespaces are camp.test.js's.
+// A camp without a namespace (an org deployed without it); namespaces are camp.test.js's.
 const call = (name, input, options) =>
   callAs(name, input, {
     camp: async () => ({ namespace: "", version: null }),
@@ -20,33 +20,29 @@ const { downloadsFolder } = require("../exports");
 
 const LWC = path.resolve(__dirname, "../../force-app/main/default/lwc");
 const XLSX = require("../../force-app/main/default/staticresources/SheetJS.js");
-const scheduleExport = require(
-  `${LWC}/shoreshScheduleExport/shoreshScheduleExport.js`
-);
-const views = require(`${LWC}/shoreshScheduleViews/shoreshScheduleViews.js`);
-const offerings = require(`${LWC}/shoreshElectiveDetails/offerings.js`);
-const electives = require(`${LWC}/shoreshElectiveSeats/downloads.js`);
-const workbook = require(`${LWC}/shoreshDownload/workbook.js`);
-const lists = require(`${LWC}/shoreshLists/shoreshLists.js`);
-const screens = require(`${LWC}/shoreshScreens/shoreshScreens.js`);
-const terms = require(`${LWC}/shoreshTerms/shoreshTerms.js`);
-const weeks = require(`${LWC}/shoreshImportEngine/weeks.js`);
+const scheduleExport = require(`${LWC}/scheduleExport/scheduleExport.js`);
+const views = require(`${LWC}/scheduleViews/scheduleViews.js`);
+const offerings = require(`${LWC}/electiveDetails/offerings.js`);
+const electives = require(`${LWC}/electiveSeats/downloads.js`);
+const workbook = require(`${LWC}/download/workbook.js`);
+const lists = require(`${LWC}/lists/lists.js`);
+const screens = require(`${LWC}/screens/screens.js`);
+const terms = require(`${LWC}/terms/terms.js`);
+const weeks = require(`${LWC}/importEngine/weeks.js`);
 const { LABELS, opened } = require(
-  `${LWC}/shoreshScheduleViews/__tests__/data/scheduleFixture.js`
+  `${LWC}/scheduleViews/__tests__/data/scheduleFixture.js`
 );
 const { finalDownload } = require(
-  `${LWC}/shoreshElectiveSeats/__tests__/data/download.js`
+  `${LWC}/electiveSeats/__tests__/data/download.js`
 );
-const { camp: listsCamp } = require(
-  `${LWC}/shoreshLists/__tests__/data/camp.js`
-);
+const { camp: listsCamp } = require(`${LWC}/lists/__tests__/data/camp.js`);
 // The lists' made-up camp, its season named as the screens read it.
 const camp = () => {
   const setup = listsCamp();
   return { ...setup, season: { ...setup.season, Name: "Summer 2026" } };
 };
 
-const PAGE = "<p>window.SHORESH_PRINTOUT = /* SHORESH_PRINTOUT */ null;</p>";
+const PAGE = "<p>window.PRINTOUT = /* PRINTOUT */ null;</p>";
 const files = async () =>
   exportModules({
     scheduleExport,
@@ -64,7 +60,7 @@ const files = async () =>
 
 /** One action against a stand-in sf answering the read; what was asked and what was saved. */
 async function make(name, input, read, status = 200) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-files-"));
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-files-"));
   const sent = [];
   const done = await call(name, input, {
     run: async (args, stdin) => {
@@ -109,7 +105,7 @@ function asWritten(sheets) {
 /** The printout page's pages, as saved. */
 function printoutIn(file) {
   const text = fs.readFileSync(file, "utf8");
-  const json = /window\.SHORESH_PRINTOUT = (.*);<\/p>/.exec(text)[1];
+  const json = /window\.PRINTOUT = (.*);<\/p>/.exec(text)[1];
   return JSON.parse(json);
 }
 
@@ -244,6 +240,13 @@ describe("the screens' files, made on this computer", () => {
     expect(removed.saved).toEqual([
       "Week 1 - Imported from sample-week.xlsx - Pottery (removed).xlsx"
     ]);
+    // API-1.182: the menu's own label, as a refusal names it, chooses it too.
+    const labelled = await make(
+      "download_schedule",
+      { week: "Week 1", what: "activity", which: "Pottery (removed)" },
+      read
+    );
+    expect(labelled.saved).toEqual(removed.saved);
     const unknown = await make(
       "download_schedule",
       { week: "Week 1", what: "group", which: "Cedar" },
@@ -251,9 +254,26 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(unknown.done.ok).toBe(false);
     expect(unknown.done.text).toBe(
-      "There is no cedar to choose. The choices: Bunk 1; Bunk 2."
+      'There is no Bunk called "Cedar" to choose. The Bunks: Bunk 1, Bunk 2.'
     );
     expect(unknown.saved).toEqual([]);
+    // API-1.182: two of one name are asked about in the server's words, nothing saved.
+    const twin = (o) => ({
+      ...o,
+      days: o.days.map((d) => ({
+        ...d,
+        groups: d.groups.map((g) => ({ ...g, name: "Bunk 1" }))
+      }))
+    });
+    const twins = await make(
+      "download_schedule",
+      { week: "Week 1", what: "group", which: "bunk 1" },
+      { ...read, opened: twin(opened()) }
+    );
+    expect(twins.done.text).toBe(
+      'There are 2 Bunks called "Bunk 1", so Shoresh can\'t tell which you mean. Nothing was changed.'
+    );
+    expect(twins.saved).toEqual([]);
     // A name said exactly wins over another that only starts with it.
     const upper = (o) => ({
       ...o,
@@ -271,6 +291,24 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(exact.saved).toEqual([
       "Week 1 - Imported from sample-week.xlsx - Bunk 2.xlsx"
+    ]);
+    // API-1.25: chosen as every name is found (foundByName): "&" read as "and", punctuation aside.
+    const ampersand = (o) => ({
+      ...o,
+      days: o.days.map((d) => ({
+        ...d,
+        groups: d.groups.map((g) =>
+          g.id === "g2" ? { ...g, name: "Arts & Crafts" } : g
+        )
+      }))
+    });
+    const andSaid = await make(
+      "download_schedule",
+      { week: "Week 1", what: "group", which: "arts and crafts" },
+      { ...read, opened: ampersand(opened()) }
+    );
+    expect(andSaid.saved).toEqual([
+      "Week 1 - Imported from sample-week.xlsx - Arts & Crafts.xlsx"
     ]);
     // Only one of the kind: every one is that one, named as itself.
     const alone = (o) => ({
@@ -555,7 +593,7 @@ describe("the screens' files, made on this computer", () => {
       )
     ).toBe("C:\\Users\\someone\\Downloads");
     const setup = camp();
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-files-"));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-files-"));
     const name = workbook.fileNameOf(`${setup.season.Name} - worksheet`);
     fs.writeFileSync(path.join(folder, name), "the person's own file");
     const sent = [];
@@ -602,14 +640,10 @@ describe("the screens' files, made on this computer", () => {
     );
     expect(
       fs.readFileSync(path.join(__dirname, "../view/print-entry.js"), "utf8")
-    ).toMatch(
-      /from "c\/shoreshSchedulePrint";[\s\S]*from "c\/shoreshRosterPrint";/
-    );
-    expect(built).toContain(
-      "window.SHORESH_PRINTOUT = /* SHORESH_PRINTOUT */ null;"
-    );
+    ).toMatch(/from "c\/schedulePrint";[\s\S]*from "c\/rosterPrint";/);
+    expect(built).toContain("window.PRINTOUT = /* PRINTOUT */ null;");
     // The shipped connector, as Claude desktop runs it: its own modules, SheetJS and page.
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "shoresh-files-"));
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-files-"));
     const read = JSON.stringify({ setup: camp() });
     const said = execFileSync(
       process.execPath,
@@ -646,6 +680,58 @@ Promise.all([
       [JSON.parse(list.text).file_name, printName].sort()
     );
     const page = fs.readFileSync(path.join(folder, printName), "utf8");
-    expect(page).toContain('window.SHORESH_PRINTOUT = {"kind":"schedule"');
+    expect(page).toContain('window.PRINTOUT = {"kind":"schedule"');
   }, 120000);
+
+  // API-1.166
+  it("API-1.166: a bug while making a file is said with a support code, never in JavaScript's words; the screen's own refusal is said as it is", async () => {
+    const setup = camp();
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), "connector-files-"));
+    const sent = [];
+    const broken = (failure) => async () => ({
+      ...(await files()),
+      campWorkbookSheets: () => {
+        throw failure;
+      }
+    });
+    const run = async (args, stdin) => {
+      sent.push({ path: args[3], stdin });
+      return /keep_support_code$/.test(args[3])
+        ? 'HTTP/1.1 200\n\n{"message":"Kept."}'
+        : `HTTP/1.1 200\n\n${JSON.stringify({ setup })}`;
+    };
+    const bug = await call(
+      "download_setup",
+      {},
+      {
+        run,
+        files: broken(
+          new TypeError("Cannot read properties of undefined (reading 'map')")
+        ),
+        folder
+      }
+    );
+    expect(bug.ok).toBe(false);
+    expect(bug.text).toMatch(
+      /^That didn't work\. Try again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+    );
+    expect(sent.some((s) => /keep_support_code$/.test(s.path))).toBe(true);
+    const words = await call(
+      "download_setup",
+      {},
+      {
+        run,
+        files: broken(
+          require(`${LWC}/errors/errors.js`).refusal(
+            "Row 3 of Groups is longer than Excel holds in one cell."
+          )
+        ),
+        folder
+      }
+    );
+    expect(words.text).toMatch(
+      /^Row 3 of Groups is longer than Excel holds in one cell\./
+    );
+    expect(fs.readdirSync(folder)).toEqual([]);
+  });
 });

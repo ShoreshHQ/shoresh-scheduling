@@ -140,8 +140,8 @@ private class SeasonCopierTest {
     Snapshot copy;
 
     Copied() {
-      campId = ShoreshTestData.camp('Camp Willow').Id;
-      originalId = ShoreshTestData.fullSeason(campId).Id;
+      campId = TestData.camp('Camp Willow').Id;
+      originalId = TestData.fullSeason(campId).Id;
       before = new Snapshot(originalId);
       Test.startTest();
       Id copyId = new SeasonCopier(originalId, NEW_START).copy('Summer 2027');
@@ -153,7 +153,7 @@ private class SeasonCopierTest {
   // WEEK-1.4
   @IsTest
   static void copyLeavesTheOriginalExactlyUnchanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Copied result = new Copied();
       Snapshot after = new Snapshot(result.originalId);
       Assert.areEqual(
@@ -167,7 +167,7 @@ private class SeasonCopierTest {
 
   @IsTest
   static void theNewSeasonHasNewDatesAndLinksToTheOriginal() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Copied result = new Copied();
       Season__c season = result.copy.seasons[0];
       Assert.areEqual('Summer 2027', season.Name);
@@ -182,7 +182,7 @@ private class SeasonCopierTest {
   // WEEK-1.4
   @IsTest
   static void everyWeekMovesByTheSameNumberOfDays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Copied result = new Copied();
       Assert.areEqual(6, result.copy.weeks.size());
       Map<Decimal, Week__c> oldWeeks = new Map<Decimal, Week__c>();
@@ -201,7 +201,7 @@ private class SeasonCopierTest {
   // WEEK-1.4
   @IsTest
   static void programsDivisionsGroupsAndBlocksAreLinkedCopies() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Copied result = new Copied();
       assertLinked(result.before.programs, result.copy.programs);
       assertLinked(result.before.divisions, result.copy.divisions);
@@ -231,7 +231,7 @@ private class SeasonCopierTest {
 
   @IsTest
   static void weekExceptionsMoveToTheCopiedWeekAndGroup() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Copied result = new Copied();
       Assert.areEqual(1, result.copy.exceptions.size());
       WeekException__c copied = [
@@ -256,19 +256,26 @@ private class SeasonCopierTest {
     Assert.areEqual(originals.size(), copies.size());
     Map<Id, SObject> byId = new Map<Id, SObject>(originals);
     for (SObject copy : copies) {
-      SObject original = byId.get((Id) copy.get('CopiedFrom__c'));
+      // Each object's own fields, whatever the org's namespace.
+      Schema.SObjectType type = copy.getSObjectType();
+      Schema.SObjectField copiedFrom = PackageSchema.field(
+        type,
+        'CopiedFrom__c'
+      );
+      Schema.SObjectField sortOrder = PackageSchema.field(type, 'SortOrder__c');
+      SObject original = byId.get((Id) copy.get(copiedFrom));
       Assert.isNotNull(original, 'Every copy links to its original');
       Assert.areEqual(original.get('Name'), copy.get('Name'));
-      Assert.areEqual(original.get('SortOrder__c'), copy.get('SortOrder__c'));
+      Assert.areEqual(original.get(sortOrder), copy.get(sortOrder));
     }
   }
 
   // WEEK-1.5
   @IsTest
   static void aCopyCarriesNumberedDays() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c original = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c original = TestData.fullSeason(camp.Id);
       original.NumberedDays__c = true;
       Database.update(original, AccessLevel.SYSTEM_MODE);
       SeasonCopier copier = new SeasonCopier(original.Id, NEW_START);
@@ -283,9 +290,9 @@ private class SeasonCopierTest {
 
   @IsTest
   static void previewWarnsWhenWeeksLandOnDifferentWeekdays() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c original = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c original = TestData.fullSeason(camp.Id);
 
       SeasonCopier.Preview sameDays = new SeasonCopier(
           original.Id,
@@ -318,8 +325,8 @@ private class SeasonCopierTest {
 
   @IsTest
   static void copyNeedsANameAndAStartDate() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
       Database.insert(
         new CampLabel__c(
           Camp__c = camp.Id,
@@ -329,7 +336,7 @@ private class SeasonCopierTest {
         ),
         AccessLevel.SYSTEM_MODE
       );
-      Season__c original = ShoreshTestData.season(camp.Id, 'Summer 2026');
+      Season__c original = TestData.season(camp.Id, 'Summer 2026');
       try {
         new SeasonCopier(original.Id, Date.newInstance(2027, 6, 28)).copy('  ');
         Assert.fail('A blank name is refused');
@@ -351,11 +358,11 @@ private class SeasonCopierTest {
 
   @IsTest
   static void aSchedulerWithThePermissionSetCanCopy() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    User scheduler = ShoreshTestData.scheduler();
+    Camp__c camp = TestData.camp('Camp Willow');
+    User scheduler = TestData.scheduler();
     Season__c original;
     System.runAs(scheduler) {
-      original = ShoreshTestData.fullSeason(camp.Id);
+      original = TestData.fullSeason(camp.Id);
       Id copyId = new SeasonCopier(original.Id, Date.newInstance(2027, 6, 28))
         .copy('Summer 2027');
       Assert.areEqual(
@@ -371,11 +378,11 @@ private class SeasonCopierTest {
   }
 
   @IsTest
-  static void aUserWithoutShoreshAccessCannotCopy() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c original = ShoreshTestData.fullSeason(camp.Id);
+  static void aUserWithoutAccessCannotCopy() {
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c original = TestData.fullSeason(camp.Id);
     // A Standard User without the permission set cannot even read the season.
-    User outsider = ShoreshTestData.outsider();
+    User outsider = TestData.outsider();
     System.runAs(outsider) {
       try {
         new SeasonCopier(original.Id, Date.newInstance(2027, 6, 28))
@@ -407,9 +414,9 @@ private class SeasonCopierTest {
 
   @IsTest
   static void aSchedulerCanCopyASeasonSharedWithThem() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
-    Season__c original = ShoreshTestData.fullSeason(camp.Id);
-    User scheduler = ShoreshTestData.scheduler();
+    Camp__c camp = TestData.camp('Camp Willow');
+    Season__c original = TestData.fullSeason(camp.Id);
+    User scheduler = TestData.scheduler();
     Database.insert(
       new Season__Share(
         ParentId = original.Id,

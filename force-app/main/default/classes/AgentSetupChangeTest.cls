@@ -62,7 +62,7 @@ private class AgentSetupChangeTest {
   // WEEK-2.7
   @IsTest
   static void aProgramsNewDayMovesTheWeeksAndTheAnswerSaysSo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> saturday = saturdayOnMain();
@@ -87,7 +87,7 @@ private class AgentSetupChangeTest {
   // spelled exactly so; otherwise it is refused naming both, with nothing saved.
   @IsTest
   static void aFieldNamingALookAlikeTakesTheExactOneOrIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Location__c twin = new Location__c(
         Season__c = ids.get('Season'),
@@ -140,7 +140,7 @@ private class AgentSetupChangeTest {
   // API-1.49
   @IsTest
   static void changingFieldsIsTheSetupTablesRowSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> read = post(
@@ -289,7 +289,7 @@ private class AgentSetupChangeTest {
   // API-1.50
   @IsTest
   static void addingIsTheSetupTablesAdd() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Test.startTest();
       List<Object> archery = post(
@@ -393,7 +393,7 @@ private class AgentSetupChangeTest {
   // API-1.49
   @IsTest
   static void aChangeSomeoneMadeSinceTheReadIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id swim = GeneratedTestData.ids.get('Swim');
       Test.startTest();
@@ -452,10 +452,80 @@ private class AgentSetupChangeTest {
     }
   }
 
-  // API-1.49: the weeks not following a program's new days leaves the days saved, said apart.
+  /** A failure Shoresh can't explain, as the platform's own would be. */
+  private class OddException extends Exception {
+  }
+
+  /** A week that can't be saved, failing as given. */
+  private class WeeksRefused implements SetupWrite.WeekSaves {
+    private final Exception failure;
+    WeeksRefused(Exception failure) {
+      this.failure = failure;
+    }
+    public void saveWeeks(List<Week__c> weeks) {
+      throw failure;
+    }
+  }
+
+  /** The AI adding Saturday to Main while a week's save fails as given: [status, words]. */
+  private static List<Object> saturdayWhileWeeksFail(Exception failure) {
+    SetupWrite.weekSavesForTest = new WeeksRefused(failure);
+    return saturdayOnMain();
+  }
+
+  // API-1.49, WEEK-2.7, API-1.177: the days and the weeks are one save: a week that can't be saved
+  // refuses the change, days included, saying so first, and keeping the failure's kind: someone
+  // else's change since is a conflict (409), a refusal a refusal (400), and a failure Shoresh
+  // can't explain stays one (500) with one support code.
   @IsTest
-  static void theWeeksNotFollowingLeaveTheNewDaysSavedAndSaySo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+  static void aWeekThatCantBeSavedRefusesTheWholeChangeAsItsKind() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      String first = '"Main" not saved. The weeks couldn\'t follow the new days, so nothing was saved. ';
+      Test.startTest();
+      List<Object> since = saturdayWhileWeeksFail(
+        new ChangedSinceException('Week 2 was changed by someone else since.')
+      );
+      List<Object> refused = saturdayWhileWeeksFail(
+        new SchedulingException('Week 2 is archived.')
+      );
+      List<Object> unknown = saturdayWhileWeeksFail(
+        new OddException('A platform failure')
+      );
+      Test.stopTest();
+      Assert.areEqual(409, since[0], String.valueOf(since[1]));
+      Assert.areEqual(
+        first + 'Week 2 was changed by someone else since.',
+        since[1]
+      );
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.areEqual(first + 'Week 2 is archived.', refused[1]);
+      Assert.areEqual(500, unknown[0], String.valueOf(unknown[1]));
+      String said = (String) unknown[1];
+      Assert.isTrue(
+        said.startsWith(first + 'Shoresh couldn\'t tell why.'),
+        said
+      );
+      Assert.areEqual(1, said.countMatches('For support'), said);
+      Assert.isFalse(said.contains('A platform failure'), said);
+      Assert.isFalse(
+        [
+          SELECT Saturday__c
+          FROM Program__c
+          WHERE Id = :GeneratedTestData.ids.get('Main')
+          WITH SYSTEM_MODE
+        ]
+        .Saturday__c,
+        'Nothing is saved, the new day included'
+      );
+    }
+  }
+
+  // API-1.49, WEEK-2.7: weeks that can't follow a program's new days (another number of weeks)
+  // stay as they are; the days are saved and the answer says why.
+  @IsTest
+  static void weeksThatCantFollowLeaveTheNewDaysSavedAndSayWhy() {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Date weekOneEnd = [
         SELECT EndDate__c
@@ -464,18 +534,24 @@ private class AgentSetupChangeTest {
         WITH SYSTEM_MODE
       ]
       .EndDate__c;
-      AgentChangeSetup.weeksRefusedForTest = new ShoreshException(
-        'The weeks are busy.'
+      // One week fewer than the season's days would hold.
+      Database.delete(
+        [
+          SELECT Id
+          FROM Week__c
+          WHERE Season__c = :GeneratedTestData.ids.get('Season')
+          WITH SYSTEM_MODE
+          ORDER BY StartDate__c DESC
+          LIMIT 1
+        ],
+        AccessLevel.SYSTEM_MODE
       );
       Test.startTest();
       List<Object> saturday = saturdayOnMain();
       Test.stopTest();
       String said = String.valueOf(saturday[1]);
       Assert.areEqual(200, saturday[0], said);
-      Assert.isTrue(
-        said.contains(' The weeks didn\'t follow the new days. '),
-        said
-      );
+      Assert.isTrue(said.contains(' were left as they are'), said);
       Assert.isTrue(
         [
           SELECT Saturday__c
@@ -484,7 +560,7 @@ private class AgentSetupChangeTest {
           WITH SYSTEM_MODE
         ]
         .Saturday__c,
-        'The new day stays saved, as on the screen'
+        'The new day is saved'
       );
       Assert.areEqual(
         weekOneEnd,
@@ -503,7 +579,7 @@ private class AgentSetupChangeTest {
   // and a new division counts no holding "No division" record (DIV-1.1).
   @IsTest
   static void aNewProgramAndDivisionAreNumberedAsTheTablesNumberThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Database.update(
         new Program__c(
@@ -587,7 +663,7 @@ private class AgentSetupChangeTest {
   // API-1.47: a holding "No division" record is no division an AI can find (DIV-1.1).
   @IsTest
   static void aHoldingNoDivisionRecordIsNoDivisionAnAiCanFind() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       post(
         'add',
@@ -614,6 +690,156 @@ private class AgentSetupChangeTest {
           WITH SYSTEM_MODE
         ]
         .Division__r.NoDivision__c
+      );
+    }
+  }
+
+  // API-1.50: a new group without its division is refused at the door's own web address, saying
+  // how to ask for none; nothing is added.
+  @IsTest
+  static void aNewGroupWithoutItsDivisionSaysHowToAskForNone() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      RestContext.request = new RestRequest();
+      RestContext.request.httpMethod = 'POST';
+      RestContext.request.requestBody = Blob.valueOf(
+        JSON.serialize(
+          new Map<String, Object>{
+            'season' => [
+              SELECT Name
+              FROM Season__c
+              WHERE Id = :GeneratedTestData.ids.get('Season')
+              WITH SYSTEM_MODE
+            ]
+            .Name,
+            'kind' => 'group',
+            'name' => 'Group E'
+          }
+        )
+      );
+      RestContext.response = new RestResponse();
+      Test.startTest();
+      AgentAddSetup.post();
+      Test.stopTest();
+      Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      );
+      Assert.areEqual(
+        400,
+        RestContext.response.statusCode,
+        String.valueOf(answer)
+      );
+      Assert.areEqual(
+        'A new group needs these fields too: division ("none" for no division).',
+        answer.get('message')
+      );
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM Group__c WHERE Name = 'Group E' WITH USER_MODE]
+      );
+    }
+  }
+
+  // API-1.50: a new record with no name, or with no program named in a season of two, is refused
+  // asking for it; nothing is added.
+  @IsTest
+  static void aNewRecordWithoutItsNameOrProgramIsAskedFor() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      insert as user new Program__c(
+        Season__c = GeneratedTestData.ids.get('Season'),
+        Name = 'Overnight',
+        SortOrder__c = 9
+      );
+      Integer divisionsBefore = [
+        SELECT COUNT()
+        FROM Division__c
+        WITH USER_MODE
+      ];
+      Integer activitiesBefore = [
+        SELECT COUNT()
+        FROM Activity__c
+        WITH USER_MODE
+      ];
+      Test.startTest();
+      List<Object> noName = post(
+        'add',
+        new Map<String, Object>{ 'kind' => 'activity', 'name' => ' ' }
+      );
+      List<Object> noProgram = post(
+        'add',
+        new Map<String, Object>{ 'kind' => 'division', 'name' => 'Teens' }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, noName[0], String.valueOf(noName[1]));
+      Assert.areEqual('Say what to call the new activity (name).', noName[1]);
+      Assert.areEqual(400, noProgram[0], String.valueOf(noProgram[1]));
+      String said = String.valueOf(noProgram[1]);
+      Assert.isTrue(said.startsWith('Say which program (program). '), said);
+      Assert.isTrue(said.contains('Main') && said.contains('Overnight'), said);
+      Assert.areEqual(
+        divisionsBefore,
+        [SELECT COUNT() FROM Division__c WITH USER_MODE],
+        'no division added'
+      );
+      Assert.areEqual(
+        activitiesBefore,
+        [SELECT COUNT() FROM Activity__c WITH USER_MODE],
+        'no activity added'
+      );
+    }
+  }
+
+  // API-1.25, API-1.47: the program a new record goes in is found as every name is found
+  // (FoundByName): spelled exactly so wins over one that only reads the same, and with neither
+  // spelled so both are named, never the first taken.
+  @IsTest
+  static void aNewRecordsProgramIsTheOneSpelledSoOrAsked() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Program__c shouty = new Program__c(
+        Season__c = GeneratedTestData.ids.get('Season'),
+        Name = 'MAIN!',
+        SortOrder__c = 9
+      );
+      insert as user shouty;
+      Test.startTest();
+      List<Object> exact = post(
+        'add',
+        new Map<String, Object>{
+          'kind' => 'division',
+          'name' => 'Teens',
+          'program' => 'MAIN!'
+        }
+      );
+      List<Object> neither = post(
+        'add',
+        new Map<String, Object>{
+          'kind' => 'division',
+          'name' => 'Look-alike check',
+          'program' => 'main'
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(200, exact[0], String.valueOf(exact[1]));
+      Assert.areEqual(
+        shouty.Id,
+        [SELECT Program__c FROM Division__c WHERE Name = 'Teens' WITH USER_MODE]
+        .Program__c
+      );
+      Assert.areEqual(400, neither[0], String.valueOf(neither[1]));
+      Assert.areEqual(
+        '"Main" and "MAIN!" are both programs with that name, so Shoresh can\'t tell which you mean. Nothing was changed.',
+        neither[1]
+      );
+      Assert.areEqual(
+        0,
+        [
+          SELECT COUNT()
+          FROM Division__c
+          WHERE Name = 'Look-alike check'
+          WITH USER_MODE
+        ]
       );
     }
   }

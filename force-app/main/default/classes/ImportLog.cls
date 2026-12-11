@@ -15,18 +15,20 @@ public with sharing class ImportLog {
   /** Open questions of the last import recorded that did not fit in it (INGEST-5.5). */
   public static Integer openNotKept { get; private set; }
 
-  /** Records an import into a season the person can edit. */
-  public static Id record(ImportPlan plan, String created, String changed) {
+  /**
+   * Records an import into a season the person can edit; logged is what Undo needs, from the
+   * import's writer (ImportWriter.logged, checked by ImportLogged.fitting).
+   */
+  public static Id record(ImportPlan plan, ImportLogged logged) {
     requireEditAccess(plan.seasonId);
     String files = plan.text('files');
     String open = openQuestions(plan);
     Import__c done = new Import__c(
       Season__c = plan.seasonId,
       Files__c = String.isBlank(files) ? null : files.left(255),
-      Created__c = created,
-      Changed__c = changed,
       Open__c = open
     );
+    logged.putInto(done);
     Database.insert(done, AccessLevel.SYSTEM_MODE);
     // Files kept for earlier imports' questions are no longer needed: this import supersedes them.
     deleteFiles(earlierImports(plan.seasonId, done.Id));
@@ -51,15 +53,15 @@ public with sharing class ImportLog {
   /**
    * Records Copy season as the new season's import (SeasonCopier): everything it made, nothing
    * it changed, so Undo last import takes the copy away (docs/import/review.md INGEST-5.10).
+   * logged: from the copy's writer (ImportWriter.logged).
    */
-  public static Id recordCopy(Id seasonId, String what, String created) {
+  public static Id recordCopy(Id seasonId, String what, ImportLogged logged) {
     requireEditAccess(seasonId);
     Import__c done = new Import__c(
       Season__c = seasonId,
-      Files__c = what.left(255),
-      Created__c = created,
-      Changed__c = '[]'
+      Files__c = what.left(255)
     );
+    logged.putInto(done);
     Database.insert(done, AccessLevel.SYSTEM_MODE);
     return done.Id;
   }
@@ -70,8 +72,9 @@ public with sharing class ImportLog {
    * to imports and need not edit the season: it must only see it (it found it in user mode), and
    * every record it changed was written in user mode before this.
    */
-  public static Id recordIncoming(Import__c done) {
+  public static Id recordIncoming(Import__c done, ImportLogged logged) {
     requireReadAccess(done.Season__c);
+    logged.putInto(done);
     Database.insert(done, AccessLevel.SYSTEM_MODE);
     return done.Id;
   }
@@ -93,7 +96,7 @@ public with sharing class ImportLog {
       WITH SYSTEM_MODE
     ];
     if (access.isEmpty() || !access[0].HasReadAccess) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'You can\'t see that season. Ask a Salesforce admin to share it.'
       );
     }
@@ -140,7 +143,7 @@ public with sharing class ImportLog {
       String.isBlank(found[0].Open__c) ||
       ImportUndo.latestFrom(found[0].Season__c, found[0].Source__c) != importId
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Those questions were answered or undone since. Open Import last year again from Roots.'
       );
     }
@@ -153,7 +156,7 @@ public with sharing class ImportLog {
       LIMIT 1
     ];
     if (files.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'The files of that import can\'t be read. Import them again from Roots.'
       );
     }
@@ -231,7 +234,7 @@ public with sharing class ImportLog {
       access.isEmpty() ||
       !access[0].HasEditAccess
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'You don\'t have edit access to this ' +
           CampLabels.modelTermsOnly().singularInSentence('Season') +
           '. Ask the person who set it up, or a Salesforce admin.'

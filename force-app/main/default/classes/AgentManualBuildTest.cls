@@ -123,7 +123,7 @@ private class AgentManualBuildTest {
   // API-1.41
   @IsTest
   static void aWeekWithBothSchedulesIsAskedWhich() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       GeneratedTestData.generated();
       manualDraft();
@@ -164,7 +164,7 @@ private class AgentManualBuildTest {
   // screenUndo.test.js and connect.test.js).
   @IsTest
   static void anElectiveSetGoesOnACellAsTheDrawerPutsIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id seasonId = GeneratedTestData.ids.get('Season');
       ElectiveSet__c chugim = new ElectiveSet__c(
@@ -187,7 +187,7 @@ private class AgentManualBuildTest {
 
   @IsTest
   static void aManualCellChangeIsManualBuildsSaveAndIsUndone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = manualDraft();
       Test.startTest();
@@ -231,7 +231,7 @@ private class AgentManualBuildTest {
   // API-1.43
   @IsTest
   static void publishAndUnpublishAreManualBuilds() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Map<String, Object> manual = new Map<String, Object>{
         'schedule' => 'Manual Build'
@@ -257,7 +257,7 @@ private class AgentManualBuildTest {
   // API-1.43
   @IsTest
   static void versionsAreManualBuilds() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       manualDraft();
       Map<String, Object> named = new Map<String, Object>{
@@ -316,7 +316,7 @@ private class AgentManualBuildTest {
   // API-1.44
   @IsTest
   static void manualChecksReadManualBuildsDraftAndAcceptThere() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       List<Object> notStarted = readChecks();
       Id draftId = manualDraft();
@@ -371,7 +371,7 @@ private class AgentManualBuildTest {
   // API-1.45
   @IsTest
   static void manualCellsAreManualBuildsSaveAndUndone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = manualDraft();
       Map<String, Id> ids = GeneratedTestData.ids;
@@ -460,7 +460,7 @@ private class AgentManualBuildTest {
   // WEEK-6.14, WEEK-6.15, API-1.143
   @IsTest
   static void aClearAsksFirstThenKeepsTheWeekAsBeforeClear() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = manualDraft();
       String soccer = GeneratedTestData.a('Soccer');
@@ -520,7 +520,7 @@ private class AgentManualBuildTest {
   // WEEK-6.15, API-1.106
   @IsTest
   static void aYesFromBeforeTheWeekChangedClearsNothing() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = manualDraft();
       String soccer = GeneratedTestData.a('Soccer');
@@ -557,7 +557,7 @@ private class AgentManualBuildTest {
   // API-1.46
   @IsTest
   static void startingAWeekIsTheScreensStart() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       List<Object> blank = post('start', new Map<String, Object>());
       List<Object> again = post('start', new Map<String, Object>());
@@ -596,6 +596,45 @@ private class AgentManualBuildTest {
       Assert.isTrue(
         ((String) fromWeek[1]).startsWith('Started Week 2 from Week 1.'),
         String.valueOf(fromWeek[1])
+      );
+    }
+  }
+
+  // API-1.46, API-1.25: what a week starts from is found by its week, then its name, each as every
+  // name is found (FoundByName): "MANUAL-BUILD" reads as Manual Build; a name the week doesn't
+  // have is refused naming what there is.
+  @IsTest
+  static void whatAWeekStartsFromIsFoundByWeekAndName() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      post('start', new Map<String, Object>());
+      Test.startTest();
+      List<Object> noSuch = post(
+        'start',
+        new Map<String, Object>{
+          'week' => 'Week 2',
+          'from_week' => 'Week 1',
+          'from' => 'Last summer'
+        }
+      );
+      List<Object> named = post(
+        'start',
+        new Map<String, Object>{
+          'week' => 'Week 2',
+          'from_week' => 'Week 1',
+          'from' => 'MANUAL-BUILD'
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, noSuch[0], String.valueOf(noSuch[1]));
+      Assert.isTrue(
+        ((String) noSuch[1]).contains('Week 1 · Manual Build'),
+        String.valueOf(noSuch[1])
+      );
+      Assert.areEqual(200, named[0], String.valueOf(named[1]));
+      Assert.isTrue(
+        ((String) named[1]).startsWith('Started Week 2 from Week 1.'),
+        String.valueOf(named[1])
       );
     }
   }

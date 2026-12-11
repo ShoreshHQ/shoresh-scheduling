@@ -1,7 +1,7 @@
 /**
  * The week's accepted counter lines, kept with the week (Schedule__c.AcceptedLines__c, CORE-6.8,
  * Greg 2026-10-30): an Accept on Manual Build or Generated Schedule stays for anyone who opens the
- * week later, and the line still comes back when it gets worse (c/shoreshWeekChecks decides that;
+ * week later, and the line still comes back when it gets worse (c/weekChecks decides that;
  * the server only keeps what it is sent). Each line is { k: its key, s: what makes it the same
  * line or null, n: how far off it was or null }. A Generated build clears them (GeneratedSaves),
  * as the desktop's Rebuild clears set-aside findings. Only a week's draft keeps them. Reads and

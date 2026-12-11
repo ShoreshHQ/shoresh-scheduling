@@ -57,7 +57,7 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void aWeekIsSentTheDaysASpecialDayReplaces() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       Id carnival = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -109,7 +109,7 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void generatedScheduleIsSentThemToo() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialDates.place(ids.get('Field Day'), ids.get('Week 1'), 'Wednesday');
 
@@ -130,7 +130,7 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void anEventPlacedOnTheGridIsOnThatDayUntilItIsTakenOff() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id carnival = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -171,7 +171,7 @@ private class WeekSpecialsTest {
       }
       Assert.isTrue(found, 'The event is in Monday\'s list');
       List<SpecialDate__c> days = eventDays(carnival);
-      Assert.areEqual(1, days.size(), 'On Monday of Week 1');
+      Assert.areEqual(1, days.size(), 'On Week 1 · Monday');
       Assert.areEqual('Monday', days[0].Day__c);
       Assert.areEqual(ids.get('Week 1'), days[0].Week__c);
 
@@ -200,7 +200,7 @@ private class WeekSpecialsTest {
     }
   }
 
-  /** Carnival placed on Monday of Week 1 in the Main program's draft; its draft's id. */
+  /** Carnival placed on Week 1 · Monday in the Main program's draft; its draft's id. */
   private static Id draftWithCarnival(Map<String, Id> ids, Id carnival) {
     ManualBuildViews.DraftView view = blankWeek(ids);
     Id draftId = view.schedule.schedule.id;
@@ -216,13 +216,13 @@ private class WeekSpecialsTest {
         new List<String>{ 'S:' + carnival }
       )
     );
-    Assert.areEqual(1, eventDays(carnival).size(), 'On Monday of Week 1');
+    Assert.areEqual(1, eventDays(carnival).size(), 'On Week 1 · Monday');
     return draftId;
   }
 
   @IsTest
   static void deletingAProgramTakesItsDraftsEventsOffTheirDays() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id carnival = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -266,7 +266,7 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void aDeletedDraftTakesItsEventsOffAndARestoredOnePutsThemBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id carnival = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -281,14 +281,14 @@ private class WeekSpecialsTest {
       Test.stopTest();
 
       List<SpecialDate__c> days = eventDays(carnival);
-      Assert.areEqual(1, days.size(), 'Back on Monday of Week 1');
+      Assert.areEqual(1, days.size(), 'Back on Week 1 · Monday');
       Assert.areEqual('Monday', days[0].Day__c);
     }
   }
 
   @IsTest
   static void aVersionHoldingADeletedEventCanBeRestored() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       Id carnival = SpecialScheduleTestData.addEvent(
         ids.get('Season'),
@@ -344,10 +344,10 @@ private class WeekSpecialsTest {
 
   @IsTest
   static void anEventOfAnotherSeasonIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SetTimeTestData.camp();
       ManualBuildViews.DraftView view = blankWeek(ids);
-      Season__c other = ShoreshTestData.season(ids.get('Camp'), 'Summer 2027');
+      Season__c other = TestData.season(ids.get('Camp'), 'Summer 2027');
       Id elsewhere = SpecialScheduleTestData.addEvent(other.Id, 'Carnival');
 
       Test.startTest();

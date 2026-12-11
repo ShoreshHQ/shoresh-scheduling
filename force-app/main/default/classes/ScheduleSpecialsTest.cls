@@ -12,7 +12,7 @@ private class ScheduleSpecialsTest {
   private static final Date TUESDAY = Date.newInstance(2026, 6, 30);
 
   /**
-   * Field Day (on Tuesday of Week 1, starting from the regular day), Color War (one time block,
+   * Field Day (on Week 1 · Tuesday, starting from the regular day), Color War (one time block,
    * Blue and Gold), and Week 1's Manual Build draft with Color War over Group A's Monday Period 1
    * and 2, made by the scheduler; kept for each test. The draft is written as Manual Build saves
    * one (its days, Monday to Thursday), without the screen's start, which costs more queries than
@@ -20,7 +20,7 @@ private class ScheduleSpecialsTest {
    */
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = SpecialScheduleTestData.campWithFieldDay();
@@ -134,7 +134,7 @@ private class ScheduleSpecialsTest {
       WHERE Id = :ids.get('Season')
       WITH SYSTEM_MODE
     ];
-    User key = ShoreshTestData.userWith('Read_Group_Schedules');
+    User key = TestData.userWith('Read_Group_Schedules');
     Database.insert(
       new Season__Share(
         ParentId = season.Id,

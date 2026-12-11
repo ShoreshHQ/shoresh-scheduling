@@ -72,10 +72,14 @@ public with sharing class SetupDeleteWords {
       return name;
     }
     Id seasonId = rows[0].Program__r.Season__c;
+    // A holding "No division" record is no division a screen shows (DIV-1.1).
     Integer same = [
       SELECT COUNT()
       FROM Division__c
-      WHERE Name = :name AND Program__r.Season__c = :seasonId
+      WHERE
+        Name = :name
+        AND Program__r.Season__c = :seasonId
+        AND NoDivision__c = FALSE
       WITH USER_MODE
     ];
     return withParent(name, same, rows[0].Program__r.Name);

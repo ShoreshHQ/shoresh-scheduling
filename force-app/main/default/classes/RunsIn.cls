@@ -72,7 +72,7 @@ public with sharing class RunsIn {
       target = rows[off.row].Id;
     }
     if (target == null || !TARGET_FIELD.containsKey(target.getSObjectType())) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'These screens can\'t save week ticks for that.'
       );
     }

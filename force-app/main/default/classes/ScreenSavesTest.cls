@@ -2,12 +2,12 @@
 private class ScreenSavesTest {
   @IsTest
   static void screensChangeOnlyTheFieldsTheyShow() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
-      Camp__c cedar = ShoreshTestData.camp('Camp Cedar');
-      Season__c season = ShoreshTestData.season(willow.Id, 'Summer 2026');
-      Program__c main = ShoreshTestData.program(season.Id, 'Main');
-      Program__c other = ShoreshTestData.program(season.Id, 'Other');
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
+      Camp__c cedar = TestData.camp('Camp Cedar');
+      Season__c season = TestData.season(willow.Id, 'Summer 2026');
+      Program__c main = TestData.program(season.Id, 'Main');
+      Program__c other = TestData.program(season.Id, 'Other');
       List<SObject> refused = new List<SObject>{
         new Season__c(Id = season.Id, Camp__c = cedar.Id),
         new Program__c(Id = main.Id, CopiedFrom__c = other.Id),
@@ -19,7 +19,7 @@ private class ScreenSavesTest {
       };
       for (SObject record : refused) {
         try {
-          SeasonSetupController.saveRecords(new List<SObject>{ record });
+          ScreenSaves.save(new List<SObject>{ record }, null, null);
           Assert.fail('Refused: ' + record);
         } catch (AuraHandledException e) {
           Assert.areEqual('These screens can\'t change that.', e.getMessage());
@@ -40,7 +40,7 @@ private class ScreenSavesTest {
         .CopiedFrom__c
       );
       // A new row names its parent; an existing one keeps it.
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Program__c(
             Season__c = season.Id,
@@ -48,7 +48,9 @@ private class ScreenSavesTest {
             SortOrder__c = 3
           ),
           new Program__c(Id = main.Id, Name = 'Main camp', Monday__c = true)
-        }
+        },
+        null,
+        null
       );
       Assert.areEqual(3, [SELECT COUNT() FROM Program__c WITH SYSTEM_MODE]);
     }
@@ -56,20 +58,22 @@ private class ScreenSavesTest {
 
   @IsTest
   static void aGroupMovesToAnotherDivisionOfItsOwnProgramOnly() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Program__c main = ShoreshTestData.program(season.Id, 'Main');
-      Program__c other = ShoreshTestData.program(season.Id, 'Other');
-      Division__c juniors = ShoreshTestData.division(main.Id, 'Juniors');
-      Division__c seniors = ShoreshTestData.division(main.Id, 'Seniors');
-      Division__c elsewhere = ShoreshTestData.division(other.Id, 'Elsewhere');
-      Group__c bunk = ShoreshTestData.groupIn(juniors.Id, 'Bunk 3');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Program__c main = TestData.program(season.Id, 'Main');
+      Program__c other = TestData.program(season.Id, 'Other');
+      Division__c juniors = TestData.division(main.Id, 'Juniors');
+      Division__c seniors = TestData.division(main.Id, 'Seniors');
+      Division__c elsewhere = TestData.division(other.Id, 'Elsewhere');
+      Group__c bunk = TestData.groupIn(juniors.Id, 'Bunk 3');
 
-      SeasonSetupController.saveRecords(
+      ScreenSaves.save(
         new List<SObject>{
           new Group__c(Id = bunk.Id, Division__c = seniors.Id)
-        }
+        },
+        null,
+        null
       );
       Assert.areEqual(
         seniors.Id,
@@ -78,10 +82,12 @@ private class ScreenSavesTest {
       );
 
       try {
-        SeasonSetupController.saveRecords(
+        ScreenSaves.save(
           new List<SObject>{
             new Group__c(Id = bunk.Id, Division__c = elsewhere.Id)
-          }
+          },
+          null,
+          null
         );
         Assert.fail('Another program\'s division is refused');
       } catch (AuraHandledException e) {
@@ -106,8 +112,10 @@ private class ScreenSavesTest {
           ),
           AccessLevel.SYSTEM_MODE
         );
-        SeasonSetupController.saveRecords(
-          new List<SObject>{ new Group__c(Id = bunk.Id, Division__c = null) }
+        ScreenSaves.save(
+          new List<SObject>{ new Group__c(Id = bunk.Id, Division__c = null) },
+          null,
+          null
         );
         Assert.fail('A bunk without a division is refused');
       } catch (AuraHandledException e) {

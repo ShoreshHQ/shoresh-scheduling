@@ -1,4 +1,14 @@
-const { scan, scanApex, RESERVED } = require("../apex-reserved-words");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const {
+  scan,
+  scanApex,
+  scanDml,
+  scanTestDml,
+  main,
+  RESERVED
+} = require("../apex-reserved-words");
 
 const found = (source, isTrigger) =>
   scanApex(source, isTrigger).map((h) => `${h.kind} ${h.name} @${h.line}`);
@@ -119,5 +129,73 @@ describe("Apex reserved-word check", () => {
 
   it("passes on this repository", () => {
     expect(scan()).toEqual({});
+  });
+
+  describe("a test never builds a DmlException by hand", () => {
+    const lines = (source) => scanTestDml(source).map((h) => h.line);
+
+    it("finds new DmlException( in a test, in any case and spacing", () => {
+      expect(
+        lines(`@IsTest
+        private class SaveRefusalTest {
+          @IsTest
+          static void refused() {
+            DmlException e = new DmlException('refused');
+            Exception f = NEW system . dmlexception ();
+          }
+        }`)
+      ).toEqual([5, 6]);
+    });
+
+    it("leaves comments, strings, real refusals and other classes alone", () => {
+      expect(
+        lines(`@IsTest
+        private class SaveRefusalTest {
+          // never new DmlException('x'): getNumDml() throws
+          static void refused() {
+            String s = 'new DmlException(';
+            try {
+              insert new Account();
+            } catch (DmlException e) {
+              Assert.areEqual(1, e.getNumDml());
+            }
+            throw new SchedulingException('refused');
+          }
+        }`)
+      ).toEqual([]);
+      expect(
+        lines(`public class Saves {
+          void x() { throw new DmlException('not a test'); }
+        }`)
+      ).toEqual([]);
+    });
+
+    it("exits 1 naming the file and line", () => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), "dml-"));
+      const dir = path.join(root, "force-app", "main", "default", "classes");
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, "ATest.cls"),
+        "@IsTest\nprivate class ATest {\n  static void a() { Exception e = new DmlException(); }\n}\n"
+      );
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      jest.spyOn(console, "log").mockImplementation(() => {});
+      try {
+        expect(main(root)).toBe(1);
+        expect(console.error).toHaveBeenCalledWith(
+          "  force-app/main/default/classes/ATest.cls"
+        );
+        expect(console.error).toHaveBeenCalledWith(
+          "    line 3: new DmlException(...)"
+        );
+      } finally {
+        jest.restoreAllMocks();
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("passes on this repository", () => {
+      expect(scanDml()).toEqual({});
+    });
   });
 });

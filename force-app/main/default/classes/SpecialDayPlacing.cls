@@ -11,19 +11,6 @@ public with sharing class SpecialDayPlacing {
   // The director's answer to "Use this one instead?": yes, replace the special day there.
   public static final String REPLACE = 'replace';
 
-  /** What the screen asks for. answer: REPLACE once the director said yes to the question. */
-  public class Request {
-    @AuraEnabled
-    public Id specialDayId { get; set; }
-    @AuraEnabled
-    public Id weekId { get; set; }
-    // The weekday ("Friday").
-    @AuraEnabled
-    public String day { get; set; }
-    @AuraEnabled
-    public String answer { get; set; }
-  }
-
   public class Placed {
     // A question to answer first: another special day is on that day. Nothing was changed.
     @AuraEnabled
@@ -70,9 +57,9 @@ public with sharing class SpecialDayPlacing {
   }
 
   /** Puts the special day on the week's weekday; asks first before replacing another. */
-  public static Placed putOn(Request request) {
+  public static Placed putOn(SpecialDayRequest request) {
     if (request?.specialDayId?.getSObjectType() != SpecialDay__c.SObjectType) {
-      throw new ShoreshException('That can\'t be put on a day.');
+      throw new SchedulingException('That can\'t be put on a day.');
     }
     Week__c week = weekOf(request.weekId);
     String dayText = SpecialDates.onDay(request.day, week.Name);
@@ -113,9 +100,9 @@ public with sharing class SpecialDayPlacing {
    * just as they were kept (desktop D4.6), and the special day stays saved, so putting it back on
    * gives the same day again. One already off says so and changes nothing.
    */
-  public static Placed takeOff(Request request) {
+  public static Placed takeOff(SpecialDayRequest request) {
     if (request?.specialDayId?.getSObjectType() != SpecialDay__c.SObjectType) {
-      throw new ShoreshException('That can\'t be taken off a day.');
+      throw new SchedulingException('That can\'t be taken off a day.');
     }
     Week__c week = weekOf(request.weekId);
     String dayText = SpecialDates.onDay(request.day, week.Name);
@@ -148,7 +135,7 @@ public with sharing class SpecialDayPlacing {
   }
 
   /**
-   * 'Friday of "Week 3" already has the special day "Color War". Use this one instead? "Color
+   * 'Week 3 · Friday already has the special day "Color War". Use this one instead? "Color
    * War" stays saved.'
    */
   private static Placed question(
@@ -158,8 +145,20 @@ public with sharing class SpecialDayPlacing {
   ) {
     Placed result = new Placed();
     result.replaces = other;
-    result.asks =
-      dayText +
+    result.asks = replacing(dayText, other, labels);
+    return result;
+  }
+
+  /**
+   * The screen's question before replacing another special day, in its words; an AI's yes to it
+   * is the person's own, on their screen (API-1.74, API-1.153).
+   */
+  public static String replacing(
+    String dayText,
+    String other,
+    CampLabels labels
+  ) {
+    return dayText +
       ' already has the ' +
       labels.singularInSentence('SpecialDay') +
       ' "' +
@@ -167,11 +166,13 @@ public with sharing class SpecialDayPlacing {
       '". Use this one instead? "' +
       other +
       '" stays saved.';
-    return result;
   }
 
   /** The one there (if any) taken off and this one put on, all or none. */
-  private static void put(Request request, List<SpecialDate__c> there) {
+  private static void put(
+    SpecialDayRequest request,
+    List<SpecialDate__c> there
+  ) {
     Savepoint beforePut = Database.setSavepoint();
     try {
       if (!there.isEmpty()) {
@@ -197,10 +198,9 @@ public with sharing class SpecialDayPlacing {
       WITH USER_MODE
     ];
     if (weeks.isEmpty()) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
-          'That was not found, or you don\'t have access to it.',
-          'Reload the page.'
+      throw new SchedulingException(
+        AgentRefusal.reload(
+          'That was not found, or you don\'t have access to it.'
         )
       );
     }

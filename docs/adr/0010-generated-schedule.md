@@ -307,6 +307,15 @@ schedules (`checkWeek`), never stored, and over the weekly limit dots only the s
       recurring activities (for their places); this week's exceptions. Who a recurring activity
       covers (`Coverage__c`) is already applied in the days, where it is placed, so it isn't sent
       again;
+      **One field list** (2026-11-28): the season's activities and locations are read through the
+      setup readers (`GeneratedSetup.activityRecords`/`locationRecords`, which are
+      `SeasonSetupReader.activitiesOf`/`locationsOf`, the setup screen's and Manual Build's own
+      read, ADR 0008 §23), and records the request has already read are not read again (the
+      agent's week checks hand over the season's setup with `withSeason`). Who each activity is set
+      up for comes from the activities' own `Eligibilities__r`, flattened into the one list the
+      engine reads, not a separate query. So a field or child added to the setup read reaches the
+      engine too (`GeneratedInputsTest`); #546 and #550 each had to add one the engine's own read
+      had missed;
     - a group marked away this week after the draft was made keeps its row in the draft's days
       but is not among the groups sent: the engine keeps the row of a group it isn't sent as it
       is, and the save refuses anything new there (§18). The desktop leaves away groups out
@@ -325,8 +334,10 @@ schedules (`checkWeek`), never stored, and over the weekly limit dots only the s
       other record a day points at is looked up (`ScheduleRefs`). A deleted group's pill in Group
       View says "deleted since" too, the same on both screens (`groups` in
       `shoreshScheduleViews`, Greg 2026-10-19). The week a Lock or a hand edit answers
-      with is marked the same way (`GeneratedInputs.view`), so a note never comes and goes
-      between opening the week and changing it. **The words (Greg, 2026-10-20: the leftover
+      with is marked the same way (`SlotSaves.weekAfter`, the one week every save on both
+      screens answers with: the Schedules page's marks, names as saved; Manual Build then puts
+      setup's names now on it), so a note never comes
+      and goes between opening the week and changing it. **The words (Greg, 2026-10-20: the leftover
       wording calls follow the desktop):** the mark reads **(removed)**, as the desktop's
       "Activity (removed)" / "Event (removed)" (`SlotCell.jsx`, `EventCell.jsx`,
       `scheduleCells.js`), on every screen at once: Schedules, Manual Build, Generated, the week
@@ -714,6 +725,19 @@ taken out; the Apex tests run only in CI.
     - each run names its cells' locks as the screen saw them (`locksBefore`; the data module
       fills it in): a cell whose lock is different now is a conflict like any cell someone else
       changed, so nobody's Lock is removed or covered unseen;
+    - **one lock gate** (2026-11-30, LOCK-4.13, `LockGate`): a run that would make a cell locked
+      before the edit hold anything else, or make a locked placement longer or shorter, is
+      refused ("… is locked."), even when the screen saw the lock (a run that makes the
+      placement just before it longer or shorter names that block's lock too, `previousLock`: seen
+      locked, refused; locked since, a conflict); builds go by the same gate
+      (`GeneratedChecks`). Only an Undo or Redo (`locksAfter`) passes. The person unlocks first,
+      as the screen already required; every tool leaves locked cells out and says so, and the
+      editor (`locks.js lockedChange`) and the connector send nothing the gate would refuse.
+      Deliberately outside it, each a whole action the director chooses and sees: Update to match
+      setup (LOCK-5.6), Restore of a version and Undo of a build (the week kept as a version
+      first), Set it up (a named cell bound to its record) and `undo_last_change`. It is a product
+      rule, not a permission boundary: the Undo door trusts the runs a direct caller holds, an
+      accepted limit, since the same user may unlock through `setLocks` anyway;
     - **Undo and Redo reverse their step's own locks** (Greg confirmed, 2026-10-18; matching
       the desktop's Undo, which leaves no trace), and **Undo keeps a Lock the director chose**
       (Greg, 2026-10-18). The rule, for each cell an Undo or Redo touches: its lock changes

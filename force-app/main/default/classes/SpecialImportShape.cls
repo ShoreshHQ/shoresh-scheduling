@@ -14,9 +14,7 @@ public with sharing class SpecialImportShape {
   }
 
   /** The file's time blocks as the plan's own ("b1"...), in the file's order. */
-  public static List<ScheduleGrid.Block> blocks(
-    SpecialScheduleImport.Imported imported
-  ) {
+  public static List<ScheduleGrid.Block> blocks(SpecialPlanImported imported) {
     List<ScheduleGrid.Block> result = new List<ScheduleGrid.Block>();
     for (SpecialScheduleImport.ImportedBlock block : imported.blocks) {
       String startTime = SpecialPlanClock.of(block.startTime);
@@ -27,7 +25,7 @@ public with sharing class SpecialImportShape {
             'b' + (result.size() + 1),
             name == ''
               ? SpecialPlanClock.rangeName(startTime, endTime)
-              : name.left(SpecialActivities.NAME_LIMIT)
+              : fileName(name)
           )
           .at(startTime, endTime)
       );
@@ -35,8 +33,25 @@ public with sharing class SpecialImportShape {
     return result;
   }
 
+  /**
+   * A time block's or station's name from the file, refused when it is too long, naming it so
+   * the director can find it in the file; never cut short (SPECIAL-2.9).
+   */
+  private static String fileName(String name) {
+    if (name.length() > SpecialActivities.NAME_LIMIT) {
+      throw new SchedulingException(
+        '"' +
+          name +
+          '" is too long: keep names to ' +
+          SpecialActivities.NAME_LIMIT +
+          ' characters or fewer.'
+      );
+    }
+    return name;
+  }
+
   /** An event: every column is one of its stations, in the file's order. */
-  public static Columns stations(SpecialScheduleImport.Imported imported) {
+  public static Columns stations(SpecialPlanImported imported) {
     Columns result = new Columns();
     for (SpecialScheduleImport.ImportedColumn column : imported.columns) {
       String name = column.name == null ? '' : column.name.normalizeSpace();
@@ -44,7 +59,7 @@ public with sharing class SpecialImportShape {
       result.rows.add(
         new ScheduleGrid.GroupRef(
           's' + c,
-          name == '' ? 'Station ' + c : name.left(SpecialActivities.NAME_LIMIT)
+          name == '' ? 'Station ' + c : fileName(name)
         )
       );
       result.filling.add(column);
@@ -58,7 +73,7 @@ public with sharing class SpecialImportShape {
    */
   public static Columns forGroups(
     List<ScheduleGrid.GroupRef> groups,
-    SpecialScheduleImport.Imported imported
+    SpecialPlanImported imported
   ) {
     Map<String, Integer> groupAt = new Map<String, Integer>();
     for (Integer g = groups.size() - 1; g >= 0; g--) {

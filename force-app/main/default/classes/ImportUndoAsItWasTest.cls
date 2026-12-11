@@ -12,7 +12,7 @@ private class ImportUndoAsItWasTest {
 
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = GeneratedTestData.camp();
@@ -113,6 +113,65 @@ private class ImportUndoAsItWasTest {
     }
   }
 
+  // INGEST-2.22, INGEST-5.10: a season copied after a rename keeps the old names, the import
+  // screens in the copy read what the copy brought in, and its Undo takes the whole copy away.
+  @IsTest
+  static void ingest510ACopyAfterARenameIsReadAndUndoneWhole() {
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(new User(Id = kept.get('Scheduler'))) {
+      Database.update(
+        new List<SObject>{
+          new Activity__c(Id = kept.get('Swim'), Name = 'Swimming'),
+          new Division__c(Id = kept.get('Juniors'), Name = 'Cubs'),
+          new Group__c(Id = kept.get('Group A'), Name = 'Otters')
+        },
+        AccessLevel.USER_MODE
+      );
+      String before = CampSnapshot.of();
+      Test.startTest();
+      Id copyId = copySeason(kept);
+      ImportProvenance.Standing standing = ImportController.getImported(copyId);
+      // The copy keeps each old name (INGEST-2.22), read before Undo takes it away.
+      Map<String, String> former = new Map<String, String>();
+      for (Activity__c copied : [
+        SELECT Name, FormerNames__c
+        FROM Activity__c
+        WHERE Season__c = :copyId AND Name = 'Swimming'
+      ]) {
+        former.put(copied.Name, copied.FormerNames__c);
+      }
+      for (Division__c copied : [
+        SELECT Name, FormerNames__c
+        FROM Division__c
+        WHERE Program__r.Season__c = :copyId AND Name = 'Cubs'
+      ]) {
+        former.put(copied.Name, copied.FormerNames__c);
+      }
+      for (Group__c copied : [
+        SELECT Name, FormerNames__c
+        FROM Group__c
+        WHERE Division__r.Program__r.Season__c = :copyId AND Name = 'Otters'
+      ]) {
+        former.put(copied.Name, copied.FormerNames__c);
+      }
+      System.enqueueJob(new UndoJob(ImportUndo.latest(copyId)));
+      Test.stopTest();
+      Assert.areEqual(
+        new Map<String, String>{
+          'Swimming' => 'Swim',
+          'Cubs' => 'Juniors',
+          'Otters' => 'Group A'
+        },
+        former
+      );
+      Assert.isFalse(standing.untouched.isEmpty(), 'the copy is read');
+      Assert.isTrue(undone.seasonRemoved);
+      Assert.areEqual(new List<String>(), undone.keptEdited);
+      Assert.areEqual(new List<String>(), undone.keptInUse);
+      Assert.areEqual(before, CampSnapshot.of());
+    }
+  }
+
   @IsTest
   static void ingest510ACopyChangedSinceKeepsTheChangeAndItsSeason() {
     Map<String, Id> kept = KeptCamp.keptIds();
@@ -190,7 +249,10 @@ private class ImportUndoAsItWasTest {
       );
       // The import and Undo are each a request: the import gets limits of its own.
       Test.startTest();
-      Id importId = ImportController.saveSetup(JSON.serialize(plan)).importId;
+      Id importId = ImportController.saveSetup(
+          ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+        )
+        .importId;
       Test.stopTest();
       TimeBlock__c moved = [
         SELECT Name
@@ -252,7 +314,10 @@ private class ImportUndoAsItWasTest {
       );
       // The import works Flagpole's last block out again (Period 1); Undo is a job of its own.
       Test.startTest();
-      Id importId = ImportController.saveSetup(JSON.serialize(plan)).importId;
+      Id importId = ImportController.saveSetup(
+          ImportTestStamps.lastYearSeen(JSON.serialize(plan))
+        )
+        .importId;
       System.enqueueJob(new UndoJob(importId));
       Test.stopTest();
       Assert.areEqual(

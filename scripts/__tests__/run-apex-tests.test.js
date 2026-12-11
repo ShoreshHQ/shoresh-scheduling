@@ -39,11 +39,47 @@ beforeAll((done) => {
     req.on("data", (d) => (body += d));
     req.on("end", () => {
       const url = decodeURIComponent(req.url);
-      calls.push({ url, auth: req.headers.authorization, body });
+      calls.push({
+        url,
+        method: req.method,
+        auth: req.headers.authorization,
+        body
+      });
       if (req.headers.authorization !== "Bearer good-token") {
         return reply(res, 401, [
           { errorCode: "INVALID_SESSION_ID", message: "Session expired" }
         ]);
+      }
+      if (url.includes("SELECT NamespacePrefix FROM Organization")) {
+        if (behave.namespaceFails) {
+          return reply(res, 500, [
+            { errorCode: "UNKNOWN_EXCEPTION", message: "Try again" }
+          ]);
+        }
+        return reply(res, 200, {
+          done: true,
+          records: [{ NamespacePrefix: behave.namespace ?? null }]
+        });
+      }
+      if (url.includes("SELECT Id FROM ApexCodeCoverageAggregate")) {
+        if (behave.listFails) {
+          return reply(res, 500, [
+            { errorCode: "UNKNOWN_EXCEPTION", message: "Try again" }
+          ]);
+        }
+        return reply(res, 200, {
+          done: true,
+          records: [{ Id: "agg-1" }, { Id: "agg-2" }]
+        });
+      }
+      if (req.method === "DELETE") {
+        if (behave.deleteFails) {
+          return reply(res, 403, [
+            { errorCode: "INSUFFICIENT_ACCESS", message: "Not allowed" }
+          ]);
+        }
+        res.writeHead(204);
+        return res.end();
       }
       if (url.includes("runTestsSynchronous")) {
         return behave.run(JSON.parse(body).tests[0].className, res);
@@ -119,6 +155,41 @@ esac
 `,
     { mode: 0o755 }
   );
+  // The fake gh: no CI run by default; GH_MODE=busy has CI's org job running, GH_MODE=fail can't
+  // reach GitHub.
+  fs.writeFileSync(
+    path.join(bin, "gh"),
+    `#!/bin/sh
+case "$GH_MODE" in
+  fail) echo "could not connect" >&2; exit 1 ;;
+  fresh)
+    case "$*" in
+      *"run list"*"queued"*) echo '[{"databaseId":9,"createdAt":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}]' ;;
+      *"run list"*) echo '[]' ;;
+      *"run view"*) echo '{"jobs":[]}' ;;
+    esac ;;
+  ghost)
+    case "$*" in
+      *"run list"*"queued"*) echo '[{"databaseId":47899624194,"createdAt":"2020-01-01T00:00:00Z"}]' ;;
+      *"run list"*) echo '[]' ;;
+      *"run view"*) echo '{"jobs":[]}' ;;
+    esac ;;
+  busy)
+    case "$*" in
+      *"run list"*"in_progress"*) echo '[{"databaseId":7}]' ;;
+      *"run list"*) echo '[]' ;;
+      *"run view"*) echo '{"jobs":[{"name":"LWC Jest","status":"completed"},{"name":"Scratch org deploy and Apex tests","status":"in_progress"}]}' ;;
+    esac ;;
+  *)
+    case "$*" in
+      *"run list"*"in_progress"*) echo '[{"databaseId":8}]' ;;
+      *"run list"*) echo '[]' ;;
+      *"run view"*) echo '{"jobs":[{"name":"LWC Jest","status":"in_progress"}]}' ;;
+    esac ;;
+esac
+`,
+    { mode: 0o755 }
+  );
 });
 
 afterEach(() => fs.rmSync(work, { recursive: true, force: true }));
@@ -139,6 +210,8 @@ const run = (extraEnv = {}, args = []) =>
         ...process.env,
         PATH: `${path.join(work, "bin")}:${process.env.PATH}`,
         PORT: String(port),
+        // Run as by hand, so the CI check runs, here and on CI alike.
+        GITHUB_ACTIONS: "",
         ...extraEnv
       }
     });
@@ -167,6 +240,173 @@ describe("run-apex-tests.mjs", () => {
     ).toBe(false);
     // The token never reaches the output.
     expect(out).not.toContain("good-token");
+  });
+
+  // Greg, 2026-12-06: the test org is made with the package's namespace, HereComesThe.
+  it("in an org made with the namespace, runs each class by its namespaced name", async () => {
+    behave.namespace = "HereComesThe";
+    const { code, out } = await run();
+    expect(out).toContain("2/2 classes passed");
+    expect(code).toBe(0);
+    const namespaceRead = calls.findIndex((c) =>
+      c.url.includes("FROM Organization")
+    );
+    expect(namespaceRead).toBeGreaterThanOrEqual(0);
+    // Read through the REST API, not the Tooling API, before any class runs.
+    expect(calls[namespaceRead].url).toMatch(
+      /\/services\/data\/v67\.0\/query\//
+    );
+    expect(namespaceRead).toBeLessThan(
+      calls.findIndex((c) => c.url.includes("runTestsSynchronous"))
+    );
+    expect(runCalls().map((c) => JSON.parse(c.body).tests)).toEqual([
+      [{ className: "HereComesThe.AlphaTest" }],
+      [{ className: "HereComesThe.BetaTest" }]
+    ]);
+    // The report still names each class as the repository does.
+    expect(out).toMatch(/PASS {2}AlphaTest/);
+  });
+
+  it("stops, running nothing, when the org's namespace can't be read", async () => {
+    behave.namespaceFails = true;
+    const { code, out } = await run();
+    expect(code).toBe(1);
+    expect(out).toContain("Could not read the test org's namespace");
+    expect(runCalls()).toHaveLength(0);
+  });
+
+  it("run by hand, stops before touching the org while CI's org job is running, or when it can't tell", async () => {
+    for (const [mode, said] of [
+      [
+        "busy",
+        'A CI "Scratch org deploy and Apex tests" job is using the test org, so nothing was run'
+      ],
+      [
+        "fail",
+        "Couldn't check whether CI is using the test org (could not connect"
+      ]
+    ]) {
+      calls = [];
+      const { code, out } = await run({ GH_MODE: mode });
+      expect(code).toBe(1);
+      expect(out).toContain(said);
+      expect(calls).toEqual([]);
+      const one = await run({ GH_MODE: mode }, ["--class-names", "BetaTest"]);
+      expect(one.code).toBe(1);
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it("stops for a run just queued whose jobs aren't made yet, and names a long-dead run it ignores", async () => {
+    calls = [];
+    const fresh = await run({ GH_MODE: "fresh" });
+    expect(fresh.code).toBe(1);
+    expect(fresh.out).toContain("is using the test org, so nothing was run");
+    expect(calls).toEqual([]);
+    const ghost = await run({ GH_MODE: "ghost" });
+    expect(ghost.out).toContain(
+      "ignored: run 47899624194 queued with no jobs since 2020-01-01T00:00:00Z"
+    );
+    expect(ghost.code).toBe(0);
+  });
+
+  it("runs when CI's runs in progress aren't using the org, and inside CI doesn't ask", async () => {
+    expect((await run()).code).toBe(0);
+    calls = [];
+    const inCi = await run({ GH_MODE: "fail", GITHUB_ACTIONS: "true" });
+    expect(inCi.code).toBe(0);
+    expect(runCalls().length).toBe(2);
+  });
+
+  it("says Could not clear when the old coverage totals can't even be listed", async () => {
+    behave.listFails = true;
+    const { code, out } = await run();
+    expect(code).toBe(1);
+    expect(out).toContain(
+      "Could not clear the test org's old coverage totals: "
+    );
+    expect(runCalls()).toEqual([]);
+  });
+
+  it("a class with only fields counts nothing even when the org keeps no row for it", async () => {
+    fs.writeFileSync(
+      path.join(work, "force-app", "main", "default", "classes", "Result.cls"),
+      "global class Result {\n  @InvocableVariable global String said;\n  global Integer count;\n}\n"
+    );
+    const { code, out } = await run();
+    expect(out).not.toContain("Result");
+    expect(code).toBe(0);
+  });
+
+  it("annotation arguments aren't fields given a value: uninitialised fields under @InvocableVariable(label=... description=...) count nothing", async () => {
+    fs.writeFileSync(
+      path.join(work, "force-app", "main", "default", "classes", "Result.cls"),
+      "global class Result {\n  @InvocableVariable(\n    label='row'\n    description='Which row (a = b).'\n  )\n  global Integer row;\n  @InvocableVariable(label='x' description='y' required=true)\n  global String message;\n}\n"
+    );
+    const { code, out } = await run();
+    expect(out).not.toContain("Result");
+    expect(code).toBe(0);
+  });
+
+  it.each([
+    [
+      "OutgoingResult",
+      "global class OutgoingResult {\n  @InvocableVariable(label='x' description='y')\n  global Boolean sent = false;\n  @InvocableVariable(label='m' description='n')\n  global String message;\n}\n"
+    ],
+    [
+      "Constants",
+      "public class Constants {\n  public static final Map<String, Integer> ORDER = new Map<String, Integer>{ 'a' => 1, 'b' => 2 };\n}\n"
+    ]
+  ])(
+    "a class whose class-level field is given a value (%s) has a line to run: with no row it is not run",
+    async (name, source) => {
+      fs.writeFileSync(
+        path.join(
+          work,
+          "force-app",
+          "main",
+          "default",
+          "classes",
+          `${name}.cls`
+        ),
+        source
+      );
+      const { code, out } = await run();
+      expect(out).toContain(`Not run by any test (counted as 0%): ${name}`);
+      expect(code).toBe(1);
+    }
+  );
+
+  it("a run of every class clears the org's old coverage totals before the first class", async () => {
+    const { code, out } = await run();
+    expect(code).toBe(0);
+    expect(out).toContain("Cleared the test org's old coverage totals (2).");
+    const deletes = calls.filter((c) => c.method === "DELETE");
+    expect(deletes.map((c) => c.url).sort()).toEqual([
+      "/services/data/v67.0/tooling/sobjects/ApexCodeCoverageAggregate/agg-1",
+      "/services/data/v67.0/tooling/sobjects/ApexCodeCoverageAggregate/agg-2"
+    ]);
+    const firstRun = calls.findIndex((c) =>
+      c.url.includes("runTestsSynchronous")
+    );
+    expect(calls.findIndex((c) => c.method === "DELETE")).toBeLessThan(
+      firstRun
+    );
+  });
+
+  it("stops, running nothing, when the old coverage totals can't be cleared", async () => {
+    behave.deleteFails = true;
+    const { code, out } = await run();
+    expect(code).toBe(1);
+    expect(out).toContain(
+      "Could not clear the test org's old coverage totals: INSUFFICIENT_ACCESS: Not allowed"
+    );
+    expect(runCalls()).toEqual([]);
+  });
+
+  it("--class-names leaves the org's coverage totals alone", async () => {
+    await run({}, ["--class-names", "BetaTest"]);
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 
   it("fails the run when a test method fails", async () => {
@@ -240,8 +480,10 @@ describe("run-apex-tests.mjs", () => {
     const marker = path.join(work, "stale-marker");
     const { code } = await run({ STALE_FIRST: marker });
     expect(code).toBe(0);
-    const auths = runCalls().map((c) => c.auth);
+    // The first call (clearing the old coverage totals) is refused; every later one logs in again.
+    const auths = calls.map((c) => c.auth);
     expect(auths[0]).toBe("Bearer stale-token");
+    expect(runCalls().length).toBe(2);
     expect(auths.slice(1).every((a) => a === "Bearer good-token")).toBe(true);
   });
 
@@ -441,6 +683,22 @@ describe("run-apex-tests.mjs", () => {
     expect(out).not.toContain("Apex tests passed");
     expect(code).toBe(1);
   });
+
+  it.each([
+    ["90 or more", 90],
+    ["not a whole number (Widget's 80% would clear it)", 79.5]
+  ])(
+    "refuses a floor that is %s, as the floors guard does",
+    async (_, floor) => {
+      writeFloors({ Widget: floor });
+      const { code, out } = await run();
+      expect(out).toContain(
+        `needs a whole number from 0 to 89 for each class: Widget`
+      );
+      expect(out).not.toContain("Apex tests passed");
+      expect(code).toBe(1);
+    }
+  );
 
   it("a class no test ran fails its own check at 0%", async () => {
     fs.writeFileSync(

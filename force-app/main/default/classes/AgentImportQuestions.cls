@@ -18,7 +18,7 @@ public with sharing class AgentImportQuestions {
       WITH USER_MODE
     ];
     if (found.isEmpty() || String.isBlank(found[0].Open__c)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is no import with questions left. Nothing was changed.'
       );
     }

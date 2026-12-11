@@ -1,0 +1,30 @@
+<template>
+  <c-print-menu
+    label="Excel"
+    alternative-text="Download Excel"
+    choices={choices}
+    disabled={disabled}
+    busy={exporting}
+    onchoose={handleExport}
+    data-id="export"
+  ></c-print-menu>
+  <c-print-menu
+    class="print"
+    label="Print"
+    primary={primary}
+    choices={choices}
+    disabled={disabled}
+    busy={printing}
+    onchoose={handlePrint}
+    data-id="print"
+  ></c-print-menu>
+  <!-- On paper only, while it prints (Print). -->
+  <template lwc:if={printout}>
+    <c-schedule-print data-id="schedule-print"
+      pages={printout}
+      week={weekName}
+      version={versionName}
+      corner={corner}
+    ></c-schedule-print>
+  </template>
+</template>

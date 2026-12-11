@@ -22,7 +22,7 @@ private class SeenSavesTest {
 
   @IsTest
   static void aFieldStillAsSeenOrChangedTheSameWayIsNoQuestion() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id swim = GeneratedTestData.ids.get('Swim');
       update as user new Activity__c(Id = swim, Notes__c = 'Towels');
@@ -45,14 +45,18 @@ private class SeenSavesTest {
       Test.stopTest();
       Assert.isTrue(asSeen.saved());
       Assert.isTrue(same.saved(), 'Someone else made the same change');
-      Assert.areEqual(new List<String>{ 'Notes__c' }, changed.changed);
+      // The names as the platform reports them (HereComesThe__Notes__c in a namespaced org).
+      Assert.areEqual(
+        new List<String>{ PackageSchema.queryName(Activity__c.Notes__c) },
+        changed.changed
+      );
       Assert.areEqual('Towels', changed.theirs.get(Activity__c.Notes__c));
     }
   }
 
   @IsTest
   static void whoCanDoItIsComparedInAnyOrder() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id swim = GeneratedTestData.ids.get('Swim');
       Id a = groupNamed('Group A');
@@ -82,7 +86,7 @@ private class SeenSavesTest {
 
   @IsTest
   static void aRowSomeoneDeletedIsSaidInPlainWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id swim = GeneratedTestData.ids.get('Swim');
       Test.startTest();
@@ -97,7 +101,7 @@ private class SeenSavesTest {
           null
         );
         Assert.fail('Refused');
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         Assert.areEqual('"Swim" was deleted by someone else.', e.getMessage());
       }
       Test.stopTest();
@@ -146,7 +150,7 @@ private class SeenSavesTest {
   // The details panel's save hands back what it saw; without it nothing is saved.
   @IsTest
   static void detailsWithoutWhatWasSeenAreRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id swim = GeneratedTestData.ids.get('Swim');
       Id bunk = [SELECT Id FROM Group__c WITH USER_MODE LIMIT 1].Id;
@@ -187,7 +191,7 @@ private class SeenSavesTest {
   // empty list is who left out: the rule saves and who can do it stays as it is.
   @IsTest
   static void aRuleAloneSavesWhenLightningSendsWhoAsAnEmptyList() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id swim = GeneratedTestData.ids.get('Swim');
       update as user new Activity__c(Id = swim, SameDivisionOnly__c = false);
@@ -228,7 +232,7 @@ private class SeenSavesTest {
   // A field read empty is still seen: a ticket built from a query keeps it.
   @IsTest
   static void aFieldReadEmptyIsStillSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id swim = GeneratedTestData.ids.get('Swim');
       update as user new Activity__c(Id = swim, Notes__c = null);
@@ -243,7 +247,10 @@ private class SeenSavesTest {
         SeenSaves.ticket(read, null)
       );
       Test.stopTest();
-      Assert.isTrue(read.getPopulatedFieldsAsMap().containsKey('Notes__c'));
+      Assert.isTrue(
+        read.getPopulatedFieldsAsMap()
+          .containsKey(PackageSchema.queryName(Activity__c.Notes__c))
+      );
       Assert.isTrue(result.saved());
     }
   }

@@ -33,7 +33,7 @@ public with sharing class ImportUndoLater {
     for (Integer i = 0; i < laterIds.size(); i += logsAtOnce) {
       if (queries == queryBudget) {
         // Shoresh's own refusal (CORE-6.15): no support code.
-        throw new ShoreshException(
+        throw new SchedulingException(
           'There have been too many imports since this one for Shoresh to check what they changed, so nothing was undone.'
         );
       }
@@ -49,13 +49,14 @@ public with sharing class ImportUndoLater {
   /** What these imports changed, from their logs. */
   private void readLogs(List<Id> importIds) {
     for (Import__c later : [
-      SELECT Changed__c
+      SELECT Changed__c, Changed2__c, Changed3__c
       FROM Import__c
       WHERE Id IN :importIds
       WITH USER_MODE
     ]) {
-      if (String.isNotBlank(later.Changed__c)) {
-        addIds(ImportLogEntries.read(later.Changed__c).recordValues);
+      String changed = ImportLogged.changedOf(later);
+      if (String.isNotBlank(changed)) {
+        addIds(ImportLogEntries.read(changed).recordValues);
       }
     }
   }

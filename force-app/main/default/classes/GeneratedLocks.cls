@@ -23,7 +23,13 @@ public with sharing class GeneratedLocks {
     Schedule__c draft = GeneratedDrafts.lockedToEdit(scheduleId);
     List<ScheduleDays.DayGrid> days = ScheduleDays.read(draft.Id);
     GeneratedWeek.Locked result = new GeneratedWeek.Locked();
-    if (!WeekTickets.seenBlankNever(WeekTickets.stamp(days), seen)) {
+    if (
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.LOCK_OR_AI,
+        WeekTickets.stamp(days),
+        seen
+      )
+    ) {
       result.conflict = true;
       result.message = ScheduleDaySaves.CHANGED_SINCE;
       return result;
@@ -37,7 +43,7 @@ public with sharing class GeneratedLocks {
       applyOne(days, change);
     }
     result.revision = write(draft.Id, days, before);
-    result.schedule = GeneratedInputs.view(draft);
+    result.schedule = SlotSaves.weekAfter(draft.Id, null);
     return result;
   }
 

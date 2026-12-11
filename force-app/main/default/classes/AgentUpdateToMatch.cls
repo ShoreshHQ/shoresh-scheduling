@@ -5,10 +5,10 @@
  * (SetupMatchController.updateToMatchSetup) of the changes named by key, done only while the week
  * is still as read_setup_changes read it (seen), with the week locked as its screen's save locks
  * it; otherwise refused (409), nothing changed. As on the screen, the update keeps a version
- * ("Before Update to match setup", Auto-saved) only when a change replaces a placement made by
+ * ("Before Update to match setup", Auto-saved) only when a change replaces what was chosen by
  * hand, and the screen has no Undo for it: that version is the way back (API-1.14). A change that
- * replaces a placement made by hand, locked or not, is the person's own work: Shoresh asks first
- * (API-1.106), naming each cell it replaces.
+ * replaces what was chosen by hand (a placement, locked or not, or a cell locked empty, LOCK-5.6)
+ * is the person's own work: Shoresh asks first (API-1.106), naming each cell it replaces.
  */
 @RestResource(urlMapping='/v1/update_to_match_setup')
 global with sharing class AgentUpdateToMatch implements AgentRequest.Change, AgentAskFirst.Preview {
@@ -34,7 +34,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
   }
 
   /**
-   * Asked only when a change named replaces a placement made by hand, on the week as read (seen):
+   * Asked only when a change named replaces what was chosen by hand, on the week as read (seen):
    * each such cell, before and after. A week changed since (or no seen) asks nothing here: the
    * update refuses it.
    */
@@ -45,7 +45,13 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
     SetupMatch.Preview shown = SetupMatchController.getSetupChanges(
       found.draft.Id
     );
-    if (!WeekTickets.seenBlankNever(seenOf(shown.revisions), seen)) {
+    if (
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.LOCK_OR_AI,
+        seenOf(shown.revisions),
+        seen
+      )
+    ) {
       return null;
     }
     List<String> replaced = new List<String>();
@@ -61,7 +67,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
       found.name +
       ' on ' +
       AgentSchedules.screenOf(found) +
-      ' to match setup, replacing what was placed by hand: ' +
+      ' to match setup, replacing what was chosen by hand: ' +
       String.join(replaced, '; ') +
       '. A lock on a replaced cell goes with it. The week as it is now is kept in Versions as "' +
       SetupMatch.BEFORE_UPDATE +
@@ -70,29 +76,30 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
 
   public String run(Map<String, Object> body) {
     List<String> keys = keysOf(body.get('changes'));
-    String seen = AgentFields.text(body, 'seen');
-    if (String.isBlank(seen)) {
-      throw new ShoreshException(
-        'Send the seen read_setup_changes gave, so a change someone made since isn\'t replaced unseen.'
-      );
-    }
+    String seen = AgentSeen.ticket(
+      body,
+      'Send the seen read_setup_changes gave, so a change someone made since isn\'t replaced unseen.'
+    );
     AgentWeeks.Week week = found;
     // Held since the preview (eitherOf) as its screen's update holds it (SetupMatch.make), then
     // compared with what was read.
     List<ScheduleDays.DayGrid> days = ScheduleDays.read(week.draft.Id);
     String stamp = WeekTickets.stamp(days);
-    if (!WeekTickets.seenBlankNever(seenOf(stamp), seen)) {
+    if (
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.LOCK_OR_AI,
+        seenOf(stamp),
+        seen
+      )
+    ) {
       throw conflict(week);
     }
     Boolean kept = makeChanges(week, keys, stamp);
     String change = 'Update to match setup';
-    Map<String, Object> undo = AgentUndoHeld.entry(
-      week.draft.Id,
-      'none',
-      change
+    AgentUndoHeld.hold(
+      AgentUndoRecord.none(week.draft.Id, change)
+        .naming(kept ? SetupMatch.BEFORE_UPDATE : null)
     );
-    undo.put('version_name', kept ? SetupMatch.BEFORE_UPDATE : null);
-    AgentUndoHeld.hold(undo);
     return 'Updated ' +
       week.name +
       ' on ' +
@@ -110,14 +117,14 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
 
   /**
    * The screens' own update of the changes named, on the week as read (stamp): whether it kept
-   * the week first, as it does when a change replaces a placement made by hand.
+   * the week first, as it does when a change replaces what was chosen by hand.
    */
   private static Boolean makeChanges(
     AgentWeeks.Week week,
     List<String> keys,
     String stamp
   ) {
-    SetupMatch.Ask ask = new SetupMatch.Ask();
+    SetupMatchAsk ask = new SetupMatchAsk();
     ask.keys = keys;
     ask.seenRevisions = stamp;
     // A new opening of the screen's list: it keeps its version when the screen would.
@@ -126,9 +133,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
     try {
       result = SetupMatchController.updateToMatchSetup(week.draft.Id, ask);
     } catch (Exception e) {
-      throw new ShoreshException(
-        week.name + ' was not updated. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped(week.name + ' was not updated. ', e);
     }
     if (result.refused != null) {
       throw conflict(week);
@@ -143,7 +148,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
       '] ' +
       (String.isBlank(change.summary) ? '' : change.summary + ': ') +
       cellsOf(change) +
-      (change.takesChoices ? ' (replaces a placement made by hand)' : '') +
+      (change.takesChoices ? ' (replaces what was chosen by hand)' : '') +
       '.';
   }
 
@@ -195,7 +200,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
       result.add(String.valueOf(value).trim());
     }
     if (result.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which changes to make (changes): their keys, as read_setup_changes gave them.'
       );
     }

@@ -184,7 +184,7 @@ public with sharing class SeasonTriggerHandler {
     if (parents.isEmpty()) {
       return rows;
     }
-    String relationship = ShoreshSchema.childRelationship(
+    String relationship = PackageSchema.childRelationship(
       parents.getSObjectType(),
       child
     );

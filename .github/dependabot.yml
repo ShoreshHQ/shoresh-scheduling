@@ -1,0 +1,24 @@
+# Weekly update pull requests for the npm packages (package.json) and the GitHub Actions the
+# workflow uses: minor and patch updates grouped, one pull request a week for each; every major
+# update its own pull request, so each is judged on its own (2026-11-29: #623 grouped five majors
+# and failed npm ci). Each joins a batch like any single change (docs/ci-setup.md). A pdfjs-dist or
+# xlsx update must rebuild the connector in the same pull request (node scripts/build-connect.js),
+# since both ship inside it; a major one of either also gets a security look (docs/ci-setup.md).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]

@@ -8,12 +8,12 @@
 private class ActivityOffTimesTest {
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids = new Map<String, Id>();
     System.runAs(scheduler) {
-      Camp__c camp = ShoreshTestData.camp('Camp Willow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      ids.putAll(ShoreshTestData.placesAndActivities(season.Id));
+      Camp__c camp = TestData.camp('Camp Willow');
+      Season__c season = TestData.fullSeason(camp.Id);
+      ids.putAll(TestData.placesAndActivities(season.Id));
       ids.put('Season', season.Id);
       ids.put('Camp', camp.Id);
     }
@@ -166,7 +166,7 @@ private class ActivityOffTimesTest {
         refusal(swim, new List<String>{ ids.get('Pool') + '|Monday' })
       );
       Assert.areEqual(notOne, refusal(swim, new List<String>{ 'x|Monday' }));
-      Season__c other = ShoreshTestData.fullSeason(ids.get('Camp'));
+      Season__c other = TestData.fullSeason(ids.get('Camp'));
       String otherSeason = refusal(
         swim,
         new List<String>{ blockNamed(other.Id, 'Lunch') + '|Monday' }

@@ -13,10 +13,11 @@
  * Not run in CI. Each step is one anonymous Apex run, each well under Salesforce's limits. It
  * refuses to start while a CI Scratch-org job is queued or running (they share the one org).
  */
-const { spawnSync, execFileSync } = require("child_process");
+const { spawnSync } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { ciUsingTheOrg } = require("./ci-busy");
 
 const ORG = "shoresh-test";
 const CAMP = "Large Camp (made up)";
@@ -27,42 +28,6 @@ const CAMPERS = 600;
 const OFFERINGS = 24;
 // Monday 28 June 2027; each week Monday to Saturday.
 const FIRST_MONDAY = "2027, 6, 28";
-
-function ciUsingTheOrg() {
-  for (const status of ["in_progress", "queued"]) {
-    const runs = JSON.parse(
-      execFileSync("gh", [
-        "run",
-        "list",
-        "--repo",
-        "ShoreshHQ/shoresh-scheduling",
-        "--status",
-        status,
-        "--json",
-        "databaseId"
-      ])
-    );
-    for (const { databaseId } of runs) {
-      const { jobs } = JSON.parse(
-        execFileSync("gh", [
-          "run",
-          "view",
-          String(databaseId),
-          "--repo",
-          "ShoreshHQ/shoresh-scheduling",
-          "--json",
-          "jobs"
-        ])
-      );
-      if (
-        jobs.some((j) => /Scratch org/.test(j.name) && j.status !== "completed")
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
 
 /** Runs one piece of anonymous Apex; its System.debug lines starting "LARGE " come back. */
 function apex(label, body) {
@@ -281,7 +246,9 @@ if (!["seed", "clean"].includes(command)) {
   console.error("Usage: node scripts/large-camp.js seed|clean");
   process.exit(1);
 }
-if (ciUsingTheOrg()) {
+const ci = ciUsingTheOrg();
+ci.ignored.forEach((line) => console.error(line));
+if (ci.busy) {
   console.error("A CI run is using the test org. Try again once it is done.");
   process.exit(1);
 }

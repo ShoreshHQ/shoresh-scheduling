@@ -18,18 +18,16 @@ global with sharing class AgentBringBackSeason implements AgentRequest.Change {
   public String run(Map<String, Object> body) {
     Season__c season = AgentArchiveSeason.named(body, 'bring back');
     if (!ArchivedSeasons.isArchived(season.Id)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' + season.Name + '" isn\'t archived. Nothing was changed.'
       );
     }
     try {
       SeasonArchive.bringBack(season.Id);
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' +
-          season.Name +
-          '" not brought back. Nothing was changed. ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        '"' + season.Name + '" not brought back. Nothing was changed. ',
+        e
       );
     }
     return 'Brought back "' + season.Name + '". It can be changed again.';

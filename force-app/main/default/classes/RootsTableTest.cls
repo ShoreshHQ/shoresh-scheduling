@@ -21,9 +21,9 @@ private class RootsTableTest {
     Id runId;
 
     Camp() {
-      Camp__c camp = ShoreshTestData.camp('Camp Synthetic Pines');
-      ShoreshTestData.fullSeason(camp.Id);
-      ids = ShoreshTestData.lastSeasonIds.clone();
+      Camp__c camp = TestData.camp('Camp Synthetic Pines');
+      TestData.fullSeason(camp.Id);
+      ids = TestData.lastSeasonIds.clone();
       SetTimeGuard.defer();
       try {
         addBlocks();
@@ -103,7 +103,7 @@ private class RootsTableTest {
     void addActivities() {
       for (Integer a = 0; a < 25; a++) {
         activities.add(
-          ShoreshTestData.activity(ids.get('Season'), 'Activity ' + a, null)
+          TestData.activity(ids.get('Season'), 'Activity ' + a, null)
         );
       }
       Database.insert(activities, AccessLevel.SYSTEM_MODE);
@@ -289,7 +289,7 @@ private class RootsTableTest {
 
   @IsTest
   static void oneRequestDrawsTheScheduleCardsInAFixedNumberOfQueries() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       Id generatedId = camp.draft('Generated');
       camp.draft('Manual');
@@ -365,7 +365,7 @@ private class RootsTableTest {
 
   @IsTest
   static void theSeatsAreTheRunElectiveSeatsOpensOn() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       Id generatedId = camp.draft('Generated');
       Id manualId = camp.draft('Manual');
@@ -406,7 +406,7 @@ private class RootsTableTest {
 
   @IsTest
   static void zeroSeatsAreNoLimitOnTheSeatsCard() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       camp.electives(camp.draft('Generated'));
       // 0 seats is no limit, as the seat run uses it (engine care PR 8): never drawn as over.
@@ -451,7 +451,7 @@ private class RootsTableTest {
 
   @IsTest
   static void anotherWeeksRunNeverShowsAsTheShownWeeksSeats() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp camp = new Camp();
       Id generatedId = camp.draft('Generated');
       camp.electives(generatedId);
@@ -482,16 +482,13 @@ private class RootsTableTest {
 
   @IsTest
   static void aCampWithOnlySetupHasNoScheduleGlimpses() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Synthetic Brook');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Synthetic Brook');
+      Season__c season = TestData.fullSeason(camp.Id);
       Test.startTest();
       RootsTable.Table table = RootsController.getTable(season.Id);
       Test.stopTest();
-      Assert.areEqual(
-        ShoreshTestData.lastSeasonIds.get('Week 1'),
-        table.shownWeekId
-      );
+      Assert.areEqual(TestData.lastSeasonIds.get('Week 1'), table.shownWeekId);
       Assert.isTrue(table.builtWeekIds.isEmpty());
       Assert.isNull(table.generated);
       Assert.isNull(table.manual);
@@ -502,27 +499,21 @@ private class RootsTableTest {
 
   @IsTest
   static void duringTheSeasonTheCardsShowThisWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Synthetic Lake');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
-      // Wednesday of Week 3.
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Synthetic Lake');
+      Season__c season = TestData.fullSeason(camp.Id);
+      // Week 3 · Wednesday.
       RootsTable.todayForTest = Date.newInstance(2026, 7, 15);
       Test.startTest();
       RootsTable.Table table = RootsController.getTable(season.Id);
       Test.stopTest();
-      Assert.areEqual(
-        ShoreshTestData.lastSeasonIds.get('Week 3'),
-        table.thisWeekId
-      );
-      Assert.areEqual(
-        ShoreshTestData.lastSeasonIds.get('Week 3'),
-        table.shownWeekId
-      );
+      Assert.areEqual(TestData.lastSeasonIds.get('Week 3'), table.thisWeekId);
+      Assert.areEqual(TestData.lastSeasonIds.get('Week 3'), table.shownWeekId);
       // Close at hand: this week, and next week (it starts in five days).
       Assert.areEqual(
         new List<Id>{
-          ShoreshTestData.lastSeasonIds.get('Week 3'),
-          ShoreshTestData.lastSeasonIds.get('Week 4')
+          TestData.lastSeasonIds.get('Week 3'),
+          TestData.lastSeasonIds.get('Week 4')
         },
         table.soonWeekIds
       );
@@ -531,16 +522,16 @@ private class RootsTableTest {
 
   @IsTest
   static void theFridayBeforeCampTheFirstWeekIsCloseAtHand() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Synthetic Meadow');
-      Season__c season = ShoreshTestData.fullSeason(camp.Id);
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Synthetic Meadow');
+      Season__c season = TestData.fullSeason(camp.Id);
       RootsTable.todayForTest = Date.newInstance(2026, 6, 26);
       Test.startTest();
       RootsTable.Table table = RootsController.getTable(season.Id);
       Test.stopTest();
       Assert.isNull(table.thisWeekId);
       Assert.areEqual(
-        new List<Id>{ ShoreshTestData.lastSeasonIds.get('Week 1') },
+        new List<Id>{ TestData.lastSeasonIds.get('Week 1') },
         table.soonWeekIds
       );
     }
@@ -548,9 +539,9 @@ private class RootsTableTest {
 
   @IsTest
   static void aSeasonWithNoWeeksIsAnEmptyTable() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Camp Synthetic Field');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Camp Synthetic Field');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
       Test.startTest();
       RootsTable.Table table = RootsController.getTable(season.Id);
       Test.stopTest();
@@ -562,7 +553,7 @@ private class RootsTableTest {
   // ELECT-4.11
   @IsTest
   static void twoDivisionsInOneBlockAreCountedAsElectiveSeatsCountsThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       // Chugim on Monday's Period 1 for Group A (Juniors) and Group B, moved to a division of
       // its own: two elective times then, one a division. Campers 0, 2, 4, 6 are in Group A;
       // 1, 3, 5, 7 in Group B.
@@ -628,10 +619,10 @@ private class RootsTableTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshAccessIsRefusedInPlainWords() {
-    Camp__c camp = ShoreshTestData.camp('Camp Synthetic Ridge');
-    Season__c season = ShoreshTestData.fullSeason(camp.Id);
-    System.runAs(ShoreshTestData.outsider()) {
+  static void someoneWithoutAccessIsRefusedInPlainWords() {
+    Camp__c camp = TestData.camp('Camp Synthetic Ridge');
+    Season__c season = TestData.fullSeason(camp.Id);
+    System.runAs(TestData.outsider()) {
       String message;
       Test.startTest();
       try {

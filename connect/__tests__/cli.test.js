@@ -17,7 +17,7 @@ const sfAnswering =
   (status, body, seen = []) =>
   async (args, stdin) => {
     seen.push({ args, stdin });
-    // Where Shoresh is (camp.js), as Salesforce answers it: no namespace, as in the test org.
+    // Where Shoresh is (camp.js), as Salesforce answers it: no namespace, as in an org deployed without it.
     if (String(args[3]).startsWith("/services/data/")) {
       return 'HTTP/1.1 200\ncontent-type: application/json\n\n{"records":[]}';
     }
@@ -68,7 +68,8 @@ describe("Command line", () => {
       season: "Summer 2026"
     });
     expect(
-      parse(["put_special_day_on_day", "--replace", "true"]).input.replace
+      parse(["import_special_schedule", "--replace_edited", "true"]).input
+        .replace_edited
     ).toBe(true);
     expect(
       parse(["change_in_setup", "--fields", '{"place": "Pool"}']).input
@@ -320,5 +321,30 @@ describe("Code mode", () => {
     );
     expect(sent).toHaveLength(1);
     expect(JSON.parse(sent[0].stdin)).not.toHaveProperty("confirm");
+  });
+});
+
+describe("the repo's copy and the built copy", () => {
+  const { spawnSync } = require("child_process");
+  const path = require("path");
+  const { REPO_COPY } = require("../cli");
+  const ROOT = path.join(__dirname, "..", "..");
+  const run = (file) =>
+    spawnSync(process.execPath, [path.join(ROOT, file)], {
+      cwd: ROOT,
+      encoding: "utf8",
+      timeout: 20000
+    });
+
+  // API-1.174
+  it("run from the repo's connect/ folder says first, in one line, that the screens' modules are only in the built copy", () => {
+    const repo = run("connect/cli.js");
+    expect(repo.stderr.split("\n")[0]).toBe(REPO_COPY);
+    expect(repo.stderr.split("\n")[1]).toMatch(/^Usage/);
+    const built = run(
+      "force-app/main/default/staticresources/Connector/cli.js"
+    );
+    expect(built.stderr).toMatch(/^Usage/);
+    expect(built.stderr).not.toContain(REPO_COPY);
   });
 });

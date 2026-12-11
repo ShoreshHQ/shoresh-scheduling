@@ -38,7 +38,7 @@ private class AgentSpecialDaysTest {
     .Name;
   }
 
-  /** Tuesday of Week 1, as an agent that saw seen asks. */
+  /** Week 1 · Tuesday, as an agent that saw seen asks. */
   private static Map<String, Object> tuesday(
     String season,
     String specialDay,
@@ -70,7 +70,7 @@ private class AgentSpecialDaysTest {
   // API-1.73
   @IsTest
   static void specialDaysAndEventsAreReadAsTheScreenListsThem() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.addDay(ids.get('Season'), 'Visiting Day');
       SpecialScheduleTestData.addEvent(ids.get('Season'), 'Color War');
@@ -111,10 +111,27 @@ private class AgentSpecialDaysTest {
     }
   }
 
+  /** One POST answered as Shoresh answers it, with no one saying yes: [status, sentence, confirm]. */
+  private static List<Object> unanswered(Map<String, Object> body) {
+    RestContext.request = new RestRequest();
+    RestContext.request.httpMethod = 'POST';
+    RestContext.request.requestBody = Blob.valueOf(JSON.serialize(body));
+    RestContext.response = new RestResponse();
+    AgentRequest.answer(new AgentSpecialDay());
+    Map<String, Object> answer = (Map<String, Object>) JSON.deserializeUntyped(
+      RestContext.response.responseBody.toString()
+    );
+    return new List<Object>{
+      RestContext.response.statusCode,
+      answer.get('message'),
+      answer.get('confirm')
+    };
+  }
+
   // API-1.74
   @IsTest
   static void specialDaysArePutOnAndTakenOffOnlyAsTheDayWasSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialScheduleTestData.addDay(ids.get('Season'), 'Visiting Day');
       String season = seasonName(ids.get('Season'));
@@ -133,31 +150,22 @@ private class AgentSpecialDaysTest {
         'POST',
         tuesday(season, 'Visiting Day', 'none')
       );
-      List<Object> asked = ask(
-        new AgentSpecialDay(),
-        'POST',
-        tuesday(season, 'Visiting Day', 'Field Day')
-      );
-      List<String> afterAsking = onTuesday(week);
-      Map<String, Object> yes = tuesday(season, 'Visiting Day', 'Field Day');
-      yes.put('replace', true);
-      List<Object> replaced = ask(new AgentSpecialDay(), 'POST', yes);
-      // Capitals count: the day has "Visiting Day".
+      // Capitals count: the day has "Field Day".
       List<Object> wrongCase = ask(
         new AgentSpecialDay(AgentSpecialDay.TAKE_OFF),
         'POST',
-        tuesday(season, 'Visiting Day', 'visiting day')
+        tuesday(season, 'Field Day', 'field day')
       );
       List<Object> takenOff = ask(
         new AgentSpecialDay(AgentSpecialDay.TAKE_OFF),
         'POST',
-        tuesday(season, 'Visiting Day', 'Visiting Day')
+        tuesday(season, 'Field Day', 'Field Day')
       );
       // Not on that day: said, nothing changed, nothing to undo.
       List<Object> notThere = ask(
         new AgentSpecialDay(AgentSpecialDay.TAKE_OFF),
         'POST',
-        tuesday(season, 'Field Day', 'none')
+        tuesday(season, 'Visiting Day', 'none')
       );
       Test.stopTest();
 
@@ -172,17 +180,71 @@ private class AgentSpecialDaysTest {
         'Someone else changed Week 1 · Tuesday since you read it: it has "Field Day" now. Nothing was changed. Read it again with read_special_days.',
         stale[1]
       );
+      Assert.areEqual(409, wrongCase[0], String.valueOf(wrongCase[1]));
+      Assert.areEqual(200, takenOff[0], String.valueOf(takenOff[1]));
+      Assert.areEqual(
+        'Week 1 · Tuesday has its regular schedule again. "Field Day" stays saved. put_special_day_on_day puts it back.',
+        takenOff[1]
+      );
+      Assert.areEqual(
+        '"Visiting Day" is not on Week 1 · Tuesday.',
+        notThere[1]
+      );
+      Assert.areEqual(new List<String>(), onTuesday(week));
+    }
+  }
+
+  // API-1.74, API-1.106: putting a special day where another is asks first, as the screen asks
+  // ("Use this one instead?"), and is done only with the confirm of that question; the AI has no
+  // field to give the yes itself (replace is gone).
+  @IsTest
+  static void replacingAnotherSpecialDayAsksThePersonFirst() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
+      SpecialScheduleTestData.addDay(ids.get('Season'), 'Visiting Day');
+      SpecialDates.place(ids.get('Field Day'), ids.get('Week 1'), 'Tuesday');
+      String season = seasonName(ids.get('Season'));
+      Id week = ids.get('Week 1');
+      Test.startTest();
+      Integer before = Limits.getQueries();
+      List<Object> asked = unanswered(
+        tuesday(season, 'Visiting Day', 'Field Day')
+      );
+      Integer askedUsed = Limits.getQueries() - before;
+      Map<String, Object> aisOwnYes = tuesday(
+        season,
+        'Visiting Day',
+        'Field Day'
+      );
+      aisOwnYes.put('replace', true);
+      List<Object> refused = unanswered(aisOwnYes);
+      List<String> afterAsking = onTuesday(week);
+      Map<String, Object> yes = tuesday(season, 'Visiting Day', 'Field Day');
+      yes.put('confirm', asked[2]);
+      before = Limits.getQueries();
+      List<Object> replaced = unanswered(yes);
+      Integer replacedUsed = Limits.getQueries() - before;
+      Test.stopTest();
+
       Assert.areEqual(200, asked[0], String.valueOf(asked[1]));
+      Assert.areEqual(
+        'Nothing has been done yet. Week 1 · Tuesday already has the special day "Field Day". Use this one instead? "Field Day" stays saved.',
+        asked[1]
+      );
+      Assert.isNotNull(asked[2], 'The question comes with its confirm');
+      // One request each: the question alone, and the yes (its question read again, then the put).
       Assert.isTrue(
-        String.valueOf(asked[1])
-          .startsWith(
-            'Week 1 · Tuesday already has the special day "Field Day". Use this one instead?'
-          ),
-        String.valueOf(asked[1])
+        askedUsed < 30,
+        'The question used ' + askedUsed + ' queries'
       );
       Assert.isTrue(
-        String.valueOf(asked[1]).endsWith('send it again with replace: true.'),
-        String.valueOf(asked[1])
+        replacedUsed < 30,
+        'The yes used ' + replacedUsed + ' queries'
+      );
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.areEqual(
+        'Shoresh doesn\'t know the field "replace". The fields are: day, season, seen, special_day, week.',
+        refused[1]
       );
       Assert.areEqual(new List<String>{ 'Field Day' }, afterAsking);
       Assert.areEqual(200, replaced[0], String.valueOf(replaced[1]));
@@ -190,14 +252,7 @@ private class AgentSpecialDaysTest {
         '"Visiting Day" is on Week 1 · Tuesday. "Field Day" stays saved: put_special_day_on_day with it puts it back on that day.',
         replaced[1]
       );
-      Assert.areEqual(409, wrongCase[0], String.valueOf(wrongCase[1]));
-      Assert.areEqual(200, takenOff[0], String.valueOf(takenOff[1]));
-      Assert.areEqual(
-        'Week 1 · Tuesday has its regular schedule again. "Visiting Day" stays saved. put_special_day_on_day puts it back.',
-        takenOff[1]
-      );
-      Assert.areEqual('"Field Day" is not on Week 1 · Tuesday.', notThere[1]);
-      Assert.areEqual(new List<String>(), onTuesday(week));
+      Assert.areEqual(new List<String>{ 'Visiting Day' }, onTuesday(week));
     }
   }
 
@@ -222,7 +277,7 @@ private class AgentSpecialDaysTest {
   // keeps it saved.
   @IsTest
   static void takeSpecialDayOffDayIsItsOwnWebAddress() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
       SpecialDates.place(ids.get('Field Day'), ids.get('Week 1'), 'Tuesday');
       String season = seasonName(ids.get('Season'));
@@ -244,7 +299,7 @@ private class AgentSpecialDaysTest {
       Test.stopTest();
       Assert.areEqual(400, replace[0], String.valueOf(replace[1]));
       Assert.areEqual(
-        'Shoresh doesn\'t know the field "replace" here. The fields are: day, season, seen, special_day, week.',
+        'Shoresh doesn\'t know the field "replace". The fields are: day, season, seen, special_day, week.',
         replace[1]
       );
       Assert.areEqual(new List<String>{ 'Field Day' }, afterReplace);
@@ -276,7 +331,7 @@ private class AgentSpecialDaysTest {
   // API-1.75
   @IsTest
   static void anEventOverCellsIsTheScreensHandEditKeepsNoVersionAndIsUndone() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Id event = SpecialScheduleTestData.addEvent(

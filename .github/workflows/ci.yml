@@ -11,9 +11,11 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # A new push cancels the older run of the same pull request, or of main. The nightly and
-  # by-hand full runs have their own group and are never cancelled by a merge.
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  # A new push cancels the older run of the same pull request, or of main. A nightly or by-hand
+  # full run gets a group of its own (its run id), so it is never cancelled by a merge, nor
+  # replaced while waiting by a second by-hand run: GitHub keeps only one waiting run per group.
+  # They take turns in the test org at the org job instead (docs/ci-setup.md, CI-8).
+  group: ci-${{ github.event_name }}-${{ github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || 'latest' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
@@ -49,12 +51,17 @@ jobs:
           cache: npm
       - run: npm ci
       - name: LWC Jest, as if the package had its namespace
-        # Every component's tests, with every schema import named Shoresh__...: a component
-        # that spells a field name as text fails here (docs/adr/0009-namespace-safe-names.md).
+        # Every component's tests, with every schema import named HereComesThe__... and every one of
+        # our components drawn as <herecomesthe-name>: a component that spells a field name as text,
+        # or finds a child by its c- tag, fails here (docs/adr/0009-namespace-safe-names.md).
         run: npm run test:unit:namespaced
       - name: No field or object names written as text
         # scripts/namespace-safety.js: any one fails the check (docs/adr/0009-namespace-safe-names.md).
         run: npm run check:namespace
+      - name: No component found or styled by its c- tag
+        # scripts/tag-lookups.js: installed, the package draws <herecomesthe-name>, not <c-name>
+        # (docs/adr/0009-namespace-safe-names.md, rule 6).
+        run: npm run check:tag-lookups
 
   code-analyzer:
     name: Code Analyzer and Apex file checks
@@ -72,6 +79,50 @@ jobs:
       - run: npm ci
       - name: ESLint on the screens, the connector and the scripts
         run: npm run lint
+      - name: Coverage floors only go up
+        # CI-2 (docs/ci-setup.md): scripts/apex-coverage-floors.json may raise a floor or take a
+        # class out, never lower one or add one, and run-apex-tests.mjs's limits may only go up.
+        # Judged by the base branch's copy of the guard against the base branch's files (its own
+        # copy only while the base branch has none yet). A pull request that edits this workflow
+        # can still drop the step: review reads every workflow change.
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          rm -f "$RUNNER_TEMP/base-floors.json"
+          git show "FETCH_HEAD:scripts/apex-coverage-floors.json" > "$RUNNER_TEMP/base-floors.json" || rm -f "$RUNNER_TEMP/base-floors.json"
+          rm -f "$RUNNER_TEMP/base-runner.mjs"
+          git show "FETCH_HEAD:scripts/run-apex-tests.mjs" > "$RUNNER_TEMP/base-runner.mjs" || rm -f "$RUNNER_TEMP/base-runner.mjs"
+          if git show "FETCH_HEAD:scripts/apex-coverage-floors-guard.js" > "$RUNNER_TEMP/floors-guard.js"; then
+            guard="$RUNNER_TEMP/floors-guard.js"
+          else
+            guard=scripts/apex-coverage-floors-guard.js
+          fi
+          node "$guard" "$RUNNER_TEMP/base-floors.json" scripts/apex-coverage-floors.json \
+            "$RUNNER_TEMP/base-runner.mjs" scripts/run-apex-tests.mjs
+      - name: No old name in internal names
+        # scripts/old-name.js (rename of 2026-12-05): "shoresh" only as the visible word Shoresh or
+        # on scripts/old-name-allowlist.json, never in a class, component, resource, token or path.
+        run: npm run check:old-name
+      - name: The old-name allowlist only shrinks
+        # Judged by the base branch's copy of the guard against the base branch's list (its own copy
+        # only while the base branch has none yet): an added entry needs a line in the pull
+        # request's description, "Old-name allowlist widened: <path> <text> (why)".
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          rm -f "$RUNNER_TEMP/base-old-name-allowlist.json"
+          git show "FETCH_HEAD:scripts/old-name-allowlist.json" > "$RUNNER_TEMP/base-old-name-allowlist.json" || rm -f "$RUNNER_TEMP/base-old-name-allowlist.json"
+          if git show "FETCH_HEAD:scripts/old-name-allowlist-guard.js" > "$RUNNER_TEMP/old-name-guard.js"; then
+            guard="$RUNNER_TEMP/old-name-guard.js"
+          else
+            guard=scripts/old-name-allowlist-guard.js
+          fi
+          node "$guard" "$RUNNER_TEMP/base-old-name-allowlist.json" scripts/old-name-allowlist.json
       - name: Every Apex class and trigger has its -meta.xml
         # scripts/apex-meta-files.js: a class without one never reaches the org (#55).
         run: npm run check:meta
@@ -82,10 +133,18 @@ jobs:
       - name: No Apex name that is a reserved word
         # scripts/apex-reserved-words.js: `Integer number` fails only in the org's compiler (#46).
         run: npm run check:reserved-words
-      - name: Only ShoreshTable styles inside Salesforce's fields
+      - name: Only the Table static resource styles inside Salesforce's fields
         # scripts/salesforce-insides.js: ADR 0015 choice 11's one exception; nothing else may
         # depend on how Salesforce builds its fields inside.
         run: npm run check:salesforce-insides
+      - name: No component file near Salesforce's 128 KB limit
+        # scripts/lwc-file-size.js: Salesforce refuses a component JavaScript file over 128 KB,
+        # and only the org checks it; this stops at 120,000 bytes.
+        run: npm run check:lwc-size
+      - name: Every class that uses system mode is in the security-review register
+        # CI-4 (docs/ci-setup.md): scripts/system-mode-register.js; the reviewer checks Shoresh
+        # against docs/security-review/reviewer-notes.md, so its register must name every one.
+        run: npm run check:system-mode
       - name: Install Salesforce CLI and Code Analyzer
         id: install-sf
         run: |
@@ -100,7 +159,7 @@ jobs:
           --rule-selector Recommended --rule-selector AppExchange --rule-selector Recommended:Security
           --severity-threshold 3 --output-file code-analyzer.html
       - name: Code Analyzer on the connector's source
-        # The connector ships as the ShoreshConnect static resource, which the scan above skips with
+        # The connector ships as the Connector static resource, which the scan above skips with
         # the other static resources; this scans its source (connect/), which the built copy must
         # match (connect.test.js, shipsInsideThePackage). The AppExchange security-review rules
         # only: ESLint above holds it to Node's rules (docs/ci-setup.md).
@@ -128,11 +187,21 @@ jobs:
   connector:
     # The AI connector (connect/) runs on the director's own computer: its tests on each system,
     # then a real Salesforce command line found and started the way the connector starts it.
-    name: Connector on ${{ matrix.os }}
+    # Node 22 on each system; on Linux also Node 20 (the oldest the connector's manifest allows,
+    # ">=20.0.0") and Node 26, the current release, which a director's computer or Claude desktop
+    # may run. A version number, not "current": that gave a Node 27 alpha whose npm refuses the
+    # xlsx package's download (2026-11-29). Raise it when a new Node release comes out.
+    name: Connector on ${{ matrix.os }}${{ matrix.node != 22 && format(', Node {0}', matrix.node) || '' }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, windows-2025, macos-15]
+        node: [22]
+        include:
+          - os: ubuntu-24.04
+            node: 20
+          - os: ubuntu-24.04
+            node: 26
     runs-on: ${{ matrix.os }}
     steps:
       - name: Files as they are in the repository (no Windows line endings)
@@ -140,7 +209,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
       - name: Connector tests
@@ -246,7 +315,8 @@ jobs:
     # keeps only one waiting and cancels it when another arrives (docs/ci-setup.md).
     # A docs-only pull request, or a single change waiting for its batch, never touches the
     # org, so it gets a group of its own and doesn't wait in that line; the check still
-    # reports, and passes.
+    # reports, and passes. Every other run, whatever started it (pull request, nightly,
+    # by hand), is in the one group, so two never use the org at once (CI-8).
     concurrency:
       group: ${{ needs.pr-category.result == 'success' && contains(fromJSON('["docs","later"]'), needs.pr-category.outputs.category) && format('no-test-org-{0}', github.run_id) || 'shared-test-org' }}
       cancel-in-progress: false
@@ -287,6 +357,28 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v7
         if: env.ORG == 'yes'
+        with:
+          # A pull request tests its own head, as it always did. A nightly or by-hand run can
+          # sit in the line behind a long batch run while main moves on, so it takes the branch
+          # as it is NOW, when this step finally runs, not the commit it was triggered on
+          # (2026-12-09: a nightly queued on an old main deployed it over the batch just merged).
+          # A branch name makes checkout fetch that branch's latest commit (docs/ci-setup.md, CI-8).
+          ref: ${{ github.event_name == 'pull_request' && github.sha || github.ref_name }}
+      - name: Say which commit the org gets
+        if: env.ORG == 'yes'
+        run: |
+          sha=$(git rev-parse HEAD)
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            what="this pull request's own commit"
+          else
+            what="$GITHUB_REF_NAME as it was when this job started (the run was triggered on ${GITHUB_SHA})"
+          fi
+          echo "Testing commit $sha: $what"
+          git log -1 --format='%h %s' HEAD
+          {
+            echo "### Commit tested: \`${sha}\`"
+            echo "$what"
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Check the shared test org secret is set
         if: env.ORG == 'yes'
         run: |
@@ -320,7 +412,7 @@ jobs:
             # Tests that run as the org's admin (no runAs) read Shoresh fields through the
             # Shoresh Scheduler permission set: the admin profile gets no access to fields a
             # deploy adds. A fresh test org starts without it (2026-10-20); already having it is fine.
-            if ! out=$(sf org assign permset --name Shoresh_Scheduler --json 2>&1); then
+            if ! out=$(sf org assign permset --name Scheduler --json 2>&1); then
               if ! grep -q "Duplicate PermissionSetAssignment" <<< "$out"; then
                 echo "::error::Could not give the test org's admin the Shoresh Scheduler permission set."
                 echo "$out"

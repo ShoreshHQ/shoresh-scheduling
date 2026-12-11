@@ -19,4 +19,4 @@ Greg.
 | `screens/`                   | Screenshots of the built screens in the test org, next to the mock-up, from each design PR.                                                                                                                                                                               |
 
 How the spec becomes code: `docs/adr/0015-design-system.md`. The values live in
-`force-app/main/default/lwc/shoreshTokens/shoreshTokens.css`.
+`force-app/main/default/lwc/tokens/tokens.css`.

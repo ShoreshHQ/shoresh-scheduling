@@ -27,7 +27,7 @@ public with sharing class ChoicesImportPlace {
   public ChoicesImportPlace(ChoicesImport.Request given) {
     request = given;
     if (given == null || given.seasonId == null) {
-      throw new ShoreshException('Choose the season first.');
+      throw new SchedulingException('Choose the season first.');
     }
     campId = ChoicesImport.seasonOf(given.seasonId).Camp__c;
     refuseIncomplete(given, campId);
@@ -42,7 +42,7 @@ public with sharing class ChoicesImportPlace {
         .contains(null)
     ) {
       CampLabels labels = CampLabels.forCamp(campId);
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Choose the ' +
           labels.singularInSentence('ElectiveSet') +
           ', the ' +
@@ -51,7 +51,7 @@ public with sharing class ChoicesImportPlace {
       );
     }
     if (given.campers == null || given.campers.isEmpty()) {
-      throw new ShoreshException('There are no campers on this sheet.');
+      throw new SchedulingException('There are no campers on this sheet.');
     }
     for (ChoicesImport.SheetCamper sheetCamper : given.campers) {
       if (sheetCamper.choices == null) {
@@ -85,14 +85,13 @@ public with sharing class ChoicesImportPlace {
     if (sets.isEmpty() || weeks.isEmpty() || schedules.isEmpty()) {
       // In the camp's words, read only for the refusal.
       CampLabels labels = CampLabels.forCamp(campId);
-      throw new ShoreshException(
-        AgentRefusal.withFix(
+      throw new SchedulingException(
+        AgentRefusal.reload(
           'That ' +
             labels.singularInSentence('ElectiveSet') +
             ', ' +
             labels.singularInSentence('Week') +
-            ' or schedule is no longer there.',
-          'Reload the page.'
+            ' or schedule is no longer there.'
         )
       );
     }
@@ -109,7 +108,7 @@ public with sharing class ChoicesImportPlace {
   private void refuseVersion() {
     if (schedule.Status__c == VERSION_STATUS) {
       CampLabels labels = CampLabels.forCamp(campId);
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Restore a saved ' +
           labels.singularInSentence('Version') +
           ' or build ' +
@@ -150,7 +149,7 @@ public with sharing class ChoicesImportPlace {
 
   public void refuseIfFinal() {
     if (isFinal) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' + finalRunName + '" is final, so it can\'t take new choices.'
       );
     }
@@ -160,7 +159,7 @@ public with sharing class ChoicesImportPlace {
   public void checkRevision() {
     Decimal now = run?.Revision__c;
     if (now != request.runRevision) {
-      throw new ShoreshException(
+      throw new ChangedSinceException(
         'Someone else imported choices for these seats since you started. Choose the file again to see them.'
       );
     }

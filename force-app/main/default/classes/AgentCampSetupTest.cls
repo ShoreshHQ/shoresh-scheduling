@@ -43,7 +43,7 @@ private class AgentCampSetupTest {
   // API-1.56
   @IsTest
   static void campWordsAreTheCampWordsScreensSaveWithTheWordsSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Season__c season = season();
       Test.startTest();
@@ -133,10 +133,71 @@ private class AgentCampSetupTest {
     }
   }
 
+  // API-1.56, CORE-6.26: no words, a word said twice, or a word without what the AI read is
+  // refused in plain words, nothing saved.
+  @IsTest
+  static void campWordsAskedBadlyAreRefusedInPlainWords() {
+    System.runAs(TestData.scheduler()) {
+      GeneratedTestData.camp();
+      Season__c season = season();
+      Test.startTest();
+      List<Object> none = ask(
+        new AgentChangeCampWords(),
+        'POST',
+        new Map<String, Object>{
+          'season' => season.Name,
+          'words' => new Map<String, Object>(),
+          'seen' => new Map<String, Object>()
+        }
+      );
+      List<Object> twice = ask(
+        new AgentChangeCampWords(),
+        'POST',
+        new Map<String, Object>{
+          'season' => season.Name,
+          'words' => new Map<String, Object>{
+            'Group' => 'Bunk / Bunks',
+            'Groups' => 'Cabin / Cabins'
+          },
+          'seen' => new Map<String, Object>{
+            'Group' => 'Group / Groups',
+            'Groups' => 'Group / Groups'
+          }
+        }
+      );
+      List<Object> unseen = ask(
+        new AgentChangeCampWords(),
+        'POST',
+        new Map<String, Object>{
+          'season' => season.Name,
+          'words' => new Map<String, Object>{ 'Group' => 'Bunk / Bunks' },
+          'seen' => new Map<String, Object>()
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, none[0], String.valueOf(none[1]));
+      Assert.isTrue(
+        String.valueOf(none[1]).startsWith('Say which words to change'),
+        String.valueOf(none[1])
+      );
+      Assert.areEqual(400, twice[0], String.valueOf(twice[1]));
+      Assert.areEqual(
+        'Camp words not saved. Say "Group" once.',
+        String.valueOf(twice[1])
+      );
+      Assert.areEqual(400, unseen[0], String.valueOf(unseen[1]));
+      Assert.areEqual(
+        'Camp words not saved. Say what "Group" was when you read it with read_camp_words (seen).',
+        String.valueOf(unseen[1])
+      );
+      Assert.areEqual(0, [SELECT COUNT() FROM CampLabel__c WITH SYSTEM_MODE]);
+    }
+  }
+
   // API-1.56: a word the Camp words screen never shows is refused, naming the words that can be set.
   @IsTest
   static void aWordTheScreenNeverShowsIsRefusedNamingTheWordsThatCanBeSet() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Season__c season = season();
       Test.startTest();
@@ -187,7 +248,7 @@ private class AgentCampSetupTest {
   // API-1.57
   @IsTest
   static void seasonIsTheSeasonFormsSaveWithWhatListSeasonsSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Season__c season = season();
       Test.startTest();
@@ -240,7 +301,7 @@ private class AgentCampSetupTest {
   // API-1.58
   @IsTest
   static void mergeIsTheSameLocationQuestionsWithThePlacesSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Season__c season = season();
       Id pool = GeneratedTestData.ids.get('Pool');
@@ -344,7 +405,7 @@ private class AgentCampSetupTest {
   // is refused with nothing merged.
   @IsTest
   static void mergeKeepsThePlaceAskedForAndSaysWhatMoves() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Season__c season = season();
       Location__c other = twoPools(season, 'pool');
@@ -433,7 +494,7 @@ private class AgentCampSetupTest {
   // so they are merged on Camp Setup instead; nothing is merged.
   @IsTest
   static void twoPlacesCalledExactlyTheSameAreNotMergedByName() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Season__c season = season();
       twoPools(season, 'Pool');
@@ -469,7 +530,7 @@ private class AgentCampSetupTest {
   // in the camp's Group plural ("Edot that fit"), never the input's name groups_that_fit.
   @IsTest
   static void sameLocationsSayTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Season__c season = season();
       Database.insert(

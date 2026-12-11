@@ -1,0 +1,362 @@
+@import "c/tokens";
+
+/*
+ * The app frame as the round 13 mock-up draws it (docs/design/manual-build.html, .app): the
+ * page surface, the menu piece on the left, 12 away from the frame piece that holds the screen.
+ * Inside the frame, zones share one edge and are divided by the one hairline. ADR 0015.
+ * Screens inside the frame keep their own look until each is restyled.
+ */
+.app {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: var(--scheduler-space-page-margin);
+  background: var(--scheduler-surface-page);
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* A piece: the shelf surface, one fine edge, the outer corner. */
+.piece {
+  min-width: 0;
+  background: var(--scheduler-surface-shelf);
+  border-radius: var(--scheduler-radius-piece);
+  box-shadow: var(--scheduler-piece-edge);
+}
+
+.welcome {
+  padding: var(--scheduler-space-pad);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: var(--scheduler-menu-w) minmax(0, 1fr);
+  gap: var(--scheduler-space-gutter);
+  align-items: stretch;
+}
+
+.menu-col {
+  min-width: 0;
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+}
+
+.zone {
+  min-width: 0;
+  padding: var(--scheduler-space-pad);
+}
+
+/* A schedule's zones carry their own inset, and its hairlines run edge to edge. */
+.body_flush {
+  padding: 0;
+}
+
+/* A screen growing out of its Roots card, or shrinking home into it (repo ADR 0020): Roots lies
+   behind, at the body's top, and the screen is drawn over it, clipped to the sheet. Roots takes
+   the pointer again while the screen goes home (a card can be chosen mid-way). */
+.body {
+  position: relative;
+}
+
+.screen_behind {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.screen_behind_live {
+  pointer-events: auto;
+}
+
+.screen_travel {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- the camp row in the menu (step 3b, ADR 0015 choice 12) ---------- */
+
+/* The camp, then the season, each one item tall; the season's details open under them. */
+.camp-head {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.camp-line {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-space-in-group);
+  min-height: var(--scheduler-control-h);
+  min-width: 0;
+}
+
+/* The camp's name, as the mock-up's camp row draws it. */
+.camp-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0 var(--scheduler-space-control-x);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* A picker that reads as words at rest (Table reaches its insides: herecomesthe-row/-cell). */
+.head-pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.season-pick {
+  --slds-c-input-text-color: var(--scheduler-text-2);
+}
+
+.season-menu,
+.season-edit {
+  flex: none;
+}
+
+/* WEEK-1.10: an archived season's mark (a closed box) where its pencil would be, in the
+   secondary words: it is looked at, not edited. */
+.season-archived {
+  margin: 0 var(--scheduler-s2);
+  color: var(--scheduler-text-2);
+}
+
+/* A bare tool (ADR 0015 choice 12): the rail's item, in the secondary words at rest, the
+   highlight under the pointer and with keyboard focus. No other hue. */
+.scheduler-item_tool:hover:not(:disabled),
+.scheduler-item_tool:focus-visible {
+  color: var(--scheduler-color-highlight);
+}
+
+/* The season's details: under the camp row, one field under another. */
+.season-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-s2);
+  margin-top: var(--scheduler-s2);
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x) 0;
+  border-top: 1px solid var(--scheduler-rule);
+}
+
+.season-note {
+  color: var(--scheduler-text-2);
+}
+
+.season-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-s2);
+}
+
+/* Narrow screens: the menu above the frame, as SLDS stacked them before. */
+@media (max-width: 47.9375em) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- a setup screen in the shared table pattern (ADR 0015 choice 11) ---------- */
+
+/* Its rail: the count on the left, Saved and the list's own actions on the right, one item
+   tall plus the zone's inset, as Manual Build's (round 11's grammar). */
+.setup-rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-space-pad);
+}
+
+.rail-count {
+  display: inline-flex;
+  align-items: center;
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
+  white-space: pre;
+}
+
+.rail-count b {
+  color: var(--scheduler-text-1);
+  font-weight: 500;
+}
+
+.rail-spacer {
+  flex: 1;
+}
+
+/* A choice of sections (Locations' types), centred over the list. */
+.rail-centre {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-space-in-group);
+  margin-left: var(--scheduler-s4);
+}
+
+.rail-saved {
+  display: inline-flex;
+  align-items: center;
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+}
+
+/* The list under the rail; a short list reads as a list, not a band (880 at 1440). Wider than
+   the frame (a narrow screen, a row's details open), it scrolls as one, column names and all,
+   never the page (positioned, so its cells' screen-reader words scroll inside it too). Only
+   then (listFit.js): a box that scrolls cuts off a time block's list or a date's calendar
+   opening below its last row. */
+.setup-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: var(--scheduler-space-pad);
+  --scheduler-table-scroll: visible;
+}
+
+.setup-list.too-wide {
+  overflow-x: auto;
+}
+
+.list_narrow > * {
+  width: min(100%, calc(var(--scheduler-u) * 220));
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.fill-weeks {
+  margin-bottom: var(--scheduler-s3);
+}
+
+.types {
+  margin-top: var(--scheduler-s6);
+}
+
+/* The next screen's button: at the end of the list, on the right. */
+.next {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: var(--scheduler-s3);
+}
+
+/* Needs a look: quiet rows, the bronze dot before each, never a banner (word walk W3). */
+.problems {
+  margin-bottom: var(--scheduler-s6);
+}
+
+.body_flush > .problems {
+  margin: var(--scheduler-space-pad);
+}
+
+.problems-head {
+  margin: 0 0 var(--scheduler-s2);
+  font-weight: 600;
+  color: var(--scheduler-text-1);
+}
+
+.problems-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.problem-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--scheduler-space-word);
+  padding: var(--scheduler-s1) 0;
+  color: var(--scheduler-text-1);
+}
+
+.problem-dot {
+  transform: translateY(-2px);
+}
+
+.list_narrow > .list-part {
+  display: block;
+}
+
+/* Import a list, opened: it is the rail (its items put away), and while a file is reviewed
+   the table too: the file's rows are laid into the screen's own table there (Greg's decision
+   56; ADR 0007 choice 33). Closed, the rail and the table are as they were. */
+.rail-import.list-open {
+  flex-basis: 100%;
+}
+
+.screen_importing > .setup-rail > :not(.rail-import):not(h2),
+.screen_importing
+  > [data-id="special-list"]
+  > .setup-rail
+  > :not(.rail-import):not(h2) {
+  display: none;
+}
+
+.screen_import-review > .scheduler-hairline,
+.screen_import-review > .setup-list,
+.screen_import-review > .setup-split,
+.screen_import-review > [data-id="special-list"] > .scheduler-hairline,
+.screen_import-review > [data-id="special-list"] > .setup-split {
+  display: none;
+}
+
+/* Activities: the list, and one activity's details in a zone beside it (activities.html). */
+.setup-split {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+}
+
+.setup-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.setup-side {
+  flex: none;
+  max-width: 50%;
+}
+
+/* Special events: what a special day just added started from, under its section, quiet. */
+.seeded-note {
+  margin: 0;
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
+}
+
+.outside-undo {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s4);
+  padding: var(--scheduler-space-pad);
+}
+
+.outside-what {
+  flex: 1;
+  min-width: 0;
+}
+
+.send-failed {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  padding: var(--scheduler-space-pad);
+}
+
+.outside-questions {
+  margin: 0;
+  padding: 0 var(--scheduler-s4) var(--scheduler-s2)
+    calc(var(--scheduler-s4) * 2);
+  list-style: disc;
+}

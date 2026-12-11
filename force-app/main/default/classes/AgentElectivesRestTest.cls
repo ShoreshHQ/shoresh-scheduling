@@ -9,7 +9,7 @@ private class AgentElectivesRestTest {
   // API-1.69 (its own test, so each request has its own query limits)
   @IsTest
   static void aLockFromSeatsSeenBeforeAChangeIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Map<String, Object> stale = new Map<String, Object>{
@@ -37,7 +37,7 @@ private class AgentElectivesRestTest {
   // API-1.69
   @IsTest
   static void aLockIsTheScreensPadlockWithTheSeatsSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Map<String, Object> lock = new Map<String, Object>{
@@ -88,7 +88,7 @@ private class AgentElectivesRestTest {
   // API-1.66, API-1.69
   @IsTest
   static void aSeenFromAnotherRunIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       Map<String, Object> lock = new Map<String, Object>{
@@ -120,10 +120,77 @@ private class AgentElectivesRestTest {
     }
   }
 
+  // API-1.66: a seen that names no revision is refused in the verb's own words
+  @IsTest
+  static void aSeenWithNoRevisionIsRefusedInTheVerbsWords() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      Test.startTest();
+      List<Object> refused = AgentElectivesTestData.send(
+        'lock_elective_seat',
+        'POST',
+        AgentElectivesTestData.asked(
+          new Map<String, Object>{
+            'camper' => 'Synthetic Camper 1',
+            'day' => 'Monday',
+            'time' => 'Period 1',
+            'locked' => true,
+            'seen' => 'Week 1'
+          }
+        )
+      );
+      Test.stopTest();
+      Assert.areEqual(400, refused[0], String.valueOf(refused[1]));
+      Assert.areEqual(
+        'Send the seen read_elective_seats_now gave, so a change someone made since isn\'t replaced unseen.',
+        refused[1]
+      );
+      Assert.isFalse(
+        AgentElectivesTestData.seats()[0].Locked__c,
+        'nothing changed'
+      );
+    }
+  }
+
+  // API-1.69: final seats aren't worked on, so a lock there is refused saying so
+  @IsTest
+  static void aLockOnFinalSeatsIsRefusedSayingTheyAreFinal() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.finalized();
+      Test.startTest();
+      List<Object> refused = AgentElectivesTestData.send(
+        'lock_elective_seat',
+        'POST',
+        AgentElectivesTestData.asked(
+          new Map<String, Object>{
+            'camper' => 'Synthetic Camper 1',
+            'day' => 'Monday',
+            'time' => 'Period 1',
+            'locked' => true,
+            'seen' => AgentElectivesTestData.seen(
+              AgentElectivesTestData.revision()
+            )
+          }
+        )
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        'Chugim in Week 1 is finalized, so its seats can\'t change. Change seats (change_seats) is the director\'s choice.',
+        refused[1]
+      );
+      Assert.isFalse(
+        AgentElectivesTestData.seats()[0].Locked__c,
+        'nothing changed'
+      );
+    }
+  }
+
   // API-1.66, API-1.70
   @IsTest
   static void aNewVersionIsTheScreensWithTheFinalRunSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.finalized();
       Map<String, Object> none = new Map<String, Object>();
@@ -183,7 +250,7 @@ private class AgentElectivesRestTest {
   // API-1.71, API-1.72
   @IsTest
   static void clearIsTheScreensClearWithThePictureSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.finalized();
       Test.startTest();
@@ -249,6 +316,82 @@ private class AgentElectivesRestTest {
     }
   }
 
+  // API-1.72, API-1.105: seats still being worked on are refused naming them, with nothing
+  // cleared; the AI hears what is wrong, never the screen's "Finalize first, then clear".
+  @IsTest
+  static void clearOfSeatsStillWorkedOnSaysOnlyWhatIsWrong() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      String season = (String) AgentElectivesTestData.asked(
+          new Map<String, Object>()
+        )
+        .get('season');
+      String stamp = ElectiveSeatsController.clearPicture(
+          AgentElectivesTestData.ids.get('Season')
+        )
+        .stamp;
+      Test.startTest();
+      List<Object> refused = AgentElectivesTestData.send(
+        'clear_electives',
+        'POST',
+        new Map<String, Object>{ 'season' => season, 'seen' => stamp }
+      );
+      Test.stopTest();
+      String said = String.valueOf(refused[1]);
+      Assert.areEqual(400, refused[0], said);
+      Assert.isTrue(said.endsWith(' is still being worked on.'), said);
+      Assert.isFalse(said.contains('Finalize'), said);
+      Assert.areEqual(
+        1,
+        [SELECT COUNT() FROM ElectiveRun__c WITH SYSTEM_MODE],
+        'nothing cleared'
+      );
+    }
+  }
+
+  // API-1.181: Clear while seats are still being worked on is refused straight away, in Clear's
+  // own words, without asking: no question, no confirm, nothing cleared.
+  @IsTest
+  static void clearOfSeatsStillWorkedOnIsRefusedBeforeAsking() {
+    System.runAs(TestData.scheduler()) {
+      AgentElectivesTestData.camp();
+      AgentElectivesTestData.assigned();
+      String season = (String) AgentElectivesTestData.asked(
+          new Map<String, Object>()
+        )
+        .get('season');
+      String stamp = ElectiveSeatsController.clearPicture(
+          AgentElectivesTestData.ids.get('Season')
+        )
+        .stamp;
+      Test.startTest();
+      RestContext.request = new RestRequest();
+      RestContext.request.httpMethod = 'POST';
+      RestContext.request.requestBody = Blob.valueOf(
+        JSON.serialize(
+          new Map<String, Object>{ 'season' => season, 'seen' => stamp }
+        )
+      );
+      RestContext.response = new RestResponse();
+      AgentClearElectives.post();
+      Test.stopTest();
+      Map<String, Object> asked = (Map<String, Object>) JSON.deserializeUntyped(
+        RestContext.response.responseBody.toString()
+      );
+      String said = String.valueOf(asked.get('message'));
+      Assert.areEqual(400, RestContext.response.statusCode, said);
+      Assert.isTrue(said.contains(' is still being worked on.'), said);
+      Assert.isFalse(asked.containsKey('confirm'), String.valueOf(asked));
+      Assert.isFalse(asked.containsKey('preview'), String.valueOf(asked));
+      Assert.areEqual(
+        1,
+        [SELECT COUNT() FROM ElectiveRun__c WITH SYSTEM_MODE],
+        'nothing cleared'
+      );
+    }
+  }
+
   /** The camp's own words (CORE-1.0): Chug / Chugim, Spot / Spots, Chanich / Chanichim, Pair / Pairs. */
   private static void campWords() {
     List<CampLabel__c> labels = new List<CampLabel__c>();
@@ -275,7 +418,7 @@ private class AgentElectivesRestTest {
   // CORE-1.0, CORE-1.35: a seat move refused says the camp's own words, with its own plurals.
   @IsTest
   static void aSeatMoveIsRefusedInTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.assigned();
       campWords();
@@ -335,7 +478,7 @@ private class AgentElectivesRestTest {
   // sets, which follow its Chug words, read "Chug sets" beside its Chugim.
   @IsTest
   static void clearSaysTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       AgentElectivesTestData.finalized();
       Database.insert(
@@ -390,7 +533,7 @@ private class AgentElectivesRestTest {
   // singular, without the screen's "Reload the page".
   @IsTest
   static void aLockWithNoSeatThereIsRefusedWithoutThePage() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       AgentElectivesTestData.camp();
       campWords();
       Map<String, Object> lock = new Map<String, Object>{

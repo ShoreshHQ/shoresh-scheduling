@@ -3,8 +3,9 @@
  * screen saves them, through an agent or the command line (docs/protocol/api.md API-1.56). Web
  * address /v1/change_camp_words, POST {season, words, seen}: words and seen by Shoresh's word
  * ("Group"), each "singular / plural", or (blank) for Shoresh's own word. It is the screen's own
- * save (SeasonSetupController.saveCampLabels), done only while each word changed is still what the
- * AI read, capitals and all, with the camp's words locked; otherwise refused (409), nothing saved.
+ * save (CampLabels.save, as SeasonSetupController.saveCampLabels), done only while each word changed is still what the
+ * AI read, capitals and all, with the camp's words locked by that save (CORE-6.26); otherwise
+ * refused (409), nothing saved.
  */
 @RestResource(urlMapping='/v1/change_camp_words')
 global with sharing class AgentChangeCampWords implements AgentRequest.Change {
@@ -28,13 +29,11 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
     Season__c season = seasonOf(AgentFields.text(body, 'season'));
     Map<String, Object> words = AgentSetupFields.given(body.get('words'));
     if (words.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which words to change (words), like {"Group": "Bunk / Bunks"}.'
       );
     }
     Map<String, Object> seen = AgentSetupFields.given(body.get('seen'));
-    // Locked: no one else's save of these words can come between the compare and the save.
-    lock(season.Camp__c);
     List<CampLabels.TermLabel> all = CampLabels.forCamp(season.Camp__c).all();
     List<CampLabels.TermLabel> changed = new List<CampLabels.TermLabel>();
     List<String> said = new List<String>();
@@ -42,30 +41,16 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
     for (String key : words.keySet()) {
       CampLabels.TermLabel row = termOf(key, all);
       if (!terms.add(row.term)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           NOT_SAVED + 'Say "' + row.modelSingular + '" once.'
         );
       }
-      refuseChanged(row, seen, key);
+      row.seen = seenOf(row, seen, key);
       put(row, String.valueOf(words.get(key)));
       changed.add(row);
-      said.add(
-        row.modelSingular +
-          ': ' +
-          (String.isBlank(row.singular)
-            ? 'back to Shoresh\'s own, ' +
-              row.modelSingular +
-              ' / ' +
-              row.modelPlural
-            : shown(row))
-      );
+      said.add(saidOf(row));
     }
-    try {
-      // Camp Setup's own Camp words save.
-      SeasonSetupController.saveCampLabels(season.Camp__c, changed);
-    } catch (Exception e) {
-      throw new ShoreshException(NOT_SAVED + ScreenErrors.words(e));
-    }
+    save(season.Camp__c, changed);
     return 'Changed the camp words of "' +
       season.Camp__r.Name +
       '": ' +
@@ -73,33 +58,54 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
       '.';
   }
 
-  /** The word must still be what the agent read, capitals and all. */
-  private static void refuseChanged(
+  /** What was asked for a word: "Group: Bunk / Bunks", or back to Shoresh's own. */
+  private static String saidOf(CampLabels.TermLabel row) {
+    return row.modelSingular +
+      ': ' +
+      (String.isBlank(row.singular)
+        ? 'back to Shoresh\'s own, ' +
+          row.modelSingular +
+          ' / ' +
+          row.modelPlural
+        : shown(row));
+  }
+
+  /**
+   * Camp Setup's own Camp words save: who may, then the camp's words locked and each compared
+   * with what the AI read (CORE-6.26); a word changed since is a conflict (409).
+   */
+  private static void save(Id campId, List<CampLabels.TermLabel> changed) {
+    try {
+      CampLabels.save(campId, changed);
+    } catch (CampLabelSaves.ChangedException e) {
+      throw new AgentWeeks.ConflictException(
+        'Someone else changed the camp\'s word for "' +
+          e.words[0] +
+          '" since, so nothing was saved. Read it again in Shoresh.'
+      );
+    } catch (Exception e) {
+      throw AgentRefusal.wrapped(NOT_SAVED, e);
+    }
+  }
+
+  /**
+   * What the agent read for the word (read_camp_words), compared by the save itself, capitals
+   * and all; it must be said.
+   */
+  private static String seenOf(
     CampLabels.TermLabel row,
     Map<String, Object> seen,
     String key
   ) {
     if (!seen.containsKey(key)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         NOT_SAVED +
           'Say what "' +
           row.modelSingular +
           '" was when you read it with read_camp_words (seen).'
       );
     }
-    // Capitals count: "bunk / bunks" is not "Bunk / Bunks" (Apex's == ignores case).
-    if (
-      !SeenSaves.value(
-        shown(row),
-        String.valueOf(seen.get(key)).normalizeSpace()
-      )
-    ) {
-      throw new AgentWeeks.ConflictException(
-        'Someone else changed the camp\'s word for "' +
-          row.modelSingular +
-          '" since, so nothing was saved. Read it again in Shoresh.'
-      );
-    }
+    return String.valueOf(seen.get(key)).normalizeSpace();
   }
 
   /** The season named (or the one the screens open on), with its camp. */
@@ -116,27 +122,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
 
   /** A word as the screen shows it: "Bunk / Bunks". */
   public static String shown(CampLabels.TermLabel row) {
-    return row.singular + ' / ' + row.plural;
-  }
-
-  /** The camp and its words: a camp still on Shoresh's own words has none to lock. */
-  private static void lock(Id campId) {
-    List<Camp__c> camp = [
-      SELECT Id
-      FROM Camp__c
-      WHERE Id = :campId
-      WITH USER_MODE
-      FOR UPDATE
-    ];
-    camp.clear();
-    List<CampLabel__c> labels = [
-      SELECT Id
-      FROM CampLabel__c
-      WHERE Camp__c = :campId
-      WITH USER_MODE
-      FOR UPDATE
-    ];
-    labels.clear();
+    return CampLabelSaves.shown(row);
   }
 
   /**
@@ -160,7 +146,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
     if (row != null) {
       return row;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       NOT_SAVED +
         'Shoresh has no word "' +
         key.left(40) +
@@ -177,11 +163,12 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
   ) {
     // Shoresh's own words first: a camp word never hides one of them.
     for (CampLabels.TermLabel row : rows) {
-      if (
-        asked == IncomingBatch.fold(row.term) ||
-        asked == IncomingBatch.fold(row.modelSingular) ||
-        asked == IncomingBatch.fold(row.modelPlural)
-      ) {
+      Set<String> own = new Set<String>{
+        IncomingBatch.fold(row.term),
+        IncomingBatch.fold(row.modelSingular),
+        IncomingBatch.fold(row.modelPlural)
+      };
+      if (own.contains(asked)) {
         return row;
       }
     }
@@ -207,7 +194,7 @@ global with sharing class AgentChangeCampWords implements AgentRequest.Change {
       String.isBlank(parts[0]) ||
       String.isBlank(parts[1])
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         NOT_SAVED +
           'Give "' +
           row.modelSingular +

@@ -255,3 +255,9 @@ there.
   check's axe step reports it again.
 - Two people editing the same season, program, or activity details field: the last save wins,
   as before this change (only the tables have the compare and set of ADR 0011 choice 5).
+  _Closed 2026-11-30 (architecture review #4; protocol CORE-6.30): the season box saves each
+  field with what it showed, as a table row does, and a field someone else changed since is
+  refused saying what it holds now. Programs are a table and activity details already compared
+  (ADR 0011 choice 5), so no form saves last write wins now. The known gap this left, the
+  screen's Import last year carrying no stamp, closed 2026-12-03 (CORE-6.33): its save compares
+  the stamp its review read, as the AI's door did._

@@ -45,7 +45,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
   private Boolean stopped = false;
 
   /** What a big save writes. Each method runs inside one part's transaction. */
-  public abstract class Work {
+  public abstract with sharing class Work {
     /** The runs that carry the progress. */
     public List<Id> runIds = new List<Id>();
     /** How many rows in all. */
@@ -107,8 +107,9 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
     if (Test.isRunningTest() && holdInTest) {
       held = save;
     } else {
-      // It starts once this request is saved, so it sees the marks below.
-      jobId = Database.executeBatch(save, 1);
+      // It starts once this request is saved, so it sees the marks below; tried before asking
+      // and taken back, it never starts (API-1.181).
+      jobId = AgentAskFirst.executeBatch(save, 1);
     }
     List<ElectiveRun__c> marks = new List<ElectiveRun__c>();
     for (Id runId : work.runIds) {
@@ -165,7 +166,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
       if (done < work.total) {
         // A part died without a word (a limit can't be caught): Salesforce undid its rows and
         // its count, so the parts ran out before the rows did. Never finished quietly.
-        throw new ShoreshException(PART_LOST);
+        throw new SchedulingException(PART_LOST);
       }
       work.finish();
     } catch (Exception e) {
@@ -196,7 +197,7 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
         run.SaveDone__c != done ||
         run.SaveProblem__c != null
       ) {
-        throw new ShoreshException(PART_LOST);
+        throw new SchedulingException(PART_LOST);
       }
     }
     return runs;
@@ -224,7 +225,8 @@ public with sharing class ElectiveBigSave implements Database.Batchable<Object>,
         new ElectiveRun__c(
           Id = run.Id,
           SaveDone__c = done,
-          SaveProblem__c = why.left(255),
+          // Cut in the middle, so the support code at its end is kept (CORE-6.24).
+          SaveProblem__c = SupportCodeSentence.shortened(why, 255),
           Revision__c = after(run.Revision__c)
         )
       );

@@ -1,0 +1,76 @@
+# Changelog
+
+What changed in Shoresh, in a camp director's words. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Shoresh has no released version yet, so
+everything is under Unreleased; each batch adds its line (`docs/ci-setup.md`, "Changes go in as
+batches"). Changes before batching began (2026-11-24) are in the project's build log.
+
+## [Unreleased]
+
+### Added
+
+- Your AI can look up a support code and explain it, and problems only the AI met get a code too
+  (2026-11-29, #615 in #617).
+- Your AI can bring in last year's schedule from a PDF through Import last year (2026-11-27,
+  #555 in #556).
+- Areas of camp: a location can have an area, and the Why list says when a bunk changes area
+  two or more times in a day (2026-11-27, #552 in #553).
+- Who leads an activity: a Staff members list, Who leads it on each activity, prints and Excel by
+  staff member, and the Why list names a person leading two activities at once (2026-11-26 and
+  27, #548 in #549, #550 in #551).
+- When an activity runs: a grid of days by time blocks on each activity, which Generate respects
+  (2026-11-26, #539 in #543).
+- A Shoresh skill for any camp's AI, shipped with the connector (2026-11-28, #594 in #598).
+- Settings › Connect your AI shows the admin where to set how long a person's AI stays signed in
+  (2026-11-28, #592 in #593).
+- The connector you download carries its licence notices, and Settings › Legal credits what it
+  bundles (2026-11-26, #537 in #543).
+
+### Changed
+
+- Your AI says the same thing whenever a name finds nothing or more than one: there is no such
+  thing, here are the ones there are. A remembered answer spelled exactly as the AI said wins over
+  a look-alike, and a schedule download also finds a choice by its menu label, like "Pottery
+  (removed)" (2026-12-10, #706 in batch 2026-12-10-2).
+- After an import, your AI now says what the screen says: rows it couldn't read ("Not imported"),
+  rows saved without their rain plan or a deleted place, and which hand-changed choices were kept
+  (2026-12-10, #698 in batch 2026-12-10-1).
+- When more than one elective is over its seats, Finalize names the first one the seat list shows
+  (earliest time, then A to Z); your AI's seat moves and locks use far less memory at a large camp
+  (2026-12-10, #702 in batch 2026-12-10-1).
+- Shoresh keeps the record of each send to your other systems for 90 days, then clears it on its
+  own the next time a send goes out, in every season the sending user can see. It always keeps each season's latest sends
+  (all Settings looks at) and the last send of each thing to each place, so Settings shows failed
+  sends just as before. Support codes' details are kept for good (2026-11-30).
+- Two groups with the same name are told apart by their division: column headers, the Why list,
+  prints, Excel and your AI's answers (2026-11-28 and 29, #611 and #612 in #613, #614 in #617).
+- An elective set says which groups its time is for and can run over a double period
+  (2026-11-27, #572 in #573).
+- Clear day and Clear week keep the week in Versions first, and show what they will take off
+  and wait for Clear, on the screen and through your AI (2026-11-26, #538 and #542 in #543).
+- Imports read real camps' schedules better: notes under a grid, sheets named for groups, rooms
+  on a second line asked rather than assumed, and activities that run only in some weeks
+  (2026-11-27, #571, #577, #582, #584).
+- Your AI asks first, with Shoresh's own preview, before replacing work you did by hand
+  (2026-11-25, #485 in #489).
+
+### Fixed
+
+- A Flow that sends your schedules as a connection user shown the season Read Only (as the setup
+  guide's Flow steps say; they now also say which user a Flow runs as) now has its failed sends shown on Settings; before, they were lost
+  (2026-11-30).
+- Generate and Rebuild respect when an activity runs (2026-11-26, #546 in #547), and Generated
+  Schedule's Why list, prints and Excel know who leads each activity (2026-11-27, #550 in #551).
+- Every failed read or save tells you in plain words, with a support code, instead of failing
+  silently (2026-11-25, #502).
+- Your AI says when it can't tell whether a change went through (an outage or a time limit),
+  instead of guessing (2026-11-29, #624 in #626).
+- An import no longer deletes an activity a special day's plan still uses (2026-11-24, #477 in
+  #479).
+
+### Security
+
+- The connector refuses to run when its version doesn't match your camp's Shoresh (2026-11-26,
+  #513 in #529).
+- The connector takes only Shoresh's own copy from your Salesforce, and reads a PDF on your
+  computer only after you click Yes on a dialog naming it (2026-11-29, #624 in #626).

@@ -16,7 +16,7 @@ private class GeneratedRefusalsTest {
   // test still starts from the same camp, because a test's changes are undone when it ends.
   @TestSetup
   static void makeCamp() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = GeneratedTestData.camp();
@@ -35,7 +35,7 @@ private class GeneratedRefusalsTest {
     return ids;
   }
 
-  private static GeneratedWeek.Save request(
+  private static GeneratedWeekSave request(
     GeneratedInputs.Inputs read,
     String action
   ) {
@@ -60,13 +60,13 @@ private class GeneratedRefusalsTest {
       generated();
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      GeneratedWeek.Save cleared = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave cleared = request(read, GeneratedSaves.TRY_ANOTHER);
       GeneratedTestData.setCell(
         cleared.days[0],
         GeneratedTestData.at(0, GeneratedTestData.PERIOD_1),
         ''
       );
-      GeneratedWeek.Save covered = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave covered = request(read, GeneratedSaves.TRY_ANOTHER);
       GeneratedTestData.put(
         covered.days[0],
         GeneratedTestData.at(
@@ -75,7 +75,7 @@ private class GeneratedRefusalsTest {
         ),
         'Soccer'
       );
-      GeneratedWeek.Save placed = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave placed = request(read, GeneratedSaves.TRY_ANOTHER);
       GeneratedTestData.put(
         placed.days[1],
         GeneratedTestData.at(
@@ -85,7 +85,7 @@ private class GeneratedRefusalsTest {
         GeneratedTestData.item('R', ids.get('Rest'), 'Rest')
       );
       for (
-        GeneratedWeek.Save refused : new List<GeneratedWeek.Save>{
+        GeneratedWeekSave refused : new List<GeneratedWeekSave>{
           cleared,
           covered,
           placed
@@ -109,7 +109,7 @@ private class GeneratedRefusalsTest {
         GeneratedTestData.LUNCH
       );
       // Generated while Group B was at camp all day, with Soccer at Monday's Lunch.
-      GeneratedWeek.Save first = request(
+      GeneratedWeekSave first = request(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE
       );
@@ -120,7 +120,7 @@ private class GeneratedRefusalsTest {
         new Group__c(Id = ids.get('Group B'), Availability__c = 'MorningOnly'),
         AccessLevel.SYSTEM_MODE
       );
-      GeneratedWeek.Save away = request(
+      GeneratedWeekSave away = request(
         GeneratedTestData.inputs(),
         GeneratedSaves.FILL_OPEN
       );
@@ -131,7 +131,7 @@ private class GeneratedRefusalsTest {
       );
       // Fill the open cells keeping it: leftoversOfAGroupAwayOrOfWhatIsClosedMayStayOrGo.
       // A full build clears it (ADR 0010 §3).
-      GeneratedWeek.Save cleared = request(
+      GeneratedWeekSave cleared = request(
         GeneratedTestData.inputs(),
         GeneratedSaves.TRY_ANOTHER
       );
@@ -153,17 +153,13 @@ private class GeneratedRefusalsTest {
   static void onlyThisSeasonsActivitiesArePlaced() {
     Map<String, Id> ids = camp();
     System.runAs(KeptCamp.scheduler(ids)) {
-      Season__c other = ShoreshTestData.season(ids.get('Camp'), 'Other summer');
-      Activity__c stranger = ShoreshTestData.activity(
-        other.Id,
-        'Archery',
-        null
-      );
+      Season__c other = TestData.season(ids.get('Camp'), 'Other summer');
+      Activity__c stranger = TestData.activity(other.Id, 'Archery', null);
       Database.insert(stranger, AccessLevel.SYSTEM_MODE);
       List<Integer> cell = GeneratedTestData.at(0, GeneratedTestData.PERIOD_2);
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      GeneratedWeek.Save otherSeason = request(read, GeneratedSaves.GENERATE);
+      GeneratedWeekSave otherSeason = request(read, GeneratedSaves.GENERATE);
       GeneratedTestData.put(
         otherSeason.days[0],
         cell,
@@ -174,7 +170,7 @@ private class GeneratedRefusalsTest {
         GeneratedTestData.refusal(otherSeason)
       );
       // Something not set up yet (a trip) is only ever kept from an import, never placed.
-      GeneratedWeek.Save trip = request(read, GeneratedSaves.GENERATE);
+      GeneratedWeekSave trip = request(read, GeneratedSaves.GENERATE);
       GeneratedTestData.put(
         trip.days[0],
         cell,
@@ -194,20 +190,17 @@ private class GeneratedRefusalsTest {
       generated();
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      GeneratedWeek.Save dayMissing = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave dayMissing = request(read, GeneratedSaves.TRY_ANOTHER);
       dayMissing.days.remove(3);
-      GeneratedWeek.Save dayTwice = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave dayTwice = request(read, GeneratedSaves.TRY_ANOTHER);
       dayTwice.days[3].dateValue = GeneratedTestData.MONDAY;
-      GeneratedWeek.Save otherBlocks = request(
-        read,
-        GeneratedSaves.TRY_ANOTHER
-      );
+      GeneratedWeekSave otherBlocks = request(read, GeneratedSaves.TRY_ANOTHER);
       List<String> swapped = otherBlocks.days[0].blockIds;
       String first = swapped[0];
       swapped[0] = swapped[1];
       swapped[1] = first;
       for (
-        GeneratedWeek.Save refused : new List<GeneratedWeek.Save>{
+        GeneratedWeekSave refused : new List<GeneratedWeekSave>{
           dayMissing,
           dayTwice,
           otherBlocks
@@ -218,7 +211,7 @@ private class GeneratedRefusalsTest {
           GeneratedTestData.refusal(refused)
         );
       }
-      GeneratedWeek.Save shortRow = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave shortRow = request(read, GeneratedSaves.TRY_ANOTHER);
       shortRow.days[0].rows[0] = '1,';
       // A broken grid is refused in plain words, never the format's own.
       Assert.areEqual(
@@ -247,7 +240,7 @@ private class GeneratedRefusalsTest {
     System.runAs(KeptCamp.scheduler(ids)) {
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      ShoreshTestData.timeBlock(ids.get('Main'), 'Period 3', 11);
+      TestData.timeBlock(ids.get('Main'), 'Period 3', 11);
       GeneratedWeek.Result result = generateFrom(read);
       Assert.isTrue(result.conflict);
       Assert.areEqual('Main\'s time blocks on Monday' + REOPEN, result.message);
@@ -262,7 +255,7 @@ private class GeneratedRefusalsTest {
     System.runAs(KeptCamp.scheduler(ids)) {
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      ShoreshTestData.timeBlock(ids.get('Main'), 'Period 3', 11);
+      TestData.timeBlock(ids.get('Main'), 'Period 3', 11);
       Database.update(
         new Season__c(Id = ids.get('Season'), NumberedDays__c = true),
         AccessLevel.SYSTEM_MODE
@@ -334,7 +327,7 @@ private class GeneratedRefusalsTest {
       // only after taking its lock; that order is in GeneratedSaves.save.)
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
       groupBAwayNow(ids);
-      GeneratedWeek.Save stale = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave stale = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(
         stale.days[0],
         GeneratedTestData.at(
@@ -369,7 +362,7 @@ private class GeneratedRefusalsTest {
       generated();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
       List<Integer> lunchA = GeneratedTestData.at(0, GeneratedTestData.LUNCH);
-      GeneratedWeek.Save monday = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave monday = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(monday.days[0], lunchA, 'Soccer');
       Test.startTest();
       Assert.areEqual(
@@ -377,7 +370,7 @@ private class GeneratedRefusalsTest {
         GeneratedTestData.refusal(monday)
       );
       // Tuesday's Lunch isn't left out: the same placement there is saved.
-      GeneratedWeek.Save tuesday = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave tuesday = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(tuesday.days[1], lunchA, 'Soccer');
       Assert.isNotNull(GeneratedTestData.save(tuesday).scheduleId);
       Test.stopTest();
@@ -426,7 +419,7 @@ private class GeneratedRefusalsTest {
       );
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
       List<Integer> lunchA = GeneratedTestData.at(0, GeneratedTestData.LUNCH);
-      GeneratedWeek.Save awayGroup = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave awayGroup = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(
         awayGroup.days[0],
         GeneratedTestData.at(
@@ -439,13 +432,13 @@ private class GeneratedRefusalsTest {
         'Group B isn\'t at camp in Week 1.',
         GeneratedTestData.refusal(awayGroup)
       );
-      GeneratedWeek.Save closed = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave closed = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(closed.days[0], lunchA, 'Soccer');
       Assert.areEqual(
         'Soccer is closed in Week 1.',
         GeneratedTestData.refusal(closed)
       );
-      GeneratedWeek.Save closedPlace = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave closedPlace = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(closedPlace.days[0], lunchA, 'Gym games');
       Assert.areEqual(
         'Gym is closed in Week 1.',
@@ -482,11 +475,11 @@ private class GeneratedRefusalsTest {
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
       List<Integer> lunchA = GeneratedTestData.at(0, GeneratedTestData.LUNCH);
       // Leftovers may stay (Gym games in Period 2, Group B's row) or be cleared.
-      GeneratedWeek.Save kept = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave kept = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(kept.days[0], lunchA, 'Swim');
       GeneratedWeek.Result keptResult = GeneratedTestData.save(kept);
       Assert.isFalse(keptResult.conflict);
-      GeneratedWeek.Save cleared = request(
+      GeneratedWeekSave cleared = request(
         GeneratedTestData.inputs(),
         GeneratedSaves.TRY_ANOTHER
       );
@@ -531,12 +524,12 @@ private class GeneratedRefusalsTest {
       );
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
       List<Integer> lunchA = GeneratedTestData.at(0, GeneratedTestData.LUNCH);
-      GeneratedWeek.Save cleared = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave cleared = request(read, GeneratedSaves.TRY_ANOTHER);
       GeneratedTestData.setCell(cleared.days[0], lunchA, '');
-      GeneratedWeek.Save replaced = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave replaced = request(read, GeneratedSaves.TRY_ANOTHER);
       GeneratedTestData.put(replaced.days[0], lunchA, 'Soccer');
       for (
-        GeneratedWeek.Save refused : new List<GeneratedWeek.Save>{
+        GeneratedWeekSave refused : new List<GeneratedWeekSave>{
           cleared,
           replaced
         }
@@ -560,12 +553,12 @@ private class GeneratedRefusalsTest {
         0,
         GeneratedTestData.PERIOD_2
       );
-      GeneratedWeek.Save replaced = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave replaced = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(replaced.days[0], filledCell, 'Soccer');
-      GeneratedWeek.Save cleared = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave cleared = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.setCell(cleared.days[0], filledCell, '');
       for (
-        GeneratedWeek.Save refused : new List<GeneratedWeek.Save>{
+        GeneratedWeekSave refused : new List<GeneratedWeekSave>{
           replaced,
           cleared
         }
@@ -576,7 +569,7 @@ private class GeneratedRefusalsTest {
         );
       }
       // Filling an Open cell is what it is for.
-      GeneratedWeek.Save filled = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave filled = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(
         filled.days[0],
         GeneratedTestData.at(0, GeneratedTestData.LUNCH),
@@ -597,15 +590,12 @@ private class GeneratedRefusalsTest {
     Map<String, Id> ids = camp();
     System.runAs(KeptCamp.scheduler(ids)) {
       generated();
-      Schedule__c version = ShoreshTestData.version(
+      Schedule__c version = TestData.version(
         ids.get('Main'),
         ids.get('Week 1'),
         'Imported from last-summer.xlsx (made up)'
       );
-      Program__c evenings = ShoreshTestData.program(
-        ids.get('Season'),
-        'Evenings'
-      );
+      Program__c evenings = TestData.program(ids.get('Season'), 'Evenings');
       // Manual Build's draft of the same week (made directly: only its kind matters here).
       Schedule__c manual = new Schedule__c(
         Program__c = ids.get('Main'),
@@ -618,21 +608,21 @@ private class GeneratedRefusalsTest {
       Id manualId = manual.Id;
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
-      GeneratedWeek.Save onVersion = request(read, GeneratedSaves.REBUILD);
+      GeneratedWeekSave onVersion = request(read, GeneratedSaves.REBUILD);
       onVersion.scheduleId = version.Id;
       Assert.areEqual(
         'A saved version can\'t be changed.',
         GeneratedTestData.refusal(onVersion)
       );
       String notHere = 'Only this week\'s Generated Schedule can be saved here. Reload the page.';
-      GeneratedWeek.Save onManual = request(read, GeneratedSaves.REBUILD);
+      GeneratedWeekSave onManual = request(read, GeneratedSaves.REBUILD);
       onManual.scheduleId = manualId;
       Assert.areEqual(notHere, GeneratedTestData.refusal(onManual));
-      GeneratedWeek.Save otherWeek = request(read, GeneratedSaves.REBUILD);
+      GeneratedWeekSave otherWeek = request(read, GeneratedSaves.REBUILD);
       otherWeek.weekId = ids.get('Week 2');
       Assert.areEqual(notHere, GeneratedTestData.refusal(otherWeek));
       // Another program of the season, naming Main's draft.
-      GeneratedWeek.Save otherProgram = request(read, GeneratedSaves.REBUILD);
+      GeneratedWeekSave otherProgram = request(read, GeneratedSaves.REBUILD);
       otherProgram.programId = evenings.Id;
       Assert.areEqual(notHere, GeneratedTestData.refusal(otherProgram));
       Assert.areEqual(read.revision, GeneratedTestData.inputs().revision);
@@ -648,25 +638,25 @@ private class GeneratedRefusalsTest {
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
       // Generate is only the week's first save; the others need the draft.
-      GeneratedWeek.Save generateAgain = request(read, GeneratedSaves.GENERATE);
-      GeneratedWeek.Save rebuildNothing = request(read, GeneratedSaves.REBUILD);
+      GeneratedWeekSave generateAgain = request(read, GeneratedSaves.GENERATE);
+      GeneratedWeekSave rebuildNothing = request(read, GeneratedSaves.REBUILD);
       rebuildNothing.scheduleId = null;
       rebuildNothing.revision = '';
-      GeneratedWeek.Save unknownAction = request(read, 'Publish');
-      GeneratedWeek.Save noDays = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave unknownAction = request(read, 'Publish');
+      GeneratedWeekSave noDays = request(read, GeneratedSaves.TRY_ANOTHER);
       noDays.days = null;
-      GeneratedWeek.Save noBlocks = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave noBlocks = request(read, GeneratedSaves.TRY_ANOTHER);
       noBlocks.days[0].blockIds = null;
-      GeneratedWeek.Save noGroups = request(read, GeneratedSaves.TRY_ANOTHER);
+      GeneratedWeekSave noGroups = request(read, GeneratedSaves.TRY_ANOTHER);
       noGroups.days[1].groupIds = null;
       // A first save names no revision: there was nothing to have read.
-      GeneratedWeek.Save firstWithRevision = request(
+      GeneratedWeekSave firstWithRevision = request(
         read,
         GeneratedSaves.GENERATE
       );
       firstWithRevision.scheduleId = null;
       for (
-        GeneratedWeek.Save refused : new List<GeneratedWeek.Save>{
+        GeneratedWeekSave refused : new List<GeneratedWeekSave>{
           generateAgain,
           rebuildNothing,
           unknownAction,
@@ -719,15 +709,15 @@ private class GeneratedRefusalsTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshCanNeitherReadNorSave() {
-    GeneratedWeek.Save request;
+  static void someoneWithoutTheAppCanNeitherReadNorSave() {
+    GeneratedWeekSave request;
     System.runAs(KeptCamp.scheduler(camp())) {
       request = GeneratedTestData.filled(
         request(GeneratedTestData.inputs(), GeneratedSaves.GENERATE),
         'Swim'
       );
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         GeneratedTestData.inputs();
         Assert.fail('An outsider read the week.');
@@ -843,7 +833,7 @@ private class GeneratedRefusalsTest {
       Test.startTest();
       read = handEdited(ids, read);
       // The engine putting closed Soccer in an unlocked cell: refused, as before.
-      GeneratedWeek.Save engineBuilt = request(read, GeneratedSaves.REBUILD);
+      GeneratedWeekSave engineBuilt = request(read, GeneratedSaves.REBUILD);
       GeneratedTestData.put(
         engineBuilt.days[0],
         GeneratedTestData.at(
@@ -892,7 +882,7 @@ private class GeneratedRefusalsTest {
       read = handEdited(ids, read);
       // Start over that kept an activity (one left on Tuesday): not what the screen sends,
       // refused, and nothing written.
-      GeneratedWeek.Save oneLeft = StartOverTestData.cleared(
+      GeneratedWeekSave oneLeft = StartOverTestData.cleared(
         request(read, GeneratedSaves.START_OVER)
       );
       GeneratedTestData.put(
@@ -968,7 +958,7 @@ private class GeneratedRefusalsTest {
           .split(',', -1)[period1A[1]]
       );
       // A build filling it is refused: the director's choice beats anything generated.
-      GeneratedWeek.Save filled = request(read, GeneratedSaves.FILL_OPEN);
+      GeneratedWeekSave filled = request(read, GeneratedSaves.FILL_OPEN);
       GeneratedTestData.put(filled.days[0], period1A, 'Soccer');
       Assert.areEqual(
         'Group A · Monday · Period 1 is locked.',

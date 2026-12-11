@@ -20,11 +20,8 @@ public with sharing class SpecialPlanIds {
     Integer first
   ) {
     if (run.blockIds == null || run.blockIds.isEmpty()) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
-          'That change could not be read.',
-          'Reload the page and try again.'
-        )
+      throw new SchedulingException(
+        AgentRefusal.reload('That change could not be read.', 'and try again')
       );
     }
     if (

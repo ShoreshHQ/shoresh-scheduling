@@ -22,7 +22,7 @@ public with sharing class WeekExceptions {
         continue;
       }
       if (rowId.getSObjectType() != WeekException__c.SObjectType) {
-        throw new ShoreshException('These screens can\'t delete that.');
+        throw new SchedulingException('These screens can\'t delete that.');
       }
       removeIds.add(rowId);
     }
@@ -113,6 +113,65 @@ public with sharing class WeekExceptions {
     SetupWrite.run(SetupWrite.Kind.OWN_ROWS, new OwnRows(ids));
   }
 
+  /**
+   * From the division trigger (CLOSE-1.2): a division deleted outside the screens (Salesforce's
+   * own Delete, a Flow, Data Loader) while its groups have weeks off is refused, as the
+   * restrict-delete lookups always refused it (ADR 0004 §16 takes only a record's own marks), but
+   * in words that say why and where it can be deleted with them: Camp Setup, which asks first.
+   * A division another check already refused (an archived season's) says only that; one the
+   * screens are deleting has had its groups' marks cleared already.
+   */
+  public static void refuseDivisionDeletes() {
+    if (!Trigger.isExecuting || !Trigger.isDelete) {
+      return;
+    }
+    Map<Id, SObject> asked = new Map<Id, SObject>();
+    for (SObject division : Trigger.old) {
+      if (!division.hasErrors() && !clearedByScreens.contains(division.Id)) {
+        asked.put(division.Id, division);
+      }
+    }
+    Map<Id, Id> campOf = withWeeksOff(asked.keySet());
+    if (campOf.isEmpty()) {
+      return;
+    }
+    Map<Id, CampLabels> words = CampLabels.forCamps(
+      new Set<Id>(campOf.values())
+    );
+    for (Id divisionId : campOf.keySet()) {
+      SObject division = asked.get(divisionId);
+      division.addError(
+        '"' +
+          division.get('Name') +
+          '" can\'t be deleted here: some of its ' +
+          words.get(campOf.get(divisionId)).pluralInSentence('Group') +
+          ' have weeks off. Delete it on Camp Setup, which deletes those with it.'
+      );
+    }
+  }
+
+  /** Of these divisions, those whose groups have weeks off: division -> its camp. */
+  private static Map<Id, Id> withWeeksOff(Set<Id> divisionIds) {
+    Map<Id, Id> campOf = new Map<Id, Id>();
+    if (divisionIds.isEmpty()) {
+      return campOf;
+    }
+    for (WeekException__c mark : [
+      SELECT
+        Group__r.Division__c,
+        Group__r.Division__r.Program__r.Season__r.Camp__c
+      FROM WeekException__c
+      WHERE Group__r.Division__c IN :divisionIds
+      WITH USER_MODE
+    ]) {
+      campOf.put(
+        mark.Group__r.Division__c,
+        mark.Group__r.Division__r.Program__r.Season__r.Camp__c
+      );
+    }
+    return campOf;
+  }
+
   private inherited sharing class OwnRows implements SetupWrite.Steps {
     private Set<Id> ids;
 
@@ -164,6 +223,17 @@ public with sharing class WeekExceptions {
    * delete (restrict-delete lookups). All or none.
    */
   public static void deleteWithWeeks(Id recordId) {
+    deleteWithWeeks(new Set<Id>{ recordId });
+  }
+
+  /** The same for several records of one kind, in one statement each (LocationMerge). */
+  public static void deleteWithWeeks(Set<Id> recordIds) {
+    Set<Id> weekIds = new Set<Id>();
+    for (Id recordId : recordIds) {
+      if (recordId.getSObjectType() == Week__c.SObjectType) {
+        weekIds.add(recordId);
+      }
+    }
     Savepoint beforeDelete = Database.setSavepoint();
     try {
       Database.delete(
@@ -171,13 +241,13 @@ public with sharing class WeekExceptions {
           SELECT Id
           FROM WeekException__c
           WHERE
-            Group__c = :recordId
-            OR Group__r.Division__c = :recordId
-            OR Group__r.Division__r.Program__c = :recordId
-            OR Activity__c = :recordId
-            OR Location__c = :recordId
-            OR FixedActivity__c = :recordId
-            OR RecurringActivity__c = :recordId
+            Group__c IN :recordIds
+            OR Group__r.Division__c IN :recordIds
+            OR Group__r.Division__r.Program__c IN :recordIds
+            OR Activity__c IN :recordIds
+            OR Location__c IN :recordIds
+            OR FixedActivity__c IN :recordIds
+            OR RecurringActivity__c IN :recordIds
           WITH USER_MODE
         ],
         true,
@@ -188,7 +258,7 @@ public with sharing class WeekExceptions {
         [
           SELECT Id
           FROM Coverage__c
-          WHERE RecurringActivity__c = :recordId
+          WHERE RecurringActivity__c IN :recordIds
           WITH USER_MODE
         ],
         true,
@@ -197,13 +267,13 @@ public with sharing class WeekExceptions {
       // A week's drafts and versions go with it, as in Shoresh desktop. A published schedule,
       // and one published once and replaced since, stays, and the week's own delete check
       // refuses the delete (history is kept).
-      if (recordId.getSObjectType() == Week__c.SObjectType) {
+      if (!weekIds.isEmpty()) {
         Database.delete(
           [
             SELECT Id
             FROM Schedule__c
             WHERE
-              Week__c = :recordId
+              Week__c IN :weekIds
               AND Status__c != 'Published'
               AND PublishedAt__c = NULL
             WITH USER_MODE
@@ -212,11 +282,11 @@ public with sharing class WeekExceptions {
           AccessLevel.USER_MODE
         );
       }
-      clearedByScreens.add(recordId);
-      Database.delete(recordId, true, AccessLevel.USER_MODE);
+      clearedByScreens.addAll(recordIds);
+      Database.delete(new List<Id>(recordIds), true, AccessLevel.USER_MODE);
     } catch (Exception e) {
       Database.rollback(beforeDelete);
-      clearedByScreens.remove(recordId);
+      clearedByScreens.removeAll(recordIds);
       throw e;
     }
   }

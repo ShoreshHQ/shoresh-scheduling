@@ -12,7 +12,7 @@ public with sharing class AgentSetupTimes {
   public static Time timeOf(String key, String asked) {
     Time read = read(asked.toLowerCase().replace(' ', '').replace('.', ''));
     if (read == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Give the ' + key.replace('_', ' ') + ' as a time like 9:00 AM.'
       );
     }

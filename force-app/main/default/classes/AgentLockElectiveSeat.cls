@@ -30,7 +30,7 @@ global with sharing class AgentLockElectiveSeat implements AgentRequest.Change {
 
   public String run(Map<String, Object> body) {
     if (!(body.get('locked') instanceof Boolean)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say whether to lock it (locked: true) or unlock it (locked: false).'
       );
     }
@@ -39,16 +39,20 @@ global with sharing class AgentLockElectiveSeat implements AgentRequest.Change {
     CampLabels words = run.labels();
     Decimal seen = AgentElectives.seenOf(body, run);
     AgentElectives.holdAsSeen(run, seen);
-    ElectiveSeats.RunView view = ElectiveSeatsController.openRun(run.id);
-    ElectiveSeats.CamperInfo camper = AgentMoveElectiveSeat.camperOf(
-      view,
-      AgentFields.text(body, 'camper'),
-      words
+    // The run read once: the camper and time are found in it and changed in it (ElectiveRunSeats).
+    ElectiveRunSeats seats = ElectiveRunSeats.forOneSeat(run.id);
+    ElectiveRunNames names = seats.names();
+    ElectiveSeats.CamperInfo camper = names.camper(
+      AgentFields.text(body, 'camper')
     );
-    ElectivePeriod period = AgentMoveElectiveSeat.timeOf(view, body, words);
+    ElectivePeriod period = names.time(
+      AgentFields.text(body, 'day'),
+      AgentFields.text(body, 'time')
+    );
     try {
       // The screen's own padlock.
-      ElectiveSeatsController.changeSeat(
+      ElectiveSeatsController.changeSeatIn(
+        seats,
         JSON.serialize(
           new Map<String, Object>{
             'runId' => run.id,
@@ -61,11 +65,9 @@ global with sharing class AgentLockElectiveSeat implements AgentRequest.Change {
         )
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'That ' +
-          words.singularInSentence('Seats') +
-          ' wasn\'t changed. ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        'That ' + words.singularInSentence('Seats') + ' wasn\'t changed. ',
+        e
       );
     }
     // The screen's own words for it.

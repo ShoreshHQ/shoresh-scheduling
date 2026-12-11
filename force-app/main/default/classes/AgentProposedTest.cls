@@ -37,11 +37,11 @@ private class AgentProposedTest {
 
   /** Chugim offers Archery (confirmed) and Drama (proposed); Bechira offers Drama (proposed). */
   private static void offeringsCamp() {
-    Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2027');
+    Camp__c camp = TestData.camp('Maple Grove (made up)');
+    Season__c season = TestData.season(camp.Id, 'Summer 2027');
     List<Activity__c> activities = new List<Activity__c>{
-      ShoreshTestData.activity(season.Id, 'Archery', null),
-      ShoreshTestData.activity(season.Id, 'Drama', null)
+      TestData.activity(season.Id, 'Archery', null),
+      TestData.activity(season.Id, 'Drama', null)
     };
     Database.insert(activities, AccessLevel.USER_MODE);
     List<ElectiveSet__c> sets = new List<ElectiveSet__c>{
@@ -97,7 +97,7 @@ private class AgentProposedTest {
   // API-1.100
   @IsTest
   static void readSaysWhatIsProposed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       offeringsCamp();
       Test.startTest();
       List<Object> read = ask(
@@ -117,9 +117,9 @@ private class AgentProposedTest {
   // API-1.100
   @IsTest
   static void nothingProposedIsSaidAndAnUnknownFieldRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c camp = ShoreshTestData.camp('Maple Grove (made up)');
-      ShoreshTestData.season(camp.Id, 'Summer 2027');
+    System.runAs(TestData.scheduler()) {
+      Camp__c camp = TestData.camp('Maple Grove (made up)');
+      TestData.season(camp.Id, 'Summer 2027');
       Test.startTest();
       List<Object> none = ask(
         new AgentReadProposed(),
@@ -144,7 +144,7 @@ private class AgentProposedTest {
   // API-1.101
   @IsTest
   static void confirmIsCampSetupsOwnWithProposedSeen() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       offeringsCamp();
       Test.startTest();
       Integer before = Limits.getQueries();
@@ -165,7 +165,7 @@ private class AgentProposedTest {
   // API-1.101
   @IsTest
   static void confirmedSinceOrUnseenOrUnsaidIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       offeringsCamp();
       Test.startTest();
       List<Object> unseen = ask(
@@ -200,7 +200,7 @@ private class AgentProposedTest {
   // sets follow its Chug words.
   @IsTest
   static void proposedSaysTheCampsOwnWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       offeringsCamp();
       Id campId = [
         SELECT Camp__c

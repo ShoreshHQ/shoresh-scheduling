@@ -1,7 +1,7 @@
 /**
  * Slots already placed in a week's drafts (desktop ExclusionConfirmDialog's count): by group, by
  * activity (each block of a longer one counts), and by location (its activities' cells), in
- * Manual Build and Generated Schedule drafts only. Synthetic camp (ShoreshTestData).
+ * Manual Build and Generated Schedule drafts only. Synthetic camp (TestData).
  */
 @IsTest
 private class PlacedInWeeksTest {
@@ -14,10 +14,8 @@ private class PlacedInWeeksTest {
 
   private static Camp camp() {
     Camp c = new Camp();
-    Season__c season = ShoreshTestData.fullSeason(
-      ShoreshTestData.camp('Test Camp').Id
-    );
-    c.ids = ShoreshTestData.placesAndActivities(season.Id);
+    Season__c season = TestData.fullSeason(TestData.camp('Test Camp').Id);
+    c.ids = TestData.placesAndActivities(season.Id);
     c.weeks = [
       SELECT Id, StartDate__c
       FROM Week__c
@@ -104,7 +102,7 @@ private class PlacedInWeeksTest {
 
   @IsTest
   static void countsEachBlockByGroupActivityAndLocation() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Draft/Manual');
       Id week1 = c.weeks[0].Id;
@@ -132,9 +130,96 @@ private class PlacedInWeeksTest {
     }
   }
 
+  // WEEK-6.17: a fixed or recurring activity counts its own cells, and its location counts them,
+  // so turning one off for a week where it is placed asks first (desktop ExclusionConfirmDialog).
+  @IsTest
+  static void fixedAndRecurringActivitiesCountTheirCellsAndTheirLocations() {
+    System.runAs(TestData.scheduler()) {
+      Camp c = camp();
+      List<TimeBlock__c> blocks = [
+        SELECT Id, Name
+        FROM TimeBlock__c
+        WHERE Program__c = :c.ids.get('Main')
+        ORDER BY StartTime__c
+      ];
+      FixedActivity__c flagpole = new FixedActivity__c(
+        Program__c = c.ids.get('Main'),
+        Name = 'Flagpole',
+        TimeBlock__c = blocks[0].Id,
+        Length__c = 1,
+        Location__c = c.ids.get('Gym')
+      );
+      RecurringActivity__c rest = new RecurringActivity__c(
+        Program__c = c.ids.get('Main'),
+        Name = 'Rest',
+        TimeBlock__c = blocks[1].Id,
+        Length__c = 1,
+        Monday__c = true,
+        Location__c = c.ids.get('Field A')
+      );
+      Database.insert(
+        new List<SObject>{ flagpole, rest },
+        AccessLevel.USER_MODE
+      );
+      c.ids.put('Flagpole', flagpole.Id);
+      c.ids.put('Rest', rest.Id);
+      Schedule__c schedule = new Schedule__c(
+        Program__c = c.ids.get('Main'),
+        Week__c = c.weeks[0].Id,
+        Name = 'Draft',
+        Status__c = 'Draft',
+        Origin__c = 'Manual'
+      );
+      Database.insert(schedule, AccessLevel.SYSTEM_MODE);
+      ScheduleGrid grid = new ScheduleGrid();
+      for (TimeBlock__c block : blocks) {
+        grid.blocks.add(
+          new ScheduleGrid.Block(block.Id, block.Name).at('09:00', '09:45')
+        );
+      }
+      grid.items.add(new ScheduleGrid.Item('F', flagpole.Id, 'Flagpole'));
+      grid.items.add(new ScheduleGrid.Item('R', rest.Id, 'Rest'));
+      grid.groups.add(
+        new ScheduleGrid.GroupRef(c.ids.get('Group A'), 'Group A')
+      );
+      grid.groups.add(
+        new ScheduleGrid.GroupRef(c.ids.get('Group B'), 'Group B')
+      );
+      grid.rows.add(new List<String>{ '1', '2' });
+      grid.rows.add(new List<String>{ '1', '2' });
+      ScheduleDaySaves.write(
+        schedule.Id,
+        new List<ScheduleDaySaves.DaySave>{
+          new ScheduleDaySaves.DaySave(c.weeks[0].StartDate__c, grid, null)
+        }
+      );
+      Id week1 = c.weeks[0].Id;
+      Test.startTest();
+      Map<String, Integer> found = counted(
+        c,
+        new List<RunsIn.WeekOff>{
+          ask(flagpole.Id, week1),
+          ask(rest.Id, week1),
+          ask(c.ids.get('Gym'), week1),
+          ask(c.ids.get('Field A'), week1)
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new Map<String, Integer>{
+          'Flagpole Week 1' => 2,
+          'Rest Week 1' => 2,
+          'Gym Week 1' => 2,
+          'Field A Week 1' => 2
+        },
+        found
+      );
+    }
+  }
+
   @IsTest
   static void aGeneratedDraftCountsAndAVersionDoesNot() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Version/Manual');
       draftWithSwim(c, c.weeks[1], 'Draft/Generated');
@@ -152,12 +237,12 @@ private class PlacedInWeeksTest {
   }
 
   @IsTest
-  static void someoneWithoutShoreshIsRefusedInPlainWords() {
+  static void someoneWithoutTheAppIsRefusedInPlainWords() {
     Camp c;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       c = camp();
     }
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         RunsInController.placedInWeeks(
           new List<RunsIn.WeekOff>{ ask(c.ids.get('Group A'), c.weeks[0].Id) }
@@ -184,7 +269,7 @@ private class PlacedInWeeksTest {
   // CORE-6.19: a day that can't be read is said, never counted as nothing (the question would go missing).
   @IsTest
   static void aDayThatCantBeReadIsSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Draft/Manual');
       ScheduleDay__c day = [
@@ -213,8 +298,8 @@ private class PlacedInWeeksTest {
   // CORE-6.19: a day the screens can't read (here saved by a newer Shoresh) is said too. Before
   // the shared reader (ScheduleDayTexts) it was read past its format and counted.
   @IsTest
-  static void aDaySavedByANewerShoreshIsSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+  static void aDaySavedByANewerVersionIsSaid() {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Draft/Manual');
       ScheduleDay__c day = [
@@ -243,7 +328,7 @@ private class PlacedInWeeksTest {
   // CORE-6.19: days past the query cap are said, never left out of the count.
   @IsTest
   static void daysPastTheCapAreSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = camp();
       draftWithSwim(c, c.weeks[0], 'Draft/Manual');
       ScheduleDayTexts.queryBudget = 0;

@@ -1,7 +1,7 @@
 /**
- * WeekTickets, the week's ticket (ADR 0005 §9): its stamp, each named rule for a ticket that is
- * missing, blank, empty, different or the same, and the ticket a write leaves. The write is on
- * GeneratedTestData's synthetic camp.
+ * WeekTickets, the week's ticket (ADR 0005 §9): its stamp, what each kind of change takes a
+ * ticket that is missing, blank, empty, different or the same to mean, and the ticket a write
+ * leaves. The write is on GeneratedTestData's synthetic camp.
  */
 @IsTest
 private class WeekTicketsTest {
@@ -28,54 +28,75 @@ private class WeekTicketsTest {
     Assert.areEqual('', WeekTickets.stamp(new List<ScheduleDays.DayGrid>()));
   }
 
-  @IsTest
-  static void blankNeverIsAsSeenOnlyWithTheExactTicket() {
-    Assert.isTrue(WeekTickets.seenBlankNever(WEEK, WEEK), 'match');
-    Assert.isFalse(WeekTickets.seenBlankNever(WEEK, WEEK + '1'), 'mismatch');
-    Assert.isFalse(WeekTickets.seenBlankNever(WEEK, null), 'null');
-    Assert.isFalse(WeekTickets.seenBlankNever('', ''), 'empty, on no days');
-    Assert.isFalse(WeekTickets.seenBlankNever('', ' '), 'blank, on no days');
-    Assert.isFalse(WeekTickets.seenBlankNever('', null), 'null, on no days');
+  private static Boolean seen(
+    WeekTickets.Change change,
+    String now,
+    String ticket
+  ) {
+    return WeekTickets.stillAsSeen(change, now, ticket);
   }
 
+  // LOCK-4.7: a lock, or a change the AI makes, must say what it saw.
   @IsTest
-  static void nullAsEmptyReadsNoTicketAsAWeekWithNoDays() {
-    Assert.isTrue(WeekTickets.seenNullAsEmpty(WEEK, WEEK), 'match');
-    Assert.isFalse(WeekTickets.seenNullAsEmpty(WEEK, WEEK + '1'), 'mismatch');
-    Assert.isFalse(WeekTickets.seenNullAsEmpty(WEEK, null), 'null');
-    Assert.isFalse(WeekTickets.seenNullAsEmpty(WEEK, ''), 'empty');
-    Assert.isTrue(WeekTickets.seenNullAsEmpty('', ''), 'empty, on no days');
-    Assert.isTrue(WeekTickets.seenNullAsEmpty('', null), 'null, on no days');
-    Assert.isFalse(WeekTickets.seenNullAsEmpty('', ' '), 'blank, on no days');
+  static void aLockOrTheAisChangeIsAsSeenOnlyWithTheExactTicket() {
+    WeekTickets.Change ai = WeekTickets.Change.LOCK_OR_AI;
+    Assert.isTrue(seen(ai, WEEK, WEEK), 'match');
+    Assert.isFalse(seen(ai, WEEK, WEEK + '1'), 'mismatch');
+    Assert.isFalse(seen(ai, WEEK, null), 'null');
+    Assert.isFalse(seen(ai, '', ''), 'empty, on no days');
+    Assert.isFalse(seen(ai, '', ' '), 'blank, on no days');
+    Assert.isFalse(seen(ai, '', null), 'null, on no days');
     Assert.isFalse(
-      WeekTickets.seenNullAsEmpty('2026-06-29:null', '2026-06-29:NULL'),
+      seen(ai, '2026-06-29:null', '2026-06-29:NULL'),
       'capitals count'
     );
   }
 
   @IsTest
-  static void nullNeverTakesEmptyAsAWeekWithNoDays() {
-    Assert.isTrue(WeekTickets.seenNullNever(WEEK, WEEK), 'match');
-    Assert.isFalse(WeekTickets.seenNullNever(WEEK, WEEK + '1'), 'mismatch');
-    Assert.isFalse(WeekTickets.seenNullNever(WEEK, null), 'null');
-    Assert.isFalse(WeekTickets.seenNullNever(WEEK, ''), 'empty');
-    Assert.isTrue(WeekTickets.seenNullNever('', ''), 'empty, on no days');
-    Assert.isFalse(WeekTickets.seenNullNever('', null), 'null, on no days');
-    Assert.isFalse(WeekTickets.seenNullNever('', ' '), 'blank, on no days');
+  static void aSaveReadsNoTicketAsAWeekWithNoDays() {
+    WeekTickets.Change save = WeekTickets.Change.SAVE;
+    Assert.isTrue(seen(save, WEEK, WEEK), 'match');
+    Assert.isFalse(seen(save, WEEK, WEEK + '1'), 'mismatch');
+    Assert.isFalse(seen(save, WEEK, null), 'null');
+    Assert.isFalse(seen(save, WEEK, ''), 'empty');
+    Assert.isTrue(seen(save, '', ''), 'empty, on no days');
+    Assert.isTrue(seen(save, '', null), 'null, on no days');
+    Assert.isFalse(seen(save, '', ' '), 'blank, on no days');
+    Assert.isFalse(
+      seen(save, '2026-06-29:null', '2026-06-29:NULL'),
+      'capitals count'
+    );
+  }
+
+  @IsTest
+  static void aWholeWeekChangeTakesEmptyAsAWeekWithNoDaysAndNoTicketAsNever() {
+    WeekTickets.Change wholeWeek = WeekTickets.Change.WHOLE_WEEK;
+    Assert.isTrue(seen(wholeWeek, WEEK, WEEK), 'match');
+    Assert.isFalse(seen(wholeWeek, WEEK, WEEK + '1'), 'mismatch');
+    Assert.isFalse(seen(wholeWeek, WEEK, null), 'null');
+    Assert.isFalse(seen(wholeWeek, WEEK, ''), 'empty');
+    Assert.isTrue(seen(wholeWeek, '', ''), 'empty, on no days');
+    Assert.isFalse(seen(wholeWeek, '', null), 'null, on no days');
+    Assert.isFalse(seen(wholeWeek, '', ' '), 'blank, on no days');
     Assert.isTrue(
-      WeekTickets.seenNullNever('2026-06-29:null', '2026-06-29:NULL'),
+      seen(wholeWeek, '2026-06-29:null', '2026-06-29:NULL'),
       'capitals ignored'
     );
   }
 
   @IsTest
-  static void nullSkipsDoesNotCheckAnUnknownTicket() {
-    Assert.isTrue(WeekTickets.seenNullSkips(WEEK, WEEK), 'match');
-    Assert.isFalse(WeekTickets.seenNullSkips(WEEK, WEEK + '1'), 'mismatch');
-    Assert.isTrue(WeekTickets.seenNullSkips(WEEK, null), 'null');
-    Assert.isFalse(WeekTickets.seenNullSkips(WEEK, ''), 'empty');
-    Assert.isTrue(WeekTickets.seenNullSkips('', ''), 'empty, on no days');
-    Assert.isFalse(WeekTickets.seenNullSkips('', ' '), 'blank, on no days');
+  static void aPreviewDoesNotCheckAnUnknownTicket() {
+    WeekTickets.Change preview = WeekTickets.Change.PREVIEW;
+    Assert.isTrue(seen(preview, WEEK, WEEK), 'match');
+    Assert.isFalse(seen(preview, WEEK, WEEK + '1'), 'mismatch');
+    Assert.isTrue(seen(preview, WEEK, null), 'null');
+    Assert.isFalse(seen(preview, WEEK, ''), 'empty');
+    Assert.isTrue(seen(preview, '', ''), 'empty, on no days');
+    Assert.isFalse(seen(preview, '', ' '), 'blank, on no days');
+    Assert.isTrue(
+      seen(preview, '2026-06-29:null', '2026-06-29:NULL'),
+      'capitals ignored'
+    );
   }
 
   @IsTest
@@ -105,7 +126,7 @@ private class WeekTicketsTest {
   // The ticket a write leaves is the one the week is then read at, without reading it again.
   @IsTest
   static void theTicketAfterADayWriteIsTheWeekAsReadAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       List<ScheduleDays.DayGrid> read = ScheduleDays.read(draftId);

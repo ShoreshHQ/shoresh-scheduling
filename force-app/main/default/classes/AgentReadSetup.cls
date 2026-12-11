@@ -30,14 +30,14 @@ global with sharing class AgentReadSetup implements AgentRequest.SentenceRead {
     List<String> columns = new List<String>();
     for (String key : keys) {
       columns.add(
-        ShoreshSchema.queryName(AgentSetupFields.fieldOf(found.term, key))
+        PackageSchema.queryName(AgentSetupFields.fieldOf(found.term, key))
       );
     }
     SObject now = Database.queryWithBinds(
       'SELECT ' +
         String.join(columns, ', ') +
         ' FROM ' +
-        ShoreshSchema.queryName(found.id.getSObjectType()) +
+        PackageSchema.queryName(found.id.getSObjectType()) +
         ' WHERE Id = :recordId',
       new Map<String, Object>{ 'recordId' => found.id },
       AccessLevel.USER_MODE
@@ -112,7 +112,7 @@ global with sharing class AgentReadSetup implements AgentRequest.SentenceRead {
     }
     return (String) Database.queryWithBinds(
         'SELECT Name FROM ' +
-          ShoreshSchema.queryName(recordId.getSObjectType()) +
+          PackageSchema.queryName(recordId.getSObjectType()) +
           ' WHERE Id = :recordId',
         new Map<String, Object>{ 'recordId' => recordId },
         AccessLevel.USER_MODE

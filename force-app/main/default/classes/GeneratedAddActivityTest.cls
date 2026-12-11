@@ -12,7 +12,7 @@ private class GeneratedAddActivityTest {
 
   @IsTest
   static void aNewNameIsAddedOnceAtZeroTimesAWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();
@@ -54,9 +54,9 @@ private class GeneratedAddActivityTest {
 
   @IsTest
   static void anActivityIsAddedOnlyFromAGeneratedDraft() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
-      Schedule__c version = ShoreshTestData.version(
+      Schedule__c version = TestData.version(
         ids.get('Main'),
         ids.get('Week 1'),
         'Imported from last-summer.xlsx (made up)'

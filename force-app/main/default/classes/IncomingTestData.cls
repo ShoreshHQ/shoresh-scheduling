@@ -1,6 +1,6 @@
 /**
  * A camp for incoming-batch tests (IncomingCamperTest and the others): Camp Willow's Summer 2026
- * (ShoreshTestData.fullSeason) with Chugim (Archery, Swim) in Week 1, and a sending user holding
+ * (TestData.fullSeason) with Chugim (Archery, Swim) in Week 1, and a sending user holding
  * one permission set only, shown the season as a camp's sharing rule would. Synthetic data only.
  */
 @IsTest
@@ -16,6 +16,13 @@ public class IncomingTestData {
     'activity' => new ActivityDoor(),
     'staff' => new StaffDoor()
   };
+  // How the season is shared with a sender (docs/try-camp-setup.md): Read Only for a Read set,
+  // Read/Write for any other. A lookup, not an if: one more branch puts this class over Code
+  // Analyzer's cognitive complexity limit, which fails CI.
+  private static final Map<Boolean, String> SHARED = new Map<Boolean, String>{
+    true => 'Read',
+    false => 'Edit'
+  };
   public Season__c season;
   public Map<String, Id> ids;
   public ElectiveRun__c run;
@@ -28,8 +35,8 @@ public class IncomingTestData {
   /** Chugim in Week 1, offering Archery and Swim. */
   public IncomingTestData withElectives() {
     List<Activity__c> activities = new List<Activity__c>{
-      ShoreshTestData.activity(season.Id, 'Archery', null),
-      ShoreshTestData.activity(season.Id, 'Swim', null)
+      TestData.activity(season.Id, 'Archery', null),
+      TestData.activity(season.Id, 'Swim', null)
     };
     Database.insert(activities, AccessLevel.SYSTEM_MODE);
     ids.put('Archery', activities[0].Id);
@@ -90,15 +97,19 @@ public class IncomingTestData {
     return camper;
   }
 
-  /** A user holding only this permission set, who can see and work in the season. */
+  /**
+   * A user holding only this permission set, shown the season as docs/try-camp-setup.md tells a
+   * camp to share it: Read Only for a connection that only reads (a Read set, which a camp's Flow
+   * also sends as), Read/Write for any other.
+   */
   public User sender(String permissionSet) {
-    User user = ShoreshTestData.userWith(permissionSet);
+    User user = TestData.userWith(permissionSet);
     System.runAs(new User(Id = UserInfo.getUserId())) {
       Database.insert(
         new Season__Share(
           ParentId = season.Id,
           UserOrGroupId = user.Id,
-          AccessLevel = 'Edit'
+          AccessLevel = SHARED.get(permissionSet.startsWith('Read_'))
         ),
         AccessLevel.SYSTEM_MODE
       );
@@ -136,15 +147,28 @@ public class IncomingTestData {
     return answer[row - 1].result + ': ' + answer[row - 1].message;
   }
 
-  /** The season's imports, newest first. */
+  /**
+   * The season's imports, newest first; Created__c and Changed__c each hold the whole of their
+   * half, read back from all its fields (ImportLogged).
+   */
   public List<Import__c> imports() {
-    return [
-      SELECT Id, Files__c, Open__c, Created__c, Changed__c
+    List<Import__c> found = [
+      SELECT
+        Id,
+        Files__c,
+        Open__c,
+        Created__c,
+        Created2__c,
+        Created3__c,
+        Changed__c,
+        Changed2__c,
+        Changed3__c
       FROM Import__c
       WHERE Season__c = :season.Id
       WITH SYSTEM_MODE
       ORDER BY CreatedDate DESC, Name DESC
     ];
+    return ImportTestPlans.wholeLogs(found);
   }
 
   private interface Door {

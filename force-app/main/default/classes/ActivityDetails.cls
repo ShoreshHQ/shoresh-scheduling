@@ -6,10 +6,8 @@
  * left out (null), who can do it stays as it is.
  */
 public with sharing class ActivityDetails {
-  // A rule sent without what was seen in it (word walk W4: the refusal names the field); the
-  // screen's fix is never said to an AI, which has no page (API-1.105).
-  private static final String NOT_SAVED_HERE = ' wasn\'t saved: reload the page and change it again.';
-  private static final String NOT_SAVED = ' wasn\'t saved.';
+  // A rule sent without what was seen in it is refused naming the field (word walk W4), with the
+  // screen's fix never said to an AI, which has no page (AgentRefusal.wasNotSaved, API-1.105).
   private static final String EARLY = 'Early in the week';
   // The only activity fields this save may change.
   private static final Set<Schema.SObjectField> RULE_FIELDS = new Set<Schema.SObjectField>{
@@ -26,10 +24,10 @@ public with sharing class ActivityDetails {
   public static RowSaves.Result save(
     Activity__c rules,
     List<Id> whoCanDoIt,
-    SeenSaves.Ticket ticket
+    SeenTicket ticket
   ) {
     if (rules == null || rules.Id == null) {
-      throw new ShoreshException('Save the new row in the table first.');
+      throw new SchedulingException('Save the new row in the table first.');
     }
     CampLabels labels = labelsFor(rules.Id);
     Activity__c changes = ruleChanges(rules);
@@ -72,22 +70,21 @@ public with sharing class ActivityDetails {
   private static void refuseUnseen(
     Activity__c changes,
     List<Id> whoCanDoIt,
-    SeenSaves.Ticket ticket
+    SeenTicket ticket
   ) {
     Set<String> seenFields = ticket?.seen == null
       ? new Set<String>()
       : ticket.seen.getPopulatedFieldsAsMap().keySet();
     for (String name : changes.getPopulatedFieldsAsMap().keySet()) {
       if (name != 'Id' && !seenFields.contains(name)) {
-        throw new ShoreshException(
-          fieldWords(changes, name) +
-          AgentRefusal.say(NOT_SAVED_HERE, NOT_SAVED)
+        throw new SchedulingException(
+          fieldWords(changes, name) + AgentRefusal.wasNotSaved()
         );
       }
     }
     if (whoCanDoIt != null && ticket?.seenWho == null) {
-      throw new ShoreshException(
-        'Who can do it' + AgentRefusal.say(NOT_SAVED_HERE, NOT_SAVED)
+      throw new SchedulingException(
+        'Who can do it' + AgentRefusal.wasNotSaved()
       );
     }
   }
@@ -101,7 +98,7 @@ public with sharing class ActivityDetails {
       Activity__c.EarlyWeekCount__c => EARLY,
       Activity__c.EarlyWeekByDay__c => EARLY
     };
-    return words.get(ShoreshSchema.field(Activity__c.SObjectType, name));
+    return words.get(PackageSchema.field(Activity__c.SObjectType, name));
   }
 
   /**
@@ -134,7 +131,7 @@ public with sharing class ActivityDetails {
       WITH USER_MODE
     ];
     if (found.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That was not found, or you do not have access to it.'
       );
     }
@@ -144,7 +141,7 @@ public with sharing class ActivityDetails {
   private static Activity__c ruleChanges(Activity__c rules) {
     Activity__c changes = new Activity__c(Id = rules.Id);
     // Only the rule fields the screen sent (a field left out stays as it is).
-    for (Schema.SObjectField field : ShoreshSchema.populatedFields(rules)) {
+    for (Schema.SObjectField field : PackageSchema.populatedFields(rules)) {
       if (RULE_FIELDS.contains(field)) {
         changes.put(field, rules.get(field));
       }
@@ -166,7 +163,7 @@ public with sharing class ActivityDetails {
       }
       Schema.SObjectType kind = target.getSObjectType();
       if (kind != Division__c.SObjectType && kind != Group__c.SObjectType) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'Who can do it can only name ' +
             labels.pluralInSentence('Division') +
             ' and ' +

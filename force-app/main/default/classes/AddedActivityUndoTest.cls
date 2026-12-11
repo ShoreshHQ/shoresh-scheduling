@@ -64,7 +64,7 @@ private class AddedActivityUndoTest {
   // LOCK-4.12
   @IsTest
   static void anActivityTypedIntoACellStartsAtZeroTimesAWeek() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Week week = manualWeek();
       Test.startTest();
       ManualBuildViews.ActivityOption added = ManualBuildController.addActivity(
@@ -89,7 +89,7 @@ private class AddedActivityUndoTest {
   // LOCK-5.5
   @IsTest
   static void undoTakesOffTheActivityItsStepAddedWhenNothingElseUsesIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Week week = manualWeek();
       // A slip of the keys, added from the cell and placed, then undone.
       ManualBuildViews.ActivityOption slip = ManualBuildController.addActivity(
@@ -118,7 +118,7 @@ private class AddedActivityUndoTest {
   // LOCK-5.5
   @IsTest
   static void undoKeepsTheActivityWhereAnotherCellOrAVersionHasIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Week week = manualWeek();
       Id zoo = ManualBuildController.addActivity(week.draftId, 'Zoo trip').id;
       put(week, '', 'A:' + zoo);
@@ -137,7 +137,7 @@ private class AddedActivityUndoTest {
   // LOCK-5.5
   @IsTest
   static void undoKeepsTheActivityWhileAnotherCellStillHasIt() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Week week = manualWeek();
       Id zoo = ManualBuildController.addActivity(week.draftId, 'Zoo trip').id;
       put(week, '', 'A:' + zoo);
@@ -169,7 +169,7 @@ private class AddedActivityUndoTest {
   // LOCK-5.5
   @IsTest
   static void aNameTheSeasonHasIsNeverMadeAndNeverTakenOff() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Week week = manualWeek();
       // Someone else's new activity, not yet changed: the add finds it.
       Activity__c theirs = new Activity__c(
@@ -192,7 +192,7 @@ private class AddedActivityUndoTest {
   // LOCK-5.5
   @IsTest
   static void onlyADraftTakesAnActivityOff() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Week week = manualWeek();
       Id zoo = ManualBuildController.addActivity(week.draftId, 'Zoo trip').id;
       String refused;
@@ -212,7 +212,7 @@ private class AddedActivityUndoTest {
   // LOCK-5.5
   @IsTest
   static void undoKeepsTheActivityOnceItIsSetUpOnActivities() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Week week = manualWeek();
       Id zoo = ManualBuildController.addActivity(week.draftId, 'Zoo trip').id;
       Id pond = ManualBuildController.addActivity(week.draftId, 'Pond').id;
@@ -239,7 +239,7 @@ private class AddedActivityUndoTest {
   // LOCK-4.12, LOCK-5.5
   @IsTest
   static void generatedScheduleAddsAtZeroAndTakesOffTheSameWay() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       Test.startTest();

@@ -1,0 +1,675 @@
+@import "c/tokens";
+
+/*
+ * The shared table pattern (docs/design/setup/groups.html; ADR 0015 choice 11). Rows sit raised,
+ * one under another with a fine gap, and their fields read as words at rest: the edges of a
+ * field, its chevron and the row's end tools show only under the pointer or while the row is
+ * being edited. Salesforce's fields are styled at rest by the page's Table stylesheet
+ * (their insides are out of reach of this file).
+ */
+:host {
+  display: block;
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+}
+
+.section_apart {
+  margin-top: var(--scheduler-s5);
+}
+
+/* A section's heading: its name in the title style, its count in secondary words. */
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  height: var(--scheduler-control-h);
+  margin: 0 0 var(--scheduler-s1);
+  padding: 0 var(--scheduler-space-control-x);
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.section-count {
+  color: var(--scheduler-text-2);
+  font-size: var(--scheduler-font-size);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* Wide tables (many columns) scroll inside themselves, never the page; on a setup screen the
+   whole list scrolls instead, so the column names and every section stay lined up. Not called
+   "scroll": Salesforce's page has .forceStyle .scroll { overflow: auto }, which reached in and
+   kept every table scrolling on its own. */
+.table-scroll {
+  overflow-x: var(--scheduler-table-scroll, auto);
+}
+
+.list {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0 var(--scheduler-s1);
+}
+
+/* The column names: set like rail items, on the zone's own surface. */
+.th {
+  height: var(--scheduler-control-h);
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
+  font-weight: 400;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.th_end .head-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The column names for the eye, above the first section: no row gap under them. */
+.list_head {
+  border-spacing: 0;
+}
+
+/* Read out with every cell, not shown: the copy above the first section is the one seen. */
+.head_hidden .th {
+  height: 0;
+  padding: 0;
+  line-height: 0;
+}
+
+.head_hidden .head-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- a row: the one raised treatment, across its cells ---------- */
+
+.row > td {
+  height: calc(var(--scheduler-u) * 9);
+  padding: 0 2px;
+  vertical-align: middle;
+  background: var(--scheduler-color-primary-50);
+  border-top: 1px solid rgba(128, 141, 116, 0.22);
+  border-bottom: 1px solid rgba(128, 141, 116, 0.22);
+  box-shadow: 0 1px 2px -1px rgba(128, 141, 116, 0.35);
+}
+
+.row > td:first-child {
+  border-left: 1px solid rgba(128, 141, 116, 0.22);
+  border-radius: var(--scheduler-radius) 0 0 var(--scheduler-radius);
+}
+
+.row > td:last-child {
+  border-right: 1px solid rgba(128, 141, 116, 0.22);
+  border-radius: 0 var(--scheduler-radius) var(--scheduler-radius) 0;
+}
+
+/* A cell whose value an import guessed: Guessed's corner in its top right corner
+   (c/guessMark, ADR 0006 §21). */
+.row > td.has-guess {
+  position: relative;
+}
+
+/* Under the pointer or being edited: the same half step darker as a grid cell. */
+.row:hover > td,
+.row:focus-within > td {
+  background: var(--scheduler-surface-hover);
+  border-color: rgba(128, 141, 116, 0.4);
+}
+
+/* A row whose details are open beside the table: the 2 px selection line (activities.html). */
+.row_selected > td,
+.row_selected:hover > td,
+.row_selected:focus-within > td {
+  border-color: var(--scheduler-color-highlight);
+  box-shadow:
+    inset 0 1px 0 var(--scheduler-color-highlight),
+    inset 0 -1px 0 var(--scheduler-color-highlight);
+}
+
+.row_selected > td:first-child {
+  box-shadow:
+    inset 0 1px 0 var(--scheduler-color-highlight),
+    inset 0 -1px 0 var(--scheduler-color-highlight),
+    inset 1px 0 0 var(--scheduler-color-highlight);
+}
+
+.row_selected > td:last-child {
+  box-shadow:
+    inset 0 1px 0 var(--scheduler-color-highlight),
+    inset 0 -1px 0 var(--scheduler-color-highlight),
+    inset -1px 0 0 var(--scheduler-color-highlight);
+}
+
+.row_selected .tools {
+  opacity: 1;
+}
+
+/* A row whose details are open joins them: square bottom corners. */
+.row_open > td:first-child {
+  border-bottom-left-radius: 0;
+}
+
+.row_open > td:last-child {
+  border-bottom-right-radius: 0;
+}
+
+/* The blank row: no fill, no raise, a dashed edge; clearly not a row yet. */
+.add-row > td,
+.add-row:hover > td,
+.add-row:focus-within > td {
+  background: transparent;
+  box-shadow: none;
+  border-color: rgba(38, 35, 27, 0.28);
+  border-top-style: dashed;
+  border-bottom-style: dashed;
+}
+
+.add-row > td:first-child {
+  border-left-style: dashed;
+}
+
+.add-row > td:last-child {
+  border-right-style: dashed;
+}
+
+/* An offering an import proposed and no one has confirmed (repo ADR 0018): the missing shows by
+   its outline, a dashed edge on a row that is otherwise like the rest. */
+.row_proposed > td,
+.row_proposed:hover > td,
+.row_proposed:focus-within > td {
+  border-color: rgba(38, 35, 27, 0.4);
+  border-top-style: dashed;
+  border-bottom-style: dashed;
+}
+
+.row_proposed > td:first-child {
+  border-left-style: dashed;
+}
+
+.row_proposed > td:last-child {
+  border-right-style: dashed;
+}
+
+/* A refused change still on the row: a mark at its start until it is saved or put back. */
+.not-saved > td:first-child {
+  box-shadow: inset 3px 0 0 var(--scheduler-color-text);
+}
+
+.cell-line {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-space-word);
+  min-width: 0;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.plus {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: var(--scheduler-space-control-x);
+  fill: none;
+  stroke: var(--scheduler-text-2);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* Words that are not a field (a saved-only choice, what a place holds). */
+.fixed {
+  display: block;
+  padding: 0 var(--scheduler-space-control-x);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell_readonly .fixed {
+  color: var(--scheduler-text-2);
+}
+
+.who {
+  color: var(--scheduler-text-2);
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--scheduler-space-control-x);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell_note {
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
+  white-space: normal;
+}
+
+/* Who it covers: the rule is quiet, a narrower choice is a value; its Change shows with the
+   row's tools (faded, never hidden, so Tab still reaches it). */
+.who.exception,
+.fixed.exception {
+  color: var(--scheduler-text-1);
+  font-weight: 500;
+}
+
+.who-change {
+  flex: none;
+  opacity: 0;
+}
+
+.row:hover .who-change,
+.row:focus-within .who-change,
+.who-change[aria-label^="Done"] {
+  opacity: 1;
+}
+
+/* ---------- how often: bars at rest, the numbers in their place on hover or edit ---------- */
+
+.often {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.bars {
+  display: flex;
+  gap: 2px;
+  padding: 0 var(--scheduler-space-control-x);
+}
+
+/* One slot a week: at least is the highlight, up to at most its tint, the rest empty wells. */
+.bar {
+  display: block;
+  flex: none;
+  width: 6px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--scheduler-color-primary-300);
+  box-shadow: inset 0 1px 2px rgba(128, 141, 116, 0.16);
+}
+
+.bar_min {
+  background: var(--scheduler-color-highlight);
+  box-shadow: none;
+}
+
+.bar_max {
+  background: rgba(31, 102, 81, 0.45);
+  box-shadow: none;
+}
+
+.often-fields {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.often-fields lightning-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.often-dash {
+  flex: none;
+  color: var(--scheduler-text-2);
+}
+
+.row:hover .often-fields,
+.row:focus-within .often-fields,
+.often_open .often-fields {
+  display: flex;
+}
+
+.row:hover .bars,
+.row:focus-within .bars {
+  display: none;
+}
+
+/* ---------- seats: words at rest, the number and No limit in their place on hover or edit ---------- */
+
+.seats {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.seats-text {
+  display: block;
+  padding: 0 var(--scheduler-space-control-x);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seats-fields {
+  display: none;
+  align-items: center;
+  gap: var(--scheduler-s1);
+  min-width: 0;
+}
+
+.seats-fields lightning-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.no-limit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  color: var(--scheduler-text-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Room round the small tick so it is a fair target beside the number (WCAG 2.5.8, 24px). */
+.no-limit-box {
+  margin: 0 2px 0 6px;
+  accent-color: var(--scheduler-color-highlight);
+}
+
+.no-limit-box:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+.row:hover .seats-fields,
+.row:focus-within .seats-fields,
+.seats_open .seats-fields {
+  display: flex;
+}
+
+.row:hover .seats-text,
+.row:focus-within .seats-text,
+.seats_open .seats-text {
+  display: none;
+}
+
+/* "Needs a look": the dot (c/dot), its words on hover, focus, or tap. */
+.flag {
+  display: inline-block;
+  flex: none;
+}
+
+.merge {
+  flex: none;
+  height: calc(var(--scheduler-control-h) - var(--scheduler-s2));
+}
+
+/* ---------- the weeks: the exception in words, the strip in its place on hover or edit ---------- */
+
+.cell_weeks {
+  padding: 0 var(--scheduler-space-control-x);
+  white-space: nowrap;
+}
+
+/* The rule is quiet; the exception is a value. */
+.weeks-text {
+  color: var(--scheduler-text-2);
+}
+
+.days-text {
+  display: block;
+  padding: 0 var(--scheduler-space-control-x);
+  color: var(--scheduler-text-2);
+}
+
+.days-text.exception,
+.weeks-text.exception {
+  color: var(--scheduler-text-1);
+  font-weight: 500;
+}
+
+.strip {
+  display: none;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+/* row_asking: a "Turn off ... ?" question about this row is open (it has focus and covers the row). */
+.row:hover .strip,
+.row:focus-within .strip,
+.row_asking .strip {
+  display: flex;
+}
+
+.row:hover .weeks-text,
+.row:focus-within .weeks-text,
+.row_asking .weeks-text,
+.row:hover .days-text,
+.row:focus-within .days-text {
+  display: none;
+}
+
+/* Read only (an archived season): the weeks stay in words; there is no strip to show. */
+.row_read:hover .weeks-text,
+.row_read:focus-within .weeks-text {
+  display: inline;
+}
+
+/* Days as a strip (Programs' "Runs on"): the ticks always, never the words. */
+.days_strip .days-text {
+  display: none;
+}
+
+.days_strip .strip {
+  display: flex;
+}
+
+/* A worked-out cell with a problem (Programs: no time blocks): the bronze needs-a-look dot in
+   its top right corner, where an import's guess sits (the cell is its containing block). */
+.problem {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+}
+
+/* A day's tick holds its short name. */
+.cell_days .strip {
+  padding: 2px var(--scheduler-space-control-x);
+}
+
+.chip-face_day {
+  width: auto;
+  min-width: calc(var(--scheduler-u) * 8);
+  padding: 0 var(--scheduler-s1);
+}
+
+/* One week: on is a highlight tint (the grid's filled state), off an empty slot. */
+.chip {
+  position: relative;
+  display: block;
+  flex: none;
+  margin: 0;
+  cursor: pointer;
+}
+
+.chip-box {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chip-face {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--scheduler-s5);
+  height: calc(var(--scheduler-u) * 5);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--scheduler-edge);
+  color: var(--scheduler-text-2);
+  font-family: var(--scheduler-font-mono);
+  font-size: var(--scheduler-font-size-label);
+}
+
+.chip-box:checked + .chip-face {
+  background: rgba(31, 102, 81, 0.14);
+  box-shadow: none;
+  color: var(--scheduler-color-highlight-press);
+  font-weight: 500;
+}
+
+.chip-box:focus-visible + .chip-face {
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+.chip-box:disabled,
+.chip-box:disabled + .chip-face {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* ---------- the row's end: delete and the details chevron, shown on hover or edit ---------- */
+
+.cell_end {
+  padding-right: var(--scheduler-s1);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* A change offered at the row's end in words (a proposed offering's Confirm): under the pointer,
+   as the approved mock-up draws it, and with the keyboard in the row. Like the tools it only
+   fades, so Tab still reaches it (repo ADR 0018 choice 15). */
+.end-action {
+  height: calc(var(--scheduler-control-h) - var(--scheduler-s2));
+  vertical-align: middle;
+  opacity: 0;
+}
+
+.row:hover .end-action,
+.row:focus-within .end-action,
+.row_selected .end-action {
+  opacity: 1;
+}
+
+.tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--scheduler-space-in-group);
+  vertical-align: middle;
+  opacity: 0;
+}
+
+/* Never hidden from the keyboard: the tools only fade, so Tab still reaches them. */
+.row:hover .tools,
+.row:focus-within .tools {
+  opacity: 1;
+}
+
+.more {
+  height: calc(var(--scheduler-control-h) - var(--scheduler-s2));
+  width: calc(var(--scheduler-control-h) - var(--scheduler-s2));
+}
+
+/* A bare tool (ADR 0015 choice 12): the rail's item, in the secondary words at rest, the
+   highlight under the pointer and with keyboard focus. No other hue. */
+.scheduler-item_tool:hover:not(:disabled),
+.scheduler-item_tool:focus-visible {
+  color: var(--scheduler-color-highlight);
+}
+
+.turned {
+  transform: rotate(90deg);
+}
+
+.add {
+  height: calc(var(--scheduler-control-h) - var(--scheduler-s2));
+}
+
+/* ---------- a row's details and its who list, under it ---------- */
+
+.extra > td {
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x)
+    var(--scheduler-s3);
+  background: var(--scheduler-color-primary-50);
+  border: 1px solid rgba(128, 141, 116, 0.22);
+  border-top: 0;
+  border-radius: 0 0 var(--scheduler-radius) var(--scheduler-radius);
+}
+
+/* The details sit right under their row, not a gap away. */
+.row_open + .extra > td {
+  position: relative;
+  top: calc(-1 * var(--scheduler-s1));
+}
+
+.more-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--scheduler-s3);
+}
+
+.more-field {
+  flex: 0 1 calc(var(--scheduler-u) * 52);
+  min-width: 0;
+}
+
+.more-field_text {
+  flex-grow: 1;
+}
+
+/* A number with its unit beside it: "1 time block". */
+.number-with-unit {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--scheduler-s2);
+}
+
+.number-unit {
+  padding-bottom: var(--scheduler-s2);
+  color: var(--scheduler-text-2);
+  white-space: nowrap;
+}
+
+/* Someone else changed the row: each field the question is about, one under another. */
+.conflict-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.conflict-where {
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.conflict-choices {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+}
+
+.conflict-choices dt {
+  color: var(--scheduler-text-2);
+}
+
+.conflict-choices dd {
+  font-weight: 600;
+}

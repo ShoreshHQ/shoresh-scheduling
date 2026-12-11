@@ -76,7 +76,7 @@ private class PublishedGuardTest {
   // PUB-4.3
   @IsTest
   static void thePublishedScheduleCantBeChangedOrDeletedDirectly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id publishedId = publishNow(startWeek(ids));
       Datetime publishedAt = reread(publishedId).PublishedAt__c;
@@ -120,7 +120,7 @@ private class PublishedGuardTest {
   @IsTest
   static void oneKeptAsHistoryCantBeChangedOrDeletedDirectlyEvenByAnAdmin() {
     Id historyId;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       historyId = publishNow(draftId);
@@ -159,7 +159,7 @@ private class PublishedGuardTest {
 
   @IsTest
   static void itsDaysCantBeChangedAddedOrDeletedDirectly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id publishedId = publishNow(startWeek(ids));
       List<ScheduleDay__c> before = daysOf(publishedId);
@@ -200,7 +200,7 @@ private class PublishedGuardTest {
   // PUB-4.3
   @IsTest
   static void aScheduleIsMadePublishedOnlyByPublish() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       Id versionId = ManualBuildController.saveVersion(draftId, 'Kept');
@@ -245,7 +245,7 @@ private class PublishedGuardTest {
 
   @IsTest
   static void draftsAndOtherVersionsStayEditableDirectly() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id draftId = startWeek(ids);
       Id versionId = ManualBuildController.saveVersion(draftId, 'Kept');
@@ -276,8 +276,8 @@ private class PublishedGuardTest {
   }
 
   @IsTest
-  static void shoreshsOwnRenameStillWorksAndTheMessageUsesTheCampsWords() {
-    System.runAs(ShoreshTestData.scheduler()) {
+  static void ourOwnRenameStillWorksAndTheMessageUsesTheCampsWords() {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Database.insert(
         new CampLabel__c(
@@ -307,7 +307,7 @@ private class PublishedGuardTest {
 
   @IsTest
   static void aScheduleThatBecomesHistoryHasItsDaysCheckedAgain() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id versionId = ManualBuildController.saveVersion(startWeek(ids), 'Kept');
       Id dayId = daysOf(versionId)[0].Id;
@@ -356,7 +356,7 @@ private class PublishedGuardTest {
 
   @IsTest
   static void theImportedWeekCantBeDeletedOrItsDaysChanged() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id importedId = importedVersion(ids);
       ScheduleDay__c day = daysOf(importedId)[0];
@@ -399,7 +399,7 @@ private class PublishedGuardTest {
 
   @IsTest
   static void theImportedWeekCanBeRenamed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id importedId = importedVersion(ids);
       Test.startTest();
@@ -411,7 +411,7 @@ private class PublishedGuardTest {
 
   @IsTest
   static void theImportItselfCanTakeItsWeekAway() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id importedId = importedVersion(ids);
       Test.startTest();
@@ -431,7 +431,7 @@ private class PublishedGuardTest {
 
   @IsTest
   static void otherVersionsCanStillBeDeleted() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = camp();
       Id versionId = ManualBuildController.saveVersion(
         startWeek(ids),

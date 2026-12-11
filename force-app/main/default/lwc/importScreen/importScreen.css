@@ -1,0 +1,445 @@
+@import "c/tokens";
+
+/*
+ * Import last year, as Greg's approved mock-ups draw it (design-research/screens-r1/import.html:
+ * #pick, review A, #done; wiki decision 56): the rail, a hairline, then one page of sections.
+ * Only the design system's tokens and classes (ADR 0015): three colours, the one raised
+ * treatment, the needs-a-look corner, the dashed outline for "noted, not set up yet".
+ */
+:host {
+  display: block;
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+}
+
+.import {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+/* ---------- the rail ---------- */
+
+/* When the files' name and the buttons don't fit on one line (a narrow window), the buttons
+   go under, on the right, rather than the name running under them. */
+.rail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--scheduler-space-in-group);
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-space-pad);
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-space-in-group);
+  min-width: 0;
+}
+
+.side_left {
+  flex: 1 1 12rem;
+}
+
+.side_right {
+  flex: none;
+  justify-content: flex-end;
+}
+
+/* The screen's name sits on the rail as a value, not a page heading. */
+.title {
+  margin: 0;
+  cursor: default;
+}
+
+.title:hover {
+  background: transparent;
+}
+
+.title:focus-visible,
+.section-head:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+/* A block, not the item's flex row (whose own text can't end in "…"), and free to shrink (an item
+   never does): a long name ends in "…". */
+.file-name {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.file-name:hover {
+  background: transparent;
+}
+
+.more {
+  color: var(--scheduler-text-2);
+}
+
+/* ---------- the page ---------- */
+
+.page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-s5);
+  padding: var(--scheduler-s5) var(--scheduler-s6);
+  min-width: 0;
+}
+
+.message {
+  margin: 0;
+  color: var(--scheduler-text-1);
+  font-weight: 500;
+}
+
+/* The start: a well to drop the files on, filling the page. */
+.drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--scheduler-s4);
+  min-height: calc(var(--scheduler-u) * 150);
+  border-radius: var(--scheduler-radius-piece);
+  background: var(--scheduler-surface-drawer);
+  box-shadow: var(--scheduler-well-in);
+}
+
+.drop_over {
+  box-shadow:
+    var(--scheduler-well-in),
+    inset 0 0 0 2px var(--scheduler-color-highlight);
+}
+
+.drop-glyph {
+  width: 40px;
+  height: 40px;
+  fill: none;
+  stroke: var(--scheduler-text-2);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.drop-title {
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 500;
+}
+
+.drop-hint {
+  color: var(--scheduler-text-2);
+}
+
+.choose {
+  color: var(--scheduler-text-1);
+  font-weight: 500;
+}
+
+/* ---------- sections and rows (the shared table pattern) ---------- */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-s1);
+  margin: 0;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  min-height: var(--scheduler-control-h);
+  margin: 0;
+  padding: 0 var(--scheduler-space-control-x);
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+}
+
+.section-head span {
+  color: var(--scheduler-text-2);
+  font-weight: 400;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.6fr);
+  align-items: center;
+  min-height: var(--scheduler-control-h);
+  padding: var(--scheduler-s1) var(--scheduler-s5) var(--scheduler-s1) 0;
+}
+
+.row > span {
+  padding: 0 var(--scheduler-space-control-x);
+  min-width: 0;
+}
+
+.n {
+  font-weight: 500;
+}
+
+.d {
+  color: var(--scheduler-text-2);
+}
+
+.options {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--scheduler-s2);
+}
+
+.choice {
+  height: 26px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+.pick {
+  min-width: calc(var(--scheduler-u) * 48);
+}
+
+.pick_layout {
+  flex: 1;
+}
+
+.tag {
+  color: var(--scheduler-text-2);
+}
+
+/* A pattern's suggestion (MEMO-6.5): marked, not pressed; the question is still open. */
+.choice_suggested {
+  box-shadow: inset 0 0 0 1px var(--scheduler-primary);
+}
+
+/* The needs-a-look corner: top right, as on a grid cell, until the row is answered. */
+.corner {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  padding: 0 !important;
+}
+
+.row_look {
+  box-shadow:
+    inset 0 0 0 1px rgba(38, 35, 27, 0.3),
+    var(--scheduler-raise);
+}
+
+/* ---------- Comes in: quiet counts, each opening into its names ---------- */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(calc(var(--scheduler-u) * 36), 1fr)
+  );
+  gap: var(--scheduler-space-cell-gap);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  /* At least a tile tall: its words ("6 days by number") may take two lines in a narrow one. */
+  min-height: var(--scheduler-tile-h);
+  padding: var(--scheduler-s2) var(--scheduler-space-control-x);
+  border: 0;
+  margin: 0;
+  color: var(--scheduler-text-1);
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  text-align: left;
+}
+
+.tile b {
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.tile span {
+  color: var(--scheduler-text-2);
+}
+
+.tile_button {
+  cursor: pointer;
+}
+
+.tile_button:hover {
+  background: var(--scheduler-surface-hover);
+}
+
+.tile_button:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-raise), var(--scheduler-focus-ring);
+}
+
+.tile_open {
+  outline: 2px solid var(--scheduler-color-highlight);
+  outline-offset: 1px;
+}
+
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--scheduler-s1);
+  margin: var(--scheduler-s2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  height: calc(var(--scheduler-control-h) - 4px);
+  padding: 0 var(--scheduler-space-control-x);
+}
+
+/* ---------- last year's schedule ---------- */
+
+.version {
+  display: flex;
+  align-items: center;
+  gap: var(--scheduler-s5);
+  padding: var(--scheduler-s3) var(--scheduler-space-control-x);
+}
+
+.mini {
+  display: grid;
+  gap: 2px;
+  flex: none;
+  width: 220px;
+  height: 64px;
+}
+
+.mini-cell {
+  display: block;
+  border-radius: 2px;
+  background: var(--scheduler-surface-drawer);
+}
+
+.mini-cell_set {
+  background: var(--scheduler-color-primary-500);
+}
+
+.mini-cell_noted {
+  background: transparent;
+  outline: 1px dashed rgba(38, 35, 27, 0.45);
+  outline-offset: -1px;
+}
+
+.mini-cell_empty {
+  background: var(--scheduler-surface-grid);
+}
+
+.version-words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-s1);
+  min-width: 0;
+}
+
+.version-words b {
+  font-weight: 500;
+}
+
+.version-words span,
+.version-where {
+  color: var(--scheduler-text-2);
+}
+
+.version-where {
+  margin-left: auto;
+}
+
+/* ---------- chips: noted (dashed), deleted, left out ---------- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--scheduler-s1);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--scheduler-control-h) - 4px);
+  padding: 0 var(--scheduler-space-control-x);
+  border-radius: var(--scheduler-radius);
+  color: var(--scheduler-text-1);
+}
+
+.chip_dashed {
+  outline: 1.5px dashed rgba(38, 35, 27, 0.45);
+  outline-offset: -1.5px;
+}
+
+.chip-detail {
+  color: var(--scheduler-text-2);
+}
+
+.bring-back {
+  color: var(--scheduler-color-highlight);
+  font-weight: 500;
+}
+
+/* ---------- placements not in the version, and notes ---------- */
+
+.unplaced {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--scheduler-s1);
+}
+
+.unplaced th,
+.unplaced td {
+  padding: var(--scheduler-s1) var(--scheduler-space-control-x);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: top;
+}
+
+.unplaced thead th {
+  color: var(--scheduler-text-2);
+}
+
+.unplaced tbody th,
+.unplaced tbody td {
+  background: var(--scheduler-color-primary-50);
+}
+
+.unplaced tbody th {
+  font-weight: 500;
+  border-radius: var(--scheduler-radius) 0 0 var(--scheduler-radius);
+}
+
+.unplaced tbody td:last-child {
+  border-radius: 0 var(--scheduler-radius) var(--scheduler-radius) 0;
+}
+
+.lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--scheduler-s2);
+  margin: 0;
+  padding: 0 var(--scheduler-space-control-x);
+  list-style: none;
+}
+
+.line {
+  color: var(--scheduler-text-2);
+}

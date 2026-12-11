@@ -90,7 +90,7 @@ global with sharing class AgentBuild implements AgentRequest.Change {
     Boolean first = week.draft == null;
     String action = actionOf(body, first, week.name);
     String change = changeOf(action, week.name, optionOf(body));
-    GeneratedWeek.Save request = requestOf(body, week, action);
+    GeneratedWeekSave request = requestOf(body, week, action);
     GeneratedWeek.Result saved = save(week, request);
     holdUndo(action, change, saved);
     // Notes the server couldn't keep are said, never hidden, as on the screen.
@@ -119,15 +119,12 @@ global with sharing class AgentBuild implements AgentRequest.Change {
       saved.versionId != null &&
       (action == GeneratedSaves.REBUILD ||
       action == GeneratedSaves.START_OVER);
-    Map<String, Object> undo = AgentUndoHeld.entry(
-      saved.scheduleId,
-      undoable ? 'build' : 'none',
-      change
+    AgentUndoRecord.Made undo = undoable
+      ? AgentUndoRecord.build(saved.scheduleId, change)
+      : AgentUndoRecord.none(saved.scheduleId, change);
+    AgentUndoHeld.hold(
+      undo.after(saved.revision).keeping(saved.versionId, kept)
     );
-    undo.put('seen', saved.revision);
-    undo.put('version', saved.versionId);
-    undo.put('version_name', kept);
-    AgentUndoHeld.hold(undo);
   }
 
   /** The save's action: the Build menu's, asked for on a week built; else Generate or Rebuild. */
@@ -141,10 +138,10 @@ global with sharing class AgentBuild implements AgentRequest.Change {
       return first ? GeneratedSaves.GENERATE : GeneratedSaves.REBUILD;
     }
     if (!BUILD_MENU.contains(asked)) {
-      throw new ShoreshException('The Build menu has no ' + asked + '.');
+      throw new SchedulingException('The Build menu has no ' + asked + '.');
     }
     if (first) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         weekName + ' hasn\'t been built yet. Nothing was changed.'
       );
     }
@@ -199,12 +196,12 @@ global with sharing class AgentBuild implements AgentRequest.Change {
   }
 
   /** What the screen's save reads. */
-  private static GeneratedWeek.Save requestOf(
+  private static GeneratedWeekSave requestOf(
     Map<String, Object> body,
     AgentWeeks.Week week,
     String action
   ) {
-    GeneratedWeek.Save request = new GeneratedWeek.Save();
+    GeneratedWeekSave request = new GeneratedWeekSave();
     request.programId = week.program.Id;
     request.weekId = week.weekId;
     request.scheduleId = week.draft?.Id;
@@ -212,22 +209,36 @@ global with sharing class AgentBuild implements AgentRequest.Change {
     request.action = action;
     request.option = optionOf(body);
     request.days = daysOf(body);
-    request.engineNotes = (String) body.get('engine_notes');
+    request.engineNotes = notesOf(body);
     return request;
+  }
+
+  /**
+   * The engine's notes, as the text the build gave; anything else is refused in plain words with
+   * nothing changed, never a support code (API-1.172).
+   */
+  private static String notesOf(Map<String, Object> body) {
+    Object notes = body.get('engine_notes');
+    if (notes == null || notes instanceof String) {
+      return (String) notes;
+    }
+    throw new SchedulingException(
+      'The engine_notes must be the text the build gave. Nothing was changed.'
+    );
   }
 
   /** The screen's own save; what it saved, or a conflict or refusal in its words. */
   private static GeneratedWeek.Result save(
     AgentWeeks.Week week,
-    GeneratedWeek.Save request
+    GeneratedWeekSave request
   ) {
     GeneratedWeek.Result result;
     try {
       result = GeneratedScheduleController.saveWeek(request);
     } catch (Exception e) {
-      throw new ShoreshException(
-        failedOf(request.action, request.option, week.name) +
-        ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        failedOf(request.action, request.option, week.name),
+        e
       );
     }
     if (result.conflict) {
@@ -236,9 +247,21 @@ global with sharing class AgentBuild implements AgentRequest.Change {
     return result;
   }
 
+  /**
+   * The option asked for: Option 1 when none is sent, else a whole number from 1. Anything else
+   * (text, a fraction, 0) is refused, never read as Option 1 (API-1.172).
+   */
   private static Integer optionOf(Map<String, Object> body) {
     Object option = body.get('option');
-    return option instanceof Integer ? (Integer) option : 1;
+    if (option == null) {
+      return 1;
+    }
+    if (option instanceof Integer && (Integer) option >= 1) {
+      return (Integer) option;
+    }
+    throw new SchedulingException(
+      'The option must be a whole number from 1, like 2. Nothing was changed.'
+    );
   }
 
   private static List<GeneratedWeek.Day> daysOf(Map<String, Object> body) {
@@ -248,7 +271,7 @@ global with sharing class AgentBuild implements AgentRequest.Change {
         List<GeneratedWeek.Day>.class
       );
     } catch (JSONException e) {
-      throw new ShoreshException('The days built could not be read.');
+      throw new SchedulingException('The days built could not be read.');
     }
   }
 }

@@ -2,7 +2,7 @@
 private class CampLabelsTest {
   @IsTest
   static void modelTermsShowWhenACampHasNoLabels() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     CampLabels labels = CampLabels.forCamp(camp.Id);
     Assert.areEqual('Group', labels.singular('Group'));
     Assert.areEqual('Groups', labels.plural('Group'));
@@ -20,7 +20,7 @@ private class CampLabelsTest {
 
   @IsTest
   static void campLabelsReplaceModelTermsExactlyAsTyped() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new CampLabel__c(
         Camp__c = camp.Id,
@@ -43,7 +43,7 @@ private class CampLabelsTest {
   // CORE-1.34
   @IsTest
   static void wordsLeftStandardFollowTheCampsWordTheyBelongTo() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new List<CampLabel__c>{
         new CampLabel__c(
@@ -72,7 +72,7 @@ private class CampLabelsTest {
     );
     // Typing the standard word back keeps it: the camp's own choice beats the word it follows.
     // Saving the list as read changes nothing.
-    CampLabels.save(camp.Id, labels.all());
+    CampLabels.save(camp.Id, seenAll(labels.all()));
     Assert.areEqual(
       2,
       [
@@ -88,6 +88,7 @@ private class CampLabelsTest {
     typed.modelPlural = 'Elective sets';
     typed.singular = 'Elective set';
     typed.plural = 'Elective sets';
+    typed.seen = 'Chug / Chugim';
     CampLabels.save(camp.Id, new List<CampLabels.TermLabel>{ typed });
     Assert.areEqual(
       'Elective set',
@@ -97,7 +98,7 @@ private class CampLabelsTest {
 
   @IsTest
   static void articlesAndTheSeatsTitleFollowTheCampsWords() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new List<CampLabel__c>{
         new CampLabel__c(
@@ -133,7 +134,7 @@ private class CampLabelsTest {
   // CORE-1.36
   @IsTest
   static void anOfferingIsSaidInTheCampsElectiveWords() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     Database.insert(
       new CampLabel__c(
         Camp__c = camp.Id,
@@ -156,7 +157,7 @@ private class CampLabelsTest {
         Assert.isFalse(row.isCustom);
       }
     }
-    CampLabels.save(camp.Id, labels.all());
+    CampLabels.save(camp.Id, seenAll(labels.all()));
     Assert.areEqual(
       1,
       [SELECT COUNT() FROM CampLabel__c WHERE Camp__c = :camp.Id],
@@ -178,8 +179,8 @@ private class CampLabelsTest {
 
   @IsTest
   static void labelsBelongToTheirOwnCamp() {
-    Camp__c willow = ShoreshTestData.camp('Camp Willow');
-    Camp__c cedar = ShoreshTestData.camp('Camp Cedar');
+    Camp__c willow = TestData.camp('Camp Willow');
+    Camp__c cedar = TestData.camp('Camp Cedar');
     Database.insert(
       new CampLabel__c(
         Camp__c = willow.Id,
@@ -198,7 +199,7 @@ private class CampLabelsTest {
 
   @IsTest
   static void allListsEveryTermWithItsLabel() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     CampLabel__c bunk = new CampLabel__c(
       Camp__c = camp.Id,
       ModelTerm__c = 'Group',
@@ -230,7 +231,7 @@ private class CampLabelsTest {
 
   @IsTest
   static void keyIsFilledAndASecondLabelForTheSameTermIsRefused() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     CampLabel__c first = new CampLabel__c(
       Camp__c = camp.Id,
       ModelTerm__c = 'Group',
@@ -266,7 +267,7 @@ private class CampLabelsTest {
 
   @IsTest
   static void twoLabelsForOneTermInOneSaveAreRefused() {
-    Camp__c camp = ShoreshTestData.camp('Camp Willow');
+    Camp__c camp = TestData.camp('Camp Willow');
     List<Database.SaveResult> results = Database.insert(
       new List<CampLabel__c>{
         new CampLabel__c(
@@ -288,13 +289,25 @@ private class CampLabelsTest {
     Assert.isFalse(results[0].isSuccess() && results[1].isSuccess());
   }
 
+  /** Each word with what it shows now: as the screen sends what it read (CORE-6.26). */
+  private static List<CampLabels.TermLabel> seenAll(
+    List<CampLabels.TermLabel> rows
+  ) {
+    for (CampLabels.TermLabel row : rows) {
+      row.seen = CampLabelSaves.shown(row);
+    }
+    return rows;
+  }
+
+  // CORE-1.37: a save finds each word's record itself; a record sent with a word (a program's, or
+  // another camp's word) is never the one changed or removed.
   @IsTest
-  static void onlyThisCampsOwnLabelsAreChangedOrRemoved() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Camp__c willow = ShoreshTestData.camp('Camp Willow');
-      Camp__c cedar = ShoreshTestData.camp('Camp Cedar');
-      Season__c season = ShoreshTestData.season(willow.Id, 'Summer 2026');
-      Program__c main = ShoreshTestData.program(season.Id, 'Main');
+  static void aSentRecordIsNeverTheOneSaved() {
+    System.runAs(TestData.scheduler()) {
+      Camp__c willow = TestData.camp('Camp Willow');
+      Camp__c cedar = TestData.camp('Camp Cedar');
+      Season__c season = TestData.season(willow.Id, 'Summer 2026');
+      Program__c main = TestData.program(season.Id, 'Main');
       CampLabel__c cedars = new CampLabel__c(
         Camp__c = cedar.Id,
         ModelTerm__c = 'Group',
@@ -302,38 +315,50 @@ private class CampLabelsTest {
         Plural__c = 'Cabins'
       );
       Database.insert(cedars, AccessLevel.SYSTEM_MODE);
-      // Blank words with a program's Id would delete the program; words with another camp's
-      // label Id would change that camp's label.
+      // Blank words with a program's Id; words with another camp's word's Id.
       Map<Id, String> sent = new Map<Id, String>{
         main.Id => '/',
         cedars.Id => 'Bunk/Bunks'
       };
       for (Id labelId : sent.keySet()) {
-        List<CampLabels.TermLabel> labels = SeasonSetupController.getLabels(
-          willow.Id
+        CampLabels.TermLabel row = new CampLabels.TermLabel();
+        row.term = 'Group';
+        row.singular = sent.get(labelId).substringBefore('/');
+        row.plural = sent.get(labelId).substringAfter('/');
+        row.labelId = labelId;
+        row.seen = CampLabelSaves.shown(
+          groupOf(SeasonSetupController.getLabels(willow.Id))
         );
-        for (CampLabels.TermLabel row : labels) {
-          if (row.term == 'Group') {
-            row.singular = sent.get(labelId).substringBefore('/');
-            row.plural = sent.get(labelId).substringAfter('/');
-            row.labelId = labelId;
-          }
-        }
-        try {
-          SeasonSetupController.saveCampLabels(willow.Id, labels);
-          Assert.fail('Refused: ' + labelId);
-        } catch (AuraHandledException e) {
-          Assert.areEqual(
-            'Some of these words were changed somewhere else. Reload the page and try again.',
-            e.getMessage()
-          );
-        }
+        SeasonSetupController.saveCampLabels(
+          willow.Id,
+          new List<CampLabels.TermLabel>{ row }
+        );
       }
       Assert.areEqual(
         1,
         [SELECT COUNT() FROM Program__c WHERE Id = :main.Id WITH SYSTEM_MODE]
       );
       Assert.areEqual('Cabin', CampLabels.forCamp(cedar.Id).singular('Group'));
+      // Willow's own word, made the second time, is Willow's own record.
+      Assert.areEqual('Bunk', CampLabels.forCamp(willow.Id).singular('Group'));
+      Assert.areEqual(
+        1,
+        [
+          SELECT COUNT()
+          FROM CampLabel__c
+          WHERE Camp__c = :willow.Id
+          WITH SYSTEM_MODE
+        ]
+      );
     }
+  }
+
+  private static CampLabels.TermLabel groupOf(List<CampLabels.TermLabel> rows) {
+    for (CampLabels.TermLabel row : rows) {
+      if (row.term == 'Group') {
+        return row;
+      }
+    }
+    return null;
   }
 }

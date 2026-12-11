@@ -19,7 +19,7 @@ public with sharing class AgentSetupNames {
       return null;
     }
     if (none && key == 'time_block') {
-      throw new ShoreshException(
+      throw new SchedulingException(
         AgentSetupFields.aOrAn(found.kind) +
         ' needs its time block (time_block).'
       );
@@ -73,7 +73,12 @@ public with sharing class AgentSetupNames {
           FROM Location__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY
+            LocationType__r.SortOrder__c NULLS LAST,
+            LocationType__r.Name NULLS LAST,
+            SortOrder__c NULLS LAST,
+            Name,
+            Id
         ];
       }
       when 'LocationType' {
@@ -82,7 +87,7 @@ public with sharing class AgentSetupNames {
           FROM LocationType__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'Activity' {
@@ -91,7 +96,7 @@ public with sharing class AgentSetupNames {
           FROM Activity__c
           WHERE Season__c = :seasonId
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when 'Division' {
@@ -100,7 +105,7 @@ public with sharing class AgentSetupNames {
           FROM Division__c
           WHERE Program__c = :programId AND NoDivision__c = FALSE
           WITH USER_MODE
-          ORDER BY SortOrder__c, Name
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
         ];
       }
       when else {
@@ -109,7 +114,7 @@ public with sharing class AgentSetupNames {
           FROM TimeBlock__c
           WHERE Program__c = :programId
           WITH USER_MODE
-          ORDER BY SortOrder__c, StartTime__c, Name
+          ORDER BY StartTime__c, SortOrder__c, Id
         ];
       }
     }
@@ -124,13 +129,13 @@ public with sharing class AgentSetupNames {
     String asked,
     List<String> words
   ) {
-    List<SObject> found = AgentNamed.called(rows, asked);
+    List<SObject> found = FoundByName.called(rows, asked);
     if (found.size() == 1) {
       return found[0].Id;
     }
     if (!found.isEmpty()) {
-      throw new ShoreshException(AgentNamed.sameNameSaid(found, words[1]));
+      throw new SchedulingException(FoundByName.sameNameSaid(found, words[1]));
     }
-    throw new ShoreshException(AgentNamed.noneSaid(words, asked, rows));
+    throw new SchedulingException(FoundByName.noneSaid(words, asked, rows));
   }
 }

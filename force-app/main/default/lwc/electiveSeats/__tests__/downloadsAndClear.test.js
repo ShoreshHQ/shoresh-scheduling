@@ -1,0 +1,534 @@
+// Elective seats, the downloads and end-of-season Clear on the screen (electives slice E10; repo
+// ADR 0018 choices 51 to 58): Download only once final, and why before; each download made and
+// said; the rosters printed; Clear taking over the screen, the whole season or one week, exactly
+// what it drew, refused with the reason, and Cancel. With axe. Names are made up.
+import { createElement } from "lwc";
+import ElectiveSeats from "c/electiveSeats";
+import seatsSetup from "@salesforce/apex/ElectiveSeatsController.seatsSetup";
+import openRun from "@salesforce/apex/ElectiveSeatsController.openRun";
+import runDownload from "@salesforce/apex/ElectiveSeatsController.runDownload";
+import clearPicture from "@salesforce/apex/ElectiveSeatsController.clearPicture";
+import clearElectives from "@salesforce/apex/ElectiveSeatsController.clearElectives";
+import { downloadWorkbook } from "c/download";
+import { buildTerms } from "c/terms";
+import { nsRecord } from "test-support/namespace";
+import { assignedView } from "./data/run";
+import { finalDownload, finalView } from "./data/download";
+import { PICTURE } from "./data/clear";
+import { flush } from "test-support/flush";
+
+const apex = () => ({ default: jest.fn() });
+jest.mock("@salesforce/apex/ElectiveSeatsController.seatsSetup", () => apex(), {
+  virtual: true
+});
+jest.mock("@salesforce/apex/ElectiveSeatsController.openRun", () => apex(), {
+  virtual: true
+});
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.assignSeats",
+  () => apex(),
+  { virtual: true }
+);
+jest.mock("@salesforce/apex/ElectiveSeatsController.changeSeat", () => apex(), {
+  virtual: true
+});
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.finalizeRun",
+  () => apex(),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.startNewVersion",
+  () => apex(),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.runDownload",
+  () => apex(),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.clearPicture",
+  () => apex(),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/ElectiveSeatsController.clearElectives",
+  () => apex(),
+  { virtual: true }
+);
+jest.mock("c/download", () => ({
+  ...jest.requireActual("c/download"),
+  downloadWorkbook: jest.fn(() => Promise.resolve())
+}));
+
+const SETUP = {
+  season: { Id: "se1", Name: "Summer 2027", Camp__c: "ca1" },
+  weeks: [
+    { Id: "w1", Name: "Week 1" },
+    { Id: "w2", Name: "Week 2" },
+    { Id: "w3", Name: "Week 3" }
+  ],
+  programs: [{ program: { Id: "p1", Name: "Main" }, divisions: [] }],
+  schedules: [
+    {
+      Id: "s1",
+      Program__c: "p1",
+      Week__c: "w1",
+      Status__c: "Draft",
+      Origin__c: "Manual"
+    }
+  ],
+  electives: {
+    sets: [{ Id: "e1", Name: "Chugim" }],
+    offerings: [],
+    linkedChoices: []
+  },
+  activities: [],
+  labels: []
+};
+
+const $ = (element, selector) => element.shadowRoot.querySelector(selector);
+const $$ = (element, selector) => [
+  ...element.shadowRoot.querySelectorAll(selector)
+];
+function text(node) {
+  return node ? node.textContent.replace(/\s+/g, " ").trim() : null;
+}
+const pop = (element, id) => $(element, `c-rail-pop[data-id="${id}"]`);
+const choose = async (element, id, value) => {
+  pop(element, id).dispatchEvent(
+    new CustomEvent("select", { detail: { value } })
+  );
+  await flush();
+};
+
+async function render(view) {
+  seatsSetup.mockResolvedValue({ runs: [view.run] });
+  openRun.mockResolvedValue(view);
+  const element = createElement("c-elective-seats", {
+    is: ElectiveSeats
+  });
+  element.terms = buildTerms([
+    { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true },
+    { term: "Seats", singular: "Seats", plural: "Seats", isCustom: false },
+    {
+      term: "ElectiveSet",
+      singular: "Elective set",
+      plural: "Elective sets",
+      isCustom: false
+    }
+  ]);
+  element.setup = nsRecord(SETUP);
+  document.body.appendChild(element);
+  await flush();
+  return element;
+}
+
+/** Five reads in a row fail (FAILED_READS), three seconds apart. */
+async function fiveFailedReads(left = 5) {
+  if (!left) return;
+  jest.advanceTimersByTime(3000);
+  await flush();
+  await fiveFailedReads(left - 1);
+}
+
+afterEach(() => {
+  while (document.body.firstChild)
+    document.body.removeChild(document.body.firstChild);
+  jest.clearAllMocks();
+});
+
+describe("downloads come once seats are final", () => {
+  // Word walk W4: no "Download after Finalize" row; Download shows once seats are Final.
+  it("a draft run shows no Download, and offers Clear", async () => {
+    const element = await render(assignedView());
+    expect(pop(element, "download")).toBeNull();
+    const state = pop(element, "state");
+    // Nothing about Download in the row, said or read out (no "Download, after Finalize").
+    const readOut = [...state.querySelectorAll("[aria-label]")].map((n) =>
+      n.getAttribute("aria-label")
+    );
+    expect([state.textContent, ...readOut].join(" ")).not.toMatch(/download/i);
+    expect(text(state.querySelector('[data-id="clear-open"]'))).toBe(
+      "Clear at season end…"
+    );
+  });
+
+  it("a final run's main button is Download, with the mock-up's menu", async () => {
+    const element = await render(finalView());
+    const menu = pop(element, "download");
+    expect(menu.primary).toBe(true);
+    expect(
+      [...menu.querySelectorAll('[role="menuitem"]')].map(
+        (r) => r.getAttribute("aria-label") || text(r)
+      )
+    ).toEqual([
+      "Rosters",
+      "Print rosters",
+      "Camper schedules",
+      "Full report",
+      "Campers, to edit and import again",
+      "Clear at season end…"
+    ]);
+    await expect(element).toBeAccessible();
+  });
+
+  it.each([
+    ["rosters", "Chugim Week 1 rosters.xlsx", ["Archery", "Drama", "Pottery"]],
+    ["schedules", "Chugim Week 1 camper schedules.xlsx", ["Camper schedules"]],
+    [
+      "report",
+      "Chugim Week 1 full report.xlsx",
+      ["Camper schedules", "Rosters", "Problems", "Summary"]
+    ],
+    ["campers", "Chugim Week 1 campers.xlsx", ["Campers"]]
+  ])(
+    "%s: made from the final run, saved, and said",
+    async (kind, file, names) => {
+      const element = await render(finalView());
+      runDownload.mockResolvedValue(finalDownload());
+      await choose(element, "download", kind);
+      expect(runDownload).toHaveBeenCalledWith({ runId: "r1" });
+      const [, sheets, fileName] = downloadWorkbook.mock.calls[0];
+      expect(fileName).toBe(file);
+      expect(sheets.map((s) => s.name)).toEqual(names);
+      expect(text($(element, '[data-id="status"]'))).toBe(
+        `Downloaded ${file}.`
+      );
+      expect(element.shadowRoot.activeElement).toBe(pop(element, "download"));
+    }
+  );
+
+  it("reads the run once for several downloads", async () => {
+    const element = await render(finalView());
+    runDownload.mockResolvedValue(finalDownload());
+    await choose(element, "download", "rosters");
+    await choose(element, "download", "report");
+    expect(runDownload).toHaveBeenCalledTimes(1);
+    expect(downloadWorkbook).toHaveBeenCalledTimes(2);
+  });
+
+  it("a refused download says why", async () => {
+    const element = await render(finalView());
+    runDownload.mockRejectedValue({
+      body: { message: "Downloads come once seats are final. Finalize first." }
+    });
+    await choose(element, "download", "rosters");
+    expect(text($(element, '[data-id="error"]'))).toBe(
+      "Nothing was downloaded. Downloads come once seats are final. Finalize first."
+    );
+    expect(downloadWorkbook).not.toHaveBeenCalled();
+  });
+
+  it("prints the rosters, one page per offering, and takes them off after", async () => {
+    const element = await render(finalView());
+    runDownload.mockResolvedValue(finalDownload());
+    window.print = jest.fn();
+    await choose(element, "download", "print");
+    expect(window.print).toHaveBeenCalled();
+    const printout = $(element, "c-roster-print");
+    expect(printout.pages.map((p) => p.title)).toEqual([
+      "Archery",
+      "Drama",
+      "Pottery"
+    ]);
+    expect(printout.header).toBe("Chugim · Week 1 · Final Oct 14");
+    expect(printout.file).toBe("Chugim Week 1 rosters");
+    window.dispatchEvent(new CustomEvent("afterprint"));
+    await flush();
+    expect($(element, "c-roster-print")).toBeNull();
+  });
+});
+
+describe("end-of-season Clear", () => {
+  async function openClear(view = finalView()) {
+    const element = await render(view);
+    clearPicture.mockResolvedValue(PICTURE);
+    await choose(element, "download", "clear");
+    return element;
+  }
+  // Week 1, whose seats are all final: Clear can go there (API-1.181).
+  async function finalWeekOnly(element) {
+    $(element, 'button[data-scope="w1"]').click();
+    await flush();
+  }
+  const going = (element, row) =>
+    $$(element, `tr[data-row="${row}"] td`).map((td) => {
+      const cell = td.querySelector(".clear-cell");
+      return cell ? cell.dataset.going : "";
+    });
+
+  it("takes over the screen with the summer drawn, the whole season going", async () => {
+    const element = await openClear();
+    expect(clearPicture).toHaveBeenCalledWith({ seasonId: "se1" });
+    expect(text($(element, '[data-id="clear-heading"]'))).toBe(
+      "Clear Summer 2027"
+    );
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="clear-heading"]')
+    );
+    // The board is gone while Clear is open.
+    expect($(element, '[data-id="by-offering"]')).toBeNull();
+    expect(
+      $$(element, "button[data-scope]").map((b) => [
+        text(b),
+        b.getAttribute("aria-pressed")
+      ])
+    ).toEqual([
+      ["Whole season · 3 weeks", "true"],
+      ["Week 1", "false"]
+    ]);
+    expect(text($(element, '[data-id="no-undo"]'))).toBe("Can't be undone");
+    expect(going(element, "campers")).toEqual(["true", "true", ""]);
+    expect(
+      $$(element, '[data-id="clear-total"] s').map((s) => text(s))
+    ).toEqual(["52", "270", "634", "3"]);
+    expect($$(element, "[data-stay]").map((s) => s.dataset.stay)).toEqual([
+      "sets",
+      "offerings",
+      "linked"
+    ]);
+    await expect(element).toBeAccessible();
+  });
+
+  it("one week dashes only that week; Clear sends exactly that, with the picture's stamp", async () => {
+    const element = await openClear();
+    $(element, 'button[data-scope="w1"]').click();
+    await flush();
+    expect(going(element, "seats")).toEqual(["true", "false", ""]);
+    expect(text($(element, 'tr[data-row="campers"] .clear-stay'))).toBe("40");
+    // Word walk W4: Clear can't be undone, so it is the one red, never the main green.
+    expect($(element, '[data-id="clear-go"]').className).toBe(
+      "scheduler-item scheduler-item_danger"
+    );
+    clearElectives.mockResolvedValue({ runs: 2, campers: 4, picture: PICTURE });
+    seatsSetup.mockResolvedValue({ runs: [] });
+    $(element, '[data-id="clear-go"]').click();
+    await flush();
+    expect(JSON.parse(clearElectives.mock.calls[0][0].request)).toEqual({
+      seasonId: "se1",
+      weekId: "w1",
+      stamp: "abc"
+    });
+    expect(text($(element, '[data-id="status"]'))).toBe(
+      "Cleared these seats and 4 campers."
+    );
+    // Back on the seats screen, read again: this week has nothing now.
+    expect($(element, '[data-id="clear-heading"]')).toBeNull();
+    expect(seatsSetup).toHaveBeenCalledTimes(2);
+    expect($(element, '[data-id="no-run"]')).not.toBeNull();
+    // Word walk W4 review: the line was about that visit; leaving the screen empties it.
+    element.leave();
+    await flush();
+    expect(text($(element, '[data-id="status"]'))).toBe("");
+  });
+
+  it("a large season clears in the background: the Clear button counts up, then it says what went (ADR 0018 choice 59)", async () => {
+    const element = await openClear();
+    await finalWeekOnly(element);
+    jest.useFakeTimers();
+    try {
+      clearElectives.mockResolvedValue({
+        runs: 0,
+        campers: 0,
+        picture: { ...PICTURE, save: { done: 0, total: 91200 } }
+      });
+      clearPicture
+        .mockResolvedValueOnce({
+          ...PICTURE,
+          save: { done: 45000, total: 91200 }
+        })
+        .mockResolvedValueOnce({ ...PICTURE, weeks: [] });
+      seatsSetup.mockResolvedValue({ runs: [] });
+      const go = () => $(element, '[data-id="clear-go"]');
+      go().click();
+      await flush();
+      expect(text(go())).toBe("Clearing 0 of 91,200");
+      expect(go().disabled).toBe(true);
+      jest.advanceTimersByTime(3000);
+      await flush();
+      expect(text(go())).toBe("Clearing 45,000 of 91,200");
+      jest.advanceTimersByTime(3000);
+      await flush();
+      expect($(element, '[data-id="clear-heading"]')).toBeNull();
+      expect(text($(element, '[data-id="status"]'))).toBe(
+        "Cleared these seats."
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("a large Clear that stopped says how far it got and why, on the Clear screen", async () => {
+    const element = await openClear();
+    await finalWeekOnly(element);
+    jest.useFakeTimers();
+    try {
+      clearElectives.mockResolvedValue({
+        runs: 0,
+        campers: 0,
+        picture: { ...PICTURE, save: { done: 0, total: 91200 } }
+      });
+      clearPicture.mockResolvedValueOnce({
+        ...PICTURE,
+        save: {
+          done: 4500,
+          total: 91200,
+          problem:
+            "Another save in this season is still going. Try again in a moment."
+        }
+      });
+      $(element, '[data-id="clear-go"]').click();
+      await flush();
+      jest.advanceTimersByTime(3000);
+      await flush();
+      expect($(element, '[data-id="clear-heading"]')).not.toBeNull();
+      expect(text($(element, '[data-id="clear-error"]'))).toBe(
+        "Clearing stopped after 4,500 of 91,200. Another save in this season is still going. Try again in a moment."
+      );
+      expect(text($(element, '[data-id="clear-go"]'))).toBe("Clear");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("refused, it says why and draws the season again as it now is", async () => {
+    const element = await openClear();
+    await finalWeekOnly(element);
+    clearElectives.mockRejectedValue({
+      body: {
+        message:
+          '"Chugim · Week 2" is still being worked on. Finalize first, then clear.'
+      }
+    });
+    $(element, '[data-id="clear-go"]').click();
+    await flush();
+    expect(text($(element, '[data-id="clear-error"]'))).toBe(
+      'Nothing was cleared. "Chugim · Week 2" is still being worked on. Finalize first, then clear.'
+    );
+    expect(clearPicture).toHaveBeenCalledTimes(2);
+    expect(element.shadowRoot.activeElement).toBe(
+      $(element, '[data-id="clear-go"]')
+    );
+  });
+
+  // Architecture review 2026-11-30 (#3): about 15 seconds of bad network while a big Clear went
+  // on in the background ended in "Nothing was cleared." as the clear went on.
+  it("CORE-6.25: a large Clear the screen loses track of says it can't tell whether it was done, never that nothing was cleared", async () => {
+    const element = await openClear();
+    await finalWeekOnly(element);
+    jest.useFakeTimers();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      clearElectives.mockResolvedValue({
+        runs: 0,
+        campers: 0,
+        picture: { ...PICTURE, save: { done: 0, total: 91200 } }
+      });
+      clearPicture.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      $(element, '[data-id="clear-go"]').click();
+      await flush();
+      await fiveFailedReads();
+      const said = text($(element, '[data-id="clear-error"]'));
+      expect(said).toMatch(
+        /^Shoresh can't tell whether these seats were cleared\. Reload the page to see whether it went through before trying again\. For support: [A-Z0-9]{3}-[A-Z0-9]{3}\.$/
+      );
+      expect(said).not.toMatch(/Nothing was cleared|Couldn't draw/);
+    } finally {
+      console.error.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
+  it("CORE-6.25: a Clear sent with no answer says it can't tell whether it was done", async () => {
+    const element = await openClear();
+    await finalWeekOnly(element);
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      clearElectives.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      clearPicture.mockRejectedValue({
+        body: { message: "Disconnected or Canceled" }
+      });
+      $(element, '[data-id="clear-go"]').click();
+      await flush();
+      expect(text($(element, '[data-id="clear-error"]'))).toMatch(
+        /^Shoresh can't tell whether these seats were cleared\./
+      );
+    } finally {
+      console.error.mockRestore();
+    }
+  });
+
+  // API-1.181: Clear would be refused while seats it would take are still being worked on, so
+  // the panel says so in Clear's own words before it is pressed, and Clear can't be pressed; on a
+  // week whose seats are all final it can.
+  it("API-1.181: seats still being worked on are said before Clear is pressed, and Clear stays off", async () => {
+    const element = await openClear();
+    const why = $(element, '[data-id="clear-why"]');
+    expect(text(why)).toBe(
+      '"Chugim · Week 2" is still being worked on. Finalize first, then clear.'
+    );
+    const go = $(element, '[data-id="clear-go"]');
+    expect(go.disabled).toBe(true);
+    // Said beside the Clear it is about, not as an alert.
+    expect(go.getAttribute("aria-describedby")).toBe(why.id);
+    expect(why.getAttribute("role")).toBeNull();
+    await finalWeekOnly(element);
+    expect($(element, '[data-id="clear-why"]')).toBeNull();
+    expect($(element, '[data-id="clear-go"]').disabled).toBe(false);
+    await expect(element).toBeAccessible();
+  });
+
+  it("a week with nothing can't be cleared", async () => {
+    const view = finalView();
+    const element = await render(view);
+    clearPicture.mockResolvedValue({
+      ...PICTURE,
+      campers: 0,
+      weeks: PICTURE.weeks.map((w) => ({
+        ...w,
+        campers: 0,
+        campersOnlyHere: 0,
+        choices: 0,
+        seats: 0,
+        runs: 0,
+        working: []
+      }))
+    });
+    await choose(element, "download", "clear");
+    expect($(element, '[data-id="clear-go"]').disabled).toBe(true);
+  });
+
+  it("Cancel, or Escape, goes back with nothing cleared, the cursor on the menu it came from", async () => {
+    const element = await openClear();
+    $(element, '[data-id="clear-cancel"]').click();
+    await flush();
+    expect($(element, '[data-id="clear-heading"]')).toBeNull();
+    expect(element.shadowRoot.activeElement).toBe(pop(element, "download"));
+    clearPicture.mockResolvedValue(PICTURE);
+    await choose(element, "download", "clear");
+    $(element, '[data-id="clear-body"], [data-id="clear"]').dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true })
+    );
+    await flush();
+    expect($(element, '[data-id="clear-heading"]')).toBeNull();
+    expect(clearElectives).not.toHaveBeenCalled();
+  });
+
+  it("opens from a committed run's menu too", async () => {
+    const element = await render(assignedView());
+    clearPicture.mockResolvedValue(PICTURE);
+    await choose(element, "state", "clear");
+    expect(text($(element, '[data-id="clear-heading"]'))).toBe(
+      "Clear Summer 2027"
+    );
+    $(element, '[data-id="clear-cancel"]').click();
+    await flush();
+    expect(element.shadowRoot.activeElement).toBe(pop(element, "state"));
+  });
+});

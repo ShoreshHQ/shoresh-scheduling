@@ -3,9 +3,15 @@
  * nothing that depends on them is saved (docs/import/review.md INGEST-5.5):
  * everything is added (and the few changes the director chose are made) all or none, in user
  * mode, and fixed and recurring activities are checked for clashes once everything is written,
- * as a screen save is. Nothing is overwritten that the director did not choose to change.
+ * as a screen save is. Nothing is overwritten that the director did not choose to change, and
+ * nothing at all once someone else changed the setup since the review read it (CORE-6.33).
  */
 public with sharing class ImportSetupSaves {
+  // INGEST-5.10: what a director hears when Undo couldn't keep this import. Said without counting
+  // files: the plan names them only joined into one line (plan.js), so one or several is not known
+  // here; the weeks are what a director can split.
+  @TestVisible
+  private static final String TOO_BIG = 'This import is too big to be undone later, so nothing was saved. Import its weeks a few at a time.';
   /** How many of each thing were added and changed, by model term ("Group" -> 6). */
   public class Result {
     @AuraEnabled
@@ -24,6 +30,9 @@ public with sharing class ImportSetupSaves {
     /** The import's record, for Undo last import. */
     @AuraEnabled
     public Id importId { get; set; }
+    /** A program's days changed: how the season's weeks followed them, or why not (WEEK-2.7). */
+    @AuraEnabled
+    public String weeksFollowed { get; set; }
     /** What special days a list added started from (SPECIAL-2.6); null when it added none. */
     @AuraEnabled
     public SpecialDaySeed.Seed seeded { get; set; }
@@ -55,7 +64,11 @@ public with sharing class ImportSetupSaves {
     }
   }
 
-  public static Result save(String planText) {
+  /**
+   * The plan, with the stamp its review read the setup with: seen, or (null) the plan's own
+   * (the screen sends it in the plan, the AI beside it).
+   */
+  public static Result save(String planText, String seen) {
     ImportPlan plan = new ImportPlan(planText);
     // Locked: imports and Undos in one season take turns (ImportUndo.lockSeason).
     List<Season__c> seasons = [
@@ -66,12 +79,19 @@ public with sharing class ImportSetupSaves {
       FOR UPDATE
     ];
     if (seasons.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That ' +
           CampLabels.modelTermsOnly().singularInSentence('Season') +
           ' was not found, or you do not have access to it.'
       );
     }
+    // CORE-6.33: nothing overwritten unseen, the setup still as the review read it, compared
+    // once the season is ours.
+    ImportSeen.refuseChangedLastYear(
+      plan.seasonId,
+      seasons[0].Camp__c,
+      seen ?? plan.text('seen')
+    );
     ImportKeys keys = new ImportKeys(
       plan.seasonId,
       CampLabels.forCamp(seasons[0].Camp__c)
@@ -90,8 +110,17 @@ public with sharing class ImportSetupSaves {
     return writer.result;
   }
 
+  /**
+   * An import's program days changed: the season's weeks follow now, saved through the import
+   * (saves) so its Undo puts them back (SetupWrite rule 5, WEEK-2.7); what it says, or null.
+   */
+  public static String followDays(SetupWrite.WeekSaves saves) {
+    SeasonWeeksFollow.Followed followed = SetupWrite.followProgramDays(saves);
+    return followed == null ? null : followed.said;
+  }
+
   /** Everything the plan adds, changes and removes, and the import's record. */
-  private class Writes implements SetupWrite.Steps {
+  private class Writes implements SetupWrite.Steps, SetupWrite.WeekSaves {
     private ImportPlan plan;
     private ImportWriter writer;
     private Id campId;
@@ -119,9 +148,16 @@ public with sharing class ImportSetupSaves {
       new ImportRemovals(plan, writer).run();
       ImportAnswers.save(campId, plan);
       // What it guessed rather than read, with the values saved: marked for a look on setup.
-      SetupGuesses.rememberFromPlan(campId, plan, writer.keys);
+      SetupGuesses.rememberFromPlan(campId, plan, writer);
+      // A program's new days: the weeks follow, kept with the rest for Undo (SetupWrite rule 5).
+      writer.result.weeksFollowed = ImportSetupSaves.followDays(this);
       writer.result.importId = record(plan, writer);
       writer.result.openNotKept = ImportLog.openNotKept;
+    }
+
+    /** Rule 5's weeks, saved as this import's change so its Undo puts them back. */
+    public void saveWeeks(List<Week__c> weeks) {
+      writer.amend(weeks);
     }
 
     /**
@@ -148,10 +184,6 @@ public with sharing class ImportSetupSaves {
    * questions left open with the files read, so they can be answered later (INGEST-5.5).
    */
   private static Id record(ImportPlan plan, ImportWriter writer) {
-    return ImportLog.record(
-      plan,
-      JSON.serialize(writer.created),
-      JSON.serialize(writer.changed)
-    );
+    return ImportLog.record(plan, writer.logged(TOO_BIG));
   }
 }

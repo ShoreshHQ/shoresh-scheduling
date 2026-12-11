@@ -1,8 +1,10 @@
 /**
- * Everything Generated Schedule's engine (c/shoreshEngine generateWeek, ADR 0010) needs to build
+ * Everything Generated Schedule's engine (c/engine generateWeek, ADR 0010) needs to build
  * one program's week: the week's days (the Generated draft's, or a blank week's when there is
  * none yet: fixed and recurring activities placed, groups away that week left out), and the
- * season's records as the engine reads them. Records go to the screen as records, so their field
+ * season's records as the engine reads them: its activities and locations as the setup screen
+ * reads them (SeasonSetupReader, through GeneratedSetup, so records already read in the request
+ * are not read again). Records go to the screen as records, so their field
  * names carry the package's prefix once it has one (ADR 0009), plus other programs' use of the
  * season's places and activities that week (OtherProgramUse), and the week's published schedule
  * beside the draft, and the week as it was imported (the engine's floor). Every query runs in user mode,
@@ -114,7 +116,7 @@ public with sharing class GeneratedInputs {
     inputs.groups = setup.atCamp();
     inputs.timeBlocks = setup.blocks;
     inputs.weekExceptions = setup.exceptions;
-    readSeason(inputs, setup.program.Season__c);
+    readSeason(inputs, setup);
     readSetTime(inputs, setup.program.Id);
     inputs.otherPrograms = new OtherProgramUse(setup.week, setup.exceptions)
       .read(setup.program, inputs.activities);
@@ -195,24 +197,6 @@ public with sharing class GeneratedInputs {
     return ids;
   }
 
-  /**
-   * The Generated draft as the screen shows it after a lock or a hand edit, with "deleted since"
-   * worked out exactly as getInputs does (the program's setup now), so the same week always shows
-   * the same notes, whichever answer it came from.
-   */
-  public static ScheduleViews.ScheduleView view(Schedule__c draft) {
-    GeneratedSetup setup = new GeneratedSetup(draft.Program__c, draft.Week__c);
-    Inputs records = new Inputs();
-    records.activities = [
-      SELECT Id
-      FROM Activity__c
-      WHERE Season__c = :setup.program.Season__c
-      WITH USER_MODE
-    ];
-    readSetTime(records, setup.program.Id);
-    return ScheduleViews.open(draft.Id, stillThere(setup, records));
-  }
-
   /** A blank week's days, read as a saved draft's days are. */
   public static List<ScheduleDays.DayGrid> daysOf(
     List<ScheduleDaySaves.DaySave> saves
@@ -275,60 +259,24 @@ public with sharing class GeneratedInputs {
     }
   }
 
-  private static void readSeason(Inputs inputs, Id seasonId) {
-    // Outdoor and Rain plan: the week editor's Rainy day switches from them (ADR 0019).
-    inputs.activities = [
-      SELECT
-        Id,
-        Name,
-        Location__c,
-        Length__c,
-        TimesPerWeekMin__c,
-        TimesPerWeekMax__c,
-        NoWeeklyMax__c,
-        GroupsAtOnce__c,
-        NoGroupLimit__c,
-        SameDivisionOnly__c,
-        Priority__c,
-        EarlyWeekCount__c,
-        EarlyWeekByDay__c,
-        SortOrder__c,
-        Outdoor__c,
-        RainPlan__c,
-        // When it runs (ADR 0031 A3): the boxes unticked, which the build never places in.
-        (
-          SELECT Id, TimeBlock__c, Day__c
-          FROM OffTimes__r
-          WHERE TimeBlock__c != NULL
-          ORDER BY TimeBlock__c, Day__c
-        ),
-        // Who leads it (ADR 0031 piece B): only checked and printed (CORE-6.20, PUB-6.13); the
-        // engine never builds from it (whoLeadsIt.test.js: the same week with or without).
-        (
-          SELECT Id, StaffMember__c, StaffMember__r.Name
-          FROM Leaders__r
-          WHERE StaffMember__c != NULL
-          ORDER BY StaffMember__r.SortOrder__c NULLS LAST, StaffMember__r.Name
-        )
-      FROM Activity__c
-      WHERE Season__c = :seasonId
-      WITH USER_MODE
-      ORDER BY SortOrder__c NULLS LAST, Name, Id
-    ];
-    inputs.eligibilities = [
-      SELECT Id, Activity__c, Division__c, Group__c
-      FROM ActivityEligibility__c
-      WHERE Activity__r.Season__c = :seasonId
-      WITH USER_MODE
-      ORDER BY Id
-    ];
-    inputs.locations = [
-      SELECT Id, Name, GroupsThatFit__c, Area__c, SortOrder__c
-      FROM Location__c
-      WHERE Season__c = :seasonId
-      WITH USER_MODE
-      ORDER BY SortOrder__c NULLS LAST, Name, Id
-    ];
+  /**
+   * The season's activities and locations through the setup readers (GeneratedSetup, so records a
+   * request has already read are not read again): one field and child list for every screen, the
+   * engine included (SeasonSetupReader.activitiesOf: every rule field, Outdoor and Rain plan for
+   * the Rainy day switch, ADR 0019, When it runs, ADR 0031 A3, and who leads each, piece B, which
+   * the engine only checks and prints). Who each is set up for is the activities' own
+   * Eligibilities__r, flattened here as the engine reads it, not queried again.
+   */
+  private static void readSeason(Inputs inputs, GeneratedSetup setup) {
+    inputs.activities = setup.activityRecords();
+    inputs.locations = setup.locationRecords();
+    inputs.eligibilities = new List<ActivityEligibility__c>();
+    for (Activity__c activity : inputs.activities) {
+      // A for loop over the child rows, so an activity set up for many groups still reads.
+      for (ActivityEligibility__c row : activity.Eligibilities__r) {
+        inputs.eligibilities.add(row);
+      }
+    }
   }
 
   private static void readSetTime(Inputs inputs, Id programId) {

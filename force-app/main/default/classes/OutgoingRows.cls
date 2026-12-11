@@ -36,19 +36,18 @@ public with sharing class OutgoingRows {
     return result;
   }
 
+  /**
+   * The season of that name the user can see, as every name is found, its camp's own
+   * (SeasonsNamed.found, API-1.175); refused naming the seasons when none is, asked naming each
+   * when two are.
+   */
   private static Season__c seasonNamed(String name) {
     String given = name.normalizeSpace();
-    List<Season__c> found = [
-      SELECT Id, Name
-      FROM Season__c
-      WHERE Name = :given
-      WITH USER_MODE
-      LIMIT 2
-    ];
+    List<Season__c> found = SeasonsNamed.found(given);
     if (found.size() == 1) {
       return found[0];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       found.isEmpty()
         ? 'There is no season called "' +
           given.left(80) +
@@ -56,9 +55,7 @@ public with sharing class OutgoingRows {
           whoSees() +
           ' can see. ' +
           seasonsSaid()
-        : 'More than one season is called "' +
-          given.left(80) +
-          '", so Shoresh can\'t tell which you mean.'
+        : SeasonsNamed.sameSaid(found, given)
     );
   }
 
@@ -69,7 +66,7 @@ public with sharing class OutgoingRows {
    */
   public static List<Season__c> seasonsSeen() {
     Map<Id, Season__c> seen = new Map<Id, Season__c>(
-      [SELECT Id FROM Season__c WITH USER_MODE LIMIT 200]
+      [SELECT Id FROM Season__c WITH USER_MODE ORDER BY Name, Id LIMIT 200]
     );
     Set<Id> ids = seen.keySet();
     return [
@@ -87,6 +84,24 @@ public with sharing class OutgoingRows {
       WITH SYSTEM_MODE
       ORDER BY Camp__r.Name, StartDate__c DESC NULLS LAST, Name
     ];
+  }
+
+  /**
+   * Which camp each of these seasons (already found in user mode) is in, to tell same-named
+   * seasons apart (SeasonsNamed). In system mode on purpose: a key need not read a season's camp;
+   * only the Ids come back, and a camp's name is said only where the user can read it.
+   */
+  public static Map<Id, Id> campsOf(Set<Id> seasonIds) {
+    Map<Id, Id> result = new Map<Id, Id>();
+    for (Season__c season : [
+      SELECT Id, Camp__c
+      FROM Season__c
+      WHERE Id IN :seasonIds
+      WITH SYSTEM_MODE
+    ]) {
+      result.put(season.Id, season.Camp__c);
+    }
+    return result;
   }
 
   /** The season Shoresh's screens open on, or refused (SeasonToOpen, API-1.24). */
@@ -124,8 +139,8 @@ public with sharing class OutgoingRows {
   }
 
   /**
-   * The season's week of that name, or refused with the season's weeks (API-1.25) in the camp's
-   * Week words (CORE-1.0), read only when refusing.
+   * The season's week of that name, as every name is found (FoundByName), or refused with the
+   * season's weeks (API-1.25) in the camp's Week words (CORE-1.0), read only when refusing.
    */
   public static Week__c weekIn(Season__c season, String week) {
     requireWeek(week);
@@ -134,18 +149,23 @@ public with sharing class OutgoingRows {
       FROM Week__c
       WHERE Season__c = :season.Id
       WITH USER_MODE
-      ORDER BY SortOrder__c, StartDate__c
+      ORDER BY StartDate__c, SortOrder__c, Id
     ];
     List<String> names = new List<String>();
     for (Week__c each : weeks) {
-      if (sameWeek(each.Name, week)) {
-        return each;
-      }
       names.add(each.Name);
+    }
+    List<Integer> found = FoundByName.called(names, week.normalizeSpace());
+    if (found.size() == 1) {
+      return weeks[found[0]];
     }
     CampLabels words = IncomingSeason.labelsOf(season.Id);
     String weekWords = words.pluralInSentence('Week');
-    throw new ShoreshException(
+    if (found.size() > 1) {
+      // As every name is found (FoundByName): two that read the same are asked about.
+      FoundByName.at(names, week.normalizeSpace(), weekWords);
+    }
+    throw new SchedulingException(
       'There is no ' +
         words.singularInSentence('Week') +
         ' called "' +
@@ -170,8 +190,9 @@ public with sharing class OutgoingRows {
       for (String field : fields) {
         Object value = row.get(field);
         String text = value == null ? '' : String.valueOf(value);
-        // A cell a spreadsheet would run as a formula is kept as text.
-        if (text.length() > 0 && '=+-@\t\r'.contains(text.left(1))) {
+        // A cell a spreadsheet would run as a formula is kept as text, by the screens' own rule
+        // (c/lists cells.js FORMULA_START; API-6.8).
+        if (text.length() > 0 && '=+-@\t\r\n'.contains(text.left(1))) {
           text = '\'' + text;
         }
         cells.add(
@@ -193,7 +214,7 @@ public with sharing class OutgoingRows {
   /** Every capability needs a week except offerings; asked for in plain words. */
   public static void requireWeek(String week) {
     if (String.isBlank(week)) {
-      throw new ShoreshException('Say which week (week).');
+      throw new SchedulingException('Say which week (week).');
     }
   }
 }

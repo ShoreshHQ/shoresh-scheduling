@@ -33,6 +33,8 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
     AgentSameLocations.Place keep;
     Decimal fits;
     List<Id> others = new List<Id>();
+    // The places as compared with what the AI saw, handed to the merge's own compare.
+    List<Location__c> seen = new List<Location__c>();
     List<String> gone = new List<String>();
     Integer moved = 0;
   }
@@ -59,15 +61,13 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
       // The question's own Merge.
       SetupTablesController.mergeLocations(
         plan.keep.row.Id,
-        plan.others,
-        plan.fits
+        plan.fits,
+        plan.seen
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Nothing was merged into "' +
-          plan.keep.row.Name +
-          '". ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        'Nothing was merged into "' + plan.keep.row.Name + '". ',
+        e
       );
     }
     return 'Merged into "' +
@@ -93,7 +93,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
       .pluralInSentence('Location');
     Map<String, Object> seen = AgentSetupFields.given(body.get('seen'));
     if (seen.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was merged. Say each location as read_same_locations said it (seen: {exact name: groups_that_fit}).'
       );
     }
@@ -109,6 +109,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
     result.keep = kept(now, body.get('keep'));
     result.fits = fitsAsked(body.get('groups_that_fit'), now, labels);
     for (AgentSameLocations.Place place : now) {
+      result.seen.add(place.row);
       if (place !== result.keep) {
         result.others.add(place.row.Id);
         result.gone.add('"' + place.row.Name + '"');
@@ -184,7 +185,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
     for (AgentSameLocations.Place place : now) {
       // A Set of text compares capitals: "Pool" and "pool" are two names.
       if (!exact.add(place.row.Name)) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           'Nothing was merged. Two ' +
             places +
             ' are called exactly "' +
@@ -215,7 +216,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
     if (found.size() == 1) {
       return found[0];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'Nothing was merged. ' +
       (found.isEmpty()
         ? 'Say which to keep by its exact name: ' +
@@ -238,7 +239,7 @@ global with sharing class AgentMergeLocations implements AgentRequest.Change, Ag
       return AgentSameLocations.fitsByDefault(now);
     }
     if (!text.isNumeric() || text.length() > 6 || Integer.valueOf(text) < 1) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was merged. Give the ' +
           labels.singularInSentence('GroupsThatFit') +
           ' (groups_that_fit) as a whole number, 1 or more.'

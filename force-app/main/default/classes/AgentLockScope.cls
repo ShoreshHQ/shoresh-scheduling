@@ -59,7 +59,7 @@ public with sharing class AgentLockScope {
       String word = field == 'group'
         ? words().singularInSentence('Group')
         : field;
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was changed: say which ' +
           word +
           ' (' +
@@ -81,7 +81,7 @@ public with sharing class AgentLockScope {
     String timeAsked
   ) {
     if (String.isBlank(dayAsked) && String.isBlank(groupAsked)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was changed: "all" days of "all" ' +
           words().pluralInSentence('Group') +
           ' is the whole week, which the Lock menu has no shortcut for. Name a day, ' +
@@ -93,7 +93,7 @@ public with sharing class AgentLockScope {
       String.isNotBlank(timeAsked) &&
       (String.isBlank(dayAsked) || String.isBlank(groupAsked))
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'One cell is a day, ' +
           words().withArticle('Group') +
           ' and ' +
@@ -112,15 +112,15 @@ public with sharing class AgentLockScope {
   }
 
   /**
-   * Where the one name that reads as asked is (AgentFields.onlyOne), or -1; the camp's word for
-   * term is read only when two read alike and are refused.
+   * Where the one name found as asked is (FoundByName), or -1; two or more are asked about, the
+   * camp's word for term read only then.
    */
   private Integer onlyOne(List<String> names, String asked, String term) {
-    return AgentFields.onlyOne(
-      names,
-      asked,
-      AgentFields.twoReadAs(names, asked) ? words().withArticle(term) : null
-    );
+    List<Integer> found = FoundByName.called(names, asked);
+    if (found.size() > 1) {
+      FoundByName.at(names, asked, words().pluralInSentence(term));
+    }
+    return found.isEmpty() ? -1 : found[0];
   }
 
   /** The day's grid when a day was named; otherwise every readable day of the week. */
@@ -160,7 +160,7 @@ public with sharing class AgentLockScope {
         return each.groups[found];
       }
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is no ' +
         words().singularInSentence('Group') +
         ' called "' +
@@ -185,7 +185,7 @@ public with sharing class AgentLockScope {
     if (found >= 0) {
       return grid.blocks[found];
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is no ' +
         words().singularInSentence('TimeBlock') +
         ' called "' +

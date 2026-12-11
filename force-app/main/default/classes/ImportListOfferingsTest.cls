@@ -14,10 +14,10 @@ private class ImportListOfferingsTest {
     Offering__c archeryOffered;
 
     Camp() {
-      Camp__c record = ShoreshTestData.camp('Cedar Bend (made up)');
-      season = ShoreshTestData.season(record.Id, 'Summer 2027');
-      archery = ShoreshTestData.activity(season.Id, 'Archery', null);
-      drama = ShoreshTestData.activity(season.Id, 'Drama', null);
+      Camp__c record = TestData.camp('Cedar Bend (made up)');
+      season = TestData.season(record.Id, 'Summer 2027');
+      archery = TestData.activity(season.Id, 'Archery', null);
+      drama = TestData.activity(season.Id, 'Drama', null);
       Database.insert(
         new List<Activity__c>{ archery, drama },
         AccessLevel.USER_MODE
@@ -74,7 +74,9 @@ private class ImportListOfferingsTest {
   }
 
   private static ImportSetupSaves.Result save(Map<String, Object> sent) {
-    return ImportController.saveList(JSON.serialize(sent));
+    return ImportController.saveList(
+      ImportTestPlans.asSeen(JSON.serialize(sent))
+    );
   }
 
   private static String refusal(Map<String, Object> sent) {
@@ -89,7 +91,7 @@ private class ImportListOfferingsTest {
 
   @IsTest
   static void addsASetActivitiesAndTheirOfferingsProposedIn250PlusRowsWithinBounds() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       List<Object> records = new List<Object>{ newSet('Bechirot') };
       for (Integer i = 0; i < 260; i++) {
@@ -107,14 +109,19 @@ private class ImportListOfferingsTest {
       }
       // An activity the season has, offered in a set the season has, with no seat limit.
       records.add(newOffering(c.chugim.Id, c.drama.Id, null));
+      // The review's stamp is read before the save, as the screen reads it with the setup.
+      String sent = ImportTestPlans.asSeen(
+        JSON.serialize(plan(c.season.Id, records))
+      );
       Test.startTest();
       Integer before = Limits.getQueries();
-      ImportSetupSaves.Result result = save(plan(c.season.Id, records));
+      ImportSetupSaves.Result result = ImportController.saveList(sent);
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
 
-      // Bound: measured 16 (2026-11-25).
-      Assert.isTrue(used < 21, 'Queries for a 261-offering list: ' + used);
+      // Bound: measured 24 (2026-12-01, with #649's stamp; 16 before the save compared the setup
+      // with what the review read, CORE-6.29).
+      Assert.isTrue(used < 28, 'Queries for a 261-offering list: ' + used);
       Assert.areEqual(1, result.added.get('ElectiveSet'));
       Assert.areEqual(260, result.added.get('Activity'));
       Assert.areEqual(261, result.added.get('Offering'));
@@ -141,7 +148,7 @@ private class ImportListOfferingsTest {
 
   @IsTest
   static void changesOnlyTheFieldsSentOnAnOfferingSetUp() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Test.startTest();
       ImportSetupSaves.Result result = save(
@@ -176,7 +183,7 @@ private class ImportListOfferingsTest {
 
   @IsTest
   static void anOfferingSetUpNeverMovesToAnotherSetOrActivityAndASetIsNeverRenamed() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       Map<String, Object> moving = new Map<String, Object>{
         'kind' => 'Offering',
@@ -210,10 +217,10 @@ private class ImportListOfferingsTest {
 
   @IsTest
   static void anOfferingOfAnotherSeasonIsRefused() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
-      Season__c other = ShoreshTestData.season(
-        ShoreshTestData.camp('Birch Run (made up)').Id,
+      Season__c other = TestData.season(
+        TestData.camp('Birch Run (made up)').Id,
         'Summer 2027'
       );
       Test.startTest();
@@ -252,7 +259,7 @@ private class ImportListOfferingsTest {
 
   @IsTest
   static void undoRemovesWhatTheListAddedAndKeepsASetWithAnOfferingAddedByHand() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       ImportSetupSaves.Result result = save(
         plan(
@@ -322,7 +329,7 @@ private class ImportListOfferingsTest {
 
   @IsTest
   static void undoNamesAnOfferingEditedSinceByItsActivity() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       ImportSetupSaves.Result result = save(
         plan(
@@ -351,7 +358,7 @@ private class ImportListOfferingsTest {
 
   @IsTest
   static void deletingAnOfferingOrASetOnTheScreenIsRememberedForTheList() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Camp c = new Camp();
       ElectiveSet__c bechirot = new ElectiveSet__c(
         Season__c = c.season.Id,

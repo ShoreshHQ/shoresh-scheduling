@@ -4,12 +4,13 @@ Step 1 of Shoresh: a free, Salesforce-native day-camp scheduling app. Design, gl
 decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, its build log,
 `projects/shoresh-scheduling-data-model.md`, `decisions/`). Read the build log before starting.
 
-- Salesforce orgs: the Dev Hub is `shoresh-devhub` and the one test org is `shoresh-test`.
-  The two-org rule is in `~/Dev/Shoresh/CLAUDE.md`, and the guard enforces it.
+- **Exactly two Salesforce orgs: the Dev Hub (`shoresh-devhub`) and one test org
+  (`shoresh-test`).** Never create another org, for any reason. Everything (CI, trying things,
+  prototypes) deploys to the test org. See `docs/ci-setup.md`.
 - **Never work in `~/Dev/Shoresh/shoresh-scheduling` itself.** That folder is Greg's local copy: it
   stays on `main`, clean, and is fast-forwarded after every merge. Do all work in your own git
   worktree under `~/Dev/Shoresh/worktrees/` (`git worktree add ~/Dev/Shoresh/worktrees/<name> -b <branch> origin/main`),
-  where the Shoresh-wide `~/Dev/Shoresh/CLAUDE.md` and its guard apply and a restart can't wipe it. Never
+  where the Shoresh-wide rules (`VENTURE-RULES.md`, loaded through `~/Dev/Shoresh/CLAUDE.md`) and the guard apply and a restart can't wipe it. Never
   check out another branch, edit files, stash or commit there. A local hook refuses any commit there.
 - **The desktop app is the spec.** Shoresh began as a desktop app; its code, 166 decision records
   (`docs/adr/`) and Director Guide (`docs/guide/`) answer most product questions. A read-only copy
@@ -21,7 +22,7 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
   say what it does and why it can't.
 - Build choices for this repo: `docs/adr/`. Walkthrough for Greg: `docs/try-camp-setup.md`.
 - **Every screen follows the design system:** the visual spec in `docs/design/` and its tokens in
-  `c/shoreshTokens` (`docs/adr/0015-design-system.md`). Never invent a screen's own look.
+  `c/tokens` (`docs/adr/0015-design-system.md`). Never invent a screen's own look.
 - No namespace, package, or package version without Greg's go-ahead.
 - **Merging is by hand** (Greg, 2026-10-16): a PR is merged (merge commit, never squash) only after both CI checks pass
   on its latest commit and an independent review is done. GitHub auto-merge stays off: on the free
@@ -42,8 +43,9 @@ decisions live in the wiki (`~/Dev/wiki`: `projects/shoresh-scheduling-sf.md`, i
 - **Salesforce skills** in `.claude/skills/` are a vetted copy of Salesforce's sf-skills
   (`.claude/skills/SOURCES.md`). Each starts with "Shoresh overrides (these win)": those lines and
   this file beat the skill text. Never install sf-skills plugins.
-- Apex and field-name lessons are in `.claude/rules/` (`apex.md`, `names.md`); they load when
-  matching files are touched. Every reviewer reads them in full alongside the diff.
+- **Apex and field-name lessons are in `.claude/rules/`** (`apex.md`, `names.md`); they load when
+  matching files are touched. If they haven't loaded, read them before changing those files. Every
+  reviewer reads them in full alongside the diff.
 - **Every PR also gets the `salesforce-reviewer` agent** (`.claude/agents/salesforce-reviewer.md`,
   read-only) alongside the general review: AppExchange security items, user mode and system-mode
   justification, package hygiene, accessibility, design-guide wording.

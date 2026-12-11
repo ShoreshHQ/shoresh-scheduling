@@ -4,7 +4,7 @@
  */
 public with sharing class CampWordRules {
   /**
-   * The English plural, the one rule the screens use too (shoreshTerms guessPlural): "ies"
+   * The English plural, the one rule the screens use too (terms guessPlural): "ies"
    * after a consonant and y, "es" after s, x, z, ch and sh, else "s".
    */
   public static String pluralOf(String singular) {
@@ -52,7 +52,7 @@ public with sharing class CampWordRules {
 
   /**
    * "a time block", "an Edah", "an hour", "a Unit": the article a word takes by its sound, as the
-   * screens' article() (shoreshTerms).
+   * screens' article() (terms).
    */
   public static String withArticle(String word) {
     String lower = word.toLowerCase();

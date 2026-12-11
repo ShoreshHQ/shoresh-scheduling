@@ -30,7 +30,7 @@ global with sharing class AgentRenameSetup implements AgentRequest.Change {
     AgentSetupRecords.Found found = AgentSetupRecords.find(body);
     String newName = AgentFields.text(body, 'new_name');
     if (String.isBlank(newName)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what to call the ' + found.kind + ' now (new_name).'
       );
     }
@@ -48,11 +48,12 @@ global with sharing class AgentRenameSetup implements AgentRequest.Change {
       result = SetupTablesController.saveRow(
         record,
         seen,
-        new ScreenSaves.Extras()
+        new ScreenSaveExtras()
       );
     } catch (Exception e) {
       // The reason, without the record's name before it: the sentence names it already.
-      throw new ShoreshException(
+      throw AgentRefusal.sameKind(
+        e,
         '"' +
           found.name +
           '" not saved. ' +

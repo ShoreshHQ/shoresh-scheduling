@@ -5,22 +5,25 @@
 > a file is checked before anything in it is read. Rule n here is statement `INGEST-1.n`.
 
 How big a file every import takes, which kinds of file each takes, what the director sees when a file is bigger or of another kind, and cells pasted in place of a file. Settled:
-Shoresh follows the desktop (build log decision 69, 2026-11-04), except the sheet limit (rule 2): desktop
+Shoresh follows the desktop (build log decision 69, 2026-11-04), except the sheet limit (rule 2) and
+the column and cell limits (rule 3), which the desktop doesn't have: desktop
 `src/utils/exportSanitize.js` `IMPORT_LIMITS`, and its ADR
 `docs/adr/2026-08-08-export-formula-injection-sanitizer.md` §3a / F4. The limits are comfortably
 above any real camp and far below a file made to exhaust the browser (a "zip bomb", or millions of
 rows): a file over one is refused whole, never partly read, and nothing is imported.
 
-| Limit           | At most |
-| --------------- | ------- |
-| File size       | 10 MB   |
-| Sheets          | 256     |
-| Rows in a sheet | 20,000  |
+| Limit              | At most   |
+| ------------------ | --------- |
+| File size          | 10 MB     |
+| Sheets             | 256       |
+| Rows in a sheet    | 20,000    |
+| Columns in a sheet | 1,000     |
+| Cells in a sheet   | 1,000,000 |
 
-Code: `force-app/main/default/lwc/shoreshImportEngine/shoreshImportEngine.js` (`IMPORT_LIMITS`,
-`readImportFile`, `checkFileSize`, `checkSheets`, `csvFile`, `workbookFile`, `refusedFile`);
+Code: `force-app/main/default/lwc/importEngine/importEngine.js` (`IMPORT_LIMITS`,
+`readImportFile`, `checkFileSize`, `checkSheets`, `checkColumns`, `checkCells`, `csvFile`, `workbookFile`, `refusedFile`);
 the AI's way in, `connect/imports.js` `fileOf`. Tests:
-`shoreshImportEngine/__tests__/limits.test.js`, `connect/__tests__/limits.test.js`, and each
+`importEngine/__tests__/limits.test.js`, `connect/__tests__/limits.test.js`, and each
 screen's own test file.
 
 ## The rules
@@ -48,19 +51,48 @@ Each rule is clue, meaning, example, test.
    "INGEST-1.2: 257 sheets are refused from the workbook's list of sheets, before any sheet is opened";
    "INGEST-1.2: a camp with a tab per group per week, 16 groups by 8 weeks, is read".
 
-3. **A file with a sheet of more than 20,000 rows is refused.**
+3. **A file with a sheet of more than 20,000 rows, 1,000 columns or 1,000,000 cells is refused.**
    Clue: a sheet's real size (the range the file says it covers) is more than 20,000 rows, or a
-   CSV has more than 20,000 lines.
+   CSV has more than 20,000 lines; or a workbook sheet has a real cell past its 1,000th column,
+   or a row of a CSV or of pasted cells has more than 1,000 cells; or the grid a sheet's real
+   cells span (rows by columns), or a CSV's or pasted cells' (lines by widest row), is more than
+   1,000,000 cells.
    Meaning: "A sheet in that file has too many rows (over 20,000) to import safely. Nothing was
    imported." Each sheet is read no further than its 20,001st row, and is refused on its real
    size, so a sheet of a million rows, real or only claimed, is never read whole and none of its
    rows is turned into cells. What this does not protect: the file is still unzipped to be read,
    as on the desktop; the 10 MB limit bounds what is unzipped.
-   Example: a sheet of 20,001 rows is refused; 20,000 is read.
+   Too wide, it says "A sheet in that file has too many columns (over 1,000) to import safely.
+   Nothing was imported." Columns are counted from the sheet's real cells, never from the range
+   it claims: LibreOffice saves ordinary sheets claiming columns to AMJ (1,024), and a crafted
+   16 KB file can claim every column Excel has (A1:XFD20000). Each sheet becomes cells only as
+   far as its furthest real column, so a claimed width never becomes a grid that would freeze
+   the browser tab; a sheet whose real cells go past 1,000 columns is refused before any row
+   becomes cells. The desktop has no such limit; it is Shoresh's own (security audit
+   2026-11-29, finding 5). 1,000 is far wider than any camp grid (a column per group per day is
+   under 200). A CSV or pasted cells are refused once read, on their widest row; the 10 MB
+   limit bounds that read. Rows are counted the same way for the grid: a sheet claiming more
+   rows than its real cells reach is read only to its last real row (the claim alone is still
+   held to 20,000 rows). Too big a grid says "A sheet in that file has too many cells (over
+   1,000,000) to import safely. Nothing was imported.": a 16 KB file with real cells at A1,
+   ALL1 and A20000 is under both other limits but would make a 20,000 by 1,000 grid (PR #619
+   review). 1,000,000 cells is still 50 columns by 20,000 rows.
+   Example: a sheet of 20,001 rows is refused; 20,000 is read. A sheet of 1,001 columns is
+   refused; 1,000 is read; a sheet claiming A1:AMJ3 with 10 real columns in one row is read as that row of 10; a sheet
+   of exactly 1,000,000 cells is read; A1, ALL1 and A20000 is refused.
    Test: "INGEST-1.3: a workbook sheet of 20,001 rows is refused; 20,000 is read";
    "INGEST-1.3: a sheet's rows are read no further than 20,001, and a longer sheet is refused by its real size";
    "INGEST-1.3: a sheet claiming a million rows is refused before its rows are turned into cells";
-   "INGEST-1.3: a CSV of 20,001 rows is refused; 20,000 is read".
+   "INGEST-1.3: a CSV of 20,001 rows is refused; 20,000 is read";
+   "INGEST-1.3: a workbook sheet of 1,001 columns is refused; 1,000 is read";
+   "INGEST-1.3: a small file claiming every column (A1:XFD20000) never becomes a grid of every column: only its real cells are read";
+   "INGEST-1.3: a file with real cells at A1 and XFD20000 is refused before its rows are turned into cells";
+   "INGEST-1.3: a file that claims columns to AMJ, as LibreOffice saves one, with 10 real columns is read as its 10";
+   "INGEST-1.3: a sheet claiming 20,000 rows with one real row is read as that row, not padded";
+   "INGEST-1.3: a 16 KB file with real cells at A1, ALL1 and A20000 is refused for its cells before its rows are turned into cells";
+   "INGEST-1.3: a sheet of exactly 1,000,000 cells (50 columns by 20,000 rows) is read";
+   "INGEST-1.3: a CSV, or pasted cells, of more than 1,000,000 cells is refused";
+   "INGEST-1.3: a CSV, or pasted cells, with a row of 1,001 cells is refused; 1,000 is read".
 
 4. **Every way a file comes in is held to the same limits, in one place.**
    Clue: a file chosen on Import last year, Import a list (every list, the Electives list among
@@ -91,15 +123,17 @@ Each rule is clue, meaning, example, test.
    `tabSeparated`), so a cell that says "Swim, Archery, Ceramics" stays one cell. Any other file is
    refused with the types the door reads, and nothing is imported. The desktop's .txt on
    Import last year, offerings and a special event is text copied from a PDF, read by its own
-   reader (`src/ingest/textGrid.js`); the screens don't read that kind of file. A schedule PDF
-   comes in another way: a person's AI gives Import last year the PDF itself (rule 11).
+   reader (`src/ingest/textGrid.js`); that way in is dropped for good (Greg, 2026-12-02): a
+   schedule PDF comes in through the AI instead, which gives Import last year the PDF itself
+   (rule 11).
    Example: a choices sheet saved from a form tool as `chugim.tsv` reads as the same sheet saved as
    `.csv`; `camp.txt` on Import last year is refused.
    Test: "INGEST-1.5: each door takes the desktop's file types";
    "INGEST-1.5: a .tsv whose cells hold commas is read on its tabs, as the desktop reads it";
    "INGEST-1.5: a .txt is read as the same text, tab- or comma-separated, as the desktop reads it";
    "takes a .tsv and a .txt, as the desktop's choice sheets do, and reads them as the .csv";
-   "takes a .tsv as the desktop does, and not yet a .txt copied from a PDF".
+   "takes a .tsv as the desktop does, and never a .txt copied from a PDF: a PDF comes in through
+   the AI".
 
 6. **Import a list also takes cells pasted from a spreadsheet, read as a file is.**
    Clue: while Import a list waits for a file, the director presses ⌘V or Ctrl+V anywhere in it,
@@ -155,7 +189,7 @@ Each rule is clue, meaning, example, test.
    Example: Swim's row says "Every week"; the director writes "Off Week 1" and imports the file:
    one difference, Weeks: Every week → Off Week 1, and saving takes Swim off Week 1.
    Test: "INGEST-1.8: activities: every row reads back unchanged, nothing asked or lost" (and
-   each list's own, in shoreshLists `listWeeks.test.js`);
+   each list's own, in lists `listWeeks.test.js`);
    "INGEST-1.8: a week taken off, a week put back, and an early start changed";
    "INGEST-1.8: a blank early day clears it; a new row's weeks come with it";
    "INGEST-1.8: a week the season doesn't have, or words that aren't weeks, can't be read";
@@ -169,13 +203,14 @@ Each rule is clue, meaning, example, test.
    choices).
    Meaning: "Nothing was saved." (Bring in choices: "Nothing was imported.") only when it is
    known: the save was never sent; Shoresh's server answered (its own words, with or without its
-   support code, CORE-6.15: the save threw, so all of it was undone); or Salesforce's limit
-   stopped the whole request (`c/shoreshErrors` `outcomeKnown`). With no answer from the server
-   (a dropped connection, a timeout) it may have saved after all, so it says Shoresh couldn't
-   confirm it and where to look before doing it again (Roots, the list's own screen, Elective
-   seats), with a support code, never "Try again." (desktop `writeErrorMessage.js`: "could not
-   confirm this saved").
-   Example: the connection drops while a whole season imports: "Shoresh couldn't confirm the
+   support code, CORE-6.15, or any other exception from Apex: the save threw, so all of it was
+   undone); or Salesforce's limit stopped the whole request (`c/errors` `outcomeKnown`). With no answer from the server
+   (a dropped connection, a timeout) it may have saved after all, so it says Shoresh can't tell
+   whether it was done and where to look before doing it again (Roots, the list's own screen,
+   Elective seats), with a support code, never "Try again." (desktop `writeErrorMessage.js`:
+   "could not confirm this saved"). The screens' one rule for every save, Undo of an import
+   included, is CORE-6.25 (`saveFailed`).
+   Example: the connection drops while a whole season imports: "Shoresh can't tell whether the
    import was saved. Look at Roots before adding these files again. For support: K7Q-4MX.", never
    an invitation to bring the files in twice.
    Test: "INGEST-1.9: never says nothing was saved when the save's outcome is unknown" (Import
@@ -184,7 +219,7 @@ Each rule is clue, meaning, example, test.
    unknown" (Bring in choices); counter-cases "shows a save the server refused, and stays on the
    page", "says why nothing was saved when the server refuses", "INGEST-1.9: a save Shoresh's
    server answered with its support code saved nothing, and says so" (Import last year, Import a list), "INGEST-1.9: an import Shoresh's server answered with its support code imported nothing, and says so" (Bring in choices), "INGEST-1.9: a save
-   Salesforce's limit stopped saved nothing, and says so"; shoreshErrors.test.js "outcomeKnown
+   Salesforce's limit stopped saved nothing, and says so"; errors.test.js "outcomeKnown
    (INGEST-1.9)".
 
 10. **An Activities list keeps when each activity runs.**
@@ -213,7 +248,7 @@ Each rule is clue, meaning, example, test.
     "INGEST-1.10: a box taken off and boxes put back are what it shows and saves; a new row's
     boxes come with it";
     "INGEST-1.10: Whenever, every time or a blank is none off; a box the season doesn't have can't
-    be read" (all in shoreshLists `listWeeks.test.js`); "activities: every field sent is one the
+    be read" (all in lists `listWeeks.test.js`); "activities: every field sent is one the
     server writes" (`contract.test.js`); Apex ImportListSavesTest
     savesABoxOfWhenItRunsTakenOffAndOnePutBack.
 
@@ -246,7 +281,7 @@ Each rule is clue, meaning, example, test.
     Nothing was imported."). The same PDF always gives the same sheets. Save sends the same files
     again and they are read again, as any file is; the questions an import left for later (API-1.144)
     reopen the sheets it saved, so what the PDF didn't make plain is said with its first review
-    only. The reading is the import engine's own (`shoreshImportEngine/pdfSheets.js`), so the
+    only. The reading is the import engine's own (`importEngine/pdfSheets.js`), so the
     screen can use it too; the connector runs pdf.js on the file, in a process of its own of at
     most 768 MB, and hands it each page's drawing.
     Example: a made-up camp's PDF, a page per bunk, with Field Trip drawn as one box down Thursday
@@ -268,3 +303,32 @@ Each rule is clue, meaning, example, test.
     round the page are not the table, and words beside it are said"; "INGEST-1.11: Hebrew is read
     in its own direction, right to left". Not tested: a PDF locked with a password (the test
     library can't make one).
+
+12. **A plan the screen would never send writes nothing** (architecture review, 2026-11-30).
+    Clue: Import last year's Add (or an AI's `import_last_year`) sends a plan with a value no
+    setup screen would accept: a length, times a week, groups at once, groups that fit, an early
+    day's blocks or a sort order that is not a whole number in its field's range; a new program,
+    time block, division, group, location, activity, fixed or recurring activity, elective set,
+    version or special day with no name; a key twice in one list; a day that is not a day of the
+    week; a time block whose times are not clock times or whose end is not after its start; a
+    remembered answer with no question or no answer; or an entry that is not a record's values.
+    Meaning: the server reads nothing of it and says "The import could not be read. Start it
+    again.", as for a plan that is not JSON at all; nothing is written. A screen bug or a
+    hand-made call can't write odd setup, and a blank name or a missing answer is that refusal,
+    never a crash. A plan as the screen builds it reads as before. A time block ending at midnight
+    ("24:00") can't be saved (a block's end is a time of day: midnight would be 00:00, before it
+    starts), so it is said plainly: "“Evening” ends at midnight, and a time block ends by 11:59
+    PM. Nothing was imported."; nothing is written. The review says it before Add, in the same
+    words: "“23:30-24:00” ends at midnight, and a time block ends by 11:59 PM. Nothing can be
+    imported until it ends earlier in the file.", and Add stays off while it does, the
+    sentence where the counts would be (importScreen `flow.js` `withPlan`, engine `whyAddWaits`), so
+    the director is never sent to the server's refusal.
+    Example: a plan whose Swim has length 0, or whose Main runs on "Funday".
+    Test: Apex `ImportPlanCheckTest` (a plan as sent reads; a block ending at midnight is refused
+    plainly and nothing is saved; `reading.test.js` "INGEST-1.12: the review says
+    what the save would say, before Add"; importScreen `review.test.js` "INGEST-1.12: Add is off,
+    saying what the save would refuse, before Add";
+    numbers out of range or not whole; a
+    new record with no name, a key twice; a day or time no screen would save; a remembered answer
+    without an answer, an entry that is no record; a refused plan writes nothing). Code:
+    `ImportPlanCheck.cls` `readsAsSent`, called by `ImportPlan.cls`.

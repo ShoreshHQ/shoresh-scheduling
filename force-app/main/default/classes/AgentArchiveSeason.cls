@@ -22,14 +22,14 @@ global with sharing class AgentArchiveSeason implements AgentRequest.Change {
   public String run(Map<String, Object> body) {
     Season__c season = named(body, 'archive');
     if (ArchivedSeasons.isArchived(season.Id)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' + season.Name + '" is already archived. Nothing was changed.'
       );
     }
     // The screen offers Archive only in Delete's place, for a season ever published: an AI may do
     // what the screen offers, no more (ADR 0029 choice 8).
     if (!PublishedHistory.wasPublished(season.Id)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         '"' +
           season.Name +
           '" was never published, so it can\'t be archived. It can be deleted instead (delete_season).'
@@ -38,11 +38,9 @@ global with sharing class AgentArchiveSeason implements AgentRequest.Change {
     try {
       SeasonArchive.archive(season.Id);
     } catch (Exception e) {
-      throw new ShoreshException(
-        '"' +
-          season.Name +
-          '" not archived. Nothing was changed. ' +
-          ScreenErrors.words(e)
+      throw AgentRefusal.wrapped(
+        '"' + season.Name + '" not archived. Nothing was changed. ',
+        e
       );
     }
     return 'Archived "' +
@@ -54,7 +52,9 @@ global with sharing class AgentArchiveSeason implements AgentRequest.Change {
   public static Season__c named(Map<String, Object> body, String verb) {
     String name = AgentFields.text(body, 'season');
     if (String.isBlank(name)) {
-      throw new ShoreshException('Say which season to ' + verb + ' (season).');
+      throw new SchedulingException(
+        'Say which season to ' + verb + ' (season).'
+      );
     }
     return OutgoingRows.seasonCalled(name);
   }

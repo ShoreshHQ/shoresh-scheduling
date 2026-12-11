@@ -5,7 +5,7 @@ private class SetupTablesTest {
   // The scheduler's camp is built once for the class (setup) and read back in most tests.
   @TestSetup
   static void setup() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> built;
     System.runAs(scheduler) {
       built = SetTimeTestData.camp();
@@ -31,7 +31,7 @@ private class SetupTablesTest {
       WHERE Id = :ids.get('Week ' + week)
       WITH SYSTEM_MODE
     ];
-    Schedule__c schedule = ShoreshTestData.savedVersion(
+    Schedule__c schedule = TestData.savedVersion(
       ids.get('Main'),
       saved.Id,
       name
@@ -66,6 +66,21 @@ private class SetupTablesTest {
     );
     Assert.isTrue(count.complete);
     return count.schedules;
+  }
+
+  /**
+   * The places as the question shows them (CORE-6.32): each place's name, type and groups that
+   * fit as they are now. An Id that isn't a place is left out.
+   */
+  private static List<Location__c> seenOf(Id keepId, List<Id> otherIds) {
+    Set<Id> merged = new Set<Id>(otherIds);
+    merged.add(keepId);
+    return [
+      SELECT Id, Name, LocationType__c, GroupsThatFit__c
+      FROM Location__c
+      WHERE Id IN :merged
+      WITH SYSTEM_MODE
+    ];
   }
 
   @IsTest
@@ -236,7 +251,7 @@ private class SetupTablesTest {
   static void someoneWhoCannotSeeTheSeasonCannotCount() {
     ids = SetTimeTestData.camp();
     scheduleNaming('First', 1, new List<String>{ 'Group A' });
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         SeasonSetupController.deletePreview(ids.get('Group A'));
         Assert.fail('No access: refused, never a count of 0');
@@ -255,7 +270,7 @@ private class SetupTablesTest {
     );
     Database.insert(other, AccessLevel.SYSTEM_MODE);
     Database.insert(
-      ShoreshTestData.activity(ids.get('Season'), 'Diving', other.Id),
+      TestData.activity(ids.get('Season'), 'Diving', other.Id),
       AccessLevel.SYSTEM_MODE
     );
     Database.insert(
@@ -309,13 +324,10 @@ private class SetupTablesTest {
       );
       Database.insert(copy, AccessLevel.SYSTEM_MODE);
       // The merge gets its own limits, apart from setting up the camp, and stays well inside them.
+      List<Location__c> seen = seenOf(ids.get('Pool'), new List<Id>{ other });
       Test.startTest();
       Integer before = Limits.getQueries();
-      SetupTablesController.mergeLocations(
-        ids.get('Pool'),
-        new List<Id>{ other },
-        2
-      );
+      SetupTablesController.mergeLocations(ids.get('Pool'), 2, seen);
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
       Assert.isTrue(used <= 25, 'Queries for the merge: ' + used);
@@ -398,13 +410,13 @@ private class SetupTablesTest {
       flag.Location__c = other.Id;
       SetTimeTestData.save(new List<SObject>{ flag });
       // The merge gets its own limits, apart from setting up the camp, and stays well inside them.
+      List<Location__c> seen = seenOf(
+        ids.get('Pool'),
+        new List<Id>{ other.Id }
+      );
       Test.startTest();
       Integer before = Limits.getQueries();
-      SetupTablesController.mergeLocations(
-        ids.get('Pool'),
-        new List<Id>{ other.Id },
-        3
-      );
+      SetupTablesController.mergeLocations(ids.get('Pool'), 3, seen);
       Integer used = Limits.getQueries() - before;
       Test.stopTest();
       Assert.isTrue(used <= 30, 'Queries for the merge: ' + used);
@@ -421,12 +433,55 @@ private class SetupTablesTest {
     }
   }
 
+  // API-1.58: the question's Merge moves a special event at another place to the kept one too
+  // (a restrict-delete lookup: left behind, it stopped the merge).
+  @IsTest
+  static void aSpecialEventMovesToTheKeptPlace() {
+    // The camp is the scheduler's own, as when they set it up (sharing: they see what they own).
+    ids = KeptCamp.keptIds();
+    System.runAs(scheduler()) {
+      Location__c other = new Location__c(
+        Season__c = ids.get('Season'),
+        Name = 'POOL',
+        GroupsThatFit__c = 1
+      );
+      Database.insert(other, AccessLevel.SYSTEM_MODE);
+      SpecialEvent__c gala = new SpecialEvent__c(
+        Season__c = ids.get('Season'),
+        Name = 'Swim gala',
+        Location__c = other.Id
+      );
+      Database.insert(gala, AccessLevel.USER_MODE);
+      Test.startTest();
+      SetupTablesController.mergeLocations(
+        ids.get('Pool'),
+        1,
+        seenOf(ids.get('Pool'), new List<Id>{ other.Id })
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        ids.get('Pool'),
+        [
+          SELECT Location__c
+          FROM SpecialEvent__c
+          WHERE Id = :gala.Id
+          WITH SYSTEM_MODE
+        ]
+        .Location__c
+      );
+      Assert.areEqual(
+        0,
+        [SELECT COUNT() FROM Location__c WHERE Id = :other.Id WITH SYSTEM_MODE]
+      );
+    }
+  }
+
   @IsTest
   static void placesInAnotherSeasonAreNeverMerged() {
     // The camp is the scheduler's own, as when they set it up (sharing: they see what they own).
     ids = KeptCamp.keptIds();
     System.runAs(scheduler()) {
-      Season__c next = ShoreshTestData.season(ids.get('Camp'), 'Summer 2027');
+      Season__c next = TestData.season(ids.get('Camp'), 'Summer 2027');
       Location__c nextPool = new Location__c(
         Season__c = next.Id,
         Name = 'Pool',
@@ -437,8 +492,8 @@ private class SetupTablesTest {
         try {
           SetupTablesController.mergeLocations(
             ids.get('Pool'),
-            new List<Id>{ nextPool.Id },
-            1
+            1,
+            seenOf(ids.get('Pool'), new List<Id>{ nextPool.Id })
           );
           Assert.fail('Another season');
         } catch (AuraHandledException e) {
@@ -494,8 +549,8 @@ private class SetupTablesTest {
         try {
           SetupTablesController.mergeLocations(
             ids.get('Pool'),
-            new List<Id>{ other },
-            1
+            1,
+            seenOf(ids.get('Pool'), new List<Id>{ other })
           );
           Assert.fail('Two bunks at a place that fits 1');
         } catch (AuraHandledException e) {
@@ -540,15 +595,20 @@ private class SetupTablesTest {
           try {
             SetupTablesController.mergeLocations(
               pair[0],
-              new List<Id>{ pair[1] },
-              1
+              1,
+              seenOf(pair[0], new List<Id>{ pair[1] })
             );
             Assert.fail('Refused: ' + pair);
           } catch (AuraHandledException e) {
             Assert.isNotNull(e.getMessage());
           }
         }
-        // Someone else deletes "pool ": first its activity (Diving) and closed weeks, which
+        List<Location__c> shown = seenOf(
+          ids.get('Pool'),
+          new List<Id>{ other }
+        );
+        // The question showed both places; then someone else deletes "pool ": first its
+        // activity (Diving) and closed weeks, which
         // would otherwise stop the delete, as the screens' own refusal does.
         Database.delete(
           [
@@ -570,11 +630,7 @@ private class SetupTablesTest {
         );
         Database.delete(other, AccessLevel.SYSTEM_MODE);
         try {
-          SetupTablesController.mergeLocations(
-            ids.get('Pool'),
-            new List<Id>{ other },
-            1
-          );
+          SetupTablesController.mergeLocations(ids.get('Pool'), 1, shown);
           Assert.fail('Someone else deleted it');
         } catch (AuraHandledException e) {
           Assert.areEqual(
@@ -609,12 +665,12 @@ private class SetupTablesTest {
   static void someoneWithoutAccessCannotMerge() {
     ids = SetTimeTestData.camp();
     Id other = secondPool();
-    System.runAs(ShoreshTestData.outsider()) {
+    System.runAs(TestData.outsider()) {
       try {
         SetupTablesController.mergeLocations(
           ids.get('Pool'),
-          new List<Id>{ other },
-          2
+          2,
+          seenOf(ids.get('Pool'), new List<Id>{ other })
         );
         Assert.fail('Refused');
       } catch (AuraHandledException e) {

@@ -74,7 +74,7 @@ private class AgentSchedulesTest {
   // API-1.42
   @IsTest
   static void saveEditIsEachScreensOwnSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       bothSchedules();
       String seen = WeekTickets.stamp(ScheduleDays.read(generatedId));
       Test.startTest();
@@ -99,7 +99,7 @@ private class AgentSchedulesTest {
   // API-1.65
   @IsTest
   static void keepVersionIsEachScreensOwnKeep() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       bothSchedules();
       Test.startTest();
       AgentScreenVersions.keepVersion(
@@ -125,7 +125,7 @@ private class AgentSchedulesTest {
   // API-1.43
   @IsTest
   static void saveVersionIsEachScreensOwnSave() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       bothSchedules();
       Test.startTest();
       AgentScreenVersions.saveVersion(weekOn(true, manualId), 'Before trip');
@@ -163,7 +163,7 @@ private class AgentSchedulesTest {
 
   /** The screen's own delete of "Before trip"; answers how many are left. */
   private static Integer leftAfterDelete(Boolean manual) {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id versionId = oneScheduleWithVersion(manual);
       Test.startTest();
       AgentScreenVersions.deleteVersion(
@@ -181,7 +181,7 @@ private class AgentSchedulesTest {
    */
   private static Integer keptByRestore(Boolean manual) {
     Boolean restored;
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Id versionId = oneScheduleWithVersion(manual);
       Test.startTest();
       restored = AgentScreenVersions.restoreVersion(
@@ -223,7 +223,7 @@ private class AgentSchedulesTest {
   // first; Manual Build's has none before the week is started there.
   @IsTest
   static void aWeekNotBuiltYetIsRestoredOnlyOnGeneratedSchedule() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
       manualId = ManualDrafts.start(
           GeneratedTestData.ids.get('Main'),
@@ -240,7 +240,7 @@ private class AgentSchedulesTest {
       String refused;
       try {
         AgentScreenVersions.requireDraftToRestore(notStarted);
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         refused = e.getMessage();
       }
       AgentScreenVersions.requireDraftToRestore(notBuilt);

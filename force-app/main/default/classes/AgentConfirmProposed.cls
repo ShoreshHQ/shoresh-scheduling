@@ -71,7 +71,7 @@ global with sharing class AgentConfirmProposed implements AgentRequest.Change {
         null
       );
     } catch (Exception e) {
-      throw new ShoreshException(ScreenErrors.words(e) + NOTHING);
+      throw AgentRefusal.wrapped('', e, NOTHING);
     }
     if (!result.saved()) {
       throw new AgentWeeks.ConflictException(
@@ -90,12 +90,12 @@ global with sharing class AgentConfirmProposed implements AgentRequest.Change {
   /** No activity, or no seen "guessed", is refused before anything is read. */
   private static void refuseUnsaid(Map<String, Object> body, String activity) {
     if (String.isBlank(activity)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which activity is offered (activity), as read_guessed_electives said it.'
       );
     }
     if (AgentFields.text(body, 'seen') != 'guessed') {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say what read_guessed_electives said it is (seen: "guessed"), so one marked Looks right since isn\'t marked again.'
       );
     }
@@ -110,20 +110,24 @@ global with sharing class AgentConfirmProposed implements AgentRequest.Change {
     String activity,
     String setName
   ) {
+    List<String> setNames = new List<String>();
+    List<Integer> picked = new List<Integer>();
+    for (Integer i = 0; i < found.size(); i++) {
+      setNames.add(found[i].ElectiveSet__r.Name);
+      picked.add(i);
+    }
+    // The set, when said, as every name is found (FoundByName): spelled exactly so wins.
+    if (String.isNotBlank(setName)) {
+      picked = FoundByName.called(setNames, setName);
+    }
     List<Offering__c> matched = new List<Offering__c>();
     List<String> sets = new List<String>();
-    for (Offering__c offering : found) {
-      if (
-        String.isBlank(setName) ||
-        IncomingBatch.fold(offering.ElectiveSet__r.Name) ==
-        IncomingBatch.fold(setName)
-      ) {
-        matched.add(offering);
-        sets.add(offering.ElectiveSet__r.Name);
-      }
+    for (Integer i : picked) {
+      matched.add(found[i]);
+      sets.add(setNames[i]);
     }
     if (matched.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'No ' +
           words.singularInSentence('ElectiveSet') +
           (String.isBlank(setName) ? '' : ' "' + setName.left(80) + '"') +
@@ -136,7 +140,7 @@ global with sharing class AgentConfirmProposed implements AgentRequest.Change {
     }
     if (matched.size() > 1) {
       sets.sort();
-      throw new ShoreshException(
+      throw new SchedulingException(
         'More than one ' +
           words.singularInSentence('ElectiveSet') +
           ' offers "' +

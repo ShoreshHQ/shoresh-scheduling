@@ -1,7 +1,8 @@
 trigger LinkedChoiceTrigger on LinkedChoice__c(
   before insert,
   before update,
-  before delete
+  before delete,
+  after insert
 ) {
   ArchivedSeasons.refuseChanges();
   LinkedChoiceTriggers.handle(

@@ -149,10 +149,10 @@ public with sharing class SpecialActivities {
   public static String checkedName(String name) {
     String trimmed = name == null ? '' : name.normalizeSpace();
     if (trimmed.length() == 0) {
-      throw new ShoreshException('Type a name first.');
+      throw new SchedulingException('Type a name first.');
     }
     if (trimmed.length() > NAME_LIMIT) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Keep the name to ' + NAME_LIMIT + ' characters or fewer.'
       );
     }
@@ -189,10 +189,9 @@ public with sharing class SpecialActivities {
         ]
         .isEmpty()
     ) {
-      throw new ShoreshException(
-        AgentRefusal.withFix(
-          'That was not found, or you don\'t have access to it.',
-          'Reload the page.'
+      throw new SchedulingException(
+        AgentRefusal.reload(
+          'That was not found, or you don\'t have access to it.'
         )
       );
     }

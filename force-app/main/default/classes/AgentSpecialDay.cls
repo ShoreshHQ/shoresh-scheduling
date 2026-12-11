@@ -3,21 +3,21 @@
  * off" (Special events screen; Take off also on Manual Build and Generated Schedule) through an
  * agent or the command line (docs/protocol/api.md API-1.74). Web addresses
  * /v1/put_special_day_on_day (here) and /v1/take_special_day_off_day (AgentTakeOffSpecialDay),
- * POST {season, special_day, week, day, replace, seen}. It is the screen's own action
+ * POST {season, special_day, week, day, seen}. It is the screen's own action
  * (SpecialPlacingController.putOnDay / takeOffDay), made only while the week day still has what
  * the agent read (seen: the special day's exact name, or "none"), compared with the week locked;
- * otherwise refused (409), nothing changed. Another special day there is replaced only with
- * replace: true, the answer to the screen's own question ("Use this one instead?"), which the
- * agent asks the person first.
+ * otherwise refused (409), nothing changed. Another special day there is replaced only on the
+ * person's own yes to the screen's question ("Use this one instead?"): it asks first
+ * (AgentAskFirst, API-1.106), so over MCP the person answers on their own screen and the AI can't
+ * give the yes (API-1.153). A take off asks nothing.
  */
 @RestResource(urlMapping='/v1/put_special_day_on_day')
-global with sharing class AgentSpecialDay implements AgentRequest.Change {
+global with sharing class AgentSpecialDay implements AgentRequest.Change, AgentAskFirst.Preview {
   private static final Set<String> FIELDS = new Set<String>{
     'season',
     'special_day',
     'week',
     'day',
-    'replace',
     'seen'
   };
   // What a day with no special day reads as (read_special_days).
@@ -55,6 +55,43 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change {
     return FIELDS;
   }
 
+  /**
+   * The screen's question when putting it on would replace another special day there now; null
+   * otherwise (a take off, an empty day, or the same one), so it is done at once.
+   */
+  public String preview(Map<String, Object> body) {
+    if (action != PUT) {
+      return null;
+    }
+    String seen = seenOf(body);
+    Season__c season = AgentChangeCampWords.seasonOf(
+      AgentFields.text(body, 'season')
+    );
+    CampLabels labels = CampLabels.forCamp(season.Camp__c);
+    DayWords.use(season.Id);
+    SpecialDay__c specialDay = specialDayIn(
+      season,
+      AgentFields.text(body, 'special_day'),
+      labels
+    );
+    Week__c week = AgentWeeks.weekIn(season, AgentFields.text(body, 'week'));
+    String day = weekdayOf(AgentFields.text(body, 'day'));
+    // Locked for the whole request: the day the question names is the day the change finds.
+    lock(week.Id);
+    String now = onDayNow(week.Id, day);
+    // Changed since it was read: nothing to ask; the change itself refuses it (409).
+    if (!seen.equals(now) || NONE.equals(now) || now.equals(specialDay.Name)) {
+      return null;
+    }
+    // A yes to replacing this one is no yes to replacing another put there since.
+    AgentAskFirst.stateIs(now);
+    return SpecialDayPlacing.replacing(
+      SpecialDates.onDay(day, week.Name),
+      now,
+      labels
+    );
+  }
+
   public String run(Map<String, Object> body) {
     String seen = seenOf(body);
     Season__c season = AgentChangeCampWords.seasonOf(
@@ -75,19 +112,14 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change {
     if (!seen.equals(now)) {
       throw changedSince(SpecialDates.onDay(day, week.Name), now, labels);
     }
-    SpecialDayPlacing.Request request = new SpecialDayPlacing.Request();
+    SpecialDayRequest request = new SpecialDayRequest();
     request.specialDayId = specialDay.Id;
     request.weekId = week.Id;
     request.day = day;
-    request.answer = body.get('replace') == true
-      ? SpecialDayPlacing.REPLACE
-      : null;
+    // Reached with another special day there only after the person's yes to the preview's
+    // question (AgentAskFirst), and only while it is still the one they were asked about (seen).
+    request.answer = SpecialDayPlacing.REPLACE;
     SpecialDayPlacing.Placed placed = placedBy(request);
-    if (placed.asks != null) {
-      // The screen's question: nothing changed until the person says yes.
-      return placed.asks +
-        ' Nothing was changed. Ask the person; if they say yes, send it again with replace: true.';
-    }
     // Already on, or not there: nothing changed, so nothing to undo.
     Boolean unchanged = action == PUT
       ? now.equals(specialDay.Name)
@@ -97,16 +129,11 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change {
       : placed.said + ' ' + undoneBy(now, specialDay.Name);
   }
 
-  /** What the day had as read; refused when left out, or replace sent to a take off. */
+  /** What the day had as read; refused when left out. */
   private String seenOf(Map<String, Object> body) {
-    if (action == TAKE_OFF && body.containsKey('replace')) {
-      throw new ShoreshException(
-        'Shoresh doesn\'t know the field "replace" here. The fields are: day, season, seen, special_day, week.'
-      );
-    }
     Object sent = body.get('seen');
     if (!(sent instanceof String) || String.isBlank((String) sent)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Nothing was changed. Say what the day has as read_special_days said it (seen: the special day\'s exact name, or "none").'
       );
     }
@@ -114,15 +141,13 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change {
   }
 
   /** The screen's own action, refused in its words. */
-  private SpecialDayPlacing.Placed placedBy(SpecialDayPlacing.Request request) {
+  private SpecialDayPlacing.Placed placedBy(SpecialDayRequest request) {
     try {
       return action == PUT
         ? SpecialPlacingController.putOnDay(request)
         : SpecialPlacingController.takeOffDay(request);
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Nothing was changed. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Nothing was changed. ', e);
     }
   }
 
@@ -162,7 +187,7 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change {
     CampLabels labels
   ) {
     if (String.isBlank(name)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say which ' +
           labels.singularInSentence('SpecialDay') +
           ' (special_day), as read_special_days names it.'
@@ -174,7 +199,7 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change {
         FROM SpecialDay__c
         WHERE Season__c = :season.Id
         WITH USER_MODE
-        ORDER BY SortOrder__c, Name
+        ORDER BY SortOrder__c NULLS LAST, Name, Id
       ],
       name,
       'SpecialDay'
@@ -192,7 +217,9 @@ global with sharing class AgentSpecialDay implements AgentRequest.Change {
         return weekday;
       }
     }
-    throw new ShoreshException('Say which day of the week (day), like Friday.');
+    throw new SchedulingException(
+      'Say which day of the week (day), like Friday.'
+    );
   }
 
   private static void lock(Id weekId) {

@@ -22,7 +22,7 @@ public class GeneratedLimitsTest {
   // from the same camp.
   @TestSetup
   static void makeCamp() {
-    User scheduler = ShoreshTestData.scheduler();
+    User scheduler = TestData.scheduler();
     Map<String, Id> ids;
     System.runAs(scheduler) {
       ids = bigCamp();
@@ -51,10 +51,10 @@ public class GeneratedLimitsTest {
   public static Map<String, Id> bigCamp() {
     SetTimeGuard.defer();
     try {
-      Camp__c camp = ShoreshTestData.camp('Camp Cedar');
-      Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-      Week__c week = ShoreshTestData.weeks(season.Id, 1)[0];
-      Program__c program = ShoreshTestData.program(season.Id, 'Main');
+      Camp__c camp = TestData.camp('Camp Cedar');
+      Season__c season = TestData.season(camp.Id, 'Summer 2026');
+      Week__c week = TestData.weeks(season.Id, 1)[0];
+      Program__c program = TestData.program(season.Id, 'Main');
       Database.update(
         new Program__c(Id = program.Id, Friday__c = true),
         AccessLevel.SYSTEM_MODE
@@ -97,10 +97,10 @@ public class GeneratedLimitsTest {
           )
         );
       }
-      // ShoreshTestData.placesAndActivities sets Swim up for Group A.
+      // TestData.placesAndActivities sets Swim up for Group A.
       groups[0].Name = 'Group A';
       Database.insert(groups, AccessLevel.SYSTEM_MODE);
-      Map<String, Id> ids = ShoreshTestData.placesAndActivities(season.Id);
+      Map<String, Id> ids = TestData.placesAndActivities(season.Id);
       // The cell an AI's change types in (AgentChangesTest's, on this camp).
       ids.put('Group A', groups[0].Id);
       ids.put('Period 2', blocks[1].Id);
@@ -328,11 +328,11 @@ public class GeneratedLimitsTest {
   }
 
   /** Every Open cell filled, the three activities in turn, as a generated week would be. */
-  private static GeneratedWeek.Save built(
+  private static GeneratedWeekSave built(
     GeneratedInputs.Inputs read,
     String action
   ) {
-    GeneratedWeek.Save save = GeneratedTestData.request(read, action, 1);
+    GeneratedWeekSave save = GeneratedTestData.request(read, action, 1);
     List<String> names = new List<String>{ 'Swim', 'Soccer', 'Gym games' };
     Integer turn = 0;
     for (GeneratedWeek.Day day : save.days) {
@@ -381,7 +381,7 @@ public class GeneratedLimitsTest {
   @IsTest
   static void theFirstSaveUsesFewQueries() {
     System.runAs(KeptCamp.scheduler(sharedCamp())) {
-      GeneratedWeek.Save save = built(
+      GeneratedWeekSave save = built(
         GeneratedTestData.inputs(),
         GeneratedSaves.GENERATE
       );
@@ -412,7 +412,7 @@ public class GeneratedLimitsTest {
       // this test's share one limit).
       read.scheduleId = first.scheduleId;
       read.revision = first.revision;
-      GeneratedWeek.Save rebuild = GeneratedTestData.request(
+      GeneratedWeekSave rebuild = GeneratedTestData.request(
         read,
         GeneratedSaves.REBUILD,
         2
@@ -510,17 +510,17 @@ public class GeneratedLimitsTest {
    * season's places and activities, the Hall, and the named other programs.
    */
   public static Map<String, Id> seasonWith(List<String> others) {
-    Camp__c camp = ShoreshTestData.camp('Camp ' + others.size());
-    Season__c season = ShoreshTestData.season(camp.Id, 'Summer 2026');
-    Week__c week = ShoreshTestData.weeks(season.Id, 1)[0];
-    Program__c main = ShoreshTestData.program(season.Id, 'Main');
+    Camp__c camp = TestData.camp('Camp ' + others.size());
+    Season__c season = TestData.season(camp.Id, 'Summer 2026');
+    Week__c week = TestData.weeks(season.Id, 1)[0];
+    Program__c main = TestData.program(season.Id, 'Main');
     Database.insert(hoursOf(main.Id), AccessLevel.SYSTEM_MODE);
-    Division__c division = ShoreshTestData.division(main.Id, 'Juniors');
+    Division__c division = TestData.division(main.Id, 'Juniors');
     List<Group__c> groups = fourGroupsIn(division);
-    // ShoreshTestData.placesAndActivities sets Swim up for Group A.
+    // TestData.placesAndActivities sets Swim up for Group A.
     groups[0].Name = 'Group A';
     Database.insert(groups, AccessLevel.SYSTEM_MODE);
-    Map<String, Id> ids = ShoreshTestData.placesAndActivities(season.Id);
+    Map<String, Id> ids = TestData.placesAndActivities(season.Id);
     ids.put('Season', season.Id);
     ids.put('Main', main.Id);
     ids.put('Week 1', week.Id);

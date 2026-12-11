@@ -9,4 +9,4 @@ number, the child's name, the bunk, ranked choices, a comments column). Walkthro
 `chugim-electives.csv` is the Electives list for the same set: _Chugim_ with Archery (3 seats),
 Drama (3) and Pottery (No limit), in the layout Shoresh writes. Import it on **Electives** with
 **Import a list** before the choices. Both files are also offered in Settings' Getting started
-(the `ShoreshSampleCamp` static resource, copies of these files).
+(the `SampleCamp` static resource, copies of these files).

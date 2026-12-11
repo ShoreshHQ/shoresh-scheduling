@@ -53,7 +53,7 @@ public with sharing class ElectiveSeatTally {
         lockedCounts.at(each.period, each.offeringId)
       );
       if (free != null && each.count > free) {
-        throw new ShoreshException(
+        throw new SchedulingException(
           '"' +
             offering.Activity__r.Name +
             '" has more campers than ' +
@@ -68,7 +68,7 @@ public with sharing class ElectiveSeatTally {
 
   /**
    * The seats Assign may fill beside the locks, never below 0; null for no limit. The engine's
-   * remainingCapacity; both pass staticresources/ShoreshSeatExamples.json.
+   * remainingCapacity; both pass staticresources/SeatExamples.json.
    */
   @TestVisible
   private static Integer freeSeats(Offering__c offering, Integer locked) {

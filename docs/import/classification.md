@@ -19,7 +19,7 @@ They never overlap: one name has one kind in a program. The import tries fixed f
 the activity clue of rule 2, then recurring (rules 3 and 7). Getting this wrong on an ordinary
 camp is a bug, not a question.
 
-Code: `force-app/main/default/lwc/shoreshImportEngine/classify.js` (`classifyName`). Tests:
+Code: `force-app/main/default/lwc/importEngine/classify.js` (`classifyName`). Tests:
 `__tests__/classify.test.js` unless another file is named.
 
 ## What the grid gives
@@ -176,7 +176,7 @@ example, test.
 
 10. **What Shoresh already knew: a tiebreaker on a question, never a rule (Greg 2026-10-28).**
     Shoresh ships knowing some common camp names and their usual kind (fixed activity, recurring
-    activity or activity): the list is `shoreshPatterns/campWords.js`, one reviewable file. It is
+    activity or activity): the list is `patterns/campWords.js`, one reviewable file. It is
     used only where rules 1-9 above already ask (A, B or C below), and only as a Suggestion on
     that card: the usual kind's button is marked and the card says "Suggested from what Shoresh
     already knew". It is never chosen for the director and never applied on its own. The grid
@@ -190,9 +190,9 @@ example, test.
     "Carpool Duty" is not. Each entry may list other spellings ("Busses" for Buses).
     Names that are often more than one kind are left out: Swim, Clean Up, and the meals and rest
     (Lunch, Snack, Rest Hour), whole-camp at some camps and staggered at others.
-    Code: `builtInSuggestion` in `shoreshPatterns.js`. Test: `shoreshPatterns.test.js` "INGEST-3.10:
+    Code: `builtInSuggestion` in `patterns.js`. Test: `patterns.test.js` "INGEST-3.10:
     …"; `classify.test.js` "INGEST-3.10: camp words never change the reading"; the measure on
-    asked cases is `shoreshPatterns/__tests__/campWordsMeasure.test.js`.
+    asked cases is `patterns/__tests__/campWordsMeasure.test.js`.
 
 11. **A recurring activity in a fixed activity's time block → asked in the review (word walk B,
     2026-11-12).**
@@ -213,8 +213,8 @@ example, test.
     which also leaves those days out of "every day" for the other names; and **Leave it out for
     now**. With nothing left around it and not filling the day, only Leave it out is offered and
     nothing is pre-selected: it is a question left, counted. A file that prints Lunch inside the
-    run already splits it, and nothing is asked. Not covered: a new fixed activity over a
-    recurring activity the camp already has (the save still says it).
+    run already splits it, and nothing is asked. Every other clash the save would refuse (a new
+    fixed activity over a recurring activity the camp already has among them) is rule 16's.
     Code: `clashes.js` (`settleClashes`); the card is `clashCard` in `questions.js`. Test:
     `__tests__/clashes.test.js` "INGEST-3.11: …"; the screen's "INGEST-3.11: a recurring
     activity over the camp's fixed Lunch is a row in Needs a look, …".
@@ -242,30 +242,27 @@ example, test.
     group with the name in two slots half the days each has no own slot. Code: `classify.js`
     `ownSlot`, `daysBySlot`, `isHeld`.
 
-13. **A group with no Lunch on a day has Lunch at its usual time that day** (import battle test,
-    2026-11-27; coordinator's call 2026-11-27, Greg can change).
-    Clue: a Lunch set up as a recurring activity, and groups at camp on a day some group has Lunch
-    (something else scheduled that day) with a trip or event written over their Lunch's time
-    block and no Lunch read or written that day ("Field Trip" over the middle of Tuesday). A blank
-    block is a group gone home, not one away at lunch.
-    Meaning: they have Lunch that day at their own Lunch's time block (the one they have on the
-    most days): in their division's Lunch there when it runs on exactly those days, else with their
-    own Lunch's days widened, and two alike are one (never a second Lunch on a day they have one). Only when each is at camp in that block (not a group here
-    the other half of the day) with nothing else there; no record is added, and a later import of the
-    same file compares the saved Lunch with the filled one, so it finds nothing changed. The review's notes say so ("Bunk 5 has no Lunch in the file, so it
-    has its division's Lunch then, or its own of another day"). A group away all day (a trip all
-    day, no cells), with a Lunch read that day, with its Lunch written another way ("Early
-    Lunch"), or with no Lunch of its own set up (a Lunch on two days of five) has none added;
-    nothing but a name with the word Lunch is filled in. It was no Lunch on those days. The
-    desktop has no such rule; a trip is noted, not set up (Greg, 2026-10-16), so Shoresh
-    schedules the group at camp then.
-    Test: `__tests__/lunch.test.js` "INGEST-3.13: …". Counter-cases: a group away all day, or with
-    Lunch at another time, has none added; another Lunch name, or a block taken, has nothing
-    added; an activity not named Lunch has nothing added; a Lunch at another time one day is never
-    joined to one on more days; a day no group has Lunch (a short Friday, a cookout) has none
-    added; the same file imported again finds its Lunch unchanged. Code:
-    `items.js` `withLunchFilled`, `setTimeRecords`; `proposal.js` `compareRecurring`; `plan.js`
-    `importNotes`.
+13. **A group with no Lunch on a day has none added, unless a trip or event covers its Lunch then**
+    (Greg 2026-12-05: "yes to the question about lunch on trips. trips replace a day"; it replaces
+    the coordinator's call of 2026-11-27, which filled Lunch in under a trip or event by joining
+    the group to its division's Lunch, and said so on the review).
+    Clue: a Lunch set up as a recurring activity, and a group the file shows with no Lunch on a day.
+    Meaning: none is added, as for any set time, except where a trip or event covers the group's
+    usual Lunch block that day: that is an overlay of that time in that week (rule 18), so the
+    group's weekly Lunch keeps the day and the imported week shows the trip there. Another activity
+    in the block, a blank block, or a trip only at another time adds nothing. A day goes back only
+    to the group's usual Lunch (the pattern on the most days), never a second Lunch the same day,
+    and patterns then alike are one record, in whatever order the files are read. The review says
+    nothing of it: the trip is listed under "Not set up yet". The desktop keeps a group's Lunch on
+    the days it is seen (`src/ingest/fixedEvents.js`) and lets a week-bound trip win its cells.
+    Test: `__tests__/lunch.test.js` "INGEST-3.13: …" (an event over Lunch keeps the day in the
+    division's Lunch, nothing said; a group alone keeps its own Lunch's time; an event all day keeps
+    the day, a Lunch at another time has no second one; another Lunch name is never given, a block
+    taken by an activity adds nothing; nothing over an empty block adds nothing; a short Friday or
+    cookout adds nothing; a Lunch at another time one day stands alone; the camp's Lunch on every
+    day and a file with an event over it one day: nothing to change; a Monday-to-Friday workbook,
+    never a second Lunch). Code: `items.js` `setTimeRecords`, `withOverlayDays`; `proposal.js`
+    `compareRecurring`.
 
 14. **A group's moved day is set up with its set times** (import battle test re-run,
     2026-11-27; coordinator's call 2026-11-27, Greg can change).
@@ -294,9 +291,148 @@ example, test.
     beside it). Code: `classify.js` `movedDays`, `classifyName`; `questions.js` `kindWhy`,
     `kindCard`.
 
+15. **Ask A's set time is the first week that has one** (architecture review, 2026-11-30).
+    Clue: a file of several weeks where the name is mostly at a set time (ask A), but the first
+    week has it only at other times (Archery once for one bunk in Week 1, every group in Period 3
+    every day in Week 2).
+    Meaning: the card lists the set time of the first week that has one, and "and at other times
+    in another week"; answering "a recurring activity" sets that set time up. Before, the card read
+    "At a set time ()" and the answer set up nothing, which could stop the review.
+    Test: "INGEST-3.15: the card offers the later week's set time, and Recurring sets it up and
+    saves". Code: `classify.js` `classifyName`.
+
+16. **Every clash the save would refuse is asked in the review** (architecture review,
+    2026-11-30; its review the same day).
+    Clue: the season as the save would leave it (the camp's own fixed and recurring activities,
+    with this import's changes to them, beside the import's new ones) has a clash the server's own
+    rules (`SetTimeClashes`) refuse, and a new fixed or recurring activity, or the import's change
+    to one the camp has, is in it: another fixed or recurring activity with one of its groups in
+    the same time block on the same day (two of the import's own set times, from different weeks of
+    the files; a set time over one the camp has; a new fixed activity over the camp's recurring
+    one); a day its program doesn't run; past the program's last time block; or more groups at a
+    place at once than fit there. Rule 11's own clash (a new recurring activity in a fixed
+    activity's block) is asked by rule 11, never twice; any other clash of that name is asked here.
+    Meaning: one question per name, program and kind of clash in Needs a look (key
+    `refused|<program>|<name>|<group, day, end or place>`), naming what it clashes with, when and
+    for whom: "What is “Field games” at Period 2 on Monday, where “Archery” is?" / "Main:
+    “Archery” has Cedar at Period 2 on Monday.". Its answers: **A recurring activity, not at
+    Period 2** (as rule 11: its records lose the blocks the other holds on its days, counted in
+    the program's own blocks as the save counts them, a block the camp has and the file doesn't
+    show too), offered when it takes a block away and anything is left; **Only on <its days the program runs>**, for a day the program doesn't run;
+    **Without <the place>**, for too many groups at a place; and **Leave it out for now** (for the
+    import's change to a camp item: it stays as it is). Nothing is pre-selected: which of two set
+    times keeps the time is the director's. An answer holds for every clash of its kind the name is
+    in, and each is applied before the season is checked again, so a name in two kinds of clash
+    gets two questions, and a director who answers every question, each with any of its options,
+    has nothing left for the save to refuse; Add with one open leaves its name out (INGEST-5.5).
+    A run left after going around another item keyed like another record of its name keeps its
+    own groups, and the save is never sent a key twice (INGEST-1.12). Where two of the import's
+    own clash, the one later in the save's order is asked: fixed activities before recurring ones,
+    the import's new ones after the camp's, by name. The rules are the server's, held equal by
+    shared examples (`RuleExamples.json` `setTimeClashes`): `setTimeClashes.js` finds every
+    clash the server would, in the order it looks.
+    Known limits: the review counts every week as one: a clash only in weeks a group is away is
+    asked though the save would allow it; and an item the review's Remove takes
+    away (INGEST-5.8) is still counted, so its clash may be asked. The import drops the cells of a
+    day its program doesn't run, so that clash is not met through an import today; its card is
+    there for when it is.
+    Test: `__tests__/refusedClashes.test.js` "INGEST-3.16: …" (a new set time over one the camp has,
+    around it or left out; two of the import's own; too many groups at a place; going around keyed
+    like another run; going around a camp block the file doesn't show; the file's change to a camp
+    set time; a name in two kinds of clash; a name rule 11 asks about, and a place too
+    full; every answer to every clash question saves each key once and leaves no clash, checked
+    too the server's way from the save itself; the cards
+    for a closed day and past the last block); counter-cases "a file with nothing the save would
+    refuse asks nothing more", "INGEST-3.11's question is never asked twice"; the shared examples,
+    `ruleExamples.test.js` "finds the clash the server refuses first: …" and Apex
+    `SetTimeClashExamplesTest` `theSaveRefusesTheClashTheImportReviewFindsFirst`.
+    Code: `setTimeClashes.js`; `refusedClashes.js` `settleRefused`, `clashesLeft`; `items.js`
+    `withDistinctKeys`; `questions.js` `refusedCard`.
+
+17. **A set time covers exactly the blocks the file shows, as the save counts them**
+    (architecture review, 2026-11-30; its second review).
+    Clue: a fixed or recurring activity over several time blocks in the file, in a program the
+    camp has with a block the file doesn't show between them (a short Flag between Periods 1 and
+    2).
+    Meaning: a set time is saved as its first block and a number of the program's blocks, so a
+    record "from Period 1 for 2 blocks" would hold Period 1 and Flag, not Period 2. It is set up on
+    exactly the blocks the file shows instead, one record for each run of them, and the review says
+    so: "Field games is set up at Period 1 and Period 2 in Main, around Flag, which the file
+    doesn't show." An early day's blocks (CORE-3.7) are counted in the program's blocks too. The
+    file's time for a fixed or recurring activity the camp already has is compared with the camp's
+    the same way, in the program's blocks: the camp's Archery "from Period 1 for 2 blocks" holds
+    Period 1 and Flag, so the file's Archery over Periods 1 and 2 is not the same time (it was read
+    as the same, and nothing was said). A difference is shown as a change, as before (review.md
+    INGEST-5.7); one whose blocks a camp block sits inside can't be one record, so it is not made
+    and the review says so ("Archery's time in the file runs over a time block of Main the file
+    doesn't show, so it stays as it is."), unless the camp's records of that name already hold
+    exactly the file's blocks on its days (a record per run, as importing the same file before set
+    it up): then nothing differs and nothing is said. Blocks back to back in the program are as before.
+    Test: `__tests__/refusedClashes.test.js` "INGEST-3.17: …" (a new set time over a camp block;
+    the file against the camp's own recurring and fixed activities, over a camp block, a change
+    shown; the same runs on other days); counter-cases "the camp's Archery in Period 1, the
+    file's too: nothing to change or say", "the same file again, the camp's records already a
+    record per run, says nothing". Code: `refusedClashes.js` `asTheSaveCounts`, `spansAsSaved`; `proposal.js` `sameSpan`,
+    `compareFixed`, `compareRecurring`; `plan.js` `importNotes`.
+
+18. **A trip or event is an overlay of exactly the time it covers** (Greg 2026-12-05: "do not add
+    lunch on a trip day. trips should be a 'special event' day or treated as such"; and "trips
+    replace a day. so yes to electives if they are not back yet. if the trip is morning and
+    electives are afternoon, then no... which is why in the desktop it was an overlay function. it
+    replaces part of day, or a whole day, or maybe even two days").
+    Clue: the file shows a group on a trip (kind T: trip, outing, excursion, or the camp's word for
+    one) or at an event (kind S) in some time blocks on a day.
+    Meaning: it replaces only those blocks, for those groups, in that week: part of a day, a whole
+    day, or several days. The import never cuts a set time short for it: a recurring activity's
+    group keeps a day the trip covers at its usual time (the pattern's blocks all covered, that
+    group with the name nowhere else that day; rule 13 for Lunch), a set time read as everyone every
+    day keeps everyone, a day every group of a set time was on the trip (a whole division, the whole
+    camp) comes back too, from the days of the week it is read from, and a group on a trip during an
+    elective set stays in who the set is for. Blocks the trip doesn't cover are untouched: a morning
+    trip leaves the afternoon's electives and set times as the file has them, and adds nothing
+    there. In the imported week the trip's own cells are kept where the file has them and win over
+    what is set up there: the build never places over them (SPECIAL-1.2, GEN-2.2) and counts them as
+    a special event's (SPECIAL-1.6), so that day shows the trip in the blocks it covers, and "Update
+    to match setup" keeps it there too (SPECIAL-1.7). Weeks without the trip get the set times
+    whole. Comparing with a set time the camp already has, a day the trip or event covers is no
+    difference. The trip is still noted and offered "Set it up" (SPECIAL-1.2, 1.5), never set up
+    silently. The desktop does the same: an accepted trip is a group-scoped event bound to its one
+    week over exactly its blocks (desktop `src/ingest/tripEvents.js` `planTripEvents`, ADR
+    2026-10-11-import-special-days-and-field-trips), and a week-bound event wins its cells over an
+    every-week one (`buildSchedule.js` `setFixedEventLookup`).
+    Test: `__tests__/tripDays.test.js` "INGEST-3.18: …" (a trip over Lunch: the weekly Lunch keeps
+    the day and the imported week's cell is the trip, the trip still noted; an event the same; every
+    set time alike, Swim; a Lunch read as everyone every day keeps everyone; the camp's everyday
+    Lunch and a file with a trip over it: nothing said or changed; only the blocks the trip covers:
+    a morning trip keeps the Swim day, an afternoon trip adds nothing; a whole division on a trip
+    keeps its Swim day, in a one-week and a two-week file; the whole camp on a trip all day keeps
+    every Lunch's day; a bunk on a trip during an elective set stays in who it is for, a morning
+    trip leaves an afternoon set as it is, every bunk on a trip on one of its days still keeps its
+    time). Code: `items.js` `timetableFacts` (`overlay`), `withOverlayDays`, `setTimeRecords`;
+    `proposal.js` `compareRecurring`.
+
+19. **An activity shared only within one division is "Same division only"** (Greg 2026-12-05:
+    "if the location can take 2, or the activity, and the import shows that they don't have to be
+    the same age division, then shoresh should reflect that").
+    Clue: a new activity the file shows with two or more groups in the same time block, and every
+    such time the groups are of one division (DIV-1.1: a group in no division shares one with
+    nobody).
+    Meaning: the activity comes in with "Same division only" ticked (DIV-4.1), beside its groups at
+    once, and the review's line for it says so ("2 groups at once, same division only"); the
+    director changes it on the Activities screen like any setting. Shared even once by two
+    divisions, or by a group in no division, it stays off; never shared, it stays off; a camp with
+    no divisions keeps it off. An activity the camp already has keeps its own setting: the import
+    never writes it. A location has no setting of its own for this: "Same division only" on an
+    activity already covers its place (DIV-4.1), so nothing is read for places.
+    Test: `__tests__/sameDivision.test.js` "INGEST-3.19: …" (shared within one division, on the
+    plan and the review); counter-cases (two divisions once, never shared, no divisions, the camp's
+    own activity); Apex `ImportSetupSavesTest`
+    `aNewCampsSetupIsAddedAllAtOnce (Swim saved Same division only)`. Code: `items.js` `activityRecord`;
+    `plan.js` `activityRecords`, `timesAWeek`; `ImportItemWrites.newActivity`.
+
 ## Asked, because the grid supports both readings
 
-Only these three (and rule 11's clash, asked once the kinds are read). Each card offers set time, activity, or leave it out.
+Only these three (and rules 11 and 16's clashes, asked once the kinds are read). Each card offers set time, activity, or leave it out.
 
 - **A. Mostly at a set time, a few times elsewhere.** A strong set time (most days, or most
   groups) holds at least three quarters of the name's cells, and the rest are at other times

@@ -81,26 +81,35 @@ public with sharing class OutgoingPublished {
     return parts;
   }
 
-  /** The week's published schedules the user can see, in program order; refused when none. */
+  /**
+   * The week's published schedules the user can see, in program order as the screens and the AI's
+   * week view (AgentWeekView) put them, a program with no order last (DIV-1.4: the AI's reads are
+   * matched to that view); refused when none.
+   */
   private static List<Id> publishedIn(Season__c season, String week) {
     Week__c named = OutgoingRows.weekIn(season, week);
     List<Id> published = new List<Id>();
     for (Schedule__c schedule : [
-      SELECT Id, Week__r.Name
+      SELECT Id, Week__c
       FROM Schedule__c
       WHERE
         Program__r.Season__c = :season.Id
         AND Status__c = :SchedulePublish.PUBLISHED
       WITH USER_MODE
-      ORDER BY Program__r.SortOrder__c, Program__r.Name, Id
+      ORDER BY
+        Program__r.SortOrder__c NULLS LAST,
+        Program__r.Name,
+        Program__c,
+        Id
       LIMIT 1000
     ]) {
-      if (OutgoingRows.sameWeek(schedule.Week__r.Name, week)) {
+      // The week found, never a look-alike of it (FoundByName).
+      if (schedule.Week__c == named.Id) {
         published.add(schedule.Id);
       }
     }
     if (published.isEmpty()) {
-      throw new ShoreshException(notPublished(season, named.Name));
+      throw new SchedulingException(notPublished(season, named.Name));
     }
     return published;
   }
@@ -169,7 +178,7 @@ public with sharing class OutgoingPublished {
   public static void addDay(ScheduleDays.DayGrid day, List<Thing> things) {
     // Shown, never hidden: a day that can't be read stops the week going out without it.
     if (day.grid == null) {
-      throw new ShoreshException(unreadable(day.day));
+      throw new SchedulingException(unreadable(day.day));
     }
     ScheduleGrid grid = day.grid;
     for (Integer g = 0; g < grid.groups.size(); g++) {

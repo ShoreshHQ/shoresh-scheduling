@@ -71,12 +71,12 @@ public class GeneratedTestData {
   }
 
   /** The week as read, sent back unchanged (Fill the open cells finding nothing to fill). */
-  public static GeneratedWeek.Save request(
+  public static GeneratedWeekSave request(
     GeneratedInputs.Inputs read,
     String action,
     Integer option
   ) {
-    GeneratedWeek.Save save = new GeneratedWeek.Save();
+    GeneratedWeekSave save = new GeneratedWeekSave();
     save.programId = ids.get('Main');
     save.weekId = ids.get('Week 1');
     save.scheduleId = read.scheduleId;
@@ -162,8 +162,8 @@ public class GeneratedTestData {
   }
 
   /** The activity in every group's Period 2, every day: what a generated week holds here. */
-  public static GeneratedWeek.Save filled(
-    GeneratedWeek.Save save,
+  public static GeneratedWeekSave filled(
+    GeneratedWeekSave save,
     String activity
   ) {
     for (GeneratedWeek.Day day : save.days) {
@@ -180,19 +180,34 @@ public class GeneratedTestData {
     List<SlotEdits.Edit> edits,
     String revision
   ) {
-    GeneratedWeek.HandEdits request = new GeneratedWeek.HandEdits();
+    GeneratedHandEdits request = new GeneratedHandEdits();
     request.scheduleId = scheduleId;
     request.edits = edits;
     request.revision = revision;
     return GeneratedScheduleController.saveSlots(request);
   }
 
-  public static GeneratedWeek.Result save(GeneratedWeek.Save request) {
+  /** The sentence hand edits are refused with; fails the test if they are saved. */
+  public static String handEditRefusal(
+    Id scheduleId,
+    List<SlotEdits.Edit> edits,
+    String revision
+  ) {
+    try {
+      handEdits(scheduleId, edits, revision);
+    } catch (AuraHandledException e) {
+      return e.getMessage();
+    }
+    Assert.fail('Expected the hand edit to be refused');
+    return null;
+  }
+
+  public static GeneratedWeek.Result save(GeneratedWeekSave request) {
     return GeneratedScheduleController.saveWeek(request);
   }
 
   /** The sentence a save is refused with; fails the test if it is saved. */
-  public static String refusal(GeneratedWeek.Save request) {
+  public static String refusal(GeneratedWeekSave request) {
     try {
       save(request);
     } catch (AuraHandledException e) {

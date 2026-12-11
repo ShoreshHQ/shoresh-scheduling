@@ -27,7 +27,7 @@ private class ImportUndoKindsTest {
     Schema.SObjectField field,
     Object before
   ) {
-    String name = ShoreshSchema.localName(field);
+    String name = PackageSchema.localName(field);
     ImportLogEntries.Values values = new ImportLogEntries.Values(
       record,
       new Map<String, Object>{ name => before }
@@ -37,9 +37,9 @@ private class ImportUndoKindsTest {
   }
 
   private static Schema.SObjectField sortOrderOf(Schema.SObjectType kind) {
-    return ShoreshSchema.field(
+    return PackageSchema.field(
       kind,
-      ShoreshSchema.localName(Activity__c.SortOrder__c)
+      PackageSchema.localName(Activity__c.SortOrder__c)
     );
   }
 
@@ -57,7 +57,7 @@ private class ImportUndoKindsTest {
   // INGEST-5.10
   @IsTest
   static void ingest510AnImportThatChangedElevenKindsIsAllPutBack() {
-    System.runAs(ShoreshTestData.scheduler()) {
+    System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id seasonId = ids.get('Season');
       Database.insert(
@@ -69,18 +69,20 @@ private class ImportUndoKindsTest {
       );
       // A list import, for the record Undo reads.
       Id importId = ImportController.saveList(
-          JSON.serialize(
-            plan(
-              seasonId,
-              new List<Object>{
-                new Map<String, Object>{
-                  'kind' => 'Activity',
-                  'id' => ids.get('Swim'),
-                  'fields' => new Map<String, Object>(),
-                  'refs' => new Map<String, Object>(),
-                  'who' => new List<Object>{ ids.get('Juniors') }
+          ImportTestPlans.asSeen(
+            JSON.serialize(
+              plan(
+                seasonId,
+                new List<Object>{
+                  new Map<String, Object>{
+                    'kind' => 'Activity',
+                    'id' => ids.get('Swim'),
+                    'fields' => new Map<String, Object>(),
+                    'refs' => new Map<String, Object>(),
+                    'who' => new List<Object>{ ids.get('Juniors') }
+                  }
                 }
-              }
+              )
             )
           )
         )

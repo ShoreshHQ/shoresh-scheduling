@@ -45,8 +45,8 @@
  *   back on it;
  * - Special events (ADR 0014 choices 11 and 12): a special day added by keyboard says what it
  *   started from; its details open from its chevron with focus on their heading; its schedule
- *   opens from Open schedule with focus on its name, a name typed into a cell is saved and said,
- *   and the way back puts focus on Open schedule (choices 14 and 15); "Put on a day" puts it on
+ *   opens from View schedule with focus on its name, a name typed into a cell is saved and said,
+ *   and the way back puts focus on View schedule (choices 14 and 15); "Put on a day" puts it on
  *   a week's day by keyboard, what was done said and focus back on Put on a day (slice 4); its
  *   Take off under Placed on takes it off that day by keyboard, what comes back said and focus on
  *   Put back (slice 6); Close puts focus back on the chevron; then it is deleted again;
@@ -79,9 +79,9 @@
  *   (Greg, 2026-10-22; ADR 0015 choice 6);
  * - the Saved versions page with special days and events (ADR 0014 slice 5): on a version made for the
  *   check (by Apex) with a special day on Tuesday and an event on Monday, the Tuesday pill names
- *   the special day and its line shows under the grid; an event's "Open <name>" reached by Tab
+ *   the special day and its line shows under the grid; an event's "View <name>" reached by Tab
  *   shows its own schedule with focus on the way back ("← Monday"), and back puts focus on that
- *   Open again; axe on both. In Group View, Tuesday is one block named for the special day, and
+ *   View again; axe on both. In Group View, Tuesday is one block named for the special day, and
  *   Enter on it opens that special day's own schedule (Greg 2026-10-29). The special day, the
  *   event and the version are deleted after;
  * - the Saved versions page's rail (ADR 0005 §14): Versions naming the version on screen, Excel and
@@ -110,14 +110,14 @@
  *   chevron opens its linked choices beside the list with focus on their heading (axe); the
  *   linked choices editor (slice E8) by keyboard: the name typed and left is saved, Space on a
  *   linked period unticks it with focus kept and ticks it back, each in the org (axe); Close
- *   putting focus back on the chevron; a proposed offering's Confirm is not shown at rest and is
- *   shown once Tab reaches it, then saved and said, the
- *   cursor then on the row's offering (Confirm is gone); the
+ *   putting focus back on the chevron; a guessed elective's Looks right is not shown at rest and
+ *   is shown once Tab reaches it, then saved and said, the
+ *   cursor then on the row's first field (Looks right is gone); the
  *   needs-a-look corner on seats not filled in opens its words with the cursor kept on it, and
  *   Escape closes it. Then the rail's Download this list (the offerings in the list's
  *   layout) and Import a list (focus on its heading, axe; the download with one offering's
  *   seats changed read back as that one change, saved and said, and in the org; a choices
- *   file said, nothing saved, Bring in choices taking focus and opening that screen, axe).
+ *   file said, nothing saved in the org, Import choices taking focus and opening that screen, axe).
  *   The check's own elective set is made by Apex first and deleted after.
  *   `--only electives` runs just this step and the next (with the camp's seed), for a change to
  *   those screens; `--only lists` runs just the Import a list steps (Groups, Programs, Special
@@ -127,10 +127,11 @@
  *   puts it down, focus kept on that cell, which reads "<set> (2)" with the set's mark; axe;
  *   Ctrl/Cmd+Z takes it
  *   back. The set is made by Apex first and deleted after;
- * - Bring in choices (electives slice E6; ADR 0017 choices 10 to 21), opened from Elective seats
- *   (it is not a menu entry), starting on the set and week chosen there: a made-up choices sheet chosen, focus on each
- *   card's heading as That's right and Next move on, an unknown name left out by keyboard, the
- *   count said, then Cancel: nothing brought in, said, focus on Choose a file; axe on each card.
+ * - Import choices (electives slice E6; ADR 0017 choices 10 to 21), opened from Elective seats'
+ *   Build menu (it is not a menu entry), starting on the set and week chosen there: a made-up
+ *   choices sheet chosen, focus on each card's heading as That's right and Next move on, an
+ *   unknown name left out by keyboard, the count said, then Cancel: nothing imported, said, focus
+ *   on Choose a file; axe on each card.
  *   It makes the check's elective set once ("Check chugim") and brings in no campers;
  * - Elective seats (electives slice E7; repo ADR 0018 choices 28 to 37), opened from the menu
  *   (slice E11): focus on its heading; Assign seats said; a cell's
@@ -168,6 +169,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync
 } from "node:fs";
@@ -177,6 +179,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
+const { ciUsingTheOrg } = require("./ci-busy.js");
 const { chromium } = require("playwright-core");
 const { AxeBuilder } = require("@axe-core/playwright");
 const {
@@ -187,8 +190,36 @@ const {
   Results,
   renderReport
 } = require("./a11y-browser-check-lib.js");
+const {
+  orgNamespace,
+  withNamespace,
+  bareName,
+  tabPath,
+  tagPrefix,
+  ownTags,
+  ownTagsFor,
+  isOwnTag
+} = require("./org-namespace.js");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+// Our own components, by tag (c-week-editor) or module (c/weekEditor), for telling our errors
+// from Salesforce's; in an org made with the package's namespace, by its name instead
+// (herecomesthe-week-editor, herecomesthe/weekEditor). Both are accepted, so this needn't know
+// which the org is: the package's namespace is enough here.
+const OUR_COMPONENTS = (() => {
+  const names = readdirSync(join(ROOT, "force-app/main/default/lwc"));
+  const tags = names.map((n) =>
+    n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+  );
+  const { namespace } = JSON.parse(
+    readFileSync(join(ROOT, "sfdx-project.json"), "utf8")
+  );
+  const owners = ["c", ...(namespace ? [namespace] : [])].join("|");
+  return new RegExp(
+    `\\b(?:${owners})[-/](${[...tags, ...names].join("|")})\\b`,
+    "i"
+  );
+})();
 const ORG = "shoresh-test";
 // The check's own made-up camp, set up by the walkthrough's seed (scripts/apex/sample-version.apex)
 // under another name, so "Sample Camp (made up)" stays as the walkthrough expects it. Each run
@@ -196,8 +227,15 @@ const ORG = "shoresh-test";
 const CAMP = "Keyboard check camp (made up)";
 const SEED = join("scripts", "apex", "sample-version.apex");
 const SEED_NAME = "final String CAMP_NAME = 'Sample Camp (made up)';";
-const TAB_PATH = "/lightning/n/Shoresh_Camp_Setup";
-const APP = "c-shoresh-camp-setup";
+// The test org's namespace ("HereComesThe", or "" for an org made without one), read before the
+// browser starts (readNamespace). An org made with it may draw our components under it, so every selector naming one
+// goes through drawn(), which matches it drawn either way (c-camp-setup or herecomesthe-camp-setup).
+let NAMESPACE = "";
+const drawn = (selector) => ownTags(selector, NAMESPACE);
+// The Shoresh screen's tag as describeFocus names it (always c-...), and as a selector matching it
+// drawn either way (APP, set once the org is read).
+const APP_NAME = "c-camp-setup";
+let APP = APP_NAME;
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 // The fixed activity the check deletes and adds again in its camp, so the run's week no longer
 // matches setup (for Update to match setup). Period 6 is free every day on the made-up camp.
@@ -253,22 +291,10 @@ function refuseInCi() {
 
 /** CLAUDE.md: don't use the test org while a CI run is using it. */
 function refuseWhileCiRuns() {
-  const busy = () =>
-    ["in_progress", "queued"].some((status) => {
-      const out = run("gh", [
-        "run",
-        "list",
-        "--repo",
-        "ShoreshHQ/shoresh-scheduling",
-        "--status",
-        status,
-        "--json",
-        "databaseId"
-      ]);
-      return JSON.parse(out).length > 0;
-    });
   try {
-    if (busy()) {
+    const ci = ciUsingTheOrg();
+    ci.ignored.forEach((line) => say(line));
+    if (ci.busy) {
       say("A CI run is using the test org. Try again when it has finished.");
       process.exit(1);
     }
@@ -306,8 +332,9 @@ function apex(code) {
     throw new Error("Anonymous Apex gave no answer from the test org.");
   }
   if (!result || !result.success) {
+    const where = result && result.line > 0 ? ` (line ${result.line})` : "";
     throw new Error(
-      `Anonymous Apex failed: ${(result && (result.compileProblem || result.exceptionMessage)) || "no reason given"}`
+      `Anonymous Apex failed: ${(result && (result.compileProblem || result.exceptionMessage || result.exceptionStackTrace)) || "no reason given"}${where}`
     );
   }
   return result.logs || "";
@@ -329,7 +356,10 @@ function seedCamp() {
       ORG,
       "--json",
       "--query",
-      `SELECT COUNT() FROM Camp__c WHERE Name = '${CAMP}'`
+      withNamespace(
+        `SELECT COUNT() FROM Camp__c WHERE Name = '${CAMP}'`,
+        NAMESPACE
+      )
     ])
   ).result.totalSize;
   if (count === 0) {
@@ -379,6 +409,46 @@ System.debug('A11Y_WEEK[' + week.Name + ']');
       : `Added ${week[1]} to "${CAMP}"; the check works on it.`
   );
   return week[1];
+}
+
+/**
+ * What the check's own steps add, left in its camp by a run that stopped part way or by a save
+ * that answered "can't tell" but went through (runs of 2026-12-08 and 12-09): each step expects to
+ * add these afresh, so a leftover one throws it (and the steps after it) off. Only the check's own
+ * names, only in the check's camp; "pool" only as the check types it (the seed has "Pool").
+ * Returns how many were deleted.
+ */
+function clearLeftovers() {
+  const logs = apex(`
+Camp__c camp = [SELECT Id FROM Camp__c WHERE Name = '${CAMP}' LIMIT 1];
+List<SObject> gone = new List<SObject>();
+gone.addAll([SELECT Id FROM Group__c WHERE Division__r.Program__r.Season__r.Camp__c = :camp.Id AND Name IN ('Check new bunk', 'Check pasted bunk')]);
+gone.addAll([SELECT Id FROM Program__c WHERE Season__r.Camp__c = :camp.Id AND Name IN ('Check program', 'Check import program')]);
+for (Location__c l : [SELECT Id, Name FROM Location__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'pool']) {
+  if (l.Name.equals('pool')) gone.add(l);
+}
+// Deleting the type puts a place in it back to none (its lookup clears), as the step leaves Pool.
+gone.addAll([SELECT Id FROM LocationType__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check type']);
+// A special day still on a day can't be deleted: a run stopped between Put on and Take off
+// leaves it on one, so its days go first.
+delete [SELECT Id FROM SpecialDate__c WHERE SpecialDay__r.Name = 'Check day' AND Season__r.Camp__c = :camp.Id];
+gone.addAll([SELECT Id FROM SpecialDay__c WHERE Season__r.Camp__c = :camp.Id AND Name = 'Check day']);
+Integer deleted = 0;
+List<String> why = new List<String>();
+for (Database.DeleteResult r : Database.delete(gone, false)) {
+  if (r.isSuccess()) deleted++;
+  else why.add(r.getErrors()[0].getMessage().replace(']', ')'));
+}
+System.debug('A11Y_LEFTOVERS[' + deleted + ' of ' + gone.size() + ' ~ ' + String.join(why, ' / ') + ']');
+`);
+  // Not "|": the debug log writes it as &#124;.
+  const m = /A11Y_LEFTOVERS\[(\d+) of (\d+) ~ ([^\]]*)\]/.exec(logs);
+  if (!m) throw new Error("The check's leftovers were not reported back.");
+  if (m[1] !== m[2])
+    throw new Error(
+      `Only ${m[1]} of ${m[2]} of the check's leftovers could be deleted (${m[3]}): clear them by hand.`
+    );
+  return Number(m[1]);
 }
 
 /**
@@ -440,13 +510,13 @@ Camp__c camp = [SELECT Id FROM Camp__c WHERE Name = '${CAMP}' LIMIT 1];
 Week__c week = [SELECT Id, Season__c FROM Week__c WHERE Season__r.Camp__c = :camp.Id AND Name = '${week}' ORDER BY StartDate__c DESC LIMIT 1];
 SpecialEvent__c event = new SpecialEvent__c(Season__c = week.Season__c, Name = '${HAND_EVENT}');
 insert event;
-SpecialScheduleFrame.Change block = new SpecialScheduleFrame.Change();
+SpecialFrameChange block = new SpecialFrameChange();
 block.action = 'addBlock';
 block.name = 'Relays';
 block.startTime = '09:00';
 block.endTime = '10:00';
 SpecialScheduleController.changeFrame(event.Id, null, block);
-SpecialScheduleFrame.Change station = new SpecialScheduleFrame.Change();
+SpecialFrameChange station = new SpecialFrameChange();
 station.action = 'addStation';
 station.name = 'Blue';
 SpecialScheduleController.changeFrame(event.Id, 1, station);
@@ -467,7 +537,10 @@ function checkCampId() {
         ORG,
         "--json",
         "--query",
-        `SELECT Id FROM Camp__c WHERE Name = '${CAMP}' LIMIT 1`
+        withNamespace(
+          `SELECT Id FROM Camp__c WHERE Name = '${CAMP}' LIMIT 1`,
+          NAMESPACE
+        )
       ])
     ).result.records[0].Id;
   return campIdRead;
@@ -477,7 +550,8 @@ function checkCampId() {
  * The Shoresh tab on the check's own camp: Camp setup opens on the first camp by name otherwise
  * ("Camp Cedar Ridge (made up)" sorts first since 2026-11-02).
  */
-const campTab = (more = "") => `${TAB_PATH}?c__camp=${checkCampId()}${more}`;
+const campTab = (fields = {}) =>
+  tabPath(NAMESPACE, { camp: checkCampId(), ...fields });
 
 /** The sign-in link, kept in memory only. Any failure is reported without it. */
 function signInUrl() {
@@ -512,7 +586,9 @@ let shotCount = 0;
 const pause = (ms) => page.waitForTimeout(ms);
 
 async function focus() {
-  return page.evaluate(`(${describeFocus.toString()})(document)`);
+  return page.evaluate(
+    `(${describeFocus.toString()})(document, ${JSON.stringify(tagPrefix(NAMESPACE))})`
+  );
 }
 
 async function press(key, settle = 120) {
@@ -532,7 +608,7 @@ async function tabTo(test, { max = 140, back = false, anywhere = false } = {}) {
   for (let i = 0; i < max; i++) {
     await press(back ? "Shift+Tab" : "Tab", 30);
     const f = await focus();
-    if (f && (anywhere || f.components.includes(APP)) && test(f)) return f;
+    if (f && (anywhere || f.components.includes(APP_NAME)) && test(f)) return f;
   }
   return null;
 }
@@ -693,10 +769,40 @@ async function expectLive(screen, step, re, action, ms = 20000) {
 const lastPart = (target) =>
   String([].concat(target).flat(Infinity).pop() || "");
 
+/**
+ * What axe is asked to check: the Shoresh screen, as axe needs it named. Its selectors don't reach
+ * into a shadow root, and in the namespaced org the screen sits in the tab component's (the
+ * tab's own `herecomesthe-app` outside, `c-camp-setup` inside), so axe is given the path of
+ * hosts down to it (`[["herecomesthe-app", "c-camp-setup"]]`) when there is one.
+ */
+async function axeInclude() {
+  const path = await page.evaluate(
+    ({ appSelector }) => {
+      const el = document.querySelector(appSelector);
+      if (el) return [];
+      const find = (root) => {
+        const hit = root.querySelector(appSelector);
+        if (hit) return [hit];
+        for (const host of root.querySelectorAll("*")) {
+          if (host.shadowRoot) {
+            const below = find(host.shadowRoot);
+            if (below) return [host, ...below];
+          }
+        }
+        return null;
+      };
+      const chain = find(document);
+      return chain ? chain.map((n) => n.tagName.toLowerCase()) : [];
+    },
+    { appSelector: APP }
+  );
+  return path.length ? [path] : APP;
+}
+
 async function axe(screen) {
   try {
     const r = await new AxeBuilder({ page })
-      .include(APP)
+      .include(await axeInclude())
       .withTags(AXE_TAGS)
       .analyze();
     results.axeVersion = r.testEngine.version;
@@ -746,11 +852,20 @@ async function step(screen, name, body) {
   } catch (e) {
     await shot(screen, name);
     results.notRun(screen, name, e.message.split("\n")[0]);
+    // A question the step left open would keep every later step from the menu: Escape is
+    // every question's Cancel (c/ask), so nothing is changed by closing it.
+    try {
+      for (let i = 0; i < 3 && (await focus())?.inDialog; i++) {
+        await press("Escape", 600);
+      }
+    } catch {
+      // The page itself is gone: the next step says so.
+    }
   }
 }
 
 const isMenuLink = (re) => (f) =>
-  f.tag === "a" && f.components.includes("c-shoresh-menu") && re.test(f.name);
+  f.tag === "a" && f.components.includes("c-menu") && re.test(f.name);
 
 /** Opens a screen from the Shoresh menu by keyboard; focus should be on its heading. */
 async function openFromMenu(screen, re, heading = new RegExp(`^${screen}$`)) {
@@ -781,7 +896,8 @@ async function pickWeek() {
 /**
  * The week's arrows at the last week (the check's week is the camp's last): '‹' to the week
  * before, then '›' back, which goes dim under focus, so focus should land on the week itself
- * ("Week 3, Week"), never on the page. Ends with the check's week shown again.
+ * ("Week 3", in the group named "Week"), never on the page. Ends with the check's week shown
+ * again.
  */
 async function weekArrowEnd(screen) {
   const toPrevious = named(/^Previous: /, { tag: "button" });
@@ -802,12 +918,15 @@ async function weekArrowEnd(screen) {
     throw new Error(`The '›' arrow back to ${week} was not reached with Tab.`);
   }
   await press("Enter", 2500);
+  // Word walk 2026-11-12 (commit 9f1bc218, railPicker.js buttonName): the picker says its
+  // choice once ("Week 2", not "Week 2, Week"); "Week" is the name of its group.
   await expectFocus(
     screen,
     "Week arrows: at the last week, focus on the week",
     {
       tag: "button",
-      name: new RegExp(`^${week}, Week$`)
+      name: new RegExp(`^${week}$`),
+      group: "Week"
     }
   );
 }
@@ -845,7 +964,7 @@ async function chooseOption(re, { max = 30 } = {}) {
 /** Every enabled rail control is reached by Tab, in one pass from the first. */
 async function toolbarReach(screen) {
   const controls = page
-    .locator("c-shoresh-week-editor .rail")
+    .locator(drawn("c-week-editor .rail"))
     .locator(
       'button, input, select, a[href], [role="combobox"], [tabindex="0"]'
     );
@@ -923,7 +1042,7 @@ async function openRailMenu(re, { max = 60 } = {}) {
   const isWord = named(re, { tag: "button" });
   const now = await focus();
   const word =
-    (now && now.components.includes(APP) && isWord(now) ? now : null) ||
+    (now && now.components.includes(APP_NAME) && isWord(now) ? now : null) ||
     (await tabTo(isWord, { back: true, max })) ||
     (await tabTo(isWord, { max: max * 3 }));
   if (!word) return null;
@@ -941,16 +1060,35 @@ async function arrowTo(re, { max = 20 } = {}) {
   return null;
 }
 
+/**
+ * A setup delete's question, answered yes by keyboard. It opens after the server's delete
+ * preview (SetupDelete, #256, commit 3e6f7036), so it is waited for, never looked for once after a
+ * fixed pause: a question still on its way when the step looked was left open, and every step
+ * after it then failed to reach the menu (run of 2026-12-09).
+ */
+async function toDeleteQuestionsYes() {
+  const asked = await waitFocus({ inDialog: true }, 8000);
+  if (!asked || !asked.inDialog) throw new Error("No delete question opened.");
+  const go = await tabTo(
+    (g) => g.inDialog && (g.dataId === "yes" || /^(OK|Delete)\b/.test(g.name)),
+    { max: 6, anywhere: true }
+  );
+  if (!go) throw new Error("The delete question's button not reached.");
+}
+
 // Screens visited earlier stay in the page, hidden: only what is on screen counts.
 const shown = (selector) =>
-  page.locator(APP).locator(`${selector} >> visible=true`);
+  page.locator(APP).locator(drawn(`${selector} >> visible=true`));
 const exists = async (selector) => (await shown(selector).count()) > 0;
 
 const grid = (f) => f.inGrid;
 // What Update to match setup says when it ends: done, matches, or refused.
 const UPDATE_SAID =
   /Updated |matches setup|nothing was updated|was not updated/;
-// "✓ Saved" (c-shoresh-saved-mark) or "Saved …", never "… not saved".
+// What a build says when it ends: "Week 2 generated. 171 of 171 placed." ("Filled 3 of 4." until
+// Greg's words of 2026-11-12, commit 55cce447; generatedSchedule.js).
+const BUILD_SAID = /\d+ of \d+ placed\./;
+// "✓ Saved" (c-saved-mark) or "Saved …", never "… not saved".
 const SAVED = /^(✓ )?Saved\b/;
 
 // ---------- the screens ----------
@@ -1073,7 +1211,8 @@ async function askedAboutAWeek(G) {
     !!f &&
     f.tag === "input" &&
     f.type === "checkbox" &&
-    / runs in Week 1$/.test(f.name);
+    // Each tick is read "Bunk 1 · Week 1" (Greg's pick 2026-11-12, commit 2a9e7110).
+    / · Week 1$/.test(f.name);
   const now = await focus();
   const tick = isWeek1(now) ? now : await tabTo(isWeek1, { max: 12 });
   if (!tick || !(await focusedChecked())) {
@@ -1099,7 +1238,7 @@ async function askedAboutAWeek(G) {
   const back = await expectFocus(G, STEP, {
     tag: "input",
     type: "checkbox",
-    name: / runs in Week 1$/
+    name: / · Week 1$/
   });
   if (isWeek1(back)) {
     const kept = await focusedChecked();
@@ -1122,14 +1261,15 @@ async function setupRow() {
   const box = await tabTo(
     (f) =>
       f.tag === "input" &&
-      f.components.includes("c-shoresh-editable-table") &&
+      f.components.includes("c-editable-table") &&
       !/^Add /.test(f.name),
     { max: 30 }
   );
   if (!box) throw new Error("No group's name box was reached with Tab.");
   const tick = await tabTo(
     (f) =>
-      f.tag === "input" && f.type === "checkbox" && / runs in /.test(f.name),
+      // "Bunk 1 · Week 6" (Greg's pick 2026-11-12, commit 2a9e7110; editableTable.js weeks).
+      f.tag === "input" && f.type === "checkbox" && / · Week \d+$/.test(f.name),
     { max: 12 }
   );
   if (tick) {
@@ -1194,7 +1334,7 @@ async function bunkMoves() {
   const G = "Groups";
   const BUNK = "Bunk 1";
   await openFromMenu(G, /^Groups\b/);
-  const groups = 'c-shoresh-editable-table[data-id="groups"]';
+  const groups = drawn('c-editable-table[data-id="groups"]');
   // Which unit's table, and which box, has the cursor (through shadow roots).
   const where = () =>
     page.evaluate(() => {
@@ -1202,8 +1342,7 @@ async function bunkMoves() {
       let division = null;
       let field = null;
       while (el) {
-        if (el.tagName === "C-SHORESH-EDITABLE-TABLE")
-          division = el.heading || null;
+        if (window.__isOwn(el, "editable-table")) division = el.heading || null;
         if (el.dataset && el.dataset.field) field = el.dataset.field;
         if (!el.shadowRoot || !el.shadowRoot.activeElement) break;
         el = el.shadowRoot.activeElement;
@@ -1286,8 +1425,8 @@ async function placeChangesType() {
   const L = "Locations";
   const TYPE = "Check type";
   await openFromMenu(L, /^Locations\b/);
-  const places = 'c-shoresh-editable-table[data-id="locations"]';
-  const types = 'c-shoresh-editable-table[data-id="location-types"]';
+  const places = drawn('c-editable-table[data-id="locations"]');
+  const types = drawn('c-editable-table[data-id="location-types"]');
   const typeNames = () =>
     shown(`${types} lightning-input[data-field="Name"] input`).evaluateAll(
       (inputs) => inputs.map((i) => i.value).filter(Boolean)
@@ -1319,8 +1458,7 @@ async function placeChangesType() {
       let section = null;
       let field = null;
       while (el) {
-        if (el.tagName === "C-SHORESH-EDITABLE-TABLE")
-          section = el.dataset.type;
+        if (window.__isOwn(el, "editable-table")) section = el.dataset.type;
         if (el.dataset && el.dataset.field) field = el.dataset.field;
         if (!el.shadowRoot || !el.shadowRoot.activeElement) break;
         el = el.shadowRoot.activeElement;
@@ -1345,7 +1483,8 @@ async function placeChangesType() {
     );
     const now = await where();
     const step = `Pool to ${to}: the cursor goes with it to its notes in the new section`;
-    if (now.field === "Notes__c" && now.section !== from) {
+    // The box's field as the page names it (HereComesThe__Notes__c in a namespaced org).
+    if (bareName(now.field, NAMESPACE) === "Notes__c" && now.section !== from) {
       results.pass(
         L,
         step,
@@ -1371,12 +1510,8 @@ async function placeChangesType() {
   await rows.nth(row).focus();
   if (!(await tabTo(named(new RegExp(`^Delete ${TYPE}$`)), { max: 10 })))
     throw new Error(`"${TYPE}"'s delete not reached with Tab.`);
-  await press("Enter", 1200);
-  const go = await tabTo(
-    (g) => g.inDialog && (g.dataId === "yes" || /^(OK|Delete)\b/.test(g.name)),
-    { max: 6, anywhere: true }
-  );
-  if (!go) throw new Error("The delete question's button not reached.");
+  await press("Enter", 300);
+  await toDeleteQuestionsYes();
   await press("Enter", 3000);
   if ((await typeNames()).includes(TYPE))
     throw new Error(`"${TYPE}" was not deleted: delete it by hand.`);
@@ -1412,7 +1547,7 @@ async function listIntoTable() {
     page.locator(APP).locator(`${screen} > [data-id="setup-rail"]`);
   await page
     .locator(APP)
-    .locator(`${screen} c-shoresh-list-import input[data-id="file"]`)
+    .locator(drawn(`${screen} c-list-import input[data-id="file"]`))
     .setInputFiles({
       name: "check-bunks.csv",
       mimeType: "text/csv",
@@ -1429,7 +1564,7 @@ async function listIntoTable() {
   await pause(1500);
   const seen = await screenEl().evaluate((rail) => {
     const el = rail.parentElement;
-    const list = el.querySelector("c-shoresh-list-import");
+    const list = el.querySelector(window.__own("c-list-import"));
     const root = list && list.shadowRoot;
     const row = (name) =>
       root &&
@@ -1501,7 +1636,7 @@ async function listIntoTable() {
   });
   const pressed = await screenEl().evaluate((rail) => {
     const el = rail.parentElement;
-    const root = el.querySelector("c-shoresh-list-import").shadowRoot;
+    const root = el.querySelector(window.__own("c-list-import")).shadowRoot;
     const button = root.querySelector("button[data-leave]");
     const tr = button && button.closest("tr");
     return button
@@ -1650,7 +1785,7 @@ async function specialListIntoTable() {
     )
     .join("\n");
   await listEl()
-    .locator('c-shoresh-list-import input[data-id="file"]')
+    .locator(drawn('c-list-import input[data-id="file"]'))
     .setInputFiles({
       name: "check-special.csv",
       mimeType: "text/csv",
@@ -1658,7 +1793,7 @@ async function specialListIntoTable() {
     });
   await pause(1500);
   const seen = await listEl().evaluate((el, name) => {
-    const root = el.querySelector("c-shoresh-list-import").shadowRoot;
+    const root = el.querySelector(window.__own("c-list-import")).shadowRoot;
     const visible = (node) => !!node && node.getClientRects().length > 0;
     const row = [...root.querySelectorAll("tr[data-row]")].find(
       (tr) => tr.dataset.row === name
@@ -1760,7 +1895,7 @@ async function pasteIntoTable() {
       .locator(`${screen} > [data-id="setup-rail"]`)
       .evaluate((rail) => {
         const root = rail.parentElement.querySelector(
-          "c-shoresh-list-import"
+          window.__own("c-list-import")
         ).shadowRoot;
         const tr = [...root.querySelectorAll("tr[data-row]")].find(
           (row) => row.dataset.row === "Check pasted bunk"
@@ -1873,7 +2008,7 @@ async function programsListIntoTable() {
     page.locator(APP).locator(`${screen} > [data-id="setup-rail"]`);
   await page
     .locator(APP)
-    .locator(`${screen} c-shoresh-list-import input[data-id="file"]`)
+    .locator(drawn(`${screen} c-list-import input[data-id="file"]`))
     .setInputFiles({
       name: "check-programs.csv",
       mimeType: "text/csv",
@@ -1885,7 +2020,7 @@ async function programsListIntoTable() {
   await pause(1500);
   const seen = await screenEl().evaluate((rail, name) => {
     const el = rail.parentElement;
-    const root = el.querySelector("c-shoresh-list-import").shadowRoot;
+    const root = el.querySelector(window.__own("c-list-import")).shadowRoot;
     const tr = [...root.querySelectorAll("tr[data-row]")].find(
       (row) => row.dataset.row === name
     );
@@ -1972,7 +2107,7 @@ async function setupShots() {
     });
   }
   const row = shown(
-    'c-shoresh-editable-table[data-id="groups"] tr.row:not(.add-row)'
+    'c-editable-table[data-id="groups"] tr.row:not(.add-row)'
   ).nth(1);
   if ((await row.count()) > 0) {
     await row.hover();
@@ -1989,7 +2124,7 @@ async function setupShots() {
  */
 async function dotField() {
   const S = "Roots";
-  const field = shown('[data-screen="roots"] c-shoresh-dot-field').first();
+  const field = shown('[data-screen="roots"] c-dot-field').first();
   const canvas = field.locator('canvas[data-id="dots"]');
   const errors = [];
   const onConsole = (m) => {
@@ -2078,8 +2213,10 @@ async function dotField() {
     page.off("console", onConsole);
     page.off("pageerror", onError);
   }
-  // Salesforce's own page logs its own errors; ours name a Shoresh component or the field.
-  const ours = errors.filter((t) => /shoresh|dot.?field/i.test(t));
+  // Salesforce's own page logs its own errors; ours name one of our components or the field.
+  const ours = errors.filter(
+    (t) => OUR_COMPONENTS.test(t) || /dot.?field/i.test(t)
+  );
   if (ours.length) {
     results.fail(
       S,
@@ -2098,11 +2235,9 @@ async function dotField() {
 // ---------- Roots: the canasta table (ADR 0020, wiki decisions 60 to 68) ----------
 
 const isCard = (re) => (f) =>
-  f.tag === "button" &&
-  f.components.includes("c-shoresh-roots") &&
-  re.test(f.name);
+  f.tag === "button" && f.components.includes("c-roots") && re.test(f.name);
 const meldOpen = (key) =>
-  shown(`c-shoresh-roots [data-meld="${key}"]`)
+  shown(`c-roots [data-meld="${key}"]`)
     .first()
     .evaluate((m) => m.hasAttribute("data-open"));
 const clipOf = (screen) =>
@@ -2219,9 +2354,7 @@ async function rootsTable() {
   });
   // The pointer: resting on Activities & Events opens it; leaving closes it.
   await press("Escape", 600);
-  const front = shown(
-    'c-shoresh-roots [data-meld="activities"] [data-front]'
-  ).first();
+  const front = shown('c-roots [data-meld="activities"] [data-front]').first();
   await front.hover();
   await pause(900);
   const opened = await meldOpen("activities");
@@ -2302,7 +2435,7 @@ async function recordFrames(screen) {
     };
     const wrap = deep(document);
     const rec = { start: null, frames: [] };
-    window.__shoreshFrames = rec;
+    window.__motionFrames = rec;
     const onKey = (e) => {
       if (rec.start == null) rec.start = e.timeStamp;
     };
@@ -2320,7 +2453,7 @@ async function recordFrames(screen) {
 /** From the key press: when the clip first changed shape, and the longest wait between frames. */
 async function framesSince() {
   await pause(3600);
-  const rec = await page.evaluate(() => window.__shoreshFrames);
+  const rec = await page.evaluate(() => window.__motionFrames);
   const after = rec.frames.filter(([t]) => t >= rec.start);
   const first = after.find(([, clip]) => clip);
   const moved =
@@ -2344,9 +2477,7 @@ async function framesSince() {
 async function openStack(meldKey) {
   await page.mouse.move(2, 2);
   await pause(600);
-  await shown(`c-shoresh-roots [data-meld="${meldKey}"] [data-front]`)
-    .first()
-    .hover();
+  await shown(`c-roots [data-meld="${meldKey}"] [data-front]`).first().hover();
   await pause(1500);
 }
 
@@ -2361,7 +2492,7 @@ async function faceWords(key) {
   const headed = key === "recurringActivities";
   return page
     .locator(APP)
-    .locator(`c-shoresh-roots [data-card="${key}"] c-shoresh-roots-glimpse`)
+    .locator(drawn(`c-roots [data-card="${key}"] c-roots-glimpse`))
     .first()
     .evaluate((glimpse, rowHeads) => {
       const root = glimpse.shadowRoot || glimpse;
@@ -2422,7 +2553,7 @@ async function rootsPolish() {
   // The Weeks card's bars: at most twelve, each wide enough to read as a week.
   const bars = await page
     .locator(APP)
-    .locator('c-shoresh-roots [data-card="weeks"] svg rect')
+    .locator(drawn('c-roots [data-card="weeks"] svg rect'))
     .evaluateAll((rects) =>
       rects
         .filter((r) => Number(r.getAttribute("height")) > 30)
@@ -2541,14 +2672,12 @@ async function rootsPolish() {
     await press("Escape", 300);
     await page.mouse.move(2, 2);
     await pause(1200);
-    const camp = shown(
-      'c-shoresh-roots [data-meld="camp"] [data-front]'
-    ).first();
+    const camp = shown('c-roots [data-meld="camp"] [data-front]').first();
     await camp.hover();
     await pause(1500);
     const geometry = await page
       .locator(APP)
-      .locator("c-shoresh-roots")
+      .locator(drawn("c-roots"))
       .first()
       .evaluate((roots) => {
         const root = roots.shadowRoot || roots;
@@ -2600,12 +2729,12 @@ async function rootsPolish() {
 
 const isHandCard = (re) => (f) =>
   f.tag === "button" &&
-  f.components.includes("c-shoresh-roots-hand") &&
+  f.components.includes("c-roots-hand") &&
   re.test(f.name);
 const handLabels = () =>
   page
     .locator(APP)
-    .locator("c-shoresh-roots-hand [data-hand]:not([data-gone])")
+    .locator(drawn("c-roots-hand [data-hand]:not([data-gone])"))
     .evaluateAll((cards) => cards.map((c) => c.getAttribute("aria-label")));
 
 async function handShot(name) {
@@ -2625,7 +2754,7 @@ async function handShot(name) {
  */
 async function restTable() {
   await page.mouse.move(2, 2);
-  const field = shown('c-shoresh-roots [data-id="field"]').first();
+  const field = shown('c-roots [data-id="field"]').first();
   await field.scrollIntoViewIfNeeded();
   const box = await field.boundingBox();
   if (box) await page.mouse.click(box.x + 6, box.y + 6);
@@ -2636,7 +2765,7 @@ async function restTable() {
   const places = () =>
     page
       .locator(APP)
-      .locator("c-shoresh-roots")
+      .locator(drawn("c-roots"))
       .first()
       .evaluate((roots) =>
         [...(roots.shadowRoot || roots).querySelectorAll("[data-card]")]
@@ -2658,11 +2787,11 @@ async function handProblems() {
   // Measured where they lie on the page (in a short window, partly below the fold).
   return page
     .locator(APP)
-    .locator("c-shoresh-roots")
+    .locator(drawn("c-roots"))
     .first()
     .evaluate((roots) => {
       const root = roots.shadowRoot || roots;
-      const handHost = root.querySelector("c-shoresh-roots-hand");
+      const handHost = root.querySelector(window.__own("c-roots-hand"));
       const handRoot = handHost.shadowRoot || handHost;
       const hand = handRoot
         .querySelector('[data-id="hand"]')
@@ -2801,7 +2930,7 @@ async function handFits() {
       for (const open of [false, true]) {
         await restTable();
         if (open) {
-          await shown('c-shoresh-roots [data-meld="activities"] [data-front]')
+          await shown('c-roots [data-meld="activities"] [data-front]')
             .first()
             .hover();
           await pause(1500);
@@ -2924,7 +3053,7 @@ async function rootsHand() {
   while (Date.now() < end) {
     const n = await page
       .locator(APP)
-      .locator("c-shoresh-roots-hand [data-hand][data-gone]")
+      .locator(drawn("c-roots-hand [data-hand][data-gone]"))
       .count();
     if (n && !flying) {
       flying = true;
@@ -2954,7 +3083,7 @@ async function rootsHand() {
   if (!after.length) {
     const calm = await page
       .locator(APP)
-      .locator('c-shoresh-roots-hand [data-id="calm"]')
+      .locator(drawn('c-roots-hand [data-id="calm"]'))
       .textContent();
     if (calm.trim() === "Nothing needs a look") {
       results.pass(S, "A calm camp is an empty hand, said once", calm.trim());
@@ -2998,7 +3127,7 @@ async function openQuestionIds() {
       .filter(Boolean);
     const find = (roots) => {
       for (const root of roots) {
-        const screen = root.querySelector("c-shoresh-import");
+        const screen = root.querySelector(window.__own("c-import-screen"));
         if (screen) return screen;
         const deeper = [...root.querySelectorAll("*")]
           .map((el) => el.shadowRoot)
@@ -3115,7 +3244,7 @@ async function importLastYear() {
   }
   await page
     .locator(APP)
-    .locator('c-shoresh-import input[data-id="files"]')
+    .locator(drawn('c-import-screen input[data-id="files"]'))
     .setInputFiles([
       {
         name: "check-last-year-monday.csv",
@@ -3186,7 +3315,7 @@ async function importLastYear() {
   if (tile && (await focusedAttr("data-read-as"))) {
     await press("Enter", 500);
     const lines = await shown(
-      'c-shoresh-import [data-id="read-as-lines"] [data-line]'
+      'c-import-screen [data-id="read-as-lines"] [data-line]'
     ).count();
     if ((await focusedAttr("aria-expanded")) === "true" && lines > 0)
       results.pass(
@@ -3224,7 +3353,7 @@ async function importLastYear() {
       `Focus on ${formatFocus(await focus())}.`
     );
   }
-  const names = await shown('c-shoresh-import [data-id="names"] li').count();
+  const names = await shown('c-import-screen [data-id="names"] li').count();
   if (names > 0)
     results.pass(S, "The count's names are listed", `${names} names.`);
   else results.fail(S, "The count's names are listed", "No names shown.");
@@ -3348,7 +3477,7 @@ async function campSetup() {
     async () => {
       await openFromMenu("Locations", /^Locations\b/);
       const L = "Locations";
-      const table = 'c-shoresh-editable-table[data-id="locations"]';
+      const table = drawn('c-editable-table[data-id="locations"]');
       const names = () =>
         shown(`${table} lightning-input[data-field="Name"] input`).evaluateAll(
           (inputs) => inputs.map((i) => i.value).filter(Boolean)
@@ -3386,7 +3515,7 @@ async function campSetup() {
       if (
         after.includes("pool") ||
         after.filter((n) => n === "Pool").length !== 1 ||
-        (await exists("c-shoresh-same-location"))
+        (await exists("c-same-location"))
       ) {
         await shot(L, "Merge");
         results.fail(
@@ -3466,7 +3595,7 @@ async function campSetup() {
       await axe("Copy this season");
       // Last season's weeks over the new ones (copy-season-a): as many above as below.
       const cells = (row) =>
-        shown(`c-shoresh-copy-season [data-id="${row}-weeks"] td`).count();
+        shown(`c-copy-season [data-id="${row}-weeks"] td`).count();
       const [old, now] = [await cells("old"), await cells("new")];
       if (old > 0 && old === now) {
         results.pass(
@@ -3568,8 +3697,8 @@ async function campSetup() {
 
 /**
  * Special events (ADR 0014 choices 11 and 12): axe on the screen; a special day typed into the
- * Special days section's blank row and added with Enter, what it started from read out (role
- * status); its chevron opens its details beside the list with focus on their heading, axe on
+ * Special days section's blank row and added with Enter, what it left out of the regular day
+ * read out (role status); its chevron opens its details beside the list with focus on their heading, axe on
  * them open, Close putting focus back on the chevron; then the row's delete and the question's
  * button delete it again (only the special day this step added).
  */
@@ -3578,7 +3707,7 @@ async function specialEvents() {
   const DAY = "Check day";
   await openFromMenu(E, /^Special events/);
   await axe(E);
-  const days = 'c-shoresh-editable-table[data-id="special-days"]';
+  const days = drawn('c-editable-table[data-id="special-days"]');
   const names = () =>
     shown(`${days} lightning-input[data-field="Name"] input`).evaluateAll(
       (inputs) => inputs.map((i) => i.value).filter(Boolean)
@@ -3590,12 +3719,27 @@ async function specialEvents() {
   }
   await shown(`${days} [data-row-key="add"][data-field="Name"] input`).focus();
   await type(DAY);
+  // What it left out of the regular day is said, never quietly dropped ("Not copied, since they
+  // don't run every day: …"), or that it has no time blocks; what it started from shows on its
+  // schedule, so it is no longer said (word walk W4, commit ab2e9b0b: never '"Field Day" starts
+  // from …'; lists/seeded.js). The check's camp has Library time and Morning meeting on some days
+  // only, so something is always left out.
   await expectLive(
     E,
-    "A special day added: what it started from is said",
-    new RegExp(`^"${DAY}" (starts from|has no)`),
+    "A special day added: what it left out is said",
+    new RegExp(`^("${DAY}" has no |Not copied, since )`),
     () => press("Enter", 4000)
   );
+  // Those words don't name the day, so its row's own "Check day added" is read too.
+  const saidAdded = (await liveTexts()).some((t) => t === `${DAY} added`);
+  if (saidAdded)
+    results.pass(E, "A special day added: it is said", `Said: "${DAY} added".`);
+  else
+    results.fail(
+      E,
+      "A special day added: it is said",
+      `No live region says "${DAY} added".`
+    );
   if (!(await names()).includes(DAY))
     throw new Error(`"${DAY}" was not added.`);
   const inputs = shown(`${days} lightning-input[data-field="Name"] input`);
@@ -3636,28 +3780,26 @@ async function specialEvents() {
   await inputs.nth(at).focus();
   if (!(await tabTo(named(new RegExp(`^Delete ${DAY}$`)), { max: 20 })))
     throw new Error(`"${DAY}"'s delete not reached with Tab.`);
-  await press("Enter", 1200);
-  const go = await tabTo(
-    (g) => g.inDialog && (g.dataId === "yes" || /^(OK|Delete)\b/.test(g.name)),
-    { max: 6, anywhere: true }
-  );
-  if (!go) throw new Error("The delete question's button not reached.");
+  await press("Enter", 300);
+  await toDeleteQuestionsYes();
   await press("Enter", 3000);
   if ((await names()).includes(DAY))
     throw new Error(`"${DAY}" was not deleted: delete it by hand.`);
 }
 
 /**
- * The schedule inside a special day (ADR 0014 choices 14 and 15), from its details: Open schedule
+ * The schedule inside a special day (ADR 0014 choices 14 and 15), from its details: View schedule
  * opens it with focus on its name, axe looks at it, a name typed into a cell is saved and said,
- * and "Special events" goes back with focus on Open schedule. The cell typed in is the special
+ * and "Special events" goes back with focus on View schedule. The cell typed in is the special
  * day's own, which the step deletes after.
  */
 async function specialSchedule(E, DAY) {
-  if (!(await tabTo(named(/^Open schedule$/, { tag: "button" }), { max: 12 })))
-    throw new Error("Open schedule was not reached with Tab.");
+  // "View schedule": opening is View, "Open" is the empty cell's word (Greg's pick 2026-11-12,
+  // commit 55cce447; specialDetails.html).
+  if (!(await tabTo(named(/^View schedule$/, { tag: "button" }), { max: 12 })))
+    throw new Error("View schedule was not reached with Tab.");
   await press("Enter", 3000);
-  await expectFocus(E, "Open schedule: focus on the schedule's name", {
+  await expectFocus(E, "View schedule: focus on the schedule's name", {
     tag: /^h[1-3]$/,
     name: new RegExp(`^${DAY}$`)
   });
@@ -3689,14 +3831,14 @@ async function specialSchedule(E, DAY) {
   )
     throw new Error("The schedule's way back was not reached with Tab.");
   await press("Enter", 2000);
-  await expectFocus(E, "Back to Special events: focus on Open schedule", {
+  await expectFocus(E, "Back to Special events: focus on View schedule", {
     tag: "button",
-    name: /^Open schedule$/
+    name: /^View schedule$/
   });
 }
 
 /**
- * Put on a day (ADR 0014 slice 4), in the special day's details: from Open schedule, Shift+Tab
+ * Put on a day (ADR 0014 slice 4), in the special day's details: from View schedule, Shift+Tab
  * reaches "Put on a day"; Enter opens the week and day with focus on the week (axe looks at it);
  * Tab reaches "Put on" and Enter puts it on the first week's first day, what was done said (role
  * status) and focus back on "Put on a day".
@@ -3719,7 +3861,9 @@ async function putOnADay(E, DAY) {
   await expectLive(
     E,
     "Put on a day: what was done is said",
-    new RegExp(`^"${DAY}" is on \\w+day of "`),
+    // The day by its week's name, then the weekday: "Week 2 · Tuesday" (word walk W1, commit
+    // a91a0939; SpecialDates.onDay), once 'Tuesday of "Week 2"'.
+    new RegExp(`^"${DAY}" is on .+ · (\\w+day|Day \\d+)\\.$`),
     () => press("Enter", 3000)
   );
   await expectFocus(E, "Put on: focus back on Put on a day", {
@@ -3736,7 +3880,7 @@ async function putOnADay(E, DAY) {
 async function takeOffADay(E, DAY) {
   if (
     !(await tabTo(
-      named(new RegExp(`^Take ${DAY} off \\w+day of `), { tag: "button" }),
+      named(new RegExp(`^Take ${DAY} off .+ · \\w+day$`), { tag: "button" }),
       { max: 6, back: true }
     ))
   )
@@ -3766,7 +3910,7 @@ async function programRow() {
   const NAME = "Check program";
   await openFromMenu(P, /^Programs\b/);
   await axe(P);
-  const table = 'c-shoresh-editable-table[data-id="programs"]';
+  const table = drawn('c-editable-table[data-id="programs"]');
   const inputs = () =>
     shown(`${table} lightning-input[data-field="Name"] input`);
   const names = () =>
@@ -3803,12 +3947,8 @@ async function programRow() {
   await inputs().nth(at).focus();
   if (!(await tabTo(named(new RegExp(`^Delete ${NAME}$`)), { max: 20 })))
     throw new Error(`"${NAME}"'s delete not reached with Tab.`);
-  await press("Enter", 1200);
-  const go = await tabTo(
-    (g) => g.inDialog && (g.dataId === "yes" || /^(OK|Delete)\b/.test(g.name)),
-    { max: 6, anywhere: true }
-  );
-  if (!go) throw new Error("The delete question's button not reached.");
+  await press("Enter", 300);
+  await toDeleteQuestionsYes();
   await expectLive(
     P,
     `Deleting ${NAME}: it is said`,
@@ -3829,7 +3969,7 @@ async function settingsList() {
   const S = "Settings";
   await openFromMenu(S, /^Settings/, /^Settings$/);
   await axe(S);
-  const list = "c-shoresh-learned";
+  const list = drawn("c-learned");
   const title = await shown(`${list} [data-id="list-title"]`)
     .first()
     .textContent()
@@ -3876,7 +4016,7 @@ async function settingsList() {
  */
 async function aboutLegal() {
   const S = "Settings";
-  const about = "c-shoresh-about";
+  const about = drawn("c-about");
   const refs = await shown(`${about} a.ref`).count();
   const notes = await shown(`${about} li[data-note]`).count();
   if (refs === 5 && notes === 5) {
@@ -3946,9 +4086,7 @@ async function campWord() {
   await openFromMenu(W, /^Camp words/, /^Camp words$/);
   await axe(W);
   const box = (field) =>
-    shown(
-      `c-shoresh-camp-labels input[data-term="Group"][data-field="${field}"]`
-    );
+    shown(`c-camp-labels input[data-term="Group"][data-field="${field}"]`);
   const before = await box("singular").inputValue();
   const word = before === "Cabin" ? "Hut" : "Cabin";
   await box("singular").focus();
@@ -3989,9 +4127,7 @@ async function campWord() {
 async function electiveCampWord() {
   const W = "Camp words";
   const box = (field) =>
-    shown(
-      `c-shoresh-camp-labels input[data-term="Elective"][data-field="${field}"]`
-    );
+    shown(`c-camp-labels input[data-term="Elective"][data-field="${field}"]`);
   const before = await box("singular").inputValue();
   const word = before === "Chug" ? "Bechira" : "Chug";
   await box("singular").focus();
@@ -4002,7 +4138,7 @@ async function electiveCampWord() {
     press("Tab", 200)
   );
   await pause(2000);
-  const menu = page.locator(APP).locator("c-shoresh-menu");
+  const menu = page.locator(APP).locator(drawn("c-menu"));
   const label = async (key) =>
     ((await menu.locator(`[data-item="${key}"]`).textContent()) || "")
       .replace(/\s+/g, " ")
@@ -4036,7 +4172,7 @@ const rowNameBox = (max = 30) =>
     (f) =>
       f.tag === "input" &&
       f.type !== "checkbox" &&
-      f.components.includes("c-shoresh-editable-table") &&
+      f.components.includes("c-editable-table") &&
       !/^Add /.test(f.name),
     { max }
   );
@@ -4105,8 +4241,10 @@ async function guessedMark() {
   const A = "Activities";
   await openFromMenu(A, /^Activities\b/);
   const escaped = guessed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // Named with the camp's word for the column, "Times per week" (camp words on every screen,
+  // 2026-11-12, commit a91a0939; campSetup.js readGuessesByRecord), once "How often".
   const markName = new RegExp(
-    `^How often for ${escaped}: guessed from your file$`
+    `^Times per week for ${escaped}: guessed from your file$`
   );
   const mark = await tabTo(named(markName, { tag: "button" }), { max: 200 });
   if (!mark) throw new Error(`${guessed}'s guessed mark was not reached.`);
@@ -4133,7 +4271,7 @@ async function guessedMark() {
     tag: "input",
     name: /: at least$/
   });
-  const left = await shown('c-shoresh-guess-mark[data-id="guess"]').count();
+  const left = await shown('c-guess-mark[data-id="guess"]').count();
   if (left === 0)
     results.pass(A, "Looks right: the mark is gone", "None left.");
   else results.fail(A, "Looks right: the mark is gone", `${left} still shown.`);
@@ -4149,7 +4287,7 @@ async function guessedMark() {
 async function activityChangesPriority() {
   const A = "Activities";
   await openFromMenu(A, /^Activities\b/);
-  const sections = 'c-shoresh-editable-table[data-id="activities"]';
+  const sections = drawn('c-editable-table[data-id="activities"]');
   // Which section shows the activity (each is its own table), and whether its row is marked
   // open there.
   const sectionOf = (name) =>
@@ -4191,9 +4329,17 @@ async function activityChangesPriority() {
   /** Priority, by keyboard: Enter opens it, the arrow picks the other, Enter chooses it. */
   const onPriority = (f) =>
     !!f && f.role === "combobox" && /^Priority/.test(f.name);
+  // When it runs (ADR 0031; the details' grid since 2026-11-26, commit 2f2713cc) sits between the
+  // details' Close and Priority, one tick per time block and day: Tab budgets count them.
+  const whenItRunsTicks = () =>
+    shown('c-activity-details input[data-field="whenItRuns"]').count();
   const change = async (want, arrow) => {
+    const runsBoxes = await whenItRunsTicks();
     // The cursor stays on Priority after a change, so it may be there already.
-    if (!onPriority(await focus()) && !(await tabTo(onPriority, { max: 20 })))
+    if (
+      !onPriority(await focus()) &&
+      !(await tabTo(onPriority, { max: 20 + runsBoxes }))
+    )
       throw new Error(`${name}'s Priority not reached with Tab.`);
     await press("Enter", 400);
     await press(arrow, 200);
@@ -4221,7 +4367,7 @@ async function activityChangesPriority() {
   await change(to, to === "High" ? "ArrowUp" : "ArrowDown");
   if (
     !(await tabTo(named(/^Close .* details$/, { tag: "button" }), {
-      max: 20,
+      max: 20 + (await whenItRunsTicks()),
       back: true
     }))
   )
@@ -4237,7 +4383,7 @@ async function activityChangesPriority() {
   await change(from, from === "High" ? "ArrowUp" : "ArrowDown");
   if (
     !(await tabTo(named(/^Close .* details$/, { tag: "button" }), {
-      max: 20,
+      max: 20 + (await whenItRunsTicks()),
       back: true
     }))
   )
@@ -4286,7 +4432,7 @@ async function counterMenu(S) {
     throw new Error("The counter not reached with Tab.");
   const opened = await page
     .locator(APP)
-    .locator("c-shoresh-week-checks >> visible=true")
+    .locator(drawn("c-week-checks >> visible=true"))
     .first()
     .evaluate((el) => {
       const pop = el.shadowRoot.querySelector('[data-id="counter"]');
@@ -4392,9 +4538,7 @@ async function manualBuild(openManual) {
         () => press("ControlOrMeta+Shift+z")
       );
       // A box keeps its own Ctrl+Z: typing in Filter and undoing it changes no schedule.
-      const filter = shown(
-        'c-shoresh-build-palette [data-id="palette-filter"]'
-      );
+      const filter = shown('c-build-palette [data-id="palette-filter"]');
       await filter.focus();
       await watchLive();
       await type("x");
@@ -4438,12 +4582,57 @@ async function manualBuild(openManual) {
     if (!(await arrowTo(/^Clear day$/))) {
       throw new Error("Clear day not reached with the arrows in Edit.");
     }
-    await expectLive(
+    // Clear asks first with its preview when the day has anything on it (WEEK-6.15, Greg
+    // 2026-11-26), and keeps the week as "Before Clear <day>" on Clear (WEEK-6.14). With
+    // nothing to clear, only that is said.
+    let asked = false;
+    const said = await expectLive(
       S,
       "Clear day: it is said",
       /Cleared|Nothing to clear/i,
-      () => press("Enter")
+      async () => {
+        await press("Enter");
+        const question = await waitFocus({ inDialog: true }, 5000);
+        if (!question || !question.inDialog) return;
+        asked = true;
+        const words = await page
+          .locator(APP)
+          .locator('[role="dialog"], [role="alertdialog"]')
+          .filter({ visible: true })
+          .first()
+          .innerText()
+          .catch(() => "");
+        if (
+          /Clear \w+day\?/.test(words) &&
+          / · \w+day: \S/.test(words) &&
+          /"Before Clear /.test(words)
+        )
+          results.pass(
+            S,
+            "Clear day: asked first, naming what it takes off and the version it keeps",
+            words.replace(/\s+/g, " ").trim().slice(0, 160)
+          );
+        else {
+          await shot(S, "Clear day's question");
+          results.fail(
+            S,
+            "Clear day: asked first, naming what it takes off and the version it keeps",
+            `The question said: "${words.replace(/\s+/g, " ").trim()}".`
+          );
+        }
+        if (!(await tabTo(named(/^Clear$/, { inDialog: true }), { max: 6 })))
+          throw new Error("The question's Clear not reached with Tab.");
+        await press("Enter");
+      }
     );
+    // A day with something on it is never cleared without the question (WEEK-6.15).
+    // ("Cleared Monday", toolLabel; never "Nothing cleared on …", which rightly asks nothing.)
+    if (said && /^Cleared /.test(said) && !asked)
+      results.fail(
+        S,
+        "Clear day: asked first, naming what it takes off and the version it keeps",
+        `"${said}" was said with no question first.`
+      );
     const f = await expectFocus(S, "Clear day: focus on the line's Undo", {
       dataId: "tool-undo"
     });
@@ -4488,7 +4677,7 @@ async function manualBuild(openManual) {
 
 /** The drawer's activity names, in its order (with its elective sets first, withSets). */
 async function drawerNames(withSets = false) {
-  return shown("c-shoresh-build-palette")
+  return shown("c-build-palette")
     .first()
     .evaluate(
       (d, sets) =>
@@ -4672,9 +4861,7 @@ async function copyPasteCells(S) {
  * after, the placement runs two blocks and that is said. Ctrl+Z puts it back.
  */
 async function stretchByHandle(S) {
-  const editGrid = shown(
-    'c-shoresh-schedule-grid[data-id="edit-grid"]'
-  ).first();
+  const editGrid = shown('c-schedule-grid[data-id="edit-grid"]').first();
   const cellAt = (key) => editGrid.locator(`[data-cell="${key}"]`);
   const [from, open, stop] = ["0-1", "0-2", "0-3"].map(cellAt);
   const textOf = async (cell) =>
@@ -4780,7 +4967,7 @@ async function stretchByHandle(S) {
  * span is how many time blocks the cell runs.
  */
 async function gridCells() {
-  return shown('c-shoresh-schedule-grid[data-id="edit-grid"]')
+  return shown('c-schedule-grid[data-id="edit-grid"]')
     .first()
     .evaluate((g) =>
       [...(g.shadowRoot || g).querySelectorAll("[data-cell]")].map((c) => {
@@ -4810,7 +4997,7 @@ const isPlaced = (c) =>
 
 /** Puts focus on a grid cell by its key ("bunk-block"), as a click would. */
 async function focusCell(key) {
-  await shown('c-shoresh-schedule-grid[data-id="edit-grid"]')
+  await shown('c-schedule-grid[data-id="edit-grid"]')
     .first()
     .locator(`[data-cell="${key}"]`)
     .focus();
@@ -4886,13 +5073,15 @@ async function undoSteps(n, { re = /^Undone: /, done } = {}) {
  */
 async function holdTile(S) {
   // An activity's tile: the elective sets come first in the drawer (ADR 0018 slice E5), and
-  // theirs say how many offerings they have.
+  // theirs say how many electives they have ("Chugim, Elective set, 3 electives": the camp's
+  // Elective word, never "offerings", since commit 9a013035; weekEditor.js electiveTiles).
   const isTile = (f) =>
     f.tag === "button" &&
-    f.components.includes("c-shoresh-build-palette") &&
+    f.components.includes("c-build-palette") &&
     f.dataId !== "palette-filter" &&
     f.type === "button" &&
-    !/\d+ offerings?$/.test(f.name);
+    !/, Elective set(,|$)/.test(f.name) &&
+    !/\d+ electives?$/.test(f.name);
   const tile = await tabTo(isTile, { max: 200 });
   if (!tile) throw new Error("No drawer tile reached with Tab.");
   const name = tile.name.split(",")[0].trim();
@@ -4922,7 +5111,7 @@ async function holdTile(S) {
       `${name}: ${same.length} outlined of ${ofIt.length}; fits on ${fits.map((c) => `${c.key} ${c.classes}`).join("; ") || "none"}.`
     );
   }
-  const pressed = await shown("c-shoresh-build-palette")
+  const pressed = await shown("c-build-palette")
     .first()
     .evaluate(
       (d) =>
@@ -5007,9 +5196,7 @@ async function hoverOutlines(S, { arrange = false } = {}) {
       return;
     }
     const target = cells.find((c) => c.name === name);
-    const editGrid = shown(
-      'c-shoresh-schedule-grid[data-id="edit-grid"]'
-    ).first();
+    const editGrid = shown('c-schedule-grid[data-id="edit-grid"]').first();
     const at = editGrid.locator(`[data-cell="${target.key}"]`);
     await at.scrollIntoViewIfNeeded();
     await at.hover();
@@ -5071,12 +5258,14 @@ async function acceptLine(S) {
     return;
   }
   const line = accept.name.replace(/^Accept: /, "");
-  await expectLive(S, "Accept: it is said", /^Accepted for this visit: /, () =>
+  // Accept is kept with the week since #213 (CORE-6.9; ADR 0008 part 7 item 9): it says
+  // "Accepted: Swim, 3 of 4.", no longer "for this visit".
+  await expectLive(S, "Accept: it is said", /^Accepted: /, () =>
     press("Enter", 500)
   );
   const left = await page
     .locator(APP)
-    .locator("c-shoresh-week-checks >> visible=true")
+    .locator(drawn("c-week-checks >> visible=true"))
     .first()
     .evaluate(
       (el, said) =>
@@ -5094,7 +5283,7 @@ async function acceptLine(S) {
     name: /\S/
   });
   const f = await focus();
-  if (!f || !f.components.includes("c-shoresh-week-checks")) {
+  if (!f || !f.components.includes("c-week-checks")) {
     results.fail(
       S,
       "Accept: focus stays in the counter",
@@ -5123,12 +5312,12 @@ async function generated(openGenerated) {
       throw new Error("Generate not reached.");
     // How long Generate takes in the org's page (Lightning and its sandbox around the engine),
     // to set beside npm run time:engine:browser (docs/engine/protocol.md); from Enter to
-    // "Filled", so it includes saving the week.
+    // "171 of 171 placed.", so it includes saving the week.
     const generateStarted = Date.now();
     await expectLive(
       S,
       "Generate: it is said when it ends",
-      /Filled \d+ of \d+/,
+      BUILD_SAID,
       () => press("Enter"),
       90000
     );
@@ -5161,7 +5350,7 @@ async function generated(openGenerated) {
       await expectLive(
         S,
         "Rebuild: it is said when it ends",
-        /Filled \d+ of \d+/,
+        BUILD_SAID,
         () => press("Enter"),
         90000
       );
@@ -5203,7 +5392,7 @@ async function generated(openGenerated) {
     await expectLive(
       S,
       "Start over: it is said when it ends",
-      /Filled \d+ of \d+/,
+      BUILD_SAID,
       () => press("Enter"),
       90000
     );
@@ -5291,7 +5480,7 @@ async function rainyDay(S) {
 
 /**
  * The lock's look (Greg, 2026-10-22; ADR 0015 choice 6): every locked cell on the grid shows the
- * padlock (c-shoresh-lock) inside its bottom-right corner, draws no border or outline for the
+ * padlock (c-lock) inside its bottom-right corner, draws no border or outline for the
  * lock, and the padlock doesn't overlap the cell's name. Nothing from the checks is on the grid
  * (Greg, engine care plan Q18, 2026-10-25): no cell carries a corner mark, so nothing is arranged.
  */
@@ -5304,7 +5493,7 @@ async function lockLook(S) {
 
 /** Every locked cell's box, padlock, name and corner mark, measured on screen, and how many dots the grid has. */
 async function measureLocks() {
-  return shown('c-shoresh-schedule-grid[data-id="edit-grid"]')
+  return shown('c-schedule-grid[data-id="edit-grid"]')
     .first()
     .evaluate((g) => {
       const box = (el) => {
@@ -5329,17 +5518,17 @@ async function measureLocks() {
         );
       };
       const root = g.shadowRoot || g;
-      const dots = root.querySelectorAll("c-shoresh-dot").length;
+      const dots = root.querySelectorAll(window.__own("c-dot")).length;
       const cells = [...root.querySelectorAll(".cell_locked")].map((c) => {
         const inner = c.querySelector(".cell-inner");
         const st = getComputedStyle(inner);
         const outlined = /\bcell_(picked|chosen|same|fits|stretching)\b/.test(
           c.className
         );
-        const lock = c.querySelector(".cell-lock c-shoresh-lock");
+        const lock = c.querySelector(window.__own(".cell-lock c-lock"));
         const svg = lock && (lock.shadowRoot || lock).querySelector("svg");
         const nameEl = c.querySelector(".cell-name:not(.slds-assistive-text)");
-        const corner = c.querySelector(".cell-dot c-shoresh-dot");
+        const corner = c.querySelector(window.__own(".cell-dot c-dot"));
         const mark =
           corner &&
           (corner.shadowRoot || corner).querySelector(
@@ -5469,7 +5658,7 @@ async function versions(S, openScreen) {
     // run published (kept history), so the list grows run after run.
     // The list grows run after run (kept history): the limit is its own focusable stops, counted.
     const listStops = await shown(
-      "c-shoresh-versions button, c-shoresh-versions input"
+      "c-versions button, c-versions input"
     ).count();
     if (
       !(await tabTo((f) => f.dataId === "save-name", {
@@ -5489,7 +5678,7 @@ async function versions(S, openScreen) {
     await expectFocusKept(S, "Save version: focus not lost");
     // Back past every version, as above: the list grows run after run (kept history), so the
     // limit follows the versions shown, three stops each, rather than a fixed number.
-    const versionStops = (await shown("c-shoresh-versions button").count()) * 2;
+    const versionStops = (await shown("c-versions button").count()) * 2;
     const rename = await tabTo(
       named(new RegExp(`rename.*${name}|${name}.*rename`, "i")),
       { back: true, max: Math.max(400, versionStops + 100) }
@@ -5543,8 +5732,10 @@ async function publish(S, openScreen) {
     );
     await expectFocusKept(S, "After Publish: focus not lost");
     // Unpublish is in Published's dropdown, beside Publish on the rail.
-    if (!(await openRailMenu(/^Published/)))
-      throw new Error("Published not reached.");
+    // Unpublish is in the menu beside Published, named "Published: options" since 2026-11-12
+    // (commit 9f1bc218; buildScreen.js publishedName), not in Published itself.
+    if (!(await openRailMenu(/^Published: options/)))
+      throw new Error("Published: options not reached.");
     if (!(await tabTo((f2) => f2.dataId === "unpublish", { max: 4 })))
       throw new Error("Unpublish not reached.");
     await press("Enter", 800);
@@ -5553,8 +5744,8 @@ async function publish(S, openScreen) {
       name: /^Cancel$/
     });
     await press("Escape", 600);
-    await expectFocus(S, "Escape: focus back on Published", {
-      name: /^Published/
+    await expectFocus(S, "Escape: focus back on Published: options", {
+      name: /^Published: options/
     });
     await press("Enter", 500);
     if (!(await tabTo((f2) => f2.dataId === "unpublish", { max: 4 })))
@@ -5592,8 +5783,8 @@ delete [SELECT Id FROM SpecialEvent__c WHERE Name = '${CHECK_EVENT}' AND Season_
 /**
  * A special day on Tuesday of the check's week (starting from the regular day, as one added on
  * the Special events screen does), an event with one time block and one station, and a version
- * of the week's Manual Build draft with the event in the first bunk's first time block on Monday:
- * the newest version, so the Saved versions page opens it by itself.
+ * of the week's Manual Build draft with the event in the first bunk's first time block on Monday,
+ * chosen in Saved versions' Versions by the step (openVersion).
  */
 function seedSpecials() {
   clearSpecials();
@@ -5605,13 +5796,13 @@ Id dayId = SetupTablesController.saveRow(new SpecialDay__c(Season__c = week.Seas
 SpecialDates.place(dayId, week.Id, 'Tuesday');
 SpecialEvent__c event = new SpecialEvent__c(Season__c = week.Season__c, Name = '${CHECK_EVENT}');
 insert event;
-SpecialScheduleFrame.Change block = new SpecialScheduleFrame.Change();
+SpecialFrameChange block = new SpecialFrameChange();
 block.action = 'addBlock';
 block.name = 'Relays';
 block.startTime = '09:00';
 block.endTime = '10:00';
 SpecialScheduleController.changeFrame(event.Id, null, block);
-SpecialScheduleFrame.Change station = new SpecialScheduleFrame.Change();
+SpecialFrameChange station = new SpecialFrameChange();
 station.action = 'addStation';
 station.name = 'Blue';
 SpecialScheduleController.changeFrame(event.Id, 1, station);
@@ -5634,7 +5825,7 @@ ScheduleDaySaves.write(version.Id, saves);
 /** Loads the app again (and its camp), so what the check just made by Apex is in what it read. */
 async function reloadApp() {
   await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.locator(APP).locator("c-shoresh-menu").waitFor({ timeout: 60000 });
+  await page.locator(APP).locator(drawn("c-menu")).waitFor({ timeout: 60000 });
   await pause(3000);
   if (await exists('lightning-combobox[data-id="camp"]')) {
     if (!(await tabTo(named(/^Camp\b/, { tag: "button" }), { max: 40 })))
@@ -5645,10 +5836,28 @@ async function reloadApp() {
 }
 
 /**
+ * Saved versions: the version named `name` opened from Versions by its View (once "Open", Greg's
+ * pick 2026-11-12; versions.js actionName). A reload stays on the version the tab last showed
+ * (Greg 2026-11-12, c/place), so the newest no longer opens by itself.
+ */
+async function openVersion(name) {
+  if (!(await tabTo((f) => f.dataId === "versions-button", { max: 40 })))
+    throw new Error("Versions was not reached with Tab.");
+  await press("Enter", 600);
+  const view = named(
+    new RegExp(`^View ${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+    { tag: "button" }
+  );
+  if (!(await tabTo(view, { max: 80 })))
+    throw new Error(`"View ${name}" was not reached with Tab.`);
+  await press("Enter", 2500);
+}
+
+/**
  * The Saved versions page (ADR 0014 slice 5), on the version seedSpecials makes: the Tuesday pill
  * names the special day, and chosen, its line shows under the grid (axe); Monday's event is
- * listed under its grid, its Open reached by Tab shows the event's own schedule with focus on
- * "← Monday" (axe), and Enter there goes back with focus on that Open.
+ * listed under its grid, its View reached by Tab shows the event's own schedule with focus on
+ * "← Monday" (axe), and Enter there goes back with focus on that View.
  */
 async function schedulesPage() {
   const S = "Saved versions";
@@ -5659,11 +5868,15 @@ async function schedulesPage() {
       await reloadApp();
       await openFromMenu(S, /^Saved versions$/);
       await pickWeek();
+      await openVersion(CHECK_VERSION);
       // "Tue" and the special day's flag on the rail, named "Tuesday, Jun 30, <special day>".
       const tuesday = named(new RegExp(`^Tuesday\\b.*, ${CHECK_DAY}$`), {
         tag: "button"
       });
-      if (!(await tabTo(tuesday, { max: 40 })))
+      if (
+        !(await tabTo(tuesday, { max: 40, back: true })) &&
+        !(await tabTo(tuesday, { max: 40 }))
+      )
         throw new Error(
           `No Tuesday pill naming "${CHECK_DAY}" was reached with Tab.`
         );
@@ -5691,11 +5904,12 @@ async function schedulesPage() {
       )
         throw new Error("The Monday pill was not reached with Tab.");
       await press("Enter", 800);
-      const open = named(new RegExp(`^Open ${CHECK_EVENT}$`), {
+      // "View <event>" (Schedules in Greg's words, 2026-11-12, commit 55cce447), once "Open".
+      const open = named(new RegExp(`^View ${CHECK_EVENT}$`), {
         tag: "button"
       });
       if (!(await tabTo(open, { max: 80 })))
-        throw new Error(`"Open ${CHECK_EVENT}" was not reached with Tab.`);
+        throw new Error(`"View ${CHECK_EVENT}" was not reached with Tab.`);
       await press("Enter", 800);
       await expectFocus(
         S,
@@ -5707,9 +5921,9 @@ async function schedulesPage() {
       );
       await axe("Saved versions, an event's own schedule");
       await press("Enter", 800);
-      await expectFocus(S, "Back from the event: focus on its Open again", {
+      await expectFocus(S, "Back from the event: focus on its View again", {
         tag: "button",
-        name: new RegExp(`^Open ${CHECK_EVENT}$`)
+        name: new RegExp(`^View ${CHECK_EVENT}$`)
       });
       // Group View (Greg 2026-10-29): Tuesday is one block named for the special day; Enter on
       // it opens that special day's own schedule.
@@ -5760,22 +5974,29 @@ async function schedulesPage() {
     const named3 =
       / Versions$/.test(order[0]) &&
       order[0] !== "Versions" &&
-      order[1] === "Export to Excel" &&
+      // Excel is named "Download Excel" (Greg's pick 2026-11-12; commit e015bf31, printMenu.js).
+      order[1] === "Download Excel" &&
       /^Print$/.test(order[2]);
+    // Print is a menu since 2026-11-21 (ADR 0005 choice 15: "Print still the filled button"):
+    // its filled look is on the button inside it, so the class is looked for under Print's own
+    // element, through its shadow roots (the printout's [data-id="print"] has no button).
     const filled = await page.evaluate(() => {
-      const find = (root) => {
-        const hit = root.querySelector('[data-id="print"]');
-        if (hit) return hit;
+      const all = (root, out = []) => {
         for (const el of root.querySelectorAll("*")) {
-          if (el.shadowRoot) {
-            const inner = find(el.shadowRoot);
-            if (inner) return inner;
-          }
+          out.push(el);
+          if (el.shadowRoot) all(el.shadowRoot, out);
         }
-        return null;
+        return out;
       };
-      const print = find(document);
-      return !!print && print.classList.contains("shoresh-item_primary");
+      return all(document)
+        .filter((el) => el.getAttribute("data-id") === "print" && el.shadowRoot)
+        .some((print) =>
+          all(print.shadowRoot).some(
+            (el) =>
+              el.tagName === "BUTTON" &&
+              el.classList.contains("scheduler-item_primary")
+          )
+        );
     });
     if (named3 && filled) {
       results.pass(
@@ -5834,7 +6055,7 @@ async function schedulesPage() {
     const f = await waitFocus({ tag: "button" });
     if (
       f &&
-      f.components.includes("c-shoresh-rail-picker") &&
+      f.components.includes("c-rail-picker") &&
       (await exists('[data-id="activity-grid"]'))
     ) {
       results.pass(
@@ -5868,8 +6089,8 @@ delete [SELECT Id FROM Schedule__c WHERE Name = '${CHECK_RAIN_VERSION}' AND Stat
 /**
  * A version of the week's Manual Build draft whose first bunk's Monday first time block holds Gym
  * games, switched there by a rainy day (its "|switched" mark, saved by ScheduleDaySaves, which
- * keeps it only while the cell holds Gym games): the newest version, so the Saved versions page opens
- * it by itself.
+ * keeps it only while the cell holds Gym games), chosen in Saved versions' Versions by the step
+ * (openVersion).
  */
 function seedRain() {
   clearRain();
@@ -5940,14 +6161,15 @@ async function schedulesRain() {
     seedRain();
     try {
       // The page keeps the week's versions as it read them: load it again, so the version just
-      // made is in Versions and opens as the newest.
+      // made is in Versions.
       await reloadApp();
       await openFromMenu(S, /^Saved versions$/);
       await pickWeek();
-      const monday = await tabTo(
-        named(/^Monday\b.*, rainy day$/, { tag: "button" }),
-        { max: 40 }
-      );
+      await openVersion(CHECK_RAIN_VERSION);
+      const rainyMonday = named(/^Monday\b.*, rainy day$/, { tag: "button" });
+      const monday =
+        (await tabTo(rainyMonday, { max: 40, back: true })) ||
+        (await tabTo(rainyMonday, { max: 40 }));
       if (monday) {
         results.pass(
           S,
@@ -6011,7 +6233,7 @@ async function scheduleDoor() {
   await step(S, "The menu's Schedules title opens the weeks", async () => {
     const door = (f) =>
       f.tag === "button" &&
-      f.components.includes("c-shoresh-menu") &&
+      f.components.includes("c-menu") &&
       // Its words are set in capitals (innerText reads them so); the name is "Schedules".
       /^Schedules$/i.test(f.name);
     const found =
@@ -6054,8 +6276,9 @@ async function scheduleDoor() {
       tag: /^h[1-3]$/,
       name: /^Manual Build$/
     });
+    // The picker says its choice once, its group "Week" (word walk 2026-11-12, commit 9f1bc218).
     const picker = await tabTo(
-      (f) => f.tag === "button" && f.name === `${chosen}, Week`,
+      (f) => f.tag === "button" && f.name === chosen && f.group === "Week",
       { max: 20 }
     );
     if (picker) {
@@ -6091,22 +6314,19 @@ async function deleteSetupChange(S) {
     max: 40
   });
   if (!del) return false;
-  await press("Enter", 1200);
-  const f = await focus();
+  // The question comes after the server's delete preview (SetupDelete, #256, commit 3e6f7036):
+  // waited for, not a fixed pause, as Publish's is.
+  await press("Enter", 300);
+  const f = await waitFocus({ inDialog: true }, 8000);
   if (f && f.inDialog) {
-    // Shoresh's own question (c-shoresh-ask), or Salesforce's confirm box (OK).
-    const own = f.components.includes(APP);
+    // Shoresh's own question (c-ask), or Salesforce's confirm box (OK).
+    const own = f.components.includes(APP_NAME);
     results.pass(
       S,
       `Delete ${SETUP_CHANGE} asks: focus in the question`,
-      `Focus on ${formatFocus(f)}${own ? "" : ", in Salesforce's own confirm box (lightning-confirm), not c-shoresh-ask"}.`
+      `Focus on ${formatFocus(f)}${own ? "" : ", in Salesforce's own confirm box (lightning-confirm), not c-ask"}.`
     );
-    const go = await tabTo(
-      (g) =>
-        g.inDialog && (g.dataId === "yes" || /^(OK|Delete)\b/.test(g.name)),
-      { max: 6, anywhere: true }
-    );
-    if (!go) throw new Error("The delete question's button not reached.");
+    await toDeleteQuestionsYes();
     await expectLive(
       S,
       `Deleting ${SETUP_CHANGE}: it is said`,
@@ -6413,16 +6633,16 @@ async function editLinkedChoice(E) {
 /**
  * The Electives screen (repo ADR 0018, slice E4), opened from the menu with no page address
  * (slice E11: both electives entries built, not Coming): focus on its heading and axe; an offering's chevron opens its linked choices beside the list, focus on their
- * heading (axe), Close back on the chevron; Confirm on a proposed offering, not shown at rest and
- * shown once Tab reaches it, is saved and said, the
- * cursor kept in its row on its offering; the seats corner opens its words with the cursor kept on it, Escape closing it. Then the check's
+ * heading (axe), Close back on the chevron; Looks right on a guessed elective, not shown at rest
+ * and shown once Tab reaches it, is saved and said, the
+ * cursor kept in its row on its first field; the seats corner opens its words with the cursor kept on it, Escape closing it. Then the check's
  * set is deleted.
  */
 async function electives() {
   const E = "Electives";
   await step(
     E,
-    "Linked choices, Confirm and the seats corner by keyboard",
+    "Linked choices, Looks right and the seats corner by keyboard",
     async () => {
       const names = seedElectivesSetup();
       try {
@@ -6435,10 +6655,10 @@ async function electives() {
         });
         await page
           .locator(APP)
-          .locator("c-shoresh-menu")
+          .locator(drawn("c-menu"))
           .waitFor({ timeout: 60000 });
         await pause(3000);
-        const menu = page.locator(APP).locator("c-shoresh-menu");
+        const menu = page.locator(APP).locator(drawn("c-menu"));
         const coming = [];
         for (const key of ["electives", "electiveSeats"]) {
           const entry = menu.locator(`[data-item="${key}"]`);
@@ -6465,7 +6685,7 @@ async function electives() {
         await openFromMenu(E, /^Electives\b/);
         await page
           .locator(APP)
-          .locator('[data-screen="electives"] c-shoresh-editable-table')
+          .locator(drawn('[data-screen="electives"] c-editable-table'))
           .first()
           .waitFor({ timeout: 60000 });
         await axe(E);
@@ -6485,7 +6705,7 @@ async function electives() {
         );
         const shownName = await page
           .locator(APP)
-          .locator('c-shoresh-elective-details [data-id="choice-name"] input')
+          .locator(drawn('c-elective-details [data-id="choice-name"] input'))
           .first()
           .inputValue()
           .catch(() => "");
@@ -6516,8 +6736,10 @@ async function electives() {
             name: new RegExp(`^${names.linked} details$`)
           }
         );
-        // Confirm as the mock-up draws it: faded out at rest, shown under the pointer or with
-        // the keyboard in its row (repo ADR 0018 choice 15).
+        // Looks right (Greg's pick 2026-11-12, commit 9a013035: Guessed + Looks right, never
+        // Proposed/Confirm; named "<activity>: Guessed. Looks right") as the mock-up draws it:
+        // faded out at rest, shown under the pointer or with the keyboard in its row (repo ADR
+        // 0018 choice 15).
         const confirmShown = () =>
           page
             .locator(APP)
@@ -6528,46 +6750,54 @@ async function electives() {
         await pause(300);
         const atRest = await confirmShown();
         if (atRest === 0)
-          results.pass(E, "Confirm at rest: not shown", "Opacity 0.");
+          results.pass(E, "Looks right at rest: not shown", "Opacity 0.");
         else
           results.fail(
             E,
-            "Confirm at rest: not shown",
+            "Looks right at rest: not shown",
             `Opacity ${atRest}; expected 0.`
           );
         if (
-          !(await tabTo(named(new RegExp(`^Confirm ${names.proposed}$`)), {
-            max: 30
-          }))
+          !(await tabTo(
+            named(
+              new RegExp(
+                `^${names.proposed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}: Guessed\\. Looks right$`
+              )
+            ),
+            { max: 30 }
+          ))
         )
           throw new Error(
-            `Confirm on ${names.proposed} was not reached with Tab.`
+            `Looks right on ${names.proposed} was not reached with Tab.`
           );
         await pause(300);
         const focused = await confirmShown();
         if (focused === 1)
           results.pass(
             E,
-            "Confirm with the keyboard on it: shown",
+            "Looks right with the keyboard on it: shown",
             "Opacity 1."
           );
         else
           results.fail(
             E,
-            "Confirm with the keyboard on it: shown",
+            "Looks right with the keyboard on it: shown",
             `Opacity ${focused}; expected 1.`
           );
         await expectLive(
           E,
-          "Confirm on a proposed offering: its save is said",
+          "Looks right on a guessed elective: its save is said",
           new RegExp(`^${names.proposed} saved`),
           () => press("Enter", 3000)
         );
-        // Confirm is gone once saved: the cursor stays in the row, on its offering (WCAG 2.4.3).
+        // Looks right is gone once saved: the cursor stays in the row, on its first field, named
+        // with the camp's Elective word since 9a013035 (once "Offering") (WCAG 2.4.3).
         await expectFocus(
           E,
-          "Confirm on a proposed offering: the cursor on the offering's first field",
-          { tag: "button", name: /^Offering\b/ }
+          "Looks right on a guessed elective: the cursor on the row's first field",
+          // The activity is typed into a box since 2026-11-10 (commit 7bddf4e4, c/namePick), once
+          // a picklist's button.
+          { tag: "input", name: /^Elective\b/ }
         );
         const mark = named(
           new RegExp(
@@ -6635,7 +6865,7 @@ async function electivesOnGrid(openManual) {
       });
       await page
         .locator(APP)
-        .locator("c-shoresh-menu")
+        .locator(drawn("c-menu"))
         .waitFor({ timeout: 60000 });
       await pause(3000);
       await openManual();
@@ -6656,7 +6886,9 @@ async function electivesOnGrid(openManual) {
           `The first tile is "${first}".`
         );
       }
-      const tile = named(new RegExp(`^${CHECK_SET}, .* offerings?$`), {
+      // "Check chugim, Elective set, 2 electives": the camp's Elective word, never "offering" on
+      // screen (Greg's pick 2026-11-12, commit 9a013035; weekEditor.js electiveTiles).
+      const tile = named(new RegExp(`^${CHECK_SET}, .* electives?$`), {
         tag: "button"
       });
       if (!(await tabTo(tile, { max: 200 })))
@@ -6696,7 +6928,7 @@ async function electivesOnGrid(openManual) {
       }
       const marked =
         cell &&
-        (await shown('c-shoresh-schedule-grid[data-id="edit-grid"]')
+        (await shown('c-schedule-grid[data-id="edit-grid"]')
           .first()
           .locator(`[data-cell="${cell.key}"] .flag`)
           .count()) > 0;
@@ -6742,18 +6974,18 @@ function downloadedRows(path) {
  * keyboard: the download is the offerings in the list's layout; Import a list opens with focus
  * on its heading (axe); the download, edited (one offering's seats), is read back as that one
  * difference, Changed and Saved (said), and saved in the org; then a file of camper choices is
- * not read as offerings: it says so, nothing is saved, focus on Bring in choices (axe), which
+ * not read as electives: it says so, nothing is saved, focus on Import choices (axe), which
  * opens that screen with focus on its heading.
  */
 async function electivesImport(E, names) {
   const origin = new URL(page.url()).origin;
-  await page.goto(`${origin}${campTab("&c__preview=electives")}`, {
+  await page.goto(`${origin}${campTab({ preview: "electives" })}`, {
     waitUntil: "domcontentloaded",
     timeout: 60000
   });
   await page
     .locator(APP)
-    .locator('[data-screen="electives"] c-shoresh-editable-table')
+    .locator(drawn('[data-screen="electives"] c-editable-table'))
     .first()
     .waitFor({ timeout: 60000 });
   await pause(3000);
@@ -6772,7 +7004,8 @@ async function electivesImport(E, names) {
   const heading = rows[0].slice(1).join(", ");
   const linked = rows.find((r) => r[0] === CHECK_SET && r[1] === names.linked);
   if (
-    heading === "Activity, Seats, Minimum, Proposed" &&
+    // "Guessed", never "Proposed" (Greg's pick 2026-11-12, commit 9a013035).
+    heading === "Activity, Seats, Minimum, Guessed" &&
     linked &&
     Number(linked[2]) === 12
   )
@@ -6803,7 +7036,7 @@ async function electivesImport(E, names) {
   const input = page
     .locator(APP)
     .locator(
-      '[data-screen="electives"] c-shoresh-list-import input[data-id="file"]'
+      drawn('[data-screen="electives"] c-list-import input[data-id="file"]')
     );
   // The download, with one offering's seats changed.
   const edited = rows
@@ -6818,30 +7051,35 @@ async function electivesImport(E, names) {
     buffer: Buffer.from(edited, "utf8")
   });
   await pause(1500);
+  // "Use the file's" (Greg's pick 2026-11-12, commit 8f52423a; lists/plan.js changeAllLabel).
   if (
     !(await tabTo(
-      named(/^Change all from this file: 1 change$/, { tag: "button" }),
+      named(/^Use the file's for all: 1 change$/, { tag: "button" }),
       { max: 60, anywhere: true }
     ))
   )
-    throw new Error("Change all from this file: 1 change was not reached.");
+    throw new Error("Use the file's for all: 1 change was not reached.");
   await press("Enter", 600);
-  // The button that says what saving does is on the rail, above the table.
+  // The button that says what saving does is on the rail, above the table, each count with its
+  // kind (word walk W1, commit b340ae5b): "Change 1 elective", in the camp's Elective word.
   if (
-    !(await tabTo(named(/^Change 1$/, { tag: "button" }), {
+    !(await tabTo(named(/^Change 1 elective$/, { tag: "button" }), {
       max: 40,
       back: true
     }))
   )
-    throw new Error("Save (Change 1) was not reached with Shift+Tab.");
+    throw new Error("Save (Change 1 elective) was not reached with Shift+Tab.");
   await expectLive(E, "Import a list: Change 1 saved and said", /^Saved/, () =>
     press("Enter", 3000)
   );
-  const logs = apex(`
+  const seatsInOrg = () => {
+    const logs = apex(`
 Offering__c o = [SELECT Seats__c FROM Offering__c WHERE ElectiveSet__r.Name = '${CHECK_SET}' AND Activity__r.Name = '${names.linked}' LIMIT 1];
 System.debug('A11Y_SEATS[' + o.Seats__c.intValue() + ']');
 `);
-  const seats = /A11Y_SEATS\[(\d+)\]/.exec(logs);
+    return /A11Y_SEATS\[(\d+)\]/.exec(logs);
+  };
+  const seats = seatsInOrg();
   if (seats && seats[1] === "14")
     results.pass(
       E,
@@ -6854,7 +7092,7 @@ System.debug('A11Y_SEATS[' + o.Seats__c.intValue() + ']');
       "Import a list: the change is in the org",
       `${names.linked}: ${seats ? seats[1] : "not read"} seats; expected 14.`
     );
-  // A file of camper choices: said, nothing saved, and Bring in choices offered.
+  // A file of camper choices: said, nothing saved, and Import choices offered.
   if (
     !(await tabTo(named(/^Close$/, { tag: "button" }), { max: 40, back: true }))
   )
@@ -6865,36 +7103,62 @@ System.debug('A11Y_SEATS[' + o.Seats__c.intValue() + ']');
     name: /^Import a list$/
   });
   await press("Enter", 800);
+  // What a choices file read as electives, or as choices, would save: the set's offerings and
+  // their seats, the season's activities, campers and their choices. Read before and after.
+  const campState = () => {
+    const logs = apex(`
+List<String> seats = new List<String>();
+for (Offering__c o : [SELECT Activity__r.Name, Seats__c FROM Offering__c WHERE ElectiveSet__r.Name = '${CHECK_SET}' ORDER BY Activity__r.Name]) seats.add(o.Activity__r.Name + '=' + o.Seats__c);
+Integer activities = [SELECT COUNT() FROM Activity__c WHERE Season__r.Camp__r.Name = '${CAMP}'];
+Integer campers = [SELECT COUNT() FROM Camper__c WHERE Season__r.Camp__r.Name = '${CAMP}'];
+Integer choices = [SELECT COUNT() FROM Preference__c WHERE Camper__r.Season__r.Camp__r.Name = '${CAMP}'];
+System.debug('A11Y_STATE[' + String.join(seats, ';') + '|' + activities + '|' + campers + '|' + choices + ']');
+`);
+    // [^\]'] skips the line of Apex itself, which the log also echoes.
+    const m = /A11Y_STATE\[([^\]']*)\]/.exec(logs);
+    return m ? m[1] : null;
+  };
+  const before = campState();
   await input.setInputFiles({
     name: "check-choices.csv",
     mimeType: "text/csv",
     buffer: Buffer.from(choicesSheet([names.linked, names.proposed]), "utf8")
   });
-  await expectFocus(E, "A choices file: focus on Bring in choices", {
+  // "Import choices", never "Bring in" on screen (Greg's pick 2026-11-12, commits 6ef16d90 and
+  // 9a013035; listImport.html).
+  await expectFocus(E, "A choices file: focus on Import choices", {
     tag: "button",
-    name: /^Bring in choices$/
+    name: /^Import choices$/
   });
   const said = await page
     .locator(APP)
     .locator('[data-screen="electives"] [data-id="choices-file"]')
     .textContent();
+  // Word walk W4 (commit ab2e9b0b) dropped "Nothing was saved." from the line: that nothing was
+  // saved is read in the org instead (offerings, seats, activities, campers and choices as before).
+  await pause(1500);
+  const after = campState();
   if (
-    /that file is camper choices, not offerings\. Nothing was saved\./.test(
-      said
-    )
+    /that file is camper choices, not electives\./.test(said) &&
+    before &&
+    after === before
   )
     results.pass(
       E,
       "A choices file: said, nothing saved",
-      said.replace(/\s+/g, " ").trim()
+      `${said.replace(/\s+/g, " ").trim()} The org unchanged: ${after}.`
     );
   else
-    results.fail(E, "A choices file: said, nothing saved", `Said: "${said}".`);
+    results.fail(
+      E,
+      "A choices file: said, nothing saved",
+      `Said: "${said}"; the org before ${before}, after ${after}.`
+    );
   await axe("Electives, a choices file given to Import a list");
   await press("Enter", 1500);
-  await expectFocus(E, "Bring in choices: that screen, focus on its heading", {
+  await expectFocus(E, "Import choices: that screen, focus on its heading", {
     tag: /^h2$/,
-    name: /^Bring in choices$/
+    name: /^Import choices$/
   });
 }
 
@@ -6942,14 +7206,15 @@ function choicesSheet([first, second]) {
 }
 
 /**
- * Bring in choices, opened as a director does (slice E11): Elective seats from the menu, the
- * check's set and week chosen there, then its Bring in choices, focus on that screen's heading,
+ * Import choices, opened as a director does (slice E11): Elective seats from the menu, the
+ * check's set and week chosen there, then Import choices in its Build menu, focus on that
+ * screen's heading,
  * which starts on the same set and week (ADR 0018 choice 61). Then a sheet chosen, the three
  * cards walked with the keyboard (focus on each card's heading, axe on each), an unknown name
  * left out, the count said, then Cancel: nothing saved.
  */
 async function bringInChoices() {
-  const S = "Bring in choices";
+  const S = "Import choices";
   await step(S, "The cards, by keyboard", async () => {
     const offered = seedElectives();
     await page.goto(new URL(campTab(), page.url()).href, {
@@ -6958,42 +7223,44 @@ async function bringInChoices() {
     });
     await page
       .locator(APP)
-      .locator("c-shoresh-menu")
+      .locator(drawn("c-menu"))
       .waitFor({ timeout: 60000 });
     await pause(3000);
     await openFromMenu("Elective seats", /^Elective seats\b/);
     await page
       .locator(APP)
-      .locator("c-shoresh-elective-seats")
+      .locator(drawn("c-elective-seats"))
       .waitFor({ timeout: 60000 });
     await pause(1500);
-    // The check's week, then its set, on Elective seats.
+    // The check's week, then its set, on Elective seats. The set picker says its choice once,
+    // in the group named "Elective set" (word walk 2026-11-12, commit 9f1bc218).
     await pickWeek();
-    if (await tabTo(named(/, Elective set$/, { tag: "button" }), { max: 10 })) {
+    if (await tabTo(isSetPicker, { max: 10 })) {
       await chooseOption(new RegExp(`^${CHECK_SET}$`));
       await pause(1500);
     }
-    if (
-      !(await tabTo(named(/^Bring in choices$/, { tag: "button" }), {
-        max: 20
-      }))
-    )
-      throw new Error("Bring in choices was not reached with Tab.");
+    // Import choices, in the rail's Build menu with Assign again (commit e4861fd5, the rail kept
+    // to one row at 1440; electiveSeats.html), named so in Greg's words 2026-11-12 (commit
+    // 6ef16d90), once a "Bring in choices" button.
+    if (!(await openRailMenu(/^Build$/, { max: 20 })))
+      throw new Error("Build was not reached with Tab.");
+    if (!(await arrowTo(/^Import choices$/)))
+      throw new Error("Import choices was not reached in Build.");
     await press("Enter", 3000);
     await expectFocus(S, "Opened from Elective seats: focus on its heading", {
       tag: /^h2$/,
-      name: /^Bring in choices$/
+      name: /^Import choices$/
     });
     const setsShown = await page
       .locator(APP)
-      .locator('c-shoresh-choices-import [data-id="set"]')
+      .locator(drawn('c-choices-import [data-id="set"]'))
       .first()
       .evaluate(
         (p) => ((p.options || []).find((o) => o.value === p.value) || {}).label
       );
     const weekShown = await page
       .locator(APP)
-      .locator('c-shoresh-choices-import [data-id="week"]')
+      .locator(drawn('c-choices-import [data-id="week"]'))
       .first()
       .evaluate(
         (p) => ((p.options || []).find((o) => o.value === p.value) || {}).label
@@ -7013,7 +7280,7 @@ async function bringInChoices() {
     await axe(`${S}: the start`);
     await page
       .locator(APP)
-      .locator('c-shoresh-choices-import input[data-id="file"]')
+      .locator(drawn('c-choices-import input[data-id="file"]'))
       .setInputFiles({
         name: "check-choices.csv",
         mimeType: "text/csv",
@@ -7046,10 +7313,11 @@ async function bringInChoices() {
       }))
     )
       throw new Error("Next was not reached with Tab.");
+    // "Ready to import." and "Nothing was imported." (Greg's words 2026-11-12, commit 6ef16d90).
     await expectLive(
       S,
       "Next: the count is ready, and said",
-      /Ready to bring in/,
+      /Ready to import/,
       () => press("Enter")
     );
     await expectFocus(S, "Next: focus on card 3's heading", {
@@ -7066,8 +7334,8 @@ async function bringInChoices() {
       throw new Error("Cancel was not reached with Tab.");
     await expectLive(
       S,
-      "Cancel: nothing brought in, and said",
-      /Nothing was brought in/,
+      "Cancel: nothing imported, and said",
+      /Nothing was imported/,
       () => press("Enter")
     );
     await expectFocus(S, "Cancel: focus on Choose a file", {
@@ -7079,6 +7347,11 @@ async function bringInChoices() {
 // ---------- Elective seats (electives slice E7; repo ADR 0018 choices 28 to 37) ----------
 
 const SEATS_SET = "Check seats";
+// The seats' state menu: "Chugim · Week 1: Draft", never "Committed" (Greg's pick 2026-11-12,
+// commit 6ef16d90; electiveSeats.js stateName).
+const DRAFT_MENU = /(^|: )Draft\b/;
+/** Elective seats' set picker: its button says the set, its group "Elective set" (commit 9f1bc218). */
+const isSetPicker = (f) => f.tag === "button" && f.group === "Elective set";
 const SEATS_ACTIVITIES = ["Check seats archery", "Check seats drama"];
 
 /** The seats check's set, run, campers and activities gone, and its cells taken off the draft. */
@@ -7191,21 +7464,18 @@ async function electiveSeats() {
         });
         await page
           .locator(APP)
-          .locator("c-shoresh-menu")
+          .locator(drawn("c-menu"))
           .waitFor({ timeout: 60000 });
         await pause(3000);
         await openFromMenu(S, /^Elective seats\b/);
         await page
           .locator(APP)
-          .locator("c-shoresh-elective-seats")
+          .locator(drawn("c-elective-seats"))
           .waitFor({ timeout: 60000 });
         await pause(1500);
         await pickWeek();
-        if (
-          !(await tabTo(named(/, Elective set$/, { tag: "button" }), {
-            max: 20
-          }))
-        )
+        // Said once, in its group "Elective set" (word walk 2026-11-12, commit 9f1bc218).
+        if (!(await tabTo(isSetPicker, { max: 20 })))
           throw new Error("The set picker was not reached with Tab.");
         await chooseOption(new RegExp(`^${SEATS_SET}$`));
         await pause(2500);
@@ -7219,7 +7489,8 @@ async function electiveSeats() {
         await expectLive(
           S,
           "Assign seats: how it went is said",
-          /^Seats assigned: /,
+          // "10 of 10 placed." (Greg's words 2026-11-12, commit 6ef16d90).
+          /^\d+ of \d+ placed\.$/,
           () => press("Enter")
         );
         await axe(`${S}: By offering`);
@@ -7278,10 +7549,10 @@ async function electiveSeats() {
  */
 async function seatsDownloadsAndClear(S) {
   await pause(1500);
-  const final = await exists('c-shoresh-rail-pop[data-id="download"]');
+  const final = await exists('c-rail-pop[data-id="download"]');
   const menu = final
     ? await openRailMenu(/^Download$/, { max: 20 })
-    : await openRailMenu(/^Committed/, { max: 20 });
+    : await openRailMenu(DRAFT_MENU, { max: 20 });
   if (!menu)
     throw new Error("The Download or run menu was not reached with Tab.");
   await axe(final ? `${S}: the Download menu` : `${S}: the run's menu`);
@@ -7300,14 +7571,31 @@ async function seatsDownloadsAndClear(S) {
   await press("Escape", 800);
   await expectFocus(S, "Escape: back on the menu Clear came from", {
     tag: /^button$/,
-    name: final ? /^Download$/ : /^Committed/
+    name: final ? /^Download$/ : DRAFT_MENU
   });
+}
+
+/** The org's namespace, and our components' tags and the tab's address with it. */
+function readNamespace() {
+  try {
+    NAMESPACE = orgNamespace(ORG);
+  } catch (e) {
+    say(`${e.message} (is it expired? scripts/renew-test-org.sh)`);
+    process.exit(1);
+  }
+  APP = drawn(APP_NAME);
 }
 
 async function main() {
   refuseInCi();
   refuseWhileCiRuns();
+  readNamespace();
   week = seedCamp();
+  const leftovers = clearLeftovers();
+  if (leftovers)
+    say(
+      `Deleted ${leftovers} record(s) an earlier run of the check left behind.`
+    );
   guessed = seedGuess();
   seedPlacedWeek();
   if (!only) seedHandEvent();
@@ -7319,6 +7607,18 @@ async function main() {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 }
   });
+  // What our components' tags start with, for the checks that look inside the page itself.
+  // window.__own(selector) writes a selector naming our components (c-lock) so it matches them
+  // drawn either way, and window.__isOwn(el, "editable-table") tests a tag the same way.
+  await context.addInitScript(
+    `(() => {
+      const ownTagsFor = ${ownTagsFor.toString()};
+      const isOwnTag = ${isOwnTag.toString()};
+      const prefix = ${JSON.stringify(tagPrefix(NAMESPACE))};
+      window.__own = (selector) => ownTagsFor(selector, prefix);
+      window.__isOwn = (el, name) => isOwnTag(el.tagName, name, prefix);
+    })();`
+  );
   page = await context.newPage();
   page.setDefaultTimeout(30000);
   let commit = "unknown";
@@ -7332,7 +7632,7 @@ async function main() {
       await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
       await page
         .locator(APP)
-        .locator("c-shoresh-menu")
+        .locator(drawn("c-menu"))
         .waitFor({ timeout: 60000 });
     } catch {
       throw new Error("Could not open the Shoresh tab in the test org.");

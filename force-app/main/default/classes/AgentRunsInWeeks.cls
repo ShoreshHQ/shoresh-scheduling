@@ -10,7 +10,7 @@ public with sharing class AgentRunsInWeeks {
       FROM Week__c
       WHERE Season__c = :seasonId
       WITH USER_MODE
-      ORDER BY StartDate__c, SortOrder__c, Name
+      ORDER BY StartDate__c, SortOrder__c, Id
     ];
   }
 
@@ -61,27 +61,23 @@ public with sharing class AgentRunsInWeeks {
       if (String.isBlank(name)) {
         continue;
       }
-      List<Id> called = new List<Id>();
-      for (Week__c week : weeks) {
-        if (IncomingBatch.fold(week.Name) == IncomingBatch.fold(name)) {
-          called.add(week.Id);
-        }
-      }
-      if (called.size() != 1) {
-        throw new ShoreshException(
-          called.isEmpty()
-            ? 'There is no ' +
-              found.labels.singularInSentence('Week') +
-              ' called "' +
-              name.trim().left(80) +
-              '" in this season. ' +
-              AgentWeeks.namesSaid(found.labels.pluralInSentence('Week'), names)
-            : 'More than one is called "' +
-              name.trim().left(80) +
-              '", so Shoresh can\'t tell which you mean. Nothing was changed.'
+      // As every name is found (FoundByName): two found are asked about naming each.
+      Integer at = FoundByName.at(
+        names,
+        name.trim(),
+        found.labels.pluralInSentence('Week')
+      );
+      if (at < 0) {
+        throw new SchedulingException(
+          'There is no ' +
+            found.labels.singularInSentence('Week') +
+            ' called "' +
+            name.trim().left(80) +
+            '" in this season. ' +
+            AgentWeeks.namesSaid(found.labels.pluralInSentence('Week'), names)
         );
       }
-      result.add(called[0]);
+      result.add(weeks[at].Id);
     }
     return result;
   }
@@ -90,7 +86,7 @@ public with sharing class AgentRunsInWeeks {
   public static void tick(
     List<Id> weeks,
     AgentSetupRecords.Found found,
-    ScreenSaves.Extras extras
+    ScreenSaveExtras extras
   ) {
     Set<Id> runs = new Set<Id>(weeks);
     Map<Id, Id> off = marksByWeek(found);

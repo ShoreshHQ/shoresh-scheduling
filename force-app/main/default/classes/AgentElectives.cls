@@ -56,16 +56,17 @@ public with sharing class AgentElectives {
 
   /**
    * The set and week's newest finalized run, whose files the screen's Download makes (API-1.88);
-   * refused when none is finalized yet.
+   * refused when none is finalized yet, saying only what is wrong (API-1.105: never "Finalize it
+   * first").
    */
   public static Run finalized(Map<String, Object> body) {
     Found found = find(body);
     if (found.finalRun == null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         found.run.setName +
           ' in ' +
           found.run.weekName +
-          ' isn\'t finalized yet, so it has no rosters or files to download. Finalize it first (finalize_electives).'
+          ' isn\'t finalized yet, so it has no rosters or files to download.'
       );
     }
     found.run.id = found.finalRun.id;
@@ -79,9 +80,9 @@ public with sharing class AgentElectives {
     Id committedId;
     ElectiveSeats.RunInfo finalRun;
 
-    ShoreshException missing() {
+    SchedulingException missing() {
       String place = run.setName + ' in ' + run.weekName;
-      return new ShoreshException(
+      return new SchedulingException(
         finalRun != null
           ? place +
             ' is finalized, so its ' +
@@ -138,14 +139,13 @@ public with sharing class AgentElectives {
    * unreadable, and (409) when it is another run's: a version started or replaced since.
    */
   public static Decimal seenOf(Map<String, Object> body, Run run) {
-    String seen = String.valueOf(body.get('seen') ?? '').trim();
+    String sayIt = 'Send the seen read_elective_seats_now gave, so a change someone made since isn\'t replaced unseen.';
+    String seen = AgentSeen.value(body, sayIt).trim();
     Decimal revision;
     try {
       revision = Decimal.valueOf(seen.substringAfterLast(':'));
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Send the seen read_elective_seats_now gave, so a change someone made since isn\'t replaced unseen.'
-      );
+      throw new SchedulingException(sayIt);
     }
     if (!seen.substringBeforeLast(':').equals(String.valueOf(run.id))) {
       throw changedSince(run);

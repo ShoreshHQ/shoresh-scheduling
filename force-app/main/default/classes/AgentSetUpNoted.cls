@@ -38,7 +38,7 @@ global with sharing class AgentSetUpNoted implements AgentRequest.Change {
     String kind = KINDS.get(AgentFields.text(body, 'kind').toLowerCase());
     String name = AgentFields.text(body, 'name');
     if (kind == null || String.isBlank(name)) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'Say the kind (special event, special day or elective set) and the name the cell notes.'
       );
     }
@@ -63,20 +63,16 @@ global with sharing class AgentSetUpNoted implements AgentRequest.Change {
         noted.name
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Nothing was changed. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Nothing was changed. ', e);
     }
-    Map<String, Object> undo = AgentUndoHeld.entry(
-      week.draft.Id,
-      'kept',
-      change
+    AgentUndoHeld.hold(
+      AgentUndoRecord.kept(week.draft.Id, change)
+        .after(
+          week.manual
+            ? null
+            : WeekTickets.stamp(ScheduleDays.read(week.draft.Id))
+        )
     );
-    undo.put(
-      'seen',
-      week.manual ? null : WeekTickets.stamp(ScheduleDays.read(week.draft.Id))
-    );
-    AgentUndoHeld.hold(undo);
     return done.said;
   }
 

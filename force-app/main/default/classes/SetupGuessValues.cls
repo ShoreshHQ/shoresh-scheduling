@@ -1,10 +1,12 @@
 /**
- * Keys and values for what an import guessed (SetupGuesses, ADR 0006 §21). A key names the
- * season by its Id, so a guess in one season never marks, or is cleared by, another season of the
- * camp, and the rest by names: "guessed|<season Id>|<kind>|<program, for a group; set, for a
- * linked choice>|<name>|<field>".
- * A value is what the field holds, written the same way when the import saves it and when a setup
- * screen reads it, so a change anywhere shows as a different value.
+ * Keys and values for what an import guessed (SetupGuesses, ADR 0006 §21). A guess is about one
+ * field of one record, by its Id ("<record Id>|<field>", ImportAnswer__c.Guess__c), so it follows
+ * the record through a rename, two records of one name each have their own, and a record made
+ * later by hand never takes another's (MEMO-8.1). Its question names the season by Id and the rest
+ * by names, for "What Shoresh has learned", with the record's Id last:
+ * "guessed|<season Id>|<kind>|<program, for a group; set, for a linked choice>|<name>|<field>|<record Id>",
+ * each name escaped as every key part is (c/patterns keyParts).
+ * A value is what the field held when it was guessed, in camp words, as the list shows it.
  */
 public with sharing class SetupGuessValues {
   public static final String PREFIX = 'guessed|';
@@ -32,29 +34,35 @@ public with sharing class SetupGuessValues {
     return fields == null ? new Set<String>() : fields;
   }
 
-  /** An activity or place a key names: "guessed|<season Id>|<kind>||<name>". */
-  public static String item(Id seasonId, String kind, String name) {
-    return PREFIX + seasonId + '|' + kind + '||' + name;
+  /** What a guess is about: "<record Id>|<field>" (ImportAnswer__c.Guess__c). */
+  public static String guessOf(Id recordId, String field) {
+    return String.valueOf(recordId) + '|' + field;
   }
 
-  /** A group a key names, by its program: "guessed|<season Id>|Group|<program>|<name>". */
-  public static String bunk(Id seasonId, String program, String name) {
-    return PREFIX +
-      seasonId +
-      '|Group|' +
-      (program == null ? '' : program) +
-      '|' +
-      name;
+  /** What a guess's question is about (SetupGuessRecords.Now.question), or null for any other question. */
+  public static String guessOf(String question) {
+    if (question == null || !question.startsWith(PREFIX)) {
+      return null;
+    }
+    List<String> parts = question.split('\\|');
+    if (parts.size() < 7) {
+      return null;
+    }
+    Id recordId;
+    try {
+      recordId = Id.valueOf(parts[parts.size() - 1]);
+    } catch (StringException e) {
+      return null;
+    }
+    String field = parts[parts.size() - 2];
+    return fieldsFor(recordId).contains(field)
+      ? guessOf(recordId, field)
+      : null;
   }
 
-  /** A linked choice a key names, by its set: "guessed|<season Id>|LinkedChoice|<set>|<name>". */
-  public static String linkedChoice(Id seasonId, String setName, String name) {
-    return PREFIX +
-      seasonId +
-      '|LinkedChoice|' +
-      (setName == null ? '' : setName) +
-      '|' +
-      name;
+  /** One name in a key, as c/patterns keyPart writes it: "\" and "|" each after a "\". */
+  public static String part(String value) {
+    return value == null ? '' : value.replace('\\', '\\\\').replace('|', '\\|');
   }
 
   /** A linked choice's periods: each "<weekday>/<time block>", lower case, in order. */
@@ -73,11 +81,6 @@ public with sharing class SetupGuessValues {
     }
     parts.sort();
     return String.join(parts, '|');
-  }
-
-  /** One field of an item. */
-  public static String question(String item, String field) {
-    return item + '|' + field;
   }
 
   /** Times a week as saved: "2-3", "2-" (no most set), "2-none" (no weekly maximum). */

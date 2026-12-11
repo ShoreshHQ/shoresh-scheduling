@@ -7,9 +7,9 @@ private class ImportUndoLaterTest {
   // closest to the import undone, too.
   @IsTest
   static void everyLaterImportIsRead() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Season__c season = ShoreshTestData.season(
-        ShoreshTestData.camp('Maple Grove (made up)').Id,
+    System.runAs(TestData.scheduler()) {
+      Season__c season = TestData.season(
+        TestData.camp('Maple Grove (made up)').Id,
         'Summer 2027'
       );
       Import__c done = new Import__c(Season__c = season.Id, Changed__c = '[]');
@@ -57,9 +57,9 @@ private class ImportUndoLaterTest {
   // INGEST-5.10: more later imports than Undo can read are said, and nothing is undone.
   @IsTest
   static void moreLaterImportsThanCanBeReadAreSaid() {
-    System.runAs(ShoreshTestData.scheduler()) {
-      Season__c season = ShoreshTestData.season(
-        ShoreshTestData.camp('Maple Grove (made up)').Id,
+    System.runAs(TestData.scheduler()) {
+      Season__c season = TestData.season(
+        TestData.camp('Maple Grove (made up)').Id,
         'Summer 2027'
       );
       Import__c done = new Import__c(Season__c = season.Id, Changed__c = '[]');
@@ -80,7 +80,7 @@ private class ImportUndoLaterTest {
       Test.startTest();
       try {
         new ImportUndoLater(done);
-      } catch (ShoreshException e) {
+      } catch (SchedulingException e) {
         said = e.getMessage();
       }
       Test.stopTest();

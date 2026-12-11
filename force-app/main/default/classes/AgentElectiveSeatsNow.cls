@@ -2,7 +2,7 @@
  * read_elective_seats_now: the seats on the Elective seats screen for an elective set and week as
  * they are now, finalized or not, through an agent or the command line (docs/protocol/api.md
  * API-1.66). Web address /v1/elective_seats_now, GET ?season=&week=&elective_set=. It is the
- * screen's own read of its run (ElectiveSeatsController.openRun): each time and what is offered
+ * screen's own read of its run (ElectiveRunSeats.read, openRun's read): each time and what is offered
  * then, and each camper's seats, locked or moved by hand, with the run as read (seen).
  */
 @RestResource(urlMapping='/v1/elective_seats_now')
@@ -18,14 +18,15 @@ global with sharing class AgentElectiveSeatsNow implements AgentRequest.Sentence
 
   public String run(Map<String, Object> asked) {
     AgentElectives.Run run = AgentElectives.committedOrFinal(asked);
-    return said(run, ElectiveSeatsController.openRun(run.id));
+    return said(run, ElectiveRunSeats.read(run.id));
   }
 
   /** The run as the screen shows it, in lines. */
-  public static String said(
-    AgentElectives.Run run,
-    ElectiveSeats.RunView view
-  ) {
+  private static String said(AgentElectives.Run run, ElectiveRunSeats read) {
+    // What is over its seats, counted before the view takes the run's seats (ElectiveRunSeats).
+    List<String> over = read.overSeats();
+    List<String> unset = read.noSeatsSet();
+    ElectiveSeats.RunView view = read.view();
     Map<Id, String> offerings = new Map<Id, String>();
     for (ElectiveSeats.OfferingInfo each : view.offerings) {
       offerings.put(each.id, each.name);
@@ -36,7 +37,6 @@ global with sharing class AgentElectiveSeatsNow implements AgentRequest.Sentence
     }
     // The camp's word for a seat, as the screen says it (word walk W1).
     String seatWords = run.labels().pluralInSentence('Seats');
-    ElectiveOverSeats.use(run.labels());
     List<String> lines = new List<String>{
       run.setName +
       ' in ' +
@@ -58,8 +58,8 @@ global with sharing class AgentElectiveSeatsNow implements AgentRequest.Sentence
     for (ElectivePeriod period : view.times) {
       lines.add(timeLine(period, offerings, groups));
     }
-    lines.addAll(ElectiveOverSeats.of(view));
-    lines.addAll(ElectiveOverSeats.noSeatsSet(view));
+    lines.addAll(over);
+    lines.addAll(unset);
     Map<Id, List<String>> seats = AgentElectives.seatsOf(view, offerings);
     lines.add('Campers:');
     for (ElectiveSeats.CamperInfo camper : view.campers) {

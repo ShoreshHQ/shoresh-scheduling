@@ -62,7 +62,10 @@ global with sharing class AgentDeleteSetup implements AgentRequest.Change, Agent
       preview = SetupDelete.preview(found.id);
       SetupDelete.remove(found.id);
     } catch (Exception e) {
-      throw notDeleted(found, ScreenErrors.words(e));
+      throw AgentRefusal.wrapped(
+        '"' + found.name + '" not deleted. Nothing was removed. ',
+        e
+      );
     }
     return 'Deleted "' + found.name + '".' + usesSaid(preview.uses);
   }
@@ -76,11 +79,11 @@ global with sharing class AgentDeleteSetup implements AgentRequest.Change, Agent
     return preview.message;
   }
 
-  private static ShoreshException notDeleted(
+  private static SchedulingException notDeleted(
     AgentSetupRecords.Found found,
     String why
   ) {
-    return new ShoreshException(
+    return new SchedulingException(
       '"' + found.name + '" not deleted. Nothing was removed. ' + why
     );
   }

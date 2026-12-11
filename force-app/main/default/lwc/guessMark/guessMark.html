@@ -1,0 +1,38 @@
+<template>
+  <span class="wrap" onfocusout={handleLeave}>
+    <button
+      type="button"
+      class="mark"
+      aria-label={name}
+      title={label}
+      aria-expanded={expanded}
+      data-id="guess-mark"
+      onclick={handleToggle}
+      onkeydown={handleKey}
+    >
+      <span class={markClass} aria-hidden="true"></span>
+    </button>
+    <template lwc:if={open}>
+      <span
+        class="scheduler-pop pop"
+        role="group"
+        aria-label={name}
+        data-id="guess-pop"
+        onkeydown={handleKey}
+      >
+        <span class="words" data-id="guess-words">{label}</span>
+        <template lwc:if={canConfirm}>
+          <button
+            type="button"
+            class="scheduler-pop-row looks-right"
+            data-id="looks-right"
+            disabled={busy}
+            onclick={handleConfirm}
+          >
+            Looks right
+          </button>
+        </template>
+      </span>
+    </template>
+  </span>
+</template>

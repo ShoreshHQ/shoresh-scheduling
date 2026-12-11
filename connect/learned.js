@@ -2,12 +2,12 @@
  * read_learned_answers (API-1.93): "What Shoresh has learned" as the screen lists it. What the
  * screen reads is read as it reads it (GET /v1/read_learned_answers: the season's setup with the
  * camp's words, LearnedController.getLearned and getLearnedHistory), and the list is worked out
- * with the screen's own modules (c/shoreshLearned history.js and builtIn.js, shipped beside this
+ * with the screen's own modules (c/learned history.js and builtIn.js, shipped beside this
  * file), so the AI reads the same lines, in the same order and words, as the person. Each line
  * the screen gives Change or Forget (an answer remembered now) or Forget pattern (a pattern there
  * now) carries what those actions take back: an answer by its line (API-1.150) or a pattern, and seen.
  */
-const { foldName } = require("./common");
+const { noneSaid, oneNamed, refused } = require("./common");
 
 // LearnedEvents.forCamp reads the newest 5000: a full read means older ones were left out.
 const HISTORY_LIMIT = 5000;
@@ -99,15 +99,19 @@ async function forgetPattern(capability, input, { read, send, answer, load }) {
     (l) => l.pattern === String(input.pattern ?? "").trim()
   );
   if (!line) {
-    return {
-      ok: false,
-      status: 400,
-      text: `There is no pattern ${JSON.stringify(String(input.pattern ?? "").slice(0, 120))} on What Shoresh has learned now. ${
-        there.length
-          ? `The patterns there: ${there.map((p) => JSON.stringify(p)).join(", ")}.`
-          : "There are no patterns there now."
-      }`
-    };
+    // Written exactly as read_learned_answers names it (API-1.96), refused as every name is
+    // (API-1.182).
+    return refused(
+      noneSaid(
+        input.pattern,
+        { one: "pattern", many: "patterns there" },
+        there,
+        {
+          where: " on What Shoresh has learned now",
+          input: "pattern"
+        }
+      )
+    );
   }
   const done = answer(await send(capability.api, input));
   // The question the person is asked names the pattern as the screen shows it, never its key.
@@ -125,8 +129,9 @@ async function forgetPattern(capability, input, { read, send, answer, load }) {
 
 /**
  * The remembered answer the AI named by its line, as read_learned_answers works the lines out
- * (API-1.150): { line } or, when no line or more than one reads so, { refusal }. Shoresh's own
- * Id stays between the connector and Salesforce.
+ * (API-1.150), found as every name is (API-1.25: with its date or without it, spelled exactly so
+ * first): { line } or { refusal }, said as every name is (API-1.182). Shoresh's own Id stays
+ * between the connector and Salesforce.
  */
 async function answerLine(input, { read, answer, load }) {
   const fields = input.season !== undefined ? { season: input.season } : {};
@@ -135,35 +140,26 @@ async function answerLine(input, { read, answer, load }) {
   const body = JSON.parse(got.body);
   const m = await load();
   const setup = body.setup || {};
-  const named = new Map();
+  // One line per answer remembered now, as listed (its date first).
+  const current = new Map();
   for (const line of m.historyLines(
     body.events || [],
     body.answers || [],
     m.buildTerms(setup.labels || []),
     m.speller(setup)
   )) {
-    // As listed, with its date, or without it.
-    const sent = foldName(input.line);
-    if (
-      line.current &&
-      line.answer &&
-      (sent === foldName(line.title) ||
-        sent === foldName(`${line.when}: ${line.title}`))
-    ) {
-      named.set(line.answer.id, line);
-    }
+    if (line.current && line.answer) current.set(line.answer.id, line);
   }
-  const said = JSON.stringify(String(input.line ?? "").slice(0, 120));
-  if (named.size === 1) return { line: [...named.values()][0] };
-  return {
-    refusal: {
-      ok: false,
-      status: 400,
-      text: named.size
-        ? `More than one answer remembered now reads ${said} on What Shoresh has learned, so Shoresh can't tell which one. Nothing was changed.`
-        : `No answer remembered now reads ${said} on What Shoresh has learned. Nothing was changed.`
-    }
-  };
+  const found = oneNamed([...current.values()], input.line, {
+    names: (line) => [`${line.when}: ${line.title}`, line.title],
+    one: "answer remembered now",
+    many: "answers remembered now",
+    where: " on What Shoresh has learned",
+    input: "line"
+  });
+  return found.problem
+    ? { refusal: refused(found.problem) }
+    : { line: found.item };
 }
 
 /** What Salesforce is sent for an answer named by its line: its own Id, never shown. */
@@ -206,26 +202,30 @@ async function forgetAnswer(capability, input, at) {
 /**
  * Undo on What Shoresh has learned lasts as long as the screen's (API-1.97): the screen holds each
  * Change, Forget and Forget pattern this visit made and offers Undo on it only while its page is
- * open (c/shoreshLearned shoreshLearned.js undos). The connector holds each undo its own actions
- * were given while it runs, one conversation, and only those can be undone, each once.
+ * open (c/learned learned.js undos). The connector holds each undo its own actions
+ * were given while it runs (every chat of the AI app shares it), and only those can be undone,
+ * each once.
  */
 const undos = new Set();
 const UNDO_GIVEN = /use undo_learned_answer with undo "([^"]+)"/;
 const NOTHING_TO_UNDO =
-  "There's nothing to undo in this conversation: Undo on What Shoresh has learned is only for a change, forget or forget pattern made in it, as the screen offers Undo only while its page is open. Nothing was changed.";
+  "There's nothing to undo: Undo on What Shoresh has learned is only for a change, forget or forget pattern made through your AI, and lasts until the AI app is closed, as the screen offers Undo only while its page is open. Nothing was changed.";
 
 // The command line runs one command per process, so it holds no Undo, as a closed page holds none.
 let oneCommand = false;
 const UNDO_SENTENCE = /To undo it, use undo_learned_answer with undo "[^"]+"\./;
 const NO_UNDO_HERE =
   "The command line keeps no Undo between commands, as the screen keeps none once its page is closed.";
+// API-1.97: on the command line there is never one to undo, said for the command line.
+const NOTHING_TO_UNDO_HERE =
+  "There's nothing to undo: the command line keeps no Undo between commands, as the screen keeps none once its page is closed. Nothing was changed.";
 
-/** The command line: each command is its own conversation, with no Undo offered after it. */
+/** The command line: each command is its own run, with no Undo offered after it. */
 function oneCommandAtATime(on = true) {
   oneCommand = on;
 }
 
-/** Holds the undo a change, forget or forget pattern was given, for this conversation. */
+/** Holds the undo a change, forget or forget pattern was given, while the connector runs. */
 function holdUndo(done, org) {
   const given = done && done.ok && UNDO_GIVEN.exec(String(done.text));
   if (given && oneCommand) {
@@ -241,7 +241,13 @@ function holdUndo(done, org) {
 /** undo_learned_answer: the screen's own Undo (the server's), only for an undo held here. */
 async function undoLearned(input, { ask, answer }, org) {
   const key = `${org ?? ""}|${String(input.undo ?? "").trim()}`;
-  if (!undos.has(key)) return { ok: false, status: 400, text: NOTHING_TO_UNDO };
+  if (!undos.has(key)) {
+    return {
+      ok: false,
+      status: 400,
+      text: oneCommand ? NOTHING_TO_UNDO_HERE : NOTHING_TO_UNDO
+    };
+  }
   const done = answer(await ask());
   if (done.ok) undos.delete(key);
   return done;

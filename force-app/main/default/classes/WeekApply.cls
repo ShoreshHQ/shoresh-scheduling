@@ -1,12 +1,17 @@
 /**
- * Apply to other weeks (WEEK-6.2, ADR 0025 choice 5): a numbered-days season's week repeated on
- * another week of the program, one week per call (a request can't hold several: ADR 0025). The
- * week on screen (Manual Build's or Generated Schedule's draft) goes onto the target week's draft
- * of the same screen, by Day number, which is by weekday: Start from another week's matching and
- * its "can't go" listing (ManualWeekCopy), after WeekApplyClear has taken off what the other week
- * doesn't have, through the same slot saves as any edit. A locked cell is never overwritten and
- * each is listed. The target's draft goes to its Versions first; a week with none gets one; a
+ * Apply to other weeks (WEEK-6.2, ADR 0025 choice 5): a week repeated on another week of the
+ * program, one week per call (a request can't hold several: ADR 0025). The week on screen (Manual
+ * Build's or Generated Schedule's draft) goes onto the target week's draft of the same screen, by
+ * weekday, which in a numbered-days season is by Day number: Start from another week's matching
+ * and its "can't go" listing (ManualWeekCopy), after WeekApplyClear has taken off what the other
+ * week doesn't have, through the same slot saves as any edit. A locked cell is never overwritten
+ * and each is listed. The target's draft goes to its Versions first; a week with none gets one; a
  * published copy is another record, untouched until the week is published again (PUB-4.2).
+ *
+ * Manual Build's Apply is a numbered-days season's only; Generated Schedule's works in every
+ * season (WEEK-6.19, Greg 2026-12-05). Copy from another week (WEEK-6.20) is this same apply the
+ * other way round: the week on screen is the target, and the source may also be another week's
+ * published schedule or a version of the program, copied onto Generated Schedule.
  *
  * It is the director's own action, so on Generated Schedule what it fills is locked, as a hand
  * edit locks its cell (LOCK-1.1): the next Rebuild keeps it (GEN-10.13). Open cells and fixed or
@@ -58,12 +63,16 @@ public with sharing class WeekApply {
     public Boolean applied = false;
   }
 
-  /** What applying the draft to that week would do. seenSource: the week as on screen, if known. */
+  /**
+   * What applying the source to that week would do. sourceId: a draft of Manual Build or
+   * Generated Schedule, or (onto Generated Schedule) a published schedule or version of the
+   * program. seenSource: the source as on screen, if known.
+   */
   public static Outcome preview(Id sourceId, Id weekId, String seenSource) {
     return new WeekApply(sourceOf(sourceId), weekId).previewNow(seenSource);
   }
 
-  /** Applies the draft to that week, if both weeks are still as the preview saw them. */
+  /** Applies the source to that week, if both weeks are still as the preview saw them. */
   public static Outcome apply(Id sourceId, Id weekId, String seen) {
     Schedule__c source = sourceOf(sourceId);
     // Two applies, or an apply and a first save, take turns; setup is read after the lock.
@@ -78,24 +87,35 @@ public with sharing class WeekApply {
 
   private WeekApply(Schedule__c source, Id weekId) {
     this.source = source;
-    manual = source.Origin__c == ManualDrafts.MANUAL;
+    // A published schedule or a version is copied onto Generated Schedule (WEEK-6.20).
+    manual =
+      source.Status__c == ManualDrafts.DRAFT &&
+      source.Origin__c == ManualDrafts.MANUAL;
     setup = new GeneratedSetup(source.Program__c, weekId);
-    if (setup.program.Season__r.NumberedDays__c != true) {
-      throw new ShoreshException(
+    // Generated Schedule's Apply works in every season, by weekday (WEEK-6.19).
+    if (manual && setup.program.Season__r.NumberedDays__c != true) {
+      throw new SchedulingException(
         'Only a season with numbered days repeats its ' +
           setup.labels().pluralInSentence('Week') +
           ' this way.'
       );
     }
     if (weekId == source.Week__c) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That is the ' + setup.labels().singularInSentence('Week') + ' itself.'
       );
     }
-    plan = new WeekApplyPlan(setup, source);
+    plan = new WeekApplyPlan(
+      setup,
+      source,
+      manual ? ManualDrafts.MANUAL : GeneratedDrafts.GENERATED
+    );
   }
 
-  /** A draft of Manual Build or Generated Schedule; anything else is refused. */
+  /**
+   * A draft of Manual Build or Generated Schedule, a published schedule or a version (WEEK-6.20);
+   * anything else is refused.
+   */
   private static Schedule__c sourceOf(Id sourceId) {
     List<Schedule__c> found = [
       SELECT Id, Status__c, Origin__c, Program__c, Week__c, Week__r.Name
@@ -103,15 +123,19 @@ public with sharing class WeekApply {
       WHERE Id = :sourceId
       WITH USER_MODE
     ];
-    if (
-      found.isEmpty() ||
-      found[0].Status__c != ManualDrafts.DRAFT ||
-      (found[0].Origin__c != ManualDrafts.MANUAL &&
-      found[0].Origin__c != GeneratedDrafts.GENERATED)
-    ) {
-      throw new ShoreshException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
+    if (found.isEmpty() || !canApplyFrom(found[0])) {
+      throw new SchedulingException(ScreenErrorWords.SCHEDULE_NOT_FOUND);
     }
     return found[0];
+  }
+
+  private static Boolean canApplyFrom(Schedule__c source) {
+    if (source.Status__c == ManualDrafts.DRAFT) {
+      return source.Origin__c == ManualDrafts.MANUAL ||
+        source.Origin__c == GeneratedDrafts.GENERATED;
+    }
+    return source.Status__c == SchedulePublish.PUBLISHED ||
+      source.Status__c == ManualVersions.VERSION;
   }
 
   private Outcome previewNow(String seenSource) {
@@ -119,7 +143,13 @@ public with sharing class WeekApply {
     Id draftId = targetDraftId();
     Map<Id, List<ScheduleDays.DayGrid>> read = readBoth(draftId);
     List<ScheduleDays.DayGrid> sourceDays = read.get(source.Id);
-    if (!WeekTickets.seenNullSkips(WeekTickets.stamp(sourceDays), seenSource)) {
+    if (
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.PREVIEW,
+        WeekTickets.stamp(sourceDays),
+        seenSource
+      )
+    ) {
       outcome.changedSince = true;
       return outcome;
     }
@@ -139,7 +169,11 @@ public with sharing class WeekApply {
     Map<Id, List<ScheduleDays.DayGrid>> read = readBoth(draftId);
     List<ScheduleDays.DayGrid> sourceDays = read.get(source.Id);
     if (
-      !WeekTickets.seenNullNever(seenOf(sourceDays, read.get(draftId)), seen)
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.WHOLE_WEEK,
+        seenOf(sourceDays, read.get(draftId)),
+        seen
+      )
     ) {
       outcome.changedSince = true;
       return outcome;

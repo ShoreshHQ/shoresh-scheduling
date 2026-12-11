@@ -33,18 +33,19 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
     AgentElectives.Run run = AgentElectives.committed(body);
     Decimal seen = AgentElectives.seenOf(body, run);
     AgentElectives.holdAsSeen(run, seen);
-    ElectiveSeats.RunView view = ElectiveSeatsController.openRun(run.id);
-    CampLabels campWords = run.labels();
-    ElectiveSeats.CamperInfo camper = camperOf(
-      view,
-      AgentFields.text(body, 'camper'),
-      campWords
+    // The run read once: the camper, time and elective are found in it, changed in it, and what
+    // the change left over its seats is counted from it (ElectiveRunSeats).
+    ElectiveRunSeats seats = ElectiveRunSeats.forOneSeat(run.id);
+    ElectiveRunNames names = seats.names();
+    ElectiveSeats.CamperInfo camper = names.camper(
+      AgentFields.text(body, 'camper')
     );
-    ElectivePeriod period = timeOf(view, body, campWords);
-    ElectiveSeats.OfferingInfo offering = offeringOf(
-      view,
-      AgentFields.text(body, 'elective'),
-      campWords
+    ElectivePeriod period = names.time(
+      AgentFields.text(body, 'day'),
+      AgentFields.text(body, 'time')
+    );
+    ElectiveSeats.OfferingInfo offering = names.elective(
+      AgentFields.text(body, 'elective')
     );
     Map<String, Object> request = new Map<String, Object>{
       'runId' => run.id,
@@ -54,17 +55,17 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
       'blockId' => period.blockId,
       'offeringId' => offering.id
     };
-    ElectiveSeats.RunView after;
     try {
       // The screen's own change of one seat.
-      after = ElectiveSeatsController.changeSeat(JSON.serialize(request));
+      ElectiveSeatsController.changeSeatIn(seats, JSON.serialize(request));
     } catch (Exception e) {
       String words = ScreenErrors.words(e);
       // Already there: said as it is, nothing changed (not a refusal).
       if (words == ElectiveSeatChange.alreadyIn(camper.name, offering.name)) {
         return words;
       }
-      throw new ShoreshException(
+      throw AgentRefusal.sameKind(
+        e,
         words.endsWith('; nothing changed.')
           ? words
           : 'That ' +
@@ -74,9 +75,8 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
       );
     }
     // The screen's own words for it, and the offering over its seats then, as the screen shows it.
-    ElectiveOverSeats.use(run.labels());
-    String over = ElectiveOverSeats.atCampersTime(after, camper, period);
-    String unset = ElectiveOverSeats.noSeatsSet(offering);
+    String over = seats.overAt(camper.id, period);
+    String unset = seats.noSeatsSet(offering);
     return 'Moved ' +
       camper.name +
       ' to ' +
@@ -84,110 +84,5 @@ global with sharing class AgentMoveElectiveSeat implements AgentRequest.Change {
       ', locked.' +
       (over == null ? '' : ' ' + over) +
       (unset == null ? '' : ' ' + unset);
-  }
-
-  /**
-   * The camper by name or number, as read_elective_seats_now says them; never guessed. Refused in
-   * the camp's words (words, CORE-1.0).
-   */
-  public static ElectiveSeats.CamperInfo camperOf(
-    ElectiveSeats.RunView view,
-    String asked,
-    CampLabels words
-  ) {
-    List<ElectiveSeats.CamperInfo> found = new List<ElectiveSeats.CamperInfo>();
-    for (ElectiveSeats.CamperInfo each : view.campers) {
-      if (
-        IncomingBatch.fold(each.name) == IncomingBatch.fold(asked) ||
-        (String.isNotBlank(each.camperNumber) &&
-        IncomingBatch.fold('#' + each.camperNumber) ==
-        IncomingBatch.fold(asked.startsWith('#') ? asked : '#' + asked))
-      ) {
-        found.add(each);
-      }
-    }
-    if (found.size() == 1) {
-      return found[0];
-    }
-    throw new ShoreshException(
-      found.isEmpty()
-        ? 'There is no ' +
-          words.singularInSentence('Camper') +
-          ' called "' +
-          asked.left(80) +
-          '" in these ' +
-          words.pluralInSentence('Seats') +
-          '. Read them with read_elective_seats_now.'
-        : 'Two ' +
-          words.pluralInSentence('Camper') +
-          ' are called "' +
-          asked.left(80) +
-          '". Say which by number, like #12.'
-    );
-  }
-
-  /**
-   * The time asked by its day (Monday, or 2026-06-29) and time block's name (day, time); refused
-   * in the camp's Elective word (words, CORE-1.0).
-   */
-  public static ElectivePeriod timeOf(
-    ElectiveSeats.RunView view,
-    Map<String, Object> body,
-    CampLabels words
-  ) {
-    String day = AgentFields.text(body, 'day');
-    String block = AgentFields.text(body, 'time');
-    List<String> said = new List<String>();
-    for (ElectivePeriod each : view.times) {
-      String weekday = WeekCalendar.weekdayName(each.day);
-      if (
-        (IncomingBatch.fold(weekday) == IncomingBatch.fold(day) ||
-        IncomingBatch.fold(DayWords.say(each.day)) == IncomingBatch.fold(day) ||
-        String.valueOf(each.day) == day) &&
-        IncomingBatch.fold(each.blockName) == IncomingBatch.fold(block)
-      ) {
-        return each;
-      }
-      said.add(each.words());
-    }
-    throw new ShoreshException(
-      'There is no ' +
-        words.singularInSentence('Elective') +
-        ' time on ' +
-        day.left(40) +
-        ' at ' +
-        block.left(40) +
-        '. ' +
-        AgentWeeks.namesSaid('times', said)
-    );
-  }
-
-  private static ElectiveSeats.OfferingInfo offeringOf(
-    ElectiveSeats.RunView view,
-    String asked,
-    CampLabels words
-  ) {
-    List<String> names = new List<String>();
-    for (ElectiveSeats.OfferingInfo each : view.offerings) {
-      names.add(each.name);
-    }
-    Integer at = AgentFields.onlyOne(
-      names,
-      asked,
-      words.withArticle('Elective')
-    );
-    if (at < 0) {
-      throw new ShoreshException(
-        'There is no ' +
-          words.singularInSentence('Elective') +
-          ' called "' +
-          asked.left(80) +
-          '" in these ' +
-          words.pluralInSentence('Seats') +
-          '. ' +
-          AgentWeeks.namesSaid(words.pluralInSentence('Elective'), names)
-      );
-    }
-    return view.offerings[at];
   }
 }

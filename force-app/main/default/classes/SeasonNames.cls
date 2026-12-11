@@ -98,7 +98,7 @@ public with sharing class SeasonNames {
   }
 
   private static void refuse(String trimmed, Id campId) {
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is already a ' +
         CampLabels.forCamp(campId).singularInSentence('Season') +
         ' called "' +

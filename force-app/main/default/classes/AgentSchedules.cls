@@ -46,7 +46,7 @@ public with sharing class AgentSchedules {
   }
 
   /** Whether the screen asked for is Manual Build; a name that is neither is refused. */
-  private static Boolean isManual(String asked) {
+  public static Boolean isManual(String asked) {
     String folded = IncomingBatch.fold(asked);
     if (folded == IncomingBatch.fold(ManualDrafts.NAME)) {
       return true;
@@ -54,7 +54,7 @@ public with sharing class AgentSchedules {
     if (folded == IncomingBatch.fold(GeneratedDrafts.NAME)) {
       return false;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       'There is no schedule called "' +
         asked.left(80) +
         '". Say ' +
@@ -69,7 +69,7 @@ public with sharing class AgentSchedules {
       return false;
     }
     if (week.draft != null) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         week.name +
           ' has a ' +
           GeneratedDrafts.NAME +
@@ -90,7 +90,7 @@ public with sharing class AgentSchedules {
     if (week.draft != null) {
       return;
     }
-    throw new ShoreshException(
+    throw new SchedulingException(
       week.manual
         ? week.name +
           ' hasn\'t been started on ' +
@@ -110,7 +110,7 @@ public with sharing class AgentSchedules {
   /** Manual Build has no Lock menu: nothing is built over its cells. */
   public static void refuseLocks(AgentWeeks.Week week) {
     if (week.manual) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         ManualDrafts.NAME +
           ' has no locks: only ' +
           GeneratedDrafts.NAME +
@@ -122,7 +122,7 @@ public with sharing class AgentSchedules {
   /**
    * Holds a Generated Schedule week until the request ends and refuses an edit (409, nothing
    * changed) unless the week is still as it was read: its ticket (seen, in field), never the week
-   * read here in its place (WeekTickets.seenBlankNever). Manual Build's save has no ticket: each
+   * read here in its place (WeekTickets LOCK_OR_AI). Manual Build's save has no ticket: each
    * of its runs is made only while its cells hold what was seen. Answers the ticket, for the save.
    */
   public static String holdAsSeen(
@@ -130,16 +130,14 @@ public with sharing class AgentSchedules {
     Map<String, Object> body,
     String field
   ) {
-    String seen = AgentFields.text(body, field);
     if (week.manual) {
-      return seen;
+      return AgentFields.text(body, field);
     }
-    if (String.isBlank(seen)) {
-      throw new ShoreshException(SAY_SEEN);
-    }
+    String seen = AgentSeen.ticket(body, field, SAY_SEEN);
     GeneratedDrafts.lockedToEdit(week.draft.Id);
     if (
-      !WeekTickets.seenBlankNever(
+      !WeekTickets.stillAsSeen(
+        WeekTickets.Change.LOCK_OR_AI,
         WeekTickets.stamp(ScheduleDays.read(week.draft.Id)),
         seen
       )

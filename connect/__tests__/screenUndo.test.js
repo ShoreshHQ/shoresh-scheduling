@@ -1,8 +1,8 @@
 /**
  * An AI's change leaves exactly what the same action on the screen leaves, and its Undo is the
  * screen's Undo (docs/protocol/api.md API-1.14, API-1.148; Greg 2026-11-15): typing in a cell places
- * an activity for its full length, as the week editor does; Undo is held by the connector for
- * this conversation only (connect/undo.js), sending a hand edit's runs back or a Rebuild's or
+ * an activity for its full length, as the week editor does; Undo is held by the connector while it
+ * runs, across an AI app's chats (connect/undo.js), sending a hand edit's runs back or a Rebuild's or
  * Start over's version, and saying plainly what the screen has no Undo for. No Salesforce here:
  * the sf command line is a stand-in.
  */
@@ -15,21 +15,22 @@ const edits = async () =>
   Object.assign(
     {},
     ...[
-      "shoreshGeneratedWeek/build.js",
-      "shoreshTerms/shoreshTerms.js",
-      "shoreshGeneratedSchedule/counter.js",
-      "shoreshGeneratedSchedule/locks.js",
-      "shoreshWeekEditor/measure.js",
-      "shoreshWeekEditor/specials.js",
-      "shoreshWeekEditor/slotEdits.js",
-      "shoreshWeekEditor/locks.js",
-      "shoreshWeekEditor/handEdits.js",
-      "shoreshWeekEditor/rain.js",
-      "shoreshWeekEditor/moves.js"
+      "generatedWeek/build.js",
+      "terms/terms.js",
+      "generatedSchedule/counter.js",
+      "generatedSchedule/locks.js",
+      "weekEditor/measure.js",
+      "weekEditor/specials.js",
+      "weekEditor/slotEdits.js",
+      "weekEditor/locks.js",
+      "weekEditor/handEdits.js",
+      "weekEditor/rain.js",
+      "weekEditor/moves.js",
+      "weekEditor/handEditSave.js"
     ].map((f) => require(`${LWC}/${f}`))
   );
 const { camp, SMALL } = require(
-  `${LWC}/shoreshGeneratedSchedule/__tests__/data/camp.js`
+  `${LWC}/generatedSchedule/__tests__/data/camp.js`
 );
 
 const SCHEDULE = "a0S000000000001AAA";
@@ -86,7 +87,7 @@ const ASKS = {
   preview: "This undoes it.",
   confirm: "u1"
 };
-const undoOf = (kind, label, more = {}) => ({
+const undoAnswer = (kind, label, more = {}) => ({
   schedule: SCHEDULE,
   kind,
   label,
@@ -236,7 +237,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     );
   });
 
-  // API-1.13, API-1.25: one name rule with Apex and the import (ShoreshRuleExamples.json foldedNames)
+  // API-1.13, API-1.25: one name rule with Apex and the import (RuleExamples.json foldedNames)
   it("namesReadAsCampsTypeThem: a group, time, what was there and an activity read with capitals, spaces and punctuation aside", async () => {
     const sf = sfAnswering([READ, answer({ message: "Done." })]);
     await call(
@@ -340,8 +341,9 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       },
       sfAnswering([READ])
     );
+    // A name of punctuation only is a name, found as Apex finds it (FoundByName): none here.
     expect(punctuation.ok).toBe(false);
-    expect(punctuation.text).toMatch(/^Say which/);
+    expect(punctuation.text).toMatch(/^There is no time block called "-"/);
   });
 
   // API-1.14
@@ -349,15 +351,16 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
     const sf = sfAnswering([
       READ,
-      answer({ message: `${label}.`, undo: undoOf("edit", label) }),
+      answer({ message: `${label}.`, undo: undoAnswer("edit", label) }),
       answer(ASKS),
       answer({
         message: `Undone: ${label}.`,
-        undo: undoOf("undone", label, { seen: "undone" })
+        undo: undoAnswer("undone", label, { seen: "undone" })
       }),
       answer(
         {
-          message: "Nothing to undo: this conversation hasn't changed Week 1."
+          message:
+            "Nothing to undo: no change to Week 1 made through your AI is held."
         },
         400
       )
@@ -405,12 +408,15 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     const second = "Cleared Swim · Bunk 1 · Monday · Period 1";
     const sf = sfAnswering([
       READ,
-      answer({ message: "1", undo: undoOf("edit", first, { seen: "r2" }) }),
+      answer({ message: "1", undo: undoAnswer("edit", first, { seen: "r2" }) }),
       READ,
-      answer({ message: "2", undo: undoOf("edit", second, { seen: "r3" }) }),
+      answer({
+        message: "2",
+        undo: undoAnswer("edit", second, { seen: "r3" })
+      }),
       answer({
         message: "Undone.",
-        undo: undoOf("undone", second, { seen: "r4" })
+        undo: undoAnswer("undone", second, { seen: "r4" })
       }),
       answer({ message: "Undone." })
     ]);
@@ -433,6 +439,48 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     );
   });
 
+  it("keepsTheScreensLimit: past the screen's history limit, the oldest hand edit leaves Undo, as on the screen", async () => {
+    const { LIMIT } = require(`${LWC}/weekEditor/history.js`);
+    const labels = Array.from({ length: LIMIT + 1 }, (_, i) => `Edit ${i + 1}`);
+    const answers = labels.flatMap((label, i) => [
+      READ,
+      answer({
+        message: label,
+        undo: undoAnswer("edit", label, { seen: `r${i + 2}` })
+      })
+    ]);
+    const sf = sfAnswering(answers);
+    const cell = {
+      ...WEEK,
+      day: "Monday",
+      group: "Bunk 1",
+      time: "Period 2",
+      was: "Art",
+      activity: "Soccer"
+    };
+    for (const [i] of labels.entries()) {
+      await call("change_schedule_cell", { ...cell, seen: `r${i + 1}` }, sf);
+    }
+    const undone = [];
+    for (let i = 0; i < LIMIT; i += 1) {
+      const label = labels[labels.length - 1 - i];
+      answers.push(
+        answer({
+          message: "Undone.",
+          undo: undoAnswer("undone", label, { seen: `u${i}` })
+        })
+      );
+      const at = sf.seen.length;
+      await call("undo_last_change", { ...WEEK, confirm: "c" }, sf);
+      undone.push(sf.seen[at].body.held[SCHEDULE].label);
+    }
+    // The newest LIMIT, newest first; the first edit left Undo when the one past the limit came.
+    expect(undone).toEqual(labels.slice(1).reverse());
+    const at = sf.seen.length;
+    await call("undo_last_change", WEEK, sf);
+    expect(sf.seen[at].body.held).toEqual({});
+  });
+
   it("aRebuildOrStartOverIsUndoneWithTheVersionItsSaveKept: Generate, Try another and Fill the open cells hold no Undo", async () => {
     const checks = async () => ({
       menuForAgent: (read, how) => ({
@@ -446,7 +494,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       answer({ inputs: {}, setup: {}, labels: {} }),
       answer({
         message: `${started}.`,
-        undo: undoOf("build", started, {
+        undo: undoAnswer("build", started, {
           version: "a0S000000000009AAA",
           version_name: "Before Start over"
         })
@@ -471,7 +519,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     const filled = "Placed what fits in the open cells of Week 1";
     const fill = sfAnswering([
       answer({ inputs: {}, setup: {}, labels: {} }),
-      answer({ message: `${filled}.`, undo: undoOf("none", filled) }),
+      answer({ message: `${filled}.`, undo: undoAnswer("none", filled) }),
       answer(
         {
           message: `The screen has no Undo for "${filled}", so nothing was undone.`
@@ -488,7 +536,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(refused.text).toContain("The screen has no Undo for");
   });
 
-  // API-1.14: a Lock between an edit and its Undo, as on the screen (shoreshWeekEditor lockChosen).
+  // API-1.14: a Lock between an edit and its Undo, as on the screen (weekEditor lockChosen).
   it("undoGoesOnPastALock: the history is kept, Undo is from the week the Lock left, and a cell the Lock reached keeps its lock", async () => {
     const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
     // The week as the edit left it: Soccer over Period 2 and 3 for Bunk 1, both locked.
@@ -508,7 +556,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     );
     const sf = sfAnswering([
       READ,
-      answer({ message: `${label}.`, undo: undoOf("edit", label) }),
+      answer({ message: `${label}.`, undo: undoAnswer("edit", label) }),
       // Lock Bunk 1 · Monday: the week is read first, as the Lock menu has it.
       `HTTP/1.1 200\n\n${JSON.stringify(edited)}`,
       answer({
@@ -571,10 +619,10 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
     const sf = sfAnswering([
       READ,
-      answer({ message: `${label}.`, undo: undoOf("edit", label) }),
+      answer({ message: `${label}.`, undo: undoAnswer("edit", label) }),
       answer({
         message: '"Carnival" is set up as a special event.',
-        undo: undoOf("kept", "Set up Carnival", { seen: "set up" })
+        undo: undoAnswer("kept", "Set up Carnival", { seen: "set up" })
       }),
       answer(ASKS)
     ]);
@@ -626,7 +674,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       answer({ inputs: {}, setup: {}, labels: {} }),
       answer({
         message: `${started}.`,
-        undo: undoOf("build", started, {
+        undo: undoAnswer("build", started, {
           version: "a0S000000000009AAA",
           version_name: "Before Start over"
         })
@@ -878,7 +926,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       READ,
       answer({
         message: `${label}.`,
-        undo: { ...undoOf("edit", label), schedule: OTHER }
+        undo: { ...undoAnswer("edit", label), schedule: OTHER }
       }),
       READ,
       answer({
@@ -896,7 +944,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
       }),
       answer({ message: "Nothing to undo." }, 400)
     ]);
-    // Another week was changed in this conversation, so the Lock's week is read first.
+    // Another week was changed through the connector, so the Lock's week is read first.
     await call(
       "change_schedule_cell",
       {
@@ -919,7 +967,41 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
     expect(Object.keys(sf.seen[4].body.held)).toEqual([OTHER]);
   });
 
-  it("aNewConversationHoldsNothing: and the command line says it can't undo", async () => {
+  // API-1.176: one connector serves every chat of an AI app, so a change made in an earlier chat is
+  // still held; what Undo sends keeps when that change was made, for the person's Yes to say.
+  it("anEarlierChatsChangeIsHeldWithWhenItWasMade: and Undo sends that time for its question", async () => {
+    const label = "Placed Soccer · Bunk 1 · Monday · Period 2";
+    const made = "2026-07-06T14:05:00.000Z";
+    const sf = sfAnswering([
+      READ,
+      answer({
+        message: `${label}.`,
+        undo: undoAnswer("edit", label, { made })
+      }),
+      answer(ASKS)
+    ]);
+    await call(
+      "change_schedule_cell",
+      {
+        ...WEEK,
+        day: "Monday",
+        group: "Bunk 1",
+        time: "Period 2",
+        was: "Art",
+        activity: "Soccer",
+        seen: "before"
+      },
+      sf
+    );
+    // A new chat, the same connector: nothing is forgotten in between.
+    const asked = await call("undo_last_change", WEEK, sf);
+    expect(asked.asksFirst).toBe(true);
+    expect(sf.seen[2].body.held[SCHEDULE]).toEqual(
+      expect.objectContaining({ kind: "edit", label, made })
+    );
+  });
+
+  it("aConnectorStartedAgainHoldsNothing: and the command line says it can't undo", async () => {
     const sf = sfAnswering([answer({ message: "Nothing to undo." }, 400)]);
     await call("undo_last_change", WEEK, sf);
     expect(sf.seen[0].body).toEqual({ ...WEEK, held: {} });
@@ -936,7 +1018,7 @@ describe("an AI's change is the screen's, and so is its Undo", () => {
         return {
           ok: false,
           status: 400,
-          text: "Nothing to undo: this conversation hasn't changed Week 1.",
+          text: "Nothing to undo: no change to Week 1 made through your AI is held.",
           season: "Summer 2026"
         };
       }

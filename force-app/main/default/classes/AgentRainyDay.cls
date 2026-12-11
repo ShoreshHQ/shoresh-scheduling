@@ -4,13 +4,13 @@
  * (docs/protocol/api.md API-1.65). Web address /v1/rainy_day, POST {season, week,
  * program, schedule, change, said, runs, rain, seen, revision}. The switch is worked out where the screen
  * works it out, outside Salesforce: the connector runs the week editor's own rainy day
- * (c/shoreshWeekEditor rain.js) on the week as it read it and sends the runs and marks the screen
+ * (c/weekEditor rain.js) on the week as it read it and sends the runs and marks the screen
  * would send. They are saved as the screen saves them (Generated Schedule's hand-edit save, or
  * Manual Build's saveSlots, as AgentCells does), each run made only when its cells still hold what
  * the agent saw, and only while the day's marks are still the ones it read (seen), with the week
  * locked; otherwise refused (409), nothing changed. As on the screen, the week is kept first as
  * the version the screen keeps (RainyDayController: "Before rainy <day>", Auto-saved), and the
- * switch is one hand edit the connector can undo for the rest of the conversation, its marks too
+ * switch is one hand edit the connector can undo while the connector runs, its marks too
  * (AgentUndo, API-1.14).
  */
 @RestResource(urlMapping='/v1/rainy_day')
@@ -54,15 +54,11 @@ global with sharing class AgentRainyDay implements AgentRequest.Change {
     if (!result.conflicts.isEmpty()) {
       throw AgentWeeks.changedSince(change);
     }
-    Map<String, Object> undo = AgentUndoHeld.entry(
-      week.draft.Id,
-      'edit',
-      change
+    AgentUndoHeld.hold(
+      AgentUndoRecord.edit(week.draft.Id, change)
+        .after(result.revision)
+        .keeping(versionId, kept)
     );
-    undo.put('seen', result.revision);
-    undo.put('version', versionId);
-    undo.put('version_name', kept);
-    AgentUndoHeld.hold(undo);
     String said = AgentFields.text(body, 'said');
     return change +
       (String.isBlank(said) ? '.' : ': ' + said + '.') +
@@ -77,7 +73,7 @@ global with sharing class AgentRainyDay implements AgentRequest.Change {
     String change
   ) {
     SlotEdits.Edit edit = new SlotEdits.Edit();
-    edit.runs = AgentCells.runsOf(body.get('runs'));
+    edit.runs = AgentCells.editRunsOf(body.get('runs'));
     edit.rain = rainOf(body.get('rain'));
     if (
       String.isBlank(change) ||
@@ -85,7 +81,7 @@ global with sharing class AgentRainyDay implements AgentRequest.Change {
       edit.rain.size() != 1 ||
       !(body.get('seen') instanceof List<Object>)
     ) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
       );
     }

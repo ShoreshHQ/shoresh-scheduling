@@ -51,7 +51,7 @@ public with sharing class ImportWorkbookExtras {
       [SELECT COUNT() FROM Week__c WHERE Season__c = :seasonId WITH USER_MODE] >
       0
     ) {
-      throw new ShoreshException(
+      throw new ChangedSinceException(
         'The ' +
           CampLabels.forCamp(campId).pluralInSentence('Week') +
           ' changed since you chose the file. Choose it again.'
@@ -77,8 +77,8 @@ public with sharing class ImportWorkbookExtras {
     return days;
   }
 
-  private ShoreshException datesChanged() {
-    return new ShoreshException(
+  private SchedulingException datesChanged() {
+    return new SchedulingException(
       'This ' +
         CampLabels.forCamp(campId).singularInSentence('Season') +
         '\'s dates changed after the file was read. Choose the file again.'

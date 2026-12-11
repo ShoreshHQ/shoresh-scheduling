@@ -3,14 +3,14 @@
  * typing in it on its page does, through an agent or the command line (docs/protocol/api.md
  * API-1.77). Web address /v1/change_special_schedule_cell, in two halves, as cell edits on a week
  * are (API-1.11): the typing is worked out where the page works it out, outside Salesforce, by the
- * week editor the page types through (c/shoreshWeekEditor handEdits.js placeStep, specials.js
+ * week editor the page types through (c/weekEditor handEdits.js placeStep, specials.js
  * placeOverStep, run by the connector), and saved here by the page's own save:
  *   GET  ?season=&special=&kind=  what the page opens (SpecialScheduleController.openPlan), the
  *        season's setup and the camp's words
  *   POST {season, special, kind, change, runs}  the runs the page would send, saved by its own
  *        save (SpecialScheduleController.saveCells), each made only while its cells hold what the
  *        agent saw, so someone else's change is never replaced unseen.
- * Its Undo is the page's: the connector holds the runs back for the conversation and sends them to
+ * Its Undo is the page's: the connector holds the runs back while it runs and sends them to
  * undo_last_change (API-1.14).
  */
 @RestResource(urlMapping='/v1/change_special_schedule_cell')
@@ -67,13 +67,13 @@ global with sharing class AgentSpecialCell implements AgentRequest.Change {
     SlotEdits.Edit edit = new SlotEdits.Edit();
     edit.runs = AgentCells.runsOf(body.get('runs'));
     if (String.isBlank(change) || edit.runs.isEmpty()) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'That change could not be read. Download Shoresh\'s connector again from Settings in Shoresh.'
       );
     }
     save(found.owner.itemId, edit, change);
     // Its Undo, as the page's history holds it: the connector holds the runs back (API-1.14).
-    AgentUndoHeld.hold(AgentUndoHeld.entry(found.owner.itemId, 'edit', change));
+    AgentUndoHeld.hold(AgentUndoRecord.edit(found.owner.itemId, change));
     return change + '.';
   }
 
@@ -86,9 +86,7 @@ global with sharing class AgentSpecialCell implements AgentRequest.Change {
         new List<SlotEdits.Edit>{ edit }
       );
     } catch (Exception e) {
-      throw new ShoreshException(
-        'Nothing was changed. ' + ScreenErrors.words(e)
-      );
+      throw AgentRefusal.wrapped('Nothing was changed. ', e);
     }
     if (!result.conflicts.isEmpty()) {
       throw new AgentWeeks.ConflictException(

@@ -7,6 +7,7 @@
 public with sharing class AgentSpecials {
   public static final String NEVER_SAVED = 'none';
   public static final String OPEN_WORD = 'Open';
+  private static final String NOTHING = ' Nothing was changed.';
 
   /** The special day or event a request names, with its plan as saved now. */
   public class Found {
@@ -24,29 +25,7 @@ public with sharing class AgentSpecials {
     CampLabels labels = CampLabels.forCamp(season.Camp__c);
     String asked = AgentFields.text(body, 'special');
     String kind = AgentFields.text(body, 'kind').toLowerCase();
-    List<SObject> rows = new List<SObject>();
-    if (kind != 'special event') {
-      rows.addAll(
-        [
-          SELECT Id, Name
-          FROM SpecialDay__c
-          WHERE Season__c = :season.Id
-          WITH USER_MODE
-          ORDER BY SortOrder__c, Name
-        ]
-      );
-    }
-    if (kind != 'special day') {
-      rows.addAll(
-        [
-          SELECT Id, Name
-          FROM SpecialEvent__c
-          WHERE Season__c = :season.Id
-          WITH USER_MODE
-          ORDER BY SortOrder__c, Name
-        ]
-      );
-    }
+    List<SObject> rows = rowsOf(season.Id, kind);
     List<String> names = new List<String>();
     for (SObject row : rows) {
       names.add((String) row.get('Name'));
@@ -55,13 +34,14 @@ public with sharing class AgentSpecials {
       labels.singularInSentence('SpecialDay') +
       ' or ' +
       labels.singularInSentence('SpecialEvent');
-    Integer at = AgentFields.onlyOne(
-      names,
-      asked,
-      CampWordRules.withArticle(dayOrEvent)
-    );
-    if (at < 0) {
-      throw new ShoreshException(
+    // As every name is found (FoundByName): spelled exactly so wins; two found are asked about,
+    // by kind when one is a special day and one an event (their names are unique per kind only).
+    List<Integer> called = FoundByName.called(names, asked);
+    if (called.size() > 1) {
+      throw new SchedulingException(twoSaid(rows, called, labels));
+    }
+    if (called.isEmpty()) {
+      throw new SchedulingException(
         (String.isBlank(asked)
             ? 'Say which ' + dayOrEvent + ' (special).'
             : 'There is no ' +
@@ -80,6 +60,7 @@ public with sharing class AgentSpecials {
           )
       );
     }
+    Integer at = called[0];
     Found found = new Found();
     found.labels = labels;
     found.owner = SpecialSchedule.ownerOf(rows[at].Id);
@@ -90,12 +71,75 @@ public with sharing class AgentSpecials {
     return found;
   }
 
+  /** The season's special days, then its events, as the Special events screen lists them (kind). */
+  private static List<SObject> rowsOf(Id seasonId, String kind) {
+    List<SObject> rows = new List<SObject>();
+    if (kind != 'special event') {
+      rows.addAll(
+        [
+          SELECT Id, Name
+          FROM SpecialDay__c
+          WHERE Season__c = :seasonId
+          WITH USER_MODE
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
+        ]
+      );
+    }
+    if (kind != 'special day') {
+      rows.addAll(
+        [
+          SELECT Id, Name
+          FROM SpecialEvent__c
+          WHERE Season__c = :seasonId
+          WITH USER_MODE
+          ORDER BY SortOrder__c NULLS LAST, Name, Id
+        ]
+      );
+    }
+    return rows;
+  }
+
+  /**
+   * Two or more found for one name, named; when they are of both kinds, how to say which (kind).
+   */
+  private static String twoSaid(
+    List<SObject> rows,
+    List<Integer> called,
+    CampLabels labels
+  ) {
+    List<String> named = new List<String>();
+    Set<Schema.SObjectType> kinds = new Set<Schema.SObjectType>();
+    for (Integer i : called) {
+      named.add((String) rows[i].get('Name'));
+      kinds.add(rows[i].getSObjectType());
+    }
+    if (kinds.size() == 1) {
+      return FoundByName.sameNameSaid(
+        named,
+        labels.pluralInSentence(
+          kinds.contains(SpecialDay__c.SObjectType)
+            ? 'SpecialDay'
+            : 'SpecialEvent'
+        )
+      );
+    }
+    return FoundByName.sameNameSaid(
+          named,
+          labels.pluralInSentence('SpecialDay') +
+            ' or ' +
+            labels.pluralInSentence('SpecialEvent')
+        )
+        .removeEnd(NOTHING) +
+      ' Say which with kind ("special day" or "special event").' +
+      NOTHING;
+  }
+
   /**
    * A change to the plan its page has no Undo for (a frame change, an import): the page's Undo
    * starts over, as the connector's does (API-1.14).
    */
   public static void undoNone(Found found, String change) {
-    AgentUndoHeld.hold(AgentUndoHeld.entry(found.owner.itemId, 'none', change));
+    AgentUndoHeld.hold(AgentUndoRecord.none(found.owner.itemId, change));
   }
 
   /** The plan's revision as the agent reads it and sends it back as seen. */
@@ -109,14 +153,16 @@ public with sharing class AgentSpecials {
    * Refused, with "Nothing was <done>.", when left out or unreadable.
    */
   public static Integer seenOf(Map<String, Object> body, String done) {
-    String seen = AgentFields.text(body, 'seen');
+    String sayIt =
+      'Nothing was ' +
+      done +
+      '. Send seen as read_special_schedule said it.';
+    String seen = AgentSeen.ticket(body, sayIt);
     if (seen == NEVER_SAVED) {
       return null;
     }
-    if (String.isBlank(seen) || !seen.isNumeric()) {
-      throw new ShoreshException(
-        'Nothing was ' + done + '. Send seen as read_special_schedule said it.'
-      );
+    if (!seen.isNumeric()) {
+      throw new SchedulingException(sayIt);
     }
     return Integer.valueOf(seen);
   }
@@ -150,13 +196,13 @@ public with sharing class AgentSpecials {
       names.add(block.name);
       starts.add(block.startTime == null ? '' : block.startTime.left(5));
     }
-    String aBlock = words.withArticle('TimeBlock');
-    Integer found = AgentFields.onlyOne(names, asked, aBlock);
+    String blocks = words.pluralInSentence('TimeBlock');
+    Integer found = FoundByName.at(names, asked, blocks);
     if (found < 0) {
-      found = AgentFields.onlyOne(starts, asked, aBlock);
+      found = FoundByName.at(starts, asked, blocks);
     }
     if (found < 0) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is no ' +
           words.singularInSentence('TimeBlock') +
           ' called "' +
@@ -178,13 +224,13 @@ public with sharing class AgentSpecials {
     for (ScheduleGrid.GroupRef each : grid.groups) {
       names.add(each.name);
     }
-    Integer found = AgentFields.onlyOne(
+    Integer found = FoundByName.at(
       names,
       asked,
-      words.withArticle('Station')
+      words.pluralInSentence('Station')
     );
     if (found < 0) {
-      throw new ShoreshException(
+      throw new SchedulingException(
         'There is no ' +
           words.singularInSentence('Station') +
           ' called "' +

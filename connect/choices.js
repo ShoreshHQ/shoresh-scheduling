@@ -3,13 +3,13 @@
  * start a week's electives as a person does. What the screen reads is read as it reads it (GET
  * /v1/import_choices: the season's setup, the camp's remembered answers, the screen's own sets
  * and runs); the file is read and the request worked out with the screen's own modules
- * (c/shoreshChoicesReader readChoices, c/shoreshChoicesImport review.js), shipped beside this
+ * (c/choicesReader readChoices, c/choicesImport review.js), shipped beside this
  * file; the count is the server's own check, said in the screen's own lines (countLines). With
  * save: true it is the screen's own Import, while the run is as the review saw it (seen).
  */
 const crypto = require("crypto");
 const { fileOf } = require("./imports");
-const { refused } = require("./common");
+const { refused, foundByName, oneNamed } = require("./common");
 
 /** The screen's "Not read" rows, as an AI hears them. */
 function notReadLines(rows) {
@@ -18,23 +18,6 @@ function notReadLines(rows) {
         `Not read (${rows.length}): ${rows.map((r) => [r.name, r.where, r.why].filter(Boolean).join(", ")).join("; ")}`
       ]
     : [];
-}
-
-/**
- * One of the names by fold, or a refusal naming them all; what: their words in a sentence, one and
- * many, in the camp's own (CORE-1.0), and the input that names one.
- */
-function oneNamed(items, asked, nameOf, what, m) {
-  const found = items.filter(
-    (item) => m.foldName(nameOf(item)) === m.foldName(String(asked ?? ""))
-  );
-  if (found.length === 1) return { item: found[0] };
-  const names = items.map(nameOf).join(", ") || "none";
-  return {
-    problem: asked
-      ? `There is no ${what.one} called ${JSON.stringify(String(asked).slice(0, 80))}. The ${what.many}: ${names}.`
-      : `Say which ${what.one} (${what.input}). The ${what.many}: ${names}.`
-  };
 }
 
 /** The week's working schedules (not saved versions), named as the screen's list names them. */
@@ -50,7 +33,7 @@ function schedulesOf(setup, weekId, m) {
       id: s.Id,
       programId: s[S.Program],
       // "· Published" as the screen's list says it, so a draft and the week's published
-      // schedule never share one name (c/shoreshElectiveEngine scheduleOptions).
+      // schedule never share one name (c/electiveEngine scheduleOptions).
       name: `${many ? `${programs.get(s[S.Program])} · ` : ""}${
         s[S.Origin] === "Generated" ? "Generated Schedule" : "Manual Build"
       }${s[S.Status] === "Published" ? " · Published" : ""}`
@@ -58,14 +41,13 @@ function schedulesOf(setup, weekId, m) {
 }
 
 /** An answer for a name the sheet has and Shoresh doesn't: add, leave, or same as an activity. */
-function answerOf(said, activities, m) {
+function answerOf(said, activities) {
   const text = String(said ?? "").trim();
   if (text === "add") return { kind: "add" };
   if (text === "leave") return { kind: "leave" };
   if (text.startsWith("same:")) {
-    const named = m.foldName(text.slice(5));
-    const activity = activities.find((a) => m.foldName(a.Name) === named);
-    if (activity) return { kind: "same", activityId: activity.Id };
+    const found = foundByName(activities, text.slice(5).trim(), (a) => a.Name);
+    if (found.length === 1) return { kind: "same", activityId: found[0].Id };
   }
   return null;
 }
@@ -80,7 +62,7 @@ function sameAnswer(a, b) {
 }
 
 /**
- * The file's fingerprint, as the screen saves it (shoreshChoicesImport.js fingerprintOf: the
+ * The file's fingerprint, as the screen saves it (choicesImport.js fingerprintOf: the
  * SHA-256 of the file's bytes). Text sent as csv_text is the file, so it is its UTF-8 bytes;
  * sheets sent as rows have no bytes to hash, so none, as the screen saves none when it can't
  * hash the file.
@@ -125,25 +107,19 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
   const t = m.buildTerms(setup.labels || []);
   const activities = setup.activities || [];
 
-  const set = oneNamed(
-    situation.sets || [],
-    input.elective_set,
-    (s) => s.name,
-    {
-      one: t.sIn("ElectiveSet"),
-      many: t.pIn("ElectiveSet"),
-      input: "elective_set"
-    },
-    m
-  );
+  const set = oneNamed(situation.sets || [], input.elective_set, {
+    names: (s) => s.name,
+    one: t.sIn("ElectiveSet"),
+    many: t.pIn("ElectiveSet"),
+    input: "elective_set"
+  });
   if (set.problem) return refused(set.problem);
-  const week = oneNamed(
-    setup.weeks || [],
-    input.week,
-    (w) => w.Name,
-    { one: t.sIn("Week"), many: t.pIn("Week"), input: "week" },
-    m
-  );
+  const week = oneNamed(setup.weeks || [], input.week, {
+    names: (w) => w.Name,
+    one: t.sIn("Week"),
+    many: t.pIn("Week"),
+    input: "week"
+  });
   if (week.problem) return refused(week.problem);
   const schedules = schedulesOf(setup, week.item.Id, m);
   if (schedules.length === 0) {
@@ -156,13 +132,12 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
   const schedule =
     schedules.length === 1 && input.schedule === undefined
       ? { item: schedules[0] }
-      : oneNamed(
-          schedules,
-          input.schedule,
-          (s) => s.name,
-          { one: "schedule", many: "schedules", input: "schedule" },
-          m
-        );
+      : oneNamed(schedules, input.schedule, {
+          names: (s) => s.name,
+          one: "schedule",
+          many: "schedules",
+          input: "schedule"
+        });
   if (schedule.problem) return refused(schedule.problem);
   const groups = m.groupsOfProgram(setup, schedule.item.programId);
 
@@ -173,7 +148,9 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
     activities: [
       ...activities.map((a) => a.Name),
       ...[...linked.values()].map((l) => l.name)
-    ]
+    ],
+    // ELECT-2.11: "Day 3" from this camp's first day, whatever camp was read before.
+    firstDay: m.campFirstDay(setup)
   });
   if (reading.campers.length === 0 && reading.cantTellApart.length === 0) {
     return refused(
@@ -223,7 +200,7 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
     input.answers && typeof input.answers === "object" ? input.answers : {};
   for (const [name, said] of Object.entries(given)) {
     const key = m.foldName(name);
-    const a = answerOf(said, activities, m);
+    const a = answerOf(said, activities);
     if (a && !sameAnswer(a, answers[key])) answers[key] = a;
   }
 
@@ -352,12 +329,12 @@ async function bringInChoices(capability, input, { read, send, answer, load }) {
     save: true
   });
   if (saved.status !== 200) return answer(saved);
-  const done = JSON.parse(answer(saved).text);
-  const n = done.campers;
+  // What Import brought in, as the screen says it once done (review.js importedSaid).
+  const imported = m.importedSaid(JSON.parse(answer(saved).text), t);
   return {
     ok: true,
     status: 200,
-    text: `Imported ${n} ${n === 1 ? t.sIn("Camper") : t.pIn("Camper")} to "${done.runName}": ${done.added} new.`
+    text: `${imported.text.replace(/\.$/, "")}: ${imported.lines.map((l) => l.text).join("; ")}.`
   };
 }
 
