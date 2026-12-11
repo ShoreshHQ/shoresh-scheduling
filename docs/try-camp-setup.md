@@ -1488,7 +1488,7 @@ days until you change the policy in step 3.
 ### Take Shoresh away from someone who stays
 
 Do steps 1 to 3 above. In **Enabled Permission Sets**, click **Shoresh Scheduler**, click the
-arrow under **Remove**, then **Save**. They keep their Salesforce login; Shoresh disappears from
+arrow under **Remove**, then **Save**. They keep their Salesforce login; **Shoresh Scheduling** disappears from
 their App Launcher. Everything they did in Shoresh stays.
 
 ### Someone leaves camp
