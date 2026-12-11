@@ -206,15 +206,11 @@ public with sharing class SchedulePublish {
     ManualBuildSetupNow.asShown(draft, readable(days));
     WeekNow week = new WeekNow(days, ScheduleSpecials.now(draft.Week__c, days));
     ScheduleSpecials.refuseUnreadable(week.specials);
-    PublishedRuns seatRuns = PublishedRuns.held(
+    PublishedRows published = PublishedRows.locked(
       draft.Program__c,
       draft.Week__c
     );
-    List<Schedule__c> published = PublishedRows.locked(
-      draft.Program__c,
-      draft.Week__c
-    );
-    Schedule__c replaced = PublishedRows.newest(published);
+    Schedule__c replaced = published.current();
     if ((replaced == null ? null : replaced.Id) != seenPublishedId) {
       result.publishedChanged = true;
       return result;
@@ -224,7 +220,7 @@ public with sharing class SchedulePublish {
       result.published = stateFor(replaced);
       return result;
     }
-    if (!wroteCopy(draft, published, week, seatRuns)) {
+    if (!wroteCopy(draft, published, week)) {
       // Someone else published the week at the same moment: theirs stands, nothing changed.
       result.publishedChanged = true;
       return result;
@@ -245,34 +241,16 @@ public with sharing class SchedulePublish {
    */
   public static Result unpublish(Schedule__c draft, Id seenPublishedId) {
     Result result = new Result();
-    PublishedRuns seatRuns = PublishedRuns.held(
+    PublishedRows published = PublishedRows.locked(
       draft.Program__c,
       draft.Week__c
     );
-    List<Schedule__c> published = PublishedRows.locked(
-      draft.Program__c,
-      draft.Week__c
-    );
-    Schedule__c current = PublishedRows.newest(published);
+    Schedule__c current = published.current();
     if (current == null || current.Id != seenPublishedId) {
       result.publishedChanged = true;
       return result;
     }
-    Savepoint beforeUnpublish = Database.setSavepoint();
-    PublishedGuard.allow();
-    try {
-      PublishedRows.keepAsHistory(
-        published,
-        publishedName(draft),
-        CampClock.zoneOfDraft(draft)
-      );
-      seatRuns.moveTo(PublishedRuns.draftOf(current, draft));
-    } catch (Exception e) {
-      Database.rollback(beforeUnpublish);
-      throw e;
-    } finally {
-      PublishedGuard.done();
-    }
+    published.unpublish(draft, publishedName(draft));
     return result;
   }
 
@@ -282,16 +260,19 @@ public with sharing class SchedulePublish {
    */
   private static Boolean wroteCopy(
     Schedule__c draft,
-    List<Schedule__c> replaced,
-    WeekNow week,
-    PublishedRuns seatRuns
+    PublishedRows replaced,
+    WeekNow week
   ) {
     Savepoint beforePublish = Database.setSavepoint();
     // Published history changes only here, in Unpublish and in rename.
     PublishedGuard.allow();
     try {
       String name = publishedName(draft);
-      PublishedRows.keepAsHistory(replaced, name, CampClock.zoneOfDraft(draft));
+      PublishedRows.keepAsHistory(
+        replaced.schedules,
+        name,
+        CampClock.zoneOfDraft(draft)
+      );
       Schedule__c copy = new Schedule__c(
         Program__c = draft.Program__c,
         Week__c = draft.Week__c,
@@ -323,7 +304,7 @@ public with sharing class SchedulePublish {
       }
       ScheduleDaySaves.write(copy.Id, saves);
       ScheduleSpecials.carry(copy.Id, week.specials);
-      seatRuns.moveTo(copy);
+      replaced.seatRuns.moveTo(copy);
       return true;
     } catch (DmlException e) {
       Database.rollback(beforePublish);

@@ -16,7 +16,8 @@ public with sharing class ChoicesImportPlace {
   public String finalRunName;
   // This set's runs this week on other schedules (another program's grid).
   private Integer otherRuns = 0;
-  private static final Map<String, String> SCHEDULE_WORDS = new Map<String, String>{
+  // The screen a schedule was made on, as a run's name says it (PublishedRuns reads it too).
+  public static final Map<String, String> SCHEDULE_WORDS = new Map<String, String>{
     GeneratedDrafts.GENERATED => 'Generated Schedule',
     ManualDrafts.MANUAL => 'Manual Build'
   };
@@ -208,29 +209,5 @@ public with sharing class ChoicesImportPlace {
       name += ' · ' + (SCHEDULE_WORDS.get(schedule.Origin__c) ?? schedule.Name);
     }
     return name.left(80);
-  }
-
-  /**
-   * The run's name on a schedule made another way than the one it was on (PublishedRuns): the
-   * schedule's word runName gave it says the new one. Any other name stays.
-   */
-  public static String nameOn(
-    String runName,
-    String fromOrigin,
-    String toOrigin
-  ) {
-    String fromWord = ' · ' + SCHEDULE_WORDS.get(fromOrigin);
-    if (
-      fromOrigin == toOrigin ||
-      !SCHEDULE_WORDS.containsKey(fromOrigin) ||
-      !SCHEDULE_WORDS.containsKey(toOrigin) ||
-      !runName.endsWith(fromWord)
-    ) {
-      return runName;
-    }
-    return (runName.removeEnd(fromWord) +
-      ' · ' +
-      SCHEDULE_WORDS.get(toOrigin))
-      .left(80);
   }
 }

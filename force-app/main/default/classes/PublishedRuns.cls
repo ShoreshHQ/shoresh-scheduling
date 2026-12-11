@@ -93,11 +93,7 @@ public with sharing class PublishedRuns {
             Id = run.Id,
             Schedule__c = target.Id,
             Revision__c = (run.Revision__c ?? 0) + 1,
-            Name = ChoicesImportPlace.nameOn(
-              run.Name,
-              run.Schedule__r.Origin__c,
-              target.Origin__c
-            )
+            Name = nameOn(run.Name, run.Schedule__r.Origin__c, target.Origin__c)
           )
         );
       }
@@ -119,5 +115,24 @@ public with sharing class PublishedRuns {
       result.put(setId, PublishedRows.newest(schedules.get(setId)).Id);
     }
     return result;
+  }
+
+  /**
+   * A run's name once its week is published from the other screen: the schedule's word it was
+   * given (ChoicesImportPlace.runName) says the new one. Any other name stays.
+   */
+  private static String nameOn(
+    String name,
+    String fromOrigin,
+    String toOrigin
+  ) {
+    Map<String, String> words = ChoicesImportPlace.SCHEDULE_WORDS;
+    if (!words.containsKey(fromOrigin) || !words.containsKey(toOrigin)) {
+      return name;
+    }
+    String ending = ' · ' + words.get(fromOrigin);
+    return name.endsWith(ending)
+      ? (name.removeEnd(ending) + ' · ' + words.get(toOrigin)).left(80)
+      : name;
   }
 }

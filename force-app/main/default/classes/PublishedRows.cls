@@ -1,14 +1,47 @@
 /**
  * A week's published schedules as Publish and Unpublish change them (SchedulePublish; ADR 0008
- * part 5): found and locked, the newest of them, and kept as history. Runs in user mode.
+ * part 5), with the elective seats worked against them (PublishedRuns, ELECT-2.12): found and
+ * locked, the newest of them, and kept as history. Runs in user mode, the seats' move aside.
  */
 public with sharing class PublishedRows {
+  public final List<Schedule__c> schedules;
+  public final PublishedRuns seatRuns;
+
+  private PublishedRows(List<Schedule__c> schedules, PublishedRuns seatRuns) {
+    this.schedules = schedules;
+    this.seatRuns = seatRuns;
+  }
+
+  /** The week's published schedule, or null for none. */
+  public Schedule__c current() {
+    return newest(schedules);
+  }
+
+  /**
+   * Unpublish: the published schedules kept as history (keepAsHistory), their elective seats on
+   * the draft the week was published from (the one on screen with that one gone): all or nothing.
+   */
+  public void unpublish(Schedule__c draft, String publishedName) {
+    Savepoint beforeUnpublish = Database.setSavepoint();
+    PublishedGuard.allow();
+    try {
+      keepAsHistory(schedules, publishedName, CampClock.zoneOfDraft(draft));
+      seatRuns.moveTo(PublishedRuns.draftOf(current(), draft));
+    } catch (Exception e) {
+      Database.rollback(beforeUnpublish);
+      throw e;
+    } finally {
+      PublishedGuard.done();
+    }
+  }
+
   /**
    * Every published schedule of the week (one, unless some were made another way), locked until
-   * this publish or unpublish ends. Salesforce allows no ORDER BY with a lock, so the newest is found here.
+   * this publish or unpublish ends, their elective seats first. Salesforce allows no ORDER BY with a lock, so the newest is found here.
    */
-  public static List<Schedule__c> locked(Id programId, Id weekId) {
-    return [
+  public static PublishedRows locked(Id programId, Id weekId) {
+    PublishedRuns seatRuns = PublishedRuns.held(programId, weekId);
+    List<Schedule__c> schedules = [
       SELECT
         Id,
         Name,
@@ -28,6 +61,7 @@ public with sharing class PublishedRows {
       LIMIT 200
       FOR UPDATE
     ];
+    return new PublishedRows(schedules, seatRuns);
   }
 
   /** The newest of them (latest made; the higher Id on a tie), or null for none. */
