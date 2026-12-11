@@ -1707,11 +1707,6 @@ export default class GeneratedSchedule extends BuildScreen(LightningElement) {
       : null;
   }
 
-  /** Generated Schedule's Apply to other weeks works in every season, by weekday (WEEK-6.19). */
-  get otherWeeks() {
-    return this.weekOptions.filter((o) => o.value !== this.weekId);
-  }
-
   // ---------- Copy from another week (WEEK-6.20, Greg 2026-12-05) ----------
 
   get copyLabel() {

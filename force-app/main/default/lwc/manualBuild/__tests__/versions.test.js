@@ -163,39 +163,46 @@ describe("c-manual-build: versions and Start from another week", () => {
     jest.clearAllMocks();
   });
 
-  // WEEK-6.2: Apply to other weeks is offered only in a numbered-days season.
-  it("WEEK-6.2: a named-days season doesn't offer Apply to other weeks", async () => {
-    const element = await render(draft(WITH_SWIM, ["1,2,", "1,,"]));
+  // WEEK-6.19 (Greg 2026-12-10): Manual Build's Apply to other weeks is offered in every season;
+  // with no other week there is nothing to offer.
+  it("WEEK-6.19: a season with one week doesn't offer Apply to other weeks", async () => {
+    const element = await render(
+      draft(WITH_SWIM, ["1,2,", "1,,"]),
+      nsRecord({ ...SETUP, weeks: [SETUP.weeks[0]] })
+    );
     const panel = await versionsPanel(element);
     expect(panel.querySelector('[data-id="apply-weeks"]')).toBeNull();
   });
 
-  it("WEEK-6.2: a numbered-days season offers it; the question gets this draft and the other weeks; Close comes back", async () => {
-    const element = await render(
-      draft(WITH_SWIM, ["1,2,", "1,,"]),
-      numbered(SETUP)
-    );
-    const panel = await versionsPanel(element);
-    const apply = panel.querySelector('[data-id="apply-weeks"]');
-    expect(apply.textContent.trim()).toBe("Apply to other weeks");
-    expect(q(element, "c-apply-weeks")).toBeNull();
-    apply.click();
-    await flush();
-    const question = q(element, "c-apply-weeks");
-    expect(question.sourceId).toBe(
-      draft(WITH_SWIM, ["1,2,", "1,,"]).schedule.schedule.id
-    );
-    expect(question.sourceName).toBe("Week 1");
-    expect(question.weeks).toEqual([{ label: "Week 2", value: "w2" }]);
-    // WEEK-6.1: nothing is asked of another week until the person has opened it, and edits wait.
-    expect(q(element, '[data-id="versions"]').busy).toBe(true);
-    question.dispatchEvent(
-      new CustomEvent("close", { detail: { sourceChanged: false } })
-    );
-    await flush();
-    expect(q(element, "c-apply-weeks")).toBeNull();
-    expect(q(element, '[data-id="versions"]').busy).toBe(false);
-  });
+  it.each([
+    ["named-days", nsRecord(SETUP)],
+    ["numbered-days", numbered(SETUP)]
+  ])(
+    "WEEK-6.2, WEEK-6.19: a %s season offers it; the question gets this draft and the other weeks; Close comes back",
+    async (_days, setup) => {
+      const element = await render(draft(WITH_SWIM, ["1,2,", "1,,"]), setup);
+      const panel = await versionsPanel(element);
+      const apply = panel.querySelector('[data-id="apply-weeks"]');
+      expect(apply.textContent.trim()).toBe("Apply to other weeks");
+      expect(q(element, "c-apply-weeks")).toBeNull();
+      apply.click();
+      await flush();
+      const question = q(element, "c-apply-weeks");
+      expect(question.sourceId).toBe(
+        draft(WITH_SWIM, ["1,2,", "1,,"]).schedule.schedule.id
+      );
+      expect(question.sourceName).toBe("Week 1");
+      expect(question.weeks).toEqual([{ label: "Week 2", value: "w2" }]);
+      // WEEK-6.1: nothing is asked of another week until the person has opened it, and edits wait.
+      expect(q(element, '[data-id="versions"]').busy).toBe(true);
+      question.dispatchEvent(
+        new CustomEvent("close", { detail: { sourceChanged: false } })
+      );
+      await flush();
+      expect(q(element, "c-apply-weeks")).toBeNull();
+      expect(q(element, '[data-id="versions"]').busy).toBe(false);
+    }
+  );
 
   it("lists the week's versions, each with Restore", async () => {
     const element = await render(draft(WITH_SWIM, ["1,2,", "1,,"]));

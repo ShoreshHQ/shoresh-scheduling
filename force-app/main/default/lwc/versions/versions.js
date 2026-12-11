@@ -33,8 +33,8 @@ function keepOwnUndo(event) {
  * reads them out from its own.
  * label: the words on the button instead of "Versions" (the Schedules page names the version
  * on screen there, "Published Oct 18, 2:40 PM"); the button is still named "…, Versions".
- * applyLabel: the words on Apply to other weeks (WEEK-6.2; on Generated Schedule in every season,
- * WEEK-6.19). copyLabel: the words on Copy from another week (Generated Schedule, WEEK-6.20).
+ * applyLabel: the words on Apply to other weeks (WEEK-6.2, WEEK-6.19). copyLabel: the words on
+ * Copy from another week (Generated Schedule, WEEK-6.20).
  * unread: why the list couldn't be read (WEEK-6.12), said in it instead of "None yet".
  * Fires: open { id } (Restore when restore), rename { id, name, onDone(saved) },
  * delete { id }, save { name, onDone(saved) }, apply, copy
