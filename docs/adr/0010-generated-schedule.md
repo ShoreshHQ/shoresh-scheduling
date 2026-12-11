@@ -335,8 +335,8 @@ schedules (`checkWeek`), never stored, and over the weekly limit dots only the s
       View says "deleted since" too, the same on both screens (`groups` in
       `shoreshScheduleViews`, Greg 2026-10-19). The week a Lock or a hand edit answers
       with is marked the same way (`SlotSaves.weekAfter`, the one week every save on both
-      screens answers with: the Schedules page's marks, names as saved; Manual Build then puts
-      setup's names now on it), so a note never comes
+      screens answers with: the Schedules page's marks; both screens then put setup's names now
+      on it, WEEK-6.21 below), so a note never comes
       and goes between opening the week and changing it. **The words (Greg, 2026-10-20: the leftover
       wording calls follow the desktop):** the mark reads **(removed)**, as the desktop's
       "Activity (removed)" / "Event (removed)" (`SlotCell.jsx`, `EventCell.jsx`,
@@ -415,7 +415,8 @@ schedules (`checkWeek`), never stored, and over the weekly limit dots only the s
       is._, Manual Build's words), and it is never newly placed;
     - **Fill the open cells changes only cells that were Open** (the engine keeps every filled
       cell, §3), so it can't replace a week without the version Rebuild keeps;
-    - names come from the server: an activity's from setup now, anything else's as saved.
+    - names saved come from the server: an activity's from setup now, anything else's as saved
+      (shown, all are setup's now: WEEK-6.21 below).
       Rule bends (over a weekly limit, twice a day, not set up for a group, groups at once, same
       division, place capacity) are allowed: the engine flags them.
 19. **Permissions** (decision 8): the Shoresh Scheduler permission set gets
@@ -1193,6 +1194,10 @@ neither (it freezes the week at Start; ADR 0008 part 6 has the detail).
       position, and an Open cell kept empty. A lock goes only with the placement it kept, when the
       director chose to take that placement out; fixed and recurring activities are never locked
       (§34). Manual Build's draft has no locks, so nothing changes there.
+    - **Whose choice it takes (2026-12-11, LOCK-5.6):** an unlocked activity is the build's (a
+      hand edit locks its cell), so an AI is not told it was chosen by hand and is not made to
+      ask first; it said both until then. One unlocked after a hand edit can't be told from one
+      built, and Rebuild already treats it as the engine's; the version below still keeps it.
     - **The way back:** a change that takes away or replaces a placement keeps the week as it was
       first, _Before Update to match setup_ (Auto-saved, Origin Generated, its option and locks),
       **once per opening of the list**, as on Manual Build. Versions lists it at once.
@@ -1212,6 +1217,13 @@ neither (it freezes the week at Start; ADR 0008 part 6 has the detail).
       draft, so Manual Build's bound is unchanged); a version or published schedule is refused.
       `SetupMatchController` is already in the Shoresh Scheduler permission set. No new objects,
       fields, picklist values or global members.
+
+    - **Setup's names now (2026-12-11, WEEK-6.21):** §3 said a rename shows the new name, as in
+      Manual Build, but only a build renamed anything (activities), so the screen, Publish and
+      the AI's draft read kept the old names, and Update to match setup of one day mixed the
+      two. All now show setup's names (`ManualBuildNamesNow`), as Manual Build does with the
+      same exceptions, and so do special days' and events' own schedules on both screens
+      (SPECIAL-1.8). Nothing saved is rewritten, and versions stay as they were.
 
 ## Tests (setup changed)
 

@@ -5,9 +5,8 @@
  * (SetupMatchController.updateToMatchSetup) of the changes named by key, done only while the week
  * is still as read_setup_changes read it (seen), with the week locked as its screen's save locks
  * it; otherwise refused (409), nothing changed. As on the screen, the update keeps a version
- * ("Before Update to match setup", Auto-saved) only when a change replaces what was chosen by
- * hand, and the screen has no Undo for it: that version is the way back (API-1.14). A change that
- * replaces what was chosen by hand (a placement, locked or not, or a cell locked empty, LOCK-5.6)
+ * ("Before Update to match setup", Auto-saved) only when a change replaces a placement, and the screen has no Undo for it: that version is the way back (API-1.14). A change that
+ * replaces what was chosen by hand (a placement of theirs, or a cell locked empty, LOCK-5.6)
  * is the person's own work: Shoresh asks first (API-1.106), naming each cell it replaces.
  */
 @RestResource(urlMapping='/v1/update_to_match_setup')
@@ -117,7 +116,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
 
   /**
    * The screens' own update of the changes named, on the week as read (stamp): whether it kept
-   * the week first, as it does when a change replaces what was chosen by hand.
+   * the week first, as it does when a change replaces a placement.
    */
   private static Boolean makeChanges(
     AgentWeeks.Week week,

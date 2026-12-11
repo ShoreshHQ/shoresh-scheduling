@@ -256,4 +256,63 @@ private class SetupMatchDayTest {
     Assert.areEqual('Chugim goes here', compared.changes[0].lines[0].reason);
     Assert.isFalse(compared.changes[0].takesChoices);
   }
+
+  // LOCK-5.6: on Generated Schedule only an unlocked activity is the build's. A lock, and what a
+  // build never places (a special event), stay the director's own choice.
+  @IsTest
+  static void onGeneratedScheduleOnlyAnUnlockedActivityIsTheBuilds() {
+    SetupMatchRules rules = rules();
+    rules.built = true;
+    ScheduleGrid.Item fair = new ScheduleGrid.Item(
+      'S',
+      fakeId(SpecialEvent__c.SObjectType, 1),
+      'Fair'
+    );
+    List<String> row = new List<String>{ '', '1', '', '', '', '' };
+    ScheduleGrid locked = day(SWIM, row.clone());
+    ScheduleGridLocks.lock(locked, new List<Integer>{ 0, 1 });
+    List<ScheduleGrid> grids = new List<ScheduleGrid>{
+      day(SWIM, row.clone()),
+      locked,
+      day(fair, row.clone())
+    };
+    List<Boolean> choices = new List<Boolean>{ false, true, true };
+    for (Integer i = 0; i < grids.size(); i++) {
+      SetupMatch.Change change = new SetupMatchDay(rules, MONDAY)
+        .compare(grids[i], null)
+        .changes[0];
+      Assert.areEqual(choices[i], change.takesChoices, 'case ' + i);
+      Assert.isTrue(change.takesPlacements, 'case ' + i);
+    }
+  }
+
+  // DIV-1.4: a day's groups coming and going are named with their division too.
+  @IsTest
+  static void aDaysSummaryNamesAGroupOfASharedNameWithItsDivision() {
+    Id other = fakeId(Group__c.SObjectType, 2);
+    Division__c juniors = new Division__c(Name = 'Juniors');
+    Division__c seniors = new Division__c(Name = 'Seniors');
+    GeneratedSetup setup = new GeneratedSetup(
+      new Program__c(Name = 'Main'),
+      new Week__c(Name = 'Week 1')
+    );
+    setup.groups = new List<Group__c>{
+      new Group__c(Id = GROUP_ID, Name = 'Group A', Division__r = juniors),
+      new Group__c(Id = other, Name = 'Group A', Division__r = seniors)
+    };
+    ScheduleGrid was = day(SWIM, new List<String>{ '', '', '', '', '', '' });
+    ScheduleGrid target = day(SWIM, new List<String>{ '', '', '', '', '', '' });
+    target.groups.add(
+      new ScheduleGrid.GroupRef(String.valueOf(other), 'Group A')
+    );
+    target.rows.add(new List<String>{ '', '', '', '', '', '' });
+    setup.blocks = new List<TimeBlock__c>();
+    setup.exceptions = new List<WeekException__c>();
+    SetupMatchRules rules = new SetupMatchRules(setup)
+      .shownOver(new List<ScheduleGrid>{ was, target });
+    Assert.areEqual(
+      'Monday: Group A (Seniors) added',
+      new SetupMatchDay(rules, MONDAY).compare(was, target).changes[0].summary
+    );
+  }
 }

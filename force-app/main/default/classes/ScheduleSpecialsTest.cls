@@ -496,4 +496,86 @@ private class ScheduleSpecialsTest {
       Assert.areEqual(rows.size(), carried(publishedId).size());
     }
   }
+
+  // SPECIAL-1.8: what is renamed in setup after a special day's own schedule was made shows its
+  // new name there as in the rest of the week: on its page, on the build screens, and in what
+  // Publish puts out. What is saved keeps its names.
+  @IsTest
+  static void aSpecialDaysScheduleShowsSetupsNamesNow() {
+    // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(kept)) {
+      Map<String, Id> ids = kept;
+      swimInFieldDay(ids);
+      Database.update(
+        new List<SObject>{
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+          new Activity__c(Id = ids.get('Swim'), Name = 'Splash')
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+
+      SpecialSchedule.PlanView page = SpecialScheduleController.openPlan(
+        ids.get('Field Day')
+      );
+      Test.startTest();
+      ManualBuildViews.DraftView build = ManualBuildController.getDraft(
+        ids.get('Main'),
+        ids.get('Week 1')
+      );
+      ScheduleViews.ScheduleView published = SchedulesController.openSchedule(
+        publishNow(ids.get('Draft')).published.id
+      );
+      Test.stopTest();
+
+      String row = 'Bunk Nine: Splash,,Lunch break';
+      Assert.areEqual(
+        row,
+        SpecialScheduleTestData.cells(page.schedule.days[0])[0]
+      );
+      Assert.areEqual(
+        row,
+        SpecialScheduleTestData.cells(build.specials.days[0].plan)[0]
+      );
+      Assert.areEqual(
+        row,
+        SpecialScheduleTestData.cells(published.specials.days[0].plan)[0]
+      );
+      // The rest of the week says the same.
+      Assert.areEqual('Bunk Nine', published.days[0].groups[0].name);
+      // An event's stations are its own, never looked up.
+      Assert.areEqual('Blue', published.specials.events[0].plan.groups[0].name);
+      ScheduleGrid saved = SpecialPlans.read(ids.get('Field Day')).grid;
+      Assert.areEqual('Group A', saved.groups[0].name);
+    }
+  }
+
+  // SPECIAL-1.8, PUB-4.2: a published copy's special day stays as it was published; the rename
+  // is something to publish.
+  @IsTest
+  static void aRenameLeavesAPublishedSpecialDayAsItWasPublished() {
+    // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(kept)) {
+      Map<String, Id> ids = kept;
+      Test.startTest();
+      Id publishedId = publishNow(ids.get('Draft')).published.id;
+      Database.update(
+        new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+        AccessLevel.SYSTEM_MODE
+      );
+      ScheduleViews.ScheduleView published = SchedulesController.openSchedule(
+        publishedId
+      );
+      SchedulePublish.Preview preview = ManualBuildController.previewPublish(
+        ids.get('Draft')
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        'Group A',
+        published.specials.days[0].plan.groups[0].name
+      );
+      Assert.isTrue(preview.published.changedSince);
+    }
+  }
 }

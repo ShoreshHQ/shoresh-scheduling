@@ -43,7 +43,7 @@ public with sharing class SetupMatchDay {
     names = new SetupMatchNames(rules, was, target);
     before = new SetupMatchCells(was);
     locks = new SetupMatchLocks(was);
-    choices = new SetupMatchChoices(before, locks);
+    choices = new SetupMatchChoices(before, locks, rules.built);
     // Why each placement left out of the day now can't go (none when the day goes).
     Map<String, String> carried = new Map<String, String>();
     if (target != null) {
@@ -135,6 +135,7 @@ public with sharing class SetupMatchDay {
       )
     );
     change.takesChoices = choices.takesAny(cells);
+    change.takesPlacements = choices.takesPlacements(cells);
     cellsByKey.put(change.key, cells);
     changes.add(change);
   }

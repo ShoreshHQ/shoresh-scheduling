@@ -12,6 +12,8 @@ public with sharing class AgentLockScope {
   // The week, and the camp's words for what is refused (CORE-1.0), read only when refusing.
   private AgentWeeks.Week week;
   private CampLabels campWords;
+  // What the screen calls the week's groups (DIV-1.4).
+  private GroupNamesShown shown;
 
   /** The scope body names in the week, for action (Lock or Unlock). */
   public AgentLockScope(
@@ -26,6 +28,9 @@ public with sharing class AgentLockScope {
     String dayAsked = scoped(AgentFields.text(body, 'day'), 'day');
     String timeAsked = AgentFields.text(body, 'time');
     checkAsked(dayAsked, groupAsked, timeAsked);
+    if (String.isNotBlank(groupAsked)) {
+      nameAsShown(String.isNotBlank(timeAsked));
+    }
     ScheduleGrid grid = null;
     if (String.isNotBlank(dayAsked)) {
       ScheduleDays.DayGrid day = AgentWeeks.dayOf(days, dayAsked, week.name);
@@ -36,7 +41,7 @@ public with sharing class AgentLockScope {
     if (String.isNotBlank(groupAsked)) {
       ScheduleGrid.GroupRef found = groupIn(gridsOf(days, grid), groupAsked);
       change.groupId = found.id;
-      names.add(found.name);
+      names.add(shown.nameOf(found.id, found.name));
     }
     if (change.dateValue != null) {
       names.add(DayWords.say(change.dateValue));
@@ -47,6 +52,22 @@ public with sharing class AgentLockScope {
       names.add(block.name);
     }
     place = String.join(names, ' · ');
+  }
+
+  /**
+   * The days by the names the screen shows, setup's now (WEEK-6.21), so a group, and a time block
+   * when one is asked for, is found by them.
+   */
+  private void nameAsShown(Boolean withBlocks) {
+    List<TimeBlock__c> blocks = withBlocks
+      ? ProgramReads.blocksOf(week.program.Id)
+      : new List<TimeBlock__c>();
+    List<Group__c> groups = ProgramReads.groupsOf(week.program.Id);
+    List<SObject> named = new List<SObject>();
+    named.addAll(blocks);
+    named.addAll(groups);
+    new ManualBuildNamesNow(named, blocks).applyTo(days);
+    shown = new GroupNamesShown(gridsOf(days, null), groups);
   }
 
   /**
@@ -151,11 +172,16 @@ public with sharing class AgentLockScope {
       List<String> here = new List<String>();
       for (ScheduleGrid.GroupRef g : each.groups) {
         here.add(g.name);
-        if (!names.contains(g.name)) {
-          names.add(g.name);
+        String said = shown.nameOf(g.id, g.name);
+        if (!names.contains(said)) {
+          names.add(said);
         }
       }
       Integer found = onlyOne(here, asked, 'Group');
+      if (found < 0) {
+        // Two of one name, said with the division the screen shows them with.
+        found = onlyOne(shownIn(each), asked, 'Group');
+      }
       if (found >= 0) {
         return each.groups[found];
       }
@@ -168,6 +194,14 @@ public with sharing class AgentLockScope {
         '" in this schedule. ' +
         AgentWeeks.namesSaid(words().pluralInSentence('Group'), names)
     );
+  }
+
+  private List<String> shownIn(ScheduleGrid grid) {
+    List<String> result = new List<String>();
+    for (ScheduleGrid.GroupRef g : grid.groups) {
+      result.add(shown.nameOf(g.id, g.name));
+    }
+    return result;
   }
 
   /** The time block by its name ("Period 2") or its start ("09:00"), as AgentCell finds it. */

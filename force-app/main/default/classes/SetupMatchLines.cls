@@ -147,7 +147,7 @@ public with sharing class SetupMatchLines {
     Set<String> nowGroups = SetupMatchCells.ids(now.groupIds());
     for (ScheduleGrid.GroupRef grp : now.groups) {
       if (!wasGroups.contains(SetupMatchCells.normal(grp.id))) {
-        parts.add(grp.name + ' added');
+        parts.add(names.groupName(SetupMatchCells.normal(grp.id)) + ' added');
       }
     }
     for (ScheduleGrid.GroupRef grp : was.groups) {

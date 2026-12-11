@@ -1,9 +1,9 @@
 /**
  * The week after a save (SlotSaves.weekAfter), on Generated Schedule, as a scheduler with the
- * Shoresh Scheduler permission set: a Lock and a hand edit answer with the week exactly as the
- * Schedules page and opening the week show it, names as saved (an activity renamed since keeps
- * its saved name, as on opening; an activity deleted since is marked so, as on opening), and
- * working it out reads no setup. Camp and helpers:
+ * Shoresh Scheduler permission set: a Lock and a hand edit answer with the week exactly as
+ * opening the week shows it, by setup's names now (WEEK-6.21; an activity deleted since keeps
+ * its saved name and is marked so, as on opening and on the Schedules page), and working it out
+ * reads no setup. Camp and helpers:
  * GeneratedTestData (Group A, Group B, Group C; Period 1 with Flagpole, Period 2 with Gym games
  * after the first Generate, Lunch with Rest for Group C on Mondays). Synthetic camp.
  */
@@ -78,8 +78,9 @@ private class SlotSavesWeekAfterTest {
     return kinds.size();
   }
 
+  // WEEK-6.21
   @IsTest
-  static void aLockAnswersWithTheWeekAsOpeningAndTheSchedulesPageShowIt() {
+  static void aLockAnswersWithTheWeekAsOpeningShowsIt() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedThenRenamed(ids);
@@ -98,18 +99,16 @@ private class SlotSavesWeekAfterTest {
       Integer before = Limits.getQueries();
       ScheduleViews.ScheduleView week = SlotSaves.weekAfter(draftId, null);
       Integer weekQueries = Limits.getQueries() - before;
-      ScheduleViews.ScheduleView page = ScheduleViews.open(draftId);
       GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
       Test.stopTest();
       Assert.isFalse(locked.conflict);
-      Assert.areEqual(JSON.serialize(page), JSON.serialize(locked.schedule));
       Assert.areEqual(
         JSON.serialize(opened.days),
         JSON.serialize(locked.schedule.days)
       );
       Assert.areEqual(opened.revision, locked.revision);
       Assert.areEqual(
-        'Gym games',
+        'Court games',
         mondayName(locked.schedule, ids.get('Gym games'))
       );
       // Reads no setup: the schedule, its days, and one look-up per kind of record they name.
@@ -125,8 +124,9 @@ private class SlotSavesWeekAfterTest {
     }
   }
 
+  // WEEK-6.21
   @IsTest
-  static void aHandEditAnswersWithTheWeekAsOpeningAndTheSchedulesPageShowIt() {
+  static void aHandEditAnswersWithTheWeekAsOpeningShowsIt() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedThenRenamed(ids);
@@ -138,18 +138,16 @@ private class SlotSavesWeekAfterTest {
         new List<SlotEdits.Edit>{ swim },
         seen
       );
-      ScheduleViews.ScheduleView page = ScheduleViews.open(draftId);
       GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
       Test.stopTest();
       Assert.isTrue(edited.conflicts.isEmpty());
-      Assert.areEqual(JSON.serialize(page), JSON.serialize(edited.schedule));
       Assert.areEqual(
         JSON.serialize(opened.days),
         JSON.serialize(edited.schedule.days)
       );
       Assert.areEqual(opened.revision, edited.revision);
       Assert.areEqual(
-        'Gym games',
+        'Court games',
         mondayName(edited.schedule, ids.get('Gym games'))
       );
     }

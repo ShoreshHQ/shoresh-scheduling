@@ -136,8 +136,18 @@ public with sharing class WeekSpecials {
       grids.add(grid);
       notEvents.add(false);
     }
+    // By setup's names now, as the rest of the week (SPECIAL-1.8).
+    List<ScheduleGrid> plansShown = new List<ScheduleGrid>();
+    for (ScheduleDays.DayGrid grid : grids) {
+      plansShown.add(grid.grid);
+    }
+    Set<String> there = ManualBuildSetupNow.nameSpecials(plansShown, groups);
     // Its time blocks are its own (never "removed"), its groups and items looked up.
-    List<ScheduleViews.DayView> views = SpecialPlanDay.ofAll(grids, notEvents);
+    List<ScheduleViews.DayView> views = SpecialPlanDay.ofAll(
+      grids,
+      notEvents,
+      there
+    );
     for (Integer i = 0; i < views.size(); i++) {
       result.days[i].plan = views[i];
     }

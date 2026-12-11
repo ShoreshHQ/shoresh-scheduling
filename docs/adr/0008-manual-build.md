@@ -841,7 +841,7 @@ Build round 1 #5); a setup rename shows the new name, with no dot (round 2 #3).
    out again. The director sees it and chooses; nothing is resolved silently.
    The words join any other dot on the placement after " · " (_Not set up for Bunk 2 · Deleted
    from setup_). The editor takes them as `setupDots` (cell key to words); that is its only
-   change. Cells are compared by record Id, so a rename is never a dot: Manual Build shows the
+   change. Cells are compared by record Id, so a rename is never a dot: Manual Build (and Generated Schedule, WEEK-6.21) shows the
    draft's time blocks, groups, activities and fixed and recurring activities by their names in
    setup now (`ManualBuildNamesNow`), on opening the week and in the week every save sends
    back, and Publish puts out those names, so what staff read is what the director sees (the

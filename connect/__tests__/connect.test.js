@@ -7023,6 +7023,104 @@ describe("Shoresh for AI tools and the command line", () => {
     });
   });
 
+  // API-1.123, DIV-1.4
+  it("draftNamesSameNamedGroupsAsItsScreen: two groups of one name are named with their divisions, are asked for by those names, and a cell edit finds them so", async () => {
+    const twoBunkOnes = (day) => ({
+      ...day,
+      groups: day.groups.map((g) => ({ ...g, name: "Bunk 1" }))
+    });
+    const LWC = "../../force-app/main/default/lwc";
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
+    const draft = fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]);
+    draft.schedule.days = draft.schedule.days.map(twoBunkOnes);
+    const [first, second] = draft.schedule.days[0].groups;
+    const division = (name, group) => ({
+      division: { Name: name },
+      groups: [{ Id: group.id }]
+    });
+    const body = {
+      draft,
+      setup: {
+        programs: [
+          {
+            divisions: [division("Juniors", first), division("Seniors", second)]
+          }
+        ]
+      },
+      labels: [],
+      accepted: "[]"
+    };
+    const asked = {
+      season: "Summer 2026",
+      week: "Week 1",
+      program: "Main",
+      schedule: "Manual Build"
+    };
+    const modules = {
+      checks: async () => familyModules("checks"),
+      edits: async () => familyModules("edits")
+    };
+    const read = async (extra) => {
+      const got = await call(
+        "read_week_draft",
+        { ...asked, ...extra },
+        {
+          run: async () => `HTTP/1.1 200\n\n${JSON.stringify(body)}`,
+          ...modules
+        }
+      );
+      return got.ok ? JSON.parse(got.text) : got;
+    };
+    const all = await read({});
+    const group = all.columns.indexOf("group");
+    expect(all.groups_with_the_same_name).toBeUndefined();
+    expect([...new Set(all.rows.map((r) => r[group]))]).toEqual([
+      "Bunk 1 (Juniors)",
+      "Bunk 1 (Seniors)"
+    ]);
+    expect(JSON.stringify(all.rows)).not.toContain("of 2 called");
+    const one = await read({ group: "Bunk 1 (Seniors)" });
+    expect([...new Set(one.rows.map((r) => r[group]))]).toEqual([
+      "Bunk 1 (Seniors)"
+    ]);
+    expect(await read({ group: "Bunk 1" })).toMatchObject({
+      ok: false,
+      text: '"Bunk 1 (Juniors)" and "Bunk 1 (Seniors)" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.'
+    });
+    expect(await read({ group: "Bunk 9" })).toMatchObject({
+      ok: false,
+      text: expect.stringContaining(
+        "The groups: Bunk 1 (Juniors), Bunk 1 (Seniors)."
+      )
+    });
+    // A cell edit takes the name the read gave.
+    const sent = [];
+    const queue = [
+      `HTTP/1.1 200\n\n${JSON.stringify(body)}`,
+      `HTTP/1.1 200\n\n${JSON.stringify({ message: "Done." })}`
+    ];
+    const edited = await call(
+      "change_schedule_cell",
+      {
+        ...asked,
+        day: "Monday",
+        group: "Bunk 1 (Seniors)",
+        time: "Lunch",
+        activity: "Soccer",
+        was: "Open"
+      },
+      {
+        run: async (args, stdin) => {
+          sent.push(stdin);
+          return queue.shift();
+        },
+        ...modules
+      }
+    );
+    expect(edited).toMatchObject({ ok: true });
+    expect(JSON.parse(sent[1]).runs[0].groupId).toBe(second.id);
+  });
+
   // API-1.123
   it("draftDaysNotReadAreNeverRefused: when no day can be read the answer says so, for any group or day asked for, instead of refusing the group", async () => {
     const unread = (day) => ({ ...day, problem: "It can't be opened." });

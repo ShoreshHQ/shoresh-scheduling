@@ -39,8 +39,6 @@ public with sharing class SlotSaves {
   // change): a large week's edit has hundreds of runs a day (CORE-6.22).
   private List<String> groupIdsOf;
   private List<String> blockIdsOf;
-  // Setup now on the setup saveOn read (not by makeWith): what is still there and its names.
-  private ManualBuildNamesNow names;
 
   /** What a run adds on a draft that keeps locks (Generated Schedule: GeneratedEdits); Manual Build has none. */
   public interface RunLocks {
@@ -72,28 +70,21 @@ public with sharing class SlotSaves {
 
   /**
    * Makes the edits that still fit, in order; the answer has the week after the save (weekAfter),
-   * by setup's names now as Manual Build shows it (ManualBuildNamesNow).
+   * by setup's names now as both build screens show it (ManualBuildNamesNow, WEEK-6.21).
    */
   public static SlotEdits.Result save(
     Id scheduleId,
     List<SlotEdits.Edit> edits
   ) {
-    SlotSaves saves = new SlotSaves();
-    SlotEdits.Result result = saves.saveOn(
-      ManualDrafts.locked(scheduleId),
-      edits
-    );
-    saves.names.applyTo(result.schedule);
-    return result;
+    return new SlotSaves().saveOn(ManualDrafts.locked(scheduleId), edits);
   }
 
   /**
    * The week every save on both build screens answers with: the schedule as it now is, its days
    * by the names they were saved with, and anything deleted since marked exactly as the Schedules
    * page marks it (ScheduleViews.open), so the same week always shows the same notes, whichever
-   * answer it came from (repo docs/adr/0010, "deleted since"). Generated Schedule shows it as it
-   * is, as on opening the week (GeneratedInputs): after a Lock or Unlock (GeneratedLocks) and a
-   * hand edit (saveLocked). Manual Build puts setup's names now on it (save). known: records the
+   * answer it came from (repo docs/adr/0010, "deleted since"). Every save (saveOn) and a Lock or
+   * Unlock (GeneratedLocks) then puts setup's names now on it (WEEK-6.21). known: records the
    * save has just read in user mode, so they are not looked for again; null when it read none.
    */
   public static ScheduleViews.ScheduleView weekAfter(
@@ -132,8 +123,7 @@ public with sharing class SlotSaves {
 
   /**
    * The same, on a draft the caller has locked (Generated Schedule's hand edit:
-   * GeneratedHandEdit), each run going by locks. The answer has the week after the save as it is
-   * (weekAfter).
+   * GeneratedHandEdit), each run going by locks. The answer has the week after the save, as save's.
    */
   public static Saved saveLocked(
     Schedule__c draft,
@@ -179,8 +169,13 @@ public with sharing class SlotSaves {
       edits
     );
     // Setup now, on the setup the save read: what is still there and what it is called.
-    names = ManualBuildSetupNow.of(days.values(), setup.blocks, setup.groups);
+    ManualBuildNamesNow names = ManualBuildSetupNow.of(
+      days.values(),
+      setup.blocks,
+      setup.groups
+    );
     result.schedule = weekAfter(schedule.Id, names.stillThere());
+    names.applyTo(result.schedule);
     return result;
   }
 

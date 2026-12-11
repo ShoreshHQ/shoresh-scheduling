@@ -12,7 +12,8 @@ public with sharing class SpecialPlanDay {
   public static ScheduleViews.DayView of(
     ScheduleGrid grid,
     String problem,
-    SpecialSchedule.Owner owner
+    SpecialSchedule.Owner owner,
+    Set<String> known
   ) {
     ScheduleDays.DayGrid read = new ScheduleDays.DayGrid();
     read.day = SpecialSchedule.PLAN_DAY;
@@ -20,7 +21,8 @@ public with sharing class SpecialPlanDay {
     read.problem = problem;
     return ofAll(
       new List<ScheduleDays.DayGrid>{ read },
-      new List<Boolean>{ owner.isEvent() }
+      new List<Boolean>{ owner.isEvent() },
+      known
     )[0];
   }
 
@@ -33,6 +35,15 @@ public with sharing class SpecialPlanDay {
     List<ScheduleDays.DayGrid> plans,
     List<Boolean> isEvent
   ) {
+    return ofAll(plans, isEvent, null);
+  }
+
+  /** The same, with records already read and so known to be there (null: none): not looked for. */
+  public static List<ScheduleViews.DayView> ofAll(
+    List<ScheduleDays.DayGrid> plans,
+    List<Boolean> isEvent,
+    Set<String> known
+  ) {
     List<ScheduleDays.DayGrid> readable = new List<ScheduleDays.DayGrid>();
     for (ScheduleDays.DayGrid plan : plans) {
       if (plan.grid != null) {
@@ -41,7 +52,7 @@ public with sharing class SpecialPlanDay {
     }
     Set<String> there = readable.isEmpty()
       ? new Set<String>()
-      : ScheduleRefs.stillThere(readable);
+      : ScheduleRefs.stillThere(readable, known);
     List<ScheduleViews.DayView> result = new List<ScheduleViews.DayView>();
     for (Integer i = 0; i < plans.size(); i++) {
       result.add(build(plans[i], isEvent[i], there));

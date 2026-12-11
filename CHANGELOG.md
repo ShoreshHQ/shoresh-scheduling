@@ -63,6 +63,13 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- A bunk, activity or time block you rename after building a week on Generated Schedule shows its
+  new name on the screen, when you publish, and to your AI, every day of the week; a special day's
+  own schedule does too, on both build screens (2026-12-11).
+- Your AI no longer says Update to match setup replaces what you chose by hand when the build put
+  it there (2026-12-11).
+- Update to match setup's list, and your AI's read of a week, name two bunks of one name with
+  their division (2026-12-11).
 - A Flow that sends your schedules as a connection user shown the season Read Only (as the setup
   guide's Flow steps say; they now also say which user a Flow runs as) now has its failed sends shown on Settings; before, they were lost
   (2026-11-30).
