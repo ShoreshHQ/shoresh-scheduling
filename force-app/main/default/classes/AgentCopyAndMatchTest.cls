@@ -381,7 +381,7 @@ private class AgentCopyAndMatchTest {
   // chosen by hand when nothing shows it was, LOCK-5.6), and changes nothing until the person's
   // yes.
   @IsTest
-  static void anUpdateThatReplacesAPlacementAsksFirst() {
+  static void anUpdateThatReplacesAHandPlacementAsksFirst() {
     System.runAs(TestData.scheduler()) {
       Id draftId = weekWithSwimGone(GeneratedTestData.camp());
       Map<String, Object> weekAsked = weekAsk(draftId);
