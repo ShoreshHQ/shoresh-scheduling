@@ -56,12 +56,13 @@ describe("the picture", () => {
   // ELECT-2.12: draft seats left on a schedule the week had published before are said apart, in
   // the server's words.
   it("ELECT-2.12: seats on an earlier published schedule are named with how to get to them", () => {
+    const earlier =
+      '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Unpublish Week 1 and publish it again, then finalize, then clear.';
     const weeks = PICTURE.weeks.map((week) => ({
       ...week,
-      workingEarlier: week.weekId === "w1" ? ["Chugim · Week 1"] : []
+      workingEarlier: week.weekId === "w1" ? ["Chugim · Week 1"] : [],
+      workingEarlierWhy: week.weekId === "w1" ? [earlier] : []
     }));
-    const earlier =
-      '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Publish again and finalize first, then clear.';
     const one = clearBoard({ ...PICTURE, weeks }, "w1", t);
     expect(one.columns[0].runs).toMatchObject({ final: false, state: "Draft" });
     expect(workingWords(one)).toBe(earlier);

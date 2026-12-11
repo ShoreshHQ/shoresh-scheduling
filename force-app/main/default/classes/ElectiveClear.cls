@@ -72,6 +72,9 @@ public with sharing class ElectiveClear {
     // The same, left on a schedule the week had published before (ELECT-2.12): no screen opens them.
     @AuraEnabled
     public List<String> workingEarlier = new List<String>();
+    // What Clear says of them, each with the steps that reach it (ElectiveClearEarlier).
+    @AuraEnabled
+    public List<String> workingEarlierWhy = new List<String>();
 
     /** A Committed run of the week (its Name and schedule). */
     public void addWorking(ElectiveRun__c run) {
@@ -263,25 +266,22 @@ public with sharing class ElectiveClear {
     for (WeekCounts week : picture.weeks) {
       if (weekId == null || week.weekId == weekId) {
         working.addAll(week.working);
-        earlier.addAll(week.workingEarlier);
+        earlier.addAll(week.workingEarlierWhy);
       }
     }
     // The screen's advice is the screen's: an AI hears only what is wrong (API-1.105). The screen
     // says the same before Clear is pressed (c/electiveSeats clear.js, workingWords).
     String said = (stillWorkedOn(working, '.', 'Finalize first, then clear.') +
       ' ' +
-      stillWorkedOn(
-        earlier,
-        ', on an earlier published schedule.',
-        'Publish again and finalize first, then clear.'
-      ))
+      String.join(earlier, ' '))
       .trim();
     if (said != '') {
       throw new SchedulingException(said);
     }
   }
 
-  private static String stillWorkedOn(
+  /** '"Chugim · Week 2" is still being worked on' and ending, and on a screen, what to do. */
+  public static String stillWorkedOn(
     List<String> names,
     String ending,
     String fix

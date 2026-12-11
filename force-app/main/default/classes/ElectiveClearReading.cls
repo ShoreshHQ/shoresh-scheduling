@@ -69,6 +69,7 @@ public with sharing class ElectiveClearReading {
         ElectiveSet__c,
         Schedule__r.Status__c,
         Schedule__r.PublishedAt__c,
+        Schedule__r.Program__c,
         Status__c,
         Revision__c,
         FinalizedAt__c,
@@ -105,6 +106,7 @@ public with sharing class ElectiveClearReading {
         week.lastFinalized = later(week.lastFinalized, run.FinalizedAt__c);
       }
     }
+    ElectiveClearEarlier.explain(runs, weeks);
   }
 
   private static Datetime later(Datetime held, Datetime other) {

@@ -949,9 +949,12 @@ screen, and other programs' electives.
       does any run left on an earlier published schedule of the week: of each set, the Committed
       and the Final on the newest schedule that has one. An older Committed one, where a newer has
       taken its place, stays where it is: one set never has two on a schedule (ELECT-2.8). It is
-      freed by finalizing the newer and publishing again. Until then no screen opens it and it
+      freed by finalizing the newer, then unpublishing and publishing again (Publish alone does
+      nothing while the draft is as it was published). Until then no screen opens it and it
       holds up Clear (choice 57), which therefore names it apart: "… is still being worked on, on
-      an earlier published schedule. Publish again and finalize first, then clear." An AI's
+      an earlier published schedule. Unpublish Week 2 and publish it again, then finalize, then
+      clear.", without Unpublish when nothing is published, and with building it first when it isn't
+      built (`ElectiveClearEarlier`). An AI's
       changes and Finalize take the week's own seats, never a version's when there are others.
     - **System mode** (reviewer-notes.md, row 16): the runs are found and moved whoever publishes.
     - **Order of locks**: the runs on the week's published schedules, then their sets, then the

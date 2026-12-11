@@ -186,7 +186,7 @@ private class SeatsLeftBehindTest {
       String leftSaid = clearRefused(camp);
       Test.stopTest();
 
-      String earlier = '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Publish again and finalize first, then clear.';
+      String earlier = '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Publish Week 1, then finalize, then clear.';
       Assert.areEqual(
         '"Chugim · Week 1" is still being worked on. Finalize first, then clear. ' +
         earlier,
@@ -201,6 +201,62 @@ private class SeatsLeftBehindTest {
           WHERE Week__c = :camp.ids.get('Week 1')
         ],
         'Nothing cleared'
+      );
+    }
+  }
+
+  // ELECT-2.12: with the week published and its draft unchanged, publishing again would do nothing:
+  // Clear says to unpublish first, and doing so brings the seats where they can be finalized.
+  @IsTest
+  static void whatClearSaysToDoReachesTheSeats() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
+      Id own = leftBehind(camp);
+      Id second = PublishedSeats.publish(camp.scheduleId, null);
+      Database.update(
+        new List<ElectiveRun__c>{
+          new ElectiveRun__c(Id = own, Status__c = 'Final'),
+          new ElectiveRun__c(
+            Id = camp.runId,
+            Schedule__c = PublishedSeats.first
+          )
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+
+      Test.startTest();
+      String said = clearRefused(camp);
+      ManualBuildController.unpublish(camp.scheduleId, second);
+      Id third = PublishedSeats.publish(camp.scheduleId, null);
+      Test.stopTest();
+
+      Assert.areEqual(
+        '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Unpublish Week 1 and publish it again, then finalize, then clear.',
+        said
+      );
+      Assert.areEqual(third, PublishedSeats.runNow(camp.runId).Schedule__c);
+    }
+  }
+
+  // ELECT-2.12: on a week no longer built there is nothing to publish yet: Clear says to build it.
+  @IsTest
+  static void aWeekNoLongerBuiltIsToBeBuiltFirst() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
+      ManualBuildController.unpublish(camp.scheduleId, PublishedSeats.first);
+      Database.update(
+        new ElectiveRun__c(Id = camp.runId, Schedule__c = PublishedSeats.first),
+        AccessLevel.SYSTEM_MODE
+      );
+      Database.delete(camp.scheduleId, AccessLevel.SYSTEM_MODE);
+
+      Test.startTest();
+      String said = clearRefused(camp);
+      Test.stopTest();
+
+      Assert.areEqual(
+        '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Build Week 1, then publish it, then finalize, then clear.',
+        said
       );
     }
   }
