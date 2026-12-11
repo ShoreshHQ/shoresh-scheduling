@@ -154,9 +154,9 @@ public with sharing class SchedulePublish {
     Preview result = new Preview();
     List<ScheduleDays.DayGrid> days = readable(ScheduleDays.read(draft.Id));
     result.revisions = WeekTickets.stamp(days);
-    List<Group__c> groups = ManualBuildSetupNow.asShown(draft, days);
-    WeekNow week = new WeekNow(days, ScheduleSpecials.now(draft.Week__c, days));
-    week.groups = groups;
+    PreviewedWeek previewed = PreviewedWeek.of(draft, days, result.revisions);
+    WeekNow week = new WeekNow(days, previewed.specials);
+    week.groups = previewed.groups;
     ScheduleSpecials.refuseUnreadable(week.specials);
     Schedule__c published = publishedOf(draft.Program__c, draft.Week__c);
     if (published == null) {
@@ -207,8 +207,11 @@ public with sharing class SchedulePublish {
       result.draftChanged = true;
       return result;
     }
-    ManualBuildSetupNow.asShown(draft, readable(days));
-    WeekNow week = new WeekNow(days, ScheduleSpecials.now(draft.Week__c, days));
+    // As the preview of this request named them and found its special days, when it did.
+    WeekNow week = new WeekNow(
+      days,
+      PreviewedWeek.specialsOf(draft, readable(days))
+    );
     ScheduleSpecials.refuseUnreadable(week.specials);
     PublishedRows published = PublishedRows.locked(draft);
     Schedule__c replaced = published.current();

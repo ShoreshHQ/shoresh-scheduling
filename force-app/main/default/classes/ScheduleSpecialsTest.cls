@@ -201,6 +201,21 @@ private class ScheduleSpecialsTest {
     Assert.isTrue(saved.conflicts.isEmpty(), 'Swim typed into Field Day');
   }
 
+  /**
+   * The same, written straight into Field Day's plan as the save writes it, without the screen's
+   * answer: for a test whose set-up also publishes.
+   */
+  private static void swimWrittenInFieldDay(Map<String, Id> ids) {
+    SpecialPlans.Plan plan = SpecialPlans.read(ids.get('Field Day'));
+    ScheduleGrid grid = plan.grid;
+    grid.items.add(
+      new ScheduleGrid.Item('A', String.valueOf(ids.get('Swim')), 'Swim')
+    );
+    Integer g = grid.groupIds().indexOf(String.valueOf(ids.get('Group A')));
+    grid.rows[g][0] = String.valueOf(grid.items.size());
+    SpecialPlans.write(ids.get('Field Day'), grid, plan.revision);
+  }
+
   private static List<PublishedPlan__c> carried(Id scheduleId) {
     return [
       SELECT Id, Name, Kind__c, Item__c, Date__c, Notes__c, Part__c, Plan__c
@@ -558,14 +573,14 @@ private class ScheduleSpecialsTest {
     Map<String, Id> kept = KeptCamp.keptIds();
     System.runAs(KeptCamp.scheduler(kept)) {
       Map<String, Id> ids = kept;
-      swimInFieldDay(ids);
+      swimWrittenInFieldDay(ids);
       Id publishedId = publishNow(ids.get('Draft')).published.id;
-      Test.startTest();
       // Only Field Day has Swim, never the week's regular days.
       Database.update(
         new Activity__c(Id = ids.get('Swim'), Name = 'Splash'),
         AccessLevel.SYSTEM_MODE
       );
+      Test.startTest();
       ScheduleViews.ScheduleView was = SchedulesController.openSchedule(
         publishedId
       );
@@ -607,13 +622,12 @@ private class ScheduleSpecialsTest {
     System.runAs(KeptCamp.scheduler(kept)) {
       Map<String, Id> ids = kept;
       GeneratedTestData.ids = ids;
-      swimInFieldDay(ids);
+      swimWrittenInFieldDay(ids);
       GeneratedSetup setup = new GeneratedSetup(
         ids.get('Main'),
         ids.get('Week 1')
       );
       Id draftId = GeneratedDrafts.startBlank(setup, setup.blankWeek());
-      Test.startTest();
       Database.update(
         new List<SObject>{
           new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
@@ -621,6 +635,7 @@ private class ScheduleSpecialsTest {
         },
         AccessLevel.SYSTEM_MODE
       );
+      Test.startTest();
       GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
       SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
         draftId

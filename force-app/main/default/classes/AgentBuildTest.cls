@@ -468,14 +468,15 @@ private class AgentBuildTest {
   static void publishIsTheScreensPublishWithItsSentences() {
     System.runAs(TestData.scheduler()) {
       GeneratedTestData.camp();
-      Test.startTest();
       Map<String, Object> body = week(
         new Map<String, Object>{ 'program' => 'Main' }
       );
       List<Object> notBuilt = send('publish_week', body);
       Assert.areEqual(400, notBuilt[0]);
       Assert.areEqual('Week 1 hasn\'t been built for Main yet.', notBuilt[1]);
+      // Built as the screen builds it, before the two publishes, each a request of its own.
       GeneratedTestData.generated();
+      Test.startTest();
       List<Object> published = send('publish_week', body);
       List<Object> again = send('publish_week', body);
       Test.stopTest();

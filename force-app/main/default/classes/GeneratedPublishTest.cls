@@ -151,7 +151,13 @@ private class GeneratedPublishTest {
   static void openingTheWeekShowsThePublishedScheduleAndWhetherItChangedSince() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
-      Id draftId = GeneratedTestData.generated();
+      // Started blank, not built: what is checked is opening the week, and the set-up (with the
+      // week opened and published) stays within one test's queries.
+      GeneratedSetup setup = new GeneratedSetup(
+        ids.get('Main'),
+        ids.get('Week 1')
+      );
+      Id draftId = GeneratedDrafts.startBlank(setup, setup.blankWeek());
       Assert.isNull(GeneratedTestData.inputs().published);
       Id publishedId = publishNow(draftId).published.id;
       Test.startTest();
