@@ -1,4 +1,4 @@
-# Trying Shoresh as a camp director
+# Trying Shoresh Scheduling as a camp director
 
 A walkthrough of the Shoresh page in the test org (a scratch org). Takes about
 15 minutes. Nothing here touches a real org.
@@ -13,12 +13,12 @@ A walkthrough of the Shoresh page in the test org (a scratch org). Takes about
    ```
 
 3. Wait about a minute. It prints "Putting Shoresh into the test org", then
-   your browser opens Salesforce on the **Shoresh** tab of the **Shoresh** app.
+   your browser opens Salesforce on the **Shoresh Scheduling** tab of the **Shoresh Scheduling** app.
    If it stops with an error instead, copy the message to Claude.
 
 ## 2. Name your camp
 
-The screen says **Welcome to Shoresh — Start by naming your camp.**
+The screen says **Welcome to Shoresh Scheduling — Start by naming your camp.**
 
 1. Type a camp name (for example _Camp Willow_) and click **Create camp**.
 2. On the left is the Shoresh menu. At its top is the camp row: the camp name, and under it a
@@ -105,7 +105,7 @@ it or press **Escape**.
    lost, then why. Your typing stays; fix it or press **Escape**.
 4. Change a week's name and, without pressing anything, click another week's row: the change
    is saved as you leave the row.
-5. **Two people at once.** Open the Shoresh tab in a second browser window. In the first,
+5. **Two people at once.** Open the Shoresh Scheduling tab in a second browser window. In the first,
    rename Week 1 to _First week_ and press **Enter**. In the second (not reloaded), rename
    Week 1 to _Week one_ and press **Enter**. A box **Changed by someone else** shows
    _Week one · Name_ with **Theirs** _First week_ and **Yours** _Week one_. **Keep theirs**
@@ -190,7 +190,7 @@ it or press **Escape**.
    ticks it.)
 6. Still in Swim's details, under **Early in the week**: **How many** 1, **By** Tuesday (the
    swim test by Tuesday). Each is saved as you leave it or choose it.
-7. **Two people at once, in the details.** Open the Shoresh tab in a second browser window,
+7. **Two people at once, in the details.** Open the Shoresh Scheduling tab in a second browser window,
    on **Activities**, with Swim's details open in both. In the first, set **Length** to 2 and
    press **Enter**. In the second (not reloaded), set **Length** to 3 and press **Enter**. A
    box **Changed by someone else** shows _Swim · Length_ with **Theirs** _2_ and **Yours**
@@ -339,14 +339,14 @@ save one), so first add a made-up one.
    ~/Dev/Shoresh/shoresh-scheduling/scripts/make-sample-version.sh
    ```
 
-   It prints _Done. In the Shoresh tab, pick the camp "Sample Camp (made up)", then open
+   It prints _Done. In the Shoresh Scheduling tab, pick the camp "Sample Camp (made up)", then open
    Saved versions._ The first time, it also sets up that invented camp: one week (28 June 2027),
    one program, six bunks, seven time blocks, five activities, Lunch as a fixed activity,
    and two recurring activities (Morning meeting on Mondays, Library time for Juniors on
    Wednesdays). Your own camp is not touched. Running it again adds another version (and puts
    Week 1 back if it was deleted).
 
-2. Reload the Shoresh tab. A **Camp** picker appears at the top: choose _Sample Camp (made
+2. Reload the Shoresh Scheduling tab. A **Camp** picker appears at the top: choose _Sample Camp (made
    up)_. Click **Saved versions** in the menu.
 3. The newest version opens by itself. The toolbar shows **Week** (_Week 1_), the **Daily View
    / Group View / Activity View** toggle (as on the desktop), and, on the right after a
@@ -615,7 +615,7 @@ in the _Import test_ season, in this order).
 
 This uses the made-up camp from section 13. If you haven't run that script yet, run it first.
 
-1. Reload the Shoresh tab and choose _Sample Camp (made up)_ in the **Camp** picker. The menu's
+1. Reload the Shoresh Scheduling tab and choose _Sample Camp (made up)_ in the **Camp** picker. The menu's
    last section reads **Generated Schedule**, **Manual Build**, **Elective seats** and **Saved
    versions**. On Roots,
    **Build or generate the schedule** holds two buttons, one for each schedule.
@@ -655,7 +655,7 @@ This uses the made-up camp from section 13. If you haven't run that script yet, 
     without changing anything. Delete clears the cell.
 11. **Group View.** Click **Group View** and pick _Bunk 2_. The columns are the days, and
     everything above works the same way here.
-12. **Two people at once.** Open the Shoresh tab in a second browser window (or have someone
+12. **Two people at once.** Open the Shoresh Scheduling tab in a second browser window (or have someone
     else open it), both on Manual Build, Week 1. In window A, place Soccer in Bunk 4's Period 5.
     In window B, which still shows that cell as Open, place Art in the same cell. Window B asks
     **Changed by someone else** and shows _Bunk 4 · Monday · Period 5_, _Theirs: Soccer_,
@@ -825,7 +825,7 @@ This uses the made-up camp's Week 1 from sections 19 to 22. Generated Schedule i
 separate schedule for the same week: nothing here changes Manual Build, and Manual Build's week
 doesn't change this one.
 
-1. **The menu and Roots.** Reload the Shoresh tab. The menu's last section, **Schedules**, reads
+1. **The menu and Roots.** Reload the Shoresh Scheduling tab. The menu's last section, **Schedules**, reads
    **Generated Schedule**, **Manual Build**, **Elective seats**, **Saved versions**, with no _Coming_ (the two schedules are listed by
    name, as on the desktop: the order means nothing). On Roots, **Build or generate the
    schedule** now holds two buttons side by side, **Generated Schedule →** and **Manual
@@ -874,7 +874,7 @@ doesn't change this one.
     **Open** now counts those cells.
 11. **Fill the open cells.** It is greyed out while nothing is Open. After step 10, click it: only
     the Open cells are filled; anything already in a cell stays where it is.
-12. **Someone else saved first.** Open the Shoresh tab in a second browser window, on Generated
+12. **Someone else saved first.** Open the Shoresh Scheduling tab in a second browser window, on Generated
     Schedule, Week 1, and put the two windows side by side.
     1. In the **first** window, click **Rebuild** (on a big week, so it is still showing
        _Generating…_ for a few seconds).
@@ -1365,7 +1365,7 @@ schedule, or from a button).
    it); a Flow that starts when a record is saved runs as whoever saved the record. That user
    needs all three. For the sign-in, in Setup type _Permission Sets_ in **Quick Find**, open (or create with **New**)
    one of your own permission sets, click **External Credential Principal Access**, and add the sign-in you made in step 1. Assign that permission set too.
-3. In your Flow, add an **Action**, search **Shoresh**, and pick one of:
+3. In your Flow, add an **Action**, search **Shoresh Scheduling**, and pick one of:
    **send_group_schedule**, **send_activity_schedule**, **send_electives_offered**,
    **send_elective_seats**. Fill in **to_system** (the Named Credential's name), **season**
    (like _Summer 2026_), **week** (like _Week 1_), and **as_csv** (_True_ if the other system wants a
@@ -1445,7 +1445,7 @@ adds them (**Users**, then **New User**).
 5. Click **Save**. You're back on their page, and **Shoresh Scheduler** is in the list
    **Permission Set Assignments** with today's date.
 
-Next time they sign in, **Shoresh** is in their App Launcher (the nine dots, top left), and in
+Next time they sign in, **Shoresh Scheduling** is in their App Launcher (the nine dots, top left), and in
 every season of your camp they can do everything you can in Shoresh.
 
 ### How long someone's AI stays signed in
@@ -1488,7 +1488,7 @@ days until you change the policy in step 3.
 ### Take Shoresh away from someone who stays
 
 Do steps 1 to 3 above. In **Enabled Permission Sets**, click **Shoresh Scheduler**, click the
-arrow under **Remove**, then **Save**. They keep their Salesforce login; Shoresh disappears from
+arrow under **Remove**, then **Save**. They keep their Salesforce login; **Shoresh Scheduling** disappears from
 their App Launcher. Everything they did in Shoresh stays.
 
 ### Someone leaves camp

@@ -1,5 +1,5 @@
 /*
- * The Shoresh tab (c-app) is the page's boundary (CORE-6.23): a part that stops working
+ * The Shoresh Scheduling tab (c-app) is the page's boundary (CORE-6.23): a part that stops working
  * (while made, drawn, after drawing, or in a click) is said in Shoresh's words, naming the part,
  * with a support code whose detail is kept; only that part goes, and the line outlives the page
  * itself. The parts are made to throw as a bug would. Synthetic data only.

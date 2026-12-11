@@ -48,7 +48,7 @@ global with sharing class IncomingStaff implements IncomingBatch.Capability {
   @InvocableMethod(
     label='staff'
     description='Add staff from another system, or update their names. Nothing is deleted.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
   )
   global static List<IncomingResult> staff(List<Record> records) {
     return IncomingDoors.byFlow(new IncomingStaff(), records);

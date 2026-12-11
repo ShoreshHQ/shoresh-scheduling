@@ -105,7 +105,7 @@ function withoutNamespace(records, namespace) {
 }
 
 /**
- * The Shoresh tab's address, with page-address fields named as Salesforce asks (the namespace's,
+ * The Shoresh Scheduling tab's address, with page-address fields named as Salesforce asks (the namespace's,
  * or `c__` without one; the screens read either, ADR 0009): tabPath("", { camp: "a01" }) is
  * `/lightning/n/Camp_Setup?c__camp=a01`.
  */

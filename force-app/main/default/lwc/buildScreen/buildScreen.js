@@ -18,7 +18,6 @@ import takeOffDay from "@salesforce/apex/SpecialPlacingController.takeOffDay";
 import { campZone } from "c/campClock";
 import { failed } from "c/errors";
 import { publishedWord } from "c/publish";
-import { FIELD } from "c/schema";
 import { stillNeeded, stillNeededSentence } from "c/setupRules";
 
 /**
@@ -529,12 +528,9 @@ export const BuildScreen = (Base) =>
       this.dispatchEvent(new CustomEvent("setupfocus", { detail }));
       return detail.focused;
     }
-    /** The season's other weeks, in a season whose days are numbered (WEEK-6.2): else none. */
+    /** The season's other weeks: what Apply to other weeks works on, in every season (WEEK-6.19). */
     get otherWeeks() {
-      const season = this._setup && this._setup.season;
-      return season && season[FIELD.Season.NumberedDays]
-        ? this.weekOptions.filter((o) => o.value !== this.weekId)
-        : [];
+      return this.weekOptions.filter((o) => o.value !== this.weekId);
     }
     get applyLabel() {
       return this.otherWeeks.length

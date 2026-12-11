@@ -472,9 +472,44 @@ private class WeekApplyTest {
     }
   }
 
-  // WEEK-6.2: a named-days season doesn't have it.
+  // WEEK-6.2: a week never goes onto itself, on the preview or the apply: refused, nothing changed.
   @IsTest
-  static void aSeasonWithNamedDaysIsRefused() {
+  static void aWeekOntoItselfIsRefusedOnThePreviewAndTheApply() {
+    System.runAs(TestData.scheduler()) {
+      WeekApplyTestData.camp();
+      Id source = WeekApplyTestData.manualDraft('Week 1');
+      String before = WeekTickets.stamp(ScheduleDays.read(source));
+      Test.startTest();
+      for (Boolean applying : new List<Boolean>{ false, true }) {
+        try {
+          if (applying) {
+            WeekApplyController.applyToWeek(
+              source,
+              WeekApplyTestData.ids.get('Week 1'),
+              before + '|' + before
+            );
+          } else {
+            WeekApplyController.previewApply(
+              source,
+              WeekApplyTestData.ids.get('Week 1'),
+              before
+            );
+          }
+          Assert.fail('Expected a refusal');
+        } catch (AuraHandledException e) {
+          Assert.isTrue(e.getMessage().contains('itself'), e.getMessage());
+        }
+      }
+      Test.stopTest();
+      Assert.areEqual(before, WeekTickets.stamp(ScheduleDays.read(source)));
+      Assert.areEqual(1, WeekApplyTestData.drafts('Week 1', 'Manual').size());
+    }
+  }
+
+  // WEEK-6.2, WEEK-6.19 (Greg 2026-12-10): a named-days season has it too: shown first, nothing
+  // changed, then copied by weekday into a new draft.
+  @IsTest
+  static void aSeasonWithNamedDaysGoesOnByWeekdayIntoANewDraft() {
     System.runAs(TestData.scheduler()) {
       WeekApplyTestData.camp();
       Database.update(
@@ -486,32 +521,39 @@ private class WeekApplyTest {
       );
       DayWords.forgetSeasons();
       Id source = WeekApplyTestData.manualDraft('Week 1');
+      WeekApplyTestData.put(
+        source,
+        WeekApplyTestData.W1 + 2,
+        new List<String>{ 'Soccer', 'Group B', 'Period 1' }
+      );
       Test.startTest();
-      for (Integer call = 0; call < 2; call++) {
-        try {
-          if (call == 0) {
-            WeekApplyController.previewApply(
-              source,
-              WeekApplyTestData.ids.get('Week 2'),
-              null
-            );
-          } else {
-            WeekApplyController.applyToWeek(
-              source,
-              WeekApplyTestData.ids.get('Week 2'),
-              '|'
-            );
-          }
-          Assert.fail('Expected a refusal');
-        } catch (AuraHandledException e) {
-          Assert.isTrue(
-            e.getMessage().contains('numbered days'),
-            e.getMessage()
-          );
-        }
-      }
+      WeekApply.Outcome preview = WeekApplyController.previewApply(
+        source,
+        WeekApplyTestData.ids.get('Week 2'),
+        WeekTickets.stamp(ScheduleDays.read(source))
+      );
+      Assert.isTrue(preview.startsDraft);
+      Assert.areEqual(1, preview.cellsChanging);
+      Assert.isTrue(
+        WeekApplyTestData.drafts('Week 2', 'Manual').isEmpty(),
+        'nothing yet'
+      );
+      WeekApply.Outcome done = WeekApplyController.applyToWeek(
+        source,
+        WeekApplyTestData.ids.get('Week 2'),
+        preview.seen
+      );
       Test.stopTest();
-      Assert.isTrue(WeekApplyTestData.drafts('Week 2', 'Manual').isEmpty());
+      Assert.isTrue(done.applied);
+      Assert.areEqual(
+        WeekApplyTestData.a('Soccer'),
+        WeekApplyTestData.slot(
+          WeekApplyTestData.drafts('Week 2', 'Manual')[0].Id,
+          WeekApplyTestData.W2 + 2,
+          new List<String>{ 'Group B', 'Period 1' }
+        ),
+        'Wednesday onto Wednesday'
+      );
     }
   }
 

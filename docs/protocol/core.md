@@ -338,7 +338,7 @@ These never bend for Shoresh.
   was on), it MUST go to the line's button (or its words); anywhere else it stays where it is.
   It MUST go to the screen's heading when the line is closed or the page opened again, never to
   the top of the page (WCAG 2.4.3). The boundary is
-  c/app, the component the Shoresh tab shows, holding only that line and the page, so the
+  c/app, the component the Shoresh Scheduling tab shows, holding only that line and the page, so the
   line outlives the page; an error in an unawaited promise still needs its own `catch`
   (Salesforce research 2026-11-29, gap 6). Tests: app.test.js, childConstructor.test.js
   (app) "CORE-6.23".

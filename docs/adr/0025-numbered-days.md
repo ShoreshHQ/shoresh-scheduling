@@ -56,10 +56,8 @@ had this, so there is no desktop spec. Builds on ADR [0022](0022-any-day-of-the-
      it: "Day 3: Color War stays"), a day switched to its rain plan in either week, a group away
      in either week (its row, said once), a group or a time block the source week's day lacks
      (`WeekApplyKeep`).
-   - **What Apply fills isn't locked, on Generated Schedule too,** though a hand edit's cells are
-     (LOCK-1.1): a lock would keep each cell the next time, and a later change to the grid could
-     never reach it. Only a person's own lock keeps a cell. A Rebuild of that week then moves what
-     Apply filled; that is the person's own action too, and the week goes to Versions first.
+   - **What Apply fills is locked on Generated Schedule,** as a hand edit's cells are (LOCK-1.1,
+     WEEK-6.2), so a Rebuild keeps it; Manual Build has no locks.
    - **One week per call.** Each week reads its setup and both weeks' days, and writes a version
      and a draft: reasoned at 12 to 25 queries for the preview and up to 45 for the apply (bounds
      in `WeekApplyTest`, not yet measured), so 8 weeks can't fit the limit of 100 queries in one
@@ -69,10 +67,10 @@ had this, so there is no desktop spec. Builds on ADR [0022](0022-any-day-of-the-
    - **Extended 2026-12-05 (Greg: "copy a previous week for a camp that doesn't add groups to the
      generated schedule so that if they want the exact same week they can have it").** Generated
      Schedule's Apply works in every season, named days too, matched by weekday as Start from
-     another week matches them (WEEK-6.19); Manual Build's stays a numbered-days season's. And the
-     same apply runs the other way round as **Copy from another week** (in Versions; **Start from
-     another week** beside Generate on a week not generated yet): the week shown is the target,
-     and the source is any other week's Generated Schedule, published schedule or a version of the
+     another week matches them (WEEK-6.19); so does Manual Build's, with nothing locked there
+     (Greg 2026-12-10: "it should apply it to other weeks"). And the same apply runs the other way
+     round as **Copy from another week** (in Versions; **Start from another week** beside Generate
+     on a week not generated yet): the week shown is the target, and the source is any other week's Generated Schedule, published schedule or a version of the
      program, the list Start from another week offers (WEEK-6.20; an AI's `apply_to_other_weeks`
      with `from`, API-1.180). Extending WeekApply rather than bringing Manual Build's start to
      Generated Schedule keeps every guarantee above (preview, locks kept, the week kept first,

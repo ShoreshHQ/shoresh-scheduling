@@ -50,7 +50,7 @@ global with sharing class OutgoingGroupSchedule implements OutgoingDoors.Capabil
   @InvocableMethod(
     label='send_group_schedule'
     description='Send each group\'s published schedule for a week to a saved destination.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
     callout=true
   )
   global static List<OutgoingResult> send(List<Request> requests) {

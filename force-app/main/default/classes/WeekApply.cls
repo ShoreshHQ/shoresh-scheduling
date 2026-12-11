@@ -8,10 +8,10 @@
  * and each is listed. The target's draft goes to its Versions first; a week with none gets one; a
  * published copy is another record, untouched until the week is published again (PUB-4.2).
  *
- * Manual Build's Apply is a numbered-days season's only; Generated Schedule's works in every
- * season (WEEK-6.19, Greg 2026-12-05). Copy from another week (WEEK-6.20) is this same apply the
- * other way round: the week on screen is the target, and the source may also be another week's
- * published schedule or a version of the program, copied onto Generated Schedule.
+ * It works in every season, on Generated Schedule (WEEK-6.19, Greg 2026-12-05) and Manual Build
+ * (Greg 2026-12-10) alike. Copy from another week (WEEK-6.20) is this same apply the other way
+ * round: the week on screen is the target, and the source may also be another week's published
+ * schedule or a version of the program, copied onto Generated Schedule.
  *
  * It is the director's own action, so on Generated Schedule what it fills is locked, as a hand
  * edit locks its cell (LOCK-1.1): the next Rebuild keeps it (GEN-10.13). Open cells and fixed or
@@ -92,14 +92,6 @@ public with sharing class WeekApply {
       source.Status__c == ManualDrafts.DRAFT &&
       source.Origin__c == ManualDrafts.MANUAL;
     setup = new GeneratedSetup(source.Program__c, weekId);
-    // Generated Schedule's Apply works in every season, by weekday (WEEK-6.19).
-    if (manual && setup.program.Season__r.NumberedDays__c != true) {
-      throw new SchedulingException(
-        'Only a season with numbered days repeats its ' +
-          setup.labels().pluralInSentence('Week') +
-          ' this way.'
-      );
-    }
     if (weekId == source.Week__c) {
       throw new SchedulingException(
         'That is the ' + setup.labels().singularInSentence('Week') + ' itself.'

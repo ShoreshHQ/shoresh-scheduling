@@ -1,10 +1,11 @@
 /**
- * Apply to other weeks in a season with named days (WEEK-6.19) and Generated Schedule's Copy from
- * another week (WEEK-6.20), both Greg 2026-12-05 ("copy a previous week for a camp that doesn't
- * add groups ... so that if they want the exact same week they can have it"), as a scheduler with
- * the Shoresh Scheduler permission set. WeekApplyTestData's synthetic camp with its days named,
- * not numbered: Group A and Group B (Juniors), Group C (Seniors); Period 1, Period 2, Lunch; Main
- * runs Monday to Thursday.
+ * Apply to other weeks in a season with named days (WEEK-6.19: Generated Schedule's, Greg
+ * 2026-12-05; Manual Build's, Greg 2026-12-10) and Generated Schedule's Copy from another week
+ * (WEEK-6.20, Greg 2026-12-05: "copy a previous week for a camp that doesn't add groups ... so
+ * that if they want the exact same week they can have it"), as a scheduler with the Shoresh
+ * Scheduler permission set. WeekApplyTestData's synthetic camp with its days named, not numbered:
+ * Group A and Group B (Juniors), Group C (Seniors); Period 1, Period 2, Lunch; Main runs Monday
+ * to Thursday.
  */
 @IsTest
 private class WeekApplyWeeklyTest {
@@ -90,26 +91,94 @@ private class WeekApplyWeeklyTest {
     }
   }
 
-  // WEEK-6.19: Manual Build's Apply stays a numbered-days season's (WEEK-6.2), refused with
-  // nothing changed.
+  // WEEK-6.19 (Greg 2026-12-10): Manual Build's goes on by weekday too, with every guarantee of
+  // WEEK-6.2: the target's draft kept in Versions, its published schedule as published, a group
+  // away that week left as it is and listed, and nothing locked (Manual Build has no locks).
   @IsTest
-  static void aNamedDaysSeasonsManualBuildIsStillRefused() {
+  static void aNamedDaysSeasonsManualWeekGoesOnByWeekdayUnlocked() {
     System.runAs(TestData.scheduler()) {
       weeklyCamp();
+      List<String> swim = new List<String>{ 'Group A', 'Period 2' };
+      List<String> soccer = new List<String>{ 'Group B', 'Period 1' };
+      List<String> away = new List<String>{ 'Group C', 'Period 1' };
       Id source = WeekApplyTestData.manualDraft('Week 1');
+      WeekApplyTestData.put(
+        source,
+        WeekApplyTestData.W1,
+        new List<String>{ 'Swim', 'Group A', 'Period 2' }
+      );
+      WeekApplyTestData.put(
+        source,
+        WeekApplyTestData.W1 + 2,
+        new List<String>{ 'Soccer', 'Group B', 'Period 1' }
+      );
+      WeekApplyTestData.put(
+        source,
+        WeekApplyTestData.W1 + 2,
+        new List<String>{ 'Soccer', 'Group C', 'Period 1' }
+      );
+      Id target = WeekApplyTestData.manualDraft('Week 2');
+      WeekApplyTestData.put(
+        target,
+        WeekApplyTestData.W2,
+        new List<String>{ 'Soccer', 'Group A', 'Period 2' }
+      );
       Test.startTest();
-      try {
-        WeekApplyController.previewApply(
-          source,
-          WeekApplyTestData.ids.get('Week 2'),
-          null
-        );
-        Assert.fail('Expected a refusal');
-      } catch (AuraHandledException e) {
-        Assert.isTrue(e.getMessage().contains('numbered days'), e.getMessage());
-      }
+      SchedulePublish.Result published = ManualBuildController.publish(
+        target,
+        WeekTickets.stamp(ScheduleDays.read(target)),
+        null
+      );
+      Database.insert(
+        new WeekException__c(
+          Week__c = WeekApplyTestData.ids.get('Week 2'),
+          Group__c = WeekApplyTestData.ids.get('Group C')
+        ),
+        AccessLevel.SYSTEM_MODE
+      );
+      WeekApply.Outcome done = WeekApplyTestData.applied(source, 'Week 2');
       Test.stopTest();
-      Assert.isTrue(WeekApplyTestData.drafts('Week 2', 'Manual').isEmpty());
+      Assert.isTrue(done.applied);
+      Assert.isTrue(done.published);
+      Assert.areEqual(2, done.cellsChanging, String.valueOf(done));
+      Assert.areEqual(
+        WeekApplyTestData.a('Swim'),
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2, swim)
+      );
+      Assert.areEqual(
+        WeekApplyTestData.a('Soccer'),
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2 + 2, soccer)
+      );
+      Assert.isFalse(
+        WeekApplyTestData.isLocked(target, WeekApplyTestData.W2, swim)
+      );
+      Assert.isFalse(
+        WeekApplyTestData.isLocked(target, WeekApplyTestData.W2 + 2, soccer)
+      );
+      Assert.areEqual(
+        '',
+        WeekApplyTestData.slot(target, WeekApplyTestData.W2 + 2, away)
+      );
+      Assert.isTrue(
+        done.leftOut.contains('Group C: away this week, stays as it is'),
+        String.valueOf(done.leftOut)
+      );
+      Schedule__c kept = [
+        SELECT Id, SourceSchedule__c
+        FROM Schedule__c
+        WHERE
+          Status__c = 'Version'
+          AND Week__c = :WeekApplyTestData.ids.get('Week 2')
+          AND Name = :WeekApply.versionName('Week 1')
+        WITH SYSTEM_MODE
+      ];
+      Assert.areEqual(target, kept.SourceSchedule__c);
+      for (Id asItWas : new List<Id>{ kept.Id, published.published.id }) {
+        Assert.areEqual(
+          WeekApplyTestData.a('Soccer'),
+          WeekApplyTestData.slot(asItWas, WeekApplyTestData.W2, swim)
+        );
+      }
     }
   }
 

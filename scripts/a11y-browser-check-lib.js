@@ -209,7 +209,7 @@ function renderReport(results, about) {
     `# Real-browser accessibility check, ${about.date}`,
     "",
     "Made by `scripts/a11y-browser-check.mjs` (how to run it: `docs/ci-setup.md`). It drives the",
-    "Shoresh tab in the test org with the keyboard only, in a real browser, and checks where focus",
+    "Shoresh Scheduling tab in the test org with the keyboard only, in a real browser, and checks where focus",
     "lands after each menu, dialog and tool closes, what the live regions say after saves, builds",
     "and publishing, that every toolbar action is reachable with Tab, and runs axe-core on each",
     "screen. It fixes nothing in the app and changes only its own made-up camp; failures are",

@@ -28,6 +28,10 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Manual Build's Apply to other weeks works for every camp, Monday onto Monday, not only camps
+  with numbered days (2026-12-10, #709 in batch 2026-12-10-3).
+- The app is called Shoresh Scheduling in the App Launcher, on its tab and in Flow Builder
+  (2026-12-10, #710 in batch 2026-12-10-3).
 - Your AI says the same thing whenever a name finds nothing or more than one: there is no such
   thing, here are the ones there are. A remembered answer spelled exactly as the AI said wins over
   a look-alike, and a schedule download also finds a choice by its menu label, like "Pottery

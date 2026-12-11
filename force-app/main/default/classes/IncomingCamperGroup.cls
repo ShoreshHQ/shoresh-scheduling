@@ -60,7 +60,7 @@ global with sharing class IncomingCamperGroup implements IncomingBatch.Capabilit
   @InvocableMethod(
     label='camper_group'
     description='Say which bunk each camper is in, for one week or every week.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
   )
   global static List<IncomingResult> camperGroup(List<Record> records) {
     return IncomingDoors.byFlow(new IncomingCamperGroup(), records);

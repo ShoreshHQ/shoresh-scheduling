@@ -21,7 +21,7 @@ camp or community organization runs today (step 3). The strategy lives in the wi
   helper's "Not done" list ends empty. Bring Greg only what needs their decision or truly can't
   be done, and why (2026-10-24, 11-13). Hands-on checks in the test org come after the batch
   merges, one at a time, run by the coordinator; a single-change helper uses the org only for the
-  compile dry run (`shoresh-scheduling/CLAUDE.md`, "Compile against the test org").
+  compile dry run (the repo's `.claude/rules/apex.md`, "Compile against the test org").
 - Work in your own worktree under `~/Dev/Shoresh/worktrees/`, so this file loads and a
   restart can't wipe it. Never work in a repo's main checkout.
 

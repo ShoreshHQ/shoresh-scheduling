@@ -37,7 +37,7 @@ global with sharing class IncomingActivity implements IncomingBatch.Capability {
   @InvocableMethod(
     label='activity'
     description='Add activities from another system. One Shoresh has is left as it is; nothing is deleted.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
   )
   global static List<IncomingResult> activity(List<Record> records) {
     return IncomingDoors.byFlow(new IncomingActivity(), records);
