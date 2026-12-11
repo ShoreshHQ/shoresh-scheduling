@@ -20,6 +20,17 @@ public with sharing class GroupNamesShown {
     }
   }
 
+  /** The readable days' grids. */
+  public static List<ScheduleGrid> gridsOf(List<ScheduleDays.DayGrid> days) {
+    List<ScheduleGrid> grids = new List<ScheduleGrid>();
+    for (ScheduleDays.DayGrid day : days) {
+      if (day.grid != null) {
+        grids.add(day.grid);
+      }
+    }
+    return grids;
+  }
+
   private void add(ScheduleGrid.GroupRef grp) {
     Id groupId = ManualBuildNamesNow.idOf(grp.id);
     String key = groupId == null ? grp.name : String.valueOf(groupId);

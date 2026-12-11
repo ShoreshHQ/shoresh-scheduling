@@ -17,17 +17,17 @@ public with sharing class SetupMatchChoices {
 
   private SetupMatchCells before;
   private SetupMatchLocks locks;
-  private Boolean generated;
+  private SetupMatchRules rules;
 
-  /** before: the draft's day; locks: its locks; generated: it is Generated Schedule's. */
+  /** before: the draft's day; locks: its locks; rules: whose draft it is (built). */
   public SetupMatchChoices(
     SetupMatchCells before,
     SetupMatchLocks locks,
-    Boolean generated
+    SetupMatchRules rules
   ) {
     this.before = before;
     this.locks = locks;
-    this.generated = generated;
+    this.rules = rules;
   }
 
   /** What a draft cell ("groupId|blockId") holds: a kind of choice, BUILT, or null for neither. */
@@ -40,7 +40,7 @@ public with sharing class SetupMatchChoices {
       return null;
     }
     // A build places only the season's activities: anything else was put there by hand.
-    return generated && SlotIds.activityIn(owner) != null ? BUILT : PLACED;
+    return rules.built && SlotIds.activityIn(owner) != null ? BUILT : PLACED;
   }
 
   /** Whether any of the cells holds a director's choice. */

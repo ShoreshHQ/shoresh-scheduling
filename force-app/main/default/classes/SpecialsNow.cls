@@ -83,11 +83,7 @@ public with sharing class SpecialsNow {
     result.addAll(events(eventNames, plans));
     ScheduleSpecials.sort(result);
     // Named as the week's days beside them are (SPECIAL-1.8).
-    List<ScheduleGrid> grids = new List<ScheduleGrid>();
-    for (ScheduleSpecials.Special special : result) {
-      grids.add(special.grid);
-    }
-    ManualBuildSetupNow.nameSpecials(grids, days);
+    SpecialNamesNow.besideDays(result, days);
     return result;
   }
 

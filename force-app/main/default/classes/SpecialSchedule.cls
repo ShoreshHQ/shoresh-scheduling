@@ -214,16 +214,12 @@ public with sharing class SpecialSchedule {
     ScheduleGrid grid = plan.problem != null
       ? null
       : (plan.grid == null ? emptyGrid(owner, campGroups) : plan.grid);
-    Set<String> there = null;
-    if (plan.grid != null) {
-      // By setup's names now, as the weeks it is on show it (SPECIAL-1.8).
-      there = ManualBuildSetupNow.nameSpecials(
-        new List<ScheduleGrid>{ plan.grid },
-        campGroups ?? new List<Group__c>()
-      );
-    }
     view.hasEntries = SpecialPlanEntries.hasEntries(grid);
-    view.schedule.days.add(SpecialPlanDay.of(grid, plan.problem, owner, there));
+    ScheduleDays.DayGrid day = new ScheduleDays.DayGrid();
+    day.day = PLAN_DAY;
+    day.grid = grid;
+    day.problem = plan.problem;
+    view.schedule.days.add(SpecialPlanDay.of(day, owner, campGroups));
     return view;
   }
 }

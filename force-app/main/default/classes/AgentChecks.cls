@@ -63,7 +63,11 @@ global with sharing class AgentChecks implements AgentRequest.Read {
       }
       read.put(
         'setup_changes',
-        SetupMatch.onSetup(setup, draftDays, !week.manual)
+        SetupMatch.onSetup(
+          setup,
+          draftDays,
+          week.manual ? ManualDrafts.MANUAL : GeneratedDrafts.GENERATED
+        )
       );
     } catch (Exception e) {
       throw ScreenErrors.ofLoading(e);

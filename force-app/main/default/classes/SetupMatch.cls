@@ -131,21 +131,21 @@ public with sharing class SetupMatch {
     return planFor(
         new GeneratedSetup(draft.Program__c, draft.Week__c),
         ScheduleDays.read(draftId),
-        isGenerated(draft)
+        draft.Origin__c
       )
       .preview;
   }
 
   /**
    * The same, on a draft's days and its program's setup for the week, both as a request has
-   * already read them (AgentChecks): nothing read again. generated: it is Generated Schedule's.
+   * already read them (AgentChecks): nothing read again. origin: the draft's (its screen).
    */
   public static Preview onSetup(
     GeneratedSetup setup,
     List<ScheduleDays.DayGrid> draftDays,
-    Boolean generated
+    String origin
   ) {
-    return planFor(setup, draftDays, generated).preview;
+    return planFor(setup, draftDays, origin).preview;
   }
 
   /**
@@ -173,7 +173,7 @@ public with sharing class SetupMatch {
     }
     // Setup is read under the draft's lock, so what is made is what setup says now.
     GeneratedSetup setup = new GeneratedSetup(draft.Program__c, draft.Week__c);
-    Plan plan = planFor(setup, current, isGenerated(draft));
+    Plan plan = planFor(setup, current, draft.Origin__c);
     if (plan.preview.problem != null) {
       throw new SchedulingException(plan.preview.problem);
     }
@@ -265,7 +265,7 @@ public with sharing class SetupMatch {
   private static Plan planFor(
     GeneratedSetup setup,
     List<ScheduleDays.DayGrid> draftDays,
-    Boolean generated
+    String origin
   ) {
     Plan plan = new Plan();
     plan.current = draftDays;
@@ -280,7 +280,7 @@ public with sharing class SetupMatch {
       return plan;
     }
     SetupMatchRules rules = new SetupMatchRules(setup).withPlaced(draftDays);
-    rules.built = generated;
+    rules.built = origin == GeneratedDrafts.GENERATED;
     plan.preview.closedActivityIds.addAll(rules.closed);
     plan.preview.awayGroupIds.addAll(setup.away());
     Map<Date, ScheduleGrid> targetByDay = new Map<Date, ScheduleGrid>();
@@ -291,7 +291,9 @@ public with sharing class SetupMatch {
     for (ScheduleDays.DayGrid day : draftDays) {
       draftByDay.put(day.day, day);
     }
-    rules.shownOver(readable(draftDays, targetByDay.values()));
+    List<ScheduleGrid> shown = GroupNamesShown.gridsOf(draftDays);
+    shown.addAll(targetByDay.values());
+    rules.shownOver(shown);
     Set<Date> dates = new Set<Date>(targetByDay.keySet());
     dates.addAll(draftByDay.keySet());
     List<Date> ordered = new List<Date>(dates);
@@ -335,25 +337,6 @@ public with sharing class SetupMatch {
       throw notFound();
     }
     return found[0];
-  }
-
-  /** The draft's readable days and the days setup makes now. */
-  private static List<ScheduleGrid> readable(
-    List<ScheduleDays.DayGrid> draftDays,
-    List<ScheduleGrid> target
-  ) {
-    List<ScheduleGrid> grids = new List<ScheduleGrid>();
-    for (ScheduleDays.DayGrid day : draftDays) {
-      if (day.grid != null) {
-        grids.add(day.grid);
-      }
-    }
-    grids.addAll(target);
-    return grids;
-  }
-
-  private static Boolean isGenerated(Schedule__c draft) {
-    return draft.Origin__c == GeneratedDrafts.GENERATED;
   }
 
   private static Boolean isDraft(Schedule__c schedule) {

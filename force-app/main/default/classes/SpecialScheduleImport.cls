@@ -183,10 +183,7 @@ public with sharing class SpecialScheduleImport {
     }
     // A file names them as setup has them now, and as the screen shows them (SPECIAL-1.8).
     ScheduleGrid named = ScheduleGrid.fromText(plan.grid.toText());
-    ManualBuildSetupNow.nameSpecials(
-      new List<ScheduleGrid>{ named },
-      new List<Group__c>()
-    );
+    SpecialNamesNow.apply(named);
     return named.groups;
   }
 
