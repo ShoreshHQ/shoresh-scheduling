@@ -693,4 +693,43 @@ private class ManualWeekStartTest {
       );
     }
   }
+
+  // WEEK-6.21, DIV-1.4: what can't go is said by setup's names now, two groups of one name with
+  // their divisions.
+  @IsTest
+  static void whatCantGoIsSaidBySetupsNamesNow() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = camp();
+      Database.insert(
+        new WeekException__c(
+          Week__c = ids.get('Week 3'),
+          Group__c = ids.get('Group A')
+        ),
+        AccessLevel.SYSTEM_MODE
+      );
+      Id source = weekOneWithSwim(ids);
+      // Group A is in Juniors, Group C in Seniors.
+      Database.update(
+        new List<SObject>{
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+          new Group__c(Id = ids.get('Group C'), Name = 'Bunk Nine'),
+          new Activity__c(Id = ids.get('Swim'), Name = 'Splash')
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      ManualBuildViews.DraftView view = ManualBuildController.startFromWeek(
+        ids.get('Main'),
+        ids.get('Week 3'),
+        source
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new List<String>{
+          'Splash · Bunk Nine (Juniors) · Monday: not at camp this week'
+        },
+        view.leftOut
+      );
+    }
+  }
 }

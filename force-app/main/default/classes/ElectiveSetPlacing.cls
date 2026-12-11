@@ -93,7 +93,9 @@ public with sharing class ElectiveSetPlacing {
     Integer first = firstBlock + part[0];
     List<String> row = day.rowOf(grp.Id);
     if (!free(row, first, part.size())) {
-      day.notPlaced.add(electiveSet.Name + ' · ' + grp.Name);
+      day.notPlaced.add(
+        electiveSet.Name + ' · ' + day.names.nameOf(grp.Id, grp.Name)
+      );
       return;
     }
     if (position == null) {

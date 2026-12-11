@@ -6,7 +6,8 @@
  * moves them; staff would keep the old times): "New times: Period 2, 9:00 AM – 9:45 AM → 9:30 AM –
  * 10:15 AM", once for the week, by its first such day. A block named by its times says its new
  * times in its rename when that rename was written (its first day moved too); moved on a later day
- * only, it gets a line of its own: "New times: 9:00 AM – 9:45 AM → 9:30 AM – 10:15 AM". Compared exactly: a name's case is part of what campers read.
+ * only, it gets a line of its own: "New times: 9:00 AM – 9:45 AM → 9:30 AM – 10:15 AM". Compared
+ * exactly: a name's case is part of what campers read.
  * Same days, same lines.
  */
 public with sharing class PublishedRenames {
@@ -22,7 +23,15 @@ public with sharing class PublishedRenames {
       String wasName = was.names.get(key);
       String nowName = now.names.get(key);
       if (wasName != null && nowName != null && !wasName.equals(nowName)) {
-        changes.add('Renamed: ' + wasName + ' → ' + nowName, 1);
+        // Two groups of one name are said with their division, on either side (DIV-1.4).
+        String id = key.startsWith('g|') ? key.substringAfter('|') : null;
+        changes.add(
+          'Renamed: ' +
+            changes.groupWas(id, wasName) +
+            ' → ' +
+            changes.groupNow(id, nowName),
+          1
+        );
         changes.renames++;
       }
     }

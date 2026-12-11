@@ -98,6 +98,7 @@ private class WeekSpecialsTest {
       Assert.isFalse(replaced.plan.blocks[0].gone);
       Assert.areEqual(3, replaced.plan.groups.size());
       Assert.isFalse(replaced.plan.groups[0].gone);
+      Assert.isNull(replaced.whole, 'The plan shown is all of it');
       // The week's own Tuesday is kept as it is, out of sight.
       Assert.areEqual(
         started.schedule.days.size(),

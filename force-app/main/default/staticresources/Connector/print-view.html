@@ -999,6 +999,21 @@ for (const propName of REFLECTIVE_GLOBAL_PROPERTY_SET) {
 }
 
 /*
+ * Copyright (c) 2026, Salesforce, Inc.
+ * All rights reserved.
+ * SPDX-License-Identifier: MIT
+ * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
+ */
+const lockerModeComponents = new WeakSet();
+/**
+ * Returns true if the constructor was registered via `registerLockerModeComponent`.
+ * @param Ctor
+ */
+function isLockerModeComponent(Ctor) {
+  return lockerModeComponents.has(Ctor);
+}
+
+/*
  * Copyright (c) 2018, salesforce.com, inc.
  * All rights reserved.
  * SPDX-License-Identifier: MIT
@@ -1365,7 +1380,7 @@ class ReactiveProxyHandler extends BaseProxyHandler {
     valueMutated(originalTarget, key);
     return true;
   }
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 const getterMap = new WeakMap();
 const setterMap = new WeakMap();
@@ -1412,7 +1427,7 @@ class ReadOnlyHandler extends BaseProxyHandler {
     /* istanbul ignore next */
     return false;
   }
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 function defaultValueIsObservable(value) {
   // intentionally checking for null
@@ -1593,6 +1608,11 @@ const LightningElement = function () {
     // Thrown when doing something like `new LightningElement()` or
     // `class Foo extends LightningElement {}; new Foo()`
     throw new TypeError('Illegal constructor');
+  }
+  if (!new.target && !lwcRuntimeFlags.LEGACY_LOCKER_ENABLED &&
+  // Even if Locker is disabled at a page level, some individual components still run in Locker mode
+  !isLockerModeComponent(vmBeingConstructed.def.ctor)) {
+    throw new Error('LightningElement must be constructed.');
   }
   // This is a no-op unless Lightning DevTools are enabled.
   instrumentInstance(this, vmBeingConstructed);
@@ -2599,7 +2619,7 @@ function createAttributeChangedCallback(attributeToPropMap, superAttributeChange
 }
 function HTMLBridgeElementFactory(SuperClass, publicProperties, methods, observedFields, proto, hasCustomSuperClass) {
   const HTMLBridgeElement = class extends SuperClass {
-    /*LWC compiler v9.5.1*/
+    /*LWC compiler v9.6.1*/
   };
   // generating the hash table for attributes to avoid duplicate fields and facilitate validation
   // and false positives in case of inheritance.
@@ -6006,10 +6026,7 @@ function flushRehydrationQueue() {
     try {
       // We want to prevent rehydration from occurring when nodes are detached from the DOM as this can trigger
       // unintended side effects, like lifecycle methods being called multiple times.
-      // For backwards compatibility, we use a flag to control the check.
-      // 1. When flag is off, always rehydrate (legacy behavior)
-      // 2. When flag is on, only rehydrate when the VM state is connected (fixed behavior)
-      if (!lwcRuntimeFlags.DISABLE_DETACHED_REHYDRATION || vm.state === 1 /* VMState.connected */) {
+      if (vm.state === 1 /* VMState.connected */) {
         rehydrate(vm);
       }
     } catch (error) {
@@ -6540,7 +6557,7 @@ function createBaseUpgradableConstructor() {
     formStateRestoreCallback(state, reason) {
       runFormStateRestoreCallback(this, state, reason);
     }
-    /*LWC compiler v9.5.1*/
+    /*LWC compiler v9.6.1*/
   };
   BaseHTMLElement = HTMLElement; // cache to track if it changes
 }
@@ -6555,7 +6572,7 @@ const createUpgradableConstructor = isFormAssociated => {
   // Using a BaseUpgradableConstructor superclass here is a perf optimization to avoid
   // re-defining the same logic (connectedCallback, disconnectedCallback, etc.) over and over.
   class UpgradableConstructor extends BaseUpgradableConstructor {
-    /*LWC compiler v9.5.1*/
+    /*LWC compiler v9.6.1*/
   }
   if (isFormAssociated) {
     // Perf optimization - the vast majority of components have formAssociated=false,
@@ -6599,6 +6616,7 @@ const createCustomElement = (tagName, upgradeCallback, useNativeLifecycle, isFor
  * A factory function that produces a renderer.
  * Renderer encapsulates operations that are required to render an LWC component into the underlying
  * runtime environment. In the case of @lwc/enigne-dom, it is meant to be used in a DOM environment.
+ * A renderer can only be directly invoked once.
  * @param baseRenderer Either null or the base renderer imported from 'lwc'.
  * @returns The created renderer
  * @example
@@ -6606,6 +6624,15 @@ const createCustomElement = (tagName, upgradeCallback, useNativeLifecycle, isFor
  * const customRenderer = rendererFactory(renderer);
  */
 function rendererFactory(baseRenderer) {
+  if (typeof rendererFactory === 'function' && !lwcRuntimeFlags.DISABLE_RENDERER_FACTORY_GUARD) {
+    const seal = Symbol.for('@lwc/engine-dom:rendererFactory:sealed');
+    if (Object.prototype.hasOwnProperty.call(rendererFactory, seal)) {
+      throw new Error('Cannot call rendererFactory more than once.');
+    }
+    Object.defineProperty(rendererFactory, seal, {
+      value: true
+    });
+  }
   // Type assertion because this is replaced by rollup with an object, not a string.
   // See `injectInlineRenderer` in /scripts/rollup/rollup.config.js
   const renderer = function (exports) {
@@ -6689,7 +6716,7 @@ function rendererFactory(baseRenderer) {
     function isNull(obj) {
       return obj === null;
     }
-    /** version: 9.5.1 */
+    /** version: 9.6.1 */
 
     /*
      * Copyright (c) 2024, Salesforce, Inc.
@@ -6720,7 +6747,7 @@ function rendererFactory(baseRenderer) {
         this.setNewContext = setNewContext;
         this.setDisconnectedCallback = setDisconnectedCallback;
       }
-      /*LWC compiler v9.5.1*/
+      /*LWC compiler v9.6.1*/
     }
     function registerContextConsumer(elm, adapterContextToken, subscriptionPayload) {
       dispatchEvent(elm, new WireContextSubscriptionEvent(adapterContextToken, subscriptionPayload));
@@ -6978,83 +7005,6 @@ rendererFactory(null),
 const ElementDescriptors = getOwnPropertyDescriptors(Element.prototype);
 ElementDescriptors.attachShadow.value;
 ElementDescriptors.shadowRoot.get;
-function clearNode(node) {
-  const childNodes = renderer.getChildNodes(node);
-  for (let i = childNodes.length - 1; i >= 0; i--) {
-    renderer.remove(childNodes[i], node);
-  }
-}
-/**
- * The real `buildCustomElementConstructor`. Should not be accessible to external users!
- * @internal
- * @param Ctor LWC constructor to build
- * @returns A Web Component class
- * @see {@linkcode deprecatedBuildCustomElementConstructor}
- */
-function buildCustomElementConstructor(Ctor) {
-  var _a;
-  const HtmlPrototype = getComponentHtmlPrototype(Ctor);
-  const {
-    observedAttributes
-  } = HtmlPrototype;
-  const {
-    attributeChangedCallback
-  } = HtmlPrototype.prototype;
-  return _a = class extends HTMLElement {
-    constructor() {
-      super();
-      if (!isNull(this.shadowRoot)) {
-        clearNode(this.shadowRoot);
-      }
-      // Compute renderMode/shadowMode in advance. This must be done before `createVM` because `createVM` may
-      // mutate the element.
-      const {
-        shadowMode,
-        renderMode
-      } = computeShadowAndRenderMode(Ctor, renderer);
-      // Native shadow components are allowed to have pre-existing `childNodes` before upgrade. This supports
-      // use cases where a custom element has declaratively-defined slotted content, e.g.:
-      // https://github.com/salesforce/lwc/issues/3639
-      const isNativeShadow = renderMode === 1 /* RenderMode.Shadow */ && shadowMode === 0 /* ShadowMode.Native */;
-      if (!isNativeShadow && this.childNodes.length > 0) {
-        clearNode(this);
-      }
-      createVM(this, Ctor, renderer, {
-        mode: 'open',
-        owner: null,
-        tagName: this.tagName
-      });
-    }
-    connectedCallback() {
-      connectRootElement(this);
-    }
-    disconnectedCallback() {
-      disconnectRootElement(this);
-    }
-    attributeChangedCallback(name, oldValue, newValue) {
-      if (!lwcRuntimeFlags.ENABLE_LEGACY_ATTRIBUTE_CHANGED_CALLBACK || this instanceof BaseBridgeElement) {
-        // W-17420330
-        attributeChangedCallback.call(this, name, oldValue, newValue);
-      }
-    }
-    formAssociatedCallback(form) {
-      runFormAssociatedCallback(this, form);
-    }
-    formDisabledCallback(disabled) {
-      runFormDisabledCallback(this, disabled);
-    }
-    formResetCallback() {
-      runFormResetCallback(this);
-    }
-    formStateRestoreCallback(state, reason) {
-      runFormStateRestoreCallback(this, state, reason);
-    }
-    /*LWC compiler v9.5.1*/
-  }, _a.observedAttributes = observedAttributes,
-  // Note CustomElementConstructor is not upgraded by LWC and inherits directly from HTMLElement which means it calls the native
-  // attachInternals API.
-  _a.formAssociated = Boolean(Ctor.formAssociated), _a;
-}
 
 /*
  * Copyright (c) 2018, salesforce.com, inc.
@@ -7176,6 +7126,89 @@ function createElement(sel, options) {
  * SPDX-License-Identifier: MIT
  * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
  */
+function clearNode(node) {
+  const childNodes = renderer.getChildNodes(node);
+  for (let i = childNodes.length - 1; i >= 0; i--) {
+    renderer.remove(childNodes[i], node);
+  }
+}
+/**
+ * The internal `buildCustomElementConstructor`. Should not be accessible to external users!
+ * @internal
+ * @param Ctor LWC constructor to build
+ * @returns A Web Component class
+ */
+function buildCustomElementConstructor(Ctor) {
+  var _a;
+  const HtmlPrototype = getComponentHtmlPrototype(Ctor);
+  const {
+    observedAttributes
+  } = HtmlPrototype;
+  const {
+    attributeChangedCallback
+  } = HtmlPrototype.prototype;
+  return _a = class extends HTMLElement {
+    constructor() {
+      super();
+      if (!isNull(this.shadowRoot)) {
+        clearNode(this.shadowRoot);
+      }
+      // Compute renderMode/shadowMode in advance. This must be done before `createVM` because `createVM` may
+      // mutate the element.
+      const {
+        shadowMode,
+        renderMode
+      } = computeShadowAndRenderMode(Ctor, renderer);
+      // Native shadow components are allowed to have pre-existing `childNodes` before upgrade. This supports
+      // use cases where a custom element has declaratively-defined slotted content, e.g.:
+      // https://github.com/salesforce/lwc/issues/3639
+      const isNativeShadow = renderMode === 1 /* RenderMode.Shadow */ && shadowMode === 0 /* ShadowMode.Native */;
+      if (!isNativeShadow && this.childNodes.length > 0) {
+        clearNode(this);
+      }
+      createVM(this, Ctor, renderer, {
+        mode: 'open',
+        owner: null,
+        tagName: this.tagName
+      });
+    }
+    connectedCallback() {
+      connectRootElement(this);
+    }
+    disconnectedCallback() {
+      disconnectRootElement(this);
+    }
+    attributeChangedCallback(name, oldValue, newValue) {
+      if (!lwcRuntimeFlags.ENABLE_LEGACY_ATTRIBUTE_CHANGED_CALLBACK || this instanceof BaseBridgeElement) {
+        // W-17420330
+        attributeChangedCallback.call(this, name, oldValue, newValue);
+      }
+    }
+    formAssociatedCallback(form) {
+      runFormAssociatedCallback(this, form);
+    }
+    formDisabledCallback(disabled) {
+      runFormDisabledCallback(this, disabled);
+    }
+    formResetCallback() {
+      runFormResetCallback(this);
+    }
+    formStateRestoreCallback(state, reason) {
+      runFormStateRestoreCallback(this, state, reason);
+    }
+    /*LWC compiler v9.6.1*/
+  }, _a.observedAttributes = observedAttributes,
+  // Note CustomElementConstructor is not upgraded by LWC and inherits directly from HTMLElement which means it calls the native
+  // attachInternals API.
+  _a.formAssociated = Boolean(Ctor.formAssociated), _a;
+}
+
+/*
+ * Copyright (c) 2018, salesforce.com, inc.
+ * All rights reserved.
+ * SPDX-License-Identifier: MIT
+ * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/MIT
+ */
 const ComponentConstructorToCustomElementConstructorMap = new Map();
 function getCustomElementConstructor(Ctor) {
   if (Ctor === LightningElement) {
@@ -7203,10 +7236,10 @@ defineProperty(LightningElement, 'CustomElementConstructor', {
 });
 freeze(LightningElement);
 seal(LightningElement.prototype);
-/** version: 9.5.1 */function stylesheet$1() {
+/** version: 9.6.1 */function stylesheet$1() {
   var shadowSelector = "";
   return ".herecomesthe-print" + shadowSelector + " {display: none;}@media print {.herecomesthe-print" + shadowSelector + " {display: block;color: #000;background: #fff;font-family: var(--scheduler-font-sans, sans-serif);font-size: 10pt;}.page" + shadowSelector + " {break-after: page;page-break-after: always;}.page:last-child" + shadowSelector + " {break-after: auto;page-break-after: auto;}.head" + shadowSelector + " {display: flex;align-items: baseline;justify-content: space-between;gap: 12pt;margin: 0 0 8pt;}.title" + shadowSelector + " {margin: 0;font-size: 16pt;font-weight: 600;}.sub" + shadowSelector + " {margin: 0;font-size: 9pt;}.grid" + shadowSelector + " {width: 100%;border-collapse: collapse;table-layout: fixed;break-inside: avoid;page-break-inside: avoid;}.grid" + shadowSelector + " th" + shadowSelector + ", .grid" + shadowSelector + " td" + shadowSelector + " {border: 0.75pt solid #000;padding: 4pt;vertical-align: top;text-align: left;overflow-wrap: anywhere;}.grid" + shadowSelector + " thead" + shadowSelector + " th" + shadowSelector + " {font-weight: 600;}.corner" + shadowSelector + ", .time" + shadowSelector + " {width: 18%;font-weight: 400;font-variant-numeric: tabular-nums;}.col-sub" + shadowSelector + ", .note" + shadowSelector + " {display: block;font-size: 8pt;font-weight: 400;}.problem" + shadowSelector + " {font-size: 12pt;}.notes" + shadowSelector + " {margin: 8pt 0 0;white-space: pre-line;}.drop" + shadowSelector + " {width: 8pt;height: 8pt;margin-right: 2pt;vertical-align: -0.5pt;fill: none;stroke: #000;stroke-width: 1.5;stroke-linecap: round;stroke-linejoin: round;}}";
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 stylesheet$1.$nativeOnly$ = true;
 var _implicitStylesheets$1 = [stylesheet$1];const $fragment1$1 = parseFragment`<header class="head${0}"${2}><h2 class="title${0}"${2}>${"t2"}</h2><p class="sub${0}"${2}>${"t4"}</p></header>`;
@@ -7291,7 +7324,7 @@ function tmpl$1($api, $cmp, $slotset, $ctx) {
       })]));
     }))])], 0) : page.empty ? api_fragment(4, [api_static_fragment($fragment8, 32, [api_static_part(1, null, api_dynamic_text(page.empty))])], 0) : api_fragment(4, [api_static_fragment($fragment9, 34, [api_static_part(1, null, api_dynamic_text($cmp.cantBeShown))])], 0), page.notes ? api_fragment(35, [api_static_fragment($fragment10, 37, [api_static_part(1, null, api_dynamic_text(page.notes))])], 0) : null]);
   }))];
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 var _tmpl$1 = registerTemplate(tmpl$1);
 tmpl$1.stylesheets = [];
@@ -8194,7 +8227,7 @@ class SchedulePrint extends LightningElement {
   get cantBeShown() {
     return CANT_BE_SHOWN;
   }
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 registerDecorators(SchedulePrint, {
   publicProps: {
@@ -8219,7 +8252,7 @@ const __lwc_component_class_internal$1 = registerComponent(SchedulePrint, {
 });function stylesheet() {
   var shadowSelector = "";
   return ".herecomesthe-print" + shadowSelector + " {display: none;}@media print {.herecomesthe-print" + shadowSelector + " {display: block;color: #000;background: #fff;font-family: var(--scheduler-font-sans, sans-serif);font-size: 10pt;}.roster-page" + shadowSelector + " {position: relative;min-height: 100%;break-after: page;page-break-after: always;}.roster-page:last-child" + shadowSelector + " {break-after: auto;page-break-after: auto;}.head" + shadowSelector + " {display: flex;align-items: baseline;justify-content: space-between;gap: 12pt;margin: 0 0 12pt;padding-bottom: 6pt;border-bottom: 0.75pt solid #000;}.title" + shadowSelector + " {margin: 0;font-size: 16pt;font-weight: 600;}.sub" + shadowSelector + " {margin: 0;font-size: 9pt;}.times" + shadowSelector + " {display: grid;grid-template-columns: repeat(3, 1fr);gap: 14pt 12pt;}.time" + shadowSelector + " {break-inside: avoid;page-break-inside: avoid;}.time-head" + shadowSelector + " {display: flex;justify-content: space-between;gap: 6pt;margin: 0 0 4pt;padding-bottom: 3pt;border-bottom: 0.5pt solid #000;font-size: 10pt;font-weight: 600;}.time-count" + shadowSelector + " {font-weight: 400;font-variant-numeric: tabular-nums;}.names" + shadowSelector + " {margin: 0;padding: 0;list-style: none;}.name" + shadowSelector + " {display: flex;justify-content: space-between;gap: 6pt;padding: 1.5pt 0;}.bunk" + shadowSelector + " {flex: none;}.foot" + shadowSelector + " {margin: 18pt 0 0;font-family: var(--scheduler-font-mono, monospace);font-size: 8pt;}}";
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 stylesheet.$nativeOnly$ = true;
 var _implicitStylesheets = [stylesheet];const $fragment1 = parseFragment`<header class="head${0}"${2}><h2 class="title${0}"${2}>${"t2"}</h2><p class="sub${0}"${2}>${"t4"}</p></header>`;
@@ -8271,7 +8304,7 @@ function tmpl($api, $cmp, $slotset, $ctx) {
       }))]);
     })), api_static_fragment($fragment4, 12, [api_static_part(1, null, api_dynamic_text(page.foot))])]);
   }))];
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 var _tmpl = registerTemplate(tmpl);
 tmpl.stylesheets = [];
@@ -8304,7 +8337,7 @@ class RosterPrint extends LightningElement {
       foot: `${this.file || ""} · page ${i + 1} of ${total}`
     }));
   }
-  /*LWC compiler v9.5.1*/
+  /*LWC compiler v9.6.1*/
 }
 registerDecorators(RosterPrint, {
   publicProps: {

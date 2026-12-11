@@ -219,7 +219,9 @@ describe("a draft's edit context", () => {
       }
     };
     const ctx = editContextOf({ draft: draftOf(), t, setup: withOfferings });
-    expect(ctx.electivePlaces.get("s1")).toEqual(["pool"]);
+    expect(ctx.electivePlaces.get("s1")).toEqual([
+      expect.objectContaining({ activityId: "a9", locationId: "pool" })
+    ]);
   });
 
   it("a group is away where the draft's away blocks say, in any week asked about", () => {

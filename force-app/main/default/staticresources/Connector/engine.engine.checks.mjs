@@ -11,7 +11,8 @@
  *   busy in two time blocks that overlap. Over its weekly limit dots only the sessions past the
  *   limit, the latest in the week (Greg, 2026-10-17); any other rule broken by several placements
  *   dots all of them (twice in a day dots both). Fixed and recurring activities count toward a
- *   place but never get a dot; so does an elective set, at each place of its offerings.
+ *   place but never get a dot; so does an elective set, at each place of its offerings: the
+ *   groups taking one elective there together count as one (GEN-2.2, readElectivePlaces).
  * - Still needed: each activity and group short of its weekly minimum ("Swim · Bunk 3: 2 still
  *   needed"). Spread across the week: short of its early-week goal ("… still needed by
  *   Wednesday"). Overlapping: each group's cell (day, time block) where one of its placements
@@ -99,6 +100,7 @@ export function placementsOf(days) {
   return list;
 }
 
+const NONE = new Map();
 const isActivity = (p) => p.kind === "A";
 const isSetTime = (p) => p.kind === "F" || p.kind === "R";
 // An elective set placed on the grid (its record's Id), not one noted from a file by name.
@@ -123,6 +125,10 @@ function groupBy(list, keyOf) {
 
 /** The time block index of an occupancy key "d|b". */
 const blockOf = (at) => Number(at.split("|")[1]);
+
+/** What a placement is called on its day's grid. */
+const itemName = (day, p) =>
+  (day.items.find((i) => i.kind === p.kind && i.id === p.id) || {}).name;
 
 /** Each placement in each time block it covers: "d|b" -> placements. */
 function occupancy(placements) {
@@ -305,7 +311,7 @@ function groupsAtOnce(ctx) {
 function placeOf(ctx, p) {
   let locationId = null;
   if (isActivity(p)) {
-    const act = ctx.activities.get(p.id);
+    const act = ctx.activities.get(p.id) || ctx.everyActivity.get(p.id);
     locationId = act ? act.locationId : null;
   } else if (isSetTime(p)) {
     locationId = ctx.setTimeLocations.get(p.id) || null;
@@ -376,20 +382,47 @@ function sameDivision(ctx) {
 /**
  * The placements at each place in one time block: each at its own place, and an elective set at
  * every place its offerings use (ADR 0018 slice E5; desktop computeOverlaps.js), once per group.
+ * How many groups that is to the place: groupsThere.
  */
 function byPlace(ctx, here) {
   const places = groupBy(here, (p) => placeOf(ctx, p));
   here.filter(isElective).forEach((p) =>
-    (ctx.electivePlaces.get(p.id) || [])
-      .filter((locationId) => ctx.locations.has(locationId))
-      .forEach((locationId) => {
-        if (!places.has(locationId)) {
-          places.set(locationId, []);
-        }
-        places.get(locationId).push(p);
-      })
+    new Set(
+      (ctx.electivePlaces.get(p.id) || []).map((place) => place.locationId)
+    ).forEach((locationId) => {
+      if (!ctx.locations.has(locationId)) {
+        return;
+      }
+      if (!places.has(locationId)) {
+        places.set(locationId, []);
+      }
+      places.get(locationId).push(p);
+    })
   );
   return places;
+}
+
+/**
+ * How many groups are at a place, of byPlace's placements there: each placement, but an elective
+ * once however many bunks of a division take it together, since only the campers who chose it are
+ * there (GEN-2.2, Greg 2026-12-11). Two electives of one set there are two.
+ */
+function groupsThere(ctx, list, locationId) {
+  const sessions = new Set();
+  let placed = 0;
+  (list || []).forEach((p) => {
+    if (!isElective(p)) {
+      placed += 1;
+      return;
+    }
+    ctx.electivePlaces.get(p.id).forEach((place) => {
+      const session = place.sessionOf(p.groupId);
+      if (place.locationId === locationId && session !== null) {
+        sessions.add(`${p.id}|${place.activityId}|${session}`);
+      }
+    });
+  });
+  return placed + sessions.size;
 }
 
 function placeCapacity(ctx) {
@@ -445,6 +478,7 @@ export function roomTaken(days, model, placements = placementsOf(days)) {
   const ctx = {
     activities: model.activities || new Map(),
     locations: model.locations || new Map(),
+    everyActivity: model.everyActivity || NONE,
     setTimeLocations: model.setTimeLocations || new Map(),
     electivePlaces: model.electivePlaces || new Map()
   };
@@ -463,9 +497,54 @@ export function roomTaken(days, model, placements = placementsOf(days)) {
         groupBy((here.get(at) || []).filter(isActivity), (p) => p.id).get(id)
       ) + others("activity", id, at),
     place: (locationId, at) =>
-      size(byPlace(ctx, here.get(at) || []).get(locationId)) +
-      others("place", locationId, at)
+      groupsThere(
+        ctx,
+        byPlace(ctx, here.get(at) || []).get(locationId),
+        locationId
+      ) + others("place", locationId, at)
   };
+}
+
+/**
+ * A place over what fits with no activity there to carry the dot (elective sets, or fixed and
+ * recurring activities, alone or together), at a time an elective set is on anywhere: what
+ * Finalize would refuse as double-booked (ELECT-5.15), so the week's checks list it first
+ * (CORE-6.1), once, by the first elective set with anyone there, else the first thing there:
+ * marks for the overlapping lines only, never a dot. undotted: nothing there has a dot (a special
+ * day), so a place with an activity is marked too.
+ */
+function crowdedByElectives(ctx, undotted = false) {
+  const marks = [];
+  ctx.occupancy.forEach((here, at) => {
+    if (!here.some(isElective)) {
+      return;
+    }
+    byPlace(ctx, here).forEach((list, locationId) => {
+      const place = ctx.locations.get(locationId);
+      if (
+        (!undotted && list.some(isActivity)) ||
+        // Nobody on this schedule is there: only other programs, or electives not open to them.
+        groupsThere(ctx, list, locationId) === 0 ||
+        ctx.room.place(locationId, at) <= place.fit
+      ) {
+        return;
+      }
+      marks.push({
+        p:
+          list.find(
+            (p) => isElective(p) && groupsThere(ctx, [p], locationId) > 0
+          ) || list[0],
+        rule: RULES.PLACE_CAPACITY,
+        reason: reasonFor(RULES.PLACE_CAPACITY, {
+          placeName: place.name,
+          terms: ctx.t,
+          inUseBy: ctx.otherNames(locationId, at)
+        }),
+        b: blockOf(at)
+      });
+    });
+  });
+  return marks;
 }
 
 /** A group with something in two time blocks whose times overlap (blocks that touch don't). */
@@ -755,30 +834,8 @@ function filledCount(ctx) {
   };
 }
 
-/**
- * The week checked. model: { activities (readActivities), locations (readLocations), divisions
- * and setTimeLocations (readProgram), electivePlaces (readElectivePlaces), notFor: activity Id -> group Ids it isn't set up for,
- * isAway(groupId, blockId), locked (placement keys the director locked), byHand (every placement
- * is the director's: Manual Build), isLockedOpen(groupId,
- * dateValue, blockId) (a cell locked empty, not counted as to fill), othersAt(kind, id, dayIndex,
- * blockId), otherNamesAt(locationId, dayIndex, blockId) }. words: { t (camp terms),
- * dayName(dateValue) }.
- *
- * Returns { flags: placement key "date|groupId|firstBlockId" -> its reasons ("A · B"), bends:
- * the same key -> its rules (RULE values and BUSY, in give-way order), wholeFlags: the same key
- * -> only its reasons about the placement as a whole (weekly limit, once a day, who it is for),
- * not those about a time block it shares with other cells (overlapping says those), placements,
- * overlapping ([{ dateValue, groupId, blockId, rules, text }]: one per group's cell where a
- * placement breaks a rule shared with other cells there, by day, then time block, then the
- * day's group order; rules in give-way order; text "Bunk 3 · Monday · Period 2: reason · reason"),
- * stillNeeded, spread (lines of text), stillNeededBy ([{ activityId, groupId,
- * missing }], entry i for line i), spreadBy ([{ activityId, groupId, missing, byDay }], byDay the
- * day's name as the line says it), cells: { filled, total }, hasCoverageTargets and
- * hasSpreadTargets (some activity has a weekly minimum / an early-week goal: without one, the
- * screens don't show that counter, desktop ScheduleScreen), activityIds (the activities checked:
- * on Generated, those running this week) }.
- */
-export function checkWeek(days, model, words) {
+/** A week's days with what the rules read of them (checkWeek's model and words). */
+function contextOf(days, model, words) {
   const placements = placementsOf(days);
   const notForSets = new Map(
     [...(model.notFor || new Map())].map(([id, list]) => [id, new Set(list)])
@@ -790,6 +847,7 @@ export function checkWeek(days, model, words) {
     activities: model.activities || new Map(),
     locations: model.locations || new Map(),
     divisions: model.divisions || new Map(),
+    everyActivity: model.everyActivity || NONE,
     setTimeLocations: model.setTimeLocations || new Map(),
     electivePlaces: model.electivePlaces || new Map(),
     notFor: (id) => notForSets.get(id) || new Set(),
@@ -824,6 +882,98 @@ export function checkWeek(days, model, words) {
   };
   // How full each activity and place is, as a rainy day counts it too (roomTaken).
   ctx.room = roomTaken(ctx.days, model, placements);
+  return ctx;
+}
+
+/** checkWeek's overlapping lines, from marks ({ p, rule, reason, b }): one per group's cell. */
+function overlappingLines(ctx, marks, words) {
+  const cells = new Map();
+  marks.forEach(({ p, rule, reason, b }) => {
+    const key = `${p.d}|${b}|${p.groupId}`;
+    const cell = cells.get(key) || { p, b, rules: [], reasons: [] };
+    if (!cell.rules.includes(rule)) {
+      cell.rules.push(rule);
+    }
+    if (!cell.reasons.includes(reason)) {
+      cell.reasons.push(reason);
+    }
+    cells.set(key, cell);
+  });
+  const row = (c) =>
+    ctx.days[c.p.d].groups.findIndex((grp) => grp.id === c.p.groupId);
+  return [...cells.values()]
+    .sort((a, b) => a.p.d - b.p.d || a.b - b.b || row(a) - row(b))
+    .map((c) => {
+      const day = ctx.days[c.p.d];
+      const blockName = day.blocks[c.b].name;
+      return {
+        dateValue: day.dateValue,
+        groupId: c.p.groupId,
+        blockId: day.blocks[c.b].id,
+        rules: c.rules,
+        text: `${isActivity(c.p) ? c.p.groupName : itemName(day, c.p)} · ${words.dayName(day.dateValue)} · ${blockName}: ${c.reasons.join(" · ")}`
+      };
+    });
+}
+
+/**
+ * A week checked (checkWeek's answer), with a line more for each place Finalize would refuse as
+ * double-booked on a special day's own schedule (GEN-9.12, SPECIAL-6.2): nothing else on a special
+ * day is checked. specials: the week's special days (WeekSpecials.ReplacedDay: plan, and whole
+ * when other programs' groups are on it too); dates: the week's days; model:
+ * specialDayModel's, with no other programs' regular use of the day, which the special day
+ * replaces too (ELECT-5.13); words: as checkWeek's.
+ */
+export function withSpecialDays(checked, specials, dates, model, words) {
+  const days = (specials || [])
+    .filter((special) => dates.includes(special.dateValue))
+    .map((special) => ({
+      ...(special.whole || special.plan),
+      dateValue: special.dateValue
+    }))
+    .filter((day) => !day.problem && day.groups && day.blocks && day.rows);
+  if (!days.length) {
+    return checked;
+  }
+  const ctx = contextOf(days, model, words);
+  const lines = overlappingLines(ctx, crowdedByElectives(ctx, true), words);
+  return {
+    ...checked,
+    overlapping: [...checked.overlapping, ...lines].sort((a, b) =>
+      compareText(a.dateValue, b.dateValue)
+    )
+  };
+}
+
+/**
+ * The week checked. model: { activities (readActivities), everyActivity (every activity's { locationId },
+ * so one off this week but still on the grid counts at its place), locations (readLocations), divisions
+ * and setTimeLocations (readProgram), electivePlaces (readElectivePlaces), notFor: activity Id -> group Ids it isn't set up for,
+ * isAway(groupId, blockId), locked (placement keys the director locked), byHand (every placement
+ * is the director's: Manual Build), isLockedOpen(groupId,
+ * dateValue, blockId) (a cell locked empty, not counted as to fill), othersAt(kind, id, dayIndex,
+ * blockId), otherNamesAt(locationId, dayIndex, blockId) }. words: { t (camp terms),
+ * dayName(dateValue) }.
+ *
+ * Returns { flags: placement key "date|groupId|firstBlockId" -> its reasons ("A · B"), bends:
+ * the same key -> its rules (RULE values and BUSY, in give-way order), wholeFlags: the same key
+ * -> only its reasons about the placement as a whole (weekly limit, once a day, who it is for),
+ * not those about a time block it shares with other cells (overlapping says those), placements,
+ * overlapping ([{ dateValue, groupId, blockId, rules, text }]: one per group's cell where a
+ * placement breaks a rule shared with other cells there, by day, then time block, then the
+ * day's group order; rules in give-way order; text "Bunk 3 · Monday · Period 2: reason · reason";
+ * and one per place elective sets alone overfill, "Chugim · Monday · Period 2: reason", at their
+ * first cell),
+ * stillNeeded, spread (lines of text), stillNeededBy ([{ activityId, groupId,
+ * missing }], entry i for line i), spreadBy ([{ activityId, groupId, missing, byDay }], byDay the
+ * day's name as the line says it), cells: { filled, total }, hasCoverageTargets and
+ * hasSpreadTargets (some activity has a weekly minimum / an early-week goal: without one, the
+ * screens don't show that counter, desktop ScheduleScreen), activityIds (the activities checked:
+ * on Generated, those running this week) }.
+ */
+export function checkWeek(days, model, words) {
+  const ctx = contextOf(days, model, words);
+  const { placements } = ctx;
   const marks = [
     weeklyMax,
     onceADay,
@@ -840,7 +990,7 @@ export function checkWeek(days, model, words) {
   // with other cells (those are the overlapping cell's own): the Why list's placement row.
   const wholeReasons = new Map();
   const bends = new Map();
-  const cellMarks = new Map();
+  const inCells = [];
   marks
     .flat()
     .sort((a, b) => RULE.indexOf(a.rule) - RULE.indexOf(b.rule))
@@ -848,15 +998,7 @@ export function checkWeek(days, model, words) {
     // this block's own (the Overlapping line for that cell).
     .forEach(({ p, rule, reason, b, whole }) => {
       if (b !== undefined) {
-        const key = `${p.d}|${b}|${p.groupId}`;
-        const cell = cellMarks.get(key) || { p, b, rules: [], reasons: [] };
-        if (!cell.rules.includes(rule)) {
-          cell.rules.push(rule);
-        }
-        if (!cell.reasons.includes(reason)) {
-          cell.reasons.push(reason);
-        }
-        cellMarks.set(key, cell);
+        inCells.push({ p, rule, reason, b });
       } else {
         const own = wholeReasons.get(p.key) || [];
         if (!own.includes(reason)) {
@@ -879,22 +1021,11 @@ export function checkWeek(days, model, words) {
   const flags = new Map(
     [...reasons].map(([key, list]) => [key, list.join(" · ")])
   );
-
-  const row = (c) =>
-    ctx.days[c.p.d].groups.findIndex((grp) => grp.id === c.p.groupId);
-  const overlapping = [...cellMarks.values()]
-    .sort((a, b) => a.p.d - b.p.d || a.b - b.b || row(a) - row(b))
-    .map((c) => {
-      const day = ctx.days[c.p.d];
-      const blockName = day.blocks[c.b].name;
-      return {
-        dateValue: day.dateValue,
-        groupId: c.p.groupId,
-        blockId: day.blocks[c.b].id,
-        rules: c.rules,
-        text: `${c.p.groupName} · ${words.dayName(day.dateValue)} · ${blockName}: ${c.reasons.join(" · ")}`
-      };
-    });
+  const overlapping = overlappingLines(
+    ctx,
+    [...inCells, ...crowdedByElectives(ctx)],
+    words
+  );
 
   // Which targets the camp has set (desktop hasCoverageTargets / hasSpreadTargets): with none, a
   // count of zero means nothing was checked, so the screens don't show that counter.

@@ -245,7 +245,7 @@ private class AgentBringInChoicesTest {
       Test.stopTest();
       Assert.areEqual(409, saved[0], String.valueOf(saved[1]));
       Assert.areEqual(
-        'Nothing was imported. Someone else imported choices for these seats since you started. Choose the file again to see them.',
+        'Nothing was imported. These seats have changed since you started. Choose the file again to see them.',
         ((Map<String, Object>) saved[1]).get('message')
       );
       Assert.areEqual(

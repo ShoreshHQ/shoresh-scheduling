@@ -30,10 +30,13 @@ function keepRun(st, day, groupId, run) {
     } else if (run.item.kind === "E") {
       // An elective set is at each place of its offerings (ADR 0018 slice E5; desktop
       // registerOverlayOccupancy with electiveOccupancy.js), so the places it takes up are full
-      // to that many fewer groups.
+      // to that many fewer groups (one for each division taking an elective there then).
+      const { id } = run.item;
       st.electivePlaces
-        .get(run.item.id)
-        ?.forEach((placeId) => st.occupy(placeId, groupId, day.index, blockId));
+        .get(id)
+        ?.forEach((place) =>
+          st.occupyElective(id, place, groupId, day.index, blockId)
+        );
     } else if (act) {
       st.assigned.set(k, act.id);
       if (i > 0) {

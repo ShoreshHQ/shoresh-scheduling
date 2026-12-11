@@ -40,8 +40,8 @@ function sharedPlaces(model) {
     outside.add(placeOf.get(key.split("|")[0]));
   }
   for (const list of (model.electivePlaces || new Map()).values()) {
-    for (const p of list || []) {
-      outside.add(typeof p === "string" ? p : p && p.locationId);
+    for (const place of list) {
+      outside.add(place.locationId);
     }
   }
   return { users, outside };

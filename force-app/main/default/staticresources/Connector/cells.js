@@ -87,11 +87,26 @@ function dayIn(ctx, m, asked, weekName, toolSaysReplaced = false) {
   return d;
 }
 
+/**
+ * The names a week's group answers to: as the screen shows it, "Bunk 1 (Juniors)" where two share
+ * a name (DIV-1.4), and its own.
+ */
+function groupNames(ctx) {
+  return (g) => [...new Set([ctx.groupNameOf(g), g.name])];
+}
+
+/** The groups among these that answer to a name (groupNames), found as every name is. */
+function groupsCalled(ctx, groups, asked) {
+  const names = groupNames(ctx);
+  const named = groups.flatMap((g) => names(g).map((name) => ({ g, name })));
+  return [...new Set(foundByName(named, asked, (x) => x.name).map((x) => x.g))];
+}
+
 function groupIn(ctx, d, asked, input = "group") {
   return onlyOne(
     ctx.week[d].groups,
     asked,
-    (g) => [g.name],
+    groupNames(ctx),
     wordsOf(ctx.t, "Group"),
     " on that day",
     input
@@ -757,8 +772,8 @@ const DRAFT_COLUMNS = [
  * the grid names it (nameOfSlot), and notes for what only the draft has: locked wherever the grid
  * shows a padlock, away, and what the cell holds if not a plain activity. A day a special day
  * takes over is said as that day, not its cells (its own schedule has them); a day that can't be
- * read is said, never left out. Groups with one name stay apart: said, and each row notes which
- * of them it is. input.day and input.group narrow the rows, never the checks; one the week doesn't
+ * read is said, never left out. Groups with one name are named with their division, as the screen
+ * shows them (DIV-1.4); any still alike stay apart: said, and each row notes which it is. input.day and input.group narrow the rows, never the checks; one the week doesn't
  * have, or a group name two groups share, is refused, so an empty or blended answer can't read as
  * a clean one.
  */
@@ -788,12 +803,12 @@ function draftOf(m, body, input) {
     // name is looked for across the days read, so "none" is said once below for them all, not
     // per day: only a day that finds two is refused here.
     read.forEach((day) => {
-      const named = foundByName(day.groups, input.group, (g) => g.name);
+      const named = groupsCalled(ctx, day.groups, input.group);
       if (named.length > 1) {
         onlyOne(
           day.groups,
           input.group,
-          (g) => [g.name],
+          groupNames(ctx),
           wordsOf(ctx.t, "Group"),
           " on that day",
           "group"
@@ -801,13 +816,13 @@ function draftOf(m, body, input) {
       }
     });
     const groups = [
-      ...new Set(read.flatMap((day) => day.groups.map((g) => g.name)))
+      ...new Set(read.flatMap((day) => day.groups.map(ctx.groupNameOf)))
     ];
     // A day that couldn't be read may hold the group: that day is said, not a wrong "no group".
     if (
       read.length &&
       !days.some((day) => day.problem) &&
-      !foundByName(groups, input.group).length
+      !read.some((day) => groupsCalled(ctx, day.groups, input.group).length)
     ) {
       throw new Refused(
         noneSaid(input.group, wordsOf(ctx.t, "Group"), groups, {
@@ -835,12 +850,16 @@ function draftOf(m, body, input) {
       return;
     }
     const asked = input.group
-      ? new Set(foundByName(day.groups, input.group, (x) => x.name))
+      ? new Set(groupsCalled(ctx, day.groups, input.group))
       : null;
     day.groups.forEach((group, g) => {
       if (asked && !asked.has(group)) return;
-      const named = day.groups.filter((x) => fold(x.name) === fold(group.name));
-      if (named.length > 1) sameNamed.add(group.name);
+      // Named as the screen names it; two still called the same (in no division) are noted.
+      const name = ctx.groupNameOf(group);
+      const named = day.groups.filter(
+        (x) => fold(ctx.groupNameOf(x)) === fold(name)
+      );
+      if (named.length > 1) sameNamed.add(name);
       let b = 0;
       while (b < day.blocks.length) {
         const p = m.placement(day, g, b);
@@ -862,14 +881,14 @@ function draftOf(m, body, input) {
           ...(kind ? [ctx.t.sIn(kind)] : []),
           ...(named.length > 1
             ? [
-                `group ${named.indexOf(group) + 1} of ${named.length} called ${group.name}`
+                `group ${named.indexOf(group) + 1} of ${named.length} called ${name}`
               ]
             : [])
         ];
         rows.push([
           date,
           dayName,
-          group.name,
+          name,
           first.name,
           String(first.startTime || "").slice(0, 5),
           String(last.endTime || "").slice(0, 5),

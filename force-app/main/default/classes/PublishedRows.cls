@@ -1,30 +1,68 @@
 /**
  * A week's published schedules as Publish and Unpublish change them (SchedulePublish; ADR 0008
- * part 5): found and locked, the newest of them, and kept as history. Runs in user mode.
+ * part 5), with the elective seats worked against them (PublishedRuns, ELECT-2.12): found and
+ * locked, the newest of them, and kept as history. Runs in user mode, the seats' move aside.
  */
 public with sharing class PublishedRows {
+  public final List<Schedule__c> schedules;
+  public final PublishedRuns seatRuns;
+
+  private PublishedRows(List<Schedule__c> schedules, PublishedRuns seatRuns) {
+    this.schedules = schedules;
+    this.seatRuns = seatRuns;
+  }
+
+  /** The week's published schedule, or null for none. */
+  public Schedule__c current() {
+    return newest(schedules);
+  }
+
+  /**
+   * Unpublish: the published schedules kept as history (keepAsHistory), their elective seats on
+   * the draft the week was published from (the one on screen with that one gone): all or nothing.
+   * The elective sets whose seats stayed, the draft having its own (PublishedRuns.moveTo).
+   */
+  public Set<Id> unpublish(Schedule__c draft, String publishedName) {
+    Savepoint beforeUnpublish = Database.setSavepoint();
+    PublishedGuard.allow();
+    try {
+      keepAsHistory(schedules, publishedName, CampClock.zoneOfDraft(draft));
+      return seatRuns.moveTo(PublishedRuns.draftOf(current(), draft));
+    } catch (Exception e) {
+      Database.rollback(beforeUnpublish);
+      throw e;
+    } finally {
+      PublishedGuard.done();
+    }
+  }
+
   /**
    * Every published schedule of the week (one, unless some were made another way), locked until
-   * this publish or unpublish ends. Salesforce allows no ORDER BY with a lock, so the newest is found here.
+   * this publish or unpublish ends, then their elective seats as they are now (PublishedRuns.hold
+   * held them first). Salesforce allows no ORDER BY with a lock, so the newest is found here.
    */
-  public static List<Schedule__c> locked(Id programId, Id weekId) {
-    return [
+  public static PublishedRows locked(Schedule__c draft) {
+    List<Schedule__c> schedules = [
       SELECT
         Id,
         Name,
         PublishedAt__c,
         PublishedBy__r.Name,
         Origin__c,
-        CreatedDate
+        CreatedDate,
+        SourceSchedule__r.Id,
+        SourceSchedule__r.Status__c,
+        SourceSchedule__r.Origin__c
       FROM Schedule__c
       WHERE
-        Program__c = :programId
-        AND Week__c = :weekId
+        Program__c = :draft.Program__c
+        AND Week__c = :draft.Week__c
         AND Status__c = :SchedulePublish.PUBLISHED
       WITH USER_MODE
       LIMIT 200
       FOR UPDATE
     ];
+    return new PublishedRows(schedules, PublishedRuns.of(draft, schedules));
   }
 
   /** The newest of them (latest made; the higher Id on a tie), or null for none. */

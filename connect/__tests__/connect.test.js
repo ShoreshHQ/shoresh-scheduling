@@ -7023,6 +7023,123 @@ describe("Shoresh for AI tools and the command line", () => {
     });
   });
 
+  // API-1.123, DIV-1.4
+  it("draftNamesSameNamedGroupsAsItsScreen: two groups of one name are named with their divisions, are asked for by those names, and a cell edit finds them so", async () => {
+    const twoBunkOnes = (day) => ({
+      ...day,
+      groups: day.groups.map((g) => ({ ...g, name: "Bunk 1" }))
+    });
+    const LWC = "../../force-app/main/default/lwc";
+    const fixture = require(`${LWC}/weekEditor/__tests__/data/draftFixture.js`);
+    const draft = fixture.draft(fixture.WITH_SOCCER, ["1,2,", "1,,"]);
+    draft.schedule.days = draft.schedule.days.map(twoBunkOnes);
+    const [first, second] = draft.schedule.days[0].groups;
+    const division = (name, group) => ({
+      division: { Name: name },
+      groups: [{ Id: group.id }]
+    });
+    const body = {
+      draft,
+      setup: {
+        programs: [
+          {
+            divisions: [division("Juniors", first), division("Seniors", second)]
+          }
+        ]
+      },
+      labels: [],
+      accepted: "[]"
+    };
+    const asked = {
+      season: "Summer 2026",
+      week: "Week 1",
+      program: "Main",
+      schedule: "Manual Build"
+    };
+    const modules = {
+      checks: async () => familyModules("checks"),
+      edits: async () => familyModules("edits")
+    };
+    const read = async (extra) => {
+      const got = await call(
+        "read_week_draft",
+        { ...asked, ...extra },
+        {
+          run: async () => `HTTP/1.1 200\n\n${JSON.stringify(body)}`,
+          ...modules
+        }
+      );
+      return got.ok ? JSON.parse(got.text) : got;
+    };
+    const all = await read({});
+    const group = all.columns.indexOf("group");
+    expect(all.groups_with_the_same_name).toBeUndefined();
+    expect([...new Set(all.rows.map((r) => r[group]))]).toEqual([
+      "Bunk 1 (Juniors)",
+      "Bunk 1 (Seniors)"
+    ]);
+    expect(JSON.stringify(all.rows)).not.toContain("of 2 called");
+    const one = await read({ group: "Bunk 1 (Seniors)" });
+    expect([...new Set(one.rows.map((r) => r[group]))]).toEqual([
+      "Bunk 1 (Seniors)"
+    ]);
+    expect(await read({ group: "Bunk 1" })).toMatchObject({
+      ok: false,
+      text: '"Bunk 1 (Juniors)" and "Bunk 1 (Seniors)" are both groups with that name, so Shoresh can\'t tell which you mean. Nothing was changed.'
+    });
+    expect(await read({ group: "Bunk 9" })).toMatchObject({
+      ok: false,
+      text: expect.stringContaining(
+        "The groups: Bunk 1 (Juniors), Bunk 1 (Seniors)."
+      )
+    });
+    // A group really named as another is shown is asked about, never picked silently.
+    const days = draft.schedule.days;
+    draft.schedule.days = days.map((day) => ({
+      ...day,
+      groups: [
+        ...day.groups,
+        { ...second, id: "third", name: "Bunk 1 (Juniors)" }
+      ],
+      rows: [...day.rows, day.rows[1]]
+    }));
+    for (const name of ["Bunk 1 (Juniors)", "bunk 1 juniors"]) {
+      expect(await read({ group: name })).toMatchObject({
+        ok: false,
+        text: expect.stringContaining(
+          'There are 2 groups called "Bunk 1 (Juniors)"'
+        )
+      });
+    }
+    draft.schedule.days = days;
+    // A cell edit takes the name the read gave.
+    const sent = [];
+    const queue = [
+      `HTTP/1.1 200\n\n${JSON.stringify(body)}`,
+      `HTTP/1.1 200\n\n${JSON.stringify({ message: "Done." })}`
+    ];
+    const edited = await call(
+      "change_schedule_cell",
+      {
+        ...asked,
+        day: "Monday",
+        group: "Bunk 1 (Seniors)",
+        time: "Lunch",
+        activity: "Soccer",
+        was: "Open"
+      },
+      {
+        run: async (args, stdin) => {
+          sent.push(stdin);
+          return queue.shift();
+        },
+        ...modules
+      }
+    );
+    expect(edited).toMatchObject({ ok: true });
+    expect(JSON.parse(sent[1]).runs[0].groupId).toBe(second.id);
+  });
+
   // API-1.123
   it("draftDaysNotReadAreNeverRefused: when no day can be read the answer says so, for any group or day asked for, instead of refusing the group", async () => {
     const unread = (day) => ({ ...day, problem: "It can't be opened." });
@@ -7038,6 +7155,103 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // API-1.44, API-1.45, API-1.143
+  // GEN-9.12, API-1.30
+  it("electivesOverfillingAPlaceAreSaid: read_week_checks lists a place elective sets alone overfill, on either schedule", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const checks = async () => familyModules("checks");
+    const { draft } = require(
+      `${LWC}/weekEditor/__tests__/data/draftFixture.js`
+    );
+    const SET = "a0X000000000001AAA";
+    const week = draft(
+      [{ kind: "E", id: SET, name: "Chugim" }],
+      [",1,", ",1,"]
+    );
+    const activities = [{ Id: "a3", Name: "Soccer", Location__c: "field" }];
+    const locations = [{ Id: "field", Name: "Field", GroupsThatFit__c: 1 }];
+    const inDivisions = (...ids) => ({
+      activities,
+      programs: [
+        {
+          divisions: ids.map((groups, i) => ({
+            division: { Id: `div${i}` },
+            groups: groups.map((Id) => ({ Id }))
+          }))
+        }
+      ],
+      electives: {
+        offerings: [{ Id: "o1", ElectiveSet__c: SET, Activity__c: "a3" }]
+      }
+    });
+    const either = {
+      "Manual Build": {
+        draft: {
+          ...week,
+          activityRecords: activities,
+          locationRecords: locations
+        }
+      },
+      "Generated Schedule": {
+        inputs: {
+          programId: "p1",
+          weekId: "w1",
+          days: week.schedule.days,
+          groups: ["g1", "g2"].map((Id) => ({ Id, Name: Id })),
+          activities,
+          locations
+        }
+      }
+    };
+    const saidOf = async (schedule, setup) => {
+      const read = { ...either[schedule], setup, labels: [], accepted: "[]" };
+      const got = await call(
+        "read_week_checks",
+        { season: "Summer 2026", week: "Week 1", program: "Main", schedule },
+        {
+          run: async () => `HTTP/1.1 200\n\n${JSON.stringify(read)}`,
+          checks,
+          edits: async () => familyModules("edits")
+        }
+      );
+      return JSON.parse(got.text).to_look_at;
+    };
+    for (const schedule of Object.keys(either)) {
+      expect(await saidOf(schedule, inDivisions(["g1"], ["g2"]))).toEqual([
+        {
+          line: "Chugim · Monday · Period 2: More groups at Field than fit",
+          can_accept: false
+        }
+      ]);
+      // One division's bunks taking it together are one group there.
+      expect(await saidOf(schedule, inDivisions(["g1", "g2"]))).toBeUndefined();
+    }
+    // On a day a special day replaces, what Finalize would refuse on its own schedule.
+    const [monday] = week.schedule.days;
+    const specials = {
+      days: [
+        {
+          dateValue: monday.dateValue,
+          name: "Maccabiah Day",
+          plan: { ...monday, groups: [monday.groups[0]], rows: [",1,"] },
+          whole: {
+            ...monday,
+            groups: [monday.groups[0], { id: "t1", name: "Teen 1" }]
+          }
+        }
+      ]
+    };
+    either["Manual Build"].draft.specials = specials;
+    either["Generated Schedule"].inputs.specials = specials;
+    for (const schedule of Object.keys(either)) {
+      expect(await saidOf(schedule, inDivisions(["g1"], ["t1"]))).toEqual([
+        {
+          line: "Chugim · Monday · Period 2: More groups at Field than fit",
+          can_accept: false
+        }
+      ]);
+    }
+  });
+
   it("manualBuildAsItsScreen: on a Manual Build week, read_week_checks measures the draft as its week editor does, and move_cell works the edit out with the editor's own module and sends it without locks", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const checks = async () => familyModules("checks");

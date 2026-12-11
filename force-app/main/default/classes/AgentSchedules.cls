@@ -22,6 +22,18 @@ public with sharing class AgentSchedules {
   public static AgentWeeks.Week eitherOf(Map<String, Object> body) {
     AgentWeeks.Week result = placeOfEither(body);
     requireDraft(result);
+    return withDraftLocked(result);
+  }
+
+  /** The same, to be published or unpublished: its elective seats held first (PublishedRuns). */
+  public static AgentWeeks.Week eitherToPublish(Map<String, Object> body) {
+    AgentWeeks.Week result = placeOfEither(body);
+    requireDraft(result);
+    PublishedRuns.hold(result.draft.Id);
+    return withDraftLocked(result);
+  }
+
+  private static AgentWeeks.Week withDraftLocked(AgentWeeks.Week result) {
     result.draft = result.manual
       ? ManualDrafts.locked(result.draft.Id)
       : GeneratedDrafts.lockedToEdit(result.draft.Id);
@@ -163,23 +175,17 @@ public with sharing class AgentSchedules {
       : GeneratedScheduleController.previewPublish(week.draft.Id);
   }
 
-  /** The screen's own Publish, with what its preview saw. */
+  /**
+   * The screen's own Publish, handed its preview (seen, made in this request): what the preview
+   * saw, and the week it read, not read again (PreviewedWeek).
+   */
   public static SchedulePublish.Result publish(
     AgentWeeks.Week week,
     SchedulePublish.Preview seen
   ) {
-    Id seenPublishedId = seen.published == null ? null : seen.published.id;
     return week.manual
-      ? ManualBuildController.publish(
-          week.draft.Id,
-          seen.revisions,
-          seenPublishedId
-        )
-      : GeneratedScheduleController.publish(
-          week.draft.Id,
-          seen.revisions,
-          seenPublishedId
-        );
+      ? ScreenPublish.manual(week.draft.Id, seen)
+      : ScreenPublish.generated(week.draft.Id, seen);
   }
 
   /**

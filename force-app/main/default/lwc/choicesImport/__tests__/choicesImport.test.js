@@ -979,8 +979,7 @@ describe("c-choices-import", () => {
   it("shows the server's reason when the save is refused, and stays on the card", async () => {
     bringInChoices.mockRejectedValue({
       body: {
-        message:
-          "Someone else imported choices for these seats since you started."
+        message: "These seats have changed since you started."
       }
     });
     const element = await render();
@@ -995,7 +994,7 @@ describe("c-choices-import", () => {
       "Nothing was imported."
     );
     expect($(element, '[data-id="error"]').textContent).toContain(
-      "Someone else imported choices"
+      "These seats have changed since you started."
     );
     expect($(element, '[data-id="step"]').textContent).toBe("3 of 3");
     // Nothing changed in the season, so the page isn't asked to read it again.

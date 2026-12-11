@@ -43,7 +43,7 @@ public with sharing class SetupMatchDay {
     names = new SetupMatchNames(rules, was, target);
     before = new SetupMatchCells(was);
     locks = new SetupMatchLocks(was);
-    choices = new SetupMatchChoices(before, locks);
+    choices = new SetupMatchChoices(before, locks, rules);
     // Why each placement left out of the day now can't go (none when the day goes).
     Map<String, String> carried = new Map<String, String>();
     if (target != null) {
@@ -113,6 +113,7 @@ public with sharing class SetupMatchDay {
   private SetupMatch.Line lineOf(SetupMatchLines lines, List<String> cells) {
     SetupMatch.Line line = lines.lineOf(cells, before, after);
     line.before = lines.withLock(line.before, choices.locksIn(cells));
+    line.byHand = choices.byHand(cells);
     for (String cell : cells) {
       if (line.reason == null && whyByCell.containsKey(cell)) {
         line.reason = whyByCell.get(cell);

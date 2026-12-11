@@ -61,19 +61,20 @@ function input(over = {}) {
 }
 
 describe("c-engine: elective sets", () => {
-  it("reads a set's places from its confirmed offerings, 0 seats too, each place once", () => {
+  it("reads a set's places from its confirmed offerings, 0 seats too", () => {
     const places = readElectivePlaces(
-      [
-        ...OFFERINGS,
-        ...nsRecord([{ ElectiveSet__c: SET, Activity__c: "archery" }])
-      ],
+      OFFERINGS,
       nsRecord([
         { Id: "archery", Location__c: "range" },
         { Id: "pottery", Location__c: "studio" },
         { Id: "drama", Location__c: "stage" }
       ])
     );
-    expect([...places]).toEqual([[SET, ["range", "stage"]]]);
+    expect([...places.keys()]).toEqual([SET]);
+    expect(places.get(SET).map((p) => p.locationId)).toEqual([
+      "range",
+      "stage"
+    ]);
     expect(readElectivePlaces(undefined, undefined).size).toBe(0);
   });
 
@@ -202,5 +203,504 @@ describe("c-engine: elective sets", () => {
       electiveOfferings: []
     });
     expect(week.checked.flags.size).toBe(0);
+  });
+});
+
+// Greg, 2026-12-11: only the campers who chose an elective are at its place, so the bunks taking
+// it together are one group there, however many they are.
+describe("c-engine: an elective is one group at its place for each division taking it", () => {
+  /**
+   * A day of one block at a Range: Chugim (Archery there) for some bunks, Archery alone to place.
+   * divisions: { name: [bunks] } ("none" holds each bunk in No division); more: spec overrides.
+   */
+  function chugim({ divisions, inSet, fit, who, offerings, ...more }) {
+    const bunks = Object.entries(divisions).flatMap(([division, ids]) =>
+      ids.map((id) => ({
+        id,
+        name: `Bunk ${id}`,
+        division: division === "none" ? `only ${id}` : division,
+        availability: "AllDay"
+      }))
+    );
+    const result = camp({
+      groups: bunks,
+      days: 1,
+      blocks: [block(1)],
+      locations: [{ id: "range", name: "Range", fit }],
+      activities: [
+        activity("archery", { location: "range", eligible: who || [] })
+      ],
+      cells: inSet.map((group) => ({
+        day: 0,
+        group,
+        block: "b1",
+        act: SET,
+        kind: "E",
+        length: 1
+      })),
+      ...more
+    });
+    const isNone = (division) => division.startsWith("only ");
+    result.days[0].items.forEach((item) => {
+      if (item.kind === "E") {
+        item.name = "Chugim";
+      }
+    });
+    // As the season's activities are read: with who can do each.
+    const activities = result.activities.map((a) => ({
+      ...a,
+      ...nsRecord({
+        Eligibilities__r: result.eligibilities.filter((row) =>
+          Object.values(row).includes(a.Id)
+        )
+      })
+    }));
+    return {
+      ...result,
+      activities,
+      electiveOfferings: offerings || OFFERINGS,
+      programs: [
+        {
+          divisions: [...new Set(bunks.map((b) => b.division))].map((id) => ({
+            division: nsRecord({ Id: id, NoDivision__c: isNone(id) }),
+            groups: bunks
+              .filter((b) => b.division === id)
+              .map((b) => ({ Id: b.id }))
+          }))
+        }
+      ]
+    };
+  }
+  const archeryAt = (given, bunk) => cellsOf(generateWeek(given).days)[0][bunk];
+  const overlapping = (given) =>
+    checkGeneratedWeek(given).checked.overlapping.map((o) => o.text);
+  const FULL = /^Chugim · \w+ · Period 2: More groups at Range than fit$/;
+
+  // GEN-2.2
+  it("one division's bunks in a set leave the rest of the place to others when building", () => {
+    const build = {
+      divisions: { juniors: ["g1", "g2", "g3", "g4"] },
+      inSet: ["g1", "g2", "g3"],
+      fit: 2
+    };
+    const built = generateWeek(chugim(build));
+    expect(cellsOf(built.days)[0].g4[0]).toMatchObject({ id: "archery" });
+    expect(built.flags).toEqual([]);
+    // With room for one group, Juniors' Archery is that group: Bunk 4's cell stays Open.
+    expect(archeryAt(chugim({ ...build, fit: 1 }), "g4")[0]).toBeNull();
+  });
+
+  // GEN-2.2
+  it("each division taking the set is a group of its own", () => {
+    const two = {
+      divisions: { juniors: ["g1", "g2"], seniors: ["g3", "g4"] },
+      inSet: ["g1", "g2", "g3"],
+      fit: 2
+    };
+    expect(archeryAt(chugim(two), "g4")[0]).toBeNull();
+    expect(archeryAt(chugim({ ...two, fit: 3 }), "g4")[0]).toMatchObject({
+      id: "archery"
+    });
+  });
+
+  // GEN-2.2, ELECT-4.10
+  it("bunks in No division take it together, as one group", () => {
+    const none = { divisions: { none: ["g1", "g2"] }, inSet: ["g1", "g2"] };
+    expect(overlapping(chugim({ ...none, fit: 1 }))).toEqual([]);
+  });
+
+  // GEN-2.2
+  it("a division the elective isn't open to puts no one there", () => {
+    const apart = {
+      divisions: { juniors: ["g1"], seniors: ["g2"] },
+      inSet: ["g1", "g2"],
+      fit: 1
+    };
+    expect(overlapping(chugim({ ...apart, who: ["juniors"] }))).toEqual([]);
+    expect(overlapping(chugim({ ...apart, who: ["g1"] }))).toEqual([]);
+    expect(overlapping(chugim(apart))).toHaveLength(1);
+  });
+
+  // GEN-2.2
+  it("two electives of one set at one place are two groups", () => {
+    const both = {
+      divisions: { juniors: ["g1", "g2"] },
+      inSet: ["g1", "g2"],
+      activities: [
+        activity("archery", { location: "range" }),
+        activity("pottery", { location: "range" })
+      ],
+      offerings: nsRecord([
+        { Id: "o1", ElectiveSet__c: SET, Activity__c: "archery" },
+        { Id: "o2", ElectiveSet__c: SET, Activity__c: "pottery" }
+      ])
+    };
+    expect(overlapping(chugim({ ...both, fit: 2 }))).toEqual([]);
+    expect(overlapping(chugim({ ...both, fit: 1 }))).toEqual([
+      expect.stringMatching(FULL)
+    ]);
+  });
+
+  // GEN-9.12, CORE-6.1
+  it("a place electives alone overfill is listed, once, and never dotted", () => {
+    const over = chugim({
+      divisions: { juniors: ["g1", "g2"], seniors: ["g3", "g4"] },
+      inSet: ["g1", "g2", "g3", "g4"],
+      fit: 1
+    });
+    const { checked } = checkGeneratedWeek(over);
+    expect(checked.overlapping).toEqual([
+      expect.objectContaining({
+        groupId: "g1",
+        blockId: "b1",
+        text: expect.stringMatching(FULL)
+      })
+    ]);
+    expect(checked.flags.size).toBe(0);
+    expect(generateWeek(over).flags).toEqual([]);
+  });
+
+  // GEN-9.12
+  it("beside an activity the dot says it, and it isn't listed twice", () => {
+    const over = chugim({
+      divisions: { juniors: ["g1", "g2"] },
+      inSet: ["g1"],
+      fit: 1
+    });
+    // Bunk 2 at Archery, by hand.
+    over.days[0].items.push({ kind: "A", id: "archery", name: "archery" });
+    over.days[0].rows[1] = String(over.days[0].items.length);
+    const { checked } = checkGeneratedWeek(over);
+    expect(checked.overlapping.map((o) => o.groupId)).toEqual(["g2"]);
+  });
+
+  // GEN-9.12
+  it("a fixed activity and an elective over a place are listed by the elective set", () => {
+    const over = chugim({
+      divisions: { juniors: ["g1", "g2"] },
+      inSet: ["g1"],
+      fit: 1,
+      fixed: [
+        {
+          id: "flag",
+          name: "Flagpole",
+          block: "b1",
+          location: "range",
+          groups: ["g2"]
+        }
+      ]
+    });
+    expect(overlapping(over)).toEqual([expect.stringMatching(FULL)]);
+  });
+
+  // GEN-9.12, ELECT-5.15
+  it("fixed activities alone over a place are listed while an elective set is on anywhere", () => {
+    const flag = (id, bunk) => ({
+      id,
+      name: "Flagpole",
+      block: "b1",
+      location: "field",
+      groups: [bunk]
+    });
+    const over = (inSet) =>
+      chugim({
+        divisions: { juniors: ["g1", "g2", "g3"] },
+        inSet,
+        fit: 1,
+        locations: [
+          { id: "range", name: "Range", fit: 1 },
+          { id: "field", name: "Field", fit: 1 }
+        ],
+        fixed: [flag("f1", "g1"), flag("f2", "g2")]
+      });
+    expect(overlapping(over(["g3"]))).toEqual([
+      expect.stringMatching(
+        /^Flagpole · \w+ · Period 2: More groups at Field than fit$/
+      )
+    ]);
+    // With no elective set on then, Finalize doesn't look there.
+    expect(overlapping(over([]))).toEqual([]);
+  });
+
+  // GEN-9.12
+  it("is named by an elective set that has someone there, in its bunk's cell", () => {
+    const { checked } = checkGeneratedWeek(
+      chugim({
+        // Archery is for Seniors, so Bunk 1's Chugim (first on the grid) puts no one there.
+        divisions: { juniors: ["g1"], seniors: ["g2"] },
+        inSet: ["g1", "g2"],
+        who: ["seniors"],
+        fit: 1,
+        fixed: [
+          {
+            id: "flag",
+            name: "Flagpole",
+            block: "b1",
+            location: "range",
+            groups: ["g3"]
+          }
+        ],
+        groups: ["g1", "g2", "g3"].map((id) => ({
+          id,
+          name: `Bunk ${id}`,
+          division: id === "g2" ? "seniors" : "juniors",
+          availability: "AllDay"
+        }))
+      })
+    );
+    expect(checked.overlapping.map((o) => o.groupId)).toEqual(["g2"]);
+  });
+
+  // GEN-9.12: Finalize counts an activity wherever it is still placed.
+  it("an activity off this week but left on the grid still counts at its place", () => {
+    const left = chugim({
+      divisions: { juniors: ["g1", "g2"] },
+      inSet: ["g1"],
+      fit: 1,
+      offerings: nsRecord([
+        { Id: "o1", ElectiveSet__c: SET, Activity__c: "archery" }
+      ]),
+      activities: [
+        activity("archery", { location: "range" }),
+        activity("slings", { location: "range" })
+      ]
+    });
+    left.days[0].items.push({ kind: "A", id: "slings", name: "Slings" });
+    left.days[0].rows[1] = String(left.days[0].items.length);
+    left.weekExceptions = nsRecord([
+      { Id: "x1", Week__c: left.weekId, Activity__c: "slings" }
+    ]);
+    expect(overlapping(left)).toEqual([
+      expect.stringMatching(
+        /^Bunk g2 · \w+ · Period 2: .*More groups at Range than fit$/
+      )
+    ]);
+  });
+
+  // GEN-9.12: Finalize counts no place none of the week's own groups are at.
+  it("a place only another program overfills is not listed", () => {
+    const given = chugim({
+      divisions: { juniors: ["g1"], seniors: ["g2"] },
+      inSet: ["g1"],
+      who: ["seniors"],
+      fit: 1
+    });
+    const [day] = given.days;
+    const [{ startTime, endTime }] = day.blocks;
+    const stripWho = (a) => ({ ...a, ...nsRecord({ Eligibilities__r: [] }) });
+    const others = (who) => ({
+      ...given,
+      activities: given.activities.map((a) => (who ? a : stripWho(a))),
+      otherPrograms: [
+        {
+          date: day.dateValue,
+          startTime,
+          endTime,
+          locationId: "range",
+          activityId: null,
+          groups: 2,
+          names: ["Teen swim"]
+        }
+      ]
+    });
+    expect(overlapping(others(true))).toEqual([]);
+    expect(overlapping(others(false))).toHaveLength(1);
+  });
+
+  describe("on a special day", () => {
+    // Juniors (Main) and Teens, another program, both in Chugim in the special day's Block 1.
+    function onSpecialDay({ whole, fit, programs, ...over }) {
+      const given = chugim({
+        divisions: { juniors: ["g1"], teens: ["t1"] },
+        inSet: [],
+        fit,
+        groups: [
+          {
+            id: "g1",
+            name: "Bunk 1",
+            division: "juniors",
+            availability: "AllDay"
+          }
+        ]
+      });
+      const block1 = {
+        id: "s1",
+        name: "Block 1",
+        startTime: "09:00",
+        endTime: "10:00"
+      };
+      const planOf = (groups, rows) => ({
+        dateValue: given.days[0].dateValue,
+        problem: null,
+        blocks: [block1],
+        groups: groups.map((id) => ({ id, name: id })),
+        items: [
+          { kind: "E", id: SET, name: "Chugim" },
+          { kind: "A", id: "archery", name: "Archery" },
+          { kind: "F", id: "teenflag", name: "Teen flag" }
+        ],
+        rows
+      });
+      return {
+        ...given,
+        programs: programs || given.programs,
+        replacedDates: [given.days[0].dateValue],
+        specials: {
+          days: [
+            {
+              dateValue: given.days[0].dateValue,
+              name: "Maccabiah Day",
+              plan: planOf(["g1"], ["1"]),
+              whole: whole ? planOf(...whole) : null
+            }
+          ]
+        },
+        ...over
+      };
+    }
+    const OVER = /^Chugim · \w+ · Block 1: More groups at Range than fit$/;
+    const both = [
+      ["g1", "t1"],
+      ["1", "1"]
+    ];
+
+    // GEN-9.12, ELECT-5.15
+    it("lists a place two programs' elective sets overfill", () => {
+      const { checked } = checkGeneratedWeek(
+        onSpecialDay({ whole: both, fit: 1 })
+      );
+      expect(checked.overlapping).toEqual([
+        expect.objectContaining({
+          groupId: "g1",
+          blockId: "s1",
+          text: expect.stringMatching(OVER)
+        })
+      ]);
+      // SPECIAL-6.2: nothing else there is checked or counted, and nothing is dotted.
+      expect(checked.flags.size).toBe(0);
+      expect(checked.cells.total).toBe(0);
+    });
+
+    // GEN-9.12
+    it("lists nothing where everyone fits", () => {
+      expect(overlapping(onSpecialDay({ whole: both, fit: 2 }))).toEqual([]);
+      expect(overlapping(onSpecialDay({ fit: 1 }))).toEqual([]);
+    });
+
+    // GEN-9.12
+    it("counts the activities and every program's fixed activities there too", () => {
+      const withRow = (row) => [
+        ["g1", "t1"],
+        ["1", row]
+      ];
+      expect(
+        overlapping(onSpecialDay({ whole: withRow("2"), fit: 1 }))
+      ).toEqual([expect.stringMatching(OVER)]);
+      const teens = nsRecord([
+        {
+          fixedActivities: [{ Id: "teenflag", Location__c: "range" }],
+          divisions: []
+        }
+      ]);
+      expect(
+        overlapping(
+          onSpecialDay({ whole: withRow("3"), fit: 1, programs: teens })
+        )
+      ).toEqual([expect.stringMatching(OVER)]);
+    });
+
+    // GEN-9.12
+    it("counts a bunk deleted since on its own", () => {
+      const deleted = [
+        ["g1", "gone"],
+        ["1", "1"]
+      ];
+      expect(overlapping(onSpecialDay({ whole: deleted, fit: 1 }))).toEqual([
+        expect.stringMatching(OVER)
+      ]);
+    });
+
+    // ELECT-5.13: a special day replaces every program's day, so Teens' regular use isn't there.
+    it("doesn't count other programs' regular use of the day as well", () => {
+      const regular = (given) => ({
+        ...given,
+        otherPrograms: [
+          {
+            date: given.days[0].dateValue,
+            startTime: "09:00",
+            endTime: "10:00",
+            locationId: "range",
+            activityId: null,
+            groups: 1,
+            names: ["Archery"]
+          }
+        ]
+      });
+      expect(
+        overlapping(regular(onSpecialDay({ whole: both, fit: 2 })))
+      ).toEqual([]);
+      expect(
+        overlapping(regular(onSpecialDay({ whole: both, fit: 1 })))
+      ).toEqual([expect.stringMatching(OVER)]);
+    });
+
+    it("lists nothing for a special day that can't be read, has no schedule, or isn't the week's", () => {
+      const given = onSpecialDay({ whole: both, fit: 1 });
+      const [special] = given.specials.days;
+      const having = (change) =>
+        overlapping({
+          ...given,
+          specials: { days: [{ ...special, ...change }] }
+        });
+      expect(having({ whole: null, plan: { problem: "damaged" } })).toEqual([]);
+      expect(
+        having({
+          whole: null,
+          plan: { problem: null, blocks: [], groups: [], items: [], rows: [] }
+        })
+      ).toEqual([]);
+      expect(having({ dateValue: "2020-01-01" })).toEqual([]);
+    });
+  });
+
+  // GEN-9.11: who is at the place for "same division only" hasn't changed.
+  it("a bunk of another division in the set still keeps a one-division activity away", () => {
+    const strict = {
+      divisions: { juniors: ["g1", "g2"], seniors: ["g3"] },
+      inSet: ["g1", "g3"],
+      fit: 5,
+      // Archery is for Juniors, so Seniors' Chugim puts no group there; Seniors are in the set.
+      who: ["juniors"],
+      activities: [
+        activity("archery", {
+          location: "range",
+          sameDivision: true,
+          eligible: ["juniors"]
+        })
+      ]
+    };
+    expect(archeryAt(chugim(strict), "g2")[0]).toBeNull();
+    expect(
+      archeryAt(chugim({ ...strict, inSet: ["g1"] }), "g2")[0]
+    ).toMatchObject({ id: "archery" });
+  });
+
+  // GEN-9.8
+  it("gives the same week whatever order the groups and offerings are read in", () => {
+    const given = chugim({
+      divisions: { juniors: ["g1", "g2"], seniors: ["g3", "g4"] },
+      inSet: ["g1", "g2", "g3"],
+      fit: 3
+    });
+    const [program] = given.programs;
+    const turned = {
+      ...given,
+      electiveOfferings: [...given.electiveOfferings].reverse(),
+      groups: [...given.groups].reverse(),
+      programs: [{ divisions: [...program.divisions].reverse() }]
+    };
+    expect(JSON.stringify(generateWeek(turned).days)).toBe(
+      JSON.stringify(generateWeek(given).days)
+    );
   });
 });

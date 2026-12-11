@@ -35,6 +35,36 @@ private class GeneratedPublishTest {
     Assert.isFalse(locked.conflict);
   }
 
+  /**
+   * Gym games in Group A's Monday Period 2, written straight into the draft's day as a build
+   * writes it, without the build's reads.
+   */
+  private static void gymGamesInGroupAPeriod2(Map<String, Id> ids, Id draftId) {
+    ScheduleDays.DayGrid monday;
+    for (ScheduleDays.DayGrid day : ScheduleDays.read(draftId)) {
+      if (day.day == GeneratedTestData.MONDAY) {
+        monday = day;
+      }
+    }
+    ScheduleGrid grid = monday.grid;
+    grid.items.add(
+      new ScheduleGrid.Item(
+        'A',
+        String.valueOf(ids.get('Gym games')),
+        'Gym games'
+      )
+    );
+    Integer g = grid.groupIds().indexOf(String.valueOf(ids.get('Group A')));
+    Integer b = grid.blockIds().indexOf(String.valueOf(ids.get('Period 2')));
+    grid.rows[g][b] = String.valueOf(grid.items.size());
+    ScheduleDaySaves.write(
+      draftId,
+      new List<ScheduleDaySaves.DaySave>{
+        new ScheduleDaySaves.DaySave(monday.day, grid, monday.revision)
+      }
+    );
+  }
+
   /** Swim by hand in Group A's Monday Lunch (Open before). */
   private static void swimAtLunch(Map<String, Id> ids, Id draftId) {
     SlotRunsTestData.useBlocks(
@@ -151,7 +181,15 @@ private class GeneratedPublishTest {
   static void openingTheWeekShowsThePublishedScheduleAndWhetherItChangedSince() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
-      Id draftId = GeneratedTestData.generated();
+      // Started blank with Gym games where the Lock falls, not built: what is checked is opening
+      // the week, and the set-up (with the week opened and published) stays within one test's
+      // queries.
+      GeneratedSetup setup = new GeneratedSetup(
+        ids.get('Main'),
+        ids.get('Week 1')
+      );
+      Id draftId = GeneratedDrafts.startBlank(setup, setup.blankWeek());
+      gymGamesInGroupAPeriod2(ids, draftId);
       Assert.isNull(GeneratedTestData.inputs().published);
       Id publishedId = publishNow(draftId).published.id;
       Test.startTest();
@@ -391,35 +429,202 @@ private class GeneratedPublishTest {
     }
   }
 
-  @IsTest
-  static void aGeneratedWeekPublishesTheNamesItWasSavedWith() {
-    System.runAs(TestData.scheduler()) {
-      Map<String, Id> ids = GeneratedTestData.camp();
-      Id draftId = GeneratedTestData.generated();
-      // Renamed in setup since: Generated Schedule shows the week by its saved names, so
-      // Publish puts those out (only Manual Build shows setup's names now).
+  /** Gym games, Group A and Flagpole renamed in setup after the week was built. */
+  private static void renameInSetup(Map<String, Id> ids) {
+    SetTimeGuard.defer();
+    try {
       Database.update(
         new List<SObject>{
           new Activity__c(Id = ids.get('Gym games'), Name = 'Gym'),
-          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Aleph')
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Aleph'),
+          new FixedActivity__c(Id = ids.get('Flagpole'), Name = 'Flag')
         },
         AccessLevel.SYSTEM_MODE
       );
+    } finally {
+      SetTimeGuard.resume();
+    }
+  }
+
+  private static Set<String> itemNames(ScheduleGrid grid) {
+    Set<String> names = new Set<String>();
+    for (ScheduleGrid.Item item : grid.items) {
+      names.add(item.name);
+    }
+    return names;
+  }
+
+  // WEEK-6.21
+  @IsTest
+  static void aGeneratedWeekPublishesTheNamesItsScreenShows() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      renameInSetup(ids);
       Test.startTest();
+      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
       SchedulePublish.Result result = publishNow(draftId);
       SchedulePublish.Preview again = GeneratedScheduleController.previewPublish(
         draftId
       );
       Test.stopTest();
-      ScheduleGrid copy = ScheduleDays.read(result.published.id)[0].grid;
-      Assert.areEqual('Group A', copy.groups[0].name);
-      Set<String> placed = new Set<String>();
-      for (ScheduleGrid.Item item : copy.items) {
-        placed.add(item.name);
+      for (ScheduleViews.DayView day : opened.days) {
+        Assert.areEqual('Bunk Aleph', day.groups[0].name, 'on screen');
       }
-      Assert.isTrue(placed.contains('Gym games'), String.valueOf(placed));
-      Assert.isFalse(placed.contains('Gym'), String.valueOf(placed));
+      List<ScheduleDays.DayGrid> copy = ScheduleDays.read(result.published.id);
+      Assert.areEqual(4, copy.size());
+      for (ScheduleDays.DayGrid day : copy) {
+        Assert.areEqual('Bunk Aleph', day.grid.groups[0].name);
+        Set<String> placed = itemNames(day.grid);
+        Assert.isTrue(placed.contains('Gym'), String.valueOf(placed));
+        Assert.isTrue(placed.contains('Flag'), String.valueOf(placed));
+        Assert.isFalse(placed.contains('Gym games'), String.valueOf(placed));
+        Assert.isFalse(placed.contains('Flagpole'), String.valueOf(placed));
+      }
       Assert.areEqual(0, again.changeCount, JSON.serialize(again.changes));
+      // What is saved keeps the names it was saved with.
+      Assert.areEqual(
+        'Group A',
+        ScheduleDays.read(draftId)[0].grid.groups[0].name
+      );
+    }
+  }
+
+  // WEEK-6.21: a rename since publishing is something to publish, said as Manual Build says it,
+  // and a build answers the same once it is published.
+  @IsTest
+  static void aRenameSincePublishingIsAChangeToPublish() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      Id publishedId = publishNow(draftId).published.id;
+      Test.startTest();
+      renameInSetup(ids);
+      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
+      SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
+        draftId
+      );
+      // The published copy stays.
+      ScheduleViews.ScheduleView published = SchedulesController.openSchedule(
+        publishedId
+      );
+      Test.stopTest();
+      Assert.areEqual('Group A', published.days[0].groups[0].name);
+      Assert.isTrue(opened.published.changedSince);
+      Assert.areEqual(1, preview.renameCount, JSON.serialize(preview.changes));
+      Assert.areEqual('Renamed: Group A → Bunk Aleph', preview.changes[0]);
+    }
+  }
+
+  // WEEK-6.21
+  @IsTest
+  static void aRebuildOfAWeekPublishedWithItsNewNamesIsNotAChange() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      renameInSetup(ids);
+      Test.startTest();
+      publishNow(draftId);
+      GeneratedWeek.Result same = GeneratedTestData.save(
+        GeneratedTestData.request(
+          GeneratedTestData.inputs(),
+          GeneratedSaves.REBUILD,
+          1
+        )
+      );
+      Test.stopTest();
+      Assert.isFalse(same.conflict);
+      Assert.isFalse(same.published.changedSince);
+    }
+  }
+
+  // WEEK-6.21, DIV-1.4: a rename that gives two groups one name is every day's, so the screens,
+  // prints and Excel tell them apart the same way all week.
+  @IsTest
+  static void aRenameThatMakesTwoNamesTheSameIsTheSameEveryDay() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      // Group A is in Juniors, Group C in Seniors.
+      Database.update(
+        new Group__c(Id = ids.get('Group C'), Name = 'Group A'),
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      SchedulePublish.Result result = publishNow(draftId);
+      Test.stopTest();
+      for (ScheduleDays.DayGrid day : ScheduleDays.read(result.published.id)) {
+        Assert.areEqual('Group A', day.grid.groups[0].name);
+        Assert.areEqual('Group B', day.grid.groups[1].name);
+        Assert.areEqual('Group A', day.grid.groups[2].name);
+      }
+    }
+  }
+
+  // DIV-1.4: what a Publish preview lists tells two groups of one name apart.
+  @IsTest
+  static void aPublishPreviewNamesGroupsOfASharedNameWithTheirDivisions() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      publishNow(draftId);
+      // Group A is in Juniors, Group C in Seniors.
+      Database.update(
+        new Group__c(Id = ids.get('Group C'), Name = 'Group A'),
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      swimAtLunch(ids, draftId);
+      SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
+        draftId
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new List<String>{
+          'Renamed: Group C → Group A (Seniors)',
+          'Group A (Juniors) · Monday · Lunch: Open → Swim'
+        },
+        preview.changes
+      );
+    }
+  }
+
+  // WEEK-6.21: a time block whose times changed keeps its saved name, on screen and published,
+  // until Update to match setup moves it; what else was renamed shows its new name.
+  @IsTest
+  static void aTimeBlockWithChangedTimesKeepsItsSavedName() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      SetTimeGuard.defer();
+      try {
+        Database.update(
+          new List<SObject>{
+            new TimeBlock__c(
+              Id = ids.get('Period 2'),
+              Name = 'Second period',
+              StartTime__c = Time.newInstance(10, 5, 0, 0)
+            ),
+            new Group__c(Id = ids.get('Group A'), Name = 'Bunk Aleph')
+          },
+          AccessLevel.SYSTEM_MODE
+        );
+      } finally {
+        SetTimeGuard.resume();
+      }
+      Test.startTest();
+      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
+      Id publishedId = publishNow(draftId).published.id;
+      Test.stopTest();
+      ScheduleViews.DayView shown = opened.days[0];
+      Assert.areEqual(
+        'Period 2',
+        shown.blocks[GeneratedTestData.PERIOD_2].name
+      );
+      Assert.areEqual('Bunk Aleph', shown.groups[0].name);
+      ScheduleGrid copy = ScheduleDays.read(publishedId)[0].grid;
+      Assert.areEqual('Period 2', copy.blocks[GeneratedTestData.PERIOD_2].name);
+      Assert.areEqual('Bunk Aleph', copy.groups[0].name);
     }
   }
 }

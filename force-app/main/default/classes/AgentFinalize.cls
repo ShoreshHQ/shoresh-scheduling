@@ -83,6 +83,7 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
   }
 
   /** The run the screen opens on for that set and week: its Committed one; refused when none. */
+  @TestVisible
   private static Id committedRun(
     Season__c season,
     ElectiveSet__c electiveSet,
@@ -91,14 +92,12 @@ global with sharing class AgentFinalize implements AgentRequest.Change, AgentAsk
     Boolean finalOnly = false;
     for (
       ElectiveSeats.RunInfo each : ElectiveSeatsController.seatsSetup(season.Id)
-        .runs
+        .runsOf(electiveSet.Id, week.Id)
     ) {
-      if (each.setId == electiveSet.Id && each.weekId == week.Id) {
-        if (each.status == ElectiveRunState.COMMITTED) {
-          return each.id;
-        }
-        finalOnly = true;
+      if (each.status == ElectiveRunState.COMMITTED) {
+        return each.id;
       }
+      finalOnly = true;
     }
     throw new SchedulingException(
       finalOnly

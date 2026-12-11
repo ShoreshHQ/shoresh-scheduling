@@ -519,8 +519,14 @@ export class BuildWeek {
       lines: [`Nothing will be published for this ${screen.t.sIn("Week")}.`],
       publishedId: screen.publishState.id,
       week: adapter.weekKey(),
+      weekName: screen.weekName,
       scheduleId: adapter.scheduleId()
     };
+  }
+
+  /** Unpublished, and any elective seats that stayed on what was published (ELECT-2.12). */
+  unpublishedText(weekName, { seatsLeft }) {
+    return [`Unpublished ${weekName}.`, seatsLeft].filter(Boolean).join(" ");
   }
 
   async answerUnpublish(yes) {
@@ -552,6 +558,9 @@ export class BuildWeek {
       // Unpublished, though another week is shown now: the other screens still show it.
       if (!result.publishedChanged) {
         screen.tellSchedulesChanged(true, ask.week);
+        if (result.seatsLeft) {
+          adapter.sayDone(this.unpublishedText(ask.weekName, result));
+        }
       }
       return;
     }
@@ -562,7 +571,7 @@ export class BuildWeek {
       return;
     }
     screen.publishState = null;
-    adapter.sayDone(`Unpublished ${screen.weekName}.`);
+    adapter.sayDone(this.unpublishedText(screen.weekName, result));
     // The copy is a version now, marked Published: Versions lists it before Unpublish is back.
     await this.loadVersions();
     // No published schedule for the week now, on every screen (WEEK-6.7): for the week

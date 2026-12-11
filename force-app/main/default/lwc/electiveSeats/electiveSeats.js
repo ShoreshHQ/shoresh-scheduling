@@ -44,7 +44,7 @@ import {
   rosterPages,
   rosterSheets
 } from "./downloads";
-import { clearBoard } from "./clear";
+import { clearBoard, workingWords } from "./clear";
 
 const MEMO = new WeakMap();
 const COMMITTED = "Committed";
@@ -1673,9 +1673,7 @@ export default class ElectiveSeats extends LightningElement {
    * said before it is pressed, in Clear's own words, and Clear can't be pressed (API-1.181).
    */
   get clearWorking() {
-    const working = this.clearView ? [...this.clearView.working].sort() : [];
-    if (!working.length) return null;
-    return `"${working.join('", "')}" ${working.length === 1 ? "is" : "are"} still being worked on. Finalize first, then clear.`;
+    return workingWords(this.clearView);
   }
 
   handleClearScope(event) {

@@ -9,6 +9,21 @@ public with sharing class ElectiveSeats {
   public class Situation {
     @AuraEnabled
     public List<RunInfo> runs = new List<RunInfo>();
+
+    /**
+     * A set's runs in a week, oldest first: those on the week's current schedules, or with none
+     * there, those left on a saved version, which is never the week's schedule (ELECT-2.5).
+     */
+    public List<RunInfo> runsOf(Id setId, Id weekId) {
+      List<RunInfo> current = new List<RunInfo>();
+      List<RunInfo> onVersions = new List<RunInfo>();
+      for (RunInfo run : runs) {
+        if (run.setId == setId && run.weekId == weekId) {
+          (run.onVersion ? onVersions : current).add(run);
+        }
+      }
+      return current.isEmpty() ? onVersions : current;
+    }
   }
 
   public class RunInfo {
@@ -32,6 +47,8 @@ public with sharing class ElectiveSeats {
     public String finalizedBy;
     @AuraEnabled
     public Id newVersionOf;
+    // Its schedule is a saved version; only the season's list (situation) says so.
+    public Boolean onVersion = false;
   }
 
   /** One run as the seats screen shows it. */
@@ -180,6 +197,7 @@ public with sharing class ElectiveSeats {
         ElectiveSet__c,
         Week__c,
         Schedule__c,
+        Schedule__r.Status__c,
         Status__c,
         CreatedDate,
         FinalizedAt__c,
@@ -190,7 +208,9 @@ public with sharing class ElectiveSeats {
       WITH USER_MODE
       ORDER BY CreatedDate, Id
     ]) {
-      result.runs.add(info(run));
+      RunInfo item = info(run);
+      item.onVersion = run.Schedule__r?.Status__c == ManualVersions.VERSION;
+      result.runs.add(item);
     }
     return result;
   }

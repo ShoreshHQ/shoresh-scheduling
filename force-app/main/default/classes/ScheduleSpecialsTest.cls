@@ -201,6 +201,21 @@ private class ScheduleSpecialsTest {
     Assert.isTrue(saved.conflicts.isEmpty(), 'Swim typed into Field Day');
   }
 
+  /**
+   * The same, written straight into Field Day's plan as the save writes it, without the screen's
+   * answer: for a test whose set-up also publishes.
+   */
+  private static void swimWrittenInFieldDay(Map<String, Id> ids) {
+    SpecialPlans.Plan plan = SpecialPlans.read(ids.get('Field Day'));
+    ScheduleGrid grid = plan.grid;
+    grid.items.add(
+      new ScheduleGrid.Item('A', String.valueOf(ids.get('Swim')), 'Swim')
+    );
+    Integer g = grid.groupIds().indexOf(String.valueOf(ids.get('Group A')));
+    grid.rows[g][0] = String.valueOf(grid.items.size());
+    SpecialPlans.write(ids.get('Field Day'), grid, plan.revision);
+  }
+
   private static List<PublishedPlan__c> carried(Id scheduleId) {
     return [
       SELECT Id, Name, Kind__c, Item__c, Date__c, Notes__c, Part__c, Plan__c
@@ -229,10 +244,13 @@ private class ScheduleSpecialsTest {
         ids.get('Draft')
       );
       Integer previewQueries = Limits.getQueries() - before;
+      // The screen's Publish, a request of its own: handed its stamp, not the preview.
+      String revisions = WeekTickets.stamp(ScheduleDays.read(ids.get('Draft')));
+      Assert.areEqual(preview.revisions, revisions);
       before = Limits.getQueries();
       SchedulePublish.Result result = ManualBuildController.publish(
         ids.get('Draft'),
-        preview.revisions,
+        revisions,
         null
       );
       Integer publishQueries = Limits.getQueries() - before;
@@ -495,5 +513,201 @@ private class ScheduleSpecialsTest {
       Assert.isFalse(removed.isSuccess());
       Assert.areEqual(rows.size(), carried(publishedId).size());
     }
+  }
+
+  // SPECIAL-1.8: what is renamed in setup after a special day's own schedule was made shows its
+  // new name there as in the rest of the week: on its page, on the build screens, and in what
+  // Publish puts out. What is saved keeps its names.
+  @IsTest
+  static void aSpecialDaysScheduleShowsSetupsNamesNow() {
+    // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(kept)) {
+      Map<String, Id> ids = kept;
+      swimInFieldDay(ids);
+      Database.update(
+        new List<SObject>{
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+          new Activity__c(Id = ids.get('Swim'), Name = 'Splash')
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+
+      SpecialSchedule.PlanView page = SpecialScheduleController.openPlan(
+        ids.get('Field Day')
+      );
+      Test.startTest();
+      ManualBuildViews.DraftView build = ManualBuildController.getDraft(
+        ids.get('Main'),
+        ids.get('Week 1')
+      );
+      ScheduleViews.ScheduleView published = SchedulesController.openSchedule(
+        publishNow(ids.get('Draft')).published.id
+      );
+      Test.stopTest();
+
+      String row = 'Bunk Nine: Splash,,Lunch break';
+      Assert.areEqual(
+        row,
+        SpecialScheduleTestData.cells(page.schedule.days[0])[0]
+      );
+      Assert.areEqual(
+        row,
+        SpecialScheduleTestData.cells(build.specials.days[0].plan)[0]
+      );
+      Assert.areEqual(
+        row,
+        SpecialScheduleTestData.cells(published.specials.days[0].plan)[0]
+      );
+      // The rest of the week says the same.
+      Assert.areEqual('Bunk Nine', published.days[0].groups[0].name);
+      // An event's stations are its own, never looked up.
+      Assert.areEqual('Blue', published.specials.events[0].plan.groups[0].name);
+      ScheduleGrid saved = SpecialPlans.read(ids.get('Field Day')).grid;
+      Assert.areEqual('Group A', saved.groups[0].name);
+    }
+  }
+
+  /**
+   * Swim in Field Day, the week published (by the screen's Publish, handed its stamp: no preview
+   * first), then Swim renamed Splash: only Field Day has Swim, never the week's regular days.
+   * The published schedule's Id.
+   */
+  private static Id publishedThenSwimRenamed(Map<String, Id> ids) {
+    swimWrittenInFieldDay(ids);
+    SchedulePublish.Result first = ManualBuildController.publish(
+      ids.get('Draft'),
+      WeekTickets.stamp(ScheduleDays.read(ids.get('Draft'))),
+      null
+    );
+    Assert.isFalse(first.draftChanged || first.publishedChanged);
+    Database.update(
+      new Activity__c(Id = ids.get('Swim'), Name = 'Splash'),
+      AccessLevel.SYSTEM_MODE
+    );
+    return first.published.id;
+  }
+
+  // SPECIAL-1.8, PUB-4.2: the published copy stays as it was until it is published again
+  // (aRenameOnlyASpecialDayShowsIsSomethingToPublish: it is).
+  @IsTest
+  static void aRenameLeavesAPublishedSpecialDayAsItWasPublished() {
+    // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(kept)) {
+      Id publishedId = publishedThenSwimRenamed(kept);
+      Test.startTest();
+      ScheduleViews.ScheduleView was = SchedulesController.openSchedule(
+        publishedId
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        'Group A: Swim,,Lunch break',
+        SpecialScheduleTestData.cells(was.specials.days[0].plan)[0]
+      );
+    }
+  }
+
+  // SPECIAL-1.8, PUB-4.2: a rename only a special day's schedule shows is something to publish,
+  // said there, and publishing again carries it.
+  @IsTest
+  static void aRenameOnlyASpecialDayShowsIsSomethingToPublish() {
+    // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(kept)) {
+      Map<String, Id> ids = kept;
+      Id publishedId = publishedThenSwimRenamed(ids);
+      Test.startTest();
+      SchedulePublish.Preview preview = ManualBuildController.previewPublish(
+        ids.get('Draft')
+      );
+      SchedulePublish.Result again = ManualBuildController.publish(
+        ids.get('Draft'),
+        preview.revisions,
+        publishedId
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new List<String>{
+          'Group A · Tuesday · Field Day · Period 1: Swim → Splash'
+        },
+        preview.changes
+      );
+      Assert.areEqual(1, preview.changeCount);
+      Assert.isFalse(again.unchanged);
+      for (PublishedPlan__c row : carried(again.published.id)) {
+        if (row.Kind__c == ScheduleSpecials.DAY) {
+          Assert.isTrue(row.Plan__c.contains('Splash'), row.Plan__c);
+        }
+      }
+    }
+  }
+
+  // SPECIAL-1.8: a special day on Generated Schedule: by setup's names now on its screen and in
+  // what Publish puts out.
+  @IsTest
+  static void aSpecialDayOnAGeneratedWeekShowsSetupsNamesNow() {
+    // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(kept)) {
+      Map<String, Id> ids = kept;
+      GeneratedTestData.ids = ids;
+      swimWrittenInFieldDay(ids);
+      GeneratedSetup setup = new GeneratedSetup(
+        ids.get('Main'),
+        ids.get('Week 1')
+      );
+      Id draftId = GeneratedDrafts.startBlank(setup, setup.blankWeek());
+      Database.update(
+        new List<SObject>{
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+          new Activity__c(Id = ids.get('Swim'), Name = 'Splash')
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
+      SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
+        draftId
+      );
+      Id publishedId = GeneratedScheduleController.publish(
+          draftId,
+          preview.revisions,
+          null
+        )
+        .published.id;
+      Test.stopTest();
+      Assert.areEqual(
+        'Bunk Nine: Splash,,Lunch break',
+        SpecialScheduleTestData.cells(opened.specials.days[0].plan)[0]
+      );
+      List<PublishedPlan__c> rows = carried(publishedId);
+      Assert.areEqual(1, rows.size(), 'Field Day alone: ' + rows);
+      String plan = rows[0].Plan__c;
+      Assert.isTrue(plan.contains('Bunk Nine'), plan);
+      Assert.isTrue(plan.contains('Splash'), plan);
+      Assert.isFalse(plan.contains('Swim'), plan);
+    }
+  }
+
+  // SPECIAL-1.8: an elective set has only a saved name, so a special day's schedule keeps the one
+  // its screens show, never an older one saved on the week's days.
+  @IsTest
+  static void anElectiveSetOnASpecialDayKeepsTheNameItsScreensShow() {
+    String setId = String.valueOf(KeptCamp.keptIds().get('Color War'));
+    ScheduleDays.DayGrid day = new ScheduleDays.DayGrid();
+    day.day = MONDAY;
+    day.grid = new ScheduleGrid();
+    day.grid.items.add(new ScheduleGrid.Item('E', setId, 'Chugim'));
+    ScheduleSpecials.Special special = new ScheduleSpecials.Special();
+    special.grid = new ScheduleGrid();
+    special.grid.items.add(
+      new ScheduleGrid.Item('E', setId, 'Afternoon electives')
+    );
+    SpecialNamesNow.besideDays(
+      new List<ScheduleSpecials.Special>{ special },
+      new List<ScheduleDays.DayGrid>{ day }
+    );
+    Assert.areEqual('Afternoon electives', special.grid.items[0].name);
   }
 }

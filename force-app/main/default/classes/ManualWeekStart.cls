@@ -59,6 +59,12 @@ public with sharing class ManualWeekStart {
     Map<Id, List<ScheduleDays.DayGrid>> read = ScheduleDays.read(
       new Set<Id>{ source.Id, blank.draftId }
     );
+    // What is left out is said by setup's names now (WEEK-6.21, DIV-1.4); the source isn't saved.
+    ManualBuildSetupNow.forLines(
+      setup,
+      read.get(source.Id),
+      read.get(blank.draftId)
+    );
     copy.plan(read.get(source.Id), read.get(blank.draftId));
     result.leftOut = copy.leftOut;
     if (!copy.edits.isEmpty()) {

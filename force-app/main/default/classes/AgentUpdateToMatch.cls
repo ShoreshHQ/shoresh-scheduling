@@ -4,11 +4,11 @@
  * POST {season, week, program, schedule, changes, seen}. It is the screens' own update
  * (SetupMatchController.updateToMatchSetup) of the changes named by key, done only while the week
  * is still as read_setup_changes read it (seen), with the week locked as its screen's save locks
- * it; otherwise refused (409), nothing changed. As on the screen, the update keeps a version
- * ("Before Update to match setup", Auto-saved) only when a change replaces what was chosen by
- * hand, and the screen has no Undo for it: that version is the way back (API-1.14). A change that
- * replaces what was chosen by hand (a placement, locked or not, or a cell locked empty, LOCK-5.6)
- * is the person's own work: Shoresh asks first (API-1.106), naming each cell it replaces.
+ * it; otherwise refused (409), nothing changed. A change that replaces a placement (locked or
+ * not) or a cell locked empty (LOCK-5.6) asks first (API-1.106), naming each cell it replaces and
+ * which of them were chosen by hand; as on the screen, only such a change keeps a version ("Before
+ * Update to match setup", Auto-saved), and the screen has no Undo for it: that version is the way
+ * back (API-1.14).
  */
 @RestResource(urlMapping='/v1/update_to_match_setup')
 global with sharing class AgentUpdateToMatch implements AgentRequest.Change, AgentAskFirst.Preview {
@@ -34,9 +34,9 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
   }
 
   /**
-   * Asked only when a change named replaces what was chosen by hand, on the week as read (seen):
-   * each such cell, before and after. A week changed since (or no seen) asks nothing here: the
-   * update refuses it.
+   * Asked only when a change named replaces a placement or a cell locked empty, on the week as
+   * read (seen): each cell of it, before and after. A week changed since (or no seen) asks nothing
+   * here: the update refuses it.
    */
   public String preview(Map<String, Object> body) {
     Set<String> keys = new Set<String>(keysOf(body.get('changes')));
@@ -67,7 +67,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
       found.name +
       ' on ' +
       AgentSchedules.screenOf(found) +
-      ' to match setup, replacing what was chosen by hand: ' +
+      ' to match setup, replacing: ' +
       String.join(replaced, '; ') +
       '. A lock on a replaced cell goes with it. The week as it is now is kept in Versions as "' +
       SetupMatch.BEFORE_UPDATE +
@@ -117,7 +117,7 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
 
   /**
    * The screens' own update of the changes named, on the week as read (stamp): whether it kept
-   * the week first, as it does when a change replaces what was chosen by hand.
+   * the week first, as it does when a change replaces a placement or a cell locked empty.
    */
   private static Boolean makeChanges(
     AgentWeeks.Week week,
@@ -148,11 +148,10 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
       '] ' +
       (String.isBlank(change.summary) ? '' : change.summary + ': ') +
       cellsOf(change) +
-      (change.takesChoices ? ' (replaces what was chosen by hand)' : '') +
       '.';
   }
 
-  /** Each cell of a change, before and after and why. */
+  /** Each cell of a change, before and after, why, and whether it was chosen by hand. */
   private static String cellsOf(SetupMatch.Change change) {
     List<String> lines = new List<String>();
     for (SetupMatch.Line line : change.lines) {
@@ -162,7 +161,8 @@ global with sharing class AgentUpdateToMatch implements AgentRequest.Change, Age
           line.before +
           ' -> ' +
           line.after +
-          (String.isBlank(line.reason) ? '' : ' (' + line.reason + ')')
+          (String.isBlank(line.reason) ? '' : ' (' + line.reason + ')') +
+          (line.byHand ? ' (replaces what was chosen by hand)' : '')
       );
     }
     return String.join(lines, '; ');

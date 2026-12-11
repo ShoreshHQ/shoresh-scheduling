@@ -68,6 +68,14 @@ public with sharing class SetTimeAccess {
     Division__c.Program__c
   };
 
+  /** Whether the user can read a program's fixed and recurring activities by name. */
+  public static Boolean canReadNames() {
+    return Schema.sObjectType.FixedActivity__c.isAccessible() &&
+      Schema.sObjectType.RecurringActivity__c.isAccessible() &&
+      FixedActivity__c.Program__c.getDescribe().isAccessible() &&
+      RecurringActivity__c.Program__c.getDescribe().isAccessible();
+  }
+
   /** True when every object and field the set-time plan reads is readable by the user. */
   public static Boolean canRead() {
     for (Schema.SObjectField field : READ) {
