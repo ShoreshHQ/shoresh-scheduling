@@ -739,8 +739,8 @@ schedule per week; the earlier one is kept as history) and the data model (`Publ
    since, so nothing was published._, and the week is read
    again. Someone published since: _Someone else published this week since, so nothing was
    replaced. …_ Two first publishes at the same moment: the key's uniqueness refuses the second
-   the same way. Publish locks the draft (its drafts class), then the elective seats on the week's published
-   schedules (ADR 0018 choice 64), then the published rows,
+   the same way. Publish locks the draft (its drafts class), then the elective seats on the week's
+   published schedules (ADR 0018 choice 64), then the published rows,
    never the program, so it can't deadlock with a Generated save (program, then draft).
 5. **On screen**: **Publish** (brand button) last on the toolbar, after Versions, both at the
    toolbar's right edge as on Generated Schedule and the desktop (a spacer before Versions' divider,

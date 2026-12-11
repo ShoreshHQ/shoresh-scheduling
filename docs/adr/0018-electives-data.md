@@ -784,7 +784,8 @@ screen, and other programs' electives.
       the triggers' key and season checks (`ElectiveRunTriggers`, `ElectiveSetupTriggers`,
       `LinkedChoiceTriggers`, which also checks a linked choice's periods and divisions), which
       read hidden keys no one is granted, and seasons, and return no name; the rows that go with a
-      deleted set, offering or linked choice (choice 8), which mean nothing without it; and
+      deleted set, offering or linked choice (choice 8), which mean nothing without it; the seats
+      that follow the published schedule (choice 64); and
       `CamperKeys` matching campers by their hidden key (for a choices sheet and incoming campers),
       which returns only Ids (the campers are then read in user mode). Clear empties from the Recycle Bin only the rows it has
       just deleted in user mode (choice 55).
@@ -924,7 +925,7 @@ screen, and other programs' electives.
 ## Seats follow the published schedule (2026-12-11)
 
 64. **Seats on the published schedule go where it goes** (`PublishedRuns`, from
-    `SchedulePublish`; ELECT-2.12). A run may be worked against the week's published schedule
+    `SchedulePublish` through `PublishedRows`; ELECT-2.12). A run may be worked against the week's published schedule
     ("Generated Schedule · Published"), but Publish makes a new one each time and keeps the old as
     a version, which is never the week's schedule (ELECT-2.5). Until now the run stayed on that
     version: the director saw "No choices imported…", outside systems' choices were refused, and
