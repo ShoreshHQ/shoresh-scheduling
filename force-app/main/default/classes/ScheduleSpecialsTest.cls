@@ -244,10 +244,13 @@ private class ScheduleSpecialsTest {
         ids.get('Draft')
       );
       Integer previewQueries = Limits.getQueries() - before;
+      // The screen's Publish, a request of its own: handed its stamp, not the preview.
+      String revisions = WeekTickets.stamp(ScheduleDays.read(ids.get('Draft')));
+      Assert.areEqual(preview.revisions, revisions);
       before = Limits.getQueries();
       SchedulePublish.Result result = ManualBuildController.publish(
         ids.get('Draft'),
-        preview.revisions,
+        revisions,
         null
       );
       Integer publishQueries = Limits.getQueries() - before;

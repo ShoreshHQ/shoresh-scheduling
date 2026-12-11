@@ -138,16 +138,10 @@ public with sharing class ManualBuildController {
     String seenRevisions,
     Id seenPublishedId
   ) {
-    try {
-      PublishedRuns.hold(scheduleId);
-      return SchedulePublish.publish(
-        ManualDrafts.locked(scheduleId),
-        seenRevisions,
-        seenPublishedId
-      );
-    } catch (Exception e) {
-      throw ScreenErrors.of(e);
-    }
+    return ScreenPublish.manual(
+      scheduleId,
+      PreviewedWeek.seen(seenRevisions, seenPublishedId)
+    );
   }
 
   /**

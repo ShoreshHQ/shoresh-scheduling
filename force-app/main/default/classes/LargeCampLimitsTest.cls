@@ -222,8 +222,8 @@ private class LargeCampLimitsTest {
     System.runAs(KeptCamp.scheduler(ids)) {
       Id draftId = generatedWeek();
       renamed(ids);
-      String revisions = GeneratedScheduleController.previewPublish(draftId)
-        .revisions;
+      // The screen's Publish, a request of its own: no preview before it in this one.
+      String revisions = WeekTickets.stamp(ScheduleDays.read(draftId));
       Test.startTest();
       SchedulePublish.Result result = GeneratedScheduleController.publish(
         draftId,

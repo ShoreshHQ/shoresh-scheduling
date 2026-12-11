@@ -97,16 +97,10 @@ public with sharing class GeneratedScheduleController {
     String seenRevisions,
     Id seenPublishedId
   ) {
-    try {
-      PublishedRuns.hold(scheduleId);
-      return SchedulePublish.publish(
-        GeneratedDrafts.lockedToEdit(scheduleId),
-        seenRevisions,
-        seenPublishedId
-      );
-    } catch (Exception e) {
-      throw ScreenErrors.of(e);
-    }
+    return ScreenPublish.generated(
+      scheduleId,
+      PreviewedWeek.seen(seenRevisions, seenPublishedId)
+    );
   }
 
   /**

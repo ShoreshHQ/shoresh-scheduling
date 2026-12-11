@@ -474,7 +474,8 @@ private class AgentBuildTest {
       List<Object> notBuilt = send('publish_week', body);
       Assert.areEqual(400, notBuilt[0]);
       Assert.areEqual('Week 1 hasn\'t been built for Main yet.', notBuilt[1]);
-      // Built as the screen builds it, before the two publishes, each a request of its own.
+      // Built as the screen builds it, before the two publishes (in a test, both sends run in
+      // one request, sharing its limits).
       GeneratedTestData.generated();
       Test.startTest();
       List<Object> published = send('publish_week', body);

@@ -1,15 +1,13 @@
 /**
- * The week a Publish preview has just named and found the special days of (SchedulePublish), kept
- * for the publish of the same draft that follows it in the same request: an AI's Publish previews
- * first, as the screen does (AgentSchedules). With the draft's days as the preview read them
- * (their stamp), the publish reads neither its names nor its special days again: nothing in one
- * request renames setup between the two. A publish in a request of its own (a screen's) reads
- * them itself. Runs in user mode.
+ * The week a Publish preview has just named and found the special days of (SchedulePublish),
+ * carried on that preview (Preview.shown) to the publish it is handed to in the same request: an
+ * AI's Publish previews first, as the screen does, and hands its preview on (AgentSchedules).
+ * With the draft's days still as the preview read them (their stamp), the publish reads neither
+ * their names nor the special days again: nothing in that request renames setup between the two.
+ * A screen's publish, a request of its own, is handed no preview and reads them itself. Runs in
+ * user mode.
  */
 public with sharing class PreviewedWeek {
-  // The last preview's, until a publish takes it.
-  private static PreviewedWeek kept;
-
   private Id draftId;
   private String stamp;
   private ManualBuildNamesNow names;
@@ -23,7 +21,7 @@ public with sharing class PreviewedWeek {
 
   /**
    * The draft's days (stamp: as read) named in place by setup's names now (ManualBuildSetupNow),
-   * the program's groups and the week's special days, kept for the publish that may follow.
+   * the program's groups and the week's special days.
    */
   public static PreviewedWeek of(
     Schedule__c draft,
@@ -39,20 +37,19 @@ public with sharing class PreviewedWeek {
     );
     previewed.names.applyTo(days);
     previewed.specials = ScheduleSpecials.now(draft.Week__c, days);
-    kept = previewed;
     return previewed;
   }
 
   /**
    * For a publish: the draft's days named in place as the screen shows them, and the week's
-   * special days; the preview's when it kept them for these same days, read now otherwise.
+   * special days; previewed's when it was read for this draft and these same days (null: none
+   * handed over), read now otherwise.
    */
   public static List<ScheduleSpecials.Special> specialsOf(
+    PreviewedWeek previewed,
     Schedule__c draft,
     List<ScheduleDays.DayGrid> days
   ) {
-    PreviewedWeek previewed = kept;
-    kept = null;
     if (
       previewed == null ||
       previewed.draftId != draft.Id ||
@@ -63,5 +60,21 @@ public with sharing class PreviewedWeek {
     }
     previewed.names.applyTo(days);
     return previewed.specials;
+  }
+
+  /** What a screen's publish sends, as a preview with nothing read: its revisions and published schedule. */
+  public static SchedulePublish.Preview seen(String revisions, Id publishedId) {
+    SchedulePublish.Preview seen = new SchedulePublish.Preview();
+    seen.revisions = revisions;
+    if (publishedId != null) {
+      seen.published = new SchedulePublish.PublishState();
+      seen.published.id = publishedId;
+    }
+    return seen;
+  }
+
+  /** The published schedule a preview showed, or null for none. */
+  public static Id publishedIdOf(SchedulePublish.Preview seen) {
+    return seen.published?.id;
   }
 }
