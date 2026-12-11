@@ -111,11 +111,8 @@ public with sharing class AgentElectives {
     found.run.seasonId = season.Id;
     for (
       ElectiveSeats.RunInfo each : ElectiveSeatsController.seatsSetup(season.Id)
-        .runs
+        .runsOf(electiveSet.Id, week.Id)
     ) {
-      if (each.setId != electiveSet.Id || each.weekId != week.Id) {
-        continue;
-      }
       if (each.status == ElectiveRunState.COMMITTED) {
         found.committedId = each.id;
       } else if (

@@ -403,6 +403,18 @@ describe("Publish on the Generated Schedule screen", () => {
     expect(action(element, "Rebuild").disabled).toBe(false);
   });
 
+  // ELECT-2.12, CORE-6.1
+  it("unpublishing says which elective seats stayed on what was published", async () => {
+    const element = await render(cleanWeek({ published: PUBLISHED }));
+    const seatsLeft =
+      "Published seats for Chugim come back when you publish again.";
+    unpublish.mockResolvedValue({ publishedChanged: false, seatsLeft });
+    unpublishButton(element).click();
+    await flush();
+    await answer(unpublishAsk(element), true);
+    expect(notice(element)).toBe(`Unpublished Week 1. ${seatsLeft}`);
+  });
+
   it("Unpublish's Cancel changes nothing", async () => {
     const element = await render(cleanWeek({ published: PUBLISHED }));
     unpublishButton(element).click();

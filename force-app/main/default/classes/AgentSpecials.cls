@@ -65,6 +65,10 @@ public with sharing class AgentSpecials {
     found.labels = labels;
     found.owner = SpecialSchedule.ownerOf(rows[at].Id);
     found.plan = SpecialPlans.read(rows[at].Id);
+    if (found.plan.grid != null) {
+      // As its screen names them (SPECIAL-1.8).
+      SpecialNamesNow.apply(found.plan.grid);
+    }
     found.grid = found.plan.grid == null
       ? SpecialSchedule.emptyGrid(found.owner, null)
       : found.plan.grid;

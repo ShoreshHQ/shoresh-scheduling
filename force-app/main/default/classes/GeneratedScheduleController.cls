@@ -98,6 +98,7 @@ public with sharing class GeneratedScheduleController {
     Id seenPublishedId
   ) {
     try {
+      PublishedRuns.hold(scheduleId);
       return SchedulePublish.publish(
         GeneratedDrafts.lockedToEdit(scheduleId),
         seenRevisions,
@@ -119,6 +120,7 @@ public with sharing class GeneratedScheduleController {
     Id seenPublishedId
   ) {
     try {
+      PublishedRuns.hold(scheduleId);
       return SchedulePublish.unpublish(
         GeneratedDrafts.lockedToEdit(scheduleId),
         seenPublishedId

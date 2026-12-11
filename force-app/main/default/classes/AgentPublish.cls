@@ -29,7 +29,7 @@ global with sharing class AgentPublish implements AgentRequest.Change {
   }
 
   public String run(Map<String, Object> body) {
-    AgentWeeks.Week week = AgentSchedules.eitherOf(body);
+    AgentWeeks.Week week = AgentSchedules.eitherToPublish(body);
     String weekWord = AgentSchedules.campWordsOf(week)
       .singularInSentence('Week');
     SchedulePublish.Result result;

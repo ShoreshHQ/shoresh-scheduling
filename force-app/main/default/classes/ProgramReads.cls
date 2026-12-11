@@ -32,6 +32,45 @@ public with sharing class ProgramReads {
     return found[0];
   }
 
+  /** The same, with its fixed and recurring activities (Id, Name) added to setTimes: one query. */
+  public static Program__c programWithSetTimes(
+    Id programId,
+    List<SObject> setTimes
+  ) {
+    List<Program__c> found = [
+      SELECT
+        Id,
+        Name,
+        Season__c,
+        Season__r.Id,
+        Season__r.Camp__c,
+        Season__r.NumberedDays__c,
+        Monday__c,
+        Tuesday__c,
+        Wednesday__c,
+        Thursday__c,
+        Friday__c,
+        Saturday__c,
+        Sunday__c,
+        (SELECT Id, Name FROM FixedActivities__r),
+        (SELECT Id, Name FROM RecurringActivities__r)
+      FROM Program__c
+      WHERE Id = :programId
+      WITH USER_MODE
+    ];
+    if (found.isEmpty()) {
+      return programOf(programId);
+    }
+    // For loops over the child rows, so a program with many still reads.
+    for (FixedActivity__c item : found[0].FixedActivities__r) {
+      setTimes.add(item);
+    }
+    for (RecurringActivity__c item : found[0].RecurringActivities__r) {
+      setTimes.add(item);
+    }
+    return found[0];
+  }
+
   /** A week of the program's season. */
   public static Week__c weekOf(Id weekId, Program__c program) {
     List<Week__c> found = [
@@ -102,7 +141,14 @@ public with sharing class ProgramReads {
 
   public static List<Group__c> groupsOf(Id programId) {
     return [
-      SELECT Id, Name, Availability__c, Division__c, SortOrder__c
+      SELECT
+        Id,
+        Name,
+        Availability__c,
+        Division__c,
+        Division__r.Name,
+        Division__r.NoDivision__c,
+        SortOrder__c
       FROM Group__c
       WHERE Division__r.Program__c = :programId
       WITH USER_MODE

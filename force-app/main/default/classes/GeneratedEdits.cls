@@ -37,6 +37,7 @@ public with sharing class GeneratedEdits implements SlotSaves.RunLocks {
         at[0]
       );
       change.was = made.was;
+      change.week = made.week;
       change.now = rowAfter(made);
       // The block just before the run (a placement it makes longer or shorter): locked there and
       // not seen locked (previousLock), it was locked since the screen looked, a conflict; seen

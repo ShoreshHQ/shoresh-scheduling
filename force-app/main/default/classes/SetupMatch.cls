@@ -9,10 +9,9 @@
  * Each day of the draft is compared with the day setup makes now (SetupMatchDay): every cell
  * that differs gets a dot saying why, and the differences are listed as changes the director
  * can make one at a time or all at once, each shown before it is made. Nothing changes unless
- * the director chooses it. A change that takes away the director's own placement keeps the week
- * as it was first, as an automatic version (the desktop's way back before a restore), once per
- * opening of the list. Runs in
- * user mode.
+ * the director chooses it. A change that takes away a placement or a cell locked empty keeps the
+ * week as it was first, as an automatic version (the desktop's way back before a restore), once
+ * per opening of the list. Runs in user mode.
  *
  * Generated Schedule's draft gets the same (Greg's look-and-feel decision 1, 2026-10-20; ADR 0010
  * §56): the same dots, list and update, and its locks stay on every cell an update leaves holding
@@ -34,6 +33,8 @@ public with sharing class SetupMatch {
     public String after;
     @AuraEnabled
     public String reason;
+    // The draft shows a cell of it was chosen by hand (SetupMatchChoices.byHand); an AI is told.
+    public Boolean byHand = false;
   }
 
   /**
@@ -49,7 +50,8 @@ public with sharing class SetupMatch {
     public String summary;
     @AuraEnabled
     public List<Line> lines = new List<Line>();
-    // It takes away or replaces a placement the director made.
+    // It takes away or replaces a placement, locked or not, or a cell locked empty: an AI asks
+    // first, and the week is kept as a version first.
     @AuraEnabled
     public Boolean takesChoices = false;
   }
@@ -106,7 +108,7 @@ public with sharing class SetupMatch {
     private Preview preview = new Preview();
     private List<SetupMatchDay> days = new List<SetupMatchDay>();
     private List<ScheduleDays.DayGrid> current;
-    // What the director chose, and whether it takes away a placement of theirs.
+    // What the director chose to update, and whether it takes away a choice (LOCK-5.6).
     private Set<String> chosen;
     private Boolean takesChoices = false;
     // An earlier update in the same opening of the list kept the week as it was already.
@@ -128,20 +130,22 @@ public with sharing class SetupMatch {
     Schedule__c draft = found[0];
     return planFor(
         new GeneratedSetup(draft.Program__c, draft.Week__c),
-        ScheduleDays.read(draftId)
+        ScheduleDays.read(draftId),
+        draft.Origin__c
       )
       .preview;
   }
 
   /**
    * The same, on a draft's days and its program's setup for the week, both as a request has
-   * already read them (AgentChecks): nothing read again.
+   * already read them (AgentChecks): nothing read again. origin: the draft's (its screen).
    */
   public static Preview onSetup(
     GeneratedSetup setup,
-    List<ScheduleDays.DayGrid> draftDays
+    List<ScheduleDays.DayGrid> draftDays,
+    String origin
   ) {
-    return planFor(setup, draftDays).preview;
+    return planFor(setup, draftDays, origin).preview;
   }
 
   /**
@@ -149,8 +153,8 @@ public with sharing class SetupMatch {
    * Refused, with nothing changed, when anyone saved a day since (CHANGED_SINCE), or when setup
    * changed since so a chosen change is no longer the one shown (SETUP_CHANGED). One opening of
    * the list keeps at most one version (ask.versionKept: an earlier update in it kept one), so
-   * the way back is the week as it was before the list's first change that took a placement of
-   * the director's.
+   * the way back is the week as it was before the list's first change that took a placement or a
+   * cell locked empty.
    */
   public static Updated make(Id draftId, SetupMatchAsk asked) {
     SetupMatchAsk ask = asked == null ? new SetupMatchAsk() : asked;
@@ -169,7 +173,7 @@ public with sharing class SetupMatch {
     }
     // Setup is read under the draft's lock, so what is made is what setup says now.
     GeneratedSetup setup = new GeneratedSetup(draft.Program__c, draft.Week__c);
-    Plan plan = planFor(setup, current);
+    Plan plan = planFor(setup, current, draft.Origin__c);
     if (plan.preview.problem != null) {
       throw new SchedulingException(plan.preview.problem);
     }
@@ -260,7 +264,8 @@ public with sharing class SetupMatch {
   /** Each readable day of the draft beside the day setup makes now, in date order. */
   private static Plan planFor(
     GeneratedSetup setup,
-    List<ScheduleDays.DayGrid> draftDays
+    List<ScheduleDays.DayGrid> draftDays,
+    String origin
   ) {
     Plan plan = new Plan();
     plan.current = draftDays;
@@ -275,6 +280,7 @@ public with sharing class SetupMatch {
       return plan;
     }
     SetupMatchRules rules = new SetupMatchRules(setup).withPlaced(draftDays);
+    rules.built = origin == GeneratedDrafts.GENERATED;
     plan.preview.closedActivityIds.addAll(rules.closed);
     plan.preview.awayGroupIds.addAll(setup.away());
     Map<Date, ScheduleGrid> targetByDay = new Map<Date, ScheduleGrid>();
@@ -285,6 +291,9 @@ public with sharing class SetupMatch {
     for (ScheduleDays.DayGrid day : draftDays) {
       draftByDay.put(day.day, day);
     }
+    List<ScheduleGrid> shown = GroupNamesShown.gridsOf(draftDays);
+    shown.addAll(targetByDay.values());
+    rules.shownOver(shown);
     Set<Date> dates = new Set<Date>(targetByDay.keySet());
     dates.addAll(draftByDay.keySet());
     List<Date> ordered = new List<Date>(dates);

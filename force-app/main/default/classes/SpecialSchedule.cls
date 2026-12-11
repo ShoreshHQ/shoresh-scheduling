@@ -215,7 +215,11 @@ public with sharing class SpecialSchedule {
       ? null
       : (plan.grid == null ? emptyGrid(owner, campGroups) : plan.grid);
     view.hasEntries = SpecialPlanEntries.hasEntries(grid);
-    view.schedule.days.add(SpecialPlanDay.of(grid, plan.problem, owner));
+    ScheduleDays.DayGrid day = new ScheduleDays.DayGrid();
+    day.day = PLAN_DAY;
+    day.grid = grid;
+    day.problem = plan.problem;
+    view.schedule.days.add(SpecialPlanDay.of(day, owner, campGroups));
     return view;
   }
 }

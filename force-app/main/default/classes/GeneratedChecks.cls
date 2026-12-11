@@ -33,6 +33,8 @@ public with sharing class GeneratedChecks {
   private Boolean keepLocks;
   // The day being checked, as saved.
   private ScheduleDays.DayGrid day;
+  // Every day, as saved.
+  private List<ScheduleDays.DayGrid> week;
 
   private GeneratedChecks(
     SlotRules rules,
@@ -60,6 +62,7 @@ public with sharing class GeneratedChecks {
       request.action == GeneratedSaves.FILL_OPEN
     );
     checks.keepLocks = request.action != GeneratedSaves.START_OVER;
+    checks.week = days;
     checks.cells = new GeneratedCellRules(setup);
     List<ScheduleGrid> grids = new List<ScheduleGrid>();
     for (ScheduleDays.DayGrid day : days) {
@@ -131,6 +134,7 @@ public with sharing class GeneratedChecks {
     if (keepLocks) {
       LockGate.RowChange change = new LockGate.RowChange(day.grid, day.day, g);
       change.was = was;
+      change.week = week;
       change.now = slots;
       LockGate.refuseKept(change);
     }

@@ -221,6 +221,46 @@ private class AgentSpecialScheduleTest {
     }
   }
 
+  // SPECIAL-1.8, API-1.76: the read says a special day by setup's names now, as its page does.
+  @IsTest
+  static void aSpecialDayIsReadBySetupsNamesNow() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SpecialScheduleTestData.campWithFieldDay();
+      SlotEdits.Result typed = SpecialScheduleController.saveCells(
+        ids.get('Field Day'),
+        SpecialScheduleTestData.edits(
+          SpecialScheduleTestData.run(
+            ids.get('Group A'),
+            new List<String>{ 'b1' },
+            new List<String>{ 'A:' + ids.get('Swim') }
+          )
+        )
+      );
+      Assert.isTrue(typed.conflicts.isEmpty());
+      Database.update(
+        new List<SObject>{
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+          new Activity__c(Id = ids.get('Swim'), Name = 'Splash')
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      List<Object> read = readSchedule(
+        new Map<String, Object>{
+          'season' => seasonName(ids.get('Season')),
+          'special' => 'Field Day'
+        }
+      );
+      Test.stopTest();
+      String said = String.valueOf(read[1]);
+      Assert.areEqual(200, read[0], said);
+      Assert.isTrue(said.contains('Columns: Bunk Nine, '), said);
+      Assert.isTrue(said.contains('Bunk Nine Splash'), said);
+      Assert.isFalse(said.contains('Group A'), said);
+      Assert.isFalse(said.contains('Swim'), said);
+    }
+  }
+
   // API-1.14, API-1.77: a cell's Undo is its page's: the runs back the connector holds for the
   // conversation, made through the page's own save; nothing held is said.
   @IsTest

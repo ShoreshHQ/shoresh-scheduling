@@ -131,6 +131,15 @@ public with sharing class GeneratedInputs {
     } else {
       days = found.daysById.get(draft.Id);
       draftDays.addAll(days);
+      // By setup's names now, as Manual Build and Publish have them (WEEK-6.21): the screen, what
+      // the AI reads, and the published schedule beside it. Nothing more is read.
+      List<SObject> named = new List<SObject>();
+      named.addAll(setup.blocks);
+      named.addAll(setup.groups);
+      named.addAll(inputs.activities);
+      named.addAll(inputs.fixedActivities);
+      named.addAll(inputs.recurringActivities);
+      new ManualBuildNamesNow(named, setup.blocks).applyTo(days);
       inputs.scheduleId = draft.Id;
       inputs.revision = WeekTickets.stamp(days);
       inputs.option = draft.EngineOption__c == null

@@ -1,143 +1,117 @@
 /**
- * Setup's names now for a Manual Build draft's days (ManualBuildNamesNow), for a save's answer
- * (SlotSaves.save; a Generated hand edit uses only what is still there, SlotSaves.weekAfter)
- * and for Publish (SchedulePublish, asShown), on the program's time blocks and groups as
- * already read. What the days place is read by Id, one query for each kind they place (none for a
- * kind they don't); a time block or group the program no longer has is looked up only when there
- * is one, so what is still there is what ScheduleRefs would find. Runs in user mode.
+ * Setup's names now for a draft's days (ManualBuildNamesNow), Manual Build's and Generated
+ * Schedule's alike (WEEK-6.21): for the answer to a save (SlotSaves) and a Lock (GeneratedLocks),
+ * for Publish (SchedulePublish, asShown), on the program's time blocks and groups as already
+ * read. What the days place is read by Id (PlacedRecords); a time block or group the program no
+ * longer has is looked up only when there is one, so what is still there is what ScheduleRefs
+ * would find. Runs in user mode.
  */
 public with sharing class ManualBuildSetupNow {
   /**
-   * A draft's days by the names its screen shows, for Publish: Manual Build's by setup's names
-   * now, so what is published is what the director saw; Generated Schedule's as saved.
+   * A draft's days by the names its screen shows (setup's now), for Publish, so what is
+   * published is what the director saw. Returns the program's groups, as read for it.
    */
-  public static void asShown(
+  public static List<Group__c> asShown(
     Schedule__c draft,
     List<ScheduleDays.DayGrid> days
   ) {
-    if (draft.Origin__c == ManualDrafts.MANUAL) {
-      of(
-          days,
-          ProgramReads.blocksOf(draft.Program__c),
-          ProgramReads.groupsOf(draft.Program__c)
-        )
-        .applyTo(days);
-    }
+    List<Group__c> groups = ProgramReads.groupsOf(draft.Program__c);
+    ofProgram(draft.Program__c, days, groups).applyTo(days);
+    return groups;
   }
 
+  /**
+   * The names of a program's days with nothing read yet: three queries on most weeks, the
+   * program with its time blocks and fixed and recurring activities, its groups, and the
+   * activities placed.
+   */
+  public static ManualBuildNamesNow ofProgram(
+    Id programId,
+    List<ScheduleDays.DayGrid> days
+  ) {
+    return ofProgram(programId, days, ProgramReads.groupsOf(programId));
+  }
+
+  private static ManualBuildNamesNow ofProgram(
+    Id programId,
+    List<ScheduleDays.DayGrid> days,
+    List<Group__c> groups
+  ) {
+    List<TimeBlock__c> blocks = new List<TimeBlock__c>();
+    List<SObject> others = new List<SObject>();
+    for (Program__c program : [
+      SELECT
+        Id,
+        (SELECT Id, Name, StartTime__c, EndTime__c FROM TimeBlocks__r),
+        (SELECT Id, Name FROM FixedActivities__r),
+        (SELECT Id, Name FROM RecurringActivities__r)
+      FROM Program__c
+      WHERE Id = :programId
+      WITH USER_MODE
+    ]) {
+      // For loops over the child rows, so a program with many still reads.
+      for (TimeBlock__c block : program.TimeBlocks__r) {
+        blocks.add(block);
+      }
+      for (FixedActivity__c item : program.FixedActivities__r) {
+        others.add(item);
+      }
+      for (RecurringActivity__c item : program.RecurringActivities__r) {
+        others.add(item);
+      }
+    }
+    others.addAll(groups);
+    return of(days, blocks, others);
+  }
+
+  /**
+   * Names days, in place, for the lines said of them: by setup's names now, two groups of one
+   * name with their division (DIV-1.4), counted over the days beside them too (not renamed).
+   * Never save days it named. Reads nothing more: what setup no longer has keeps its saved name.
+   * Returns what lines call the groups.
+   */
+  public static GroupNamesShown forLines(
+    GeneratedSetup setup,
+    List<ScheduleDays.DayGrid> days,
+    List<ScheduleDays.DayGrid> beside
+  ) {
+    List<SObject> others = new List<SObject>(setup.setTimes);
+    others.addAll(setup.groups);
+    others.addAll(setup.activityRecords());
+    others.addAll(setup.blocks);
+    new ManualBuildNamesNow(others, setup.blocks).applyTo(days);
+    List<ScheduleGrid> grids = GroupNamesShown.gridsOf(days);
+    List<ScheduleGrid> week = grids.clone();
+    week.addAll(GroupNamesShown.gridsOf(beside));
+    GroupNamesShown shown = new GroupNamesShown(week, setup.groups);
+    for (ScheduleGrid grid : grids) {
+      for (ScheduleGrid.GroupRef grp : grid.groups) {
+        grp.name = shown.nameOf(grp.id, grp.name);
+      }
+    }
+    return shown;
+  }
+
+  /**
+   * On what is already read: the program's time blocks, and its groups with any activities and
+   * fixed and recurring activities, not read again.
+   */
   public static ManualBuildNamesNow of(
     List<ScheduleDays.DayGrid> days,
     List<TimeBlock__c> blocks,
-    List<Group__c> groups
+    List<SObject> others
   ) {
-    Map<String, Set<Id>> placed = new Map<String, Set<Id>>{
-      'block' => new Set<Id>(),
-      'group' => new Set<Id>()
-    };
-    for (ScheduleDays.DayGrid day : days) {
-      if (day.grid != null) {
-        collect(day.grid, placed);
-      }
-    }
     List<SObject> records = new List<SObject>();
     records.addAll(blocks);
-    records.addAll(groups);
-    records.addAll(placedRecords(placed));
-    placed.get('block').removeAll(new Map<Id, TimeBlock__c>(blocks).keySet());
-    placed.get('group').removeAll(new Map<Id, Group__c>(groups).keySet());
+    records.addAll(others);
+    Set<Id> known = new Set<Id>();
+    for (SObject record : records) {
+      known.add(record.Id);
+    }
+    PlacedRecords placed = new PlacedRecords(GroupNamesShown.gridsOf(days))
+      .without(known);
+    records.addAll(placed.named());
     return new ManualBuildNamesNow(records, blocks)
-      .alsoThere(elsewhere(placed.get('block'), placed.get('group')));
-  }
-
-  private static void collect(ScheduleGrid grid, Map<String, Set<Id>> placed) {
-    for (ScheduleGrid.Block block : grid.blocks) {
-      add(placed, 'block', block.id);
-    }
-    for (ScheduleGrid.GroupRef grp : grid.groups) {
-      add(placed, 'group', grp.id);
-    }
-    for (ScheduleGrid.Item item : grid.items) {
-      add(placed, item.kind, item.id);
-    }
-  }
-
-  private static void add(
-    Map<String, Set<Id>> placed,
-    String kind,
-    String savedId
-  ) {
-    Id recordId = ManualBuildNamesNow.idOf(savedId);
-    if (recordId == null) {
-      return;
-    }
-    if (!placed.containsKey(kind)) {
-      placed.put(kind, new Set<Id>());
-    }
-    placed.get(kind).add(recordId);
-  }
-
-  /** The activities and fixed and recurring activities placed, with their names now. */
-  private static List<SObject> placedRecords(Map<String, Set<Id>> placed) {
-    List<SObject> records = new List<SObject>();
-    Set<Id> activityIds = placed.get('A');
-    Set<Id> fixedIds = placed.get('F');
-    Set<Id> recurringIds = placed.get('R');
-    if (activityIds != null) {
-      records.addAll(
-        [
-          SELECT Id, Name
-          FROM Activity__c
-          WHERE Id IN :activityIds
-          WITH USER_MODE
-        ]
-      );
-    }
-    if (fixedIds != null) {
-      records.addAll(
-        [
-          SELECT Id, Name
-          FROM FixedActivity__c
-          WHERE Id IN :fixedIds
-          WITH USER_MODE
-        ]
-      );
-    }
-    if (recurringIds != null) {
-      records.addAll(
-        [
-          SELECT Id, Name
-          FROM RecurringActivity__c
-          WHERE Id IN :recurringIds
-          WITH USER_MODE
-        ]
-      );
-    }
-    return records;
-  }
-
-  /** Time blocks and groups not the program's now that are still there (a bunk moved away). */
-  private static Set<String> elsewhere(Set<Id> blockIds, Set<Id> groupIds) {
-    Set<String> found = new Set<String>();
-    if (!blockIds.isEmpty()) {
-      for (TimeBlock__c row : [
-        SELECT Id
-        FROM TimeBlock__c
-        WHERE Id IN :blockIds
-        WITH USER_MODE
-      ]) {
-        found.add(String.valueOf(row.Id));
-      }
-    }
-    if (!groupIds.isEmpty()) {
-      for (Group__c row : [
-        SELECT Id
-        FROM Group__c
-        WHERE Id IN :groupIds
-        WITH USER_MODE
-      ]) {
-        found.add(String.valueOf(row.Id));
-      }
-    }
-    return found;
+      .alsoThere(placed.elsewhere());
   }
 }

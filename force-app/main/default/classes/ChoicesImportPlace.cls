@@ -16,7 +16,8 @@ public with sharing class ChoicesImportPlace {
   public String finalRunName;
   // This set's runs this week on other schedules (another program's grid).
   private Integer otherRuns = 0;
-  private static final Map<String, String> SCHEDULE_WORDS = new Map<String, String>{
+  // The screen a schedule was made on, as a run's name says it (PublishedRuns reads it too).
+  public static final Map<String, String> SCHEDULE_WORDS = new Map<String, String>{
     GeneratedDrafts.GENERATED => 'Generated Schedule',
     ManualDrafts.MANUAL => 'Manual Build'
   };
@@ -160,7 +161,7 @@ public with sharing class ChoicesImportPlace {
     Decimal now = run?.Revision__c;
     if (now != request.runRevision) {
       throw new ChangedSinceException(
-        'Someone else imported choices for these seats since you started. Choose the file again to see them.'
+        'These seats have changed since you started. Choose the file again to see them.'
       );
     }
   }

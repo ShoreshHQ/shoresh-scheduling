@@ -511,7 +511,7 @@ private class ChoicesImportTest {
       Test.stopTest();
 
       Assert.areEqual(
-        'Someone else imported choices for these seats since you started. Choose the file again to see them.',
+        'These seats have changed since you started. Choose the file again to see them.',
         message
       );
     }
@@ -545,7 +545,7 @@ private class ChoicesImportTest {
       String stale = refusal(ai);
       Test.stopTest();
 
-      String words = 'Someone else imported choices for these seats since you started. Choose the file again to see them.';
+      String words = 'These seats have changed since you started. Choose the file again to see them.';
       Assert.areEqual(words, fromNoRun);
       Assert.areEqual(words, stale);
       List<ElectiveRun__c> runs = [
@@ -568,6 +568,32 @@ private class ChoicesImportTest {
   }
 
   // ---------------------------------------------------------------- refused
+
+  // ELECT-2.8, ELECT-2.12: an import holds its set, the run once there is one, and the schedule, so
+  // a Publish or Unpublish either waits for it or is seen by it.
+  @IsTest
+  static void anImportHoldsItsRunItsSetAndItsSchedule() {
+    System.runAs(TestData.scheduler()) {
+      ChoicesCamp camp = new ChoicesCamp();
+      ChoicesImport.Request request = camp.request();
+      request.campers.add(
+        withChoices(camper(2, 'Maya Fernwood', '1001'), archeryThenDrama(camp))
+      );
+
+      Test.startTest();
+      Integer before = Limits.getQueries();
+      ChoicesImportController.bringInChoices(JSON.serialize(request));
+      List<Integer> first = ChoicesImport.held;
+      // Its check saw no run, so it is refused, its place held by then.
+      refusal(request);
+      List<Integer> second = ChoicesImport.held;
+      Test.stopTest();
+
+      Assert.areEqual(before, first[0], 'Before anything is read');
+      Assert.areEqual(2, first[1], 'The set and the schedule');
+      Assert.areEqual(3, second[1], 'And the run');
+    }
+  }
 
   // ELECT-2.5 (Greg 2026-11-12): a saved version is never the week's schedule, last year's
   // imported one included; with no current schedule the refusal names the one thing to do.

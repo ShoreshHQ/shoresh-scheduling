@@ -13,6 +13,9 @@ public with sharing class GeneratedSetup {
   // Every group of the program, those away this week included.
   public List<Group__c> groups;
   public List<WeekException__c> exceptions;
+  // The program's fixed and recurring activities by name, read with it (none when the user can't
+  // read them, or the program was already read).
+  public List<SObject> setTimes = new List<SObject>();
   private CampLabels wordsRead;
   private List<Activity__c> activitiesRead;
   private List<Location__c> locationsRead;
@@ -20,7 +23,9 @@ public with sharing class GeneratedSetup {
   private List<RecurringActivity__c> recurringRead;
 
   public GeneratedSetup(Id programId, Id weekId) {
-    program = ProgramReads.programOf(programId);
+    program = SetTimeAccess.canReadNames()
+      ? ProgramReads.programWithSetTimes(programId, setTimes)
+      : ProgramReads.programOf(programId);
     DayWords.use(program.Season__r);
     // With its special days (ADR 0014 slice 4), in the same query.
     week = ProgramReads.weekWithSpecialDays(weekId, program);

@@ -2,8 +2,9 @@
 // leaves only it on the paper. Made-up data.
 import { createElement } from "lwc";
 import SchedulePrint from "c/schedulePrint";
-import { EVERY, pagesFor } from "c/scheduleExport";
+import { EVERY, pagesFor, scheduleSheets } from "c/scheduleExport";
 import { buildTerms } from "c/terms";
+import { withDivisionNames } from "c/scheduleViews";
 import {
   LABELS,
   opened
@@ -19,12 +20,12 @@ const byView = (view) => ({
   key: EVERY
 });
 
-function render(viewKey = "day") {
+function render(viewKey = "day", view = opened()) {
   const element = createElement("c-schedule-print", {
     is: SchedulePrint
   });
   element.pages = pagesFor(
-    opened(),
+    view,
     byView(viewKey),
     [{ Id: "a1", Name: "Swim" }],
     null,
@@ -76,6 +77,42 @@ describe("c-schedule-print", () => {
     expect(swim.getAttribute("rowspan")).toBe("2");
     // Under Swim, only Bunk 2's cell.
     expect(rows[1].querySelectorAll("td")).toHaveLength(1);
+  });
+
+  it("DIV-1.4: after a rename makes two bunks' names the same, each is headed with its division", () => {
+    const view = opened();
+    const ids = view.days[0].groups.map((g) => g.id);
+    // The second bunk renamed as the first: the week reads so every day (WEEK-6.21).
+    view.days.forEach((day) => {
+      day.groups = (day.groups || []).map((g) => ({ ...g, name: "Bunk 1" }));
+    });
+    const shown = withDivisionNames(view, {
+      programs: [
+        {
+          divisions: [
+            { division: { Name: "Juniors" }, groups: [{ Id: ids[0] }] },
+            { division: { Name: "Seniors" }, groups: [{ Id: ids[1] }] }
+          ]
+        }
+      ]
+    });
+    const heads = [
+      ...qa(render("day", shown), "section.page")[0].querySelectorAll(
+        "thead th"
+      )
+    ].map((th) => th.textContent.trim());
+    expect(heads).toEqual([
+      "Time block",
+      "Bunk 1 (Juniors)",
+      "Bunk 1 (Seniors)"
+    ]);
+    const bunks = scheduleSheets(shown, [{ Id: "a1", Name: "Swim" }], t).find(
+      (sheet) => sheet.name === "All Bunks"
+    );
+    expect([...new Set(bunks.rows.slice(1).map((row) => row[0]))]).toEqual([
+      "Bunk 1 (Juniors)",
+      "Bunk 1 (Seniors)"
+    ]);
   });
 
   it("says a day that can't be read can't be shown, in place of its table", () => {

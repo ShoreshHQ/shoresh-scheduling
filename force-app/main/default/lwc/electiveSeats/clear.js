@@ -34,6 +34,7 @@ export function clearBoard(picture, weekId, t) {
   const goes = (week) => !weekId || week.weekId === weekId;
   const totals = { campers: 0, choices: 0, seats: 0, runs: 0 };
   const working = [];
+  const workingEarlierWhy = [];
   const columns = weeks.map((week) => {
     const going = goes(week);
     const has = week.runs > 0 || week.campers > 0;
@@ -50,8 +51,10 @@ export function clearBoard(picture, weekId, t) {
       totals.runs += week.runs;
       totals.campers += weekId ? week.campersOnlyHere : 0;
       working.push(...(week.working || []));
+      workingEarlierWhy.push(...(week.workingEarlierWhy || []));
     }
-    const final = !(week.working || []).length;
+    const final = ![...(week.working || []), ...(week.workingEarlier || [])]
+      .length;
     const goneWord = going ? "goes" : "stays";
     return {
       key: week.weekId,
@@ -110,8 +113,25 @@ export function clearBoard(picture, weekId, t) {
     totals,
     stays,
     working,
+    workingEarlierWhy,
     nothing: totals.runs === 0 && totals.campers === 0 && totals.choices === 0,
     seatDots: Array.from({ length: SEAT_DOTS }, (_, i) => ({ key: `d${i}` })),
     choiceMarks: CHOICE_MARKS.map((mark) => ({ key: mark, mark }))
   };
+}
+
+/**
+ * Why Clear would be refused, in its own words (ElectiveClear.refuseWorking), or null: seats
+ * still being worked on, and any left on a schedule the week had published before, which the
+ * server words (ELECT-2.12: ElectiveClearEarlier).
+ */
+export function workingWords(view) {
+  if (!view) return null;
+  const names = [...view.working].sort();
+  const said = names.length
+    ? [
+        `"${names.join('", "')}" ${names.length === 1 ? "is" : "are"} still being worked on. Finalize first, then clear.`
+      ]
+    : [];
+  return [...said, ...view.workingEarlierWhy].join(" ") || null;
 }

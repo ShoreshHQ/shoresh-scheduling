@@ -186,6 +186,12 @@ public with sharing class GeneratedSaves {
       day.grid = grids[i];
       written.add(day);
     }
+    // By setup's names now, as Publish puts them out (WEEK-6.21). The check before the save
+    // named the activities so already (GeneratedChecks).
+    List<SObject> named = new List<SObject>(setup.setTimes);
+    named.addAll(setup.blocks);
+    named.addAll(setup.groups);
+    new ManualBuildNamesNow(named, setup.blocks).applyTo(written);
     return SchedulePublish.stateOf(program.Id, setup.week, written);
   }
 

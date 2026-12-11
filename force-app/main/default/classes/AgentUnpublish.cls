@@ -28,7 +28,7 @@ global with sharing class AgentUnpublish implements AgentRequest.Change {
   }
 
   public String run(Map<String, Object> body) {
-    AgentWeeks.Week week = AgentSchedules.eitherOf(body);
+    AgentWeeks.Week week = AgentSchedules.eitherToPublish(body);
     String weekWord = AgentSchedules.campWordsOf(week)
       .singularInSentence('Week');
     SchedulePublish.Result result;
@@ -51,6 +51,9 @@ global with sharing class AgentUnpublish implements AgentRequest.Change {
           ' at the same moment, so nothing was unpublished.'
       );
     }
-    return 'Unpublished ' + week.name + '.';
+    return 'Unpublished ' +
+      week.name +
+      '.' +
+      (result.seatsLeft == null ? '' : ' ' + result.seatsLeft);
   }
 }

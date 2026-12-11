@@ -142,23 +142,30 @@ public with sharing class WeekSpecials {
   ) {
     Set<Id> groupIds = new Map<Id, Group__c>(groups).keySet();
     List<ScheduleDays.DayGrid> grids = new List<ScheduleDays.DayGrid>();
+    List<ScheduleDays.DayGrid> shown = new List<ScheduleDays.DayGrid>();
     List<Boolean> notEvents = new List<Boolean>();
     // Two for each day: what is shown, then all of it.
     for (ReplacedDay replaced : days) {
       SpecialPlans.Plan plan = plans.get(replaced.specialDayId);
-      grids.add(
-        dayOf(
-          replaced,
-          plan,
-          plan.grid == null ? null : onlyGroups(plan.grid, groupIds)
-        )
+      ScheduleDays.DayGrid own = dayOf(
+        replaced,
+        plan,
+        plan.grid == null ? null : onlyGroups(plan.grid, groupIds)
       );
+      shown.add(own);
+      grids.add(own);
       grids.add(dayOf(replaced, plan, plan.grid));
       notEvents.add(false);
       notEvents.add(false);
     }
-    // Its time blocks are its own (never "removed"), its groups and items looked up.
-    List<ScheduleViews.DayView> views = SpecialPlanDay.ofAll(grids, notEvents);
+    // By setup's names now, as the rest of the week (SPECIAL-1.8): the plans shown only; what is
+    // counted (whole) holds the same things. Its time blocks are its own (never "removed"), its
+    // groups and items looked up.
+    List<ScheduleViews.DayView> views = SpecialPlanDay.ofAll(
+      grids,
+      notEvents,
+      SpecialNamesNow.withGroups(shown, groups)
+    );
     for (Integer i = 0; i < days.size(); i++) {
       days[i].plan = views[2 * i];
       ScheduleViews.DayView whole = views[2 * i + 1];

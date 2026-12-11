@@ -38,6 +38,48 @@ private class BlankDayTest {
     }
   }
 
+  // DIV-1.4
+  @IsTest
+  static void aSetTimeNotPlacedNamesOneOfTwoSameNamedGroupsWithItsDivision() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = SetTimeTestData.camp();
+      SetTimePlan.ProgramPlan plan = new SetTimePlan.ProgramPlan(
+        new Program__c(Id = ids.get('Main'), Name = 'Main', Monday__c = true)
+      );
+      TimeBlock__c period1 = new TimeBlock__c(
+        Id = ids.get('Period 1'),
+        Name = 'Period 1',
+        PartOfDay__c = 'Morning'
+      );
+      plan.addBlock(period1);
+      Group__c junior = new Group__c(
+        Id = ids.get('Group A'),
+        Name = 'Bunk 1',
+        Availability__c = 'AllDay',
+        Division__r = new Division__c(Name = 'Juniors', NoDivision__c = false)
+      );
+      Group__c senior = new Group__c(
+        Id = ids.get('Group C'),
+        Name = 'Bunk 1',
+        Availability__c = 'AllDay',
+        Division__r = new Division__c(Name = 'Seniors', NoDivision__c = false)
+      );
+      plan.groups.add(senior);
+      BlankDay day = new BlankDay(
+        new List<TimeBlock__c>{ period1 },
+        new List<Group__c>{ junior, senior }
+      );
+
+      day.place(item(plan, new FixedActivity__c(Name = 'Flagpole')));
+      day.place(item(plan, new RecurringActivity__c(Name = 'Rest')));
+
+      Assert.areEqual(
+        new List<String>{ 'Rest · Bunk 1 (Seniors)' },
+        day.notPlaced
+      );
+    }
+  }
+
   @IsTest
   static void aGroupNotAtCampForPartOfASetTimeGetsOnlyThePartItIsThereFor() {
     System.runAs(TestData.scheduler()) {

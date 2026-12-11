@@ -102,16 +102,42 @@ private class LargeCampLimitsTest {
     };
   }
 
+  /** Every group and activity of the camp renamed in setup. */
+  private static void renamed(Map<String, Id> ids) {
+    List<SObject> records = new List<SObject>();
+    for (Group__c grp : [
+      SELECT Name
+      FROM Group__c
+      WHERE Division__r.Program__c = :ids.get('Main')
+      WITH SYSTEM_MODE
+    ]) {
+      grp.Name = 'New ' + grp.Name;
+      records.add(grp);
+    }
+    for (Activity__c activity : [
+      SELECT Name
+      FROM Activity__c
+      WHERE Season__c = :ids.get('Season')
+      WITH SYSTEM_MODE
+    ]) {
+      activity.Name = 'New ' + activity.Name;
+      records.add(activity);
+    }
+    Database.update(records, AccessLevel.SYSTEM_MODE);
+  }
+
   // ---------------------------------------------------------------- the screens
 
   // CORE-6.22: opening a large week on Generated Schedule, generated (every cell of its draft
-  // filled, its days and stamps) and published, so the opening compares the two.
+  // filled, its days and stamps) and published, so the opening compares the two, every group and
+  // activity renamed since (WEEK-6.21).
   @IsTest
   static void openingALargeWeekIsUnderHalfTheLimits() {
     Map<String, Id> ids = sharedCamp();
     System.runAs(KeptCamp.scheduler(ids)) {
       Id draftId = generatedWeek();
       publishedDirectly(ids);
+      renamed(ids);
       Test.startTest();
       GeneratedInputs.Inputs read = GeneratedTestData.inputs();
       assertUnderHalf('Opening a large week');
@@ -123,6 +149,7 @@ private class LargeCampLimitsTest {
         LargeCampTestData.LARGE_GROUPS,
         read.days[0].groups.size()
       );
+      Assert.isTrue(read.days[0].groups[0].name.startsWith('New '));
       Assert.areEqual(
         LargeCampTestData.LARGE_BLOCKS,
         read.days[0].blocks.size()
@@ -188,11 +215,13 @@ private class LargeCampLimitsTest {
     }
   }
 
-  // CORE-6.22: publishing a large week.
+  // CORE-6.22, WEEK-6.21: publishing a large week, everything in it renamed since it was built.
   @IsTest
   static void aLargePublishIsUnderHalfTheLimits() {
-    System.runAs(KeptCamp.scheduler(sharedCamp())) {
+    Map<String, Id> ids = sharedCamp();
+    System.runAs(KeptCamp.scheduler(ids)) {
       Id draftId = generatedWeek();
+      renamed(ids);
       String revisions = GeneratedScheduleController.previewPublish(draftId)
         .revisions;
       Test.startTest();

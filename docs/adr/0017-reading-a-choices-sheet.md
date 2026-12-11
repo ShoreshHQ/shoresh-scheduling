@@ -176,8 +176,8 @@ name). Flow and words follow the desktop's choices-sheet import (`AssignmentPane
 17. **The run.** One Committed `ElectiveRun__c` per set, week and schedule: "Chugim · Week 3"
     (with the program's name when the set already has a run on another program's schedule that
     week). Bringing in again goes into the committed run; its `Revision__c` goes up by one, and a
-    save whose check saw another revision is refused ("Someone else brought in choices for this
-    run since you started. Choose the file again to see them."). The file's name and its SHA-256
+    save whose check saw another revision is refused ("These seats have changed since you
+    started. Choose the file again to see them."). The file's name and its SHA-256
     (worked out in the browser) are kept on the run.
 18. **Bounded.** The start is 5 queries, a check 7 or 8, a save about 20 with its triggers, whatever
     the number of campers; `ChoicesImportTest` brings in 260 campers as a scheduler inside one

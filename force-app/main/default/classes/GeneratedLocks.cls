@@ -43,7 +43,13 @@ public with sharing class GeneratedLocks {
       applyOne(days, change);
     }
     result.revision = write(draft.Id, days, before);
-    result.schedule = SlotSaves.weekAfter(draft.Id, null);
+    // By setup's names now, as opening the week shows it (WEEK-6.21).
+    ManualBuildNamesNow names = ManualBuildSetupNow.ofProgram(
+      draft.Program__c,
+      days
+    );
+    result.schedule = SlotSaves.weekAfter(draft.Id, names.stillThere());
+    names.applyTo(result.schedule);
     return result;
   }
 

@@ -76,6 +76,15 @@ public with sharing class WeekApplyPlan {
     WeekApply.Outcome outcome
   ) {
     List<ScheduleDays.DayGrid> working = copiesOf(days);
+    // What is listed is named as the screen names it (WEEK-6.21, DIV-1.4). Only the edits are
+    // saved, and they hold no names.
+    List<ScheduleDays.DayGrid> listed = new List<ScheduleDays.DayGrid>(working);
+    listed.addAll(sourceDays);
+    keep.shown = ManualBuildSetupNow.forLines(
+      setup,
+      listed,
+      new List<ScheduleDays.DayGrid>()
+    );
     Map<Date, String> names = new Map<Date, String>();
     Map<String, ScheduleDays.DayGrid> targets = ManualWeekCopy.byPlace(
       working,

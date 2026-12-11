@@ -323,4 +323,71 @@ private class SetupMatchGeneratedTest {
       Test.stopTest();
     }
   }
+
+  // LOCK-5.6: nothing shows an unlocked placement on Generated Schedule was chosen by hand, so a
+  // change that takes it never says so; it is still asked of, and the week kept, first.
+  @IsTest
+  static void anUnlockedPlacementIsAskedOfAndKeptButNeverCalledChosenByHand() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = generatedWithSwim();
+      Database.delete(ids.get('Swim'), AccessLevel.SYSTEM_MODE);
+      Test.startTest();
+      SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
+        draftId
+      );
+      SetupMatch.Change change = SetupMatchTestData.changeAt(
+        preview,
+        'Group A · Monday · Lunch'
+      );
+      SetupMatch.Updated updated = SetupMatchController.updateToMatchSetup(
+        draftId,
+        ask(new List<String>{ change.key }, preview.revisions)
+      );
+      Test.stopTest();
+      Assert.isTrue(change.takesChoices, JSON.serialize(change));
+      Assert.areEqual('Swim', change.lines[0].before);
+      String aiSays = AgentUpdateToMatch.said(change);
+      Assert.isFalse(aiSays.contains('by hand'), aiSays);
+      Assert.isNull(updated.refused);
+      Assert.isTrue(updated.kept, 'The week as it was is kept first');
+    }
+  }
+
+  // DIV-1.4: two groups of one name are named with their divisions in what would change.
+  @IsTest
+  static void aChangeNamesAGroupOfASharedNameWithItsDivision() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = generatedWithSwim();
+      // Group A is in Juniors, Group C in Seniors.
+      Database.update(
+        new Group__c(Id = ids.get('Group C'), Name = 'Group A'),
+        AccessLevel.SYSTEM_MODE
+      );
+      Database.delete(ids.get('Swim'), AccessLevel.SYSTEM_MODE);
+      Database.delete(ids.get('Gym games'), AccessLevel.SYSTEM_MODE);
+      Test.startTest();
+      SetupMatch.Preview preview = SetupMatchController.getSetupChanges(
+        draftId
+      );
+      Test.stopTest();
+      Set<String> places = new Set<String>();
+      for (SetupMatch.Change change : preview.changes) {
+        for (SetupMatch.Line line : change.lines) {
+          places.add(line.place);
+        }
+      }
+      for (
+        String place : new List<String>{
+          'Group A (Juniors) · Monday · Lunch',
+          'Group A (Juniors) · Monday · Period 2',
+          'Group A (Seniors) · Monday · Period 2',
+          'Group B · Monday · Period 2'
+        }
+      ) {
+        Assert.isTrue(places.contains(place), String.valueOf(places));
+      }
+    }
+  }
 }

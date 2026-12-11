@@ -51,6 +51,55 @@ private class LockGateTest {
     }
   }
 
+  // WEEK-6.21, DIV-1.4: the refusal names the cell as the screen does now.
+  @IsTest
+  static void aRefusalNamesTheCellAsItsScreenDoesNow() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      lockMonday(draftId, ids.get('Group A'), ids.get('Period 2'));
+      Test.startTest();
+      // Group C is in the week's other days only: the screen tells the two apart all week.
+      ScheduleDays.DayGrid monday = ScheduleDays.read(draftId)[0];
+      monday.grid.groups.remove(GeneratedTestData.GROUP_C);
+      monday.grid.rows.remove(GeneratedTestData.GROUP_C);
+      monday.grid.locks.remove(GeneratedTestData.GROUP_C);
+      monday.grid.dropUnusedItems();
+      ScheduleDaySaves.write(
+        draftId,
+        new List<ScheduleDaySaves.DaySave>{
+          new ScheduleDaySaves.DaySave(monday.day, monday.grid, monday.revision)
+        }
+      );
+      // Group A and Group B are in Juniors, Group C in Seniors.
+      Database.update(
+        new List<Group__c>{
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+          new Group__c(Id = ids.get('Group C'), Name = 'Bunk Nine')
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+      GeneratedWeekSave other = GeneratedTestData.request(
+        GeneratedTestData.inputs(),
+        GeneratedSaves.TRY_ANOTHER,
+        2
+      );
+      GeneratedTestData.setCell(
+        other.days[0],
+        GeneratedTestData.at(
+          GeneratedTestData.GROUP_A,
+          GeneratedTestData.PERIOD_2
+        ),
+        ''
+      );
+      Assert.areEqual(
+        'Bunk Nine (Juniors) · Monday · Period 2 is locked.',
+        GeneratedTestData.refusal(other)
+      );
+      Test.stopTest();
+    }
+  }
+
   /** Locks one Monday cell, as the Lock menu does, from a screen that has the week as it is now. */
   private static void lockMonday(Id draftId, Id groupId, Id blockId) {
     GeneratedWeek.LockChange lock = new GeneratedWeek.LockChange();

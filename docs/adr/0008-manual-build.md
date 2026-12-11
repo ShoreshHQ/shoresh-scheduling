@@ -739,7 +739,8 @@ schedule per week; the earlier one is kept as history) and the data model (`Publ
    since, so nothing was published._, and the week is read
    again. Someone published since: _Someone else published this week since, so nothing was
    replaced. …_ Two first publishes at the same moment: the key's uniqueness refuses the second
-   the same way. Publish locks the draft (its drafts class) and then the week's published rows,
+   the same way. Publish holds the elective seats on the week's published schedules (ADR 0018
+   choice 64), then the draft (its drafts class), then the published rows,
    never the program, so it can't deadlock with a Generated save (program, then draft).
 5. **On screen**: **Publish** (brand button) last on the toolbar, after Versions, both at the
    toolbar's right edge as on Generated Schedule and the desktop (a spacer before Versions' divider,
@@ -755,7 +756,8 @@ schedule per week; the earlier one is kept as history) and the data model (`Publ
    wiring Generated is a controller method pair and the same toolbar button. Wired since (ADR
    0010 "Choices (Publish)").
 7. Reads: preview at most 6 queries (7 since ADR 0014 slice 5: the week's special days), publish
-   at most 15, unpublish at most 8 (asserted in `SchedulePublishTest`); opening Manual Build adds
+   at most 15, unpublish at most 8 (asserted in `SchedulePublishTest`; more when elective seats
+   go along, ADR 0018 choice 64: `SeatsFollowPublishTest`); opening Manual Build adds
    one query (three when the week is published).
 8. **Unpublish** (Greg, 2026-10-18). **Unpublish** (neutral button) sits beside **Publish**, shown
    only while the week has a published schedule. It asks first (c-shoresh-ask, _Unpublish Week
@@ -841,7 +843,7 @@ Build round 1 #5); a setup rename shows the new name, with no dot (round 2 #3).
    out again. The director sees it and chooses; nothing is resolved silently.
    The words join any other dot on the placement after " · " (_Not set up for Bunk 2 · Deleted
    from setup_). The editor takes them as `setupDots` (cell key to words); that is its only
-   change. Cells are compared by record Id, so a rename is never a dot: Manual Build shows the
+   change. Cells are compared by record Id, so a rename is never a dot: Manual Build (and Generated Schedule, WEEK-6.21) shows the
    draft's time blocks, groups, activities and fixed and recurring activities by their names in
    setup now (`ManualBuildNamesNow`), on opening the week and in the week every save sends
    back, and Publish puts out those names, so what staff read is what the director sees (the

@@ -6,21 +6,21 @@
  */
 public with sharing class SpecialPlanDay {
   /**
-   * The plan as a schedule's day. Its time blocks and an event's stations are its own (never
-   * gone); a special day's groups and every item are looked up, so one deleted since says so.
+   * The plan as a schedule's day, by setup's names now, as the weeks it is on show it
+   * (SPECIAL-1.8). Its time blocks and an event's stations are its own (never gone); a special
+   * day's groups and every item are looked up, so one deleted since says so. groups: the camp's,
+   * when already read (else null).
    */
   public static ScheduleViews.DayView of(
-    ScheduleGrid grid,
-    String problem,
-    SpecialSchedule.Owner owner
+    ScheduleDays.DayGrid plan,
+    SpecialSchedule.Owner owner,
+    List<Group__c> groups
   ) {
-    ScheduleDays.DayGrid read = new ScheduleDays.DayGrid();
-    read.day = SpecialSchedule.PLAN_DAY;
-    read.grid = grid;
-    read.problem = problem;
+    List<ScheduleDays.DayGrid> plans = new List<ScheduleDays.DayGrid>{ plan };
     return ofAll(
-      new List<ScheduleDays.DayGrid>{ read },
-      new List<Boolean>{ owner.isEvent() }
+      plans,
+      new List<Boolean>{ owner.isEvent() },
+      SpecialNamesNow.withGroups(plans, groups ?? new List<Group__c>())
     )[0];
   }
 
@@ -33,6 +33,15 @@ public with sharing class SpecialPlanDay {
     List<ScheduleDays.DayGrid> plans,
     List<Boolean> isEvent
   ) {
+    return ofAll(plans, isEvent, null);
+  }
+
+  /** The same, with records already read and so known to be there (null: none): not looked for. */
+  public static List<ScheduleViews.DayView> ofAll(
+    List<ScheduleDays.DayGrid> plans,
+    List<Boolean> isEvent,
+    Set<String> known
+  ) {
     List<ScheduleDays.DayGrid> readable = new List<ScheduleDays.DayGrid>();
     for (ScheduleDays.DayGrid plan : plans) {
       if (plan.grid != null) {
@@ -41,7 +50,7 @@ public with sharing class SpecialPlanDay {
     }
     Set<String> there = readable.isEmpty()
       ? new Set<String>()
-      : ScheduleRefs.stillThere(readable);
+      : ScheduleRefs.stillThere(readable, known);
     List<ScheduleViews.DayView> result = new List<ScheduleViews.DayView>();
     for (Integer i = 0; i < plans.size(); i++) {
       result.add(build(plans[i], isEvent[i], there));

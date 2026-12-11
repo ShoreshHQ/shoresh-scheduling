@@ -93,7 +93,8 @@ Status: accepted (2026-10-15). Design source: wiki `projects/shoresh-scheduling-
      (`ElectiveSetWhoRows`, `ElectiveSetMoves`); an elective set's delete, refused while it has
      seats, its linked choices and Coverage rows going with it (`ElectiveSetDeletes`); and a staff
      member's hidden outside key, matched and kept unique as a camper's is (`StaffMemberTriggerHandler`,
-     `IncomingStaffPlan`). CI fails on a class that uses system mode and isn't in the register
+     `IncomingStaffPlan`). On 2026-12-11, elective seats that follow the week's published schedule
+     (`PublishedRuns`, ADR 0018 choice 64). CI fails on a class that uses system mode and isn't in the register
      (`scripts/system-mode-register.js`, rule CI-4 in `docs/ci-setup.md`).
    - **The one `without sharing` class: a guess goes with its record** (coordinator,
      2026-12-01; repo ADR 0006 §21, MEMO-8.2, PR #650). `SetupGuessForget.Write`, an inner

@@ -1,7 +1,7 @@
 // End-of-season Clear as a picture (electives slice E10; repo ADR 0018 choices 55 to 58; Greg's
 // decision 59): what goes is what Clear removes, the whole season or one week. Names made up.
 import { buildTerms } from "c/terms";
-import { clearBoard, shortName } from "../clear";
+import { clearBoard, shortName, workingWords } from "../clear";
 import { PICTURE } from "./data/clear";
 
 const t = buildTerms([
@@ -51,6 +51,26 @@ describe("the picture", () => {
     });
     expect(view.working).toEqual(["Chugim · Week 2"]);
     expect(view.nothing).toBe(false);
+  });
+
+  // ELECT-2.12: draft seats left on a schedule the week had published before are said apart, in
+  // the server's words.
+  it("ELECT-2.12: seats on an earlier published schedule are named with how to get to them", () => {
+    const earlier =
+      '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Unpublish Week 1 and publish it again, then finalize, then clear.';
+    const weeks = PICTURE.weeks.map((week) => ({
+      ...week,
+      workingEarlier: week.weekId === "w1" ? ["Chugim · Week 1"] : [],
+      workingEarlierWhy: week.weekId === "w1" ? [earlier] : []
+    }));
+    const one = clearBoard({ ...PICTURE, weeks }, "w1", t);
+    expect(one.columns[0].runs).toMatchObject({ final: false, state: "Draft" });
+    expect(workingWords(one)).toBe(earlier);
+    expect(workingWords(clearBoard({ ...PICTURE, weeks }, null, t))).toBe(
+      `"Chugim · Week 2" is still being worked on. Finalize first, then clear. ${earlier}`
+    );
+    expect(workingWords(clearBoard(PICTURE, "w1", t))).toBeNull();
+    expect(workingWords(null)).toBeNull();
   });
 
   it("one week: only that week goes, and of its campers only those no other week has", () => {
