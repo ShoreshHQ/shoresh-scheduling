@@ -491,6 +491,14 @@ private class AgentUnpublishLockTest {
         String.valueOf(was[1])
       );
       Assert.areEqual(400, either[0], String.valueOf(either[1]));
+      // The names that tell them apart, each of which works.
+      Assert.isTrue(
+        ((String) either[1])
+          .contains(
+            '"Bunk Nine (Juniors)" and "Bunk Nine (Seniors)" are both '
+          ),
+        String.valueOf(either[1])
+      );
       Assert.areEqual(200, one[0], String.valueOf(one[1]));
       Assert.areEqual('Locked Bunk Nine (Juniors) · Monday.', one[1]);
       Assert.isTrue(
@@ -498,6 +506,41 @@ private class AgentUnpublishLockTest {
       );
       Assert.isFalse(
         locked(draftId, GeneratedTestData.GROUP_C, GeneratedTestData.PERIOD_2)
+      );
+    }
+  }
+
+  // DIV-1.4, API-1.25: a group really named as another is shown is never picked silently.
+  @IsTest
+  static void aGroupNamedAsAnotherIsShownIsAskedAbout() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      // Group B is in Juniors, Group C in Seniors.
+      Database.update(
+        new List<Group__c>{
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine (Juniors)'),
+          new Group__c(Id = ids.get('Group B'), Name = 'Bunk Nine'),
+          new Group__c(Id = ids.get('Group C'), Name = 'Bunk Nine')
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      List<Object> either = post(
+        'lock',
+        new Map<String, Object>{
+          'group' => 'Bunk Nine (Juniors)',
+          'day' => 'Monday'
+        }
+      );
+      Test.stopTest();
+      Assert.areEqual(400, either[0], String.valueOf(either[1]));
+      Assert.isTrue(
+        ((String) either[1]).contains('There are 2 '),
+        String.valueOf(either[1])
+      );
+      Assert.isFalse(
+        locked(draftId, GeneratedTestData.GROUP_A, GeneratedTestData.PERIOD_2)
       );
     }
   }

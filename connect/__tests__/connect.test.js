@@ -7093,6 +7093,25 @@ describe("Shoresh for AI tools and the command line", () => {
         "The groups: Bunk 1 (Juniors), Bunk 1 (Seniors)."
       )
     });
+    // A group really named as another is shown is asked about, never picked silently.
+    const days = draft.schedule.days;
+    draft.schedule.days = days.map((day) => ({
+      ...day,
+      groups: [
+        ...day.groups,
+        { ...second, id: "third", name: "Bunk 1 (Juniors)" }
+      ],
+      rows: [...day.rows, day.rows[1]]
+    }));
+    for (const name of ["Bunk 1 (Juniors)", "bunk 1 juniors"]) {
+      expect(await read({ group: name })).toMatchObject({
+        ok: false,
+        text: expect.stringContaining(
+          'There are 2 groups called "Bunk 1 (Juniors)"'
+        )
+      });
+    }
+    draft.schedule.days = days;
     // A cell edit takes the name the read gave.
     const sent = [];
     const queue = [

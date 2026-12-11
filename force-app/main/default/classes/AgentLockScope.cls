@@ -36,7 +36,7 @@ public with sharing class AgentLockScope {
     }
     List<String> names = new List<String>();
     if (String.isNotBlank(groupAsked)) {
-      shown = new AgentLockNames(week, days, timeAsked);
+      shown = new AgentLockNames(week.program.Id, days, timeAsked);
       ScheduleGrid.GroupRef found = groupIn(gridsOf(days, grid), groupAsked);
       change.groupId = found.id;
       names.add(shown.nameOf(found));
@@ -151,14 +151,20 @@ public with sharing class AgentLockScope {
   ) {
     Set<String> names = new Set<String>();
     for (ScheduleGrid each : grids) {
-      names.addAll(shown.shownIn(each));
-      Integer found = onlyOne(shown.plainIn(each), asked, 'Group');
-      if (found < 0) {
-        // Two of one name, said with the division the screen shows them with.
-        found = onlyOne(shown.shownIn(each), asked, 'Group');
+      List<String> shownHere = shown.shownIn(each);
+      names.addAll(shownHere);
+      List<Integer> found = shown.called(each, asked);
+      if (found.size() > 1) {
+        // By the names that tell them apart, with the division the screen shows (DIV-1.4).
+        throw new SchedulingException(
+          FoundByName.sameNameSaid(
+            FoldedNames.namesAt(shownHere, found),
+            words().pluralInSentence('Group')
+          )
+        );
       }
-      if (found >= 0) {
-        return each.groups[found];
+      if (!found.isEmpty()) {
+        return each.groups[found[0]];
       }
     }
     throw new SchedulingException(

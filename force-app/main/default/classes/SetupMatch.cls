@@ -9,10 +9,9 @@
  * Each day of the draft is compared with the day setup makes now (SetupMatchDay): every cell
  * that differs gets a dot saying why, and the differences are listed as changes the director
  * can make one at a time or all at once, each shown before it is made. Nothing changes unless
- * the director chooses it. A change that takes away the director's own placement keeps the week
- * as it was first, as an automatic version (the desktop's way back before a restore), once per
- * opening of the list. Runs in
- * user mode.
+ * the director chooses it. A change that takes away a placement or a cell locked empty keeps the
+ * week as it was first, as an automatic version (the desktop's way back before a restore), once
+ * per opening of the list. Runs in user mode.
  *
  * Generated Schedule's draft gets the same (Greg's look-and-feel decision 1, 2026-10-20; ADR 0010
  * §56): the same dots, list and update, and its locks stay on every cell an update leaves holding
@@ -34,6 +33,8 @@ public with sharing class SetupMatch {
     public String after;
     @AuraEnabled
     public String reason;
+    // The draft shows a cell of it was chosen by hand (SetupMatchChoices.byHand); an AI is told.
+    public Boolean byHand = false;
   }
 
   /**
@@ -49,11 +50,10 @@ public with sharing class SetupMatch {
     public String summary;
     @AuraEnabled
     public List<Line> lines = new List<Line>();
-    // It takes away or replaces what the director chose by hand.
+    // It takes away or replaces a placement, locked or not, or a cell locked empty: an AI asks
+    // first, and the week is kept as a version first.
     @AuraEnabled
     public Boolean takesChoices = false;
-    // It takes away or replaces that or an activity a build placed: the week is kept first.
-    public Boolean takesPlacements = false;
   }
 
   /** A cell's dot: the grid's key ("date|groupId|blockId") and its words. */
@@ -108,9 +108,9 @@ public with sharing class SetupMatch {
     private Preview preview = new Preview();
     private List<SetupMatchDay> days = new List<SetupMatchDay>();
     private List<ScheduleDays.DayGrid> current;
-    // What the director chose to update, and whether it takes away a placement.
+    // What the director chose to update, and whether it takes away a choice (LOCK-5.6).
     private Set<String> chosen;
-    private Boolean takesPlacements = false;
+    private Boolean takesChoices = false;
     // An earlier update in the same opening of the list kept the week as it was already.
     private Boolean versionKept = false;
   }
@@ -153,8 +153,8 @@ public with sharing class SetupMatch {
    * Refused, with nothing changed, when anyone saved a day since (CHANGED_SINCE), or when setup
    * changed since so a chosen change is no longer the one shown (SETUP_CHANGED). One opening of
    * the list keeps at most one version (ask.versionKept: an earlier update in it kept one), so
-   * the way back is the week as it was before the list's first change that took a placement: the
-   * director's, or on Generated Schedule one the build made.
+   * the way back is the week as it was before the list's first change that took a placement or a
+   * cell locked empty.
    */
   public static Updated make(Id draftId, SetupMatchAsk asked) {
     SetupMatchAsk ask = asked == null ? new SetupMatchAsk() : asked;
@@ -183,9 +183,9 @@ public with sharing class SetupMatch {
     Set<String> offered = new Set<String>();
     for (Change change : plan.preview.changes) {
       offered.add(change.key);
-      plan.takesPlacements =
-        plan.takesPlacements ||
-        (plan.chosen.contains(change.key) && change.takesPlacements);
+      plan.takesChoices =
+        plan.takesChoices ||
+        (plan.chosen.contains(change.key) && change.takesChoices);
     }
     if (plan.chosen.isEmpty() || !offered.containsAll(plan.chosen)) {
       result.refused = SETUP_CHANGED;
@@ -235,7 +235,7 @@ public with sharing class SetupMatch {
         );
       }
     }
-    Boolean keep = plan.takesPlacements && !plan.versionKept;
+    Boolean keep = plan.takesChoices && !plan.versionKept;
     Savepoint beforeUpdate = Database.setSavepoint();
     try {
       if (keep) {

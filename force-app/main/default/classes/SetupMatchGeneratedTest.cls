@@ -324,11 +324,10 @@ private class SetupMatchGeneratedTest {
     }
   }
 
-  // LOCK-5.6: an unlocked activity on Generated Schedule is one the build placed (a hand edit
-  // locks its cell), so a change that takes it is never said to take the person's own choice.
-  // The week is still kept as a version first.
+  // LOCK-5.6: nothing shows an unlocked placement on Generated Schedule was chosen by hand, so a
+  // change that takes it never says so; it is still asked of, and the week kept, first.
   @IsTest
-  static void anActivityTheBuildPlacedIsNotTheDirectorsChoiceAndStillKeepsAVersion() {
+  static void anUnlockedPlacementIsAskedOfAndKeptButNeverCalledChosenByHand() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = generatedWithSwim();
@@ -346,7 +345,7 @@ private class SetupMatchGeneratedTest {
         ask(new List<String>{ change.key }, preview.revisions)
       );
       Test.stopTest();
-      Assert.isFalse(change.takesChoices, JSON.serialize(change));
+      Assert.isTrue(change.takesChoices, JSON.serialize(change));
       Assert.areEqual('Swim', change.lines[0].before);
       String aiSays = AgentUpdateToMatch.said(change);
       Assert.isFalse(aiSays.contains('by hand'), aiSays);

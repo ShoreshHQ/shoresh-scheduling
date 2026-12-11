@@ -11,7 +11,8 @@
  * Set it up (a named cell bound to its record, what it holds unchanged) and undo_last_change (an
  * AI's Undo of its own change). A product rule, not a permission boundary: the Undo door trusts
  * the runs a direct caller holds, an accepted limit, since the same user may unlock through
- * setLocks anyway. Pure: no records, no queries.
+ * setLocks anyway. No records and no queries,
+ * but to name the cell it refuses (LockedCellWords).
  */
 public with sharing class LockGate {
   /** A change to one group's row of a day: what it held (was) and will hold (now), as SlotIds.ofRow writes them. */
@@ -59,18 +60,12 @@ public with sharing class LockGate {
 
   /**
    * Refuses a change a lock keeps, in the screen's words ("Bunk 1 · Monday · Period 2 is
-   * locked.", ScheduleGridLocks.lockedWords).
+   * locked.", LockedCellWords).
    */
   public static void refuseKept(RowChange change) {
     Integer b = firstKept(change);
     if (b >= 0) {
-      throw new SchedulingException(
-        ScheduleGridLocks.lockedWords(
-          change.locked.groups[change.g].name,
-          DayWords.say(change.day),
-          change.locked.blocks[b].name
-        )
-      );
+      throw new SchedulingException(LockedCellWords.of(change, b));
     }
   }
 }

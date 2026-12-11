@@ -14,7 +14,7 @@ public with sharing class GeneratedSetup {
   public List<Group__c> groups;
   public List<WeekException__c> exceptions;
   // The program's fixed and recurring activities by name, read with it (none when the user can't
-  // read them all, or the program was already read).
+  // read them, or the program was already read).
   public List<SObject> setTimes = new List<SObject>();
   private CampLabels wordsRead;
   private List<Activity__c> activitiesRead;
@@ -23,7 +23,7 @@ public with sharing class GeneratedSetup {
   private List<RecurringActivity__c> recurringRead;
 
   public GeneratedSetup(Id programId, Id weekId) {
-    program = SetTimeAccess.canRead()
+    program = SetTimeAccess.canReadNames()
       ? ProgramReads.programWithSetTimes(programId, setTimes)
       : ProgramReads.programOf(programId);
     DayWords.use(program.Season__r);

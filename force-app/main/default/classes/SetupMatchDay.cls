@@ -113,6 +113,7 @@ public with sharing class SetupMatchDay {
   private SetupMatch.Line lineOf(SetupMatchLines lines, List<String> cells) {
     SetupMatch.Line line = lines.lineOf(cells, before, after);
     line.before = lines.withLock(line.before, choices.locksIn(cells));
+    line.byHand = choices.byHand(cells);
     for (String cell : cells) {
       if (line.reason == null && whyByCell.containsKey(cell)) {
         line.reason = whyByCell.get(cell);
@@ -135,7 +136,6 @@ public with sharing class SetupMatchDay {
       )
     );
     change.takesChoices = choices.takesAny(cells);
-    change.takesPlacements = choices.takesPlacements(cells);
     cellsByKey.put(change.key, cells);
     changes.add(change);
   }

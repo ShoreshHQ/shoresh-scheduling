@@ -20,6 +20,28 @@ public with sharing class GroupNamesShown {
     }
   }
 
+  /** The same by the names the grids hold, not setup's now (a published schedule's, as it was). */
+  public static GroupNamesShown asSaved(
+    List<ScheduleGrid> grids,
+    List<Group__c> groups
+  ) {
+    Map<Id, Group__c> named = new Map<Id, Group__c>();
+    for (Group__c grp : groups) {
+      named.put(grp.Id, grp.clone(true, false));
+    }
+    Set<Id> seen = new Set<Id>();
+    for (ScheduleGrid grid : grids) {
+      for (ScheduleGrid.GroupRef grp : grid.groups) {
+        Id groupId = ManualBuildNamesNow.idOf(grp.id);
+        // A day's first name for it, as a rename's line says it (PublishedRenames).
+        if (named.containsKey(groupId) && seen.add(groupId)) {
+          named.get(groupId).Name = grp.name;
+        }
+      }
+    }
+    return new GroupNamesShown(grids, named.values());
+  }
+
   /** The readable days' grids. */
   public static List<ScheduleGrid> gridsOf(List<ScheduleDays.DayGrid> days) {
     List<ScheduleGrid> grids = new List<ScheduleGrid>();

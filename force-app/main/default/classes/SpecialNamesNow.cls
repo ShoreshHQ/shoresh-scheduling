@@ -5,6 +5,13 @@
  * in setup. In place: read for showing, never saved from. Runs in user mode.
  */
 public with sharing class SpecialNamesNow {
+  // Activities, fixed and recurring activities: PlacedRecords.named.
+  private static final Set<String> SETUPS_OWN = new Set<String>{
+    'A',
+    'F',
+    'R'
+  };
+
   // The names now, by record.
   private Map<Id, String> names = new Map<Id, String>();
 
@@ -55,13 +62,18 @@ public with sharing class SpecialNamesNow {
     return there;
   }
 
-  /** The names a day of the week shows. */
+  /**
+   * The names a day of the week shows, of what is shown by setup's names now; an elective set or
+   * a trip has only a saved name, and the plan's own is the one its screens show.
+   */
   private void take(ScheduleGrid grid) {
     for (ScheduleGrid.GroupRef grp : grid.groups) {
       put(grp.id, grp.name);
     }
     for (ScheduleGrid.Item item : grid.items) {
-      put(item.id, item.name);
+      if (SETUPS_OWN.contains(item.kind)) {
+        put(item.id, item.name);
+      }
     }
   }
 

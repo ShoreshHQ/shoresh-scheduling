@@ -238,21 +238,6 @@ private class AgentCopyAndMatchTest {
     return draftId;
   }
 
-  /** Swim's cell locked, as putting it there by hand would have left it (LOCK-1.1). */
-  private static void lockSwim(Id draftId) {
-    ScheduleDays.DayGrid monday = ScheduleDays.read(draftId)[0];
-    ScheduleGridLocks.lock(
-      monday.grid,
-      GeneratedTestData.at(GeneratedTestData.GROUP_A, GeneratedTestData.LUNCH)
-    );
-    ScheduleDaySaves.write(
-      draftId,
-      new List<ScheduleDaySaves.DaySave>{
-        new ScheduleDaySaves.DaySave(monday.day, monday.grid, monday.revision)
-      }
-    );
-  }
-
   private static Map<String, Object> weekAsk(Id draftId) {
     Schedule__c draft = [
       SELECT Week__r.Name, Program__r.Name
@@ -302,8 +287,8 @@ private class AgentCopyAndMatchTest {
   }
 
   /**
-   * The one change the week shows, and the week as read: [key, seen, whether it replaces what
-   * was chosen by hand]. One read: a test camp's setup and week fill most of a test's queries.
+   * The one change the week shows, and the week as read: [key, seen, whether it replaces a
+   * placement]. One read: a test camp's setup and week fill most of a test's queries.
    */
   private static List<String> shown(Id draftId) {
     SetupMatch.Preview preview = SetupMatchController.getSetupChanges(draftId);
@@ -355,10 +340,18 @@ private class AgentCopyAndMatchTest {
       Id draftId = weekWithSwimGone(GeneratedTestData.camp());
       Map<String, Object> weekAsked = weekAsk(draftId);
       List<String> read = shown(draftId);
-      Assert.areEqual('false', read.remove(2), 'a build placed Swim');
+      Boolean replacesHand = Boolean.valueOf(read.remove(2));
       Map<String, Object> yes = updateAsk(weekAsked, read);
       Test.startTest();
-      // A build placed it, so nothing is asked first (LOCK-5.6).
+      // The person's yes, asked first, so the request counted is the confirmed update alone
+      // (API-1.106).
+      String confirm = AgentAskFirstTestCalls.confirmFor(
+        new AgentUpdateToMatch(),
+        yes
+      );
+      if (confirm != null) {
+        yes.put(AgentAskFirst.FIELD, confirm);
+      }
       Integer before = Limits.getQueries();
       List<Object> done = ask(new AgentUpdateToMatch(), 'POST', yes);
       Integer queries = Limits.getQueries() - before;
@@ -367,15 +360,15 @@ private class AgentCopyAndMatchTest {
       Test.stopTest();
       Assert.areEqual(200, done[0], String.valueOf(done[1]));
       Assert.isTrue(matched, 'the week matches setup after the update');
-      // API-1.148: only the version the screen's update keeps (a placement replaced), as the
-      // screen keeps it.
+      // API-1.148: only the version the screen's update keeps, when it keeps one (what was chosen
+      // by hand replaced), as the screen keeps it.
       List<Schedule__c> kept = [
         SELECT Name, VersionReason__c
         FROM Schedule__c
         WHERE SourceSchedule__c = :draftId
         WITH SYSTEM_MODE
       ];
-      Assert.areEqual(1, kept.size(), String.valueOf(kept));
+      Assert.areEqual(replacesHand ? 1 : 0, kept.size(), String.valueOf(kept));
       for (Schedule__c version : kept) {
         Assert.areEqual(SetupMatch.BEFORE_UPDATE, version.Name);
         Assert.areEqual(ManualVersions.AUTO_SAVED, version.VersionReason__c);
@@ -384,19 +377,19 @@ private class AgentCopyAndMatchTest {
     }
   }
 
-  // API-1.106, API-1.64: an update that replaces what was chosen by hand asks first, naming the
-  // cell, and changes nothing until the person's yes.
+  // API-1.106, API-1.64: an update that replaces a placement asks first, naming the cell (never as
+  // chosen by hand when nothing shows it was, LOCK-5.6), and changes nothing until the person's
+  // yes.
   @IsTest
-  static void anUpdateThatReplacesAHandPlacementAsksFirst() {
+  static void anUpdateThatReplacesAPlacementAsksFirst() {
     System.runAs(TestData.scheduler()) {
       Id draftId = weekWithSwimGone(GeneratedTestData.camp());
-      lockSwim(draftId);
       Map<String, Object> weekAsked = weekAsk(draftId);
+      List<String> read = shown(draftId);
+      Assert.areEqual('true', read.remove(2), 'Swim is replaced');
+      Map<String, Object> asked = updateAsk(weekAsked, read);
       // A test camp's setup and week fill most of the queries before the test starts.
       Test.startTest();
-      List<String> read = shown(draftId);
-      Assert.areEqual('true', read.remove(2), 'Swim was placed by hand');
-      Map<String, Object> asked = updateAsk(weekAsked, read);
       String confirm = AgentAskFirstTestCalls.confirmFor(
         new AgentUpdateToMatch(),
         asked
@@ -409,11 +402,13 @@ private class AgentCopyAndMatchTest {
       Map<String, Object> yes = asked.clone();
       yes.put(AgentAskFirst.FIELD, confirm);
       List<Object> done = ask(new AgentUpdateToMatch(), 'POST', yes);
+      Boolean matched = SetupMatchController.getSetupChanges(draftId)
+        .changes.isEmpty();
       Test.stopTest();
       Assert.isNotNull(confirm, 'asks first');
       Assert.isTrue(
         preview.contains(
-          'replacing what was chosen by hand: Group A · Monday · Lunch: Swim (Locked) -> Open (Deleted from setup)'
+          'to match setup, replacing: Group A · Monday · Lunch: Swim -> Open (Deleted from setup). A lock'
         ),
         preview
       );
@@ -424,16 +419,7 @@ private class AgentCopyAndMatchTest {
         'nothing changed before the yes'
       );
       Assert.areEqual(200, done[0], String.valueOf(done[1]));
-      Assert.areEqual(
-        '',
-        GeneratedTestData.slots(
-          draftId,
-          GeneratedTestData.at(0, GeneratedTestData.GROUP_A)
-        )[
-          GeneratedTestData.LUNCH
-        ],
-        'updated on the yes'
-      );
+      Assert.isTrue(matched, 'updated on the yes');
     }
   }
 

@@ -2,9 +2,10 @@
  * The week's special days and events as they are now, for these days of a schedule of it (ADR 0014
  * slice 5, ScheduleSpecials): each day a special day replaces (a weekday the schedule has), with
  * its own schedule and only the day's groups, then each special event placed on a day not
- * replaced that has a schedule of its own, by name. Two queries at most: the week's special days
- * (none when the week was read with them, ProgramReads.weekWithSpecialDays), then every plan.
- * Runs in user mode; someone who may not read the special objects gets none.
+ * replaced that has a schedule of its own, by name. Few queries, however many there are: the
+ * week's special days (none when the week was read with them, ProgramReads.weekWithSpecialDays),
+ * then every plan, then one for each kind of thing only the plans hold, to name it
+ * (SpecialNamesNow). Runs in user mode; someone who may not read the special objects gets none.
  */
 public with sharing class SpecialsNow {
   /** The week's (by Id): its special days are read here. */

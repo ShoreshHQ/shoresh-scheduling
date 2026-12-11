@@ -1,6 +1,7 @@
 /**
  * Schedules shaped for the schedule page: a program's versions for a week, and one schedule
- * opened with its days. A day shows what was saved (names as they were then); anything it
+ * opened with its days. A day shows what was saved (names as they were then; a draft's on the
+ * Schedules page by setup's names now, as its build screen shows it, WEEK-6.21); anything it
  * points at that has been deleted since is marked gone, so the page can say so. Runs in user
  * mode.
  */
@@ -148,6 +149,12 @@ public with sharing class ScheduleViews {
     Map<Id, List<ScheduleDays.DayGrid>> daysById = ScheduleDays.read(
       found.keySet()
     );
+    for (Schedule__c schedule : found.values()) {
+      if (schedule.Status__c == ManualDrafts.DRAFT) {
+        // A draft isn't put out yet: by setup's names now, as its build screen has it (WEEK-6.21).
+        ManualBuildSetupNow.asShown(schedule, daysById.get(schedule.Id));
+      }
+    }
     // What every schedule's days point at, looked for once for all of them.
     List<ScheduleDays.DayGrid> allDays = new List<ScheduleDays.DayGrid>();
     for (List<ScheduleDays.DayGrid> days : daysById.values()) {

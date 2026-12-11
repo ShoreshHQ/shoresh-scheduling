@@ -1194,10 +1194,10 @@ neither (it freezes the week at Start; ADR 0008 part 6 has the detail).
       position, and an Open cell kept empty. A lock goes only with the placement it kept, when the
       director chose to take that placement out; fixed and recurring activities are never locked
       (§34). Manual Build's draft has no locks, so nothing changes there.
-    - **Whose choice it takes (2026-12-11, LOCK-5.6):** an unlocked activity is the build's (a
-      hand edit locks its cell), so an AI is not told it was chosen by hand and is not made to
-      ask first; it said both until then. One unlocked after a hand edit can't be told from one
-      built, and Rebuild already treats it as the engine's; the version below still keeps it.
+    - **Whose choice it takes (2026-12-11, LOCK-5.6):** a hand edit locks its cell, so nothing
+      shows an unlocked placement was chosen by hand: an AI is no longer told it was. One
+      unlocked after a hand edit can't be told from one built, so the AI still asks first for
+      either, and the version below keeps both.
     - **The way back:** a change that takes away or replaces a placement keeps the week as it was
       first, _Before Update to match setup_ (Auto-saved, Origin Generated, its option and locks),
       **once per opening of the list**, as on Manual Build. Versions lists it at once.

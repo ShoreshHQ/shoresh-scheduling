@@ -148,8 +148,9 @@ public with sharing class SchedulePublish {
     Preview result = new Preview();
     List<ScheduleDays.DayGrid> days = readable(ScheduleDays.read(draft.Id));
     result.revisions = WeekTickets.stamp(days);
-    ManualBuildSetupNow.asShown(draft, days);
+    List<Group__c> groups = ManualBuildSetupNow.asShown(draft, days);
     WeekNow week = new WeekNow(days, ScheduleSpecials.now(draft.Week__c, days));
+    week.groups = groups;
     ScheduleSpecials.refuseUnreadable(week.specials);
     Schedule__c published = publishedOf(draft.Program__c, draft.Week__c);
     if (published == null) {
@@ -367,6 +368,8 @@ public with sharing class SchedulePublish {
   private class WeekNow {
     private List<ScheduleDays.DayGrid> days;
     private List<ScheduleSpecials.Special> specials;
+    // The program's groups, when lines name them (DIV-1.4).
+    private List<Group__c> groups;
 
     private WeekNow(
       List<ScheduleDays.DayGrid> days,
@@ -395,6 +398,7 @@ public with sharing class SchedulePublish {
       campId == null ? 0 : MOST_LINES
     );
     List<ScheduleDays.DayGrid> publishedDays = ScheduleDays.read(publishedId);
+    changes.nameGroups(publishedDays, week.days, week.groups);
     new SpecialChanges(changes, campId).add(carried, week.specials);
     EventScheduleChanges.add(
       changes,

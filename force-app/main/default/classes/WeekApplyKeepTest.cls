@@ -322,4 +322,71 @@ private class WeekApplyKeepTest {
       );
     }
   }
+
+  // WEEK-6.21, DIV-1.4: what stays and what can't go is said by setup's names now, two groups of
+  // one name with their divisions; what is saved keeps its names.
+  @IsTest
+  static void whatStaysIsSaidBySetupsNamesNow() {
+    System.runAs(TestData.scheduler()) {
+      WeekApplyTestData.camp();
+      Id source = WeekApplyTestData.generatedDraft('Week 1');
+      Id target = WeekApplyTestData.generatedDraft('Week 2');
+      WeekApplyTestData.put(
+        source,
+        WeekApplyTestData.W1,
+        new List<String>{ 'Swim', 'Group A', 'Period 2' }
+      );
+      WeekApplyTestData.put(
+        target,
+        WeekApplyTestData.W2,
+        new List<String>{ 'Soccer', 'Group A', 'Period 2', 'lock' }
+      );
+      Map<String, Id> ids = WeekApplyTestData.ids;
+      Database.insert(
+        new WeekException__c(
+          Week__c = ids.get('Week 2'),
+          Group__c = ids.get('Group C')
+        ),
+        AccessLevel.SYSTEM_MODE
+      );
+      // Group A is in Juniors, Group C in Seniors.
+      Database.update(
+        new List<SObject>{
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+          new Group__c(Id = ids.get('Group C'), Name = 'Bunk Nine'),
+          new Activity__c(Id = ids.get('Swim'), Name = 'Splash'),
+          new Activity__c(Id = ids.get('Soccer'), Name = 'Football')
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      WeekApply.Outcome shown = WeekApplyController.previewApply(
+        source,
+        ids.get('Week 2'),
+        WeekTickets.stamp(ScheduleDays.read(source))
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new List<String>{ 'Football · Bunk Nine (Juniors) · Day 1 · Period 2' },
+        shown.keptLocked
+      );
+      String leftOut = String.join(shown.leftOut, '; ');
+      Assert.isTrue(
+        shown.leftOut.contains(
+          'Bunk Nine (Seniors): away this week, stays as it is'
+        ),
+        leftOut
+      );
+      Assert.isTrue(
+        shown.leftOut.contains(
+          'Splash · Bunk Nine (Juniors) · Day 1: Football is there'
+        ),
+        leftOut
+      );
+      Assert.areEqual(
+        'Group A',
+        ScheduleDays.read(target)[0].grid.groups[0].name
+      );
+    }
+  }
 }

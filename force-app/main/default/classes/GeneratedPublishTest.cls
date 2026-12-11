@@ -459,14 +459,23 @@ private class GeneratedPublishTest {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
-      publishNow(draftId);
+      Id publishedId = publishNow(draftId).published.id;
       Test.startTest();
       renameInSetup(ids);
       GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
       SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
         draftId
       );
+      // The Schedules page agrees with the build screen on the draft; the published copy stays.
+      ScheduleViews.ScheduleView draft = SchedulesController.openSchedule(
+        draftId
+      );
+      ScheduleViews.ScheduleView published = SchedulesController.openSchedule(
+        publishedId
+      );
       Test.stopTest();
+      Assert.areEqual('Bunk Aleph', draft.days[0].groups[0].name);
+      Assert.areEqual('Group A', published.days[0].groups[0].name);
       Assert.isTrue(opened.published.changedSince);
       Assert.areEqual(1, preview.renameCount, JSON.serialize(preview.changes));
       Assert.areEqual('Renamed: Group A → Bunk Aleph', preview.changes[0]);
@@ -515,6 +524,129 @@ private class GeneratedPublishTest {
         Assert.areEqual('Group B', day.grid.groups[1].name);
         Assert.areEqual('Group A', day.grid.groups[2].name);
       }
+    }
+  }
+
+  // DIV-1.4: what a Publish preview lists tells two groups of one name apart.
+  @IsTest
+  static void aPublishPreviewNamesGroupsOfASharedNameWithTheirDivisions() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      publishNow(draftId);
+      // Group A is in Juniors, Group C in Seniors.
+      Database.update(
+        new Group__c(Id = ids.get('Group C'), Name = 'Group A'),
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      swimAtLunch(ids, draftId);
+      SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
+        draftId
+      );
+      Test.stopTest();
+      Assert.areEqual(
+        new List<String>{
+          'Renamed: Group C → Group A (Seniors)',
+          'Group A (Juniors) · Monday · Lunch: Open → Swim'
+        },
+        preview.changes
+      );
+    }
+  }
+
+  // WEEK-6.21: a time block whose times changed keeps its saved name, on screen and published,
+  // until Update to match setup moves it; what else was renamed shows its new name.
+  @IsTest
+  static void aTimeBlockWithChangedTimesKeepsItsSavedName() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      Id draftId = GeneratedTestData.generated();
+      SetTimeGuard.defer();
+      try {
+        Database.update(
+          new List<SObject>{
+            new TimeBlock__c(
+              Id = ids.get('Period 2'),
+              Name = 'Second period',
+              StartTime__c = Time.newInstance(10, 5, 0, 0)
+            ),
+            new Group__c(Id = ids.get('Group A'), Name = 'Bunk Aleph')
+          },
+          AccessLevel.SYSTEM_MODE
+        );
+      } finally {
+        SetTimeGuard.resume();
+      }
+      Test.startTest();
+      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
+      Id publishedId = publishNow(draftId).published.id;
+      Test.stopTest();
+      ScheduleViews.DayView shown = opened.days[0];
+      Assert.areEqual(
+        'Period 2',
+        shown.blocks[GeneratedTestData.PERIOD_2].name
+      );
+      Assert.areEqual('Bunk Aleph', shown.groups[0].name);
+      ScheduleGrid copy = ScheduleDays.read(publishedId)[0].grid;
+      Assert.areEqual('Period 2', copy.blocks[GeneratedTestData.PERIOD_2].name);
+      Assert.areEqual('Bunk Aleph', copy.groups[0].name);
+    }
+  }
+
+  // SPECIAL-1.8: a special day on Generated Schedule: by setup's names now on its screen and in
+  // what Publish puts out.
+  @IsTest
+  static void aSpecialDayOnAGeneratedWeekShowsSetupsNamesNow() {
+    System.runAs(TestData.scheduler()) {
+      Map<String, Id> ids = GeneratedTestData.camp();
+      GeneratedSetup setup = new GeneratedSetup(
+        ids.get('Main'),
+        ids.get('Week 1')
+      );
+      Id draftId = GeneratedDrafts.startBlank(setup, setup.blankWeek());
+      Id fieldDay = SpecialScheduleTestData.addDay(
+        ids.get('Season'),
+        'Field Day'
+      );
+      SpecialDates.place(fieldDay, ids.get('Week 1'), 'Tuesday');
+      // Its second time block: Flagpole is in the first.
+      SlotEdits.Result typed = SpecialScheduleController.saveCells(
+        fieldDay,
+        SpecialScheduleTestData.edits(
+          SpecialScheduleTestData.run(
+            ids.get('Group A'),
+            new List<String>{ 'b2' },
+            new List<String>{ GeneratedTestData.a('Swim') }
+          )
+        )
+      );
+      Assert.isTrue(typed.conflicts.isEmpty());
+      Test.startTest();
+      Database.update(
+        new List<SObject>{
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Aleph'),
+          new Activity__c(Id = ids.get('Swim'), Name = 'Splash')
+        },
+        AccessLevel.SYSTEM_MODE
+      );
+      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
+      Id publishedId = publishNow(draftId).published.id;
+      Test.stopTest();
+      String row = SpecialScheduleTestData.cells(
+        opened.specials.days[0].plan
+      )[0];
+      Assert.isTrue(row.startsWith('Bunk Aleph: '), row);
+      Assert.isTrue(row.contains(',Splash'), row);
+      PublishedPlan__c carried = [
+        SELECT Plan__c
+        FROM PublishedPlan__c
+        WHERE Schedule__c = :publishedId
+        WITH USER_MODE
+      ];
+      Assert.isTrue(carried.Plan__c.contains('Bunk Aleph'), carried.Plan__c);
+      Assert.isTrue(carried.Plan__c.contains('Splash'), carried.Plan__c);
+      Assert.isFalse(carried.Plan__c.contains('Swim'), carried.Plan__c);
     }
   }
 }

@@ -550,32 +550,100 @@ private class ScheduleSpecialsTest {
     }
   }
 
-  // SPECIAL-1.8, PUB-4.2: a published copy's special day stays as it was published; the rename
-  // is something to publish.
+  // SPECIAL-1.8, PUB-4.2: a rename only a special day's schedule shows is something to publish,
+  // said there; the published copy stays as it was until it is published again.
   @IsTest
   static void aRenameLeavesAPublishedSpecialDayAsItWasPublished() {
     // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
     Map<String, Id> kept = KeptCamp.keptIds();
     System.runAs(KeptCamp.scheduler(kept)) {
       Map<String, Id> ids = kept;
-      Test.startTest();
+      swimInFieldDay(ids);
       Id publishedId = publishNow(ids.get('Draft')).published.id;
+      Test.startTest();
+      // Only Field Day has Swim, never the week's regular days.
       Database.update(
-        new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+        new Activity__c(Id = ids.get('Swim'), Name = 'Splash'),
         AccessLevel.SYSTEM_MODE
       );
-      ScheduleViews.ScheduleView published = SchedulesController.openSchedule(
+      ScheduleViews.ScheduleView was = SchedulesController.openSchedule(
         publishedId
       );
       SchedulePublish.Preview preview = ManualBuildController.previewPublish(
         ids.get('Draft')
       );
+      SchedulePublish.Result again = ManualBuildController.publish(
+        ids.get('Draft'),
+        preview.revisions,
+        publishedId
+      );
       Test.stopTest();
       Assert.areEqual(
-        'Group A',
-        published.specials.days[0].plan.groups[0].name
+        'Group A: Swim,,Lunch break',
+        SpecialScheduleTestData.cells(was.specials.days[0].plan)[0]
       );
-      Assert.isTrue(preview.published.changedSince);
+      Assert.areEqual(
+        new List<String>{
+          'Group A · Tuesday · Field Day · Period 1: Swim → Splash'
+        },
+        preview.changes
+      );
+      Assert.areEqual(1, preview.changeCount);
+      Assert.isFalse(again.unchanged);
+      for (PublishedPlan__c row : carried(again.published.id)) {
+        if (row.Kind__c == ScheduleSpecials.DAY) {
+          Assert.isTrue(row.Plan__c.contains('Splash'), row.Plan__c);
+        }
+      }
     }
+  }
+
+  // WEEK-6.21: the Schedules page shows a draft by the names its build screen shows; what is
+  // saved keeps its names.
+  @IsTest
+  static void aDraftOnTheSchedulesPageShowsSetupsNamesNow() {
+    // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(kept)) {
+      Map<String, Id> ids = kept;
+      Database.update(
+        new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+        AccessLevel.SYSTEM_MODE
+      );
+      Test.startTest();
+      ScheduleViews.ScheduleView draft = SchedulesController.openSchedule(
+        ids.get('Draft')
+      );
+      Test.stopTest();
+      for (ScheduleViews.DayView day : draft.days) {
+        Assert.areEqual('Bunk Nine', day.groups[0].name);
+      }
+      Assert.areEqual('Bunk Nine', draft.specials.days[0].plan.groups[0].name);
+      Assert.areEqual(
+        'Group A',
+        ScheduleDays.read(ids.get('Draft'))[0].grid.groups[0].name
+      );
+    }
+  }
+
+  // SPECIAL-1.8: an elective set has only a saved name, so a special day's schedule keeps the one
+  // its screens show, never an older one saved on the week's days.
+  @IsTest
+  static void anElectiveSetOnASpecialDayKeepsTheNameItsScreensShow() {
+    String setId = String.valueOf(KeptCamp.keptIds().get('Color War'));
+    ScheduleDays.DayGrid day = new ScheduleDays.DayGrid();
+    day.day = MONDAY;
+    day.grid = new ScheduleGrid();
+    day.grid.items.add(new ScheduleGrid.Item('E', setId, 'Chugim'));
+    ScheduleSpecials.Special special = new ScheduleSpecials.Special();
+    special.grid = new ScheduleGrid();
+    special.grid.items.add(
+      new ScheduleGrid.Item('E', setId, 'Afternoon electives')
+    );
+    SpecialNamesNow.besideDays(
+      new List<ScheduleSpecials.Special>{ special },
+      new List<ScheduleDays.DayGrid>{ day }
+    );
+    Assert.areEqual('Afternoon electives', special.grid.items[0].name);
   }
 }

@@ -3,18 +3,21 @@
  * Schedule's alike (WEEK-6.21): for the answer to a save (SlotSaves) and a Lock (GeneratedLocks),
  * for Publish (SchedulePublish, asShown), on the program's time blocks and groups as already
  * read. What the days place is read by Id (PlacedRecords); a time block or group the program no
- * longer has is looked up only when there is one, so what is still there is what ScheduleRefs would find. Runs in user mode.
+ * longer has is looked up only when there is one, so what is still there is what ScheduleRefs
+ * would find. Runs in user mode.
  */
 public with sharing class ManualBuildSetupNow {
   /**
    * A draft's days by the names its screen shows (setup's now), for Publish, so what is
-   * published is what the director saw.
+   * published is what the director saw. Returns the program's groups, as read for it.
    */
-  public static void asShown(
+  public static List<Group__c> asShown(
     Schedule__c draft,
     List<ScheduleDays.DayGrid> days
   ) {
-    ofProgram(draft.Program__c, days).applyTo(days);
+    List<Group__c> groups = ProgramReads.groupsOf(draft.Program__c);
+    ofProgram(draft.Program__c, days, groups).applyTo(days);
+    return groups;
   }
 
   /**
@@ -25,6 +28,14 @@ public with sharing class ManualBuildSetupNow {
   public static ManualBuildNamesNow ofProgram(
     Id programId,
     List<ScheduleDays.DayGrid> days
+  ) {
+    return ofProgram(programId, days, ProgramReads.groupsOf(programId));
+  }
+
+  private static ManualBuildNamesNow ofProgram(
+    Id programId,
+    List<ScheduleDays.DayGrid> days,
+    List<Group__c> groups
   ) {
     List<TimeBlock__c> blocks = new List<TimeBlock__c>();
     List<SObject> others = new List<SObject>();
@@ -49,8 +60,36 @@ public with sharing class ManualBuildSetupNow {
         others.add(item);
       }
     }
-    others.addAll(ProgramReads.groupsOf(programId));
+    others.addAll(groups);
     return of(days, blocks, others);
+  }
+
+  /**
+   * Names days, in place, for the lines said of them: by setup's names now, two groups of one
+   * name with their division (DIV-1.4), counted over the days beside them too (not renamed).
+   * Never save days it named. Reads nothing more: what setup no longer has keeps its saved name.
+   * Returns what lines call the groups.
+   */
+  public static GroupNamesShown forLines(
+    GeneratedSetup setup,
+    List<ScheduleDays.DayGrid> days,
+    List<ScheduleDays.DayGrid> beside
+  ) {
+    List<SObject> others = new List<SObject>(setup.setTimes);
+    others.addAll(setup.groups);
+    others.addAll(setup.activityRecords());
+    others.addAll(setup.blocks);
+    new ManualBuildNamesNow(others, setup.blocks).applyTo(days);
+    List<ScheduleGrid> grids = GroupNamesShown.gridsOf(days);
+    List<ScheduleGrid> week = grids.clone();
+    week.addAll(GroupNamesShown.gridsOf(beside));
+    GroupNamesShown shown = new GroupNamesShown(week, setup.groups);
+    for (ScheduleGrid grid : grids) {
+      for (ScheduleGrid.GroupRef grp : grid.groups) {
+        grp.name = shown.nameOf(grp.id, grp.name);
+      }
+    }
+    return shown;
   }
 
   /**

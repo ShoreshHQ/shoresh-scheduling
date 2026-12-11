@@ -257,16 +257,15 @@ private class SetupMatchDayTest {
     Assert.isFalse(compared.changes[0].takesChoices);
   }
 
-  // LOCK-5.6: on Generated Schedule only an unlocked activity is the build's. A lock, and what a
-  // build never places (a special event), stay the director's own choice.
+  // LOCK-5.6: every placement a change takes is a choice; on Generated Schedule only a lock shows
+  // it was chosen by hand; on Manual Build every one was but an elective set, which a new week
+  // puts at its own time.
   @IsTest
-  static void onGeneratedScheduleOnlyAnUnlockedActivityIsTheBuilds() {
-    SetupMatchRules rules = rules();
-    rules.built = true;
-    ScheduleGrid.Item fair = new ScheduleGrid.Item(
-      'S',
-      fakeId(SpecialEvent__c.SObjectType, 1),
-      'Fair'
+  static void onGeneratedScheduleOnlyALockShowsAChoiceWasMadeByHand() {
+    ScheduleGrid.Item chugim = new ScheduleGrid.Item(
+      'E',
+      fakeId(ElectiveSet__c.SObjectType, 1),
+      'Chugim'
     );
     List<String> row = new List<String>{ '', '1', '', '', '', '' };
     ScheduleGrid locked = day(SWIM, row.clone());
@@ -274,15 +273,26 @@ private class SetupMatchDayTest {
     List<ScheduleGrid> grids = new List<ScheduleGrid>{
       day(SWIM, row.clone()),
       locked,
-      day(fair, row.clone())
+      day(chugim, row.clone())
     };
-    List<Boolean> choices = new List<Boolean>{ false, true, true };
-    for (Integer i = 0; i < grids.size(); i++) {
-      SetupMatch.Change change = new SetupMatchDay(rules, MONDAY)
-        .compare(grids[i], null)
-        .changes[0];
-      Assert.areEqual(choices[i], change.takesChoices, 'case ' + i);
-      Assert.isTrue(change.takesPlacements, 'case ' + i);
+    List<Boolean> handOnGenerated = new List<Boolean>{ false, true, false };
+    for (Boolean built : new List<Boolean>{ true, false }) {
+      SetupMatchRules rules = rules();
+      rules.built = built;
+      for (Integer i = 0; i < grids.size(); i++) {
+        SetupMatch.Change change = new SetupMatchDay(rules, MONDAY)
+          .compare(grids[i], null)
+          .changes[0];
+        Assert.isTrue(change.takesChoices);
+        // The last is the elective set.
+        Boolean byHand = handOnGenerated[i] || (!built && i == 0);
+        Assert.areEqual(
+          byHand,
+          AgentUpdateToMatch.said(change)
+            .contains('(replaces what was chosen by hand)'),
+          AgentUpdateToMatch.said(change)
+        );
+      }
     }
   }
 
