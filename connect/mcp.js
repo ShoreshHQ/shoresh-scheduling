@@ -103,8 +103,9 @@ function forTheAi(capability) {
 }
 
 /**
- * The tool list an AI tool sees, each labelled as what it does (API-1.183); a schedule read names Shoresh's view of the week. Last, code mode
- * for the AI (API-1.118): one script making many of these calls.
+ * The tool list an AI tool sees, each labelled as what it does (API-1.183); a schedule read names
+ * Shoresh's view of the week. Last, code mode for the AI (API-1.118): one script making many of
+ * these calls.
  */
 function tools() {
   return [

@@ -51,14 +51,12 @@ const READ_ONLY = [
   "read_support_code",
   "read_learned_answers"
 ];
-// Changes something, and nothing that was there is lost: new things, a move or swap, a lock, a
-// season put away whole, and files saved under a name nothing has yet.
+// Changes something, and nothing that was there is lost: new things, a lock, an archived season
+// brought back, and files saved under a name nothing has yet.
 const ADDS_ONLY = [
   "create_camp",
   "create_season",
-  "archive_season",
   "bring_back_season",
-  "move_cell",
   "make_linked_choice",
   "start_manual_week",
   "save_version",
@@ -71,10 +69,12 @@ const ADDS_ONLY = [
   "download_elective_files",
   "download_setup"
 ];
-// May delete, clear or write over something, even where a version or Undo brings it back.
+// May delete, clear, hide or write over something, even where a version or Undo brings it back.
 const DESTRUCTIVE = [
   "delete_season",
+  "archive_season",
   "change_schedule_cell",
+  "move_cell",
   "change_cell_length",
   "take_out_cell",
   "copy_cells",

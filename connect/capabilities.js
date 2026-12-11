@@ -573,7 +573,7 @@ const hints = (
 const LOOKS = hints(true, false, true);
 // Changes something, but nothing that was there is lost (a file it saves included).
 const ADDS = hints(false, false);
-// May delete, clear or write over something, even where a version or Undo brings it back.
+// May delete, clear, hide or write over something, even where a version or Undo brings it back.
 const REPLACES = hints(false, true);
 // The same request sent twice does no more than once.
 const ADDS_SAME = hints(false, false, true);
@@ -668,7 +668,7 @@ const CAPABILITIES = [
   },
   {
     title: "Archive a season",
-    hints: ADDS_SAME,
+    hints: REPLACES_SAME,
     name: "archive_season",
     api: "archive_season",
     method: "POST",
@@ -794,7 +794,7 @@ const CAPABILITIES = [
   },
   {
     title: "Move or swap schedule cells",
-    hints: ADDS,
+    hints: REPLACES,
 
     ...change(
       "move_cell",
@@ -1085,7 +1085,7 @@ const CAPABILITIES = [
     }
   },
   {
-    title: "Change an elective's seats",
+    title: "Change an elective's seats or minimum to run",
     hints: REPLACES,
     name: "change_elective",
     api: "change_elective",
@@ -1974,7 +1974,7 @@ const CAPABILITIES = [
     }
   },
   {
-    title: "Say a guess in Camp Setup looks right",
+    title: "Mark a guessed value in Camp Setup as right",
     hints: REPLACES_SAME,
     name: "mark_looks_right",
     api: "mark_looks_right",
@@ -2862,7 +2862,7 @@ const CAPABILITIES = [
   },
   {
     asksFirst: true,
-    title: "Forget a pattern",
+    title: "Forget a pattern Shoresh has learned",
     hints: REPLACES,
     name: "forget_learned_pattern",
     api: "forget_learned_pattern",
