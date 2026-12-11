@@ -28,6 +28,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- A locked cell holding an activity that's off this week keeps its location when Generate builds
+  the week, so nothing else is put there (2026-12-11).
 - An elective counts as one group at its location for each division taking it, not one for every
   bunk, so six bunks sharing Archery no longer fill a field six times over, and Finalize no longer
   calls it double-booked; a location electives really do overfill is listed while you build the

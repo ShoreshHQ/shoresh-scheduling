@@ -3,14 +3,16 @@
  * week had published before (ELECT-2.12; repo ADR 0018 choice 64): no screen opens those, so it
  * gives the steps that reach them, as the week stands now. Publish alone does nothing while the
  * draft is as it was published, so a week with something published is unpublished first; one with
- * nothing published has no Unpublish, so none is named. For ElectiveClearReading, in user mode:
- * one query, and only when there are such seats.
+ * nothing published has no Unpublish, so none is named. In a season of several programs the week is
+ * named with the seats' program, "Week 1 (Teens)": each publishes its own. For
+ * ElectiveClearReading, in user mode: two queries, and only when there are such seats.
  */
 public with sharing class ElectiveClearEarlier {
   /** Fills each week's workingEarlierWhy, from the season's runs and its weeks by Id. */
   public static void explain(
     List<ElectiveRun__c> runs,
-    Map<Id, ElectiveClear.WeekCounts> weeks
+    Map<Id, ElectiveClear.WeekCounts> weeks,
+    Id seasonId
   ) {
     Map<String, List<ElectiveRun__c>> byPlace = new Map<String, List<ElectiveRun__c>>();
     Set<Id> weekIds = new Set<Id>();
@@ -31,10 +33,28 @@ public with sharing class ElectiveClearEarlier {
       return;
     }
     Set<String> has = statusesIn(weekIds);
+    Map<Id, String> ofProgram = programsNamed(seasonId);
     for (String place : byPlace.keySet()) {
-      ElectiveClear.WeekCounts week = weeks.get(byPlace.get(place)[0].Week__c);
-      week.workingEarlierWhy.add(why(byPlace.get(place), week.name, has));
+      ElectiveRun__c run = byPlace.get(place)[0];
+      ElectiveClear.WeekCounts week = weeks.get(run.Week__c);
+      String named =
+        week.name + (ofProgram.get(run.Schedule__r.Program__c) ?? '');
+      week.workingEarlierWhy.add(why(byPlace.get(place), named, has));
     }
+  }
+
+  /** Each program as said after a week's name, " (Teens)": none in a season of one program. */
+  private static Map<Id, String> programsNamed(Id seasonId) {
+    Map<Id, String> result = new Map<Id, String>();
+    for (Program__c program : [
+      SELECT Id, Name
+      FROM Program__c
+      WHERE Season__c = :seasonId
+      WITH USER_MODE
+    ]) {
+      result.put(program.Id, ' (' + program.Name + ')');
+    }
+    return result.size() > 1 ? result : new Map<Id, String>();
   }
 
   /** The weeks' drafts and published schedules: each one's place and status. */

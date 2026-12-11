@@ -220,6 +220,9 @@ private class SeatsLeftBehindTest {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       Id own = leftBehind(camp);
+
+      // The camp, a publish and an unpublish have used their share of one request's queries.
+      Test.startTest();
       Id second = PublishedSeats.publish(camp.scheduleId, null);
       Database.update(
         new List<ElectiveRun__c>{
@@ -231,8 +234,6 @@ private class SeatsLeftBehindTest {
         },
         AccessLevel.SYSTEM_MODE
       );
-
-      Test.startTest();
       String said = clearRefused(camp);
       ManualBuildController.unpublish(camp.scheduleId, second);
       Id third = PublishedSeats.publish(camp.scheduleId, null);
@@ -264,6 +265,29 @@ private class SeatsLeftBehindTest {
 
       Assert.areEqual(
         '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Build Week 1, then publish it, then finalize, then clear.',
+        said
+      );
+    }
+  }
+
+  // ELECT-2.12: each program publishes its own Week 1, so with two the week is said with its own.
+  @IsTest
+  static void inASeasonOfTwoProgramsTheWeekIsSaidWithItsProgram() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
+      TestData.program(camp.ids.get('Season'), 'Teens');
+      ManualBuildController.unpublish(camp.scheduleId, PublishedSeats.first);
+      Database.update(
+        new ElectiveRun__c(Id = camp.runId, Schedule__c = PublishedSeats.first),
+        AccessLevel.SYSTEM_MODE
+      );
+
+      Test.startTest();
+      String said = clearRefused(camp);
+      Test.stopTest();
+
+      Assert.areEqual(
+        '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Publish Week 1 (Main), then finalize, then clear.',
         said
       );
     }

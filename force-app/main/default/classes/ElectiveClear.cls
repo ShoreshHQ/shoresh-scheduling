@@ -108,7 +108,11 @@ public with sharing class ElectiveClear {
     public Picture picture;
   }
 
-  /** What the season holds now, week by week, and what stays. Nine queries, any size. */
+  /**
+   * What the season holds now, week by week, and what stays. Eight queries, any size; two more with
+   * seats left on an earlier published schedule (ElectiveClearEarlier), and one or two with a Clear
+   * still going on (ElectiveBigSave.progressOf).
+   */
   public static Picture picture(Id seasonId) {
     Picture result = new ElectiveClearReading(seasonId).picture;
     readStays(result, seasonId);

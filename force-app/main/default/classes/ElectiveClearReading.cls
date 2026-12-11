@@ -106,7 +106,7 @@ public with sharing class ElectiveClearReading {
         week.lastFinalized = later(week.lastFinalized, run.FinalizedAt__c);
       }
     }
-    ElectiveClearEarlier.explain(runs, weeks);
+    ElectiveClearEarlier.explain(runs, weeks, seasonId);
   }
 
   private static Datetime later(Datetime held, Datetime other) {
