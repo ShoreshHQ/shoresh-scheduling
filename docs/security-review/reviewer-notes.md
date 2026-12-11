@@ -1,6 +1,6 @@
 # Notes for the security reviewer
 
-Shoresh is a free, Salesforce-native scheduling app for day camps. Everything it stores lives in
+Shoresh Scheduling is a free, Salesforce-native scheduling app for day camps. Everything it stores lives in
 the camp's own org; the publisher runs no server and receives no data. These notes explain each
 finding a scanner reports or a reviewer is likely to ask about, and list every place the code uses
 system mode, with the reason. The audit itself: [README.md](README.md).

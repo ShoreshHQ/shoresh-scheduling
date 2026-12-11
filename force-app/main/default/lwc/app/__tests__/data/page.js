@@ -1,5 +1,5 @@
 /*
- * The Shoresh tab, opened on a made-up camp's Activities screen, for the boundary's tests. The
+ * The Shoresh Scheduling tab, opened on a made-up camp's Activities screen, for the boundary's tests. The
  * Apex the page reads at the start is mocked by each test file (jest.mock must be in the file).
  * Synthetic data only.
  */
@@ -47,7 +47,7 @@ const SETUP = {
   labels: LABELS
 };
 
-/** The Shoresh tab (c-app), on the Activities screen. */
+/** The Shoresh Scheduling tab (c-app), on the Activities screen. */
 export async function renderTab() {
   getLabels.mockResolvedValue(nsRecord(LABELS));
   getCamps.mockResolvedValue(nsRecord([CAMP]));

@@ -45,7 +45,7 @@ global with sharing class OutgoingActivitySchedule implements OutgoingDoors.Capa
   @InvocableMethod(
     label='send_activity_schedule'
     description='Send each activity\'s published schedule for a week to a saved destination.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
     callout=true
   )
   global static List<OutgoingResult> send(List<Request> requests) {

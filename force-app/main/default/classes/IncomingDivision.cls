@@ -43,7 +43,7 @@ global with sharing class IncomingDivision implements IncomingBatch.Capability {
   @InvocableMethod(
     label='division'
     description='Add divisions from another system. One Shoresh has is left as it is; nothing is deleted.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
   )
   global static List<IncomingResult> division(List<Record> records) {
     return IncomingDoors.byFlow(new IncomingDivision(), records);

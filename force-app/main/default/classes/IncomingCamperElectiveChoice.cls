@@ -107,7 +107,7 @@ global with sharing class IncomingCamperElectiveChoice implements IncomingBatch.
   @InvocableMethod(
     label='camper_elective_choice'
     description='Import each camper\'s elective choices, first choice first. Choices a person changed in Shoresh are kept.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
   )
   global static List<IncomingResult> camperElectiveChoice(
     List<Record> records

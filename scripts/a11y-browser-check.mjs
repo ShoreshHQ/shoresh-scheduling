@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Real-browser accessibility check of the Shoresh tab in the test org (shoresh-test).
+ * Real-browser accessibility check of the Shoresh Scheduling tab in the test org (shoresh-test).
  * Local only, never in CI: it signs in to the shared test org and changes the made-up camp.
  *
  * Drives Camp setup, Manual Build, Generated Schedule, Versions, Publish and Update to match
@@ -547,7 +547,7 @@ function checkCampId() {
 }
 
 /**
- * The Shoresh tab on the check's own camp: Camp setup opens on the first camp by name otherwise
+ * The Shoresh Scheduling tab on the check's own camp: Camp setup opens on the first camp by name otherwise
  * ("Camp Cedar Ridge (made up)" sorts first since 2026-11-02).
  */
 const campTab = (fields = {}) =>
@@ -7635,7 +7635,9 @@ async function main() {
         .locator(drawn("c-menu"))
         .waitFor({ timeout: 60000 });
     } catch {
-      throw new Error("Could not open the Shoresh tab in the test org.");
+      throw new Error(
+        "Could not open the Shoresh Scheduling tab in the test org."
+      );
     }
     await pause(3000);
     // Camp picker: shown only when the org has several camps.

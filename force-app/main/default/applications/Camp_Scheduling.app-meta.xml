@@ -4,9 +4,9 @@
         <headerColor>#2E7D32</headerColor>
         <shouldOverrideOrgTheme>false</shouldOverrideOrgTheme>
     </brand>
-    <description>Shoresh day-camp scheduling.</description>
+    <description>Shoresh Scheduling for day camps.</description>
     <formFactors>Large</formFactors>
-    <label>Shoresh</label>
+    <label>Shoresh Scheduling</label>
     <navType>Standard</navType>
     <tabs>Camp_Setup</tabs>
     <uiType>Lightning</uiType>

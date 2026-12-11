@@ -2,7 +2,7 @@ import { LightningElement } from "lwc";
 import { focusedNow, nowhere, reasonOf } from "c/errors";
 
 /*
- * The Shoresh tab: the page (c-camp-setup) and nothing else but the line that says a
+ * The Shoresh Scheduling tab: the page (c-camp-setup) and nothing else but the line that says a
  * part of it stopped working (CORE-6.23). LWC hands this component every error thrown while a
  * component below it is made, drawn or wired, or while one of its handlers runs, and empties
  * the component that threw. Being outside the page, this line stays when the page itself is

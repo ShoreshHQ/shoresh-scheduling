@@ -1,5 +1,5 @@
 #!/bin/bash
-# Puts this branch's Shoresh into the one test org and opens the Shoresh tab.
+# Puts this branch's Shoresh into the one test org and opens the Shoresh Scheduling tab.
 # Uses the existing test org (alias shoresh-test); never creates another one.
 # Usage: scripts/try-in-test-org.sh (needs sf and jq)
 set -euo pipefail
@@ -25,5 +25,5 @@ namespace=$(sf data query --query "SELECT NamespacePrefix FROM Organization" --t
   echo "Shoresh is in the test org, but its namespace couldn't be read to open the tab."
   exit 1
 }
-echo "Opening the Shoresh tab in your browser."
+echo "Opening the Shoresh Scheduling tab in your browser."
 sf org open --target-org "$ALIAS" --path "/lightning/n/${namespace:+${namespace}__}Camp_Setup"

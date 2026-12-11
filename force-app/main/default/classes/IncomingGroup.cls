@@ -43,7 +43,7 @@ global with sharing class IncomingGroup implements IncomingBatch.Capability {
   @InvocableMethod(
     label='group'
     description='Add groups (bunks) from another system. One Shoresh has is left as it is; nothing is deleted.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
   )
   global static List<IncomingResult> groups(List<Record> records) {
     return IncomingDoors.byFlow(new IncomingGroup(), records);

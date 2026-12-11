@@ -379,7 +379,7 @@ a real sign-in.
 
 ## Real-browser accessibility check (by hand, not in CI)
 
-`node scripts/a11y-browser-check.mjs` drives the Shoresh tab in the test org in Google Chrome
+`node scripts/a11y-browser-check.mjs` drives the Shoresh Scheduling tab in the test org in Google Chrome
 with the keyboard only (Camp setup, Manual Build, Generated Schedule, Versions, Update to match
 setup, Publish) and writes `docs/a11y-browser-check-<date>.md`: where focus lands after each menu,
 dialog and tool closes, what the live regions say, whether every toolbar action is reachable with
