@@ -1,10 +1,11 @@
 /**
- * Apply to other weeks in a season with named days (WEEK-6.19; Manual Build's Greg 2026-12-10) and
- * Generated Schedule's Copy from another week (WEEK-6.20), both Greg 2026-12-05 ("copy a previous week for a camp that doesn't
- * add groups ... so that if they want the exact same week they can have it"), as a scheduler with
- * the Shoresh Scheduler permission set. WeekApplyTestData's synthetic camp with its days named,
- * not numbered: Group A and Group B (Juniors), Group C (Seniors); Period 1, Period 2, Lunch; Main
- * runs Monday to Thursday.
+ * Apply to other weeks in a season with named days (WEEK-6.19: Generated Schedule's, Greg
+ * 2026-12-05; Manual Build's, Greg 2026-12-10) and Generated Schedule's Copy from another week
+ * (WEEK-6.20, Greg 2026-12-05: "copy a previous week for a camp that doesn't add groups ... so
+ * that if they want the exact same week they can have it"), as a scheduler with the Shoresh
+ * Scheduler permission set. WeekApplyTestData's synthetic camp with its days named, not numbered:
+ * Group A and Group B (Juniors), Group C (Seniors); Period 1, Period 2, Lunch; Main runs Monday
+ * to Thursday.
  */
 @IsTest
 private class WeekApplyWeeklyTest {
@@ -122,6 +123,7 @@ private class WeekApplyWeeklyTest {
         WeekApplyTestData.W2,
         new List<String>{ 'Soccer', 'Group A', 'Period 2' }
       );
+      Test.startTest();
       SchedulePublish.Result published = ManualBuildController.publish(
         target,
         WeekTickets.stamp(ScheduleDays.read(target)),
@@ -134,7 +136,6 @@ private class WeekApplyWeeklyTest {
         ),
         AccessLevel.SYSTEM_MODE
       );
-      Test.startTest();
       WeekApply.Outcome done = WeekApplyTestData.applied(source, 'Week 2');
       Test.stopTest();
       Assert.isTrue(done.applied);
