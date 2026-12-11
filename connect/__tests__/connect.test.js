@@ -273,6 +273,10 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(capability.inputSchema.required).toEqual(["week", "to_week"]);
     expect(capability.inputSchema.properties.schedule).toBeDefined();
     expect(capability.asksFirst).toBe(true);
+    // WEEK-6.19 (Greg 2026-12-10): no screen's is a numbered-days season's only.
+    expect(capability.description).toContain(
+      "It works in every season, on Generated Schedule and on Manual Build."
+    );
     const seen = [];
     const asked = { week: "Week 1", to_week: "Week 2" };
     await call("apply_to_other_weeks", asked, {

@@ -69,8 +69,8 @@ had this, so there is no desktop spec. Builds on ADR [0022](0022-any-day-of-the-
    - **Extended 2026-12-05 (Greg: "copy a previous week for a camp that doesn't add groups to the
      generated schedule so that if they want the exact same week they can have it").** Generated
      Schedule's Apply works in every season, named days too, matched by weekday as Start from
-     another week matches them (WEEK-6.19); Manual Build's stays a numbered-days season's. And the
-     same apply runs the other way round as **Copy from another week** (in Versions; **Start from
+     another week matches them (WEEK-6.19); so does Manual Build's, with nothing locked there
+     (Greg 2026-12-10: "it should apply it to other weeks"). And the same apply runs the other way round as **Copy from another week** (in Versions; **Start from
      another week** beside Generate on a week not generated yet): the week shown is the target,
      and the source is any other week's Generated Schedule, published schedule or a version of the
      program, the list Start from another week offers (WEEK-6.20; an AI's `apply_to_other_weeks`

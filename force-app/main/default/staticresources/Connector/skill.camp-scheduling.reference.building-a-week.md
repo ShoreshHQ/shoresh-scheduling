@@ -41,6 +41,7 @@ Read the draft first (`read_week_draft`) and send its `seen`.
 | "Tuesday same as Monday for Bunks 1 to 3"           | `copy_cells`                                      |
 | "Clear Thursday" / "clear the whole week" (by hand) | `clear_day`, `clear_week` (asks first, API-1.143) |
 | "Make every Day 3 look like this" (numbered days)   | `apply_to_other_weeks` (asks first, API-1.125)    |
+| "Use this week's schedule for Weeks 2 and 3 too"    | `apply_to_other_weeks` (asks first, API-1.125)    |
 | "Make Week 3 exactly like Week 1"                   | `apply_to_other_weeks` with `from` (API-1.180)    |
 
 A cell change that would break a limit is still the person's call: Shoresh allows it and shows it

@@ -2,7 +2,7 @@
  * apply_to_other_weeks through an agent or the command line (docs/protocol/api.md API-1.125), on
  * SetTimeTestData's synthetic camp with numbered days: it asks first, its confirm holds only for
  * the weeks as they were, and the answer lists what locks keep and what can't go. With its days
- * named, Generated Schedule's Apply and its Copy from another week (from, API-1.180).
+ * named, either screen's Apply, and Generated Schedule's Copy from another week (from, API-1.180).
  */
 @IsTest
 private class AgentApplyToOtherWeeksTest {
@@ -11,6 +11,11 @@ private class AgentApplyToOtherWeeksTest {
   private static Map<String, Id> ids;
 
   private static Id numberedCampWithSwim() {
+    return manualCampWithSwim(true);
+  }
+
+  /** Week 1's Manual Build with Swim for Group A Monday Period 2, the days numbered or named. */
+  private static Id manualCampWithSwim(Boolean numbered) {
     SetTimeGuard.defer();
     try {
       ids = SetTimeTestData.camp();
@@ -19,7 +24,7 @@ private class AgentApplyToOtherWeeksTest {
       SetTimeGuard.resume();
     }
     Database.update(
-      new Season__c(Id = ids.get('Season'), NumberedDays__c = true),
+      new Season__c(Id = ids.get('Season'), NumberedDays__c = numbered),
       AccessLevel.SYSTEM_MODE
     );
     SlotRunsTestData.useBlocks(
@@ -213,6 +218,32 @@ private class AgentApplyToOtherWeeksTest {
         (String) done.get('message')
       );
       Assert.areEqual(1, generatedDraftsOfWeek2());
+    }
+  }
+
+  // API-1.125, WEEK-6.19 (Greg 2026-12-10): with days named, a Manual Build week is applied by
+  // weekday too, once asked.
+  @IsTest
+  static void aNamedDaysSeasonsManualBuildIsApplied() {
+    System.runAs(TestData.scheduler()) {
+      manualCampWithSwim(false);
+      Map<String, Object> manual = new Map<String, Object>{
+        'schedule' => 'Manual Build'
+      };
+      // The ask before the test's limits: it tries the apply as the yes would (API-1.181).
+      Map<String, Object> first = ask(manual);
+      Assert.areEqual(0, manualDraftsOfWeek2(), 'Nothing done yet');
+      manual.put('confirm', first.get('confirm'));
+      Test.startTest();
+      Map<String, Object> done = ask(manual);
+      Test.stopTest();
+      Assert.areEqual(200, done.get('status'), (String) done.get('message'));
+      Assert.isTrue(
+        ((String) done.get('message'))
+          .startsWith('Applied Week 1 (Main, Manual Build) to Week 2'),
+        (String) done.get('message')
+      );
+      Assert.areEqual(1, manualDraftsOfWeek2());
     }
   }
 
