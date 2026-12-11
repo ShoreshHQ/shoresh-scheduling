@@ -32,7 +32,8 @@ public with sharing class ManualBuildSetupNow {
     return ofProgram(programId, days, ProgramReads.groupsOf(programId));
   }
 
-  private static ManualBuildNamesNow ofProgram(
+  /** The same, with the program's groups already read. */
+  public static ManualBuildNamesNow ofProgram(
     Id programId,
     List<ScheduleDays.DayGrid> days,
     List<Group__c> groups

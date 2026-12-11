@@ -35,6 +35,36 @@ private class GeneratedPublishTest {
     Assert.isFalse(locked.conflict);
   }
 
+  /**
+   * Gym games in Group A's Monday Period 2, written straight into the draft's day as a build
+   * writes it, without the build's reads.
+   */
+  private static void gymGamesInGroupAPeriod2(Map<String, Id> ids, Id draftId) {
+    ScheduleDays.DayGrid monday;
+    for (ScheduleDays.DayGrid day : ScheduleDays.read(draftId)) {
+      if (day.day == GeneratedTestData.MONDAY) {
+        monday = day;
+      }
+    }
+    ScheduleGrid grid = monday.grid;
+    grid.items.add(
+      new ScheduleGrid.Item(
+        'A',
+        String.valueOf(ids.get('Gym games')),
+        'Gym games'
+      )
+    );
+    Integer g = grid.groupIds().indexOf(String.valueOf(ids.get('Group A')));
+    Integer b = grid.blockIds().indexOf(String.valueOf(ids.get('Period 2')));
+    grid.rows[g][b] = String.valueOf(grid.items.size());
+    ScheduleDaySaves.write(
+      draftId,
+      new List<ScheduleDaySaves.DaySave>{
+        new ScheduleDaySaves.DaySave(monday.day, grid, monday.revision)
+      }
+    );
+  }
+
   /** Swim by hand in Group A's Monday Lunch (Open before). */
   private static void swimAtLunch(Map<String, Id> ids, Id draftId) {
     SlotRunsTestData.useBlocks(
@@ -151,7 +181,15 @@ private class GeneratedPublishTest {
   static void openingTheWeekShowsThePublishedScheduleAndWhetherItChangedSince() {
     System.runAs(TestData.scheduler()) {
       Map<String, Id> ids = GeneratedTestData.camp();
-      Id draftId = GeneratedTestData.generated();
+      // Started blank with Gym games where the Lock falls, not built: what is checked is opening
+      // the week, and the set-up (with the week opened and published) stays within one test's
+      // queries.
+      GeneratedSetup setup = new GeneratedSetup(
+        ids.get('Main'),
+        ids.get('Week 1')
+      );
+      Id draftId = GeneratedDrafts.startBlank(setup, setup.blankWeek());
+      gymGamesInGroupAPeriod2(ids, draftId);
       Assert.isNull(GeneratedTestData.inputs().published);
       Id publishedId = publishNow(draftId).published.id;
       Test.startTest();

@@ -53,6 +53,9 @@ public with sharing class SchedulePublish {
     // The published schedule it would replace, or null for the week's first publish.
     @AuraEnabled
     public PublishState published;
+    // What it read of the week, for a publish that follows in the same request and is handed
+    // this preview (an AI's Publish, AgentSchedules); never sent to a screen.
+    public transient PreviewedWeek shown;
     // The lines saying what would change from the published schedule (at most MOST_LINES of
     // them; neighbouring cells with the same change share one), how many cells change in all,
     // and how many lines are not listed.
@@ -154,9 +157,9 @@ public with sharing class SchedulePublish {
     Preview result = new Preview();
     List<ScheduleDays.DayGrid> days = readable(ScheduleDays.read(draft.Id));
     result.revisions = WeekTickets.stamp(days);
-    List<Group__c> groups = ManualBuildSetupNow.asShown(draft, days);
-    WeekNow week = new WeekNow(days, ScheduleSpecials.now(draft.Week__c, days));
-    week.groups = groups;
+    result.shown = PreviewedWeek.of(draft, days, result.revisions);
+    WeekNow week = new WeekNow(days, result.shown.specials);
+    week.groups = result.shown.groups;
     ScheduleSpecials.refuseUnreadable(week.specials);
     Schedule__c published = publishedOf(draft.Program__c, draft.Week__c);
     if (published == null) {
@@ -182,15 +185,15 @@ public with sharing class SchedulePublish {
   }
 
   /**
-   * Publishes the locked draft. seenRevisions: the preview's revisions; seenPublishedId: the
-   * published schedule the preview showed (null for none). Either changed since: refused, and
-   * nothing is written.
+   * Publishes the locked draft as its preview showed it (seen: its revisions, and the published
+   * schedule it showed, null for none; PreviewedWeek.seen for a screen's, which sends only
+   * those). Either changed since: refused, and nothing is written. A preview made earlier in this
+   * request carries the week it read (shown), not read again when the draft's days are still
+   * those it read (PreviewedWeek).
    */
-  public static Result publish(
-    Schedule__c draft,
-    String seenRevisions,
-    Id seenPublishedId
-  ) {
+  public static Result publish(Schedule__c draft, Preview seen) {
+    String seenRevisions = seen.revisions;
+    Id seenPublishedId = PreviewedWeek.publishedIdOf(seen);
     DayWords.use(draft.Program__r.Season__r);
     // No program lock (a Generated save takes the program, then its draft; this holds the
     // draft already): the published schedule is locked below, and PublishKey__c's uniqueness
@@ -207,8 +210,11 @@ public with sharing class SchedulePublish {
       result.draftChanged = true;
       return result;
     }
-    ManualBuildSetupNow.asShown(draft, readable(days));
-    WeekNow week = new WeekNow(days, ScheduleSpecials.now(draft.Week__c, days));
+    // As the preview handed over named them and found its special days, when it did.
+    WeekNow week = new WeekNow(
+      days,
+      PreviewedWeek.specialsOf(seen.shown, draft, readable(days))
+    );
     ScheduleSpecials.refuseUnreadable(week.specials);
     PublishedRows published = PublishedRows.locked(draft);
     Schedule__c replaced = published.current();

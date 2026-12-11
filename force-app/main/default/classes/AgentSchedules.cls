@@ -175,23 +175,17 @@ public with sharing class AgentSchedules {
       : GeneratedScheduleController.previewPublish(week.draft.Id);
   }
 
-  /** The screen's own Publish, with what its preview saw. */
+  /**
+   * The screen's own Publish, handed its preview (seen, made in this request): what the preview
+   * saw, and the week it read, not read again (PreviewedWeek).
+   */
   public static SchedulePublish.Result publish(
     AgentWeeks.Week week,
     SchedulePublish.Preview seen
   ) {
-    Id seenPublishedId = seen.published == null ? null : seen.published.id;
     return week.manual
-      ? ManualBuildController.publish(
-          week.draft.Id,
-          seen.revisions,
-          seenPublishedId
-        )
-      : GeneratedScheduleController.publish(
-          week.draft.Id,
-          seen.revisions,
-          seenPublishedId
-        );
+      ? ScreenPublish.manual(week.draft.Id, seen)
+      : ScreenPublish.generated(week.draft.Id, seen);
   }
 
   /**

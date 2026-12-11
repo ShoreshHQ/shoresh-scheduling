@@ -16,8 +16,7 @@ public class PublishedSeats {
   public static Id published(Schedule__c draft, Id seenId) {
     SchedulePublish.Result result = SchedulePublish.publish(
       draft,
-      WeekTickets.stamp(ScheduleDays.read(draft.Id)),
-      seenId
+      PreviewedWeek.seen(WeekTickets.stamp(ScheduleDays.read(draft.Id)), seenId)
     );
     Assert.isFalse(result.draftChanged || result.publishedChanged);
     Assert.isFalse(result.unchanged, 'Something to publish');
