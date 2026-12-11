@@ -948,15 +948,25 @@ screen, and other programs' electives.
       for Chugim come back when you publish again."), and the next Publish takes them along, as it
       does any run left on an earlier published schedule of the week: of each set, the Committed
       and the Final on the newest schedule that has one. An older Committed one, where a newer has
-      taken its place, stays where it is: one set never has two on a schedule (ELECT-2.8).
+      taken its place, stays where it is: one set never has two on a schedule (ELECT-2.8). It is
+      freed by finalizing the newer and publishing again. Until then no screen opens it and it
+      holds up Clear (choice 57), which therefore names it apart: "… is still being worked on, on
+      an earlier published schedule. Publish again and finalize first, then clear." An AI's
+      changes and Finalize take the week's own seats, never a version's when there are others.
     - **System mode** (reviewer-notes.md, row 16): the runs are found and moved whoever publishes.
     - **Order of locks**: the runs on the week's published schedules, then their sets, then the
       draft, then the published schedules, after which the runs are read again, so one made while
       the publish waited goes too. An import takes its runs, its set, then the schedule its new run
-      goes on; a Finalize its run, then its schedule. With the draft locked first, as Publish did,
-      an import into it (holding the set, waiting for the draft) and an Unpublish (the other way
-      round) could stop each other; so each screen's and AI's Publish and Unpublish holds the runs
-      and sets before its draft (`PublishedRuns.hold`). Holding the set keeps an import from making
-      a second Committed run on the draft meanwhile (ELECT-2.8).
+      goes on (`ChoicesImport.holdPlace`), and only then reads whether that is a version: one that
+      waited for a Publish is refused (ELECT-2.5), and a Publish that waited for it takes its run
+      along. So each screen's and AI's Publish and Unpublish holds the runs and sets before its
+      draft (`PublishedRuns.hold`). Holding the set keeps an import from making a second Committed
+      run on the draft meanwhile (ELECT-2.8); it is held in every week, so an import for another
+      week waits too. Change seats holds its final run, which a Publish holds too, before
+      reading its schedule, so it needs nothing more; another system's choices never make a run.
+    - **What can still collide**: an import or its Undo whose other locks come in another order, a
+      Finalize of the draft's own run, and a seat save on a run left on an earlier schedule can
+      each meet a Publish the other way round. Salesforce then refuses one of the two, nothing of
+      it is saved, and trying again works.
     - The desktop has no Publish (ADR 2026-09-17 D9), and no other answer was recorded.
-    - Tests: Apex `SeatsFollowPublishTest`.
+    - Tests: Apex `SeatsFollowPublishTest`, `SeatsLeftBehindTest`.

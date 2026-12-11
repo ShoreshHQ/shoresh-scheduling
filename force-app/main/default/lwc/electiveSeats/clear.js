@@ -34,6 +34,7 @@ export function clearBoard(picture, weekId, t) {
   const goes = (week) => !weekId || week.weekId === weekId;
   const totals = { campers: 0, choices: 0, seats: 0, runs: 0 };
   const working = [];
+  const workingEarlier = [];
   const columns = weeks.map((week) => {
     const going = goes(week);
     const has = week.runs > 0 || week.campers > 0;
@@ -50,8 +51,10 @@ export function clearBoard(picture, weekId, t) {
       totals.runs += week.runs;
       totals.campers += weekId ? week.campersOnlyHere : 0;
       working.push(...(week.working || []));
+      workingEarlier.push(...(week.workingEarlier || []));
     }
-    const final = !(week.working || []).length;
+    const final = ![...(week.working || []), ...(week.workingEarlier || [])]
+      .length;
     const goneWord = going ? "goes" : "stays";
     return {
       key: week.weekId,
@@ -110,8 +113,33 @@ export function clearBoard(picture, weekId, t) {
     totals,
     stays,
     working,
+    workingEarlier,
     nothing: totals.runs === 0 && totals.campers === 0 && totals.choices === 0,
     seatDots: Array.from({ length: SEAT_DOTS }, (_, i) => ({ key: `d${i}` })),
     choiceMarks: CHOICE_MARKS.map((mark) => ({ key: mark, mark }))
   };
+}
+
+/**
+ * Why Clear would be refused, in its own words (ElectiveClear.refuseWorking), or null: seats
+ * still being worked on, and any left on a schedule the week had published before (ELECT-2.12).
+ */
+export function workingWords(view) {
+  if (!view) return null;
+  const said = (names, where, fix) => {
+    if (!names.length) return [];
+    const quoted = `"${[...names].sort().join('", "')}"`;
+    const are = names.length === 1 ? "is" : "are";
+    return [`${quoted} ${are} still being worked on${where}. ${fix}`];
+  };
+  return (
+    [
+      ...said(view.working, "", "Finalize first, then clear."),
+      ...said(
+        view.workingEarlier,
+        ", on an earlier published schedule",
+        "Publish again and finalize first, then clear."
+      )
+    ].join(" ") || null
+  );
 }

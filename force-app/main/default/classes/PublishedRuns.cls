@@ -23,6 +23,9 @@ public with sharing class PublishedRuns {
   // What hold found in this request, and the draft it was for, until the publish reads them (of).
   private static PublishedRuns held;
   private static Id heldFor;
+  // How many queries had been made at each hold, so a test sees who held, and that it came first.
+  @TestVisible
+  private static List<Integer> heldAt = new List<Integer>();
 
   private List<ElectiveRun__c> runs;
 
@@ -32,13 +35,16 @@ public with sharing class PublishedRuns {
 
   /**
    * First in a Publish or Unpublish of this draft, before the draft is locked: the runs on the
-   * week's published schedules, then their elective sets, held until the request ends. That is the
-   * order an import takes (ChoicesImport.holdPlace: runs, set, then the schedule its run goes on)
-   * and a Finalize (run, then schedule), so none of them waits for another in a circle, and an
-   * import into the draft can't make a set's second run there meanwhile (ELECT-2.8). How many
-   * rows were held.
+   * week's published schedules, then their elective sets, held until the request ends: the order an
+   * import takes (ChoicesImport.holdPlace: runs, set, then schedule), so those two take turns, and
+   * an import into the draft can't make a set's second run there meanwhile (ELECT-2.8). A set is
+   * held across all its weeks. Some can still meet a publish the other way round: an import or its
+   * Undo with other runs, a Finalize of the draft's own run, a seat save on a run left on an
+   * earlier schedule. Salesforce then refuses one of the two, nothing of it is saved, and trying
+   * again works. How many rows were held.
    */
   public static Integer hold(Id draftId) {
+    heldAt.add(Limits.getQueries());
     held = new PublishedRuns(
       [
         SELECT
@@ -204,10 +210,23 @@ public with sharing class PublishedRuns {
     }
     return 'Published ' +
       CampLabels.forCamp(campId).pluralInSentence('Seats') +
-      (names.isEmpty()
-        ? ''
-        : ' for ' + String.join(names, names.size() == 2 ? ' and ' : ', ')) +
+      (names.isEmpty() ? '' : ' for ' + listed(names)) +
       ' come back when you publish again.';
+  }
+
+  /** A schedule the week had published before, a version now: no screen opens seats left on it. */
+  public static Boolean onEarlier(Schedule__c schedule) {
+    return schedule?.Status__c == ManualVersions.VERSION &&
+      schedule?.PublishedAt__c != null;
+  }
+
+  /** "A", "A and B", "A, B and C". */
+  private static String listed(List<String> names) {
+    if (names.size() == 1) {
+      return names[0];
+    }
+    String last = names.remove(names.size() - 1);
+    return String.join(names, ', ') + ' and ' + last;
   }
 
   /** The newest schedule with runs of each set and status (keyOf). */

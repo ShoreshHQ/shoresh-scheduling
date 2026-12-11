@@ -7,50 +7,6 @@
 @IsTest
 private class SeatsFollowPublishTest {
   private static final Date MONDAY = Date.newInstance(2026, 6, 29);
-  // The week's first published schedule, the one onPublished's run is worked against.
-  private static Id first;
-
-  /** The Manual Build draft published, over the one seen (null: none); the new one's Id. */
-  private static Id publish(Id draftId, Id seenId) {
-    return published(ManualDrafts.locked(draftId), seenId);
-  }
-
-  private static Id published(Schedule__c draft, Id seenId) {
-    SchedulePublish.Result result = SchedulePublish.publish(
-      draft,
-      WeekTickets.stamp(ScheduleDays.read(draft.Id)),
-      seenId
-    );
-    Assert.isFalse(result.draftChanged || result.publishedChanged);
-    Assert.isFalse(result.unchanged, 'Something to publish');
-    return result.published.id;
-  }
-
-  /** The camp, its week published and its run worked against the published schedule. */
-  private static ElectiveSeatsCamp onPublished(Integer campers) {
-    ElectiveSeatsCamp camp = new ElectiveSeatsCamp(campers);
-    first = publish(camp.scheduleId, null);
-    Database.update(
-      new ElectiveRun__c(Id = camp.runId, Schedule__c = first),
-      AccessLevel.USER_MODE
-    );
-    return camp;
-  }
-
-  /** Another committed run of the camp's elective set and week, on this schedule. */
-  private static Id anotherRun(ElectiveSeatsCamp camp, Id scheduleId) {
-    ElectiveRun__c run = new ElectiveRun__c(
-      Season__c = camp.ids.get('Season'),
-      Name = 'Chugim · Week 1',
-      ElectiveSet__c = camp.setId,
-      Week__c = camp.ids.get('Week 1'),
-      Schedule__c = scheduleId,
-      Status__c = 'Committed',
-      Revision__c = 1
-    );
-    Database.insert(run, AccessLevel.USER_MODE);
-    return run.Id;
-  }
 
   /** The draft changed at Monday's Lunch: Chugim stays where it was. */
   private static void changeLunch(ElectiveSeatsCamp camp) {
@@ -93,25 +49,10 @@ private class SeatsFollowPublishTest {
   private static void publishedFrom(Id draftId) {
     PublishedGuard.allow();
     Database.update(
-      new Schedule__c(Id = first, SourceSchedule__c = draftId),
+      new Schedule__c(Id = PublishedSeats.first, SourceSchedule__c = draftId),
       AccessLevel.SYSTEM_MODE
     );
     PublishedGuard.done();
-  }
-
-  private static ElectiveRun__c runNow(Id runId) {
-    return [
-      SELECT
-        Name,
-        Status__c,
-        Revision__c,
-        Schedule__c,
-        Schedule__r.Status__c,
-        FinalSchedule__c,
-        SaveTotal__c
-      FROM ElectiveRun__c
-      WHERE Id = :runId
-    ];
   }
 
   private static Integer seatsOf(Id runId) {
@@ -123,7 +64,7 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void seatsMoveToTheScheduleThatReplacesTheirs() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(2);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
       Assignment__c held = camp.mondaySeat(0);
       held.Locked__c = true;
@@ -133,9 +74,9 @@ private class SeatsFollowPublishTest {
       Test.startTest();
       changeLunch(camp);
       Integer before = Limits.getQueries();
-      Id second = publish(camp.scheduleId, first);
+      Id second = PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
       Integer used = Limits.getQueries() - before;
-      ElectiveRun__c run = runNow(camp.runId);
+      ElectiveRun__c run = PublishedSeats.runNow(camp.runId);
       Assignment__c after = camp.mondaySeat(0);
       Integer seats = seatsOf(camp.runId);
       ElectiveSeats.RunView done = ElectiveSeatsController.finalizeRun(
@@ -144,7 +85,7 @@ private class SeatsFollowPublishTest {
       );
       Test.stopTest();
 
-      Assert.areNotEqual(first, second);
+      Assert.areNotEqual(PublishedSeats.first, second);
       Assert.areEqual(second, run.Schedule__c);
       Assert.areEqual('Published', run.Schedule__r.Status__c);
       Assert.areEqual('Chugim · Week 1', run.Name);
@@ -163,19 +104,19 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void seatsAtOtherTimesSayTheScheduleChanged() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(2);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
 
       Test.startTest();
       takeChugimOffGroupB(camp);
-      Id second = publish(camp.scheduleId, first);
+      Id second = PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
       String stale;
       try {
         camp.move(view.revision, 0, 'Archery');
       } catch (AuraHandledException e) {
         stale = e.getMessage();
       }
-      ElectiveRun__c run = runNow(camp.runId);
+      ElectiveRun__c run = PublishedSeats.runNow(camp.runId);
       String refusal;
       try {
         ElectiveSeatsController.finalizeRun(camp.runId, run.Revision__c);
@@ -203,16 +144,16 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void finalSeatsMoveStayFinalAndReadOutOfDate() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(2);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
 
       Test.startTest();
       ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
-      Id keptVersion = runNow(camp.runId).FinalSchedule__c;
-      Id working = anotherRun(camp, first);
+      Id keptVersion = PublishedSeats.runNow(camp.runId).FinalSchedule__c;
+      Id working = PublishedSeats.anotherRun(camp, PublishedSeats.first);
       takeChugimOffGroupB(camp);
-      Id second = publish(camp.scheduleId, first);
-      ElectiveRun__c run = runNow(camp.runId);
+      Id second = PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
+      ElectiveRun__c run = PublishedSeats.runNow(camp.runId);
       ElectiveSeats.RunView shown = ElectiveSeatsController.openRun(camp.runId);
       Test.stopTest();
 
@@ -226,7 +167,7 @@ private class SeatsFollowPublishTest {
         'Its times as it was finalized'
       );
       Assert.areEqual(4, shown.seats.size());
-      Assert.areEqual(second, runNow(working).Schedule__c);
+      Assert.areEqual(second, PublishedSeats.runNow(working).Schedule__c);
     }
   }
 
@@ -235,18 +176,18 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void unpublishTakesTheSeatsBackToTheDraft() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(2);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       camp.assign(camp.everyoneInDrama(1));
 
       Test.startTest();
       Integer before = Limits.getQueries();
       SchedulePublish.Result said = ManualBuildController.unpublish(
         camp.scheduleId,
-        first
+        PublishedSeats.first
       );
       Integer used = Limits.getQueries() - before;
-      ElectiveRun__c unpublished = runNow(camp.runId);
-      publish(camp.scheduleId, null);
+      ElectiveRun__c unpublished = PublishedSeats.runNow(camp.runId);
+      PublishedSeats.publish(camp.scheduleId, null);
       ElectiveSeats.RunView shown = ElectiveSeatsController.openRun(camp.runId);
       Test.stopTest();
 
@@ -265,25 +206,25 @@ private class SeatsFollowPublishTest {
   static void seatsTheDraftAlreadyHasAreNeverMixedWithThePublishedOnes() {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
-      first = publish(camp.scheduleId, null);
-      Id onPublished = anotherRun(camp, first);
+      PublishedSeats.first = PublishedSeats.publish(camp.scheduleId, null);
+      Id onPublished = PublishedSeats.anotherRun(camp, PublishedSeats.first);
 
       Test.startTest();
       SchedulePublish.Result said = SchedulePublish.unpublish(
         ManualDrafts.locked(camp.scheduleId),
-        first
+        PublishedSeats.first
       );
-      Id leftOn = runNow(onPublished).Schedule__c;
-      Id second = publish(camp.scheduleId, null);
+      Id leftOn = PublishedSeats.runNow(onPublished).Schedule__c;
+      Id second = PublishedSeats.publish(camp.scheduleId, null);
       Test.stopTest();
 
       Assert.areEqual(
         'Published seats for Chugim come back when you publish again.',
         said.seatsLeft
       );
-      Assert.areEqual(first, leftOn);
-      Assert.areEqual(second, runNow(onPublished).Schedule__c);
-      ElectiveRun__c own = runNow(camp.runId);
+      Assert.areEqual(PublishedSeats.first, leftOn);
+      Assert.areEqual(second, PublishedSeats.runNow(onPublished).Schedule__c);
+      ElectiveRun__c own = PublishedSeats.runNow(camp.runId);
       Assert.areEqual(camp.scheduleId, own.Schedule__c);
       Assert.areEqual(1, own.Revision__c.intValue(), 'Not touched');
     }
@@ -294,7 +235,7 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void seatsFollowAWeekPublishedFromTheOtherScreen() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(2);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       Database.update(
         new ElectiveRun__c(
           Id = camp.runId,
@@ -302,34 +243,20 @@ private class SeatsFollowPublishTest {
         ),
         AccessLevel.USER_MODE
       );
-      Schedule__c generated = new Schedule__c(
-        Program__c = camp.ids.get('Main'),
-        Week__c = camp.ids.get('Week 1'),
-        Name = 'Generated Schedule',
-        Status__c = 'Draft',
-        Origin__c = 'Generated'
-      );
-      Database.insert(generated, AccessLevel.USER_MODE);
-      ScheduleDaySaves.write(
-        generated.Id,
-        new List<ScheduleDaySaves.DaySave>{
-          new ScheduleDaySaves.DaySave(
-            MONDAY,
-            camp.grid(new List<String>{ '1,', '1,' }),
-            null
-          )
-        }
-      );
+      Id generated = PublishedSeats.generatedDraft(camp);
 
       Test.startTest();
-      Id second = published(GeneratedDrafts.lockedToEdit(generated.Id), first);
-      ElectiveRun__c run = runNow(camp.runId);
+      Id second = PublishedSeats.published(
+        GeneratedDrafts.lockedToEdit(generated),
+        PublishedSeats.first
+      );
+      ElectiveRun__c run = PublishedSeats.runNow(camp.runId);
       SchedulePublish.unpublish(ManualDrafts.locked(camp.scheduleId), second);
       Test.stopTest();
 
       Assert.areEqual(second, run.Schedule__c);
       Assert.areEqual('Chugim · Week 1 · Generated Schedule', run.Name);
-      Assert.areEqual(generated.Id, runNow(camp.runId).Schedule__c);
+      Assert.areEqual(generated, PublishedSeats.runNow(camp.runId).Schedule__c);
     }
   }
 
@@ -337,19 +264,19 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void anotherProgramsSeatsStayWhereTheyAre() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(2);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       Id teens = TestData.program(camp.ids.get('Season'), 'Teens').Id;
       Id teensWeek = PublishedTestData.schedule(teens, camp.ids.get('Week 1'))
         .Id;
-      Id theirs = anotherRun(camp, teensWeek);
+      Id theirs = PublishedSeats.anotherRun(camp, teensWeek);
 
       Test.startTest();
       changeLunch(camp);
-      Id second = publish(camp.scheduleId, first);
+      Id second = PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
       Test.stopTest();
 
-      Assert.areEqual(second, runNow(camp.runId).Schedule__c);
-      Assert.areEqual(teensWeek, runNow(theirs).Schedule__c);
+      Assert.areEqual(second, PublishedSeats.runNow(camp.runId).Schedule__c);
+      Assert.areEqual(teensWeek, PublishedSeats.runNow(theirs).Schedule__c);
     }
   }
 
@@ -358,7 +285,7 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void aLargeSaveUnderWayGoesOnToItsEnd() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(4);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(4);
       ElectiveSeatSaves.rowBound = 5;
       ElectiveBigSave.part = 3;
       ElectiveBigSave.holdInTest = true;
@@ -368,8 +295,8 @@ private class SeatsFollowPublishTest {
       Test.startTest();
       save.execute(null, new List<Object>{ 0 });
       takeChugimOffGroupB(camp);
-      Id second = publish(camp.scheduleId, first);
-      Decimal saving = runNow(camp.runId).SaveTotal__c;
+      Id second = PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
+      Decimal saving = PublishedSeats.runNow(camp.runId).SaveTotal__c;
       save.execute(null, new List<Object>{ 1 });
       save.execute(null, new List<Object>{ 2 });
       save.finish(null);
@@ -391,18 +318,18 @@ private class SeatsFollowPublishTest {
     User narrowed = NarrowedScheduler.schedulerWithoutElectiveRuns();
     ElectiveSeatsCamp camp;
     System.runAs(scheduler) {
-      camp = onPublished(2);
+      camp = PublishedSeats.onPublished(2);
       changeLunch(camp);
     }
     Id second;
     System.runAs(narrowed) {
       Assert.isFalse(Schema.sObjectType.ElectiveRun__c.isAccessible());
       Test.startTest();
-      second = publish(camp.scheduleId, first);
+      second = PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
       Test.stopTest();
     }
     System.runAs(scheduler) {
-      Assert.areEqual(second, runNow(camp.runId).Schedule__c);
+      Assert.areEqual(second, PublishedSeats.runNow(camp.runId).Schedule__c);
     }
   }
 
@@ -411,8 +338,8 @@ private class SeatsFollowPublishTest {
   static void anAgentIsToldWhichSeatsStayedOnWhatWasPublished() {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
-      first = publish(camp.scheduleId, null);
-      anotherRun(camp, first);
+      PublishedSeats.first = PublishedSeats.publish(camp.scheduleId, null);
+      PublishedSeats.anotherRun(camp, PublishedSeats.first);
 
       Test.startTest();
       String said = new AgentUnpublish()
@@ -443,7 +370,7 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void seatsThatCannotMoveLeaveTheWeekPublished() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(2);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       Schedule__c otherWeeks = new Schedule__c(
         Program__c = camp.ids.get('Main'),
         Week__c = camp.ids.get('Week 2'),
@@ -458,15 +385,18 @@ private class SeatsFollowPublishTest {
       Test.startTest();
       String refused;
       try {
-        SchedulePublish.unpublish(ManualDrafts.locked(camp.scheduleId), first);
+        SchedulePublish.unpublish(
+          ManualDrafts.locked(camp.scheduleId),
+          PublishedSeats.first
+        );
       } catch (DmlException e) {
         refused = e.getMessage();
       }
       Test.stopTest();
 
       Assert.isNotNull(refused);
-      ElectiveRun__c run = runNow(camp.runId);
-      Assert.areEqual(first, run.Schedule__c);
+      ElectiveRun__c run = PublishedSeats.runNow(camp.runId);
+      Assert.areEqual(PublishedSeats.first, run.Schedule__c);
       Assert.areEqual('Published', run.Schedule__r.Status__c);
     }
   }
@@ -475,15 +405,21 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void withItsDraftGoneTheSeatsGoToTheOneOnScreen() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(2);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       // As Salesforce leaves it when that draft is deleted.
       publishedFrom(null);
 
       Test.startTest();
-      SchedulePublish.unpublish(ManualDrafts.locked(camp.scheduleId), first);
+      SchedulePublish.unpublish(
+        ManualDrafts.locked(camp.scheduleId),
+        PublishedSeats.first
+      );
       Test.stopTest();
 
-      Assert.areEqual(camp.scheduleId, runNow(camp.runId).Schedule__c);
+      Assert.areEqual(
+        camp.scheduleId,
+        PublishedSeats.runNow(camp.runId).Schedule__c
+      );
     }
   }
 
@@ -492,7 +428,7 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void seatsLeftOnAnEarlierScheduleComeBackWithTheirFinalOnes() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(2);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       Database.update(
         new ElectiveRun__c(Id = camp.runId, Status__c = 'Final'),
         AccessLevel.USER_MODE
@@ -500,14 +436,22 @@ private class SeatsFollowPublishTest {
 
       Test.startTest();
       changeLunch(camp);
-      Id second = publish(camp.scheduleId, first);
-      Id change = anotherRun(camp, first);
+      Id second = PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
+      Id change = PublishedSeats.anotherRun(camp, PublishedSeats.first);
       openLunch(camp);
-      Id third = publish(camp.scheduleId, second);
+      Id third = PublishedSeats.publish(camp.scheduleId, second);
       Test.stopTest();
 
-      Assert.areEqual(third, runNow(camp.runId).Schedule__c, 'The final seats');
-      Assert.areEqual(third, runNow(change).Schedule__c, 'The change of them');
+      Assert.areEqual(
+        third,
+        PublishedSeats.runNow(camp.runId).Schedule__c,
+        'The final seats'
+      );
+      Assert.areEqual(
+        third,
+        PublishedSeats.runNow(change).Schedule__c,
+        'The change of them'
+      );
     }
   }
 
@@ -517,20 +461,23 @@ private class SeatsFollowPublishTest {
   static void ofOneSetsDraftSeatsOnTwoSchedulesOnlyTheNewerGo() {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
-      first = publish(camp.scheduleId, null);
+      PublishedSeats.first = PublishedSeats.publish(camp.scheduleId, null);
 
       Test.startTest();
       changeLunch(camp);
-      Id second = publish(camp.scheduleId, first);
-      Id older = anotherRun(camp, first);
-      Id newer = anotherRun(camp, second);
+      Id second = PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
+      Id older = PublishedSeats.anotherRun(camp, PublishedSeats.first);
+      Id newer = PublishedSeats.anotherRun(camp, second);
       openLunch(camp);
-      Id third = publish(camp.scheduleId, second);
+      Id third = PublishedSeats.publish(camp.scheduleId, second);
       Test.stopTest();
 
       // The two schedules may be made in the same second; the higher Id is then the newer.
-      Assert.areEqual(third, runNow(newer).Schedule__c);
-      Assert.areEqual(first, runNow(older).Schedule__c);
+      Assert.areEqual(third, PublishedSeats.runNow(newer).Schedule__c);
+      Assert.areEqual(
+        PublishedSeats.first,
+        PublishedSeats.runNow(older).Schedule__c
+      );
     }
   }
 
@@ -539,16 +486,16 @@ private class SeatsFollowPublishTest {
   static void seatsMadeWhileThePublishWaitedGoToo() {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
-      first = publish(camp.scheduleId, null);
+      PublishedSeats.first = PublishedSeats.publish(camp.scheduleId, null);
       changeLunch(camp);
 
       Test.startTest();
       PublishedRuns.hold(camp.scheduleId);
-      Id made = anotherRun(camp, first);
-      Id second = publish(camp.scheduleId, first);
+      Id made = PublishedSeats.anotherRun(camp, PublishedSeats.first);
+      Id second = PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
       Test.stopTest();
 
-      Assert.areEqual(second, runNow(made).Schedule__c);
+      Assert.areEqual(second, PublishedSeats.runNow(made).Schedule__c);
     }
   }
 
@@ -556,13 +503,13 @@ private class SeatsFollowPublishTest {
   @IsTest
   static void anAiSaveOfSeatsReadBeforeThePublishIsRefused() {
     System.runAs(TestData.scheduler()) {
-      ElectiveSeatsCamp camp = onPublished(2);
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
       // Only the published week's seats, so the AI finds one set of them.
       ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
 
       Test.startTest();
       changeLunch(camp);
-      publish(camp.scheduleId, first);
+      PublishedSeats.publish(camp.scheduleId, PublishedSeats.first);
       String refused;
       try {
         new AgentMoveElectiveSeat()

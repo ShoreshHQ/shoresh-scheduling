@@ -569,6 +569,36 @@ private class ChoicesImportTest {
 
   // ---------------------------------------------------------------- refused
 
+  // ELECT-2.8, ELECT-2.12: an import holds its set, the run once there is one, and the schedule, so
+  // a Publish or Unpublish either waits for it or is seen by it.
+  @IsTest
+  static void anImportHoldsItsRunItsSetAndItsSchedule() {
+    System.runAs(TestData.scheduler()) {
+      ChoicesCamp camp = new ChoicesCamp();
+      ChoicesImport.Request request = camp.request();
+      request.campers.add(
+        withChoices(camper(2, 'Maya Fernwood', '1001'), archeryThenDrama(camp))
+      );
+
+      Test.startTest();
+      Integer before = ChoicesImport.holdPlace(
+        request.electiveSetId,
+        request.weekId,
+        request.scheduleId
+      );
+      ChoicesImportController.bringInChoices(JSON.serialize(request));
+      Integer after = ChoicesImport.holdPlace(
+        request.electiveSetId,
+        request.weekId,
+        request.scheduleId
+      );
+      Test.stopTest();
+
+      Assert.areEqual(2, before, 'The set and the schedule');
+      Assert.areEqual(3, after, 'And the run');
+    }
+  }
+
   // ELECT-2.5 (Greg 2026-11-12): a saved version is never the week's schedule, last year's
   // imported one included; with no current schedule the refusal names the one thing to do.
   @IsTest

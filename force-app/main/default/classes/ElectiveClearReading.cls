@@ -67,6 +67,8 @@ public with sharing class ElectiveClearReading {
         Name,
         Week__c,
         ElectiveSet__c,
+        Schedule__r.Status__c,
+        Schedule__r.PublishedAt__c,
         Status__c,
         Revision__c,
         FinalizedAt__c,
@@ -97,7 +99,7 @@ public with sharing class ElectiveClearReading {
       week.seats += seats;
       rowsOfRun.put(run.Id, seats);
       if (run.Status__c == ElectiveClear.COMMITTED) {
-        week.working.add(run.Name);
+        week.addWorking(run);
       } else {
         week.finals++;
         week.lastFinalized = later(week.lastFinalized, run.FinalizedAt__c);
