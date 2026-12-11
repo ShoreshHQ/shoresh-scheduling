@@ -28,6 +28,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- Your AI app can now tell which of Shoresh's actions only read and which change something, so it
+  no longer has to ask you before just looking; Shoresh's own questions stay the same (2026-12-11,
+  batch 2026-12-11).
 - Manual Build's Apply to other weeks works for every camp, Monday onto Monday, not only camps
   with numbered days (2026-12-10, #709 in batch 2026-12-10-3).
 - The app is called Shoresh Scheduling in the App Launcher, on its tab and in Flow Builder

@@ -13,7 +13,7 @@ const {
   parentPort,
   workerData
 } = require("worker_threads");
-const { CAPABILITIES } = require("./capabilities");
+const { CAPABILITIES, annotationsOf, hints } = require("./capabilities");
 
 const NAME = "run_script";
 const TIME_LIMIT_MS = 120000;
@@ -57,7 +57,13 @@ function scriptTool(actions = CAPABILITIES) {
         }
       },
       required: ["script"]
-    }
+    },
+    // A script can make any change that doesn't ask first, a publish included, so it is labelled
+    // as the most any of them does (API-1.183).
+    annotations: annotationsOf({
+      title: "Run several Shoresh actions at once",
+      hints: hints(false, true, false, true)
+    })
   };
 }
 

@@ -6,7 +6,7 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { CAPABILITIES, byName } = require("./capabilities");
+const { CAPABILITIES, byName, annotationsOf } = require("./capabilities");
 const {
   call,
   sfInstalled,
@@ -103,16 +103,17 @@ function forTheAi(capability) {
 }
 
 /**
- * The tool list an AI tool sees; a schedule read names Shoresh's view of the week. Last, code mode
+ * The tool list an AI tool sees, each labelled as what it does (API-1.183); a schedule read names Shoresh's view of the week. Last, code mode
  * for the AI (API-1.118): one script making many of these calls.
  */
 function tools() {
   return [
     ...CAPABILITIES.map(forTheAi).map(
-      ({ name, description, inputSchema, showsWeek }) => ({
+      ({ name, description, inputSchema, showsWeek, title, hints }) => ({
         name,
         description,
         inputSchema,
+        annotations: annotationsOf({ title, hints }),
         ...(showsWeek ? { _meta: { ui: { resourceUri: WEEK_VIEW.uri } } } : {})
       })
     ),
