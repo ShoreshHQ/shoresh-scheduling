@@ -249,7 +249,7 @@ private class SeatsFollowPublishTest {
       Assert.areEqual(second, runNow(onPublished).Schedule__c);
       ElectiveRun__c own = runNow(camp.runId);
       Assert.areEqual(camp.scheduleId, own.Schedule__c);
-      Assert.areEqual(1, own.Revision__c, 'Not touched');
+      Assert.areEqual(1, own.Revision__c.intValue(), 'Not touched');
     }
   }
 
@@ -340,7 +340,7 @@ private class SeatsFollowPublishTest {
       ElectiveSeats.RunView shown = ElectiveSeatsController.openRun(camp.runId);
       Test.stopTest();
 
-      Assert.areEqual(8, saving, 'Still saving');
+      Assert.areEqual(8, saving.intValue(), 'Still saving');
       Assert.isNull(shown.save, 'The save is over');
       Assert.areEqual(second, shown.run.scheduleId);
       Assert.areEqual(8, shown.seats.size());
