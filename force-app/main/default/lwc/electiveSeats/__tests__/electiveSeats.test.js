@@ -678,20 +678,20 @@ describe("By offering", () => {
     changeSeat.mockRejectedValue({
       body: {
         message:
-          "Someone else changed these seats since you opened them. Reload the page to see them."
+          "These seats have changed since you opened them. Reload the page to see them."
       }
     });
     $$(element, ".lock-button")[0].click();
     await flush();
     expect(text($(element, '[data-id="error"]'))).toBe(
-      "That seat wasn't changed. Someone else changed these seats since you opened them. Reload the page to see them."
+      "That seat wasn't changed. These seats have changed since you opened them. Reload the page to see them."
     );
   });
   describe("a refused change keeps the cursor on what asked, never the page", () => {
     const refuse = () =>
       changeSeat.mockRejectedValue({
         body: {
-          message: "Someone else changed these seats since you opened them."
+          message: "These seats have changed since you opened them."
         }
       });
     const openArchery = async (element) => {

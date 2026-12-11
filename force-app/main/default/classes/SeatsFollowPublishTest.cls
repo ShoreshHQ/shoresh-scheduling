@@ -75,6 +75,30 @@ private class SeatsFollowPublishTest {
     );
   }
 
+  /** Monday's Lunch Open again, as it was before changeLunch. */
+  private static void openLunch(ElectiveSeatsCamp camp) {
+    ScheduleDaySaves.write(
+      camp.scheduleId,
+      new List<ScheduleDaySaves.DaySave>{
+        new ScheduleDaySaves.DaySave(
+          MONDAY,
+          camp.grid(new List<String>{ '1,', '1,' }),
+          2
+        )
+      }
+    );
+  }
+
+  /** The first published schedule, as if published from this draft (null: one since deleted). */
+  private static void publishedFrom(Id draftId) {
+    PublishedGuard.allow();
+    Database.update(
+      new Schedule__c(Id = first, SourceSchedule__c = draftId),
+      AccessLevel.SYSTEM_MODE
+    );
+    PublishedGuard.done();
+  }
+
   private static ElectiveRun__c runNow(Id runId) {
     return [
       SELECT
@@ -163,9 +187,7 @@ private class SeatsFollowPublishTest {
       Assert.areEqual(second, run.Schedule__c);
       Assert.isTrue(
         stale != null &&
-        stale.startsWith(
-          'Someone else changed these seats since you opened them.'
-        ),
+        stale.startsWith('These seats have changed since you opened them.'),
         stale
       );
       Assert.areEqual(
@@ -217,21 +239,28 @@ private class SeatsFollowPublishTest {
       camp.assign(camp.everyoneInDrama(1));
 
       Test.startTest();
-      SchedulePublish.unpublish(ManualDrafts.locked(camp.scheduleId), first);
+      Integer before = Limits.getQueries();
+      SchedulePublish.Result said = ManualBuildController.unpublish(
+        camp.scheduleId,
+        first
+      );
+      Integer used = Limits.getQueries() - before;
       ElectiveRun__c unpublished = runNow(camp.runId);
       publish(camp.scheduleId, null);
       ElectiveSeats.RunView shown = ElectiveSeatsController.openRun(camp.runId);
       Test.stopTest();
 
       Assert.areEqual(camp.scheduleId, unpublished.Schedule__c);
+      Assert.isNull(said.seatsLeft, 'None stayed behind');
+      Assert.isTrue(used <= 16, 'Unpublish stays bounded: ' + used);
       Assert.areEqual(camp.scheduleId, shown.run.scheduleId);
       Assert.isFalse(shown.scheduleChanged);
       Assert.areEqual(4, shown.seats.size());
     }
   }
 
-  // ELECT-2.12, ELECT-2.8: the draft has seats of its own for that elective set: Unpublish mixes
-  // neither, and the next Publish takes the published ones along. The draft's own never move.
+  // ELECT-2.12, ELECT-2.8, CORE-6.1: the draft has seats of its own for that elective set: Unpublish mixes
+  // neither and says so, and the next Publish takes the published ones along. The draft's own never move.
   @IsTest
   static void seatsTheDraftAlreadyHasAreNeverMixedWithThePublishedOnes() {
     System.runAs(TestData.scheduler()) {
@@ -240,11 +269,18 @@ private class SeatsFollowPublishTest {
       Id onPublished = anotherRun(camp, first);
 
       Test.startTest();
-      SchedulePublish.unpublish(ManualDrafts.locked(camp.scheduleId), first);
+      SchedulePublish.Result said = SchedulePublish.unpublish(
+        ManualDrafts.locked(camp.scheduleId),
+        first
+      );
       Id leftOn = runNow(onPublished).Schedule__c;
       Id second = publish(camp.scheduleId, null);
       Test.stopTest();
 
+      Assert.areEqual(
+        'Published seats for Chugim come back when you publish again.',
+        said.seatsLeft
+      );
       Assert.areEqual(first, leftOn);
       Assert.areEqual(second, runNow(onPublished).Schedule__c);
       ElectiveRun__c own = runNow(camp.runId);
@@ -367,6 +403,199 @@ private class SeatsFollowPublishTest {
     }
     System.runAs(scheduler) {
       Assert.areEqual(second, runNow(camp.runId).Schedule__c);
+    }
+  }
+
+  // ELECT-2.12: the agent's answer says it as the screens do.
+  @IsTest
+  static void anAgentIsToldWhichSeatsStayedOnWhatWasPublished() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      first = publish(camp.scheduleId, null);
+      anotherRun(camp, first);
+
+      Test.startTest();
+      String said = new AgentUnpublish()
+        .run(
+          new Map<String, Object>{
+            'season' => [
+              SELECT Name
+              FROM Season__c
+              WHERE Id = :camp.ids.get('Season')
+              WITH SYSTEM_MODE
+            ]
+            .Name,
+            'week' => 'Week 1',
+            'program' => 'Main',
+            'schedule' => ManualDrafts.NAME
+          }
+        );
+      Test.stopTest();
+
+      Assert.areEqual(
+        'Unpublished Week 1. Published seats for Chugim come back when you publish again.',
+        said
+      );
+    }
+  }
+
+  // ELECT-2.12: the seats can't be moved: nothing is unpublished.
+  @IsTest
+  static void seatsThatCannotMoveLeaveTheWeekPublished() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = onPublished(2);
+      Schedule__c otherWeeks = new Schedule__c(
+        Program__c = camp.ids.get('Main'),
+        Week__c = camp.ids.get('Week 2'),
+        Name = 'Week 2',
+        Status__c = 'Draft',
+        Origin__c = 'Manual'
+      );
+      Database.insert(otherWeeks, AccessLevel.USER_MODE);
+      // Seats are never on another week's schedule (ElectiveRunTriggers), so this move is refused.
+      publishedFrom(otherWeeks.Id);
+
+      Test.startTest();
+      String refused;
+      try {
+        SchedulePublish.unpublish(ManualDrafts.locked(camp.scheduleId), first);
+      } catch (DmlException e) {
+        refused = e.getMessage();
+      }
+      Test.stopTest();
+
+      Assert.isNotNull(refused);
+      ElectiveRun__c run = runNow(camp.runId);
+      Assert.areEqual(first, run.Schedule__c);
+      Assert.areEqual('Published', run.Schedule__r.Status__c);
+    }
+  }
+
+  // ELECT-2.12: the draft the week was published from is gone: the one on screen has the seats.
+  @IsTest
+  static void withItsDraftGoneTheSeatsGoToTheOneOnScreen() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = onPublished(2);
+      // As Salesforce leaves it when that draft is deleted.
+      publishedFrom(null);
+
+      Test.startTest();
+      SchedulePublish.unpublish(ManualDrafts.locked(camp.scheduleId), first);
+      Test.stopTest();
+
+      Assert.areEqual(camp.scheduleId, runNow(camp.runId).Schedule__c);
+    }
+  }
+
+  // ELECT-2.12: a Change made of final seats as the week was published again is left a schedule
+  // behind them: the next Publish brings it.
+  @IsTest
+  static void seatsLeftOnAnEarlierScheduleComeBackWithTheirFinalOnes() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = onPublished(2);
+      Database.update(
+        new ElectiveRun__c(Id = camp.runId, Status__c = 'Final'),
+        AccessLevel.USER_MODE
+      );
+
+      Test.startTest();
+      changeLunch(camp);
+      Id second = publish(camp.scheduleId, first);
+      Id change = anotherRun(camp, first);
+      openLunch(camp);
+      Id third = publish(camp.scheduleId, second);
+      Test.stopTest();
+
+      Assert.areEqual(third, runNow(camp.runId).Schedule__c, 'The final seats');
+      Assert.areEqual(third, runNow(change).Schedule__c, 'The change of them');
+    }
+  }
+
+  // ELECT-2.12, ELECT-2.8: one set's draft seats on two earlier schedules: the newer go, and the
+  // older stay, never two drafts of one set on a schedule.
+  @IsTest
+  static void ofOneSetsDraftSeatsOnTwoSchedulesOnlyTheNewerGo() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      first = publish(camp.scheduleId, null);
+
+      Test.startTest();
+      changeLunch(camp);
+      Id second = publish(camp.scheduleId, first);
+      Id older = anotherRun(camp, first);
+      Id newer = anotherRun(camp, second);
+      openLunch(camp);
+      Id third = publish(camp.scheduleId, second);
+      Test.stopTest();
+
+      // The two schedules may be made in the same second; the higher Id is then the newer.
+      Assert.areEqual(third, runNow(newer).Schedule__c);
+      Assert.areEqual(first, runNow(older).Schedule__c);
+    }
+  }
+
+  // ELECT-2.12: seats made on the published schedule while a publish of it waited go too.
+  @IsTest
+  static void seatsMadeWhileThePublishWaitedGoToo() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      first = publish(camp.scheduleId, null);
+      changeLunch(camp);
+
+      Test.startTest();
+      PublishedRuns.hold(camp.scheduleId);
+      Id made = anotherRun(camp, first);
+      Id second = publish(camp.scheduleId, first);
+      Test.stopTest();
+
+      Assert.areEqual(second, runNow(made).Schedule__c);
+    }
+  }
+
+  // ELECT-2.12: seats an AI read before the week was published again are not saved over.
+  @IsTest
+  static void anAiSaveOfSeatsReadBeforeThePublishIsRefused() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = onPublished(2);
+      // Only the published week's seats, so the AI finds one set of them.
+      ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+
+      Test.startTest();
+      changeLunch(camp);
+      publish(camp.scheduleId, first);
+      String refused;
+      try {
+        new AgentMoveElectiveSeat()
+          .run(
+            new Map<String, Object>{
+              'season' => [
+                SELECT Name
+                FROM Season__c
+                WHERE Id = :camp.ids.get('Season')
+                WITH SYSTEM_MODE
+              ]
+              .Name,
+              'week' => 'Week 1',
+              'elective_set' => 'Chugim',
+              'camper' => 'Synthetic Camper 1',
+              'day' => 'Monday',
+              'time' => 'Period 1',
+              'elective' => 'Archery',
+              'seen' => camp.runId +
+              ':' +
+              view.revision.intValue()
+            }
+          );
+      } catch (AgentWeeks.ConflictException e) {
+        refused = e.getMessage();
+      }
+      Test.stopTest();
+
+      Assert.isTrue(
+        refused != null && refused.contains('so nothing was changed'),
+        refused
+      );
+      Assert.areEqual(camp.ids.get('o:Drama'), camp.mondaySeat(0).Offering__c);
     }
   }
 }

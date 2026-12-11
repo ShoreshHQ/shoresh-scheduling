@@ -20,13 +20,14 @@ public with sharing class PublishedRows {
   /**
    * Unpublish: the published schedules kept as history (keepAsHistory), their elective seats on
    * the draft the week was published from (the one on screen with that one gone): all or nothing.
+   * The elective sets whose seats stayed, the draft having its own (PublishedRuns.moveTo).
    */
-  public void unpublish(Schedule__c draft, String publishedName) {
+  public Set<Id> unpublish(Schedule__c draft, String publishedName) {
     Savepoint beforeUnpublish = Database.setSavepoint();
     PublishedGuard.allow();
     try {
       keepAsHistory(schedules, publishedName, CampClock.zoneOfDraft(draft));
-      seatRuns.moveTo(PublishedRuns.draftOf(current(), draft));
+      return seatRuns.moveTo(PublishedRuns.draftOf(current(), draft));
     } catch (Exception e) {
       Database.rollback(beforeUnpublish);
       throw e;
@@ -37,10 +38,10 @@ public with sharing class PublishedRows {
 
   /**
    * Every published schedule of the week (one, unless some were made another way), locked until
-   * this publish or unpublish ends, their elective seats first. Salesforce allows no ORDER BY with a lock, so the newest is found here.
+   * this publish or unpublish ends, then their elective seats as they are now (PublishedRuns.hold
+   * held them first). Salesforce allows no ORDER BY with a lock, so the newest is found here.
    */
-  public static PublishedRows locked(Id programId, Id weekId) {
-    PublishedRuns seatRuns = PublishedRuns.held(programId, weekId);
+  public static PublishedRows locked(Schedule__c draft) {
     List<Schedule__c> schedules = [
       SELECT
         Id,
@@ -54,14 +55,14 @@ public with sharing class PublishedRows {
         SourceSchedule__r.Origin__c
       FROM Schedule__c
       WHERE
-        Program__c = :programId
-        AND Week__c = :weekId
+        Program__c = :draft.Program__c
+        AND Week__c = :draft.Week__c
         AND Status__c = :SchedulePublish.PUBLISHED
       WITH USER_MODE
       LIMIT 200
       FOR UPDATE
     ];
-    return new PublishedRows(schedules, seatRuns);
+    return new PublishedRows(schedules, PublishedRuns.of(draft, schedules));
   }
 
   /** The newest of them (latest made; the higher Id on a tie), or null for none. */

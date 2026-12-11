@@ -1127,6 +1127,17 @@ describe("c-manual-build: Unpublish", () => {
     );
   });
 
+  // ELECT-2.12, CORE-6.1
+  it("unpublishing says which elective seats stayed on what was published", async () => {
+    const element = await render(finished(PUBLISHED));
+    const seatsLeft =
+      "Published seats for Chugim come back when you publish again.";
+    unpublish.mockResolvedValue({ ...UNPUBLISHED, seatsLeft });
+    await clickUnpublish(element);
+    await answerUnpublish(element, true);
+    expect(notice(element)).toBe(`Unpublished Week 1. ${seatsLeft}`);
+  });
+
   it("publishing after unpublishing is a first publish: it goes at once", async () => {
     const element = await render(finished(PUBLISHED));
     unpublish.mockResolvedValue(UNPUBLISHED);

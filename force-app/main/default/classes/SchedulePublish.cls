@@ -96,6 +96,9 @@ public with sharing class SchedulePublish {
     // Nothing to do: the published schedule already is the draft as it is.
     @AuraEnabled
     public Boolean unchanged = false;
+    // Unpublish: said of elective seats kept off the draft, which has its own (PublishedRuns).
+    @AuraEnabled
+    public String seatsLeft;
   }
 
   /**
@@ -206,10 +209,7 @@ public with sharing class SchedulePublish {
     ManualBuildSetupNow.asShown(draft, readable(days));
     WeekNow week = new WeekNow(days, ScheduleSpecials.now(draft.Week__c, days));
     ScheduleSpecials.refuseUnreadable(week.specials);
-    PublishedRows published = PublishedRows.locked(
-      draft.Program__c,
-      draft.Week__c
-    );
+    PublishedRows published = PublishedRows.locked(draft);
     Schedule__c replaced = published.current();
     if ((replaced == null ? null : replaced.Id) != seenPublishedId) {
       result.publishedChanged = true;
@@ -241,22 +241,23 @@ public with sharing class SchedulePublish {
    */
   public static Result unpublish(Schedule__c draft, Id seenPublishedId) {
     Result result = new Result();
-    PublishedRows published = PublishedRows.locked(
-      draft.Program__c,
-      draft.Week__c
-    );
+    PublishedRows published = PublishedRows.locked(draft);
     Schedule__c current = published.current();
     if (current == null || current.Id != seenPublishedId) {
       result.publishedChanged = true;
       return result;
     }
-    published.unpublish(draft, publishedName(draft));
+    result.seatsLeft = PublishedRuns.leftWords(
+      published.unpublish(draft, publishedName(draft)),
+      draft.Program__r.Season__r.Camp__c
+    );
     return result;
   }
 
   /**
-   * The draft's days copied as the week's published schedule, the ones replaced kept as history and
-   * their elective runs moved to it: all or nothing. False (nothing written) when someone else's publish took the week's key.
+   * The draft's days copied as the week's published schedule, the ones replaced kept as history
+   * and their elective runs moved to it: all or nothing. False (nothing written) when someone
+   * else's publish took the week's key.
    */
   private static Boolean wroteCopy(
     Schedule__c draft,

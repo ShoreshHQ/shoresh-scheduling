@@ -10,14 +10,20 @@
  * open are read again before they are saved.
  *
  * One elective set's runs are never mixed with others of it: a set that already has a run where
- * they would go keeps its own where they are, and the next Publish takes them along.
+ * they would go keeps its own where they are, Unpublish says so (CORE-6.1), and the next Publish
+ * takes them along.
  *
  * In system mode on purpose (reviewer-notes.md, the register's row 16): the seats follow the
  * schedule whoever publishes it, so someone who can publish but can't see or change elective
  * runs neither leaves them behind nor is refused. Sharing still applies. It writes only the
- * schedule, name and revision of runs on the week's own published schedules, and returns nothing.
+ * schedule, name and revision of runs on the week's own published schedules, and gives back only
+ * the names of sets the person can read themself.
  */
 public with sharing class PublishedRuns {
+  // What hold found in this request, and the draft it was for, until the publish reads them (of).
+  private static PublishedRuns held;
+  private static Id heldFor;
+
   private List<ElectiveRun__c> runs;
 
   private PublishedRuns(List<ElectiveRun__c> runs) {
@@ -25,32 +31,101 @@ public with sharing class PublishedRuns {
   }
 
   /**
-   * The runs on the week's published schedule, or left on one it had before (Unpublish left
-   * them), held until the save ends. Held before the published schedules themselves
-   * (PublishedRows.locked), the order a Finalize takes: its run, then its schedule.
+   * First in a Publish or Unpublish of this draft, before the draft is locked: the runs on the
+   * week's published schedules, then their elective sets, held until the request ends. That is the
+   * order an import takes (ChoicesImport.holdPlace: runs, set, then the schedule its run goes on)
+   * and a Finalize (run, then schedule), so none of them waits for another in a circle, and an
+   * import into the draft can't make a set's second run there meanwhile (ELECT-2.8). How many
+   * rows were held.
    */
-  public static PublishedRuns held(Id programId, Id weekId) {
-    return new PublishedRuns(
+  public static Integer hold(Id draftId) {
+    held = new PublishedRuns(
       [
         SELECT
           Id,
           Name,
+          Status__c,
           Revision__c,
           ElectiveSet__c,
           Schedule__c,
           Schedule__r.Id,
+          Schedule__r.Program__c,
           Schedule__r.Origin__c,
           Schedule__r.CreatedDate
         FROM ElectiveRun__c
         WHERE
-          Week__c = :weekId
-          AND Schedule__r.Program__c = :programId
+          Week__c IN (SELECT Week__c FROM Schedule__c WHERE Id = :draftId)
           AND (Schedule__r.Status__c = :SchedulePublish.PUBLISHED
           OR Schedule__r.PublishedAt__c != NULL)
         WITH SYSTEM_MODE
         FOR UPDATE
       ]
     );
+    heldFor = draftId;
+    Set<Id> setIds = new Set<Id>();
+    for (ElectiveRun__c run : held.runs) {
+      setIds.add(run.ElectiveSet__c);
+    }
+    return setIds.isEmpty()
+      ? 0
+      : held.runs.size() +
+        [
+          SELECT Id
+          FROM ElectiveSet__c
+          WHERE Id IN :setIds
+          WITH SYSTEM_MODE
+          FOR UPDATE
+        ]
+        .size();
+  }
+
+  /**
+   * The runs on the week's published schedule, or left on one it had before. Read once the
+   * published schedules are locked (published), so a run made on it while this
+   * publish waited goes too. With none, nothing can have been made on it: what hold found.
+   */
+  public static PublishedRuns of(
+    Schedule__c draft,
+    List<Schedule__c> published
+  ) {
+    PublishedRuns found = published.isEmpty() && heldFor == draft.Id
+      ? held.ofProgram(draft.Program__c)
+      : new PublishedRuns(read(draft));
+    heldFor = null;
+    return found;
+  }
+
+  private static List<ElectiveRun__c> read(Schedule__c draft) {
+    return [
+      SELECT
+        Id,
+        Name,
+        Status__c,
+        Revision__c,
+        ElectiveSet__c,
+        Schedule__c,
+        Schedule__r.Id,
+        Schedule__r.Origin__c,
+        Schedule__r.CreatedDate
+      FROM ElectiveRun__c
+      WHERE
+        Week__c = :draft.Week__c
+        AND Schedule__r.Program__c = :draft.Program__c
+        AND (Schedule__r.Status__c = :SchedulePublish.PUBLISHED
+        OR Schedule__r.PublishedAt__c != NULL)
+      WITH SYSTEM_MODE
+      FOR UPDATE
+    ];
+  }
+
+  private PublishedRuns ofProgram(Id programId) {
+    List<ElectiveRun__c> its = new List<ElectiveRun__c>();
+    for (ElectiveRun__c run : runs) {
+      if (run.Schedule__r.Program__c == programId) {
+        its.add(run);
+      }
+    }
+    return new PublishedRuns(its);
   }
 
   /**
@@ -66,10 +141,16 @@ public with sharing class PublishedRuns {
       : onScreen;
   }
 
-  /** The runs, each set's from the newest schedule that has any, moved to this one (its Id, Origin__c). */
-  public void moveTo(Schedule__c target) {
+  /**
+   * The runs moved to this schedule (its Id, Origin__c): each set's from the newest schedule with
+   * any, its Committed and its Final each, so a Change made of a Final one as it moved is picked
+   * up by a later publish and two Committed never meet. A set with runs there already keeps its
+   * own where they are: the sets so left.
+   */
+  public Set<Id> moveTo(Schedule__c target) {
+    Set<Id> left = new Set<Id>();
     if (runs.isEmpty()) {
-      return;
+      return left;
     }
     Set<Id> setsThere = new Set<Id>();
     for (ElectiveRun__c run : [
@@ -80,13 +161,12 @@ public with sharing class PublishedRuns {
     ]) {
       setsThere.add(run.ElectiveSet__c);
     }
-    Map<Id, Id> newest = newestBySet();
+    Map<String, Id> newest = newestOfEach();
     List<ElectiveRun__c> going = new List<ElectiveRun__c>();
     for (ElectiveRun__c run : runs) {
-      if (
-        !setsThere.contains(run.ElectiveSet__c) &&
-        newest.get(run.ElectiveSet__c) == run.Schedule__c
-      ) {
+      if (setsThere.contains(run.ElectiveSet__c)) {
+        left.add(run.ElectiveSet__c);
+      } else if (newest.get(keyOf(run)) == run.Schedule__c) {
         // Never its save's progress: one in the background goes on and ends there (ElectiveBigSave).
         going.add(
           new ElectiveRun__c(
@@ -99,22 +179,55 @@ public with sharing class PublishedRuns {
       }
     }
     Database.update(going, AccessLevel.SYSTEM_MODE);
+    return left;
   }
 
-  /** Each elective set's newest schedule among those its runs are on. */
-  private Map<Id, Id> newestBySet() {
-    Map<Id, List<Schedule__c>> schedules = new Map<Id, List<Schedule__c>>();
-    for (ElectiveRun__c run : runs) {
-      if (!schedules.containsKey(run.ElectiveSet__c)) {
-        schedules.put(run.ElectiveSet__c, new List<Schedule__c>());
-      }
-      schedules.get(run.ElectiveSet__c).add(run.Schedule__r);
+  /**
+   * "Published seats for Chugim come back when you publish again.": said of the sets Unpublish
+   * left (moveTo), in the camp's words; null for none. Names only the sets the person can read.
+   */
+  public static String leftWords(Set<Id> setIds, Id campId) {
+    if (setIds.isEmpty()) {
+      return null;
     }
-    Map<Id, Id> result = new Map<Id, Id>();
-    for (Id setId : schedules.keySet()) {
-      result.put(setId, PublishedRows.newest(schedules.get(setId)).Id);
+    List<String> names = new List<String>();
+    if (Schema.sObjectType.ElectiveSet__c.isAccessible()) {
+      for (ElectiveSet__c item : [
+        SELECT Name
+        FROM ElectiveSet__c
+        WHERE Id IN :setIds
+        WITH USER_MODE
+        ORDER BY Name, Id
+      ]) {
+        names.add(item.Name);
+      }
+    }
+    return 'Published ' +
+      CampLabels.forCamp(campId).pluralInSentence('Seats') +
+      (names.isEmpty()
+        ? ''
+        : ' for ' + String.join(names, names.size() == 2 ? ' and ' : ', ')) +
+      ' come back when you publish again.';
+  }
+
+  /** The newest schedule with runs of each set and status (keyOf). */
+  private Map<String, Id> newestOfEach() {
+    Map<String, List<Schedule__c>> schedules = new Map<String, List<Schedule__c>>();
+    for (ElectiveRun__c run : runs) {
+      if (!schedules.containsKey(keyOf(run))) {
+        schedules.put(keyOf(run), new List<Schedule__c>());
+      }
+      schedules.get(keyOf(run)).add(run.Schedule__r);
+    }
+    Map<String, Id> result = new Map<String, Id>();
+    for (String key : schedules.keySet()) {
+      result.put(key, PublishedRows.newest(schedules.get(key)).Id);
     }
     return result;
+  }
+
+  private static String keyOf(ElectiveRun__c run) {
+    return run.ElectiveSet__c + ':' + run.Status__c;
   }
 
   /**

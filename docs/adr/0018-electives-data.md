@@ -449,7 +449,7 @@ at a place.
     by Archery)."), against the place's groups that fit. Otherwise it keeps a version of the run's schedule (reason Electives
     finalized, `ManualVersions.keepWithReason`) and points `FinalSchedule__c` at it, copies the
     activity's, place's and bunk's names onto the seats, and makes the run **Final** with when and
-    by whom. A final run never changes: every save to it is refused ('"Chugim · Week 3" is final,
+    by whom. A final run's choices and seats never change: every save to it is refused ('"Chugim · Week 3" is final,
     so its seats can't change. Start a new version first.'). It reads "Final · 14 Oct · Greg".
 34. **Out of date** (desktop ADR 09-23 amendment 2026-09-24: on the run's own screen, never a
     banner): a final run is shown as it was finalized, its times from the version kept; when where
@@ -933,19 +933,30 @@ screen, and other programs' electives.
     - **Publish again**: in the same save every run of the replaced schedule, Committed and Final,
       moves to the new one. Only `Schedule__c` moves, with the schedule's word in the run's own
       name when the other screen published it; the revision goes up by one, so seats open on a
-      screen or read by an AI are refused as changed until read again. A save in the background
-      (choice 63) goes on to its end: it checks its own count, not the schedule, and its times
-      fingerprint is the old schedule's, so a changed week says so.
+      screen or read by an AI are refused as changed until read again, naming no one ("These seats
+      have changed since you opened them."): the director may have published it themself. A save in
+      the background (choice 63) checks its own count, not the schedule, so it goes on; but one
+      whose part waits longer for a publish than Salesforce lets it (10 seconds) stops, and the
+      director is shown that as for any big save that stops.
     - **Unpublish** moves them to the draft it was published from (`SourceSchedule__c`; the draft
       on screen if that one is gone), where the director goes on working. They stay on it when the
       week is published again, as any seats on a draft do. Not kept hidden until the next publish,
       since that is the fault being fixed; not a flag to bring them back by themselves, since the
       director may have assigned again on the draft meanwhile.
     - **Never mixed**: a set that already has runs on that draft keeps the unpublished ones on
-      the old schedule; the next Publish takes them along, as it does any run left on an earlier
-      published schedule of the week (each set's newest).
+      the old schedule. Unpublish says so on both screens and to an AI (CORE-6.1: "Published seats
+      for Chugim come back when you publish again."), and the next Publish takes them along, as it
+      does any run left on an earlier published schedule of the week: of each set, the Committed
+      and the Final on the newest schedule that has one. An older Committed one, where a newer has
+      taken its place, stays where it is: one set never has two on a schedule (ELECT-2.8).
     - **System mode** (reviewer-notes.md, row 16): the runs are found and moved whoever publishes.
-      They are held before the published schedules, as Finalize holds its run before its schedule,
-      so the two don't deadlock.
+    - **Order of locks**: the runs on the week's published schedules, then their sets, then the
+      draft, then the published schedules, after which the runs are read again, so one made while
+      the publish waited goes too. An import takes its runs, its set, then the schedule its new run
+      goes on; a Finalize its run, then its schedule. With the draft locked first, as Publish did,
+      an import into it (holding the set, waiting for the draft) and an Unpublish (the other way
+      round) could stop each other; so each screen's and AI's Publish and Unpublish holds the runs
+      and sets before its draft (`PublishedRuns.hold`). Holding the set keeps an import from making
+      a second Committed run on the draft meanwhile (ELECT-2.8).
     - The desktop has no Publish (ADR 2026-09-17 D9), and no other answer was recorded.
     - Tests: Apex `SeatsFollowPublishTest`.

@@ -827,6 +827,7 @@ describe("c/buildWeek: Publish and Unpublish", () => {
         lines: ["Nothing will be published for this Session."],
         publishedId: "pub1",
         week: "p1|w1",
+        weekName: "Week 1",
         scheduleId: "sc1"
       });
       expect(screen.publishing).toBe(true);
@@ -856,6 +857,23 @@ describe("c/buildWeek: Publish and Unpublish", () => {
       expect(screen.tellSchedulesChanged).toHaveBeenCalledWith(true, "p1|w1");
       expect(screen.publishing).toBe(false);
       expect(screen.focusOn).toBe("unpublish");
+    });
+
+    // ELECT-2.12, CORE-6.1
+    it("says which elective seats stayed on what was published, even with another week shown", async () => {
+      const seatsLeft =
+        "Published seats for Chugim come back when you publish again.";
+      const answer = { publishedChanged: false, seatsLeft };
+      const here = askedUnpublish();
+      here.adapter.unpublish.mockResolvedValue(answer);
+      await here.week.answerUnpublish(true);
+      expect(here.said).toEqual([`done: Unpublished Week 1. ${seatsLeft}`]);
+      const away = askedUnpublish();
+      away.adapter.unpublish.mockResolvedValue(answer);
+      away.state.week = "p1|w2";
+      away.screen.weekName = "Week 2";
+      await away.week.answerUnpublish(true);
+      expect(away.said).toEqual([`done: Unpublished Week 1. ${seatsLeft}`]);
     });
 
     it("another week shown while Versions is read is told for the week unpublished (WEEK-6.7)", async () => {

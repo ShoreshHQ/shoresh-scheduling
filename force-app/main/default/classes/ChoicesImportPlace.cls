@@ -161,7 +161,7 @@ public with sharing class ChoicesImportPlace {
     Decimal now = run?.Revision__c;
     if (now != request.runRevision) {
       throw new ChangedSinceException(
-        'Someone else imported choices for these seats since you started. Choose the file again to see them.'
+        'These seats have changed since you started. Choose the file again to see them.'
       );
     }
   }

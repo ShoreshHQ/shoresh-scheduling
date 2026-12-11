@@ -511,7 +511,7 @@ private class ChoicesImportTest {
       Test.stopTest();
 
       Assert.areEqual(
-        'Someone else imported choices for these seats since you started. Choose the file again to see them.',
+        'These seats have changed since you started. Choose the file again to see them.',
         message
       );
     }
@@ -545,7 +545,7 @@ private class ChoicesImportTest {
       String stale = refusal(ai);
       Test.stopTest();
 
-      String words = 'Someone else imported choices for these seats since you started. Choose the file again to see them.';
+      String words = 'These seats have changed since you started. Choose the file again to see them.';
       Assert.areEqual(words, fromNoRun);
       Assert.areEqual(words, stale);
       List<ElectiveRun__c> runs = [
