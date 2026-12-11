@@ -4,8 +4,9 @@
  * gives the steps that reach them, as the week stands now. Publish alone does nothing while the
  * draft is as it was published, so a week with something published is unpublished first; one with
  * nothing published has no Unpublish, so none is named. In a season of several programs the week is
- * named with the seats' program, "Week 1 (Teens)": each publishes its own. For
- * ElectiveClearReading, in user mode: two queries, and only when there are such seats.
+ * named with the seats' program, "Week 1 (Teens)": each publishes its own; so is what an AI reads of
+ * the seats (workingEarlierRead). For ElectiveClearReading, in user mode: two queries, and only
+ * when there are such seats.
  */
 public with sharing class ElectiveClearEarlier {
   /** Fills each week's workingEarlierWhy, from the season's runs and its weeks by Id. */
@@ -37,13 +38,21 @@ public with sharing class ElectiveClearEarlier {
     for (String place : byPlace.keySet()) {
       ElectiveRun__c run = byPlace.get(place)[0];
       ElectiveClear.WeekCounts week = weeks.get(run.Week__c);
-      String named =
-        week.name + (ofProgram.get(run.Schedule__r.Program__c) ?? '');
+      String program = ofProgram.get(run.Schedule__r.Program__c);
+      String named = week.name + (program == null ? '' : ' (' + program + ')');
       week.workingEarlierWhy.add(why(byPlace.get(place), named, has));
+      for (ElectiveRun__c each : byPlace.get(place)) {
+        week.workingEarlierRead.add(
+          each.Name +
+            ' (' +
+            (program == null ? '' : program + ', ') +
+            'on an earlier published schedule)'
+        );
+      }
     }
   }
 
-  /** Each program as said after a week's name, " (Teens)": none in a season of one program. */
+  /** Each program's name by Id, to say after a week's: none in a season of one program. */
   private static Map<Id, String> programsNamed(Id seasonId) {
     Map<Id, String> result = new Map<Id, String>();
     for (Program__c program : [
@@ -52,7 +61,7 @@ public with sharing class ElectiveClearEarlier {
       WHERE Season__c = :seasonId
       WITH USER_MODE
     ]) {
-      result.put(program.Id, ' (' + program.Name + ')');
+      result.put(program.Id, program.Name);
     }
     return result.size() > 1 ? result : new Map<Id, String>();
   }

@@ -75,6 +75,9 @@ public with sharing class ElectiveClear {
     // What Clear says of them, each with the steps that reach it (ElectiveClearEarlier).
     @AuraEnabled
     public List<String> workingEarlierWhy = new List<String>();
+    // Each of them as an AI reads it, its program named in a season of several, as the steps name
+    // it ("Chugim · Week 1 (Teens, on an earlier published schedule)"; ElectiveClearEarlier).
+    public List<String> workingEarlierRead = new List<String>();
 
     /** A Committed run of the week (its Name and schedule). */
     public void addWorking(ElectiveRun__c run) {
@@ -85,9 +88,7 @@ public with sharing class ElectiveClear {
     /** Every Committed run, as an AI reads them. */
     public List<String> unfinished() {
       List<String> result = working.clone();
-      for (String run : workingEarlier) {
-        result.add(run + ' (on an earlier published schedule)');
-      }
+      result.addAll(workingEarlierRead);
       return result;
     }
   }

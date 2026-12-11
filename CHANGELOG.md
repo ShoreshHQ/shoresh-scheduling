@@ -28,8 +28,12 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
-- A locked cell holding an activity that's off this week keeps its location when Generate builds
-  the week, so nothing else is put there (2026-12-11).
+- An activity that's off this week keeps its location when Generate builds the week around its
+  locked cell, and when Fill the open cells fills around it, locked or not, so nothing else is put
+  there (2026-12-11).
+- When Clear is held up by elective seats left on an earlier published schedule, in a season of
+  several programs its steps name the week with that program ("Publish Week 1 (Teens), then
+  finalize, then clear."), and so does what your AI reads of those seats (2026-12-11).
 - An elective counts as one group at its location for each division taking it, not one for every
   bunk, so six bunks sharing Archery no longer fill a field six times over, and Finalize no longer
   calls it double-booked; a location electives really do overfill is listed while you build the
