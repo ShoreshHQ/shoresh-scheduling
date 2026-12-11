@@ -6,6 +6,12 @@
     "reason": "a wiki page name (the venture's wiki, outside the product)"
   },
   {
+    "path": ".claude/rules/apex.md",
+    "text": "shoresh-test",
+    "bucket": "D",
+    "reason": "the test org alias"
+  },
+  {
     "path": ".claude/skills/design-systems-slds-apply/SKILL.md",
     "text": "shoresh-test",
     "bucket": "D",
