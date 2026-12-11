@@ -270,7 +270,8 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     ),
     electivePlaces: readElectivePlaces(
       input.electiveOfferings,
-      input.activities
+      input.activities,
+      input.programs
     ),
     mode: input.mode === MODE.FILL_OPEN ? MODE.FILL_OPEN : MODE.FULL,
     seed: `${input.programId || ""}|${weekId || ""}|${option}`,
@@ -537,7 +538,8 @@ export function checkGeneratedWeek(input) {
     ),
     electivePlaces: readElectivePlaces(
       input.electiveOfferings,
-      input.activities
+      input.activities,
+      input.programs
     ),
     // The locks, so a cell locked empty isn't counted as one to fill (G4).
     locks: new Set(

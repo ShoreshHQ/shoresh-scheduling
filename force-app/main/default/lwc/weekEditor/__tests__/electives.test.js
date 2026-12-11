@@ -342,6 +342,40 @@ describe("c-week-editor: elective sets", () => {
     expect(checked.cells.filled).toBe(without.element.checked.cells.filled);
   });
 
+  // GEN-2.2, GEN-9.12
+  it("counts a division's bunks taking it as one group at a place, and lists a place it overfills", async () => {
+    // Both bunks in Chugim, which has Swim at the Pool and Soccer on the Field, each for one group.
+    const held = (divisions) => ({
+      setup: {
+        ...SETUP,
+        programs: [
+          {
+            divisions: divisions.map((groups, i) => ({
+              division: { Id: `div${i}` },
+              groups: groups.map((id) => ({ Id: id }))
+            }))
+          }
+        ]
+      }
+    });
+    const week = [
+      [FLAGPOLE, CHUGIM],
+      ["1,2,", "1,2,"]
+    ];
+    const together = await render(...week, held([["g1", "g2"]]));
+    expect(together.element.measure.look).toEqual([]);
+    const apart = await render(...week, held([["g1"], ["g2"]]));
+    expect(apart.element.measure.look).toEqual([
+      expect.objectContaining({
+        kind: "overlapping",
+        text: "Chugim · Monday · Period 2: More Bunks at Pool than fit · More Bunks at Field than fit",
+        groupId: "g1",
+        dateValue: "2026-06-29",
+        blockId: "t2"
+      })
+    ]);
+  });
+
   it("offers Set it up on a cell a file noted as an elective", async () => {
     const setUpWith = jest
       .fn()

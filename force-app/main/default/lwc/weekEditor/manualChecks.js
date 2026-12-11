@@ -23,7 +23,8 @@ export function electivePlacesOf(setup) {
   const electives = (setup && setup.electives) || {};
   return readElectivePlaces(
     electives.offerings || [],
-    (setup || {}).activities
+    (setup || {}).activities,
+    (setup || {}).programs
   );
 }
 

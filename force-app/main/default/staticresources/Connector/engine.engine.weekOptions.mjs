@@ -158,9 +158,12 @@ function placeProblems(st, act, group, d, b) {
     found.push(RULE.PLACE_CAPACITY);
   }
   // Same division only holds whoever arrived first, so the result can't depend on order.
+  const electives = st.electiveDivisions.get(`${locId}|${d}|${b}`);
   if (
     (act.sameDivision &&
-      (others > 0 || occupants.some((o) => o.division !== group.division))) ||
+      (others > 0 ||
+        occupants.some((o) => o.division !== group.division) ||
+        (electives && [...electives].some((x) => x !== group.division)))) ||
     occupants.some((o) => o.sameDivision && o.division !== group.division)
   ) {
     found.push(RULE.SAME_DIVISION);

@@ -70,8 +70,8 @@ private class ElectiveRunChecksTest {
     }
   }
 
-  // ELECT-5.13: the Range fits two bunks. Chugim's two bunks are there (Archery) on Monday's
-  // Period 1, and Teens' published week has Teen 1 at Archery then too: three where two fit, so
+  // ELECT-5.13: the Range fits one group. Juniors' Chugim is there (Archery) on Monday's
+  // Period 1, and Teens' published week has Teen 1 at Archery then too: two where one fits, so
   // Finalize is refused, naming what the other program does there. Before, only this program's
   // bunks were counted and it was finalized without a word.
   @IsTest
@@ -81,7 +81,7 @@ private class ElectiveRunChecksTest {
       Location__c range = new Location__c(
         Season__c = camp.ids.get('Season'),
         Name = 'Range',
-        GroupsThatFit__c = 2
+        GroupsThatFit__c = 1
       );
       Database.insert(range, AccessLevel.USER_MODE);
       Database.update(
@@ -109,7 +109,7 @@ private class ElectiveRunChecksTest {
     }
   }
 
-  // ELECT-5.13: with room for everyone (the Range fits three), the other program counts and
+  // ELECT-5.13: with room for everyone (the Range fits two), the other program counts and
   // Finalize goes through.
   @IsTest
   static void anotherProgramWithRoomLeftFinalizes() {
@@ -118,7 +118,7 @@ private class ElectiveRunChecksTest {
       Location__c range = new Location__c(
         Season__c = camp.ids.get('Season'),
         Name = 'Range',
-        GroupsThatFit__c = 3
+        GroupsThatFit__c = 2
       );
       Database.insert(range, AccessLevel.USER_MODE);
       Database.update(
@@ -133,6 +133,155 @@ private class ElectiveRunChecksTest {
       Test.stopTest();
 
       Assert.areEqual('Final', view.run.status);
+    }
+  }
+
+  /** A Range that fits one group, where Archery is. */
+  private static Id archeryAtARangeForOne(ElectiveSeatsCamp camp) {
+    Location__c range = new Location__c(
+      Season__c = camp.ids.get('Season'),
+      Name = 'Range',
+      GroupsThatFit__c = 1
+    );
+    Database.insert(range, AccessLevel.USER_MODE);
+    Database.update(
+      new Activity__c(Id = camp.ids.get('Archery'), Location__c = range.Id),
+      AccessLevel.USER_MODE
+    );
+    return range.Id;
+  }
+
+  private static String finalizeNow(ElectiveSeatsCamp camp) {
+    ElectiveSeats.RunView view = camp.assign(camp.everyoneInDrama(1));
+    return finalizeRefusal(camp.runId, view.revision);
+  }
+
+  // ELECT-5.15 (Greg 2026-12-11): two bunks of Juniors take Chugim together, and the Range fits
+  // one group. Only the campers who chose Archery are there, so that is one group. Before, each
+  // bunk counted there, and Finalize was refused as double-booked.
+  @IsTest
+  static void bunksOfOneDivisionTakingAnElectiveAreOneGroupAtItsPlace() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      archeryAtARangeForOne(camp);
+      Test.startTest();
+      Assert.isNull(finalizeNow(camp));
+      Test.stopTest();
+      Assert.areEqual(
+        'Final',
+        [SELECT Status__c FROM ElectiveRun__c WHERE Id = :camp.runId].Status__c
+      );
+    }
+  }
+
+  // ELECT-5.15, ELECT-4.10: the bunks in No division share one session, so they are one group.
+  @IsTest
+  static void bunksInNoDivisionTakingAnElectiveAreOneGroupAtItsPlace() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      archeryAtARangeForOne(camp);
+      Database.update(
+        new Division__c(Id = camp.ids.get('Juniors'), NoDivision__c = true),
+        AccessLevel.USER_MODE
+      );
+      Division__c holding = new Division__c(
+        Program__c = camp.ids.get('Main'),
+        Name = 'Group B',
+        NoDivision__c = true
+      );
+      Database.insert(holding, AccessLevel.USER_MODE);
+      Database.update(
+        new Group__c(Id = camp.ids.get('Group B'), Division__c = holding.Id),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      Assert.isNull(finalizeNow(camp));
+      Test.stopTest();
+    }
+  }
+
+  // ELECT-5.15: Seniors hold Chugim then too, but Archery isn't set up for them, so none of their
+  // campers are at the Range.
+  @IsTest
+  static void anElectiveNotOpenToADivisionPutsNoneOfItAtThePlace() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      archeryAtARangeForOne(camp);
+      Division__c seniors = TestData.division(camp.ids.get('Main'), 'Seniors');
+      Database.update(
+        new Group__c(Id = camp.ids.get('Group B'), Division__c = seniors.Id),
+        AccessLevel.USER_MODE
+      );
+      Database.insert(
+        new ActivityEligibility__c(
+          Activity__c = camp.ids.get('Archery'),
+          Division__c = camp.ids.get('Juniors')
+        ),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      Assert.isNull(finalizeNow(camp));
+      Test.stopTest();
+    }
+  }
+
+  // ELECT-5.15: two electives of one set at one place are two groups there.
+  @IsTest
+  static void twoElectivesOfASetAtOnePlaceAreTwoGroupsThere() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      Id rangeId = archeryAtARangeForOne(camp);
+      Database.update(
+        new Activity__c(Id = camp.ids.get('Pottery'), Location__c = rangeId),
+        AccessLevel.USER_MODE
+      );
+      Test.startTest();
+      Assert.areEqual(
+        'Double-booked on the schedule (Range, Monday, Period 1; Range, Tuesday, Period 1). Fix it, then finalize.',
+        finalizeNow(camp)
+      );
+      Test.stopTest();
+    }
+  }
+
+  // ELECT-5.15: another set on the schedule then counts the same way. On Monday, Group B takes
+  // Arts in place of Chugim, and Arts' Ceramics is at the Range too: two groups where one fits.
+  @IsTest
+  static void anotherSetAtThePlaceThenCountsToo() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(1);
+      Id rangeId = archeryAtARangeForOne(camp);
+      Database.update(
+        new Activity__c(Id = camp.ids.get('Ceramics'), Location__c = rangeId),
+        AccessLevel.USER_MODE
+      );
+      ElectiveSet__c arts = new ElectiveSet__c(
+        Season__c = camp.ids.get('Season'),
+        Name = 'Arts'
+      );
+      Database.insert(arts, AccessLevel.USER_MODE);
+      Database.insert(
+        new Offering__c(
+          ElectiveSet__c = arts.Id,
+          Activity__c = camp.ids.get('Ceramics'),
+          Seats__c = 5
+        ),
+        AccessLevel.USER_MODE
+      );
+      ScheduleGrid both = camp.grid(new List<String>{ '1,', '2,' });
+      both.items.add(new ScheduleGrid.Item('E', arts.Id, 'Arts'));
+      ScheduleDaySaves.write(
+        camp.scheduleId,
+        new List<ScheduleDaySaves.DaySave>{
+          new ScheduleDaySaves.DaySave(MONDAY, both, 1)
+        }
+      );
+      Test.startTest();
+      Assert.areEqual(
+        'Double-booked on the schedule (Range, Monday, Period 1). Fix it, then finalize.',
+        finalizeNow(camp)
+      );
+      Test.stopTest();
     }
   }
 

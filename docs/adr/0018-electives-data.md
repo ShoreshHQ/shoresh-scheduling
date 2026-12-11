@@ -332,9 +332,16 @@ desktop's picker can; here an activity is added on Activities first), the linked
     `readElectivePlaces`). Like a fixed or recurring activity it counts toward "more groups than
     fit" and never carries the dot itself, so an activity put at one of those places beside it is
     dotted (`checks.js placeCapacity`), and the generator sends a bunk there only by bending that
-    rule (`week.js keepRun`). As on the desktop, each bunk in the set counts at every one of its
-    places, though its campers spread across them; a camp whose places are set up to fit one bunk
-    will see that. The same holds for "same division only" (architecture review 2026-11-30, GEN-9.11):
+    rule (`week.js keepRun`). **How many groups that is** (Greg, 2026-12-11: "You already set how
+    many kids Archery takes, so six bunks sharing it would be fine."; GEN-2.2, ELECT-5.15): only
+    the campers who chose an elective are at its place, so each elective offered is one group
+    there for each elective time (choice 30: a division's bunks holding the set then, or all
+    those in No division), however many bunks take it. A division the elective isn't open to puts
+    no one there; two electives of one set at one place are two groups. This differs from the
+    desktop on purpose: there, and here until then, each bunk in the set counted at every one of
+    its places, so six bunks' Chugim filled a field six times over. A place electives alone
+    overfill is listed in the Why list (GEN-9.12), since no activity there carries the dot.
+    "Same division only" is asked of every bunk in the set, as before (architecture review 2026-11-30, GEN-9.11):
     a one-division activity at one of those places beside another division's bunk in the set is
     dotted, as the build already kept it away. Other programs' published electives are not counted yet.
 25. **It is not counted as placed** (desktop: elective cells don't count toward "placed"; the
@@ -443,7 +450,7 @@ at a place.
     of the set's times ("Double-booked on the schedule (Range, Tuesday, Period 3). Fix it, then
     finalize."): `ElectivePlaceClashes` counts, at those times only, each activity, fixed and
     recurring activity at its place and each elective set at the places of its confirmed, open
-    offerings, for every bunk (as choice 24 and the desktop's `routeConflicts.js`), and other
+    offerings, once for each elective time that offers it (choice 24), and other
     programs' groups there then as the build screens' dots count them (`OtherProgramUse`; ELECT-5.13,
     architecture review 2026-11-30: "Double-booked on the schedule (Range, Monday, Period 1, in use
     by Archery)."), against the place's groups that fit. Otherwise it keeps a version of the run's schedule (reason Electives

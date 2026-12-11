@@ -7038,6 +7038,78 @@ describe("Shoresh for AI tools and the command line", () => {
   });
 
   // API-1.44, API-1.45, API-1.143
+  // GEN-9.12, API-1.30
+  it("electivesOverfillingAPlaceAreSaid: read_week_checks lists a place elective sets alone overfill, on either schedule", async () => {
+    const LWC = "../../force-app/main/default/lwc";
+    const checks = async () => familyModules("checks");
+    const { draft } = require(
+      `${LWC}/weekEditor/__tests__/data/draftFixture.js`
+    );
+    const SET = "a0X000000000001AAA";
+    const week = draft(
+      [{ kind: "E", id: SET, name: "Chugim" }],
+      [",1,", ",1,"]
+    );
+    const activities = [{ Id: "a3", Name: "Soccer", Location__c: "field" }];
+    const locations = [{ Id: "field", Name: "Field", GroupsThatFit__c: 1 }];
+    const inDivisions = (...ids) => ({
+      activities,
+      programs: [
+        {
+          divisions: ids.map((groups, i) => ({
+            division: { Id: `div${i}` },
+            groups: groups.map((Id) => ({ Id }))
+          }))
+        }
+      ],
+      electives: {
+        offerings: [{ Id: "o1", ElectiveSet__c: SET, Activity__c: "a3" }]
+      }
+    });
+    const either = {
+      "Manual Build": {
+        draft: {
+          ...week,
+          activityRecords: activities,
+          locationRecords: locations
+        }
+      },
+      "Generated Schedule": {
+        inputs: {
+          programId: "p1",
+          weekId: "w1",
+          days: week.schedule.days,
+          groups: ["g1", "g2"].map((Id) => ({ Id, Name: Id })),
+          activities,
+          locations
+        }
+      }
+    };
+    const saidOf = async (schedule, setup) => {
+      const read = { ...either[schedule], setup, labels: [], accepted: "[]" };
+      const got = await call(
+        "read_week_checks",
+        { season: "Summer 2026", week: "Week 1", program: "Main", schedule },
+        {
+          run: async () => `HTTP/1.1 200\n\n${JSON.stringify(read)}`,
+          checks,
+          edits: async () => familyModules("edits")
+        }
+      );
+      return JSON.parse(got.text).to_look_at;
+    };
+    for (const schedule of Object.keys(either)) {
+      expect(await saidOf(schedule, inDivisions(["g1"], ["g2"]))).toEqual([
+        {
+          line: "Chugim · Monday · Period 2: More groups at Field than fit",
+          can_accept: false
+        }
+      ]);
+      // One division's bunks taking it together are one group there.
+      expect(await saidOf(schedule, inDivisions(["g1", "g2"]))).toBeUndefined();
+    }
+  });
+
   it("manualBuildAsItsScreen: on a Manual Build week, read_week_checks measures the draft as its week editor does, and move_cell works the edit out with the editor's own module and sends it without locks", async () => {
     const LWC = "../../force-app/main/default/lwc";
     const checks = async () => familyModules("checks");

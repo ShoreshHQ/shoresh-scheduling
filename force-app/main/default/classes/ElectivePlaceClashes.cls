@@ -2,10 +2,11 @@
  * Double-booked on the schedule (electives slice E7; repo ADR 0018 choice 33): the places that hold
  * more groups than fit at a time a run's elective set is on the schedule, the check Finalize makes
  * (desktop finalizeElectiveRun.js step 2, engine/routeConflicts.js). Each bunk's item there counts
- * at its places (ElectivePlaces); a place holds its "groups that fit" (at least 1). Only the times
- * the run's set is placed are looked at. Other programs' groups at the same place and time count
+ * at its place, and an elective once for each elective time that offers it, however many bunks
+ * take it together (ElectivePlaces; ELECT-5.15, Greg 2026-12-11); a place holds its "groups that
+ * fit" (at least 1). Only the times the run's set is placed are looked at. Other programs' groups at the same place and time count
  * too (ELECT-5.13, ElectivePlaceOthers), so two programs' bunks at one pool are double-booked.
- * Six queries, thirteen when the season has another program.
+ * At most seven queries, fourteen when the season has another program.
  */
 public with sharing class ElectivePlaceClashes {
   private ElectiveRunState state;
@@ -37,13 +38,43 @@ public with sharing class ElectivePlaceClashes {
       if (!counts.containsKey(slots[i])) {
         counts.put(slots[i], new Map<Id, Integer>());
       }
-      Map<Id, Integer> here = counts.get(slots[i]);
-      for (Id place : places.of(items[i])) {
-        here.put(place, (here.containsKey(place) ? here.get(place) : 0) + 1);
-      }
+      addOne(counts.get(slots[i]), places.of(items[i]));
     }
+    addElectives(counts, places);
     others.addTo(counts, state.run);
     return over(counts);
+  }
+
+  private static void addOne(Map<Id, Integer> here, Id place) {
+    if (place != null) {
+      here.put(place, (here.containsKey(place) ? here.get(place) : 0) + 1);
+    }
+  }
+
+  /**
+   * Each set's electives at those times: one group at its place for each elective time offering
+   * it (ElectiveTimes: a day, time block and division, or all the bunks in No division).
+   */
+  private void addElectives(
+    Map<String, Map<Id, Integer>> counts,
+    ElectivePlaces places
+  ) {
+    for (Id setId : places.setIds) {
+      ElectiveTimes times = setId == state.run.ElectiveSet__c
+        ? state.live
+        : places.timesOf(setId, state);
+      for (ElectivePeriod at : times.periods) {
+        Map<Id, Integer> here = counts.get(
+          ElectiveTimes.slotOf(at.day, at.blockId)
+        );
+        if (here == null) {
+          continue;
+        }
+        for (Id offeringId : at.offeringIds) {
+          addOne(here, places.ofOffering(offeringId));
+        }
+      }
+    }
   }
 
   private void readDay(ScheduleDays.DayGrid day) {

@@ -90,6 +90,8 @@ export function engineInputOf(base, { days, terms, setup }) {
     // The season's offerings: an elective set on the grid takes up their places (ADR 0018
     // slice E5).
     electiveOfferings: electives.offerings || [],
+    // The season's programs, for which groups take an elective together (GEN-2.2).
+    programs: (setup && setup.programs) || [],
     // The camp's normal first day of the week: an early-week goal counts from it.
     firstDay: campFirstDay(setup),
     // The camp's "In a short week" choice: keep each weekly minimum, or lower it (WEEK-4.2).

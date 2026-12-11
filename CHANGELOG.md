@@ -28,6 +28,10 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Changed
 
+- An elective counts as one group at its location for each division taking it, not one for every
+  bunk, so six bunks sharing Archery no longer fill a field six times over, and Finalize no longer
+  calls it double-booked; a location electives really do overfill is listed while you build the
+  week (2026-12-11).
 - Your AI app can now tell which of Shoresh's actions only read and which change something, so it
   no longer has to ask you before just looking; Shoresh's own questions stay the same (2026-12-11,
   #712 in batch 2026-12-11).
