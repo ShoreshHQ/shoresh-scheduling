@@ -18,6 +18,11 @@
  * (ChoicesImportTest).
  */
 public with sharing class ChoicesImport {
+  // How many queries had been made when the last import held its place, and the rows it held, so a
+  // test sees that bringIn held, and that it came first.
+  @TestVisible
+  private static List<Integer> held;
+
   public static final String COMMITTED = 'Committed';
   public static final String FINAL_STATUS = 'Final';
   // Remembered answers to "a choice name Shoresh doesn't know" (ImportAnswers), by name.
@@ -315,11 +320,12 @@ public with sharing class ChoicesImport {
    * made it a saved version is seen when it is read (ELECT-2.5, ChoicesImportPlace), and one that
    * comes later waits and takes the new run along (ELECT-2.12). Runs first, the order every other
    * save takes (a seat save holds the run, ElectiveRunState.held, and a run's save also locks its
-   * set). Held until the request ends; how many rows were held.
+   * set). Held until the request ends.
    */
-  @TestVisible
-  private static Integer holdPlace(Id setId, Id weekId, Id scheduleId) {
-    return [
+  private static void holdPlace(Id setId, Id weekId, Id scheduleId) {
+    Integer queries = Limits.getQueries();
+    Integer rows =
+      [
         SELECT Id
         FROM ElectiveRun__c
         WHERE
@@ -346,6 +352,7 @@ public with sharing class ChoicesImport {
         FOR UPDATE
       ]
       .size();
+    held = new List<Integer>{ queries, rows };
   }
 
   public static Season__c seasonOf(Id seasonId) {

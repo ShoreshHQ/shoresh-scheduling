@@ -82,10 +82,12 @@ public with sharing class ElectiveClear {
         .add(run.Name);
     }
 
-    /** Every Committed run, wherever it is. */
+    /** Every Committed run, as an AI reads them. */
     public List<String> unfinished() {
       List<String> result = working.clone();
-      result.addAll(workingEarlier);
+      for (String run : workingEarlier) {
+        result.add(run + ' (on an earlier published schedule)');
+      }
       return result;
     }
   }

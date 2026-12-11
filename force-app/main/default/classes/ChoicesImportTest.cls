@@ -581,21 +581,17 @@ private class ChoicesImportTest {
       );
 
       Test.startTest();
-      Integer before = ChoicesImport.holdPlace(
-        request.electiveSetId,
-        request.weekId,
-        request.scheduleId
-      );
+      Integer before = Limits.getQueries();
       ChoicesImportController.bringInChoices(JSON.serialize(request));
-      Integer after = ChoicesImport.holdPlace(
-        request.electiveSetId,
-        request.weekId,
-        request.scheduleId
-      );
+      List<Integer> first = ChoicesImport.held;
+      // Its check saw no run, so it is refused, its place held by then.
+      refusal(request);
+      List<Integer> second = ChoicesImport.held;
       Test.stopTest();
 
-      Assert.areEqual(2, before, 'The set and the schedule');
-      Assert.areEqual(3, after, 'And the run');
+      Assert.areEqual(before, first[0], 'Before anything is read');
+      Assert.areEqual(2, first[1], 'The set and the schedule');
+      Assert.areEqual(3, second[1], 'And the run');
     }
   }
 

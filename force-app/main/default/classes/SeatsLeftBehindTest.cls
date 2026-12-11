@@ -79,10 +79,10 @@ private class SeatsLeftBehindTest {
     }
   }
 
-  // ELECT-2.12: an AI's Publish and Unpublish hold the seats as it finds the week, before the
-  // draft is locked for it, and again as the screen's own does.
+  // ELECT-2.12: an AI's Publish and Unpublish hold the seats themselves, as well as the screen's
+  // own that they call. That theirs comes before the draft's lock is not proved here.
   @IsTest
-  static void anAisPublishAndUnpublishHoldTheSeatsFirst() {
+  static void anAisPublishAndUnpublishHoldTheSeatsThemselves() {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
       Map<String, Object> week = asked(
@@ -179,6 +179,8 @@ private class SeatsLeftBehindTest {
 
       Test.startTest();
       String bothSaid = clearRefused(camp);
+      String anAiReads = new AgentElectivesToClear()
+        .run(new Map<String, Object>{ 'season' => seasonOf(camp).Name });
       Database.update(
         new ElectiveRun__c(Id = own, Status__c = 'Final'),
         AccessLevel.USER_MODE
@@ -193,6 +195,12 @@ private class SeatsLeftBehindTest {
         bothSaid
       );
       Assert.areEqual(earlier, leftSaid);
+      Assert.isTrue(
+        anAiReads.contains(
+          'still being worked on: Chugim · Week 1, Chugim · Week 1 (on an earlier published schedule)'
+        ),
+        anAiReads
+      );
       Assert.areEqual(
         2,
         [
