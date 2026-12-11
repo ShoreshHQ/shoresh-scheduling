@@ -140,10 +140,19 @@ describe("planRain", () => {
       ...day([",1,", ",,", ",9,", ",9,"]),
       items: [...ITEMS, { kind: "E", id: SET, name: "Chugim" }]
     };
-    const places = new Map([[SET, ["gymnasium"]]]);
-    const result = planRain(d, rainModel(draft(), [d], places));
+    const placesWith = (sessionOf) =>
+      new Map([
+        [SET, [{ activityId: "judo", locationId: "gymnasium", sessionOf }]]
+      ]);
+    const apart = placesWith((groupId) => `division of ${groupId}`);
+    const result = planRain(d, rainModel(draft(), [d], apart));
     expect(result.switches).toEqual([]);
     expect(at(result.full)).toEqual(["0|1"]);
+    // GEN-2.2: of one division, the two bunks taking it are one group there, so the Gym has room.
+    const together = placesWith(() => "juniors");
+    expect(at(planRain(d, rainModel(draft(), [d], together)).switches)).toEqual(
+      ["0|1"]
+    );
     // Without the set's places, the Gym looks empty and the switch is made.
     expect(at(planRain(d, rainModel(draft(), [d])).switches)).toEqual(["0|1"]);
   });

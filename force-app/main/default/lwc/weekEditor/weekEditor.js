@@ -67,10 +67,10 @@ import { History } from "./history";
 import { SaveQueue } from "./saveQueue";
 import { drawerTiles } from "./counts";
 import { dayNameOf, weekMeasure, withPriority } from "./measure";
-import { checkManualDays } from "./manualChecks";
+import { checkManualDays, electivePlacesOf } from "./manualChecks";
 import { closeActivities, loose } from "./nearNames";
 import { isLockedAt } from "./locks";
-import { RULE, measureWeek, reasonFor, readElectivePlaces } from "c/engine";
+import { RULE, measureWeek, reasonFor } from "c/engine";
 
 // Inputs that take no typing: Ctrl+Z on them is the schedule's Undo.
 const NOT_TYPED = new Set([
@@ -728,7 +728,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   /**
    * A line takes the director to its bunk's week (desktop: Group View of that group, the list
-   * closed); an overlapping cell's line also puts keyboard focus on that cell.
+   * closed); an overlapping cell's line also puts keyboard focus on that cell. A line on a
+   * special day goes to that day, where its own schedule shows (GEN-9.12).
    */
   @api
   showLine(line) {
@@ -738,8 +739,18 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.closeEditor();
     this.picked = null;
     this.pulseKeys = [];
-    this.view = "group";
     this.activityId = null;
+    if (this.replaced.has(line.dateValue)) {
+      this.view = "day";
+      this.dayIndex = this.schedule.days.findIndex(
+        (day) => day.dateValue === line.dateValue
+      );
+      this.locatedKey = null;
+      this.focusAfterRender = null;
+      this.focusPillAfterRender = { index: this.dayIndex };
+      return;
+    }
+    this.view = "group";
     this.groupKey = line.groupId;
     const cellKey = this.cellKeyOf(line);
     this.locatedKey = cellKey;
@@ -1182,7 +1193,7 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
         )
       }));
       // Where each set takes place (its offerings' places), for "more groups than fit".
-      memo.places = readElectivePlaces(offerings, setup.activities);
+      memo.places = electivePlacesOf(setup);
     }
     return memo.list;
   }

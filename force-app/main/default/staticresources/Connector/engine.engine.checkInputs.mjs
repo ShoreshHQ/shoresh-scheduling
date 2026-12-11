@@ -3,7 +3,7 @@
  * model's shapes. Activities and places are read by the engine's own readers (setup.js), so both
  * schedules see the same rules. Written for Manual Build part 3; moved here with checks.js.
  */
-import { FIELD } from "./engine.schema.schema.mjs";
+import { CHILDREN, FIELD, childRows } from "./engine.schema.schema.mjs";
 import {
   readActivities as readCatalog,
   readLocations as readPlaces,
@@ -61,29 +61,106 @@ export function readProgram(entry) {
 }
 
 const OFFERING = FIELD.Offering;
+const WHO = FIELD.ActivityEligibility;
+
+/**
+ * Where everything on a special day takes place (checks.js withSpecialDays), as Finalize reads it
+ * (Apex ElectivePlaces): every activity at its place, whether or not it runs this week, and every
+ * program's fixed and recurring activities, since a special day is the whole camp's.
+ */
+export function specialDayModel({
+  activities,
+  programs,
+  locations,
+  electivePlaces
+}) {
+  return {
+    activities: new Map(
+      (activities || []).map((r) => [
+        r.Id,
+        { locationId: r[FIELD.Activity.Location] || null }
+      ])
+    ),
+    setTimeLocations: new Map(
+      (programs || []).flatMap((entry) => [
+        ...readProgram(entry).setTimeLocations
+      ])
+    ),
+    locations,
+    electivePlaces
+  };
+}
+
+/** Each group of a season's programs by Id: { division, none (it is in No division, DIV-1.1) }. */
+function divisionOfGroups(programs) {
+  const groups = new Map();
+  (programs || []).forEach((entry) =>
+    (entry.divisions || []).forEach(({ division, groups: inIt }) =>
+      (inIt || []).forEach((grp) =>
+        groups.set(grp.Id, {
+          division: division.Id,
+          none: !!division[FIELD.Division.NoDivision]
+        })
+      )
+    )
+  );
+  return groups;
+}
 
 /**
  * Where each elective set takes place (ADR 0018 slice E5; desktop engine/electiveOccupancy.js):
  * the places of its confirmed offerings' activities (a proposed one has no campers there; 0 or
- * blank seats don't close one, Greg 2026-10-26: the seat run uses no limit), each place once, since two offerings at one place are one group's presence
- * there. offerings: the season's Offering__c records (setup.electives.offerings); activities: the
- * season's Activity__c records. Returns set Id -> [place Ids], in the offerings' order.
+ * blank seats don't close one, Greg 2026-10-26: the seat run uses no limit). offerings: the
+ * season's Offering__c records (setup.electives.offerings); activities: its Activity__c records
+ * with who can do each; programs: its programs' divisions and groups (setup.programs).
+ *
+ * Returns set Id -> [{ activityId, locationId, sessionOf }], in the offerings' order. The groups
+ * taking one elective at one time are one group at its place, not one each: only the campers who
+ * chose it are there (GEN-2.2, Greg 2026-12-11). sessionOf(groupId) says which groups those are
+ * (ELECT-4.10): the groups of one division, or all those in No division, give the same answer; a
+ * group the elective isn't open to gives null; a group not in the programs is on its own.
  */
-export function readElectivePlaces(offerings, activities) {
+export function readElectivePlaces(offerings, activities, programs) {
   const placeOf = new Map(
     (activities || []).map((r) => [r.Id, r[FIELD.Activity.Location] || null])
   );
+  const whoOf = new Map(
+    (activities || []).map((r) => [
+      r.Id,
+      childRows(r, CHILDREN.Activity.Eligibilities)
+    ])
+  );
+  const groups = divisionOfGroups(programs);
   const places = new Map();
   (offerings || []).forEach((offering) => {
-    const placeId = placeOf.get(offering[OFFERING.Activity]);
-    if (!placeId || offering[OFFERING.Proposed]) {
+    const activityId = offering[OFFERING.Activity];
+    const locationId = placeOf.get(activityId);
+    if (!locationId || offering[OFFERING.Proposed]) {
       return;
     }
     const setId = offering[OFFERING.ElectiveSet];
     const list = places.get(setId) || [];
-    if (!list.includes(placeId)) {
-      list.push(placeId);
-    }
+    const who = whoOf.get(activityId);
+    list.push({
+      activityId,
+      locationId,
+      sessionOf: (groupId) => {
+        const grp = groups.get(groupId);
+        if (!grp) {
+          return groupId;
+        }
+        const open =
+          !who.length ||
+          who.some(
+            (row) =>
+              row[WHO.Group] === groupId || row[WHO.Division] === grp.division
+          );
+        if (!open) {
+          return null;
+        }
+        return grp.none ? "none" : grp.division;
+      }
+    });
     places.set(setId, list);
   });
   return places;

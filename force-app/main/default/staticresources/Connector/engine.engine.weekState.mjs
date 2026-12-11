@@ -85,6 +85,8 @@ export function createWeekState(model) {
     usageCount: new Map(), // "group|activity" -> sessions this week
     dailyUsage: new Map(), // "group|day|activity" -> sessions that day
     placeUsage: new Map(), // "location|day|block" -> occupants
+    // "location|day|block" -> the divisions of the groups holding an elective offered there.
+    electiveDivisions: new Map(),
     activityUsers: new Map(), // "activity|day|block" -> groups doing it
     otherPlace: model.otherPlace || new Map(),
     otherActivity: model.otherActivity || new Map(),
@@ -120,6 +122,21 @@ export function createWeekState(model) {
       sameDivision: Boolean(act && act.sameDivision)
     });
     st.placeUsage.set(k, list);
+  };
+  // An elective set's group at a place its offerings use: the groups sharing a session are one
+  // occupant (rule 2.2, Greg 2026-12-11), but each one's division is there for "same division
+  // only" (rule 9.11).
+  const sessions = new Set();
+  st.occupyElective = function occupyElective(setId, place, g, d, b) {
+    const k = `${place.locationId}|${d}|${b}`;
+    const divisions = st.electiveDivisions.get(k) || new Set();
+    st.electiveDivisions.set(k, divisions.add(divisionOf(g)));
+    const session = place.sessionOf(g);
+    const held = `${setId}|${place.activityId}|${session}|${d}|${b}`;
+    if (session !== null && !sessions.has(held)) {
+      sessions.add(held);
+      st.occupy(place.locationId, g, d, b);
+    }
   };
   st.joinActivity = function joinActivity(act, g, d, b) {
     const k = `${act.id}|${d}|${b}`;

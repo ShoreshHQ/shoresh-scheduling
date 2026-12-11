@@ -538,4 +538,174 @@ private class SpecialDayElectivesTest {
       Assert.areEqual(camp.firstBlock, view.times[1].blockId);
     }
   }
+
+  /**
+   * The Range, for this many groups, where Archery is; and Teen 1 (Teens, another program) on
+   * the special day's grid as Group A is, so both take Chugim there.
+   */
+  private static Id teensThereToo(Camp camp, Integer fit) {
+    Location__c range = new Location__c(
+      Season__c = camp.ids.get('Season'),
+      Name = 'Range',
+      GroupsThatFit__c = fit
+    );
+    Database.insert(range, AccessLevel.USER_MODE);
+    Id archeryId = [
+      SELECT Activity__c
+      FROM Offering__c
+      WHERE Id = :camp.ids.get('o:Archery')
+      WITH USER_MODE
+    ]
+    .Activity__c;
+    Database.update(
+      new Activity__c(Id = archeryId, Location__c = range.Id),
+      AccessLevel.USER_MODE
+    );
+    Program__c teens = TestData.program(camp.ids.get('Season'), 'Teens');
+    Division__c division = TestData.division(teens.Id, 'Teen groups');
+    Group__c teen = TestData.groupIn(division.Id, 'Teen 1');
+    SpecialPlans.Plan plan = SpecialPlans.read(camp.dayId);
+    plan.grid.groups.add(new ScheduleGrid.GroupRef(teen.Id, 'Teen 1'));
+    // Group A's row: Chugim in the first time block, the rest as that group has it.
+    plan.grid.rows.add(plan.grid.rows[0].clone());
+    SpecialPlans.write(camp.dayId, plan.grid, plan.revision);
+    return teens.Id;
+  }
+
+  // ELECT-5.15, GEN-9.12: a special day holds the whole camp's groups. Juniors (Main) and Teen 1
+  // (Teens) both take Chugim in its first time block, and the Range fits one group: Finalize counts
+  // both, and the week is sent the whole camp's rows, so its checks count them too.
+  @IsTest
+  static void anotherProgramOnASpecialDayIsCountedAtItsPlace() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp();
+      Integer main = SpecialPlans.read(camp.dayId).grid.groups.size();
+      teensThereToo(camp, 1);
+      ElectiveSeats.RunView view = camp.assignEveryoneInDrama();
+
+      Test.startTest();
+      String refusal = refusalOf(new Finalizing(camp, view.revision));
+      WeekSpecials.Specials sent = ManualBuildController.getDraft(
+          camp.ids.get('Main'),
+          camp.ids.get('Week 1')
+        )
+        .specials;
+      Test.stopTest();
+
+      Assert.areEqual(
+        'Double-booked on the schedule (Range, Tuesday, ' +
+          camp.firstBlockName +
+          '). Fix it, then finalize.',
+        refusal
+      );
+      WeekSpecials.ReplacedDay tuesdays = sent.days[0];
+      Assert.areEqual(main, tuesdays.plan.groups.size(), 'Shown: its own');
+      Assert.areEqual(main + 1, tuesdays.whole.groups.size(), 'Counted: all');
+    }
+  }
+
+  /**
+   * Teens' own regular Monday and Tuesday, published: Teen 1 at Archery all day, so Tuesday's
+   * overlaps the special day's first time block whenever that is.
+   */
+  private static void teensRegularDays(Camp camp, Id teensId) {
+    Id teenId = [
+      SELECT Id
+      FROM Group__c
+      WHERE Division__r.Program__c = :teensId
+      WITH USER_MODE
+      LIMIT 1
+    ]
+    .Id;
+    TimeBlock__c allDay = new TimeBlock__c(
+      Program__c = teensId,
+      Name = 'All day',
+      StartTime__c = Time.newInstance(8, 0, 0, 0),
+      EndTime__c = Time.newInstance(17, 0, 0, 0),
+      PartOfDay__c = 'Morning',
+      SortOrder__c = 1
+    );
+    Database.insert(allDay, AccessLevel.SYSTEM_MODE);
+    Id archeryId = [
+      SELECT Activity__c
+      FROM Offering__c
+      WHERE Id = :camp.ids.get('o:Archery')
+      WITH USER_MODE
+    ]
+    .Activity__c;
+    ScheduleGrid grid = new ScheduleGrid();
+    grid.blocks.add(
+      new ScheduleGrid.Block(allDay.Id, 'All day').at('08:00', '17:00')
+    );
+    grid.groups.add(new ScheduleGrid.GroupRef(teenId, 'Teen 1'));
+    grid.items.add(new ScheduleGrid.Item('A', archeryId, 'Archery'));
+    grid.rows.add(new List<String>{ '1' });
+    Schedule__c published = new Schedule__c(
+      Program__c = teensId,
+      Week__c = camp.ids.get('Week 1'),
+      Name = 'Teens Week 1',
+      Status__c = 'Published',
+      Origin__c = 'Manual'
+    );
+    // Written directly, as Publish would write a published one (PublishedGuard).
+    PublishedGuard.allow();
+    try {
+      Database.insert(published, AccessLevel.SYSTEM_MODE);
+      ScheduleDaySaves.write(
+        published.Id,
+        new List<ScheduleDaySaves.DaySave>{
+          new ScheduleDaySaves.DaySave(MONDAY, grid, null),
+          new ScheduleDaySaves.DaySave(TUESDAY, grid, null)
+        }
+      );
+    } finally {
+      PublishedGuard.done();
+    }
+  }
+
+  /** What Finalize says with Teens on the special day and on their own published Tuesday too. */
+  private static String finalizedWithTeensRegularDay(Camp camp, Integer fit) {
+    teensRegularDays(camp, teensThereToo(camp, fit));
+    // The camp above has used its share of one request's queries.
+    Test.startTest();
+    ElectiveSeats.RunView view = camp.assignEveryoneInDrama();
+    try {
+      ElectiveSeatsController.finalizeRun(camp.runId, view.revision);
+    } catch (AuraHandledException e) {
+      return e.getMessage();
+    }
+    return null;
+  }
+
+  // ELECT-5.13: a special day replaces every program's regular day. Juniors and Teen 1 on it are
+  // two groups, and the Range fits two: Teens' published Tuesday isn't a third. Monday, a regular
+  // day, counts Teens as before (Juniors and Teen 1, two).
+  @IsTest
+  static void anotherProgramsRegularDayIsNotCountedOnASpecialDay() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp();
+      Assert.isNull(finalizedWithTeensRegularDay(camp, 2));
+      Test.stopTest();
+      Assert.areEqual(
+        'Final',
+        [SELECT Status__c FROM ElectiveRun__c WHERE Id = :camp.runId].Status__c
+      );
+    }
+  }
+
+  // ELECT-5.13: the special day's own grid alone over what fits is still refused, and says nothing
+  // of the regular day; Monday still counts Teens' regular use.
+  @IsTest
+  static void aSpecialDayOverWhatFitsOnItsOwnIsStillRefused() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp();
+      Assert.areEqual(
+        'Double-booked on the schedule (Range, Monday, Period 1, in use by Archery; Range, Tuesday, ' +
+          camp.firstBlockName +
+          '). Fix it, then finalize.',
+        finalizedWithTeensRegularDay(camp, 1)
+      );
+      Test.stopTest();
+    }
+  }
 }

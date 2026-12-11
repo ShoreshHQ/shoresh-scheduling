@@ -653,7 +653,16 @@ describe("checks: how full an activity and a place are (roomTaken)", () => {
           ["hall", { name: "Hall", fit: 3 }]
         ]),
         setTimeLocations: new Map([["flag", "hall"]]),
-        electivePlaces: new Map([[SET, ["pool", "hall"]]]),
+        electivePlaces: new Map([
+          [
+            SET,
+            ["pool", "hall"].map((id) => ({
+              activityId: `at ${id}`,
+              locationId: id,
+              sessionOf: () => "juniors"
+            }))
+          ]
+        ]),
         othersAt: (kind, id, d, blockId) =>
           (kind === "place" && id === "hall" && blockId === "t2" ? 2 : 0)
       })

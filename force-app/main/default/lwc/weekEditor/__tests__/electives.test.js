@@ -105,7 +105,8 @@ async function render(items, rows, options = {}) {
       ...week,
       activityRecords: ACTIVITY_RECORDS,
       locationRecords: LOCATIONS,
-      specials: { days: [] }
+      specials: options.specials || { days: [] },
+      ...options.draft
     }),
     true
   );
@@ -340,6 +341,126 @@ describe("c-week-editor: elective sets", () => {
     const without = await render([FLAGPOLE, SOCCER], ["1,,", "1,2,"]);
     expect(checked.cells.total).toBe(without.element.checked.cells.total - 1);
     expect(checked.cells.filled).toBe(without.element.checked.cells.filled);
+  });
+
+  // GEN-2.2, GEN-9.12
+  it("counts a division's bunks taking it as one group at a place, and lists a place it overfills", async () => {
+    // Both bunks in Chugim, which has Swim at the Pool and Soccer on the Field, each for one group.
+    const held = (divisions) => ({
+      setup: {
+        ...SETUP,
+        programs: [
+          {
+            divisions: divisions.map((groups, i) => ({
+              division: { Id: `div${i}` },
+              groups: groups.map((id) => ({ Id: id }))
+            }))
+          }
+        ]
+      }
+    });
+    const week = [
+      [FLAGPOLE, CHUGIM],
+      ["1,2,", "1,2,"]
+    ];
+    const together = await render(...week, held([["g1", "g2"]]));
+    expect(together.element.measure.look).toEqual([]);
+    const apart = await render(...week, held([["g1"], ["g2"]]));
+    expect(apart.element.measure.look).toEqual([
+      expect.objectContaining({
+        kind: "overlapping",
+        text: "Chugim · Monday · Period 2: More Bunks at Pool than fit · More Bunks at Field than fit",
+        groupId: "g1",
+        dateValue: "2026-06-29",
+        blockId: "t2"
+      })
+    ]);
+  });
+
+  // GEN-9.12: what Finalize would refuse on a special day, and where its line goes.
+  it("lists a place elective sets overfill on a special day, and goes to that day", async () => {
+    const plan = {
+      dateValue: "2026-06-30",
+      problem: null,
+      blocks: [
+        { id: "s1", name: "Block 1", startTime: "09:00", endTime: "10:00" }
+      ],
+      groups: [{ id: "g1", name: "Bunk 1" }],
+      items: [CHUGIM],
+      rows: ["1"]
+    };
+    const maccabiah = {
+      dateValue: "2026-06-30",
+      day: "Tuesday",
+      specialDayId: "sd1",
+      name: "Maccabiah Day",
+      plan,
+      // Teen 1, of another program, takes Chugim then too.
+      whole: {
+        ...plan,
+        groups: [...plan.groups, { id: "t1", name: "Teen 1" }],
+        rows: ["1", "1"]
+      }
+    };
+    const setup = {
+      ...SETUP,
+      programs: [["g1", "g2"], ["t1"]].map((groups, i) => ({
+        divisions: [
+          {
+            division: { Id: `div${i}` },
+            groups: groups.map((id) => ({ Id: id }))
+          }
+        ]
+      }))
+    };
+    const { element } = await render([FLAGPOLE], ["1,,", "1,,"], {
+      specials: { days: [maccabiah] },
+      setup
+    });
+    const [line, ...more] = element.measure.look;
+    expect(more).toEqual([]);
+    expect(line).toMatchObject({
+      kind: "overlapping",
+      text: "Chugim · Tuesday · Block 1: More Bunks at Pool than fit · More Bunks at Field than fit",
+      dateValue: "2026-06-30"
+    });
+    // ELECT-5.13: with room for both, Teens' regular use of that Tuesday isn't counted as well.
+    const roomForBoth = await render([FLAGPOLE], ["1,,", "1,,"], {
+      specials: { days: [maccabiah] },
+      setup,
+      draft: {
+        locationRecords: LOCATIONS.map((l) => ({ ...l, GroupsThatFit__c: 2 })),
+        otherPrograms: [
+          {
+            dateValue: "2026-06-30",
+            startTime: "09:00",
+            endTime: "10:00",
+            locationId: "pool",
+            groups: 1,
+            names: ["Teen swim"]
+          }
+        ]
+      }
+    });
+    expect(roomForBoth.element.measure.look).toEqual([]);
+    q(element, '[data-view="group"]').click();
+    await flush();
+    element.showLine(line);
+    await flush();
+    expect(q(element, '[data-view="day"]').getAttribute("aria-pressed")).toBe(
+      "true"
+    );
+    expect(
+      [...element.shadowRoot.querySelectorAll("[data-index]")]
+        .filter((pill) => pill.getAttribute("aria-pressed") === "true")
+        .map((pill) => pill.dataset.index)
+    ).toEqual(["1"]);
+    expect(element.shadowRoot.activeElement.dataset.index).toBe("1");
+    // And again, already there.
+    element.shadowRoot.activeElement.blur();
+    element.showLine(line);
+    await flush();
+    expect(element.shadowRoot.activeElement.dataset.index).toBe("1");
   });
 
   it("offers Set it up on a cell a file noted as an elective", async () => {

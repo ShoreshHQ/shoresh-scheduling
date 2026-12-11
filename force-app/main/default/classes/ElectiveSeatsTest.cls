@@ -495,6 +495,11 @@ private class ElectiveSeatsTest {
   static void finalizeIsRefusedWhenAPlaceIsDoubleBooked() {
     System.runAs(TestData.scheduler()) {
       ElectiveSeatsCamp camp = new ElectiveSeatsCamp(2);
+      Division__c seniors = TestData.division(camp.ids.get('Main'), 'Seniors');
+      Database.update(
+        new Group__c(Id = camp.ids.get('Group B'), Division__c = seniors.Id),
+        AccessLevel.USER_MODE
+      );
       Location__c range = new Location__c(
         Season__c = camp.ids.get('Season'),
         Name = 'Range',
@@ -513,7 +518,7 @@ private class ElectiveSeatsTest {
       } catch (AuraHandledException e) {
         refusal = e.getMessage();
       }
-      // Both bunks hold Chugim, so the range holds two groups where one fits.
+      // Juniors and Seniors each take Archery then, so the range holds two groups where one fits.
       Assert.areEqual(
         'Double-booked on the schedule (Range, Monday, Period 1; Range, Tuesday, Period 1). Fix it, then finalize.',
         refusal

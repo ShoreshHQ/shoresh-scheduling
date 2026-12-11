@@ -1392,8 +1392,9 @@ elective cell and registers its offerings' places, `engine/electiveOccupancy.js`
    clear and lock it as on Manual Build (ADR 0008 part 11).
 2. **It takes up its offerings' places**: the screen passes the season's offerings
    (`electiveOfferings`, from the season setup); the engine reads each set's places
-   (`readElectivePlaces`: its confirmed, open offerings' activities' places, each once) and, for
-   every bunk holding the set, counts it at those places (`week.js keepRun`), so nothing else is
+   (`readElectivePlaces`: its confirmed, open offerings' activities' places) and counts
+   each elective there as one group for each division taking it then (`week.js keepRun`; ADR 0018
+   choice 24, Greg 2026-12-11), so nothing else is
    sent there that wouldn't fit without bending "the place" (the last rule to give way), and the
    check dots what doesn't (`checks.js placeCapacity`). The set itself never carries a dot.
 
