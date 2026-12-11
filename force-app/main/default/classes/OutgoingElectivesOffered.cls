@@ -37,7 +37,7 @@ global with sharing class OutgoingElectivesOffered implements OutgoingDoors.Capa
   @InvocableMethod(
     label='send_electives_offered'
     description='Send what each elective set offers, with its seats, to a saved destination.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
     callout=true
   )
   global static List<OutgoingResult> send(List<Request> requests) {

@@ -63,7 +63,7 @@ global with sharing class IncomingCamper implements IncomingBatch.Capability {
   @InvocableMethod(
     label='camper'
     description='Add campers from another system, or update their names, numbers and whether they have withdrawn. Nothing is deleted.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
   )
   global static List<IncomingResult> camper(List<Record> records) {
     return IncomingDoors.byFlow(new IncomingCamper(), records);

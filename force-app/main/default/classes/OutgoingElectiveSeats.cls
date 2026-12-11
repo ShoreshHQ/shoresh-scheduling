@@ -53,7 +53,7 @@ global with sharing class OutgoingElectiveSeats implements OutgoingDoors.Capabil
   @InvocableMethod(
     label='send_elective_seats'
     description='Send a week\'s finalized elective seats to a saved destination.'
-    category='Shoresh'
+    category='Shoresh Scheduling'
     callout=true
   )
   global static List<OutgoingResult> send(List<Request> requests) {

@@ -41,7 +41,7 @@ function tryIt(env) {
 }
 
 describe("try-in-test-org.sh", () => {
-  it("opens the Shoresh tab by its plain name in an org without a namespace", () => {
+  it("opens the Shoresh Scheduling tab by its plain name in an org without a namespace", () => {
     const r = tryIt({ NAMESPACE: "" });
     expect(r.status).toBe(0);
     expect(r.opened).toMatch(/--path \/lightning\/n\/Camp_Setup$/);
