@@ -23,6 +23,8 @@ public with sharing class LockGate {
     public Integer g;
     public List<String> was;
     public List<String> now;
+    // The week's days as read, when known: a refusal counts same-named groups over them.
+    public List<ScheduleDays.DayGrid> week = new List<ScheduleDays.DayGrid>();
 
     public RowChange(ScheduleGrid locked, Date day, Integer g) {
       this.locked = locked;

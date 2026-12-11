@@ -68,9 +68,8 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
   own schedule does too, on both build screens (2026-12-11, #715).
 - Your AI no longer says Update to match setup replaces what you chose by hand unless you did; it
   still asks you first (2026-12-11, #715).
-- Publish's list of changes, Apply to other weeks, "is locked" messages and the Schedules page
-  all use setup's names now, and two bunks of one name are said with their division
-  (2026-12-11, #715).
+- Publish's list of changes, Apply to other weeks and "is locked" messages all use setup's names
+  now, and two bunks of one name are said with their division (2026-12-11, #715).
 - Update to match setup's list, and your AI's read of a week, name two bunks of one name with
   their division (2026-12-11, #715).
 - A Flow that sends your schedules as a connection user shown the season Read Only (as the setup

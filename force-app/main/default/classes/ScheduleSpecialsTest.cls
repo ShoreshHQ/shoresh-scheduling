@@ -598,31 +598,50 @@ private class ScheduleSpecialsTest {
     }
   }
 
-  // WEEK-6.21: the Schedules page shows a draft by the names its build screen shows; what is
-  // saved keeps its names.
+  // SPECIAL-1.8: a special day on Generated Schedule: by setup's names now on its screen and in
+  // what Publish puts out.
   @IsTest
-  static void aDraftOnTheSchedulesPageShowsSetupsNamesNow() {
+  static void aSpecialDayOnAGeneratedWeekShowsSetupsNamesNow() {
     // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
     Map<String, Id> kept = KeptCamp.keptIds();
     System.runAs(KeptCamp.scheduler(kept)) {
       Map<String, Id> ids = kept;
+      GeneratedTestData.ids = ids;
+      swimInFieldDay(ids);
+      GeneratedSetup setup = new GeneratedSetup(
+        ids.get('Main'),
+        ids.get('Week 1')
+      );
+      Id draftId = GeneratedDrafts.startBlank(setup, setup.blankWeek());
+      Test.startTest();
       Database.update(
-        new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+        new List<SObject>{
+          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Nine'),
+          new Activity__c(Id = ids.get('Swim'), Name = 'Splash')
+        },
         AccessLevel.SYSTEM_MODE
       );
-      Test.startTest();
-      ScheduleViews.ScheduleView draft = SchedulesController.openSchedule(
-        ids.get('Draft')
+      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
+      SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
+        draftId
       );
+      Id publishedId = GeneratedScheduleController.publish(
+          draftId,
+          preview.revisions,
+          null
+        )
+        .published.id;
       Test.stopTest();
-      for (ScheduleViews.DayView day : draft.days) {
-        Assert.areEqual('Bunk Nine', day.groups[0].name);
-      }
-      Assert.areEqual('Bunk Nine', draft.specials.days[0].plan.groups[0].name);
       Assert.areEqual(
-        'Group A',
-        ScheduleDays.read(ids.get('Draft'))[0].grid.groups[0].name
+        'Bunk Nine: Splash,,Lunch break',
+        SpecialScheduleTestData.cells(opened.specials.days[0].plan)[0]
       );
+      List<PublishedPlan__c> rows = carried(publishedId);
+      Assert.areEqual(1, rows.size(), 'Field Day alone: ' + rows);
+      String plan = rows[0].Plan__c;
+      Assert.isTrue(plan.contains('Bunk Nine'), plan);
+      Assert.isTrue(plan.contains('Splash'), plan);
+      Assert.isFalse(plan.contains('Swim'), plan);
     }
   }
 

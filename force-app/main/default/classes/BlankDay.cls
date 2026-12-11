@@ -6,6 +6,8 @@ public with sharing class BlankDay {
   public ScheduleGrid grid = new ScheduleGrid();
   // "Rest · Bunk 3": a fixed or recurring activity whose slot was already taken.
   public List<String> notPlaced = new List<String>();
+  // What a line calls a group: with its division when another has its name (DIV-1.4).
+  public GroupNamesShown names;
   private Map<Id, Integer> blockIndex = new Map<Id, Integer>();
   private Map<Id, Integer> groupIndex = new Map<Id, Integer>();
   private Map<Id, Group__c> groupsById = new Map<Id, Group__c>();
@@ -31,6 +33,7 @@ public with sharing class BlankDay {
       }
       grid.rows.add(row);
     }
+    names = new GroupNamesShown(new List<ScheduleGrid>{ grid }, groups);
   }
 
   /**
@@ -62,7 +65,7 @@ public with sharing class BlankDay {
       }
       Integer first = blockIndex.get(item.program.blocks[part[0]].Id);
       if (!free(row, first, part.size())) {
-        notPlaced.add(item.name + ' · ' + grp.Name);
+        notPlaced.add(item.name + ' · ' + names.nameOf(grp.Id, grp.Name));
         continue;
       }
       position = position == null ? add(item) : position;

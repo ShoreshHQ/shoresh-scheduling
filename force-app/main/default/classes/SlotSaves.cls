@@ -60,6 +60,8 @@ public with sharing class SlotSaves {
     public List<Integer> at;
     public List<String> was;
     public ScheduleGrid start;
+    // The week's days as read (a refusal names a group as the whole week shows it).
+    public List<ScheduleDays.DayGrid> week = new List<ScheduleDays.DayGrid>();
 
     public RunAt(SlotEdits.Run run, List<Integer> at, List<String> was) {
       this.run = run;
@@ -294,6 +296,7 @@ public with sharing class SlotSaves {
     }
     RunAt made = new RunAt(run, new List<Integer>{ g, first }, was);
     made.start = start;
+    made.week = days.values();
     if (!locksAsSeen(made, grid)) {
       return false;
     }

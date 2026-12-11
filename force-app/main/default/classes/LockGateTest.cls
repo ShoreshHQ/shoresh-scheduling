@@ -58,6 +58,19 @@ private class LockGateTest {
       Map<String, Id> ids = GeneratedTestData.camp();
       Id draftId = GeneratedTestData.generated();
       lockMonday(draftId, ids.get('Group A'), ids.get('Period 2'));
+      Test.startTest();
+      // Group C is in the week's other days only: the screen tells the two apart all week.
+      ScheduleDays.DayGrid monday = ScheduleDays.read(draftId)[0];
+      monday.grid.groups.remove(GeneratedTestData.GROUP_C);
+      monday.grid.rows.remove(GeneratedTestData.GROUP_C);
+      monday.grid.locks.remove(GeneratedTestData.GROUP_C);
+      monday.grid.dropUnusedItems();
+      ScheduleDaySaves.write(
+        draftId,
+        new List<ScheduleDaySaves.DaySave>{
+          new ScheduleDaySaves.DaySave(monday.day, monday.grid, monday.revision)
+        }
+      );
       // Group A and Group B are in Juniors, Group C in Seniors.
       Database.update(
         new List<Group__c>{
@@ -66,7 +79,6 @@ private class LockGateTest {
         },
         AccessLevel.SYSTEM_MODE
       );
-      Test.startTest();
       GeneratedWeekSave other = GeneratedTestData.request(
         GeneratedTestData.inputs(),
         GeneratedSaves.TRY_ANOTHER,

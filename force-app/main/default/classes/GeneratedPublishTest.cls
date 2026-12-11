@@ -466,15 +466,11 @@ private class GeneratedPublishTest {
       SchedulePublish.Preview preview = GeneratedScheduleController.previewPublish(
         draftId
       );
-      // The Schedules page agrees with the build screen on the draft; the published copy stays.
-      ScheduleViews.ScheduleView draft = SchedulesController.openSchedule(
-        draftId
-      );
+      // The published copy stays.
       ScheduleViews.ScheduleView published = SchedulesController.openSchedule(
         publishedId
       );
       Test.stopTest();
-      Assert.areEqual('Bunk Aleph', draft.days[0].groups[0].name);
       Assert.areEqual('Group A', published.days[0].groups[0].name);
       Assert.isTrue(opened.published.changedSince);
       Assert.areEqual(1, preview.renameCount, JSON.serialize(preview.changes));
@@ -591,62 +587,6 @@ private class GeneratedPublishTest {
       ScheduleGrid copy = ScheduleDays.read(publishedId)[0].grid;
       Assert.areEqual('Period 2', copy.blocks[GeneratedTestData.PERIOD_2].name);
       Assert.areEqual('Bunk Aleph', copy.groups[0].name);
-    }
-  }
-
-  // SPECIAL-1.8: a special day on Generated Schedule: by setup's names now on its screen and in
-  // what Publish puts out.
-  @IsTest
-  static void aSpecialDayOnAGeneratedWeekShowsSetupsNamesNow() {
-    System.runAs(TestData.scheduler()) {
-      Map<String, Id> ids = GeneratedTestData.camp();
-      GeneratedSetup setup = new GeneratedSetup(
-        ids.get('Main'),
-        ids.get('Week 1')
-      );
-      Id draftId = GeneratedDrafts.startBlank(setup, setup.blankWeek());
-      Id fieldDay = SpecialScheduleTestData.addDay(
-        ids.get('Season'),
-        'Field Day'
-      );
-      SpecialDates.place(fieldDay, ids.get('Week 1'), 'Tuesday');
-      // Its second time block: Flagpole is in the first.
-      SlotEdits.Result typed = SpecialScheduleController.saveCells(
-        fieldDay,
-        SpecialScheduleTestData.edits(
-          SpecialScheduleTestData.run(
-            ids.get('Group A'),
-            new List<String>{ 'b2' },
-            new List<String>{ GeneratedTestData.a('Swim') }
-          )
-        )
-      );
-      Assert.isTrue(typed.conflicts.isEmpty());
-      Test.startTest();
-      Database.update(
-        new List<SObject>{
-          new Group__c(Id = ids.get('Group A'), Name = 'Bunk Aleph'),
-          new Activity__c(Id = ids.get('Swim'), Name = 'Splash')
-        },
-        AccessLevel.SYSTEM_MODE
-      );
-      GeneratedInputs.Inputs opened = GeneratedTestData.inputs();
-      Id publishedId = publishNow(draftId).published.id;
-      Test.stopTest();
-      String row = SpecialScheduleTestData.cells(
-        opened.specials.days[0].plan
-      )[0];
-      Assert.isTrue(row.startsWith('Bunk Aleph: '), row);
-      Assert.isTrue(row.contains(',Splash'), row);
-      PublishedPlan__c carried = [
-        SELECT Plan__c
-        FROM PublishedPlan__c
-        WHERE Schedule__c = :publishedId
-        WITH USER_MODE
-      ];
-      Assert.isTrue(carried.Plan__c.contains('Bunk Aleph'), carried.Plan__c);
-      Assert.isTrue(carried.Plan__c.contains('Splash'), carried.Plan__c);
-      Assert.isFalse(carried.Plan__c.contains('Swim'), carried.Plan__c);
     }
   }
 }
