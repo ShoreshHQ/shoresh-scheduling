@@ -63,6 +63,9 @@ batches"). Changes before batching began (2026-11-24) are in the project's build
 
 ### Fixed
 
+- Elective seats made against a published week stay with it: publish the week again and its
+  choices, seats and final seats are on the new published schedule; unpublish it and they are on
+  the schedule you build on. Before, they dropped out of sight (2026-12-11).
 - A Flow that sends your schedules as a connection user shown the season Read Only (as the setup
   guide's Flow steps say; they now also say which user a Flow runs as) now has its failed sends shown on Settings; before, they were lost
   (2026-11-30).

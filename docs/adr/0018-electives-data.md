@@ -457,7 +457,8 @@ at a place.
     time, so a bunk moved to another division counts as a change, ELECT-5.14), its state reads **Out of
     date** with the corner, its menu says "Schedule changed since it was finalized" and offers
     Start a new version. A committed run in the same case keeps reading Committed with the corner
-    ("Schedule changed since seats were assigned"), and Finalize says so.
+    ("Schedule changed since seats were assigned"), and Finalize says so. Seats worked against
+    the published schedule read the same once it is published again (choice 64).
 35. **Start a new version** (decision 48.6; desktop wording Q5): a Committed copy of a final run,
     linked by `NewVersionOf__c`, with every camper's choices (as imported and as changed by hand),
     and only the seats a person set: the locked ones, every move by hand among them (a hand move
@@ -919,3 +920,31 @@ screen, and other programs' electives.
       without a word, Finalize and its stop, Clear), `ElectiveSeatsTest.assignPastTheRowBoundIsSavedInTheBackground`;
       Jest `shoreshElectiveSeats.test.js` and `downloadsAndClear.test.js` (the buttons counting,
       a stop said). The whole camp in the test org: `node scripts/large-camp.js seed|clean`.
+
+## Seats follow the published schedule (2026-12-11)
+
+64. **Seats on the published schedule go where it goes** (`PublishedRuns`, from
+    `SchedulePublish`; ELECT-2.12). A run may be worked against the week's published schedule
+    ("Generated Schedule · Published"), but Publish makes a new one each time and keeps the old as
+    a version, which is never the week's schedule (ELECT-2.5). Until now the run stayed on that
+    version: the director saw "No choices imported…", outside systems' choices were refused, and
+    neither Finalize nor Out of date (choice 34) could see that the schedule had changed.
+    - **Publish again**: in the same save every run of the replaced schedule, Committed and Final,
+      moves to the new one. Only `Schedule__c` moves, with the schedule's word in the run's own
+      name when the other screen published it; the revision goes up by one, so seats open on a
+      screen or read by an AI are refused as changed until read again. A save in the background
+      (choice 63) goes on to its end: it checks its own count, not the schedule, and its times
+      fingerprint is the old schedule's, so a changed week says so.
+    - **Unpublish** moves them to the draft it was published from (`SourceSchedule__c`; the draft
+      on screen if that one is gone), where the director goes on working. They stay on it when the
+      week is published again, as any seats on a draft do. Not kept hidden until the next publish,
+      since that is the fault being fixed; not a flag to bring them back by themselves, since the
+      director may have assigned again on the draft meanwhile.
+    - **Never mixed**: a set that already has runs on that draft keeps the unpublished ones on
+      the old schedule; the next Publish takes them along, as it does any run left on an earlier
+      published schedule of the week (each set's newest).
+    - **System mode** (reviewer-notes.md, row 16): the runs are found and moved whoever publishes.
+      They are held before the published schedules, as Finalize holds its run before its schedule,
+      so the two don't deadlock.
+    - The desktop has no Publish (ADR 2026-09-17 D9), and no other answer was recorded.
+    - Tests: Apex `SeatsFollowPublishTest`.

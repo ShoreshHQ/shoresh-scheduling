@@ -15,7 +15,10 @@ public with sharing class PublishedRows {
         PublishedAt__c,
         PublishedBy__r.Name,
         Origin__c,
-        CreatedDate
+        CreatedDate,
+        SourceSchedule__r.Id,
+        SourceSchedule__r.Status__c,
+        SourceSchedule__r.Origin__c
       FROM Schedule__c
       WHERE
         Program__c = :programId

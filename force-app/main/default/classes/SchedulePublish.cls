@@ -17,6 +17,9 @@
  * published (ScheduleSpecials, ADR 0014 slice 5): each day a special day replaces, with its own
  * schedule, and the schedule inside each special event placed on the week. What changes in them
  * is part of what a preview shows and of whether the week is already published as it is.
+ *
+ * Elective seats worked against the published schedule go along in the same save: to the one
+ * published in its place, or back to its draft on Unpublish (PublishedRuns, ELECT-2.12).
  */
 public with sharing class SchedulePublish {
   public static final String PUBLISHED = 'Published';
@@ -203,6 +206,10 @@ public with sharing class SchedulePublish {
     ManualBuildSetupNow.asShown(draft, readable(days));
     WeekNow week = new WeekNow(days, ScheduleSpecials.now(draft.Week__c, days));
     ScheduleSpecials.refuseUnreadable(week.specials);
+    PublishedRuns seatRuns = PublishedRuns.held(
+      draft.Program__c,
+      draft.Week__c
+    );
     List<Schedule__c> published = PublishedRows.locked(
       draft.Program__c,
       draft.Week__c
@@ -217,7 +224,7 @@ public with sharing class SchedulePublish {
       result.published = stateFor(replaced);
       return result;
     }
-    if (!wroteCopy(draft, published, week)) {
+    if (!wroteCopy(draft, published, week, seatRuns)) {
       // Someone else published the week at the same moment: theirs stands, nothing changed.
       result.publishedChanged = true;
       return result;
@@ -238,6 +245,10 @@ public with sharing class SchedulePublish {
    */
   public static Result unpublish(Schedule__c draft, Id seenPublishedId) {
     Result result = new Result();
+    PublishedRuns seatRuns = PublishedRuns.held(
+      draft.Program__c,
+      draft.Week__c
+    );
     List<Schedule__c> published = PublishedRows.locked(
       draft.Program__c,
       draft.Week__c
@@ -247,6 +258,7 @@ public with sharing class SchedulePublish {
       result.publishedChanged = true;
       return result;
     }
+    Savepoint beforeUnpublish = Database.setSavepoint();
     PublishedGuard.allow();
     try {
       PublishedRows.keepAsHistory(
@@ -254,6 +266,10 @@ public with sharing class SchedulePublish {
         publishedName(draft),
         CampClock.zoneOfDraft(draft)
       );
+      seatRuns.moveTo(PublishedRuns.draftOf(current, draft));
+    } catch (Exception e) {
+      Database.rollback(beforeUnpublish);
+      throw e;
     } finally {
       PublishedGuard.done();
     }
@@ -261,13 +277,14 @@ public with sharing class SchedulePublish {
   }
 
   /**
-   * The draft's days copied as the week's published schedule, the ones replaced kept as history:
-   * all or nothing. False (nothing written) when someone else's publish took the week's key.
+   * The draft's days copied as the week's published schedule, the ones replaced kept as history and
+   * their elective runs moved to it: all or nothing. False (nothing written) when someone else's publish took the week's key.
    */
   private static Boolean wroteCopy(
     Schedule__c draft,
     List<Schedule__c> replaced,
-    WeekNow week
+    WeekNow week,
+    PublishedRuns seatRuns
   ) {
     Savepoint beforePublish = Database.setSavepoint();
     // Published history changes only here, in Unpublish and in rename.
@@ -306,6 +323,7 @@ public with sharing class SchedulePublish {
       }
       ScheduleDaySaves.write(copy.Id, saves);
       ScheduleSpecials.carry(copy.Id, week.specials);
+      seatRuns.moveTo(copy);
       return true;
     } catch (DmlException e) {
       Database.rollback(beforePublish);

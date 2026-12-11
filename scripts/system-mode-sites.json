@@ -43,6 +43,7 @@
   "PlanPartTriggerHandler": 2,
   "PublishedGuard": 2,
   "PublishedHistory": 1,
+  "PublishedRuns": 3,
   "ScheduleTriggerHandler": 2,
   "SeasonContents": 3,
   "SeasonTriggerHandler": 6,
