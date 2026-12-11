@@ -561,19 +561,23 @@ export function checkGeneratedWeek(input) {
     !groups.has(groupId) || check.isAway(groupId, blockId);
   const shown = days.map((day) => day.frame);
   const words = { t, dayName: dayWord };
+  // Where every activity is, one off this week too: Finalize counts it where it is still placed
+  // (ELECT-5.15, GEN-9.12).
+  const wherever = specialDayModel({
+    activities: input.activities,
+    programs: input.programs,
+    locations: check.locations,
+    electivePlaces: check.electivePlaces
+  });
   const checked = withSpecialDays(
-    checkWeek(shown, { ...check, isAway }, words),
+    checkWeek(
+      shown,
+      { ...check, isAway, everyActivity: wherever.activities },
+      words
+    ),
     (input.specials || {}).days,
     replaced.map((day) => day.dateValue),
-    {
-      ...specialDayModel({
-        activities: input.activities,
-        programs: input.programs,
-        locations: check.locations,
-        electivePlaces: check.electivePlaces
-      }),
-      othersOn: (on) => otherProgramsAt(input.otherPrograms, on)
-    },
+    wherever,
     words
   );
   return {

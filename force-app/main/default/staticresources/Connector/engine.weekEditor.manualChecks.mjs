@@ -66,7 +66,6 @@ export function checkManualDays(draft, weekDays, how) {
     row.blockIds.forEach((blockId) => away.add(`${row.groupId}|${blockId}`))
   );
   const locations = readLocations(records.locationRecords);
-  const others = readOtherPrograms(records.otherPrograms);
   const checked = checkWeek(
     days,
     {
@@ -93,7 +92,7 @@ export function checkManualDays(draft, weekDays, how) {
         : null,
       // The camp's normal first day of the week: an early-week goal counts from it.
       firstDay: campFirstDay(setup),
-      ...otherProgramsAt(others, days)
+      ...otherProgramsAt(readOtherPrograms(records.otherPrograms), days)
     },
     { t, dayName }
   );
@@ -101,15 +100,12 @@ export function checkManualDays(draft, weekDays, how) {
     checked,
     [...replaced.values()],
     weekDays.map((day) => day.dateValue),
-    {
-      ...specialDayModel({
-        activities: records.activityRecords,
-        programs: (setup && setup.programs) || [],
-        locations,
-        electivePlaces
-      }),
-      othersOn: (on) => otherProgramsAt(others, on)
-    },
+    specialDayModel({
+      activities: records.activityRecords,
+      programs: (setup && setup.programs) || [],
+      locations,
+      electivePlaces
+    }),
     { t, dayName }
   );
 }

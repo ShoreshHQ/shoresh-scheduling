@@ -105,7 +105,8 @@ async function render(items, rows, options = {}) {
       ...week,
       activityRecords: ACTIVITY_RECORDS,
       locationRecords: LOCATIONS,
-      specials: options.specials || { days: [] }
+      specials: options.specials || { days: [] },
+      ...options.draft
     }),
     true
   );
@@ -401,19 +402,20 @@ describe("c-week-editor: elective sets", () => {
         rows: ["1", "1"]
       }
     };
+    const setup = {
+      ...SETUP,
+      programs: [["g1", "g2"], ["t1"]].map((groups, i) => ({
+        divisions: [
+          {
+            division: { Id: `div${i}` },
+            groups: groups.map((id) => ({ Id: id }))
+          }
+        ]
+      }))
+    };
     const { element } = await render([FLAGPOLE], ["1,,", "1,,"], {
       specials: { days: [maccabiah] },
-      setup: {
-        ...SETUP,
-        programs: [["g1", "g2"], ["t1"]].map((groups, i) => ({
-          divisions: [
-            {
-              division: { Id: `div${i}` },
-              groups: groups.map((id) => ({ Id: id }))
-            }
-          ]
-        }))
-      }
+      setup
     });
     const [line, ...more] = element.measure.look;
     expect(more).toEqual([]);
@@ -422,6 +424,25 @@ describe("c-week-editor: elective sets", () => {
       text: "Chugim · Tuesday · Block 1: More Bunks at Pool than fit · More Bunks at Field than fit",
       dateValue: "2026-06-30"
     });
+    // ELECT-5.13: with room for both, Teens' regular use of that Tuesday isn't counted as well.
+    const roomForBoth = await render([FLAGPOLE], ["1,,", "1,,"], {
+      specials: { days: [maccabiah] },
+      setup,
+      draft: {
+        locationRecords: LOCATIONS.map((l) => ({ ...l, GroupsThatFit__c: 2 })),
+        otherPrograms: [
+          {
+            dateValue: "2026-06-30",
+            startTime: "09:00",
+            endTime: "10:00",
+            locationId: "pool",
+            groups: 1,
+            names: ["Teen swim"]
+          }
+        ]
+      }
+    });
+    expect(roomForBoth.element.measure.look).toEqual([]);
     q(element, '[data-view="group"]').click();
     await flush();
     element.showLine(line);
@@ -434,6 +455,12 @@ describe("c-week-editor: elective sets", () => {
         .filter((pill) => pill.getAttribute("aria-pressed") === "true")
         .map((pill) => pill.dataset.index)
     ).toEqual(["1"]);
+    expect(element.shadowRoot.activeElement.dataset.index).toBe("1");
+    // And again, already there.
+    element.shadowRoot.activeElement.blur();
+    element.showLine(line);
+    await flush();
+    expect(element.shadowRoot.activeElement.dataset.index).toBe("1");
   });
 
   it("offers Set it up on a cell a file noted as an elective", async () => {

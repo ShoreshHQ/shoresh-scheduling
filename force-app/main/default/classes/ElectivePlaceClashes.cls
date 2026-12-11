@@ -8,7 +8,8 @@
  * days counts, whichever program it is in now (a special day holds the whole camp's; a bunk moved
  * or deleted since keeps its row), as the week's checks count them (GEN-9.12). Other programs'
  * groups at the same place and time count too (ELECT-5.13, ElectivePlaceOthers), so two
- * programs' bunks at one pool are double-booked. At most seven queries, nine when the days hold
+ * programs' bunks at one pool are double-booked; not on a special day, which replaces their
+ * regular day too. At most seven queries, nine when the days hold
  * bunks of another program, and seven more when the season has another program.
  */
 public with sharing class ElectivePlaceClashes {
@@ -18,11 +19,17 @@ public with sharing class ElectivePlaceClashes {
   private List<String> slots = new List<String>();
   private List<String> bunks = new List<String>();
   private List<ScheduleGrid.Item> items = new List<ScheduleGrid.Item>();
+  // The days a special day replaces.
+  private Set<Date> specialDays;
   // Other programs at those places then (ELECT-5.13).
   private ElectivePlaceOthers others = new ElectivePlaceOthers();
 
   public ElectivePlaceClashes(ElectiveRunState given) {
     state = given;
+    specialDays = ScheduleSpecials.replacedDates(
+      state.days.specials,
+      new List<ScheduleSpecials.Special>()
+    );
     for (ElectivePeriod at : state.live.periods) {
       periodBySlot.put(ElectiveTimes.slotOf(at.day, at.blockId), at);
     }
@@ -94,7 +101,10 @@ public with sharing class ElectivePlaceClashes {
       if (!periodBySlot.containsKey(slot)) {
         continue;
       }
-      others.slotAt(slot, day.day, day.grid.blocks[b]);
+      // ELECT-5.13: a special day replaces every program's regular day; its grid has them all.
+      if (!specialDays.contains(day.day)) {
+        others.slotAt(slot, day.day, day.grid.blocks[b]);
+      }
       for (Integer g = 0; g < day.grid.groups.size(); g++) {
         ScheduleGrid.Item item = ScheduleGridCells.itemAt(day.grid, g, b);
         if (item != null && GridItems.isId(item.id)) {

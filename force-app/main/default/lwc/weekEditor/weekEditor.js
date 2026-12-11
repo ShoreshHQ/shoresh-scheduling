@@ -745,6 +745,9 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
       this.dayIndex = this.schedule.days.findIndex(
         (day) => day.dateValue === line.dateValue
       );
+      this.locatedKey = null;
+      this.focusAfterRender = null;
+      this.focusPillAfterRender = { index: this.dayIndex };
       return;
     }
     this.view = "group";

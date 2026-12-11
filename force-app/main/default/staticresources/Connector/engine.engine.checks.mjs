@@ -100,6 +100,7 @@ export function placementsOf(days) {
   return list;
 }
 
+const NONE = new Map();
 const isActivity = (p) => p.kind === "A";
 const isSetTime = (p) => p.kind === "F" || p.kind === "R";
 // An elective set placed on the grid (its record's Id), not one noted from a file by name.
@@ -310,7 +311,7 @@ function groupsAtOnce(ctx) {
 function placeOf(ctx, p) {
   let locationId = null;
   if (isActivity(p)) {
-    const act = ctx.activities.get(p.id);
+    const act = ctx.activities.get(p.id) || ctx.everyActivity.get(p.id);
     locationId = act ? act.locationId : null;
   } else if (isSetTime(p)) {
     locationId = ctx.setTimeLocations.get(p.id) || null;
@@ -477,6 +478,7 @@ export function roomTaken(days, model, placements = placementsOf(days)) {
   const ctx = {
     activities: model.activities || new Map(),
     locations: model.locations || new Map(),
+    everyActivity: model.everyActivity || NONE,
     setTimeLocations: model.setTimeLocations || new Map(),
     electivePlaces: model.electivePlaces || new Map()
   };
@@ -845,6 +847,7 @@ function contextOf(days, model, words) {
     activities: model.activities || new Map(),
     locations: model.locations || new Map(),
     divisions: model.divisions || new Map(),
+    everyActivity: model.everyActivity || NONE,
     setTimeLocations: model.setTimeLocations || new Map(),
     electivePlaces: model.electivePlaces || new Map(),
     notFor: (id) => notForSets.get(id) || new Set(),
@@ -918,8 +921,8 @@ function overlappingLines(ctx, marks, words) {
  * double-booked on a special day's own schedule (GEN-9.12, SPECIAL-6.2): nothing else on a special
  * day is checked. specials: the week's special days (WeekSpecials.ReplacedDay: plan, and whole
  * when other programs' groups are on it too); dates: the week's days; model:
- * specialDayModel's, with othersOn(days): other programs there then ({ othersAt, otherNamesAt });
- * words: as checkWeek's.
+ * specialDayModel's, with no other programs' regular use of the day, which the special day
+ * replaces too (ELECT-5.13); words: as checkWeek's.
  */
 export function withSpecialDays(checked, specials, dates, model, words) {
   const days = (specials || [])
@@ -932,7 +935,7 @@ export function withSpecialDays(checked, specials, dates, model, words) {
   if (!days.length) {
     return checked;
   }
-  const ctx = contextOf(days, { ...model, ...model.othersOn(days) }, words);
+  const ctx = contextOf(days, model, words);
   const lines = overlappingLines(ctx, crowdedByElectives(ctx, true), words);
   return {
     ...checked,
@@ -943,7 +946,8 @@ export function withSpecialDays(checked, specials, dates, model, words) {
 }
 
 /**
- * The week checked. model: { activities (readActivities), locations (readLocations), divisions
+ * The week checked. model: { activities (readActivities), everyActivity (every activity's { locationId },
+ * so one off this week but still on the grid counts at its place), locations (readLocations), divisions
  * and setTimeLocations (readProgram), electivePlaces (readElectivePlaces), notFor: activity Id -> group Ids it isn't set up for,
  * isAway(groupId, blockId), locked (placement keys the director locked), byHand (every placement
  * is the director's: Manual Build), isLockedOpen(groupId,

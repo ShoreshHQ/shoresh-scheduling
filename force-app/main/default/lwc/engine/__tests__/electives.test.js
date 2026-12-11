@@ -451,6 +451,32 @@ describe("c-engine: an elective is one group at its place for each division taki
     expect(checked.overlapping.map((o) => o.groupId)).toEqual(["g2"]);
   });
 
+  // GEN-9.12: Finalize counts an activity wherever it is still placed.
+  it("an activity off this week but left on the grid still counts at its place", () => {
+    const left = chugim({
+      divisions: { juniors: ["g1", "g2"] },
+      inSet: ["g1"],
+      fit: 1,
+      offerings: nsRecord([
+        { Id: "o1", ElectiveSet__c: SET, Activity__c: "archery" }
+      ]),
+      activities: [
+        activity("archery", { location: "range" }),
+        activity("slings", { location: "range" })
+      ]
+    });
+    left.days[0].items.push({ kind: "A", id: "slings", name: "Slings" });
+    left.days[0].rows[1] = String(left.days[0].items.length);
+    left.weekExceptions = nsRecord([
+      { Id: "x1", Week__c: left.weekId, Activity__c: "slings" }
+    ]);
+    expect(overlapping(left)).toEqual([
+      expect.stringMatching(
+        /^Bunk g2 · \w+ · Period 2: .*More groups at Range than fit$/
+      )
+    ]);
+  });
+
   // GEN-9.12: Finalize counts no place none of the week's own groups are at.
   it("a place only another program overfills is not listed", () => {
     const given = chugim({
@@ -592,6 +618,30 @@ describe("c-engine: an elective is one group at its place for each division taki
       expect(overlapping(onSpecialDay({ whole: deleted, fit: 1 }))).toEqual([
         expect.stringMatching(OVER)
       ]);
+    });
+
+    // ELECT-5.13: a special day replaces every program's day, so Teens' regular use isn't there.
+    it("doesn't count other programs' regular use of the day as well", () => {
+      const regular = (given) => ({
+        ...given,
+        otherPrograms: [
+          {
+            date: given.days[0].dateValue,
+            startTime: "09:00",
+            endTime: "10:00",
+            locationId: "range",
+            activityId: null,
+            groups: 1,
+            names: ["Archery"]
+          }
+        ]
+      });
+      expect(
+        overlapping(regular(onSpecialDay({ whole: both, fit: 2 })))
+      ).toEqual([]);
+      expect(
+        overlapping(regular(onSpecialDay({ whole: both, fit: 1 })))
+      ).toEqual([expect.stringMatching(OVER)]);
     });
 
     it("lists nothing for a special day that can't be read, has no schedule, or isn't the week's", () => {
