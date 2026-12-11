@@ -32,6 +32,10 @@ public with sharing class WeekSpecials {
     // read-only; no rows when it has none yet.
     @AuraEnabled
     public ScheduleViews.DayView plan;
+    // The whole camp's schedule that day, when groups the program doesn't have are on it too:
+    // what the week's checks count at each place (GEN-9.12). Null when plan is all of it.
+    @AuraEnabled
+    public ScheduleViews.DayView whole;
   }
 
   /**
@@ -106,7 +110,8 @@ public with sharing class WeekSpecials {
     }
     Map<Id, SpecialPlans.Plan> plans = SpecialPlans.readAll(dayIds);
     List<ScheduleDays.DayGrid> grids = new List<ScheduleDays.DayGrid>();
-    List<Boolean> notEvents = new List<Boolean>();
+    List<ReplacedDay> withOthers = new List<ReplacedDay>();
+    List<ScheduleDays.DayGrid> wholes = new List<ScheduleDays.DayGrid>();
     Set<Id> groupIds = new Set<Id>();
     for (Group__c grp : groups) {
       groupIds.add(grp.Id);
@@ -134,12 +139,30 @@ public with sharing class WeekSpecials {
       grid.grid = plan.grid == null ? null : onlyGroups(plan.grid, groupIds);
       grid.problem = plan.problem;
       grids.add(grid);
+      if (
+        plan.grid != null &&
+        grid.grid.groups.size() < plan.grid.groups.size()
+      ) {
+        ScheduleDays.DayGrid whole = new ScheduleDays.DayGrid();
+        whole.day = onDate;
+        whole.grid = plan.grid;
+        wholes.add(whole);
+        withOthers.add(replaced);
+      }
+    }
+    Integer planCount = grids.size();
+    grids.addAll(wholes);
+    List<Boolean> notEvents = new List<Boolean>();
+    while (notEvents.size() < grids.size()) {
       notEvents.add(false);
     }
     // Its time blocks are its own (never "removed"), its groups and items looked up.
     List<ScheduleViews.DayView> views = SpecialPlanDay.ofAll(grids, notEvents);
-    for (Integer i = 0; i < views.size(); i++) {
+    for (Integer i = 0; i < planCount; i++) {
       result.days[i].plan = views[i];
+    }
+    for (Integer i = 0; i < withOthers.size(); i++) {
+      withOthers[i].whole = views[planCount + i];
     }
     sortByDate(result.days);
     return result;

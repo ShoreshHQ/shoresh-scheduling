@@ -285,6 +285,55 @@ private class ElectiveRunChecksTest {
     }
   }
 
+  /** Monday with Group A and another row, "Bunk 9", both taking Chugim. */
+  private static void alsoTakenBy(ElectiveSeatsCamp camp, Id bunkId) {
+    ScheduleGrid both = camp.grid(new List<String>{ '1,', '1,' });
+    both.groups[1] = new ScheduleGrid.GroupRef(bunkId, 'Bunk 9');
+    ScheduleDaySaves.write(
+      camp.scheduleId,
+      new List<ScheduleDaySaves.DaySave>{
+        new ScheduleDaySaves.DaySave(MONDAY, both, 1)
+      }
+    );
+  }
+
+  // ELECT-5.15, GEN-9.12: a row on the schedule whose bunk is in another program now still counts,
+  // as the week's checks count it: Juniors' Chugim and the Teens bunk's are two groups.
+  @IsTest
+  static void aBunkNowInAnotherProgramStillCounts() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(1);
+      archeryAtARangeForOne(camp);
+      Program__c teens = TestData.program(camp.ids.get('Season'), 'Teens');
+      Division__c division = TestData.division(teens.Id, 'Teen groups');
+      alsoTakenBy(camp, TestData.groupIn(division.Id, 'Bunk 9').Id);
+      Test.startTest();
+      Assert.areEqual(
+        'Double-booked on the schedule (Range, Monday, Period 1). Fix it, then finalize.',
+        finalizeNow(camp)
+      );
+      Test.stopTest();
+    }
+  }
+
+  // ELECT-5.15, GEN-9.12: one deleted since is in no division, so it counts on its own.
+  @IsTest
+  static void aBunkDeletedSinceStillCounts() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = new ElectiveSeatsCamp(1);
+      archeryAtARangeForOne(camp);
+      Group__c bunk = TestData.groupIn(camp.ids.get('Juniors'), 'Bunk 9');
+      alsoTakenBy(camp, bunk.Id);
+      Database.delete(bunk, AccessLevel.USER_MODE);
+      Test.startTest();
+      Assert.areEqual(
+        'Double-booked on the schedule (Range, Monday, Period 1). Fix it, then finalize.',
+        finalizeNow(camp)
+      );
+      Test.stopTest();
+    }
+  }
+
   // ELECT-5.14: who shares a session is part of where the set sits. Group B moved to another
   // division after seats were assigned: its campers now take Seniors' times, not Juniors', so the
   // run shows the schedule changed and Finalize wants Assign again; once final, the run shows it

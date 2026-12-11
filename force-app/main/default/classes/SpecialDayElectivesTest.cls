@@ -538,4 +538,60 @@ private class SpecialDayElectivesTest {
       Assert.areEqual(camp.firstBlock, view.times[1].blockId);
     }
   }
+
+  // ELECT-5.15, GEN-9.12: a special day holds the whole camp's groups. Juniors (Main) and Teen 1
+  // (Teens) both take Chugim in its first time block, and the Range fits one group: Finalize counts
+  // both, and the week is sent the whole camp's rows, so its checks count them too.
+  @IsTest
+  static void anotherProgramOnASpecialDayIsCountedAtItsPlace() {
+    System.runAs(TestData.scheduler()) {
+      Camp camp = new Camp();
+      Location__c range = new Location__c(
+        Season__c = camp.ids.get('Season'),
+        Name = 'Range',
+        GroupsThatFit__c = 1
+      );
+      Database.insert(range, AccessLevel.USER_MODE);
+      Id archeryId = [
+        SELECT Activity__c
+        FROM Offering__c
+        WHERE Id = :camp.ids.get('o:Archery')
+        WITH USER_MODE
+      ]
+      .Activity__c;
+      Database.update(
+        new Activity__c(Id = archeryId, Location__c = range.Id),
+        AccessLevel.USER_MODE
+      );
+      Program__c teens = TestData.program(camp.ids.get('Season'), 'Teens');
+      Division__c division = TestData.division(teens.Id, 'Teen groups');
+      Group__c teen = TestData.groupIn(division.Id, 'Teen 1');
+      SpecialPlans.Plan plan = SpecialPlans.read(camp.dayId);
+      Integer main = plan.grid.groups.size();
+      plan.grid.groups.add(new ScheduleGrid.GroupRef(teen.Id, 'Teen 1'));
+      // Group A's row: Chugim in the first time block, the rest as that group has it.
+      plan.grid.rows.add(plan.grid.rows[0].clone());
+      SpecialPlans.write(camp.dayId, plan.grid, plan.revision);
+      ElectiveSeats.RunView view = camp.assignEveryoneInDrama();
+
+      Test.startTest();
+      String refusal = refusalOf(new Finalizing(camp, view.revision));
+      WeekSpecials.Specials sent = ManualBuildController.getDraft(
+          camp.ids.get('Main'),
+          camp.ids.get('Week 1')
+        )
+        .specials;
+      Test.stopTest();
+
+      Assert.areEqual(
+        'Double-booked on the schedule (Range, Tuesday, ' +
+          camp.firstBlockName +
+          '). Fix it, then finalize.',
+        refusal
+      );
+      WeekSpecials.ReplacedDay tuesdays = sent.days[0];
+      Assert.areEqual(main, tuesdays.plan.groups.size(), 'Shown: its own');
+      Assert.areEqual(main + 1, tuesdays.whole.groups.size(), 'Counted: all');
+    }
+  }
 }

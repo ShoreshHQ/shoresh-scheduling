@@ -340,7 +340,8 @@ desktop's picker can; here an activity is added on Activities first), the linked
     no one there; two electives of one set at one place are two groups. This differs from the
     desktop on purpose: there, and here until then, each bunk in the set counted at every one of
     its places, so six bunks' Chugim filled a field six times over. A place electives alone
-    overfill is listed in the Why list (GEN-9.12), since no activity there carries the dot.
+    overfill is listed in the Why list (GEN-9.12), since no activity there carries the dot; so is
+    one a special day's own schedule overfills.
     "Same division only" is asked of every bunk in the set, as before (architecture review 2026-11-30, GEN-9.11):
     a one-division activity at one of those places beside another division's bunk in the set is
     dotted, as the build already kept it away. Other programs' published electives are not counted yet.

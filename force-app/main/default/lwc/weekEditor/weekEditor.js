@@ -728,7 +728,8 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
 
   /**
    * A line takes the director to its bunk's week (desktop: Group View of that group, the list
-   * closed); an overlapping cell's line also puts keyboard focus on that cell.
+   * closed); an overlapping cell's line also puts keyboard focus on that cell. A line on a
+   * special day goes to that day, where its own schedule shows (GEN-9.12).
    */
   @api
   showLine(line) {
@@ -738,8 +739,15 @@ export default class WeekEditor extends SaveQueue(LightningElement) {
     this.closeEditor();
     this.picked = null;
     this.pulseKeys = [];
-    this.view = "group";
     this.activityId = null;
+    if (this.replaced.has(line.dateValue)) {
+      this.view = "day";
+      this.dayIndex = this.schedule.days.findIndex(
+        (day) => day.dateValue === line.dateValue
+      );
+      return;
+    }
+    this.view = "group";
     this.groupKey = line.groupId;
     const cellKey = this.cellKeyOf(line);
     this.locatedKey = cellKey;

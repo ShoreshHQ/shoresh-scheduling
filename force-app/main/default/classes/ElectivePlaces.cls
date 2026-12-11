@@ -89,9 +89,13 @@ public with sharing class ElectivePlaces {
 
   /**
    * A set's elective times on the run's schedule as it is now, with the offerings each offers
-   * (the run's own set's are state.live).
+   * (the run's own set's are state.live), for the bunks given.
    */
-  public ElectiveTimes timesOf(Id setId, ElectiveRunState state) {
+  public ElectiveTimes timesOf(
+    Id setId,
+    ElectiveRunState state,
+    Map<Id, Group__c> groups
+  ) {
     if (openness == null) {
       Set<Id> activityIds = new Set<Id>();
       for (Offering__c offering : offerings.values()) {
@@ -106,13 +110,20 @@ public with sharing class ElectivePlaces {
         ]
       );
     }
-    ElectiveTimes times = new ElectiveTimes(
-      state.days.live,
-      setId,
-      state.groups
-    );
+    ElectiveTimes times = new ElectiveTimes(state.days.live, setId, groups);
     times.offer(offeringsOfSet.get(setId), openness);
     return times;
+  }
+
+  /** The places a set's electives take up: one for each with a place. */
+  public List<Id> ofSet(Id setId) {
+    List<Id> result = new List<Id>();
+    for (Offering__c offering : offeringsOfSet.get(setId)) {
+      if (ofOffering(offering.Id) != null) {
+        result.add(ofOffering(offering.Id));
+      }
+    }
+    return result;
   }
 
   /** The place an offering's activity takes up; none for one with no place. */

@@ -4,16 +4,22 @@
  * (desktop finalizeElectiveRun.js step 2, engine/routeConflicts.js). Each bunk's item there counts
  * at its place, and an elective once for each elective time that offers it, however many bunks
  * take it together (ElectivePlaces; ELECT-5.15, Greg 2026-12-11); a place holds its "groups that
- * fit" (at least 1). Only the times the run's set is placed are looked at. Other programs' groups at the same place and time count
- * too (ELECT-5.13, ElectivePlaceOthers), so two programs' bunks at one pool are double-booked.
- * At most seven queries, fourteen when the season has another program.
+ * fit" (at least 1). Only the times the run's set is placed are looked at. Every bunk on those
+ * days counts, whichever program it is in now (a special day holds the whole camp's; a bunk moved
+ * or deleted since keeps its row), as the week's checks count them (GEN-9.12). Other programs'
+ * groups at the same place and time count too (ELECT-5.13, ElectivePlaceOthers), so two
+ * programs' bunks at one pool are double-booked. At most seven queries, nine when the days hold
+ * bunks of another program, and seven more when the season has another program.
  */
 public with sharing class ElectivePlaceClashes {
   private ElectiveRunState state;
   private Map<String, ElectivePeriod> periodBySlot = new Map<String, ElectivePeriod>();
-  // Each bunk's item at those times: slot and item, side by side.
+  // Each bunk's item at those times: slot, bunk and item, side by side.
   private List<String> slots = new List<String>();
+  private List<String> bunks = new List<String>();
   private List<ScheduleGrid.Item> items = new List<ScheduleGrid.Item>();
+  // The program's bunks, and any others on those days that are still in setup.
+  private Map<Id, Group__c> groups;
   // Other programs at those places then (ELECT-5.13).
   private ElectivePlaceOthers others = new ElectivePlaceOthers();
 
@@ -31,6 +37,7 @@ public with sharing class ElectivePlaceClashes {
         readDay(day);
       }
     }
+    readGroups();
     ElectivePlaces places = new ElectivePlaces(items);
     // slot -> place -> groups there.
     Map<String, Map<Id, Integer>> counts = new Map<String, Map<Id, Integer>>();
@@ -38,11 +45,49 @@ public with sharing class ElectivePlaceClashes {
       if (!counts.containsKey(slots[i])) {
         counts.put(slots[i], new Map<Id, Integer>());
       }
-      addOne(counts.get(slots[i]), places.of(items[i]));
+      Map<Id, Integer> here = counts.get(slots[i]);
+      if (items[i].kind != ElectiveTimes.ELECTIVE) {
+        addOne(here, places.of(items[i]));
+      } else if (!isInSetup(bunks[i])) {
+        // Deleted since: nobody to share an elective time with, so on its own at each elective.
+        for (Id place : places.ofSet(Id.valueOf(items[i].id))) {
+          addOne(here, place);
+        }
+      }
     }
     addElectives(counts, places);
     others.addTo(counts, state.run);
     return over(counts);
+  }
+
+  private Boolean isInSetup(String bunk) {
+    return GridItems.isId(bunk) && groups.containsKey(Id.valueOf(bunk));
+  }
+
+  /** The program's bunks and, with one query when there are any, the others on those days. */
+  private void readGroups() {
+    groups = state.groups.clone();
+    Set<Id> unread = new Set<Id>();
+    for (String bunk : bunks) {
+      if (GridItems.isId(bunk) && !groups.containsKey(Id.valueOf(bunk))) {
+        unread.add(Id.valueOf(bunk));
+      }
+    }
+    if (unread.isEmpty()) {
+      return;
+    }
+    groups.putAll(
+      [
+        SELECT
+          Id,
+          Division__c,
+          Division__r.NoDivision__c,
+          Division__r.SortOrder__c
+        FROM Group__c
+        WHERE Id IN :unread
+        WITH USER_MODE
+      ]
+    );
   }
 
   private static void addOne(Map<Id, Integer> here, Id place) {
@@ -60,9 +105,13 @@ public with sharing class ElectivePlaceClashes {
     ElectivePlaces places
   ) {
     for (Id setId : places.setIds) {
-      ElectiveTimes times = setId == state.run.ElectiveSet__c
+      // The run's own times have the program's bunks only.
+      Boolean alreadyRead =
+        setId == state.run.ElectiveSet__c &&
+        groups.size() == state.groups.size();
+      ElectiveTimes times = alreadyRead
         ? state.live
-        : places.timesOf(setId, state);
+        : places.timesOf(setId, state, groups);
       for (ElectivePeriod at : times.periods) {
         Map<Id, Integer> here = counts.get(
           ElectiveTimes.slotOf(at.day, at.blockId)
@@ -88,6 +137,7 @@ public with sharing class ElectivePlaceClashes {
         ScheduleGrid.Item item = ScheduleGridCells.itemAt(day.grid, g, b);
         if (item != null && GridItems.isId(item.id)) {
           slots.add(slot);
+          bunks.add(day.grid.groups[g].id);
           items.add(item);
         }
       }

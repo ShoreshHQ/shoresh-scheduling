@@ -1,10 +1,11 @@
 import { atCamp } from "./engine.setupRules.setupRules.mjs";
 import { article, buildTerms, compareText } from "./engine.terms.terms.mjs";
 import { blankSetupNote, floorNote, reasonFor } from "./engine.engine.words.mjs";
-import { checkWeek, dayWord } from "./engine.engine.checks.mjs";
+import { checkWeek, dayWord, withSpecialDays } from "./engine.engine.checks.mjs";
 import {
   readElectivePlaces,
-  readLocations as readLocationMap
+  readLocations as readLocationMap,
+  specialDayModel
 } from "./engine.engine.checkInputs.mjs";
 import { identity } from "./engine.engine.grid.mjs";
 import { OPEN_WHY } from "./engine.engine.notes.mjs";
@@ -51,12 +52,13 @@ export {
   reasonFor,
   checkWeek
 };
-export { placementsOf, roomTaken } from "./engine.engine.checks.mjs";
+export { placementsOf, roomTaken, withSpecialDays } from "./engine.engine.checks.mjs";
 export {
   readActivities,
   readElectivePlaces,
   readLocations,
-  readProgram
+  readProgram,
+  specialDayModel
 } from "./engine.engine.checkInputs.mjs";
 export { runsAt, weekdayOf } from "./engine.engine.setup.mjs";
 export {
@@ -558,12 +560,28 @@ export function checkGeneratedWeek(input) {
   const isAway = (groupId, blockId) =>
     !groups.has(groupId) || check.isAway(groupId, blockId);
   const shown = days.map((day) => day.frame);
+  const words = { t, dayName: dayWord };
+  const checked = withSpecialDays(
+    checkWeek(shown, { ...check, isAway }, words),
+    (input.specials || {}).days,
+    replaced.map((day) => day.dateValue),
+    {
+      ...specialDayModel({
+        activities: input.activities,
+        programs: input.programs,
+        locations: check.locations,
+        electivePlaces: check.electivePlaces
+      }),
+      othersOn: (on) => otherProgramsAt(input.otherPrograms, on)
+    },
+    words
+  );
   return {
     // Every day, a replaced one too (the screen shows the special day there), in date order.
     days: withReplaced(shown, replaced),
     // The days checked and counted: those a special day doesn't replace.
     checkedDays: shown,
-    checked: checkWeek(shown, { ...check, isAway }, { t, dayName: dayWord }),
+    checked,
     isAway,
     // The Why list's line for each minimum this short week lowered (WEEK-4.2).
     shortWeek: shortWeekLines(activities.running, t),
@@ -578,7 +596,8 @@ export function checkGeneratedWeek(input) {
 /**
  * The week's days split into those to build or check and those a special day replaces
  * (input.replacedDates): a replaced day is never built, checked or counted (desktop ADR
- * 2026-10-09 D4), and is kept exactly as it was.
+ * 2026-10-09 D4), and is kept exactly as it was. (Its special day's own schedule is looked at
+ * only for what Finalize would refuse: checks.js withSpecialDays.)
  */
 function splitReplaced(input) {
   const replacedDates = new Set(input.replacedDates || []);

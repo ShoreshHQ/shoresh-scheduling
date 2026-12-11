@@ -63,6 +63,34 @@ export function readProgram(entry) {
 const OFFERING = FIELD.Offering;
 const WHO = FIELD.ActivityEligibility;
 
+/**
+ * Where everything on a special day takes place (checks.js withSpecialDays), as Finalize reads it
+ * (Apex ElectivePlaces): every activity at its place, whether or not it runs this week, and every
+ * program's fixed and recurring activities, since a special day is the whole camp's.
+ */
+export function specialDayModel({
+  activities,
+  programs,
+  locations,
+  electivePlaces
+}) {
+  return {
+    activities: new Map(
+      (activities || []).map((r) => [
+        r.Id,
+        { locationId: r[FIELD.Activity.Location] || null }
+      ])
+    ),
+    setTimeLocations: new Map(
+      (programs || []).flatMap((entry) => [
+        ...readProgram(entry).setTimeLocations
+      ])
+    ),
+    locations,
+    electivePlaces
+  };
+}
+
 /** Each group of a season's programs by Id: { division, none (it is in No division, DIV-1.1) }. */
 function divisionOfGroups(programs) {
   const groups = new Map();

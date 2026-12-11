@@ -12,7 +12,9 @@ import {
   readElectivePlaces,
   readLocations,
   readOtherPrograms,
-  readProgram
+  readProgram,
+  specialDayModel,
+  withSpecialDays
 } from "c/engine";
 import { replacedDays } from "./specials";
 import { dayNameOf, weekMeasure } from "./measure";
@@ -49,7 +51,8 @@ export function checkManualDays(draft, weekDays, how) {
   const { t, setup, electivePlaces, replaced, dayName } = how;
   // The week's own length, a replaced day too: a short week is one with fewer days (WEEK-4.2).
   const dayCount = weekDays.length;
-  // A day a special day replaces is not checked or counted (ADR 0014 slice 4).
+  // A day a special day replaces is not checked or counted (ADR 0014 slice 4), but for what
+  // Finalize would refuse on the special day (withSpecialDays).
   const days = weekDays.filter((day) => !replaced.has(day.dateValue));
   const records = draft || {};
   const entry = {
@@ -62,7 +65,9 @@ export function checkManualDays(draft, weekDays, how) {
   (records.away || []).forEach((row) =>
     row.blockIds.forEach((blockId) => away.add(`${row.groupId}|${blockId}`))
   );
-  return checkWeek(
+  const locations = readLocations(records.locationRecords);
+  const others = readOtherPrograms(records.otherPrograms);
+  const checked = checkWeek(
     days,
     {
       activities: readActivities(
@@ -70,7 +75,7 @@ export function checkManualDays(draft, weekDays, how) {
         campShortWeek(setup),
         dayCount
       ),
-      locations: readLocations(records.locationRecords),
+      locations,
       ...readProgram(entry),
       // An elective set takes up its offerings' places (ADR 0018 slice E5).
       electivePlaces,
@@ -88,7 +93,22 @@ export function checkManualDays(draft, weekDays, how) {
         : null,
       // The camp's normal first day of the week: an early-week goal counts from it.
       firstDay: campFirstDay(setup),
-      ...otherProgramsAt(readOtherPrograms(records.otherPrograms), days)
+      ...otherProgramsAt(others, days)
+    },
+    { t, dayName }
+  );
+  return withSpecialDays(
+    checked,
+    [...replaced.values()],
+    weekDays.map((day) => day.dateValue),
+    {
+      ...specialDayModel({
+        activities: records.activityRecords,
+        programs: (setup && setup.programs) || [],
+        locations,
+        electivePlaces
+      }),
+      othersOn: (on) => otherProgramsAt(others, on)
     },
     { t, dayName }
   );

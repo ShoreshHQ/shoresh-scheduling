@@ -7108,6 +7108,31 @@ describe("Shoresh for AI tools and the command line", () => {
       // One division's bunks taking it together are one group there.
       expect(await saidOf(schedule, inDivisions(["g1", "g2"]))).toBeUndefined();
     }
+    // On a day a special day replaces, what Finalize would refuse on its own schedule.
+    const [monday] = week.schedule.days;
+    const specials = {
+      days: [
+        {
+          dateValue: monday.dateValue,
+          name: "Maccabiah Day",
+          plan: { ...monday, groups: [monday.groups[0]], rows: [",1,"] },
+          whole: {
+            ...monday,
+            groups: [monday.groups[0], { id: "t1", name: "Teen 1" }]
+          }
+        }
+      ]
+    };
+    either["Manual Build"].draft.specials = specials;
+    either["Generated Schedule"].inputs.specials = specials;
+    for (const schedule of Object.keys(either)) {
+      expect(await saidOf(schedule, inDivisions(["g1"], ["t1"]))).toEqual([
+        {
+          line: "Chugim · Monday · Period 2: More groups at Field than fit",
+          can_accept: false
+        }
+      ]);
+    }
   });
 
   it("manualBuildAsItsScreen: on a Manual Build week, read_week_checks measures the draft as its week editor does, and move_cell works the edit out with the editor's own module and sends it without locks", async () => {
