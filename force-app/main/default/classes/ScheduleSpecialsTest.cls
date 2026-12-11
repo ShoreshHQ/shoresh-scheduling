@@ -568,25 +568,56 @@ private class ScheduleSpecialsTest {
     }
   }
 
-  // SPECIAL-1.8, PUB-4.2: a rename only a special day's schedule shows is something to publish,
-  // said there; the published copy stays as it was until it is published again.
+  /**
+   * Swim in Field Day, the week published (by the screen's Publish, handed its stamp: no preview
+   * first), then Swim renamed Splash: only Field Day has Swim, never the week's regular days.
+   * The published schedule's Id.
+   */
+  private static Id publishedThenSwimRenamed(Map<String, Id> ids) {
+    swimWrittenInFieldDay(ids);
+    SchedulePublish.Result first = ManualBuildController.publish(
+      ids.get('Draft'),
+      WeekTickets.stamp(ScheduleDays.read(ids.get('Draft'))),
+      null
+    );
+    Assert.isFalse(first.draftChanged || first.publishedChanged);
+    Database.update(
+      new Activity__c(Id = ids.get('Swim'), Name = 'Splash'),
+      AccessLevel.SYSTEM_MODE
+    );
+    return first.published.id;
+  }
+
+  // SPECIAL-1.8, PUB-4.2: the published copy stays as it was until it is published again
+  // (aRenameOnlyASpecialDayShowsIsSomethingToPublish: it is).
   @IsTest
   static void aRenameLeavesAPublishedSpecialDayAsItWasPublished() {
     // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
     Map<String, Id> kept = KeptCamp.keptIds();
     System.runAs(KeptCamp.scheduler(kept)) {
-      Map<String, Id> ids = kept;
-      swimWrittenInFieldDay(ids);
-      Id publishedId = publishNow(ids.get('Draft')).published.id;
-      // Only Field Day has Swim, never the week's regular days.
-      Database.update(
-        new Activity__c(Id = ids.get('Swim'), Name = 'Splash'),
-        AccessLevel.SYSTEM_MODE
-      );
+      Id publishedId = publishedThenSwimRenamed(kept);
       Test.startTest();
       ScheduleViews.ScheduleView was = SchedulesController.openSchedule(
         publishedId
       );
+      Test.stopTest();
+      Assert.areEqual(
+        'Group A: Swim,,Lunch break',
+        SpecialScheduleTestData.cells(was.specials.days[0].plan)[0]
+      );
+    }
+  }
+
+  // SPECIAL-1.8, PUB-4.2: a rename only a special day's schedule shows is something to publish,
+  // said there, and publishing again carries it.
+  @IsTest
+  static void aRenameOnlyASpecialDayShowsIsSomethingToPublish() {
+    // Read outside System.runAs: the kept record is the test runner's (KeptCamp).
+    Map<String, Id> kept = KeptCamp.keptIds();
+    System.runAs(KeptCamp.scheduler(kept)) {
+      Map<String, Id> ids = kept;
+      Id publishedId = publishedThenSwimRenamed(ids);
+      Test.startTest();
       SchedulePublish.Preview preview = ManualBuildController.previewPublish(
         ids.get('Draft')
       );
@@ -596,10 +627,6 @@ private class ScheduleSpecialsTest {
         publishedId
       );
       Test.stopTest();
-      Assert.areEqual(
-        'Group A: Swim,,Lunch break',
-        SpecialScheduleTestData.cells(was.specials.days[0].plan)[0]
-      );
       Assert.areEqual(
         new List<String>{
           'Group A · Tuesday · Field Day · Period 1: Swim → Splash'
