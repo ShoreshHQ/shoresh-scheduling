@@ -139,6 +139,7 @@ public with sharing class ManualBuildController {
     Id seenPublishedId
   ) {
     try {
+      PublishedRuns.hold(scheduleId);
       return SchedulePublish.publish(
         ManualDrafts.locked(scheduleId),
         seenRevisions,
@@ -160,6 +161,7 @@ public with sharing class ManualBuildController {
     Id seenPublishedId
   ) {
     try {
+      PublishedRuns.hold(scheduleId);
       return SchedulePublish.unpublish(
         ManualDrafts.locked(scheduleId),
         seenPublishedId

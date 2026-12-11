@@ -22,6 +22,18 @@ public with sharing class AgentSchedules {
   public static AgentWeeks.Week eitherOf(Map<String, Object> body) {
     AgentWeeks.Week result = placeOfEither(body);
     requireDraft(result);
+    return withDraftLocked(result);
+  }
+
+  /** The same, to be published or unpublished: its elective seats held first (PublishedRuns). */
+  public static AgentWeeks.Week eitherToPublish(Map<String, Object> body) {
+    AgentWeeks.Week result = placeOfEither(body);
+    requireDraft(result);
+    PublishedRuns.hold(result.draft.Id);
+    return withDraftLocked(result);
+  }
+
+  private static AgentWeeks.Week withDraftLocked(AgentWeeks.Week result) {
     result.draft = result.manual
       ? ManualDrafts.locked(result.draft.Id)
       : GeneratedDrafts.lockedToEdit(result.draft.Id);

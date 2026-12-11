@@ -449,7 +449,7 @@ at a place.
     by Archery)."), against the place's groups that fit. Otherwise it keeps a version of the run's schedule (reason Electives
     finalized, `ManualVersions.keepWithReason`) and points `FinalSchedule__c` at it, copies the
     activity's, place's and bunk's names onto the seats, and makes the run **Final** with when and
-    by whom. A final run never changes: every save to it is refused ('"Chugim · Week 3" is final,
+    by whom. A final run's choices and seats never change: every save to it is refused ('"Chugim · Week 3" is final,
     so its seats can't change. Start a new version first.'). It reads "Final · 14 Oct · Greg".
 34. **Out of date** (desktop ADR 09-23 amendment 2026-09-24: on the run's own screen, never a
     banner): a final run is shown as it was finalized, its times from the version kept; when where
@@ -457,7 +457,8 @@ at a place.
     time, so a bunk moved to another division counts as a change, ELECT-5.14), its state reads **Out of
     date** with the corner, its menu says "Schedule changed since it was finalized" and offers
     Start a new version. A committed run in the same case keeps reading Committed with the corner
-    ("Schedule changed since seats were assigned"), and Finalize says so.
+    ("Schedule changed since seats were assigned"), and Finalize says so. Seats worked against
+    the published schedule read the same once it is published again (choice 64).
 35. **Start a new version** (decision 48.6; desktop wording Q5): a Committed copy of a final run,
     linked by `NewVersionOf__c`, with every camper's choices (as imported and as changed by hand),
     and only the seats a person set: the locked ones, every move by hand among them (a hand move
@@ -783,7 +784,8 @@ screen, and other programs' electives.
       the triggers' key and season checks (`ElectiveRunTriggers`, `ElectiveSetupTriggers`,
       `LinkedChoiceTriggers`, which also checks a linked choice's periods and divisions), which
       read hidden keys no one is granted, and seasons, and return no name; the rows that go with a
-      deleted set, offering or linked choice (choice 8), which mean nothing without it; and
+      deleted set, offering or linked choice (choice 8), which mean nothing without it; the seats
+      that follow the published schedule (choice 64); and
       `CamperKeys` matching campers by their hidden key (for a choices sheet and incoming campers),
       which returns only Ids (the campers are then read in user mode). Clear empties from the Recycle Bin only the rows it has
       just deleted in user mode (choice 55).
@@ -919,3 +921,55 @@ screen, and other programs' electives.
       without a word, Finalize and its stop, Clear), `ElectiveSeatsTest.assignPastTheRowBoundIsSavedInTheBackground`;
       Jest `shoreshElectiveSeats.test.js` and `downloadsAndClear.test.js` (the buttons counting,
       a stop said). The whole camp in the test org: `node scripts/large-camp.js seed|clean`.
+
+## Seats follow the published schedule (2026-12-11)
+
+64. **Seats on the published schedule go where it goes** (`PublishedRuns`, from
+    `SchedulePublish` through `PublishedRows`; ELECT-2.12). A run may be worked against the week's published schedule
+    ("Generated Schedule · Published"), but Publish makes a new one each time and keeps the old as
+    a version, which is never the week's schedule (ELECT-2.5). Until now the run stayed on that
+    version: the director saw "No choices imported…", outside systems' choices were refused, and
+    neither Finalize nor Out of date (choice 34) could see that the schedule had changed.
+    - **Publish again**: in the same save every run of the replaced schedule, Committed and Final,
+      moves to the new one. Only `Schedule__c` moves, with the schedule's word in the run's own
+      name when the other screen published it; the revision goes up by one, so seats open on a
+      screen or read by an AI are refused as changed until read again, naming no one ("These seats
+      have changed since you opened them."): the director may have published it themself. A save in
+      the background (choice 63) checks its own count, not the schedule, so it goes on; but one
+      whose part waits longer for a publish than Salesforce lets it (10 seconds) stops, and the
+      director is shown that as for any big save that stops.
+    - **Unpublish** moves them to the draft it was published from (`SourceSchedule__c`; the draft
+      on screen if that one is gone), where the director goes on working. They stay on it when the
+      week is published again, as any seats on a draft do. Not kept hidden until the next publish,
+      since that is the fault being fixed; not a flag to bring them back by themselves, since the
+      director may have assigned again on the draft meanwhile.
+    - **Never mixed**: a set that already has runs on that draft keeps the unpublished ones on
+      the old schedule. Unpublish says so on both screens and to an AI (CORE-6.1: "Published seats
+      for Chugim come back when you publish again."), and the next Publish takes them along, as it
+      does any run left on an earlier published schedule of the week: of each set, the Committed
+      and the Final on the newest schedule that has one. An older Committed one, where a newer has
+      taken its place, stays where it is: one set never has two on a schedule (ELECT-2.8). It is
+      freed by finalizing the newer, then unpublishing and publishing again (Publish alone does
+      nothing while the draft is as it was published). Until then no screen opens it and it
+      holds up Clear (choice 57), which therefore names it apart: "… is still being worked on, on
+      an earlier published schedule. Unpublish Week 2 and publish it again, then finalize, then
+      clear.", without Unpublish when nothing is published, and with building it first when it isn't
+      built (`ElectiveClearEarlier`). An AI's
+      changes and Finalize take the week's own seats, never a version's when there are others.
+    - **System mode** (reviewer-notes.md, row 16): the runs are found and moved whoever publishes.
+    - **Order of locks**: the runs on the week's published schedules, then their sets, then the
+      draft, then the published schedules, after which the runs are read again, so one made while
+      the publish waited goes too. An import takes its runs, its set, then the schedule its new run
+      goes on (`ChoicesImport.holdPlace`), and only then reads whether that is a version: one that
+      waited for a Publish is refused (ELECT-2.5), and a Publish that waited for it takes its run
+      along. So each screen's and AI's Publish and Unpublish holds the runs and sets before its
+      draft (`PublishedRuns.hold`). Holding the set keeps an import from making a second Committed
+      run on the draft meanwhile (ELECT-2.8); it is held in every week, so an import for another
+      week waits too. Change seats holds its final run, which a Publish holds too, before
+      reading its schedule, so it needs nothing more; another system's choices never make a run.
+    - **What can still collide**: an import or its Undo whose other locks come in another order, a
+      Finalize of the draft's own run, and a seat save on a run left on an earlier schedule can
+      each meet a Publish the other way round. Salesforce then refuses one of the two, nothing of
+      it is saved, and trying again works.
+    - The desktop has no Publish (ADR 2026-09-17 D9), and no other answer was recorded.
+    - Tests: Apex `SeatsFollowPublishTest`, `SeatsLeftBehindTest`.

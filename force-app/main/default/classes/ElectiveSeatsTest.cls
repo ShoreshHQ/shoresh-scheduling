@@ -227,7 +227,7 @@ private class ElectiveSeatsTest {
         refusalOf(new Assigning(camp, twice))
       );
       Assert.areEqual(
-        'Someone else changed these seats since you opened them. Reload the page to see them.',
+        'These seats have changed since you opened them. Reload the page to see them.',
         refusalOf(new Assigning(camp, stale))
       );
     }

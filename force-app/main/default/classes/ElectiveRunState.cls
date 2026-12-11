@@ -383,9 +383,9 @@ public with sharing class ElectiveRunState {
     if (!SeenSaves.revision(run.Revision__c, seenRevision)) {
       throw new ChangedSinceException(
         AgentRefusal.reload(
-          'Someone else changed these ' +
+          'These ' +
             labels().pluralInSentence('Seats') +
-            ' since you opened them.',
+            ' have changed since you opened them.',
           'to see them'
         )
       );

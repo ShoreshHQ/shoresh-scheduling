@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Status__c</fullName>
     <description
-  >Committed while it can be changed; Final once finalized. A final run is never changed: changes are a new version.</description>
+  >Committed while it can be changed; Final once finalized. A final run's choices and seats never change (changes are a new version); its schedule, revision and name follow the week's published schedule.</description>
     <label>Status</label>
     <required>false</required>
     <trackTrending>false</trackTrending>

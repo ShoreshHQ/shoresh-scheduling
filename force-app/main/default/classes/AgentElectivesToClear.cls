@@ -76,9 +76,10 @@ global with sharing class AgentElectivesToClear implements AgentRequest.Sentence
           seats +
           ', ' +
           seatSets(week.runs, week.finals, seats) +
-          (week.working.isEmpty()
+          (week.unfinished().isEmpty()
             ? ''
-            : '; still being worked on: ' + String.join(week.working, ', '))
+            : '; still being worked on: ' +
+              String.join(week.unfinished(), ', '))
       );
     }
     lines.addAll(AgentSaveProgress.clearing(picture.save));

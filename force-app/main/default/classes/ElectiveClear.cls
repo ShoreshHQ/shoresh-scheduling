@@ -69,6 +69,27 @@ public with sharing class ElectiveClear {
     // Runs still Committed (being worked on): Clear refuses while one is in what it removes.
     @AuraEnabled
     public List<String> working = new List<String>();
+    // The same, left on a schedule the week had published before (ELECT-2.12): no screen opens them.
+    @AuraEnabled
+    public List<String> workingEarlier = new List<String>();
+    // What Clear says of them, each with the steps that reach it (ElectiveClearEarlier).
+    @AuraEnabled
+    public List<String> workingEarlierWhy = new List<String>();
+
+    /** A Committed run of the week (its Name and schedule). */
+    public void addWorking(ElectiveRun__c run) {
+      (PublishedRuns.onEarlier(run.Schedule__r) ? workingEarlier : working)
+        .add(run.Name);
+    }
+
+    /** Every Committed run, as an AI reads them. */
+    public List<String> unfinished() {
+      List<String> result = working.clone();
+      for (String run : workingEarlier) {
+        result.add(run + ' (on an earlier published schedule)');
+      }
+      return result;
+    }
   }
 
   public class ClearRequest {
@@ -243,24 +264,42 @@ public with sharing class ElectiveClear {
 
   private static void refuseWorking(Picture picture, Id weekId) {
     List<String> working = new List<String>();
+    List<String> earlier = new List<String>();
     for (WeekCounts week : picture.weeks) {
       if (weekId == null || week.weekId == weekId) {
         working.addAll(week.working);
+        earlier.addAll(week.workingEarlierWhy);
       }
     }
-    if (!working.isEmpty()) {
-      working.sort();
-      // The screen's advice is the screen's: an AI hears only what is wrong (API-1.105).
-      throw new SchedulingException(
-        AgentRefusal.withFix(
-          '"' +
-            String.join(working, '", "') +
-            (working.size() == 1 ? '" is' : '" are') +
-            ' still being worked on.',
-          'Finalize first, then clear.'
-        )
-      );
+    // The screen's advice is the screen's: an AI hears only what is wrong (API-1.105). The screen
+    // says the same before Clear is pressed (c/electiveSeats clear.js, workingWords).
+    String said = (stillWorkedOn(working, '.', 'Finalize first, then clear.') +
+      ' ' +
+      String.join(earlier, ' '))
+      .trim();
+    if (said != '') {
+      throw new SchedulingException(said);
     }
+  }
+
+  /** '"Chugim · Week 2" is still being worked on' and ending, and on a screen, what to do. */
+  public static String stillWorkedOn(
+    List<String> names,
+    String ending,
+    String fix
+  ) {
+    if (names.isEmpty()) {
+      return '';
+    }
+    names.sort();
+    return AgentRefusal.withFix(
+      '"' +
+        String.join(names, '", "') +
+        (names.size() == 1 ? '" is' : '" are') +
+        ' still being worked on' +
+        ending,
+      fix
+    );
   }
 
   /** What stays: the sets, the offerings (by activity) and the linked choices. */
