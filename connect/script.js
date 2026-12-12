@@ -39,10 +39,10 @@ function scriptTool(actions = CAPABILITIES) {
   return {
     name: NAME,
     description: [
-      "Runs one short JavaScript script that makes many calls to Shoresh at once, on the person's computer, as the person. Use it instead of calling tools one at a time when a task needs several calls (read many weeks, change many cells).",
-      "The script is the body of an async function. It can use only `camp` and `print(...)`, and `return` a value; nothing else (no require, process, files, network or timers).",
-      `Each call answers { ok, status, text, season, asksFirst } exactly as its own tool would, and has the same fields as that tool (read the tool's own description for them). At most ${CALL_LIMIT} calls and ${TIME_LIMIT_MS / 1000} seconds per script.`,
-      "A refusal (ok false) is for the person to decide: don't change anything to work around it. An answer with asksFirst true did nothing yet: nobody is asked in a script, so call that tool on its own, and Shoresh asks the person on their screen. The answer lists every call the script made, in order, with what each answered.",
+      "Run one short script making many Shoresh calls at once, as the person, when a task needs several (many weeks, many cells).",
+      "It is an async function body using only `camp` and `print(...)`, and may `return` a value (no require, process, files, network or timers).",
+      `Each call takes its tool's fields and answers { ok, status, text, season, asksFirst } as that tool would. At most ${CALL_LIMIT} calls and ${TIME_LIMIT_MS / 1000} seconds.`,
+      "A refusal (ok false) is for the person: don't work around it. asksFirst true did nothing: nobody is asked in a script, so call that tool on its own. The answer lists every call, in order, with what each answered.",
       'Example: const r = await camp.read_group_schedule({ week: "Week 1" }); print(r.text);',
       "Functions:",
       ...actions.map(signature)
