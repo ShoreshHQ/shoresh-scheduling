@@ -1,4 +1,5 @@
 import { compareText } from "c/terms";
+import { placesKeptOffWeek } from "./kept";
 
 /**
  * Protocol rule 9.10 (docs/engine/protocol.md): a fresh build never depends on an activity's place
@@ -12,7 +13,7 @@ import { compareText } from "c/terms";
  * tie-break draws (weekOptions.js drawTieKeys, weekPlace.js short-supply draws), and every
  * "first that fits" choice. An activity swapped for one with the same settings takes its place in
  * that order, so it draws the same numbers and is tried at the same moments. A place no other activity,
- * set-time activity, elective or other program uses only limits how many groups fit, so the build
+ * set-time activity, elective, kept activity off this week or other program uses only limits how many groups fit, so the build
  * takes it as that limit on groups at once (a field that fits 2 for an activity of 2 at once is
  * the same as no place at all).
  *
@@ -44,6 +45,8 @@ function sharedPlaces(model) {
       outside.add(place.locationId);
     }
   }
+  // An activity off this week that the build keeps has its place (rule 2.10).
+  placesKeptOffWeek(model).forEach((id) => outside.add(id));
   return { users, outside };
 }
 

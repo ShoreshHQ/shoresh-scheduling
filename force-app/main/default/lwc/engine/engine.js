@@ -5,6 +5,7 @@ import { checkWeek, dayWord, withSpecialDays } from "./checks";
 import {
   readElectivePlaces,
   readLocations as readLocationMap,
+  everyActivity,
   specialDayModel
 } from "./checkInputs";
 import { identity } from "./grid";
@@ -267,6 +268,7 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
       input.fixedActivities,
       input.recurringActivities
     ),
+    everyActivity: everyActivity(input.activities),
     locks: new Set(
       (input.locks || []).map((l) => lockKey(l.date, l.groupId, l.blockId))
     ),
@@ -538,6 +540,7 @@ export function checkGeneratedWeek(input) {
       input.fixedActivities,
       input.recurringActivities
     ),
+    everyActivity: everyActivity(input.activities),
     electivePlaces: readElectivePlaces(
       input.electiveOfferings,
       input.activities,
@@ -561,23 +564,16 @@ export function checkGeneratedWeek(input) {
     !groups.has(groupId) || check.isAway(groupId, blockId);
   const shown = days.map((day) => day.frame);
   const words = { t, dayName: dayWord };
-  // Where every activity is, one off this week too: Finalize counts it where it is still placed
-  // (ELECT-5.15, GEN-9.12).
-  const wherever = specialDayModel({
-    activities: input.activities,
-    programs: input.programs,
-    locations: check.locations,
-    electivePlaces: check.electivePlaces
-  });
   const checked = withSpecialDays(
-    checkWeek(
-      shown,
-      { ...check, isAway, everyActivity: wherever.activities },
-      words
-    ),
+    checkWeek(shown, { ...check, isAway }, words),
     (input.specials || {}).days,
     replaced.map((day) => day.dateValue),
-    wherever,
+    specialDayModel({
+      activities: input.activities,
+      programs: input.programs,
+      locations: check.locations,
+      electivePlaces: check.electivePlaces
+    }),
     words
   );
   return {
@@ -711,6 +707,7 @@ export function checkModel(input, model, state) {
       [...groupsInSetup.values()].map((g) => [g.id, g.division])
     ),
     setTimeLocations: model.setTimeLocation,
+    everyActivity: model.everyActivity,
     electivePlaces: model.electivePlaces,
     notFor,
     isAway: (groupId, blockId) =>

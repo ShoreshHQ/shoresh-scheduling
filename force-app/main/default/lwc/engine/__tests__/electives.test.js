@@ -477,6 +477,45 @@ describe("c-engine: an elective is one group at its place for each division taki
     ]);
   });
 
+  // GEN-2.10: the Range fits one, and Bunk 1's locked Slings is there, off this week or not.
+  it("an activity off this week in a locked cell keeps its place when building", () => {
+    const kept = (locked, mode) => {
+      const given = chugim({
+        divisions: { juniors: ["g1", "g2"] },
+        inSet: [],
+        fit: 1,
+        offerings: [],
+        activities: [
+          activity("archery", { location: "range" }),
+          activity("slings", { location: "range" })
+        ]
+      });
+      const [day] = given.days;
+      day.items.push({ kind: "A", id: "slings", name: "Slings" });
+      day.rows[0] = String(day.items.length);
+      given.weekExceptions = nsRecord([
+        { Id: "x1", Week__c: given.weekId, Activity__c: "slings" }
+      ]);
+      given.mode = mode || "full";
+      given.locks = locked
+        ? [{ date: day.dateValue, groupId: "g1", blockId: "b1" }]
+        : [];
+      const built = generateWeek(given);
+      const [cells] = cellsOf(built.days);
+      const shown = checkGeneratedWeek({ ...given, days: built.days });
+      expect([...shown.checked.flags]).toEqual([]);
+      return [cells.g1[0], cells.g2[0]];
+    };
+    const slings = expect.objectContaining({ id: "slings" });
+    expect(kept(true)).toEqual([slings, null]);
+    // "Fill the open cells" keeps it unlocked too.
+    expect(kept(false, "fillOpen")).toEqual([slings, null]);
+    // A full build clears it, and the Range is free again.
+    expect(kept(false)).toContainEqual(
+      expect.objectContaining({ id: "archery" })
+    );
+  });
+
   // GEN-9.12: Finalize counts no place none of the week's own groups are at.
   it("a place only another program overfills is not listed", () => {
     const given = chugim({
