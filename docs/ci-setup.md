@@ -327,18 +327,18 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   why, are in that file.
 - **Jest runs the LWC camps run**: Salesforce's current release line, which is the LWC
   `@salesforce/sfdx-lwc-jest` pins for it (it is published per Salesforce release; its npm
-  dist-tags name them). 8.0.0 pins LWC 9.3.4, the 9.3 line Winter '27 runs (sfdx-lwc-jest's own
-  "bump LWC deps for winter27", 3144e169, not yet released, moves to 9.3.6); npm still tags 8.0.0
-  `prerelease` (its `summer26` and `latest` tags are 7.9.0, on LWC 8.28.2). `overrides` in `package.json`
+  dist-tags name them). 8.0.2, tagged `winter27` and `latest`, pins LWC 9.3.11, the 9.3 line
+  Winter '27 runs. `overrides` in `package.json`
   give the Jest packages (preset, transformer, wire adapters) that same LWC, and
   `jest/__tests__/lwc-version.test.js` fails when they differ from what sfdx-lwc-jest pins: on a
   new sfdx-lwc-jest, move the overrides to its LWC. The connector's views are a different thing:
-  they bundle their own engine, the project's `lwc` package (9.6.1), built by
-  `scripts/build-connect.js`. `jest/lwc-resolver.js` loads LWC 9's CommonJS build, because
-  sfdx-lwc-jest 8.0.0 points Jest at the ES module build no test can load (sfdx-lwc-jest #528, fix
-  in #529): remove the file, and point `resolver` in `jest.config.js` and
-  `jest/namespaced-resolver.js` back at sfdx-lwc-jest's own, once a release resolves `lwc`
-  itself.
+  they bundle their own engine, the project's `lwc` package (9.7.0), built by
+  `scripts/build-connect.js`, so an `lwc` or `@lwc/rollup-plugin` update rebuilds the connector in
+  the same pull request (the views and NOTICE name the version; `chat.test.js`, `files.test.js`
+  and `connect.test.js` fail until they match), and moves the version in `NOTICE` and the About
+  page with it. Jest uses sfdx-lwc-jest's own resolver: from 8.0.2 it answers `lwc` with LWC 9's
+  CommonJS build (sfdx-lwc-jest #528, fixed in #529), which our `jest/lwc-resolver.js` did until
+  then.
 
 Not covered: anything else only the org's compiler knows (types, method signatures), and
 sharing and query limits at run time.
@@ -448,7 +448,10 @@ quick checks and reviews, then it joins a batch (its org check says `later`; "Ch
 batches" above). pdf.js (`pdfjs-dist`) and SheetJS (`xlsx`) ship inside the connector as copied files, so an
 update to either MUST rebuild the connector in the same pull request
 (`node scripts/build-connect.js`): `connect.test.js` fails when the shipped pdf.js differs from
-the installed `pdfjs-dist`. The connector copies SheetJS from the `SheetJS` static resource, the
+the installed `pdfjs-dist`. The same holds for `lwc` and `@lwc/rollup-plugin`, which compile the
+connector's two views (#719 failed every connector check for want of it), and for
+`@salesforce/sfdx-lwc-jest`, whose LWC the `overrides` in `package.json` must follow ("Jest runs the
+LWC camps run" above). The connector copies SheetJS from the `SheetJS` static resource, the
 copy the screens use, so an `xlsx` update also replaces that file with the same version. SheetJS
 comes from SheetJS's own site, not the npm registry, so Dependabot doesn't see its updates: check
 them by hand. A major update of `pdfjs-dist` or `xlsx` also gets a security look before it joins

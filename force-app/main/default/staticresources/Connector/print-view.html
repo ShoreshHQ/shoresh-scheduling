@@ -1380,7 +1380,7 @@ class ReactiveProxyHandler extends BaseProxyHandler {
     valueMutated(originalTarget, key);
     return true;
   }
-  /*LWC compiler v9.6.1*/
+  /*LWC compiler v9.7.0*/
 }
 const getterMap = new WeakMap();
 const setterMap = new WeakMap();
@@ -1427,7 +1427,7 @@ class ReadOnlyHandler extends BaseProxyHandler {
     /* istanbul ignore next */
     return false;
   }
-  /*LWC compiler v9.6.1*/
+  /*LWC compiler v9.7.0*/
 }
 function defaultValueIsObservable(value) {
   // intentionally checking for null
@@ -2619,7 +2619,7 @@ function createAttributeChangedCallback(attributeToPropMap, superAttributeChange
 }
 function HTMLBridgeElementFactory(SuperClass, publicProperties, methods, observedFields, proto, hasCustomSuperClass) {
   const HTMLBridgeElement = class extends SuperClass {
-    /*LWC compiler v9.6.1*/
+    /*LWC compiler v9.7.0*/
   };
   // generating the hash table for attributes to avoid duplicate fields and facilitate validation
   // and false positives in case of inheritance.
@@ -6557,7 +6557,7 @@ function createBaseUpgradableConstructor() {
     formStateRestoreCallback(state, reason) {
       runFormStateRestoreCallback(this, state, reason);
     }
-    /*LWC compiler v9.6.1*/
+    /*LWC compiler v9.7.0*/
   };
   BaseHTMLElement = HTMLElement; // cache to track if it changes
 }
@@ -6572,7 +6572,7 @@ const createUpgradableConstructor = isFormAssociated => {
   // Using a BaseUpgradableConstructor superclass here is a perf optimization to avoid
   // re-defining the same logic (connectedCallback, disconnectedCallback, etc.) over and over.
   class UpgradableConstructor extends BaseUpgradableConstructor {
-    /*LWC compiler v9.6.1*/
+    /*LWC compiler v9.7.0*/
   }
   if (isFormAssociated) {
     // Perf optimization - the vast majority of components have formAssociated=false,
@@ -6716,7 +6716,7 @@ function rendererFactory(baseRenderer) {
     function isNull(obj) {
       return obj === null;
     }
-    /** version: 9.6.1 */
+    /** version: 9.7.0 */
 
     /*
      * Copyright (c) 2024, Salesforce, Inc.
@@ -6747,7 +6747,7 @@ function rendererFactory(baseRenderer) {
         this.setNewContext = setNewContext;
         this.setDisconnectedCallback = setDisconnectedCallback;
       }
-      /*LWC compiler v9.6.1*/
+      /*LWC compiler v9.7.0*/
     }
     function registerContextConsumer(elm, adapterContextToken, subscriptionPayload) {
       dispatchEvent(elm, new WireContextSubscriptionEvent(adapterContextToken, subscriptionPayload));
@@ -7196,7 +7196,7 @@ function buildCustomElementConstructor(Ctor) {
     formStateRestoreCallback(state, reason) {
       runFormStateRestoreCallback(this, state, reason);
     }
-    /*LWC compiler v9.6.1*/
+    /*LWC compiler v9.7.0*/
   }, _a.observedAttributes = observedAttributes,
   // Note CustomElementConstructor is not upgraded by LWC and inherits directly from HTMLElement which means it calls the native
   // attachInternals API.
@@ -7236,10 +7236,10 @@ defineProperty(LightningElement, 'CustomElementConstructor', {
 });
 freeze(LightningElement);
 seal(LightningElement.prototype);
-/** version: 9.6.1 */function stylesheet$1() {
+/** version: 9.7.0 */function stylesheet$1() {
   var shadowSelector = "";
   return ".herecomesthe-print" + shadowSelector + " {display: none;}@media print {.herecomesthe-print" + shadowSelector + " {display: block;color: #000;background: #fff;font-family: var(--scheduler-font-sans, sans-serif);font-size: 10pt;}.page" + shadowSelector + " {break-after: page;page-break-after: always;}.page:last-child" + shadowSelector + " {break-after: auto;page-break-after: auto;}.head" + shadowSelector + " {display: flex;align-items: baseline;justify-content: space-between;gap: 12pt;margin: 0 0 8pt;}.title" + shadowSelector + " {margin: 0;font-size: 16pt;font-weight: 600;}.sub" + shadowSelector + " {margin: 0;font-size: 9pt;}.grid" + shadowSelector + " {width: 100%;border-collapse: collapse;table-layout: fixed;break-inside: avoid;page-break-inside: avoid;}.grid" + shadowSelector + " th" + shadowSelector + ", .grid" + shadowSelector + " td" + shadowSelector + " {border: 0.75pt solid #000;padding: 4pt;vertical-align: top;text-align: left;overflow-wrap: anywhere;}.grid" + shadowSelector + " thead" + shadowSelector + " th" + shadowSelector + " {font-weight: 600;}.corner" + shadowSelector + ", .time" + shadowSelector + " {width: 18%;font-weight: 400;font-variant-numeric: tabular-nums;}.col-sub" + shadowSelector + ", .note" + shadowSelector + " {display: block;font-size: 8pt;font-weight: 400;}.problem" + shadowSelector + " {font-size: 12pt;}.notes" + shadowSelector + " {margin: 8pt 0 0;white-space: pre-line;}.drop" + shadowSelector + " {width: 8pt;height: 8pt;margin-right: 2pt;vertical-align: -0.5pt;fill: none;stroke: #000;stroke-width: 1.5;stroke-linecap: round;stroke-linejoin: round;}}";
-  /*LWC compiler v9.6.1*/
+  /*LWC compiler v9.7.0*/
 }
 stylesheet$1.$nativeOnly$ = true;
 var _implicitStylesheets$1 = [stylesheet$1];const $fragment1$1 = parseFragment`<header class="head${0}"${2}><h2 class="title${0}"${2}>${"t2"}</h2><p class="sub${0}"${2}>${"t4"}</p></header>`;
@@ -7324,7 +7324,7 @@ function tmpl$1($api, $cmp, $slotset, $ctx) {
       })]));
     }))])], 0) : page.empty ? api_fragment(4, [api_static_fragment($fragment8, 32, [api_static_part(1, null, api_dynamic_text(page.empty))])], 0) : api_fragment(4, [api_static_fragment($fragment9, 34, [api_static_part(1, null, api_dynamic_text($cmp.cantBeShown))])], 0), page.notes ? api_fragment(35, [api_static_fragment($fragment10, 37, [api_static_part(1, null, api_dynamic_text(page.notes))])], 0) : null]);
   }))];
-  /*LWC compiler v9.6.1*/
+  /*LWC compiler v9.7.0*/
 }
 var _tmpl$1 = registerTemplate(tmpl$1);
 tmpl$1.stylesheets = [];
@@ -8227,7 +8227,7 @@ class SchedulePrint extends LightningElement {
   get cantBeShown() {
     return CANT_BE_SHOWN;
   }
-  /*LWC compiler v9.6.1*/
+  /*LWC compiler v9.7.0*/
 }
 registerDecorators(SchedulePrint, {
   publicProps: {
@@ -8252,7 +8252,7 @@ const __lwc_component_class_internal$1 = registerComponent(SchedulePrint, {
 });function stylesheet() {
   var shadowSelector = "";
   return ".herecomesthe-print" + shadowSelector + " {display: none;}@media print {.herecomesthe-print" + shadowSelector + " {display: block;color: #000;background: #fff;font-family: var(--scheduler-font-sans, sans-serif);font-size: 10pt;}.roster-page" + shadowSelector + " {position: relative;min-height: 100%;break-after: page;page-break-after: always;}.roster-page:last-child" + shadowSelector + " {break-after: auto;page-break-after: auto;}.head" + shadowSelector + " {display: flex;align-items: baseline;justify-content: space-between;gap: 12pt;margin: 0 0 12pt;padding-bottom: 6pt;border-bottom: 0.75pt solid #000;}.title" + shadowSelector + " {margin: 0;font-size: 16pt;font-weight: 600;}.sub" + shadowSelector + " {margin: 0;font-size: 9pt;}.times" + shadowSelector + " {display: grid;grid-template-columns: repeat(3, 1fr);gap: 14pt 12pt;}.time" + shadowSelector + " {break-inside: avoid;page-break-inside: avoid;}.time-head" + shadowSelector + " {display: flex;justify-content: space-between;gap: 6pt;margin: 0 0 4pt;padding-bottom: 3pt;border-bottom: 0.5pt solid #000;font-size: 10pt;font-weight: 600;}.time-count" + shadowSelector + " {font-weight: 400;font-variant-numeric: tabular-nums;}.names" + shadowSelector + " {margin: 0;padding: 0;list-style: none;}.name" + shadowSelector + " {display: flex;justify-content: space-between;gap: 6pt;padding: 1.5pt 0;}.bunk" + shadowSelector + " {flex: none;}.foot" + shadowSelector + " {margin: 18pt 0 0;font-family: var(--scheduler-font-mono, monospace);font-size: 8pt;}}";
-  /*LWC compiler v9.6.1*/
+  /*LWC compiler v9.7.0*/
 }
 stylesheet.$nativeOnly$ = true;
 var _implicitStylesheets = [stylesheet];const $fragment1 = parseFragment`<header class="head${0}"${2}><h2 class="title${0}"${2}>${"t2"}</h2><p class="sub${0}"${2}>${"t4"}</p></header>`;
@@ -8304,7 +8304,7 @@ function tmpl($api, $cmp, $slotset, $ctx) {
       }))]);
     })), api_static_fragment($fragment4, 12, [api_static_part(1, null, api_dynamic_text(page.foot))])]);
   }))];
-  /*LWC compiler v9.6.1*/
+  /*LWC compiler v9.7.0*/
 }
 var _tmpl = registerTemplate(tmpl);
 tmpl.stylesheets = [];
@@ -8337,7 +8337,7 @@ class RosterPrint extends LightningElement {
       foot: `${this.file || ""} · page ${i + 1} of ${total}`
     }));
   }
-  /*LWC compiler v9.6.1*/
+  /*LWC compiler v9.7.0*/
 }
 registerDecorators(RosterPrint, {
   publicProps: {
