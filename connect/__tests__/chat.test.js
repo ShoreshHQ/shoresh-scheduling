@@ -1019,7 +1019,7 @@ describe("Shoresh in an AI chat", () => {
     );
     expect(lines).toEqual([
       "Shoresh: answered read_group_schedule with the week view attached",
-      "Shoresh: Claude asked for the week view"
+      "Shoresh: the AI asked for the week view"
     ]);
   });
 });

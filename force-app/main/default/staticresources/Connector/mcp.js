@@ -441,7 +441,7 @@ async function handle(
           `No such page: ${printable(params?.uri)}`
         );
       }
-      log("Shoresh: Claude asked for the week view");
+      log("Shoresh: the AI asked for the week view");
       return kept({
         contents: [{ ...WEEK_VIEW, text: weekViewPage() }]
       });
