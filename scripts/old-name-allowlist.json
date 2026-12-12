@@ -576,6 +576,18 @@
     "reason": "the desktop extension file a person downloads"
   },
   {
+    "path": "docs/security-review/reviewer-notes.md",
+    "text": ".shoresh/connect",
+    "bucket": "C1",
+    "reason": "the connector folder on a camp computer"
+  },
+  {
+    "path": "docs/security-review/reviewer-notes.md",
+    "text": "mcp_servers.shoresh",
+    "bucket": "C1",
+    "reason": "the MCP server name a person sees in their AI app (visible name), as ChatGPT's Work mode (Codex) config.toml table"
+  },
+  {
     "path": "docs/try-camp-setup.md",
     "text": "~/Dev/Shoresh/shoresh-scheduling",
     "bucket": "D",

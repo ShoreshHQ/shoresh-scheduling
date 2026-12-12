@@ -173,14 +173,14 @@ the screens do, as that person.
 - **What the copied setup prompt has the AI change on the computer** (`c/connectAi` `prompt.js`),
   in the person's home folder only, never with `sudo`:
   - the connector's files: `~/.shoresh/connect.zip`, unzipped into `~/.shoresh/connect`, replacing
-    what is there; the sign-in is kept by `sf` (alias `shoresh`), which the prompt installs with
+    what is there; the sign-in is kept by `sf`, which the prompt installs with
     `npm install --global @salesforce/cli` if it is missing;
-  - the AI app's MCP settings, one local server named `shoresh` (`node`, the connector,
-    `--org shoresh`): Claude Code's `claude mcp add --scope user`; Cursor's `~/.cursor/mcp.json`,
-    under `mcpServers`; ChatGPT's Work mode (Codex), in `~/.codex/config.toml`, a
-    `[mcp_servers.shoresh]` table and its `[mcp_servers.shoresh.env]` PATH (the folders `node` and
-    `sf` are in), replacing only those two tables if they are there. Everything else in a settings
-    file is kept, and the file is checked to still be valid JSON or TOML;
+  - the AI app's MCP settings, one local server that runs the connector with `node`: Claude Code's
+    `claude mcp add --scope user`; Cursor's `~/.cursor/mcp.json`, under `mcpServers`; ChatGPT's
+    Work mode (Codex), in `~/.codex/config.toml`, a `[mcp_servers.shoresh]` table and its `.env`
+    table's PATH (the folders `node` and `sf` are in), replacing only those two tables if they are
+    there. Everything else in a settings file is kept, and the file is checked to still be valid
+    JSON or TOML;
   - for Codex only, a section in the global `~/.codex/AGENTS.md` (made if missing), between
     `<!-- Shoresh: start -->` and `<!-- Shoresh: end -->`, that sends questions about the camp to
     Shoresh's tools: added at the end, or replaced if there, never duplicated; the rest of the
