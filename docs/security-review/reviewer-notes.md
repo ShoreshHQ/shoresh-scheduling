@@ -171,8 +171,8 @@ the screens do, as that person.
   (`NamespacePrefix = 'HereComesThe'`), never another package's or a subscriber's look-alike; only an
   org without the package (our unpackaged development build) uses its own unpackaged one.
 - **What the copied setup prompt has the AI change on the computer** (`c/connectAi` `prompt.js`):
-  the person's home folder, plus `sf` in npm's global folder if it was missing, and the sign-in's
-  key in the system keyring (`sf` keeps the sign-in itself encrypted); never with `sudo`. The AI runs these steps in the person's own AI app, under
+  the person's home folder, plus `sf` in npm's global folder if it was missing; the sign-in is kept
+  by the Salesforce command line in its own encrypted store. The prompt forbids `sudo`. The AI runs these steps in the person's own AI app, under
   that app's own command-approval settings; Shoresh doesn't check the result, apart from the
   connector's own `check` (step 5).
   - the connector's files: `~/.shoresh/connect.zip`, unzipped into `~/.shoresh/connect`,
