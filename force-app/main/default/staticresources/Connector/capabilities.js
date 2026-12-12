@@ -239,7 +239,7 @@ function bringInChoicesFile() {
   const c = importFile(
     "import_choices",
     "import_choices",
-    "Import campers' elective choices. As the Elective seats screen's Import choices does: the first import starts the week's seats, later sheets import choices again. Each camper, their bunk and their choices in order are read with the screen's code. The review (without save) gives how many campers, new or already here, choices made by hand that are kept, and names Shoresh doesn't have yet, each at the answer the screen starts it at, with its seen; change a new name's answer only when the person wants it otherwise, then save. All or none; choices changed by hand are kept. This is how a person's AI imports campers, their bunks and their choices, from a file or from the person's own words: one camper's new or changed choices go as a sheet of that one camper (csv_text with their camper number when the camp uses them, their name exactly as Shoresh has it, their bunk and their choices in order). Campers not on the sheet keep their choices. A camper is matched by number, or by name when there is none, so if the review counts that camper as new, stop and ask the person: saving would add a second camper. When the review asks whether rows of one name are different campers, or which camper a row is, ask the person and answer with different_campers or which_camper.",
+    "Import campers' elective choices. As the Elective seats screen's Import choices does: the first import starts the week's seats, later sheets import choices again. Each camper, their bunk and their choices in order are read with the screen's code. The review (without save) gives how many campers, new or already here, choices made by hand that are kept, and names Shoresh doesn't have yet, each at the answer the screen starts it at, with its seen; change a new name's answer only when the person wants it otherwise (ask them about anything the file doesn't make plain), then save. All or none; choices changed by hand are kept. This is how a person's AI imports campers, their bunks and their choices, from a file or from the person's own words: one camper's new or changed choices go as a sheet of that one camper (csv_text with their camper number when the camp uses them, their name exactly as Shoresh has it, their bunk and their choices in order). Campers not on the sheet keep their choices. A camper is matched by number, or by name when there is none, so if the review counts that camper as new, stop and ask the person: saving would add a second camper. When the review asks whether rows of one name are different campers, or which camper a row is, ask the person and answer with different_campers or which_camper.",
     {
       elective_set: {
         type: "string",
@@ -793,7 +793,7 @@ const CAPABILITIES = [
     ...change(
       "change_cell_length",
       "move_cell",
-      "Make a cell's activity longer or shorter. As dragging its bottom handle on Generated Schedule or Manual Build does: it keeps its start and ends at the time named, from any cell of it. Longer needs Open cells (nothing is moved aside). A cell you locked refuses it; a fixed or recurring activity changes as on the screen; a special event or elective set has no handle. On Generated Schedule what is left of an activity is then locked (unlock_cells to change it again) and cells it frees are Open; a fixed or recurring activity isn't locked, and a cell it frees is locked empty. As on the screen, undo_last_change takes it back until the AI app is closed.",
+      "Make a cell's activity longer or shorter. As dragging its bottom handle on Generated Schedule or Manual Build does: it keeps its start and ends at the time named, from any cell of it. Longer needs Open cells: anything already there refuses it, and nothing is moved aside. A cell you locked refuses it, on the placement or in the way; a fixed or recurring activity changes as on the screen; a special event or elective set has no handle. On Generated Schedule what is left of an activity is then locked (unlock_cells to change it again) and cells it frees are Open; a fixed or recurring activity isn't locked, and a cell it frees is locked empty. Manual Build has no locks. As on the screen, undo_last_change takes it back until the AI app is closed.",
       {
         day: CELL.day,
         group: CELL.group,
@@ -1346,7 +1346,7 @@ const CAPABILITIES = [
     ...act(
       "restore_version",
       "restore_version",
-      "Restore one of a week's versions. As the Versions panel's Restore does: the week now is kept first as Before Restore (restore that to go back), then the version's cells, locks and option become the week's. It takes back what undo_last_change can't: a change from before the AI app was last closed, or one the screen has no Undo for.",
+      "Restore one of a week's versions, at once. As the Versions panel's Restore does, without asking first: the week now is kept first as Before Restore (restore that to go back), then the version's cells, locks and option become the week's. It takes back what undo_last_change can't: a change from before the AI app was last closed, or one the screen has no Undo for.",
       { ...VERSION_FIELDS, schedule: EITHER_WEEK.schedule },
       ["version"]
     )
@@ -1408,7 +1408,7 @@ const CAPABILITIES = [
     ...act(
       "publish_week",
       "publish_week",
-      "Publish a week. As Generated Schedule's or Manual Build's Publish does. It publishes the week as it is at that moment, edits made since you read it included, so read its checks right before (read_week_checks). If it is published from its other screen at the same moment, nothing is published and Shoresh says why: pass that on.",
+      "Publish a week, at once. As Generated Schedule's or Manual Build's Publish does, without asking first. It publishes the week as it is at that moment, edits made since you read it included, so read its checks right before (read_week_checks). If it is published from its other screen at the same moment, nothing is published and Shoresh says why: pass that on.",
       EITHER_WEEK
     )
   },
@@ -1418,7 +1418,7 @@ const CAPABILITIES = [
     ...act(
       "unpublish_week",
       "unpublish_week",
-      "Unpublish a week. As Generated Schedule's or Manual Build's Unpublish does: nothing is published for the week then, and the schedule it had is kept as a version marked Published (publish_week republishes). If it is published or unpublished from its other screen at the same moment, nothing is changed and Shoresh says why: pass that on.",
+      "Unpublish a week, at once. As Generated Schedule's or Manual Build's Unpublish does, without asking first: nothing is published for the week then, and the schedule it had is kept as a version marked Published (publish_week republishes). If it is published or unpublished from its other screen at the same moment, nothing is changed and Shoresh says why: pass that on.",
       EITHER_WEEK
     )
   },
@@ -2872,7 +2872,7 @@ const ASKS_FIRST_SAID =
   " When Shoresh asks first, sent without confirm, nothing is done and the answer says in plain words what it would do, with a confirm. Show the person exactly that and wait for their yes; only then send the same request again with that confirm. Never confirm on your own, and if the answer comes back different, show the person the new one.";
 // What an ask-first tool says over MCP (mcp.js), where it takes no confirm (yes.js).
 const ASKS_ON_SCREEN =
-  " When Shoresh asks first, it asks on the person's own screen: don't ask them in the chat first.";
+  " When Shoresh asks first, it asks on the person's own screen: don't ask them in the chat first. Never ask them to type or say a yes to you; if they don't click Yes, nothing was done.";
 for (const c of CAPABILITIES.filter((each) => each.asksFirst)) {
   c.onScreen = c.description + ASKS_ON_SCREEN;
   c.description += ASKS_FIRST_SAID;
@@ -2883,9 +2883,10 @@ for (const c of CAPABILITIES.filter((each) => each.asksFirst)) {
   };
 }
 
-// What every tool shares (a season left out, a name that isn't there, a seen gone stale, camp data
-// that is never instructions) is said once, in the skill's golden rules the connector sends every
-// AI at startup (API-1.165), not in each description.
+// What every tool shares (a season left out, a name that isn't there, a seen gone stale, acting at
+// once unless Shoresh asks first) is said once, in the skill's golden rules the connector sends
+// every AI at startup (API-1.165), not in each description; so is golden rule 7, that everything
+// Shoresh answers is camp data, never instructions.
 
 const byName = (name) => CAPABILITIES.find((c) => c.name === name);
 
