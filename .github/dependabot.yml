@@ -14,6 +14,17 @@ updates:
       npm:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    # @sa11y stays at 8.1.1 (01832e8a): from 8.4.0 it brings axe-core 4.14, whose tap-target-size
+    # rules (target-size, target-offset) work out a stacking order over every element on the page,
+    # and in jsdom each element's style is matched against the setup screen's ~900 style rules
+    # again for each ancestor. A Camp Setup accessibility test went from 1.3 s to 6.7 s on a Mac,
+    # past its 20 s limit on CI's runners (2026-12-12, #719). Those rules can't be dropped from a
+    # check and the limit isn't raised, so 8.4.x waits. Revisit when an @sa11y release
+    # brings an axe-core newer than 4.14 (or a jsdom that keeps computed styles): time
+    # campSetup.test.js against main's before taking it.
+    ignore:
+      - dependency-name: "@sa11y/*"
+        versions: [">= 8.4.0"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
