@@ -702,6 +702,24 @@
     "reason": "the MCP server name a person sees in their AI app (visible name)"
   },
   {
+    "path": "force-app/main/default/lwc/connectAi/prompt.js",
+    "text": "mcp_servers.shoresh",
+    "bucket": "C1",
+    "reason": "the MCP server name a person sees in their AI app (visible name), as ChatGPT's Work mode (Codex) config.toml table"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/__tests__/connectAi.test.js",
+    "text": "mcp_servers.shoresh",
+    "bucket": "C1",
+    "reason": "the MCP server name a person sees in their AI app (visible name), as ChatGPT's Work mode (Codex) config.toml table"
+  },
+  {
+    "path": "force-app/main/default/lwc/connectAi/__tests__/connectAi.test.js",
+    "text": "\"shoresh\"",
+    "bucket": "C1",
+    "reason": "the sf CLI sign-in alias a camp computer gets (visible name)"
+  },
+  {
     "path": "force-app/main/default/lwc/download/workbook.js",
     "text": "|| \"Shoresh\"",
     "bucket": "C1",
