@@ -85,11 +85,10 @@ describe("Shoresh in an AI chat", () => {
       content: [{ type: "text", text: `${sentence} ${PERSON_DECIDES}` }],
       isError: true
     });
-    for (const c of CAPABILITIES) {
-      expect(c.description).toMatch(
-        /A name that isn't there comes back with the names that are\./
-      );
-    }
+    // Said once, in the golden rules every AI gets at startup (API-1.165), not in each tool.
+    expect(require("../skills").goldenRules()).toMatch(
+      /a name that isn't there comes back with the names that are\./
+    );
   });
 
   // API-1.26
