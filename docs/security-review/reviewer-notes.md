@@ -85,7 +85,8 @@ ordinary way when the browser refuses it.
   or IndexedDB.
 - **Clipboard:** two buttons, each only on the person's click. Settings' **Connect your AI** writes
   its setup prompt (`navigator.clipboard.writeText` in `c/connectAi`): fixed text plus the
-  org's own web address, no camp data. **Paste cells** on Import a list reads what the person
+  org's own web address, no camp data (what it has the AI change on the computer: "The
+  connector" below). **Paste cells** on Import a list reads what the person
   copied (`navigator.clipboard.readText` in `c/listImport`), the same text ⌘V or Ctrl+V
   would paste, read as the list being imported and nothing else; if the browser says no, the
   screen asks for ⌘V or Ctrl+V.
@@ -169,6 +170,21 @@ the screens do, as that person.
   Both the copied setup prompt and the connector take only the package's own Connector
   (`NamespacePrefix = 'HereComesThe'`), never another package's or a subscriber's look-alike; only an
   org without the package (our unpackaged development build) uses its own unpackaged one.
+- **What the copied setup prompt has the AI change on the computer** (`c/connectAi` `prompt.js`),
+  in the person's home folder only, never with `sudo`:
+  - the connector's files: `~/.shoresh/connect.zip`, unzipped into `~/.shoresh/connect`, replacing
+    what is there; the sign-in is kept by `sf` (alias `shoresh`), which the prompt installs with
+    `npm install --global @salesforce/cli` if it is missing;
+  - the AI app's MCP settings, one local server named `shoresh` (`node`, the connector,
+    `--org shoresh`): Claude Code's `claude mcp add --scope user`; Cursor's `~/.cursor/mcp.json`,
+    under `mcpServers`; ChatGPT's Work mode (Codex), in `~/.codex/config.toml`, a
+    `[mcp_servers.shoresh]` table and its `[mcp_servers.shoresh.env]` PATH (the folders `node` and
+    `sf` are in), replacing only those two tables if they are there. Everything else in a settings
+    file is kept, and the file is checked to still be valid JSON or TOML;
+  - for Codex only, a section in the global `~/.codex/AGENTS.md` (made if missing), between
+    `<!-- Shoresh: start -->` and `<!-- Shoresh: end -->`, that sends questions about the camp to
+    Shoresh's tools: added at the end, or replaced if there, never duplicated; the rest of the
+    file is never changed.
 - **Dependencies:** Node built-ins only at runtime; bundled SheetJS 0.20.3 and Salesforce's LWC
   engine (MIT).
 - **Files:** imports take file contents, except one: Import last year may take a schedule PDF by
