@@ -41,15 +41,21 @@ public with sharing class ElectiveClearEarlier {
       String program = ofProgram.get(run.Schedule__r.Program__c);
       String named = week.name + (program == null ? '' : ' (' + program + ')');
       week.workingEarlierWhy.add(why(byPlace.get(place), named, has));
-      for (ElectiveRun__c each : byPlace.get(place)) {
-        week.workingEarlierRead.add(
-          each.Name +
-            ' (' +
-            (program == null ? '' : program + ', ') +
-            'on an earlier published schedule)'
-        );
-      }
+      week.workingEarlierRead.addAll(read(byPlace.get(place), program));
     }
+  }
+
+  /** The runs as an AI reads them, with their program (null: a season of one program). */
+  private static List<String> read(List<ElectiveRun__c> runs, String program) {
+    String said =
+      ' (' +
+      (program == null ? '' : program + ', ') +
+      'on an earlier published schedule)';
+    List<String> result = new List<String>();
+    for (ElectiveRun__c run : runs) {
+      result.add(run.Name + said);
+    }
+    return result;
   }
 
   /** Each program's name by Id, to say after a week's: none in a season of one program. */
