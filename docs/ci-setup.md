@@ -337,7 +337,7 @@ Recommended:Security`), and fails on moderate (3) or worse. A second step runs t
   the same pull request (the views and NOTICE name the version; `chat.test.js`, `files.test.js`
   and `connect.test.js` fail until they match), and moves the version in `NOTICE` and the About
   page with it. Jest uses sfdx-lwc-jest's own resolver: from 8.0.2 it answers `lwc` with LWC 9's
-  CommonJS build (sfdx-lwc-jest #528, fixed in #529), which our `jest/lwc-resolver.js` did until
+  CommonJS build (sfdx-lwc-jest #528, fixed in #530), which our `jest/lwc-resolver.js` did until
   then.
 
 Not covered: anything else only the org's compiler knows (types, method signatures), and
