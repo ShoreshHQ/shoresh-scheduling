@@ -94,6 +94,95 @@ describe("Connect your AI", () => {
     }
   });
 
+  // API-1.15
+  it("setsUpChatGptWorkMode: Codex's config.toml gets Shoresh's own two tables, and its AGENTS.md a marked Shoresh section", () => {
+    const prompt = connectPrompt(HOST);
+    const step = prompt.slice(
+      prompt.indexOf("6. Add Shoresh"),
+      prompt.indexOf("7. Finish")
+    );
+    const codex = step.slice(
+      step.indexOf("- ChatGPT's Work mode (Codex):"),
+      step.indexOf("- Any other app:")
+    );
+    expect(codex.length).toBeGreaterThan(0);
+    // Codex's own settings file, on Windows too.
+    expect(codex).toContain("in <your home folder>/.codex/config.toml");
+    expect(codex).toContain("(on Windows: %USERPROFILE%\\.codex\\config.toml)");
+    // Shoresh's tables only: the rest of the file is kept, and it is still TOML afterwards.
+    expect(codex).toContain(
+      "replace only the [mcp_servers.shoresh] and [mcp_servers.shoresh.env] tables if they are there"
+    );
+    expect(step).toContain("Keep everything already in a settings file");
+    expect(step).toContain("valid JSON (TOML for config.toml)");
+    // The server: node's full path, the connector, this camp's sign-in.
+    const table = codex
+      .split("[mcp_servers.shoresh]\n")[1]
+      .split("[mcp_servers.shoresh.env]")[0]
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+    expect(table).toEqual([
+      'command = "<full path of node>"',
+      `args = ["${SERVER}", "--org", "shoresh"]`,
+      // Past the connector's own 3-minute limit on a Salesforce request (API-1.168).
+      "tool_timeout_sec = 300"
+    ]);
+    // ChatGPT starts it with a bare PATH, and the connector runs sf: both folders on it.
+    expect(codex).toContain(
+      'PATH = "<the folder node is in>:<the folder sf is in>:/usr/bin:/bin:/usr/sbin:/sbin"'
+    );
+    expect(codex).toContain('"which sf", or "where sf" on Windows');
+    expect(codex).toContain(
+      'On Windows, separate the folders with ";" and end with this computer\'s own PATH'
+    );
+    // The guide goes in Codex's own AGENTS.md (Work mode starts each chat in a new folder): a
+    // marked section at the end, replaced if there, never the rest of the file.
+    expect(codex).toContain(
+      'in <your home folder>/.codex/AGENTS.md (make it if it isn\'t there), put this section at the end, or replace the section from "<!-- Shoresh: start -->" to "<!-- Shoresh: end -->" if it is there. Never change the rest of that file.'
+    );
+    const section = codex
+      .split("Never change the rest of that file.")[1]
+      .trim()
+      .split("\n")
+      .map((l) => l.trim());
+    expect(section[0]).toBe("<!-- Shoresh: start -->");
+    expect(section[section.length - 1]).toBe("<!-- Shoresh: end -->");
+    // Its words are the shipped AGENTS.md's (connect/skill/camp-scheduling), less the folder lines.
+    const shipped = require("fs")
+      .readFileSync(
+        require("path").join(
+          __dirname,
+          "../../../../../../connect/skill/camp-scheduling/AGENTS.md"
+        ),
+        "utf8"
+      )
+      .split("\n\n")
+      .find((p) => p.startsWith("Questions about the camp"))
+      .replace(/\s+/g, " ")
+      .trim();
+    expect(section.join(" ")).toContain(shipped);
+    expect(section.join(" ")).not.toMatch(/this folder/i);
+    // Nothing for the person to keep or paste: no link, code or token (API-1.16).
+    expect(codex).not.toMatch(/https?:|token|bearer|api[_ ]?key|secret/i);
+  });
+
+  // API-1.15
+  it("sendsChatModeToWorkMode: ChatGPT's Chat mode can't run commands, so the person is told to switch", () => {
+    const prompt = connectPrompt(HOST);
+    const chat = prompt.indexOf(
+      'If you are ChatGPT in Chat mode, stop and tell me: "Switch ChatGPT to Work mode, then paste the same message again."'
+    );
+    expect(chat).toBeGreaterThan(0);
+    expect(chat).toBeLessThan(prompt.indexOf("1. Run: node --version"));
+    expect(prompt).toContain(
+      "paste the same message into ChatGPT's Work mode, Claude Code or Cursor."
+    );
+    expect(prompt).toContain(
+      "This AI app can't run Shoresh's connector yet. ChatGPT's Work mode, Claude Code and Cursor can"
+    );
+  });
+
   // API-1.170
   it("downloadsOnlyItsOwnConnector: the package's page asks for the package's copy (namespace HereComesThe), the unpackaged build for the org's own; never another of that name", () => {
     const query = (prompt) =>

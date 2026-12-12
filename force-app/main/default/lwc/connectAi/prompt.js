@@ -41,7 +41,8 @@ export function connectPrompt(host, namespace = "") {
 
 My camp's Salesforce: ${host}
 
-If you can't run commands on this computer, stop and tell me: "I can't set this up from here. In Shoresh's Settings, use the Claude desktop button instead, or paste the same message into Claude Code or Cursor."
+If you are ChatGPT in Chat mode, stop and tell me: "Switch ChatGPT to Work mode, then paste the same message again."
+If you can't run commands on this computer, stop and tell me: "I can't set this up from here. In Shoresh's Settings, use the Claude desktop button instead, or paste the same message into ChatGPT's Work mode, Claude Code or Cursor."
 Never use sudo or ask for my computer's password; if a step needs that, use the message for that step instead.
 
 1. Run: node --version
@@ -73,9 +74,22 @@ Never use sudo or ask for my computer's password; if a step needs that, use the 
 6. Add Shoresh to the AI app you are running in, as a local MCP server named "shoresh" whose command is node (its full path, from "which node", or "where node" on Windows) with the arguments: ${server} --org shoresh
    - Claude Code: run: claude mcp add --scope user shoresh -- node ${server} --org shoresh
    - Cursor: in ~/.cursor/mcp.json, under "mcpServers": "shoresh": {"command": "<full path of node>", "args": ["${server}", "--org", "shoresh"]}
+   - ChatGPT's Work mode (Codex): in <your home folder>/.codex/config.toml (on Windows: %USERPROFILE%\\.codex\\config.toml), add these two tables, or replace only the [mcp_servers.shoresh] and [mcp_servers.shoresh.env] tables if they are there:
+     [mcp_servers.shoresh]
+     command = "<full path of node>"
+     args = ["${server}", "--org", "shoresh"]
+     tool_timeout_sec = 300
+     [mcp_servers.shoresh.env]
+     PATH = "<the folder node is in>:<the folder sf is in>:/usr/bin:/bin:/usr/sbin:/sbin"
+     ChatGPT starts Shoresh with a bare PATH, and Shoresh runs sf, so PATH needs both folders (sf's from "which sf", or "where sf" on Windows). On Windows, separate the folders with ";" and end with this computer's own PATH instead of those system folders.
+     Then, in <your home folder>/.codex/AGENTS.md (make it if it isn't there), put this section at the end, or replace the section from "<!-- Shoresh: start -->" to "<!-- Shoresh: end -->" if it is there. Never change the rest of that file.
+     <!-- Shoresh: start -->
+     ## Shoresh, our camp's scheduling app
+     Questions about the camp, its seasons, schedules, setup, campers and electives are answered with the Shoresh tools (start with \`list_seasons\` or \`read_camp_words\`). Never search files, folders, the web or other apps for them: the camp's schedule lives in its Salesforce, and only Shoresh reads it. Follow the rules Shoresh's connector sends at startup.
+     <!-- Shoresh: end -->
    - Any other app: its own way of adding a local MCP server.
-   Write <your home folder> out in full, with forward slashes (on Windows too). Keep everything already in a settings file, and check it is still valid JSON afterwards.
-   If this app can't add a local MCP server, tell me: "This AI app can't run Shoresh's connector yet. Claude Code and Cursor can, and Claude's desktop app can with the Claude desktop button in Shoresh's Settings."
+   Write <your home folder> and every path out in full, with forward slashes (on Windows too). Keep everything already in a settings file, and check it is still valid JSON (TOML for config.toml) afterwards.
+   If this app can't add a local MCP server, tell me: "This AI app can't run Shoresh's connector yet. ChatGPT's Work mode, Claude Code and Cursor can, and Claude's desktop app can with the Claude desktop button in Shoresh's Settings."
 
 7. Finish with one plain sentence: whether Shoresh is connected, and that I should restart this AI app once so Shoresh shows up.`;
 }
