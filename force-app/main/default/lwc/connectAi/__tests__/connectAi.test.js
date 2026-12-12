@@ -108,7 +108,14 @@ describe("Connect your AI", () => {
     expect(codex.length).toBeGreaterThan(0);
     // Codex's own settings file, on Windows too.
     expect(codex).toContain("in <your home folder>/.codex/config.toml");
-    expect(codex).toContain("(on Windows: %USERPROFILE%\\.codex\\config.toml)");
+    // On Windows the same <your home folder>, written with forward slashes like every path.
+    expect(codex).toContain(
+      "(on Windows, <your home folder> is %USERPROFILE%)"
+    );
+    expect(codex).not.toMatch(/%USERPROFILE%\\/);
+    expect(codex).toContain(
+      "in <your home folder>/.codex/AGENTS.md (make it if it isn't there)"
+    );
     // Shoresh's tables only: the rest of the file is kept, and it is still TOML afterwards.
     expect(codex).toContain(
       "replace only the [mcp_servers.shoresh] and [mcp_servers.shoresh.env] tables if they are there"
@@ -133,6 +140,13 @@ describe("Connect your AI", () => {
       'PATH = "<the folder node is in>:<the folder sf is in>:/usr/bin:/bin:/usr/sbin:/sbin"'
     );
     expect(codex).toContain('"which sf", or "where sf" on Windows');
+    // Windows' own PATH and "where node" are full of backslashes; inside a "..." TOML string they
+    // make the whole config.toml unreadable (all of ChatGPT's settings, not only Shoresh's). Every
+    // one becomes "/". Not '...' literal strings: those break on a folder like C:/Users/O'Brien.
+    expect(codex).toContain(
+      'In config.toml a backslash inside "..." makes the whole file unreadable, so change every backslash in command and PATH to "/"'
+    );
+    expect(codex).toContain("C:/Program Files/nodejs).");
     expect(codex).toContain(
       'On Windows, separate the folders with ";" and end with this computer\'s own PATH'
     );

@@ -74,14 +74,14 @@ Never use sudo or ask for my computer's password; if a step needs that, use the 
 6. Add Shoresh to the AI app you are running in, as a local MCP server named "shoresh" whose command is node (its full path, from "which node", or "where node" on Windows) with the arguments: ${server} --org shoresh
    - Claude Code: run: claude mcp add --scope user shoresh -- node ${server} --org shoresh
    - Cursor: in ~/.cursor/mcp.json, under "mcpServers": "shoresh": {"command": "<full path of node>", "args": ["${server}", "--org", "shoresh"]}
-   - ChatGPT's Work mode (Codex): in <your home folder>/.codex/config.toml (on Windows: %USERPROFILE%\\.codex\\config.toml), add these two tables, or replace only the [mcp_servers.shoresh] and [mcp_servers.shoresh.env] tables if they are there:
+   - ChatGPT's Work mode (Codex): in <your home folder>/.codex/config.toml (on Windows, <your home folder> is %USERPROFILE%), add these two tables, or replace only the [mcp_servers.shoresh] and [mcp_servers.shoresh.env] tables if they are there:
      [mcp_servers.shoresh]
      command = "<full path of node>"
      args = ["${server}", "--org", "shoresh"]
      tool_timeout_sec = 300
      [mcp_servers.shoresh.env]
      PATH = "<the folder node is in>:<the folder sf is in>:/usr/bin:/bin:/usr/sbin:/sbin"
-     ChatGPT starts Shoresh with a bare PATH, and Shoresh runs sf, so PATH needs both folders (sf's from "which sf", or "where sf" on Windows). On Windows, separate the folders with ";" and end with this computer's own PATH instead of those system folders.
+     ChatGPT starts Shoresh with a bare PATH, and Shoresh runs sf, so PATH needs both folders (sf's from "which sf", or "where sf" on Windows). On Windows, separate the folders with ";" and end with this computer's own PATH instead of those system folders. In config.toml a backslash inside "..." makes the whole file unreadable, so change every backslash in command and PATH to "/" (C:\\Program Files\\nodejs becomes C:/Program Files/nodejs).
      Then, in <your home folder>/.codex/AGENTS.md (make it if it isn't there), put this section at the end, or replace the section from "<!-- Shoresh: start -->" to "<!-- Shoresh: end -->" if it is there. Never change the rest of that file.
      <!-- Shoresh: start -->
      ## Shoresh, our camp's scheduling app
