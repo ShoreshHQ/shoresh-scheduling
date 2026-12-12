@@ -1,4 +1,5 @@
 import { atCamp } from "./engine.setupRules.setupRules.mjs";
+import { keeps, lockKey, runsOf } from "./engine.engine.kept.mjs";
 import { fillable } from "./engine.engine.weekOptions.mjs";
 
 /**
@@ -9,9 +10,7 @@ import { fillable } from "./engine.engine.weekOptions.mjs";
  * build may fill (its options are step 3's, weekOptions.js).
  */
 
-export function lockKey(date, groupId, blockId) {
-  return `${date}|${groupId}|${blockId}`;
-}
+export { lockKey };
 
 function keepRun(st, day, groupId, run) {
   const act = run.item.kind === "A" ? st.actById.get(run.item.id) : null;
@@ -44,6 +43,15 @@ function keepRun(st, day, groupId, run) {
       }
       st.occupy(act.locationId, groupId, day.index, blockId, act);
       st.joinActivity(act, groupId, day.index, blockId);
+    } else if (run.item.kind === "A") {
+      // Off this week (or no longer here to build with), yet kept: it is still at its place, as
+      // the checks and Finalize count it (rule 2.10).
+      st.occupy(
+        st.placeOfActivity.get(run.item.id)?.locationId,
+        groupId,
+        day.index,
+        blockId
+      );
     }
   }
   if (act) {
@@ -54,28 +62,9 @@ function keepRun(st, day, groupId, run) {
 
 function readRow(st, grid, day, groupId, row) {
   const group = st.groups.get(groupId) || null;
-  const runs = [];
-  let current = null;
-  row.forEach((cell, b) => {
-    if (cell && cell.carriesOn) {
-      current.length += 1;
-      return;
-    }
-    current = cell ? { first: b, length: 1, item: cell.item } : null;
-    if (current) {
-      runs.push(current);
-    }
-  });
   const covered = new Set();
-  for (const run of runs) {
-    let locked = !group;
-    for (let i = 0; i < run.length && !locked; i++) {
-      locked = st.locks.has(
-        lockKey(day.date, groupId, day.blocks[run.first + i].id)
-      );
-    }
-    // A full build clears every activity that isn't locked; everything else stays.
-    if (run.item.kind === "A" && !locked && !st.fillOpenOnly) {
+  for (const run of runsOf(row)) {
+    if (!keeps(st.model, day, groupId, run)) {
       continue;
     }
     keepRun(st, day, groupId, run);

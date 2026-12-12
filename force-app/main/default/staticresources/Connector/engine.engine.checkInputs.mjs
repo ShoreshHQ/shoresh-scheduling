@@ -60,6 +60,19 @@ export function readProgram(entry) {
   return { divisions, setTimeLocations };
 }
 
+/**
+ * Where every activity is, whether or not it runs this week: one off this week but still on the
+ * grid is at its place (GEN-2.10, GEN-9.12). Id -> { locationId }.
+ */
+export function everyActivity(records) {
+  return new Map(
+    (records || []).map((r) => [
+      r.Id,
+      { locationId: r[FIELD.Activity.Location] || null }
+    ])
+  );
+}
+
 const OFFERING = FIELD.Offering;
 const WHO = FIELD.ActivityEligibility;
 
@@ -75,12 +88,7 @@ export function specialDayModel({
   electivePlaces
 }) {
   return {
-    activities: new Map(
-      (activities || []).map((r) => [
-        r.Id,
-        { locationId: r[FIELD.Activity.Location] || null }
-      ])
-    ),
+    activities: everyActivity(activities),
     setTimeLocations: new Map(
       (programs || []).flatMap((entry) => [
         ...readProgram(entry).setTimeLocations

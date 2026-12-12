@@ -269,6 +269,62 @@ private class SeatsLeftBehindTest {
     }
   }
 
+  // ELECT-2.12: each program publishes its own Week 1, so in a season of two each program's seats
+  // are said with their own: Main's, published and then unpublished, and Teens' (the program after
+  // it, by sort order and by name), on a Week 1 it published once and no longer builds.
+  @IsTest
+  static void inASeasonOfTwoProgramsEachWeekIsSaidWithItsOwnProgram() {
+    System.runAs(TestData.scheduler()) {
+      ElectiveSeatsCamp camp = PublishedSeats.onPublished(2);
+      Program__c teens = TestData.program(camp.ids.get('Season'), 'Teens');
+      teens.SortOrder__c = 2;
+      Database.update(teens, AccessLevel.SYSTEM_MODE);
+      ManualBuildController.unpublish(camp.scheduleId, PublishedSeats.first);
+      Database.update(
+        new ElectiveRun__c(Id = camp.runId, Schedule__c = PublishedSeats.first),
+        AccessLevel.SYSTEM_MODE
+      );
+      // Teens' Week 1 as a replaced publish leaves it (written directly, as Publish would).
+      Datetime publishedAt = Datetime.now().addDays(-1);
+      Schedule__c teensEarlier = new Schedule__c(
+        Program__c = teens.Id,
+        Week__c = camp.ids.get('Week 1'),
+        Name = PublishedRows.historyName(publishedAt, null),
+        Status__c = ManualVersions.VERSION,
+        Origin__c = ManualDrafts.MANUAL,
+        PublishedAt__c = publishedAt
+      );
+      PublishedGuard.allow();
+      Database.insert(teensEarlier, AccessLevel.SYSTEM_MODE);
+      PublishedGuard.done();
+      PublishedSeats.anotherRun(camp, teensEarlier.Id);
+
+      Test.startTest();
+      Integer before = Limits.getQueries();
+      ElectiveSeatsController.clearPicture(camp.ids.get('Season'));
+      Integer used = Limits.getQueries() - before;
+      String said = clearRefused(camp);
+      String anAiReads = new AgentElectivesToClear()
+        .run(new Map<String, Object>{ 'season' => seasonOf(camp).Name });
+      Test.stopTest();
+
+      // Eight, and two for the seats on an earlier published schedule (their weeks' schedules and
+      // the season's programs).
+      Assert.areEqual(10, used, 'The picture with seats left behind');
+      Assert.areEqual(
+        '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Publish Week 1 (Main), then finalize, then clear. ' +
+        '"Chugim · Week 1" is still being worked on, on an earlier published schedule. Build Week 1 (Teens), then publish it, then finalize, then clear.',
+        said
+      );
+      Assert.isTrue(
+        anAiReads.contains(
+          'still being worked on: Chugim · Week 1 (Main, on an earlier published schedule), Chugim · Week 1 (Teens, on an earlier published schedule)'
+        ),
+        anAiReads
+      );
+    }
+  }
+
   private static String clearRefused(ElectiveSeatsCamp camp) {
     ElectiveClear.ClearRequest request = new ElectiveClear.ClearRequest();
     request.seasonId = camp.ids.get('Season');

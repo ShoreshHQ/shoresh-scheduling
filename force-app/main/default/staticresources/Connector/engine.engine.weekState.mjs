@@ -45,10 +45,11 @@ export function createWeekState(model) {
     // Location -> its area of camp (setup.js areaKey); empty when the camp sets none.
     areas: model.areas || new Map(),
     setTimeLocation: model.setTimeLocation,
+    // Every activity's { locationId }, one off this week too (checkInputs.js specialDayModel).
+    placeOfActivity: model.everyActivity || new Map(),
     locks: model.locks,
     // Each elective set's places (readElectivePlaces), for the elective cells kept.
     electivePlaces: model.electivePlaces || new Map(),
-    fillOpenOnly: model.mode === "fillOpen",
     // The minimum repair may leave a cell for never-blank (model.strictRepair turns it off), and
     // whether any chain it kept did so.
     lenientRepair: !model.strictRepair,
