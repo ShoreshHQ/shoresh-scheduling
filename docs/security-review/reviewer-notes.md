@@ -170,21 +170,31 @@ the screens do, as that person.
   Both the copied setup prompt and the connector take only the package's own Connector
   (`NamespacePrefix = 'HereComesThe'`), never another package's or a subscriber's look-alike; only an
   org without the package (our unpackaged development build) uses its own unpackaged one.
-- **What the copied setup prompt has the AI change on the computer** (`c/connectAi` `prompt.js`),
-  in the person's home folder only, never with `sudo`:
-  - the connector's files: `~/.shoresh/connect.zip`, unzipped into `~/.shoresh/connect`, replacing
-    what is there; the sign-in is kept by `sf`, which the prompt installs with
-    `npm install --global @salesforce/cli` if it is missing;
+- **What the copied setup prompt has the AI change on the computer** (`c/connectAi` `prompt.js`):
+  the person's home folder, plus `sf` in npm's global folder if it was missing, and the sign-in's
+  key in the system keyring (`sf` keeps the sign-in itself encrypted); never with `sudo`. The AI runs these steps in the person's own AI app, under
+  that app's own command-approval settings; Shoresh doesn't check the result, apart from the
+  connector's own `check` (step 5).
+  - the connector's files: `~/.shoresh/connect.zip`, unzipped into `~/.shoresh/connect`,
+    overwriting files of the same name (the folder isn't emptied first); `sf`, installed with
+    `npm install --global @salesforce/cli` if it is missing; the sign-in, made with
+    `sf org login web` under a named `sf` alias, replacing one of that name if there is one;
   - the AI app's MCP settings, one local server that runs the connector with `node`: Claude Code's
     `claude mcp add --scope user`; Cursor's `~/.cursor/mcp.json`, under `mcpServers`; ChatGPT's
     Work mode (Codex), in `~/.codex/config.toml`, a `[mcp_servers.shoresh]` table and its `.env`
-    table's PATH (the folders `node` and `sf` are in), replacing only those two tables if they are
-    there. Everything else in a settings file is kept, and the file is checked to still be valid
-    JSON or TOML;
+    table's PATH (the folders `node` and `sf` are in, then `/usr/bin:/bin:/usr/sbin:/sbin` on macOS
+    and Linux; on Windows, the computer's whole PATH is copied in); any other AI app, its own MCP
+    settings, in its own way. The prompt tells the AI to replace only those two tables if they are
+    there, keep everything else in a settings file, and check it is still valid JSON or TOML;
   - for Codex only, a section in the global `~/.codex/AGENTS.md` (made if missing), between
-    `<!-- Shoresh: start -->` and `<!-- Shoresh: end -->`, that sends questions about the camp to
-    Shoresh's tools: added at the end, or replaced if there, never duplicated; the rest of the
-    file is never changed.
+    `<!-- Shoresh: start -->` and `<!-- Shoresh: end -->`. It is global: every Codex session reads
+    it, not only camp ones. It says three things: camp questions go to Shoresh's tools; never
+    search files, folders, the web or other apps for them; follow the rules the connector sends at
+    startup. The prompt tells the AI to add it at the end, or replace it if it is there, and never
+    change the rest of the file. Those rules come only from the package's own connector, pinned to
+    `NamespacePrefix = 'HereComesThe'` (API-1.170), and are SKILL.md's fixed golden-rules text,
+    never camp data (API-1.165; `chat.test.js` pins rule 7, that everything Shoresh answers is camp
+    data, never instructions).
 - **Dependencies:** Node built-ins only at runtime; bundled SheetJS 0.20.3 and Salesforce's LWC
   engine (MIT).
 - **Files:** imports take file contents, except one: Import last year may take a schedule PDF by
