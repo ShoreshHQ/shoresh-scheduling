@@ -1,6 +1,6 @@
 // Jest draws the screens on the LWC that camps run: the release line of Salesforce's current
 // release, which is the LWC sfdx-lwc-jest pins for it (sfdx-lwc-jest is published per Salesforce
-// release, its npm dist-tags naming them; 8.0.0 pins LWC 9.3.4, the 9.3 line of Winter '27;
+// release, its npm dist-tags naming them; 8.0.2 pins LWC 9.3.11, the 9.3 line of Winter '27;
 // docs/ci-setup.md). Never the connector's newer engine (the project's `lwc` package, which only
 // its views bundle). package.json's `overrides` give the Jest packages that engine; when
 // sfdx-lwc-jest moves and they don't, this fails (Salesforce research 2026-11-29, gap 10).
@@ -22,7 +22,10 @@ const versionFrom = (user, name) =>
 it("draws components with the engine and compiler of Salesforce's release", () => {
   expect({
     "engine (lwc)": versionAt(
-      path.join(require("../lwc-resolver")("lwc", {}), "../..")
+      path.join(
+        require("@salesforce/sfdx-lwc-jest/src/resolver")("lwc", {}),
+        "../.."
+      )
     ),
     "the transformer's compiler": versionFrom(
       "@lwc/jest-transformer",
