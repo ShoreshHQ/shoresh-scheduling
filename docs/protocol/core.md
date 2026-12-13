@@ -495,12 +495,14 @@ These never bend for Shoresh.
   writes it, and no web address reaches it. Tests: TermsGateTest
   anAdminAcceptsOnceForTheWholeCamp, anotherVersionThanTheOneReadIsRefusedAndAcceptedStaysAsFirstAccepted,
   beforeAcceptanceEveryScreenActionIsRefusedAndNoOneElseMayAccept.
-- **CORE-6.36** Until then nothing in Shoresh MUST run, however it is called: every screen action
+- **CORE-6.36** Until then none of Shoresh's own ways in MUST run: every screen action
   (`@AuraEnabled` method) MUST start with TermsGate.require(), which refuses in one sentence for
   everyone ("Shoresh can't be used until a Salesforce admin accepts its terms in the Shoresh
   Scheduling tab."), except reading and accepting the terms and keeping a support code; the web
   addresses and Flow actions are API-1.184 and API-4.13. `npm run check:terms-gate` (CI-10) fails
-  on any way in that doesn't ask. Tests: TermsGateTest
+  on any way in that doesn't ask. The camp's own records stay reachable through Salesforce's own
+  tools (reports, record pages, the data API) for whoever Salesforce lets see them; the gate is
+  Shoresh's, not the camp's data's. Tests: TermsGateTest
   beforeAcceptanceEveryScreenActionIsRefusedAndNoOneElseMayAccept; Jest terms-gate.test.js
   "CORE-6.36".
 - **CORE-6.37** A change to the words of the Terms of Use, the AI Use Policy or Legal's short terms

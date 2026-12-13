@@ -77,6 +77,7 @@ public with sharing class TermsGate {
         WHERE
           AssigneeId = :UserInfo.getUserId()
           AND PermissionSet.PermissionsInstallPackaging = TRUE
+          AND IsActive = TRUE
         WITH SYSTEM_MODE
         LIMIT 1
       ]

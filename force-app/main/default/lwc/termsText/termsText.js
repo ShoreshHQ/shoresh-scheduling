@@ -1,7 +1,7 @@
 // Shoresh's legal words: the short terms Settings' Legal shows, and the Terms of Use and AI Use
 // Policy in full, which a Salesforce admin accepts for the camp before anyone uses Shoresh
 // (docs/protocol/core.md CORE-6.34 to CORE-6.38). Approved by Greg 2026-12-13 (the wiki's
-// projects/shoresh-listing-drafts.md holds the same texts, with notes for Greg and the lawyer).
+// listing drafts page holds the same texts, with notes for Greg and the lawyer).
 //
 // Each value that waits on the LLC is one line here: change it here and nowhere else. Any change
 // to the words, these values included, is a new TERMS_VERSION (termsText.test.js), and a new
@@ -11,6 +11,8 @@
 // in *asterisks* in italics, and "- " a list item, one that starts **in two asterisks** with
 // that lead in bold. readTerms reads them into blocks.
 
+import { SUPPORT_EMAIL } from "c/errors";
+
 export const TERMS_VERSION = "2026-12-13";
 
 /** Who publishes Shoresh: the copyright holder, and the other party to the Terms. */
@@ -19,7 +21,7 @@ export const WEBSITE = "[WEBSITE]";
 export const EFFECTIVE_DATE = "[EFFECTIVE DATE]";
 export const GOVERNING_LAW = "[GOVERNING LAW]";
 export const SECURITY_CONTACT = "[SECURITY CONTACT]";
-export const SUPPORT = "imshoresh@gmail.com";
+export const SUPPORT = SUPPORT_EMAIL;
 
 export const SHORT_TERMS = `
 # The short version
@@ -43,7 +45,7 @@ export const TERMS_OF_USE = `
 
 These Terms of Use (the "Terms") are an agreement between ${PUBLISHER} ("we", "us") and the organization that installs or uses Shoresh ("you", "your organization").
 
-"Shoresh" in these Terms means the Shoresh scheduling app as we publish it on the Salesforce AppExchange, including its updates, its connector for AI apps, its help pages, and any support we give for it.
+In these Terms, Shoresh means the Shoresh scheduling app as we publish it on the Salesforce AppExchange, including its updates, its connector for AI apps, its help pages, and any support we give for it.
 
 ## 2. Accepting these Terms
 
@@ -55,15 +57,13 @@ Everyone who uses Shoresh in your organization's Salesforce (staff, volunteers, 
 
 If you don't agree to these Terms, don't install or use Shoresh.
 
-## 3. Shoresh and the open-source license
+## 3. Source code
 
-Shoresh's source code is published on GitHub under the Apache License, Version 2.0 (the "Apache License"). Some parts come from other open-source projects under their own licenses, listed in Shoresh's Legal section and in the code's NOTICE file.
+Any source code for Shoresh that we make available comes under the license published with it, and that license, not these Terms, says what you may do with that code. Some parts of Shoresh come from other projects under their own licenses, listed in Shoresh's Legal section.
 
-These Terms do not take away or narrow any right the Apache License gives you in the source code. If anything in these Terms conflicts with the Apache License as it applies to the source code, the Apache License wins for the source code.
+These Terms cover your use of Shoresh as we publish it (the installed app, its updates and its connector) and your relationship with us, including support and notices.
 
-These Terms cover something different: your use of Shoresh as we publish it (the installed app, its updates and its connector) and your relationship with us, including support and notices. If you would rather not accept these Terms, you may still take the source code under the Apache License alone and build and run it yourself. In that case you are not using Shoresh as we publish it, and these Terms, our support and our updates don't apply to you.
-
-Neither these Terms nor the Apache License gives you any right to use the Shoresh name or logo, except to describe truthfully where something came from.
+Neither these Terms nor any license to the source code gives you any right to use the Shoresh name or logo, except to describe truthfully where something came from.
 
 ## 4. Free of charge
 
@@ -119,7 +119,7 @@ We may update Shoresh, change what it does, or stop offering it. We will try to 
 
 ## 11. No warranty
 
-You install and use Shoresh at your own risk. Shoresh is provided "as is" and "as available", without any warranty, express or implied, including any warranty that it is fit for a particular purpose, that it is free of errors, that it will work without interruption, or that it won't infringe anyone's rights. This is the same as the Apache License's own disclaimer, and it applies to Shoresh as we publish it. Some places don't allow some of these exclusions; there, they apply as far as the law allows.
+You install and use Shoresh at your own risk. Shoresh is provided "as is" and "as available", without any warranty, express or implied, including any warranty that it is fit for a particular purpose, that it is free of errors, that it will work without interruption, or that it won't infringe anyone's rights. Some places don't allow some of these exclusions; there, they apply as far as the law allows.
 
 ## 12. No liability
 

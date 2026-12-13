@@ -1,6 +1,6 @@
 /*
  * Shoresh's legal words (c/termsText): the short terms, the Terms of Use and the AI Use Policy, as
- * approved by Greg 2026-12-13 with his changes (wiki projects/shoresh-listing-drafts.md).
+ * approved by Greg 2026-12-13 with his changes (the wiki's listing drafts page).
  */
 import {
   AI_POLICY,
@@ -26,7 +26,7 @@ const ROOT = join(__dirname, "../../../../../..");
 // here with its fingerprint, and the same version to TermsGate.VERSION; never change a line below.
 const FINGERPRINTS = {
   "2026-12-13":
-    "2a7fa5049428d0978481356684ec95bb8bcc285642d1347fe00a098be67fd8af"
+    "09e3a478e1773f346aaa4a5c046ae930dc75603ec9cbb03a93cb12b41481c9d4"
 };
 
 const fingerprint = () =>

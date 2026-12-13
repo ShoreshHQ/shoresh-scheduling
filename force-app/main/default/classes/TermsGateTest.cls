@@ -17,6 +17,8 @@ private class TermsGateTest {
         IsOwnedByProfile = TRUE
         AND PermissionsInstallPackaging = TRUE
         AND Profile.UserType = 'Standard'
+        AND Profile.UserLicense.Name = 'Salesforce'
+      ORDER BY Profile.Name
       LIMIT 1
     ];
     String unique = String.valueOf(Crypto.getRandomInteger()).replace('-', '');
