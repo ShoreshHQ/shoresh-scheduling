@@ -7,11 +7,10 @@
  */
 @IsTest
 private class TermsGateTest {
-  /** A Salesforce admin: someone whose profile may install apps. */
-  private static User admin() {
-    // The profile's own permission set carries its permissions (Profile doesn't, in a query).
-    PermissionSet installs = [
-      SELECT ProfileId
+  /** The permission set an admin profile owns (Profile carries no permissions in a query). */
+  private static PermissionSet adminProfileSet() {
+    return [
+      SELECT Id, ProfileId
       FROM PermissionSet
       WHERE
         IsOwnedByProfile = TRUE
@@ -21,6 +20,11 @@ private class TermsGateTest {
       ORDER BY Profile.Name
       LIMIT 1
     ];
+  }
+
+  /** A Salesforce admin: someone whose profile may install apps. */
+  private static User admin() {
+    PermissionSet installs = adminProfileSet();
     String unique = String.valueOf(Crypto.getRandomInteger()).replace('-', '');
     User user = new User(
       Alias = 'admin',
@@ -112,15 +116,48 @@ private class TermsGateTest {
     }
   }
 
-  /** A permission set that lets its holder install apps; session-based if asked. */
+  /**
+   * A permission set that lets its holder install apps, session-based if asked: a copy of an admin
+   * profile's own permissions, so it carries whatever "Download AppExchange Packages" depends on in
+   * this org's edition, with nothing named here.
+   */
   private static PermissionSet installing(Boolean sessionBased) {
+    List<String> names = new List<String>();
+    for (
+      Schema.SObjectField field : Schema.SObjectType.PermissionSet.fields.getMap()
+        .values()
+    ) {
+      Schema.DescribeFieldResult about = field.getDescribe();
+      if (
+        about.getName().startsWith('Permissions') &&
+        about.getType() == Schema.DisplayType.BOOLEAN &&
+        about.isCreateable()
+      ) {
+        names.add(about.getName());
+      }
+    }
+    Id profileSet = adminProfileSet().Id;
+    SObject admins = Database.queryWithBinds(
+      'SELECT ' +
+        String.join(names, ', ') +
+        ' FROM PermissionSet WHERE Id = :profileSet',
+      new Map<String, Object>{ 'profileSet' => profileSet },
+      AccessLevel.SYSTEM_MODE
+    )[0];
     String unique = String.valueOf(Crypto.getRandomInteger()).replace('-', '');
     PermissionSet installs = new PermissionSet(
       Name = 'Installs' + unique,
       Label = 'Installs ' + unique,
-      PermissionsInstallPackaging = true,
-      PermissionsViewSetup = true,
       HasActivationRequired = sessionBased
+    );
+    for (String name : names) {
+      if (admins.get(name) == true) {
+        installs.put(name, true);
+      }
+    }
+    Assert.isTrue(
+      installs.PermissionsInstallPackaging,
+      'the copy may install apps'
     );
     insert installs;
     return installs;
