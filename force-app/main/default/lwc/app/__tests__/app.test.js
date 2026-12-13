@@ -46,6 +46,9 @@ jest.mock(
 jest.mock("@salesforce/apex/ErrorCodes.keepFromScreen", () => apex(), {
   virtual: true
 });
+jest.mock("@salesforce/apex/TermsGate.state", () => apex(), {
+  virtual: true
+});
 
 // How parts break in the next render. Set before the tab is made; empty draws them normally.
 const breaking = {

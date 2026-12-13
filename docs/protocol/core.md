@@ -474,3 +474,43 @@ These never bend for Shoresh.
   core633TwoImportsFromOneLookSaveOnceAndRefuseTheOther, core633AnImportWithNothingSeenIsRefused,
   core633AVersionSavedSinceTheReviewRefusesTheImport; LargeCampLimitsTest
   aLargeCampsLastYearToReviewIsUnderHalfTheLimits; Jest importScreen "CORE-6.33".
+- **CORE-6.34** Until the camp has accepted this Shoresh's version of its Terms of Use and AI Use
+  Policy, the Shoresh Scheduling tab MUST show them instead of anything else, the same for a first
+  install and a new version (Greg 2026-12-13: an administrator accepts once per camp, in the
+  listing and on first install; at 18 or older). A Salesforce admin, someone whose Salesforce lets
+  them install and uninstall apps ("Download AppExchange Packages", the person who accepts the
+  terms when installing Shoresh), MUST see both texts in full, one line saying who is accepting
+  ("I'm 18 or older, and I can accept these terms for Camp Tamarack.") and one button, Accept; once
+  accepted, the page opens for them where they are. Everyone else MUST see only "Waiting for your
+  Salesforce admin to accept Shoresh's terms.", drawn as the screens' empty state, with nothing to
+  click; terms that can't be read are said, never shown as a page. Tests: TermsGateTest
+  beforeAcceptanceEveryScreenActionIsRefusedAndNoOneElseMayAccept, anAdminAcceptsOnceForTheWholeCamp;
+  Jest termsGate "CORE-6.34".
+- **CORE-6.35** The acceptance MUST be kept once for the whole camp (its Salesforce organization):
+  the version, who accepted and when, in Shoresh's own protected setting (`TermsAccepted__c`'s
+  organization record), written only by TermsGate.accept after it checked that the person may
+  accept and that the version is the one they read. Accept from anyone else, or for another
+  version, MUST be refused with nothing kept ("Only a Salesforce admin can accept Shoresh's
+  terms."); a camp that already accepted this version keeps its first acceptance. Nothing else
+  writes it, and no web address reaches it. Tests: TermsGateTest
+  anAdminAcceptsOnceForTheWholeCamp, anotherVersionThanTheOneReadIsRefusedAndAcceptedStaysAsFirstAccepted,
+  beforeAcceptanceEveryScreenActionIsRefusedAndNoOneElseMayAccept.
+- **CORE-6.36** Until then nothing in Shoresh MUST run, however it is called: every screen action
+  (`@AuraEnabled` method) MUST start with TermsGate.require(), which refuses in one sentence for
+  everyone ("Shoresh can't be used until a Salesforce admin accepts its terms in the Shoresh
+  Scheduling tab."), except reading and accepting the terms and keeping a support code; the web
+  addresses and Flow actions are API-1.184 and API-4.13. `npm run check:terms-gate` (CI-10) fails
+  on any way in that doesn't ask. Tests: TermsGateTest
+  beforeAcceptanceEveryScreenActionIsRefusedAndNoOneElseMayAccept; Jest terms-gate.test.js
+  "CORE-6.36".
+- **CORE-6.37** A change to the words of the Terms of Use, the AI Use Policy or Legal's short terms
+  (a value that waits on the LLC, such as the publisher's name, included) MUST be a new version,
+  named the same in the screens (c/termsText TERMS_VERSION) and the server (TermsGate.VERSION); a
+  new version MUST be accepted again as CORE-6.34 says before anything runs, an older acceptance
+  counting for nothing. Tests: TermsGateTest aNewVersionAsksAgainAndShowsTheOneAcceptedBefore; Jest
+  termsText "CORE-6.37"; termsGate "CORE-6.37".
+- **CORE-6.38** Settings' Legal MUST show the short terms, then the Terms of Use and the AI Use
+  Policy in full, each a closed row that opens in place (no website holds them yet), then which
+  version the camp accepted, who and when ("Terms version 2026-12-13. Accepted by Dana Admin on
+  December 13, 2026."), then the copyright, licence and open-source parts as before. Tests: Jest
+  about "CORE-6.38".

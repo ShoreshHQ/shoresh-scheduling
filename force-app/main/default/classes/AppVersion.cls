@@ -10,6 +10,7 @@ public with sharing class AppVersion {
   /** "1.4", or null outside an installed package (a developer's or the test org). */
   @AuraEnabled(cacheable=true)
   public static String installedVersion() {
+    TermsGate.require();
     Version shown = installed;
     if (shown == null) {
       if (!isInstalled()) {

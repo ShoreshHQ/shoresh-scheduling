@@ -1,83 +1,74 @@
 // The words of Settings' About and Legal, kept here alone so a change of wording is an edit of
-// this one file. ABOUT is Greg's About text as written (2026-11-04), in the draft's own markdown:
-// "# " the title, "## " a heading, a paragraph wholly in *asterisks* in italics, a superscript
+// this one file. ABOUT is Greg's About text as he wrote it (2026-12-13; footnote 2 added at his
+// request), in its own markdown: "# " the title, "## " a heading, a paragraph wholly in
+// *asterisks* in italics, words in *asterisks* inside a paragraph in italics, a superscript
 // number a footnote, and after "---" the footnotes themselves (each starting with its number).
-// about.js reads it into the page; nothing else is markdown.
+// about.js reads it into the page; nothing else is markdown. Legal's own legal texts (the short
+// terms, the Terms of Use, the AI Use Policy) and who publishes Shoresh are c/termsText's.
+import { PUBLISHER } from "c/termsText";
 
 export const ABOUT = `
 # About Shoresh
 
-*An About page, which is a page nobody has ever opened on purpose, written at a length that suggests someone expected you to.¹*
+*There is a reasonably good argument that the existence of an About page on a piece of scheduling software constitutes evidence that someone involved in its development has spent too much time thinking about scheduling software. We are not, at this point, particularly interested in disputing that argument.*
 
-Here's the job. You've got kids. You've got places. You've got hours. You put the kids in the places during the hours. That's it. That's the whole thing. People did a version of it on a cave wall with a stick and a firm hand.
+A camp schedule is a deceptively ordinary thing. Viewed from a sufficient distance, preferably by someone who has never been responsible for making one, it is a collection of rectangles containing words. Some of the rectangles are blue. Some say swimming. There is generally a lunch, which everyone agrees is important and about which there will nevertheless be a considerable amount of discussion.
 
-And yet.
+Viewed from slightly closer, it is a representation of nearly everything a camp knows about itself: its physical spaces, its people, its traditions, the capabilities of its staff, the needs of its children, and a rather extraordinary accumulation of institutional knowledge about what works, what doesn't, and what technically works but should under no circumstances be attempted again. The interesting part of making a schedule is not putting words into rectangles. It is knowing what those words mean, which is the distinction around which Shoresh was built.
 
-Somewhere between the cave wall and now, the industry that sells you the stick worked out that it could rent you the stick. Monthly. Per user. With an onboarding call, a customer success manager named something like Brayden, a pricing page whose last column just says "Let's talk," and an integration marketplace so your stick can talk to your other sticks, each of which also bills monthly, and none of which, when you really get down to it, can tell you whether the gym is free at 10:30.²
+## A piece of software about camp
 
-Platforms. Ecosystems. Solutions. Seamless end-to-end workflows. That's a lot of words. That's a lot of words for "is the gym free." Big words. Brayden words.
+There are things a camp director knows that a computer, left to its own devices, does not. That two activities with different names can require the same patch of grass. That an activity offered to eight-year-olds and an activity offered to thirteen-year-olds may share a name without being meaningfully the same activity. That Thursday is not simply the day between Wednesday and Friday if Thursday is when the entire camp goes somewhere on a bus.
 
-The gym is free at 10:30, by the way. Shoresh checked.
+These are unremarkable observations to someone who works at a camp, but essential ones to a piece of software attempting to schedule one. So Shoresh begins with your camp: its weeks and days, its divisions and bunks, its activities and spaces, its requirements and restrictions, and the things that make your camp recognizably yours, including, to the considerable relief of people who have spent years calling something a chug, what you actually call things.
 
-## What it is
+What you are establishing in Shoresh is more than the information necessary to make a schedule. You are establishing how your camp works. The relationships between its activities, the limitations of its spaces, the things that must happen and the circumstances under which they can happen become part of what Shoresh knows about your camp. That knowledge carries forward from one week to the next, which means you can spend your time making decisions about the coming week rather than remembering all the decisions you made about camp in February.
 
-Shoresh makes the week: bunks, activities, places, times. It builds a schedule that follows your camp's rules. It shows you every problem it couldn't solve instead of quietly pretending it did.³ It never touches a cell you locked, because you're the director and it's a computer, and the computer works for you. That arrangement is worth restating every so often in this industry.
+From there, you can build a schedule yourself, have Shoresh build one, or participate in the more common human enterprise of doing something somewhere between the two. You can change your mind, preserve the things about which you have already made up your mind, and discover what changing one thing does to several other things, preferably before several other people discover it for you.
 
-Same setup, same week. Every time. It doesn't get creative on you on a Tuesday.
+The purpose of Shoresh is to understand the consequences of a scheduling decision without presuming to know whether it was the right decision for your camp. There is a difference between knowing that something can be done and knowing that it ought to be done, and the latter remains the responsibility of the camp director.
 
 ## Where it lives
 
-Inside your camp's own Salesforce. Your schedule stays in your org. We don't have a server with your campers on it. We don't have a server, period, which is either a bold architectural philosophy or a budget, and the honest answer is a pleasing amount of both.
+Shoresh began its life as a desktop application. It has since acquired other places to live, which is a somewhat unexpected development for a piece of software whose name is Hebrew for *root*. But the original idea was never concerned with where a computer happened to be. It was concerned with where responsibility, knowledge, and ownership ought to reside.
 
-Yes, we know. An app that pokes fun at enterprise software, living inside the most enterprise software there is. It's a hot dog stand inside a Costco, and yes, Costco already has one. But your data was already there, the roof doesn't leak and someone else handles the plumbing. Anyone who has run a camp knows "someone else handles the plumbing" is the most underrated sentence in the English language.⁴
+Some camps operate within Salesforce. Others have their own infrastructure, different systems, or a perfectly reasonable collection of technological arrangements that came about through a succession of decisions made by people who no longer work there. Shoresh is being made available in different environments because camps exist in different environments. The intention is not to persuade your camp to organize itself around Shoresh, but to give Shoresh enough flexibility to exist within the way your camp has organized itself.
 
-## What it costs
+Your information remains yours. You can work with it, export it, connect it to other systems, and take it somewhere else. There is something rather nice about software being useful enough that you want to keep using it, independent of whether you have to.
 
-Nothing. Free. It's free the way a sunset is free, or the way advice from a counselor's uncle is free, except this one is worth something.
+## A word about artificial intelligence
 
-The code is open source (Apache 2.0) and on GitHub. Read it, change it, take it home. If you make it better, share it, so the next camp gets it too. Camps work that way anyway. Nobody invented color war alone.
+Shoresh was built by a camp director working with artificial intelligence, and it can also be operated through artificial intelligence. Neither of those things makes artificial intelligence the camp director. An AI can help you establish your camp's setup, ask Shoresh to build a week, examine a conflict, or make a change on your behalf. The scheduling rules, the calculations, and the requirements of your camp remain part of Shoresh, where they can be understood, tested, and applied consistently. The AI works with the same information and scheduling capabilities available to you, rather than developing a separate interpretation of how your camp works.
 
-## Who made it
+You may prefer to work in a grid. You may prefer to describe what you want to accomplish to an AI. You may prefer the grid on Monday and the AI on Tuesday, depending on what sort of Tuesday it is turning out to be. These are different ways of working with the same camp and the same schedule, and there is no compelling reason to insist that one of them is how you ought to work.
 
-A camp director. Not a programmer. Someone who has explained to a swim instructor why seventeen kids showed up at the pool at once, despite a schedule everybody approved, and who was told, roughly, that software would fix this, and was then shown the invoice.
+## Why it exists
 
-So the director built it, with an AI doing the typing. For most of history, knowing a problem cold and being able to build software for it were two different people in two different buildings, having a meeting about a third thing. That's changing. The people who know the work can now make the tools for the work.⁵ Teachers. Nurses. Mechanics. Camp directors. Somebody's grandmother, who will make a better one than all of us.
+For much of the history of software, the ability to understand a problem deeply and the ability to build something that solved it were, for understandable reasons, frequently distributed among different people. An extraordinary amount of useful software has come out of that arrangement, but something interesting happens when those two capabilities begin to reside in the same place.
 
-Your own AI can use Shoresh too. It can do everything you can do on the screens, and before it deletes, merges or finalizes anything, it asks you first. Same as a good unit head.
+A camp director can build scheduling software. A teacher can build something that understands the peculiarities of a classroom. Someone who has spent thirty years maintaining a tetherball court can build something informed by thirty years of maintaining a tetherball court, including all the things about maintaining a tetherball court that have never made it into a document entitled *Maintaining a Tetherball Court*. The knowledge was already there. What is changing is what people can make with it.
 
-## Anyway
+Shoresh is one example of that possibility, built from years of working at camps, making schedules, encountering their limitations, and occasionally standing in a field wondering how a perfectly reasonable series of administrative decisions had produced the particular arrangement of children now occupying it.¹ Anyone who has spent enough summers working at camp has probably stood in some version of that field, although the circumstances that brought them there tend to vary considerably from one camp to the next.
 
-The schedule still needs making. The kids still need to get to swim. The counselors still need lunch. And someone is going to ask whether Bunk 7 can swap archery with basketball on Thursday.
-
-They can.
-
-That's the point.
-
-Now go make a schedule.
+There is, of course, no universal way to run a camp, which is fortunate given the number of people who have devoted a significant portion of their professional lives to developing very particular opinions on the subject. Shoresh was built with those differences in mind. Its purpose is not to reproduce the camp of the person who made it, but to put everything other camp professionals know about their own camps to work.²
 
 ---
 
-¹ The rest of Shoresh tries never to explain itself in words, on the principle that a screen that needs a paragraph is a screen that didn't do its job. This page is the paragraph. It's kept over here, where it can't hurt anybody.
+¹ A camp director standing in a field is, incidentally, a reasonably sophisticated diagnostic instrument. It is not always immediately apparent which system is being diagnosed, although the presence of a clipboard generally suggests that something has already gone wrong.
 
-² Brayden is a composite. Brayden is doing his best. Brayden also has a quota.
-
-³ Showing you the problem turns out to be a feature. Plenty of software handles a conflict by resolving it quietly and hoping. Shoresh puts a little mark on it and looks at you, like a camper who found a frog.
-
-⁴ Second most underrated: "The bus is here."
-
-⁵ This is, broadly, good news. It may be less good news for companies whose business is renting the stick. To be fair to them, they've shown real creativity in answering news like this, mostly by adding a pricing tier.
-
-*Written by Claude. The jokes' raw material, the swim instructor and twenty years of actually running the thing came from the camp director who built Shoresh. Claude would like it noted that it was asked for an About page, produced footnotes, and considers this within the spirit of the assignment.*
+² Written with help from Claude and ChatGPT.
 `;
 
 export const LEGAL = {
   title: "Legal",
-  copyright: "Copyright 2026 Gregory Feitel, doing business as Shoresh",
+  copyright: `Copyright 2026 ${PUBLISHER}`,
   licence: "Licensed under the Apache License 2.0.",
   licenceText: "Full license text",
   code: "The code on GitHub",
   codeUrl: "https://github.com/ShoreshHQ/shoresh-scheduling",
   partsTitle: "Open-source parts Shoresh includes",
+  // Who accepted the terms for the camp (CORE-6.38): "Accepted by Dana Admin on December 13, 2026".
+  acceptedBy: (who, on) => `Accepted by ${who} on ${on}`,
   // From the repo's NOTICE: what the packaged app ships (not the development-only skills).
   parts: [
     "Shoresh desktop, by Gregory Feitel and contributors (Apache 2.0)",

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customSettingsType>Hierarchy</customSettingsType>
+    <description
+  >Which version of Shoresh's Terms of Use and AI Use Policy the camp accepted, who accepted it and when: one record, the organization's own (repo CORE-6.35). Protected, so only Shoresh reads or writes it, and only after it checked the person may accept (TermsGate).</description>
+    <enableFeeds>false</enableFeeds>
+    <label>Terms Accepted</label>
+    <visibility>Protected</visibility>
+</CustomObject>

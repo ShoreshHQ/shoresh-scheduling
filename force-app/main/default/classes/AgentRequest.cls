@@ -63,6 +63,8 @@ public with sharing class AgentRequest {
     // A screen's refusal keeps its kind while this request is answered (FailureKind).
     FailureKind.answerStarted();
     try {
+      // Nothing runs until the camp accepted Shoresh's terms (API-1.184).
+      TermsGate.require();
       if (RestContext.request.httpMethod != 'GET') {
         AgentWeeks.requireScheduler();
       }
@@ -109,6 +111,8 @@ public with sharing class AgentRequest {
     AgentRefusal.forAgent = true;
     FailureKind.answerStarted();
     try {
+      // Nothing runs until the camp accepted Shoresh's terms (API-1.184).
+      TermsGate.require();
       String answered = read.run(AgentFields.query(read.fields()));
       if (read instanceof SentenceRead) {
         answered = JSON.serialize(

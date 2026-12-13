@@ -1,4 +1,5 @@
 import { LightningElement } from "lwc";
+import termsState from "@salesforce/apex/TermsGate.state";
 import { focusedNow, nowhere, reasonOf } from "c/errors";
 
 /*
@@ -8,6 +9,9 @@ import { focusedNow, nowhere, reasonOf } from "c/errors";
  * the component that threw. Being outside the page, this line stays when the page itself is
  * the part that stopped. It is not one of the screens' floating refusals (errors
  * floatRefusal): a refusal never puts it away, and while it is up the refusals float above it.
+ *
+ * Until the camp has accepted this version of Shoresh's terms, the tab shows them instead of the
+ * page (c/termsGate, CORE-6.34): to an admin, to accept; to everyone else, that Shoresh waits.
  */
 
 // What the person calls the part that stopped, by its component (LWC's wcStack names them, the
@@ -122,6 +126,35 @@ export default class App extends LightningElement {
   lift = 0;
   // Where the cursor goes at the next render: "line" (the line's button or words), "page".
   focusNext = null;
+  // Shoresh's terms as TermsGate.state() answered (null while it is asked), or why they couldn't
+  // be read. The page opens only once they are accepted.
+  terms = null;
+  termsProblem = "";
+
+  connectedCallback() {
+    termsState()
+      .then((terms) => {
+        this.terms = terms;
+      })
+      .catch((error) => {
+        this.termsProblem = reasonOf(error);
+      });
+  }
+
+  get opened() {
+    return !this.termsProblem && !!this.terms && this.terms.accepted === true;
+  }
+  get gated() {
+    return (
+      !!this.termsProblem || (!!this.terms && this.terms.accepted !== true)
+    );
+  }
+
+  /** The terms were accepted on this tab: the page opens, its heading focused. */
+  handleAccepted(event) {
+    this.terms = event.detail;
+    this.focusNext = "page";
+  }
 
   get pageStyle() {
     return this.line ? `--scheduler-float-lift: ${this.lift}px` : "";

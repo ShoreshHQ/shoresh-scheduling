@@ -3,6 +3,7 @@ public with sharing class SetupGuessesController {
   /** The camp forgets the guess, and the setup screen no longer marks it. */
   @AuraEnabled
   public static void confirmGuess(Id recordId, String field) {
+    TermsGate.require();
     try {
       SetupGuessConfirm.confirm(recordId, field);
     } catch (Exception e) {

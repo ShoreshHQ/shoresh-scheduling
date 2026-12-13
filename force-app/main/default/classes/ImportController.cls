@@ -8,6 +8,7 @@ public with sharing class ImportController {
    */
   @AuraEnabled
   public static ImportSetupSaves.Result saveSetup(String plan) {
+    TermsGate.require();
     try {
       return ImportSetupSaves.save(plan, null);
     } catch (Exception e) {
@@ -21,6 +22,7 @@ public with sharing class ImportController {
    */
   @AuraEnabled
   public static ImportSetupSaves.Result saveList(String plan) {
+    TermsGate.require();
     try {
       return ImportListSaves.save(plan, null);
     } catch (Exception e) {
@@ -34,6 +36,7 @@ public with sharing class ImportController {
    */
   @AuraEnabled
   public static ImportSetupSaves.Result saveWorkbook(String plan) {
+    TermsGate.require();
     try {
       return ImportListSaves.saveWorkbook(plan, null);
     } catch (Exception e) {
@@ -50,6 +53,7 @@ public with sharing class ImportController {
     Id seasonId,
     Id campId
   ) {
+    TermsGate.require();
     try {
       return toReview(seasonId, campId, false);
     } catch (Exception e) {
@@ -66,6 +70,7 @@ public with sharing class ImportController {
     Id seasonId,
     Id campId
   ) {
+    TermsGate.require();
     try {
       return toReview(seasonId, campId, true);
     } catch (Exception e) {
@@ -111,6 +116,7 @@ public with sharing class ImportController {
   /** The answers this camp gave before, so a similar file does not ask again. */
   @AuraEnabled
   public static List<ImportAnswers.Answer> getAnswers(Id campId) {
+    TermsGate.require();
     try {
       return ImportAnswers.forCamp(campId);
     } catch (Exception e) {
@@ -124,6 +130,7 @@ public with sharing class ImportController {
    */
   @AuraEnabled
   public static ImportProvenance.Standing getImported(Id seasonId) {
+    TermsGate.require();
     try {
       return ImportProvenance.standing(seasonId);
     } catch (Exception e) {
@@ -134,6 +141,7 @@ public with sharing class ImportController {
   /** The files of the last import, while it has questions open, to answer them now (INGEST-5.5). */
   @AuraEnabled
   public static String getOpenFiles(Id importId) {
+    TermsGate.require();
     try {
       return ImportLog.openFiles(importId);
     } catch (Exception e) {
@@ -144,6 +152,7 @@ public with sharing class ImportController {
   /** Undo last import: removes what it created and puts back what it changed, keeping edits. */
   @AuraEnabled
   public static ImportUndo.Result undoImport(Id importId) {
+    TermsGate.require();
     try {
       return ImportUndo.undo(importId);
     } catch (Exception e) {

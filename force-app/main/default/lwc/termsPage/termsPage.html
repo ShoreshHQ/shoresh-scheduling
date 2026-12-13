@@ -1,0 +1,30 @@
+<template>
+  <div class="prose" data-id="terms-page">
+    <template lwc:if={showTitle}>
+      <h2 class="title" data-id="terms-title">{doc.title}</h2>
+    </template>
+    <template for:each={blocks} for:item="block">
+      <template lwc:if={block.heading}>
+        <template lwc:if={nested}>
+          <h5 key={block.key} class="heading">{block.text}</h5>
+        </template>
+        <template lwc:else>
+          <h3 key={block.key} class="heading">{block.text}</h3>
+        </template>
+      </template>
+      <template lwc:elseif={block.list}>
+        <ul key={block.key} class="list">
+          <template for:each={block.items} for:item="item">
+            <li key={item.key}>
+              <template lwc:if={item.lead}><b>{item.lead}</b> </template
+              >{item.text}
+            </li>
+          </template>
+        </ul>
+      </template>
+      <template lwc:else>
+        <p key={block.key} class={block.className}>{block.text}</p>
+      </template>
+    </template>
+  </div>
+</template>

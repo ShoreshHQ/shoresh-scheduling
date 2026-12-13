@@ -91,6 +91,8 @@ public with sharing class IncomingBatch {
     List<Object> records,
     Map<Integer, String> unreadable
   ) {
+    // Nothing comes in until the camp accepted Shoresh's terms (API-4.13).
+    TermsGate.require();
     if (records.size() > MOST) {
       throw new RefusedException(
         'A batch can carry at most ' +
