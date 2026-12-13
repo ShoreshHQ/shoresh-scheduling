@@ -318,6 +318,10 @@ import staffMemberOutsideMatch from "@salesforce/schema/StaffMember__c.OutsideMa
 import staffMemberSeason from "@salesforce/schema/StaffMember__c.Season__c";
 import staffMemberSortOrder from "@salesforce/schema/StaffMember__c.SortOrder__c";
 import staffMemberSourceSystem from "@salesforce/schema/StaffMember__c.SourceSystem__c";
+import termsAcceptedObject from "@salesforce/schema/TermsAccepted__c";
+import termsAcceptedAcceptedAt from "@salesforce/schema/TermsAccepted__c.AcceptedAt__c";
+import termsAcceptedAcceptedBy from "@salesforce/schema/TermsAccepted__c.AcceptedBy__c";
+import termsAcceptedVersion from "@salesforce/schema/TermsAccepted__c.Version__c";
 import timeBlockObject from "@salesforce/schema/TimeBlock__c";
 import timeBlockCopiedFrom from "@salesforce/schema/TimeBlock__c.CopiedFrom__c";
 import timeBlockEndTime from "@salesforce/schema/TimeBlock__c.EndTime__c";
@@ -403,6 +407,7 @@ export const OBJECT = Object.freeze({
   SpecialDay: specialDayObject.objectApiName,
   SpecialEvent: specialEventObject.objectApiName,
   StaffMember: staffMemberObject.objectApiName,
+  TermsAccepted: termsAcceptedObject.objectApiName,
   TimeBlock: timeBlockObject.objectApiName,
   WeekException: weekExceptionObject.objectApiName,
   Week: weekObject.objectApiName
@@ -752,6 +757,11 @@ export const FIELD = Object.freeze({
     Season: staffMemberSeason.fieldApiName,
     SortOrder: staffMemberSortOrder.fieldApiName,
     SourceSystem: staffMemberSourceSystem.fieldApiName
+  }),
+  TermsAccepted: Object.freeze({
+    AcceptedAt: termsAcceptedAcceptedAt.fieldApiName,
+    AcceptedBy: termsAcceptedAcceptedBy.fieldApiName,
+    Version: termsAcceptedVersion.fieldApiName
   }),
   TimeBlock: Object.freeze({
     CopiedFrom: timeBlockCopiedFrom.fieldApiName,

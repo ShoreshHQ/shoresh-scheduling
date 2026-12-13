@@ -5,6 +5,7 @@
 public with sharing class SeasonSetupController {
   @AuraEnabled
   public static List<Camp__c> getCamps() {
+    TermsGate.require();
     try {
       return [
         SELECT Id, Name, TimeZone__c
@@ -20,6 +21,7 @@ public with sharing class SeasonSetupController {
 
   @AuraEnabled
   public static List<Season__c> getSeasons(Id campId) {
+    TermsGate.require();
     try {
       return [
         SELECT Id, Name, StartDate__c, EndDate__c, Status__c, Archived__c
@@ -36,6 +38,7 @@ public with sharing class SeasonSetupController {
 
   @AuraEnabled
   public static List<CampLabels.TermLabel> getLabels(Id campId) {
+    TermsGate.require();
     try {
       return CampLabels.forCamp(campId).all();
     } catch (Exception e) {
@@ -46,11 +49,13 @@ public with sharing class SeasonSetupController {
   /** Why this person cannot change the camp's own words, or null when they can. */
   @AuraEnabled
   public static String campWordsBlockedReason(Id campId) {
+    TermsGate.require();
     return CampLabels.whyCannotEdit(campId);
   }
 
   @AuraEnabled
   public static SeasonSetupReader.SeasonSetup getSeasonSetup(Id seasonId) {
+    TermsGate.require();
     return getSeasonSetupInCamp(null, seasonId);
   }
 
@@ -60,6 +65,7 @@ public with sharing class SeasonSetupController {
     Id campId,
     Id seasonId
   ) {
+    TermsGate.require();
     try {
       return SeasonSetupReader.readForScreen(seasonId, campId);
     } catch (Exception e) {
@@ -74,6 +80,7 @@ public with sharing class SeasonSetupController {
    */
   @AuraEnabled
   public static List<Id> saveRecords(List<SObject> records) {
+    TermsGate.require();
     SeenRequired.refuseSaved(records);
     return ScreenSaves.save(records, null, null);
   }
@@ -81,6 +88,7 @@ public with sharing class SeasonSetupController {
   /** What deleting the record would do: why it can't, or the question to ask first (SetupDelete). */
   @AuraEnabled
   public static SetupDelete.Preview deletePreview(Id recordId) {
+    TermsGate.require();
     try {
       return SetupDelete.preview(recordId);
     } catch (Exception e) {
@@ -91,6 +99,7 @@ public with sharing class SeasonSetupController {
   /** Deletes a setup record, unless something still uses it (SetupDelete). */
   @AuraEnabled
   public static void deleteRecord(Id recordId) {
+    TermsGate.require();
     SetupDelete.remove(recordId);
   }
 
@@ -104,6 +113,7 @@ public with sharing class SeasonSetupController {
     Id campId,
     List<CampLabels.TermLabel> labels
   ) {
+    TermsGate.require();
     String blocked = CampLabels.whyCannotEdit(campId);
     if (blocked != null) {
       throw ScreenErrors.of(blocked);
@@ -118,6 +128,7 @@ public with sharing class SeasonSetupController {
   /** Fills an empty season with weeks covering its dates, on the days its programs run. */
   @AuraEnabled
   public static void addWeeksFromSeasonDates(Id seasonId) {
+    TermsGate.require();
     try {
       SeasonWeeks.fillFromSeasonDates(seasonId);
     } catch (Exception e) {
@@ -131,6 +142,7 @@ public with sharing class SeasonSetupController {
    */
   @AuraEnabled
   public static void putWeeksBack(String moved) {
+    TermsGate.require();
     try {
       SeasonWeeksFollow.putBack(
         (List<SeasonWeeksFollow.Moved>) JSON.deserialize(
@@ -148,6 +160,7 @@ public with sharing class SeasonSetupController {
     Id seasonId,
     Date newStartDate
   ) {
+    TermsGate.require();
     try {
       return new SeasonCopier(seasonId, newStartDate).preview();
     } catch (Exception e) {
@@ -157,6 +170,7 @@ public with sharing class SeasonSetupController {
 
   @AuraEnabled
   public static Id copySeason(Id seasonId, String newName, Date newStartDate) {
+    TermsGate.require();
     try {
       return new SeasonCopier(seasonId, newStartDate).copy(newName);
     } catch (Exception e) {

@@ -8,6 +8,7 @@ public with sharing class RainyDayController {
   /** Manual Build's week as it is now, kept as "Before rainy <day>". */
   @AuraEnabled
   public static Id keepManualWeek(Id scheduleId, String name) {
+    TermsGate.require();
     try {
       return keep(ManualDrafts.locked(scheduleId), name);
     } catch (Exception e) {
@@ -18,6 +19,7 @@ public with sharing class RainyDayController {
   /** The Generated week as it is now, locks and option too, kept as "Before rainy <day>". */
   @AuraEnabled
   public static Id keepGeneratedWeek(Id scheduleId, String name) {
+    TermsGate.require();
     try {
       return keep(GeneratedDrafts.lockedToEdit(scheduleId), name);
     } catch (Exception e) {

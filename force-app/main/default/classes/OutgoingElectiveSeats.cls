@@ -57,6 +57,12 @@ global with sharing class OutgoingElectiveSeats implements OutgoingDoors.Capabil
     callout=true
   )
   global static List<OutgoingResult> send(List<Request> requests) {
+    // The door speaks first (API-4.13): it asks the terms gate before anything is read.
+    return OutgoingDoors.bySend(new OutgoingElectiveSeats(), sendsOf(requests));
+  }
+
+  /** What each Flow request asks to send, as the door reads it. */
+  private static List<OutgoingDoors.Send> sendsOf(List<Request> requests) {
     List<OutgoingDoors.Send> sends = new List<OutgoingDoors.Send>();
     for (Request each : requests) {
       OutgoingDoors.Send one = new OutgoingDoors.Send();
@@ -66,7 +72,7 @@ global with sharing class OutgoingElectiveSeats implements OutgoingDoors.Capabil
       one.asCsv = each.as_csv;
       sends.add(one);
     }
-    return OutgoingDoors.bySend(new OutgoingElectiveSeats(), sends);
+    return sends;
   }
 
   @HttpGet

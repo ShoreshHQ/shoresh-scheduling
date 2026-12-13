@@ -16,6 +16,7 @@ public with sharing class WeekApplyController {
     Id programId,
     Id weekId
   ) {
+    TermsGate.require();
     try {
       return ScheduleSourceList.of(
         programId,
@@ -34,6 +35,7 @@ public with sharing class WeekApplyController {
     Id weekId,
     String seenRevisions
   ) {
+    TermsGate.require();
     try {
       return WeekApply.preview(scheduleId, weekId, seenRevisions);
     } catch (Exception e) {
@@ -48,6 +50,7 @@ public with sharing class WeekApplyController {
     Id weekId,
     String seen
   ) {
+    TermsGate.require();
     try {
       return WeekApply.apply(scheduleId, weekId, seen);
     } catch (Exception e) {

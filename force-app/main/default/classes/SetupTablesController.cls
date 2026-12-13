@@ -14,6 +14,7 @@ public with sharing class SetupTablesController {
     SObject seen,
     ScreenSaveExtras extras
   ) {
+    TermsGate.require();
     return RowSaves.save(record, seen, extras);
   }
 
@@ -23,6 +24,7 @@ public with sharing class SetupTablesController {
    */
   @AuraEnabled
   public static GroupPlacements.Result groupPlacements(Id groupId) {
+    TermsGate.require();
     try {
       return GroupPlacements.of(groupId);
     } catch (Exception e) {
@@ -41,6 +43,7 @@ public with sharing class SetupTablesController {
     Decimal groupsThatFit,
     List<Location__c> seen
   ) {
+    TermsGate.require();
     try {
       LocationMerge.mergeInto(
         keepId,

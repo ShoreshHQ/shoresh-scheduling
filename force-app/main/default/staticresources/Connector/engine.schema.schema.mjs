@@ -319,6 +319,10 @@ const staffMemberOutsideMatch = schemaName("StaffMember__c.OutsideMatch__c");
 const staffMemberSeason = schemaName("StaffMember__c.Season__c");
 const staffMemberSortOrder = schemaName("StaffMember__c.SortOrder__c");
 const staffMemberSourceSystem = schemaName("StaffMember__c.SourceSystem__c");
+const termsAcceptedObject = schemaName("TermsAccepted__c");
+const termsAcceptedAcceptedAt = schemaName("TermsAccepted__c.AcceptedAt__c");
+const termsAcceptedAcceptedBy = schemaName("TermsAccepted__c.AcceptedBy__c");
+const termsAcceptedVersion = schemaName("TermsAccepted__c.Version__c");
 const timeBlockObject = schemaName("TimeBlock__c");
 const timeBlockCopiedFrom = schemaName("TimeBlock__c.CopiedFrom__c");
 const timeBlockEndTime = schemaName("TimeBlock__c.EndTime__c");
@@ -404,6 +408,7 @@ export const OBJECT = Object.freeze({
   SpecialDay: specialDayObject.objectApiName,
   SpecialEvent: specialEventObject.objectApiName,
   StaffMember: staffMemberObject.objectApiName,
+  TermsAccepted: termsAcceptedObject.objectApiName,
   TimeBlock: timeBlockObject.objectApiName,
   WeekException: weekExceptionObject.objectApiName,
   Week: weekObject.objectApiName
@@ -753,6 +758,11 @@ export const FIELD = Object.freeze({
     Season: staffMemberSeason.fieldApiName,
     SortOrder: staffMemberSortOrder.fieldApiName,
     SourceSystem: staffMemberSourceSystem.fieldApiName
+  }),
+  TermsAccepted: Object.freeze({
+    AcceptedAt: termsAcceptedAcceptedAt.fieldApiName,
+    AcceptedBy: termsAcceptedAcceptedBy.fieldApiName,
+    Version: termsAcceptedVersion.fieldApiName
   }),
   TimeBlock: Object.freeze({
     CopiedFrom: timeBlockCopiedFrom.fieldApiName,

@@ -7,6 +7,7 @@ public with sharing class ChoicesImportController {
   /** The season's elective sets and runs, and the camp's remembered answers about names. */
   @AuraEnabled
   public static ChoicesImport.Situation choicesSetup(Id seasonId) {
+    TermsGate.require();
     try {
       return ChoicesImport.situation(seasonId);
     } catch (Exception e) {
@@ -17,6 +18,7 @@ public with sharing class ChoicesImportController {
   /** What bringing the sheet in would do: campers known and new, hand changes kept. Saves nothing. */
   @AuraEnabled
   public static ChoicesImport.Check checkChoices(String request) {
+    TermsGate.require();
     try {
       return ChoicesImport.check(parse(request));
     } catch (Exception e) {
@@ -27,6 +29,7 @@ public with sharing class ChoicesImportController {
   /** Brings the sheet in: the campers, the committed run and their choices, all or nothing. */
   @AuraEnabled
   public static ChoicesImport.Done bringInChoices(String request) {
+    TermsGate.require();
     try {
       return ChoicesImport.bringIn(parse(request));
     } catch (Exception e) {

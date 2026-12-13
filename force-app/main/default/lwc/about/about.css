@@ -117,3 +117,50 @@
   font-size: var(--scheduler-font-size-title);
   line-height: 1.7;
 }
+
+/* Legal's two full texts: closed rows, as Getting started's (c/guide), each opening in place. */
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--scheduler-s2);
+  padding: 0;
+  border: none;
+  border-radius: var(--scheduler-radius);
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background: var(--scheduler-surface-hover);
+}
+
+.toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--scheduler-focus-ring);
+}
+
+.chevron {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 140ms ease-out;
+}
+
+.chevron_open {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+.accepted {
+  margin-top: var(--scheduler-s4);
+  color: var(--scheduler-text-2);
+}

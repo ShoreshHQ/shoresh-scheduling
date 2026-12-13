@@ -7727,3 +7727,31 @@ describe("both MCP revisions are answered (API-1.161)", () => {
     expect((await ask({ _meta: META })).error.code).toBe(-32602);
   });
 });
+
+// API-1.184
+describe("before the camp accepts Shoresh's terms", () => {
+  const words =
+    "Shoresh can't be used until a Salesforce admin accepts its terms in the Shoresh Scheduling tab.";
+
+  it("termsNotYetAccepted: a read and a change are refused in Shoresh's words alone, and no tool accepts the terms", async () => {
+    const read = await call(
+      "list_seasons",
+      {},
+      { run: sfAnswering(400, JSON.stringify({ message: words })) }
+    );
+    expect(read).toEqual({ ok: false, status: 400, text: words });
+    const seen = [];
+    const change = await call(
+      "lock_cells",
+      {
+        season: "Summer 2026",
+        week: "Week 1",
+        cells: [{ group: "Bunk 1", day: "Monday", time: "Period 1" }]
+      },
+      { run: sfAnswering(400, JSON.stringify({ message: words }), seen) }
+    );
+    expect(change).toEqual({ ok: false, status: 400, text: words });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(tools().filter((t) => /terms/i.test(t.name))).toEqual([]);
+  });
+});

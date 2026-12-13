@@ -3,7 +3,11 @@
        The line sits at the foot of the window; the screens' own floating refusals are raised
        above it while it is up (--scheduler-float-lift), so neither covers the other. -->
   <template lwc:if={line}>
-    <div class="scheduler-refusal_float app-line" role="alert" data-id="app-line">
+    <div
+      class="scheduler-refusal_float app-line"
+      role="alert"
+      data-id="app-line"
+    >
       <p class="scheduler-refusal" tabindex="-1" data-id="error">{line.text}</p>
       <template lwc:if={line.openAgain}>
         <button
@@ -28,8 +32,26 @@
     </div>
   </template>
   <div style={pageStyle} data-id="page-area">
-    <template for:each={pages} for:item="opened">
-      <c-camp-setup key={opened} data-id="camp-setup"></c-camp-setup>
+    <template lwc:if={opened}>
+      <template for:each={pages} for:item="opening">
+        <c-camp-setup key={opening} data-id="camp-setup"></c-camp-setup>
+      </template>
+    </template>
+    <template lwc:elseif={gated}>
+      <!-- Shoresh's terms, until they are accepted (CORE-6.34). -->
+      <c-terms-gate
+        terms={terms}
+        problem={termsProblem}
+        data-id="terms-gate"
+        onaccepted={handleAccepted}
+      ></c-terms-gate>
+    </template>
+    <template lwc:else>
+      <!-- While the terms are asked: the busy state the page opens with. -->
+      <lightning-spinner
+        alternative-text="Opening your camp"
+        data-id="terms-loading"
+      ></lightning-spinner>
     </template>
   </div>
 </template>

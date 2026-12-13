@@ -8,6 +8,7 @@ public with sharing class ElectiveSeatsController {
   /** The season's elective runs. */
   @AuraEnabled
   public static ElectiveSeats.Situation seatsSetup(Id seasonId) {
+    TermsGate.require();
     try {
       return ElectiveSeats.situation(seasonId);
     } catch (Exception e) {
@@ -18,6 +19,7 @@ public with sharing class ElectiveSeatsController {
   /** One run: where the set sits, its offerings, campers, choices and seats. */
   @AuraEnabled
   public static ElectiveSeats.RunView openRun(Id runId) {
+    TermsGate.require();
     try {
       return ElectiveSeats.open(runId);
     } catch (Exception e) {
@@ -28,6 +30,7 @@ public with sharing class ElectiveSeatsController {
   /** Assign seats (and Assign again): the engine's seats, checked, in place of the unlocked ones. */
   @AuraEnabled
   public static ElectiveSeats.RunView assignSeats(String request) {
+    TermsGate.require();
     try {
       return ElectiveSeatSaves.assign(
         (ElectiveSeatSaves.AssignRequest) parse(
@@ -43,6 +46,7 @@ public with sharing class ElectiveSeatsController {
   /** One seat moved, locked or unlocked by hand. */
   @AuraEnabled
   public static ElectiveSeats.RunView changeSeat(String request) {
+    TermsGate.require();
     try {
       return ElectiveSeatChange.change(changeRequest(request));
     } catch (Exception e) {
@@ -75,6 +79,7 @@ public with sharing class ElectiveSeatsController {
   /** Finalize: the week's seats fixed, or refused with the reason. */
   @AuraEnabled
   public static ElectiveSeats.RunView finalizeRun(Id runId, Decimal revision) {
+    TermsGate.require();
     try {
       return ElectiveFinalize.finalizeRun(runId, revision);
     } catch (Exception e) {
@@ -85,6 +90,7 @@ public with sharing class ElectiveSeatsController {
   /** Start a new version of a final run, with its choices, locks and hand moves. */
   @AuraEnabled
   public static ElectiveSeats.RunView startNewVersion(Id runId) {
+    TermsGate.require();
     try {
       return ElectiveFinalize.startNewVersion(runId);
     } catch (Exception e) {
@@ -95,6 +101,7 @@ public with sharing class ElectiveSeatsController {
   /** A final run and its bunks' week, for the downloads (refused before Finalize). */
   @AuraEnabled
   public static ElectiveDownloads.Download runDownload(Id runId) {
+    TermsGate.require();
     try {
       return ElectiveDownloads.forRun(runId);
     } catch (Exception e) {
@@ -105,6 +112,7 @@ public with sharing class ElectiveSeatsController {
   /** The season's elective runs, choices, seats and campers week by week, and what stays. */
   @AuraEnabled
   public static ElectiveClear.Picture clearPicture(Id seasonId) {
+    TermsGate.require();
     try {
       return ElectiveClear.picture(seasonId);
     } catch (Exception e) {
@@ -115,6 +123,7 @@ public with sharing class ElectiveSeatsController {
   /** End-of-season Clear: the whole season or one week, exactly as the picture showed. */
   @AuraEnabled
   public static ElectiveClear.Result clearElectives(String request) {
+    TermsGate.require();
     try {
       return ElectiveClear.clear(
         (ElectiveClear.ClearRequest) parse(

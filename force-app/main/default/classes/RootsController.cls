@@ -4,6 +4,7 @@
 public with sharing class RootsController {
   @AuraEnabled
   public static RootsTable.Table getTable(Id seasonId) {
+    TermsGate.require();
     try {
       RootsTable.Table table = RootsTable.read(seasonId);
       table.noted = RootsNoted.read(seasonId);

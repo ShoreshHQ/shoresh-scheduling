@@ -1,0 +1,48 @@
+@import "c/tokens";
+
+/* A legal text as About reads (c/about): a ~640px measure, body at 1.7, quiet headings. */
+:host {
+  display: block;
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  color: var(--scheduler-text-1);
+}
+
+.prose {
+  max-width: 640px;
+}
+
+.title {
+  margin: 0 0 var(--scheduler-s2);
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.heading {
+  margin: var(--scheduler-s5) 0 var(--scheduler-s2);
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.para,
+.lede,
+.list {
+  margin: 0 0 var(--scheduler-s3);
+  font-size: var(--scheduler-font-size-title);
+  line-height: 1.7;
+}
+
+.lede {
+  font-style: italic;
+  color: var(--scheduler-text-2);
+}
+
+.list {
+  padding-left: var(--scheduler-s5);
+}
+
+.list b {
+  font-weight: 600;
+}

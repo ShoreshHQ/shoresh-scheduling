@@ -145,6 +145,10 @@ jobs:
         # CI-4 (docs/ci-setup.md): scripts/system-mode-register.js; the reviewer checks Shoresh
         # against docs/security-review/reviewer-notes.md, so its register must name every one.
         run: npm run check:system-mode
+      - name: Every way into Shoresh's Apex asks whether its terms are accepted
+        # scripts/terms-gate.js (CORE-6.36): every screen action, web address and Flow action asks
+        # TermsGate.require() first, so the terms gate can't be skipped by calling Apex directly.
+        run: npm run check:terms-gate
       - name: Install Salesforce CLI and Code Analyzer
         id: install-sf
         run: |

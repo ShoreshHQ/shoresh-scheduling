@@ -1,0 +1,36 @@
+@import "c/tokens";
+
+/* The terms as one calm page of prose (c/about's measure), the Accept at its foot. */
+:host {
+  display: block;
+  font-family: var(--scheduler-font-sans);
+  font-size: var(--scheduler-font-size);
+  color: var(--scheduler-text-1);
+}
+
+.gate {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--scheduler-s5) var(--scheduler-space-pad);
+}
+
+.rule {
+  margin: var(--scheduler-s5) 0;
+}
+
+.statement {
+  margin: 0 0 var(--scheduler-s3);
+  font-size: var(--scheduler-font-size-title);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.refused {
+  margin-top: var(--scheduler-s3);
+}
+
+.center {
+  display: flex;
+  justify-content: center;
+  padding: var(--scheduler-s5) var(--scheduler-space-pad);
+}

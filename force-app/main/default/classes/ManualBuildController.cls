@@ -9,6 +9,7 @@ public with sharing class ManualBuildController {
   /** The program's Manual Build draft for the week, or null when it has not been started. */
   @AuraEnabled
   public static ManualBuildViews.DraftView getDraft(Id programId, Id weekId) {
+    TermsGate.require();
     try {
       Schedule__c draft = ManualDrafts.find(programId, weekId);
       return draft == null ? null : ManualBuildViews.open(draft.Id);
@@ -23,6 +24,7 @@ public with sharing class ManualBuildController {
     Id programId,
     Id weekId
   ) {
+    TermsGate.require();
     try {
       GeneratedSetup setup = new GeneratedSetup(programId, weekId);
       ManualDrafts.Started started = ManualDrafts.startWith(setup);
@@ -44,6 +46,7 @@ public with sharing class ManualBuildController {
     Id scheduleId,
     List<SlotEdits.Edit> edits
   ) {
+    TermsGate.require();
     try {
       return SlotSaves.save(
         scheduleId,
@@ -60,6 +63,7 @@ public with sharing class ManualBuildController {
     Id scheduleId,
     String name
   ) {
+    TermsGate.require();
     try {
       return ManualBuildActivities.add(
         scheduleId,
@@ -74,6 +78,7 @@ public with sharing class ManualBuildController {
   /** Save version: the draft as it is now, kept under a name. */
   @AuraEnabled
   public static Id saveVersion(Id scheduleId, String name) {
+    TermsGate.require();
     try {
       return ManualVersions.save(scheduleId, name);
     } catch (Exception e) {
@@ -91,6 +96,7 @@ public with sharing class ManualBuildController {
     Id versionId,
     String seenRevisions
   ) {
+    TermsGate.require();
     try {
       ManualVersions.restore(scheduleId, versionId, seenRevisions);
       return ManualBuildViews.open(scheduleId);
@@ -107,6 +113,7 @@ public with sharing class ManualBuildController {
   /** Delete: a version of the draft's week goes for good. */
   @AuraEnabled
   public static void deleteVersion(Id scheduleId, Id versionId) {
+    TermsGate.require();
     try {
       ManualVersions.remove(scheduleId, versionId);
     } catch (Exception e) {
@@ -120,6 +127,7 @@ public with sharing class ManualBuildController {
    */
   @AuraEnabled
   public static SchedulePublish.Preview previewPublish(Id scheduleId) {
+    TermsGate.require();
     try {
       return SchedulePublish.preview(ManualDrafts.locked(scheduleId));
     } catch (Exception e) {
@@ -138,6 +146,7 @@ public with sharing class ManualBuildController {
     String seenRevisions,
     Id seenPublishedId
   ) {
+    TermsGate.require();
     return ScreenPublish.manual(
       scheduleId,
       PreviewedWeek.seen(seenRevisions, seenPublishedId)
@@ -154,6 +163,7 @@ public with sharing class ManualBuildController {
     Id scheduleId,
     Id seenPublishedId
   ) {
+    TermsGate.require();
     try {
       PublishedRuns.hold(scheduleId);
       return SchedulePublish.unpublish(
@@ -175,6 +185,7 @@ public with sharing class ManualBuildController {
     Id programId,
     Id weekId
   ) {
+    TermsGate.require();
     try {
       return ManualBuildViews.weekSources(programId, weekId);
     } catch (Exception e) {
@@ -189,6 +200,7 @@ public with sharing class ManualBuildController {
     Id weekId,
     Id sourceId
   ) {
+    TermsGate.require();
     try {
       // The program's setup for the week, read once for everything the start does.
       GeneratedSetup setup = new GeneratedSetup(programId, weekId);
