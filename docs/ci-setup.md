@@ -459,6 +459,14 @@ a batch: both read outside files (the PDF reader parses a schedule PDF from the 
 SheetJS reads imported workbooks), so read its release notes for changes to how files are parsed
 and check the PDF reader's settings (eval off, its own process, memory and time limits) still hold.
 
+Two more `overrides` in `package.json` serve `npm audit` and touch only lint (2026-12-12): the LWC
+lint rules get minimatch 11 (their own range stops at 9.0.x, which has a known denial-of-service
+fault), and Salesforce's LWC lint settings get the same `@babel/core` 7.29 everything else uses
+(theirs pins 7.26, which has a file-read fault). Drop each once its package's own range takes the
+fixed version. What `npm audit` still reports is one fault: glob 7 inside Jest 29, which
+sfdx-lwc-jest pins. The fixed glob is a different major that Jest 29 can't load (`test-exclude`
+and the coverage reporter call glob 7's own interface), so it waits for an sfdx-lwc-jest on Jest 30.
+
 ## When the test org expires (every 30 days)
 
 The check fails with "Could not log in to the shared test org". Ask Claude to renew it, or run

@@ -70,6 +70,12 @@
     },
     "@salesforce/wire-service-jest-util": {
       "@lwc/engine-dom": "9.3.11"
+    },
+    "@lwc/eslint-plugin-lwc": {
+      "minimatch": "^11.0.8"
+    },
+    "@salesforce/eslint-config-lwc": {
+      "@babel/core": "^7.29.1"
     }
   }
 }
