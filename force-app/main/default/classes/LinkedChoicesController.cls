@@ -8,6 +8,7 @@ public with sharing class LinkedChoicesController {
   /** Where the set sits on the season's working schedules: the editor's small week. */
   @AuraEnabled
   public static LinkedChoicePlaces.Places linkedChoicePlaces(Id electiveSetId) {
+    TermsGate.require();
     try {
       return LinkedChoicePlaces.of(electiveSetId);
     } catch (Exception e) {
@@ -18,6 +19,7 @@ public with sharing class LinkedChoicesController {
   /** One gesture: a linked choice made, renamed, its periods, who it applies to. */
   @AuraEnabled
   public static Id saveLinkedChoice(String edit) {
+    TermsGate.require();
     try {
       return LinkedChoiceSaves.save(parse(edit));
     } catch (Exception e) {

@@ -8,6 +8,7 @@ public with sharing class RunsInController {
   public static List<PlacedInWeeks.Placed> placedInWeeks(
     List<RunsIn.WeekOff> weeksOff
   ) {
+    TermsGate.require();
     try {
       return PlacedInWeeks.count(weeksOff);
     } catch (Exception e) {

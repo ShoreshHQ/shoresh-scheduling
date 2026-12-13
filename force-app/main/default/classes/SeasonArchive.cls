@@ -8,12 +8,14 @@ public with sharing class SeasonArchive {
   /** Archives the season: kept whole, read-only, out of the season picker. */
   @AuraEnabled
   public static void archive(Id seasonId) {
+    TermsGate.require();
     write(new Season__c(Id = seasonId, Archived__c = true));
   }
 
   /** Brings an archived season back: it can be changed again and is in the picker again. */
   @AuraEnabled
   public static void bringBack(Id seasonId) {
+    TermsGate.require();
     write(new Season__c(Id = seasonId, Archived__c = false));
   }
 

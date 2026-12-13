@@ -6,6 +6,7 @@
 public with sharing class LearnedController {
   @AuraEnabled
   public static List<LearnedAnswers.Learned> getLearned(Id campId) {
+    TermsGate.require();
     try {
       return LearnedAnswers.forCamp(campId);
     } catch (Exception e) {
@@ -16,6 +17,7 @@ public with sharing class LearnedController {
   /** What happened to what the camp remembers, newest first (repo ADR 0023). */
   @AuraEnabled
   public static List<LearnedEvents.Event> getLearnedHistory(Id campId) {
+    TermsGate.require();
     try {
       return LearnedEvents.forCamp(campId);
     } catch (Exception e) {
@@ -26,6 +28,7 @@ public with sharing class LearnedController {
   /** The new record's Id, or null when the answer is no longer there (the screen shows the latest). */
   @AuraEnabled
   public static Id changeLearned(Id campId, Id answerId, String answer) {
+    TermsGate.require();
     try {
       return LearnedAnswers.change(campId, answerId, answer);
     } catch (Exception e) {
@@ -36,6 +39,7 @@ public with sharing class LearnedController {
   /** False when it was already gone. */
   @AuraEnabled
   public static Boolean forgetLearned(Id campId, Id answerId) {
+    TermsGate.require();
     try {
       return LearnedAnswers.forget(campId, answerId);
     } catch (Exception e) {
@@ -46,6 +50,7 @@ public with sharing class LearnedController {
   /** Undo of a Forget. False when it can't come back: the screen shows the latest. */
   @AuraEnabled
   public static Boolean restoreLearned(Id campId, Id answerId) {
+    TermsGate.require();
     try {
       return LearnedUndo.forget(campId, answerId);
     } catch (Exception e) {
@@ -56,6 +61,7 @@ public with sharing class LearnedController {
   /** Undo of a Change: newId is what the Change saved, oldId what it replaced. */
   @AuraEnabled
   public static Boolean undoChangeLearned(Id campId, Id newId, Id oldId) {
+    TermsGate.require();
     try {
       return LearnedUndo.change(campId, newId, oldId);
     } catch (Exception e) {
@@ -73,6 +79,7 @@ public with sharing class LearnedController {
     String template,
     String antecedent
   ) {
+    TermsGate.require();
     try {
       return LearnedAnswers.forgetPattern(campId, template, antecedent);
     } catch (Exception e) {

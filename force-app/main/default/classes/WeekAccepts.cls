@@ -15,6 +15,7 @@ public with sharing class WeekAccepts {
   /** The week's accepted lines as stored ('[]' when none), for the counter to read. */
   @AuraEnabled
   public static String accepted(Id scheduleId) {
+    TermsGate.require();
     try {
       List<Schedule__c> found = [
         SELECT AcceptedLines__c
@@ -37,6 +38,7 @@ public with sharing class WeekAccepts {
    */
   @AuraEnabled
   public static String accept(Id scheduleId, String line) {
+    TermsGate.require();
     Map<String, Object> one = oneLine(line);
     if (one == null) {
       throw ScreenErrors.of('That line could not be accepted.');

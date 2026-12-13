@@ -11,6 +11,7 @@ public with sharing class GeneratedUndoController {
     Id versionId,
     String seenRevisions
   ) {
+    TermsGate.require();
     try {
       ManualVersions.undoInto(
         GeneratedDrafts.lockedToEdit(scheduleId),

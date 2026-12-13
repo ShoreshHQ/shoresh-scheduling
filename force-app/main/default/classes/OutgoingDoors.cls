@@ -50,6 +50,8 @@ public with sharing class OutgoingDoors {
     // "this connection" (API-1.105), as on the incoming doors.
     AgentRefusal.forAgent = IncomingBatch.isPerson();
     try {
+      // Nothing goes out until the camp accepted Shoresh's terms (API-4.13).
+      TermsGate.require();
       if (!IncomingBatch.holds(capability.permissionSet())) {
         refuse(
           response,
@@ -218,6 +220,8 @@ public with sharing class OutgoingDoors {
     OutgoingResult send(Send each, Delivery__c log) {
       OutgoingResult result = new OutgoingResult();
       try {
+        // Nothing goes out until the camp accepted Shoresh's terms (API-4.13).
+        TermsGate.require();
         Season__c season = season(each.season);
         log.Season__c = season.Id;
         List<Map<String, Object>> records = records(season, each.week);

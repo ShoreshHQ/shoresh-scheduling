@@ -8,6 +8,7 @@
 public with sharing class SpecialScheduleController {
   @AuraEnabled
   public static SpecialSchedule.PlanView openPlan(Id itemId) {
+    TermsGate.require();
     try {
       return SpecialSchedule.open(itemId);
     } catch (Exception e) {
@@ -21,6 +22,7 @@ public with sharing class SpecialScheduleController {
     Id itemId,
     List<SlotEdits.Edit> edits
   ) {
+    TermsGate.require();
     try {
       return SpecialScheduleEdits.save(
         itemId,
@@ -38,6 +40,7 @@ public with sharing class SpecialScheduleController {
     Integer revision,
     SpecialFrameChange change
   ) {
+    TermsGate.require();
     try {
       return SpecialScheduleFrame.apply(itemId, revision, change);
     } catch (Exception e) {
@@ -51,6 +54,7 @@ public with sharing class SpecialScheduleController {
     Id itemId,
     String name
   ) {
+    TermsGate.require();
     try {
       return SpecialActivities.add(
         SpecialSchedule.ownerOf(itemId).seasonId,
@@ -71,6 +75,7 @@ public with sharing class SpecialScheduleController {
     Integer revision,
     SpecialPlanImported imported
   ) {
+    TermsGate.require();
     try {
       return SpecialScheduleImport.apply(itemId, revision, imported);
     } catch (Exception e) {

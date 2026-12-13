@@ -57,6 +57,7 @@
   "SpecialDateTriggerHandler": 4,
   "SpecialItemTriggerHandler": 5,
   "StaffMemberTriggerHandler": 1,
+  "TermsGate": 2,
   "WeekExceptions": 3,
   "WeekExceptionTriggerHandler": 4,
   "WeekTriggerHandler": 3

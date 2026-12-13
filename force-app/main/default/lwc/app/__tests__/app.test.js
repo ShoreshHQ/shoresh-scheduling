@@ -10,6 +10,10 @@ import CampSetup from "c/campSetup";
 import { partName } from "c/app";
 import keepFromScreen from "@salesforce/apex/ErrorCodes.keepFromScreen";
 import { flush } from "test-support/flush";
+import { createElement } from "lwc";
+import App from "c/app";
+import termsState from "@salesforce/apex/TermsGate.state";
+import { TERMS_VERSION } from "c/termsText";
 
 /** Several flushes in a row: what a page opened again does, and anything after it, is done. */
 const settle = (times) =>
@@ -44,6 +48,9 @@ jest.mock(
   { virtual: true }
 );
 jest.mock("@salesforce/apex/ErrorCodes.keepFromScreen", () => apex(), {
+  virtual: true
+});
+jest.mock("@salesforce/apex/TermsGate.state", () => apex(), {
   virtual: true
 });
 
@@ -478,5 +485,37 @@ describe("c-app: the line's place", () => {
     expect(css("app")).toMatch(
       /\.app-line \{[^}]*bottom: var\(--scheduler-space-page-margin\);[^}]*z-index: 9001;/
     );
+  });
+});
+
+// CORE-6.34
+describe("while the tab asks whether the terms are accepted", () => {
+  it("shows the busy state the page opens with, announced, then the page", async () => {
+    let answer;
+    termsState.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    const element = createElement("c-app", { is: App });
+    document.body.appendChild(element);
+    await flush();
+    const busy = element.shadowRoot.querySelector('[data-id="terms-loading"]');
+    expect(busy).not.toBeNull();
+    expect(busy.alternativeText).toBe("Opening your camp");
+    expect(
+      element.shadowRoot.querySelector('[data-id="camp-setup"]')
+    ).toBeNull();
+    expect(
+      element.shadowRoot.querySelector('[data-id="terms-gate"]')
+    ).toBeNull();
+    answer({ version: TERMS_VERSION, accepted: true });
+    await flush();
+    expect(
+      element.shadowRoot.querySelector('[data-id="terms-loading"]')
+    ).toBeNull();
+    expect(
+      element.shadowRoot.querySelector('[data-id="camp-setup"]')
+    ).not.toBeNull();
   });
 });

@@ -65,6 +65,8 @@ public with sharing class IncomingDoors {
     // (API-1.105); a key or machine connection keeps the next step (API-6.4), as the Flow does.
     AgentRefusal.forAgent = IncomingBatch.isPerson();
     try {
+      // The terms speak first, before anything about the batch itself (API-4.13).
+      TermsGate.require();
       List<Object> sent = recordsIn(RestContext.request.requestBody);
       if (sent.size() > IncomingBatch.MOST) {
         refuse(

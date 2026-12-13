@@ -12,6 +12,7 @@ public with sharing class SchedulesController {
     Id programId,
     Id weekId
   ) {
+    TermsGate.require();
     try {
       return ScheduleViews.versions(programId, weekId);
     } catch (Exception e) {
@@ -25,6 +26,7 @@ public with sharing class SchedulesController {
     Id programId,
     Id weekId
   ) {
+    TermsGate.require();
     try {
       return ScheduleViews.versionsAndPublished(programId, weekId);
     } catch (Exception e) {
@@ -34,6 +36,7 @@ public with sharing class SchedulesController {
 
   @AuraEnabled
   public static ScheduleViews.ScheduleView openSchedule(Id scheduleId) {
+    TermsGate.require();
     return openSchedules(new List<Id>{ scheduleId })[0];
   }
 
@@ -59,6 +62,7 @@ public with sharing class SchedulesController {
   /** Gives a schedule (a version) a new name. */
   @AuraEnabled
   public static void renameSchedule(Id scheduleId, String name) {
+    TermsGate.require();
     List<Schedule__c> found = [
       SELECT Id, Program__r.Season__r.Camp__c
       FROM Schedule__c

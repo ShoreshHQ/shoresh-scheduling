@@ -27,6 +27,7 @@
     "check:system-mode": "node scripts/system-mode-register.js",
     "check:old-name": "node scripts/old-name.js",
     "check:tag-lookups": "node scripts/tag-lookups.js",
+    "check:terms-gate": "node scripts/terms-gate.js",
     "prettier": "prettier --write \"**/*.{cls,cmp,component,css,html,js,json,md,page,trigger,xml,yaml,yml}\"",
     "prettier:verify": "prettier --check \"**/*.{cls,cmp,component,css,html,js,json,md,page,trigger,xml,yaml,yml}\""
   },

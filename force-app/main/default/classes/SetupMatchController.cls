@@ -10,6 +10,7 @@ public with sharing class SetupMatchController {
   /** What setup changed since the draft's week started (Manual Build's or Generated Schedule's). */
   @AuraEnabled
   public static SetupMatch.Preview getSetupChanges(Id scheduleId) {
+    TermsGate.require();
     try {
       return SetupMatch.of(scheduleId);
     } catch (Exception e) {
@@ -30,6 +31,7 @@ public with sharing class SetupMatchController {
     Id scheduleId,
     SetupMatchAsk ask
   ) {
+    TermsGate.require();
     try {
       return SetupMatch.make(scheduleId, ask);
     } catch (Exception e) {

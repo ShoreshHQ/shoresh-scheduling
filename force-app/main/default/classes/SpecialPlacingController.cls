@@ -12,6 +12,7 @@ public with sharing class SpecialPlacingController {
    */
   @AuraEnabled
   public static SpecialDayPlacing.Placed putOnDay(SpecialDayRequest request) {
+    TermsGate.require();
     try {
       return SpecialDayPlacing.putOn(request);
     } catch (Exception e) {
@@ -25,6 +26,7 @@ public with sharing class SpecialPlacingController {
    */
   @AuraEnabled
   public static SpecialDayPlacing.Placed takeOffDay(SpecialDayRequest request) {
+    TermsGate.require();
     try {
       return SpecialDayPlacing.takeOff(request);
     } catch (Exception e) {
@@ -42,6 +44,7 @@ public with sharing class SpecialPlacingController {
     String kind,
     String name
   ) {
+    TermsGate.require();
     try {
       return SpecialSetUp.setUp(scheduleId, kind, name);
     } catch (Exception e) {
@@ -56,6 +59,7 @@ public with sharing class SpecialPlacingController {
     String kind,
     String name
   ) {
+    TermsGate.require();
     try {
       return SpecialNamed.setUpNamed(seasonId, kind, name);
     } catch (Exception e) {

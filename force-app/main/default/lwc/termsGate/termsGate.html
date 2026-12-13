@@ -1,0 +1,42 @@
+<template>
+  <template lwc:if={problem}>
+    <div class="center">
+      <p class="scheduler-refusal" role="alert" data-id="terms-problem">
+        {problem}
+      </p>
+    </div>
+  </template>
+  <template lwc:elseif={asks}>
+    <!-- An admin: the two texts in full, who is accepting, and Accept (CORE-6.34). -->
+    <div class="gate" data-id="terms-gate">
+      <c-terms-page text={termsOfUse} data-id="terms-of-use"></c-terms-page>
+      <div class="scheduler-hairline rule" role="presentation"></div>
+      <c-terms-page text={aiPolicy} data-id="ai-policy"></c-terms-page>
+      <div class="scheduler-hairline rule" role="presentation"></div>
+      <p class="statement" id="accept-statement" data-id="accept-statement">
+        {statement}
+      </p>
+      <button
+        type="button"
+        class="scheduler-item scheduler-item_primary"
+        aria-describedby="accept-statement"
+        disabled={accepting}
+        data-id="accept"
+        onclick={handleAccept}
+      >
+        Accept
+      </button>
+      <template lwc:if={refused}>
+        <p class="scheduler-refusal refused" role="alert" data-id="refused">
+          {refused}
+        </p>
+      </template>
+    </div>
+  </template>
+  <template lwc:else>
+    <!-- Everyone else: waiting for their admin, and nothing to do here. -->
+    <div data-id="terms-waiting">
+      <c-empty-state title={waiting}></c-empty-state>
+    </div>
+  </template>
+</template>

@@ -22,6 +22,9 @@
                   ></sup
                 >
               </template>
+              <template lwc:elseif={run.italic}
+                ><em key={run.key}>{run.text}</em></template
+              >
               <template lwc:else
                 ><span key={run.key}>{run.text}</span></template
               >
@@ -60,6 +63,57 @@
   <section class="legal" aria-labelledby="legal-title" data-id="legal">
     <h3 class="rail-title" id="legal-title">{legal.title}</h3>
     <div class="prose">
+      <!-- The short terms, then the two full texts, each opened in place (CORE-6.38). -->
+      <h4 class="heading" data-id="short-title">{shortTitle}</h4>
+      <c-terms-page
+        text={shortTerms}
+        nested
+        data-id="short-terms"
+      ></c-terms-page>
+      <template for:each={legalDocuments} for:item="doc">
+        <div key={doc.key} class="document">
+          <h4 class="heading">
+            <button
+              type="button"
+              class="toggle"
+              aria-expanded={doc.expanded}
+              aria-controls={doc.panelId}
+              data-id="document-toggle"
+              data-key={doc.key}
+              onclick={handleDocument}
+            >
+              <svg
+                class={doc.chevronClass}
+                viewBox="0 0 16 16"
+                width="12"
+                height="12"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M6 3.5 10.5 8 6 12.5"></path>
+              </svg>
+              {doc.title}
+            </button>
+          </h4>
+          <template lwc:if={doc.open}>
+            <c-terms-page
+              id={doc.panelId}
+              class="document-text"
+              text={doc.text}
+              nested
+              data-id={doc.key}
+            ></c-terms-page>
+          </template>
+        </div>
+      </template>
+      <template lwc:if={accepted}>
+        <p class="para accepted" data-id="accepted">{accepted}</p>
+      </template>
+      <template lwc:if={acceptedProblem}>
+        <p class="scheduler-refusal" role="alert" data-id="accepted-problem">
+          {acceptedProblem}
+        </p>
+      </template>
       <p class="para" data-id="copyright">{legal.copyright}</p>
       <p class="para" data-id="licence">
         <span>{legal.licence}</span>

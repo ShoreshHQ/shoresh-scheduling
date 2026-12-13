@@ -40,7 +40,7 @@ module.exports = {
     // Test helpers shared by suites (jest/namespace.js: namespace-safe fixtures).
     "^test-support/(.*)$": "<rootDir>/jest/$1.js",
     // Pages used only by tests (a parent that slots rows into a rail menu).
-    "^c/(railPopFixture)$": "<rootDir>/jest/fixtures/lwc/$1/$1.js"
+    "^c/(railPopFixture|pageFixture)$": "<rootDir>/jest/fixtures/lwc/$1/$1.js"
   },
   // Branch coverage of the three engines, checked whenever a run measures coverage: CI's LWC Jest
   // job does (`npm run test:unit:coverage`; docs/ci-setup.md). Each folder is held as a whole. The

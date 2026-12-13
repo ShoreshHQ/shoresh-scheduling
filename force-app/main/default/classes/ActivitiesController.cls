@@ -14,6 +14,7 @@ public with sharing class ActivitiesController {
     List<Id> whoCanDoIt,
     SeenTicket ticket
   ) {
+    TermsGate.require();
     try {
       return ActivityDetails.save(rules, whoSent(whoCanDoIt, ticket), ticket);
     } catch (Exception e) {
@@ -32,6 +33,7 @@ public with sharing class ActivitiesController {
     List<String> offTimes,
     List<String> seen
   ) {
+    TermsGate.require();
     try {
       return ActivityOffTimes.save(activityId, offTimes, seen);
     } catch (Exception e) {
@@ -50,6 +52,7 @@ public with sharing class ActivitiesController {
     List<Id> leaders,
     List<Id> seen
   ) {
+    TermsGate.require();
     try {
       return ActivityLeaders.save(activityId, leaders, seen);
     } catch (Exception e) {

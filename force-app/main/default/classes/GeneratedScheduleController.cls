@@ -8,6 +8,7 @@
 public with sharing class GeneratedScheduleController {
   @AuraEnabled
   public static GeneratedInputs.Inputs getInputs(Id programId, Id weekId) {
+    TermsGate.require();
     try {
       return GeneratedInputs.read(programId, weekId);
     } catch (Exception e) {
@@ -18,6 +19,7 @@ public with sharing class GeneratedScheduleController {
   /** Saves the whole week, or answers with a conflict when someone else saved it since. */
   @AuraEnabled
   public static GeneratedWeek.Result saveWeek(GeneratedWeekSave request) {
+    TermsGate.require();
     try {
       return GeneratedSaves.save(request);
     } catch (Exception e) {
@@ -32,6 +34,7 @@ public with sharing class GeneratedScheduleController {
    */
   @AuraEnabled
   public static SlotEdits.Result saveSlots(GeneratedHandEdits request) {
+    TermsGate.require();
     try {
       return GeneratedHandEdit.save(request);
     } catch (Exception e) {
@@ -48,6 +51,7 @@ public with sharing class GeneratedScheduleController {
     Id scheduleId,
     String name
   ) {
+    TermsGate.require();
     try {
       return ManualBuildActivities.add(
         scheduleId,
@@ -66,6 +70,7 @@ public with sharing class GeneratedScheduleController {
     List<GeneratedWeek.LockChange> changes,
     String revision
   ) {
+    TermsGate.require();
     try {
       return GeneratedLocks.apply(scheduleId, changes, revision);
     } catch (Exception e) {
@@ -79,6 +84,7 @@ public with sharing class GeneratedScheduleController {
    */
   @AuraEnabled
   public static SchedulePublish.Preview previewPublish(Id scheduleId) {
+    TermsGate.require();
     try {
       return SchedulePublish.preview(GeneratedDrafts.lockedToEdit(scheduleId));
     } catch (Exception e) {
@@ -97,6 +103,7 @@ public with sharing class GeneratedScheduleController {
     String seenRevisions,
     Id seenPublishedId
   ) {
+    TermsGate.require();
     return ScreenPublish.generated(
       scheduleId,
       PreviewedWeek.seen(seenRevisions, seenPublishedId)
@@ -113,6 +120,7 @@ public with sharing class GeneratedScheduleController {
     Id scheduleId,
     Id seenPublishedId
   ) {
+    TermsGate.require();
     try {
       PublishedRuns.hold(scheduleId);
       return SchedulePublish.unpublish(
@@ -127,6 +135,7 @@ public with sharing class GeneratedScheduleController {
   /** Save version: the Generated week as it is now, locks and option too, kept under a name. */
   @AuraEnabled
   public static Id saveVersion(Id scheduleId, String name) {
+    TermsGate.require();
     try {
       return ManualVersions.saveOf(
         GeneratedDrafts.lockedToEdit(scheduleId),
@@ -148,6 +157,7 @@ public with sharing class GeneratedScheduleController {
     Id versionId,
     String seenRevisions
   ) {
+    TermsGate.require();
     try {
       ManualVersions.restoreInto(
         GeneratedDrafts.lockedToEdit(scheduleId),
@@ -172,6 +182,7 @@ public with sharing class GeneratedScheduleController {
     Id weekId,
     Id versionId
   ) {
+    TermsGate.require();
     try {
       return GeneratedDrafts.startFrom(programId, weekId, versionId);
     } catch (Exception e) {
@@ -182,6 +193,7 @@ public with sharing class GeneratedScheduleController {
   /** Delete: a version of the week goes for good; one ever published is kept as history. */
   @AuraEnabled
   public static void deleteVersion(Id scheduleId, Id versionId) {
+    TermsGate.require();
     try {
       ManualVersions.removeFrom(
         GeneratedDrafts.lockedToEdit(scheduleId),

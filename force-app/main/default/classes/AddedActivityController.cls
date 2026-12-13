@@ -8,6 +8,7 @@ public with sharing class AddedActivityController {
   /** From Manual Build's draft. True when the activity was taken off. */
   @AuraEnabled
   public static Boolean removeFromManualBuild(Id scheduleId, Id activityId) {
+    TermsGate.require();
     try {
       return ManualBuildActivities.remove(
         scheduleId,
@@ -22,6 +23,7 @@ public with sharing class AddedActivityController {
   /** From Generated Schedule's draft. True when the activity was taken off. */
   @AuraEnabled
   public static Boolean removeFromGenerated(Id scheduleId, Id activityId) {
+    TermsGate.require();
     try {
       return ManualBuildActivities.remove(
         scheduleId,
