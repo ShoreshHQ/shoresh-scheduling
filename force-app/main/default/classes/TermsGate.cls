@@ -121,7 +121,7 @@ public with sharing class TermsGate {
         kept.AcceptedAt__c = Datetime.now();
         // System mode: the protected setting is Shoresh's own record, which no person may write;
         // it is written only here, after mayAccept() above (security-review register).
-        upsert kept;
+        Database.upsert(kept, AccessLevel.SYSTEM_MODE);
       }
       return read();
     } catch (Exception e) {
