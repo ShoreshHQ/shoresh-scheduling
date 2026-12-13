@@ -3,6 +3,7 @@
  * approved by Greg 2026-12-13 with his changes (the wiki's listing drafts page).
  */
 import {
+  ACCEPT_STATEMENT,
   AI_POLICY,
   EFFECTIVE_DATE,
   GOVERNING_LAW,
@@ -12,7 +13,8 @@ import {
   TERMS_OF_USE,
   TERMS_VERSION,
   WEBSITE,
-  readTerms
+  readTerms,
+  shownVersion
 } from "c/termsText";
 
 const { readFileSync } = require("fs");
@@ -21,23 +23,27 @@ const { createHash } = require("crypto");
 
 const ROOT = join(__dirname, "../../../../../..");
 
-// The words each version of the terms was accepted as: a change to any of them (a value that waited
-// on the LLC included) is a new version, accepted again before Shoresh runs. Add the new version
-// here with its fingerprint, and the same version to TermsGate.VERSION; never change a line below.
-const FINGERPRINTS = {
-  "2026-12-13":
-    "09e3a478e1773f346aaa4a5c046ae930dc75603ec9cbb03a93cb12b41481c9d4"
-};
-
+// The words of the terms, the statement an admin accepts them with included, as one fingerprint.
 const fingerprint = () =>
   createHash("sha256")
-    .update([SHORT_TERMS, TERMS_OF_USE, AI_POLICY].join("\n"))
+    .update(
+      [SHORT_TERMS, TERMS_OF_USE, AI_POLICY, ACCEPT_STATEMENT("{camp}")].join(
+        "\n"
+      )
+    )
     .digest("hex");
 
 // CORE-6.37
 describe("a change to the terms' words is a new version", () => {
-  it("the words are the ones this version was accepted as", () => {
-    expect(fingerprint()).toBe(FINGERPRINTS[TERMS_VERSION]);
+  // The version is its date and the start of the words' fingerprint, so changed words can't keep
+  // an old version: this fails until TERMS_VERSION (and TermsGate.VERSION) is the new one.
+  it("the version is the words' own: their date, then their fingerprint", () => {
+    expect(TERMS_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}-[0-9a-f]{8}$/);
+    expect(TERMS_VERSION.slice(11)).toBe(fingerprint().slice(0, 8));
+  });
+
+  it("Legal shows a version as its date", () => {
+    expect(shownVersion(TERMS_VERSION)).toBe(TERMS_VERSION.slice(0, 10));
   });
 
   it("the screens and the server ask for the same version", () => {

@@ -3,7 +3,8 @@
  * TermsGate.require() first (scripts/terms-gate.js). Each rule is proved on made-up classes, then
  * the check is run over the repository's own.
  */
-const { scan, scanSources, EXEMPT } = require("../terms-gate");
+const path = require("node:path");
+const { scan, scanSources, classFiles, EXEMPT } = require("../terms-gate");
 
 const DOORS = [
   {
@@ -20,6 +21,12 @@ const DOORS = [
     TermsGate.require();
     return null;
   }
+}`
+  },
+  {
+    name: "IncomingDoors",
+    source: `public class IncomingDoors {
+  public static void byWeb(Capability c, System.Type t, Set<String> f) { try { TermsGate.require(); } catch (Exception e) {} }
 }`
   },
   {
@@ -80,6 +87,50 @@ describe("every screen action asks first", () => {
     ]);
   });
 
+  it("reads array and generic return types, @RemoteAction and webservice methods too", () => {
+    expect(
+      whys([
+        {
+          name: "WeekController",
+          source: `global with sharing class WeekController {
+  @AuraEnabled
+  public static String[] names() { return null; }
+  @AuraEnabled(cacheable=true)
+  public static Map<String, List<Week__c>> byName() { return null; }
+  @AuraEnabled
+  public String label { get; set; }
+  @RemoteAction
+  global static List<Id>[] remote() { return null; }
+  webservice static String[] soap() { return null; }
+}`
+        }
+      ])
+    ).toEqual([
+      "WeekController.names doesn't start with TermsGate.require();",
+      "WeekController.byName doesn't start with TermsGate.require();",
+      "WeekController.remote doesn't start with TermsGate.require();",
+      "WeekController.soap doesn't start with TermsGate.require();"
+    ]);
+  });
+
+  it("fails when it finds an annotated method it can't read, instead of passing it unseen", () => {
+    expect(
+      whys([
+        {
+          name: "WeekController",
+          source: `public with sharing class WeekController {
+  @AuraEnabled
+  public static void read() { TermsGate.require(); }
+  @AuraEnabled
+  void unread() { }
+}`
+        }
+      ])
+    ).toEqual([
+      "WeekController has 2 @AuraEnabled method(s), but the check could read 1"
+    ]);
+  });
+
   it("lets only reading and accepting the terms, and keeping a support code, go first", () => {
     expect([...EXEMPT.keys()]).toEqual([
       "TermsGate.state",
@@ -108,8 +159,60 @@ global with sharing class AgentSideDoor {
         }
       ])
     ).toEqual([
-      "AgentSideDoor.get answers its web address without AgentRequest.answer, IncomingDoors.byWeb or OutgoingDoors.byWeb",
-      "AgentSideDoor.side answers its Flow action without IncomingDoors.byFlow or OutgoingDoors.bySend"
+      "AgentSideDoor.get doesn't start by answering its web address through AgentRequest.answer, IncomingDoors.byWeb or OutgoingDoors.byWeb",
+      "AgentSideDoor.side doesn't start by answering its Flow action through IncomingDoors.byFlow or OutgoingDoors.bySend"
+    ]);
+  });
+
+  it("passes a door call that is the method's first statement, returned or not", () => {
+    expect(
+      whys([
+        {
+          name: "IncomingWeek",
+          source: `@RestResource(urlMapping='/v1/in/week')
+global with sharing class IncomingWeek {
+  @HttpPost
+  global static void post() { IncomingDoors.byWeb(new IncomingWeek(), Record.class, FIELDS); }
+  @InvocableMethod(label='week')
+  global static List<IncomingResult> week(List<Record> records) {
+    return IncomingDoors.byFlow(new IncomingWeek(), records);
+  }
+}`
+        }
+      ])
+    ).toEqual([]);
+  });
+
+  it("fails a door call that comes after something else, or only in code that never runs", () => {
+    expect(
+      whys([
+        {
+          name: "AgentLateDoor",
+          source: `@RestResource(urlMapping='/v1/late')
+global with sharing class AgentLateDoor {
+  @HttpPost
+  global static void post() {
+    insert new Week__c();
+    AgentRequest.answer(new AgentLateDoor());
+  }
+  @HttpGet
+  global static void get() {
+    if (false) {
+      AgentRequest.answer(new AgentLateDoor());
+    }
+  }
+  @InvocableMethod(label='late')
+  global static List<OutgoingResult> late(List<String> asks) {
+    delete [SELECT Id FROM Week__c];
+    return OutgoingDoors.bySend(new AgentLateDoor(), null);
+  }
+}`
+        }
+      ])
+    ).toEqual([
+      "AgentLateDoor.get doesn't start by answering its web address through AgentRequest.answer, IncomingDoors.byWeb or OutgoingDoors.byWeb",
+      "AgentLateDoor.post doesn't start by answering its web address through AgentRequest.answer, IncomingDoors.byWeb or OutgoingDoors.byWeb",
+      "AgentLateDoor.late doesn't start by answering its Flow action through IncomingDoors.byFlow or OutgoingDoors.bySend"
     ]);
   });
 
@@ -127,6 +230,14 @@ global with sharing class AgentSideDoor {
 
 // CORE-6.36, API-1.184, API-4.13
 describe("Shoresh's own classes", () => {
+  it("reads every classes folder under force-app, not only main/default", () => {
+    const files = classFiles(path.resolve(__dirname, "../.."), "force-app");
+    expect(files).toContain(
+      path.join("force-app", "main", "default", "classes", "TermsGate.cls")
+    );
+    expect(files.length).toBeGreaterThan(100);
+  });
+
   it("every screen action, web address and Flow action asks TermsGate.require() first", () => {
     expect(scan().map((m) => `${m.cls} line ${m.line}: ${m.why}`)).toEqual([]);
   });

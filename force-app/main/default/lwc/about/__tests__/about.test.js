@@ -29,9 +29,9 @@ const $$ = (element, selector) => [
 const text = (node) => node.textContent.replace(/\s+/g, " ").trim();
 
 const ACCEPTED = {
-  version: "2026-12-13",
+  version: "2026-12-13-fcdf3f9f",
   accepted: true,
-  acceptedVersion: "2026-12-13",
+  acceptedVersion: "2026-12-13-fcdf3f9f",
   acceptedBy: "Dana Admin",
   acceptedOn: "December 13, 2026"
 };
@@ -217,6 +217,19 @@ describe("Legal's terms", () => {
       "Terms version 2026-12-13. Accepted on December 13, 2026."
     );
     expect(acceptedLine({ accepted: false })).toBe("");
+  });
+
+  it("says why the acceptance can't be read as a refusal, announced", async () => {
+    termsState.mockRejectedValue({
+      body: { message: "Salesforce didn't answer." }
+    });
+    const element = mount();
+    await flush();
+    const problem = $(element, '[data-id="accepted-problem"]');
+    expect(problem.getAttribute("role")).toBe("alert");
+    expect(problem.classList.contains("scheduler-refusal")).toBe(true);
+    expect(text(problem)).toMatch(/Salesforce didn't answer\./);
+    expect($(element, '[data-id="accepted"]')).toBeNull();
   });
 });
 

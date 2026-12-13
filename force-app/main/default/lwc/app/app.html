@@ -46,5 +46,12 @@
         onaccepted={handleAccepted}
       ></c-terms-gate>
     </template>
+    <template lwc:else>
+      <!-- While the terms are asked: the busy state the page opens with. -->
+      <lightning-spinner
+        alternative-text="Opening your camp"
+        data-id="terms-loading"
+      ></lightning-spinner>
+    </template>
   </div>
 </template>

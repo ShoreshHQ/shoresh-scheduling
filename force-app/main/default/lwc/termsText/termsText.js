@@ -3,9 +3,11 @@
 // (docs/protocol/core.md CORE-6.34 to CORE-6.38). Approved by Greg 2026-12-13 (the wiki's
 // listing drafts page holds the same texts, with notes for Greg and the lawyer).
 //
-// Each value that waits on the LLC is one line here: change it here and nowhere else. Any change
-// to the words, these values included, is a new TERMS_VERSION (termsText.test.js), and a new
-// version is accepted again before Shoresh runs (CORE-6.37); TermsGate.VERSION in Apex is the same.
+// Each value that waits on the LLC is one line here: change it here and nowhere else. TERMS_VERSION
+// is the date of the words and the start of their fingerprint (termsText.test.js), so a change to
+// any word (these values and the statement an admin accepts with included) can't keep its old
+// version, and a new version is accepted again before Shoresh runs (CORE-6.37);
+// TermsGate.VERSION in Apex is the same.
 //
 // The texts are written as aboutText.js's are: "# " a title, "## " a heading, a paragraph wholly
 // in *asterisks* in italics, and "- " a list item, one that starts **in two asterisks** with
@@ -13,7 +15,15 @@
 
 import { SUPPORT_EMAIL } from "c/errors";
 
-export const TERMS_VERSION = "2026-12-13";
+export const TERMS_VERSION = "2026-12-13-fcdf3f9f";
+
+/** The version as Legal shows it: its date ("2026-12-13"). */
+export const shownVersion = (version) =>
+  (/^\d{4}-\d{2}-\d{2}/.exec(version || "") || [version])[0];
+
+/** What an admin accepts the terms with, for their camp (the Shoresh tab, CORE-6.34). */
+export const ACCEPT_STATEMENT = (camp) =>
+  `I'm 18 or older, and I can accept these terms for ${camp}.`;
 
 /** Who publishes Shoresh: the copyright holder, and the other party to the Terms. */
 export const PUBLISHER = "Gregory Feitel, doing business as Shoresh";

@@ -109,6 +109,11 @@
       <template lwc:if={accepted}>
         <p class="para accepted" data-id="accepted">{accepted}</p>
       </template>
+      <template lwc:if={acceptedProblem}>
+        <p class="scheduler-refusal" role="alert" data-id="accepted-problem">
+          {acceptedProblem}
+        </p>
+      </template>
       <p class="para" data-id="copyright">{legal.copyright}</p>
       <p class="para" data-id="licence">
         <span>{legal.licence}</span>

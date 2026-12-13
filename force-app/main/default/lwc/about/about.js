@@ -2,7 +2,13 @@ import { LightningElement } from "lwc";
 import LICENSE_URL from "@salesforce/resourceUrl/License";
 import termsState from "@salesforce/apex/TermsGate.state";
 import { reasonOf } from "c/errors";
-import { AI_POLICY, SHORT_TERMS, TERMS_OF_USE, readTerms } from "c/termsText";
+import {
+  AI_POLICY,
+  SHORT_TERMS,
+  TERMS_OF_USE,
+  readTerms,
+  shownVersion
+} from "c/termsText";
 import { ABOUT, LEGAL } from "./aboutText";
 
 const SUPERSCRIPT = "⁰¹²³⁴⁵⁶⁷⁸⁹";
@@ -89,7 +95,7 @@ export function acceptedLine(terms) {
   const by = terms.acceptedBy
     ? LEGAL.acceptedBy(terms.acceptedBy, terms.acceptedOn)
     : `Accepted on ${terms.acceptedOn}`;
-  return `Terms version ${terms.acceptedVersion}. ${by}.`;
+  return `Terms version ${shownVersion(terms.acceptedVersion)}. ${by}.`;
 }
 
 /**
@@ -111,8 +117,10 @@ export default class About extends LightningElement {
     { key: "terms-of-use", text: TERMS_OF_USE, open: false },
     { key: "ai-policy", text: AI_POLICY, open: false }
   ];
-  // Which version was accepted, by whom and when (TermsGate.state), or why it can't be said.
+  // Which version was accepted, by whom and when (TermsGate.state); or why it can't be said,
+  // shown as a refusal.
   accepted = "";
+  acceptedProblem = "";
 
   connectedCallback() {
     Promise.resolve()
@@ -121,7 +129,7 @@ export default class About extends LightningElement {
         this.accepted = acceptedLine(terms);
       })
       .catch((error) => {
-        this.accepted = reasonOf(error);
+        this.acceptedProblem = reasonOf(error);
       });
   }
 

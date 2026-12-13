@@ -506,9 +506,11 @@ These never bend for Shoresh.
   beforeAcceptanceEveryScreenActionIsRefusedAndNoOneElseMayAccept; Jest terms-gate.test.js
   "CORE-6.36".
 - **CORE-6.37** A change to the words of the Terms of Use, the AI Use Policy or Legal's short terms
-  (a value that waits on the LLC, such as the publisher's name, included) MUST be a new version,
-  named the same in the screens (c/termsText TERMS_VERSION) and the server (TermsGate.VERSION); a
-  new version MUST be accepted again as CORE-6.34 says before anything runs, an older acceptance
+  (a value that waits on the LLC, such as the publisher's name, and the statement an admin accepts
+  with, included) MUST be a new version: the version is the words' date and the first 8
+  characters of their sha256 fingerprint, so changed words can't keep an old one; named the same
+  in the screens (c/termsText TERMS_VERSION) and the server (TermsGate.VERSION); Legal shows its
+  date. A new version MUST be accepted again as CORE-6.34 says before anything runs, an older acceptance
   counting for nothing. Tests: TermsGateTest aNewVersionAsksAgainAndShowsTheOneAcceptedBefore; Jest
   termsText "CORE-6.37"; termsGate "CORE-6.37".
 - **CORE-6.38** Settings' Legal MUST show the short terms, then the Terms of Use and the AI Use

@@ -14,6 +14,7 @@ import keepFromScreen from "@salesforce/apex/ErrorCodes.keepFromScreen";
 import termsState from "@salesforce/apex/TermsGate.state";
 import { nsRecord } from "test-support/namespace";
 import { flush } from "test-support/flush";
+import { TERMS_VERSION } from "c/termsText";
 
 const LABELS = [
   { term: "Group", singular: "Bunk", plural: "Bunks", isCustom: true }
@@ -56,7 +57,7 @@ export async function renderTab() {
   getSeasonSetup.mockResolvedValue(nsRecord(SETUP));
   keepFromScreen.mockResolvedValue(true);
   // The camp has accepted Shoresh's terms (CORE-6.34; the gate's own tests are in termsGate).
-  termsState.mockResolvedValue({ version: "2026-12-13", accepted: true });
+  termsState.mockResolvedValue({ version: TERMS_VERSION, accepted: true });
   const element = createElement("c-app", { is: App });
   document.body.appendChild(element);
   navigation.CurrentPageReference.emit({

@@ -16,7 +16,7 @@ public with sharing class TermsGate {
    * The version of the Terms of Use and AI Use Policy this Shoresh holds: the same as c/termsText's
    * TERMS_VERSION, and a new one whenever their words change (termsText.test.js).
    */
-  public static final String VERSION = '2026-12-13';
+  public static final String VERSION = '2026-12-13-fcdf3f9f';
 
   /** What everyone hears before the terms are accepted: a screen, an AI, a key or a Flow. */
   public static final String REFUSAL = 'Shoresh can\'t be used until a Salesforce admin accepts its terms in the Shoresh Scheduling tab.';
@@ -71,17 +71,15 @@ public with sharing class TermsGate {
    * person's own permissions, used only to refuse or to show the Accept button, never to grant.
    */
   public static Boolean mayAccept() {
-    return ![
-        SELECT Id
-        FROM PermissionSetAssignment
-        WHERE
-          AssigneeId = :UserInfo.getUserId()
-          AND PermissionSet.PermissionsInstallPackaging = TRUE
-          AND IsActive = TRUE
-        WITH SYSTEM_MODE
-        LIMIT 1
-      ]
-      .isEmpty();
+    // Salesforce's own sum of this person's permissions now: profile, permission sets and groups,
+    // a session-based set only while it is active.
+    List<UserPermissionAccess> mine = [
+      SELECT PermissionsInstallPackaging
+      FROM UserPermissionAccess
+      WITH SYSTEM_MODE
+      LIMIT 1
+    ];
+    return !mine.isEmpty() && mine[0].PermissionsInstallPackaging == true;
   }
 
   /** The terms as the Shoresh tab and Settings show them (CORE-6.34, CORE-6.38). */

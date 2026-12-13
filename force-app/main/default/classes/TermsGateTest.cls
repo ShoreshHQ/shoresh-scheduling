@@ -112,6 +112,62 @@ private class TermsGateTest {
     }
   }
 
+  /** A permission set that lets its holder install apps; session-based if asked. */
+  private static PermissionSet installing(Boolean sessionBased) {
+    String unique = String.valueOf(Crypto.getRandomInteger()).replace('-', '');
+    PermissionSet installs = new PermissionSet(
+      Name = 'Installs' + unique,
+      Label = 'Installs ' + unique,
+      PermissionsInstallPackaging = true,
+      PermissionsViewSetup = true,
+      HasActivationRequired = sessionBased
+    );
+    insert installs;
+    return installs;
+  }
+
+  // CORE-6.34
+  @IsTest
+  static void anAdminThroughAPermissionSetIsAskedButNotThroughOneInactive() {
+    TermsGate.enforced = true;
+    User granted = TestData.scheduler();
+    User notYet = TestData.scheduler();
+    System.runAs(new User(Id = UserInfo.getUserId())) {
+      insert new List<PermissionSetAssignment>{
+        new PermissionSetAssignment(
+          AssigneeId = granted.Id,
+          PermissionSetId = installing(false).Id
+        ),
+        // Session-based: it counts only once activated in a session, which a test can't be.
+        new PermissionSetAssignment(
+          AssigneeId = notYet.Id,
+          PermissionSetId = installing(true).Id
+        )
+      };
+    }
+    System.runAs(granted) {
+      Assert.isTrue(
+        TermsGate.state().mayAccept,
+        'a permission set may make an admin'
+      );
+    }
+    System.runAs(notYet) {
+      Assert.isFalse(
+        TermsGate.state().mayAccept,
+        'an inactive set grants nothing'
+      );
+      try {
+        TermsGate.accept(TermsGate.VERSION);
+        Assert.fail('an inactive set let someone accept');
+      } catch (AuraHandledException e) {
+        Assert.areEqual(
+          'Only a Salesforce admin can accept Shoresh\'s terms.',
+          refusalOf(e)
+        );
+      }
+    }
+  }
+
   // CORE-6.35
   @IsTest
   static void anotherVersionThanTheOneReadIsRefusedAndAcceptedStaysAsFirstAccepted() {

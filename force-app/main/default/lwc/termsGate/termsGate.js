@@ -1,7 +1,12 @@
 import { LightningElement, api } from "lwc";
 import accept from "@salesforce/apex/TermsGate.accept";
 import { reasonOf } from "c/errors";
-import { AI_POLICY, TERMS_OF_USE, TERMS_VERSION } from "c/termsText";
+import {
+  ACCEPT_STATEMENT,
+  AI_POLICY,
+  TERMS_OF_USE,
+  TERMS_VERSION
+} from "c/termsText";
 
 export const WAITING =
   "Waiting for your Salesforce admin to accept Shoresh's terms.";
@@ -28,7 +33,7 @@ export default class TermsGate extends LightningElement {
   }
 
   get statement() {
-    return `I'm 18 or older, and I can accept these terms for ${this.terms.camp}.`;
+    return ACCEPT_STATEMENT(this.terms.camp);
   }
 
   async handleAccept() {
