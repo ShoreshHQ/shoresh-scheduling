@@ -9,8 +9,9 @@
 //! build's ledgers ([`week_state`]); protocol step 2, lay down what's fixed ([`week_fixed`]), and
 //! step 3, each cell's options ([`week_options`]), steps 4 to 6, place by priority
 //! ([`week_place`]), and step 8's first part, the desktop's three repairs ([`week_repair`]), with
-//! step 7, never blank ([`week_never_blank`]), with their step-case answers ([`steps`]). The rest
-//! of step 8 is not ported yet.
+//! step 7, never blank ([`week_never_blank`]), and step 8's second part, the search
+//! ([`week_search`]) with the moves between days ([`week_across`]), with their step-case answers
+//! ([`steps`]). Step 8's floor (8.19-8.23) and the second build are not ported yet.
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).

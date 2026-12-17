@@ -142,7 +142,7 @@ pub fn out_of_work(st: &WeekState) -> bool {
 }
 
 /// Prepares the search: every free cell is one it may fill, and its work budget.
-fn start_search(st: &mut WeekState) {
+pub(crate) fn start_search(st: &mut WeekState) {
     st.search.work_left = TOTAL_WORK;
     st.search.looks_left = LOOK_LIMIT;
     st.search.moves = Vec::new();
@@ -1976,4 +1976,150 @@ pub fn state(st: &WeekState) -> (Value, Value) {
         })
         .collect();
     (Value::Array(open), Value::Array(moves))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::read::read_setup;
+    use crate::week_fixed::read_grid;
+    use crate::week_options::draw_tie_keys;
+    use serde_json::json;
+
+    /// A one-day camp: these blocks (`[id, start, end]`), one group, these activities, its row.
+    fn camp(blocks: &[(&str, &str, &str)], activities: &Value, row: &str, locks: &Value) -> Value {
+        let blocks: Vec<Value> = blocks
+            .iter()
+            .map(|(id, s, e)| json!({ "id": id, "startTime": s, "endTime": e }))
+            .collect();
+        json!({
+            "programId": "p", "weekId": "w",
+            "groups": [{ "id": "g1", "name": "Bunk 1" }],
+            "activities": activities,
+            "locks": locks,
+            "days": [{ "dateValue": "2026-07-06", "blocks": blocks, "groups": [{ "id": "g1" }],
+                       "items": [{ "kind": "A", "id": "swim", "name": "Swim" }], "rows": [row] }]
+        })
+    }
+
+    /// The build up to the search, nothing placed: what's fixed, and the tie keys.
+    fn ready(camp: &Value) -> WeekState {
+        let mut st = WeekState::new(&read_setup(camp).unwrap());
+        read_grid(&mut st);
+        draw_tie_keys(&mut st);
+        st
+    }
+
+    fn two_blocks() -> Vec<(&'static str, &'static str, &'static str)> {
+        vec![("b0", "09:00", "10:00"), ("b1", "10:00", "11:00")]
+    }
+
+    fn swim() -> Value {
+        json!([{ "id": "swim", "name": "Swim" }])
+    }
+
+    /// GEN-8.17, GEN-8.8: with the run's work spent, the search checks nothing more: the day says
+    /// "couldn't finish" (never a proof), no rule is checked, and the only cells looked at are the
+    /// time-block limit's (the group-day limit, which costs search steps, is skipped).
+    #[test]
+    fn gen_8_17_out_of_work_says_so_and_checks_nothing() {
+        let mut st = ready(&camp(&two_blocks(), &swim(), ",", &json!([])));
+        st.run_work_left = Some(st.rule_checks);
+        let checks = st.rule_checks;
+        search_week(&mut st);
+        assert_eq!(st.search.day_why.get(&0), Some(&BUDGET));
+        assert_eq!(st.rule_checks, checks);
+        // Two time blocks, each looking at the day's two free cells.
+        assert_eq!(st.looks_used, 4);
+        explain_open(&mut st);
+        let why: Vec<&str> = st.search.open_cells.iter().map(|c| c.why).collect();
+        assert_eq!(why, [BUDGET, BUDGET]);
+    }
+
+    /// GEN-9.6, 7.5: a cell kept time overlaps says so first, even on a day the search couldn't
+    /// finish (busy at a time something could move is said only on a proven day).
+    #[test]
+    fn gen_9_6_kept_overlap_is_said_on_an_unproven_day() {
+        let blocks = [
+            ("b0", "09:00", "10:00"),
+            ("b1", "09:30", "10:30"),
+            ("b2", "11:00", "12:00"),
+        ];
+        let locks = json!([{ "date": "2026-07-06", "groupId": "g1", "blockId": "b0" }]);
+        let mut st = ready(&camp(&blocks, &swim(), "1,,", &locks));
+        st.run_work_left = Some(st.rule_checks);
+        search_week(&mut st);
+        explain_open(&mut st);
+        let got: Vec<(&str, &str)> = st
+            .search
+            .open_cells
+            .iter()
+            .map(|c| (c.key.as_str(), c.why))
+            .collect();
+        assert_eq!(got, [("g1|0|b1", OVERLAP), ("g1|0|b2", BUDGET)]);
+    }
+
+    /// GEN-8.8, 8.17: one search stops when the cells it may look at run out, and when the run's
+    /// work does, saying it didn't finish; with room it fills the cell.
+    #[test]
+    fn gen_8_17_a_search_stops_at_the_look_limit_and_the_run_ceiling() {
+        let fresh = || {
+            let mut st = ready(&camp(&two_blocks(), &swim(), ",", &json!([])));
+            start_search(&mut st);
+            st
+        };
+        let all = |st: &WeekState| -> Vec<String> {
+            free_on(st, 0).iter().map(WeekState::key_of).collect()
+        };
+        let mut st = fresh();
+        let keys = all(&st);
+        let r = solve(&mut st, 0, &keys, Ask::new(true, 1000));
+        assert!(r.improved && r.exhausted);
+        let mut st = fresh();
+        st.search.looks_left = 1;
+        let r = solve(&mut st, 0, &keys, Ask::new(true, 1000));
+        assert!(!r.improved && !r.exhausted);
+        assert!(st.assigned.is_empty());
+        let mut st = fresh();
+        st.run_work_left = Some(st.rule_checks + 1);
+        let r = solve(&mut st, 0, &keys, Ask::new(true, 1000));
+        assert!(!r.improved && !r.exhausted);
+        assert!(st.assigned.is_empty());
+    }
+
+    /// GEN-8.15, "Step 8 budget": a group's day too large to measure on its own within 20,000
+    /// steps gives no limit (never a wrong one), and its steps are charged to the build's work.
+    #[test]
+    fn gen_8_15_a_group_day_too_large_to_measure_gives_no_limit() {
+        // A chain of blocks each overlapping the next, and as many one-block activities: at most
+        // every other block holds one, but the bound counts every block, so the search can't
+        // stop early.
+        let n = GROUP_DAY_N;
+        let names: Vec<(String, String, String)> = (0..n)
+            .map(|i| {
+                let start = 8 * 60 + 30 * i;
+                (
+                    format!("b{i:02}"),
+                    format!("{:02}:{:02}", start / 60, start % 60),
+                    format!("{:02}:{:02}", (start + 45) / 60, (start + 45) % 60),
+                )
+            })
+            .collect();
+        let blocks: Vec<(&str, &str, &str)> = names
+            .iter()
+            .map(|(a, b, c)| (a.as_str(), b.as_str(), c.as_str()))
+            .collect();
+        let acts: Vec<Value> = (0..n)
+            .map(|i| json!({ "id": format!("a{i:02}"), "name": format!("A{i:02}") }))
+            .collect();
+        let row = vec![""; n].join(",");
+        let mut st = ready(&camp(&blocks, &Value::Array(acts), &row, &json!([])));
+        start_search(&mut st);
+        let (work, looks) = (st.search.work_left, st.search.looks_left);
+        assert_eq!(group_day_most(&mut st, &json!("g1"), 0), None);
+        assert_eq!(work - st.search.work_left, GROUP_DAY_WORK + 1);
+        assert_eq!(looks - st.search.looks_left, GROUP_DAY_WORK + 1);
+    }
+
+    const GROUP_DAY_N: usize = 10;
 }

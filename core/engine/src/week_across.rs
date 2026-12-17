@@ -706,3 +706,55 @@ fn note_trades(st: &mut WeekState, g: &Value, need: &Activity, moves: &[Moved]) 
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::read::read_setup;
+    use crate::week_fixed::read_grid;
+    use crate::week_options::draw_tie_keys;
+    use serde_json::json;
+
+    /// GEN-8.28: moves between days stop at 60,000 moves tried per build, each charged to the
+    /// search's budget as it is tried. Here 30 groups are each short of 40 activities nothing
+    /// may place (a weekly max of 0 is a limit): each pair tries all 60 of the group's cells, so
+    /// the 1,200 pairs would try 72,000 moves; the pass stops at 60,000.
+    #[test]
+    fn gen_8_28_moves_between_days_stop_at_the_pass_budget() {
+        let blocks: Vec<Value> = (0..12)
+            .map(|i| {
+                json!({ "id": format!("b{i:02}"), "startTime": format!("{:02}:00", 8 + i),
+                        "endTime": format!("{:02}:45", 8 + i) })
+            })
+            .collect();
+        let groups: Vec<Value> = (0..30)
+            .map(|i| json!({ "id": format!("g{i:02}"), "name": format!("Bunk {i}") }))
+            .collect();
+        let ids: Vec<Value> = (0..30)
+            .map(|i| json!({ "id": format!("g{i:02}") }))
+            .collect();
+        let row = [""; 12].join(",");
+        let days: Vec<Value> = (0..5)
+            .map(|d| {
+                json!({ "dateValue": format!("2026-07-{:02}", 6 + d), "blocks": blocks,
+                        "groups": ids, "items": [], "rows": vec![row.clone(); 30] })
+            })
+            .collect();
+        let activities: Vec<Value> = (0..40)
+            .map(|i| {
+                json!({ "id": format!("a{i:02}"), "name": format!("A{i:02}"),
+                        "timesPerWeekMin": 1, "timesPerWeekMax": 0 })
+            })
+            .collect();
+        let camp = json!({ "programId": "p", "weekId": "w", "groups": groups,
+                           "activities": activities, "days": days });
+        let mut st = WeekState::new(&read_setup(&camp).unwrap());
+        read_grid(&mut st);
+        draw_tie_keys(&mut st);
+        crate::week_search::start_search(&mut st);
+        let before = st.search.work_left;
+        let changed = move_across_days(&mut st, false);
+        assert!(changed.is_empty() && st.assigned.is_empty());
+        assert_eq!(before - st.search.work_left, PASS_WORK);
+    }
+}
