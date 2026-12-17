@@ -38,5 +38,5 @@ the protocol says it is Full.
 | Saving and opening a camp file | Not built yet |
 | Outside systems sending or reading records | Not built yet, and not in the conversion plan |
 
-Sources: `~/Dev/wiki/projects/shoresh-core-and-parts-plan.md` ("The shape", step 6);
+Sources: the wiki page "one core, a part for each place" (`projects/`, core-and-parts plan) ("The shape", step 6);
 conversion map `apex.md:129-131`, `screens-connector.md:66`. Details: `docs/conversion/`.

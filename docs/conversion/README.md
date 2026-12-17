@@ -2,7 +2,7 @@
 
 What goes into Shoresh's shared core, what stays with each place, what can be made simpler, and
 what Shoresh does that isn't written as a rule yet. Plan:
-`~/Dev/wiki/projects/shoresh-core-and-parts-plan.md`. The menu is `MENU.md` at the repo root.
+the wiki page "one core, a part for each place" (`projects/`, core-and-parts plan). The menu is `MENU.md` at the repo root.
 
 - `core.md`: the core (rules, engine, screens, the door, permissions, connector)
 - `salesforce.md`, `cloudflare.md`: one sheet per place
@@ -11,7 +11,7 @@ what Shoresh does that isn't written as a rule yet. Plan:
 - `GLOSSARY.md`: Shoresh's words, and where code and screen words differ
 
 **Citations.** Every claim points to one of the four step-1 reports, kept outside this repo in
-`~/Dev/Shoresh/handoffs/conversion-map/`: `E` = `engine.md`, `A` = `apex.md`,
+the `handoffs/conversion-map/` folder beside this repo: `E` = `engine.md`, `A` = `apex.md`,
 `S` = `screens-connector.md`, `W` = `wasm.md`, then a line number (`E:117`). `P` = the plan
 page. The reports read main `91d71b81`.
 
