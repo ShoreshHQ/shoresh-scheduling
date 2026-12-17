@@ -66,6 +66,16 @@ const SHARE = Object.freeze({
 });
 
 /**
+ * Tells a step watcher (notes.stepDone, the rulebook's step cases) that a protocol step is done,
+ * with the build's ledgers as they stand. Only reads; with no watcher it does nothing.
+ */
+function told(notes, step, st) {
+  if (notes.stepDone) {
+    notes.stepDone(step, st);
+  }
+}
+
+/**
  * model: { days, groups, groupIds, acts, eligibility, fit, setTimeLocation, electivePlaces, locks,
  *          mode, seed, otherPlace, otherActivity } (engine.js builds it).
  *
@@ -86,10 +96,12 @@ export function* scheduleWeekSteps(model, notes = {}) {
   notes.now = nowOf(NOW.FIXED, 2);
   yield 0;
   readGrid(st);
+  told(notes, "2", st);
   // Step 3: each cell's stable tie-break keys and each activity's early-week days.
   drawTieKeys(st, st.freeSlots);
   startRepairs(st);
   readEarlyGoals(st);
+  told(notes, "3", st);
 
   yield 0;
   // Steps 4-6: high priority, then low.
@@ -100,6 +112,7 @@ export function* scheduleWeekSteps(model, notes = {}) {
     "low",
     SHARE.rounds / 2
   );
+  told(notes, "4-6", st);
   let at = SHARE.rounds;
   yield at;
   // Step 8, part 1 (protocol 8.1-8.8): the desktop's three repairs, before never-blank.
@@ -111,13 +124,16 @@ export function* scheduleWeekSteps(model, notes = {}) {
   notes.settled = true;
   yield* fillRepair(st, at, SHARE.fillRepair);
   at += SHARE.fillRepair;
+  told(notes, "8.1-8.8", st);
   // Step 7: never blank.
   yield* neverBlank(st, st.openSlots, at);
   yield* finishOpen(st, at);
   at += SHARE.neverBlank;
+  told(notes, "7", st);
   // Step 8, part 2 (protocol 8.10-8.18): the exact search; then why each cell still Open is Open.
   yield* searchWeek(st, at, SHARE.search);
   explainOpen(st);
+  told(notes, "8.10-8.18", st);
 
   return {
     assigned: st.assigned,
