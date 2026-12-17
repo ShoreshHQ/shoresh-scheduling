@@ -4,17 +4,17 @@
  * passed through is written to cases/steps/<the week file>.json. Run by `npm run rulebook:steps`
  * after the week cases change; never by CI, which only checks them (__tests__/steps-*.test.js).
  *
- * Only the steps ported to Rust are kept (RULEBOOK_STEPS, comma-separated; steps 1 to 3 by default):
+ * Only the steps ported to Rust are kept (RULEBOOK_STEPS, comma-separated; PORTED_STEPS by default):
  * the PR that ports a step adds it and makes them again, full state per step.
  */
-const ONLY = (process.env.RULEBOOK_STEPS || "1,2,3")
+const ONLY = (process.env.RULEBOOK_STEPS || PORTED_STEPS.join(","))
   .split(",")
   .map((s) => s.trim());
 if (ONLY.some((s) => !STEPS.includes(s))) {
   throw new Error(`RULEBOOK_STEPS names a step that isn't one of ${STEPS}`);
 }
 import { canonical } from "../js/canonical";
-import { STEPS, stepsOf } from "../js/steps";
+import { PORTED_STEPS, STEPS, stepsOf } from "../js/steps";
 
 const fs = require("fs");
 const path = require("path");

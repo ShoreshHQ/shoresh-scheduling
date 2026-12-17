@@ -67,7 +67,7 @@ const NOT_YET_PORTED: &[&str] = &["week/"];
 /// week case's camp; the rest are counted and printed as not yet ported.
 const STEPS: &str = "steps/";
 
-/// Ported protocol steps: the step's name in the case, and the door's call that answers it.
+/// Ported protocol steps (keep in step with `rulebook/js/steps.js` PORTED_STEPS): the step's name in the case, and the door's call that answers it.
 /// Steps 2 and 3 are ported for a Generate's first build; a later one (GEN-8.4, GEN-8.21) starts
 /// from what step 8 decides, so it is counted as not yet ported until step 8 is.
 const PORTED_STEPS: &[(&str, &str)] = &[("1", "readSetup"), ("2", "fixed"), ("3", "options")];
@@ -236,10 +236,22 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
             .find(|c| c["id"] == *id)
             .map(|c| &c["camp"])
             .ok_or(format!("case {id} has no week case"))?;
-        for step in case["steps"]
+        let steps = case["steps"]
             .as_array()
-            .ok_or(format!("case {id} has no steps"))?
-        {
+            .ok_or(format!("case {id} has no steps"))?;
+        // Every ported step must be in every case (`rulebook/js/steps.js` PORTED_STEPS), so a
+        // case missing one fails instead of passing quietly; a setup step 1 stops has only it.
+        let stopped = steps
+            .iter()
+            .any(|s| s["step"] == "1" && s["state"]["ok"] == false);
+        for (ported, _) in PORTED_STEPS {
+            if !(stopped && *ported != "1") && !steps.iter().any(|s| s["step"] == *ported) {
+                t.step_fail += 1;
+                t.problems
+                    .push(format!("{name} case {id} lacks ported step {ported}"));
+            }
+        }
+        for step in steps {
             let step_name = step["step"].as_str().unwrap_or_default();
             let later_build = step["build"].as_u64().is_some_and(|b| b > 1);
             let name_of = if later_build {
