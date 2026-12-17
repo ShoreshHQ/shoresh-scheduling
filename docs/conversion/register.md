@@ -5,8 +5,14 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 6 Cloudflare part, 7 skills) and a mark:
 
 - **SAME** (same behaviour): the port may simplify it, proved by the rulebook.
-- **CHANGES** (changes what a camp sees): goes to Greg as a question first, never folded into a
-  port (P, "Simpler as we go").
+- **CHANGES** (changes what a camp sees): never folded quietly into a port (P, "Simpler as we
+  go"). Who decides (Greg, 2026-12-16; P, "Decided at the stopping point"):
+  - **Coordinator's call:** small behaviour calls (commas, "away", undo, protocol wording and the
+    like) are decided by the coordinator in their step and reported to Greg. Marked
+    "CHANGES (coordinator's call)".
+  - **Greg's decision:** everything else marked CHANGES. The engine's three searches stay until
+    each one's reason is written into the protocol; none is merged or dropped without measurement
+    on the same test camps and Greg's decision.
 
 "Possibly" and "not confirmed" are the reports' own words.
 
@@ -15,7 +21,7 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 | # | Item | Owner | Mark | Source |
 |---|---|---|---|---|
 | 1 | "At camp": Apex `SetTimePlan.atCamp`, `GeneratedCellRules` and `c/setupRules` atCamp | 4 | SAME | E:152, A:209, S:116 |
-| 2 | "At camp" written three times inside Apex, and **the copies disagree about "away"** (GeneratedCellRules, SetupMatchRules, ManualWeekStart). Merging picks one answer | 4 | CHANGES | A:218 |
+| 2 | "At camp" written three times inside Apex, and **the copies disagree about "away"** (GeneratedCellRules, SetupMatchRules, ManualWeekStart). Merging picks one answer | 4 | CHANGES (coordinator's call) | A:218 |
 | 3 | "Closed by itself or by its place" three times in Apex | 4 | SAME | A:217 |
 | 4 | When it runs: Apex `GeneratedClosures`/`GeneratedChecks` vs weekOptions.js runsThrough and checks.js offTime | 3 | SAME | E:153 |
 | 5 | Elective sessions: `ElectivePlaces.cls` vs checkInputs.js readElectivePlaces | 4 | SAME | E:154 |
@@ -50,7 +56,7 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 | 34 | Outside keys: `OutsideOwned` copied line for line in `StaffMemberTriggerHandler` | 4 | SAME | A:227 |
 | 35 | Small Apex copy-paste pairs (`rainOf`, `AgentSpecialCell.save`≈`AgentUndoSpecial.save`, `blockIn`, "camp of the season" query five times) | 4 | SAME | A:228 |
 | 36 | Text fitting into the 131k field done two different ways | 4 | CHANGES | A:229 |
-| 37 | "A, B and C" joining: four in Apex, five or more in screens, and **commas differ on screen** ("A, B, and C" vs "A, B and C"). One copy means one comma style | 5 | CHANGES | A:230, S:132 |
+| 37 | "A, B and C" joining: four in Apex, five or more in screens, and **commas differ on screen** ("A, B, and C" vs "A, B and C"). One copy means one comma style | 5 | CHANGES (coordinator's call) | A:230, S:132 |
 
 ## B. Near-duplicates inside the engine (step 3, all SAME)
 
@@ -76,7 +82,7 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 | # | Item | Mark | Source |
 |---|---|---|---|
 | 52 | Two "which build is better" comparators (`worse` vs `fuller`); GEN-8.5 is already marked "to change" | CHANGES | E:74, E:166 |
-| 53 | Three overlapping searches (repairs, then the exact search, then moves between days) | CHANGES | E:201 |
+| 53 | Three overlapping searches (repairs, then the exact search, then moves between days). They stay; each one's reason is being written into the protocol now; any merge or drop needs measurement on the same test camps and Greg's decision (P, "Decided at the stopping point") | CHANGES (Greg decides) | E:201 |
 | 54 | The lenient-repair double build (8.4/8.5) exists only because of repair 2's leniency | CHANGES | E:202 |
 | 55 | Work ceilings sized to a 3-minute browser limit (RUN_WORK, LOOK_LIMIT, repair budgets): must stay for same-in-same-out, but their numbers need recalibrating, and every change can change weeks | CHANGES | E:191 |
 
@@ -131,20 +137,20 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 
 | # | Item | Owner | Mark | Source |
 |---|---|---|---|---|
-| 88 | Connector undo (lasts only while the connector runs, API-1.14), import undo (a log in Salesforce fields), learned-answer undo. Joining them would change how long and how far undo reaches | 4 | CHANGES | A:56-59 |
+| 88 | Connector undo (lasts only while the connector runs, API-1.14), import undo (a log in Salesforce fields), learned-answer undo. Joining them would change how long and how far undo reaches | 4 | CHANGES (coordinator's call) | A:56-59 |
 
-## H. Protocol text that has drifted (owner 2; the answer is Greg's)
+## H. Protocol text that has drifted (owner 2; the coordinator's call, reported to Greg; P, "Decided at the stopping point")
 
 | # | Item | Mark | Source |
 |---|---|---|---|
-| 89 | "Established" vs "Steady" (MEMO-3.2 vs 7.4); the screen says Steady (S:198) | CHANGES | A:270 |
-| 90 | The GEN header still lists superseded 10.1-10.10 | SAME | A:271 |
-| 91 | INGEST-2.9 vs 2.30: is a noon Lunch all day or morning only? | CHANGES | A:272 |
-| 92 | CORE-4.6 vs LOCK-4.13: what may replace a locked cell | CHANGES | A:273 |
-| 93 | CORE-6.3 vs the bronze dots in LOCK-5.7 | CHANGES | A:274 |
-| 94 | CORE-1.30, 1.33 and 6.4 marked contradicted by today's code | CHANGES | A:275 |
-| 95 | CI rules sit outside protocol-index | SAME | A:276 |
-| 96 | CORE-1.0 says anyone with access may change camp words; the code asks for more | CHANGES | A:288 |
+| 89 | "Established" vs "Steady" (MEMO-3.2 vs 7.4); the screen says Steady (S:198) | CHANGES (coordinator's call) | A:270 |
+| 90 | The GEN header still lists superseded 10.1-10.10 | SAME (coordinator's call) | A:271 |
+| 91 | INGEST-2.9 vs 2.30: is a noon Lunch all day or morning only? | CHANGES (coordinator's call) | A:272 |
+| 92 | CORE-4.6 vs LOCK-4.13: what may replace a locked cell | CHANGES (coordinator's call) | A:273 |
+| 93 | CORE-6.3 vs the bronze dots in LOCK-5.7 | CHANGES (coordinator's call) | A:274 |
+| 94 | CORE-1.30, 1.33 and 6.4 marked contradicted by today's code | CHANGES (coordinator's call) | A:275 |
+| 95 | CI rules sit outside protocol-index | SAME (coordinator's call) | A:276 |
+| 96 | CORE-1.0 says anyone with access may change camp words; the code asks for more | CHANGES (coordinator's call) | A:288 |
 
 ## I. Suspected bugs (found by the map; fixing one changes behaviour)
 
