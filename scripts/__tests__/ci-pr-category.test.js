@@ -52,6 +52,30 @@ describe("ci-pr-category", () => {
     ).toBe("docs");
   });
 
+  it("docs: the Rust core and the shared rulebook, which nothing deploys", () => {
+    expect(
+      category(["rulebook/cases/cells.json", "rulebook/js/adapter.js"])
+    ).toBe("docs");
+    expect(
+      category([
+        "core/Cargo.toml",
+        "core/engine/src/cell.rs",
+        "core/Cargo.lock"
+      ])
+    ).toBe("docs");
+    expect(
+      category([
+        "core/engine/src/cell.rs",
+        "rulebook/cases/cells.json",
+        "force-app/main/default/classes/SlotIds.cls"
+      ])
+    ).toBe("full");
+    // Its WebAssembly check is a script, so still full.
+    expect(category(["core/Cargo.lock", "scripts/engine-wasm-check.mjs"])).toBe(
+      "full"
+    );
+  });
+
   it("screen: LWC bundles and static resources, with or without docs", () => {
     expect(category(["force-app/main/default/lwc/about/about.js"])).toBe(
       "screen"

@@ -10,15 +10,16 @@ This folder sits at the top of the repository for now. When the repository is la
 
 ## What is here
 
-| Path                          | What it holds                                                                                         |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `cases/week/<test file>.json` | The week cases, one per line, grouped by the engine test that first built each camp                   |
-| `cases/cells.json`            | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
-| `cases/atCamp.json`           | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
-| `js/adapter.js`               | Turns a case's neutral camp into what today's engine takes (and back, for making cases)               |
-| `js/canonical.js`             | What is compared, and how it is written out for the byte-for-byte check                               |
-| `js/weeks.js`, `__tests__/`   | The runner: Jest, in CI's LWC Jest job                                                                |
-| `harvest/`                    | How the week cases were made (below); never run by CI                                                 |
+| Path                              | What it holds                                                                                         |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                   |
+| `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
+| `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
+| `js/adapter.js`                   | Turns a case's neutral camp into what today's engine takes (and back, for making cases)               |
+| `js/canonical.js`                 | What is compared, and how it is written out for the byte-for-byte check                               |
+| `js/weeks.js`, `__tests__/`       | The runner: Jest, in CI's LWC Jest job                                                                |
+| `core/engine/src/bin/rulebook.rs` | The Rust engine's runner (`core/README.md`), in CI's "Core engine on ..." jobs                        |
+| `harvest/`                        | How the week cases were made (below); never run by CI                                                 |
 
 ## A week case
 

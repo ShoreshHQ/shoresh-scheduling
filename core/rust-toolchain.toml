@@ -1,0 +1,6 @@
+# The one Rust every machine builds the core with: CI (macOS, Windows, Linux) and the Mac.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

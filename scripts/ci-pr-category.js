@@ -23,6 +23,11 @@ const NO_ORG_EFFECT = [
   /^\.claude\//,
   /^prototypes\//,
   /^jest\//,
+  // The Rust core (core/README.md) and the shared rulebook (rulebook/README.md): only force-app
+  // deploys (sfdx-project.json), so neither can affect an Apex test. CI's core and Jest jobs
+  // check them.
+  /^core\//,
+  /^rulebook\//,
   /^\.vscode\//,
   /^(?!force-app\/|\.github\/)[^/].*\.md$/,
   /^(NOTICE|\.gitignore|\.gitleaksignore|\.prettierrc|\.prettierignore|eslint\.config\.js|code-analyzer\.yml|jest\.config\.js|jest\.namespaced\.config\.js)$/
