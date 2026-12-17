@@ -391,9 +391,11 @@ runners may experience longer queue times". No step starts, the job has no runne
 GitHub cancels it at 15 minutes (seen 2026-12-16 and 2026-12-17, three runs: 49865205261,
 50071807638, 50075104992). That is GitHub's macOS capacity, not our code, and no setting here
 changes it. The next run or a re-run passes (the same job takes about a minute). A run that stops
-this way at 15 minutes with no steps is that, not a test failure; a check that fails within two
-minutes with a test log is a real failure. The job's own time limit (20 minutes) is for a step
-that hangs once running; none has been seen.
+this way at 15 minutes with no steps is that, not a test failure. A real failure shows its steps
+and a log, at any duration; a queue stall has no runner and no steps. The job's own time limit
+(20 minutes) is for a step that hangs once running; none has been seen. When it fires: steps
+ran, a runner name is present, and the job is cancelled after 20 minutes with an annotation about
+the "maximum execution time". That is a hang, to be investigated, not a queue stall.
 
 **Windows: API-1.168 (reading every process) and INGEST-1.11 (a PDF read back) passed Jest's 20 s
 limit** once (run 49957481671, 2026-12-17; the runner was about 2.4 times slower that run, 83 s
