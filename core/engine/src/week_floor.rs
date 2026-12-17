@@ -149,6 +149,12 @@ fn placements_of(model: &Model, import_days: &[Day]) -> Vec<Placement> {
     out
 }
 
+/// An activity as built by its id as JavaScript's `actById` finds it: a Map keyed by the raw id
+/// (1 and "1" differ), the last activity of an id winning.
+fn act_by_id<'a>(st: &'a WeekState, id: &Value) -> Option<&'a Activity> {
+    st.acts.iter().rev().find(|a| a.id == *id)
+}
+
 /// GEN-8.21: the week a seeded build starts from (seedFromImport): this week's days with every
 /// activity a full build would clear taken out, then the imported week's activity in each cell
 /// still free where every limit allows it (a weekly max may be gone over; a max of 0 never is,
@@ -160,8 +166,7 @@ pub fn seed_from_import(model: &Model, import_days: &[Day]) -> (WeekState, usize
     read_grid(&mut st);
     let mut placed = 0;
     for p in placements_of(model, import_days) {
-        // actById: by the activity's own id.
-        let Some(act) = st.acts.iter().find(|a| a.id == p.act_id).cloned() else {
+        let Some(act) = act_by_id(&st, &p.act_id).cloned() else {
             continue;
         };
         let k = cell_key(&text(Some(&p.group_id)), p.d, &p.block);
@@ -284,7 +289,7 @@ pub fn write_days(model: &Model, st: &WeekState) -> Vec<Value> {
                                 // A kept activity shows its name as setup has it now.
                                 let current = (item.get("kind").and_then(Value::as_str)
                                     == Some("A"))
-                                .then(|| st.acts.iter().find(|a| Some(&a.id) == item.get("id")))
+                                .then(|| act_by_id(st, item.get("id").unwrap_or(&Value::Null)))
                                 .flatten();
                                 return number_of(
                                     current.map_or_else(|| item.clone(), activity_item),
@@ -372,6 +377,38 @@ mod tests {
             ]
         );
         assert_eq!(st.rule_checks, 4);
+    }
+
+    /// actById (weekState.js) is a Map: of two activities sharing an id the last wins, and a
+    /// number id is not its text. Swim set up twice, two blocks long then one: the imported
+    /// one-block swim is seeded as the second; a swim whose id is the number 1 is no swim "1".
+    #[test]
+    fn gen_8_21_finds_an_activity_as_act_by_id_does() {
+        let mut camp: Value = serde_json::from_str(CAMP).unwrap();
+        let mut twice = camp["activities"][0].clone();
+        twice["length"] = json!(2);
+        camp["activities"].as_array_mut().unwrap().insert(0, twice);
+        let model = read_setup(&camp).unwrap();
+        let st = WeekState::new(&model);
+        // Today's JavaScript builds them in this order (sameness.js: activities sharing an id
+        // share the last one's settings key).
+        let order: Vec<String> = st
+            .acts
+            .iter()
+            .map(|a| format!("{}{}", text(Some(&a.id)), a.span))
+            .collect();
+        assert_eq!(
+            order,
+            ["zero1", "offy1", "arts1", "swim2", "swim1", "hike2"]
+        );
+        let swim = act_by_id(&st, &json!("swim")).unwrap();
+        assert!((swim.span - 1.0).abs() < f64::EPSILON);
+        assert!(act_by_id(&st, &json!(1)).is_none());
+        let imported: Vec<&Value> = list(camp.get("imported")).iter().collect();
+        let days = crate::setup::read_days(&imported, &read_parts_of_day(camp.get("timeBlocks")));
+        let (st, placed) = seed_from_import(&model, &days);
+        assert_eq!(placed, 2);
+        assert_eq!(st.assigned.get("g1|0|b0").map(String::as_str), Some("swim"));
     }
 
     /// GEN-8.20: the frame is the days, each day's blocks in order and its groups in any order;

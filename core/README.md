@@ -27,17 +27,19 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 
 ## Ported so far
 
-| Rulebook file  | Status                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `cells.json`   | Ported: 8 of 8 pass                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `atCamp.json`  | Ported: 10 of 10 pass                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `week/*.json`  | Not yet ported: 434 cases, counted and printed on every run                                                                                                                                                                                                                                                                                                                                                              |
-| `steps/*.json` | Steps 1 to 8.10-8.18 ported (with the moves between days, 8.24-8.32): step 1 every case passes; steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of a Generate's first build every case passes, a later build's (GEN-8.4, GEN-8.21) counted as not yet ported until the floor and the second build are, since it starts with the work the first build left. A later step's cases are made and committed by the PR that ports it |
-| `why/*.json`   | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                                                                                                                                                                                                           |
+| Rulebook file  | Status                                                                                                                                                                                                                                  |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cells.json`   | Ported: 8 of 8 pass                                                                                                                                                                                                                     |
+| `atCamp.json`  | Ported: 10 of 10 pass                                                                                                                                                                                                                   |
+| `week/*.json`  | Not yet ported: 434 cases, counted and printed on every run                                                                                                                                                                             |
+| `steps/*.json` | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
+| `why/*.json`   | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
 
-The week is ported next, one protocol step at a time in the order of `docs/engine/protocol.md`.
-A port moves its file from `NOT_YET_PORTED` to `PORTED` in the runner; a ported step joins
-`PORTED_STEPS`, with the door's call that answers it.
+Every protocol step is ported: 4,056 step cases (3,622 in `steps/`, 434 in `why/`), all passing.
+One door call, `steps`, answers every step of a camp's Generate from one run (step 1, each
+build's steps 2 to 8.10-8.18, the floor), and `writeWhy` answers step 9; a ported step is listed in
+`rulebook/ported-steps.json` and the runner's `STEP_CALLS`. The week cases (`week/`) are ported
+next, moving that folder from `NOT_YET_PORTED` to `PORTED` in the runner.
 
 ## WebAssembly
 
