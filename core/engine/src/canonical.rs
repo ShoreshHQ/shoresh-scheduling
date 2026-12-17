@@ -36,7 +36,7 @@ fn write_value(out: &mut String, value: &Value) {
         }
         Value::Object(map) => {
             let mut keys: Vec<&String> = map.keys().collect();
-            keys.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+            keys.sort_by(|a, b| key_order(a, b));
             out.push('{');
             for (i, key) in keys.into_iter().enumerate() {
                 if i > 0 {
@@ -51,6 +51,23 @@ fn write_value(out: &mut String, value: &Value) {
             out.push('}');
         }
     }
+}
+
+/// The order `JSON.stringify` writes an object's keys in once `canonical.js` has sorted them:
+/// keys that are array indexes ("0", "9", "10": no leading zero, under 2^32 - 1) first, in
+/// numeric order, then every other key by UTF-16 code unit.
+fn key_order(a: &str, b: &str) -> std::cmp::Ordering {
+    match (array_index(a), array_index(b)) {
+        (Some(x), Some(y)) => x.cmp(&y),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => a.encode_utf16().cmp(b.encode_utf16()),
+    }
+}
+
+fn array_index(key: &str) -> Option<u32> {
+    let n: u32 = key.parse().ok()?;
+    (n != u32::MAX && n.to_string() == key).then_some(n)
 }
 
 /// A string as `JSON.stringify` writes it: `"` and `\` escaped, the five short escapes, every
@@ -128,6 +145,17 @@ mod tests {
         assert_eq!(
             canonical(&v),
             "{\"Z\":\"x\",\"a\":[true,null],\"b\":1,\"\u{1f600}\":0,\"\u{fb01}\":0}"
+        );
+    }
+
+    /// Written by rulebook/js/canonical.js:
+    /// `canonical({b:1,"10":1,"9":1,"09":1,"-1":1,"4294967295":1,"4294967294":1,a:1})`.
+    #[test]
+    fn array_index_keys_first_in_numeric_order_as_javascript_does() {
+        let v = json!({"b":1,"10":1,"9":1,"09":1,"-1":1,"4294967295":1,"4294967294":1,"a":1});
+        assert_eq!(
+            canonical(&v),
+            r#"{"9":1,"10":1,"4294967294":1,"-1":1,"09":1,"4294967295":1,"a":1,"b":1}"#
         );
     }
 

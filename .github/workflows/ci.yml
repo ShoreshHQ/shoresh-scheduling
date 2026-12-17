@@ -324,6 +324,10 @@ jobs:
             ~/.cargo/git
             core/target
           key: core-wasm-${{ hashFiles('core/rust-toolchain.toml', 'core/Cargo.lock') }}
+      - name: Clippy on the WebAssembly exports, every warning an error
+        # wasm.rs is built only for wasm32, so the jobs above never lint it.
+        working-directory: core
+        run: cargo clippy --locked --lib -p engine --target wasm32-unknown-unknown -- -D warnings
       - name: Build the WebAssembly
         working-directory: core
         run: cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown

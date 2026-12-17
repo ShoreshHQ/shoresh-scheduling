@@ -34,7 +34,10 @@ no generated JavaScript to ship, keep in step, or load as a module under Lightni
 Text crosses as UTF-8 in the module's memory: `input(len)` gives where to write a request,
 `answer(len)` answers it and gives the answer's length, `output()` gives where the answer is
 (`scripts/engine-wasm-check.mjs` does exactly this). Every failure is an answer
-(`{"failure":{"kind":"refused",...}}`), never a trap. The only `unsafe` is the `no_mangle` on these
+(`{"failure":{"kind":"refused",...}}`), never a trap. Still, a doorway component must not trust an
+instance after a trap (the build aborts on a panic, which leaves the instance broken) or after
+`input()` gives 0 (no room): it starts a fresh instance from the same bytes and asks once more,
+as `scripts/engine-wasm-check.mjs` does and tests. The only `unsafe` is the `no_mangle` on these
 three exports (it is unsafe only because two exports of one name would clash).
 
 ## Running it

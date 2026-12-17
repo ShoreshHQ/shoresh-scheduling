@@ -25,9 +25,9 @@ pub fn answer(request: &str) -> String {
     canonical(&Value::Object(out))
 }
 
-fn refused(says: &'static str, about: Option<String>) -> Failure {
+fn refused(says: &'static str, field: Option<&'static str>) -> Failure {
     Failure::Refused {
-        problem: Problem { says, about },
+        problem: Problem { says, field },
     }
 }
 
@@ -37,13 +37,13 @@ fn call(request: &str) -> Result<Value, Failure> {
     let name = request
         .get("call")
         .and_then(Value::as_str)
-        .ok_or_else(|| refused("requestHasNoCall", None))?;
+        .ok_or_else(|| refused("requestHasNoCall", Some("call")))?;
     match name {
         "cell" => {
             let slot = request
                 .get("slot")
                 .and_then(Value::as_str)
-                .ok_or_else(|| refused("requestMissing", Some("slot".into())))?;
+                .ok_or_else(|| refused("requestMissing", Some("slot")))?;
             let mut a = Map::new();
             a.insert("owner".into(), Value::from(cell::owner(slot)));
             a.insert("carriesOn".into(), Value::from(cell::carries_on(slot)));
@@ -60,7 +60,7 @@ fn call(request: &str) -> Result<Value, Failure> {
             request.get("availability").and_then(Value::as_str),
             request.get("partOfDay").and_then(Value::as_str),
         ))),
-        other => Err(refused("unknownCall", Some(other.to_owned()))),
+        _ => Err(refused("unknownCall", Some("call"))),
     }
 }
 
@@ -92,11 +92,11 @@ mod tests {
         );
         assert_eq!(
             answer(r#"{"call":"week"}"#),
-            r#"{"failure":{"kind":"refused","problem":{"about":"week","says":"unknownCall"}}}"#
+            r#"{"failure":{"kind":"refused","problem":{"field":"call","says":"unknownCall"}}}"#
         );
         assert_eq!(
             answer(r#"{"call":"cell","slot":3}"#),
-            r#"{"failure":{"kind":"refused","problem":{"about":"slot","says":"requestMissing"}}}"#
+            r#"{"failure":{"kind":"refused","problem":{"field":"slot","says":"requestMissing"}}}"#
         );
     }
 }

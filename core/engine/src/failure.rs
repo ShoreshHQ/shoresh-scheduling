@@ -10,8 +10,10 @@ use serde_json::{Map, Value};
 pub struct Problem {
     /// What kind of problem, as a fixed name.
     pub says: &'static str,
-    /// What it is about, when there is something to name.
-    pub about: Option<String>,
+    /// The request's field that was missing or wrong. Only for a request the door couldn't
+    /// read, a programmer's mistake; a camp's problem names its records by id instead
+    /// (`group`, `day`, ...: `docs/conversion/core-shape.md`, section 3).
+    pub field: Option<&'static str>,
 }
 
 /// A failure the core returns.
@@ -30,8 +32,8 @@ impl Failure {
         let Failure::Refused { problem } = self;
         let mut p = Map::new();
         p.insert("says".into(), Value::from(problem.says));
-        if let Some(about) = &problem.about {
-            p.insert("about".into(), Value::from(about.as_str()));
+        if let Some(field) = problem.field {
+            p.insert("field".into(), Value::from(field));
         }
         let mut out = Map::new();
         out.insert("kind".into(), Value::from("refused"));
