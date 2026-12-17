@@ -31,6 +31,7 @@ pub mod steps;
 mod wasm;
 pub mod week_fixed;
 pub mod week_options;
+pub mod week_place;
 pub mod week_rules;
 pub mod week_state;
 

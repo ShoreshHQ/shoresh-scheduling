@@ -10,7 +10,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use crate::js::{Ledger, text};
+use crate::js::{JsMap, Ledger, text};
 use crate::read::Model;
 use crate::sameness::acts_as_built;
 use crate::setup::{Activity, Block, Day};
@@ -144,8 +144,8 @@ pub struct WeekState {
     pub away: Ledger<()>,
     /// The cells the build fills, once the grid is read (step 2).
     pub open_slot_by_key: Option<Ledger<()>>,
-    /// The cells to fill by group, as indexes into [`WeekState::open_slots`].
-    pub open_slots_by_group: Ledger<Vec<usize>>,
+    /// The cells to fill by group id as read, as indexes into [`WeekState::open_slots`].
+    pub open_slots_by_group: JsMap<Vec<usize>>,
     /// The cells to fill by day and block (`d|b`), as indexes into [`WeekState::open_slots`].
     pub open_slots_by_period: Ledger<Vec<usize>>,
     /// Step 3 (GEN-3.11): each cell's tie-break draw for each activity (`cell|activity`).
@@ -201,7 +201,7 @@ impl WeekState {
             locked_open: Ledger::default(),
             away: Ledger::default(),
             open_slot_by_key: None,
-            open_slots_by_group: Ledger::default(),
+            open_slots_by_group: JsMap::default(),
             open_slots_by_period: Ledger::default(),
             tie_keys: Ledger::default(),
             early_days: Ledger::default(),

@@ -69,10 +69,15 @@ const STEPS: &str = "steps/";
 
 /// The door's call that answers each protocol step the Rust engine has ported. Which steps every
 /// case must hold is `rulebook/ported-steps.json`, read by both runners; a step it names that has
-/// no call here fails the run. Steps 2 and 3 are checked for a Generate's first build; a later
+/// no call here fails the run. Steps 2, 3 and 4-6 are checked for a Generate's first build; a later
 /// one (GEN-8.4, GEN-8.21) starts from what step 8 decides, so it is counted as not yet ported
 /// until step 8 is.
-const STEP_CALLS: &[(&str, &str)] = &[("1", "readSetup"), ("2", "fixed"), ("3", "options")];
+const STEP_CALLS: &[(&str, &str)] = &[
+    ("1", "readSetup"),
+    ("2", "fixed"),
+    ("3", "options"),
+    ("4-6", "place"),
+];
 
 struct Tally {
     /// The ported steps (`rulebook/ported-steps.json`) with the door's call for each.

@@ -344,6 +344,44 @@ pub fn push_once(list: &mut Vec<Value>, value: Value) {
     }
 }
 
+/// JavaScript's `Math.max` of two numbers: NaN when either is (Rust's `f64::max` drops it).
+pub fn max(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else {
+        a.max(b)
+    }
+}
+
+/// JavaScript's `Math.min` of two numbers: NaN when either is.
+pub fn min(a: f64, b: f64) -> f64 {
+    if a.is_nan() || b.is_nan() {
+        f64::NAN
+    } else {
+        a.min(b)
+    }
+}
+
+/// JavaScript's `x || 0` for a number that may be missing: 0 for missing, 0 or NaN.
+pub fn or_zero(x: Option<f64>) -> f64 {
+    x.filter(|v| *v != 0.0 && !v.is_nan()).unwrap_or(0.0)
+}
+
+/// A sort comparator written `x || y || ...` in JavaScript, each term a difference: the first
+/// term that is neither 0 nor NaN decides; none, and the two are equal.
+pub fn compare_by(terms: &[f64]) -> Ordering {
+    terms
+        .iter()
+        .find(|t| **t != 0.0 && !t.is_nan())
+        .map_or(Ordering::Equal, |t| {
+            if *t < 0.0 {
+                Ordering::Less
+            } else {
+                Ordering::Greater
+            }
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
