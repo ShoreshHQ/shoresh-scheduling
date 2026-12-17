@@ -6,7 +6,6 @@ use serde_json::{Map, Value, json};
 
 use crate::grid::identity;
 use crate::js::{Ledger, num};
-use crate::random::hash;
 use crate::read::read_setup;
 use crate::week_fixed::read_grid;
 use crate::week_options::{draw_tie_keys, read_early_goals, tie_of};
@@ -51,8 +50,18 @@ fn user(u: &User) -> Value {
     json!({ "groupId": u.group_id, "division": u.division })
 }
 
-/// GEN-3.11: the tie-break draws as a count and one FNV-1a number over them all, in the order
-/// the free cells and activities run (`steps.js` tieDigest).
+/// A 64-bit FNV-1a hash of text's UTF-16 code units, as 16 hex digits (`steps.js` fnv64).
+fn fnv64(text: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for unit in text.encode_utf16() {
+        h ^= u64::from(unit);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// GEN-3.11: the tie-break draws as a count, the first and last three, and a 64-bit FNV-1a over
+/// them all, in the order the free cells and activities run (`steps.js` tieDigest).
 fn tie_digest(st: &WeekState) -> Value {
     let draws: Vec<Value> = st
         .free_slots
@@ -63,8 +72,14 @@ fn tie_digest(st: &WeekState) -> Value {
                 .map(move |a| tie_of(st, s, a).map_or(Value::Null, num))
         })
         .collect();
+    let first: Vec<Value> = draws.iter().take(3).cloned().collect();
+    let last: Vec<Value> = draws
+        .iter()
+        .skip(draws.len().saturating_sub(3))
+        .cloned()
+        .collect();
     let text = crate::canonical::canonical(&Value::Array(draws.clone()));
-    json!({ "count": draws.len(), "digest": hash(&text) })
+    json!({ "count": draws.len(), "first": first, "last": last, "digest": fnv64(&text) })
 }
 
 /// The ledgers as `steps.js` ledgerState writes them after this step.
@@ -131,4 +146,16 @@ pub fn state(st: &WeekState, through: Through) -> Value {
         }
     }
     Value::Object(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fnv64;
+
+    /// The digest the step cases keep (`steps.js` fnv64), over UTF-16 code units.
+    #[test]
+    fn fnv64_as_javascript() {
+        assert_eq!(fnv64(""), "cbf29ce484222325");
+        assert_eq!(fnv64("a"), "af63dc4c8601ec8c");
+    }
 }
