@@ -5,6 +5,8 @@
 //!   `{"answer":{"carriesOn":true,"owner":"A:swim","setTime":false,"startsActivity":false}}`
 //! - `{"call":"atCamp","availability":"MorningOnly","partOfDay":"Afternoon"}` answers
 //!   `{"answer":false}`
+//! - `{"call":"readSetup","camp":{...}}` answers what protocol step 1 read of the camp (the
+//!   rulebook's step cases, step "1")
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -60,6 +62,14 @@ fn call(request: &str) -> Result<Value, Failure> {
             request.get("availability").and_then(Value::as_str),
             request.get("partOfDay").and_then(Value::as_str),
         ))),
+        // Protocol step 1: a camp read into what a build works from, as the step cases hold it.
+        "readSetup" => {
+            let camp = request
+                .get("camp")
+                .filter(|c| c.is_object())
+                .ok_or_else(|| refused("requestMissing", Some("camp")))?;
+            Ok(crate::read::state(&crate::read::read_setup(camp)))
+        }
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }

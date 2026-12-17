@@ -6,20 +6,25 @@
 import { generateWeek } from "c/engine";
 import { engineInput } from "./adapter";
 import { canonical, comparedWeek } from "./canonical";
+import { stepsOf } from "./steps";
 
 const fs = require("fs");
 const path = require("path");
 
 export const SHARDS = 3;
 const WEEK = path.join(__dirname, "..", "cases", "week");
+const STEPS = path.join(__dirname, "..", "cases", "steps");
 
-/** The case files for shard n (0-based): biggest first, each to the lightest shard so far. */
-export function filesFor(n) {
+/**
+ * The case files for shard n (0-based) of a case folder (the week cases by default): biggest
+ * first, each to the lightest shard so far.
+ */
+export function filesFor(n, dir = WEEK) {
   const files = fs
-    .readdirSync(WEEK)
+    .readdirSync(dir)
     .filter((f) => f.endsWith(".json"))
     .sort()
-    .map((f) => ({ f, size: fs.statSync(path.join(WEEK, f)).size }))
+    .map((f) => ({ f, size: fs.statSync(path.join(dir, f)).size }))
     .sort((a, b) => b.size - a.size || (a.f < b.f ? -1 : 1));
   const load = Array(SHARDS).fill(0);
   const mine = [];
@@ -41,6 +46,27 @@ export function runWeekCases(n) {
     it.each(cases.map((c) => [c.id, c]))("%s", (id, c) => {
       const built = canonical(comparedWeek(generateWeek(engineInput(c.camp))));
       expect(built).toBe(canonical(c.week));
+    });
+  });
+}
+
+/**
+ * The step cases (rulebook/README.md, "A step case"): each week case's camp, built with a step
+ * watcher, must pass through exactly the states its step case holds, byte for byte. A step file
+ * is in the same shard as its week file.
+ */
+export function runStepCases(n) {
+  describe.each(filesFor(n))("step cases: %s", (file) => {
+    const weeks = new Map(
+      JSON.parse(fs.readFileSync(path.join(WEEK, file), "utf8")).cases.map(
+        (c) => [c.id, c.camp]
+      )
+    );
+    const { cases } = JSON.parse(
+      fs.readFileSync(path.join(STEPS, file), "utf8")
+    );
+    it.each(cases.map((c) => [c.id, c]))("%s", (id, c) => {
+      expect(canonical(stepsOf(weeks.get(id)))).toBe(canonical(c.steps));
     });
   });
 }

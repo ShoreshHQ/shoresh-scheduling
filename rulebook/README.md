@@ -13,6 +13,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | Path                              | What it holds                                                                                         |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                   |
+| `cases/steps/<test file>.json`    | The step cases: the state after each protocol step of each week case's build (below)                  |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
 | `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
 | `js/adapter.js`                   | Turns a case's neutral camp into what today's engine takes (and back, for making cases)               |
@@ -59,6 +60,39 @@ work limit's effect is compared, and in 8 cases a cell is left Open because the 
 **`protocol`**: the protocol statements the case pins. They come from `docs/engine/protocol.md`,
 whose Test column names the test that built the camp, and from any statement ID in the test's own
 name. A case citing none still pins its whole week; it came from a test the protocol doesn't name.
+
+## A step case
+
+`cases/steps/<file>.json` holds, for each week case of `cases/week/<file>.json` (same id), the
+state its build is in after each protocol step, in the order the steps ran, so an engine can be
+held to the week one step at a time (`docs/engine/protocol.md`, "The files, by step"):
+
+```json
+{ "id": "rules-001", "steps": [
+  { "step": "1", "state": { …what step 1 read, or { "ok": false, "says": "noDays" }… } },
+  { "step": "2", "build": 1, "state": { …the build's ledgers… } }, … ] }
+```
+
+- **Step `1`** (GEN-1.x): the model a build works from: the activities as read and as built
+  (settings order, GEN-9.10), groups, who each activity is for, places, locks, elective places with
+  each group's session there, other programs, the days with each cell as `grid.js` names it, the
+  settings taken as 1, and the replaced days. A setup that can't be built says why as a code
+  (`noneRunning`, `noneSetUp`, `noDays`, `everyDaySpecial`, `badOption`), never in words: wording
+  is step 9's.
+- **Steps `2`, `3`, `4-6`, `8.1-8.8`, `7`, `8.10-8.18`**, in the order they run, each with `build`
+  (1 for the first; a second build without the repair's leniency, GEN-8.4, or from the imported
+  week, GEN-8.21, counts on): the ledgers of `weekState.js` as they stand, in the engine's own
+  order, and the work counted so far (`ruleChecks`, `looksUsed`: a port counts work the same way).
+  Step 2 adds the cells to fill and those left alone; step 3 the early-week days and the tie-break
+  draws as a count and one FNV-1a number over them all (thousands of draws in a big camp); the
+  search adds the Open cells and its moves.
+- **Step `8.19-8.23`**: the floor, as the week's `floor`.
+
+Maps and sets are lists in the order the engine holds them (`[[key, value], …]`), since that order
+is part of the build. `js/steps.js` writes them from the hooks the engine offers a watcher
+(`generateWeekSteps`' `watch.stepDone`; with none, it does nothing, so the week cases are
+unchanged). `npm run rulebook:steps` makes them again from the week cases; make them whenever the
+week cases are made, and CI checks both.
 
 ## What is compared, byte for byte
 

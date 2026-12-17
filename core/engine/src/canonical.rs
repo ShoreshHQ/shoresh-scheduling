@@ -94,7 +94,7 @@ fn write_string(out: &mut String, s: &str) {
 
 /// A number as JavaScript writes it (ECMAScript Number::toString): the shortest digits that read
 /// back the same, in plain form from 1e-7 up to 1e21 and as an exponent outside it.
-fn js_number(x: f64) -> String {
+pub fn js_number(x: f64) -> String {
     if !x.is_finite() {
         // JSON.stringify writes NaN and Infinity as null.
         return "null".into();
