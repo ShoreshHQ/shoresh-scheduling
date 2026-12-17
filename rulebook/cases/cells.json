@@ -1,0 +1,69 @@
+{
+  "about": "What a cell of the week's grid holds, as every step of the engine reads it (grid.js): '' is Open, kind:id an item starting there, '^' before it one carrying on. Kinds: A activity, F fixed, R recurring, S special event, E elective. Lifted from force-app/main/default/staticresources/CellExamples.json (which Apex also reads), with its made-up record ids as neutral ids.",
+  "cells": [
+    {
+      "name": "Open",
+      "slot": "",
+      "owner": "",
+      "carriesOn": false,
+      "setTime": false,
+      "startsActivity": false
+    },
+    {
+      "name": "an activity starting here",
+      "slot": "A:item1",
+      "owner": "A:item1",
+      "carriesOn": false,
+      "setTime": false,
+      "startsActivity": true
+    },
+    {
+      "name": "an activity carrying on",
+      "slot": "^A:item1",
+      "owner": "A:item1",
+      "carriesOn": true,
+      "setTime": false,
+      "startsActivity": false
+    },
+    {
+      "name": "a fixed activity",
+      "slot": "F:item2",
+      "owner": "F:item2",
+      "carriesOn": false,
+      "setTime": true,
+      "startsActivity": false
+    },
+    {
+      "name": "a recurring activity carrying on",
+      "slot": "^R:item3",
+      "owner": "R:item3",
+      "carriesOn": true,
+      "setTime": true,
+      "startsActivity": false
+    },
+    {
+      "name": "a special event",
+      "slot": "S:item4",
+      "owner": "S:item4",
+      "carriesOn": false,
+      "setTime": false,
+      "startsActivity": false
+    },
+    {
+      "name": "an elective set by name, carrying on",
+      "slot": "^E:Morning electives",
+      "owner": "E:Morning electives",
+      "carriesOn": true,
+      "setTime": false,
+      "startsActivity": false
+    },
+    {
+      "name": "a trip from a file",
+      "slot": "T:Zoo",
+      "owner": "T:Zoo",
+      "carriesOn": false,
+      "setTime": false,
+      "startsActivity": false
+    }
+  ]
+}
