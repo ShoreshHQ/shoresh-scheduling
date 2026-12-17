@@ -7,6 +7,8 @@
 //!   `{"answer":false}`
 //! - `{"call":"readSetup","camp":{...}}` answers what protocol step 1 read of the camp (the
 //!   rulebook's step cases, step "1")
+//! - `{"call":"writeWhy","camp":{...},"week":{...},"given":{"locked":[...]}}` answers
+//!   protocol step 9 on the finished week (the rulebook's step 9 cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -69,6 +71,25 @@ fn call(request: &str) -> Result<Value, Failure> {
                 .filter(|c| c.is_object())
                 .ok_or_else(|| refused("requestMissing", Some("camp")))?;
             Ok(crate::read::state(&crate::read::read_setup(camp)))
+        }
+        // Protocol step 9: a camp's finished week checked and said, as the step 9 cases hold it.
+        "writeWhy" => {
+            let camp = request
+                .get("camp")
+                .filter(|c| c.is_object())
+                .ok_or_else(|| refused("requestMissing", Some("camp")))?;
+            let week = request
+                .get("week")
+                .filter(|c| c.is_object())
+                .ok_or_else(|| refused("requestMissing", Some("week")))?;
+            let locked = crate::setup::list(request.get("given").and_then(|g| g.get("locked")))
+                .iter()
+                .map(|k| crate::js::text(Some(k)))
+                .collect();
+            Ok(crate::why::state(
+                camp,
+                &crate::why::Finished { week, locked },
+            ))
         }
         _ => Err(refused("unknownCall", Some("call"))),
     }

@@ -1,0 +1,285 @@
+{
+  "week": "week/trade.json",
+  "cases": [
+    {
+      "id": "trade-001",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "games", "archery"],
+          "cells": { "filled": 11, "total": 12 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 3, "placed": 4, "short": 0 }],
+              ["games", { "extra": 0, "goal": 0, "placed": 6, "short": 0 }],
+              ["archery", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 11,
+            "priorities": [{ "met": 3, "priority": "high", "total": 3 }],
+            "spread": { "days": 8, "sessions": 8 },
+            "stillNeeded": 1,
+            "total": 12,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [["2026-07-06", "g5", "b0", "trade", "g3", "swim"]],
+            "v": 1
+          },
+          "openReasons": ["Open, so Bunk 3 gets Swim"],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [["2026-07-06|g5|b0", "Open, so Bunk 3 gets Swim"]]
+          }
+        }
+      }
+    },
+    {
+      "id": "trade-002",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["a0", "a1"],
+          "cells": { "filled": 8, "total": 12 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": true,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["a0", { "extra": 0, "goal": 2, "placed": 4, "short": 0 }],
+              ["a1", { "extra": 0, "goal": 3, "placed": 4, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 8,
+            "priorities": [{ "met": 5, "priority": "low", "total": 5 }],
+            "spread": { "days": 6, "sessions": 6 },
+            "stillNeeded": 4,
+            "total": 12,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [
+              ["2026-07-06", "g0", "b1", "trade", "g2", "a1"],
+              ["2026-07-06", "g1", "b1", "full"],
+              ["2026-07-07", "g1", "b1", "full"],
+              ["2026-07-07", "g2", "b1", "full"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Open, so Bunk 3 gets Swim",
+            "Everything for Bunk 1 is taken then",
+            "Everything for Bunk 1 is taken then",
+            "Everything for Bunk 3 is taken then"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              ["2026-07-06|g0|b1", "Open, so Bunk 3 gets Swim"],
+              ["2026-07-06|g1|b1", "Everything for Bunk 1 is taken then"],
+              ["2026-07-07|g1|b1", "Everything for Bunk 1 is taken then"],
+              ["2026-07-07|g2|b1", "Everything for Bunk 3 is taken then"]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "trade-003",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "games", "archery", "crafts"],
+          "cells": { "filled": 12, "total": 12 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 3, "placed": 4, "short": 0 }],
+              ["games", { "extra": 0, "goal": 0, "placed": 3, "short": 0 }],
+              ["archery", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["crafts", { "extra": 0, "goal": 0, "placed": 4, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 12,
+            "priorities": [{ "met": 3, "priority": "high", "total": 3 }],
+            "spread": { "days": 4, "sessions": 4 },
+            "stillNeeded": 0,
+            "total": 12,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "trade-004",
+      "why": {
+        "given": { "locked": ["2026-07-06|g5|b0"] },
+        "state": {
+          "activityIds": ["swim", "games", "archery"],
+          "cells": { "filled": 11, "total": 12 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 3, "placed": 4, "short": 0 }],
+              ["games", { "extra": 0, "goal": 0, "placed": 5, "short": 0 }],
+              ["archery", { "extra": 0, "goal": 0, "placed": 2, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 11,
+            "priorities": [{ "met": 3, "priority": "high", "total": 3 }],
+            "spread": { "days": 8, "sessions": 8 },
+            "stillNeeded": 1,
+            "total": 12,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [["2026-07-06", "g4", "b1", "trade", "g3", "swim"]],
+            "v": 1
+          },
+          "openReasons": ["Open, so Bunk 3 gets Swim"],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [["2026-07-06|g4|b1", "Open, so Bunk 3 gets Swim"]]
+          }
+        }
+      }
+    },
+    {
+      "id": "trade-005",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "games", "archery"],
+          "cells": { "filled": 12, "total": 12 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 3, "placed": 4, "short": 1 }],
+              ["games", { "extra": 0, "goal": 0, "placed": 6, "short": 0 }],
+              ["archery", { "extra": 0, "goal": 0, "placed": 2, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": true,
+            "over": { "count": 0, "rows": [] },
+            "placed": 12,
+            "priorities": [{ "met": 2, "priority": "high", "total": 3 }],
+            "spread": { "days": 12, "sessions": 12 },
+            "stillNeeded": 0,
+            "total": 12,
+            "under": {
+              "count": 1,
+              "rows": [
+                {
+                  "goal": 3,
+                  "groups": 1,
+                  "id": "swim",
+                  "name": "Swim",
+                  "placed": 2
+                }
+              ]
+            }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": ["Swim · Bunk 3: 1 still needed"],
+          "stillNeededBy": [
+            { "activityId": "swim", "groupId": "g3", "missing": 1 }
+          ],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    }
+  ]
+}

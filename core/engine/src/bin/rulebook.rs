@@ -70,6 +70,11 @@ const STEPS: &str = "steps/";
 /// Ported protocol steps: the step's name in the case, and the door's call that answers it.
 const PORTED_STEPS: &[(&str, &str)] = &[("1", "readSetup")];
 
+/// The step 9 cases (`rulebook/README.md`, "A step 9 case"): what step 9 was given and said of
+/// each week case's finished week, run through the door's `writeWhy` with the week case's camp
+/// and week, and counted with the step cases.
+const WHY: &str = "why/";
+
 struct Tally {
     step_pass: usize,
     step_fail: usize,
@@ -105,6 +110,8 @@ fn main() -> ExitCode {
     for name in &files {
         let ran = if name.starts_with(STEPS) {
             run_steps(&root, name, &mut t)
+        } else if name.starts_with(WHY) {
+            run_why(&root, name, &mut t)
         } else {
             run_file(&root, name, &mut t)
         };
@@ -263,6 +270,53 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
     }
     println!(
         "  {name}: steps ported {} pass, {} fail",
+        t.step_pass - before_pass,
+        t.step_fail - before_fail
+    );
+    Ok(())
+}
+
+/// One file of step 9 cases, joined to its week file's cases by id.
+fn run_why(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
+    let read = |path: &str| -> Result<Value, String> {
+        let text = fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+        serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))
+    };
+    let doc = read(name)?;
+    let week = doc["week"].as_str().ok_or("no \"week\" file named")?;
+    let weeks = read(week)?;
+    let weeks = weeks["cases"]
+        .as_array()
+        .ok_or("its week file has no cases")?;
+    let (before_pass, before_fail) = (t.step_pass, t.step_fail);
+    for case in doc["cases"].as_array().ok_or("no \"cases\" list")? {
+        let id = &case["id"];
+        let wk = weeks
+            .iter()
+            .find(|c| c["id"] == *id)
+            .ok_or(format!("case {id} has no week case"))?;
+        let why = &case["why"];
+        let request = json!({
+            "call": "writeWhy",
+            "camp": wk["camp"],
+            "week": wk["week"],
+            "given": why["given"],
+        });
+        let reply: Value =
+            serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
+        let got = canonical(&reply["answer"]);
+        let want = canonical(&why["state"]);
+        if got == want {
+            t.step_pass += 1;
+        } else {
+            t.step_fail += 1;
+            t.problems.push(format!(
+                "{name} case {id} step 9:\n  want {want}\n  got  {got}"
+            ));
+        }
+    }
+    println!(
+        "  {name}: step 9 {} pass, {} fail",
         t.step_pass - before_pass,
         t.step_fail - before_fail
     );

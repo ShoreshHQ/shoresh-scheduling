@@ -14,6 +14,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                   |
 | `cases/steps/<test file>.json`    | The step cases: the state after each protocol step of each week case's build (below)                  |
+| `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)            |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
 | `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
 | `js/adapter.js`                   | Turns a case's neutral camp into what today's engine takes (and back, for making cases)               |
@@ -93,6 +94,30 @@ is part of the build. `js/steps.js` writes them from the hooks the engine offers
 (`generateWeekSteps`' `watch.stepDone`; with none, it does nothing, so the week cases are
 unchanged). `npm run rulebook:steps` makes them again from the week cases; make them whenever the
 week cases are made, and CI checks both.
+
+## A step 9 case
+
+`cases/why/<file>.json` holds, for each week case of `cases/week/<file>.json` (same id), protocol
+step 9, write the why (`docs/engine/protocol.md`, step 9), on the week that build kept:
+
+```json
+{ "id": "rules-001", "why": { "given": { "locked": [ … ] }, "state": { … } } }
+```
+
+- **What step 9 reads**: the camp, the week case's finished `week` (its days, less the days a
+  special day replaces; its Open cells with their codes; the blank settings; the floor), and
+  `given.locked`, the placements the build kept as the director's (so a weekly-limit dot skips
+  them, GEN-9.2), which the week alone doesn't say.
+- **`state`**, what it says: `checks.js` checkWeek's answer (its dots as the week's `flags`, one
+  per cell; `wholeFlags`; `overlapping`, `leading`, `walks`; still needed and spread, as lines and
+  as data; `cells`; which targets the camp set; `activityIds`; `lowered`), each Open cell's reason
+  (`openReasons`), `setupNotes`, the floor's `floorReason`, the week's `measure` (`measure.js`,
+  with each running activity as the screens list it) and the `notes` kept with the saved week with
+  what they say read back for the Why list (`why`, `notes.js` whyOf).
+- `why` is null where setup stops the build at step 1.
+
+`npm run rulebook:why` makes them from the week cases (`harvest/makeWhy.js`, through the same
+step watcher as the step cases); CI checks them (`__tests__/why-*.test.js`).
 
 ## What is compared, byte for byte
 

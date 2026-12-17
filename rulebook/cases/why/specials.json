@@ -1,0 +1,204 @@
+{
+  "week": "week/specials.json",
+  "cases": [
+    {
+      "id": "specials-001",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts"],
+          "cells": { "filled": 10, "total": 14 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 4, "placed": 5, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 2, "placed": 5, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 10,
+            "priorities": [{ "met": 4, "priority": "high", "total": 4 }],
+            "spread": { "days": 10, "sessions": 10 },
+            "stillNeeded": 4,
+            "total": 14,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [
+              ["2026-07-07", "g1", "b3", "full"],
+              ["2026-07-08", "g1", "b3", "full"],
+              ["2026-07-07", "g2", "b3", "full"],
+              ["2026-07-08", "g2", "b3", "full"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Everything for Bunk g1 is taken then",
+            "Everything for Bunk g1 is taken then",
+            "Everything for Bunk g2 is taken then",
+            "Everything for Bunk g2 is taken then"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              ["2026-07-07|g1|b3", "Everything for Bunk g1 is taken then"],
+              ["2026-07-08|g1|b3", "Everything for Bunk g1 is taken then"],
+              ["2026-07-07|g2|b3", "Everything for Bunk g2 is taken then"],
+              ["2026-07-08|g2|b3", "Everything for Bunk g2 is taken then"]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "specials-002",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts"],
+          "cells": { "filled": 6, "total": 8 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 4, "placed": 4, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 2, "placed": 2, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 6,
+            "priorities": [{ "met": 4, "priority": "high", "total": 4 }],
+            "spread": { "days": 4, "sessions": 4 },
+            "stillNeeded": 2,
+            "total": 8,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [
+              ["2026-07-08", "g1", "b3", "full"],
+              ["2026-07-08", "g2", "b3", "full"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Everything for Bunk g1 is taken then",
+            "Everything for Bunk g2 is taken then"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              ["2026-07-08|g1|b3", "Everything for Bunk g1 is taken then"],
+              ["2026-07-08|g2|b3", "Everything for Bunk g2 is taken then"]
+            ]
+          }
+        }
+      }
+    },
+    { "id": "specials-003", "why": null },
+    {
+      "id": "specials-004",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts"],
+          "cells": { "filled": 10, "total": 14 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 4, "placed": 5, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 2, "placed": 5, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 10,
+            "priorities": [{ "met": 4, "priority": "high", "total": 4 }],
+            "spread": { "days": 10, "sessions": 10 },
+            "stillNeeded": 4,
+            "total": 14,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [
+              ["2026-07-07", "g1", "b3", "full"],
+              ["2026-07-08", "g1", "b3", "full"],
+              ["2026-07-07", "g2", "b3", "full"],
+              ["2026-07-08", "g2", "b3", "full"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Everything for Bunk g1 is taken then",
+            "Everything for Bunk g1 is taken then",
+            "Everything for Bunk g2 is taken then",
+            "Everything for Bunk g2 is taken then"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              ["2026-07-07|g1|b3", "Everything for Bunk g1 is taken then"],
+              ["2026-07-08|g1|b3", "Everything for Bunk g1 is taken then"],
+              ["2026-07-07|g2|b3", "Everything for Bunk g2 is taken then"],
+              ["2026-07-08|g2|b3", "Everything for Bunk g2 is taken then"]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

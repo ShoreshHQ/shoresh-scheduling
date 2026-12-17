@@ -1,0 +1,419 @@
+{
+  "week": "week/electives.json",
+  "cases": [
+    {
+      "id": "electives-001",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["archery", "pottery", "drama"],
+          "cells": { "filled": 3, "total": 3 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["archery", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["pottery", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["drama", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 3,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 0,
+            "total": 3,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "electives-002",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["archery"],
+          "cells": { "filled": 1, "total": 3 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["archery", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 1,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 2,
+            "total": 3,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [
+              ["2026-07-06", "g2", "b1", "full"],
+              ["2026-07-06", "g2", "b2", "full"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Everything for Bunk g2 is taken then",
+            "Everything for Bunk g2 is taken then"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              ["2026-07-06|g2|b1", "Everything for Bunk g2 is taken then"],
+              ["2026-07-06|g2|b2", "Everything for Bunk g2 is taken then"]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "electives-003",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["archery"],
+          "cells": { "filled": 1, "total": 1 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["archery", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 1,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 0,
+            "total": 1,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "electives-004",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["archery"],
+          "cells": { "filled": 0, "total": 1 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["archery", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 0,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 1,
+            "total": 1,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [["2026-07-06", "g4", "b1", "full"]],
+            "v": 1
+          },
+          "openReasons": ["Everything for Bunk g4 is taken then"],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              ["2026-07-06|g4|b1", "Everything for Bunk g4 is taken then"]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "electives-005",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["archery"],
+          "cells": { "filled": 0, "total": 0 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["archery", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [
+              {
+                "blockId": "b1",
+                "dateValue": "2026-07-06",
+                "groupId": "g1",
+                "key": "overlap|2026-07-06|g1|b1",
+                "kind": "overlapping",
+                "text": "Chugim · Monday · Period 2: More groups at Range than fit"
+              }
+            ],
+            "offTarget": true,
+            "over": { "count": 0, "rows": [] },
+            "placed": 0,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 0,
+            "total": 0,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [
+            {
+              "blockId": "b1",
+              "dateValue": "2026-07-06",
+              "groupId": "g1",
+              "rules": ["placeCapacity"],
+              "text": "Chugim · Monday · Period 2: More groups at Range than fit"
+            }
+          ],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "electives-006",
+      "why": {
+        "given": { "locked": ["2026-07-06|g1|b1"] },
+        "state": {
+          "activityIds": ["archery"],
+          "cells": { "filled": 1, "total": 2 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["archery", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 1,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 1,
+            "total": 2,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [["2026-07-06", "g2", "b1", "full"]],
+            "v": 1
+          },
+          "openReasons": ["Everything for Bunk g2 is taken then"],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              ["2026-07-06|g2|b1", "Everything for Bunk g2 is taken then"]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "electives-007",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["archery"],
+          "cells": { "filled": 0, "total": 1 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["archery", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 0,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 1,
+            "total": 1,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [["2026-07-06", "g2", "b1", "full"]],
+            "v": 1
+          },
+          "openReasons": ["Everything for Bunk g2 is taken then"],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              ["2026-07-06|g2|b1", "Everything for Bunk g2 is taken then"]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "electives-008",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["archery"],
+          "cells": { "filled": 1, "total": 1 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["archery", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 1,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 0,
+            "total": 1,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    }
+  ]
+}

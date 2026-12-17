@@ -8,7 +8,7 @@
  * those into plain JSON; it never changes what the engine builds. Maps and Sets keep their
  * engine's order (a list of [key, value] pairs or a list), since the order is part of the build.
  */
-import { generateWeekSteps } from "c/engine";
+import { generateWeekSteps, measureWeek, notesOf, whyOf } from "c/engine";
 import { actsAsBuilt } from "../../force-app/main/default/lwc/engine/sameness";
 import { identity } from "../../force-app/main/default/lwc/engine/grid";
 import { hash } from "../../force-app/main/default/lwc/engine/random";
@@ -159,17 +159,70 @@ export function ledgerState(step, st) {
 }
 
 /**
- * Every step of a camp's build, in the order the engine ran them: [{ step, build, state }].
- * build counts the builds of one Generate from 1 (a second build without the minimum repair's
- * leniency, GEN-8.4, or from the imported week, GEN-8.21); step 1 and the floor have none.
+ * Step 9, write the why (GEN-9.x): what the finished week was checked with that the camp alone
+ * doesn't say (given: the placements kept as the director's, so a weekly-limit dot skips them),
+ * and everything said of it: checkWeek's answer (its dots as the week's flags), each Open cell's
+ * reason, the setup and floor notes, the week's measure (measure.js, with each activity as the
+ * screens list it) and the notes kept with the saved week, read back for the Why list
+ * (notes.js). The finished week itself is the week case's days.
  */
-export function stepsOf(camp) {
+export function whyState({ built, check, checked, result }, input) {
+  const notes = notesOf(result);
+  const why = whyOf(notes, input, input.terms);
+  const list = [...check.activities.values()].map((a) => ({
+    id: a.id,
+    name: a.name,
+    minPerWeek: a.fullMin,
+    maxPerWeek: a.max,
+    notFor: check.notFor.get(a.id),
+    priority: a.priority
+  }));
+  const measured = measureWeek(checked, list, built);
+  return {
+    given: { locked: [...check.locked] },
+    state: {
+      flags: result.flags,
+      wholeFlags: pairs(checked.wholeFlags),
+      overlapping: checked.overlapping,
+      leading: checked.leading,
+      walks: checked.walks,
+      stillNeeded: checked.stillNeeded,
+      spread: checked.spread,
+      stillNeededBy: checked.stillNeededBy,
+      spreadBy: checked.spreadBy,
+      cells: checked.cells,
+      hasCoverageTargets: checked.hasCoverageTargets,
+      hasSpreadTargets: checked.hasSpreadTargets,
+      activityIds: checked.activityIds,
+      lowered: checked.lowered,
+      openReasons: result.openCells.map((c) => c.reason),
+      setupNotes: result.setupNotes,
+      floorReason: result.floor.reason,
+      measure: { ...measured, byActivity: pairs(measured.byActivity) },
+      notes,
+      why: { open: pairs(why.open), notes: why.notes }
+    }
+  };
+}
+
+/**
+ * A camp's build watched: { steps, why }. steps: every step up to the floor, in the order the
+ * engine ran them: [{ step, build, state }]. build counts the builds of one Generate from 1 (a
+ * second build without the minimum repair's leniency, GEN-8.4, or from the imported week,
+ * GEN-8.21); step 1 and the floor have none. why: step 9 on the week kept (whyState), or null
+ * when setup stopped the build at step 1.
+ */
+export function watchedBuild(camp) {
   const out = [];
+  let why = null;
   let build = 0;
+  const input = engineInput(camp);
   const watch = {
     stepDone(step, told) {
       if (step === "1") {
         out.push({ step, state: readState(told) });
+      } else if (step === "9") {
+        why = whyState(told, input);
       } else if (step === "8.19-8.23") {
         out.push({ step, state: told });
       } else {
@@ -180,9 +233,14 @@ export function stepsOf(camp) {
       }
     }
   };
-  const steps = generateWeekSteps(engineInput(camp), watch);
+  const steps = generateWeekSteps(input, watch);
   for (let s = steps.next(); !s.done; s = steps.next()) {
     // Run to the end; the watcher writes the steps down.
   }
-  return JSON.parse(JSON.stringify(out));
+  return JSON.parse(JSON.stringify({ steps: out, why }));
+}
+
+/** Every step of a camp's build up to the floor (watchedBuild's steps). */
+export function stepsOf(camp) {
+  return watchedBuild(camp).steps;
 }

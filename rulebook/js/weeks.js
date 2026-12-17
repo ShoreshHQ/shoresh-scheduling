@@ -6,7 +6,7 @@
 import { generateWeek } from "c/engine";
 import { engineInput } from "./adapter";
 import { canonical, comparedWeek } from "./canonical";
-import { stepsOf } from "./steps";
+import { stepsOf, watchedBuild } from "./steps";
 
 const fs = require("fs");
 const path = require("path");
@@ -14,6 +14,7 @@ const path = require("path");
 export const SHARDS = 3;
 const WEEK = path.join(__dirname, "..", "cases", "week");
 const STEPS = path.join(__dirname, "..", "cases", "steps");
+const WHY = path.join(__dirname, "..", "cases", "why");
 
 /**
  * The case files for shard n (0-based) of a case folder (the week cases by default): biggest
@@ -67,6 +68,25 @@ export function runStepCases(n) {
     );
     it.each(cases.map((c) => [c.id, c]))("%s", (id, c) => {
       expect(canonical(stepsOf(weeks.get(id)))).toBe(canonical(c.steps));
+    });
+  });
+}
+
+/**
+ * The step 9 cases (rulebook/README.md, "A step 9 case"): each week case's camp, built with a
+ * step watcher, must give step 9 exactly what its case holds, and step 9 must say exactly that,
+ * byte for byte. A why file is in the same shard as its week file.
+ */
+export function runWhyCases(n) {
+  describe.each(filesFor(n))("step 9 cases: %s", (file) => {
+    const weeks = new Map(
+      JSON.parse(fs.readFileSync(path.join(WEEK, file), "utf8")).cases.map(
+        (c) => [c.id, c.camp]
+      )
+    );
+    const { cases } = JSON.parse(fs.readFileSync(path.join(WHY, file), "utf8"));
+    it.each(cases.map((c) => [c.id, c]))("%s", (id, c) => {
+      expect(canonical(watchedBuild(weeks.get(id)).why)).toBe(canonical(c.why));
     });
   });
 }

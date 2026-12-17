@@ -1,0 +1,504 @@
+{
+  "week": "week/protocolPlace.json",
+  "cases": [
+    {
+      "id": "protocolPlace-001",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts"],
+          "cells": { "filled": 3, "total": 3 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 2, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 3,
+            "priorities": [{ "met": 1, "priority": "high", "total": 1 }],
+            "spread": { "days": 2, "sessions": 2 },
+            "stillNeeded": 0,
+            "total": 3,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "protocolPlace-002",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["gaga"],
+          "cells": { "filled": 4, "total": 4 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["gaga", { "extra": 0, "goal": 0, "placed": 4, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 4,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 0,
+            "total": 4,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "protocolPlace-003",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts"],
+          "cells": { "filled": 3, "total": 3 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": true,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 2, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 3,
+            "priorities": [{ "met": 1, "priority": "high", "total": 1 }],
+            "spread": { "days": 2, "sessions": 2 },
+            "stillNeeded": 0,
+            "total": 3,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "protocolPlace-004",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts"],
+          "cells": { "filled": 3, "total": 3 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 2, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 3,
+            "priorities": [{ "met": 1, "priority": "high", "total": 1 }],
+            "spread": { "days": 2, "sessions": 2 },
+            "stillNeeded": 0,
+            "total": 3,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "protocolPlace-005",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts"],
+          "cells": { "filled": 3, "total": 3 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 2, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 3,
+            "priorities": [{ "met": 1, "priority": "high", "total": 1 }],
+            "spread": { "days": 2, "sessions": 2 },
+            "stillNeeded": 0,
+            "total": 3,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "protocolPlace-006",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["hike", "trip"],
+          "cells": { "filled": 3, "total": 4 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["hike", { "extra": 0, "goal": 1, "placed": 0, "short": 1 }],
+              ["trip", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": true,
+            "over": { "count": 0, "rows": [] },
+            "placed": 3,
+            "priorities": [{ "met": 1, "priority": "high", "total": 2 }],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 1,
+            "total": 4,
+            "under": {
+              "count": 1,
+              "rows": [
+                {
+                  "goal": 1,
+                  "groups": 1,
+                  "id": "hike",
+                  "name": "hike",
+                  "placed": 0
+                }
+              ]
+            }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [["2026-07-06", "g1", "b3", "length"]],
+            "v": 1
+          },
+          "openReasons": ["No activity fits here"],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": ["hike · Bunk g1: 1 still needed"],
+          "stillNeededBy": [
+            { "activityId": "hike", "groupId": "g1", "missing": 1 }
+          ],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [["2026-07-06|g1|b3", "No activity fits here"]]
+          }
+        }
+      }
+    },
+    {
+      "id": "protocolPlace-007",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["canoe"],
+          "cells": { "filled": 4, "total": 8 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["canoe", { "extra": 0, "goal": 4, "placed": 2, "short": 2 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": true,
+            "over": { "count": 0, "rows": [] },
+            "placed": 4,
+            "priorities": [{ "met": 1, "priority": "high", "total": 2 }],
+            "spread": { "days": 2, "sessions": 2 },
+            "stillNeeded": 4,
+            "total": 8,
+            "under": {
+              "count": 2,
+              "rows": [
+                {
+                  "goal": 4,
+                  "groups": 1,
+                  "id": "canoe",
+                  "name": "canoe",
+                  "placed": 2
+                }
+              ]
+            }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [
+              ["2026-07-06", "g1", "b0", "full"],
+              ["2026-07-06", "g1", "b1", "length"],
+              ["2026-07-07", "g1", "b0", "full"],
+              ["2026-07-07", "g1", "b1", "length"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Everything for Bunk g1 is taken then",
+            "No activity fits here",
+            "Everything for Bunk g1 is taken then",
+            "No activity fits here"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": ["canoe · Bunk g1: 2 still needed"],
+          "stillNeededBy": [
+            { "activityId": "canoe", "groupId": "g1", "missing": 2 }
+          ],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              ["2026-07-06|g1|b0", "Everything for Bunk g1 is taken then"],
+              ["2026-07-06|g1|b1", "No activity fits here"],
+              ["2026-07-07|g1|b0", "Everything for Bunk g1 is taken then"],
+              ["2026-07-07|g1|b1", "No activity fits here"]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "protocolPlace-008",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["lake", "arts", "golf"],
+          "cells": { "filled": 18, "total": 18 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["lake", { "extra": 0, "goal": 3, "placed": 3, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 6, "short": 0 }],
+              ["golf", { "extra": 0, "goal": 0, "placed": 6, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 18,
+            "priorities": [{ "met": 3, "priority": "high", "total": 3 }],
+            "spread": { "days": 12, "sessions": 12 },
+            "stillNeeded": 0,
+            "total": 18,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "protocolPlace-009",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["arts", "swim"],
+          "cells": { "filled": 2, "total": 2 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": true,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["arts", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["swim", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 2,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 0,
+            "total": 2,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "protocolPlace-010",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["arts", "swim", "golf"],
+          "cells": { "filled": 3, "total": 3 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["arts", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["swim", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["golf", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 3,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 0,
+            "total": 3,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    }
+  ]
+}

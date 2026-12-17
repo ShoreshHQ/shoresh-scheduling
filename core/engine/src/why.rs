@@ -1,0 +1,219 @@
+//! Protocol step 9 as a whole, write the why (`engine.js` from checkWeek on the week kept to its
+//! answer): the finished week checked ([`crate::checks`]), each dot, Open cell and note said in
+//! the camp's words ([`crate::words`]), its measure ([`crate::measure`]) and the notes kept with
+//! it ([`crate::notes`]). [`state`] answers as the rulebook's step 9 cases hold it
+//! (`rulebook/js/steps.js` whyState).
+
+use std::collections::HashMap;
+
+use serde_json::{Map, Value, json};
+
+use crate::at_camp::at_camp;
+use crate::check_inputs::places_by_id;
+use crate::checks::{CheckModel, ShownDay, check_week};
+use crate::js::{JsMap, text, truthy};
+use crate::kept::lock_key;
+use crate::measure::{Listed, measure_week};
+use crate::notes::{notes_of, why_of};
+use crate::read::{Model, read_setup};
+use crate::setup::{list, read_parts_of_day};
+use crate::terms::Terms;
+use crate::words::{Named, blank_setup_note, floor_note, open_why, reason_for};
+
+/// What the build hands step 9 beside the camp: the finished week (a week case's `week`: its
+/// days, Open cells with their codes, blank settings and floor) and the placements it kept as the
+/// director's (`given.locked`).
+pub struct Finished<'a> {
+    /// The week as built.
+    pub week: &'a Value,
+    /// The placements kept ("date|groupId|firstBlockId").
+    pub locked: Vec<String>,
+}
+
+fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
+    model
+        .acts
+        .iter()
+        .map(|a| {
+            let set = model.eligibility.get(&a.id).map_or(&[][..], Vec::as_slice);
+            let out = model
+                .group_ids
+                .iter()
+                .filter(|g| !set.contains(g))
+                .map(|g| text(Some(g)))
+                .collect();
+            (text(Some(&a.id)), out)
+        })
+        .collect()
+}
+
+/// Step 9 on a camp's finished week, as the step 9 cases hold it; null when setup stops the
+/// build at step 1.
+pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
+    let Ok(model) = read_setup(camp) else {
+        return Value::Null;
+    };
+    let t = Terms::new(camp.get("campWords"));
+    let replaced = list(camp.get("replacedDates"));
+    let days: Vec<ShownDay> = list(done.week.get("days"))
+        .iter()
+        .filter(|d| !d.get("dateValue").is_some_and(|v| replaced.contains(v)))
+        .filter_map(ShownDay::read)
+        .collect();
+    let parts = read_parts_of_day(camp.get("timeBlocks"));
+    let mut divisions = JsMap::new();
+    for g in model.groups.values() {
+        divisions.set(g.id.clone(), g.division.clone());
+    }
+    let not_for = not_for(&model);
+    let m = &model;
+    let check = CheckModel {
+        activities: &model.acts,
+        locations: places_by_id(camp.get("locations")),
+        divisions,
+        every_activity: &model.every_activity,
+        set_time_locations: &model.set_time_location,
+        elective_places: &model.elective_places,
+        not_for: not_for.clone(),
+        is_away: Box::new(move |g, b| {
+            m.groups.get(&Value::from(g)).is_some_and(|grp| {
+                let part = parts.get(&Value::from(b)).filter(|p| truthy(Some(p)));
+                !at_camp(grp.availability.as_str(), part.and_then(Value::as_str))
+            })
+        }),
+        locked: done.locked.clone(),
+        is_locked_open: Box::new(move |g, date, b| {
+            m.locks.contains(&lock_key(
+                &Value::from(date),
+                &Value::from(g),
+                &Value::from(b),
+            ))
+        }),
+        others_at: Box::new(move |kind, id, d, b| {
+            let map = if kind == "place" {
+                &m.other_place
+            } else {
+                &m.other_activity
+            };
+            map.get(&Value::from(format!("{id}|{d}|{b}")))
+                .copied()
+                .unwrap_or(0.0)
+        }),
+        other_names_at: Box::new(move |loc, d, b| {
+            m.other_place_names
+                .get(&Value::from(format!("{loc}|{d}|{b}")))
+                .map(|names| names.iter().map(|n| text(Some(n))).collect())
+                .unwrap_or_default()
+        }),
+        first_day: model
+            .first_day
+            .as_f64()
+            .filter(|x| *x >= 1.0 && *x <= 7.0)
+            .map_or(1, |x| x as u32),
+    };
+    let checked = check_week(&days, &check, &t);
+
+    // The week's dots, one entry per cell of each dotted placement.
+    let mut flags = Vec::new();
+    for p in &checked.placements {
+        let Some((_, bends)) = checked.bends.iter().find(|(k, _)| *k == p.key) else {
+            continue;
+        };
+        let reason = checked
+            .flags
+            .iter()
+            .find(|(k, _)| *k == p.key)
+            .map(|(_, r)| r.clone());
+        let Some(day) = days.get(p.d) else { continue };
+        for b in p.first..p.first + p.length {
+            flags.push(json!({
+                "date": day.date,
+                "groupId": p.group_id,
+                "blockId": day.blocks.get(b).map(|x| x.id.clone()),
+                "activityId": p.id,
+                "bends": bends,
+                "reason": reason,
+            }));
+        }
+    }
+    let week = done.week;
+    let open_cells = list(week.get("openCells"));
+    let open_reasons: Vec<String> = open_cells
+        .iter()
+        .map(|c| {
+            let short = c.get("shortGroupId").filter(|v| truthy(Some(v)));
+            let named = short.or(c.get("groupId")).cloned().unwrap_or_default();
+            let activity = short
+                .and(c.get("shortActivityId"))
+                .and_then(|id| model.acts.iter().find(|a| a.id == *id))
+                .map(|a| text(Some(&a.name)))
+                .unwrap_or_default();
+            let n = Named {
+                group: model
+                    .groups
+                    .get(&named)
+                    .map(|g| text(Some(&g.name)))
+                    .unwrap_or_default(),
+                activity,
+                ..Named::default()
+            };
+            reason_for(open_why(&text(c.get("why"))).unwrap_or_default(), &n, &t)
+        })
+        .collect();
+    let setup_notes: Vec<String> = model
+        .setup_blank
+        .iter()
+        .map(|(field, _, name)| blank_setup_note(field, &text(Some(name)), &t))
+        .collect();
+    let notes = notes_of(open_cells, list(week.get("setupBlank")), week.get("floor"));
+    let floor_reason = notes
+        .get("floor")
+        .filter(|f| f.is_object())
+        .map_or(Value::Null, |f| {
+            let n = |k: &str| f.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+            let name = if truthy(f.get("name")) {
+                text(f.get("name"))
+            } else {
+                String::new()
+            };
+            Value::from(floor_note(
+                &text(f.get("kind")),
+                &name,
+                n("built"),
+                n("imported"),
+                &t,
+            ))
+        });
+    let listed: Vec<Listed<'_>> = model
+        .acts
+        .iter()
+        .map(|a| Listed {
+            act: a,
+            not_for: not_for
+                .get(&text(Some(&a.id)))
+                .map_or(&[][..], Vec::as_slice),
+        })
+        .collect();
+    let measure = measure_week(&checked, &listed, &days);
+    let why = why_of(&notes, camp, &t);
+
+    let mut out: Map<String, Value> = checked.rest.clone();
+    out.insert("flags".into(), Value::Array(flags));
+    out.insert(
+        "wholeFlags".into(),
+        Value::Array(
+            checked
+                .whole_flags
+                .iter()
+                .map(|(k, v)| json!([k, v]))
+                .collect(),
+        ),
+    );
+    out.insert("openReasons".into(), json!(open_reasons));
+    out.insert("setupNotes".into(), json!(setup_notes));
+    out.insert("floorReason".into(), floor_reason);
+    out.insert("measure".into(), measure);
+    out.insert("notes".into(), notes);
+    out.insert("why".into(), why);
+    Value::Object(out)
+}

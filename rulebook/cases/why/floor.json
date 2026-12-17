@@ -1,0 +1,640 @@
+{
+  "week": "week/floor.json",
+  "cases": [
+    {
+      "id": "floor-001",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts", "canoe", "hike"],
+          "cells": { "filled": 2, "total": 4 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }],
+              ["canoe", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }],
+              ["hike", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 2,
+            "priorities": [{ "met": 1, "priority": "high", "total": 1 }],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 2,
+            "total": 4,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [
+              ["2026-07-06", "g2", "b0", "minCost", "g1", "swim"],
+              ["2026-07-06", "g2", "b1", "minCost", "g1", "swim"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Filling it would leave Bunk g1 short of swim",
+            "Filling it would leave Bunk g1 short of swim"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              [
+                "2026-07-06|g2|b0",
+                "Filling it would leave Bunk g1 short of swim"
+              ],
+              [
+                "2026-07-06|g2|b1",
+                "Filling it would leave Bunk g1 short of swim"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "floor-002",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["arts", "canoe"],
+          "cells": { "filled": 2, "total": 4 },
+          "flags": [],
+          "floorReason": "This week has 2 cells filled; the imported week has 4.",
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["arts", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["canoe", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 2,
+            "priorities": [],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 2,
+            "total": 4,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": {
+              "built": 2,
+              "imported": 4,
+              "kind": "emptier",
+              "name": null
+            },
+            "open": [
+              ["2026-07-06", "g1", "b1", "full"],
+              ["2026-07-06", "g2", "b1", "full"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Everything for Bunk g1 is taken then",
+            "Everything for Bunk g2 is taken then"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": ["This week has 2 cells filled; the imported week has 4."],
+            "open": [
+              ["2026-07-06|g1|b1", "Everything for Bunk g1 is taken then"],
+              ["2026-07-06|g2|b1", "Everything for Bunk g2 is taken then"]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "floor-003",
+      "why": {
+        "given": { "locked": ["2026-07-06|g1|b0"] },
+        "state": {
+          "activityIds": ["swim", "arts", "canoe", "hike"],
+          "cells": { "filled": 2, "total": 4 },
+          "flags": [],
+          "floorReason": "This week has 2 cells filled; the imported week has 3.",
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }],
+              ["canoe", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }],
+              ["hike", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 2,
+            "priorities": [{ "met": 1, "priority": "high", "total": 1 }],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 2,
+            "total": 4,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": {
+              "built": 2,
+              "imported": 3,
+              "kind": "emptier",
+              "name": null
+            },
+            "open": [
+              ["2026-07-06", "g2", "b0", "full"],
+              ["2026-07-06", "g2", "b1", "full"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Everything for Bunk g2 is taken then",
+            "Everything for Bunk g2 is taken then"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": ["This week has 2 cells filled; the imported week has 3."],
+            "open": [
+              ["2026-07-06|g2|b0", "Everything for Bunk g2 is taken then"],
+              ["2026-07-06|g2|b1", "Everything for Bunk g2 is taken then"]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "floor-004",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts", "canoe", "hike"],
+          "cells": { "filled": 2, "total": 4 },
+          "flags": [],
+          "floorReason": "The imported week (\"Week 1 (imported)\") no longer matches this week's days, time blocks or groups, so it wasn't compared.",
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }],
+              ["canoe", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }],
+              ["hike", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 2,
+            "priorities": [{ "met": 1, "priority": "high", "total": 1 }],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 2,
+            "total": 4,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": {
+              "built": 2,
+              "imported": null,
+              "kind": "frame",
+              "name": "Week 1 (imported)"
+            },
+            "open": [
+              ["2026-07-06", "g2", "b0", "minCost", "g1", "swim"],
+              ["2026-07-06", "g2", "b1", "minCost", "g1", "swim"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Filling it would leave Bunk g1 short of swim",
+            "Filling it would leave Bunk g1 short of swim"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [
+              "The imported week (\"Week 1 (imported)\") no longer matches this week's days, time blocks or groups, so it wasn't compared."
+            ],
+            "open": [
+              [
+                "2026-07-06|g2|b0",
+                "Filling it would leave Bunk g1 short of swim"
+              ],
+              [
+                "2026-07-06|g2|b1",
+                "Filling it would leave Bunk g1 short of swim"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "floor-005",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts", "canoe", "hike"],
+          "cells": { "filled": 5, "total": 8 },
+          "flags": [],
+          "floorReason": "The imported week (\"Week 1 (imported)\") no longer matches this week's days, time blocks or groups, so it wasn't compared.",
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["canoe", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["hike", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 5,
+            "priorities": [{ "met": 1, "priority": "high", "total": 1 }],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 3,
+            "total": 8,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": {
+              "built": 5,
+              "imported": null,
+              "kind": "frame",
+              "name": "Week 1 (imported)"
+            },
+            "open": [
+              ["2026-07-06", "g2", "b0", "minCost", "g1", "swim"],
+              ["2026-07-06", "g2", "b1", "minCost", "g1", "swim"],
+              ["2026-07-07", "g2", "b1", "full"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Filling it would leave Bunk g1 short of swim",
+            "Filling it would leave Bunk g1 short of swim",
+            "Everything for Bunk g2 is taken then"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [
+              "The imported week (\"Week 1 (imported)\") no longer matches this week's days, time blocks or groups, so it wasn't compared."
+            ],
+            "open": [
+              [
+                "2026-07-06|g2|b0",
+                "Filling it would leave Bunk g1 short of swim"
+              ],
+              [
+                "2026-07-06|g2|b1",
+                "Filling it would leave Bunk g1 short of swim"
+              ],
+              ["2026-07-07|g2|b1", "Everything for Bunk g2 is taken then"]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "floor-006",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts", "canoe", "hike"],
+          "cells": { "filled": 2, "total": 4 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }],
+              ["canoe", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }],
+              ["hike", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 2,
+            "priorities": [{ "met": 1, "priority": "high", "total": 1 }],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 2,
+            "total": 4,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [
+              ["2026-07-06", "g2", "b0", "minCost", "g1", "swim"],
+              ["2026-07-06", "g2", "b1", "minCost", "g1", "swim"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Filling it would leave Bunk g1 short of swim",
+            "Filling it would leave Bunk g1 short of swim"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              [
+                "2026-07-06|g2|b0",
+                "Filling it would leave Bunk g1 short of swim"
+              ],
+              [
+                "2026-07-06|g2|b1",
+                "Filling it would leave Bunk g1 short of swim"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "floor-007",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts", "canoe", "hike"],
+          "cells": { "filled": 2, "total": 3 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 1, "short": 0 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }],
+              ["canoe", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }],
+              ["hike", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": false,
+            "over": { "count": 0, "rows": [] },
+            "placed": 2,
+            "priorities": [{ "met": 1, "priority": "high", "total": 1 }],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 1,
+            "total": 3,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [["2026-07-06", "g2", "b1", "minCost", "g1", "swim"]],
+            "v": 1
+          },
+          "openReasons": ["Filling it would leave Bunk g1 short of swim"],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": [],
+            "open": [
+              [
+                "2026-07-06|g2|b1",
+                "Filling it would leave Bunk g1 short of swim"
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "floor-008",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "canoe", "hike", "drama"],
+          "cells": { "filled": 4, "total": 4 },
+          "flags": [],
+          "floorReason": null,
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 0, "short": 1 }],
+              ["canoe", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["hike", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["drama", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": true,
+            "over": { "count": 0, "rows": [] },
+            "placed": 4,
+            "priorities": [{ "met": 0, "priority": "high", "total": 1 }],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 0,
+            "total": 4,
+            "under": {
+              "count": 1,
+              "rows": [
+                {
+                  "goal": 1,
+                  "groups": 1,
+                  "id": "swim",
+                  "name": "swim",
+                  "placed": 0
+                }
+              ]
+            }
+          },
+          "notes": { "blank": [], "cut": 0, "floor": null, "open": [], "v": 1 },
+          "openReasons": [],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": ["swim · Bunk g1: 1 still needed"],
+          "stillNeededBy": [
+            { "activityId": "swim", "groupId": "g1", "missing": 1 }
+          ],
+          "walks": [],
+          "wholeFlags": [],
+          "why": { "notes": [], "open": [] }
+        }
+      }
+    },
+    {
+      "id": "floor-009",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["swim", "arts", "canoe", "hike", "climb"],
+          "cells": { "filled": 4, "total": 6 },
+          "flags": [],
+          "floorReason": "This week has 4 cells filled; the imported week has 5.",
+          "hasCoverageTargets": true,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["swim", { "extra": 0, "goal": 1, "placed": 0, "short": 1 }],
+              ["arts", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["canoe", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["hike", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }],
+              ["climb", { "extra": 0, "goal": 0, "placed": 1, "short": 0 }]
+            ],
+            "hasGoals": true,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": true,
+            "over": { "count": 0, "rows": [] },
+            "placed": 4,
+            "priorities": [{ "met": 0, "priority": "high", "total": 1 }],
+            "spread": { "days": 0, "sessions": 0 },
+            "stillNeeded": 2,
+            "total": 6,
+            "under": {
+              "count": 1,
+              "rows": [
+                {
+                  "goal": 1,
+                  "groups": 1,
+                  "id": "swim",
+                  "name": "swim",
+                  "placed": 0
+                }
+              ]
+            }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": {
+              "built": 4,
+              "imported": 5,
+              "kind": "emptier",
+              "name": null
+            },
+            "open": [
+              ["2026-07-06", "g2", "b1", "full"],
+              ["2026-07-06", "g2", "b2", "full"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Everything for Bunk g2 is taken then",
+            "Everything for Bunk g2 is taken then"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": ["swim · Bunk g1: 1 still needed"],
+          "stillNeededBy": [
+            { "activityId": "swim", "groupId": "g1", "missing": 1 }
+          ],
+          "walks": [],
+          "wholeFlags": [],
+          "why": {
+            "notes": ["This week has 4 cells filled; the imported week has 5."],
+            "open": [
+              ["2026-07-06|g2|b1", "Everything for Bunk g2 is taken then"],
+              ["2026-07-06|g2|b2", "Everything for Bunk g2 is taken then"]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

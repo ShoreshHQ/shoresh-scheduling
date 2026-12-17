@@ -1,0 +1,106 @@
+{
+  "week": "week/properties.json",
+  "cases": [
+    {
+      "id": "properties-001",
+      "why": {
+        "given": { "locked": [] },
+        "state": {
+          "activityIds": ["a0", "a1", "a2", "a3"],
+          "cells": { "filled": 12, "total": 16 },
+          "flags": [
+            {
+              "activityId": "a0",
+              "bends": ["weeklyMax"],
+              "blockId": "b2",
+              "date": "2026-07-07",
+              "groupId": "g0",
+              "reason": "Over its weekly limit"
+            },
+            {
+              "activityId": "a0",
+              "bends": ["weeklyMax"],
+              "blockId": "b2",
+              "date": "2026-07-07",
+              "groupId": "g1",
+              "reason": "Over its weekly limit"
+            }
+          ],
+          "floorReason": null,
+          "hasCoverageTargets": false,
+          "hasSpreadTargets": false,
+          "leading": [],
+          "lowered": {},
+          "measure": {
+            "byActivity": [
+              ["a0", { "extra": 2, "goal": 0, "placed": 4, "short": 0 }],
+              ["a1", { "extra": 0, "goal": 0, "placed": 4, "short": 0 }],
+              ["a2", { "extra": 0, "goal": 0, "placed": 4, "short": 0 }],
+              ["a3", { "extra": 0, "goal": 0, "placed": 0, "short": 0 }]
+            ],
+            "hasGoals": false,
+            "hasLimits": true,
+            "look": [],
+            "offTarget": true,
+            "over": {
+              "count": 2,
+              "rows": [
+                {
+                  "goal": 2,
+                  "groups": 2,
+                  "id": "a0",
+                  "name": "a0",
+                  "placed": 4
+                }
+              ]
+            },
+            "placed": 12,
+            "priorities": [],
+            "spread": { "days": 12, "sessions": 12 },
+            "stillNeeded": 4,
+            "total": 16,
+            "under": { "count": 0, "rows": [] }
+          },
+          "notes": {
+            "blank": [],
+            "cut": 0,
+            "floor": null,
+            "open": [
+              ["2026-07-06", "g0", "b3", "full"],
+              ["2026-07-07", "g0", "b3", "full"],
+              ["2026-07-06", "g1", "b3", "full"],
+              ["2026-07-07", "g1", "b3", "full"]
+            ],
+            "v": 1
+          },
+          "openReasons": [
+            "Everything for Bunk g0 is taken then",
+            "Everything for Bunk g0 is taken then",
+            "Everything for Bunk g1 is taken then",
+            "Everything for Bunk g1 is taken then"
+          ],
+          "overlapping": [],
+          "setupNotes": [],
+          "spread": [],
+          "spreadBy": [],
+          "stillNeeded": [],
+          "stillNeededBy": [],
+          "walks": [],
+          "wholeFlags": [
+            ["2026-07-07|g0|b2", "Over its weekly limit"],
+            ["2026-07-07|g1|b2", "Over its weekly limit"]
+          ],
+          "why": {
+            "notes": [],
+            "open": [
+              ["2026-07-06|g0|b3", "Everything for Bunk g0 is taken then"],
+              ["2026-07-07|g0|b3", "Everything for Bunk g0 is taken then"],
+              ["2026-07-06|g1|b3", "Everything for Bunk g1 is taken then"],
+              ["2026-07-07|g1|b3", "Everything for Bunk g1 is taken then"]
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
