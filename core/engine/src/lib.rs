@@ -31,6 +31,7 @@ pub mod setup;
 pub mod steps;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+pub mod week_across;
 pub mod week_fixed;
 pub mod week_never_blank;
 pub mod week_options;

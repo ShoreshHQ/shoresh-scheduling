@@ -2,7 +2,7 @@
 //! search before giving up. It runs after never-blank (step 7) on every cell still Open, and ends
 //! with each Open cell filled, proven unfillable (with the proof's reason), or said to be left when
 //! the search's work ran out (never silent, never called a proof). Then the moves between days
-//! (8.24-8.32) and the search again on the days they changed (8.26), not yet ported.
+//! ([`crate::week_across`], 8.24-8.32) and the search again on the days they changed (8.26).
 //!
 //! Why it exists ("Why each pass exists"): after never-blank bent only the weekly max (#146), 23%
 //! of cells were left Open on the 400 camps; Greg's step 8 says rearrange until every cell fills,
@@ -25,6 +25,7 @@ use serde_json::{Value, json};
 
 use crate::js::{JsMap, Ledger, compare_by, max, min, or_zero, text};
 use crate::setup::{Activity, off_key};
+use crate::week_across::move_across_days;
 use crate::week_options::{allowed, busy_at, head_of, runs_here, shortfall, tie_of};
 use crate::week_repair::Trade;
 use crate::week_rules::why::{
@@ -1730,8 +1731,25 @@ pub fn search_week(st: &mut WeekState) {
         fill_day(st, d);
     }
     raise_minimums(st);
-    // The moves between days, and the search again on the days they change, join here (GEN-8.24 to
-    // 8.32, `weekAcross.js`).
+    // Then moves between days, for minimums a day on its own can't meet (week_across).
+    let changed = move_across_days(st, false);
+    // A move since may have lifted the minimum that kept a day from filling, and a day the moves
+    // changed may now fit more in its Open cells (GEN-8.26): such days again.
+    for d in 0..st.days().len() {
+        if st.search.day_why.get(&d) == Some(&MIN_COST) || changed.contains(&d) {
+            st.search.day_why.remove(&d);
+            fill_day(st, d);
+        }
+    }
+    // The last resort, minimums first (Greg, 2026-10-26; GEN-8.29 to 8.32): only now, with every
+    // way that keeps each cell filled tried. Each day it changed is searched again.
+    let traded = move_across_days(st, true);
+    for d in 0..st.days().len() {
+        if traded.contains(&d) {
+            st.search.day_why.remove(&d);
+            fill_day(st, d);
+        }
+    }
     st.looks_used = u64::try_from(LOOK_LIMIT - st.search.looks_left).unwrap_or(0);
 }
 
