@@ -11,7 +11,7 @@
 import { generateWeekSteps, measureWeek, notesOf, whyOf } from "c/engine";
 import { actsAsBuilt } from "../../force-app/main/default/lwc/engine/sameness";
 import { identity } from "../../force-app/main/default/lwc/engine/grid";
-import { engineInput } from "./adapter";
+import { engineInput, inSeason } from "./adapter";
 
 const pairs = (map) => [...map];
 
@@ -268,10 +268,12 @@ export function watchedBuild(camp, only = STEPS) {
       }
     }
   };
-  const steps = generateWeekSteps(input, watch);
-  for (let s = steps.next(); !s.done; s = steps.next()) {
-    // Run to the end; the watcher writes the steps down.
-  }
+  inSeason(camp, () => {
+    const steps = generateWeekSteps(input, watch);
+    for (let s = steps.next(); !s.done; s = steps.next()) {
+      // Run to the end; the watcher writes the steps down.
+    }
+  });
   return { steps: out, why };
 }
 

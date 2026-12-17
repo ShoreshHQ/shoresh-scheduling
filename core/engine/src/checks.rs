@@ -146,6 +146,9 @@ pub struct CheckModel<'a> {
     pub other_names_at: OtherNamesFn<'a>,
     /// The camp's normal first day of the week.
     pub first_day: u32,
+    /// WEEK-1.7: in a season that numbers its days, the first day of its week; none when days
+    /// are named.
+    pub numbered_from: Option<u32>,
 }
 
 /// A placement: where it starts, how long it runs, what it is.
@@ -914,7 +917,7 @@ impl<'a> Ctx<'a> {
                     "groupId": p.group_id,
                     "blockId": day.block_id(c.b),
                     "rules": c.rules,
-                    "text": format!("{who} · {} · {}: {}", day_word(&day.date), day.block_name(c.b), c.reasons.join(" · ")),
+                    "text": format!("{who} · {} · {}: {}", day_word(&day.date, self.m.numbered_from), day.block_name(c.b), c.reasons.join(" · ")),
                 })
             })
             .collect()
@@ -975,7 +978,7 @@ impl<'a> Ctx<'a> {
                     "blockId": day.block_id(b),
                     "staffId": id,
                     "activityIds": acts.iter().map(|a| a.id.clone()).collect::<Vec<_>>(),
-                    "text": format!("{} leads {said} · {} · {}", text(Some(&name)), day_word(&day.date), day.block_name(b)),
+                    "text": format!("{} leads {said} · {} · {}", text(Some(&name)), day_word(&day.date, self.m.numbered_from), day.block_name(b)),
                 }));
             }
         }
@@ -1018,7 +1021,7 @@ impl<'a> Ctx<'a> {
                         "dateValue": day.date,
                         "groupId": gid,
                         "changes": changes,
-                        "text": format!("{gname} changes {} {changes} times on {}", area_word(self.t), day_word(&day.date)),
+                        "text": format!("{gname} changes {} {changes} times on {}", area_word(self.t), day_word(&day.date, self.m.numbered_from)),
                     }));
                 }
             }
@@ -1098,9 +1101,10 @@ impl<'a> Ctx<'a> {
                     let missing = goal - done;
                     let day = DAY_NAMES.get(by_day as usize).copied().unwrap_or_default();
                     spread.push(Value::from(format!(
-                        "{} · {gname}: {} still needed by {day}",
+                        "{} · {gname}: {} still needed by {}",
                         text(Some(&act.name)),
-                        n(missing)
+                        n(missing),
+                        spoken_weekday(day, self.m.numbered_from)
                     )));
                     spread_by.push(json!({ "activityId": act.id, "groupId": gid, "missing": num(missing), "byDay": day }));
                 }
@@ -1185,11 +1189,38 @@ const DAY_NAMES: [&str; 8] = [
     "Sunday",
 ];
 
-/// A date as the lines say it: its weekday (a season with named days).
-pub fn day_word(date: &str) -> &'static str {
-    weekday_of(Some(&Value::from(date)))
-        .and_then(|w| DAY_NAMES.get(w as usize).copied())
-        .unwrap_or("")
+/// WEEK-1.7: a weekday (1 Monday ... 7 Sunday) in a season that numbers its days from
+/// `first_day`: "Day 3", restarting every week.
+fn numbered(weekday: u32, first_day: u32) -> String {
+    format!(
+        "Day {}",
+        (i64::from(weekday) - i64::from(first_day) + 7).rem_euclid(7) + 1
+    )
+}
+
+/// A date as the lines say it (`checks.js` dayWord): its weekday, or "Day 3" in a season that
+/// numbers its days (`numbered`: the first day of its week, WEEK-1.7).
+pub fn day_word(date: &str, numbered_from: Option<u32>) -> String {
+    let weekday = weekday_of(Some(&Value::from(date)));
+    match (weekday, numbered_from) {
+        (Some(w), Some(first)) => numbered(w, first),
+        _ => weekday
+            .and_then(|w| DAY_NAMES.get(w as usize).copied())
+            .unwrap_or("")
+            .to_owned(),
+    }
+}
+
+/// A stored weekday as a person reads it (`c/dayNames` spokenWeekday): "Day 3" in a numbered
+/// season, else as it is.
+fn spoken_weekday(name: &str, numbered_from: Option<u32>) -> String {
+    match (
+        DAY_NAMES.iter().position(|d| !d.is_empty() && *d == name),
+        numbered_from,
+    ) {
+        (Some(w), Some(first)) => numbered(u32::try_from(w).unwrap_or(0), first),
+        _ => name.to_owned(),
+    }
 }
 
 /// The rules in the order they give way, then busy at an overlapping time, then When it runs.
@@ -1347,6 +1378,7 @@ mod tests {
             others_at: Box::new(|_, _, _, _| 0.0),
             other_names_at: Box::new(|_, _, _| Vec::new()),
             first_day: 1,
+            numbered_from: None,
         };
         let checked = check_week(&shown, &check, &Terms::default());
         let dotted: Vec<&str> = checked.bends.iter().map(|(k, _)| k.as_str()).collect();

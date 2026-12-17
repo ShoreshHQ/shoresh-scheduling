@@ -49,6 +49,19 @@ fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
         .collect()
 }
 
+/// WEEK-1.7: a season that numbers its days says them from the first day of its week (the
+/// case's `dayNaming`, as a screen sets `c/dayNames` for its season).
+fn numbered_from(camp: &Value) -> Option<u32> {
+    let naming = camp.get("dayNaming")?;
+    if !truthy(naming.get("numbered")) {
+        return None;
+    }
+    naming
+        .get("firstDay")
+        .and_then(Value::as_u64)
+        .and_then(|d| u32::try_from(d).ok())
+}
+
 /// Step 9 on a camp's finished week, as the step 9 cases hold it; null when setup stops the
 /// build at step 1.
 pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
@@ -112,6 +125,7 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
             .as_f64()
             .filter(|x| *x >= 1.0 && *x <= 7.0)
             .map_or(1, |x| x as u32),
+        numbered_from: numbered_from(camp),
     };
     let checked = check_week(&days, &check, &t);
 

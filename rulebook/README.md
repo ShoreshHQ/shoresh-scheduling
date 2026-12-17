@@ -49,6 +49,9 @@ This folder sits at the top of the repository for now. When the repository is la
   record's `id`, or the record itself when the engine reads its name too (`staffMember`).
 - `locks`, `otherPrograms`: already plain (`{ date, groupId, blockId }` and so on).
 - `campWords`: the camp's own words for Shoresh's terms, as the camp set them, when not standard.
+- `dayNaming`: `{ numbered, firstDay }` in a season that numbers its days (WEEK-1.7), as a screen
+  sets it for its season before it builds (`c/dayNames` setDayNaming; `js/adapter.js` inSeason);
+  left out, days are named.
 
 **`week`**, what must come out: everything the engine answers (`ok`, `days`, `flags`,
 `openCells`, `moved`, `stillNeeded`, `stillNeededBy`, `spread`, `spreadBy`, `cells`, `floor`,
@@ -121,6 +124,8 @@ step 9, write the why (`docs/engine/protocol.md`, step 9), on the week that buil
   with each running activity as the screens list it) and the `notes` kept with the saved week with
   what they say read back for the Why list (`why`, `notes.js` whyOf).
 - `why` is null where setup stops the build at step 1.
+- Reading notes kept on a saved week (`notes.js` readNotes, GEN-10.15: damaged or of another
+  version) is not here: a build never makes such notes, so it stays with the screens.
 
 `npm run rulebook:why` makes them from the week cases (`harvest/makeWhy.js`, through the same
 step watcher as the step cases); CI checks them (`__tests__/why-*.test.js`).
@@ -181,6 +186,11 @@ The cases are a picture of the engine as it stands (the characterization tests o
    one case citing both tests. Record ids some tests write the Salesforce way (`a0A000000000050AAA`)
    become short ones (`a0001`), numbered in their own order so ties break the same way. Four weeks built while a test steered the engine through a test
    hook are left out (listed in `make.js`). Then it writes `cases/week/`.
+
+3. `npm run rulebook:synthetic` writes `cases/week/synthetic.json`: made-up camps
+   (`harvest/makeSynthetic.js`) for paths no engine test's camp reaches: a short week whose
+   minimums the camp lowered, a season that numbers its days, and so many Open cells that the
+   notes kept with the week are trimmed.
 
 Make them again only when the engine's behaviour is meant to change, and say which cases changed
 and why in the pull request.

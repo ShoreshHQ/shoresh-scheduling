@@ -4,7 +4,7 @@
  * The case files are dealt into SHARDS test files by size, so Jest's workers share them.
  */
 import { generateWeek } from "c/engine";
-import { engineInput } from "./adapter";
+import { engineInput, inSeason } from "./adapter";
 import { canonical, comparedWeek } from "./canonical";
 import { stepsOf, watchedBuild } from "./steps";
 
@@ -45,7 +45,9 @@ export function runWeekCases(n) {
       fs.readFileSync(path.join(WEEK, file), "utf8")
     );
     it.each(cases.map((c) => [c.id, c]))("%s", (id, c) => {
-      const built = canonical(comparedWeek(generateWeek(engineInput(c.camp))));
+      const built = canonical(
+        comparedWeek(inSeason(c.camp, () => generateWeek(engineInput(c.camp))))
+      );
       expect(built).toBe(canonical(c.week));
     });
   });
