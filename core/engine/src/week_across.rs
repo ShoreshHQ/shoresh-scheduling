@@ -757,4 +757,164 @@ mod tests {
         assert!(changed.is_empty() && st.assigned.is_empty());
         assert_eq!(before - st.search.work_left, PASS_WORK);
     }
+
+    /// A week of `days` days, each with blocks b0 and b1, these groups (rows all Open), these
+    /// activities, eligibility rows and places; ready for the search, nothing placed.
+    fn week(days: usize, groups: &[&str], activities: &Value, elig: &Value) -> WeekState {
+        let blocks = json!([{ "id": "b0", "startTime": "09:00", "endTime": "10:00" },
+                            { "id": "b1", "startTime": "10:00", "endTime": "11:00" }]);
+        let ids: Vec<Value> = groups.iter().map(|g| json!({ "id": g })).collect();
+        let days: Vec<Value> = (0..days)
+            .map(|d| {
+                json!({ "dateValue": format!("2026-07-{:02}", 6 + d), "blocks": blocks,
+                        "groups": ids, "items": [], "rows": vec![","; groups.len()] })
+            })
+            .collect();
+        let named: Vec<Value> = groups
+            .iter()
+            .map(|g| json!({ "id": g, "name": g }))
+            .collect();
+        let camp = json!({ "programId": "p", "weekId": "w", "groups": named,
+                           "activities": activities, "eligibilities": elig, "days": days,
+                           "locations": [{ "id": "lake", "name": "Lake" }] });
+        let mut st = WeekState::new(&read_setup(&camp).unwrap());
+        read_grid(&mut st);
+        draw_tie_keys(&mut st);
+        crate::week_search::start_search(&mut st);
+        st
+    }
+
+    fn put(st: &mut WeekState, act: &str, g: &str, d: usize, b: &str) {
+        let a = st.acts[st.act_by_id(act).unwrap()].clone();
+        st.place(&a, g, d, b);
+    }
+
+    fn act_index(st: &WeekState, id: &str) -> usize {
+        st.search
+            .acts
+            .iter()
+            .position(|a| a.id == json!(id))
+            .unwrap()
+    }
+
+    /// What a chain changed: (group, day, block, from, to).
+    type Change = (String, usize, String, Option<String>, Option<String>);
+
+    fn changes(moves: Option<Vec<Moved>>) -> Option<Vec<Change>> {
+        moves.map(|ms| {
+            ms.into_iter()
+                .map(|m| (m.g, m.d, m.b, m.from, m.to))
+                .collect()
+        })
+    }
+
+    fn change(g: &str, d: usize, b: &str, from: Option<&str>, to: Option<&str>) -> Change {
+        (
+            g.into(),
+            d,
+            b.into(),
+            from.map(Into::into),
+            to.map(Into::into),
+        )
+    }
+
+    /// GEN-8.26: outside the last resort a chain never leaves a day with more Open cells, even
+    /// when the week as a whole has fewer. Moving two-block Arts from Monday to Tuesday for a
+    /// second Swim on Monday would leave Monday's second cell Open; Swim goes in on Tuesday.
+    #[test]
+    fn gen_8_26_no_day_ends_with_more_open() {
+        let acts = json!([
+            { "id": "swim", "name": "Swim", "timesPerWeekMin": 2 },
+            { "id": "arts", "name": "Arts", "length": 2, "timesPerWeekMin": 1 }
+        ]);
+        let mut st = week(3, &["g"], &acts, &json!([]));
+        put(&mut st, "arts", "g", 0, "b0");
+        put(&mut st, "swim", "g", 2, "b0");
+        let swim = act_index(&st, "swim");
+        let (_, moves) = best_chain(&mut st, &json!("g"), swim, PAIR_WORK, false);
+        assert_eq!(
+            changes(moves),
+            Some(vec![change("g", 1, "b0", None, Some("swim"))])
+        );
+    }
+
+    /// The Lake holds one group: Swim for g there needs h's two-block Canoe out.
+    fn lake_week(days: usize, extra: &Value) -> WeekState {
+        let mut acts = vec![
+            json!({ "id": "swim", "name": "Swim", "location": "lake", "timesPerWeekMin": 1 }),
+            json!({ "id": "canoe", "name": "Canoe", "location": "lake", "length": 2 }),
+        ];
+        acts.extend(extra.as_array().unwrap().iter().cloned());
+        let elig = json!([
+            { "id": "e-swim", "activity": "swim", "group": "g" },
+            { "id": "e-canoe", "activity": "canoe", "group": "h" },
+            { "id": "e-arts", "activity": "arts", "group": "h" },
+            { "id": "e-crafts", "activity": "crafts", "group": "g" },
+            { "id": "e-games", "activity": "games", "group": "g" }
+        ]);
+        let mut st = week(days, &["g", "h"], &Value::Array(acts), &elig);
+        put(&mut st, "canoe", "h", 0, "b0");
+        st
+    }
+
+    /// GEN-8.30: the last resort leaves a cell Open only when each one saves a session short.
+    /// Swim for g means taking out h's two-block Canoe, and nothing else fits h then: two cells
+    /// Open to save one session, so no chain.
+    #[test]
+    fn gen_8_30_each_cell_left_open_saves_a_session() {
+        let extra = json!([
+            { "id": "crafts", "name": "Crafts" },
+            { "id": "games", "name": "Games" }
+        ]);
+        let mut st = lake_week(1, &extra);
+        put(&mut st, "crafts", "g", 0, "b0");
+        put(&mut st, "games", "g", 0, "b1");
+        let swim = act_index(&st, "swim");
+        let before = st.search.work_left;
+        let (work, moves) = best_chain(&mut st, &json!("g"), swim, PAIR_WORK, true);
+        assert!(moves.is_none());
+        // GEN-8.28: every move tried is charged to the search's budget.
+        assert!(work > 0);
+        assert_eq!(before - st.search.work_left, work);
+    }
+
+    /// GEN-8.30: the last resort leaves as few cells Open as it can before it saves the most.
+    /// Swim for g on Monday takes out h's Canoe: Arts gives h its minimum in one cell and the
+    /// other is left Open (two sessions saved, no fewer Open). Swim on Tuesday saves one and
+    /// fills a cell, so it is the one kept.
+    #[test]
+    fn gen_8_30_the_last_resort_leaves_fewest_open_first() {
+        let extra = json!([{ "id": "arts", "name": "Arts", "timesPerWeekMin": 1 }]);
+        let mut st = lake_week(2, &extra);
+        let swim = act_index(&st, "swim");
+        let (_, moves) = best_chain(&mut st, &json!("g"), swim, PAIR_WORK, true);
+        assert_eq!(
+            changes(moves),
+            Some(vec![change("g", 1, "b0", None, Some("swim"))])
+        );
+    }
+
+    /// GEN-8.31: a chain that fills an Open cell moves that cell's Open to one it empties: at the
+    /// same time first, then in the same group, else the chain's first; the rest are traded.
+    #[test]
+    fn gen_8_31_a_moved_open_cell_prefers_the_same_group() {
+        let acts = json!([{ "id": "swim", "name": "Swim", "timesPerWeekMin": 1 }]);
+        let mut st = week(2, &["g", "h"], &acts, &json!([]));
+        let m = |g: &str, d: usize, b: &str, from: Option<&str>, to: Option<&str>| Moved {
+            g: g.into(),
+            d,
+            b: b.into(),
+            from: from.map(Into::into),
+            to: to.map(Into::into),
+        };
+        let moves = [
+            m("h", 0, "b1", Some("swim"), None),
+            m("g", 1, "b1", Some("swim"), None),
+            m("g", 0, "b0", None, Some("swim")),
+        ];
+        let need = st.acts[0].clone();
+        note_trades(&mut st, &json!("g"), &need, &moves);
+        let traded: Vec<&String> = st.search.trade_open.keys().collect();
+        assert_eq!(traded, ["h|0|b1"]);
+    }
 }
