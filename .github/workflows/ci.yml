@@ -226,18 +226,149 @@ jobs:
           console.log(ok ? 'sf found and started' : 'sf not found');
           process.exit(ok ? 0 : 1); })"
 
+  core-changes:
+    # Whether this change touches the Rust core or what it is held to (core/README.md): the core
+    # jobs below run only then. Pushes to main, nightly and by-hand runs: always. When in doubt
+    # (the changed files can't be listed): run.
+    name: Which core checks this change needs
+    runs-on: ubuntu-24.04
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - name: Decide from the changed files
+        id: decide
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+            echo "run=yes" | tee -a "$GITHUB_OUTPUT"
+          elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
+            echo "Could not list the changed files, so running the core checks."
+            echo "run=yes" | tee -a "$GITHUB_OUTPUT"
+          elif grep -qE '^(core/|rulebook/|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
+            echo "run=yes" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "Nothing in core/, rulebook/ or the core's checks changed."
+            echo "run=no" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  core-engine:
+    # The Rust core on each system a camp's computer or a server may run: the same inputs must
+    # give the same output on every machine (the conversion plan's checks). Format, Clippy with
+    # every warning an error, the tests, and the shared rulebook byte for byte (docs/ci-setup.md).
+    name: Core engine on ${{ matrix.os }}
+    needs: core-changes
+    if: ${{ needs.core-changes.outputs.run != 'no' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: core
+    env:
+      RUSTFLAGS: -D warnings
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Files as they are in the repository (no Windows line endings)
+        working-directory: .
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+      - name: The Rust pinned in core/rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: core-${{ runner.os }}-${{ hashFiles('core/rust-toolchain.toml', 'core/Cargo.lock') }}
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy, every warning an error
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+      - name: The shared rulebook, byte for byte
+        # Prints each case file: ported files' passes, and the week cases not yet ported, counted.
+        # Fails if a ported case fails or a case file is neither ported nor listed as not yet.
+        run: cargo run --locked -p engine --bin rulebook
+
+  core-wasm:
+    # The engine as the one WebAssembly file a Salesforce screen and a Cloudflare Worker load
+    # (core/README.md), loaded bare in Node and checked against the rulebook's cell cases.
+    name: Core engine as WebAssembly
+    needs: core-changes
+    if: ${{ needs.core-changes.outputs.run != 'no' }}
+    runs-on: ubuntu-24.04
+    env:
+      RUSTFLAGS: -D warnings
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: The Rust pinned in core/rust-toolchain.toml
+        working-directory: core
+        run: rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: core-wasm-${{ hashFiles('core/rust-toolchain.toml', 'core/Cargo.lock') }}
+      - name: Clippy on the WebAssembly exports, every warning an error
+        # wasm.rs is built only for wasm32, so the jobs above never lint it.
+        working-directory: core
+        run: cargo clippy --locked --lib -p engine --target wasm32-unknown-unknown -- -D warnings
+      - name: Build the WebAssembly
+        working-directory: core
+        run: cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
+      - name: Load it bare and ask it the rulebook's cell and at-camp cases
+        run: node scripts/engine-wasm-check.mjs core/target/wasm32-unknown-unknown/release/engine.wasm
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-wasm
+          path: core/target/wasm32-unknown-unknown/release/engine.wasm
+
   static:
     # The one check the merge procedure looks for: passes only when all the jobs above pass.
     name: LWC Jest and Code Analyzer
     runs-on: ubuntu-24.04
-    needs: [jest, jest-namespaced, code-analyzer, connector]
+    needs:
+      [
+        jest,
+        jest-namespaced,
+        code-analyzer,
+        connector,
+        core-changes,
+        core-engine,
+        core-wasm
+      ]
     if: ${{ always() }}
     steps:
       - name: All quick checks passed
         env:
-          RESULTS: ${{ needs.jest.result }} ${{ needs.jest-namespaced.result }} ${{ needs.code-analyzer.result }} ${{ needs.connector.result }}
+          RESULTS: ${{ needs.jest.result }} ${{ needs.jest-namespaced.result }} ${{ needs.code-analyzer.result }} ${{ needs.connector.result }} ${{ needs.core-changes.result }}
+          # The core jobs may be skipped only when "Which core checks" said this change doesn't need them.
+          CORE_RUN: ${{ needs.core-changes.outputs.run }}
+          CORE_RESULTS: ${{ needs.core-engine.result }} ${{ needs.core-wasm.result }}
         run: |
-          echo "LWC Jest / namespaced Jest / Code Analyzer / Connector on each system: $RESULTS"
+          echo "LWC Jest / namespaced Jest / Code Analyzer / Connector on each system / which core checks: $RESULTS"
+          echo "Core engine on each system / as WebAssembly (needed: ${CORE_RUN:-unknown}): $CORE_RESULTS"
+          for r in $CORE_RESULTS; do
+            if [ "$r" = "skipped" ] && [ "$CORE_RUN" = "no" ]; then
+              continue
+            fi
+            RESULTS="$RESULTS $r"
+          done
           for r in $RESULTS; do
             if [ "$r" != "success" ]; then
               echo "::error::A quick check did not pass ($RESULTS). Open the failed job above."

@@ -1,0 +1,32 @@
+# The core's Rust: the same on every platform (docs/conversion/core.md). One crate for now,
+# the engine; the other rules (step 4 of the conversion plan) join as members beside it.
+[workspace]
+resolver = "3"
+members = ["engine"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100.1"
+license-file = "../LICENSE"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+# No panic may reach the WebAssembly boundary (docs/conversion/core-shape.md, section 2): code
+# reachable from an export returns a failure instead. Tests may still unwrap (clippy.toml).
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"
+todo = "deny"
+unimplemented = "deny"
+
+[profile.release]
+# Small WebAssembly: one copy goes into the Salesforce package and one onto Cloudflare.
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
