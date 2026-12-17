@@ -110,6 +110,10 @@ code words in `code`.
   exact request.
 - **Support code:** "For support: K7Q-4MX.", pointing to one Error Log entry.
 - **Refusal:** Shoresh saying no in its own words.
+- **Failure / Problem** (core code words, `core-shape.md`): anything the core answers instead of a
+  result, one of Refused (a refusal), ChangedSince (someone else's change since it was read) or
+  Unexplained (with a support code); a Problem is what went wrong as data, before it is said in the
+  camp's words.
 - **Terms gate:** Terms of Use and AI Use Policy, accepted once per org by an admin.
 - **Outside system / source system / batch / capability / key:** CampMinder and similar; up to 200
   records sent at once; one door's logic; an integration login.
