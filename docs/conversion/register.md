@@ -49,7 +49,7 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 | 33 | Import save steps repeated (`ImportListSaves.run` vs `ImportSetupSaves.save`); coverage rows built by hand though `ImportWhoKinds.Kind.row` exists | 4 | SAME | A:32, A:226 |
 | 34 | Outside keys: `OutsideOwned` copied line for line in `StaffMemberTriggerHandler` | 4 | SAME | A:227 |
 | 35 | Small Apex copy-paste pairs (`rainOf`, `AgentSpecialCell.save`≈`AgentUndoSpecial.save`, `blockIn`, "camp of the season" query five times) | 4 | SAME | A:228 |
-| 36 | Text fitting into the 131k field done two different ways | 4 | SAME | A:229 |
+| 36 | Text fitting into the 131k field done two different ways | 4 | CHANGES | A:229 |
 | 37 | "A, B and C" joining: four in Apex, five or more in screens, and **commas differ on screen** ("A, B, and C" vs "A, B and C"). One copy means one comma style | 5 | CHANGES | A:230, S:132 |
 
 ## B. Near-duplicates inside the engine (step 3, all SAME)
@@ -156,4 +156,4 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 | 100 | `AgentDeleteSeason.run:46` and `AgentApplyToOtherWeeks.run:146` depend on state left by `preview()`, with no fallback | 4 | SAME | A:267 |
 
 Not a register item: typing Shoresh's standard camp word in any capitals clears the camp word.
-Greg confirmed today's behaviour on 2026-12-16 (A:180); it is in `unwritten-rules.md` as a rule to write.
+Greg confirmed today's behaviour on 2026-12-16 (A:180; P, "Decided at the stopping point"); it is in `unwritten-rules.md` as a rule to write.

@@ -99,7 +99,7 @@ missing here.
 - Shoresh's own term names win when matching (A:179).
 - **To write as a rule, behaviour confirmed by Greg (2026-12-16):** typing Shoresh's standard
   word in any capitals (for example "group / groups") counts as clearing the camp word, so
-  Shoresh's standard "Group" shows. Keep today's behaviour (CampLabels.cls:243; A:180).
+  Shoresh's standard "Group" shows. Keep today's behaviour (CampLabels.cls:243; A:180; P, "Decided at the stopping point").
 
 ## Setup defaults and typed values (Apex)
 - A new program runs on every day another program runs; the first gets Monday-Friday (A:182).
