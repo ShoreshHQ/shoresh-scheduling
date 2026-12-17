@@ -207,6 +207,9 @@ jobs:
           - os: ubuntu-24.04
             node: 26
     runs-on: ${{ matrix.os }}
+    # A run takes 1 to 6 minutes; the default limit is 6 hours. A step that hangs stops here, with
+    # its log. Waiting for a macOS runner is not counted (docs/ci-setup.md).
+    timeout-minutes: 20
     steps:
       - name: Files as they are in the repository (no Windows line endings)
         run: git config --global core.autocrlf false

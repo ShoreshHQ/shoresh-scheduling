@@ -384,6 +384,17 @@ connector find and start it, as it does on a director's computer. Not covered: t
 installer's Windows layout and its updates (unit-tested only, from Salesforce's own Windows files), the Yes dialogs (nobody can click them in CI), and
 a real sign-in.
 
+**"Connector on macos-15" cancelled after 15 minutes, no log.** GitHub never gave the job a
+runner: its annotation reads "The job was not acquired by Runner of type hosted even after
+multiple attempts", beside the notice "Due to capacity constraints, jobs targeting macOS arm64
+runners may experience longer queue times". No step starts, the job has no runner name, and
+GitHub cancels it at 15 minutes (seen 2026-12-16 and 2026-12-17, three runs: 49865205261,
+50071807638, 50075104992). That is GitHub's macOS capacity, not our code, and no setting here
+changes it. The next run or a re-run passes (the same job takes about a minute). A run that stops
+this way at 15 minutes with no steps is that, not a test failure; a check that fails within two
+minutes with a test log is a real failure. The job's own time limit (20 minutes) is for a step
+that hangs once running; none has been seen.
+
 ## The Rust core on macOS, Windows and Linux ("Core engine on ...")
 
 The Rust core (`core/`, `core/README.md`) is held to the same output on every machine, so its
