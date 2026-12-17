@@ -153,6 +153,20 @@ module.exports = defineConfig([
     }
   },
 
+  // The shared rulebook's runner, adapter and harvest (rulebook/README.md): run only by Jest.
+  {
+    files: ["rulebook/**/*.js"],
+    languageOptions: {
+      sourceType: "module",
+      ecmaVersion: "latest",
+      globals: { ...globals.node, ...jestPlugin.environments.globals.globals }
+    },
+    plugins: {
+      eslintJs
+    },
+    extends: ["eslintJs/recommended"]
+  },
+
   // Jest mocks configuration
   {
     files: ["**/jest-mocks/**/*.js"],

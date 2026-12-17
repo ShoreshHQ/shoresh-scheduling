@@ -1,0 +1,55 @@
+{
+  "about": "Whether a group is at camp in a time block, by its availability and the block's part of day (GEN-2.6). Lifted from force-app/main/default/staticresources/RuleExamples.json, atCamp, which Apex and Camp Setup also read.",
+  "atCamp": [
+    {
+      "availability": "AllDay",
+      "partOfDay": "Morning",
+      "atCamp": true
+    },
+    {
+      "availability": "AllDay",
+      "partOfDay": "Afternoon",
+      "atCamp": true
+    },
+    {
+      "availability": "MorningOnly",
+      "partOfDay": "Morning",
+      "atCamp": true
+    },
+    {
+      "availability": "MorningOnly",
+      "partOfDay": "Afternoon",
+      "atCamp": false
+    },
+    {
+      "availability": "AfternoonOnly",
+      "partOfDay": "Morning",
+      "atCamp": false
+    },
+    {
+      "availability": "AfternoonOnly",
+      "partOfDay": "Afternoon",
+      "atCamp": true
+    },
+    {
+      "availability": null,
+      "partOfDay": "Afternoon",
+      "atCamp": true
+    },
+    {
+      "availability": "AllDay",
+      "partOfDay": null,
+      "atCamp": true
+    },
+    {
+      "availability": "MorningOnly",
+      "partOfDay": null,
+      "atCamp": false
+    },
+    {
+      "availability": "AfternoonOnly",
+      "partOfDay": null,
+      "atCamp": false
+    }
+  ]
+}
