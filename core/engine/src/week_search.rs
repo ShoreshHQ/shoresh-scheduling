@@ -1884,9 +1884,12 @@ fn region_around(st: &WeekState, u: &Slot) -> Vec<String> {
 /// many of the activity as once it gained it, and no more than its minimum.
 fn trade_holds(st: &WeekState, t: &Trade) -> bool {
     let n = f64::from(st.count(&text(Some(&t.group_id)), &text(Some(&t.activity_id))));
+    // By the activity's own id, as `actById` (a Map: the last activity with that id) holds it.
     let most = st
-        .act_by_id(&text(Some(&t.activity_id)))
-        .and_then(|i| st.acts.get(i))
+        .acts
+        .iter()
+        .rev()
+        .find(|a| a.id == t.activity_id)
         .map_or(f64::NAN, |a| a.min);
     n >= t.count && n <= most
 }
@@ -1957,6 +1960,8 @@ pub fn explain_open(st: &mut WeekState) {
 /// The search's part of the step case (`steps.js` ledgerState, step "8.10-8.18").
 pub fn state(st: &WeekState) -> (Value, Value) {
     let cost = |c: &Option<Cost>| match c {
+        // A missing activity is left out, as JS leaves out `undefined`.
+        Some(c) if c.activity_id.is_null() => json!({ "groupId": c.group_id }),
         Some(c) => json!({ "groupId": c.group_id, "activityId": c.activity_id }),
         None => Value::Null,
     };
@@ -2119,6 +2124,49 @@ mod tests {
         assert_eq!(group_day_most(&mut st, &json!("g1"), 0), None);
         assert_eq!(work - st.search.work_left, GROUP_DAY_WORK + 1);
         assert_eq!(looks - st.search.looks_left, GROUP_DAY_WORK + 1);
+    }
+
+    /// GEN-8.31: a trade's activity is found by its own id, as JS's Map finds it: the number 1 is
+    /// not the activity whose id is the text "1".
+    #[test]
+    fn gen_8_31_a_trade_finds_its_activity_by_its_own_id() {
+        let acts = json!([
+            { "id": "1", "name": "Text one", "length": 2 },
+            { "id": 1, "name": "Number one", "timesPerWeekMin": 2 }
+        ]);
+        let mut st = ready(&camp(&two_blocks(), &acts, ",", &json!([])));
+        let number_one = st.acts.iter().find(|a| a.id == json!(1)).unwrap().clone();
+        st.place(&number_one, "g1", 0, "b0");
+        let t = Trade {
+            group_id: json!("g1"),
+            activity_id: json!(1),
+            count: 1.0,
+        };
+        assert!(trade_holds(&st, &t));
+    }
+
+    fn short(keys: &[(&str, f64)]) -> Short {
+        let mut short = Ledger::new();
+        for (k, n) in keys {
+            short.set((*k).to_owned(), *n);
+        }
+        Short {
+            count: [0.0, 0.0],
+            short,
+        }
+    }
+
+    /// GEN-8.16: a cost names its group and activity; with no activity, the field is left out.
+    #[test]
+    fn gen_8_16_a_cost_with_no_activity_leaves_the_field_out() {
+        let mut st = ready(&camp(&two_blocks(), &swim(), ",", &json!([])));
+        st.search.open_cells = vec![OpenCell {
+            key: "g1|0|b0".into(),
+            why: MIN_COST,
+            cost: cost_of(&short(&[("g1", 1.0)]), &short(&[])),
+        }];
+        let (open, _) = state(&st);
+        assert_eq!(open[0]["cost"], json!({ "groupId": "g1" }));
     }
 
     const GROUP_DAY_N: usize = 10;
