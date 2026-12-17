@@ -955,7 +955,8 @@ mod tests {
             .unwrap()["camp"]
             .clone();
         REFUSED.with(|r| r.set([0, 0]));
-        crate::steps::after(&camp, crate::steps::Through::Repair).unwrap();
+        let model = crate::read::read_setup(&camp).unwrap();
+        crate::steps::build(&model, crate::steps::RUN_WORK, false, &mut |_, _| {});
         let refused = REFUSED.with(std::cell::Cell::get);
         assert!(refused[1] > 0, "refused {refused:?}");
     }

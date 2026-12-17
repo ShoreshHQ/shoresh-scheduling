@@ -11,7 +11,8 @@
 //! ([`week_place`]), and step 8's first part, the desktop's three repairs ([`week_repair`]), with
 //! step 7, never blank ([`week_never_blank`]), and step 8's second part, the search
 //! ([`week_search`]) with the moves between days ([`week_across`]), with their step-case answers
-//! ([`steps`]). Step 8's floor (8.19-8.23) and the second build are not ported yet.
+//! ([`steps`]), and step 8's floor (8.19-8.23, [`week_floor`]) with the later builds it and the
+//! minimum repair make, weighed on the week's checks ([`checks`]).
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -20,6 +21,7 @@ pub mod at_camp;
 pub mod canonical;
 pub mod cell;
 pub mod check_inputs;
+pub mod checks;
 mod door;
 mod failure;
 pub mod grid;
@@ -34,6 +36,7 @@ pub mod steps;
 mod wasm;
 pub mod week_across;
 pub mod week_fixed;
+pub mod week_floor;
 pub mod week_never_blank;
 pub mod week_options;
 pub mod week_place;

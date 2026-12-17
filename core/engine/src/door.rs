@@ -7,10 +7,9 @@
 //!   `{"answer":false}`
 //! - `{"call":"readSetup","camp":{...}}` answers what protocol step 1 read of the camp (the
 //!   rulebook's step cases, step "1")
-//! - `{"call":"fixed","camp":{...}}`, `{"call":"options",...}`, `{"call":"place",...}`,
-//!   `{"call":"repair",...}`, `{"call":"neverBlank",...}` and `{"call":"search",...}` answer the
-//!   first build's ledgers after protocol step 2, step 3, steps 4-6, step 8's repairs, step 7 and
-//!   step 8's search (step cases "2", "3", "4-6", "8.1-8.8", "7" and "8.10-8.18")
+//! - `{"call":"steps","camp":{...}}` answers every protocol step of the camp's Generate, as the
+//!   step cases hold them: `[{ step, build, state }]`, step 1 and the floor ("8.19-8.23") with
+//!   no build, then each build's steps "2", "3", "4-6", "8.1-8.8", "7" and "8.10-8.18"
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -74,21 +73,13 @@ fn call(request: &str) -> Result<Value, Failure> {
                 .ok_or_else(|| refused("requestMissing", Some("camp")))?;
             Ok(crate::read::state(&crate::read::read_setup(camp)))
         }
-        // Protocol steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18: the first build's ledgers after each.
-        "fixed" | "options" | "place" | "repair" | "neverBlank" | "search" => {
+        // Every protocol step of a Generate: step 1, each build's steps 2 to 8.10-8.18, the floor.
+        "steps" => {
             let camp = request
                 .get("camp")
                 .filter(|c| c.is_object())
                 .ok_or_else(|| refused("requestMissing", Some("camp")))?;
-            let through = match name {
-                "fixed" => crate::steps::Through::Fixed,
-                "options" => crate::steps::Through::Options,
-                "place" => crate::steps::Through::Place,
-                "repair" => crate::steps::Through::Repair,
-                "neverBlank" => crate::steps::Through::NeverBlank,
-                _ => crate::steps::Through::Search,
-            };
-            crate::steps::after(camp, through).ok_or_else(|| refused("cannotBuild", Some("camp")))
+            Ok(Value::Array(crate::steps::steps_of(camp)))
         }
         _ => Err(refused("unknownCall", Some("call"))),
     }

@@ -432,7 +432,7 @@ impl Nodes {
 }
 
 /// Whether the activity runs in this one block (`setup.js` runsAt: its first block only).
-fn runs_at(act: &Activity, b: &str, weekday: Option<u32>) -> bool {
+pub(crate) fn runs_at(act: &Activity, b: &str, weekday: Option<u32>) -> bool {
     let key = weekday.map_or_else(|| format!("{b}|null"), |w| off_key(b, w));
     !act.off.contains(&key)
 }
