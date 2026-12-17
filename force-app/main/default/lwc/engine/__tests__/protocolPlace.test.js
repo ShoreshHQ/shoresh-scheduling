@@ -209,4 +209,22 @@ describe("step 4: placing by priority", () => {
       expect(got.sort()).toEqual(["arts", "golf", "swim"]);
     }
   });
+
+  // GEN-4.4: weekly minimums near the largest number add up past it (Infinity), so the matching's
+  // spare cells, urgency and slack are infinite and their differences NaN. Pinned as a rulebook
+  // case so a port follows JavaScript's arithmetic there too.
+  it("two scarce activities whose minimums add up past the largest number still build a week (GEN-4.4)", () => {
+    const result = run({
+      groups: ["g1", "g2", "g3"].map((id) => group(id)),
+      days: 2,
+      blocks: [block(0), block(1)],
+      activities: [
+        activity("swim", { min: 1e308, max: null, atOnce: 1 }),
+        activity("arts", { min: 1e308, max: null, atOnce: 1 }),
+        activity("games", { priority: "Low", max: null, atOnce: null })
+      ]
+    });
+    expect(result.days).toHaveLength(2);
+    expect(sessionsOf(result, "swim").length).toBeGreaterThan(0);
+  });
 });

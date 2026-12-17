@@ -11,8 +11,8 @@ use serde_json::Value;
 
 use crate::grid::{Held, read_row};
 use crate::js::{
-    JsMap, compare_text, compare_values, js_space, num, number, or_empty, or_null, push_once, text,
-    truthy, whole_number,
+    JsMap, compare_text, compare_values, js_space, num, number, or_empty, or_null, push_once,
+    slice_end, text, to_number, truthy, whole_number,
 };
 
 /// Weekday names as the setup screens store them: 1 Monday ... 7 Sunday.
@@ -139,7 +139,11 @@ pub fn weekday_of(date: Option<&Value>) -> Option<u32> {
 /// GEN-3.12: the days ("YYYY-MM-DD") an early-week goal "by" a weekday counts: the first N days
 /// of this week's run, N being the named day's place counted from the camp's normal first day of
 /// the week (Monday when not given). In date order.
-pub fn early_dates(dates: &[String], by_day: u32, first_day: u32) -> Vec<String> {
+///
+/// The arithmetic is JavaScript's (`setup.js` earlyDates): `firstDay || 1` read as a number,
+/// `%` keeping the dividend's sign, and the count cut as `slice` cuts it, so a first day the
+/// setup screen can't give (9, "3", 1.5, text) gives today's answer, never a panic.
+pub fn early_dates(dates: &[String], by_day: u32, first_day: &Value) -> Vec<String> {
     let mut days: Vec<String> = dates
         .iter()
         .filter(|d| weekday_of(Some(&Value::from(d.as_str()))).is_some())
@@ -149,9 +153,14 @@ pub fn early_dates(dates: &[String], by_day: u32, first_day: u32) -> Vec<String>
     if days.is_empty() || by_day == 0 {
         return Vec::new();
     }
-    let first = if first_day == 0 { 1 } else { first_day };
-    let n = (by_day + 7 - first) % 7 + 1;
-    days.into_iter().take(n as usize).collect()
+    let first = if truthy(Some(first_day)) {
+        to_number(first_day)
+    } else {
+        1.0
+    };
+    let end = (f64::from(by_day) - first + 7.0) % 7.0 + 1.0;
+    let take = slice_end(end, days.len());
+    days.into_iter().take(take).collect()
 }
 
 /// One box of When it runs (GEN-3.14): a time block id and a weekday.
@@ -597,8 +606,11 @@ mod tests {
             .iter()
             .map(|s| (*s).to_string())
             .collect();
-        assert_eq!(early_dates(&week, 2, 1), ["2026-07-08", "2026-07-09"]);
-        assert_eq!(early_dates(&week, 2, 7).len(), 3);
+        assert_eq!(
+            early_dates(&week, 2, &json!(1)),
+            ["2026-07-08", "2026-07-09"]
+        );
+        assert_eq!(early_dates(&week, 2, &json!(7)).len(), 3);
     }
 
     /// GEN-1.1: sort order, then id by code unit; no sort order last.
