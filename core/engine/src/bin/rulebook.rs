@@ -68,7 +68,9 @@ const NOT_YET_PORTED: &[&str] = &["week/"];
 const STEPS: &str = "steps/";
 
 /// Ported protocol steps: the step's name in the case, and the door's call that answers it.
-const PORTED_STEPS: &[(&str, &str)] = &[("1", "readSetup")];
+/// Steps 2 and 3 are ported for a Generate's first build; a later one (GEN-8.4, GEN-8.21) starts
+/// from what step 8 decides, so it is counted as not yet ported until step 8 is.
+const PORTED_STEPS: &[(&str, &str)] = &[("1", "readSetup"), ("2", "fixed"), ("3", "options")];
 
 struct Tally {
     step_pass: usize,
@@ -238,8 +240,19 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
             .as_array()
             .ok_or(format!("case {id} has no steps"))?
         {
-            let name_of = step["step"].as_str().unwrap_or_default();
-            let Some((_, call)) = PORTED_STEPS.iter().find(|(s, _)| *s == name_of) else {
+            let step_name = step["step"].as_str().unwrap_or_default();
+            let later_build = step["build"].as_u64().is_some_and(|b| b > 1);
+            let name_of = if later_build {
+                format!("{step_name} (build 2+)")
+            } else {
+                step_name.to_owned()
+            };
+            let name_of = name_of.as_str();
+            let ported = PORTED_STEPS
+                .iter()
+                .find(|(s, _)| *s == step_name)
+                .filter(|_| !later_build);
+            let Some((_, call)) = ported else {
                 match t.step_not_yet.iter_mut().find(|(s, _)| s == name_of) {
                     Some(entry) => entry.1 += 1,
                     None => t.step_not_yet.push((name_of.to_owned(), 1)),

@@ -6,7 +6,9 @@
 //! ([`at_camp`]), and protocol step 1, reading and checking setup ([`setup`], [`check_inputs`],
 //! [`read`]), with what the later steps stand on: the seeded draws ([`random`]), the rules by
 //! name ([`week_rules`]), what a build keeps ([`kept`]), settings order ([`sameness`]) and the
-//! build's ledgers ([`week_state`]). Steps 2 to 8 are not ported yet.
+//! build's ledgers ([`week_state`]); protocol step 2, lay down what's fixed ([`week_fixed`]), and
+//! step 3, each cell's options ([`week_options`]), with their step-case answers ([`steps`]). Steps 4
+//! to 8 are not ported yet.
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -24,8 +26,11 @@ pub mod random;
 pub mod read;
 pub mod sameness;
 pub mod setup;
+pub mod steps;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+pub mod week_fixed;
+pub mod week_options;
 pub mod week_rules;
 pub mod week_state;
 

@@ -6,87 +6,14 @@
 //! Each ledger keeps the order its keys went in, as a JavaScript `Map` does (a key taken out and
 //! put back goes last), since later steps walk them in that order.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use serde_json::Value;
 
-use crate::js::text;
+use crate::js::{Ledger, text};
 use crate::read::Model;
 use crate::sameness::acts_as_built;
 use crate::setup::{Activity, Block, Day};
-
-/// A map in insertion order, with a key taken out and put back going last (a JavaScript `Map`),
-/// quick to look up however large.
-#[derive(Debug, Clone)]
-pub struct Ledger<V> {
-    next: u64,
-    order: BTreeMap<u64, (String, V)>,
-    at: HashMap<String, u64>,
-}
-
-impl<V> Default for Ledger<V> {
-    fn default() -> Self {
-        Self {
-            next: 0,
-            order: BTreeMap::new(),
-            at: HashMap::new(),
-        }
-    }
-}
-
-impl<V> Ledger<V> {
-    /// The key's value.
-    pub fn get(&self, key: &str) -> Option<&V> {
-        self.at
-            .get(key)
-            .and_then(|i| self.order.get(i))
-            .map(|(_, v)| v)
-    }
-
-    /// The key's value, to change.
-    pub fn get_mut(&mut self, key: &str) -> Option<&mut V> {
-        let i = *self.at.get(key)?;
-        self.order.get_mut(&i).map(|(_, v)| v)
-    }
-
-    /// Sets the key's value, keeping its place if it has one.
-    pub fn set(&mut self, key: &str, value: V) {
-        if let Some(v) = self.get_mut(key) {
-            *v = value;
-            return;
-        }
-        self.at.insert(key.to_owned(), self.next);
-        self.order.insert(self.next, (key.to_owned(), value));
-        self.next += 1;
-    }
-
-    /// Takes the key out.
-    pub fn delete(&mut self, key: &str) {
-        if let Some(i) = self.at.remove(key) {
-            self.order.remove(&i);
-        }
-    }
-
-    /// Whether it has the key.
-    pub fn has(&self, key: &str) -> bool {
-        self.at.contains_key(key)
-    }
-
-    /// The entries in order.
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &V)> {
-        self.order.values().map(|(k, v)| (k.as_str(), v))
-    }
-
-    /// How many keys.
-    pub fn len(&self) -> usize {
-        self.at.len()
-    }
-
-    /// Whether it has no keys.
-    pub fn is_empty(&self) -> bool {
-        self.at.is_empty()
-    }
-}
 
 /// Someone at a place in a block.
 #[derive(Debug, Clone, PartialEq)]
@@ -110,9 +37,15 @@ pub struct User {
     pub division: Value,
 }
 
+/// A block's id as it reads in a cell's key (`${blockId}`: "undefined" when the frame has none).
+pub fn block_text(b: &Block) -> String {
+    b.id.as_ref()
+        .map_or_else(|| "undefined".to_owned(), |id| text(Some(id)))
+}
+
 /// Block id to the ids of the day's blocks whose clock times overlap it (GEN-3.9: touching ones
 /// don't).
-pub fn overlapping_peers(blocks: &[Block]) -> Vec<(String, Vec<String>)> {
+pub fn overlapping_peers(blocks: &[Block]) -> Ledger<Vec<String>> {
     let timed: Vec<(&Block, f64, f64)> = blocks
         .iter()
         .filter_map(|b| match (b.start, b.end) {
@@ -120,14 +53,14 @@ pub fn overlapping_peers(blocks: &[Block]) -> Vec<(String, Vec<String>)> {
             _ => None,
         })
         .collect();
-    let mut peers: Vec<(String, Vec<String>)> = Vec::new();
+    let mut peers: Ledger<Vec<String>> = Ledger::new();
     for (x, xs, xe) in &timed {
         for (y, ys, ye) in &timed {
             if x.id != y.id && xs < ye && ys < xe {
-                let (xk, yk) = (text(Some(&x.key())), text(Some(&y.key())));
-                match peers.iter_mut().find(|(k, _)| *k == xk) {
-                    Some(p) => p.1.push(yk),
-                    None => peers.push((xk, vec![yk])),
+                let (xk, yk) = (block_text(x), block_text(y));
+                match peers.get_mut(&xk) {
+                    Some(p) => p.push(yk),
+                    None => peers.set(xk, vec![yk]),
                 }
             }
         }
@@ -140,13 +73,33 @@ pub fn cell_key(g: &str, d: usize, b: &str) -> String {
     format!("{g}|{d}|{b}")
 }
 
+/// A cell the build may fill (step 2, `weekFixed.js` readRow): its group, day and block, and
+/// the activities set up for the group (GEN-3.1), as indexes into [`WeekState::acts`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct Slot {
+    /// The group's id, as read.
+    pub group: Value,
+    /// The group's id as text, as it reads in a cell's key.
+    pub g: String,
+    /// The day's index.
+    pub day: usize,
+    /// The block's id as text.
+    pub block: String,
+    /// The activities set up for the group, in settings order.
+    pub eligible: Vec<usize>,
+}
+
 /// The ledgers of one build.
 #[derive(Debug, Clone)]
 pub struct WeekState {
-    /// The week's days, as read (step 1).
-    pub days: Vec<Day>,
+    /// What step 1 read: the days, groups, places, locks and settings the build works from.
+    pub model: Model,
     /// GEN-9.10: the activities in settings order, as built.
     pub acts: Vec<Activity>,
+    /// Each activity's place in [`WeekState::acts`], by id as text.
+    act_index: HashMap<String, usize>,
+    /// Each day's blocks that overlap in time (GEN-3.9), by block id.
+    pub peers_by_day: Vec<Ledger<Vec<String>>>,
     /// Each group's division, by id.
     divisions: HashMap<String, Value>,
     /// Whether the minimum repair may leave a cell for never-blank (GEN-8.4).
@@ -175,8 +128,30 @@ pub struct WeekState {
     pub elective_divisions: Ledger<Vec<Value>>,
     /// An elective set's sessions already counted at a place (GEN-2.2).
     sessions: Ledger<()>,
+    /// Cells the generator may not change, whatever they hold (step 2).
+    pub kept_keys: Ledger<()>,
+    /// Each kept cell: its item as the grid had it, and whether it is the item's first cell.
+    pub kept_cells: Ledger<(Value, bool)>,
+    /// Step 2: the cells to fill now, in order.
+    pub open_slots: Vec<Slot>,
+    /// Step 2: every Open, at-camp, unlocked cell, in order.
+    pub free_slots: Vec<Slot>,
+    /// Step 2: cells left out because the group is busy at an overlapping time (GEN-3.10).
+    pub busy_then: Ledger<Slot>,
+    /// Step 2: locked Open cells, and cells of a group setup no longer has (GEN-2.5, GEN-2.7).
+    pub locked_open: Ledger<()>,
+    /// Step 2: cells where the group isn't at camp (GEN-2.6).
+    pub away: Ledger<()>,
     /// The cells the build fills, once the grid is read (step 2).
-    pub open_slots: Option<Ledger<()>>,
+    pub open_slot_by_key: Option<Ledger<()>>,
+    /// The cells to fill by group, as indexes into [`WeekState::open_slots`].
+    pub open_slots_by_group: Ledger<Vec<usize>>,
+    /// The cells to fill by day and block (`d|b`), as indexes into [`WeekState::open_slots`].
+    pub open_slots_by_period: Ledger<Vec<usize>>,
+    /// Step 3 (GEN-3.11): each cell's tie-break draw for each activity (`cell|activity`).
+    pub tie_keys: Ledger<f64>,
+    /// Step 3 (GEN-3.12): the day indexes that count for each early-week goal (`activity|group`).
+    pub early_days: Ledger<Vec<usize>>,
     /// Open cells nothing is in yet.
     pub empty_cells: i64,
 }
@@ -189,9 +164,21 @@ impl WeekState {
             .iter()
             .map(|(id, g)| (text(Some(id)), g.division.clone()))
             .collect();
+        let acts = acts_as_built(model);
+        let act_index = acts
+            .iter()
+            .enumerate()
+            .map(|(i, a)| (text(Some(&a.id)), i))
+            .collect();
         Self {
-            days: model.days.clone(),
-            acts: acts_as_built(model),
+            model: model.clone(),
+            acts,
+            act_index,
+            peers_by_day: model
+                .days
+                .iter()
+                .map(|d| overlapping_peers(&d.blocks))
+                .collect(),
             divisions,
             lenient_repair: true,
             left_for_never_blank: false,
@@ -206,20 +193,76 @@ impl WeekState {
             activity_users: Ledger::default(),
             elective_divisions: Ledger::default(),
             sessions: Ledger::default(),
-            open_slots: None,
+            kept_keys: Ledger::default(),
+            kept_cells: Ledger::default(),
+            open_slots: Vec::new(),
+            free_slots: Vec::new(),
+            busy_then: Ledger::default(),
+            locked_open: Ledger::default(),
+            away: Ledger::default(),
+            open_slot_by_key: None,
+            open_slots_by_group: Ledger::default(),
+            open_slots_by_period: Ledger::default(),
+            tie_keys: Ledger::default(),
+            early_days: Ledger::default(),
             empty_cells: 0,
         }
     }
 
-    fn division_of(&self, g: &str) -> Value {
+    /// The week's days, as read (step 1).
+    pub fn days(&self) -> &[Day] {
+        &self.model.days
+    }
+
+    /// An activity as built, by id (`actById`).
+    pub fn act_by_id(&self, id: &str) -> Option<usize> {
+        self.act_index.get(id).copied()
+    }
+
+    /// A slot's cell key.
+    pub fn key_of(s: &Slot) -> String {
+        cell_key(&s.g, s.day, &s.block)
+    }
+
+    /// A block's index in its day (`blockIndex`: the last block of that id).
+    pub fn block_idx(&self, d: usize, b: &str) -> Option<usize> {
+        self.days()
+            .get(d)?
+            .blocks
+            .iter()
+            .rposition(|x| block_text(x) == b)
+    }
+
+    /// A day's blocks (none for a day the week doesn't have).
+    pub fn blocks_of(&self, d: usize) -> &[Block] {
+        self.days().get(d).map_or(&[], |day| day.blocks.as_slice())
+    }
+
+    /// The blocks overlapping block `b` on day `d`.
+    pub fn peers(&self, d: usize, b: &str) -> &[String] {
+        self.peers_by_day
+            .get(d)
+            .and_then(|p| p.get(b))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether the activity is set up for the group (GEN-3.1).
+    pub fn eligible(&self, act: &Activity, g: &Value) -> bool {
+        self.model
+            .eligibility
+            .get(&act.id)
+            .is_some_and(|who| who.contains(g))
+    }
+
+    pub(crate) fn division_of(&self, g: &str) -> Value {
         self.divisions.get(g).cloned().unwrap_or(Value::Null)
     }
 
     /// Adds to a count, taking the key out at 0.
-    fn bump(map: &mut Ledger<u32>, key: &str, by: i64) {
+    pub(crate) fn bump(map: &mut Ledger<u32>, key: &str, by: i64) {
         let n = map.get(key).map_or(0, |n| i64::from(*n)) + by;
         match u32::try_from(n) {
-            Ok(n) if n > 0 => map.set(key, n),
+            Ok(n) if n > 0 => map.set(key.to_owned(), n),
             _ => map.delete(key),
         }
     }
@@ -253,7 +296,7 @@ impl WeekState {
         };
         match self.place_usage.get_mut(&k) {
             Some(list) => list.push(o),
-            None => self.place_usage.set(&k, vec![o]),
+            None => self.place_usage.set(k.clone(), vec![o]),
         }
     }
 
@@ -271,7 +314,7 @@ impl WeekState {
         let division = self.division_of(g);
         match self.elective_divisions.get_mut(&k) {
             Some(list) => crate::js::push_once(list, division),
-            None => self.elective_divisions.set(&k, vec![division]),
+            None => self.elective_divisions.set(k.clone(), vec![division]),
         }
         let session = place.session_of(&Value::from(g));
         let held = format!(
@@ -280,13 +323,13 @@ impl WeekState {
             text(Some(&session))
         );
         if !session.is_null() && !self.sessions.has(&held) {
-            self.sessions.set(&held, ());
+            self.sessions.set(held.clone(), ());
             let loc = place.location_id.clone();
             self.occupy(&loc, g, d, b, None);
         }
     }
 
-    fn join_activity(&mut self, act: &Activity, g: &str, d: usize, b: &str) {
+    pub(crate) fn join_activity(&mut self, act: &Activity, g: &str, d: usize, b: &str) {
         let k = format!("{}|{d}|{b}", text(Some(&act.id)));
         let u = User {
             group_id: g.to_owned(),
@@ -294,22 +337,19 @@ impl WeekState {
         };
         match self.activity_users.get_mut(&k) {
             Some(list) => list.push(u),
-            None => self.activity_users.set(&k, vec![u]),
+            None => self.activity_users.set(k.clone(), vec![u]),
         }
     }
 
     /// The blocks a placement at block `b` covers: its head and whatever of its tail fits.
     pub fn own_blocks(&self, act: &Activity, d: usize, b: &str) -> Vec<String> {
         let mut own = vec![b.to_owned()];
-        let Some(day) = self.days.get(d) else {
-            return own;
-        };
-        let idx = day.blocks.iter().position(|x| text(Some(&x.key())) == b);
-        if let Some(idx) = idx {
+        if let Some(idx) = self.block_idx(d, b) {
+            let blocks = self.blocks_of(d);
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             for i in 1..(act.span as usize) {
-                if let Some(next) = day.blocks.get(idx + i) {
-                    own.push(text(Some(&next.key())));
+                if let Some(next) = blocks.get(idx + i) {
+                    own.push(block_text(next));
                 }
             }
         }
@@ -317,13 +357,13 @@ impl WeekState {
     }
 
     fn is_open_slot(&self, k: &str) -> bool {
-        self.open_slots.as_ref().is_some_and(|s| s.has(k))
+        self.open_slot_by_key.as_ref().is_some_and(|s| s.has(k))
     }
 
     /// Places an activity for a group at a cell, its tail included.
     pub fn place(&mut self, act: &Activity, g: &str, d: usize, b: &str) {
         let id = text(Some(&act.id));
-        self.assigned.set(&cell_key(g, d, b), id.clone());
+        self.assigned.set(cell_key(g, d, b), id.clone());
         Self::bump(&mut self.usage_count, &format!("{g}|{id}"), 1);
         Self::bump(&mut self.daily_usage, &format!("{g}|{d}|{id}"), 1);
         for (i, block) in self.own_blocks(act, d, b).into_iter().enumerate() {
@@ -332,8 +372,8 @@ impl WeekState {
                 self.empty_cells -= 1;
             }
             if i > 0 {
-                self.assigned.set(&k, id.clone());
-                self.span_tails.set(&k, ());
+                self.assigned.set(k.clone(), id.clone());
+                self.span_tails.set(k.clone(), ());
             }
             self.occupy(&act.location_id, g, d, &block, Some(act));
             self.join_activity(act, g, d, &block);
@@ -440,8 +480,9 @@ mod tests {
     fn gen_3_9_overlapping_blocks() {
         let model = read_setup(&camp()).unwrap();
         let peers = overlapping_peers(&model.days[0].blocks);
+        let got: Vec<_> = peers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         assert_eq!(
-            peers,
+            got,
             vec![
                 ("b0".to_owned(), vec!["b1".to_owned()]),
                 ("b1".to_owned(), vec!["b0".to_owned()])
