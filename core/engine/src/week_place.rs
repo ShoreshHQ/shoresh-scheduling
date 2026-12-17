@@ -37,8 +37,16 @@ fn count_of(st: &WeekState, g: &Value, act: &Activity) -> f64 {
 }
 
 /// The cell's tie-break draw for the activity; NaN when it has none, as `undefined` subtracts.
+///
+/// A key is always there: step 3 (`draw_tie_keys`) draws one for every free cell and every
+/// activity, and every cell placed here is a free cell with an activity set up for it. A key
+/// missing would make the sorts below compare NaN, which passes to the next term instead of
+/// ordering (`compare_by`), so a later change that drops one is caught here in every debug build
+/// and test run.
 fn tie(st: &WeekState, s: &Slot, act: &Activity) -> f64 {
-    tie_of(st, s, act).unwrap_or(f64::NAN)
+    let key = tie_of(st, s, act);
+    debug_assert!(key.is_some(), "no tie key for {}", WeekState::key_of(s));
+    key.unwrap_or(f64::NAN)
 }
 
 /// The cells to fill for a group, in order.

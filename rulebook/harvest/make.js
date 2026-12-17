@@ -27,7 +27,8 @@ const ID =
   /\b(?:GEN|WEEK|LOCK|SPECIAL|CORE|DIV|PROG|ELECT|CLOSE|MEMO|PUB|API)-\d+\.\d+\b/g;
 
 // The desktop comparison's camps CI builds (seeds 1-100) and the two it knows fall short (234,
-// 343); the property test's first 20 random camps and 775, which the minimum repair is pinned on.
+// 343); the property test's first 20 random camps and 775, which the minimum repair is pinned on;
+// and 54, the first random camp where a strict repair chain finds a cell it can't refill (GEN-8.7).
 // Camps 166 and 93 (repairCamps.js) need no entry: ported.test.js builds them, so the harvest has them.
 const SEEDED = [
   ...Array.from({ length: 100 }, (_, i) => ({
@@ -40,7 +41,7 @@ const SEEDED = [
     name: `desktop comparison: shared camp ${seed} (known to fall short of the desktop)`,
     spec: () => sharedCamp(seed)
   })),
-  ...[...Array.from({ length: 20 }, (_, i) => i + 1), 775].map((seed) => ({
+  ...[...Array.from({ length: 20 }, (_, i) => i + 1), 54, 775].map((seed) => ({
     file: "properties.test.js",
     name: `random camp ${seed}`,
     spec: () => randomCamp(seed)
@@ -68,7 +69,9 @@ const NAMED_UNQUOTED = [
   ["rules.test.js", "the hover reasons", ["GEN-9.6"]],
   ["rules.test.js", "other programs count against capacity", ["GEN-3.6"]],
   ["rules.test.js", "a blank setup field counts as 1", ["GEN-1.5", "GEN-1.6"]],
-  ["rules.test.js", "soft goals and what is still to place", ["GEN-9.4"]]
+  ["rules.test.js", "soft goals and what is still to place", ["GEN-9.4"]],
+  // Random camp 54: a strict repair chain can't refill a cell it emptied, so it is undone.
+  ["properties.test.js", "random camp 54", ["GEN-8.7"]]
 ];
 
 /** [{ id: "GEN-n.m", file, quotes: [...] | null (the whole file) }] from the Test column. */
