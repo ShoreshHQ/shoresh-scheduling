@@ -1,7 +1,8 @@
 //! The build's protocol steps as the rulebook's step cases hold them (`rulebook/js/steps.js`
 //! ledgerState): step 2, lay down what's fixed, step 3, each cell's options, steps 4 to 6,
-//! place by priority, and step 8's first part (8.1-8.8), the desktop's three repairs, and step 7,
-//! never blank, each answered with the build's ledgers as they stand after it.
+//! place by priority, and step 8's first part (8.1-8.8), the desktop's three repairs, step 7,
+//! never blank, and step 8's second part (8.10-8.18, with the moves between days, 8.24-8.32), the
+//! search, each answered with the build's ledgers as they stand after it.
 
 use serde_json::{Map, Value, json};
 
@@ -13,6 +14,7 @@ use crate::week_never_blank::run_never_blank;
 use crate::week_options::{draw_tie_keys, read_early_goals, tie_of};
 use crate::week_place::place_by_priority;
 use crate::week_repair::{run_repairs, start_repairs};
+use crate::week_search::{explain_open, search_week};
 use crate::week_state::{Occupant, User, WeekState};
 
 /// How far a build is taken: through step 2, or on through step 3.
@@ -28,6 +30,8 @@ pub enum Through {
     Repair,
     /// Step 7, never blank.
     NeverBlank,
+    /// Step 8, part 2 (8.10-8.18), with the moves between days (8.24-8.32): the search.
+    Search,
 }
 
 /// GEN-8.8: the most work one Generate may do, over every build it makes (`engine.js` RUN_WORK):
@@ -50,15 +54,22 @@ pub fn after(camp: &Value, through: Through) -> Option<Value> {
     read_early_goals(&mut st);
     if matches!(
         through,
-        Through::Place | Through::Repair | Through::NeverBlank
+        Through::Place | Through::Repair | Through::NeverBlank | Through::Search
     ) {
         place_by_priority(&mut st);
     }
-    if matches!(through, Through::Repair | Through::NeverBlank) {
+    if matches!(
+        through,
+        Through::Repair | Through::NeverBlank | Through::Search
+    ) {
         run_repairs(&mut st);
     }
-    if through == Through::NeverBlank {
+    if matches!(through, Through::NeverBlank | Through::Search) {
         run_never_blank(&mut st);
+    }
+    if through == Through::Search {
+        search_week(&mut st);
+        explain_open(&mut st);
     }
     Some(state(&st, through))
 }
@@ -174,6 +185,11 @@ pub fn state(st: &WeekState, through: Through) -> Value {
             out.insert("earlyDays".into(), pairs(&st.early_days, |l| json!(l)));
         }
         Through::Place | Through::Repair | Through::NeverBlank => {}
+        Through::Search => {
+            let (open, moves) = crate::week_search::state(st);
+            out.insert("openCells".into(), open);
+            out.insert("searchMoves".into(), moves);
+        }
     }
     Value::Object(out)
 }

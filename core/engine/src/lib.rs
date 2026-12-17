@@ -37,6 +37,7 @@ pub mod week_options;
 pub mod week_place;
 pub mod week_repair;
 pub mod week_rules;
+pub mod week_search;
 pub mod week_state;
 
 pub use door::answer;
