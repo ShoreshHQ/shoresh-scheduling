@@ -154,4 +154,6 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 | 98 | `ImportedWeekGuard.refuseDays:96` checks `allowed > 0`, not `trusted()`, so publish-guard writes aren't trusted for an imported week's days (checked) | 4 | CHANGES | A:268 |
 | 99 | `SetupDelete.nameOf` skips `PackageSchema`: possible namespace bug, not checked in a namespaced org | 4 | CHANGES | A:256 |
 | 100 | `AgentDeleteSeason.run:46` and `AgentApplyToOtherWeeks.run:146` depend on state left by `preview()`, with no fallback | 4 | SAME | A:267 |
-| 101 | Typing "group / groups" (lower case) for a camp word silently clears it back to Shoresh's "Group", because Apex `==` ignores capitals | 4 | CHANGES | A:180 |
+
+Not a register item: typing Shoresh's standard camp word in any capitals clears the camp word.
+Greg confirmed today's behaviour on 2026-12-16 (A:180); it is in `unwritten-rules.md` as a rule to write.

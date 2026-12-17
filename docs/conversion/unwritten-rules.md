@@ -97,8 +97,9 @@ missing here.
 ## Camp words (Apex)
 - Each must be given as "singular / plural" (A:178).
 - Shoresh's own term names win when matching (A:179).
-- Typing a word equal to Shoresh's standard one clears the camp word, ignoring capitals; whether
-  lower case should count is a question for Greg (A:180; `register.md` #101).
+- **To write as a rule, behaviour confirmed by Greg (2026-12-16):** typing Shoresh's standard
+  word in any capitals (for example "group / groups") counts as clearing the camp word, so
+  Shoresh's standard "Group" shows. Keep today's behaviour (CampLabels.cls:243; A:180).
 
 ## Setup defaults and typed values (Apex)
 - A new program runs on every day another program runs; the first gets Monday-Friday (A:182).
