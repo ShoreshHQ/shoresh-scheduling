@@ -395,6 +395,14 @@ this way at 15 minutes with no steps is that, not a test failure; a check that f
 minutes with a test log is a real failure. The job's own time limit (20 minutes) is for a step
 that hangs once running; none has been seen.
 
+**Windows: API-1.168 (reading every process) and INGEST-1.11 (a PDF read back) passed Jest's 20 s
+limit** once (run 49957481671, 2026-12-17; the runner was about 2.4 times slower that run, 83 s
+against 35 s for the connector tests, and the re-run passed). Nothing was found to cut: PowerShell
+starts once in the suite, and each PDF layout is its own camp read in its own Node process (a few
+hundred milliseconds on a Mac). So that Windows job now prints each test's time (`--verbose`). If
+either test passes the limit again, read it from those times: whether only that test stalled or the
+whole run was slow, and by how much. Don't raise the limit.
+
 ## The Rust core on macOS, Windows and Linux ("Core engine on ...")
 
 The Rust core (`core/`, `core/README.md`) is held to the same output on every machine, so its

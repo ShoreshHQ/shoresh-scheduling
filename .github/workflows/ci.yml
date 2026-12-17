@@ -220,7 +220,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Connector tests
-        run: npx jest connect/__tests__ --maxWorkers=2
+        # Windows prints each test's time (--verbose) so a test that passes Jest's limit there can
+        # be read from the log (docs/ci-setup.md).
+        run: npx jest connect/__tests__ --maxWorkers=2${{ matrix.os == 'windows-2025' && ' --verbose' || '' }}
       - name: Install Salesforce CLI
         run: npm install --global @salesforce/cli@2.154.4
       - name: The connector finds and starts the Salesforce command line
