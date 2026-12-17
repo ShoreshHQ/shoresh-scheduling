@@ -406,6 +406,22 @@ hundred milliseconds on a Mac). So that Windows job now prints each test's time 
 either test passes the limit again, read it from those times: whether only that test stalled or the
 whole run was slow, and by how much. Don't raise the limit.
 
+**Windows Defender skips three folders (a test of the cold starts).** The Windows connector job
+has one early step that tells Defender to skip the workspace, the runner's temp folder and its
+tool cache (where Node is). Only those; real-time monitoring stays on for the rest. The runner is
+a throwaway GitHub VM, so this changes nothing on any computer of ours. Times from `--verbose`
+(API-1.168 / INGEST-1.11 byGroup / allCamp / byActivity):
+
+| Run | API-1.168 | byGroup | allCamp | byActivity |
+|---|---|---|---|---|
+| before, normal (50072994174 era) | 5.7 s | 6.7 s | 0.6 s | not logged |
+| before, failing (50094644694) | over 20 s | over 20 s | 7.4 s | 1.5 s |
+| after, run 1 (50100439613) | 1.3 s | 10.6 s | 0.9 s | 0.7 s |
+
+So far: the PowerShell start dropped from 5.7 s to 1.3 s; the first PDF read did not improve
+(10.6 s). If a second run shows the same, the scanning explains the PowerShell stall and not the
+PDF one.
+
 ## The Rust core on macOS, Windows and Linux ("Core engine on ...")
 
 The Rust core (`core/`, `core/README.md`) is held to the same output on every machine, so its
