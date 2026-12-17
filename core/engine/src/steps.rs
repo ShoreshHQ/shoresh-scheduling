@@ -1,6 +1,6 @@
 //! The build's protocol steps as the rulebook's step cases hold them (`rulebook/js/steps.js`
 //! ledgerState): step 2, lay down what's fixed, step 3, each cell's options, steps 4 to 6,
-//! place by priority, and step 8's first part (8.1-8.8), the desktop's three repairs, each
+//! place by priority, and step 8's first part (8.1-8.8), the desktop's three repairs, and step 7, never blank, each
 //! answered with the build's ledgers as they stand after it.
 
 use serde_json::{Map, Value, json};
@@ -9,6 +9,7 @@ use crate::grid::identity;
 use crate::js::{Ledger, num};
 use crate::read::read_setup;
 use crate::week_fixed::read_grid;
+use crate::week_never_blank::run_never_blank;
 use crate::week_options::{draw_tie_keys, read_early_goals, tie_of};
 use crate::week_place::place_by_priority;
 use crate::week_repair::{run_repairs, start_repairs};
@@ -25,6 +26,8 @@ pub enum Through {
     Place,
     /// Step 8, part 1 (8.1-8.8): the desktop's three repairs.
     Repair,
+    /// Step 7, never blank.
+    NeverBlank,
 }
 
 /// GEN-8.8: the most work one Generate may do, over every build it makes (`engine.js` RUN_WORK):
@@ -45,11 +48,17 @@ pub fn after(camp: &Value, through: Through) -> Option<Value> {
     draw_tie_keys(&mut st);
     start_repairs(&mut st);
     read_early_goals(&mut st);
-    if matches!(through, Through::Place | Through::Repair) {
+    if matches!(
+        through,
+        Through::Place | Through::Repair | Through::NeverBlank
+    ) {
         place_by_priority(&mut st);
     }
-    if through == Through::Repair {
+    if matches!(through, Through::Repair | Through::NeverBlank) {
         run_repairs(&mut st);
+    }
+    if through == Through::NeverBlank {
+        run_never_blank(&mut st);
     }
     Some(state(&st, through))
 }
@@ -164,7 +173,7 @@ pub fn state(st: &WeekState, through: Through) -> Value {
             out.insert("tieKeys".into(), tie_digest(st));
             out.insert("earlyDays".into(), pairs(&st.early_days, |l| json!(l)));
         }
-        Through::Place | Through::Repair => {}
+        Through::Place | Through::Repair | Through::NeverBlank => {}
     }
     Value::Object(out)
 }

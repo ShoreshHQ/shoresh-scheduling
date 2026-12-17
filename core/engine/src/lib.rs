@@ -9,7 +9,9 @@
 //! build's ledgers ([`week_state`]); protocol step 2, lay down what's fixed ([`week_fixed`]), and
 //! step 3, each cell's options ([`week_options`]), steps 4 to 6, place by priority
 //! ([`week_place`]), and step 8's first part, the desktop's three repairs ([`week_repair`]), with
-//! their step-case answers ([`steps`]). Step 7 and the rest of step 8 are not ported yet.
+//! step 7,
+//! never blank ([`week_never_blank`]), with their step-case answers ([`steps`]). The rest of step 8
+//! is not ported yet.
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -31,6 +33,7 @@ pub mod steps;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 pub mod week_fixed;
+pub mod week_never_blank;
 pub mod week_options;
 pub mod week_place;
 pub mod week_repair;
