@@ -1,0 +1,53 @@
+# The core in Rust
+
+The part of Shoresh kept once for every place a camp keeps its records (the conversion plan's
+"The folders"; `docs/conversion/core.md`). The plan draws it as `shoresh/core/`; the repository
+itself is that top folder, so here it is `core/`. Today it holds the start of the week engine.
+
+| Path                               | What it holds                                                                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `rust-toolchain.toml`              | The one Rust every machine builds with (1.100.1, with the WebAssembly target)                                              |
+| `Cargo.toml`                       | The workspace and its lints: no `unsafe` (one exception, below), no `unwrap`, `expect`, `panic!` or indexing outside tests |
+| `engine/src/door.rs`               | The one door: a request in JSON, an answer or a failure back (`docs/conversion/core-shape.md`)                             |
+| `engine/src/cell.rs`, `at_camp.rs` | What is ported so far: what a grid cell holds, and whether a group is at camp (GEN-2.6)                                    |
+| `engine/src/canonical.rs`          | JSON written exactly as JavaScript writes it, keys sorted: the bytes the rulebook compares                                 |
+| `engine/src/bin/rulebook.rs`       | The shared rulebook (`rulebook/`) run against this engine                                                                  |
+| `engine/src/wasm.rs`               | The WebAssembly exports                                                                                                    |
+
+## Ported so far
+
+| Rulebook file | Status                                                      |
+| ------------- | ----------------------------------------------------------- |
+| `cells.json`  | Ported: 8 of 8 pass                                         |
+| `atCamp.json` | Ported: 10 of 10 pass                                       |
+| `week/*.json` | Not yet ported: 420 cases, counted and printed on every run |
+
+The week is ported next, one protocol step at a time in the order of `docs/engine/protocol.md`.
+A port moves its file from `NOT_YET_PORTED` to `PORTED` in the runner.
+
+## WebAssembly
+
+Plain `wasm32-unknown-unknown`, no wasm-bindgen. The `.wasm` file imports nothing, so a
+Salesforce screen (a static resource of type `application/wasm`, fetched by one doorway
+component) and a Cloudflare Worker both start it with `WebAssembly.instantiate(bytes, {})`, with
+no generated JavaScript to ship, keep in step, or load as a module under Lightning Web Security.
+Text crosses as UTF-8 in the module's memory: `input(len)` gives where to write a request,
+`answer(len)` answers it and gives the answer's length, `output()` gives where the answer is
+(`scripts/engine-wasm-check.mjs` does exactly this). Every failure is an answer
+(`{"failure":{"kind":"refused",...}}`), never a trap. The only `unsafe` is the `no_mangle` on these
+three exports (it is unsafe only because two exports of one name would clash).
+
+## Running it
+
+CI runs everything (`docs/ci-setup.md`, "The Rust core on macOS, Windows and Linux"). On the
+shared Mac, `source ~/.profile` first, and every cargo build with `-j 2`:
+
+```sh
+cd core
+cargo fmt --check
+cargo clippy -j 2 --all-targets -- -D warnings
+cargo test -j 2
+cargo run -j 2 -p engine --bin rulebook
+cargo build -j 2 --release --lib -p engine --target wasm32-unknown-unknown
+node ../scripts/engine-wasm-check.mjs target/wasm32-unknown-unknown/release/engine.wasm
+```

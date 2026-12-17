@@ -1,0 +1,18 @@
+[package]
+name = "engine"
+version = "0.1.0"
+description = "The week engine: the core's rules for building a camp's week, run as WebAssembly"
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+# cdylib: the .wasm file the screens and Cloudflare load; rlib: the rulebook runner and tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde_json = "1"
+
+[lints]
+workspace = true

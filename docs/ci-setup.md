@@ -61,7 +61,7 @@ the files the pull request changes and picks one of three:
 
 | Category | What changed                                                                                                                                                                                                             | What the org check does                                            |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `docs`   | Nothing the test org sees: `docs/`, `.md` files, `.claude/`, `prototypes/`, Jest and lint settings                                                                                                                       | Passes at once. Doesn't wait in line for the test org or touch it. |
+| `docs`   | Nothing the test org sees: `docs/`, `.md` files, `.claude/`, `prototypes/`, the Rust core (`core/`), the shared rulebook (`rulebook/`), Jest and lint settings                                                           | Passes at once. Doesn't wait in line for the test org or touch it. |
 | `screen` | Only screens (`force-app/main/default/lwc/`, except those Apex repeats: `MIRRORED_SCREENS` in the script) and static resources (except shared examples an Apex test reads: `APEX_READ_RESOURCES`), plus any `docs` files | Deploys to the test org (proves it deploys); no Apex tests.        |
 | `full`   | Anything else: Apex, triggers, objects, fields, permission sets, tabs, CI, `scripts/`, `package.json`, `config/`                                                                                                         | Deploys and runs the Apex tests the change can affect (below).     |
 
@@ -383,6 +383,29 @@ gave a Node 27 alpha whose npm 12 refuses to download the `xlsx` package from Sh
 connector find and start it, as it does on a director's computer. Not covered: the Salesforce
 installer's Windows layout and its updates (unit-tested only, from Salesforce's own Windows files), the Yes dialogs (nobody can click them in CI), and
 a real sign-in.
+
+## The Rust core on macOS, Windows and Linux ("Core engine on ...")
+
+The Rust core (`core/`, `core/README.md`) is held to the same output on every machine, so its
+checks run on Linux, Windows and macOS ("Core engine on ubuntu-24.04", "windows-2025",
+"macos-15"), each with the Rust pinned in `core/rust-toolchain.toml`: `cargo fmt --check`, Clippy
+with every warning an error (and `unwrap`, `expect`, `panic!` and indexing refused outside
+tests, so nothing can panic across the WebAssembly boundary), `cargo test`, and the shared
+rulebook (`cargo run -p engine --bin rulebook`). The rulebook run prints every case file: each
+ported file's passes, and the week cases not yet ported, counted. It fails when a ported case
+fails, when no ported case ran, or when a case file is neither ported nor listed as not yet
+ported. "Core engine as WebAssembly" builds the engine for `wasm32-unknown-unknown`, loads the
+bare file in Node with no imports (as a Salesforce screen and a Cloudflare Worker will), sends
+the rulebook's cell and at-camp cases through it, and keeps the file as the run's `engine-wasm`
+artifact. Cargo's downloads and build are cached per system.
+
+They run only when the change touches `core/`, `rulebook/`, `scripts/engine-wasm-check.mjs` or
+this workflow ("Which core checks this change needs"), and always on main, nightly and by hand.
+All of them count in "LWC Jest and Code Analyzer", which passes a skipped core job only when
+that first check said the change doesn't need it.
+
+Locally, on the shared Mac: `source ~/.profile`, then in `core/` every cargo build with `-j 2`
+(a guard blocks it otherwise; `cargo fmt` needs none).
 
 ## Real-browser accessibility check (by hand, not in CI)
 

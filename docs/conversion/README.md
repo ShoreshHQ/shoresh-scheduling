@@ -10,6 +10,7 @@ the wiki page "one core, a part for each place" (`projects/`, core-and-parts pla
 - `unwritten-rules.md`: behaviour not yet written as a protocol rule
 - `GLOSSARY.md`: Shoresh's words, and where code and screen words differ
 - `core-shape.md`: the core's one shape (records, refusals, camp words), followed from step 3 on
+- The Rust core itself: `core/` (`core/README.md`), from step 3 on
 
 **Citations.** Every claim points to one of the four step-1 reports, kept outside this repo in
 the `handoffs/conversion-map/` folder beside this repo: `E` = `engine.md`, `A` = `apex.md`,
@@ -17,6 +18,7 @@ the `handoffs/conversion-map/` folder beside this repo: `E` = `engine.md`, `A` =
 page. The reports read main `91d71b81`.
 
 **What the reports did not read** (so these pages can't speak to it):
+
 - Engine tests, read by search only (E:9).
 - All screen and connector tests, most CSS, about 4 small templates (S:14-19).
 - The Apex report did not read the JavaScript; its "duplicated in JS" claims come from Apex
