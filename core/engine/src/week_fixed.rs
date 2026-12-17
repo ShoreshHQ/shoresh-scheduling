@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use crate::at_camp::at_camp;
-use crate::js::{Ledger, text};
+use crate::js::{JsMap, Ledger, text};
 use crate::kept::{Run, keeps, lock_key, runs_of};
 use crate::week_options::fillable;
 use crate::week_state::{Slot, WeekState, block_text, cell_key};
@@ -157,13 +157,13 @@ pub fn read_grid(st: &mut WeekState) {
         }
     }
     let mut by_key = Ledger::new();
-    let mut by_group: Ledger<Vec<usize>> = Ledger::new();
+    let mut by_group: JsMap<Vec<usize>> = JsMap::new();
     let mut by_period: Ledger<Vec<usize>> = Ledger::new();
     for (i, s) in st.open_slots.iter().enumerate() {
         by_key.set(WeekState::key_of(s), ());
-        match by_group.get_mut(&s.g) {
+        match by_group.get_mut(&s.group) {
             Some(list) => list.push(i),
-            None => by_group.set(s.g.clone(), vec![i]),
+            None => by_group.set(s.group.clone(), vec![i]),
         }
         let pk = format!("{}|{}", s.day, s.block);
         match by_period.get_mut(&pk) {
