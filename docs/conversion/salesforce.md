@@ -36,6 +36,10 @@ trimmed last, only where the core now does the same job (P, "Simpler as we go").
   (A:129-131).
 
 ## Screens' Salesforce-only pieces (S:44-62, S:176)
+
+The drawing layer stays LWC here; what each screen knows and decides moves to core TypeScript
+(Greg, 2026-12-16; P, "Decided at the stopping point").
+
 - `lightning-*` base components (42 buttons, 36 inputs, 16 comboboxes and more) and SLDS
   styling hooks.
 - `ShowToastEvent`, `@salesforce/resourceUrl` and the resource loader, `@salesforce/i18n/timeZone`,

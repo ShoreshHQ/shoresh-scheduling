@@ -6,6 +6,9 @@ step 6); the step-1 reports describe Salesforce only, so nothing below is drawn 
 - **The camp's own free Cloudflare account.** Making it and accepting Cloudflare's terms is the
   camp's; for the rehearsal, Greg makes the builders' account and accepts the terms, never an
   agent (P, step 6).
+- **Screens:** the core half of every screen (rules, words, door calls, record shape) in plain
+  TypeScript, drawn by Cloudflare's own drawing layer: whichever is quickest there (maybe React),
+  chosen in step 5 with a small trial (Greg, 2026-12-16; P, "Decided at the stopping point").
 - **Back end:** a Worker that answers the screens' calls, running the Rust core as WebAssembly.
 - **Records:** kept in a Durable Object. The core still needs its own "two saves clash" guard;
   Salesforce's row locks don't come with it (A:250).

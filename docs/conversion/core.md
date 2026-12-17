@@ -70,6 +70,8 @@ one way to say a problem in the camp's words (P, "Simpler as we go").
 
 ### The screens, grouped: 85 components into about 12 pieces (S:161-176)
 
+Each piece has a core half and a drawing half; see the note after the list.
+
 1. Shell and navigation (app, a cut-down campSetup frame, menu, screens, place, railPicker,
    railPop), with the terms gate beside it.
 2. UI kit (tokens, motion, dotField, dot, emptyState, one modal `ask`, namePick, savedMark,
@@ -93,9 +95,16 @@ one way to say a problem in the camp's words (P, "Simpler as we go").
     core module; electiveSeats, Clear, electiveDetails).
 12. Learned answers and settings (learned, patterns, guide).
 
-Screens keep LWC (P, "Decided at the stopping point", the coordinator's technical call
-2026-12-16, wiki commit 9e6498e); LWC runs outside Salesforce, and the
-connector already builds `weekView` that way (S:62).
+**Each piece splits in two** (Greg, 2026-12-16; P, "Decided at the stopping point"):
+- **What a screen knows and decides** (its rules, words, door calls and record shape) is core,
+  written once in plain TypeScript with no framework.
+- **The drawing layer** is per place: LWC stays on Salesforce; Cloudflare's is whichever is
+  quickest there (maybe React), chosen in step 5 with a small trial.
+
+So in the list above, the rules, language, domain model and door calls of each piece are core;
+the templates, the UI kit's drawing and the shell's page frame are drawn again per place. The
+reports note that today's LWC templates and base components are the hard part to move (S:50,
+S:62).
 
 ## 5. Permissions model (seed for `core/permissions`)
 
