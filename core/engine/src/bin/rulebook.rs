@@ -62,7 +62,18 @@ const PORTED: &[Ported] = &[
 /// Case folders not ported yet: every file in them is counted, none is run.
 const NOT_YET_PORTED: &[&str] = &["week/"];
 
+/// The step cases (`rulebook/README.md`, "A step case"): each holds the states a week case's
+/// camp passes through, step by step. The steps ported are run, each through the door with the
+/// week case's camp; the rest are counted and printed as not yet ported.
+const STEPS: &str = "steps/";
+
+/// Ported protocol steps: the step's name in the case, and the door's call that answers it.
+const PORTED_STEPS: &[(&str, &str)] = &[("1", "readSetup")];
+
 struct Tally {
+    step_pass: usize,
+    step_fail: usize,
+    step_not_yet: Vec<(String, usize)>,
     pass: usize,
     fail: usize,
     not_yet: usize,
@@ -82,6 +93,9 @@ fn main() -> ExitCode {
     }
     files.sort();
     let mut t = Tally {
+        step_pass: 0,
+        step_fail: 0,
+        step_not_yet: Vec::new(),
         pass: 0,
         fail: 0,
         not_yet: 0,
@@ -89,7 +103,12 @@ fn main() -> ExitCode {
         problems: Vec::new(),
     };
     for name in &files {
-        if let Err(e) = run_file(&root, name, &mut t) {
+        let ran = if name.starts_with(STEPS) {
+            run_steps(&root, name, &mut t)
+        } else {
+            run_file(&root, name, &mut t)
+        };
+        if let Err(e) = ran {
             t.problems.push(format!("{name}: {e}"));
         }
     }
@@ -105,6 +124,19 @@ fn main() -> ExitCode {
         t.pass,
         t.fail
     );
+    let not_yet: usize = t.step_not_yet.iter().map(|(_, n)| n).sum();
+    let by_step: Vec<String> = t
+        .step_not_yet
+        .iter()
+        .map(|(step, n)| format!("{step}: {n}"))
+        .collect();
+    println!(
+        "Step cases: {} ported, {} pass, {} fail; {not_yet} not yet ported ({})",
+        t.step_pass + t.step_fail,
+        t.step_pass,
+        t.step_fail,
+        by_step.join(", ")
+    );
     for p in &t.problems {
         eprintln!("FAIL {p}");
     }
@@ -114,7 +146,10 @@ fn main() -> ExitCode {
             root.display()
         );
     }
-    if t.problems.is_empty() && t.fail == 0 && t.pass > 0 {
+    if t.step_pass == 0 {
+        eprintln!("FAIL no ported step case ran");
+    }
+    if t.problems.is_empty() && t.fail == 0 && t.step_fail == 0 && t.pass > 0 && t.step_pass > 0 {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
@@ -175,5 +210,61 @@ fn run_file(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
         }
     }
     println!("  {name}: {} of {} pass", t.pass - before, cases.len());
+    Ok(())
+}
+
+/// One file of step cases, joined to its week file's camps by case id.
+fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
+    let read = |path: &str| -> Result<Value, String> {
+        let text = fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+        serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))
+    };
+    let doc = read(name)?;
+    let week = doc["week"].as_str().ok_or("no \"week\" file named")?;
+    let weeks = read(week)?;
+    let camps = weeks["cases"]
+        .as_array()
+        .ok_or("its week file has no cases")?;
+    let cases = doc["cases"].as_array().ok_or("no \"cases\" list")?;
+    let (before_pass, before_fail) = (t.step_pass, t.step_fail);
+    for case in cases {
+        let id = &case["id"];
+        let camp = camps
+            .iter()
+            .find(|c| c["id"] == *id)
+            .map(|c| &c["camp"])
+            .ok_or(format!("case {id} has no week case"))?;
+        for step in case["steps"]
+            .as_array()
+            .ok_or(format!("case {id} has no steps"))?
+        {
+            let name_of = step["step"].as_str().unwrap_or_default();
+            let Some((_, call)) = PORTED_STEPS.iter().find(|(s, _)| *s == name_of) else {
+                match t.step_not_yet.iter_mut().find(|(s, _)| s == name_of) {
+                    Some(entry) => entry.1 += 1,
+                    None => t.step_not_yet.push((name_of.to_owned(), 1)),
+                }
+                continue;
+            };
+            let request = json!({ "call": call, "camp": camp });
+            let reply: Value =
+                serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
+            let got = canonical(&reply["answer"]);
+            let want = canonical(&step["state"]);
+            if got == want {
+                t.step_pass += 1;
+            } else {
+                t.step_fail += 1;
+                t.problems.push(format!(
+                    "{name} case {id} step {name_of}:\n  want {want}\n  got  {got}"
+                ));
+            }
+        }
+    }
+    println!(
+        "  {name}: steps ported {} pass, {} fail",
+        t.step_pass - before_pass,
+        t.step_fail - before_fail
+    );
     Ok(())
 }

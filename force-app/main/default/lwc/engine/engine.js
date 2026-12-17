@@ -207,28 +207,26 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     input.shortWeek,
     (input.days || []).length
   );
+  // A setup that can't be built stops here (GEN-1.3, GEN-1.4, GEN-1.11), said as data to a
+  // step watcher and in camp words to the caller.
+  const stop = (says) => {
+    if (watch.stepDone) {
+      watch.stepDone("1", { ok: false, says });
+    }
+    return { ok: false, error: stopWords(says, t) };
+  };
   if (!activities.running.length) {
-    return {
-      ok: false,
-      error: activities.total
-        ? `No ${t.pIn("Activity")} run this ${t.sIn("Week")}.`
-        : `No ${t.pIn("Activity")} are set up yet.`
-    };
+    return stop(activities.total ? "noneRunning" : "noneSetUp");
   }
   const groups = readGroups(input.groups);
   const { built: toBuild, replaced } = splitReplaced(input);
   const days = readDays(toBuild, readPartsOfDay(input.timeBlocks));
   if (!days.length) {
-    return {
-      ok: false,
-      error: replaced.length
-        ? `Every day this ${t.sIn("Week")} is ${article(t.sIn("SpecialDay"))}, so there is nothing to generate.`
-        : `This ${t.sIn("Week")} has no days to build.`
-    };
+    return stop(replaced.length ? "everyDaySpecial" : "noDays");
   }
   const option = optionOf(input.option);
   if (!option) {
-    return { ok: false, error: "That option can't be built." };
+    return stop("badOption");
   }
   const {
     fit,
@@ -281,6 +279,12 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     seed: `${input.programId || ""}|${weekId || ""}|${option}`,
     ...otherPrograms(input.otherPrograms, days)
   };
+  // Step 1 done: what the build read, for a step watcher (the rulebook's step cases). A watcher
+  // gets the live model, which the build goes on using: it must copy what it keeps
+  // (rulebook/js/steps.js does).
+  if (watch.stepDone) {
+    watch.stepDone("1", { ok: true, model, setupBlank, replaced });
+  }
   const words = { t, dayName: dayWord };
   // A build fills the bar from `from` by `share`; `once` (it may be the only build in its part of
   // the bar): once that is known, it runs on to `end` instead.
@@ -292,7 +296,7 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
       watch.now = nowOf(code, 8);
       yield from;
     }
-    const notes = {};
+    const notes = { stepDone: watch.stepDone };
     const steps = scheduleWeekSteps(
       { ...settings, runWorkLeft: runWork - workUsed },
       notes
@@ -382,8 +386,11 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     reason: null
   };
   let chosen = first;
+  // Why the floor's reason was given, as a code ("frame" or "emptier"), for a step watcher.
+  let floorWhy = null;
   if (importedDays.length && model.mode === MODE.FULL) {
     if (!sameFrame(toBuild, importedDays)) {
+      floorWhy = "frame";
       floor.reason = floorNote("frame", { name: floor.importedName, terms: t });
     } else {
       const fromImport = readDays(
@@ -428,6 +435,7 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
         }
         floor.built = chosen.checked.cells.filled;
         if (floor.built < floor.imported) {
+          floorWhy = "emptier";
           floor.reason = floorNote("emptier", {
             name: floor.importedName,
             built: floor.built,
@@ -437,6 +445,10 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
         }
       }
     }
+  }
+  if (watch.stepDone) {
+    // Codes, never words: the sentence is step 9's.
+    watch.stepDone("8.19-8.23", { ...floor, reason: floorWhy });
   }
   if (floorShare) {
     yield 1;
@@ -591,6 +603,22 @@ export function checkGeneratedWeek(input) {
       ? Math.min(...activities.running.map((a) => a.span))
       : null
   };
+}
+
+/** Why a setup can't be built (stop's codes), in camp words. */
+function stopWords(says, t) {
+  switch (says) {
+    case "noneRunning":
+      return `No ${t.pIn("Activity")} run this ${t.sIn("Week")}.`;
+    case "noneSetUp":
+      return `No ${t.pIn("Activity")} are set up yet.`;
+    case "everyDaySpecial":
+      return `Every day this ${t.sIn("Week")} is ${article(t.sIn("SpecialDay"))}, so there is nothing to generate.`;
+    case "noDays":
+      return `This ${t.sIn("Week")} has no days to build.`;
+    default:
+      return "That option can't be built.";
+  }
 }
 
 /**
