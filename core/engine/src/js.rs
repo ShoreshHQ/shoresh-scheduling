@@ -79,6 +79,91 @@ pub fn compare_values(a: Option<&Value>, b: Option<&Value>) -> Ordering {
     compare_text(&text(a), &text(b))
 }
 
+/// JavaScript's whitespace and line terminators, as `Number()` and `trim()` strip them: Unicode
+/// spaces and the byte-order mark, but not U+0085.
+pub fn js_space(c: char) -> bool {
+    (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
+}
+
+/// A StrDecimalLiteral's digits: digits, at most one point with a digit on either side of it,
+/// then an optional exponent with digits.
+fn decimal_literal(s: &str) -> bool {
+    let (mantissa, exponent) = match s.find(['e', 'E']) {
+        Some(i) => (s.get(..i).unwrap_or_default(), s.get(i + 1..)),
+        None => (s, None),
+    };
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = |t: &str| t.bytes().all(|c| c.is_ascii_digit());
+    let mantissa_ok =
+        digits(whole) && digits(fraction) && !(whole.is_empty() && fraction.is_empty());
+    let exponent_ok = exponent.is_none_or(|e| {
+        let e = e.strip_prefix(['+', '-']).unwrap_or(e);
+        !e.is_empty() && digits(e)
+    });
+    mantissa_ok && exponent_ok
+}
+
+/// JavaScript's `Number(text)` (ECMAScript StringToNumber): spaces trimmed; nothing left is 0;
+/// `Infinity` with an optional sign; `0x`, `0o`, `0b` with no sign; otherwise a decimal with an
+/// optional sign. Anything else is NaN.
+pub fn string_to_number(text: &str) -> f64 {
+    let t = text.trim_matches(js_space);
+    if t.is_empty() {
+        return 0.0;
+    }
+    for (prefix, radix) in [
+        ("0x", 16),
+        ("0X", 16),
+        ("0o", 8),
+        ("0O", 8),
+        ("0b", 2),
+        ("0B", 2),
+    ] {
+        if let Some(rest) = t.strip_prefix(prefix) {
+            if rest.is_empty() || !rest.chars().all(|c| c.is_digit(radix)) {
+                return f64::NAN;
+            }
+            return u128::from_str_radix(rest, radix).map_or_else(
+                |_| {
+                    rest.chars().fold(0.0, |n, c| {
+                        n * f64::from(radix) + f64::from(c.to_digit(radix).unwrap_or(0))
+                    })
+                },
+                |n| {
+                    #[allow(clippy::cast_precision_loss)]
+                    let x = n as f64;
+                    x
+                },
+            );
+        }
+    }
+    let (sign, unsigned) = match t.strip_prefix('-') {
+        Some(rest) => (-1.0, rest),
+        None => (1.0, t.strip_prefix('+').unwrap_or(t)),
+    };
+    if unsigned == "Infinity" {
+        return sign * f64::INFINITY;
+    }
+    if !decimal_literal(unsigned) {
+        return f64::NAN;
+    }
+    // Rust reads decimal text correctly rounded, as JavaScript does; past the largest double it
+    // is infinity, as there.
+    unsigned.parse::<f64>().map_or(f64::NAN, |x| sign * x)
+}
+
+/// JavaScript's `Number(value)` for a JSON value: a number as it is, `true` 1, `false` and
+/// `null` 0, text by [`string_to_number`]; a list or object NaN (the values a count holds).
+pub fn to_number(value: &Value) -> f64 {
+    match value {
+        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        Value::Null => 0.0,
+        Value::String(s) => string_to_number(s),
+        _ => f64::NAN,
+    }
+}
+
 /// A number as a JSON value, written back as JavaScript would.
 pub fn num(x: f64) -> Value {
     serde_json::Number::from_f64(x).map_or(Value::Null, Value::Number)
@@ -194,6 +279,58 @@ mod tests {
         assert_eq!(compare_text("B", "a"), Ordering::Less);
         assert_eq!(compare_text("\u{1F600}", "\u{FF5E}"), Ordering::Less);
         assert_eq!(compare_text("ab", "a"), Ordering::Greater);
+    }
+
+    /// `Number(text)` as Node gives it, case by case.
+    #[test]
+    fn string_to_number_as_javascript() {
+        let nan = f64::NAN;
+        let inf = f64::INFINITY;
+        let cases: [(&str, f64); 34] = [
+            ("", 0.0),
+            ("  ", 0.0),
+            (" 12 ", 12.0),
+            ("\t\n3\u{a0}", 3.0),
+            ("1.5", 1.5),
+            ("-2", -2.0),
+            (".5", 0.5),
+            ("5.", 5.0),
+            ("+.5", 0.5),
+            (".", nan),
+            ("1e3", 1000.0),
+            ("1E-2", 0.01),
+            ("1e", nan),
+            ("0x10", 16.0),
+            ("0X1f", 31.0),
+            ("-0x10", nan),
+            ("0b101", 5.0),
+            ("0o17", 15.0),
+            ("0b2", nan),
+            ("Infinity", inf),
+            ("-Infinity", -inf),
+            ("+Infinity", inf),
+            ("infinity", nan),
+            ("inf", nan),
+            ("NaN", nan),
+            ("1_000", nan),
+            ("12px", nan),
+            ("0012", 12.0),
+            ("\u{feff}7", 7.0),
+            ("1.7976931348623159e308", inf),
+            ("0x", nan),
+            ("00x1", nan),
+            ("1e400", inf),
+            ("\u{2028}7", 7.0),
+        ];
+        for (text, want) in cases {
+            let got = string_to_number(text);
+            assert!(
+                got.to_bits() == want.to_bits() || (got.is_nan() && want.is_nan()),
+                "{text:?}: {got}"
+            );
+        }
+        assert_eq!(to_number(&json!(true)), 1.0);
+        assert_eq!(to_number(&json!(null)), 0.0);
     }
 
     #[test]
