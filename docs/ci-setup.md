@@ -418,8 +418,9 @@ a throwaway GitHub VM, so this changes nothing on any computer of ours. Times fr
 | before, failing (50094644694)    | over 20 s | over 20 s | 7.4 s   | 1.5 s      |
 | after, run 1 (50100439613)       | 1.3 s     | 10.6 s    | 0.9 s   | 0.7 s      |
 | after, run 2 (50102357966)       | 0.9 s     | 4.0 s     | 0.9 s   | 0.7 s      |
+| after, run 3 (50104267109)       | 1.4 s     | 11.2 s    | 0.5 s   | 0.5 s      |
 
-Two runs after: the PowerShell start is about 1 s both times (5.7 s healthy, over 20 s failing before), and neither run failed. The first PDF read stayed the slowest test (10.6 s, then 4.0 s, against 6.7 s healthy and over 20 s failing) so it is still a cold start, only a milder one; whether the scanning is its cause is not shown by two runs. The Jest run took 45 s and 39 s, against 43 s healthy and 69 s failing.
+Three runs after: the PowerShell start is about 1 s each time (5.7 s healthy, over 20 s failing before), and none of the three failed. The first PDF read is still the slowest test, 4.0 to 11.2 s (against 6.7 s healthy and over 20 s failing), so it is a cold start that the exclusion did not fix; whether the scanning is its cause is not shown, and the PDF test can still pass the limit on a slow runner.
 
 ## The Rust core on macOS, Windows and Linux ("Core engine on ...")
 

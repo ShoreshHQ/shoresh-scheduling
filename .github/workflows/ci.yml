@@ -207,7 +207,7 @@ jobs:
           - os: ubuntu-24.04
             node: 26
     runs-on: ${{ matrix.os }}
-    # A run takes 1 to 8 minutes (Windows the longest); the default limit is 6 hours. A step that
+    # A run takes up to about 9 minutes (Windows the longest); the default limit is 6 hours. A step that
     # hangs stops here, with its log. Waiting for a macOS runner is not counted (docs/ci-setup.md).
     timeout-minutes: 20
     steps:
