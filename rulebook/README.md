@@ -2,7 +2,7 @@
 
 Test cases every week engine must pass, byte for byte: a camp's setup goes in, the week it builds
 comes out. Today's JavaScript engine (`force-app/main/default/lwc/engine`) passes them in CI; the
-Rust engine (conversion step 3, wiki `projects/shoresh-core-and-parts-plan.md`) will run the same
+Rust engine (step 3 of the conversion plan in the wiki) will run the same
 files. The cases are plain JSON with no Salesforce field names, so any language can read them.
 
 This folder sits at the top of the repository for now. When the repository is laid out as
