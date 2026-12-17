@@ -89,7 +89,7 @@ what the search was built to close. The name now overstates it: cells can stay O
 cell fills, and keep a gap only if it is proven impossible (care plan). PRs #148 and #150
 (2026-10-25): Open cells 4,063 to 3,827; camps leaving more Open than the desktop 8 to 0; camps
 meeting fewer minimums than the desktop 26 to 7. The proofs were checked against a brute-force
-search with no false proof (150 camps in CI, 1,000 by hand).
+search with no false proof (150 camps in CI as of #148, 50 as of #150; 1,000 by hand).
 
 **Moves between days (8.24–8.28).** After the search, 7 of the 400 camps still met fewer weekly
 minimums than the desktop: their shortfalls needed a session moved to another day, and the search
@@ -100,7 +100,7 @@ bunk its weekly minimum leaves another bunk's cell with nothing allowed, give th
 that cell Open, flagged. PR #159: camps meeting fewer minimums than the desktop 4 to 2 (234 and
 343); 9 deliberate trades, and 51 cells the older repair had already emptied now say the trade.
 
-**The floor (8.19–8.23).** Greg's answers Q16/Q21 in the care plan (2026-10-25): a build is never
+**The floor (8.19–8.23).** Greg's answers Q16/Q21 (2026-10-25; PR #149; the care plan's step 8: never emptier than the imported week): a build is never
 emptier than the imported week, the same promise as the desktop owner rule quoted under the
 repairs. PR #149. Missing history: no recorded camp where a Salesforce build came out emptier than
 its import prompted it, and no count across many camps; its evidence is `floor.test.js` (6 cases).
@@ -122,8 +122,8 @@ search again, then the last resort), the floor. Each leans on the one before:
 No record says whether the repairs or never-blank are still needed now that the search exists:
 nobody has measured the week without them. So no pass is merged, reordered or dropped (in this
 engine or a port) until the change is measured on the same test camps (the 400 camps, the ported
-and odd camps) against these numbers, and Greg decides. "The rules were put in place to solve a
-real and huge issue" (Greg, 2026-12-16).
+and odd camps) against these numbers, and Greg decides. "the rules were put in place to solve a
+real and huge issue that came up before it was established" (Greg, 2026-12-16, in the coordinator's chat).
 
 ## Step 1. Read and check setup
 
