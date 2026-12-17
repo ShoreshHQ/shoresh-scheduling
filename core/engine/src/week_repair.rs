@@ -407,6 +407,28 @@ fn refill(st: &mut WeekState, cx: &Ctx, v: Option<Slot>, key: &str, lenient: boo
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Tests only: how often a strict chain couldn't refill a cell it emptied, by where (the
+    /// span lift's vacated cells, the moved peers' cells).
+    static REFUSED: std::cell::Cell<[u32; 2]> = const { std::cell::Cell::new([0, 0]) };
+}
+
+/// Tests only: notes a refill that failed at `site` (0 vacated, 1 a moved peer's cell).
+#[cfg_attr(not(test), allow(unused_variables))]
+fn note_refill(site: usize, ok: bool) {
+    #[cfg(test)]
+    if !ok {
+        REFUSED.with(|r| {
+            let mut n = r.get();
+            if let Some(x) = n.get_mut(site) {
+                *x += 1;
+            }
+            r.set(n);
+        });
+    }
+}
+
 /// How a chain may go (`raise`'s last four arguments).
 #[derive(Clone, Copy)]
 struct Chain {
@@ -587,6 +609,7 @@ fn raise(
                 }
                 let v = cx.slot(st, x);
                 ok = refill(st, cx, v, x, chain.lenient);
+                note_refill(0, ok);
             }
             for peer in &moved {
                 if !ok {
@@ -612,6 +635,7 @@ fn raise(
                     continue;
                 }
                 ok = refill(st, cx, Some(peer.clone()), &pk, chain.lenient);
+                note_refill(1, ok);
             }
             if ok && chain.limit.is_none_or(|limit| st.empty_cells <= limit) {
                 return true;
@@ -867,18 +891,73 @@ mod tests {
         assert_eq!(st.repairs.work_left, st.repairs.work_per_pass);
     }
 
-    /// GEN-8.8: once the run's work is spent, every repair stops before it starts: no rule
-    /// checked, nothing moved. (No rulebook case reaches this: it takes a camp past 40 million
-    /// rule checks, too big to keep.)
+    /// One group, one day, two blocks, Swim at most once but at least twice: the rounds leave
+    /// one cell empty and Bunk 1 short, so every repair has work to do.
+    fn short_and_empty() -> WeekState {
+        let camp = json!({
+            "programId": "p", "weekId": "w",
+            "groups": [{ "id": "g1", "name": "Bunk 1" }],
+            "activities": [
+                { "id": "swim", "name": "Swim", "timesPerWeekMin": 2, "timesPerWeekMax": 1 }
+            ],
+            "days": [
+                { "dateValue": "2026-07-06",
+                  "blocks": [
+                      { "id": "b0", "startTime": "09:00", "endTime": "10:00" },
+                      { "id": "b1", "startTime": "10:00", "endTime": "11:00" }
+                  ],
+                  "groups": [{ "id": "g1" }], "items": [], "rows": [","] }
+            ]
+        });
+        let mut st = WeekState::new(&read_setup(&camp).unwrap());
+        read_grid(&mut st);
+        draw_tie_keys(&mut st);
+        start_repairs(&mut st);
+        read_early_goals(&mut st);
+        place_by_priority(&mut st);
+        assert_eq!(st.empty_cells, 1);
+        st
+    }
+
+    /// GEN-8.8: each repair stops before it starts once the run's work is spent (`>=`): no rule
+    /// checked, nothing moved; one unit more and it runs. (No rulebook case reaches this: it takes
+    /// a camp past 40 million rule checks, too big to keep.)
     #[test]
-    fn gen_8_8_repairs_stop_when_the_run_work_is_spent() {
-        let mut st = after_rounds();
-        st.run_work_left = Some(0);
-        let (assigned, checks) = (st.assigned.clone(), st.rule_checks);
-        repair(&mut st);
-        min_repair(&mut st);
-        fill_repair(&mut st);
-        assert_eq!((st.assigned, st.rule_checks), (assigned, checks));
+    fn gen_8_8_each_repair_stops_when_the_run_work_is_spent() {
+        let repairs: [fn(&mut WeekState); 3] = [repair, min_repair, fill_repair];
+        for run in repairs {
+            let mut st = short_and_empty();
+            st.run_work_left = Some(st.rule_checks + st.looks_used);
+            let (assigned, checks) = (st.assigned.clone(), st.rule_checks);
+            run(&mut st);
+            assert_eq!((&st.assigned, st.rule_checks), (&assigned, checks));
+
+            let mut st = short_and_empty();
+            st.run_work_left = Some(st.rule_checks + st.looks_used + 1);
+            let checks = st.rule_checks;
+            run(&mut st);
+            assert!(st.rule_checks > checks);
+        }
+    }
+
+    /// GEN-8.7: random camp 54 (rulebook case properties-002) is a camp where a strict chain
+    /// (repair 3's raise) moves a peer out and can't refill its cell, so the chain is undone.
+    #[test]
+    fn gen_8_7_camp_54_reaches_a_strict_refill_that_fails() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../../../rulebook/cases/week/properties.json"))
+                .unwrap();
+        let camp = cases["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == "properties-002")
+            .unwrap()["camp"]
+            .clone();
+        REFUSED.with(|r| r.set([0, 0]));
+        crate::steps::after(&camp, crate::steps::Through::Repair).unwrap();
+        let refused = REFUSED.with(std::cell::Cell::get);
+        assert!(refused[1] > 0, "refused {refused:?}");
     }
 
     /// GEN-8.8: a chain's budget and the pass's work are each spent as JavaScript's

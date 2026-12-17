@@ -69,7 +69,9 @@ const NAMED_UNQUOTED = [
   ["rules.test.js", "the hover reasons", ["GEN-9.6"]],
   ["rules.test.js", "other programs count against capacity", ["GEN-3.6"]],
   ["rules.test.js", "a blank setup field counts as 1", ["GEN-1.5", "GEN-1.6"]],
-  ["rules.test.js", "soft goals and what is still to place", ["GEN-9.4"]]
+  ["rules.test.js", "soft goals and what is still to place", ["GEN-9.4"]],
+  // Random camp 54: a strict repair chain can't refill a cell it emptied, so it is undone.
+  ["properties.test.js", "random camp 54", ["GEN-8.7"]]
 ];
 
 /** [{ id: "GEN-n.m", file, quotes: [...] | null (the whole file) }] from the Test column. */
