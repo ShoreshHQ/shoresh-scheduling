@@ -145,12 +145,7 @@ describe("a schedule PDF read as the import's sheets", () => {
           )
         );
       });
-    },
-    // 60 s, not Jest's 20: each read starts its own Node process (up to 768 MB, allowed 120 s in
-    // use). The whole file takes 23 s on a Windows runner, and two of these passed 20 s when that
-    // runner ran the suite 2.4 times slower (run 49957481671, 2026-12-17: 83 s against 35 s on its
-    // re-run). A real hang still fails here, at 60 s.
-    60000
+    }
   );
 
   it("INGEST-1.11: the connector as shipped reads a PDF on a computer with nothing else installed", async () => {

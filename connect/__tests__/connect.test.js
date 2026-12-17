@@ -5756,10 +5756,7 @@ describe("Shoresh for AI tools and the command line", () => {
     expect(me.parent).toBe(process.ppid);
     expect(me.created).toBeGreaterThan(Date.now() - 24 * 60 * 60 * 1000);
     expect(me.created).toBeLessThanOrEqual(Date.now());
-    // 60 s, not Jest's 20: this starts PowerShell and reads every process. It takes a few seconds
-    // on a Windows runner, and passed 20 s once when that runner ran the whole suite 2.4 times
-    // slower (run 49957481671, 2026-12-17: tests 83 s against 35 s on its re-run).
-  }, 60000);
+  });
 
   // API-1.168
   it("API-1.168: if ps can't be read, what was frozen is stopped, never left frozen", () => {
