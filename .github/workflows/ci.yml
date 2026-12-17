@@ -218,6 +218,19 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      - name: Windows Defender skips the workspace, Node and temp folders
+        # Windows only. The runner is a throwaway GitHub VM, made for this run and thrown away
+        # after it, so skipping three folders on it changes nothing on any computer of ours.
+        # Why: the first PowerShell start and the first Node + pdf.js read each took 6 to 10 s,
+        # twice past Jest's 20 s limit (API-1.168, INGEST-1.11; docs/ci-setup.md), and Defender's
+        # real-time scan of every file a process opens first is the known cause on these runners.
+        # Only these folders; real-time monitoring stays on for the rest.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $folders = @($env:GITHUB_WORKSPACE, $env:RUNNER_TEMP, $env:RUNNER_TOOL_CACHE)
+          Add-MpPreference -ExclusionPath $folders
+          (Get-MpPreference).ExclusionPath
       - run: npm ci
       - name: Connector tests
         # Windows prints each test's time (--verbose) so a test that passes Jest's limit there can
