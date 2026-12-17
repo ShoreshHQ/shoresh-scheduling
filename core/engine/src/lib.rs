@@ -11,8 +11,9 @@
 //! ([`week_place`]), and step 8's first part, the desktop's three repairs ([`week_repair`]), with
 //! step 7, never blank ([`week_never_blank`]), and step 8's second part, the search
 //! ([`week_search`]) with the moves between days ([`week_across`]), with their step-case answers
-//! ([`steps`]), and step 8's floor (8.19-8.23, [`week_floor`]) with the later builds it and the
-//! minimum repair make, weighed on the week's checks ([`checks`]).
+//! ([`steps`]); and protocol step 9, writing the why on a finished week ([`checks`], [`words`],
+//! [`terms`], [`measure`], [`notes`], [`why`]); and step 8's floor (8.19-8.23, [`week_floor`]) with
+//! the later builds it and the minimum repair make, weighed on the week's checks.
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -27,11 +28,14 @@ mod failure;
 pub mod grid;
 pub mod js;
 pub mod kept;
+pub mod measure;
+pub mod notes;
 pub mod random;
 pub mod read;
 pub mod sameness;
 pub mod setup;
 pub mod steps;
+pub mod terms;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
 pub mod week_across;
@@ -44,6 +48,8 @@ pub mod week_repair;
 pub mod week_rules;
 pub mod week_search;
 pub mod week_state;
+pub mod why;
+pub mod words;
 
 pub use door::answer;
 pub use failure::{Failure, Problem};

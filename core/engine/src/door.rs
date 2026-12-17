@@ -7,6 +7,8 @@
 //!   `{"answer":false}`
 //! - `{"call":"readSetup","camp":{...}}` answers what protocol step 1 read of the camp (the
 //!   rulebook's step cases, step "1")
+//! - `{"call":"writeWhy","camp":{...},"week":{...},"given":{"locked":[...]}}` answers
+//!   protocol step 9 on the finished week (the rulebook's step 9 cases)
 //! - `{"call":"steps","camp":{...}}` answers every protocol step of the camp's Generate, as the
 //!   step cases hold them: `[{ step, build, state }]`, step 1 and the floor ("8.19-8.23") with
 //!   no build, then each build's steps "2", "3", "4-6", "8.1-8.8", "7" and "8.10-8.18"
@@ -80,6 +82,30 @@ fn call(request: &str) -> Result<Value, Failure> {
                 .filter(|c| c.is_object())
                 .ok_or_else(|| refused("requestMissing", Some("camp")))?;
             Ok(Value::Array(crate::steps::steps_of(camp)))
+        }
+        // Protocol step 9: a camp's finished week checked and said, as the step 9 cases hold it.
+        "writeWhy" => {
+            let camp = request
+                .get("camp")
+                .filter(|c| c.is_object())
+                .ok_or_else(|| refused("requestMissing", Some("camp")))?;
+            let week = request
+                .get("week")
+                .filter(|c| c.is_object())
+                .ok_or_else(|| refused("requestMissing", Some("week")))?;
+            let given = request.get("given");
+            let locked = crate::setup::list(given.and_then(|g| g.get("locked")))
+                .iter()
+                .map(|k| crate::js::text(Some(k)))
+                .collect();
+            Ok(crate::why::state(
+                camp,
+                &crate::why::Finished {
+                    week,
+                    locked,
+                    floor: given.and_then(|g| g.get("floor")),
+                },
+            ))
         }
         _ => Err(refused("unknownCall", Some("call"))),
     }

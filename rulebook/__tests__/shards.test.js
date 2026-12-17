@@ -18,19 +18,22 @@ it("deals every week case file to exactly one of the weeks-*.test.js files", () 
   ).toHaveLength(SHARDS);
 });
 
-it("has one step case file for every week case file, with a step case for every week case", () => {
-  const dir = (d) => path.join(__dirname, "..", "cases", d);
-  const files = (d) =>
-    fs
-      .readdirSync(dir(d))
-      .filter((f) => f.endsWith(".json"))
-      .sort();
-  expect(files("steps")).toEqual(files("week"));
-  for (const f of files("week")) {
-    const ids = (d) =>
-      JSON.parse(fs.readFileSync(path.join(dir(d), f), "utf8")).cases.map(
-        (c) => c.id
-      );
-    expect(ids("steps")).toEqual(ids("week"));
+it.each(["steps", "why"])(
+  "has one %s case file for every week case file, with a case for every week case",
+  (kind) => {
+    const dir = (d) => path.join(__dirname, "..", "cases", d);
+    const files = (d) =>
+      fs
+        .readdirSync(dir(d))
+        .filter((f) => f.endsWith(".json"))
+        .sort();
+    expect(files(kind)).toEqual(files("week"));
+    for (const f of files("week")) {
+      const ids = (d) =>
+        JSON.parse(fs.readFileSync(path.join(dir(d), f), "utf8")).cases.map(
+          (c) => c.id
+        );
+      expect(ids(kind)).toEqual(ids("week"));
+    }
   }
-});
+);

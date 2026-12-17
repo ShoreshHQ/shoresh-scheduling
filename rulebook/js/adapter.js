@@ -9,6 +9,7 @@
  * code) order everything exactly as they did when the case was made.
  */
 import { buildTerms } from "c/terms";
+import { setDayNaming } from "c/dayNames";
 import { nsName } from "test-support/namespace";
 
 /** The input lists that hold setup records (record-shaped); everything else is already neutral. */
@@ -115,7 +116,22 @@ export function engineInput(camp) {
     input.terms = buildTerms(input.campWords);
     delete input.campWords;
   }
+  delete input.dayNaming;
   return input;
+}
+
+/**
+ * Runs a build of the camp in its season's way of saying days (WEEK-1.5 to WEEK-1.7): a case's
+ * `dayNaming` ({ numbered, firstDay }) is what a screen sets for its season before it builds
+ * (c/dayNames setDayNaming); none, days are named. Put back afterwards.
+ */
+export function inSeason(camp, run) {
+  setDayNaming(camp.dayNaming || null);
+  try {
+    return run();
+  } finally {
+    setDayNaming(null);
+  }
 }
 
 /** The way back: an input the engine was given, in the rulebook's neutral shape. */

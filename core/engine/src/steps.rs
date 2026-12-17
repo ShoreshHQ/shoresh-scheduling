@@ -6,19 +6,24 @@
 
 use serde_json::{Map, Value, json};
 
-use crate::checks::{CheckModel, Checked, check_week, worse, write_days};
+use crate::checks::{Checked, ShownDay, check_week};
 use crate::grid::identity;
 use crate::js::{JsMap, Ledger, num, truthy};
 use crate::read::{Model, read_setup, split_replaced};
 use crate::setup::{list, read_days, read_parts_of_day};
+use crate::terms::Terms;
 use crate::week_fixed::read_grid;
-use crate::week_floor::{fuller, imported_filled, same_frame, seed_from_import};
+use crate::week_floor::{
+    filled, fuller, imported_filled, locked_placements, same_frame, seed_from_import, worse,
+    write_days,
+};
 use crate::week_never_blank::run_never_blank;
 use crate::week_options::{draw_tie_keys, read_early_goals, tie_of};
 use crate::week_place::place_by_priority;
 use crate::week_repair::{run_repairs, start_repairs};
 use crate::week_search::{explain_open, search_week};
 use crate::week_state::{Occupant, User, WeekState};
+use crate::why::check_model;
 
 /// How far a build is taken: through step 2, or on through step 3.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +115,8 @@ struct Built {
 struct Run<'a> {
     camp: &'a Value,
     parts: JsMap<Value>,
+    /// The camp's words, for the checks.
+    terms: Terms,
     /// The most work the run may do (GEN-8.8).
     run_work: u64,
     /// The run's work so far, over every build (GEN-8.8).
@@ -131,12 +138,25 @@ impl Run<'_> {
         });
         self.work_used += state.rule_checks + state.looks_used;
         let built = write_days(model, &state);
-        let checked = check_week(&built, &CheckModel::new(model, &self.parts, &state));
+        let checked = self.check(&built, model, &state);
         Built {
             state,
             built,
             checked,
         }
+    }
+
+    /// A written week checked (`checks.js` checkWeek on `engine.js` checkModel): state's kept
+    /// activities are the director's.
+    fn check(&self, built: &[Value], model: &Model, state: &WeekState) -> Checked {
+        let days: Vec<ShownDay> = built.iter().map(ShownDay::read).collect();
+        let cx = check_model(
+            self.camp,
+            model,
+            &self.parts,
+            locked_placements(model, state),
+        );
+        check_week(&days, &cx, &self.terms)
     }
 
     /// One build, and when the minimum repair left a cell for never-blank, the same again without
@@ -176,19 +196,23 @@ fn floor(run: &mut Run, model: &Model) -> Value {
         .unwrap_or(Value::Null);
     let said = |imported: Option<usize>, built: usize, used: &str, reason: Option<&str>| json!({ "importedName": name, "imported": imported, "built": built, "used": used, "reason": reason });
     if imported.is_empty() || model.mode != "full" {
-        return said(None, first.checked.filled, "none", None);
+        return said(None, filled(&first.checked), "none", None);
     }
     if !same_frame(&to_build, &imported) {
-        return said(None, first.checked.filled, "none", Some("frame"));
+        return said(None, filled(&first.checked), "none", Some("frame"));
     }
     let from_import = read_days(&imported, &run.parts);
-    let counted = imported_filled(
-        &CheckModel::new(model, &run.parts, &first.state),
-        &first.built,
-        &imported,
+    let first_days: Vec<ShownDay> = first.built.iter().map(ShownDay::read).collect();
+    let cx = check_model(
+        camp,
+        model,
+        &run.parts,
+        locked_placements(model, &first.state),
     );
-    if counted <= first.checked.filled {
-        return said(Some(counted), first.checked.filled, "none", None);
+    let counted = imported_filled(&cx, &first_days, &imported);
+    drop(cx);
+    if counted <= filled(&first.checked) {
+        return said(Some(counted), filled(&first.checked), "none", None);
     }
     let (kept, _) = seed_from_import(model, &from_import);
     run.work_used += kept.rule_checks;
@@ -200,11 +224,11 @@ fn floor(run: &mut Run, model: &Model) -> Value {
     // Checked as the director's week: only what the first build kept counts as kept. Of what
     // the floor reads, that moves only which session carries a weekly-limit dot, never how many
     // (a limit of 0 is never placed by a build, and the director's are kept in both).
-    let checked = check_week(&seeded.built, &CheckModel::new(model, &run.parts, &kept));
+    let checked = run.check(&seeded.built, model, &kept);
     let (used, built) = if fuller(&checked, &first.checked) {
-        ("seeded", checked.filled)
+        ("seeded", filled(&checked))
     } else {
-        ("first", first.checked.filled)
+        ("first", filled(&first.checked))
     };
     let reason = (built < counted).then_some("emptier");
     said(Some(counted), built, used, reason)
@@ -223,6 +247,7 @@ pub fn steps_within(camp: &Value, run_work: u64) -> Vec<Value> {
     let mut run = Run {
         camp,
         parts: read_parts_of_day(camp.get("timeBlocks")),
+        terms: Terms::new(camp.get("campWords")),
         run_work,
         work_used: 0,
         builds: 0,

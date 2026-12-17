@@ -384,6 +384,44 @@ connector find and start it, as it does on a director's computer. Not covered: t
 installer's Windows layout and its updates (unit-tested only, from Salesforce's own Windows files), the Yes dialogs (nobody can click them in CI), and
 a real sign-in.
 
+**Any macOS job ("Connector on macos-15", "Core engine on macos-15") cancelled after 15 minutes, no
+log.** GitHub never gave the job a runner: its annotation reads "The job was not acquired by
+Runner of type hosted even after multiple attempts", beside the notice "Due to capacity
+constraints, jobs targeting macOS arm64 runners may experience longer queue times". No step
+starts, the job has no runner name, and GitHub cancels it at 15 minutes (seen 2026-12-16 and
+2026-12-17: the connector job in runs 49865205261, 50071807638, 50075104992 and 50082423310, the
+core engine job in run 50090775176). That is GitHub's macOS capacity, not our code, and no setting here
+changes it. The next run or a re-run passes (the connector job takes about a minute, the core engine job under a minute). A run that stops
+this way at 15 minutes with no steps is that, not a test failure. A real failure shows its steps
+and a log, at any duration; a queue stall has no runner and no steps. The job's own time limit
+(20 minutes) is for a step that hangs once running; none has been seen. When it fires: steps
+ran, a runner name is present, and the job is cancelled after 20 minutes with an annotation about
+the "maximum execution time". That is a hang, to be investigated, not a queue stall.
+
+**Windows: API-1.168 (reading every process) and INGEST-1.11 (a PDF read back) passed Jest's 20 s
+limit** once (run 49957481671, 2026-12-17; the runner was about 2.4 times slower that run, 83 s
+against 35 s for the connector tests, and the re-run passed). Nothing was found to cut: PowerShell
+starts once in the suite, and each PDF layout is its own camp read in its own Node process (a few
+hundred milliseconds on a Mac). So that Windows job now prints each test's time (`--verbose`). If
+either test passes the limit again, read it from those times: whether only that test stalled or the
+whole run was slow, and by how much. Don't raise the limit.
+
+**Windows Defender skips three folders (a test of the cold starts).** The Windows connector job
+has one early step that tells Defender to skip the workspace, the runner's temp folder and its
+tool cache (where Node is). Only those; real-time monitoring stays on for the rest. The runner is
+a throwaway GitHub VM, so this changes nothing on any computer of ours. Times from `--verbose`
+(API-1.168 / INGEST-1.11 byGroup / allCamp / byActivity):
+
+| Run                              | API-1.168 | byGroup   | allCamp | byActivity |
+| -------------------------------- | --------- | --------- | ------- | ---------- |
+| before, normal (50072994174 era) | 5.7 s     | 6.7 s     | 0.6 s   | not logged |
+| before, failing (50094644694)    | over 20 s | over 20 s | 7.4 s   | 1.5 s      |
+| after, run 1 (50100439613)       | 1.3 s     | 10.6 s    | 0.9 s   | 0.7 s      |
+| after, run 2 (50102357966)       | 0.9 s     | 4.0 s     | 0.9 s   | 0.7 s      |
+| after, run 3 (50104267109)       | 1.4 s     | 11.2 s    | 0.5 s   | 0.5 s      |
+
+Three runs after: the PowerShell start is about 1 s each time (5.7 s healthy, over 20 s failing before), and none of the three failed. The first PDF read is still the slowest test, 4.0 to 11.2 s (against 6.7 s healthy and over 20 s failing), so it is a cold start that the exclusion did not fix; whether the scanning is its cause is not shown, and the PDF test can still pass the limit on a slow runner.
+
 ## The Rust core on macOS, Windows and Linux ("Core engine on ...")
 
 The Rust core (`core/`, `core/README.md`) is held to the same output on every machine, so its

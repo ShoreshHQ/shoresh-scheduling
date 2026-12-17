@@ -7,9 +7,11 @@
 use serde_json::Value;
 
 use crate::cell::{CARRIES_ON, starts_activity};
-use crate::checks::{CheckModel, Checked, counted_cells, slots};
+use crate::checks::{CheckModel, Checked, ShownDay, counted_cells};
+use crate::grid::{identity, read_row, slot};
 use crate::js::{Ledger, text, truthy};
 use crate::read::Model;
+use crate::setup::Activity;
 use crate::setup::{Day, list};
 use crate::week_fixed::read_grid;
 use crate::week_options::allowed;
@@ -55,21 +57,32 @@ pub fn same_frame(days: &[&Value], imported: &[&Value]) -> bool {
     })
 }
 
+/// What each of group g's cells holds on a day (`grid.js` slots).
+fn slots(day: &Value, g: usize) -> Vec<String> {
+    read_row(list(day.get("rows")).get(g), day.get("items"))
+        .iter()
+        .map(|c| slot(c.as_ref()))
+        .collect()
+}
+
 /// GEN-8.19: how many of the cells this week counts the imported week holds an activity in
 /// (importedFilled). cx: the first build's check model; days: its written week.
-pub fn imported_filled(cx: &CheckModel, days: &[Value], imported: &[&Value]) -> usize {
+pub fn imported_filled(cx: &CheckModel<'_>, days: &[ShownDay], imported: &[&Value]) -> usize {
     let mut rows: Ledger<Vec<String>> = Ledger::new();
-    counted_cells(cx, days)
+    counted_cells(days, cx)
         .iter()
         .filter(|c| {
-            let date = c.day.get("dateValue");
-            let k = format!("{}|{}", text(date), text(Some(&c.group_id)));
+            let date = days.get(c.d).map(|d| &d.date_value);
+            let k = format!("{}|{}", text(date), c.group_id);
             if !rows.has(&k) {
+                // A Map by date: the last day of a date wins.
                 let other = imported.iter().rev().find(|o| o.get("dateValue") == date);
+                // The group by its id as the day holds it.
+                let group = days.get(c.d).map(|d| d.group_value(&c.group_id));
                 let g = other.and_then(|o| {
                     list(o.get("groups"))
                         .iter()
-                        .position(|x| x.get("id") == Some(&c.group_id))
+                        .position(|x| x.get("id") == group.as_ref())
                 });
                 let row = match (other, g) {
                     (Some(o), Some(g)) => slots(o, g),
@@ -168,24 +181,44 @@ pub fn seed_from_import(model: &Model, import_days: &[Day]) -> (WeekState, usize
     (st, placed)
 }
 
+/// Cells filled of a checked week (`cells.filled`).
+pub fn filled(c: &Checked) -> usize {
+    c.rest
+        .get("cells")
+        .and_then(|x| x.get("filled"))
+        .and_then(Value::as_u64)
+        .and_then(|n| usize::try_from(n).ok())
+        .unwrap_or(0)
+}
+
 /// GEN-8.22: whether checked week a (the build from the imported week) is kept over b (the first
 /// build): more cells filled; as many, fewer groups short of a weekly minimum, then fewer
 /// sessions short, then fewer weekly-limit bends; still a tie keeps the first (fuller).
 pub fn fuller(a: &Checked, b: &Checked) -> bool {
     let rank = |c: &Checked| -> [f64; 4] {
+        let short = list(c.rest.get("stillNeededBy"));
         let mut groups: Vec<&Value> = Vec::new();
-        for (g, _, _) in &c.still_needed_by {
+        for n in short {
+            let g = n.get("groupId").unwrap_or(&Value::Null);
             if !groups.contains(&g) {
                 groups.push(g);
             }
         }
+        let weekly = c
+            .bends
+            .iter()
+            .flat_map(|(_, rules)| rules.iter())
+            .filter(|r| **r == rule::WEEKLY_MAX)
+            .count();
         // Counts of cells, groups and bends: small, so exactly floats.
         #[allow(clippy::cast_precision_loss)]
         [
-            -(c.filled as f64),
+            -(filled(c) as f64),
             groups.len() as f64,
-            c.still_needed_by.iter().fold(0.0, |s, (_, _, m)| s + m),
-            c.bends_of(rule::WEEKLY_MAX) as f64,
+            short.iter().fold(0.0, |s, n| {
+                s + n.get("missing").and_then(Value::as_f64).unwrap_or(f64::NAN)
+            }),
+            weekly as f64,
         ]
     };
     let (ra, rb) = (rank(a), rank(b));
@@ -196,6 +229,111 @@ pub fn fuller(a: &Checked, b: &Checked) -> bool {
         }
     }
     false
+}
+
+/// GEN-8.4 (`engine.js` worse): a leaves more lines still needed, or as many with more bends.
+pub fn worse(a: &Checked, b: &Checked) -> bool {
+    let short = |c: &Checked| list(c.rest.get("stillNeeded")).len();
+    let bends = |c: &Checked| c.bends.iter().map(|(_, r)| r.len()).sum::<usize>();
+    if short(a) != short(b) {
+        return short(a) > short(b);
+    }
+    bends(a) > bends(b)
+}
+
+/// An activity as a written week names it (`engine.js` activityItem).
+fn activity_item(act: &Activity) -> Value {
+    serde_json::json!({ "kind": "A", "id": act.id, "name": act.name, "gone": false })
+}
+
+/// Each day in Manual Build's shape: items in the order cells first use them, rows rebuilt
+/// (`engine.js` writeDays).
+pub fn write_days(model: &Model, st: &WeekState) -> Vec<Value> {
+    model
+        .days
+        .iter()
+        .map(|day| {
+            let mut items: Vec<Value> = Vec::new();
+            let mut numbers: Ledger<usize> = Ledger::new();
+            let mut number_of = |item: Value| -> String {
+                let id = identity(&item);
+                if let Some(n) = numbers.get(&id) {
+                    return n.to_string();
+                }
+                items.push(item);
+                numbers.set(id, items.len());
+                items.len().to_string()
+            };
+            let rows: Vec<Value> = list(day.frame.get("groups"))
+                .iter()
+                .map(|group| {
+                    let g = text(group.get("id"));
+                    let cells: Vec<String> = day
+                        .blocks
+                        .iter()
+                        .map(|block| {
+                            let k = crate::week_state::cell_key(
+                                &g,
+                                day.index,
+                                &crate::week_state::block_text(block),
+                            );
+                            if let Some((item, head)) = st.kept_cells.get(&k) {
+                                if !*head {
+                                    return CARRIES_ON.to_owned();
+                                }
+                                // A kept activity shows its name as setup has it now.
+                                let current = (item.get("kind").and_then(Value::as_str)
+                                    == Some("A"))
+                                .then(|| st.acts.iter().find(|a| Some(&a.id) == item.get("id")))
+                                .flatten();
+                                return number_of(
+                                    current.map_or_else(|| item.clone(), activity_item),
+                                );
+                            }
+                            let Some(act_id) = st.assigned.get(&k).filter(|a| !a.is_empty()) else {
+                                return String::new();
+                            };
+                            if st.span_tails.has(&k) {
+                                return CARRIES_ON.to_owned();
+                            }
+                            st.act_by_id(act_id)
+                                .and_then(|i| st.acts.get(i))
+                                .map_or_else(String::new, |a| number_of(activity_item(a)))
+                        })
+                        .collect();
+                    Value::from(cells.join(","))
+                })
+                .collect();
+            let mut out = day.frame.as_object().cloned().unwrap_or_default();
+            out.insert("items".into(), Value::Array(items));
+            out.insert("rows".into(), Value::Array(rows));
+            Value::Object(out)
+        })
+        .collect()
+}
+
+/// The placements (head keys "date|groupId|firstBlockId") of activities a build kept
+/// (`engine.js` lockedPlacements).
+pub fn locked_placements(model: &Model, st: &WeekState) -> Vec<String> {
+    let mut locked = Vec::new();
+    for (k, (item, head)) in st.kept_cells.iter() {
+        if *head && item.get("kind").and_then(Value::as_str) == Some("A") {
+            let mut it = k.split('|');
+            let (Some(g), Some(d), Some(b)) = (it.next(), it.next(), it.next()) else {
+                continue;
+            };
+            let date = d
+                .parse::<usize>()
+                .ok()
+                .and_then(|d| model.days.get(d))
+                .map_or_else(|| "undefined".to_owned(), |day| text(Some(&day.date)));
+            let key = format!("{date}|{g}|{b}");
+            if !locked.contains(&key) {
+                locked.push(key);
+            }
+        }
+    }
+    locked
 }
 
 #[cfg(test)]
@@ -270,12 +408,11 @@ mod tests {
         let camp: Value = serde_json::from_str(CAMP).unwrap();
         let model = read_setup(&camp).unwrap();
         let parts = read_parts_of_day(camp.get("timeBlocks"));
-        let st = WeekState::new(&model);
-        let cx = CheckModel::new(&model, &parts, &st);
+        let cx = crate::why::check_model(&camp, &model, &parts, Vec::new());
         // A row has a cell per time block (as a written week's do): `""` is one Open cell.
         let mut day = camp["days"][0].clone();
         day["rows"] = json!([",,,", ",,,", ",,,"]);
-        let days = vec![day];
+        let days = vec![ShownDay::read(&day)];
         let mut imported = camp["imported"][0].clone();
         imported["rows"] = json!(["1,^,3,1", ",,,", "1,5,,"]);
         // g3: swim, its carry-on, an unknown activity (an activity all the same); b3 away.
@@ -284,17 +421,44 @@ mod tests {
     }
 
     fn checked(filled: usize, short: &[(&str, f64)], max_bends: usize) -> Checked {
+        let mut rest = serde_json::Map::new();
+        rest.insert("cells".into(), json!({ "filled": filled }));
+        let by: Vec<Value> = short
+            .iter()
+            .map(|(g, m)| json!({ "activityId": "a", "groupId": g, "missing": m }))
+            .collect();
+        rest.insert("stillNeeded".into(), json!(vec![""; by.len()]));
+        rest.insert("stillNeededBy".into(), Value::Array(by));
         Checked {
-            bends: vec![(
-                rule::WEEKLY_MAX,
-                (0..max_bends).map(|i| i.to_string()).collect(),
-            )],
-            still_needed_by: short
-                .iter()
-                .map(|(g, m)| (Value::from(*g), Value::from("a"), *m))
+            placements: Vec::new(),
+            bends: (0..max_bends)
+                .map(|i| (i.to_string(), vec![rule::WEEKLY_MAX]))
                 .collect(),
-            filled,
+            flags: Vec::new(),
+            whole_flags: Vec::new(),
+            rest,
         }
+    }
+
+    /// GEN-8.4 (engine.js worse): more lines still needed is worse; as many, more bends.
+    #[test]
+    fn gen_8_4_worse_weighs_lines_then_bends() {
+        assert!(worse(
+            &checked(0, &[("g", 1.0), ("g", 1.0)], 0),
+            &checked(0, &[("g", 1.0)], 5)
+        ));
+        assert!(!worse(
+            &checked(0, &[("g", 1.0)], 5),
+            &checked(0, &[("g", 1.0), ("g", 1.0)], 0)
+        ));
+        assert!(worse(
+            &checked(0, &[("g", 1.0)], 3),
+            &checked(0, &[("g", 1.0)], 2)
+        ));
+        assert!(!worse(
+            &checked(0, &[("g", 1.0)], 2),
+            &checked(0, &[("g", 1.0)], 2)
+        ));
     }
 
     /// GEN-8.22: more cells filled wins; as many, fewer groups short, then fewer sessions short,

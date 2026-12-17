@@ -103,7 +103,7 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 | 61 | Generator/yield stepping and the progress bar threaded through the engine; report progress by callback instead | 3 | SAME | E:190 |
 | 62 | Notes cut at 120,000 characters (a field size) | 3 | CHANGES | E:192 |
 | 63 | Options capped at 9999 (a 4-digit field) | 3 | CHANGES | E:193 |
-| 64 | Placed electives recognised by the shape of a Salesforce Id | 3 | SAME | E:194 |
+| 64 | Placed electives recognised by the shape of a Salesforce Id. The Rust core's step 9 (`core/engine/src/checks.rs`) takes it as data instead: an item marked `placed: true` (the rulebook's Rust runner marks exactly the items today's shape test matches, so outputs are the same); the JS engine still reads the shape | 3 | SAME | E:194 |
 | 65 | Ties broken on Salesforce record Id (GEN-1.1, sameness). A different tie key can order ties differently | 3 | CHANGES | E:23, E:195 |
 | 66 | Field names through `c/schema` in the engine; `"g\|d\|b"` string keys; `groupDayMost` stopping by throwing | 3 | SAME | E:196-198 |
 | 67 | Salesforce-limit workarounds in Apex (A:245-257): the core leaves them out; the Salesforce part keeps them | 4 | SAME | A:244 |
@@ -160,6 +160,7 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 | 98 | `ImportedWeekGuard.refuseDays:96` checks `allowed > 0`, not `trusted()`, so publish-guard writes aren't trusted for an imported week's days (checked) | 4 | CHANGES | A:268 |
 | 99 | `SetupDelete.nameOf` skips `PackageSchema`: possible namespace bug, not checked in a namespaced org | 4 | CHANGES | A:256 |
 | 100 | `AgentDeleteSeason.run:46` and `AgentApplyToOtherWeeks.run:146` depend on state left by `preview()`, with no fallback | 4 | SAME | A:267 |
+| 101 | Not yet ported to the Rust core: `checks.js` withSpecialDays (a special day's places Finalize would refuse, GEN-9.12) and Manual Build's check model (`byHand`, `setUpAt`); needed before Manual Build runs on the core | 3 | SAME | PR #747 review |
 
 Not a register item: typing Shoresh's standard camp word in any capitals clears the camp word.
 Greg confirmed today's behaviour on 2026-12-16 (A:180; P, "Decided at the stopping point"); it is in `unwritten-rules.md` as a rule to write.
