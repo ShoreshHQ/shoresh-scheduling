@@ -89,7 +89,7 @@ held to the week one step at a time (`docs/engine/protocol.md`, "The files, by s
 - **Step `8.19-8.23`**: the floor, as the week's `floor`, its `reason` a code (`frame`, `emptier`)
   instead of the sentence.
 
-Only the steps ported to Rust are kept: today steps 1 to 3, 4-6 and 8.1-8.8, the default of `npm run
+Only the steps ported to Rust are kept: today steps 1 to 3, 4-6, 8.1-8.8 and 7, the default of `npm run
 rulebook:steps` (`RULEBOOK_STEPS` names others). The PR that ports a later step adds it to the default, makes the cases and commits them, full state per step.
 
 Maps and sets are lists in the order the engine holds them (`[[key, value], …]`), since that order

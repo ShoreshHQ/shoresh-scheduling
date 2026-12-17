@@ -73,8 +73,8 @@ fn call(request: &str) -> Result<Value, Failure> {
                 .ok_or_else(|| refused("requestMissing", Some("camp")))?;
             Ok(crate::read::state(&crate::read::read_setup(camp)))
         }
-        // Protocol steps 2, 3, 4-6 and 8.1-8.8: the first build's ledgers after each.
-        "fixed" | "options" | "place" | "repair" => {
+        // Protocol steps 2, 3, 4-6, 8.1-8.8 and 7: the first build's ledgers after each.
+        "fixed" | "options" | "place" | "repair" | "neverBlank" => {
             let camp = request
                 .get("camp")
                 .filter(|c| c.is_object())
@@ -83,7 +83,8 @@ fn call(request: &str) -> Result<Value, Failure> {
                 "fixed" => crate::steps::Through::Fixed,
                 "options" => crate::steps::Through::Options,
                 "place" => crate::steps::Through::Place,
-                _ => crate::steps::Through::Repair,
+                "repair" => crate::steps::Through::Repair,
+                _ => crate::steps::Through::NeverBlank,
             };
             crate::steps::after(camp, through).ok_or_else(|| refused("cannotBuild", Some("camp")))
         }
