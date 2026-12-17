@@ -14,6 +14,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                   |
 | `cases/steps/<test file>.json`    | The step cases: the state after each ported protocol step of each week case's build (below)           |
+| `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)            |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
 | `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
 | `js/adapter.js`                   | Turns a case's neutral camp into what today's engine takes (and back, for making cases)               |
@@ -48,6 +49,9 @@ This folder sits at the top of the repository for now. When the repository is la
   record's `id`, or the record itself when the engine reads its name too (`staffMember`).
 - `locks`, `otherPrograms`: already plain (`{ date, groupId, blockId }` and so on).
 - `campWords`: the camp's own words for Shoresh's terms, as the camp set them, when not standard.
+- `dayNaming`: `{ numbered, firstDay }` in a season that numbers its days (WEEK-1.7), as a screen
+  sets it for its season before it builds (`c/dayNames` setDayNaming; `js/adapter.js` inSeason);
+  left out, days are named.
 
 **`week`**, what must come out: everything the engine answers (`ok`, `days`, `flags`,
 `openCells`, `moved`, `stillNeeded`, `stillNeededBy`, `spread`, `spreadBy`, `cells`, `floor`,
@@ -99,6 +103,33 @@ unchanged). The engine hands the watcher its live state, so `js/steps.js` copies
 moment it is reported (`__tests__/stepsCopied.test.js`). Make the step cases again whenever the
 week cases are made; CI checks both.
 
+## A step 9 case
+
+`cases/why/<file>.json` holds, for each week case of `cases/week/<file>.json` (same id), protocol
+step 9, write the why (`docs/engine/protocol.md`, step 9), on the week that build kept:
+
+```json
+{ "id": "rules-001", "why": { "given": { "locked": [ … ], "floor": { … } }, "state": { … } } }
+```
+
+- **What step 9 reads**: the camp, the week case's finished `week` (its days, less the days a
+  special day replaces; its Open cells with their codes; the blank settings), `given.locked`, the
+  placements the build kept as the director's (so a weekly-limit dot skips them, GEN-9.2), and
+  `given.floor`, what step 8's floor found with its reason as a code: what the week alone doesn't
+  say.
+- **`state`**, what it says: `checks.js` checkWeek's answer (its dots as the week's `flags`, one
+  per cell; `wholeFlags`; `overlapping`, `leading`, `walks`; still needed and spread, as lines and
+  as data; `cells`; which targets the camp set; `activityIds`; `lowered`), each Open cell's reason
+  (`openReasons`), `setupNotes`, the floor's `floorReason`, the week's `measure` (`measure.js`,
+  with each running activity as the screens list it) and the `notes` kept with the saved week with
+  what they say read back for the Why list (`why`, `notes.js` whyOf).
+- `why` is null where setup stops the build at step 1.
+- Reading notes kept on a saved week (`notes.js` readNotes, GEN-10.15: damaged or of another
+  version) is not here: a build never makes such notes, so it stays with the screens.
+
+`npm run rulebook:why` makes them from the week cases (`harvest/makeWhy.js`, through the same
+step watcher as the step cases); CI checks them (`__tests__/why-*.test.js`).
+
 ## What is compared, byte for byte
 
 Both sides are written as JSON with every object's keys sorted (by character code) and no spaces,
@@ -121,11 +152,12 @@ reach the week in two ways, and a port must match both:
 
 The adapter passes ids through unchanged and keeps every list in the order the case gives it.
 
-**The exception:** an elective set's id is 15 characters (`a0000000000001E`). Today's engine
+**The exception:** an elective set's id is 15 characters (`a0000000000001E`). Today's JS engine
 tells a set placed on the grid from one only noted by name by the Salesforce record-id shape
-(`checks.js` PLACED_ELECTIVE: 15 or 18 letters and digits). That is a Salesforce detail inside the
-engine; the Rust port should take "placed" as data instead, and the case keeps the shape until
-it does.
+(`checks.js` PLACED_ELECTIVE: 15 or 18 letters and digits). The Rust engine takes "placed" as data
+instead: a day's item marked `placed: true` (register 64). The case keeps the shape, and the Rust
+runner (`core/engine/src/bin/rulebook.rs` with_placed) marks exactly the items the shape test
+matches before asking, standing in for a platform's records.
 
 Some engine tests write ids the Salesforce way (`a0A000000000050AAA`). Making the cases renames
 them (`harvest/make.js` renamedIds), in their own order. 11 of those 15 cases build the same
@@ -155,6 +187,11 @@ The cases are a picture of the engine as it stands (the characterization tests o
    one case citing both tests. Record ids some tests write the Salesforce way (`a0A000000000050AAA`)
    become short ones (`a0001`), numbered in their own order so ties break the same way. Four weeks built while a test steered the engine through a test
    hook are left out (listed in `make.js`). Then it writes `cases/week/`.
+
+3. `npm run rulebook:synthetic` writes `cases/week/synthetic.json`: made-up camps
+   (`harvest/makeSynthetic.js`) for paths no engine test's camp reaches: a short week whose
+   minimums the camp lowered, a season that numbers its days, and so many Open cells that the
+   notes kept with the week are trimmed.
 
 Make them again only when the engine's behaviour is meant to change, and say which cases changed
 and why in the pull request.

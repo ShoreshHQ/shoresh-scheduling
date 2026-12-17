@@ -82,6 +82,11 @@ const STEP_CALLS: &[(&str, &str)] = &[
     ("8.10-8.18", "search"),
 ];
 
+/// The step 9 cases (`rulebook/README.md`, "A step 9 case"): what step 9 was given and said of
+/// each week case's finished week, run through the door's `writeWhy` with the week case's camp
+/// and week, and counted with the step cases.
+const WHY: &str = "why/";
+
 struct Tally {
     /// The ported steps (`rulebook/ported-steps.json`) with the door's call for each.
     ported: Vec<(String, &'static str)>,
@@ -127,6 +132,8 @@ fn main() -> ExitCode {
     for name in &files {
         let ran = if name.starts_with(STEPS) {
             run_steps(&root, name, &mut t)
+        } else if name.starts_with(WHY) {
+            run_why(&root, name, &mut t)
         } else {
             run_file(&root, name, &mut t)
         };
@@ -358,4 +365,76 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
         t.step_fail - before_fail
     );
     Ok(())
+}
+
+/// One file of step 9 cases, joined to its week file's cases by id.
+fn run_why(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
+    let read = |path: &str| -> Result<Value, String> {
+        let text = fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"))?;
+        serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))
+    };
+    let doc = read(name)?;
+    let week = doc["week"].as_str().ok_or("no \"week\" file named")?;
+    let weeks = read(week)?;
+    let weeks = weeks["cases"]
+        .as_array()
+        .ok_or("its week file has no cases")?;
+    let (before_pass, before_fail) = (t.step_pass, t.step_fail);
+    for case in doc["cases"].as_array().ok_or("no \"cases\" list")? {
+        let id = &case["id"];
+        let wk = weeks
+            .iter()
+            .find(|c| c["id"] == *id)
+            .ok_or(format!("case {id} has no week case"))?;
+        let why = &case["why"];
+        let request = json!({
+            "call": "writeWhy",
+            "camp": wk["camp"],
+            "week": with_placed(&wk["week"]),
+            "given": why["given"],
+        });
+        let reply: Value =
+            serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
+        let got = canonical(&reply["answer"]);
+        let want = canonical(&why["state"]);
+        if got == want {
+            t.step_pass += 1;
+        } else {
+            t.step_fail += 1;
+            t.problems.push(format!(
+                "{name} case {id} step 9:\n  want {want}\n  got  {got}"
+            ));
+        }
+    }
+    println!(
+        "  {name}: step 9 {} pass, {} fail",
+        t.step_pass - before_pass,
+        t.step_fail - before_fail
+    );
+    Ok(())
+}
+
+/// The week with each elective set placed on its grid marked `placed: true`, exactly where
+/// today's engine reads "placed" from the record id's shape (`checks.js` PLACED_ELECTIVE: 15 or
+/// 18 letters and digits, on the item's identity). The Rust engine takes it as data (register
+/// 64); only this runner, standing in for a platform's records, still reads the shape.
+fn with_placed(week: &Value) -> Value {
+    let mut week = week.clone();
+    if let Some(days) = week.get_mut("days").and_then(Value::as_array_mut) {
+        for day in days {
+            if let Some(items) = day.get_mut("items").and_then(Value::as_array_mut) {
+                for item in items {
+                    let identity = engine::grid::identity(item);
+                    let shaped = identity.strip_prefix("E:").is_some_and(|id| {
+                        (id.len() == 15 || id.len() == 18)
+                            && id.bytes().all(|c| c.is_ascii_alphanumeric())
+                    });
+                    if let (true, Some(obj)) = (shaped, item.as_object_mut()) {
+                        obj.insert("placed".into(), Value::Bool(true));
+                    }
+                }
+            }
+        }
+    }
+    week
 }
