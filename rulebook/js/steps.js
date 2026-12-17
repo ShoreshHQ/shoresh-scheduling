@@ -11,7 +11,6 @@
 import { generateWeekSteps } from "c/engine";
 import { actsAsBuilt } from "../../force-app/main/default/lwc/engine/sameness";
 import { identity } from "../../force-app/main/default/lwc/engine/grid";
-import { hash } from "../../force-app/main/default/lwc/engine/random";
 import { engineInput } from "./adapter";
 
 const pairs = (map) => [...map];
@@ -101,9 +100,19 @@ export function readState(told) {
 
 const keyOfSlot = (st) => (s) => st.keyOf(s);
 
+/** A 64-bit FNV-1a hash of text's UTF-16 code units, as 16 hex digits. */
+export function fnv64(text) {
+  let h = 0xcbf29ce484222325n;
+  for (let i = 0; i < text.length; i++) {
+    h ^= BigInt(text.charCodeAt(i));
+    h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return h.toString(16).padStart(16, "0");
+}
+
 /**
- * The tie-break draws (GEN-3.11) as one FNV-1a number over every draw in order: thousands of
- * numbers in a big camp, so the case keeps their digest and how many there are.
+ * The tie-break draws (GEN-3.11): thousands in a big camp, so the case keeps how many, the first
+ * and last three (to show where a mismatch is), and a 64-bit FNV-1a over them all in order.
  */
 function tieDigest(st) {
   const draws = [];
@@ -112,7 +121,12 @@ function tieDigest(st) {
       draws.push(st.tieOf(s, a));
     }
   }
-  return { count: draws.length, digest: hash(JSON.stringify(draws)) };
+  return {
+    count: draws.length,
+    first: draws.slice(0, 3),
+    last: draws.slice(-3),
+    digest: fnv64(JSON.stringify(draws))
+  };
 }
 
 /** Steps 2 to 8: the build's ledgers (weekState.js) as they stand. */
@@ -158,25 +172,46 @@ export function ledgerState(step, st) {
   return out;
 }
 
+/** Every protocol step a step case can hold, in the order they run. */
+export const STEPS = [
+  "1",
+  "2",
+  "3",
+  "4-6",
+  "8.1-8.8",
+  "7",
+  "8.10-8.18",
+  "8.19-8.23"
+];
+
 /**
  * Every step of a camp's build, in the order the engine ran them: [{ step, build, state }].
  * build counts the builds of one Generate from 1 (a second build without the minimum repair's
  * leniency, GEN-8.4, or from the imported week, GEN-8.21); step 1 and the floor have none.
+ * only: the steps to keep (all by default). The engine hands the watcher its live state, which
+ * later steps go on changing, so each state is copied to plain JSON the moment it is reported.
  */
-export function stepsOf(camp) {
+export function stepsOf(camp, only = STEPS) {
   const out = [];
   let build = 0;
+  const keep = (entry) => {
+    if (only.includes(entry.step)) {
+      out.push(JSON.parse(JSON.stringify(entry)));
+    }
+  };
   const watch = {
     stepDone(step, told) {
       if (step === "1") {
-        out.push({ step, state: readState(told) });
+        keep({ step, state: readState(told) });
       } else if (step === "8.19-8.23") {
-        out.push({ step, state: told });
+        keep({ step, state: told });
       } else {
         if (step === "2") {
           build += 1;
         }
-        out.push({ step, build, state: ledgerState(step, told) });
+        if (only.includes(step)) {
+          keep({ step, build, state: ledgerState(step, told) });
+        }
       }
     }
   };
@@ -184,5 +219,5 @@ export function stepsOf(camp) {
   for (let s = steps.next(); !s.done; s = steps.next()) {
     // Run to the end; the watcher writes the steps down.
   }
-  return JSON.parse(JSON.stringify(out));
+  return out;
 }

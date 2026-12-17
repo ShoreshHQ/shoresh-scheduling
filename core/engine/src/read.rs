@@ -6,7 +6,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::check_inputs::{ElectivePlace, every_activity, read_elective_places};
-use crate::js::{JsMap, compare_values, num, push_once, text, truthy};
+use crate::js::{JsMap, compare_values, num, push_once, text, to_number, truthy};
 use crate::sameness::acts_as_built;
 use crate::setup::{
     Activity, Day, Group, list, minutes, read_activities, read_days, read_eligibility, read_groups,
@@ -101,24 +101,6 @@ fn most_at_once(spans: &[(f64, f64, f64)]) -> f64 {
     most
 }
 
-/// JavaScript's `Number(value)` for the values a count can hold.
-fn js_number_of(value: &Value) -> f64 {
-    match value {
-        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
-        Value::Bool(b) => f64::from(u8::from(*b)),
-        Value::Null => 0.0,
-        Value::String(s) => {
-            let t = s.trim();
-            if t.is_empty() {
-                0.0
-            } else {
-                t.parse().unwrap_or(f64::NAN)
-            }
-        }
-        _ => f64::NAN,
-    }
-}
-
 type Others = (JsMap<f64>, JsMap<f64>, JsMap<Vec<Value>>);
 
 /// Other programs' groups per place and per activity on each block: the most there at one moment
@@ -141,7 +123,7 @@ fn other_programs(entries: Option<&Value>, days: &[Day]) -> Others {
         };
         let n = match entry.get("groups") {
             None | Some(Value::Null) => 1.0,
-            Some(v) => js_number_of(v),
+            Some(v) => to_number(v),
         };
         // `!(n > 0)` is also true of NaN.
         if n.is_nan() || n <= 0.0 || end <= start {

@@ -67,7 +67,9 @@ const SHARE = Object.freeze({
 
 /**
  * Tells a step watcher (notes.stepDone, the rulebook's step cases) that a protocol step is done,
- * with the build's ledgers as they stand. Only reads; with no watcher it does nothing.
+ * with the build's ledgers as they stand. Only reads; with no watcher it does nothing. The
+ * ledgers are live: later steps change them in place, so a watcher must copy what it keeps at
+ * once (rulebook/js/steps.js does).
  */
 function told(notes, step, st) {
   if (notes.stepDone) {

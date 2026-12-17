@@ -11,8 +11,8 @@ use serde_json::Value;
 
 use crate::grid::{Held, read_row};
 use crate::js::{
-    JsMap, compare_text, compare_values, num, number, or_empty, or_null, push_once, text, truthy,
-    whole_number,
+    JsMap, compare_text, compare_values, js_space, num, number, or_empty, or_null, push_once, text,
+    truthy, whole_number,
 };
 
 /// Weekday names as the setup screens store them: 1 Monday ... 7 Sunday.
@@ -394,11 +394,6 @@ pub fn read_parts_of_day(records: Option<&Value>) -> JsMap<Value> {
         );
     }
     parts
-}
-
-fn js_space(c: char) -> bool {
-    // JavaScript's \s: Unicode's spaces and the byte-order mark, but not U+0085.
-    (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
 }
 
 /// A place's area of camp as compared (ADR 0031 piece C): capitals and spacing aside; none when
