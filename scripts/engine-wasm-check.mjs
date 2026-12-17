@@ -89,13 +89,14 @@ for (const [request, want] of checks) {
   }
 }
 
-// The fresh-instance path: an instance that gives no room stands in for a broken one.
+// The fresh-instance path: an instance that gives no room stands in for a broken one. Said on
+// its own line, so the answers' count above counts only answers.
 exports = { ...exports, input: () => 0 };
 const again = await ask(
   JSON.stringify({ call: "atCamp", availability: "AllDay" })
 );
-if (again !== '{"answer":true}' || fresh !== 1) {
-  failed++;
+const freshWorks = again === '{"answer":true}' && fresh === 1;
+if (!freshWorks) {
   console.error(
     `FAIL a fresh instance after a broken one: got ${again}, ${fresh} fresh`
   );
@@ -104,4 +105,7 @@ if (again !== '{"answer":true}' || fresh !== 1) {
 console.log(
   `WebAssembly (${bytes.length} bytes, no imports): ${checks.length - failed} of ${checks.length} answers match`
 );
-process.exit(failed ? 1 : 0);
+console.log(
+  `A fresh instance after a broken one: ${freshWorks ? "answers" : "FAILED"}`
+);
+process.exit(failed || !freshWorks ? 1 : 0);
