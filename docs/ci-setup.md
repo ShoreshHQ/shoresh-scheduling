@@ -41,9 +41,11 @@ How the coordinator puts a batch in:
    CI, tests or docs a director never sees adds none. Run lint, then open a pull request from the
    batch branch to main listing each pull request in it. It runs every check, the test org included, judged against main as above.
 4. Green: merge the batch pull request with a merge commit, never squash
-   (`gh pr merge <n> --merge --admin --match-head-commit <sha>`). main's ruleset (P1) refuses every
-   update except an admin's, so the coordinator merges a green batch with `--admin` (Greg, 2026-12-16:
-   "Yes to you doing it"); that skips no check, since the batch's checks are read first. Each pull request in it shows as
+   (`gh pr merge <n> --merge --admin --match-head-commit <sha>`). main's ruleset (P1) refuses an
+   ordinary merge; only someone on its bypass list going around it can update main, so the
+   coordinator merges a green batch with `--admin` (Greg, 2026-12-16: "Yes to you doing it"). That
+   skips no check: P1 requires none, and the merge guard still refuses a batch until every check
+   has reported and passed. Each pull request in it shows as
    merged, since its commits are now on main; close any that doesn't, with a link to the batch.
 5. Red: find which change broke it, remake the batch without it, and send it back to its track.
    A change pushed again after joining a batch also means remaking the batch.
