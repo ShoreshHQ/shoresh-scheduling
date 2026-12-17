@@ -7,6 +7,8 @@
 //!   `{"answer":false}`
 //! - `{"call":"readSetup","camp":{...}}` answers what protocol step 1 read of the camp (the
 //!   rulebook's step cases, step "1")
+//! - `{"call":"fixed","camp":{...}}` and `{"call":"options","camp":{...}}` answer the first
+//!   build's ledgers after protocol step 2 and step 3 (step cases "2" and "3")
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -69,6 +71,19 @@ fn call(request: &str) -> Result<Value, Failure> {
                 .filter(|c| c.is_object())
                 .ok_or_else(|| refused("requestMissing", Some("camp")))?;
             Ok(crate::read::state(&crate::read::read_setup(camp)))
+        }
+        // Protocol steps 2 and 3: the first build's ledgers after each.
+        "fixed" | "options" => {
+            let camp = request
+                .get("camp")
+                .filter(|c| c.is_object())
+                .ok_or_else(|| refused("requestMissing", Some("camp")))?;
+            let through = if name == "fixed" {
+                crate::steps::Through::Fixed
+            } else {
+                crate::steps::Through::Options
+            };
+            crate::steps::after(camp, through).ok_or_else(|| refused("cannotBuild", Some("camp")))
         }
         _ => Err(refused("unknownCall", Some("call"))),
     }

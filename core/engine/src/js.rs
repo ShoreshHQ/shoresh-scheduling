@@ -3,7 +3,9 @@
 //! (`String(value)`), how text is compared (UTF-16 code units, never locale: GEN-1.1), and a map
 //! that keeps the order its keys first went in, as a JavaScript `Map` does.
 
+use std::borrow::Borrow;
 use std::cmp::Ordering;
+use std::collections::{BTreeMap, HashMap};
 
 use serde_json::Value;
 
@@ -56,6 +58,25 @@ pub fn text(value: Option<&Value>) -> String {
             .join(","),
         Some(Value::Object(_)) => "[object Object]".into(),
     }
+}
+
+/// Where `list.slice(0, end)` stops in a list this long: `end` cut to a whole number, NaN as 0,
+/// a negative one counted from the end.
+pub fn slice_end(end: f64, len: usize) -> usize {
+    if end.is_nan() {
+        return 0;
+    }
+    let end = end.trunc();
+    #[allow(clippy::cast_precision_loss)]
+    let len_f = len as f64;
+    let at = if end < 0.0 {
+        (len_f + end).max(0.0)
+    } else {
+        end.min(len_f)
+    };
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let at = at as usize;
+    at
 }
 
 /// A number, when the value is one.
@@ -169,76 +190,150 @@ pub fn num(x: f64) -> Value {
     serde_json::Number::from_f64(x).map_or(Value::Null, Value::Number)
 }
 
-/// A map in the order its keys first went in, as JavaScript's `Map`: setting a key it has
-/// already keeps the key's place and changes its value.
-#[derive(Debug, Clone, PartialEq)]
-pub struct JsMap<V> {
-    entries: Vec<(Value, V)>,
+/// What a [`JsMap`] looks its keys up by: the key as text, so two keys are the same key exactly
+/// when JavaScript's `Map` would take them as the same (an id `"1"` and a number `1` differ).
+pub trait MapKey {
+    /// The key as the map looks it up.
+    fn lookup(&self) -> String;
 }
 
-impl<V> Default for JsMap<V> {
-    fn default() -> Self {
-        Self {
-            entries: Vec::new(),
+impl MapKey for Value {
+    fn lookup(&self) -> String {
+        match self {
+            // The common case, kept cheap: an id is text.
+            Value::String(s) => format!("\"{s}"),
+            other => crate::canonical::canonical(other),
         }
     }
 }
 
-impl<V> JsMap<V> {
+impl MapKey for String {
+    fn lookup(&self) -> String {
+        self.clone()
+    }
+}
+
+impl MapKey for str {
+    fn lookup(&self) -> String {
+        self.to_owned()
+    }
+}
+
+/// JavaScript's `Map`, the one map the engine keeps: entries in the order their keys first went
+/// in, setting a key it has keeps the key's place, and a key taken out and put back goes last
+/// (later steps walk the ledgers in that order). Quick to look up however large. Keyed by a
+/// record's id as read (`Value`, the default) or by a ledger's text key (`String`, [`Ledger`]).
+#[derive(Debug, Clone)]
+pub struct JsMap<V, K = Value> {
+    next: u64,
+    order: BTreeMap<u64, (K, V)>,
+    at: HashMap<String, u64>,
+}
+
+/// A build's ledger (`weekState.js`): a [`JsMap`] keyed by text such as `group|day|block`.
+pub type Ledger<V> = JsMap<V, String>;
+
+impl<V, K> Default for JsMap<V, K> {
+    fn default() -> Self {
+        Self {
+            next: 0,
+            order: BTreeMap::new(),
+            at: HashMap::new(),
+        }
+    }
+}
+
+impl<V: PartialEq, K: PartialEq> PartialEq for JsMap<V, K> {
+    fn eq(&self, other: &Self) -> bool {
+        self.order.values().eq(other.order.values())
+    }
+}
+
+impl<V, K: MapKey> JsMap<V, K> {
     /// An empty map.
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Sets the key's value.
-    pub fn set(&mut self, key: Value, value: V) {
-        match self.entries.iter_mut().find(|(k, _)| *k == key) {
-            Some(entry) => entry.1 = value,
-            None => self.entries.push((key, value)),
+    /// Sets the key's value, keeping its place if it has one.
+    pub fn set(&mut self, key: K, value: V) {
+        let k = key.lookup();
+        if let Some(v) = self.at.get(&k).and_then(|i| self.order.get_mut(i)) {
+            v.1 = value;
+            return;
         }
+        self.at.insert(k, self.next);
+        self.order.insert(self.next, (key, value));
+        self.next += 1;
     }
 
     /// The key's value.
-    pub fn get(&self, key: &Value) -> Option<&V> {
-        self.entries.iter().find(|(k, _)| k == key).map(|(_, v)| v)
-    }
-
-    /// The key's value, to change.
-    pub fn get_mut(&mut self, key: &Value) -> Option<&mut V> {
-        self.entries
-            .iter_mut()
-            .find(|(k, _)| k == key)
+    pub fn get<Q>(&self, key: &Q) -> Option<&V>
+    where
+        K: Borrow<Q>,
+        Q: MapKey + ?Sized,
+    {
+        self.at
+            .get(&key.lookup())
+            .and_then(|i| self.order.get(i))
             .map(|(_, v)| v)
     }
 
-    /// Whether the map has the key.
-    pub fn has(&self, key: &Value) -> bool {
-        self.get(key).is_some()
+    /// The key's value, to change.
+    pub fn get_mut<Q>(&mut self, key: &Q) -> Option<&mut V>
+    where
+        K: Borrow<Q>,
+        Q: MapKey + ?Sized,
+    {
+        let i = *self.at.get(&key.lookup())?;
+        self.order.get_mut(&i).map(|(_, v)| v)
     }
 
+    /// Whether the map has the key.
+    pub fn has<Q>(&self, key: &Q) -> bool
+    where
+        K: Borrow<Q>,
+        Q: MapKey + ?Sized,
+    {
+        self.at.contains_key(&key.lookup())
+    }
+
+    /// Takes the key out.
+    pub fn delete<Q>(&mut self, key: &Q)
+    where
+        K: Borrow<Q>,
+        Q: MapKey + ?Sized,
+    {
+        if let Some(i) = self.at.remove(&key.lookup()) {
+            self.order.remove(&i);
+        }
+    }
+}
+
+impl<V, K> JsMap<V, K> {
     /// The entries in order.
-    pub fn iter(&self) -> impl Iterator<Item = (&Value, &V)> {
-        self.entries.iter().map(|(k, v)| (k, v))
+    pub fn iter(&self) -> impl Iterator<Item = (&K, &V)> {
+        self.order.values().map(|(k, v)| (k, v))
     }
 
     /// The keys in order.
-    pub fn keys(&self) -> impl Iterator<Item = &Value> {
-        self.entries.iter().map(|(k, _)| k)
+    pub fn keys(&self) -> impl Iterator<Item = &K> {
+        self.order.values().map(|(k, _)| k)
     }
 
     /// The values in order.
     pub fn values(&self) -> impl Iterator<Item = &V> {
-        self.entries.iter().map(|(_, v)| v)
+        self.order.values().map(|(_, v)| v)
     }
 
     /// How many keys.
     pub fn len(&self) -> usize {
-        self.entries.len()
+        self.at.len()
     }
 
     /// Whether it has no keys.
     pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
+        self.at.is_empty()
     }
 }
 
@@ -341,5 +436,49 @@ mod tests {
         m.set(json!("b"), 3);
         let got: Vec<_> = m.iter().map(|(k, v)| (k.clone(), *v)).collect();
         assert_eq!(got, vec![(json!("b"), 3), (json!("a"), 2)]);
+    }
+
+    /// `Number(value)` and `slice`'s end, as JavaScript reads them.
+    #[test]
+    fn numbers_and_slices_as_javascript() {
+        for (v, want) in [
+            (json!("3"), 3.0_f64),
+            (json!(" 1.5 "), 1.5),
+            (json!("0x1A"), 26.0),
+            (json!(""), 0.0),
+            (json!(true), 1.0),
+        ] {
+            assert_eq!(to_number(&v).to_bits(), want.to_bits(), "{v}");
+        }
+        for v in [
+            json!("abc"),
+            json!("inf"),
+            json!("nan"),
+            json!({}),
+            json!([1, 2]),
+        ] {
+            assert!(to_number(&v).is_nan(), "{v}");
+        }
+        assert_eq!(slice_end(f64::NAN, 4), 0);
+        assert_eq!(slice_end(1.5, 4), 1);
+        assert_eq!(slice_end(-3.0, 4), 1);
+        assert_eq!(slice_end(-9.0, 4), 0);
+        assert_eq!(slice_end(9.0, 4), 4);
+    }
+
+    /// A key taken out and put back goes last; an id and a number of the same text differ.
+    #[test]
+    fn a_key_put_back_goes_last() {
+        let mut m: Ledger<u32> = Ledger::new();
+        m.set("x".into(), 1);
+        m.set("y".into(), 2);
+        m.delete("x");
+        m.set("x".into(), 3);
+        let got: Vec<_> = m.iter().map(|(k, v)| (k.clone(), *v)).collect();
+        assert_eq!(got, vec![("y".to_owned(), 2), ("x".to_owned(), 3)]);
+        let mut ids = JsMap::new();
+        ids.set(json!("1"), 'a');
+        ids.set(json!(1), 'b');
+        assert_eq!(ids.len(), 2);
     }
 }

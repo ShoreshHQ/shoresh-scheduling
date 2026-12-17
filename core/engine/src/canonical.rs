@@ -107,8 +107,9 @@ pub fn js_number(x: f64) -> String {
     let sci = format!("{:e}", x.abs());
     let (mantissa, exp) = sci.split_once('e').unwrap_or((sci.as_str(), "0"));
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
-    let k = digits.len() as i64;
     let n = exp.parse::<i64>().unwrap_or(0) + 1;
+    let digits = halfway_to_even(x.abs(), digits, n);
+    let k = digits.len() as i64;
     let body = if k <= n && n <= 21 {
         format!("{digits}{}", "0".repeat((n - k) as usize))
     } else if 0 < n && n <= 21 {
@@ -133,10 +134,57 @@ pub fn js_number(x: f64) -> String {
     format!("{sign}{body}")
 }
 
+/// ECMAScript Number::toString: when the shortest digits could round either way because the
+/// number lies exactly halfway between them, the even one is chosen (Rust rounds such a tie up):
+/// 0.094974517822265625 is written 0.09497451782226562, not ...563.
+fn halfway_to_even(x: f64, digits: String, n: i64) -> String {
+    // Every f64 has an exact decimal form of at most 767 significant digits.
+    let exact = format!("{x:.800e}");
+    let (mantissa, exp) = exact.split_once('e').unwrap_or((exact.as_str(), "0"));
+    if exp.parse::<i64>().unwrap_or(0) + 1 != n {
+        return digits;
+    }
+    let all: String = mantissa.chars().filter(char::is_ascii_digit).collect();
+    let k = digits.len();
+    let (Some(kept), Some(rest)) = (all.get(..k), all.get(k..)) else {
+        return digits;
+    };
+    let tie = rest.starts_with('5') && rest.chars().skip(1).all(|c| c == '0');
+    let even = kept.ends_with(['0', '2', '4', '6', '8']);
+    if tie && even && kept != digits {
+        kept.to_owned()
+    } else {
+        digits
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// A number exactly halfway between its two shortest forms is written with the even one, as
+    /// JavaScript writes it (a tie-break draw, GEN-3.11, is such a number).
+    #[test]
+    #[allow(clippy::excessive_precision)]
+    fn a_halfway_number_is_written_even() {
+        assert_eq!(js_number(0.094_974_517_822_265_625), "0.09497451782226562");
+        // The lower form odd: the even one is the upper.
+        assert_eq!(
+            js_number(0.000_001_788_139_343_261_718_75),
+            "0.0000017881393432617188"
+        );
+        assert_eq!(
+            js_number(0.000_003_457_069_396_972_656_25),
+            "0.0000034570693969726562"
+        );
+        assert_eq!(
+            js_number(-0.094_974_517_822_265_625),
+            "-0.09497451782226562"
+        );
+        assert_eq!(js_number(0.5), "0.5");
+        assert_eq!(js_number(1e21), "1e+21");
+    }
 
     #[test]
     fn keys_sorted_by_code_unit_no_spaces() {

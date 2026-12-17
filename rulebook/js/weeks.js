@@ -6,7 +6,7 @@
 import { generateWeek } from "c/engine";
 import { engineInput } from "./adapter";
 import { canonical, comparedWeek } from "./canonical";
-import { stepsOf } from "./steps";
+import { PORTED_STEPS, stepsOf } from "./steps";
 
 const fs = require("fs");
 const path = require("path");
@@ -66,9 +66,10 @@ export function runStepCases(n) {
       fs.readFileSync(path.join(STEPS, file), "utf8")
     );
     it.each(cases.map((c) => [c.id, c]))("%s", (id, c) => {
-      // Only the steps the case holds (those ported to Rust: rulebook:steps).
-      const only = [...new Set(c.steps.map((s) => s.step))];
-      expect(canonical(stepsOf(weeks.get(id), only))).toBe(canonical(c.steps));
+      // Every ported step, whatever the case holds: a case missing one fails.
+      expect(canonical(stepsOf(weeks.get(id), PORTED_STEPS))).toBe(
+        canonical(c.steps)
+      );
     });
   });
 }
