@@ -21,13 +21,15 @@ use crate::terms::Terms;
 use crate::words::{Named, blank_setup_note, floor_note, open_why, reason_for};
 
 /// What the build hands step 9 beside the camp: the finished week (a week case's `week`: its
-/// days, Open cells with their codes, blank settings and floor) and the placements it kept as the
-/// director's (`given.locked`).
+/// days, Open cells with their codes and blank settings), the placements it kept as the
+/// director's (`given.locked`) and what the floor found (`given.floor`).
 pub struct Finished<'a> {
     /// The week as built.
     pub week: &'a Value,
     /// The placements kept ("date|groupId|firstBlockId").
     pub locked: Vec<String>,
+    /// What step 8's floor found, its reason as a code (`given.floor`).
+    pub floor: Option<&'a Value>,
 }
 
 fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
@@ -165,7 +167,7 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
         .iter()
         .map(|(field, _, name)| blank_setup_note(field, &text(Some(name)), &t))
         .collect();
-    let notes = notes_of(open_cells, list(week.get("setupBlank")), week.get("floor"));
+    let notes = notes_of(open_cells, list(week.get("setupBlank")), done.floor);
     let floor_reason = notes
         .get("floor")
         .filter(|f| f.is_object())

@@ -11,7 +11,6 @@
 import { generateWeekSteps, measureWeek, notesOf, whyOf } from "c/engine";
 import { actsAsBuilt } from "../../force-app/main/default/lwc/engine/sameness";
 import { identity } from "../../force-app/main/default/lwc/engine/grid";
-import { hash } from "../../force-app/main/default/lwc/engine/random";
 import { engineInput } from "./adapter";
 
 const pairs = (map) => [...map];
@@ -101,9 +100,19 @@ export function readState(told) {
 
 const keyOfSlot = (st) => (s) => st.keyOf(s);
 
+/** A 64-bit FNV-1a hash of text's UTF-16 code units, as 16 hex digits. */
+export function fnv64(text) {
+  let h = 0xcbf29ce484222325n;
+  for (let i = 0; i < text.length; i++) {
+    h ^= BigInt(text.charCodeAt(i));
+    h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return h.toString(16).padStart(16, "0");
+}
+
 /**
- * The tie-break draws (GEN-3.11) as one FNV-1a number over every draw in order: thousands of
- * numbers in a big camp, so the case keeps their digest and how many there are.
+ * The tie-break draws (GEN-3.11): thousands in a big camp, so the case keeps how many, the first
+ * and last three (to show where a mismatch is), and a 64-bit FNV-1a over them all in order.
  */
 function tieDigest(st) {
   const draws = [];
@@ -112,7 +121,12 @@ function tieDigest(st) {
       draws.push(st.tieOf(s, a));
     }
   }
-  return { count: draws.length, digest: hash(JSON.stringify(draws)) };
+  return {
+    count: draws.length,
+    first: draws.slice(0, 3),
+    last: draws.slice(-3),
+    digest: fnv64(JSON.stringify(draws))
+  };
 }
 
 /** Steps 2 to 8: the build's ledgers (weekState.js) as they stand. */
@@ -158,15 +172,27 @@ export function ledgerState(step, st) {
   return out;
 }
 
+/** Every protocol step a step case can hold, in the order they run. */
+export const STEPS = [
+  "1",
+  "2",
+  "3",
+  "4-6",
+  "8.1-8.8",
+  "7",
+  "8.10-8.18",
+  "8.19-8.23"
+];
+
 /**
  * Step 9, write the why (GEN-9.x): what the finished week was checked with that the camp alone
- * doesn't say (given: the placements kept as the director's, so a weekly-limit dot skips them),
- * and everything said of it: checkWeek's answer (its dots as the week's flags), each Open cell's
+ * doesn't say (given: the placements kept as the director's, so a weekly-limit dot skips them,
+ * and the floor as step 8 found it, in codes), and everything said of it: checkWeek's answer (its dots as the week's flags), each Open cell's
  * reason, the setup and floor notes, the week's measure (measure.js, with each activity as the
  * screens list it) and the notes kept with the saved week, read back for the Why list
  * (notes.js). The finished week itself is the week case's days.
  */
-export function whyState({ built, check, checked, result }, input) {
+export function whyState({ built, check, checked, floor, result }, input) {
   const notes = notesOf(result);
   const why = whyOf(notes, input, input.terms);
   const list = [...check.activities.values()].map((a) => ({
@@ -179,7 +205,7 @@ export function whyState({ built, check, checked, result }, input) {
   }));
   const measured = measureWeek(checked, list, built);
   return {
-    given: { locked: [...check.locked] },
+    given: { locked: [...check.locked], floor },
     state: {
       flags: result.flags,
       wholeFlags: pairs(checked.wholeFlags),
@@ -209,27 +235,36 @@ export function whyState({ built, check, checked, result }, input) {
  * A camp's build watched: { steps, why }. steps: every step up to the floor, in the order the
  * engine ran them: [{ step, build, state }]. build counts the builds of one Generate from 1 (a
  * second build without the minimum repair's leniency, GEN-8.4, or from the imported week,
- * GEN-8.21); step 1 and the floor have none. why: step 9 on the week kept (whyState), or null
+ * GEN-8.21); step 1 and the floor have none. only: the steps to keep (all by
+ * default); each state is copied to plain JSON the moment it is reported, since the engine
+ * hands the watcher its live state, which later steps go on changing. why: step 9 on the week kept (whyState), or null
  * when setup stopped the build at step 1.
  */
-export function watchedBuild(camp) {
+export function watchedBuild(camp, only = STEPS) {
   const out = [];
   let why = null;
   let build = 0;
   const input = engineInput(camp);
+  const keep = (entry) => {
+    if (only.includes(entry.step)) {
+      out.push(JSON.parse(JSON.stringify(entry)));
+    }
+  };
   const watch = {
     stepDone(step, told) {
       if (step === "1") {
-        out.push({ step, state: readState(told) });
+        keep({ step, state: readState(told) });
       } else if (step === "9") {
-        why = whyState(told, input);
+        why = JSON.parse(JSON.stringify(whyState(told, input)));
       } else if (step === "8.19-8.23") {
-        out.push({ step, state: told });
+        keep({ step, state: told });
       } else {
         if (step === "2") {
           build += 1;
         }
-        out.push({ step, build, state: ledgerState(step, told) });
+        if (only.includes(step)) {
+          keep({ step, build, state: ledgerState(step, told) });
+        }
       }
     }
   };
@@ -237,10 +272,10 @@ export function watchedBuild(camp) {
   for (let s = steps.next(); !s.done; s = steps.next()) {
     // Run to the end; the watcher writes the steps down.
   }
-  return JSON.parse(JSON.stringify({ steps: out, why }));
+  return { steps: out, why };
 }
 
-/** Every step of a camp's build up to the floor (watchedBuild's steps). */
-export function stepsOf(camp) {
-  return watchedBuild(camp).steps;
+/** The steps of a camp's build up to the floor (watchedBuild's steps); only: those to keep. */
+export function stepsOf(camp, only = STEPS) {
+  return watchedBuild(camp, only).steps;
 }

@@ -13,7 +13,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | Path                              | What it holds                                                                                         |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                   |
-| `cases/steps/<test file>.json`    | The step cases: the state after each protocol step of each week case's build (below)                  |
+| `cases/steps/<test file>.json`    | The step cases: the state after each ported protocol step of each week case's build (below)           |
 | `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)            |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
 | `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
@@ -82,18 +82,23 @@ held to the week one step at a time (`docs/engine/protocol.md`, "The files, by s
   is step 9's.
 - **Steps `2`, `3`, `4-6`, `8.1-8.8`, `7`, `8.10-8.18`**, in the order they run, each with `build`
   (1 for the first; a second build without the repair's leniency, GEN-8.4, or from the imported
-  week, GEN-8.21, counts on): the ledgers of `weekState.js` as they stand, in the engine's own
-  order, and the work counted so far (`ruleChecks`, `looksUsed`: a port counts work the same way).
-  Step 2 adds the cells to fill and those left alone; step 3 the early-week days and the tie-break
-  draws as a count and one FNV-1a number over them all (thousands of draws in a big camp); the
-  search adds the Open cells and its moves.
-- **Step `8.19-8.23`**: the floor, as the week's `floor`.
+  week, GEN-8.21, counts on): the ledgers of `weekState.js` as they stood at that step, in the
+  engine's own order, and the work counted so far (`ruleChecks`, `looksUsed`: a port counts work
+  the same way). Step 2 adds the cells to fill and those left alone; step 3 the early-week days
+  and the tie-break draws as their count, the first and last three, and a 64-bit FNV-1a over them
+  all (thousands of draws in a big camp); the search adds the Open cells and its moves.
+- **Step `8.19-8.23`**: the floor, as the week's `floor`, its `reason` a code (`frame`, `emptier`)
+  instead of the sentence.
+
+Only the steps ported to Rust are kept: today step 1. The PR that ports a later step makes its
+cases (`RULEBOOK_STEPS=1,2 npm run rulebook:steps`) and commits them, full state per step.
 
 Maps and sets are lists in the order the engine holds them (`[[key, value], …]`), since that order
 is part of the build. `js/steps.js` writes them from the hooks the engine offers a watcher
 (`generateWeekSteps`' `watch.stepDone`; with none, it does nothing, so the week cases are
-unchanged). `npm run rulebook:steps` makes them again from the week cases; make them whenever the
-week cases are made, and CI checks both.
+unchanged). The engine hands the watcher its live state, so `js/steps.js` copies each state the
+moment it is reported (`__tests__/stepsCopied.test.js`). Make the step cases again whenever the
+week cases are made; CI checks both.
 
 ## A step 9 case
 
@@ -101,13 +106,14 @@ week cases are made, and CI checks both.
 step 9, write the why (`docs/engine/protocol.md`, step 9), on the week that build kept:
 
 ```json
-{ "id": "rules-001", "why": { "given": { "locked": [ … ] }, "state": { … } } }
+{ "id": "rules-001", "why": { "given": { "locked": [ … ], "floor": { … } }, "state": { … } } }
 ```
 
 - **What step 9 reads**: the camp, the week case's finished `week` (its days, less the days a
-  special day replaces; its Open cells with their codes; the blank settings; the floor), and
-  `given.locked`, the placements the build kept as the director's (so a weekly-limit dot skips
-  them, GEN-9.2), which the week alone doesn't say.
+  special day replaces; its Open cells with their codes; the blank settings), `given.locked`, the
+  placements the build kept as the director's (so a weekly-limit dot skips them, GEN-9.2), and
+  `given.floor`, what step 8's floor found with its reason as a code: what the week alone doesn't
+  say.
 - **`state`**, what it says: `checks.js` checkWeek's answer (its dots as the week's `flags`, one
   per cell; `wholeFlags`; `overlapping`, `leading`, `walks`; still needed and spread, as lines and
   as data; `cells`; which targets the camp set; `activityIds`; `lowered`), each Open cell's reason

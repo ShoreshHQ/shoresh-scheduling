@@ -15,18 +15,17 @@ const NOTES_VERSION: u32 = 1;
 /// Under the record field's 131,072 characters, with room to spare.
 pub const NOTES_MAX: usize = 120_000;
 
-/// The floor's note as kept: "frame" or "emptier", from what the floor found (a week case's
-/// `floor`); none when it found nothing to say.
+/// The floor's note as kept, from what step 8's floor found (its `reason` a code, "frame" or
+/// "emptier"); none when it found nothing to say.
 fn floor_kept(floor: Option<&Value>) -> Value {
     let Some(f) = floor.filter(|f| truthy(f.get("reason"))) else {
         return Value::Null;
     };
-    let imported = f.get("imported").cloned().unwrap_or(Value::Null);
     json!({
-        "kind": if imported.is_null() { "frame" } else { "emptier" },
+        "kind": f.get("reason"),
         "name": if truthy(f.get("importedName")) { f.get("importedName").cloned().unwrap_or_default() } else { Value::Null },
         "built": f.get("built").cloned().unwrap_or(Value::Null),
-        "imported": imported,
+        "imported": f.get("imported").cloned().unwrap_or(Value::Null),
     })
 }
 
@@ -37,7 +36,7 @@ fn js_len(s: &str) -> usize {
 
 /// The notes to keep for a built week: its Open cells (`{ date, groupId, blockId, why,
 /// shortGroupId?, shortActivityId? }`), the blank settings taken as 1 (`{ field, id }`) and the
-/// floor. The Open cells past [`NOTES_MAX`] are left out, last first, and counted.
+/// floor as step 8 found it. The Open cells past [`NOTES_MAX`] are left out, last first, and counted.
 pub fn notes_of(open_cells: &[Value], setup_blank: &[Value], floor: Option<&Value>) -> Value {
     let mut open: Vec<Value> = open_cells
         .iter()

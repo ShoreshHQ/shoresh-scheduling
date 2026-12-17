@@ -20,13 +20,13 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 
 ## Ported so far
 
-| Rulebook file  | Status                                                                                             |
-| -------------- | -------------------------------------------------------------------------------------------------- |
-| `cells.json`   | Ported: 8 of 8 pass                                                                                |
-| `atCamp.json`  | Ported: 10 of 10 pass                                                                              |
-| `week/*.json`  | Not yet ported: 420 cases, counted and printed on every run                                        |
-| `steps/*.json` | Step 1 ported: 420 of 420 pass; steps 2 to the floor (3,090) counted and printed as not yet ported |
-| `why/*.json`   | Step 9 ported: 420 of 420 pass                                                                     |
+| Rulebook file  | Status                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------- |
+| `cells.json`   | Ported: 8 of 8 pass                                                                                 |
+| `atCamp.json`  | Ported: 10 of 10 pass                                                                               |
+| `week/*.json`  | Not yet ported: 420 cases, counted and printed on every run                                         |
+| `steps/*.json` | Step 1 ported: 420 of 420 pass. A later step's cases are made and committed by the PR that ports it |
+| `why/*.json`   | Step 9 ported: 420 of 420 pass                                                                      |
 
 The week is ported next, one protocol step at a time in the order of `docs/engine/protocol.md`.
 A port moves its file from `NOT_YET_PORTED` to `PORTED` in the runner; a ported step joins

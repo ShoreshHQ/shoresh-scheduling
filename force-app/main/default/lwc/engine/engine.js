@@ -279,7 +279,9 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     seed: `${input.programId || ""}|${weekId || ""}|${option}`,
     ...otherPrograms(input.otherPrograms, days)
   };
-  // Step 1 done: what the build read, for a step watcher (the rulebook's step cases).
+  // Step 1 done: what the build read, for a step watcher (the rulebook's step cases). A watcher
+  // gets the live model, which the build goes on using: it must copy what it keeps
+  // (rulebook/js/steps.js does).
   if (watch.stepDone) {
     watch.stepDone("1", { ok: true, model, setupBlank, replaced });
   }
@@ -381,8 +383,11 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     reason: null
   };
   let chosen = first;
+  // Why the floor's reason was given, as a code ("frame" or "emptier"), for a step watcher.
+  let floorWhy = null;
   if (importedDays.length && model.mode === MODE.FULL) {
     if (!sameFrame(toBuild, importedDays)) {
+      floorWhy = "frame";
       floor.reason = floorNote("frame", { name: floor.importedName, terms: t });
     } else {
       const fromImport = readDays(
@@ -424,6 +429,7 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
         }
         floor.built = chosen.checked.cells.filled;
         if (floor.built < floor.imported) {
+          floorWhy = "emptier";
           floor.reason = floorNote("emptier", {
             name: floor.importedName,
             built: floor.built,
@@ -435,7 +441,8 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     }
   }
   if (watch.stepDone) {
-    watch.stepDone("8.19-8.23", floor);
+    // Codes, never words: the sentence is step 9's.
+    watch.stepDone("8.19-8.23", { ...floor, reason: floorWhy });
   }
   if (floorShare) {
     yield 1;
@@ -499,7 +506,13 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
   // Step 9 done: the finished week, what it was checked with and what was said of it, for a step
   // watcher (the rulebook's step cases).
   if (watch.stepDone) {
-    watch.stepDone("9", { built, check: chosen.check, checked, result });
+    watch.stepDone("9", {
+      built,
+      check: chosen.check,
+      checked,
+      floor: { ...floor, reason: floorWhy },
+      result
+    });
   }
   return result;
 }

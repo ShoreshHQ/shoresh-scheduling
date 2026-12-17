@@ -82,13 +82,18 @@ fn call(request: &str) -> Result<Value, Failure> {
                 .get("week")
                 .filter(|c| c.is_object())
                 .ok_or_else(|| refused("requestMissing", Some("week")))?;
-            let locked = crate::setup::list(request.get("given").and_then(|g| g.get("locked")))
+            let given = request.get("given");
+            let locked = crate::setup::list(given.and_then(|g| g.get("locked")))
                 .iter()
                 .map(|k| crate::js::text(Some(k)))
                 .collect();
             Ok(crate::why::state(
                 camp,
-                &crate::why::Finished { week, locked },
+                &crate::why::Finished {
+                    week,
+                    locked,
+                    floor: given.and_then(|g| g.get("floor")),
+                },
             ))
         }
         _ => Err(refused("unknownCall", Some("call"))),
