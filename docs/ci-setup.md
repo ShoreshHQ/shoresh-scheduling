@@ -412,11 +412,11 @@ tool cache (where Node is). Only those; real-time monitoring stays on for the re
 a throwaway GitHub VM, so this changes nothing on any computer of ours. Times from `--verbose`
 (API-1.168 / INGEST-1.11 byGroup / allCamp / byActivity):
 
-| Run | API-1.168 | byGroup | allCamp | byActivity |
-|---|---|---|---|---|
-| before, normal (50072994174 era) | 5.7 s | 6.7 s | 0.6 s | not logged |
-| before, failing (50094644694) | over 20 s | over 20 s | 7.4 s | 1.5 s |
-| after, run 1 (50100439613) | 1.3 s | 10.6 s | 0.9 s | 0.7 s |
+| Run                              | API-1.168 | byGroup   | allCamp | byActivity |
+| -------------------------------- | --------- | --------- | ------- | ---------- |
+| before, normal (50072994174 era) | 5.7 s     | 6.7 s     | 0.6 s   | not logged |
+| before, failing (50094644694)    | over 20 s | over 20 s | 7.4 s   | 1.5 s      |
+| after, run 1 (50100439613)       | 1.3 s     | 10.6 s    | 0.9 s   | 0.7 s      |
 
 So far: the PowerShell start dropped from 5.7 s to 1.3 s; the first PDF read did not improve
 (10.6 s). If a second run shows the same, the scanning explains the PowerShell stall and not the
