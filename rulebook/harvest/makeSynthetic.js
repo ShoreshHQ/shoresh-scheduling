@@ -90,6 +90,77 @@ function camp({
   };
 }
 
+function numberedCamp(firstDay) {
+  const naming = { numbered: true };
+  if (firstDay !== undefined) {
+    naming.firstDay = firstDay;
+  }
+  return camp({
+    groups: 1,
+    blocks: 1,
+    dates: ["2026-07-08", "2026-07-09"],
+    activities: [
+      {
+        id: "swim",
+        name: "Swim",
+        timesPerWeekMin: 3,
+        earlyWeekCount: 3,
+        earlyWeekByDay: "Thursday"
+      }
+    ],
+    firstDay: 3,
+    dayNaming: naming
+  });
+}
+
+/** Three bunks in two divisions all in a placed elective set whose offerings use Range and Stage. */
+function electiveCamp() {
+  const set = "a0000000000001E";
+  const base = camp({
+    groups: 3,
+    blocks: 2,
+    dates: DATES.slice(0, 1),
+    activities: [
+      { id: "archery", name: "Archery", location: "range", groupsAtOnce: 3 },
+      { id: "drama", name: "Drama", location: "stage", groupsAtOnce: 3 }
+    ]
+  });
+  return {
+    ...base,
+    mode: "fillOpen",
+    days: base.days.map((day) => ({
+      ...day,
+      items: [
+        { kind: "E", id: set, name: "Chugim" },
+        { kind: "A", id: "archery", name: "Archery" }
+      ],
+      rows: ["1,2", "1,", "1,"]
+    })),
+    locations: [
+      { id: "range", name: "Range", groupsThatFit: 1, sortOrder: 1 },
+      { id: "stage", name: "Stage", groupsThatFit: 1, sortOrder: 2 }
+    ],
+    electiveOfferings: [
+      { id: "o1", electiveSet: set, activity: "archery", proposed: false },
+      { id: "o2", electiveSet: set, activity: "drama", proposed: false }
+    ],
+    programs: [
+      {
+        divisions: [
+          {
+            division: { id: "div1", noDivision: false },
+            groups: [{ id: "g1" }, { id: "g3" }]
+          },
+          {
+            division: { id: "div2", noDivision: false },
+            groups: [{ id: "g2" }]
+          }
+        ]
+      }
+    ]
+  };
+}
+
 const CASES = [
   {
     name: "a short week whose minimums the camp chose to lower (WEEK-4.2)",
@@ -126,6 +197,21 @@ const CASES = [
       firstDay: 3,
       dayNaming: { numbered: true, firstDay: 3 }
     })
+  },
+  {
+    name: "a season that numbers its days from a first day given as text (WEEK-1.7)",
+    protocol: ["WEEK-1.7"],
+    camp: numberedCamp("3")
+  },
+  {
+    name: "a season that numbers its days with no first day: as JavaScript says it (WEEK-1.7)",
+    protocol: ["WEEK-1.7"],
+    camp: numberedCamp(undefined)
+  },
+  {
+    name: "an elective set placed on the grid overfills its place, and isn't counted to fill (GEN-9.12, GEN-2.2)",
+    protocol: ["GEN-9.12", "GEN-9.11", "GEN-2.2"],
+    camp: electiveCamp()
   },
   {
     name: "so many Open cells that the notes kept with the week are trimmed (GEN-9.7)",

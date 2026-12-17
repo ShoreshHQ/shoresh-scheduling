@@ -84,11 +84,12 @@ pub fn measure_week(checked: &Checked, list: &[Listed<'_>], days: &[ShownDay]) -
             .copied()
             .filter(|g| !l.not_for.iter().any(|n| n == g))
             .collect();
-        let min = lowered
-            .get(&id)
-            .and_then(Value::as_f64)
-            .unwrap_or(a.full_min)
-            .max(0.0);
+        // `Math.max(0, Number(lowered[id] ?? minPerWeek) || 0)`.
+        let min = match lowered.get(&id) {
+            None | Some(Value::Null) => a.full_min,
+            Some(v) => js_to_number(v),
+        };
+        let min = if min.is_nan() { 0.0 } else { min.max(0.0) };
         let placed: f64 = group_ids.iter().map(|g| count(g, &id)).sum();
         let goal = min * eligible.len() as f64;
         let got: f64 = eligible.iter().map(|g| count(g, &id).min(min)).sum();
@@ -144,7 +145,15 @@ pub fn measure_week(checked: &Checked, list: &[Listed<'_>], days: &[ShownDay]) -
             }
             None => {}
         }
-        by_activity.push(json!([a.id, { "placed": num(placed), "goal": num(goal), "short": num(short), "extra": num(extra) }]));
+        // A Map: an id met again keeps its first place and takes the later numbers.
+        let entry = json!([a.id, { "placed": num(placed), "goal": num(goal), "short": num(short), "extra": num(extra) }]);
+        match by_activity
+            .iter_mut()
+            .find(|e: &&mut Value| e.get(0) == Some(&a.id))
+        {
+            Some(old) => *old = entry,
+            None => by_activity.push(entry),
+        }
     }
     let list_of = |k: &str| get(k).as_array().cloned().unwrap_or_default();
     let mut look: Vec<Value> = Vec::new();
@@ -227,4 +236,27 @@ pub fn measure_week(checked: &Checked, list: &[Listed<'_>], days: &[ShownDay]) -
     out.insert("byActivity".into(), Value::Array(by_activity));
     out.insert("offTarget".into(), Value::from(off_target));
     Value::Object(out)
+}
+
+/// JavaScript's `Number(value)`.
+fn js_to_number(v: &Value) -> f64 {
+    match v {
+        Value::Number(n) => n.as_f64().unwrap_or(f64::NAN),
+        Value::Bool(b) => f64::from(u8::from(*b)),
+        Value::Null => 0.0,
+        Value::String(t) => {
+            let t = t.trim();
+            if t.is_empty() {
+                0.0
+            } else if t
+                .bytes()
+                .all(|c| c.is_ascii_digit() || matches!(c, b'.' | b'-' | b'+' | b'e' | b'E'))
+            {
+                t.parse().unwrap_or(f64::NAN)
+            } else {
+                f64::NAN
+            }
+        }
+        _ => f64::NAN,
+    }
 }

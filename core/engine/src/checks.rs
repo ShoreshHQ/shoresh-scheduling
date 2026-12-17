@@ -20,8 +20,10 @@ use crate::words::{Named, reason_for};
 /// A time block of a finished day.
 #[derive(Debug, Clone)]
 pub struct ShownBlock {
-    /// Its id.
+    /// Its id, as text.
     pub id: String,
+    /// Its id as the day has it.
+    pub id_value: Value,
     /// Its name, as text.
     pub name: String,
     /// Its start, in minutes.
@@ -33,12 +35,21 @@ pub struct ShownBlock {
 /// A day of the finished week, as Manual Build's DayView has it.
 #[derive(Debug, Clone)]
 pub struct ShownDay {
-    /// "YYYY-MM-DD".
+    /// "YYYY-MM-DD", as text.
     pub date: String,
+    /// Its date as the day has it.
+    pub date_value: Value,
+    /// The day can't be read (it says it has a problem): it keeps its place, but nothing in it
+    /// is checked or counted.
+    pub problem: bool,
     /// Its time blocks.
     pub blocks: Vec<ShownBlock>,
-    /// Its groups: id and name, in the grid's order.
+    /// Its groups: id (as text) and name, in the grid's order.
     pub groups: Vec<(String, String)>,
+    /// Its groups' ids as the day has them.
+    pub group_values: Vec<Value>,
+    /// The identities of the elective sets placed on its grid (an item marked `placed`).
+    pub placed: Vec<String>,
     /// Its items (`{ kind, id, name }`).
     pub items: Vec<Value>,
     /// Each group's cells as the engine names them: "" Open, "kind:id", "^kind:id".
@@ -46,29 +57,31 @@ pub struct ShownDay {
 }
 
 impl ShownDay {
-    /// A day read from DayView JSON; none when it can't be read (no date, groups, blocks or
-    /// rows, or it says it has a problem).
-    pub fn read(day: &Value) -> Option<Self> {
-        if truthy(day.get("problem")) {
-            return None;
-        }
-        let date = day.get("dateValue").filter(|v| truthy(Some(v)))?;
-        let blocks: Vec<ShownBlock> = day
-            .get("blocks")?
-            .as_array()?
+    /// A day read from DayView JSON. One that says it has a problem keeps its place but is
+    /// never checked.
+    pub fn read(day: &Value) -> Self {
+        let arr = |k: &str| {
+            day.get(k)
+                .and_then(Value::as_array)
+                .map_or(&[][..], Vec::as_slice)
+        };
+        let blocks: Vec<ShownBlock> = arr("blocks")
             .iter()
             .map(|b| ShownBlock {
                 id: text(b.get("id")),
+                id_value: b.get("id").cloned().unwrap_or(Value::Null),
                 name: text(b.get("name")),
                 start: minutes(b.get("startTime")),
                 end: minutes(b.get("endTime")),
             })
             .collect();
-        let groups: Vec<(String, String)> = day
-            .get("groups")?
-            .as_array()?
+        let groups: Vec<(String, String)> = arr("groups")
             .iter()
             .map(|g| (text(g.get("id")), text(g.get("name"))))
+            .collect();
+        let group_values = arr("groups")
+            .iter()
+            .map(|g| g.get("id").cloned().unwrap_or(Value::Null))
             .collect();
         let rows = day.get("rows").and_then(Value::as_array);
         let slots = (0..groups.len())
@@ -79,21 +92,46 @@ impl ShownDay {
                     .collect()
             })
             .collect();
-        Some(Self {
-            date: text(Some(date)),
+        let items = arr("items").to_vec();
+        let placed = items
+            .iter()
+            .filter(|i| {
+                i.get("kind").and_then(Value::as_str) == Some("E")
+                    && i.get("placed") == Some(&Value::Bool(true))
+            })
+            .map(crate::grid::identity)
+            .collect();
+        Self {
+            date: text(day.get("dateValue")),
+            date_value: day.get("dateValue").cloned().unwrap_or(Value::Null),
+            problem: truthy(day.get("problem")),
             blocks,
             groups,
-            items: day
-                .get("items")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default(),
+            group_values,
+            placed,
+            items,
             slots,
-        })
+        }
     }
 
     fn block_id(&self, b: usize) -> &str {
         self.blocks.get(b).map_or("undefined", |x| x.id.as_str())
+    }
+
+    fn block_value(&self, b: usize) -> Value {
+        self.blocks
+            .get(b)
+            .map_or(Value::Null, |x| x.id_value.clone())
+    }
+
+    /// A group's id as the day has it (null when it isn't there).
+    pub fn group_value(&self, g: &str) -> Value {
+        self.groups
+            .iter()
+            .position(|(id, _)| id == g)
+            .and_then(|i| self.group_values.get(i))
+            .cloned()
+            .unwrap_or(Value::Null)
     }
 
     fn block_name(&self, b: usize) -> &str {
@@ -148,7 +186,7 @@ pub struct CheckModel<'a> {
     pub first_day: u32,
     /// WEEK-1.7: in a season that numbers its days, the first day of its week; none when days
     /// are named.
-    pub numbered_from: Option<u32>,
+    pub numbered_from: Option<f64>,
 }
 
 /// A placement: where it starts, how long it runs, what it is.
@@ -182,6 +220,9 @@ impl Placement {
 pub fn placements_of(days: &[ShownDay]) -> Vec<Placement> {
     let mut list = Vec::new();
     for (d, day) in days.iter().enumerate() {
+        if day.problem {
+            continue;
+        }
         for (g, (group_id, group_name)) in day.groups.iter().enumerate() {
             let row = day.slots.get(g).map_or(&[][..], Vec::as_slice);
             for (b, s) in row.iter().enumerate() {
@@ -193,7 +234,13 @@ pub fn placements_of(days: &[ShownDay]) -> Vec<Placement> {
                 while row.get(b + length) == Some(&tail) {
                     length += 1;
                 }
-                let (kind, id) = s.split_once(':').unwrap_or((s.as_str(), ""));
+                // As `slot.slice(0, colon)` and `slot.slice(colon + 1)`: with no colon (-1), the
+                // kind is all but the last character and the id the whole cell.
+                let (kind, id) = s.split_once(':').unwrap_or_else(|| {
+                    let mut chars = s.chars();
+                    chars.next_back();
+                    (chars.as_str(), s.as_str())
+                });
                 list.push(Placement {
                     d,
                     group_id: group_id.clone(),
@@ -210,13 +257,10 @@ pub fn placements_of(days: &[ShownDay]) -> Vec<Placement> {
     list
 }
 
-/// `checks.js` PLACED_ELECTIVE: an elective set placed on the grid by its record, not one noted
-/// by name. Today's engine tells them apart by the record id's shape (15 or 18 letters and
-/// digits); the rulebook keeps that shape until "placed" becomes data (`rulebook/README.md`).
-fn placed_elective(identity: &str) -> bool {
-    identity.strip_prefix("E:").is_some_and(|id| {
-        (id.len() == 15 || id.len() == 18) && id.bytes().all(|c| c.is_ascii_alphanumeric())
-    })
+/// GEN-2.2: an elective set placed on the grid by its record, not one noted by name: its item is
+/// marked `placed` (`docs/conversion/core-shape.md`: never read from an id's shape; register 64).
+fn placed_elective(day: &ShownDay, identity: &str) -> bool {
+    day.placed.iter().any(|p| p == identity)
 }
 
 /// A rule broken: the placement, the code, the reason, the block it is broken in for the rules
@@ -314,7 +358,7 @@ impl<'a> Ctx<'a> {
 
     fn elective(&self, i: usize) -> bool {
         let p = self.p(i);
-        placed_elective(&format!("{}:{}", p.kind, p.id))
+        placed_elective(self.day(p.d), &format!("{}:{}", p.kind, p.id))
     }
 
     fn others(&self, kind: &str, id: &str, (d, b): At) -> f64 {
@@ -493,21 +537,16 @@ impl<'a> Ctx<'a> {
                 #[allow(clippy::cast_precision_loss)]
                 Some(max) if list.len() as f64 > max => {
                     let ordered = self.in_week_order(&list);
-                    #[allow(
-                        clippy::cast_precision_loss,
-                        clippy::cast_possible_truncation,
-                        clippy::cast_sign_loss
-                    )]
-                    let extra = (list.len() as f64 - max) as usize;
+                    let extra = list.len() as f64 - max;
                     let unlocked: Vec<usize> =
                         ordered.iter().copied().filter(|&i| !locked(i)).collect();
                     let kept: Vec<usize> = ordered.iter().copied().filter(|&i| locked(i)).collect();
-                    let from_locked = extra.saturating_sub(unlocked.len());
-                    let k = extra.min(unlocked.len());
+                    let (u, l) = (unlocked.len() as f64, kept.len() as f64);
+                    let from_locked = (extra - u).max(0.0);
                     for &i in unlocked
                         .iter()
-                        .skip(unlocked.len() - k)
-                        .chain(kept.iter().skip(kept.len().saturating_sub(from_locked)))
+                        .skip(slice_start(unlocked.len(), u - extra.min(u)))
+                        .chain(kept.iter().skip(slice_start(kept.len(), l - from_locked)))
                     {
                         out.push(self.mark(i, rule::WEEKLY_MAX, reason(), None));
                     }
@@ -815,6 +854,9 @@ impl<'a> Ctx<'a> {
     fn busy(&self) -> Vec<Mark> {
         let mut out = Vec::new();
         for (d, day) in self.days.iter().enumerate() {
+            if day.problem {
+                continue;
+            }
             for (gid, _) in &day.groups {
                 let mut holder: HashMap<usize, usize> = HashMap::new();
                 for ((dd, b), here) in &self.occ {
@@ -909,13 +951,17 @@ impl<'a> Ctx<'a> {
                 } else {
                     day.items
                         .iter()
-                        .find(|i| text(i.get("kind")) == p.kind && text(i.get("id")) == p.id && i.get("id").is_some())
+                        .find(|i| {
+                            // `===`: the item's kind and id as text, never another type read as text.
+                            i.get("kind").and_then(Value::as_str) == Some(p.kind.as_str())
+                                && i.get("id").and_then(Value::as_str) == Some(p.id.as_str())
+                        })
                         .map_or_else(|| "undefined".into(), |i| text(i.get("name")))
                 };
                 json!({
-                    "dateValue": day.date,
-                    "groupId": p.group_id,
-                    "blockId": day.block_id(c.b),
+                    "dateValue": day.date_value,
+                    "groupId": day.group_value(&p.group_id),
+                    "blockId": day.block_value(c.b),
                     "rules": c.rules,
                     "text": format!("{who} · {} · {}: {}", day_word(&day.date, self.m.numbered_from), day.block_name(c.b), c.reasons.join(" · ")),
                 })
@@ -974,8 +1020,8 @@ impl<'a> Ctx<'a> {
                     None => String::new(),
                 };
                 lines.push(json!({
-                    "dateValue": day.date,
-                    "blockId": day.block_id(b),
+                    "dateValue": day.date_value,
+                    "blockId": day.block_value(b),
                     "staffId": id,
                     "activityIds": acts.iter().map(|a| a.id.clone()).collect::<Vec<_>>(),
                     "text": format!("{} leads {said} · {} · {}", text(Some(&name)), day_word(&day.date, self.m.numbered_from), day.block_name(b)),
@@ -1018,8 +1064,8 @@ impl<'a> Ctx<'a> {
                 }
                 if changes >= 2 {
                     lines.push(json!({
-                        "dateValue": day.date,
-                        "groupId": gid,
+                        "dateValue": day.date_value,
+                        "groupId": day.group_value(gid),
                         "changes": changes,
                         "text": format!("{gname} changes {} {changes} times on {}", area_word(self.t), day_word(&day.date, self.m.numbered_from)),
                     }));
@@ -1031,11 +1077,12 @@ impl<'a> Ctx<'a> {
 
     /// GEN-9.4, GEN-9.5: each group and activity short of its minimum, and of its early goal.
     fn still_to_place(&self, out: &mut Map<String, Value>) {
-        let mut groups: Vec<(&str, &str)> = Vec::new();
+        // Every day's groups, a day with a problem too (`checks.js` weekGroups).
+        let mut groups: Vec<(&str, &str, Value)> = Vec::new();
         for day in self.days {
             for (id, name) in &day.groups {
-                if !groups.iter().any(|(g, _)| g == id) {
-                    groups.push((id, name));
+                if !groups.iter().any(|(g, _, _)| g == id) {
+                    groups.push((id, name, day.group_value(id)));
                 }
             }
         }
@@ -1055,7 +1102,7 @@ impl<'a> Ctx<'a> {
         let (mut needed, mut spread, mut needed_by, mut spread_by) =
             (vec![], vec![], vec![], vec![]);
         let n = crate::canonical::js_number;
-        for (gid, gname) in groups {
+        for (gid, gname, graw) in groups {
             for act in &acts {
                 let aid = text(Some(&act.id));
                 if self.not_for(&aid, gid) {
@@ -1076,7 +1123,7 @@ impl<'a> Ctx<'a> {
                         n(missing)
                     )));
                     needed_by.push(
-                        json!({ "activityId": act.id, "groupId": gid, "missing": num(missing) }),
+                        json!({ "activityId": act.id, "groupId": graw, "missing": num(missing) }),
                     );
                 }
                 let Some((goal, by_day)) = act.early else {
@@ -1085,7 +1132,7 @@ impl<'a> Ctx<'a> {
                 let dates: Vec<String> = self
                     .days
                     .iter()
-                    .filter(|d| d.groups.iter().any(|(g, _)| g == gid))
+                    .filter(|d| !d.problem && d.groups.iter().any(|(g, _)| g == gid))
                     .map(|d| d.date.clone())
                     .collect();
                 let early = early_dates(&dates, by_day, self.m.first_day);
@@ -1106,7 +1153,7 @@ impl<'a> Ctx<'a> {
                         n(missing),
                         spoken_weekday(day, self.m.numbered_from)
                     )));
-                    spread_by.push(json!({ "activityId": act.id, "groupId": gid, "missing": num(missing), "byDay": day }));
+                    spread_by.push(json!({ "activityId": act.id, "groupId": graw, "missing": num(missing), "byDay": day }));
                 }
             }
         }
@@ -1120,7 +1167,7 @@ impl<'a> Ctx<'a> {
     /// event or day, trip, placed elective, or a cell locked empty.
     fn filled(&self) -> Value {
         let (mut filled, mut total) = (0, 0);
-        for day in self.days {
+        for day in self.days.iter().filter(|d| !d.problem) {
             for (g, (gid, _)) in day.groups.iter().enumerate() {
                 for (b, s) in day
                     .slots
@@ -1134,7 +1181,7 @@ impl<'a> Ctx<'a> {
                     if (self.m.is_away)(gid, bid)
                         || set_time(item)
                         || ["S:", "D:", "T:"].iter().any(|k| item.starts_with(k))
-                        || placed_elective(item)
+                        || placed_elective(day, item)
                         || (item.is_empty() && (self.m.is_locked_open)(gid, &day.date, bid))
                     {
                         continue;
@@ -1170,11 +1217,34 @@ fn unreachable_day() -> &'static ShownDay {
     static NONE: std::sync::OnceLock<ShownDay> = std::sync::OnceLock::new();
     NONE.get_or_init(|| ShownDay {
         date: String::new(),
+        date_value: Value::Null,
+        problem: true,
+        group_values: Vec::new(),
+        placed: Vec::new(),
         blocks: Vec::new(),
         groups: Vec::new(),
         items: Vec::new(),
         slots: Vec::new(),
     })
+}
+
+/// Where `list.slice(start)` starts in JavaScript: the start truncated, from the end when
+/// negative, within the list.
+fn slice_start(len: usize, start: f64) -> usize {
+    let s = start.trunc();
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss
+    )]
+    let at = if s < 0.0 {
+        (len as f64 + s).max(0.0)
+    } else {
+        s.min(len as f64)
+    };
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let at = at as usize;
+    at
 }
 
 /// Day names by weekday (1 Monday ... 7 Sunday).
@@ -1190,17 +1260,21 @@ const DAY_NAMES: [&str; 8] = [
 ];
 
 /// WEEK-1.7: a weekday (1 Monday ... 7 Sunday) in a season that numbers its days from
-/// `first_day`: "Day 3", restarting every week.
-fn numbered(weekday: u32, first_day: u32) -> String {
-    format!(
-        "Day {}",
-        (i64::from(weekday) - i64::from(first_day) + 7).rem_euclid(7) + 1
-    )
+/// `first_day`: "Day 3", restarting every week, worked out as `c/dayNames` does in JavaScript
+/// (`%` keeps the dividend's sign, as Rust's does; a first day that isn't a number says "Day NaN").
+fn numbered(weekday: u32, first_day: f64) -> String {
+    let n = (f64::from(weekday) - first_day + 7.0) % 7.0 + 1.0;
+    let said = if n.is_nan() {
+        "NaN".to_owned()
+    } else {
+        crate::canonical::js_number(n)
+    };
+    format!("Day {said}")
 }
 
 /// A date as the lines say it (`checks.js` dayWord): its weekday, or "Day 3" in a season that
-/// numbers its days (`numbered`: the first day of its week, WEEK-1.7).
-pub fn day_word(date: &str, numbered_from: Option<u32>) -> String {
+/// numbers its days (`numbered_from`: the first day of its week, as a number, WEEK-1.7).
+pub fn day_word(date: &str, numbered_from: Option<f64>) -> String {
     let weekday = weekday_of(Some(&Value::from(date)));
     match (weekday, numbered_from) {
         (Some(w), Some(first)) => numbered(w, first),
@@ -1213,7 +1287,7 @@ pub fn day_word(date: &str, numbered_from: Option<u32>) -> String {
 
 /// A stored weekday as a person reads it (`c/dayNames` spokenWeekday): "Day 3" in a numbered
 /// season, else as it is.
-fn spoken_weekday(name: &str, numbered_from: Option<u32>) -> String {
+fn spoken_weekday(name: &str, numbered_from: Option<f64>) -> String {
     match (
         DAY_NAMES.iter().position(|d| !d.is_empty() && *d == name),
         numbered_from,
@@ -1363,7 +1437,7 @@ mod tests {
             "activities": [{ "id": "swim", "name": "Swim", "timesPerWeekMax": 1 }],
         });
         let model = read_setup(&camp).unwrap();
-        let shown: Vec<ShownDay> = days.iter().filter_map(ShownDay::read).collect();
+        let shown: Vec<ShownDay> = days.iter().map(ShownDay::read).collect();
         let check = CheckModel {
             activities: &model.acts,
             locations: JsMap::new(),

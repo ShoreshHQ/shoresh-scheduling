@@ -299,7 +299,7 @@ fn run_why(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
         let request = json!({
             "call": "writeWhy",
             "camp": wk["camp"],
-            "week": wk["week"],
+            "week": with_placed(&wk["week"]),
             "given": why["given"],
         });
         let reply: Value =
@@ -321,4 +321,29 @@ fn run_why(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
         t.step_fail - before_fail
     );
     Ok(())
+}
+
+/// The week with each elective set placed on its grid marked `placed: true`, exactly where
+/// today's engine reads "placed" from the record id's shape (`checks.js` PLACED_ELECTIVE: 15 or
+/// 18 letters and digits, on the item's identity). The Rust engine takes it as data (register
+/// 64); only this runner, standing in for a platform's records, still reads the shape.
+fn with_placed(week: &Value) -> Value {
+    let mut week = week.clone();
+    if let Some(days) = week.get_mut("days").and_then(Value::as_array_mut) {
+        for day in days {
+            if let Some(items) = day.get_mut("items").and_then(Value::as_array_mut) {
+                for item in items {
+                    let identity = engine::grid::identity(item);
+                    let shaped = identity.strip_prefix("E:").is_some_and(|id| {
+                        (id.len() == 15 || id.len() == 18)
+                            && id.bytes().all(|c| c.is_ascii_alphanumeric())
+                    });
+                    if let (true, Some(obj)) = (shaped, item.as_object_mut()) {
+                        obj.insert("placed".into(), Value::Bool(true));
+                    }
+                }
+            }
+        }
+    }
+    week
 }

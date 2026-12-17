@@ -3,8 +3,10 @@
 //! checks and the build keep problems as codes and ids; only this module makes their sentences
 //! (`docs/conversion/core-shape.md`, section 3).
 
+use crate::js::text;
 use crate::terms::{Terms, article, listed};
 use crate::week_rules::{rule, why};
+use serde_json::Value;
 
 /// What a sentence names: each only where its rule uses it. A name that is empty counts as
 /// not there, as in JavaScript.
@@ -134,7 +136,14 @@ pub fn blank_setup_note(field: &str, name: &str, t: &Terms) -> String {
 
 /// GEN-8.23: what the floor found. kind "frame": the imported week no longer matches this one;
 /// otherwise this week is still emptier than the imported week (built and imported filled).
-pub fn floor_note(kind: &str, name: &str, built: f64, imported: f64, t: &Terms) -> String {
+/// built and imported are written as JavaScript writes them in text (a missing one "undefined").
+pub fn floor_note(
+    kind: &str,
+    name: &str,
+    built: Option<&Value>,
+    imported: Option<&Value>,
+    t: &Terms,
+) -> String {
     let week = t.s_in("Week");
     let called = if name.is_empty() {
         String::new()
@@ -148,12 +157,15 @@ pub fn floor_note(kind: &str, name: &str, built: f64, imported: f64, t: &Terms) 
             t.p_in("Group")
         );
     }
-    let n = crate::canonical::js_number;
     format!(
         "This {week} has {} {} filled; the imported {week}{called} has {}.",
-        n(built),
-        if built == 1.0 { "cell" } else { "cells" },
-        n(imported)
+        text(built),
+        if built.and_then(Value::as_f64) == Some(1.0) {
+            "cell"
+        } else {
+            "cells"
+        },
+        text(imported)
     )
 }
 
@@ -179,7 +191,7 @@ mod tests {
             "Open, so a group gets a weekly minimum"
         );
         assert_eq!(
-            floor_note("emptier", "Week 1", 1.0, 3.0, &t),
+            floor_note("emptier", "Week 1", Some(&1.into()), Some(&3.into()), &t),
             "This week has 1 cell filled; the imported week (\"Week 1\") has 3."
         );
     }

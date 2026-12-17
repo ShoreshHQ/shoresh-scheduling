@@ -152,11 +152,12 @@ reach the week in two ways, and a port must match both:
 
 The adapter passes ids through unchanged and keeps every list in the order the case gives it.
 
-**The exception:** an elective set's id is 15 characters (`a0000000000001E`). Today's engine
+**The exception:** an elective set's id is 15 characters (`a0000000000001E`). Today's JS engine
 tells a set placed on the grid from one only noted by name by the Salesforce record-id shape
-(`checks.js` PLACED_ELECTIVE: 15 or 18 letters and digits). That is a Salesforce detail inside the
-engine; the Rust port should take "placed" as data instead, and the case keeps the shape until
-it does.
+(`checks.js` PLACED_ELECTIVE: 15 or 18 letters and digits). The Rust engine takes "placed" as data
+instead: a day's item marked `placed: true` (register 64). The case keeps the shape, and the Rust
+runner (`core/engine/src/bin/rulebook.rs` with_placed) marks exactly the items the shape test
+matches before asking, standing in for a platform's records.
 
 Some engine tests write ids the Salesforce way (`a0A000000000050AAA`). Making the cases renames
 them (`harvest/make.js` renamedIds), in their own order. 11 of those 15 cases build the same

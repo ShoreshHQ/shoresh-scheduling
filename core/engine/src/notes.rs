@@ -3,7 +3,7 @@
 //! camp's words and setup's names as they are then. Only what a fresh build makes and reads back:
 //! reading notes kept on a record (`readNotes`, GEN-10.15) stays with the screens for now.
 
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::canonical::canonical;
 use crate::js::{JsMap, text, truthy};
@@ -21,12 +21,23 @@ fn floor_kept(floor: Option<&Value>) -> Value {
     let Some(f) = floor.filter(|f| truthy(f.get("reason"))) else {
         return Value::Null;
     };
-    json!({
-        "kind": f.get("reason"),
-        "name": if truthy(f.get("importedName")) { f.get("importedName").cloned().unwrap_or_default() } else { Value::Null },
-        "built": f.get("built").cloned().unwrap_or(Value::Null),
-        "imported": f.get("imported").cloned().unwrap_or(Value::Null),
-    })
+    let mut kept = Map::new();
+    kept.insert("kind".into(), f.get("reason").cloned().unwrap_or_default());
+    kept.insert(
+        "name".into(),
+        if truthy(f.get("importedName")) {
+            f.get("importedName").cloned().unwrap_or_default()
+        } else {
+            Value::Null
+        },
+    );
+    // A count the floor didn't give is left out, as JSON.stringify leaves out undefined.
+    for (to, from) in [("built", "built"), ("imported", "imported")] {
+        if let Some(v) = f.get(from) {
+            kept.insert(to.into(), v.clone());
+        }
+    }
+    Value::Object(kept)
 }
 
 /// Length as JavaScript counts it (UTF-16 code units).
@@ -125,10 +136,16 @@ pub fn why_of(notes: &Value, camp: &Value, t: &Terms) -> Value {
             text(Some(&group_id)),
             text(Some(&part(2)))
         );
-        open.push(json!([
-            key,
-            reason_for(open_why(&why).unwrap_or_default(), &n, t)
-        ]));
+        // A Map: the same cell again keeps its first place and takes the later reason.
+        let reason = reason_for(open_why(&why).unwrap_or_default(), &n, t);
+        if let Some(old) = open
+            .iter_mut()
+            .find(|e: &&mut Value| e.get(0) == Some(&Value::from(key.as_str())))
+        {
+            *old = json!([key, reason]);
+            continue;
+        }
+        open.push(json!([key, reason]));
     }
     let mut blank_now: Vec<String> = read_activities(camp.get("activities"), None, &Value::Null)
         .running
@@ -162,12 +179,11 @@ pub fn why_of(notes: &Value, camp: &Value, t: &Terms) -> Value {
         } else {
             String::new()
         };
-        let n = |k: &str| f.get(k).and_then(Value::as_f64).unwrap_or(0.0);
         lines.push(floor_note(
             &text(f.get("kind")),
             &name,
-            n("built"),
-            n("imported"),
+            f.get("built"),
+            f.get("imported"),
             t,
         ));
     }

@@ -179,7 +179,8 @@ impl Terms {
 
 /// "a time block", "an Edah", "an hour": the article a word takes by its sound.
 pub fn article(word: &str) -> String {
-    let lower = word.to_lowercase();
+    // As the JavaScript's case-insensitive patterns read it: letters A to Z only.
+    let lower = word.to_ascii_lowercase();
     let starts = |list: &[&str]| list.iter().any(|p| lower.starts_with(p));
     let vowel_sound = starts(&["hour", "honest", "hono", "heir"])
         || (lower.chars().next().is_some_and(vowel)

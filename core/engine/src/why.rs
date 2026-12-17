@@ -50,16 +50,29 @@ fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
 }
 
 /// WEEK-1.7: a season that numbers its days says them from the first day of its week (the
-/// case's `dayNaming`, as a screen sets `c/dayNames` for its season).
-fn numbered_from(camp: &Value) -> Option<u32> {
+/// case's `dayNaming`, as a screen sets `c/dayNames` for its season), read as JavaScript's
+/// arithmetic reads it: a first day of null means days are named; one missing or not a number is
+/// NaN ("Day NaN").
+fn numbered_from(camp: &Value) -> Option<f64> {
     let naming = camp.get("dayNaming")?;
     if !truthy(naming.get("numbered")) {
         return None;
     }
-    naming
-        .get("firstDay")
-        .and_then(Value::as_u64)
-        .and_then(|d| u32::try_from(d).ok())
+    match naming.get("firstDay") {
+        Some(Value::Null) => None,
+        None => Some(f64::NAN),
+        Some(Value::Number(n)) => Some(n.as_f64().unwrap_or(f64::NAN)),
+        Some(Value::Bool(b)) => Some(f64::from(u8::from(*b))),
+        Some(Value::String(t)) => {
+            let t = t.trim();
+            Some(if t.is_empty() {
+                0.0
+            } else {
+                t.parse().unwrap_or(f64::NAN)
+            })
+        }
+        Some(_) => Some(f64::NAN),
+    }
 }
 
 /// Step 9 on a camp's finished week, as the step 9 cases hold it; null when setup stops the
@@ -73,7 +86,7 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
     let days: Vec<ShownDay> = list(done.week.get("days"))
         .iter()
         .filter(|d| !d.get("dateValue").is_some_and(|v| replaced.contains(v)))
-        .filter_map(ShownDay::read)
+        .map(ShownDay::read)
         .collect();
     let parts = read_parts_of_day(camp.get("timeBlocks"));
     let mut divisions = JsMap::new();
@@ -143,9 +156,9 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
         let Some(day) = days.get(p.d) else { continue };
         for b in p.first..p.first + p.length {
             flags.push(json!({
-                "date": day.date,
-                "groupId": p.group_id,
-                "blockId": day.blocks.get(b).map(|x| x.id.clone()),
+                "date": day.date_value,
+                "groupId": day.group_value(&p.group_id),
+                "blockId": day.blocks.get(b).map(|x| x.id_value.clone()),
                 "activityId": p.id,
                 "bends": bends,
                 "reason": reason,
@@ -186,7 +199,6 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
         .get("floor")
         .filter(|f| f.is_object())
         .map_or(Value::Null, |f| {
-            let n = |k: &str| f.get(k).and_then(Value::as_f64).unwrap_or(0.0);
             let name = if truthy(f.get("name")) {
                 text(f.get("name"))
             } else {
@@ -195,8 +207,8 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
             Value::from(floor_note(
                 &text(f.get("kind")),
                 &name,
-                n("built"),
-                n("imported"),
+                f.get("built"),
+                f.get("imported"),
                 &t,
             ))
         });

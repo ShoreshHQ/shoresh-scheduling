@@ -24,9 +24,9 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | -------------- | --------------------------------------------------------------------------------------------------- |
 | `cells.json`   | Ported: 8 of 8 pass                                                                                 |
 | `atCamp.json`  | Ported: 10 of 10 pass                                                                               |
-| `week/*.json`  | Not yet ported: 423 cases, counted and printed on every run                                         |
-| `steps/*.json` | Step 1 ported: 423 of 423 pass. A later step's cases are made and committed by the PR that ports it |
-| `why/*.json`   | Step 9 ported: 423 of 423 pass                                                                      |
+| `week/*.json`  | Not yet ported: 426 cases, counted and printed on every run                                         |
+| `steps/*.json` | Step 1 ported: 426 of 426 pass. A later step's cases are made and committed by the PR that ports it |
+| `why/*.json`   | Step 9 ported: 426 of 426 pass                                                                      |
 
 The week is ported next, one protocol step at a time in the order of `docs/engine/protocol.md`.
 A port moves its file from `NOT_YET_PORTED` to `PORTED` in the runner; a ported step joins
