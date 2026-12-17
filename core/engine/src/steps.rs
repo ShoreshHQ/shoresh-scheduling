@@ -1,7 +1,7 @@
 //! The build's protocol steps as the rulebook's step cases hold them (`rulebook/js/steps.js`
 //! ledgerState): step 2, lay down what's fixed, step 3, each cell's options, steps 4 to 6,
-//! place by priority, and step 8's first part (8.1-8.8), the desktop's three repairs, and step 7, never blank, each
-//! answered with the build's ledgers as they stand after it.
+//! place by priority, and step 8's first part (8.1-8.8), the desktop's three repairs, and step 7,
+//! never blank, each answered with the build's ledgers as they stand after it.
 
 use serde_json::{Map, Value, json};
 
