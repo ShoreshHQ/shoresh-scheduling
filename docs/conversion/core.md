@@ -14,7 +14,9 @@ places there.
     storage in 9.7, and the Apex half of 9.9, 10.11 and 10.12.
   - **Core, but carrying a Salesforce detail to replace:** GEN-1.1 (ties broken on the Salesforce
     record Id) and 1.11 (option 9999, the size of a 4-digit field) (E:23, E:33).
-  - **Core rules kept outside the engine** (screens or API): 3.18, 9.7, 9.9, 10.11-10.14 (E:62-101).
+  - **Core rules kept outside the engine** (screens or API): 3.18, 9.7, 9.9, 10.11 and 10.12 (E:62-100).
+  - GEN-10.13 and 10.14 are core and in the engine; only their mode choice also sits in
+    `c/generatedWeek` (E:101).
   - D.1-D.5 are test promises, not rules: they move into the rulebook (E:103).
 - Rules from other protocol files that the engine also carries: WEEK-4.2, LOCK-4.10, LOCK-4.12,
   CORE-6.4, CORE-6.20, ELECT-4.10/5.13/5.15, SPECIAL-1.6, ADR 0031 C3 walks (E:105-113).
@@ -31,7 +33,7 @@ places there.
   `__tests__/data/camp.js`, `oddCamps.js`, `settledRules.js`, `check.js`, `sharedCamp.js`,
   `randomCamp.js`, `repairCamps.js`, plus `CellExamples.json` and `RuleExamples.json` (E:249).
 - Salesforce's screens share this engine as WebAssembly; only Apex keeps its own code (P,
-  "Decided at the stopping point"). Apex cannot run WebAssembly (W:24).
+  "Decided at the stopping point"). Apex cannot run WebAssembly (W:16).
 
 ## 3. Rules areas (Rust core, step 4)
 
@@ -91,7 +93,8 @@ one way to say a problem in the camp's words (P, "Simpler as we go").
     core module; electiveSeats, Clear, electiveDetails).
 12. Learned answers and settings (learned, patterns, guide).
 
-Screens keep LWC (P, "Decided at the stopping point"); LWC runs outside Salesforce, and the
+Screens keep LWC (P, "Decided at the stopping point", the coordinator's technical call
+2026-12-16, wiki commit 9e6498e); LWC runs outside Salesforce, and the
 connector already builds `weekView` that way (S:62).
 
 ## 5. Permissions model (seed for `core/permissions`)
@@ -129,7 +132,7 @@ Not present anywhere today: custom permissions, profile checks, an ADR for terms
 - **Already neutral:** the MCP server, the tool catalogue, code mode, the Yes dialog, Undo held
   in the connector, every family's working, the PDF reader, the camp-words layer (S:94).
 - **The seam:** the `at` object every family already uses, `{read(api, fields), send(api, body),
-  answer}` (client.js:180-184), is the place interface. Behind it go the request, the camp info,
+  answer}` (`connect/client.js:180-184`), is the place interface. Behind it go the request, the camp info,
   where-am-I for the Yes dialog, sign-in, and turning a refusal into words (S:96).
 - **What the seam does not fix:** the families expect Apex reply bodies with `Id`, `Name` and
   `__c` (S:96), so the connector also needs the neutral record shape.

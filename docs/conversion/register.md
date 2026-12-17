@@ -33,7 +33,7 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 | 17 | Lock gate: `LockGate` = weekEditor `lockedChange`; `GeneratedEdits.lock` = `foldRun`; `ScheduleGridLocks.lockedWords` = weekEditor `lockedWords` | 4 | SAME | A:208, S:107 |
 | 18 | Set-time clashes: `SetTimeClashes` (+Group, +Location) vs importEngine `setTimeClashes.js` | 4 | SAME | A:209, S:109 |
 | 19 | Setup kinds: `SetupKinds.cls`, `SetupKinds.json`, screens' `setupKinds` | 4 | SAME | A:210, S:116 |
-| 20 | Name folding: `FoundByName.fold`, `IncomingBatch.fold`, importEngine `foldName`, connector `common.js`; the connector's `namesSaid`/`noneSaid` differ from Apex with nothing tying them | 4 | SAME | A:211, S:110 |
+| 20 | Name folding: `FoundByName.fold`, `IncomingBatch.fold`, importEngine `foldName`, connector `common.js`; the connector's `namesSaid`/`noneSaid` differ from Apex with nothing tying them | 4 | CHANGES | A:211, S:110 |
 | 21 | Camp words: `CampWordRules` plural and article vs screens' `terms`; `DayWords` vs `c/dayNames`; `TimeBlockTriggerHandler.rangeLabel` vs timeBlockLabel.js; `campClock` vs `CampClock` | 4 | SAME | A:212, S:116 |
 | 22 | `standardWord` twice; the campLabels copy is missing the Seats→Seat rule. One copy means one answer | 5 | CHANGES | S:138 |
 | 23 | Other mirrors: `GeneratedEngineNotes`↔notes.js; `GroupNamesShown`↔shownNames; `WeekCalendar`/`SeasonWeeks`↔`weeksOf`/`firstDayOf`/`weeksToFill`; `SlotIds`/`SlotSaves`↔grid.js and slotEdits; `WeekAccepts`↔weekChecks; `RainMarks`↔rain.js; `ManualBuildViews.options`↔`activityOptions`; `FormerNames`↔`renamedTo`; `AgentSetupNewRow`/`TimeBlockTriggerHandler.partOfDayFor`↔`newRows`; `AgentSameLocations`↔`sameLocation.keptByDefault` | 4 | SAME | A:214, S:108, S:111-112, S:116 |

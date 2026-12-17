@@ -23,5 +23,5 @@ page. The reports read main `91d71b81`.
   only in part, and did not read ADRs 0001, 0003, 0006, 0008, 0010, 0011, 0013, 0018, 0029 (A:12-13).
 - `staticresources/*Examples.json` and `scripts/build-connect.js` (A:384, S:18).
 - `wasm.md`'s "not yet proven" is superseded: Greg confirmed 2026-12-16 that a Salesforce screen
-  can run the Rust engine as WebAssembly (P, "Decided at the stopping point"). Left to check: it
-  under this package's namespace, in the first engine PR's dry run.
+  can run the Rust engine as WebAssembly (P, "Decided at the stopping point"). Left to check: that it works under this package's namespace, in the first engine PR's dry
+  run.

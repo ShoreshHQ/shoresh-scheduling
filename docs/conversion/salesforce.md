@@ -7,7 +7,7 @@ trimmed last, only where the core now does the same job (P, "Simpler as we go").
 - Apex: 572 production classes, 76,043 lines, 34 triggers (A:10). Every class `with sharing`;
   queries `WITH USER_MODE`; saves in user mode; about 30 deliberate system-mode exceptions, each
   commented, and `SetupGuessForget.Write` is `without sharing` (A:297-299).
-- Apex keeps its own copy of the rules: it cannot run WebAssembly (W:24; P).
+- Apex keeps its own copy of the rules: it cannot run WebAssembly (W:16; P).
 - Salesforce limits it works around, which stay here (A:244-257): background saves for big seat
   runs; memory savers; long text split across fields (100k/131k characters); query and row
   budgets; one record kind per save; database row locks as mutexes in about 25 classes;
