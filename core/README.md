@@ -1,7 +1,7 @@
 # The core in Rust
 
 The part of Shoresh kept once for every place a camp keeps its records (the conversion plan's
-"The folders"; `docs/conversion/core.md`). The plan draws it as `shoresh/core/`; the repository
+"The folders"; `docs/conversion/core.md`). The plan draws it as `core/` inside a top folder named for the product; the repository
 itself is that top folder, so here it is `core/`. Today it holds the start of the week engine.
 
 | Path                               | What it holds                                                                                                              |
