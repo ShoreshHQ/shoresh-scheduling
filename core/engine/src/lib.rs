@@ -6,9 +6,12 @@
 //! ([`at_camp`]), and protocol step 1, reading and checking setup ([`setup`], [`check_inputs`],
 //! [`read`]), with what the later steps stand on: the seeded draws ([`random`]), the rules by
 //! name ([`week_rules`]), what a build keeps ([`kept`]), settings order ([`sameness`]) and the
-//! build's ledgers ([`week_state`]); and protocol step 9, writing the why on a finished week
-//! ([`checks`], [`words`], [`terms`], [`measure`], [`notes`], [`why`]). Steps 2 to 8 are not
-//! ported yet.
+//! build's ledgers ([`week_state`]); protocol step 2, lay down what's fixed ([`week_fixed`]), and
+//! step 3, each cell's options ([`week_options`]), steps 4 to 6, place by priority
+//! ([`week_place`]), and step 8's first part, the desktop's three repairs ([`week_repair`]), with
+//! step 7, never blank ([`week_never_blank`]), with their step-case answers ([`steps`]); and
+//! protocol step 9, writing the why on a finished week ([`checks`], [`words`], [`terms`],
+//! [`measure`], [`notes`], [`why`]). The rest of step 8 is not ported yet.
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -29,9 +32,15 @@ pub mod random;
 pub mod read;
 pub mod sameness;
 pub mod setup;
+pub mod steps;
 pub mod terms;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+pub mod week_fixed;
+pub mod week_never_blank;
+pub mod week_options;
+pub mod week_place;
+pub mod week_repair;
 pub mod week_rules;
 pub mod week_state;
 pub mod why;

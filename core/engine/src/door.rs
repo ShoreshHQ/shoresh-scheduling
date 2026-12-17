@@ -9,6 +9,9 @@
 //!   rulebook's step cases, step "1")
 //! - `{"call":"writeWhy","camp":{...},"week":{...},"given":{"locked":[...]}}` answers
 //!   protocol step 9 on the finished week (the rulebook's step 9 cases)
+//! - `{"call":"fixed","camp":{...}}`, `{"call":"options",...}`, `{"call":"place",...}` and
+//!   `{"call":"repair",...}` answer the first build's ledgers after protocol step 2, step 3,
+//!   steps 4-6 and step 8's repairs (step cases "2", "3", "4-6" and "8.1-8.8")
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -71,6 +74,21 @@ fn call(request: &str) -> Result<Value, Failure> {
                 .filter(|c| c.is_object())
                 .ok_or_else(|| refused("requestMissing", Some("camp")))?;
             Ok(crate::read::state(&crate::read::read_setup(camp)))
+        }
+        // Protocol steps 2, 3, 4-6, 8.1-8.8 and 7: the first build's ledgers after each.
+        "fixed" | "options" | "place" | "repair" | "neverBlank" => {
+            let camp = request
+                .get("camp")
+                .filter(|c| c.is_object())
+                .ok_or_else(|| refused("requestMissing", Some("camp")))?;
+            let through = match name {
+                "fixed" => crate::steps::Through::Fixed,
+                "options" => crate::steps::Through::Options,
+                "place" => crate::steps::Through::Place,
+                "repair" => crate::steps::Through::Repair,
+                _ => crate::steps::Through::NeverBlank,
+            };
+            crate::steps::after(camp, through).ok_or_else(|| refused("cannotBuild", Some("camp")))
         }
         // Protocol step 9: a camp's finished week checked and said, as the step 9 cases hold it.
         "writeWhy" => {

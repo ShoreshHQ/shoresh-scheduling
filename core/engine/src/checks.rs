@@ -182,8 +182,9 @@ pub struct CheckModel<'a> {
     pub others_at: OthersFn<'a>,
     /// What other programs are doing at a place: place id, day index, block id.
     pub other_names_at: OtherNamesFn<'a>,
-    /// The camp's normal first day of the week.
-    pub first_day: u32,
+    /// The camp's normal first day of the week, as setup gave it (`early_dates` reads it as
+    /// JavaScript does).
+    pub first_day: Value,
     /// WEEK-1.7: in a season that numbers its days, the first day of its week; none when days
     /// are named.
     pub numbered_from: Option<f64>,
@@ -1135,7 +1136,7 @@ impl<'a> Ctx<'a> {
                     .filter(|d| !d.problem && d.groups.iter().any(|(g, _)| g == gid))
                     .map(|d| d.date.clone())
                     .collect();
-                let early = early_dates(&dates, by_day, self.m.first_day);
+                let early = early_dates(&dates, by_day, &self.m.first_day);
                 if early.is_empty() {
                     continue;
                 }
@@ -1451,7 +1452,7 @@ mod tests {
             is_locked_open: Box::new(|_, _, _| false),
             others_at: Box::new(|_, _, _, _| 0.0),
             other_names_at: Box::new(|_, _, _| Vec::new()),
-            first_day: 1,
+            first_day: json!(1),
             numbered_from: None,
         };
         let checked = check_week(&shown, &check, &Terms::default());

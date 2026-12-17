@@ -67,8 +67,19 @@ const NOT_YET_PORTED: &[&str] = &["week/"];
 /// week case's camp; the rest are counted and printed as not yet ported.
 const STEPS: &str = "steps/";
 
-/// Ported protocol steps: the step's name in the case, and the door's call that answers it.
-const PORTED_STEPS: &[(&str, &str)] = &[("1", "readSetup")];
+/// The door's call that answers each protocol step the Rust engine has ported. Which steps every
+/// case must hold is `rulebook/ported-steps.json`, read by both runners; a step it names that has
+/// no call here fails the run. Steps 2 to 7 are run for a Generate's first build; a later
+/// one (GEN-8.4, GEN-8.21) starts with the run's work less everything the first build used,
+/// the search included, so it is counted as not yet ported until that is.
+const STEP_CALLS: &[(&str, &str)] = &[
+    ("1", "readSetup"),
+    ("2", "fixed"),
+    ("3", "options"),
+    ("4-6", "place"),
+    ("8.1-8.8", "repair"),
+    ("7", "neverBlank"),
+];
 
 /// The step 9 cases (`rulebook/README.md`, "A step 9 case"): what step 9 was given and said of
 /// each week case's finished week, run through the door's `writeWhy` with the week case's camp
@@ -76,6 +87,8 @@ const PORTED_STEPS: &[(&str, &str)] = &[("1", "readSetup")];
 const WHY: &str = "why/";
 
 struct Tally {
+    /// The ported steps (`rulebook/ported-steps.json`) with the door's call for each.
+    ported: Vec<(String, &'static str)>,
     step_pass: usize,
     step_fail: usize,
     step_not_yet: Vec<(String, usize)>,
@@ -97,7 +110,15 @@ fn main() -> ExitCode {
         return ExitCode::FAILURE;
     }
     files.sort();
+    let ported = match ported_steps(&root) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("FAIL {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let mut t = Tally {
+        ported,
         step_pass: 0,
         step_fail: 0,
         step_not_yet: Vec::new(),
@@ -161,6 +182,29 @@ fn main() -> ExitCode {
     } else {
         ExitCode::FAILURE
     }
+}
+
+/// The steps every case must hold (`rulebook/ported-steps.json`, beside the cases folder), each
+/// with the door's call that answers it.
+fn ported_steps(root: &Path) -> Result<Vec<(String, &'static str)>, String> {
+    let path = root.join("../ported-steps.json");
+    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    doc["steps"]
+        .as_array()
+        .ok_or("ported-steps.json has no \"steps\" list")?
+        .iter()
+        .map(|step| {
+            let step = step.as_str().unwrap_or_default();
+            STEP_CALLS
+                .iter()
+                .find(|(s, _)| *s == step)
+                .map(|(s, call)| ((*s).to_owned(), *call))
+                .ok_or(format!(
+                    "ported-steps.json names step {step}, which the Rust engine has no call for"
+                ))
+        })
+        .collect()
 }
 
 /// Every `.json` file under `dir`, as a path from `root` with `/` between folders.
@@ -241,12 +285,58 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
             .find(|c| c["id"] == *id)
             .map(|c| &c["camp"])
             .ok_or(format!("case {id} has no week case"))?;
-        for step in case["steps"]
+        let steps = case["steps"]
             .as_array()
-            .ok_or(format!("case {id} has no steps"))?
-        {
-            let name_of = step["step"].as_str().unwrap_or_default();
-            let Some((_, call)) = PORTED_STEPS.iter().find(|(s, _)| *s == name_of) else {
+            .ok_or(format!("case {id} has no steps"))?;
+        // Every ported step must be in every case, for each build it holds (`rulebook/ported-steps.json`;
+        // the first always, a later one, GEN-8.4 or GEN-8.21, when the case has it), so a case
+        // missing one fails instead of passing quietly; a setup step 1 stops has only step 1.
+        let stopped = steps
+            .iter()
+            .any(|s| s["step"] == "1" && s["state"]["ok"] == false);
+        let build_of = |s: &Value| s["build"].as_u64().unwrap_or(1);
+        let mut builds: Vec<u64> = vec![1];
+        for s in steps.iter().filter(|s| s["step"] != "1") {
+            if !builds.contains(&build_of(s)) {
+                builds.push(build_of(s));
+            }
+        }
+        for (ported, _) in &t.ported {
+            let needed_in: &[u64] = if ported == "1" {
+                &[1]
+            } else if stopped {
+                &[]
+            } else {
+                &builds
+            };
+            for build in needed_in {
+                if !steps
+                    .iter()
+                    .any(|s| s["step"] == ported.as_str() && build_of(s) == *build)
+                {
+                    t.step_fail += 1;
+                    t.problems.push(format!(
+                        "{name} case {id} lacks ported step {ported} of build {build}"
+                    ));
+                }
+            }
+        }
+        for step in steps {
+            let step_name = step["step"].as_str().unwrap_or_default();
+            let later_build = step["build"].as_u64().is_some_and(|b| b > 1);
+            let name_of = if later_build {
+                format!("{step_name} (build 2+)")
+            } else {
+                step_name.to_owned()
+            };
+            let name_of = name_of.as_str();
+            let ported = t
+                .ported
+                .iter()
+                .find(|(s, _)| s == step_name)
+                .filter(|_| !later_build)
+                .map(|(_, call)| *call);
+            let Some(call) = ported else {
                 match t.step_not_yet.iter_mut().find(|(s, _)| s == name_of) {
                     Some(entry) => entry.1 += 1,
                     None => t.step_not_yet.push((name_of.to_owned(), 1)),

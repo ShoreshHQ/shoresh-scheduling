@@ -133,11 +133,7 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
                 .map(|names| names.iter().map(|n| text(Some(n))).collect())
                 .unwrap_or_default()
         }),
-        first_day: model
-            .first_day
-            .as_f64()
-            .filter(|x| *x >= 1.0 && *x <= 7.0)
-            .map_or(1, |x| x as u32),
+        first_day: model.first_day.clone(),
         numbered_from: numbered_from(camp),
     };
     let checked = check_week(&days, &check, &t);

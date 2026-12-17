@@ -172,6 +172,9 @@ export function ledgerState(step, st) {
   return out;
 }
 
+/** The steps ported to Rust, which every step case holds (rulebook/ported-steps.json). */
+export const PORTED_STEPS = require("../ported-steps.json").steps;
+
 /** Every protocol step a step case can hold, in the order they run. */
 export const STEPS = [
   "1",
