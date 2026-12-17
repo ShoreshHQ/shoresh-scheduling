@@ -329,11 +329,8 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     workUsed += state.ruleChecks + state.looksUsed;
     const built = writeDays(settings, state);
     yield once && !state.leftForNeverBlank ? end : from + share;
-    return {
-      state,
-      built,
-      checked: checkWeek(built, checkModel(input, settings, state), words)
-    };
+    const check = checkModel(input, settings, state);
+    return { state, built, check, checked: checkWeek(built, check, words) };
   }
   // One build, and when the minimum repair left a cell for never-blank, the same again without
   // that leniency: the week kept is the one no worse (it meets more minimums, or as many with no
@@ -422,11 +419,8 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
         ruleChecks += seeded.ruleChecks;
         // Checked as the director's week: only what the first build kept counts as kept, so a
         // weekly-limit dot lands where it would on any other build.
-        seeded.checked = checkWeek(
-          seeded.built,
-          checkModel(input, model, seed.kept),
-          words
-        );
+        seeded.check = checkModel(input, model, seed.kept);
+        seeded.checked = checkWeek(seeded.built, seeded.check, words);
         if (fuller(seeded.checked, first.checked)) {
           chosen = seeded;
           floor.used = "seeded";
@@ -454,7 +448,7 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
     yield 1;
   }
   const { state, built, checked } = chosen;
-  return {
+  const result = {
     floor,
     // Each running activity's weekly minimum as this build read it (a short week's, WEEK-4.2).
     minimums: model.acts.map((a) => [a.id, a.min]),
@@ -509,6 +503,18 @@ export function* generateWeekSteps(input, watch = {}, runWork = RUN_WORK) {
       })
     }))
   };
+  // Step 9 done: the finished week, what it was checked with and what was said of it, for a step
+  // watcher (the rulebook's step cases).
+  if (watch.stepDone) {
+    watch.stepDone("9", {
+      built,
+      check: chosen.check,
+      checked,
+      floor: { ...floor, reason: floorWhy },
+      result
+    });
+  }
+  return result;
 }
 
 /**
