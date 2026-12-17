@@ -42,6 +42,89 @@ Note the order: the desktop's three repairs (step 8) run **before** never-blank 
 the desktop; never-blank fills what they could not; then step 8's exact search (PR 4a,
 `weekSearch.js`) takes every cell still Open and fills it or proves it can't be filled.
 
+## Why each pass exists
+
+The rules below say what each pass does. This section says why it is there, so a rewrite (the
+Rust port included) keeps the reason and not only the code. Each pass answers a problem a real or
+test camp had. "The 400 camps" is the desktop differential below (17,686 cells).
+
+**The repairs (8.1–8.8), from the desktop.**
+
+- Repair 1 (8.1): a tight week, where each bunk needs a different activity each period, was left
+  with 6 blank cells a short reshuffle fills (desktop audit #20, a comment in the desktop's
+  `buildSchedule.js`).
+- Repairs 2 and 3 (8.2, 8.3, 8.6): Greg's rule as owner, "imagine that a camp imports a schedule -
+  all things have been filled in. it would be reasonable to assume that when we generate it should
+  be again". Generate filled every cell but left activities under their weekly minimum, because
+  the cells went to activities already at theirs. On 1,000 seeded weeks built from a schedule
+  known to fit, 462 left something short or empty without the repairs and none with them (a
+  one-off 5,000-week run left 2 short). Source: desktop
+  `docs/work/evidence/2026-10-11-synthetic-15-scorecard.md`.
+- Lifting a whole multi-block activity (part of 8.3): on desktop camp r9 an Otters group was short
+  of Archery or Music on 136 of 200 seeds, because a double period sat where the minimum needed to
+  go. In a 50-seed sweep r9 went from 49 still needed and 15 clean seeds to 0 and 50 (desktop
+  ticket T378, 2026-10-13).
+- The lenient repair and the double build (8.4, 8.5), Salesforce's own: the desktop refused any
+  minimum move whose emptied cell it couldn't refill cleanly. Here the repair may leave that cell
+  for never-blank, but what never-blank puts there can bend more than the move saved, so a week
+  that used the leniency is built again without it and the worse dropped (coordinator's reviews,
+  2026-10-17; PR #38; ADR 0010). In 1,500 probe camps the lenient week was better in 84 and worse
+  in 31; the "one spare cell" sweep went from 6 in 1,000 options short of a minimum to none.
+  Camps 166 and 93 are kept as fixed test data. Since 9.10's settings order camp 93 no longer
+  needs the second build; random camp 775 still does (`ported.test.js`). 8.5 is still to change
+  (the care plan lets the director pick instead of `worse()`).
+- Missing history: the desktop's git history is squashed into one commit, so its three repairs
+  have no date or PR, and the audit #20 report itself was not found.
+
+**Never blank (7.x).** The desktop left 5,355 of 17,686 cells empty (30%) on the 400 camps.
+Greg's decision 7 for the Generated Schedule was "Never a blank cell" (ADR 0010), filled with the
+least-bad choice and flagged; it shipped in PR #38. PR #146 (2026-10-25) then made it use only
+activities the group is set up for and bend only the weekly max (Greg, 2026-10-25: once a day is
+a limit), because it had been putting in activities a bunk wasn't set up for, the same activity
+twice a day and too many groups at once. Cells filled by bending fell from 6,981 to 1,296; cells
+left Open rose from 0 to 4,063 (23%), and 8 camps left more Open than the desktop. That gap is
+what the search was built to close. The name now overstates it: cells can stay Open.
+
+**The search (8.10–8.18).** After #146 left 23% Open, Greg's step 8 says rearrange until every
+cell fills, and keep a gap only if it is proven impossible (care plan). PRs #148 and #150
+(2026-10-25): Open cells 4,063 to 3,827; camps leaving more Open than the desktop 8 to 0; camps
+meeting fewer minimums than the desktop 26 to 7. The proofs were checked against a brute-force
+search with no false proof (150 camps in CI, 1,000 by hand).
+
+**Moves between days (8.24–8.28).** After the search, 7 of the 400 camps still met fewer weekly
+minimums than the desktop: their shortfalls needed a session moved to another day, and the search
+works one day at a time. PR #157 (2026-10-26): 7 camps to 4; 9 camps better, none worse.
+
+**Minimums first, as a last resort (8.29–8.32).** Greg (2026-10-26): when the only way to give a
+bunk its weekly minimum leaves another bunk's cell with nothing allowed, give the minimum and leave
+that cell Open, flagged. PR #159: camps meeting fewer minimums than the desktop 4 to 2 (234 and
+343); 9 deliberate trades, and 51 cells the older repair had already emptied now say the trade.
+
+**The floor (8.19–8.23).** Greg's answers Q16/Q21 in the care plan (2026-10-25): a build is never
+emptier than the imported week, the same promise as the desktop owner rule quoted under the
+repairs. PR #149. Missing history: no recorded camp where a Salesforce build came out emptier than
+its import prompted it, and no count across many camps; its evidence is `floor.test.js` (6 cases).
+
+## How the passes depend on each other
+
+The order is in the table above: repairs, never-blank, search, moves between days (then the
+search again, then the last resort), the floor. Each leans on the one before:
+
+- The repairs run before never-blank, as on the desktop, while cells are still empty and cheap to
+  move; 8.4 deliberately leaves cells for never-blank to fill.
+- Never-blank runs before the search, so the search only sees cells nothing allowed fits, and
+  never-blank never refills a cell a trade left Open (8.31).
+- The search proves each gap a day at a time; moves between days exist because it can't cross
+  days, and after a move the search runs again on the days it changed (8.26).
+- The last resort runs only after every way that keeps all cells filled has been tried (8.30).
+- The floor runs last, on the finished build, and beats a trade (8.32).
+
+No record says whether the repairs or never-blank are still needed now that the search exists:
+nobody has measured the week without them. So no pass is merged, reordered or dropped (in this
+engine or a port) until the change is measured on the same test camps (the 400 camps, the ported
+and odd camps) against these numbers, and Greg decides. "The rules were put in place to solve a
+real and huge issue" (Greg, 2026-12-16).
+
 ## Step 1. Read and check setup
 
 | #    | Rule                                                                                                                                                                                                                   | Where                                         | Test                                                                                                                                                                       |
