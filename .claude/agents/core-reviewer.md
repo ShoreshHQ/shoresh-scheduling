@@ -1,6 +1,6 @@
 ---
 name: core-reviewer
-description: Read-only review of a pull request or branch that touches the platform-neutral core (Rust engine and rules, TypeScript screen logic, the shared rulebook). Checks the rulebook passes byte for byte, same output on every machine, protocol order, no platform code in the core, the core's one shape, safe WebAssembly, no quiet behaviour change, and that each simplification really is simpler. Run on every core PR alongside the general review. Reports findings; never edits code.
+description: Read-only review of a pull request or branch that touches the platform-neutral core (Rust engine and rules, TypeScript screen logic, the shared rulebook). Checks the rulebook passes byte for byte, same output on every machine, protocol order, no platform code in the core, the core's one shape, safe WebAssembly, no behaviour change without the right person's say, and that each simplification really is simpler. Run on every core PR alongside the general review. Reports findings; never edits code.
 tools: Read, Grep, Glob, Bash
 skills:
   - software-design-philosophy
@@ -42,7 +42,7 @@ where context matters. Read first: `docs/conversion/core-shape.md` (the one shap
 2. **Same inputs, same output on Mac, Windows and Linux.** No float sums whose order can vary, no
    iteration over a hash map or set where order reaches the output (use ordered maps or sort), no
    locale-dependent comparison, case or number formatting, no clock, time zone or randomness
-   except the seeded tie-break stream (`rulebook/README.md`, "Ids and ties"; GEN-1.1: sort order,
+   except the seeded tie-break stream (`rulebook/README.md`, "Ids and ties"; GEN-1.1, register 65: sort order,
    then id by code unit). CI's three-machine run is green.
 3. **Protocol order.** Every engine pass runs in the order of `docs/engine/protocol.md`, and its
    why is kept with it. A pass merged, dropped or reordered without its why written into the
@@ -52,19 +52,22 @@ where context matters. Read first: `docs/conversion/core-shape.md` (the one shap
    Cloudflare, LWC or React import, no platform word in a sentence. Dependencies point inward
    (clean-architecture).
 5. **The one shape** (`docs/conversion/core-shape.md`): records keyed by Shoresh's terms with an
-   opaque `id` and `seen`; every failure leaves the core as a `Refusal` value of one of its kinds;
+   opaque `id` and `seen`; every failure leaves the core as a `Failure` value of one of its kinds;
    every sentence a person sees comes from the one wording step, in the camp's words, with names,
    never ids (CORE-6.6); support codes follow CORE-6.15.
 6. **Safe Rust and WebAssembly.** No `unsafe` without a comment saying why it is sound. No panic can
    cross the WebAssembly boundary: no `unwrap`, `expect`, indexing that can go out of range, or
-   `panic!` on a path reachable from an exported function; such a path returns a `Refusal`.
+   `panic!` on a path reachable from an exported function; such a path returns a `Failure`.
 7. **Simpler, not only passing.** Apply the deletion test (codebase-design): would deleting this
    module or layer make callers simpler? Shallow pass-through pieces, a layer only one part uses,
    and abstractions for one use are findings (software-design-philosophy). When clean-architecture
    suggests a layer and the result would be simpler without it, the simpler result wins. Does the
    PR close the register items it claims?
-8. **Behaviour never changes quietly.** A different week, check, message or word for any camp is a
-   question for Greg, never folded into a port. Name the exact case and what changes.
+8. **Behaviour never changes quietly.** A different message or wording is a behaviour change: it
+   goes to the coordinator, who decides small wording calls (register 25, the midnight sentence)
+   in its step and reports them to Greg. A larger change (a different week, a new kind of failure,
+   anything a camp would plan around) goes to Greg first (Greg, 2026-12-16, the plan's "Decided at
+   the stopping point"). Never folded into a port unflagged. Name the exact case and what changes.
 9. **Tests and data.** New rules are pinned by a test citing the protocol statement; made-up camps
    only, never a real camp's file or names.
 
@@ -76,8 +79,8 @@ Ranked findings, most severe first. Each one:
 - What is wrong, in one sentence.
 - **Scenario:** a concrete case (which camp setup, which machine, what comes out differently or
   what breaks).
-- **Ends as:** either a fix that keeps the rulebook passing, or a behaviour question for Greg
-  (what a camp would see before and after). No open-ended polishing lists.
+- **Ends as:** either a fix that keeps the rulebook passing, or a behaviour question: wording for the
+  coordinator, larger changes for Greg (item 8), saying what a camp would see before and after. No open-ended polishing lists.
 - Source: the skill, protocol statement or page it comes from.
 
 Then a short **Not checked** list: what you could not verify (for example a CI job that hadn't
