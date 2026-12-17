@@ -3,6 +3,7 @@
 //! (`String(value)`), how text is compared (UTF-16 code units, never locale: GEN-1.1), and a map
 //! that keeps the order its keys first went in, as a JavaScript `Map` does.
 
+use std::borrow::Borrow;
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap};
 
@@ -57,6 +58,25 @@ pub fn text(value: Option<&Value>) -> String {
             .join(","),
         Some(Value::Object(_)) => "[object Object]".into(),
     }
+}
+
+/// Where `list.slice(0, end)` stops in a list this long: `end` cut to a whole number, NaN as 0,
+/// a negative one counted from the end.
+pub fn slice_end(end: f64, len: usize) -> usize {
+    if end.is_nan() {
+        return 0;
+    }
+    let end = end.trunc();
+    #[allow(clippy::cast_precision_loss)]
+    let len_f = len as f64;
+    let at = if end < 0.0 {
+        (len_f + end).max(0.0)
+    } else {
+        end.min(len_f)
+    };
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let at = at as usize;
+    at
 }
 
 /// A number, when the value is one.
@@ -248,7 +268,11 @@ impl<V, K: MapKey> JsMap<V, K> {
     }
 
     /// The key's value.
-    pub fn get<Q: MapKey + ?Sized>(&self, key: &Q) -> Option<&V> {
+    pub fn get<Q>(&self, key: &Q) -> Option<&V>
+    where
+        K: Borrow<Q>,
+        Q: MapKey + ?Sized,
+    {
         self.at
             .get(&key.lookup())
             .and_then(|i| self.order.get(i))
@@ -256,18 +280,30 @@ impl<V, K: MapKey> JsMap<V, K> {
     }
 
     /// The key's value, to change.
-    pub fn get_mut<Q: MapKey + ?Sized>(&mut self, key: &Q) -> Option<&mut V> {
+    pub fn get_mut<Q>(&mut self, key: &Q) -> Option<&mut V>
+    where
+        K: Borrow<Q>,
+        Q: MapKey + ?Sized,
+    {
         let i = *self.at.get(&key.lookup())?;
         self.order.get_mut(&i).map(|(_, v)| v)
     }
 
     /// Whether the map has the key.
-    pub fn has<Q: MapKey + ?Sized>(&self, key: &Q) -> bool {
+    pub fn has<Q>(&self, key: &Q) -> bool
+    where
+        K: Borrow<Q>,
+        Q: MapKey + ?Sized,
+    {
         self.at.contains_key(&key.lookup())
     }
 
     /// Takes the key out.
-    pub fn delete<Q: MapKey + ?Sized>(&mut self, key: &Q) {
+    pub fn delete<Q>(&mut self, key: &Q)
+    where
+        K: Borrow<Q>,
+        Q: MapKey + ?Sized,
+    {
         if let Some(i) = self.at.remove(&key.lookup()) {
             self.order.remove(&i);
         }
@@ -400,6 +436,34 @@ mod tests {
         m.set(json!("b"), 3);
         let got: Vec<_> = m.iter().map(|(k, v)| (k.clone(), *v)).collect();
         assert_eq!(got, vec![(json!("b"), 3), (json!("a"), 2)]);
+    }
+
+    /// `Number(value)` and `slice`'s end, as JavaScript reads them.
+    #[test]
+    fn numbers_and_slices_as_javascript() {
+        for (v, want) in [
+            (json!("3"), 3.0_f64),
+            (json!(" 1.5 "), 1.5),
+            (json!("0x1A"), 26.0),
+            (json!(""), 0.0),
+            (json!(true), 1.0),
+        ] {
+            assert_eq!(to_number(&v).to_bits(), want.to_bits(), "{v}");
+        }
+        for v in [
+            json!("abc"),
+            json!("inf"),
+            json!("nan"),
+            json!({}),
+            json!([1, 2]),
+        ] {
+            assert!(to_number(&v).is_nan(), "{v}");
+        }
+        assert_eq!(slice_end(f64::NAN, 4), 0);
+        assert_eq!(slice_end(1.5, 4), 1);
+        assert_eq!(slice_end(-3.0, 4), 1);
+        assert_eq!(slice_end(-9.0, 4), 0);
+        assert_eq!(slice_end(9.0, 4), 4);
     }
 
     /// A key taken out and put back goes last; an id and a number of the same text differ.

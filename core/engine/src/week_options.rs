@@ -505,8 +505,7 @@ pub fn shortfall(st: &WeekState, groups: &[Value]) -> ((u32, f64), Ledger<f64>) 
 /// this week's run that the group is in (`setup.js` earlyDates).
 pub fn read_early_goals(st: &mut WeekState) {
     let mut early = Ledger::new();
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let first_day = st.model.first_day.as_f64().map_or(0, |x| x as u32);
+    let first_day = &st.model.first_day;
     for act in &st.acts {
         let Some((_, by_day)) = act.early else {
             continue;
@@ -567,7 +566,8 @@ fn area_at(st: &WeekState, g: &str, d: usize, b: &str) -> Option<String> {
         return st
             .act_by_id(id)
             .and_then(|i| st.acts.get(i))
-            .and_then(|a| a.area.clone());
+            .and_then(|a| a.area.clone())
+            .filter(|a| !a.is_empty());
     }
     let (item, _) = st.kept_cells.get(&k)?;
     let kind = text(item.get("kind"));
@@ -578,13 +578,14 @@ fn area_at(st: &WeekState, g: &str, d: usize, b: &str) -> Option<String> {
         .model
         .set_time_location
         .get(item.get("id").unwrap_or(&Value::Null))?;
-    st.model.areas.get(loc).cloned()
+    st.model.areas.get(loc).cloned().filter(|a| !a.is_empty())
 }
 
 /// How many more times the group would change area of camp that day with act placed at block b
 /// (GEN-4.6): 0, 1 or 2, counted between the nearest placements before and after with an area.
 pub fn walks_added(st: &WeekState, act: &Activity, g: &str, d: usize, b: &str) -> i8 {
-    let Some(here) = act.area.clone() else {
+    // A blank area is no area, as JavaScript's `if (!here)` reads it.
+    let Some(here) = act.area.clone().filter(|a| !a.is_empty()) else {
         return 0;
     };
     let own = st.own_blocks(act, d, b);

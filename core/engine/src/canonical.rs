@@ -169,6 +169,19 @@ mod tests {
     #[allow(clippy::excessive_precision)]
     fn a_halfway_number_is_written_even() {
         assert_eq!(js_number(0.094_974_517_822_265_625), "0.09497451782226562");
+        // The lower form odd: the even one is the upper.
+        assert_eq!(
+            js_number(0.000_001_788_139_343_261_718_75),
+            "0.0000017881393432617188"
+        );
+        assert_eq!(
+            js_number(0.000_003_457_069_396_972_656_25),
+            "0.0000034570693969726562"
+        );
+        assert_eq!(
+            js_number(-0.094_974_517_822_265_625),
+            "-0.09497451782226562"
+        );
         assert_eq!(js_number(0.5), "0.5");
         assert_eq!(js_number(1e21), "1e+21");
     }

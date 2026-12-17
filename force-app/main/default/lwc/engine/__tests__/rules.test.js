@@ -1906,3 +1906,35 @@ describe("the hover reasons, shared with Manual Build", () => {
     );
   });
 });
+
+// GEN-3.12: a first day of the week the setup screen can't give (out of range, text, a fraction)
+// is read exactly as today's engine reads it, so a port gives the same week (rulebook cases).
+describe("an early-week goal with a first day the setup screen can't give (GEN-3.12)", () => {
+  const days = [0, 1, 2, 3].map(dateAt);
+  const BY = { Monday: 1, Tuesday: 2 };
+  it.each([
+    [9, "Monday", 0],
+    ["3", "Tuesday", 4],
+    [1.5, "Tuesday", 1],
+    ["abc", "Tuesday", 0],
+    [-20, "Tuesday", 2],
+    [20, "Tuesday", 1]
+  ])("first day %p, by %s: counts %p days", (firstDay, day, count) => {
+    expect(earlyDates(days, BY[day], firstDay).size).toBe(count);
+    const input = camp({
+      days: 4,
+      groups: [group("g1")],
+      blocks: [block(0), block(1)],
+      activities: [
+        activity("climb", {
+          name: "Climbing",
+          early: { count: 2, day },
+          max: null
+        }),
+        activity("arts", { max: null })
+      ]
+    });
+    input.firstDay = firstDay;
+    expect(generateWeek(input).days).toHaveLength(4);
+  });
+});

@@ -20,6 +20,9 @@ pub enum Through {
     Options,
 }
 
+/// Not ported yet: JavaScript's step 3 also starts the repairs' budgets (`week.js` startRepairs,
+/// `weekRepair.js`); nothing the step cases hold reads them, and step 8's port adds them.
+///
 /// The first build of a camp taken through a step, as its step case holds it; None when the
 /// setup can't be built (step 1 says why).
 pub fn after(camp: &Value, through: Through) -> Option<Value> {
