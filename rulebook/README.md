@@ -51,9 +51,9 @@ This folder sits at the top of the repository for now. When the repository is la
 `openCells`, `moved`, `stillNeeded`, `stillNeededBy`, `spread`, `spreadBy`, `cells`, `floor`,
 `setupNotes`, `setupBlank`, `overlapping`, `leading`, `walks`, or `{ ok: false, error }`), except
 `ruleChecks`. That one counts the work the build did, a measure of the engine's own insides, not
-something a camp sees; a port that finds the same week with less work is better, not different.
-The work limit's effect is still compared: a cell left Open because the work ran out says so in
-`openCells`.
+something a camp sees. But a port must still count work the same way the engine does: the
+work limit's effect is compared, and in 8 cases a cell is left Open because the work ran out
+(`openCells`, why `budget`), so a port counting differently would run out elsewhere.
 
 **`protocol`**: the protocol statements the case pins. They come from `docs/engine/protocol.md`,
 whose Test column names the test that built the camp, and from any statement ID in the test's own
@@ -68,11 +68,29 @@ and every word of every sentence, must match.
 
 ## Ids and ties
 
-Every record has a short made-up id (`g1`, `swim`, `b0`). The engine breaks ties by a record's sort
-order, then by its id compared character by character, never by locale (GEN-1.1). The adapter
-passes ids through unchanged and keeps every list in the order the case gives it, so a tie goes
-the same way it did when the case was made. A Rust engine must compare ids the same way (by
-UTF-16 code unit, which for these ASCII ids is byte order).
+Every record has a short made-up id (`g1`, `swim`, `b0`, `a0001`), with one exception below. Ids
+reach the week in two ways, and a port must match both:
+
+- **Order.** The engine breaks ties by a record's sort order, then by its id compared character
+  by character, never by locale (GEN-1.1). Compare ids by UTF-16 code unit (byte order for these
+  ASCII ids).
+- **Tie-break draws.** Each free cell's tie keys are drawn from a stream seeded by the text
+  `programId|weekId|option|date|groupId|blockId` (FNV-1a hash, then mulberry32: `random.js`,
+  `weekOptions.js` drawTieKeys). Renaming an id can therefore change the week, so the ids in a
+  case are part of its input, never to be renamed.
+
+The adapter passes ids through unchanged and keeps every list in the order the case gives it.
+
+**The exception:** an elective set's id is 15 characters (`a0000000000001E`). Today's engine
+tells a set placed on the grid from one only noted by name by the Salesforce record-id shape
+(`checks.js` PLACED_ELECTIVE: 15 or 18 letters and digits). That is a Salesforce detail inside the
+engine; the Rust port should take "placed" as data instead, and the case keeps the shape until
+it does.
+
+Some engine tests write ids the Salesforce way (`a0A000000000050AAA`). Making the cases renames
+them (`harvest/make.js` renamedIds), in their own order. 11 of those 15 cases build the same
+week with the new ids; the 4 from `swap.test.js` build a different one, because the ids seed the
+draws, so their week is the one the renamed camp builds.
 
 ## The adapter for today's engine
 
@@ -94,7 +112,8 @@ The cases are a picture of the engine as it stands (the characterization tests o
    desktop), and the property test's first 20 random camps plus 775. Camps 166 and 93
    (`repairCamps.js`) come from `ported.test.js`. It turns each into the neutral shape, builds it
    again from that shape alone, and keeps it only if the week is the same; the same camp twice is
-   one case citing both tests. Four weeks built while a test steered the engine through a test
+   one case citing both tests. Record ids some tests write the Salesforce way (`a0A000000000050AAA`)
+   become short ones (`a0001`), numbered in their own order so ties break the same way. Four weeks built while a test steered the engine through a test
    hook are left out (listed in `make.js`). Then it writes `cases/week/`.
 
 Make them again only when the engine's behaviour is meant to change, and say which cases changed

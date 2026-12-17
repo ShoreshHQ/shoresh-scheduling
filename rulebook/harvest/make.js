@@ -28,6 +28,7 @@ const ID =
 
 // The desktop comparison's camps CI builds (seeds 1-100) and the two it knows fall short (234,
 // 343); the property test's first 20 random camps and 775, which the minimum repair is pinned on.
+// Camps 166 and 93 (repairCamps.js) need no entry: ported.test.js builds them, so the harvest has them.
 const SEEDED = [
   ...Array.from({ length: 100 }, (_, i) => ({
     file: "desktopDifferential.test.js",
@@ -46,7 +47,6 @@ const SEEDED = [
   }))
 ];
 
-/** [{ id: "GEN-n.m", file, quotes: [...] | null (the whole file) }] from the Test column. */
 // Weeks a test built while steering the engine through a test hook (protocolChoice's search and
 // across hooks, across.test.js's mocked moves): not reproducible from a camp alone, so not cases.
 const STEERED = [
@@ -71,6 +71,7 @@ const NAMED_UNQUOTED = [
   ["rules.test.js", "soft goals and what is still to place", ["GEN-9.4"]]
 ];
 
+/** [{ id: "GEN-n.m", file, quotes: [...] | null (the whole file) }] from the Test column. */
 function protocolTests() {
   const rows = [];
   for (const line of fs.readFileSync(PROTOCOL, "utf8").split("\n")) {
@@ -133,6 +134,43 @@ function sortIds(ids) {
   });
 }
 
+// A Salesforce-shaped record id some tests use (a0A000000000050AAA).
+const SALESFORCE_ID = /\ba0[0-9A-Za-z]{13,16}\b/g;
+
+/**
+ * A camp with every Salesforce-shaped id renamed to a neutral one, numbered in the ids' own
+ * character-code order (each still starts "a0", so it sorts against the camp's other ids as
+ * before, GEN-1.1). Most become short (a0001). An elective set's id stays 15 characters
+ * (a0000000000001E): today's engine tells a set placed on the grid from one noted by name by
+ * that shape (checks.js PLACED_ELECTIVE). Ids also seed the tie-break draws (weekOptions.js
+ * drawTieKeys), so a renamed camp can build a different week: its week is built again from the
+ * renamed camp below, not taken from the test.
+ */
+function renamedIds(input) {
+  const text = JSON.stringify(input);
+  const ids = [...new Set(text.match(SALESFORCE_ID) || [])].sort();
+  if (!ids.length) {
+    return null;
+  }
+  const electiveSets = new Set(
+    [...text.matchAll(/"(?:kind":"E","id|ElectiveSet__c)":"([^"]+)"/g)].map(
+      (m) => m[1]
+    )
+  );
+  const short = new Map(
+    ids.map((id, i) => {
+      const n = String(i + 1);
+      return [
+        id,
+        electiveSets.has(id)
+          ? `a0${n.padStart(12, "0")}E`
+          : `a0${n.padStart(3, "0")}`
+      ];
+    })
+  );
+  return JSON.parse(text.replace(SALESFORCE_ID, (id) => short.get(id)));
+}
+
 function harvested() {
   const dir = process.env.RULEBOOK_HARVEST_OUT;
   if (!dir) {
@@ -167,7 +205,7 @@ it("makes the rulebook's week cases", () => {
   const seen = new Map();
   const dropped = [];
   for (const call of calls) {
-    const neutral = neutralCamp(call.input);
+    let neutral = neutralCamp(call.input);
     const key = canonical(neutral);
     const from = `${call.file} › ${call.name}`;
     const cites = citedBy(rows, call.file, call.name);
@@ -178,11 +216,22 @@ it("makes the rulebook's week cases", () => {
       earlier.protocol = sortIds([...new Set([...earlier.protocol, ...cites])]);
       continue;
     }
-    const week = comparedWeek(call.result);
+    let week = comparedWeek(call.result);
     const again = comparedWeek(generateWeek(engineInput(neutral)));
     if (canonical(again) !== canonical(week)) {
       dropped.push(from);
       continue;
+    }
+    // Proved with the test's own ids; now with neutral ones, built twice the same.
+    const renamed = renamedIds(call.input);
+    if (renamed) {
+      neutral = neutralCamp(renamed);
+      week = comparedWeek(generateWeek(engineInput(neutral)));
+      const twice = comparedWeek(generateWeek(engineInput(neutral)));
+      if (canonical(twice) !== canonical(week)) {
+        dropped.push(`${from} (renamed)`);
+        continue;
+      }
     }
     const made = { from: [from], protocol: cites, camp: neutral, week };
     seen.set(key, made);
