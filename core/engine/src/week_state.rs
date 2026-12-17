@@ -154,6 +154,9 @@ pub struct WeekState {
     pub early_days: Ledger<Vec<usize>>,
     /// Open cells nothing is in yet.
     pub empty_cells: i64,
+    /// Step 8, part 1 (GEN-8.8): the repairs' work budgets, journal and cells left Open, set by
+    /// step 3 (`week_repair::start_repairs`).
+    pub repairs: crate::week_repair::Repairs,
 }
 
 impl WeekState {
@@ -206,6 +209,7 @@ impl WeekState {
             tie_keys: Ledger::default(),
             early_days: Ledger::default(),
             empty_cells: 0,
+            repairs: crate::week_repair::Repairs::default(),
         }
     }
 

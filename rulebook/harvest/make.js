@@ -27,7 +27,8 @@ const ID =
   /\b(?:GEN|WEEK|LOCK|SPECIAL|CORE|DIV|PROG|ELECT|CLOSE|MEMO|PUB|API)-\d+\.\d+\b/g;
 
 // The desktop comparison's camps CI builds (seeds 1-100) and the two it knows fall short (234,
-// 343); the property test's first 20 random camps and 775, which the minimum repair is pinned on.
+// 343); the property test's first 20 random camps and 775, which the minimum repair is pinned on;
+// and 54, the first random camp where a strict repair chain finds a cell it can't refill (GEN-8.7).
 // Camps 166 and 93 (repairCamps.js) need no entry: ported.test.js builds them, so the harvest has them.
 const SEEDED = [
   ...Array.from({ length: 100 }, (_, i) => ({
@@ -40,7 +41,7 @@ const SEEDED = [
     name: `desktop comparison: shared camp ${seed} (known to fall short of the desktop)`,
     spec: () => sharedCamp(seed)
   })),
-  ...[...Array.from({ length: 20 }, (_, i) => i + 1), 775].map((seed) => ({
+  ...[...Array.from({ length: 20 }, (_, i) => i + 1), 54, 775].map((seed) => ({
     file: "properties.test.js",
     name: `random camp ${seed}`,
     spec: () => randomCamp(seed)

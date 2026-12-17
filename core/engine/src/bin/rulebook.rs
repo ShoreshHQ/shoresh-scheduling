@@ -69,14 +69,15 @@ const STEPS: &str = "steps/";
 
 /// The door's call that answers each protocol step the Rust engine has ported. Which steps every
 /// case must hold is `rulebook/ported-steps.json`, read by both runners; a step it names that has
-/// no call here fails the run. Steps 2, 3 and 4-6 are checked for a Generate's first build; a later
-/// one (GEN-8.4, GEN-8.21) starts from what step 8 decides, so it is counted as not yet ported
-/// until step 8 is.
+/// no call here fails the run. Steps 2 to 8.1-8.8 are run for a Generate's first build; a later
+/// one (GEN-8.4, GEN-8.21) starts with the run's work less everything the first build used,
+/// never-blank and the search included, so it is counted as not yet ported until those are.
 const STEP_CALLS: &[(&str, &str)] = &[
     ("1", "readSetup"),
     ("2", "fixed"),
     ("3", "options"),
     ("4-6", "place"),
+    ("8.1-8.8", "repair"),
 ];
 
 struct Tally {
@@ -279,23 +280,37 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
         let steps = case["steps"]
             .as_array()
             .ok_or(format!("case {id} has no steps"))?;
-        // Every ported step must be in every case, for a Generate's first build
-        // (`rulebook/ported-steps.json`), so a case missing one fails instead of passing quietly;
-        // a setup step 1 stops has only step 1.
+        // Every ported step must be in every case, for each build it holds (`rulebook/ported-steps.json`;
+        // the first always, a later one, GEN-8.4 or GEN-8.21, when the case has it), so a case
+        // missing one fails instead of passing quietly; a setup step 1 stops has only step 1.
         let stopped = steps
             .iter()
             .any(|s| s["step"] == "1" && s["state"]["ok"] == false);
-        let first_build = |s: &Value| s["build"].is_null() || s["build"] == 1;
+        let build_of = |s: &Value| s["build"].as_u64().unwrap_or(1);
+        let mut builds: Vec<u64> = vec![1];
+        for s in steps.iter().filter(|s| s["step"] != "1") {
+            if !builds.contains(&build_of(s)) {
+                builds.push(build_of(s));
+            }
+        }
         for (ported, _) in &t.ported {
-            let needed = ported == "1" || !stopped;
-            if needed
-                && !steps
+            let needed_in: &[u64] = if ported == "1" {
+                &[1]
+            } else if stopped {
+                &[]
+            } else {
+                &builds
+            };
+            for build in needed_in {
+                if !steps
                     .iter()
-                    .any(|s| s["step"] == ported.as_str() && first_build(s))
-            {
-                t.step_fail += 1;
-                t.problems
-                    .push(format!("{name} case {id} lacks ported step {ported}"));
+                    .any(|s| s["step"] == ported.as_str() && build_of(s) == *build)
+                {
+                    t.step_fail += 1;
+                    t.problems.push(format!(
+                        "{name} case {id} lacks ported step {ported} of build {build}"
+                    ));
+                }
             }
         }
         for step in steps {

@@ -1,7 +1,7 @@
 //! The build's protocol steps as the rulebook's step cases hold them (`rulebook/js/steps.js`
-//! ledgerState): step 2, lay down what's fixed, step 3, each cell's options, and steps 4 to 6,
-//! place by priority, each answered
-//! with the build's ledgers as they stand after it.
+//! ledgerState): step 2, lay down what's fixed, step 3, each cell's options, steps 4 to 6,
+//! place by priority, and step 8's first part (8.1-8.8), the desktop's three repairs, each
+//! answered with the build's ledgers as they stand after it.
 
 use serde_json::{Map, Value, json};
 
@@ -11,6 +11,7 @@ use crate::read::read_setup;
 use crate::week_fixed::read_grid;
 use crate::week_options::{draw_tie_keys, read_early_goals, tie_of};
 use crate::week_place::place_by_priority;
+use crate::week_repair::{run_repairs, start_repairs};
 use crate::week_state::{Occupant, User, WeekState};
 
 /// How far a build is taken: through step 2, or on through step 3.
@@ -22,24 +23,33 @@ pub enum Through {
     Options,
     /// Steps 4 to 6, place by priority, then top up.
     Place,
+    /// Step 8, part 1 (8.1-8.8): the desktop's three repairs.
+    Repair,
 }
 
-/// Not ported yet: JavaScript's step 3 also starts the repairs' budgets (`week.js` startRepairs,
-/// `weekRepair.js`); nothing the step cases hold reads them, and step 8's port adds them.
-///
+/// GEN-8.8: the most work one Generate may do, over every build it makes (`engine.js` RUN_WORK):
+/// rule checks plus cells the search looked at. The first build may use all of it.
+pub const RUN_WORK: u64 = 40_000_000;
+
 /// The first build of a camp taken through a step, as its step case holds it; None when the
 /// setup can't be built (step 1 says why).
 pub fn after(camp: &Value, through: Through) -> Option<Value> {
     let model = read_setup(camp).ok()?;
     let mut st = WeekState::new(&model);
+    st.run_work_left = Some(RUN_WORK);
     read_grid(&mut st);
     if through == Through::Fixed {
         return Some(state(&st, through));
     }
+    // Step 3 (`week.js`): the tie keys, the repairs' budgets (read by step 8), the early goals.
     draw_tie_keys(&mut st);
+    start_repairs(&mut st);
     read_early_goals(&mut st);
-    if through == Through::Place {
+    if matches!(through, Through::Place | Through::Repair) {
         place_by_priority(&mut st);
+    }
+    if through == Through::Repair {
+        run_repairs(&mut st);
     }
     Some(state(&st, through))
 }
@@ -154,7 +164,7 @@ pub fn state(st: &WeekState, through: Through) -> Value {
             out.insert("tieKeys".into(), tie_digest(st));
             out.insert("earlyDays".into(), pairs(&st.early_days, |l| json!(l)));
         }
-        Through::Place => {}
+        Through::Place | Through::Repair => {}
     }
     Value::Object(out)
 }
