@@ -14,7 +14,8 @@ const classes = path.join(root, "force-app/main/default/classes");
 /** Each rules area and the Apex test that proves its cases. */
 const AREAS = [
   { area: "campWords", test: "CampWordsCasesTest" },
-  { area: "locks", test: "LockGateCasesTest" }
+  { area: "locks", test: "LockGateCasesTest" },
+  { area: "seatRules", test: "ElectiveSeatRulesCasesTest" }
 ];
 
 const BEGIN = "  // Cases from rulebook/cases/";

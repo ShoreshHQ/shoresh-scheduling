@@ -31,9 +31,9 @@ Each item has one owner step (2 rulebook, 3 Rust engine, 4 Rust rules areas, 5 s
 | 9 | Placement legality twice in JS (weekOptions.js `check` vs checks.js rules), on purpose as an independent oracle: keep one in Rust, the other only as a test oracle | 3 | SAME | E:158 |
 | 10 | Week checks re-run on the server by `GeneratedChecks` (goes away if both sides run one engine) | 4 | SAME | A:213 |
 | 11 | Fixed-over question: `AgentFixedOver*` copy `fixedOver.js` and importEngine | 4 | SAME | A:202 |
-| 12 | Seat limits and counts: `ElectiveSeatCounts`/`-Tally`/`ElectiveRunSeats` vs `seats.js`; "Over its seats" and "choose how many seats" counted again; seat counting twice in Apex (`ElectiveRunSeats.counts`, `RootsSeats.readCounts`) | 4 | SAME | A:203, A:223, S:115 |
+| 12 | Seat limits and counts: `ElectiveSeatCounts`/`-Tally`/`ElectiveRunSeats` vs `seats.js`; "Over its seats" and "choose how many seats" counted again; seat counting twice in Apex (`ElectiveRunSeats.counts`, `RootsSeats.readCounts`). `ElectiveSeatCounts` (limit, counts) and `ElectiveSeatTally.freeSeats` now also in the Rust core (`seat_rules.rs`, held to `rulebook/cases/seatRules/`); the Apex and JS copies stay until the parts call the core | 4 | SAME | A:203, A:223, S:115 |
 | 13 | "Is the seat still offered then?" three times | 4 | SAME | A:223 |
-| 14 | Eligibility: `ElectiveOpenness` copies readEligibility | 4 | SAME | A:204 |
+| 14 | Eligibility: `ElectiveOpenness` copies readEligibility (`ElectiveOpenness` and `ElectiveTimes` now also in the Rust core, `seat_rules.rs`, held to `rulebook/cases/seatRules/`) | 4 | SAME | A:204 |
 | 15 | Choice and time parsing: `parseChoices` = `CamperChoices.read`; `timeOf` = `ElectiveTimes.periodOf`; `linkedOf` re-checked by `ElectiveLinkedSeats` | 4 | SAME | S:115 |
 | 16 | Learned answers: `LearnedChoices` copies `c/learned`; `LearnedAnswers.partOf` and `SetupGuessValues.part` copy `patterns.keyPart` | 4 | SAME | A:207, S:116 |
 | 17 | Lock gate: `LockGate` = weekEditor `lockedChange` (`LockGate.firstKept` now also in the Rust core, `lock_gate.rs`, held to `rulebook/cases/locks/`; the screen's copy and Apex's stay until the parts call the core); `GeneratedEdits.lock` = `foldRun`; `ScheduleGridLocks.lockedWords` = weekEditor `lockedWords` | 4 | SAME | A:208, S:107 |

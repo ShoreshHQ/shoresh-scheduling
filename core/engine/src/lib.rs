@@ -15,7 +15,8 @@
 //! [`terms`], [`measure`], [`notes`], [`why`]); and step 8's floor (8.19-8.23, [`week_floor`]) with
 //! the later builds it and the minimum repair make, weighed on the week's checks; and a whole
 //! Generate end to end ([`week`]). Beside the engine, the rules areas: ported from Apex, the
-//! camp's words ([`camp_words`]) and the lock gate ([`lock_gate`]); and the elective seat solver
+//! camp's words ([`camp_words`]), the lock gate ([`lock_gate`]) and the pure elective seat rules
+//! ([`seat_rules`]); and the elective seat solver
 //! ([`seats`], with its matching [`min_cost`]), ported from JavaScript.
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
@@ -40,6 +41,7 @@ pub mod progress;
 pub mod random;
 pub mod read;
 pub mod sameness;
+pub mod seat_rules;
 pub mod seats;
 pub mod setup;
 pub mod steps;

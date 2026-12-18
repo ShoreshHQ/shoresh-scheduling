@@ -20,6 +20,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | `cases/seats/<test file>.json`    | The seat cases: the elective seat solver given an input, and the seats it answers (below)             |
 | `cases/campWords/cases.json`      | The camp's words, read and saved (a rules area, below)                                                |
 | `cases/locks/cases.json`          | The one lock gate, LOCK-4.13 (a rules area, below)                                                    |
+| `cases/seatRules/cases.json`      | The pure elective seat rules: limits, elective times, seat counts (a rules area, below)               |
 | `js/apexCases.js`                 | Writes each rules area's cases into its Apex test (`npm run rulebook:apex`; below)                    |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
 | `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
@@ -200,7 +201,7 @@ each, `cases/<area>/cases.json`:
   one string per case, between two marker lines: `npm run rulebook:apex` writes them from the
   case file, and `__tests__/apexCases.test.js` fails when they differ. Nothing a camp installs
   changes but test code.
-- **A new area** (elective seats next): its folder and cases, its door calls, its folder in the
+- **A new area** (the rest of elective seats next): its folder and cases, its door calls, its folder in the
   Rust runner's `RULES` and the WebAssembly check's list, an Apex test with the two marker lines,
   and its row in `js/apexCases.js` `AREAS`. Prove each case can fail: break the rule it guards
   and see it fail in every runner.
@@ -210,10 +211,18 @@ each, `cases/<area>/cases.json`:
   test holds 20 per method, and fails if the cases outgrow its methods). Above about 100 KB of cases in an area, split them into several written test classes,
   one per slice (by call, or by case number), each between its own marker lines.
 
-| Area        | Cases | Door calls                                   | Apex test            | Apex today                                                                  |
-| ----------- | ----- | -------------------------------------------- | -------------------- | --------------------------------------------------------------------------- |
-| `campWords` | 30    | `campWords`, `englishWords`, `campWordsSave` | `CampWordsCasesTest` | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf` |
-| `locks`     | 17    | `lockGate`                                   | `LockGateCasesTest`  | `LockGate.firstKept`                                                        |
+| Area        | Cases | Door calls                                   | Apex test                    | Apex today                                                                                              |
+| ----------- | ----- | -------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `campWords` | 30    | `campWords`, `englishWords`, `campWordsSave` | `CampWordsCasesTest`         | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf`                             |
+| `locks`     | 17    | `lockGate`                                   | `LockGateCasesTest`          | `LockGate.firstKept`                                                                                    |
+| `seatRules` | 32    | `seatLimit`, `electiveTimes`, `seatCounts`   | `ElectiveSeatRulesCasesTest` | `ElectiveSeatCounts`, `ElectiveSeatTally.freeSeats`, `ElectiveTimes` (with `offer`), `ElectiveOpenness` |
+
+`seatRules` cases name records by short ids; its Apex test makes up Ids for them in the order of
+the case's ids, so every sort comes out the same, and writes the answer back in the case's ids.
+A time with no division is keyed and sorted as "null", as Apex writes it, so a case's division
+ids sort before "null" (`d1`), as the made-up Ids do. The rules that still need the run's records
+(Assign's over-the-seats refusal, a seat's offered-then check, the fingerprint's hash, the words
+for a day that can't be read) stay in Apex for now.
 
 ## A seat case
 
