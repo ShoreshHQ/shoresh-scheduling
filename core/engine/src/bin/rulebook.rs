@@ -106,6 +106,8 @@ struct Tally {
     not_yet: usize,
     not_yet_files: usize,
     problems: Vec<String>,
+    /// Every week case's id run, for the work entries no case has (`stray_work`).
+    week_ids: Vec<Value>,
 }
 
 fn main() -> ExitCode {
@@ -136,6 +138,7 @@ fn main() -> ExitCode {
         not_yet: 0,
         not_yet_files: 0,
         problems: Vec::new(),
+        week_ids: Vec::new(),
     };
     for name in &files {
         let ran = if name == WORK {
@@ -152,6 +155,15 @@ fn main() -> ExitCode {
         if let Err(e) = ran {
             t.problems.push(format!("{name}: {e}"));
         }
+    }
+    match work_entries(&root) {
+        Ok(work) => {
+            for id in stray_work(&work, &t.week_ids) {
+                t.problems
+                    .push(format!("{WORK}: {id} has no week case (make it again)"));
+            }
+        }
+        Err(e) => t.problems.push(e),
     }
     println!(
         "Not yet ported: {} cases in {} files ({})",
@@ -394,19 +406,34 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
     Ok(())
 }
 
+/// The entries of `work.json`: `[id, ruleChecks]`.
+fn work_entries(root: &Path) -> Result<Vec<Value>, String> {
+    let text = fs::read_to_string(root.join(WORK)).map_err(|e| format!("{WORK}: {e}"))?;
+    let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{WORK}: {e}"))?;
+    doc["work"]
+        .as_array()
+        .cloned()
+        .ok_or_else(|| "work.json has no \"work\" list".to_owned())
+}
+
+/// The work entries whose week case no longer exists, by id: a stale `work.json` fails the run.
+fn stray_work(work: &[Value], week_ids: &[Value]) -> Vec<String> {
+    work.iter()
+        .filter(|w| !week_ids.contains(&w[0]))
+        .map(|w| w[0].to_string())
+        .collect()
+}
+
 /// One file of week cases: each camp's whole Generate.
 fn run_week(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
     let text = fs::read_to_string(root.join(name)).map_err(|e| e.to_string())?;
     let doc: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
     let cases = doc["cases"].as_array().ok_or("no \"cases\" list")?;
-    let work_text = fs::read_to_string(root.join(WORK)).map_err(|e| format!("{WORK}: {e}"))?;
-    let work: Value = serde_json::from_str(&work_text).map_err(|e| format!("{WORK}: {e}"))?;
-    let work = work["work"]
-        .as_array()
-        .ok_or("work.json has no \"work\" list")?;
+    let work = work_entries(root)?;
     let before = t.pass;
     for case in cases {
         let id = &case["id"];
+        t.week_ids.push(id.clone());
         // The camp's weeks with their placed elective sets marked (register 64).
         let request = json!({
             "call": "generate",
@@ -508,12 +535,7 @@ fn with_placed_in(week: &Value, keys: &[&str]) -> Value {
             for day in days {
                 if let Some(items) = day.get_mut("items").and_then(Value::as_array_mut) {
                     for item in items {
-                        let identity = engine::grid::identity(item);
-                        let shaped = identity.strip_prefix("E:").is_some_and(|id| {
-                            (id.len() == 15 || id.len() == 18)
-                                && id.bytes().all(|c| c.is_ascii_alphanumeric())
-                        });
-                        if let (true, Some(obj)) = (shaped, item.as_object_mut()) {
+                        if let (true, Some(obj)) = (shaped(item), item.as_object_mut()) {
                             obj.insert("placed".into(), Value::Bool(true));
                         }
                     }
@@ -524,15 +546,28 @@ fn with_placed_in(week: &Value, keys: &[&str]) -> Value {
     week
 }
 
+/// Whether an item is an elective set by today's Salesforce-id shape (`checks.js`
+/// PLACED_ELECTIVE: 15 or 18 letters and digits, on the item's identity): the items the runner
+/// marks.
+fn shaped(item: &Value) -> bool {
+    engine::grid::identity(item)
+        .strip_prefix("E:")
+        .is_some_and(|id| {
+            (id.len() == 15 || id.len() == 18) && id.bytes().all(|c| c.is_ascii_alphanumeric())
+        })
+}
+
 /// The answer's week with the marks [`with_placed_in`] made taken off again: the runner's stand-in
-/// for a platform's records, never part of what the case compares.
+/// for a platform's records, never part of what the case compares. Only those marks: a `placed`
+/// on any other item stays, so an engine that added one fails its case.
 fn without_placed(week: &Value) -> Value {
     let mut week = week.clone();
     if let Some(days) = week.get_mut("days").and_then(Value::as_array_mut) {
         for day in days {
             if let Some(items) = day.get_mut("items").and_then(Value::as_array_mut) {
                 for item in items {
-                    if let Some(obj) = item.as_object_mut() {
+                    let marked = shaped(item) && item.get("placed") == Some(&Value::Bool(true));
+                    if let (true, Some(obj)) = (marked, item.as_object_mut()) {
                         obj.remove("placed");
                     }
                 }
@@ -540,4 +575,36 @@ fn without_placed(week: &Value) -> Value {
         }
     }
     week
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{stray_work, without_placed};
+    use serde_json::json;
+
+    /// Only the runner's own marks come off: a `placed` on an activity stays, so it is compared.
+    #[test]
+    fn takes_off_only_the_marks_it_made() {
+        let week = json!({ "days": [{ "items": [
+            { "kind": "E", "id": "a0000000000001E", "placed": true },
+            { "kind": "A", "id": "swim", "placed": true },
+        ] }] });
+        assert_eq!(
+            without_placed(&week),
+            json!({ "days": [{ "items": [
+                { "kind": "E", "id": "a0000000000001E" },
+                { "kind": "A", "id": "swim", "placed": true },
+            ] }] })
+        );
+    }
+
+    /// A work entry whose week case is gone is named.
+    #[test]
+    fn names_work_with_no_week_case() {
+        let work = [json!(["a", 1]), json!(["gone", 2])];
+        assert_eq!(
+            stray_work(&work, &[json!("a")]),
+            vec!["\"gone\"".to_owned()]
+        );
+    }
 }

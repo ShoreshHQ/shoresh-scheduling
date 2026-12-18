@@ -94,6 +94,17 @@ pub enum Failure {
 - The status numbers stay where they are (`AgentRequest.cls`); a Cloudflare door uses the same
   ones so the connector hears every place alike (API-1.177).
 
+**A request the door can't read** is refused with a `field` naming what was wrong: a
+programmer's mistake, never a camp's (`core/engine/src/door.rs`). The codes so far:
+
+| `says` | When |
+|---|---|
+| `requestNotJson` | The request isn't JSON |
+| `requestHasNoCall` | It has no `call` (field `call`) |
+| `unknownCall` | Its `call` is none the door answers (field `call`) |
+| `requestMissing` | A field the call needs is missing or of the wrong kind (field: that one) |
+| `idNotText` | An id is not text: a number, true or false, a list (field: the id's; GEN-1.13) |
+
 **Support codes (CORE-6.15).** The code's form is core: six characters from
 `ACDEFGHJKMNPQRTUVWXY34679`, as `K7Q-4MX` (`classes/ErrorCodes.cls:12-16`), written once (today
 three times, register 26). The rules are core: one code per request, and a code is shown only once

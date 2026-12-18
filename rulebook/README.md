@@ -156,6 +156,12 @@ reach the week in two ways, and a port must match both:
   `weekOptions.js` drawTieKeys). Renaming an id can therefore change the week, so the ids in a
   case are part of its input, never to be renamed.
 
+- **Text.** Every id is text (or null where there is none): a record's `id`, the ids a request
+  names (`groupId`, `blockId`, ...) and a link to another record (`location`, `activity`, ...).
+  The Rust door refuses anything else (`idNotText`, GEN-1.13), so a number id can never be read
+  one way by JavaScript (1 is not "1") and another by Rust; `__tests__/ids.test.js` holds the
+  cases to it.
+
 The adapter passes ids through unchanged and keeps every list in the order the case gives it.
 
 **The exception:** an elective set's id is 15 characters (`a0000000000001E`). Today's JS engine
