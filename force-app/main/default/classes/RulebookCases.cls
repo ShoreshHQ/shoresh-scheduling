@@ -14,6 +14,36 @@ public class RulebookCases {
     return result;
   }
 
+  /** The text of each case of these calls, unread: a case's text names its call. */
+  public static List<String> ofCalls(List<String> cases, Set<String> calls) {
+    List<String> texts = new List<String>();
+    for (String text : cases) {
+      for (String call : calls) {
+        if (text.contains('"call":"' + call + '"')) {
+          texts.add(text);
+        }
+      }
+    }
+    return texts;
+  }
+
+  /** The slice-th run of size cases (from 0), as many as there are. */
+  public static List<String> slice(
+    List<String> texts,
+    Integer slice,
+    Integer size
+  ) {
+    List<String> result = new List<String>();
+    for (
+      Integer i = slice * size;
+      i < Math.min(texts.size(), (slice + 1) * size);
+      i++
+    ) {
+      result.add(texts[i]);
+    }
+    return result;
+  }
+
   /** The case's list of text, as Apex text. */
   public static List<String> texts(Object raw) {
     List<String> result = new List<String>();

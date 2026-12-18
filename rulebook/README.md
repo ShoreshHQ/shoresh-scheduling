@@ -205,7 +205,8 @@ each, `cases/<area>/cases.json`:
   and see it fail in every runner.
 - **Size.** A test parses only the cases of the call it checks (a case's text names its call)
   and sets up its records before `Test.startTest()`, so the code under test gets its own
-  limits. Above about 100 KB of cases in an area, split them into several written test classes,
+  limits. A test method checks about 25 save cases at most (4 queries each; a camp-words save
+  test holds 20 per method, and fails if the cases outgrow its methods). Above about 100 KB of cases in an area, split them into several written test classes,
   one per slice (by call, or by case number), each between its own marker lines.
 
 | Area        | Cases | Door calls                                   | Apex test            | Apex today                                                                  |
