@@ -1,0 +1,20 @@
+{"area":"locks",
+"cases":[
+{"id": "lock-001", "name": "Changes a locked cell", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", ""], "now": ["", "A:a2", ""], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": 1}}},
+{"id": "lock-002", "name": "Clears a locked cell", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", ""], "now": ["", "", ""], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": 1}}},
+{"id": "lock-003", "name": "Fills a cell locked empty", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "", ""], "now": ["", "A:a1", ""], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": 1}}},
+{"id": "lock-004", "name": "Puts a fixed activity back where it is locked empty", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "", ""], "now": ["F:f1", "", ""], "locked": ["1", "", ""]}, "reply": {"answer": {"kept": 0}}},
+{"id": "lock-005", "name": "Leaves a locked cell in its run as it is", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", ""], "now": ["", "A:a1", "A:a2"], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": null}}},
+{"id": "lock-006", "name": "Makes a locked placement longer", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", ""], "now": ["", "A:a1", "^A:a1"], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": 1}}},
+{"id": "lock-007", "name": "Makes a locked placement shorter", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", "^A:a1"], "now": ["", "A:a1", ""], "locked": ["", "1", "1"]}, "reply": {"answer": {"kept": 2}}},
+{"id": "lock-008", "name": "Cuts the end off a placement locked at its start", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", "^A:a1"], "now": ["", "A:a1", ""], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": 1}}},
+{"id": "lock-009", "name": "Places next to a locked placement", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", ""], "now": ["", "A:a1", "A:a2"], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": null}}},
+{"id": "lock-010", "name": "Changes a cell when nothing in the day is locked", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", ""], "now": ["", "A:a2", ""], "locked": []}, "reply": {"answer": {"kept": null}}},
+{"id": "lock-011", "name": "Changes a cell of a row with no lock, when another row has one", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "", ""], "now": ["", "A:a1", ""], "locked": ["", "", ""]}, "reply": {"answer": {"kept": null}}},
+{"id": "lock-012", "name": "Finds a locked cell a later change alters", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", "A:a2"], "now": ["", "A:a1", ""], "locked": ["", "", "1"]}, "reply": {"answer": {"kept": 2}}},
+{"id": "lock-013", "name": "Capitals count: an item written otherwise is a change", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", ""], "now": ["", "a:a1", ""], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": 1}}},
+{"id": "lock-014", "name": "Only \"1\" is a lock", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", ""], "now": ["", "A:a2", ""], "locked": ["", "x", ""]}, "reply": {"answer": {"kept": null}}},
+{"id": "lock-015", "name": "The first locked cell in block order is the one kept", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["A:a1", "A:a2", ""], "now": ["", "", ""], "locked": ["1", "1", ""]}, "reply": {"answer": {"kept": 0}}},
+{"id": "lock-016", "name": "Only the blocks the change holds are compared", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["A:a1", "", ""], "now": ["A:a2"], "locked": ["1", "", ""]}, "reply": {"answer": {"kept": 0}}},
+{"id": "lock-017", "name": "A carry-on cell in the first block that changes asks of no block before it", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["^A:a1", "", ""], "now": ["A:a2", "", ""], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": null}}}
+]}

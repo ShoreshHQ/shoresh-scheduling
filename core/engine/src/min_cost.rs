@@ -15,7 +15,9 @@
 //! makes one (each pass seats along a cheapest path, so the seating stays cheapest for its size),
 //! whatever the costs, so `min_cost_assign` never takes them: 200,000 random tables with costs
 //! from -5 to 5 never reached the JavaScript's fallback (review of #764). They are kept, as the
-//! JavaScript keeps them. The unit tests below reach the backwards search's failure and the
+//! JavaScript keeps the fallback and the missing-step exit. The loop guard is Rust's own: the
+//! JavaScript's walk has no step bound, and on such a seating would loop for ever where this one
+//! gives up (no seating a run makes reaches it, so no case differs). The unit tests below reach the backwards search's failure and the
 //! walk's loop guard directly from such a seating; the fallback loop itself and the walk's
 //! missing-step exit (every node the search reaches has a step back) stay unrun.
 
@@ -223,7 +225,8 @@ fn shortest_augmenting(
 
     let mut moves = Vec::new();
     let mut node = rows + best_col;
-    // A path never repeats a node; the bound only keeps a broken one from looping.
+    // A path never repeats a node; the bound (Rust's own: the JavaScript has none) only keeps a
+    // broken one from looping.
     let mut steps = 0;
     while node != row {
         let p = prev.get(node).copied().flatten()?;
@@ -267,7 +270,8 @@ mod tests {
 
     #[test]
     fn the_forward_search_stops_on_a_negative_cycle() {
-        // Its walk back along the path meets the cycle: it gives up rather than loop.
+        // Its walk back along the path meets the cycle: it gives up rather than loop. Rust only:
+        // the JavaScript's walk has no step bound and would never return here.
         let (cost, remaining, result) = cycle();
         let path = shortest_augmenting(2, &cost, &remaining, &result, 3, 3);
         assert!(path.is_none());

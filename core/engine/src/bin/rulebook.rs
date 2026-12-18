@@ -59,6 +59,11 @@ const PORTED: &[Ported] = &[
     },
 ];
 
+/// The rules areas ported from Apex (`rulebook/README.md`, "A rules case"): one folder each, its
+/// `cases.json` a list of `{ id, ask, reply }`; each `ask` is sent through the door as it is and
+/// the whole reply (an answer or a failure) compared byte for byte with `reply`.
+const RULES: &[&str] = &["campWords/", "locks/"];
+
 /// Case folders not ported yet: every file in them is counted, none is run.
 const NOT_YET_PORTED: &[&str] = &[];
 
@@ -163,6 +168,8 @@ fn main() -> ExitCode {
             run_week(&root, name, &mut t)
         } else if name.starts_with(SEATS) {
             run_seats(&root, name, &mut t)
+        } else if RULES.iter().any(|dir| name.starts_with(dir)) {
+            run_rules(&root, name, &mut t)
         } else if name.starts_with(WHY) {
             run_why(&root, name, &mut t)
         } else {
@@ -331,6 +338,29 @@ fn run_seats(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
             serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
         let got = canonical(&reply["answer"]);
         let want = canonical(&case["seats"]);
+        if got == want {
+            t.pass += 1;
+        } else {
+            t.fail += 1;
+            t.problems.push(format!(
+                "{name} case {}:\n  want {want}\n  got  {got}",
+                case["id"]
+            ));
+        }
+    }
+    println!("  {name}: {} of {} pass", t.pass - before, cases.len());
+    Ok(())
+}
+
+/// One rules area's cases: each `ask` through the door, its whole reply against `reply`.
+fn run_rules(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
+    let text = fs::read_to_string(root.join(name)).map_err(|e| e.to_string())?;
+    let doc: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let cases = doc["cases"].as_array().ok_or("no \"cases\" list")?;
+    let before = t.pass;
+    for case in cases {
+        let got = engine::answer(&case["ask"].to_string());
+        let want = canonical(&case["reply"]);
         if got == want {
             t.pass += 1;
         } else {

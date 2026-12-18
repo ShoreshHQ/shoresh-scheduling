@@ -1,0 +1,71 @@
+/**
+ * The rules areas' cases as Apex test code (rulebook/README.md, "A rules case"). Apex can't read
+ * a file, and a static resource would be installed with the app, so each area's Apex test holds
+ * its cases as text, one string per case, between two marker lines. `npm run rulebook:apex`
+ * writes them from rulebook/cases/<area>/cases.json; __tests__/apexCases.test.js fails when a
+ * test's cases differ from the file's.
+ */
+const fs = require("fs");
+const path = require("path");
+
+const root = path.join(__dirname, "../..");
+const classes = path.join(root, "force-app/main/default/classes");
+
+/** Each rules area and the Apex test that proves its cases. */
+const AREAS = [
+  { area: "campWords", test: "CampWordsCasesTest" },
+  { area: "locks", test: "LockGateCasesTest" }
+];
+
+const BEGIN = "  // Cases from rulebook/cases/";
+const END = "  // End of the cases.";
+
+/** One case as an Apex string literal. */
+function literal(value) {
+  return `'${JSON.stringify(value)
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")}'`;
+}
+
+/** The Apex lines that hold an area's cases. */
+function block(area) {
+  const { cases } = JSON.parse(
+    fs.readFileSync(
+      path.join(root, "rulebook/cases", area, "cases.json"),
+      "utf8"
+    )
+  );
+  const lines = cases.map(
+    (c, i) => `    ${literal(c)}${i < cases.length - 1 ? "," : ""}`
+  );
+  return [
+    `${BEGIN}${area}/cases.json (npm run rulebook:apex).`,
+    "  private static final List<String> CASES = new List<String>{",
+    ...lines,
+    "  };",
+    END
+  ].join("\n");
+}
+
+function testFile(test) {
+  return path.join(classes, `${test}.cls`);
+}
+
+/** The test class's text with its cases written from the case file. */
+function written(area, test) {
+  const source = fs.readFileSync(testFile(test), "utf8");
+  const start = source.indexOf(BEGIN);
+  const end = source.indexOf(END);
+  if (start < 0 || end < start) {
+    throw new Error(`${test}.cls has no case markers`);
+  }
+  return source.slice(0, start) + block(area) + source.slice(end + END.length);
+}
+
+module.exports = { AREAS, written, testFile };
+
+if (require.main === module) {
+  for (const { area, test } of AREAS) {
+    fs.writeFileSync(testFile(test), written(area, test));
+  }
+}

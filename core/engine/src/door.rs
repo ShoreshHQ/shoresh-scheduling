@@ -18,6 +18,10 @@
 //!   `[[at, now], ...]`, one per pause (`engine.js` generateWeekSteps' yields with `watch.now`)
 //! - `{"call":"assignSeats","input":{...}}` answers the elective seats, as `electiveEngine.js`
 //!   assignSeats answers them: `{ ok, seats, dropped }` (the rulebook's seat cases)
+//! - `{"call":"campWords","words":[...],"terms":["Group"]}`, `englishWords` and `campWordsSave`
+//!   answer the camp's words (`camp_words.rs`; the rulebook's `campWords/` cases)
+//! - `{"call":"lockGate","was":[...],"now":[...],"locked":[...]}` answers `{"kept":1}` or
+//!   `{"kept":null}` (`lock_gate.rs`; the rulebook's `locks/` cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -40,7 +44,10 @@ pub fn answer(request: &str) -> String {
 
 fn refused(says: &'static str, field: Option<&'static str>) -> Failure {
     Failure::Refused {
-        problem: Problem { says, field },
+        problem: Problem {
+            field,
+            ..Problem::of(says)
+        },
     }
 }
 
@@ -164,6 +171,13 @@ fn call(request: &str) -> Result<Value, Failure> {
         }
         // Elective seats: who sits in which offering at each elective time (ADR 0016).
         "assignSeats" => crate::seats::assign_seats(request.get("input").unwrap_or(&Value::Null)),
+        // The camp's words (CORE-1.34 to 1.37): what each term reads as, English plurals and
+        // articles, and what a save of the camp's words writes or why it is refused.
+        "campWords" => crate::camp_words::read(&request),
+        "englishWords" => crate::camp_words::english(&request),
+        "campWordsSave" => crate::camp_words::save(&request),
+        // The one lock gate (LOCK-4.13): the first locked cell a change to a row would alter.
+        "lockGate" => crate::lock_gate::ask(&request),
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }
@@ -256,5 +270,44 @@ mod tests {
                 "{camp}"
             );
         }
+    }
+
+    /// The rules areas' calls refuse a request they can't read, naming the field, with the
+    /// door's own codes.
+    #[test]
+    fn rules_areas_refuse_what_they_cannot_read() {
+        let missing = |field: &str| {
+            format!(
+                r#"{{"failure":{{"kind":"refused","problem":{{"field":"{field}","says":"requestMissing"}}}}}}"#
+            )
+        };
+        assert_eq!(
+            answer(r#"{"call":"lockGate","was":[""],"now":["",""],"locked":[]}"#),
+            missing("was")
+        );
+        assert_eq!(
+            answer(r#"{"call":"lockGate","was":["",""],"now":["",""],"locked":["1"]}"#),
+            missing("locked")
+        );
+        assert_eq!(
+            answer(r#"{"call":"lockGate","was":[1],"now":[""],"locked":[]}"#),
+            missing("was")
+        );
+        assert_eq!(
+            answer(r#"{"call":"campWords","words":[],"terms":["Bunk"]}"#),
+            missing("terms")
+        );
+        assert_eq!(
+            answer(r#"{"call":"campWords","words":[{"term":"Group"}],"terms":[]}"#),
+            missing("words")
+        );
+        assert_eq!(
+            answer(r#"{"call":"campWordsSave","words":[]}"#),
+            missing("sent")
+        );
+        assert_eq!(
+            answer(r#"{"call":"englishWords","english":[2]}"#),
+            missing("english")
+        );
     }
 }

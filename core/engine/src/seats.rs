@@ -45,8 +45,8 @@ fn has_ordering_evidence(kind: Option<&str>) -> bool {
 fn refused(says: &'static str, field: &'static str) -> Failure {
     Failure::Refused {
         problem: Problem {
-            says,
             field: Some(field),
+            ..Problem::of(says)
         },
     }
 }

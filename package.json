@@ -19,6 +19,7 @@
     "rulebook:steps": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeSteps\\.js$",
     "rulebook:synthetic": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeSynthetic\\.js$",
     "rulebook:work": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeWork\\.js$",
+    "rulebook:apex": "node rulebook/js/apexCases.js",
     "rulebook:why": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeWhy\\.js$",
     "score:import": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/import-corpus-score.mjs",
     "time:engine:browser": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/engine-browser-timing.mjs",

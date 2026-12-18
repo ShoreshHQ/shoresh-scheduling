@@ -289,7 +289,7 @@ const EDGE_LATER = [
     }
   },
   {
-    from: "a rank of 1500 costs more than an unranked seat: seated unasked, with no reason (register 102)",
+    from: "a rank of 1500 costs more than an unranked seat: seated unasked, with no reason (register 105)",
     input: {
       campers: [{ id: "c1" }],
       times: [{ id: "t1" }],
