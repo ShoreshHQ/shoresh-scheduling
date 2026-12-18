@@ -32,6 +32,8 @@ private class LearnedCasesTest {
     '{"id":"allows-020","name":"A dash: range or list","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"dash|1-3","answer":"range"},"reply":{"answer":{"allowed":true}}}',
     '{"id":"allows-021","name":"A program day: add or drop","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"programDay|Sunday","answer":"drop"},"reply":{"answer":{"allowed":true}}}',
     '{"id":"allows-022","name":"A list: one or several","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"list|Swim, Art","answer":"several"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-023","name":"The change family ignores capitals, as Apex == does","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"Change|activity|Swim","answer":"keep"},"reply":{"answer":{"allowed":true}}}',
+    '{"id":"allows-024","name":"A time block\'s change in other capitals can be kept or changed (startsWith counts capitals)","protocol":["MEMO-4.4"],"ask":{"call":"learnedAllows","question":"CHANGE|block|A","answer":"keep"},"reply":{"answer":{"allowed":true}}}',
     '{"id":"pattern-001","name":"A numbered pattern\'s marker","protocol":["MEMO-4.5","MEMO-3.1"],"ask":{"call":"forgetPattern","template":"numbered","antecedent":"Lunch"},"reply":{"answer":{"question":"pattern|numbered|Lunch"}}}',
     '{"id":"pattern-002","name":"Each part of the marker is escaped","protocol":["MEMO-4.5","MEMO-3.1"],"ask":{"call":"forgetPattern","template":"together","antecedent":"Swim|Art\\\\Craft"},"reply":{"answer":{"question":"pattern|together|Swim\\\\|Art\\\\\\\\Craft"}}}',
     '{"id":"pattern-003","name":"A meal pattern with a white space Java doesn\'t count as blank","protocol":["MEMO-4.5","MEMO-3.1"],"ask":{"call":"forgetPattern","template":"meal","antecedent":" "},"reply":{"answer":{"question":"pattern|meal| "}}}',
@@ -57,6 +59,7 @@ private class LearnedCasesTest {
     '{"id":"remember-009","name":"A long answer cut to what is saved is the same answer","protocol":["MEMO-2.1"],"ask":{"call":"answersRemember","saved":[{"question":"program|Long","answer":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"}],"answers":[["program|Long","yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"]]},"reply":{"answer":{"answers":[{"question":"program|Long","answer":"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","kept":true}]}}}',
     '{"id":"remember-010","name":"Nothing given leaves every answer","protocol":["MEMO-2.1"],"ask":{"call":"answersRemember","saved":[{"question":"kind|Lunch","answer":"fixed"}],"answers":[]},"reply":{"answer":{"answers":[{"question":"kind|Lunch","answer":"fixed","kept":true}]}}}',
     '{"id":"remember-011","name":"Answers are listed by question, capitals first","protocol":["MEMO-2.1"],"ask":{"call":"answersRemember","saved":[{"question":"kind|swim","answer":"fixed"}],"answers":[["kind|Swim","activity"],["ampm|7:00","morning"]]},"reply":{"answer":{"answers":[{"question":"ampm|7:00","answer":"morning","kept":false},{"question":"kind|Swim","answer":"activity","kept":false},{"question":"kind|swim","answer":"fixed","kept":true}]}}}',
+    '{"id":"remember-012","name":"A saved answer of none is replaced by any answer given","protocol":["MEMO-2.1"],"ask":{"call":"answersRemember","saved":[{"question":"kind|Lunch","answer":null},{"question":"kind|Swim","answer":null}],"answers":[["kind|Lunch","fixed"]]},"reply":{"answer":{"answers":[{"question":"kind|Lunch","answer":"fixed","kept":false},{"question":"kind|Swim","answer":null,"kept":true}]}}}',
     '{"id":"often-001","name":"Times a week, fewest and most","protocol":["MEMO-8.1"],"ask":{"call":"guessOften","min":2,"max":3,"noMax":false},"reply":{"answer":{"value":"2-3"}}}',
     '{"id":"often-002","name":"Times a week with no most set","protocol":["MEMO-8.1"],"ask":{"call":"guessOften","min":2,"max":null,"noMax":false},"reply":{"answer":{"value":"2-"}}}',
     '{"id":"often-003","name":"Times a week with no weekly maximum","protocol":["MEMO-8.1"],"ask":{"call":"guessOften","min":2,"max":5,"noMax":true},"reply":{"answer":{"value":"2-none"}}}',
@@ -226,9 +229,19 @@ private class LearnedCasesTest {
         given.put(pair[0], pair[1]);
       }
       ImportAnswers.rememberEach(campId, given);
-      RulebookCases.assertReply(testCase, answer(answersOf(campId, before)));
     }
     Test.stopTest();
+    // Every camp's answers read together after every case is saved, then each case checked.
+    Map<Id, Map<String, ImportAnswer__c>> byCamp = answersByCamp(
+      camps.values()
+    );
+    for (Map<String, Object> testCase : cases) {
+      Id campId = camps.get((String) testCase.get('id')).Id;
+      RulebookCases.assertReply(
+        testCase,
+        answer(answersOf(byCamp.get(campId), before))
+      );
+    }
   }
 
   // MEMO-8.1
@@ -312,17 +325,30 @@ private class LearnedCasesTest {
     return raw == null ? null : Decimal.valueOf(String.valueOf(raw));
   }
 
-  /** The camp's answers by question, each with whether it is the record saved before. */
-  private static Map<String, Object> answersOf(Id campId, Set<Id> before) {
-    Map<String, ImportAnswer__c> byQuestion = new Map<String, ImportAnswer__c>();
+  /** A camp's answers, by question, each with whether it is the record saved before. */
+  /** Each camp's answers, by question: one query. */
+  private static Map<Id, Map<String, ImportAnswer__c>> answersByCamp(
+    List<Camp__c> camps
+  ) {
+    Map<Id, Map<String, ImportAnswer__c>> byCamp = new Map<Id, Map<String, ImportAnswer__c>>();
+    for (Camp__c camp : camps) {
+      byCamp.put(camp.Id, new Map<String, ImportAnswer__c>());
+    }
     for (ImportAnswer__c row : [
-      SELECT Id, QuestionKey__c, Answer__c
+      SELECT Id, Camp__c, QuestionKey__c, Answer__c
       FROM ImportAnswer__c
-      WHERE Camp__c = :campId
+      WHERE Camp__c IN :byCamp.keySet()
       WITH SYSTEM_MODE
     ]) {
-      byQuestion.put(row.QuestionKey__c, row);
+      byCamp.get(row.Camp__c).put(row.QuestionKey__c, row);
     }
+    return byCamp;
+  }
+
+  private static Map<String, Object> answersOf(
+    Map<String, ImportAnswer__c> byQuestion,
+    Set<Id> before
+  ) {
     List<String> questions = new List<String>(byQuestion.keySet());
     questions.sort();
     List<Object> answers = new List<Object>();

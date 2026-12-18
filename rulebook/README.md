@@ -214,7 +214,7 @@ each, `cases/<area>/cases.json`:
 | ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `campWords` | 30    | `campWords`, `englishWords`, `campWordsSave`                                                                                         | `CampWordsCasesTest` | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf`                                           |
 | `locks`     | 17    | `lockGate`                                                                                                                           | `LockGateCasesTest`  | `LockGate.firstKept`                                                                                                  |
-| `learned`   | 66    | `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart` | `LearnedCasesTest`   | `LearnedChoices.allows`, `LearnedAnswers.forgetPattern`, `ImportAnswers.keyOf` and `rememberEach`, `SetupGuessValues` |
+| `learned`   | 69    | `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart` | `LearnedCasesTest`   | `LearnedChoices.allows`, `LearnedAnswers.forgetPattern`, `ImportAnswers.keyOf` and `rememberEach`, `SetupGuessValues` |
 
 ## What is compared, byte for byte
 

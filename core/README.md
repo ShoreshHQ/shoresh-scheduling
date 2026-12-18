@@ -40,7 +40,7 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | `why/*.json`    | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
 | `campWords/`    | Rules area from Apex: 30 of 30 pass (door calls `campWords`, `englishWords`, `campWordsSave`)                                                                                                                                           |
 | `locks/`        | Rules area from Apex: 17 of 17 pass (door call `lockGate`)                                                                                                                                                                              |
-| `learned/`      | Rules area from Apex: 66 of 66 pass (door calls `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart`)                                                   |
+| `learned/`      | Rules area from Apex: 69 of 69 pass (door calls `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart`)                                                   |
 
 Every protocol step is ported: 4,056 step cases (3,622 in `steps/`, 434 in `why/`), all passing.
 One door call, `steps`, answers every step of a camp's Generate from one run (step 1, each

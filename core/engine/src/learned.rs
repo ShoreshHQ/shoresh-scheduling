@@ -82,14 +82,13 @@ pub fn part(value: Option<&str>) -> String {
 
 /// MEMO-4.4, `LearnedChoices.allowed`: the answers a remembered question may be changed to, or
 /// None when it can only be forgotten. A question's family is its key up to the first "|".
+/// Apex's blank question reads as no family; a blank one here is no family either, so no step
+/// for it. "change" is compared capitals aside (Apex `==`), the time block's start and the other
+/// families exactly (`startsWith`, a map key).
 pub fn allowed(question: Option<&str>) -> Option<&'static [&'static str]> {
-    let question = if is_blank(question) {
-        ""
-    } else {
-        question.unwrap_or("")
-    };
+    let question = question.unwrap_or("");
     let family = question.split('|').next().unwrap_or("");
-    if family == "change" {
+    if family.eq_ignore_ascii_case("change") {
         return if question.starts_with("change|block|") {
             None
         } else {
@@ -148,9 +147,11 @@ pub fn answer_key(request: &Value) -> Result<Value, Failure> {
 /// answer the camp's answers after the save, by question in code-unit order, each
 /// `{ question, answer, kept }`: kept is the same record as before, with who answered it and when.
 /// An answer given the same as saved (every letter) leaves it; given otherwise replaces it, cut
-/// to 255; a question not given is left; a new one is added.
+/// to 255; a question not given is left; a new one is added. A saved answer may be none
+/// (Salesforce keeps an empty answer as none): any answer given replaces it. A question saved
+/// twice, or a row without its question or a given answer, is refused (Apex's key is unique).
 pub fn remember(request: &Value) -> Result<Value, Failure> {
-    let pair = |row: &Value, field: &'static str| -> Result<(String, String), Failure> {
+    let pair = |row: &Value, field: &'static str| -> Result<(String, Option<String>), Failure> {
         let (q, a) = match row {
             Value::Array(two) => match two.as_slice() {
                 [q, a] => (q.as_str(), a.as_str()),
@@ -159,8 +160,7 @@ pub fn remember(request: &Value) -> Result<Value, Failure> {
             Value::Object(_) => (text(row, "question"), text(row, "answer")),
             _ => (None, None),
         };
-        q.zip(a)
-            .map(|(q, a)| (q.to_string(), a.to_string()))
+        q.map(|q| (q.to_string(), a.map(str::to_string)))
             .ok_or_else(|| missing(field))
     };
     let list = |field: &'static str| {
@@ -169,7 +169,7 @@ pub fn remember(request: &Value) -> Result<Value, Failure> {
             .and_then(Value::as_array)
             .ok_or_else(|| missing(field))
     };
-    let mut rows: Vec<(String, String, bool)> = Vec::new();
+    let mut rows: Vec<(String, Option<String>, bool)> = Vec::new();
     for row in list("saved")? {
         let (q, a) = pair(row, "saved")?;
         if rows.iter().any(|r| r.0 == q) {
@@ -180,7 +180,7 @@ pub fn remember(request: &Value) -> Result<Value, Failure> {
     let mut given: Vec<(String, String)> = Vec::new();
     for row in list("answers")? {
         let (q, a) = pair(row, "answers")?;
-        let a = left(&a, ANSWER_ROOM);
+        let a = left(&a.ok_or_else(|| missing("answers"))?, ANSWER_ROOM);
         match given.iter_mut().find(|g| g.0 == q) {
             Some(g) => g.1 = a,
             None => given.push((q, a)),
@@ -188,9 +188,9 @@ pub fn remember(request: &Value) -> Result<Value, Failure> {
     }
     for (q, a) in given {
         match rows.iter_mut().find(|r| r.0 == q) {
-            Some(r) if r.1 == a => {}
-            Some(r) => *r = (q, a, false),
-            None => rows.push((q, a, false)),
+            Some(r) if r.1.as_deref() == Some(a.as_str()) => {}
+            Some(r) => *r = (q, Some(a), false),
+            None => rows.push((q, Some(a), false)),
         }
     }
     rows.sort_by(|x, y| compare_text(&x.0, &y.0));
@@ -313,6 +313,50 @@ mod tests {
         assert_eq!(allowed(Some("change|activity|Swim")), Some(KEEP_OR_CHANGE));
         assert_eq!(allowed(Some("Kind|Lunch")), None);
         assert_eq!(allowed(Some("   ")), None);
+        assert_eq!(allowed(Some("CHANGE|block|A")), Some(KEEP_OR_CHANGE));
+    }
+
+    fn refused_field(request: &str) -> Option<&'static str> {
+        let request: Value = serde_json::from_str(request).ok()?;
+        let call = request.get("call").and_then(Value::as_str)?.to_string();
+        let got = if call == "answersRemember" {
+            remember(&request)
+        } else {
+            guess(&call, &request)
+        };
+        match got {
+            Err(Failure::Refused { problem }) if problem.says == "requestMissing" => problem.field,
+            _ => None,
+        }
+    }
+
+    #[test]
+    fn refusals_apex_has_no_case_for() {
+        // Apex's key is unique: a question can't be saved twice.
+        assert_eq!(
+            refused_field(
+                r#"{"call":"answersRemember","answers":[],"saved":[{"question":"q","answer":"a"},{"question":"q","answer":"b"}]}"#
+            ),
+            Some("saved")
+        );
+        // Apex can't cut a given answer of none (NullPointerException).
+        assert_eq!(
+            refused_field(r#"{"call":"answersRemember","saved":[],"answers":[["q",null]]}"#),
+            Some("answers")
+        );
+        // Times a week are numbers, and no weekly maximum is said either way.
+        assert_eq!(
+            refused_field(r#"{"call":"guessOften","min":"2","max":3,"noMax":false}"#),
+            Some("often")
+        );
+        assert_eq!(
+            refused_field(r#"{"call":"guessOften","min":2,"max":"x","noMax":false}"#),
+            Some("often")
+        );
+        assert_eq!(
+            refused_field(r#"{"call":"guessOften","min":2,"max":3}"#),
+            Some("noMax")
+        );
     }
 
     #[test]
