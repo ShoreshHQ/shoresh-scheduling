@@ -56,9 +56,12 @@ private class CampWordsCasesTest {
     );
     for (Map<String, Object> testCase : cases) {
       Map<String, Object> ask = (Map<String, Object>) testCase.get('ask');
-      Object answer = ask.get('call') == 'englishWords'
-        ? english(RulebookCases.texts(ask.get('english')))
-        : said(words.get(campOf.get((String) testCase.get('id'))), ask);
+      Object answer;
+      if (ask.get('call') == 'englishWords') {
+        answer = english(RulebookCases.texts(ask.get('english')));
+      } else {
+        answer = said(words.get(campOf.get((String) testCase.get('id'))), ask);
+      }
       RulebookCases.assertReply(
         testCase,
         new Map<String, Object>{ 'answer' => answer }
