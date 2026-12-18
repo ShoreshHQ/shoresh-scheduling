@@ -7,6 +7,8 @@
 //! PR #146 it uses only activities the group is set up for and bends only the weekly max, so a
 //! cell nothing allowed fits stays Open for the search.
 
+use serde_json::Value;
+
 use crate::setup::Activity;
 use crate::week_options::{allowed, busy_at, tie_of};
 use crate::week_rules::{lex_less, priority_rank, rule};
@@ -23,6 +25,8 @@ pub fn never_blank(st: &mut WeekState, slots: &[Slot]) {
         if st.assigned.has(&WeekState::key_of(u)) {
             continue;
         }
+        st.tell(|_| crate::progress::Now::at_cell("blank", 7, u, Value::Null, Value::Null));
+        st.pause();
         let mut best: Option<(&Activity, [f64; 4])> = None;
         for act in &acts {
             // GEN-7.2: never an activity the group isn't set up for.

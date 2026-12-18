@@ -520,7 +520,9 @@ week, a short stall a director could notice while scrolling, not a stuck tab.
 While it builds, the engine says what it is doing as a code and ids (`progress.js`, `NOW`), one
 per step, set just before it pauses; the screen reads the latest when it gets the tab back and
 says it in camp words (Generated Schedule's `progressWords.js`). Nothing the build reads, so the
-week is the same watched or not.
+week is the same watched or not. The Rust engine tells the same points at the same pauses
+(`core/engine/src/progress.rs`), held to today's engine by the rulebook's progress cases
+(`rulebook/cases/progress.json`).
 
 ### CI's sample and the full run
 

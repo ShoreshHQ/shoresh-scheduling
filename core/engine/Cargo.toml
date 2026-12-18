@@ -12,7 +12,9 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-serde_json = "1"
+# float_roundtrip: a number is read as JavaScript's JSON.parse reads it, to the nearest value
+# (without it, serde_json can land one step off, as 0.094375 for 0.09437499999999999).
+serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [lints]
 workspace = true

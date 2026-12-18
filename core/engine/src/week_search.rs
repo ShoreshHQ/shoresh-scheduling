@@ -24,6 +24,7 @@ use std::rc::Rc;
 use serde_json::{Value, json};
 
 use crate::js::{JsMap, Ledger, compare_by, max, min, or_zero, text};
+use crate::progress::Now;
 use crate::setup::{Activity, off_key};
 use crate::week_across::move_across_days;
 use crate::week_options::{allowed, busy_at, head_of, runs_here, shortfall, tie_of};
@@ -38,6 +39,8 @@ use crate::week_state::{Slot, WeekState, block_text, cell_key};
 // search, a whole day's, the polish after a fuller day is found, the first try at a fuller day,
 // the minimums pass per day, and the whole build's.
 const REGION_WORK: i64 = 2000;
+/// Steps between pauses inside one search, so the screen keeps the tab responsive.
+const PAUSE_EVERY: i64 = 200;
 const DAY_WORK: i64 = 60000;
 const POLISH_WORK: i64 = 2000;
 const FIND_WORK: i64 = 20000;
@@ -1536,7 +1539,13 @@ fn solve(st: &mut WeekState, d: usize, keys: &[String], ask: Ask) -> Solved {
     let mut stack = vec![first];
     // Once a fuller arrangement is found, a few more steps look for one that changes less.
     let mut found_at: Option<i64> = None;
+    let mut paused_at = 0;
     while !stack.is_empty() {
+        // The screen gets the tab back now and then, even inside one day's search.
+        if sv.work - paused_at >= PAUSE_EVERY {
+            paused_at = sv.work;
+            st.pause();
+        }
         if sv.best.is_some() && found_at.is_none() {
             found_at = Some(sv.work);
         }
@@ -1629,6 +1638,7 @@ fn day_holds_most(st: &mut WeekState, d: usize) -> bool {
                 by_group = f64::INFINITY;
                 break;
             }
+            st.pause();
             match group_day_most(st, g, d) {
                 Some(most) => by_group += most,
                 None => {
@@ -1727,9 +1737,13 @@ fn record(
 /// days, the search again on the days they changed, and the last resort.
 pub fn search_week(st: &mut WeekState) {
     start_search(st);
-    for d in 0..st.days().len() {
+    let days = st.days().len();
+    for d in 0..days {
+        // Each day is its part of the search's bar; what follows is at its end.
+        st.part(d, days);
         fill_day(st, d);
     }
+    st.part(1, 1);
     raise_minimums(st);
     // Then moves between days, for minimums a day on its own can't meet (week_across).
     let changed = move_across_days(st, false);
@@ -1753,11 +1767,41 @@ pub fn search_week(st: &mut WeekState) {
     st.looks_used = u64::try_from(LOOK_LIMIT - st.search.looks_left).unwrap_or(0);
 }
 
+/// [`record`], then the screen is told one of the changes (`recordAndTell`): a group moved from
+/// one activity to another if there is one, else a cell filled.
+fn record_and_tell(
+    st: &mut WeekState,
+    d: usize,
+    moves: &[(String, Option<String>, Option<String>)],
+    why: &'static str,
+) {
+    record(st, moves, why);
+    let m = moves
+        .iter()
+        .find(|(_, from, to)| from.is_some() && to.is_some())
+        .or_else(|| moves.iter().find(|(_, _, to)| to.is_some()));
+    if let Some((k, from, to)) = m {
+        let (g, _, b) = split_key(k);
+        let at = |code, activity: &Option<String>, to: Value| Now {
+            activity: activity.clone().map_or(Value::Null, Value::from),
+            to_activity: to,
+            ..Now::in_day(code, d, Value::from(g.clone()), Value::from(b.clone()))
+        };
+        let to_id = to.clone().map_or(Value::Null, Value::from);
+        st.tell(|_| match from {
+            None => at("place", to, Value::Null),
+            Some(_) => at("move", from, to_id),
+        });
+        st.pause();
+    }
+}
+
 /// Step 8 for one day: fills what it can, then says what it found.
 fn fill_day(st: &mut WeekState, d: usize) {
     // Each pass fills at least one more cell or ends the day, so the free cells bound the passes.
     let passes = free_on(st, d).len();
     for _ in 0..=passes {
+        st.tell(|_| Now::in_day("searchDay", d, Value::Null, Value::Null));
         // A cell busy only because of a placement the search may move is still one to fill.
         let unproven: Vec<Slot> = free_on(st, d)
             .iter()
@@ -1778,12 +1822,14 @@ fn fill_day(st: &mut WeekState, d: usize) {
             if out_of_work(st) {
                 break;
             }
+            st.tell(|_| Now::at_cell("search", 8, u, Value::Null, Value::Null));
+            st.pause();
             let region = region_around(st, u);
             let mut ask = Ask::new(true, REGION_WORK.min(st.search.work_left));
             ask.spans_first = false;
             let r = solve(st, d, &region, ask);
             if r.improved {
-                record(st, &r.moves, "fill");
+                record_and_tell(st, d, &r.moves, "fill");
                 grew = true;
                 break;
             }
@@ -1795,6 +1841,8 @@ fn fill_day(st: &mut WeekState, d: usize) {
             st.search.day_why.insert(d, BUDGET);
             return;
         }
+        st.tell(|_| Now::in_day("searchDay", d, Value::Null, Value::Null));
+        st.pause();
         let all: Vec<String> = free_on(st, d).iter().map(WeekState::key_of).collect();
         // The order that finds the fills leaving fewest short first; when it can't settle the
         // day, the order that proves days soonest; then fewest options first throughout.
@@ -1815,7 +1863,7 @@ fn fill_day(st: &mut WeekState, d: usize) {
             r = solve(st, d, &all, ask);
         }
         if r.improved {
-            record(st, &r.moves, "fill");
+            record_and_tell(st, d, &r.moves, "fill");
             continue;
         }
         // Searched to the end keeping every minimum: a proof only once the same search, minimums
@@ -1856,13 +1904,15 @@ fn raise_minimums(st: &mut WeekState) {
             if out_of_work(st) || left == 0.0 || left.is_nan() {
                 break;
             }
+            st.tell(|_| Now::in_day("needed", d, Value::Null, Value::Null));
+            st.pause();
             let mut ask = Ask::new(true, MINIMUM_WORK.min(st.search.work_left));
             ask.minimums = true;
             let r = solve(st, d, &all, ask);
             if !r.improved {
                 break;
             }
-            record(st, &r.moves, "minimum");
+            record_and_tell(st, d, &r.moves, "minimum");
             pass += 1.0;
         }
     }
