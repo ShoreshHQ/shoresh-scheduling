@@ -412,7 +412,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 /// a day up to 31 in any month, running on into the next, and `t`, `z` in small letters), the format
 /// the part sends (an Apex Datetime written as JSON). A date-time with no offset is read as
 /// UTC here, where JavaScript reads it in the machine's time zone, and the other text
-/// JavaScript's engines also try to read is NaN here (register 110).
+/// JavaScript's engines also try to read is NaN here (register 113).
 pub fn date_parse(s: &str) -> f64 {
     parse_iso(s).unwrap_or(f64::NAN)
 }

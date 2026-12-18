@@ -110,7 +110,7 @@ fn cleaned(word: Option<&str>) -> String {
 
 /// Apex `==` on text: the same letters, capitals aside (Java `equalsIgnoreCase`, letter by
 /// letter).
-fn same_text(a: &str, b: &str) -> bool {
+pub(crate) fn same_text(a: &str, b: &str) -> bool {
     let one_case = |c: char, upper: bool| {
         let mut m: Vec<char> = if upper {
             c.to_uppercase().collect()

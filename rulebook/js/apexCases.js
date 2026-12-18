@@ -19,7 +19,8 @@ const AREAS = [
   { area: "campWords", test: "CampWordsCasesTest" },
   { area: "locks", test: "LockGateCasesTest" },
   { area: "learned", test: "LearnedCasesTest", skip: ["guessOf"] },
-  { area: "learned", test: "GuessOfCasesTest", calls: ["guessOf"] }
+  { area: "learned", test: "GuessOfCasesTest", calls: ["guessOf"] },
+  { area: "seatRules", test: "ElectiveSeatRulesCasesTest" }
 ];
 
 const BEGIN = "  // Cases from rulebook/cases/";

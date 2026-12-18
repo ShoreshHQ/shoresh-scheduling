@@ -15,10 +15,10 @@
 //! [`terms`], [`measure`], [`notes`], [`why`]); and step 8's floor (8.19-8.23, [`week_floor`]) with
 //! the later builds it and the minimum repair make, weighed on the week's checks; and a whole
 //! Generate end to end ([`week`]). Beside the engine, the rules areas: ported from Apex, the
-//! camp's words ([`camp_words`]), the lock gate ([`lock_gate`]) and learned answers' rules
-//! ([`learned`], with [`sha256`]) and the patterns in them ([`patterns`], with
-//! [`letters`]); and the elective seat solver ([`seats`], with its matching
-//! [`min_cost`]), ported from JavaScript.
+//! camp's words ([`camp_words`]), the lock gate ([`lock_gate`]), learned answers' rules
+//! ([`learned`], with [`sha256`]) and the pure elective seat rules ([`seat_rules`]); and the
+//! elective seat solver ([`seats`], with its matching [`min_cost`]) and the patterns in a camp's
+//! remembered answers ([`patterns`], with [`letters`]), ported from JavaScript.
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -45,6 +45,7 @@ pub mod progress;
 pub mod random;
 pub mod read;
 pub mod sameness;
+pub mod seat_rules;
 pub mod seats;
 pub mod setup;
 pub mod sha256;

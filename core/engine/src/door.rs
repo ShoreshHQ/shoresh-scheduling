@@ -25,6 +25,8 @@
 //! - `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember` and the guess values
 //!   (`guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart`) answer the learned
 //!   answers' rules (`learned.rs`; the rulebook's `learned/` cases), with `guessOf`
+//! - `seatLimit`, `electiveTimes` and `seatCounts` answer the pure elective seat rules
+//!   (`seat_rules.rs`; the rulebook's `seatRules/` cases)
 //! - `patternTemplates` and `patterns` answer the patterns in a camp's remembered answers
 //!   (`patterns.rs`; the rulebook's `patterns/` cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
@@ -197,6 +199,11 @@ fn call(request: &str) -> Result<Value, Failure> {
         "guessOften" | "guessWho" | "guessTarget" | "guessPeriods" | "keyPart" => {
             crate::learned::guess(name, &request)
         }
+        // The pure elective seat rules (ELECT-4.1, 4.4, 4.10, 4.11, 5.14): an offering's seat
+        // limit and free seats, the set's elective times, campers counted at each.
+        "seatLimit" => crate::seat_rules::seat_limit(&request),
+        "electiveTimes" => crate::seat_rules::elective_times(&request),
+        "seatCounts" => crate::seat_rules::seat_counts(&request),
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }
@@ -327,6 +334,26 @@ mod tests {
         assert_eq!(
             answer(r#"{"call":"englishWords","english":[2]}"#),
             missing("english")
+        );
+        assert_eq!(
+            answer(r#"{"call":"seatLimit","offering":{"seats":"3"},"locked":0}"#),
+            missing("offering")
+        );
+        assert_eq!(
+            answer(r#"{"call":"seatLimit","offering":{"seats":3}}"#),
+            missing("locked")
+        );
+        assert_eq!(
+            answer(
+                r#"{"call":"electiveTimes","electiveSet":"s1","groups":[],"days":[{"day":"July 6","grid":null}],"offerings":[],"eligibility":[]}"#
+            ),
+            missing("days")
+        );
+        assert_eq!(
+            answer(
+                r#"{"call":"seatCounts","times":[],"seated":[],"added":[{"time":"k","offering":"o1"}],"at":[]}"#
+            ),
+            missing("added")
         );
     }
 }
