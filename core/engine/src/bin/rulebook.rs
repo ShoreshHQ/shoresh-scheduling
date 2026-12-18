@@ -62,7 +62,7 @@ const PORTED: &[Ported] = &[
 /// The rules areas ported from Apex (`rulebook/README.md`, "A rules case"): one folder each, its
 /// `cases.json` a list of `{ id, ask, reply }`; each `ask` is sent through the door as it is and
 /// the whole reply (an answer or a failure) compared byte for byte with `reply`.
-const RULES: &[&str] = &["campWords/", "locks/", "learned/"];
+const RULES: &[&str] = &["campWords/", "locks/", "learned/", "patterns/"];
 
 /// Case folders not ported yet: every file in them is counted, none is run.
 const NOT_YET_PORTED: &[&str] = &[];

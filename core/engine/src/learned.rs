@@ -303,6 +303,44 @@ pub fn guess(call: &str, request: &Value) -> Result<Value, Failure> {
     Ok(Value::Object(out))
 }
 
+/// The fields an import can guess, by the kind of record (`SetupGuessValues.FIELDS_OF`).
+pub const GUESSED_FIELDS: [(&str, &[&str]); 4] = [
+    ("Activity", &["often", "who"]),
+    ("Location", &["fits"]),
+    ("Group", &["division"]),
+    ("LinkedChoice", &["periods"]),
+];
+
+/// The door's `guessOf` (MEMO-8.1, `SetupGuessValues.guessOf(question)`): what a guess's
+/// question is about, `"<record id>|<field>"`, or null for any other question. A guess's question
+/// is "guessed|<season>|<kind>|<program or set>|<name>|<field>|<record id>", split at every "|"
+/// as Apex splits it (escapes not read; empty parts at the end dropped), seven parts at least.
+/// `record` is what the platform says the question's last part names, `{ id, kind }`: the
+/// record's id as the platform writes it and its kind, or null when the part names no record.
+/// The core never reads a kind from an id's shape (register 64).
+pub fn guess_of(request: &Value) -> Value {
+    let question = text(request, "question").unwrap_or("");
+    let answer = |v: Option<String>| json!({ "guess": v });
+    if !question.starts_with("guessed|") {
+        return answer(None);
+    }
+    let mut parts: Vec<&str> = question.split('|').collect();
+    while parts.last().is_some_and(|p| p.is_empty()) {
+        parts.pop();
+    }
+    if parts.len() < 7 {
+        return answer(None);
+    }
+    let field = parts.get(parts.len() - 2).copied().unwrap_or("");
+    let record = request.get("record");
+    let id = record.and_then(|r| text(r, "id"));
+    let kind = record.and_then(|r| text(r, "kind"));
+    let guessed = kind
+        .and_then(|k| GUESSED_FIELDS.iter().find(|(name, _)| *name == k))
+        .is_some_and(|(_, fields)| fields.contains(&field));
+    answer(id.filter(|_| guessed).map(|id| format!("{id}|{field}")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

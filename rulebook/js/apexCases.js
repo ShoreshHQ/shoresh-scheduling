@@ -11,11 +11,15 @@ const path = require("path");
 const root = path.join(__dirname, "../..");
 const classes = path.join(root, "force-app/main/default/classes");
 
-/** Each rules area and the Apex test that proves its cases. */
+/**
+ * Each rules area and the Apex test that proves its cases. An area split over several tests
+ * gives each the calls it holds (`calls`), or the calls it leaves to another (`skip`).
+ */
 const AREAS = [
   { area: "campWords", test: "CampWordsCasesTest" },
   { area: "locks", test: "LockGateCasesTest" },
-  { area: "learned", test: "LearnedCasesTest" }
+  { area: "learned", test: "LearnedCasesTest", skip: ["guessOf"] },
+  { area: "learned", test: "GuessOfCasesTest", calls: ["guessOf"] }
 ];
 
 const BEGIN = "  // Cases from rulebook/cases/";
@@ -29,12 +33,17 @@ function literal(value) {
 }
 
 /** The Apex lines that hold an area's cases. */
-function block(area) {
-  const { cases } = JSON.parse(
+function block({ area, calls, skip }) {
+  const { cases: all } = JSON.parse(
     fs.readFileSync(
       path.join(root, "rulebook/cases", area, "cases.json"),
       "utf8"
     )
+  );
+  const cases = all.filter(
+    (c) =>
+      (!calls || calls.includes(c.ask.call)) &&
+      !(skip || []).includes(c.ask.call)
   );
   const lines = cases.map(
     (c, i) => `    ${literal(c)}${i < cases.length - 1 ? "," : ""}`
@@ -53,20 +62,21 @@ function testFile(test) {
 }
 
 /** The test class's text with its cases written from the case file. */
-function written(area, test) {
+function written(entry) {
+  const { test } = entry;
   const source = fs.readFileSync(testFile(test), "utf8");
   const start = source.indexOf(BEGIN);
   const end = source.indexOf(END);
   if (start < 0 || end < start) {
     throw new Error(`${test}.cls has no case markers`);
   }
-  return source.slice(0, start) + block(area) + source.slice(end + END.length);
+  return source.slice(0, start) + block(entry) + source.slice(end + END.length);
 }
 
 module.exports = { AREAS, written, testFile };
 
 if (require.main === module) {
-  for (const { area, test } of AREAS) {
-    fs.writeFileSync(testFile(test), written(area, test));
+  for (const entry of AREAS) {
+    fs.writeFileSync(testFile(entry.test), written(entry));
   }
 }
