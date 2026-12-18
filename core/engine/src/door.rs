@@ -22,6 +22,9 @@
 //!   answer the camp's words (`camp_words.rs`; the rulebook's `campWords/` cases)
 //! - `{"call":"lockGate","was":[...],"now":[...],"locked":[...]}` answers `{"kept":1}` or
 //!   `{"kept":null}` (`lock_gate.rs`; the rulebook's `locks/` cases)
+//! - `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember` and the guess values
+//!   (`guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart`) answer the learned
+//!   answers' rules (`learned.rs`; the rulebook's `learned/` cases)
 //! - `seatLimit`, `electiveTimes` and `seatCounts` answer the pure elective seat rules
 //!   (`seat_rules.rs`; the rulebook's `seatRules/` cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
@@ -180,6 +183,16 @@ fn call(request: &str) -> Result<Value, Failure> {
         "campWordsSave" => crate::camp_words::save(&request),
         // The one lock gate (LOCK-4.13): the first locked cell a change to a row would alter.
         "lockGate" => crate::lock_gate::ask(&request),
+        // Learned answers (MEMO-2.1, 4.4, 4.5, 8.1): what a remembered question may be changed
+        // to, a forgotten pattern's marker, an answer's key, what a save of answers keeps, and
+        // the values a guess is kept as.
+        "learnedAllows" => Ok(crate::learned::allows(&request)),
+        "forgetPattern" => crate::learned::forget_pattern(&request),
+        "answerKey" => crate::learned::answer_key(&request),
+        "answersRemember" => crate::learned::remember(&request),
+        "guessOften" | "guessWho" | "guessTarget" | "guessPeriods" | "keyPart" => {
+            crate::learned::guess(name, &request)
+        }
         // The pure elective seat rules (ELECT-4.1, 4.4, 4.10, 4.11, 5.14): an offering's seat
         // limit and free seats, the set's elective times, campers counted at each.
         "seatLimit" => crate::seat_rules::seat_limit(&request),

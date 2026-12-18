@@ -80,7 +80,7 @@ fn lower(word: &str) -> String {
 }
 
 /// Java's `Character.isWhitespace`, which Apex `isBlank` asks of every character.
-fn java_space(c: char) -> bool {
+pub(crate) fn java_space(c: char) -> bool {
     matches!(
         c,
         '\t' | '\n'

@@ -20,6 +20,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | `cases/seats/<test file>.json`    | The seat cases: the elective seat solver given an input, and the seats it answers (below)             |
 | `cases/campWords/cases.json`      | The camp's words, read and saved (a rules area, below)                                                |
 | `cases/locks/cases.json`          | The one lock gate, LOCK-4.13 (a rules area, below)                                                    |
+| `cases/learned/cases.json`        | Learned answers' rules from Apex, MEMO-2.1, 4.4, 4.5, 8.1 (a rules area, below)                       |
 | `cases/seatRules/cases.json`      | The pure elective seat rules: limits, elective times, seat counts (a rules area, below)               |
 | `js/apexCases.js`                 | Writes each rules area's cases into its Apex test (`npm run rulebook:apex`; below)                    |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
@@ -163,7 +164,7 @@ step watcher as the step cases); CI checks them (`__tests__/why-*.test.js`).
 ## A rules case
 
 Rules that live in Apex today, not in the engine (the conversion plan's step 4: camp words, locks,
-then elective seats and the other areas in `docs/conversion/core.md`, section 3), get a folder
+learned answers, then elective seats and the other areas in `docs/conversion/core.md`, section 3), get a folder
 each, `cases/<area>/cases.json`:
 
 ```json
@@ -211,18 +212,19 @@ each, `cases/<area>/cases.json`:
   test holds 20 per method, and fails if the cases outgrow its methods). Above about 100 KB of cases in an area, split them into several written test classes,
   one per slice (by call, or by case number), each between its own marker lines.
 
-| Area        | Cases | Door calls                                   | Apex test                                                                                              | Apex today                                                                                              |
-| ----------- | ----- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| `campWords` | 30    | `campWords`, `englishWords`, `campWordsSave` | `CampWordsCasesTest`                                                                                   | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf`                             |
-| `locks`     | 17    | `lockGate`                                   | `LockGateCasesTest`                                                                                    | `LockGate.firstKept`                                                                                    |
-| `seatRules` | 32    | `seatLimit`, `electiveTimes`, `seatCounts`   | `ElectiveSeatRulesCasesTest` (with `ElectiveSeatRulesCases`, `ElectiveSeatCountsCases`, `RulebookIds`) | `ElectiveSeatCounts`, `ElectiveSeatTally.freeSeats`, `ElectiveTimes` (with `offer`), `ElectiveOpenness` |
+| Area        | Cases | Door calls                                                                                                                           | Apex test                                                                                              | Apex today                                                                                                            |
+| ----------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `campWords` | 30    | `campWords`, `englishWords`, `campWordsSave`                                                                                         | `CampWordsCasesTest`                                                                                   | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf`                                           |
+| `locks`     | 17    | `lockGate`                                                                                                                           | `LockGateCasesTest`                                                                                    | `LockGate.firstKept`                                                                                                  |
+| `learned`   | 69    | `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart` | `LearnedCasesTest`                                                                                     | `LearnedChoices.allows`, `LearnedAnswers.forgetPattern`, `ImportAnswers.keyOf` and `rememberEach`, `SetupGuessValues` |
+| `seatRules` | 32    | `seatLimit`, `electiveTimes`, `seatCounts`                                                                                           | `ElectiveSeatRulesCasesTest` (with `ElectiveSeatRulesCases`, `ElectiveSeatCountsCases`, `RulebookIds`) | `ElectiveSeatCounts`, `ElectiveSeatTally.freeSeats`, `ElectiveTimes` (with `offer`), `ElectiveOpenness`               |
 
 `seatRules` cases name records by short ids; its Apex test makes up Ids for them in the order of
 the case's ids, so every sort comes out the same, and writes the answer back in the case's ids.
 A time with no division is keyed and sorted as "null", as Apex writes it, so a case's division
 ids sort before "null" (`d1`), as the made-up Ids do. Ids reach the core in one form: the part hands over every id as it writes it (Salesforce: 18
 characters), since the core matches ids by their exact text where Apex would also find a
-15-character id's record (register 107). The rules that still need the run's records
+15-character id's record (register 110). The rules that still need the run's records
 (Assign's over-the-seats refusal, a seat's offered-then check, the fingerprint's hash, the words
 for a day that can't be read) stay in Apex for now.
 
