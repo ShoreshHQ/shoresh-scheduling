@@ -1,0 +1,323 @@
+//! Learned answers (MEMO-2.1, MEMO-4.4, MEMO-4.5, MEMO-8.1): the pure rules Apex keeps for what
+//! a camp remembers, ported as they are. Which answers a remembered question may be changed to
+//! (`LearnedChoices`), a forgotten pattern's marker (`LearnedAnswers.forgetPattern`, `markerOf`),
+//! a remembered answer's key (`ImportAnswers.keyOf`), what saving answers keeps, replaces and adds
+//! (`ImportAnswers.rememberEach` and its `write`), and the values a guess is kept as
+//! (`SetupGuessValues`). Reading and saving the records stays with the part.
+//!
+//! Apex's text rules are kept: a length counts UTF-16 code units, `isBlank` is Java's white
+//! space, `toLowerCase` is the English locale's, a list of text sorts by code unit, and map keys
+//! and `equals` count capitals.
+
+use serde_json::{Map, Value, json};
+
+use crate::camp_words::java_space;
+use crate::failure::{Failure, Problem};
+use crate::js::compare_text;
+use crate::sha256;
+
+/// The pattern templates (`c/patterns` TEMPLATES, `LearnedAnswers.TEMPLATES`): a forgotten
+/// pattern names one.
+pub const TEMPLATES: [&str; 5] = ["numbered", "meal", "spelling", "list", "together"];
+
+/// The longest antecedent a forgotten pattern's marker holds (`LearnedAnswers.MAX_ANTECEDENT`).
+const MAX_ANTECEDENT: usize = 1000;
+
+/// The most an answer holds (`ImportAnswer__c.Answer__c`, cut by `ImportAnswers.rowOf`), and the
+/// longest who list kept as it is (`SetupGuessValues.ANSWER_ROOM`).
+pub const ANSWER_ROOM: usize = 255;
+
+/// The families whose answers are fixed words, and those words (`LearnedChoices.BY_FAMILY`).
+/// "change" is apart: keep or change, except a time block's.
+pub const FAMILIES: [(&str, &[&str]); 7] = [
+    ("kind", &["fixed", "recurring", "activity"]),
+    ("similar", &["a", "b", "different"]),
+    ("ampm", &["morning", "evening"]),
+    ("tueThu", &["Tuesday", "Thursday"]),
+    ("dash", &["range", "list"]),
+    ("programDay", &["add", "drop"]),
+    ("list", &["one", "several"]),
+];
+const KEEP_OR_CHANGE: &[&str] = &["keep", "change"];
+
+fn missing(field: &'static str) -> Failure {
+    Failure::Refused {
+        problem: Problem {
+            field: Some(field),
+            ..Problem::of("requestMissing")
+        },
+    }
+}
+
+/// The request's text field, or None when it is missing, null or not text.
+fn text<'a>(request: &'a Value, name: &str) -> Option<&'a str> {
+    request.get(name).and_then(Value::as_str)
+}
+
+fn required<'a>(request: &'a Value, name: &'static str) -> Result<&'a str, Failure> {
+    text(request, name).ok_or_else(|| missing(name))
+}
+
+/// Apex `String.isBlank`: null, empty, or Java white space only.
+fn is_blank(value: Option<&str>) -> bool {
+    value.is_none_or(|v| v.chars().all(java_space))
+}
+
+fn utf16_len(value: &str) -> usize {
+    value.encode_utf16().count()
+}
+
+/// Apex `left(n)`: the first n UTF-16 code units. A cut through a character written as two
+/// units can't be held as Rust text; Apex would keep half of it (register 105).
+fn left(value: &str, n: usize) -> String {
+    let units: Vec<u16> = value.encode_utf16().take(n).collect();
+    String::from_utf16_lossy(&units)
+}
+
+/// One part of a key, as `c/patterns` keyPart writes it (`LearnedAnswers.partOf`,
+/// `SetupGuessValues.part`): "\" and "|" each after a "\"; nothing for none.
+pub fn part(value: Option<&str>) -> String {
+    value.map_or_else(String::new, |v| v.replace('\\', "\\\\").replace('|', "\\|"))
+}
+
+/// MEMO-4.4, `LearnedChoices.allowed`: the answers a remembered question may be changed to, or
+/// None when it can only be forgotten. A question's family is its key up to the first "|".
+pub fn allowed(question: Option<&str>) -> Option<&'static [&'static str]> {
+    let question = if is_blank(question) {
+        ""
+    } else {
+        question.unwrap_or("")
+    };
+    let family = question.split('|').next().unwrap_or("");
+    if family == "change" {
+        return if question.starts_with("change|block|") {
+            None
+        } else {
+            Some(KEEP_OR_CHANGE)
+        };
+    }
+    FAMILIES
+        .iter()
+        .find(|(f, _)| *f == family)
+        .map(|(_, words)| *words)
+}
+
+/// The door's `learnedAllows`: `{ question, answer }` answers `{ allowed }`, whether "What
+/// Shoresh has learned" may change the question to that answer (`LearnedChoices.allows`).
+pub fn allows(request: &Value) -> Value {
+    let answer = text(request, "answer");
+    let ok = allowed(text(request, "question"))
+        .zip(answer)
+        .is_some_and(|(words, a)| words.contains(&a));
+    json!({ "allowed": ok })
+}
+
+/// The door's `forgetPattern`: `{ template, antecedent }` answers `{ question }`, the marker
+/// Forget pattern saves (MEMO-4.5, `LearnedAnswers.markerOf`: "pattern|<template>|<antecedent>",
+/// each part escaped), or refuses `notAPattern` for a template off the fixed menu (MEMO-3.1) or
+/// an antecedent blank or longer than 1,000.
+pub fn forget_pattern(request: &Value) -> Result<Value, Failure> {
+    let template = text(request, "template");
+    let antecedent = text(request, "antecedent");
+    let known = template.is_some_and(|t| TEMPLATES.contains(&t));
+    match antecedent {
+        Some(a) if known && !is_blank(Some(a)) && utf16_len(a) <= MAX_ANTECEDENT => Ok(json!({
+            "question": format!("pattern|{}|{}", part(template), part(Some(a)))
+        })),
+        _ => Err(Failure::Refused {
+            problem: Problem::of("notAPattern"),
+        }),
+    }
+}
+
+/// `ImportAnswers.keyOf`: the camp's id, ":", and the SHA-256 of the question's UTF-8 bytes.
+pub fn key_of(camp_id: &str, question: &str) -> String {
+    format!("{camp_id}:{}", sha256::hex(question.as_bytes()))
+}
+
+/// The door's `answerKey`: `{ campId, question }` answers `{ key }`.
+pub fn answer_key(request: &Value) -> Result<Value, Failure> {
+    Ok(json!({
+        "key": key_of(required(request, "campId")?, required(request, "question")?)
+    }))
+}
+
+/// The door's `answersRemember` (MEMO-2.1, `ImportAnswers.rememberEach`): the camp's answers
+/// `saved` (`[{ question, answer }]`, each question once) and the `answers` given
+/// (`[[question, answer], ...]`, a later one for the same question winning, capitals counting)
+/// answer the camp's answers after the save, by question in code-unit order, each
+/// `{ question, answer, kept }`: kept is the same record as before, with who answered it and when.
+/// An answer given the same as saved (every letter) leaves it; given otherwise replaces it, cut
+/// to 255; a question not given is left; a new one is added.
+pub fn remember(request: &Value) -> Result<Value, Failure> {
+    let pair = |row: &Value, field: &'static str| -> Result<(String, String), Failure> {
+        let (q, a) = match row {
+            Value::Array(two) => match two.as_slice() {
+                [q, a] => (q.as_str(), a.as_str()),
+                _ => (None, None),
+            },
+            Value::Object(_) => (text(row, "question"), text(row, "answer")),
+            _ => (None, None),
+        };
+        q.zip(a)
+            .map(|(q, a)| (q.to_string(), a.to_string()))
+            .ok_or_else(|| missing(field))
+    };
+    let list = |field: &'static str| {
+        request
+            .get(field)
+            .and_then(Value::as_array)
+            .ok_or_else(|| missing(field))
+    };
+    let mut rows: Vec<(String, String, bool)> = Vec::new();
+    for row in list("saved")? {
+        let (q, a) = pair(row, "saved")?;
+        if rows.iter().any(|r| r.0 == q) {
+            return Err(missing("saved"));
+        }
+        rows.push((q, a, true));
+    }
+    let mut given: Vec<(String, String)> = Vec::new();
+    for row in list("answers")? {
+        let (q, a) = pair(row, "answers")?;
+        let a = left(&a, ANSWER_ROOM);
+        match given.iter_mut().find(|g| g.0 == q) {
+            Some(g) => g.1 = a,
+            None => given.push((q, a)),
+        }
+    }
+    for (q, a) in given {
+        match rows.iter_mut().find(|r| r.0 == q) {
+            Some(r) if r.1 == a => {}
+            Some(r) => *r = (q, a, false),
+            None => rows.push((q, a, false)),
+        }
+    }
+    rows.sort_by(|x, y| compare_text(&x.0, &y.0));
+    let answers: Vec<Value> = rows
+        .into_iter()
+        .map(|(q, a, kept)| json!({ "question": q, "answer": a, "kept": kept }))
+        .collect();
+    Ok(json!({ "answers": answers }))
+}
+
+/// Apex `toLowerCase`, for the context user's English locale.
+fn lower(value: &str) -> String {
+    value.to_lowercase()
+}
+
+/// Apex `List<String>.sort()`: by UTF-16 code unit.
+fn sorted(mut values: Vec<String>) -> Vec<String> {
+    values.sort_by(|a, b| compare_text(a, b));
+    values
+}
+
+fn texts(request: &Value, field: &'static str) -> Result<Vec<String>, Failure> {
+    request
+        .get(field)
+        .and_then(Value::as_array)
+        .ok_or_else(|| missing(field))?
+        .iter()
+        .map(|v| v.as_str().map(str::to_string).ok_or_else(|| missing(field)))
+        .collect()
+}
+
+/// `SetupGuessValues.wholeText`: a number's whole part (toward zero, kept to 32 bits as Apex
+/// `intValue` keeps it), or nothing for none.
+fn whole_text(value: Option<&Value>) -> Result<String, Failure> {
+    match value {
+        None | Some(Value::Null) => Ok(String::new()),
+        Some(v) => {
+            let n = v.as_f64().ok_or_else(|| missing("often"))?;
+            // Wrapping on purpose: Apex keeps the low 32 bits of the whole part.
+            #[allow(clippy::cast_possible_truncation)]
+            let whole = (n.trunc() as i64) as i32;
+            Ok(whole.to_string())
+        }
+    }
+}
+
+/// The door's guess values (MEMO-8.1, `SetupGuessValues`): what a guessed field held, as the
+/// camp remembers it.
+///
+/// - `guessOften` `{ min, max, noMax }`: times a week, "2-3", "2-" (no most set), "2-none".
+/// - `guessWho` `{ targets }`: "everyone", or the targets sorted and joined by "|", kept as
+///   "sha256:<digest>" when longer than 255.
+/// - `guessTarget` `{ program, name }`: "<program>/<name>", lower case.
+/// - `guessPeriods` `{ times: [{ weekday, block }] }`: each "<weekday>/<time block>", lower case,
+///   sorted, joined by "|" (a time block with no name reads "null", as Apex joins it).
+/// - `keyPart` `{ value }`: one name in a key, escaped.
+pub fn guess(call: &str, request: &Value) -> Result<Value, Failure> {
+    let value = match call {
+        "guessOften" => {
+            let no_max = request
+                .get("noMax")
+                .and_then(Value::as_bool)
+                .ok_or_else(|| missing("noMax"))?;
+            let max = if no_max {
+                "none".to_string()
+            } else {
+                whole_text(request.get("max"))?
+            };
+            format!("{}-{max}", whole_text(request.get("min"))?)
+        }
+        "guessWho" => {
+            let targets = texts(request, "targets")?;
+            if targets.is_empty() {
+                "everyone".to_string()
+            } else {
+                let joined = sorted(targets).join("|");
+                if utf16_len(&joined) <= ANSWER_ROOM {
+                    joined
+                } else {
+                    format!("sha256:{}", sha256::hex(joined.as_bytes()))
+                }
+            }
+        }
+        "guessTarget" => lower(&format!(
+            "{}/{}",
+            text(request, "program").unwrap_or(""),
+            text(request, "name").unwrap_or("")
+        )),
+        "guessPeriods" => {
+            let times = request
+                .get("times")
+                .and_then(Value::as_array)
+                .ok_or_else(|| missing("times"))?;
+            let parts = times
+                .iter()
+                .map(|t| {
+                    lower(&format!(
+                        "{}/{}",
+                        text(t, "weekday").unwrap_or(""),
+                        text(t, "block").unwrap_or("null")
+                    ))
+                })
+                .collect();
+            sorted(parts).join("|")
+        }
+        _ => part(text(request, "value")),
+    };
+    let mut out = Map::new();
+    out.insert("value".into(), Value::from(value));
+    Ok(Value::Object(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn memo_4_4_a_time_blocks_change_is_only_forgotten() {
+        assert_eq!(allowed(Some("change|block|Swim")), None);
+        assert_eq!(allowed(Some("change|activity|Swim")), Some(KEEP_OR_CHANGE));
+        assert_eq!(allowed(Some("Kind|Lunch")), None);
+        assert_eq!(allowed(Some("   ")), None);
+    }
+
+    #[test]
+    fn apex_left_counts_code_units() {
+        assert_eq!(left("abc", 2), "ab");
+        assert_eq!(utf16_len("a\u{1F600}"), 3);
+    }
+}
