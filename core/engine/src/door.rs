@@ -16,6 +16,8 @@
 //!   `engine.js` generateWeek answers it (the rulebook's week cases, plus `ruleChecks`)
 //! - `{"call":"progress","camp":{...}}` answers what that Generate tells the screen as it builds,
 //!   `[[at, now], ...]`, one per pause (`engine.js` generateWeekSteps' yields with `watch.now`)
+//! - `{"call":"assignSeats","input":{...}}` answers the elective seats, as `electiveEngine.js`
+//!   assignSeats answers them: `{ ok, seats, dropped }` (the rulebook's seat cases)
 //! - `{"call":"campWords","words":[...],"terms":["Group"]}`, `englishWords` and `campWordsSave`
 //!   answer the camp's words (`camp_words.rs`; the rulebook's `campWords/` cases)
 //! - `{"call":"lockGate","was":[...],"now":[...],"locked":[...]}` answers `{"kept":1}` or
@@ -170,6 +172,8 @@ fn call(request: &str) -> Result<Value, Failure> {
                 },
             ))
         }
+        // Elective seats: who sits in which offering at each elective time (ADR 0016).
+        "assignSeats" => crate::seats::assign_seats(request.get("input").unwrap_or(&Value::Null)),
         // The camp's words (CORE-1.34 to 1.37): what each term reads as, English plurals and
         // articles, and what a save of the camp's words writes or why it is refused.
         "campWords" => crate::camp_words::read(&request),

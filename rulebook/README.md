@@ -17,6 +17,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)            |
 | `cases/progress.json`             | Each week case's progress points: what its Generate tells the screen as it builds (below)             |
 | `cases/work.json`                 | Each week case's run work: the rule checks over its whole Generate (below)                            |
+| `cases/seats/<test file>.json`    | The seat cases: the elective seat solver given an input, and the seats it answers (below)             |
 | `cases/campWords/cases.json`      | The camp's words, read and saved (a rules area, below)                                                |
 | `cases/locks/cases.json`          | The one lock gate, LOCK-4.13 (a rules area, below)                                                    |
 | `cases/learned/cases.json`        | Learned answers' rules from Apex, MEMO-2.1, 4.4, 4.5, 8.1 (a rules area, below)                       |
@@ -215,6 +216,40 @@ each, `cases/<area>/cases.json`:
 | `campWords` | 30    | `campWords`, `englishWords`, `campWordsSave`                                                                                         | `CampWordsCasesTest` | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf`                                           |
 | `locks`     | 17    | `lockGate`                                                                                                                           | `LockGateCasesTest`  | `LockGate.firstKept`                                                                                                  |
 | `learned`   | 69    | `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart` | `LearnedCasesTest`   | `LearnedChoices.allows`, `LearnedAnswers.forgetPattern`, `ImportAnswers.keyOf` and `rememberEach`, `SetupGuessValues` |
+
+## A seat case
+
+`cases/seats/<file>.json` holds the elective seat solver's cases (`c/electiveEngine` assignSeats,
+ADR 0016): which camper sits in which offering at each elective time. The solver lives in
+JavaScript, not Apex, so its cases are held as the week cases are, by its own Jest runner and the
+Rust door, rather than as a rules area below (the pure Apex seat rules will be one).
+
+```json
+{ "id": "ported-001", "from": ["ported.test.js › the test that ran it"],
+  "input": { "campers": [ … ], "times": [ … ], "offerings": [ … ], "choices": [ … ],
+             "attendance": { … }, "locks": [ … ], "linkedChoices": [ … ], "linkedChoiceTimes": [ … ] },
+  "seats": { "ok": true, "seats": [ … ], "dropped": [ … ] } }
+```
+
+`input` is assignSeats's own input, already neutral (its shape is in `electiveEngine.js`); `seats`
+is its whole answer. Every id in `input` is text: the Rust door refuses a number, true or false where
+an id goes (`idNotText`), as GEN-1.13 holds the week engine to, and a camper, time, offering, lock or
+linked choice without its ids (`requestMissing`).
+
+- `npm run rulebook:seats:harvest` with `RULEBOOK_HARVEST_OUT=<an empty folder>` runs the elective
+  engine's own tests (all but `performance.test.js`) with a stand-in solver (`harvest/seatsSpy.js`)
+  that writes down every seat run, once per distinct input in a test file.
+- `RULEBOOK_HARVEST_OUT=<that folder> npm run rulebook:seats` turns them into
+  `cases/seats/<test file>.json` (`harvest/makeSeats.js`), and always writes
+  `cases/seats/synthetic.json`: made-up camps for paths no test reaches (an offering matched by its
+  own id, a rank of 0, sets sharing a period, a choice listed twice, a linked choice with no key
+  or name, a rank of 1500) and 60 random camps of up to 80 campers
+  (`randomElectiveCamp`, seeds 1001-1060). Each case must give the answer recorded from its JSON
+  alone, or the make fails.
+
+CI checks them in the LWC Jest job (`__tests__/seats.test.js`) and through the Rust door's
+`assignSeats` (`core/engine/src/bin/rulebook.rs`). Make them again only when the solver's behaviour
+is meant to change.
 
 ## What is compared, byte for byte
 

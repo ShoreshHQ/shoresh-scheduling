@@ -68,7 +68,7 @@ fn utf16_len(value: &str) -> usize {
 }
 
 /// Apex `left(n)`: the first n UTF-16 code units. A cut through a character written as two
-/// units can't be held as Rust text; Apex would keep half of it (register 105).
+/// units can't be held as Rust text; Apex would keep half of it (register 106).
 fn left(value: &str, n: usize) -> String {
     let units: Vec<u16> = value.encode_utf16().take(n).collect();
     String::from_utf16_lossy(&units)

@@ -2,7 +2,8 @@
 
 The part of Shoresh kept once for every place a camp keeps its records (the conversion plan's
 "The folders"; `docs/conversion/core.md`). The plan draws it as `core/` inside a top folder named for the product; the repository
-itself is that top folder, so here it is `core/`. Today it holds the start of the week engine.
+itself is that top folder, so here it is `core/`. Today it holds the week engine and the first rules
+area, elective seats.
 
 | Path                                                                                          | What it holds                                                                                                                                                                                                                                                                                                                                                               |
 | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,6 +24,7 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | `engine/src/week.rs`                                                                          | A whole Generate (`engine.js` generateWeek): step 1, every build, the floor and step 9, answered as the week cases hold it, with the run's rule checks                                                                                                                                                                                                                      |
 | `engine/src/progress.rs`                                                                      | What the build tells the screen at each pause: the bar and what it is doing now (`progress.js`, `engine.js` generateWeekSteps)                                                                                                                                                                                                                                              |
 | `engine/src/camp_words.rs`, `lock_gate.rs`, `learned.rs`, `sha256.rs`                         | Rules areas ported from Apex (step 4): the camp's words read and saved (`CampLabels`, `CampWordRules`, `CampWordsSeen`), the one lock gate (`LockGate`, LOCK-4.13), and learned answers' rules (`LearnedChoices`, `LearnedAnswers.forgetPattern`, `ImportAnswers.keyOf` and `rememberEach`, `SetupGuessValues`; MEMO-2.1, 4.4, 4.5, 8.1) with the SHA-256 Apex keys them by |
+| `engine/src/seats.rs`, `min_cost.rs`                                                          | A rules area ported from JavaScript (step 4): elective seats, who sits in which offering at each elective time, with its min-cost matching (`electiveEngine.js` assignSeats, `minCostAssign.js`)                                                                                                                                                                            |
 | `engine/src/js.rs`                                                                            | What the port keeps of JavaScript's own rules: truthy values, `String(value)`, text by code unit, a `Map`'s order                                                                                                                                                                                                                                                           |
 | `engine/src/canonical.rs`                                                                     | JSON written exactly as JavaScript writes it, keys sorted: the bytes the rulebook compares                                                                                                                                                                                                                                                                                  |
 | `engine/src/bin/rulebook.rs`                                                                  | The shared rulebook (`rulebook/`) run against this engine                                                                                                                                                                                                                                                                                                                   |
@@ -36,6 +38,7 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | `atCamp.json`   | Ported: 10 of 10 pass                                                                                                                                                                                                                   |
 | `week/*.json`   | Ported: 434 of 434 pass, each with its run's rule checks (`work.json`)                                                                                                                                                                  |
 | `steps/*.json`  | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
+| `seats/*.json`  | Ported: 597 of 597 pass, the elective seat solver through the door's `assignSeats`                                                                                                                                                      |
 | `progress.json` | Ported: 434 of 434 pass, each Generate's points told to the screen                                                                                                                                                                      |
 | `why/*.json`    | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
 | `campWords/`    | Rules area from Apex: 30 of 30 pass (door calls `campWords`, `englishWords`, `campWordsSave`)                                                                                                                                           |
@@ -54,6 +57,14 @@ the bar's share for each step, GEN-8.22's halves, and what the build is doing no
 
 ## Known differences from JavaScript
 
+The door's `assignSeats` reads its input more strictly than `electiveEngine.js`, which takes
+whatever it is given: an id that isn't text (`idNotText`), a camper, time, offering, lock or linked
+choice without its ids, a text field (`key`, `name`, `date`, `rankKind`) or a number field
+(`seats`, `minimum`, `rank`, `blockOrder`, `divisionOrder`) holding anything but its kind or null,
+or a list of records (`campers`, `times`, ...) holding anything but records (`requestMissing`) is
+refused. JavaScript
+would tell a missing id from a null one and read text where a number goes; no screen sends either.
+
 Reading a request's JSON (serde_json with `float_roundtrip`), two kinds of number read
 differently from JavaScript's `JSON.parse`. Neither reaches a real camp:
 
@@ -71,7 +82,7 @@ no generated JavaScript to ship, keep in step, or load as a module under Lightni
 Text crosses as UTF-8 in the module's memory: `input(len)` gives where to write a request,
 `answer(len)` answers it and gives the answer's length, `output()` gives where the answer is
 (`scripts/engine-wasm-check.mjs` does exactly this, with the cell and at-camp cases, every rules
-area's case, and one whole week case, a Generate that builds again from the imported week). Every failure is an answer
+area's case, every seat case, and one whole week case, a Generate that builds again from the imported week). Every failure is an answer
 (`{"failure":{"kind":"refused",...}}`), never a trap. Still, a doorway component must not trust an
 instance after a trap (the build aborts on a panic, which leaves the instance broken) or after
 `input()` gives 0 (no room): it starts a fresh instance from the same bytes and asks once more,

@@ -3,13 +3,14 @@
  * Loads the Rust engine's WebAssembly the way a Salesforce screen and a Cloudflare Worker will:
  * the bare .wasm file, WebAssembly.instantiate with no imports, no generated JavaScript
  * (core/README.md, "WebAssembly"). Then sends the rulebook's cell and at-camp cases, every rules
- * area's case (camp words, locks, learned answers: each reply, answer or failure, as it is), and one whole
- * week case (a Generate from an imported week, every protocol step) through its door and compares
+ * area's case (camp words, locks, learned answers: each reply, answer or failure, as it is),
+ * every seat case (the elective seat solver) and one whole week case (a Generate from an
+ * imported week, every protocol step) through its door and compares
  * each answer, byte for byte, with what `cargo run --bin rulebook` checks.
  *
  * Usage: node scripts/engine-wasm-check.mjs <engine.wasm>   (exit 1 on any difference)
  */
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -54,6 +55,9 @@ async function ask(raw) {
 
 const read = (name) =>
   JSON.parse(readFileSync(path.join(root, "rulebook/cases", name), "utf8"));
+const seatFiles = readdirSync(path.join(root, "rulebook/cases/seats"))
+  .filter((f) => f.endsWith(".json"))
+  .sort();
 const checks = [
   ...read("cells.json").cells.map((c) => [
     { call: "cell", slot: c.slot },
@@ -73,6 +77,13 @@ const checks = [
   // Every rules area's case, its whole reply (rulebook/README.md, "A rules case").
   ...["campWords", "locks", "learned"].flatMap((area) =>
     read(`${area}/cases.json`).cases.map((c) => [c.ask, c.reply])
+  ),
+  // Every seat case: the elective seat solver (rulebook/README.md, "A seat case").
+  ...seatFiles.flatMap((f) =>
+    read(`seats/${f}`).cases.map((c) => [
+      { call: "assignSeats", input: c.input },
+      { answer: c.seats }
+    ])
   ),
   // A request it can't read comes back as a failure, not a trap.
   [

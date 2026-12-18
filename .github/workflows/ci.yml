@@ -313,12 +313,12 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Tests, the shared rulebook byte for byte among them
         # tests/rulebook.rs runs the rulebook runner on every case file (week, work, steps, why,
-        # cells, atCamp) and fails unless it passes; its per-file count prints on a failure.
+        # seats, cells, atCamp) and fails unless it passes; its per-file count prints on a failure.
         run: cargo test --locked
 
   core-wasm:
     # The engine as the one WebAssembly file a Salesforce screen and a Cloudflare Worker load
-    # (core/README.md), loaded bare in Node and checked against the rulebook's cell, at-camp and rules cases and one whole week case.
+    # (core/README.md), loaded bare in Node and checked against the rulebook's cell, at-camp, rules and seat cases and one whole week case.
     name: Core engine as WebAssembly
     needs: core-changes
     if: ${{ needs.core-changes.outputs.run != 'no' }}
@@ -348,7 +348,7 @@ jobs:
       - name: Build the WebAssembly
         working-directory: core
         run: cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
-      - name: Load it bare and ask it the rulebook's cell, at-camp and rules cases and one whole week
+      - name: Load it bare and ask it the rulebook's cell, at-camp, rules and seat cases and one whole week
         run: node scripts/engine-wasm-check.mjs core/target/wasm32-unknown-unknown/release/engine.wasm
       - uses: actions/upload-artifact@v7
         with:
