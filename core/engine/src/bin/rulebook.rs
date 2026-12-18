@@ -60,7 +60,15 @@ const PORTED: &[Ported] = &[
 ];
 
 /// Case folders not ported yet: every file in them is counted, none is run.
-const NOT_YET_PORTED: &[&str] = &["week/"];
+const NOT_YET_PORTED: &[&str] = &[];
+
+/// The week cases (`rulebook/README.md`, "A week case"): each camp through the door's `generate`,
+/// its answer less `ruleChecks` compared byte for byte with the case's `week`.
+const WEEK: &str = "week/";
+
+/// Each week case's run work (`rulebook/README.md`, "The run's work"): the rule checks over the
+/// whole Generate, compared with the door's `ruleChecks` while the week cases run.
+const WORK: &str = "work.json";
 
 /// The step cases (`rulebook/README.md`, "A step case"): each holds the states a week case's
 /// camp passes through, step by step. The steps ported are run, each through the door with the
@@ -130,8 +138,12 @@ fn main() -> ExitCode {
         problems: Vec::new(),
     };
     for name in &files {
-        let ran = if name.starts_with(STEPS) {
+        let ran = if name == WORK {
+            Ok(())
+        } else if name.starts_with(STEPS) {
             run_steps(&root, name, &mut t)
+        } else if name.starts_with(WEEK) {
+            run_week(&root, name, &mut t)
         } else if name.starts_with(WHY) {
             run_why(&root, name, &mut t)
         } else {
@@ -382,6 +394,56 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
     Ok(())
 }
 
+/// One file of week cases: each camp's whole Generate.
+fn run_week(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
+    let text = fs::read_to_string(root.join(name)).map_err(|e| e.to_string())?;
+    let doc: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let cases = doc["cases"].as_array().ok_or("no \"cases\" list")?;
+    let work_text = fs::read_to_string(root.join(WORK)).map_err(|e| format!("{WORK}: {e}"))?;
+    let work: Value = serde_json::from_str(&work_text).map_err(|e| format!("{WORK}: {e}"))?;
+    let work = work["work"]
+        .as_array()
+        .ok_or("work.json has no \"work\" list")?;
+    let before = t.pass;
+    for case in cases {
+        let id = &case["id"];
+        // The camp's weeks with their placed elective sets marked (register 64).
+        let request = json!({
+            "call": "generate",
+            "camp": with_placed_in(&case["camp"], &["days", "imported"]),
+        });
+        let reply: Value =
+            serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
+        let mut week = reply["answer"].clone();
+        let checks = week
+            .as_object_mut()
+            .and_then(|w| w.remove("ruleChecks"))
+            .unwrap_or(Value::Null);
+        // A setup step 1 stops answers no count: null in the file, none from the door.
+        let want_checks = work
+            .iter()
+            .find(|w| w[0] == *id)
+            .map(|w| w[1].clone())
+            .ok_or(format!("case {id} has no run work in {WORK}"))?;
+        let got = canonical(&without_placed(&week));
+        let want = canonical(&case["week"]);
+        if checks != want_checks {
+            t.fail += 1;
+            t.problems.push(format!(
+                "{name} case {id}: the run's rule checks: want {want_checks}, got {checks}"
+            ));
+        } else if got == want {
+            t.pass += 1;
+        } else {
+            t.fail += 1;
+            t.problems
+                .push(format!("{name} case {id}:\n  want {want}\n  got  {got}"));
+        }
+    }
+    println!("  {name}: {} of {} pass", t.pass - before, cases.len());
+    Ok(())
+}
+
 /// One file of step 9 cases, joined to its week file's cases by id.
 fn run_why(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
     let read = |path: &str| -> Result<Value, String> {
@@ -454,6 +516,24 @@ fn with_placed_in(week: &Value, keys: &[&str]) -> Value {
                         if let (true, Some(obj)) = (shaped, item.as_object_mut()) {
                             obj.insert("placed".into(), Value::Bool(true));
                         }
+                    }
+                }
+            }
+        }
+    }
+    week
+}
+
+/// The answer's week with the marks [`with_placed_in`] made taken off again: the runner's stand-in
+/// for a platform's records, never part of what the case compares.
+fn without_placed(week: &Value) -> Value {
+    let mut week = week.clone();
+    if let Some(days) = week.get_mut("days").and_then(Value::as_array_mut) {
+        for day in days {
+            if let Some(items) = day.get_mut("items").and_then(Value::as_array_mut) {
+                for item in items {
+                    if let Some(obj) = item.as_object_mut() {
+                        obj.remove("placed");
                     }
                 }
             }

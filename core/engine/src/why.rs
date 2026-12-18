@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 
 use crate::at_camp::at_camp;
 use crate::check_inputs::places_by_id;
-use crate::checks::{CheckModel, ShownDay, check_week};
+use crate::checks::{CheckModel, Checked, ShownDay, check_week};
 use crate::js::{JsMap, text, truthy};
 use crate::kept::lock_key;
 use crate::measure::{Listed, measure_week};
@@ -132,24 +132,34 @@ pub fn check_model<'a>(
     }
 }
 
-/// Step 9 on a camp's finished week, as the step 9 cases hold it; null when setup stops the
-/// build at step 1.
-pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
-    let Ok(model) = read_setup(camp) else {
-        return Value::Null;
+/// GEN-9.3: why a cell is Open, in camp words (`engine.js` openCells' reason): the named group
+/// (the cell's own, or for `minCost` and `trade` the group left short) and, for those, the
+/// activity, by their names in setup ("" when setup has none).
+pub fn open_reason(
+    model: &Model,
+    t: &Terms,
+    why: &str,
+    named: &Value,
+    activity: Option<&Value>,
+) -> String {
+    let activity = activity
+        .and_then(|id| model.acts.iter().rev().find(|a| a.id == *id))
+        .map(|a| text(Some(&a.name)))
+        .unwrap_or_default();
+    let n = Named {
+        group: model
+            .groups
+            .get(named)
+            .map(|g| text(Some(&g.name)))
+            .unwrap_or_default(),
+        activity,
+        ..Named::default()
     };
-    let t = Terms::new(camp.get("campWords"));
-    let replaced = list(camp.get("replacedDates"));
-    let days: Vec<ShownDay> = list(done.week.get("days"))
-        .iter()
-        .filter(|d| !d.get("dateValue").is_some_and(|v| replaced.contains(v)))
-        .map(ShownDay::read)
-        .collect();
-    let parts = read_parts_of_day(camp.get("timeBlocks"));
-    let check = check_model(camp, &model, &parts, done.locked.clone());
-    let checked = check_week(&days, &check, &t);
+    reason_for(open_why(why).unwrap_or_default(), &n, t)
+}
 
-    // The week's dots, one entry per cell of each dotted placement.
+/// The week's dots, one entry per cell of each dotted placement (`engine.js` flagCells).
+pub fn flag_cells(days: &[ShownDay], checked: &Checked) -> Vec<Value> {
     let mut flags = Vec::new();
     for p in &checked.placements {
         let Some((_, bends)) = checked.bends.iter().find(|(k, _)| *k == p.key) else {
@@ -172,6 +182,27 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
             }));
         }
     }
+    flags
+}
+
+/// Step 9 on a camp's finished week, as the step 9 cases hold it; null when setup stops the
+/// build at step 1.
+pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
+    let Ok(model) = read_setup(camp) else {
+        return Value::Null;
+    };
+    let t = Terms::new(camp.get("campWords"));
+    let replaced = list(camp.get("replacedDates"));
+    let days: Vec<ShownDay> = list(done.week.get("days"))
+        .iter()
+        .filter(|d| !d.get("dateValue").is_some_and(|v| replaced.contains(v)))
+        .map(ShownDay::read)
+        .collect();
+    let parts = read_parts_of_day(camp.get("timeBlocks"));
+    let check = check_model(camp, &model, &parts, done.locked.clone());
+    let checked = check_week(&days, &check, &t);
+
+    let flags = flag_cells(&days, &checked);
     let week = done.week;
     let open_cells = list(week.get("openCells"));
     let open_reasons: Vec<String> = open_cells
@@ -179,21 +210,8 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
         .map(|c| {
             let short = c.get("shortGroupId").filter(|v| truthy(Some(v)));
             let named = short.or(c.get("groupId")).cloned().unwrap_or_default();
-            let activity = short
-                .and(c.get("shortActivityId"))
-                .and_then(|id| model.acts.iter().find(|a| a.id == *id))
-                .map(|a| text(Some(&a.name)))
-                .unwrap_or_default();
-            let n = Named {
-                group: model
-                    .groups
-                    .get(&named)
-                    .map(|g| text(Some(&g.name)))
-                    .unwrap_or_default(),
-                activity,
-                ..Named::default()
-            };
-            reason_for(open_why(&text(c.get("why"))).unwrap_or_default(), &n, &t)
+            let activity = short.and(c.get("shortActivityId"));
+            open_reason(&model, &t, &text(c.get("why")), &named, activity)
         })
         .collect();
     let setup_notes: Vec<String> = model

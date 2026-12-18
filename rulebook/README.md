@@ -15,12 +15,13 @@ This folder sits at the top of the repository for now. When the repository is la
 | `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                   |
 | `cases/steps/<test file>.json`    | The step cases: the state after each ported protocol step of each week case's build (below)           |
 | `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)            |
+| `cases/work.json`                 | Each week case's run work: the rule checks over its whole Generate (below)                            |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
 | `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
 | `js/adapter.js`                   | Turns a case's neutral camp into what today's engine takes (and back, for making cases)               |
 | `js/canonical.js`                 | What is compared, and how it is written out for the byte-for-byte check                               |
 | `js/weeks.js`, `__tests__/`       | The runner: Jest, in CI's LWC Jest job                                                                |
-| `core/engine/src/bin/rulebook.rs` | The Rust engine's runner (`core/README.md`), in CI's "Core engine on ..." jobs                        |
+| `core/engine/src/bin/rulebook.rs` | The Rust engine's runner (`core/README.md`), in CI's "Core engine on ..." jobs: every case file       |
 | `harvest/`                        | How the week cases were made (below); never run by CI                                                 |
 
 ## A week case
@@ -60,6 +61,11 @@ This folder sits at the top of the repository for now. When the repository is la
 something a camp sees. But a port must still count work the same way the engine does: the
 work limit's effect is compared, and in 8 cases a cell is left Open because the work ran out
 (`openCells`, why `budget`), so a port counting differently would run out elsewhere.
+
+**The run's work** is compared on its own: `cases/work.json` holds, for each week case by id, the
+`ruleChecks` today's engine counts over the whole Generate (every build, and the floor's seeding;
+null where setup stops the build at step 1). Both runners check it beside the week. `npm run
+rulebook:work` makes it again from the week cases (`harvest/makeWork.js`).
 
 **`protocol`**: the protocol statements the case pins. They come from `docs/engine/protocol.md`,
 whose Test column names the test that built the camp, and from any statement ID in the test's own

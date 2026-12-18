@@ -15,6 +15,12 @@ export const SHARDS = 3;
 const WEEK = path.join(__dirname, "..", "cases", "week");
 const STEPS = path.join(__dirname, "..", "cases", "steps");
 const WHY = path.join(__dirname, "..", "cases", "why");
+const WORK = path.join(__dirname, "..", "cases", "work.json");
+
+/** Each week case's run work (cases/work.json): its rule checks over the whole Generate. */
+export function workOf() {
+  return new Map(JSON.parse(fs.readFileSync(WORK, "utf8")).work);
+}
 
 /**
  * The case files for shard n (0-based) of a case folder (the week cases by default): biggest
@@ -44,11 +50,14 @@ export function runWeekCases(n) {
     const { cases } = JSON.parse(
       fs.readFileSync(path.join(WEEK, file), "utf8")
     );
+    const work = workOf();
     it.each(cases.map((c) => [c.id, c]))("%s", (id, c) => {
-      const built = canonical(
-        comparedWeek(inSeason(c.camp, () => generateWeek(engineInput(c.camp))))
-      );
-      expect(built).toBe(canonical(c.week));
+      const result = inSeason(c.camp, () => generateWeek(engineInput(c.camp)));
+      expect(canonical(comparedWeek(result))).toBe(canonical(c.week));
+      // The run's work, compared on its own (rulebook/README.md, "The run's work"): null where
+      // setup stops the build at step 1, which counts none.
+      expect(work.has(id)).toBe(true);
+      expect(result.ruleChecks ?? null).toBe(work.get(id));
     });
   });
 }
