@@ -12,7 +12,7 @@ public class RulebookIds {
 
   public RulebookIds(SObjectType type) {
     prefix = type.getDescribe().getKeyPrefix();
-    // A time with no division is keyed and sorted as "null": a made-up Id must sort before it,
+    // A time with no division is keyed "null", and cells are sorted with it: a made-up Id must sort before it,
     // as the cases' ids ("d1") do.
     Assert.isTrue(prefix.compareTo('null') < 0, 'key prefix ' + prefix);
   }

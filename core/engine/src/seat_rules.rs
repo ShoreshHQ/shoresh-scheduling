@@ -240,7 +240,8 @@ impl Openness {
 }
 
 /// The order of the week: by day, then block order, then division order, then division id as
-/// Apex writes it ("null" for none), by code unit (`ElectiveTimes.PeriodOrder`).
+/// Apex writes it, by code unit (`ElectiveTimes.PeriodOrder`; a tie with no division never
+/// reaches it, see `elective_times`).
 fn week_order(a: &Time, b: &Time) -> Ordering {
     a.day
         .cmp(&b.day)
@@ -364,6 +365,20 @@ pub fn elective_times(request: &Value) -> Result<Value, Failure> {
                 cells.push(format!("{key}|{}", group.id));
             }
         }
+    }
+    // Today's Apex fails putting a time with no division beside one that ties with it on day,
+    // block and division order: it compares the missing division's id, which it can't
+    // (`ElectiveTimes.PeriodOrder`; register 111).
+    let ties_without_division = times.iter().enumerate().any(|(i, a)| {
+        times.iter().skip(i + 1).any(|b| {
+            (a.division_id.is_none() || b.division_id.is_none())
+                && a.day == b.day
+                && a.block_order == b.block_order
+                && a.division_order == b.division_order
+        })
+    });
+    if ties_without_division {
+        return Err(Failure::Unexplained);
     }
     times.sort_by(week_order);
     cells.sort_by(|a, b| compare_text(a, b));
