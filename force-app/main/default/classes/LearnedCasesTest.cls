@@ -103,24 +103,19 @@ private class LearnedCasesTest {
     List<Map<String, Object>> cases = casesOf('forgetPattern');
     Assert.isFalse(cases.isEmpty(), 'no forgetPattern case');
     Camp__c camp = TestData.camp('Camp Forget');
+    // Each case's marker, by case id, read back together after every case is asked.
+    Map<String, Id> markerOf = new Map<String, Id>();
     Test.startTest();
     for (Map<String, Object> testCase : cases) {
       Map<String, Object> ask = askOf(testCase);
       try {
-        List<Id> ids = LearnedAnswers.forgetPattern(
-          camp.Id,
-          (String) ask.get('template'),
-          (String) ask.get('antecedent')
-        );
-        ImportAnswer__c marker = [
-          SELECT QuestionKey__c
-          FROM ImportAnswer__c
-          WHERE Id = :ids[0]
-          WITH SYSTEM_MODE
-        ];
-        RulebookCases.assertReply(
-          testCase,
-          answer(new Map<String, Object>{ 'question' => marker.QuestionKey__c })
+        markerOf.put(
+          (String) testCase.get('id'),
+          LearnedAnswers.forgetPattern(
+            camp.Id,
+            (String) ask.get('template'),
+            (String) ask.get('antecedent')
+          )[0]
         );
       } catch (SchedulingException e) {
         Assert.isTrue(
@@ -139,6 +134,27 @@ private class LearnedCasesTest {
       }
     }
     Test.stopTest();
+    Map<Id, ImportAnswer__c> markers = new Map<Id, ImportAnswer__c>(
+      [
+        SELECT QuestionKey__c
+        FROM ImportAnswer__c
+        WHERE Id IN :markerOf.values()
+        WITH SYSTEM_MODE
+      ]
+    );
+    for (Map<String, Object> testCase : cases) {
+      Id markerId = markerOf.get((String) testCase.get('id'));
+      if (markerId != null) {
+        RulebookCases.assertReply(
+          testCase,
+          answer(
+            new Map<String, Object>{
+              'question' => markers.get(markerId).QuestionKey__c
+            }
+          )
+        );
+      }
+    }
   }
 
   // MEMO-2.1
@@ -270,7 +286,10 @@ private class LearnedCasesTest {
 
   /** A linked choice's periods, each time block a made-up Id: one with no name isn't in the map. */
   private static String periodsOf(List<Object> times) {
-    String prefix = TimeBlock__c.SObjectType.getDescribe().getKeyPrefix();
+    String prefix = TimeBlock__c.SObjectType.getDescribe(
+        SObjectDescribeOptions.DEFERRED
+      )
+      .getKeyPrefix();
     List<LinkedChoiceTime__c> rows = new List<LinkedChoiceTime__c>();
     Map<Id, String> blockNames = new Map<Id, String>();
     for (Integer i = 0; i < times.size(); i++) {
