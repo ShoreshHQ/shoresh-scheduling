@@ -104,15 +104,15 @@ fn through_of(name: &str) -> Through {
 }
 
 /// A finished build: its ledgers, its week written out, and that week checked.
-struct Built {
-    state: WeekState,
-    built: Vec<Value>,
-    checked: Checked,
+pub(crate) struct Built {
+    pub(crate) state: WeekState,
+    pub(crate) built: Vec<Value>,
+    pub(crate) checked: Checked,
 }
 
 /// A Generate's run (`engine.js` generateWeekSteps), writing down each step as the rulebook's
 /// step cases hold it: [{ step, build, state }].
-struct Run<'a> {
+pub(crate) struct Run<'a> {
     camp: &'a Value,
     parts: JsMap<Value>,
     /// The camp's words, for the checks.
@@ -122,6 +122,10 @@ struct Run<'a> {
     /// The run's work so far, over every build (GEN-8.8).
     work_used: u64,
     builds: u64,
+    /// The run's rule checks, over every build and the seeding (`engine.js` ruleChecks).
+    pub(crate) rule_checks: u64,
+    /// Whether each step's ledgers are written down (the step cases), or only the week built.
+    record: bool,
     out: Vec<Value>,
 }
 
@@ -130,13 +134,18 @@ impl Run<'_> {
         self.builds += 1;
         let n = self.builds;
         let out = &mut self.out;
+        let record = self.record;
         // JS may give a negative limit; every limit is read as `work >= limit` with work never
         // negative, so 0 stops at the same place.
         let left = self.run_work.saturating_sub(self.work_used);
         let state = build(model, left, strict, &mut |name, st| {
+            if !record {
+                return;
+            }
             out.push(json!({ "step": name, "build": n, "state": state(st, through_of(name)) }));
         });
         self.work_used += state.rule_checks + state.looks_used;
+        self.rule_checks += state.rule_checks;
         let built = write_days(model, &state);
         let checked = self.check(&built, model, &state);
         Built {
@@ -148,7 +157,7 @@ impl Run<'_> {
 
     /// A written week checked (`checks.js` checkWeek on `engine.js` checkModel): state's kept
     /// activities are the director's.
-    fn check(&self, built: &[Value], model: &Model, state: &WeekState) -> Checked {
+    pub(crate) fn check(&self, built: &[Value], model: &Model, state: &WeekState) -> Checked {
         let days: Vec<ShownDay> = built.iter().map(ShownDay::read).collect();
         let cx = check_model(
             self.camp,
@@ -177,7 +186,7 @@ impl Run<'_> {
 
 /// GEN-8.19 to 8.23: the floor's step state (`engine.js`): the imported week's count, the first
 /// build's or the kept build's, which was kept, and why a reason is said, as codes.
-fn floor(run: &mut Run, model: &Model) -> Value {
+pub(crate) fn floor(run: &mut Run, model: &Model) -> (Value, Built) {
     let camp = run.camp;
     let first = run.build_best(model);
     let (to_build, _) = split_replaced(camp);
@@ -196,10 +205,13 @@ fn floor(run: &mut Run, model: &Model) -> Value {
         .unwrap_or(Value::Null);
     let said = |imported: Option<usize>, built: usize, used: &str, reason: Option<&str>| json!({ "importedName": name, "imported": imported, "built": built, "used": used, "reason": reason });
     if imported.is_empty() || model.mode != "full" {
-        return said(None, filled(&first.checked), "none", None);
+        return (said(None, filled(&first.checked), "none", None), first);
     }
     if !same_frame(&to_build, &imported) {
-        return said(None, filled(&first.checked), "none", Some("frame"));
+        return (
+            said(None, filled(&first.checked), "none", Some("frame")),
+            first,
+        );
     }
     let from_import = read_days(&imported, &run.parts);
     let first_days: Vec<ShownDay> = first.built.iter().map(ShownDay::read).collect();
@@ -212,26 +224,32 @@ fn floor(run: &mut Run, model: &Model) -> Value {
     let counted = imported_filled(&cx, &first_days, &imported);
     drop(cx);
     if counted <= filled(&first.checked) {
-        return said(Some(counted), filled(&first.checked), "none", None);
+        return (
+            said(Some(counted), filled(&first.checked), "none", None),
+            first,
+        );
     }
     let (kept, _) = seed_from_import(model, &from_import);
     run.work_used += kept.rule_checks;
+    run.rule_checks += kept.rule_checks;
     let mut seeded_model = model.clone();
     let seed_days = write_days(model, &kept);
     seeded_model.days = read_days(&seed_days.iter().collect::<Vec<_>>(), &run.parts);
     seeded_model.mode = "fillOpen";
-    let seeded = run.build_best(&seeded_model);
+    let mut seeded = run.build_best(&seeded_model);
     // Checked as the director's week: only what the first build kept counts as kept. Of what
     // the floor reads, that moves only which session carries a weekly-limit dot, never how many
     // (a limit of 0 is never placed by a build, and the director's are kept in both).
     let checked = run.check(&seeded.built, model, &kept);
-    let (used, built) = if fuller(&checked, &first.checked) {
-        ("seeded", filled(&checked))
+    let (used, built, chosen) = if fuller(&checked, &first.checked) {
+        let n = filled(&checked);
+        seeded.checked = checked;
+        ("seeded", n, seeded)
     } else {
-        ("first", filled(&first.checked))
+        ("first", filled(&first.checked), first)
     };
     let reason = (built < counted).then_some("emptier");
-    said(Some(counted), built, used, reason)
+    (said(Some(counted), built, used, reason), chosen)
 }
 
 /// Every step of a camp's Generate, in the order run, as the step cases hold them
@@ -244,20 +262,37 @@ pub fn steps_of(camp: &Value) -> Vec<Value> {
 /// test may set smaller).
 pub fn steps_within(camp: &Value, run_work: u64) -> Vec<Value> {
     let read = read_setup(camp);
-    let mut run = Run {
-        camp,
-        parts: read_parts_of_day(camp.get("timeBlocks")),
-        terms: Terms::new(camp.get("campWords")),
-        run_work,
-        work_used: 0,
-        builds: 0,
-        out: vec![json!({ "step": "1", "state": crate::read::state(&read) })],
-    };
+    let mut run = Run::new(camp, run_work);
+    run.record = true;
+    run.out
+        .push(json!({ "step": "1", "state": crate::read::state(&read) }));
     if let Ok(model) = read {
-        let f = floor(&mut run, &model);
+        let (f, _) = floor(&mut run, &model);
         run.out.push(json!({ "step": "8.19-8.23", "state": f }));
     }
     run.out
+}
+
+impl<'a> Run<'a> {
+    /// A Generate's run on a camp, nothing built yet.
+    pub(crate) fn new(camp: &'a Value, run_work: u64) -> Self {
+        Run {
+            camp,
+            parts: read_parts_of_day(camp.get("timeBlocks")),
+            terms: Terms::new(camp.get("campWords")),
+            run_work,
+            work_used: 0,
+            builds: 0,
+            rule_checks: 0,
+            record: false,
+            out: Vec::new(),
+        }
+    }
+
+    /// The camp's words.
+    pub(crate) fn terms(&self) -> &Terms {
+        &self.terms
+    }
 }
 
 fn pairs<V>(map: &Ledger<V>, f: impl Fn(&V) -> Value) -> Value {

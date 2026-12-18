@@ -13,7 +13,8 @@
 //! ([`week_search`]) with the moves between days ([`week_across`]), with their step-case answers
 //! ([`steps`]); and protocol step 9, writing the why on a finished week ([`checks`], [`words`],
 //! [`terms`], [`measure`], [`notes`], [`why`]); and step 8's floor (8.19-8.23, [`week_floor`]) with
-//! the later builds it and the minimum repair make, weighed on the week's checks.
+//! the later builds it and the minimum repair make, weighed on the week's checks; and a whole
+//! Generate end to end ([`week`]).
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -38,6 +39,7 @@ pub mod steps;
 pub mod terms;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
+pub mod week;
 pub mod week_across;
 pub mod week_fixed;
 pub mod week_floor;

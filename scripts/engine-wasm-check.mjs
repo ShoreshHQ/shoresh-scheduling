@@ -2,8 +2,9 @@
 /**
  * Loads the Rust engine's WebAssembly the way a Salesforce screen and a Cloudflare Worker will:
  * the bare .wasm file, WebAssembly.instantiate with no imports, no generated JavaScript
- * (core/README.md, "WebAssembly"). Then sends the rulebook's cell and at-camp cases through its
- * door and compares each answer, byte for byte, with what `cargo run --bin rulebook` checks.
+ * (core/README.md, "WebAssembly"). Then sends the rulebook's cell and at-camp cases and one whole
+ * week case (a Generate from an imported week, every protocol step) through its door and compares
+ * each answer, byte for byte, with what `cargo run --bin rulebook` checks.
  *
  * Usage: node scripts/engine-wasm-check.mjs <engine.wasm>   (exit 1 on any difference)
  */
@@ -75,13 +76,41 @@ const checks = [
   ]
 ];
 
+/** JSON with every object's keys sorted and no spaces, as the door writes it. */
+function canonical(value) {
+  const sorted = (v) =>
+    Array.isArray(v)
+      ? v.map(sorted)
+      : v && typeof v === "object"
+        ? Object.fromEntries(
+            Object.keys(v)
+              .sort()
+              .map((k) => [k, sorted(v[k])])
+          )
+        : v;
+  return JSON.stringify(sorted(value));
+}
+
+// One whole week case: a Generate that builds again from the imported week (GEN-8.21), so every
+// step and both builds run in the WebAssembly. Its run work is compared too (cases/work.json).
+const WEEK_CASE = "floor-009";
+const weekCase = read("week/floor.json").cases.find((c) => c.id === WEEK_CASE);
+const work = new Map(read("work.json").work);
+checks.push([
+  { call: "generate", camp: weekCase.camp },
+  {
+    answer: JSON.parse(
+      canonical({ ...weekCase.week, ruleChecks: work.get(WEEK_CASE) })
+    )
+  }
+]);
+
 let failed = 0;
 for (const [request, want] of checks) {
   const got = await ask(
     typeof request === "string" ? request : JSON.stringify(request)
   );
-  // The keys of each expected answer are written in sorted order above, as the door writes them.
-  if (got !== JSON.stringify(want)) {
+  if (got !== canonical(want)) {
     failed++;
     console.error(
       `FAIL ${JSON.stringify(request)}\n  want ${JSON.stringify(want)}\n  got  ${got}`
