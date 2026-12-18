@@ -126,7 +126,7 @@ bar): at each pause of `generateWeekSteps`, a point `[at, now]`, how far the bar
 (one build, the stricter second build, the build from the imported week, a trade, a move between
 days, a repair's shift); the rest keep the count, the ends and the digest. `npm run
 rulebook:progress` makes the file from the week cases (`harvest/makeProgress.js`); CI checks it
-(`__tests__/progress.test.js`, and the Rust runner through the door's `progress`).
+(`__tests__/progress-*.test.js`, and the Rust runner through the door's `progress`).
 
 ## A step 9 case
 
