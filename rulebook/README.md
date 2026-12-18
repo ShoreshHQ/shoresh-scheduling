@@ -15,6 +15,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                   |
 | `cases/steps/<test file>.json`    | The step cases: the state after each ported protocol step of each week case's build (below)           |
 | `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)            |
+| `cases/progress.json`             | Each week case's progress points: what its Generate tells the screen as it builds (below)             |
 | `cases/work.json`                 | Each week case's run work: the rule checks over its whole Generate (below)                            |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
 | `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
@@ -108,6 +109,24 @@ is part of the build. `js/steps.js` writes them from the hooks the engine offers
 unchanged). The engine hands the watcher its live state, so `js/steps.js` copies each state the
 moment it is reported (`__tests__/stepsCopied.test.js`). Make the step cases again whenever the
 week cases are made; CI checks both.
+
+## A progress case
+
+`cases/progress.json` holds, for each week case (same id), what its Generate tells the screen as
+it builds (`docs/engine/protocol.md`, "What the build is doing now", and GEN-8.22's halves of the
+bar): at each pause of `generateWeekSteps`, a point `[at, now]`, how far the bar is (0 to 1) and
+`watch.now` then (a code and ids; inside a build, also the day's `date` and `toDate`).
+
+```json
+{ "id": "rules-001", "count": 13, "first": [ …3 points… ], "last": [ …3 points… ],
+  "digest": "…", "points": [ …every point, only for the cases in js/progress.js FULL… ] }
+```
+
+`digest` is a 64-bit FNV-1a over all the points written canonically. Six cases keep every point
+(one build, the stricter second build, the build from the imported week, a trade, a move between
+days, a repair's shift); the rest keep the count, the ends and the digest. `npm run
+rulebook:progress` makes the file from the week cases (`harvest/makeProgress.js`); CI checks it
+(`__tests__/progress-*.test.js`, and the Rust runner through the door's `progress`).
 
 ## A step 9 case
 

@@ -14,6 +14,8 @@
 //!   no build, then each build's steps "2", "3", "4-6", "8.1-8.8", "7" and "8.10-8.18"
 //! - `{"call":"generate","camp":{...}}` answers the week a whole Generate builds, as
 //!   `engine.js` generateWeek answers it (the rulebook's week cases, plus `ruleChecks`)
+//! - `{"call":"progress","camp":{...}}` answers what that Generate tells the screen as it builds,
+//!   `[[at, now], ...]`, one per pause (`engine.js` generateWeekSteps' yields with `watch.now`)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -130,6 +132,11 @@ fn call(request: &str) -> Result<Value, Failure> {
             let camp = object_of(&request, "camp")?;
             Ok(Value::Array(crate::steps::steps_of(camp)))
         }
+        // What a Generate tells the screen as it builds, pause by pause (the progress cases).
+        "progress" => {
+            let camp = object_of(&request, "camp")?;
+            Ok(Value::Array(crate::steps::progress_of(camp)))
+        }
         // A whole Generate: the week built, as the week cases hold it, with the run's rule checks.
         "generate" => {
             let camp = object_of(&request, "camp")?;
@@ -205,7 +212,7 @@ mod tests {
         let ask = |call: &str, camp: &str| {
             answer(&format!(r#"{{"call":"{call}","camp":{camp},"week":{{}}}}"#))
         };
-        for call in ["generate", "steps", "readSetup", "writeWhy"] {
+        for call in ["generate", "steps", "progress", "readSetup", "writeWhy"] {
             // A record's own id, a link to another record, an id a lock names, the run's ids.
             assert_eq!(ask(call, r#"{"groups":[{"id":1}]}"#), refused("id"));
             assert_eq!(

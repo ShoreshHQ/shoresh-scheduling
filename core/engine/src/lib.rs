@@ -31,6 +31,7 @@ pub mod js;
 pub mod kept;
 pub mod measure;
 pub mod notes;
+pub mod progress;
 pub mod random;
 pub mod read;
 pub mod sameness;
