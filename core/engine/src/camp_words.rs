@@ -440,7 +440,7 @@ pub fn save(request: &Value) -> Result<Value, Failure> {
             changed.push(json!({
                 "term": listed.term,
                 "now": listed.shown(),
-                "shoreshOwn": !(listed.custom || follows),
+                "standardWords": !(listed.custom || follows),
             }));
         }
         checked.push((sent, listed));
