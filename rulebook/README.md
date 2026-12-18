@@ -222,8 +222,8 @@ each, `cases/<area>/cases.json`:
 `seatRules` cases name records by short ids; its Apex test makes up Ids for them in the order of
 the case's ids, so every sort comes out the same, and writes the answer back in the case's ids.
 A time with no division is keyed "null", as Apex writes it, so a case's division ids sort
-before "null" (`d1`), as the made-up Ids do. Where it ties with another time, Apex fails with
-no answer, and the case expects that failure (`unexplained`, register 111). Ids reach the core in one form: the part hands over every id as it writes it (Salesforce: 18
+before "null" (`d1`), as the made-up Ids do. Where it ties with a division's time on day, block
+and division order, it goes after it, never ordered by an id's text (register 111). Ids reach the core in one form: the part hands over every id as it writes it (Salesforce: 18
 characters), since the core matches ids by their exact text where Apex would also find a
 15-character id's record (register 110). The rules that still need the run's records
 (Assign's over-the-seats refusal, a seat's offered-then check, the fingerprint's hash, the words
