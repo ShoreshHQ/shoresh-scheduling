@@ -21,6 +21,7 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | `engine/src/week_floor.rs`                                                                    | Step 8's floor (8.19-8.23, `weekFloor.js`): the imported week's count and frame, the seeded week, which build is kept, and the week written out (`engine.js` writeDays) |
 | `engine/src/week_across.rs`                                                                   | Protocol step 8, moves between days and the last resort (8.24-8.32), run from the search (`weekAcross.js`)                                                              |
 | `engine/src/week.rs`                                                                          | A whole Generate (`engine.js` generateWeek): step 1, every build, the floor and step 9, answered as the week cases hold it, with the run's rule checks                  |
+| `engine/src/progress.rs`                                                                      | What the build tells the screen at each pause: the bar and what it is doing now (`progress.js`, `engine.js` generateWeekSteps)                                          |
 | `engine/src/js.rs`                                                                            | What the port keeps of JavaScript's own rules: truthy values, `String(value)`, text by code unit, a `Map`'s order                                                       |
 | `engine/src/canonical.rs`                                                                     | JSON written exactly as JavaScript writes it, keys sorted: the bytes the rulebook compares                                                                              |
 | `engine/src/bin/rulebook.rs`                                                                  | The shared rulebook (`rulebook/`) run against this engine                                                                                                               |
@@ -28,13 +29,14 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 
 ## Ported so far
 
-| Rulebook file  | Status                                                                                                                                                                                                                                  |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cells.json`   | Ported: 8 of 8 pass                                                                                                                                                                                                                     |
-| `atCamp.json`  | Ported: 10 of 10 pass                                                                                                                                                                                                                   |
-| `week/*.json`  | Ported: 434 of 434 pass, each with its run's rule checks (`work.json`)                                                                                                                                                                  |
-| `steps/*.json` | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
-| `why/*.json`   | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
+| Rulebook file   | Status                                                                                                                                                                                                                                  |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cells.json`    | Ported: 8 of 8 pass                                                                                                                                                                                                                     |
+| `atCamp.json`   | Ported: 10 of 10 pass                                                                                                                                                                                                                   |
+| `week/*.json`   | Ported: 434 of 434 pass, each with its run's rule checks (`work.json`)                                                                                                                                                                  |
+| `steps/*.json`  | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
+| `progress.json` | Ported: 434 of 434 pass, each Generate's points told to the screen                                                                                                                                                                      |
+| `why/*.json`    | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
 
 Every protocol step is ported: 4,056 step cases (3,622 in `steps/`, 434 in `why/`), all passing.
 One door call, `steps`, answers every step of a camp's Generate from one run (step 1, each
@@ -42,8 +44,19 @@ build's steps 2 to 8.10-8.18, the floor), and `writeWhy` answers step 9; a porte
 `rulebook/ported-steps.json` and the runner's `STEP_CALLS`. One door call, `generate`, runs a
 whole Generate and answers what `generateWeek` answers: the 434 week cases pass byte for byte,
 and the run's rule checks match `work.json`. Every id a call takes arrives as text, or the
-request is refused (`idNotText`, GEN-1.13). Not yet ported: the progress the screen shows while a
-week builds (the bar's share for each step, GEN-8.22's halves, and what the build is doing now).
+request is refused (`idNotText`, GEN-1.13). A third, `progress`, answers what that Generate tells the screen as it builds, pause by pause:
+the bar's share for each step, GEN-8.22's halves, and what the build is doing now
+(`progress.rs`); the 434 progress cases pass.
+
+## Known differences from JavaScript
+
+Reading a request's JSON (serde_json with `float_roundtrip`), two kinds of number read
+differently from JavaScript's `JSON.parse`. Neither reaches a real camp:
+
+- A whole number above 2^53 stays exact here; JavaScript rounds it to the nearest double. A
+  setup never holds one.
+- A number too big for a double (`1e400`) is refused here; JavaScript reads it as Infinity. A camp
+  file written by `JSON.stringify` never holds one (it writes Infinity as null).
 
 ## WebAssembly
 

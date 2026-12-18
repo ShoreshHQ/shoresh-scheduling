@@ -9,6 +9,7 @@ use serde_json::{Map, Value, json};
 use crate::checks::{Checked, ShownDay, check_week};
 use crate::grid::identity;
 use crate::js::{JsMap, Ledger, num, truthy};
+use crate::progress::{Points, share};
 use crate::read::{Model, read_setup, split_replaced};
 use crate::setup::{list, read_days, read_parts_of_day};
 use crate::terms::Terms;
@@ -60,21 +61,32 @@ const BUILD_STEPS: [(Through, &str); 7] = [
 /// One build (`week.js` scheduleWeekSteps), each step's ledgers told to `told` as it is done.
 /// run_work_left: the run's work still allowed (GEN-8.8); strict: without the minimum repair's
 /// leniency (GEN-8.4).
+/// watched: each pause written down for the screen (`progress.rs`); the build is the same either
+/// way. The bar's parts are `week.js`'s (`share`), worked out as it works them.
 pub fn build(
     model: &Model,
     run_work_left: u64,
     strict: bool,
+    watched: bool,
     told: &mut dyn FnMut(&'static str, &WeekState),
 ) -> WeekState {
     let mut st = WeekState::new(model);
     st.lenient_repair = !strict;
     st.run_work_left = Some(run_work_left);
+    if watched {
+        st.watch = Some(Box::default());
+    }
+    // Where the bar is (`week.js` at).
+    let mut at = 0.0;
     for (through, name) in BUILD_STEPS {
         if name.is_empty() {
             break;
         }
         match through {
-            Through::Fixed => read_grid(&mut st),
+            Through::Fixed => {
+                st.pause();
+                read_grid(&mut st);
+            }
             Through::Options => {
                 // Step 3 (`week.js`): the tie keys, the repairs' budgets (read by step 8), the
                 // early goals.
@@ -82,10 +94,24 @@ pub fn build(
                 start_repairs(&mut st);
                 read_early_goals(&mut st);
             }
-            Through::Place => place_by_priority(&mut st),
-            Through::Repair => run_repairs(&mut st),
-            Through::NeverBlank => run_never_blank(&mut st),
+            Through::Place => {
+                st.pause();
+                st.pass(0.0, share::ROUNDS);
+                place_by_priority(&mut st);
+            }
+            Through::Repair => {
+                at = share::ROUNDS;
+                st.bar_at(at);
+                st.pause();
+                at = run_repairs(&mut st, at);
+            }
+            Through::NeverBlank => {
+                st.bar_at(at);
+                run_never_blank(&mut st);
+                at += share::NEVER_BLANK;
+            }
             Through::Search => {
+                st.pass(at, share::SEARCH);
                 search_week(&mut st);
                 explain_open(&mut st);
             }
@@ -127,10 +153,27 @@ pub(crate) struct Run<'a> {
     /// Whether each step's ledgers are written down (the step cases), or only the week built.
     record: bool,
     out: Vec<Value>,
+    /// What the screen is told as the run goes (`progress.rs`), when it is watched.
+    pub(crate) points: Option<Points>,
+}
+
+/// A build's part of the screen's bar (`engine.js` build): it fills from `from` by `share`;
+/// `once`, it may be the only build in its part, and then runs on to `end`; `code`, a second
+/// build, said first.
+#[derive(Clone, Copy)]
+struct Bar {
+    from: f64,
+    share: f64,
+    once: bool,
+    end: f64,
+    code: Option<&'static str>,
 }
 
 impl Run<'_> {
-    fn build(&mut self, model: &Model, strict: bool) -> Built {
+    fn build(&mut self, model: &Model, strict: bool, bar: Bar) -> Built {
+        if let (Some(p), Some(code)) = (self.points.as_mut(), bar.code) {
+            p.again(code, bar.from);
+        }
         self.builds += 1;
         let n = self.builds;
         let out = &mut self.out;
@@ -138,12 +181,22 @@ impl Run<'_> {
         // JS may give a negative limit; every limit is read as `work >= limit` with work never
         // negative, so 0 stops at the same place.
         let left = self.run_work.saturating_sub(self.work_used);
-        let state = build(model, left, strict, &mut |name, st| {
+        let watched = self.points.is_some();
+        let mut state = build(model, left, strict, watched, &mut |name, st| {
             if !record {
                 return;
             }
             out.push(json!({ "step": name, "build": n, "state": state(st, through_of(name)) }));
         });
+        if let Some(p) = self.points.as_mut() {
+            let pauses = state.take_pauses();
+            p.build(
+                &pauses,
+                (bar.from, bar.share, bar.end),
+                bar.once,
+                state.left_for_never_blank,
+            );
+        }
         self.work_used += state.rule_checks + state.looks_used;
         self.rule_checks += state.rule_checks;
         let built = write_days(model, &state);
@@ -170,12 +223,35 @@ impl Run<'_> {
 
     /// One build, and when the minimum repair left a cell for never-blank, the same again without
     /// that leniency: the week kept is the one no worse (GEN-8.4, buildBest).
-    fn build_best(&mut self, model: &Model) -> Built {
-        let first = self.build(model, false);
+    /// `from`, `share`, `once`, `code`: the bar, as `buildBest` is given it; the first build has
+    /// the first half of it, the stricter one the second.
+    fn build_best(
+        &mut self,
+        model: &Model,
+        from: f64,
+        share: f64,
+        once: bool,
+        code: Option<&'static str>,
+    ) -> Built {
+        let half = Bar {
+            from,
+            share: share / 2.0,
+            once,
+            end: from + share,
+            code,
+        };
+        let first = self.build(model, false, half);
         if !first.state.left_for_never_blank {
             return first;
         }
-        let strict = self.build(model, true);
+        let again = Bar {
+            from: from + share / 2.0,
+            share: share / 2.0,
+            once: false,
+            end: 1.0,
+            code: Some("again"),
+        };
+        let strict = self.build(model, true, again);
         if worse(&first.checked, &strict.checked) {
             strict
         } else {
@@ -187,8 +263,24 @@ impl Run<'_> {
 /// GEN-8.19 to 8.23: the floor's step state (`engine.js`): the imported week's count, the first
 /// build's or the kept build's, which was kept, and why a reason is said, as codes.
 pub(crate) fn floor(run: &mut Run, model: &Model) -> (Value, Built) {
+    if let Some(p) = run.points.as_mut() {
+        p.dates = model.days.iter().map(|d| d.date.clone()).collect();
+        p.read();
+    }
+    let (found, built, floor_share) = weigh(run, model);
+    // With an imported week to compare, the bar ends at 1 once the floor is weighed.
+    if floor_share > 0.0
+        && let Some(p) = run.points.as_mut()
+    {
+        p.push(1.0);
+    }
+    (found, built)
+}
+
+/// [`floor`]'s weighing, with the floor's part of the bar: with an imported week to compare, the
+/// first build has the first half and the build from the imported week the second (GEN-8.22).
+fn weigh(run: &mut Run, model: &Model) -> (Value, Built, f64) {
     let camp = run.camp;
-    let first = run.build_best(model);
     let (to_build, _) = split_replaced(camp);
     let imported: Vec<&Value> = list(camp.get("imported"))
         .iter()
@@ -204,13 +296,20 @@ pub(crate) fn floor(run: &mut Run, model: &Model) -> (Value, Built) {
         .cloned()
         .unwrap_or(Value::Null);
     let said = |imported: Option<usize>, built: usize, used: &str, reason: Option<&str>| json!({ "importedName": name, "imported": imported, "built": built, "used": used, "reason": reason });
-    if imported.is_empty() || model.mode != "full" {
-        return (said(None, filled(&first.checked), "none", None), first);
+    let floor_share = if imported.is_empty() || model.mode != "full" {
+        0.0
+    } else {
+        0.5
+    };
+    let first = run.build_best(model, 0.0, 1.0 - floor_share, true, None);
+    if floor_share == 0.0 {
+        return (said(None, filled(&first.checked), "none", None), first, 0.0);
     }
     if !same_frame(&to_build, &imported) {
         return (
             said(None, filled(&first.checked), "none", Some("frame")),
             first,
+            floor_share,
         );
     }
     let from_import = read_days(&imported, &run.parts);
@@ -227,6 +326,7 @@ pub(crate) fn floor(run: &mut Run, model: &Model) -> (Value, Built) {
         return (
             said(Some(counted), filled(&first.checked), "none", None),
             first,
+            floor_share,
         );
     }
     let (kept, _) = seed_from_import(model, &from_import);
@@ -236,7 +336,13 @@ pub(crate) fn floor(run: &mut Run, model: &Model) -> (Value, Built) {
     let seed_days = write_days(model, &kept);
     seeded_model.days = read_days(&seed_days.iter().collect::<Vec<_>>(), &run.parts);
     seeded_model.mode = "fillOpen";
-    let mut seeded = run.build_best(&seeded_model);
+    let mut seeded = run.build_best(
+        &seeded_model,
+        1.0 - floor_share,
+        floor_share,
+        true,
+        Some("imported"),
+    );
     // Checked as the director's week: only what the first build kept counts as kept. Of what
     // the floor reads, that moves only which session carries a weekly-limit dot, never how many
     // (a limit of 0 is never placed by a build, and the director's are kept in both).
@@ -249,7 +355,24 @@ pub(crate) fn floor(run: &mut Run, model: &Model) -> (Value, Built) {
         ("first", filled(&first.checked), first)
     };
     let reason = (built < counted).then_some("emptier");
-    (said(Some(counted), built, used, reason), chosen)
+    (
+        said(Some(counted), built, used, reason),
+        chosen,
+        floor_share,
+    )
+}
+
+/// What a camp's Generate tells the screen as it builds (`engine.js` generateWeekSteps' yields,
+/// each with `watch.now`), as the rulebook's progress cases hold it: `[at, now]` per pause. A
+/// setup step 1 stops tells nothing.
+pub fn progress_of(camp: &Value) -> Vec<Value> {
+    let Ok(model) = read_setup(camp) else {
+        return Vec::new();
+    };
+    let mut run = Run::new(camp, RUN_WORK);
+    run.points = Some(Points::default());
+    floor(&mut run, &model);
+    run.points.map(|p| p.out).unwrap_or_default()
 }
 
 /// Every step of a camp's Generate, in the order run, as the step cases hold them
@@ -286,6 +409,7 @@ impl<'a> Run<'a> {
             rule_checks: 0,
             record: false,
             out: Vec::new(),
+            points: None,
         }
     }
 
@@ -312,7 +436,7 @@ fn user(u: &User) -> Value {
 }
 
 /// A 64-bit FNV-1a hash of text's UTF-16 code units, as 16 hex digits (`steps.js` fnv64).
-fn fnv64(text: &str) -> String {
+pub fn fnv64(text: &str) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for unit in text.encode_utf16() {
         h ^= u64::from(unit);

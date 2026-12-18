@@ -159,6 +159,9 @@ pub struct WeekState {
     pub repairs: crate::week_repair::Repairs,
     /// Step 8, part 2 (GEN-8.10 to 8.32): the search's budgets, findings and moves.
     pub search: crate::week_search::Search,
+    /// The build's watcher, for the screen (`progress.js`): None when nobody watches. Never read
+    /// by the build.
+    pub watch: Option<Box<crate::progress::Watch>>,
 }
 
 impl WeekState {
@@ -213,6 +216,7 @@ impl WeekState {
             empty_cells: 0,
             repairs: crate::week_repair::Repairs::default(),
             search: crate::week_search::Search::default(),
+            watch: None,
         }
     }
 

@@ -13,6 +13,7 @@
     "test:engine:full": "sfdx-lwc-jest -- --config jest.full.config.js force-app/main/default/lwc/engine",
     "rulebook:harvest": "sfdx-lwc-jest -- --config jest.harvest.config.js --maxWorkers=2 force-app/main/default/lwc/engine --testPathIgnorePatterns performance /__tests__/data/",
     "rulebook:make": "sfdx-lwc-jest -- --config jest.harvest.config.js --maxWorkers=1 --testRegex rulebook/harvest/make\\.js$",
+    "rulebook:progress": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeProgress\\.js$",
     "rulebook:steps": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeSteps\\.js$",
     "rulebook:synthetic": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeSynthetic\\.js$",
     "rulebook:work": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeWork\\.js$",

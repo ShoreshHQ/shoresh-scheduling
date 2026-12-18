@@ -90,6 +90,10 @@ const STEP_CALLS: &[&str] = &[
     "8.19-8.23",
 ];
 
+/// The progress cases (`rulebook/README.md`, "A progress case"): what each week case's Generate
+/// tells the screen as it builds, run through the door's `progress` with the week case's camp.
+const PROGRESS: &str = "progress.json";
+
 /// The step 9 cases (`rulebook/README.md`, "A step 9 case"): what step 9 was given and said of
 /// each week case's finished week, run through the door's `writeWhy` with the week case's camp
 /// and week, and counted with the step cases.
@@ -108,6 +112,8 @@ struct Tally {
     problems: Vec<String>,
     /// Every week case's id run, for the work entries no case has (`stray_work`).
     week_ids: Vec<Value>,
+    progress_pass: usize,
+    progress_fail: usize,
 }
 
 fn main() -> ExitCode {
@@ -139,10 +145,14 @@ fn main() -> ExitCode {
         not_yet_files: 0,
         problems: Vec::new(),
         week_ids: Vec::new(),
+        progress_pass: 0,
+        progress_fail: 0,
     };
     for name in &files {
         let ran = if name == WORK {
             Ok(())
+        } else if name == PROGRESS {
+            run_progress(&root, &mut t)
         } else if name.starts_with(STEPS) {
             run_steps(&root, name, &mut t)
         } else if name.starts_with(WEEK) {
@@ -190,8 +200,15 @@ fn main() -> ExitCode {
         t.step_fail,
         by_step.join(", ")
     );
+    println!(
+        "Progress cases: {} pass, {} fail",
+        t.progress_pass, t.progress_fail
+    );
     for p in &t.problems {
         eprintln!("FAIL {p}");
+    }
+    if t.progress_pass == 0 {
+        eprintln!("FAIL no progress case ran");
     }
     if t.pass == 0 {
         eprintln!(
@@ -202,7 +219,14 @@ fn main() -> ExitCode {
     if t.step_pass == 0 {
         eprintln!("FAIL no ported step case ran");
     }
-    if t.problems.is_empty() && t.fail == 0 && t.step_fail == 0 && t.pass > 0 && t.step_pass > 0 {
+    if t.problems.is_empty()
+        && t.fail == 0
+        && t.step_fail == 0
+        && t.progress_fail == 0
+        && t.pass > 0
+        && t.step_pass > 0
+        && t.progress_pass > 0
+    {
         ExitCode::SUCCESS
     } else {
         ExitCode::FAILURE
@@ -403,6 +427,75 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
         t.step_pass - before_pass,
         t.step_fail - before_fail
     );
+    Ok(())
+}
+
+/// The progress cases, one per week case (joined by id): each camp's points through the door's
+/// `progress`, held as the case holds them: how many, the first and last three, the digest over
+/// them all, and every point where the case keeps them (`rulebook/js/progress.js` progressOf).
+fn run_progress(root: &Path, t: &mut Tally) -> Result<(), String> {
+    let read = |path: &Path| -> Result<Value, String> {
+        let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    let mut camps: Vec<(Value, Value)> = Vec::new();
+    let mut weeks = Vec::new();
+    list(root, &root.join(WEEK), &mut weeks).map_err(|e| e.to_string())?;
+    for file in weeks {
+        for c in read(&root.join(&file))?["cases"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            camps.push((c["id"].clone(), c["camp"].clone()));
+        }
+    }
+    let doc = read(&root.join(PROGRESS))?;
+    let cases = doc["cases"].as_array().ok_or("no \"cases\" list")?;
+    for (id, _) in &camps {
+        if !cases.iter().any(|c| c["id"] == *id) {
+            t.progress_fail += 1;
+            t.problems.push(format!(
+                "{PROGRESS}: week case {id} has no progress case (make it again)"
+            ));
+        }
+    }
+    for case in cases {
+        let id = &case["id"];
+        let camp = camps
+            .iter()
+            .find(|(c, _)| c == id)
+            .map(|(_, camp)| camp)
+            .ok_or(format!("progress case {id} has no week case"))?;
+        let request =
+            json!({ "call": "progress", "camp": with_placed_in(camp, &["days", "imported"]) });
+        let reply: Value =
+            serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
+        let points = reply["answer"].as_array().cloned().unwrap_or_default();
+        let mut got = json!({
+            "count": points.len(),
+            "first": points.iter().take(3).collect::<Vec<_>>(),
+            "last": points.iter().skip(points.len().saturating_sub(3)).collect::<Vec<_>>(),
+            "digest": engine::steps::fnv64(&canonical(&Value::Array(points.clone()))),
+        });
+        if case.get("points").is_some() {
+            got["points"] = Value::Array(points);
+        }
+        let mut want = case.clone();
+        if let Some(w) = want.as_object_mut() {
+            w.remove("id");
+        }
+        let (got, want) = (canonical(&got), canonical(&want));
+        if got == want {
+            t.progress_pass += 1;
+        } else {
+            t.progress_fail += 1;
+            t.problems.push(format!(
+                "{PROGRESS} case {id}:\n  want {want}\n  got  {got}"
+            ));
+        }
+    }
+    println!("  {PROGRESS}: {} of {} pass", t.progress_pass, cases.len());
     Ok(())
 }
 

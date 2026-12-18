@@ -15,6 +15,7 @@ use std::collections::HashSet;
 use serde_json::Value;
 
 use crate::js::{self, JsMap, Ledger, compare_by, or_zero, text};
+use crate::progress::Now;
 use crate::random::stream_for;
 use crate::setup::Activity;
 use crate::week_options::{can_place, early_score, tie_of, walks_added};
@@ -465,8 +466,10 @@ pub fn run_round(st: &mut WeekState, slots: &[Slot], priority: &str) {
     let acts = st.acts.clone();
     let fill: HashSet<String> = slots.iter().map(WeekState::key_of).collect();
     place_spans_first(st, &acts, &fill, priority);
+    st.pause();
     if priority == "high" {
         place_scarce_sessions(st, &acts, &fill);
+        st.pause();
     }
     let mut round: Vec<(usize, &Slot)> = Vec::new();
     for s in slots {
@@ -480,6 +483,8 @@ pub fn run_round(st: &mut WeekState, slots: &[Slot], priority: &str) {
         if st.assigned.has(&WeekState::key_of(slot)) {
             continue;
         }
+        st.tell(|_| Now::at_cell("options", 3, slot, Value::Null, Value::Null));
+        st.pause();
         let mut candidates = candidates_for(st, &acts, slot, priority);
         let st_now: &WeekState = st;
         let terms = |ai: usize| -> [f64; 4] {
@@ -498,6 +503,8 @@ pub fn run_round(st: &mut WeekState, slots: &[Slot], priority: &str) {
         });
         if let Some(a) = candidates.first().and_then(|ai| acts.get(*ai)) {
             st.place(a, &slot.g, slot.day, &slot.block);
+            st.tell(|_| Now::at_cell("place", 4, slot, a.id.clone(), Value::Null));
+            st.pause();
         }
     }
 }
@@ -507,6 +514,8 @@ pub fn run_round(st: &mut WeekState, slots: &[Slot], priority: &str) {
 pub fn place_by_priority(st: &mut WeekState) {
     let high = st.open_slots.clone();
     run_round(st, &high, "high");
+    // The low round has the second half of the rounds' part of the bar.
+    st.part(1, 2);
     let low: Vec<Slot> = st
         .open_slots
         .iter()

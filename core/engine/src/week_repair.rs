@@ -24,6 +24,7 @@ use std::collections::{HashMap, HashSet};
 use serde_json::Value;
 
 use crate::js::{Ledger, compare_by, text};
+use crate::progress::Now;
 use crate::setup::Activity;
 use crate::week_options::{blocked_by, can_place};
 use crate::week_rules::{priority_rank, rule};
@@ -79,6 +80,9 @@ pub struct Repairs {
     left: Vec<(String, usize)>,
     /// Cells a kept chain left Open in another group's row (GEN-8.31).
     pub trade: Ledger<Trade>,
+    /// The move repair 3 made last (`lastMove`): the activity, the cell it left, and what kept it
+    /// out. Only for the screen; never read by the build.
+    last_move: Option<(usize, Slot, Option<&'static str>)>,
 }
 
 /// Step 3's part (`week.js` startRepairs): the budgets, once the grid is read; they scale with
@@ -275,6 +279,8 @@ pub fn repair(st: &mut WeekState) {
             if st.out_of_run_work() {
                 return;
             }
+            st.tell(|_| Now::at_cell("fill", 8, &u, Value::Null, Value::Null));
+            st.pause();
             st.repairs.lift_budget = REPAIR_LIFTS_PER_CELL;
             if try_fill(st, &cx, &u, REPAIR_DEPTH, &mut HashSet::new()) {
                 filled = true;
@@ -732,6 +738,10 @@ fn fill_cell(
                         || raise(st, cx, ai, &vacate.group, depth - 1, held, strict))
                 {
                     held.remove(&uk);
+                    // The move that filled the cell, for the screen (the outermost one is last).
+                    if st.watched() {
+                        st.repairs.last_move = Some((ai, vacate, blocker));
+                    }
                     return true;
                 }
             }
@@ -757,10 +767,35 @@ pub fn fill_repair(st: &mut WeekState) {
         if st.out_of_run_work() {
             return;
         }
+        let n = st.open_slots.len();
+        st.part(i, n);
+        st.tell(|_| Now::at_cell("fill", 8, &u, Value::Null, Value::Null));
+        st.pause();
         st.repairs.min_budget = MIN_REPAIR_BUDGET;
         st.repairs.journal.clear();
-        fill_cell(st, &cx, &u, FILL_REPAIR_DEPTH, &mut HashSet::new());
+        st.repairs.last_move = None;
+        if fill_cell(st, &cx, &u, FILL_REPAIR_DEPTH, &mut HashSet::new()) && st.watched() {
+            tell_move(st, &cx, &u);
+        }
     }
+}
+
+/// The move repair 3 made to fill u, told to the screen (`tellMove`): another group had the
+/// activity's last seat then, so that group moved to another activity in its cell (`full`); or the
+/// group's own session of it moved into u (`shift`). A cell filled directly is not told.
+fn tell_move(st: &mut WeekState, cx: &Ctx, u: &Slot) {
+    let Some((ai, vacate, blocker)) = st.repairs.last_move.clone() else {
+        return;
+    };
+    let id = cx.act(ai).map_or(Value::Null, |a| a.id.clone());
+    let now = st.assigned.get(&WeekState::key_of(&vacate)).cloned();
+    match now {
+        Some(to) if blocker == Some(rule::GROUPS_AT_ONCE) => {
+            st.tell(|_| Now::at_cell("full", 8, &vacate, id, Value::from(to)));
+        }
+        _ => st.tell(|_| Now::at_cell("shift", 8, u, id, Value::Null)),
+    }
+    st.pause();
 }
 
 /// GEN-8.31 (`keepRepairLeft`): a kept chain's cells left Open in another group's row are
@@ -789,11 +824,16 @@ fn keep_repair_left(st: &mut WeekState, group: &Value, act: &Activity) {
 pub fn min_repair(st: &mut WeekState) {
     let cx = Ctx::new(st);
     let groups = st.model.group_ids.clone();
+    // Each activity and group is a part of the bar, in turn (`minRepair` pairs).
+    let pairs = (cx.acts.len() * groups.len()).max(1);
+    let mut pair = 0;
     for ai in 0..cx.acts.len() {
         let Some(act) = cx.act(ai) else {
             continue;
         };
         for group in &groups {
+            st.part(pair, pairs);
+            pair += 1;
             if !st.eligible(act, group) {
                 continue;
             }
@@ -803,6 +843,12 @@ pub fn min_repair(st: &mut WeekState) {
                 if st.out_of_run_work() {
                     return;
                 }
+                st.tell(|_| Now {
+                    group: group.clone(),
+                    activity: act.id.clone(),
+                    ..Now::of("short", 8)
+                });
+                st.pause();
                 let lenient = st.lenient_repair;
                 st.repairs.min_budget = MIN_REPAIR_BUDGET;
                 st.repairs.journal.clear();
@@ -839,11 +885,21 @@ pub fn min_repair(st: &mut WeekState) {
     }
 }
 
-/// Step 8, part 1, in the order `week.js` runs it: repair 1, repair 2, repair 3.
-pub fn run_repairs(st: &mut WeekState) {
+/// Step 8, part 1, in the order `week.js` runs it: repair 1, repair 2, repair 3, each with its
+/// part of the screen's bar from `at`; once repair 2 is done it is known whether the week will be
+/// built again (`settle`). Returns where the bar is after them.
+pub fn run_repairs(st: &mut WeekState, at: f64) -> f64 {
+    use crate::progress::share;
+    st.pass(at, share::REPAIR);
     repair(st);
+    let at = at + share::REPAIR;
+    st.pass(at, share::MIN_REPAIR);
     min_repair(st);
+    let at = at + share::MIN_REPAIR;
+    st.settle();
+    st.pass(at, share::FILL_REPAIR);
     fill_repair(st);
+    at + share::FILL_REPAIR
 }
 
 #[cfg(test)]
@@ -956,7 +1012,7 @@ mod tests {
             .clone();
         REFUSED.with(|r| r.set([0, 0]));
         let model = crate::read::read_setup(&camp).unwrap();
-        crate::steps::build(&model, crate::steps::RUN_WORK, false, &mut |_, _| {});
+        crate::steps::build(&model, crate::steps::RUN_WORK, false, false, &mut |_, _| {});
         let refused = REFUSED.with(std::cell::Cell::get);
         assert!(refused[1] > 0, "refused {refused:?}");
     }

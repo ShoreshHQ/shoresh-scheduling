@@ -22,6 +22,7 @@ use std::rc::Rc;
 use serde_json::Value;
 
 use crate::js::{Ledger, max, text};
+use crate::progress::Now;
 use crate::setup::Activity;
 use crate::week_options::{allowed, head_of, shortfall};
 use crate::week_repair::Trade;
@@ -33,6 +34,8 @@ use crate::week_state::{WeekState, block_text, cell_key};
 const CHAIN_STEPS: i64 = 4;
 const PAIR_WORK: i64 = 3000;
 const PASS_WORK: i64 = 60000;
+/// Moves tried between pauses, so the screen keeps the tab responsive.
+const PAUSE_EVERY: i64 = 200;
 
 fn movable(st: &WeekState, k: &str) -> bool {
     st.search.free_slot_by_key.contains_key(k) && !st.kept_keys.has(k)
@@ -198,10 +201,14 @@ impl Chain {
         self.work >= self.budget || out_of_work(st)
     }
 
-    /// One move tried: charged to the search's budget at once.
+    /// One move tried: charged to the search's budget at once, and every [`PAUSE_EVERY`] a pause
+    /// for the screen (the week is mid-chain then; only what it is doing now is read).
     fn tried(&mut self, st: &mut WeekState) {
         self.work += 1;
         st.search.work_left -= 1;
+        if self.work % PAUSE_EVERY == 0 {
+            st.pause();
+        }
     }
 
     fn do_place(&mut self, st: &mut WeekState, a: usize, g: &str, d: usize, b: &str) {
@@ -629,6 +636,12 @@ pub fn move_across_days(st: &mut WeekState, trade: bool) -> HashSet<usize> {
                 if left <= 0 || out_of_work(st) {
                     break;
                 }
+                st.tell(|_| Now {
+                    group: g.clone(),
+                    activity: need.id.clone(),
+                    ..Now::of("short", 8)
+                });
+                st.pause();
                 let (work, moves) = best_chain(st, g, a, PAIR_WORK.min(left), trade);
                 left -= work;
                 let Some(moves) = moves else {
@@ -641,6 +654,7 @@ pub fn move_across_days(st: &mut WeekState, trade: bool) -> HashSet<usize> {
                 if trade {
                     note_trades(st, g, need, &moves);
                 }
+                let now = told(st, g, need, &moves, trade);
                 for m in moves {
                     st.search.moves.push(SearchMove {
                         group_id: m.g,
@@ -652,12 +666,81 @@ pub fn move_across_days(st: &mut WeekState, trade: bool) -> HashSet<usize> {
                         to_fill: Vec::new(),
                     });
                 }
+                if let Some(now) = now {
+                    st.tell(|_| now);
+                    st.pause();
+                }
                 helped = true;
                 break;
             }
         }
     }
     changed
+}
+
+/// What the screen is told of a kept chain (`tellAndRecord`): the cell a last resort left Open
+/// for the group (`trade`); else one of the group's activities moved from one day to another, so
+/// it gets `need` once more (`across`); else the cell `need` went into (`place`, `move`). None when
+/// nobody watches.
+fn told(st: &WeekState, g: &Value, need: &Activity, moves: &[Moved], trade: bool) -> Option<Now> {
+    if !st.watched() {
+        return None;
+    }
+    let gs = text(Some(g));
+    let need_id = text(Some(&need.id));
+    let id = |a: &Option<String>| a.clone().map_or(Value::Null, Value::from);
+    let mine: Vec<&Moved> = moves.iter().filter(|m| m.g == gs).collect();
+    let put = mine
+        .iter()
+        .copied()
+        .find(|m| m.to.as_deref() == Some(need_id.as_str()))
+        .or_else(|| moves.first())?;
+    let moved = mine.iter().copied().find(|m| {
+        m.to.is_some()
+            && m.to.as_deref() != Some(need_id.as_str())
+            && m.d != put.d
+            && mine.iter().any(|x| x.d == put.d && x.from == m.to)
+    });
+    let left = moves
+        .iter()
+        .find(|m| trade && m.from.is_some() && m.to.is_none());
+    let cell = |code, m: &Moved| {
+        Now::in_day(
+            code,
+            m.d,
+            Value::from(m.g.clone()),
+            Value::from(m.b.clone()),
+        )
+    };
+    Some(if let Some(l) = left {
+        Now {
+            to_activity: need.id.clone(),
+            for_group: Some(g.clone()),
+            ..cell("trade", l)
+        }
+    } else if let Some(m) = moved {
+        Now {
+            group: g.clone(),
+            block: Value::from(m.b.clone()),
+            activity: id(&m.to),
+            to_activity: need.id.clone(),
+            to_day: Some(m.d),
+            times: Some(st.count(&gs, &need_id)),
+            ..Now::of("across", 8)
+        }
+        .on(put.d)
+    } else if put.from.is_none() {
+        Now {
+            activity: id(&put.to),
+            ..cell("place", put)
+        }
+    } else {
+        Now {
+            activity: id(&put.from),
+            to_activity: id(&put.to),
+            ..cell("move", put)
+        }
+    })
 }
 
 /// GEN-8.31: the cells a last-resort chain left Open, kept with the group and activity they were
