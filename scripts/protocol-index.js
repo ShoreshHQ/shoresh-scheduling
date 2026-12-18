@@ -322,7 +322,7 @@ function dataCases(root) {
 
 /** Every statement, in document order, with its status and the tests that prove it. */
 function protocolIndex(root = ROOT) {
-  const tests = ["force-app", "jest", "scripts", "connect"]
+  const tests = ["force-app", "jest", "scripts", "connect", "rulebook"]
     .map((d) => path.join(root, d))
     .filter((d) => fs.existsSync(d))
     .flatMap((d) => testFiles(d))

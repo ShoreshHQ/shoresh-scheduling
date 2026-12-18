@@ -30,3 +30,10 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 panic = "abort"
+
+[profile.dev]
+# Tests and the rulebook build every week case, several builds each: optimised, they run in a
+# fraction of the time. The checks stay as they are: debug assertions and overflow checks on.
+opt-level = 2
+debug-assertions = true
+overflow-checks = true

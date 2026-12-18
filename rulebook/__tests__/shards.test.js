@@ -37,3 +37,22 @@ it.each(["steps", "why"])(
     }
   }
 );
+
+// Every week case has its run work in cases/work.json, and no entry outlives its case
+// (rulebook/README.md, "The run's work").
+it("has run work for every week case and for no other", () => {
+  const dir = path.join(__dirname, "..", "cases");
+  const weekIds = fs
+    .readdirSync(path.join(dir, "week"))
+    .filter((f) => f.endsWith(".json"))
+    .sort()
+    .flatMap((f) =>
+      JSON.parse(fs.readFileSync(path.join(dir, "week", f), "utf8")).cases.map(
+        (c) => c.id
+      )
+    );
+  const workIds = JSON.parse(
+    fs.readFileSync(path.join(dir, "work.json"), "utf8")
+  ).work.map(([id]) => id);
+  expect(workIds).toEqual(weekIds);
+});

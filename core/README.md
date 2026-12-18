@@ -20,6 +20,7 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | `engine/src/week_search.rs`                                                                   | Protocol step 8, part 2 (8.10-8.18): the exact search a day at a time, and why each cell still Open is Open (`weekSearch.js`)                                           |
 | `engine/src/week_floor.rs`                                                                    | Step 8's floor (8.19-8.23, `weekFloor.js`): the imported week's count and frame, the seeded week, which build is kept, and the week written out (`engine.js` writeDays) |
 | `engine/src/week_across.rs`                                                                   | Protocol step 8, moves between days and the last resort (8.24-8.32), run from the search (`weekAcross.js`)                                                              |
+| `engine/src/week.rs`                                                                          | A whole Generate (`engine.js` generateWeek): step 1, every build, the floor and step 9, answered as the week cases hold it, with the run's rule checks                  |
 | `engine/src/js.rs`                                                                            | What the port keeps of JavaScript's own rules: truthy values, `String(value)`, text by code unit, a `Map`'s order                                                       |
 | `engine/src/canonical.rs`                                                                     | JSON written exactly as JavaScript writes it, keys sorted: the bytes the rulebook compares                                                                              |
 | `engine/src/bin/rulebook.rs`                                                                  | The shared rulebook (`rulebook/`) run against this engine                                                                                                               |
@@ -31,15 +32,18 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `cells.json`   | Ported: 8 of 8 pass                                                                                                                                                                                                                     |
 | `atCamp.json`  | Ported: 10 of 10 pass                                                                                                                                                                                                                   |
-| `week/*.json`  | Not yet ported: 434 cases, counted and printed on every run                                                                                                                                                                             |
+| `week/*.json`  | Ported: 434 of 434 pass, each with its run's rule checks (`work.json`)                                                                                                                                                                  |
 | `steps/*.json` | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
 | `why/*.json`   | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
 
 Every protocol step is ported: 4,056 step cases (3,622 in `steps/`, 434 in `why/`), all passing.
 One door call, `steps`, answers every step of a camp's Generate from one run (step 1, each
 build's steps 2 to 8.10-8.18, the floor), and `writeWhy` answers step 9; a ported step is listed in
-`rulebook/ported-steps.json` and the runner's `STEP_CALLS`. The week cases (`week/`) are ported
-next, moving that folder from `NOT_YET_PORTED` to `PORTED` in the runner.
+`rulebook/ported-steps.json` and the runner's `STEP_CALLS`. One door call, `generate`, runs a
+whole Generate and answers what `generateWeek` answers: the 434 week cases pass byte for byte,
+and the run's rule checks match `work.json`. Every id a call takes arrives as text, or the
+request is refused (`idNotText`, GEN-1.13). Not yet ported: the progress the screen shows while a
+week builds (the bar's share for each step, GEN-8.22's halves, and what the build is doing now).
 
 ## WebAssembly
 
@@ -49,7 +53,8 @@ component) and a Cloudflare Worker both start it with `WebAssembly.instantiate(b
 no generated JavaScript to ship, keep in step, or load as a module under Lightning Web Security.
 Text crosses as UTF-8 in the module's memory: `input(len)` gives where to write a request,
 `answer(len)` answers it and gives the answer's length, `output()` gives where the answer is
-(`scripts/engine-wasm-check.mjs` does exactly this). Every failure is an answer
+(`scripts/engine-wasm-check.mjs` does exactly this, with the cell and at-camp cases and one whole
+week case, a Generate that builds again from the imported week). Every failure is an answer
 (`{"failure":{"kind":"refused",...}}`), never a trap. Still, a doorway component must not trust an
 instance after a trap (the build aborts on a panic, which leaves the instance broken) or after
 `input()` gives 0 (no room): it starts a fresh instance from the same bytes and asks once more,

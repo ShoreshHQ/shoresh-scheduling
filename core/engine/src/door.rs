@@ -12,6 +12,8 @@
 //! - `{"call":"steps","camp":{...}}` answers every protocol step of the camp's Generate, as the
 //!   step cases hold them: `[{ step, build, state }]`, step 1 and the floor ("8.19-8.23") with
 //!   no build, then each build's steps "2", "3", "4-6", "8.1-8.8", "7" and "8.10-8.18"
+//! - `{"call":"generate","camp":{...}}` answers the week a whole Generate builds, as
+//!   `engine.js` generateWeek answers it (the rulebook's week cases, plus `ruleChecks`)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -36,6 +38,57 @@ fn refused(says: &'static str, field: Option<&'static str>) -> Failure {
     Failure::Refused {
         problem: Problem { says, field },
     }
+}
+
+/// GEN-1.13: the fields that hold an id: a record's own (`id`), the ids a request names
+/// (`groupId`, `blockId`, ...), and a link to another record (`location`, `activity`, ...).
+const ID_FIELDS: [&str; 15] = [
+    "id",
+    "programId",
+    "weekId",
+    "groupId",
+    "blockId",
+    "locationId",
+    "activityId",
+    "activity",
+    "division",
+    "group",
+    "location",
+    "electiveSet",
+    "timeBlock",
+    "week",
+    "rainPlan",
+];
+
+/// GEN-1.13: every id reaches the engine as text. An id field holding anything else (a number,
+/// true or false, a list) is a request error naming the field; null or left out is no id, and a
+/// link may hold the record itself (`staffMember`, a program's `division`), whose own id is
+/// checked in turn. So the two engines never meet a number id, which JavaScript would tell apart
+/// from the same digits as text (1 and "1") where Rust's week state keeps text.
+fn ids_as_text(value: &Value) -> Result<(), Failure> {
+    match value {
+        Value::Array(items) => items.iter().try_for_each(ids_as_text),
+        Value::Object(fields) => fields.iter().try_for_each(|(k, v)| {
+            let id_field = ID_FIELDS.iter().find(|f| **f == k.as_str());
+            match (id_field, v) {
+                (Some(_), Value::Null | Value::String(_)) => Ok(()),
+                (Some(_), Value::Object(_)) if k != "id" && !k.ends_with("Id") => ids_as_text(v),
+                (Some(field), _) => Err(refused("idNotText", Some(field))),
+                (None, _) => ids_as_text(v),
+            }
+        }),
+        _ => Ok(()),
+    }
+}
+
+/// The request's field `name` as an object (a camp, a week), its ids text (GEN-1.13).
+fn object_of<'a>(request: &'a Value, name: &'static str) -> Result<&'a Value, Failure> {
+    let value = request
+        .get(name)
+        .filter(|c| c.is_object())
+        .ok_or_else(|| refused("requestMissing", Some(name)))?;
+    ids_as_text(value)?;
+    Ok(value)
 }
 
 fn call(request: &str) -> Result<Value, Failure> {
@@ -69,30 +122,23 @@ fn call(request: &str) -> Result<Value, Failure> {
         ))),
         // Protocol step 1: a camp read into what a build works from, as the step cases hold it.
         "readSetup" => {
-            let camp = request
-                .get("camp")
-                .filter(|c| c.is_object())
-                .ok_or_else(|| refused("requestMissing", Some("camp")))?;
+            let camp = object_of(&request, "camp")?;
             Ok(crate::read::state(&crate::read::read_setup(camp)))
         }
         // Every protocol step of a Generate: step 1, each build's steps 2 to 8.10-8.18, the floor.
         "steps" => {
-            let camp = request
-                .get("camp")
-                .filter(|c| c.is_object())
-                .ok_or_else(|| refused("requestMissing", Some("camp")))?;
+            let camp = object_of(&request, "camp")?;
             Ok(Value::Array(crate::steps::steps_of(camp)))
+        }
+        // A whole Generate: the week built, as the week cases hold it, with the run's rule checks.
+        "generate" => {
+            let camp = object_of(&request, "camp")?;
+            Ok(crate::week::generate(camp))
         }
         // Protocol step 9: a camp's finished week checked and said, as the step 9 cases hold it.
         "writeWhy" => {
-            let camp = request
-                .get("camp")
-                .filter(|c| c.is_object())
-                .ok_or_else(|| refused("requestMissing", Some("camp")))?;
-            let week = request
-                .get("week")
-                .filter(|c| c.is_object())
-                .ok_or_else(|| refused("requestMissing", Some("week")))?;
+            let camp = object_of(&request, "camp")?;
+            let week = object_of(&request, "week")?;
             let given = request.get("given");
             let locked = crate::setup::list(given.and_then(|g| g.get("locked")))
                 .iter()
@@ -138,12 +184,66 @@ mod tests {
             r#"{"failure":{"kind":"refused","problem":{"says":"requestNotJson"}}}"#
         );
         assert_eq!(
-            answer(r#"{"call":"week"}"#),
+            answer(r#"{"call":"weekly"}"#),
             r#"{"failure":{"kind":"refused","problem":{"field":"call","says":"unknownCall"}}}"#
         );
         assert_eq!(
             answer(r#"{"call":"cell","slot":3}"#),
             r#"{"failure":{"kind":"refused","problem":{"field":"slot","says":"requestMissing"}}}"#
         );
+    }
+
+    /// GEN-1.13: every id reaches the engine as text; anything else is a request error naming
+    /// the field, whichever call takes the camp, before anything is read or built.
+    #[test]
+    fn gen_1_13_every_id_arrives_as_text() {
+        let refused = |field: &str| {
+            format!(
+                r#"{{"failure":{{"kind":"refused","problem":{{"field":"{field}","says":"idNotText"}}}}}}"#
+            )
+        };
+        let ask = |call: &str, camp: &str| {
+            answer(&format!(r#"{{"call":"{call}","camp":{camp},"week":{{}}}}"#))
+        };
+        for call in ["generate", "steps", "readSetup", "writeWhy"] {
+            // A record's own id, a link to another record, an id a lock names, the run's ids.
+            assert_eq!(ask(call, r#"{"groups":[{"id":1}]}"#), refused("id"));
+            assert_eq!(
+                ask(call, r#"{"activities":[{"id":"swim","location":7}]}"#),
+                refused("location")
+            );
+            assert_eq!(
+                ask(call, r#"{"locks":[{"groupId":"g1","blockId":true}]}"#),
+                refused("blockId")
+            );
+            assert_eq!(ask(call, r#"{"programId":["p"]}"#), refused("programId"));
+            // Inside a record held in a link, and in a day's grid.
+            assert_eq!(
+                ask(
+                    call,
+                    r#"{"activities":[{"leaders":[{"staffMember":{"id":2}}]}]}"#
+                ),
+                refused("id")
+            );
+            assert_eq!(
+                ask(call, r#"{"days":[{"items":[{"kind":"A","id":3}]}]}"#),
+                refused("id")
+            );
+        }
+        // The week step 9 is given is held to it too.
+        assert_eq!(
+            answer(r#"{"call":"writeWhy","camp":{},"week":{"days":[{"groups":[{"id":1}]}]}}"#),
+            refused("id")
+        );
+        // Text, null or left out is fine: these camps are read (and stop at step 1, as data).
+        for camp in [
+            r#"{"groups":[{"id":"1"}],"weekId":null}"#,
+            r#"{"activities":[{"id":"swim","location":null,"leaders":[{"staffMember":{"id":"s1"}}]}]}"#,
+        ] {
+            assert!(
+                ask("readSetup", camp).starts_with(r#"{"answer":"#),
+                "{camp}"
+            );
+        }
     }
 }
