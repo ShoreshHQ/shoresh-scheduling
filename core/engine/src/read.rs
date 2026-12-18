@@ -204,6 +204,20 @@ fn group_order(groups: &JsMap<Group>, days: &[Day]) -> Vec<Value> {
     out
 }
 
+/// The days sent, each with a date: those to build and those a special day replaces, in the
+/// order sent (`engine.js` splitReplaced).
+pub fn split_replaced(camp: &Value) -> (Vec<&Value>, Vec<&Value>) {
+    let replaced_dates = list(camp.get("replacedDates"));
+    let is_replaced = |d: &&Value| {
+        d.get("dateValue")
+            .is_some_and(|v| replaced_dates.contains(v))
+    };
+    list(camp.get("days"))
+        .iter()
+        .filter(|d| d.is_object() && truthy(d.get("dateValue")))
+        .partition(|d| !is_replaced(d))
+}
+
 /// Step 1: a camp (the rulebook's neutral shape) read into the model, or why it can't be built.
 pub fn read_setup(camp: &Value) -> Result<Model, Stop> {
     let week_id = camp
@@ -222,20 +236,9 @@ pub fn read_setup(camp: &Value) -> Result<Model, Stop> {
         });
     }
     let groups = read_groups(camp.get("groups"));
-    let replaced_dates = list(camp.get("replacedDates"));
-    let dated: Vec<&Value> = all_days
+    let (to_build, replaced) = split_replaced(camp);
+    let replaced: Vec<Value> = replaced
         .iter()
-        .filter(|d| d.is_object() && truthy(d.get("dateValue")))
-        .collect();
-    let is_replaced = |d: &&Value| {
-        d.get("dateValue")
-            .is_some_and(|v| replaced_dates.contains(v))
-    };
-    let to_build: Vec<&Value> = dated.iter().copied().filter(|d| !is_replaced(d)).collect();
-    let replaced: Vec<Value> = dated
-        .iter()
-        .copied()
-        .filter(is_replaced)
         .map(|d| d.get("dateValue").cloned().unwrap_or_default())
         .collect();
     let days = read_days(&to_build, &read_parts_of_day(camp.get("timeBlocks")));

@@ -75,41 +75,35 @@ fn numbered_from(camp: &Value) -> Option<f64> {
     }
 }
 
-/// Step 9 on a camp's finished week, as the step 9 cases hold it; null when setup stops the
-/// build at step 1.
-pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
-    let Ok(model) = read_setup(camp) else {
-        return Value::Null;
-    };
-    let t = Terms::new(camp.get("campWords"));
-    let replaced = list(camp.get("replacedDates"));
-    let days: Vec<ShownDay> = list(done.week.get("days"))
-        .iter()
-        .filter(|d| !d.get("dateValue").is_some_and(|v| replaced.contains(v)))
-        .map(ShownDay::read)
-        .collect();
-    let parts = read_parts_of_day(camp.get("timeBlocks"));
+/// The checks' model of a camp (`engine.js` checkModel): its setup as step 1 read it, its time
+/// blocks' parts of day, and the placements kept as the director's.
+pub fn check_model<'a>(
+    camp: &Value,
+    model: &'a Model,
+    parts: &'a JsMap<Value>,
+    locked: Vec<String>,
+) -> CheckModel<'a> {
     let mut divisions = JsMap::new();
     for g in model.groups.values() {
         divisions.set(g.id.clone(), g.division.clone());
     }
-    let not_for = not_for(&model);
-    let m = &model;
-    let check = CheckModel {
-        activities: &model.acts,
+    let not_for = not_for(model);
+    let m = model;
+    CheckModel {
+        activities: &m.acts,
         locations: places_by_id(camp.get("locations")),
         divisions,
-        every_activity: &model.every_activity,
-        set_time_locations: &model.set_time_location,
-        elective_places: &model.elective_places,
-        not_for: not_for.clone(),
+        every_activity: &m.every_activity,
+        set_time_locations: &m.set_time_location,
+        elective_places: &m.elective_places,
+        not_for,
         is_away: Box::new(move |g, b| {
             m.groups.get(&Value::from(g)).is_some_and(|grp| {
                 let part = parts.get(&Value::from(b)).filter(|p| truthy(Some(p)));
                 !at_camp(grp.availability.as_str(), part.and_then(Value::as_str))
             })
         }),
-        locked: done.locked.clone(),
+        locked,
         is_locked_open: Box::new(move |g, date, b| {
             m.locks.contains(&lock_key(
                 &Value::from(date),
@@ -133,9 +127,26 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
                 .map(|names| names.iter().map(|n| text(Some(n))).collect())
                 .unwrap_or_default()
         }),
-        first_day: model.first_day.clone(),
+        first_day: m.first_day.clone(),
         numbered_from: numbered_from(camp),
+    }
+}
+
+/// Step 9 on a camp's finished week, as the step 9 cases hold it; null when setup stops the
+/// build at step 1.
+pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
+    let Ok(model) = read_setup(camp) else {
+        return Value::Null;
     };
+    let t = Terms::new(camp.get("campWords"));
+    let replaced = list(camp.get("replacedDates"));
+    let days: Vec<ShownDay> = list(done.week.get("days"))
+        .iter()
+        .filter(|d| !d.get("dateValue").is_some_and(|v| replaced.contains(v)))
+        .map(ShownDay::read)
+        .collect();
+    let parts = read_parts_of_day(camp.get("timeBlocks"));
+    let check = check_model(camp, &model, &parts, done.locked.clone());
     let checked = check_week(&days, &check, &t);
 
     // The week's dots, one entry per cell of each dotted placement.
@@ -208,6 +219,7 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
                 &t,
             ))
         });
+    let not_for = not_for(&model);
     let listed: Vec<Listed<'_>> = model
         .acts
         .iter()

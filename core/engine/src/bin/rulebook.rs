@@ -67,19 +67,19 @@ const NOT_YET_PORTED: &[&str] = &["week/"];
 /// week case's camp; the rest are counted and printed as not yet ported.
 const STEPS: &str = "steps/";
 
-/// The door's call that answers each protocol step the Rust engine has ported. Which steps every
-/// case must hold is `rulebook/ported-steps.json`, read by both runners; a step it names that has
-/// no call here fails the run. Steps 2 to 8.10-8.18 are run for a Generate's first build; a later
-/// one (GEN-8.4, GEN-8.21) starts with the run's work less everything the first build used,
-/// the search included, so it is counted as not yet ported until that is.
-const STEP_CALLS: &[(&str, &str)] = &[
-    ("1", "readSetup"),
-    ("2", "fixed"),
-    ("3", "options"),
-    ("4-6", "place"),
-    ("8.1-8.8", "repair"),
-    ("7", "neverBlank"),
-    ("8.10-8.18", "search"),
+/// The protocol steps the Rust engine has ported, all answered by the door's `steps` call (every
+/// step of a camp's Generate, each build's included). Which steps every case must hold is
+/// `rulebook/ported-steps.json`, read by both runners; a step it names that isn't here fails the
+/// run.
+const STEP_CALLS: &[&str] = &[
+    "1",
+    "2",
+    "3",
+    "4-6",
+    "8.1-8.8",
+    "7",
+    "8.10-8.18",
+    "8.19-8.23",
 ];
 
 /// The step 9 cases (`rulebook/README.md`, "A step 9 case"): what step 9 was given and said of
@@ -89,7 +89,7 @@ const WHY: &str = "why/";
 
 struct Tally {
     /// The ported steps (`rulebook/ported-steps.json`) with the door's call for each.
-    ported: Vec<(String, &'static str)>,
+    ported: Vec<String>,
     step_pass: usize,
     step_fail: usize,
     step_not_yet: Vec<(String, usize)>,
@@ -187,7 +187,7 @@ fn main() -> ExitCode {
 
 /// The steps every case must hold (`rulebook/ported-steps.json`, beside the cases folder), each
 /// with the door's call that answers it.
-fn ported_steps(root: &Path) -> Result<Vec<(String, &'static str)>, String> {
+fn ported_steps(root: &Path) -> Result<Vec<String>, String> {
     let path = root.join("../ported-steps.json");
     let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let doc: Value = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -199,8 +199,8 @@ fn ported_steps(root: &Path) -> Result<Vec<(String, &'static str)>, String> {
             let step = step.as_str().unwrap_or_default();
             STEP_CALLS
                 .iter()
-                .find(|(s, _)| *s == step)
-                .map(|(s, call)| ((*s).to_owned(), *call))
+                .find(|s| **s == step)
+                .map(|s| (*s).to_owned())
                 .ok_or(format!(
                     "ported-steps.json names step {step}, which the Rust engine has no call for"
                 ))
@@ -302,11 +302,14 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
                 builds.push(build_of(s));
             }
         }
-        for (ported, _) in &t.ported {
+        for ported in &t.ported {
+            // Step 1 and the floor are once a Generate; the others once a build.
             let needed_in: &[u64] = if ported == "1" {
                 &[1]
             } else if stopped {
                 &[]
+            } else if ported == "8.19-8.23" {
+                &[1]
             } else {
                 &builds
             };
@@ -322,39 +325,51 @@ fn run_steps(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
                 }
             }
         }
+        // The camp's weeks with their placed elective sets marked, as for step 9 (register 64).
+        let request =
+            json!({ "call": "steps", "camp": with_placed_in(camp, &["days", "imported"]) });
+        let reply: Value =
+            serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
+        let is_ported = |s: &Value| t.ported.iter().any(|p| s["step"] == p.as_str());
+        let ran: Vec<&Value> = reply["answer"]
+            .as_array()
+            .map(|a| a.iter().filter(|s| is_ported(s)).collect())
+            .unwrap_or_default();
+        let held: Vec<&Value> = steps.iter().filter(|s| is_ported(s)).collect();
+        let label = |s: &Value| match s["build"].as_u64() {
+            Some(b) => format!("{} (build {b})", s["step"].as_str().unwrap_or_default()),
+            None => s["step"].as_str().unwrap_or_default().to_owned(),
+        };
+        if ran.len() != held.len() {
+            t.step_fail += 1;
+            t.problems.push(format!(
+                "{name} case {id}: the case holds {} ported steps, the Rust engine ran {}: {:?}",
+                held.len(),
+                ran.len(),
+                ran.iter().map(|s| label(s)).collect::<Vec<_>>()
+            ));
+        }
         for step in steps {
-            let step_name = step["step"].as_str().unwrap_or_default();
-            let later_build = step["build"].as_u64().is_some_and(|b| b > 1);
-            let name_of = if later_build {
-                format!("{step_name} (build 2+)")
-            } else {
-                step_name.to_owned()
-            };
-            let name_of = name_of.as_str();
-            let ported = t
-                .ported
-                .iter()
-                .find(|(s, _)| s == step_name)
-                .filter(|_| !later_build)
-                .map(|(_, call)| *call);
-            let Some(call) = ported else {
-                match t.step_not_yet.iter_mut().find(|(s, _)| s == name_of) {
+            if !is_ported(step) {
+                let step_name = step["step"].as_str().unwrap_or_default().to_owned();
+                match t.step_not_yet.iter_mut().find(|(s, _)| *s == step_name) {
                     Some(entry) => entry.1 += 1,
-                    None => t.step_not_yet.push((name_of.to_owned(), 1)),
+                    None => t.step_not_yet.push((step_name, 1)),
                 }
                 continue;
-            };
-            let request = json!({ "call": call, "camp": camp });
-            let reply: Value =
-                serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
-            let got = canonical(&reply["answer"]);
+            }
+            let got = ran
+                .iter()
+                .find(|s| s["step"] == step["step"] && s["build"] == step["build"])
+                .map_or_else(|| "nothing".to_owned(), |s| canonical(&s["state"]));
             let want = canonical(&step["state"]);
             if got == want {
                 t.step_pass += 1;
             } else {
                 t.step_fail += 1;
                 t.problems.push(format!(
-                    "{name} case {id} step {name_of}:\n  want {want}\n  got  {got}"
+                    "{name} case {id} step {}:\n  want {want}\n  got  {got}",
+                    label(step)
                 ));
             }
         }
@@ -419,18 +434,26 @@ fn run_why(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
 /// 18 letters and digits, on the item's identity). The Rust engine takes it as data (register
 /// 64); only this runner, standing in for a platform's records, still reads the shape.
 fn with_placed(week: &Value) -> Value {
+    with_placed_in(week, &["days"])
+}
+
+/// The days under each of `keys` (a week's `days`, a camp's `days` and `imported`), their elective
+/// sets marked as [`with_placed`] marks them.
+fn with_placed_in(week: &Value, keys: &[&str]) -> Value {
     let mut week = week.clone();
-    if let Some(days) = week.get_mut("days").and_then(Value::as_array_mut) {
-        for day in days {
-            if let Some(items) = day.get_mut("items").and_then(Value::as_array_mut) {
-                for item in items {
-                    let identity = engine::grid::identity(item);
-                    let shaped = identity.strip_prefix("E:").is_some_and(|id| {
-                        (id.len() == 15 || id.len() == 18)
-                            && id.bytes().all(|c| c.is_ascii_alphanumeric())
-                    });
-                    if let (true, Some(obj)) = (shaped, item.as_object_mut()) {
-                        obj.insert("placed".into(), Value::Bool(true));
+    for key in keys {
+        if let Some(days) = week.get_mut(*key).and_then(Value::as_array_mut) {
+            for day in days {
+                if let Some(items) = day.get_mut("items").and_then(Value::as_array_mut) {
+                    for item in items {
+                        let identity = engine::grid::identity(item);
+                        let shaped = identity.strip_prefix("E:").is_some_and(|id| {
+                            (id.len() == 15 || id.len() == 18)
+                                && id.bytes().all(|c| c.is_ascii_alphanumeric())
+                        });
+                        if let (true, Some(obj)) = (shaped, item.as_object_mut()) {
+                            obj.insert("placed".into(), Value::Bool(true));
+                        }
                     }
                 }
             }

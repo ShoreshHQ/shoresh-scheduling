@@ -6,16 +6,24 @@
 
 use serde_json::{Map, Value, json};
 
+use crate::checks::{Checked, ShownDay, check_week};
 use crate::grid::identity;
-use crate::js::{Ledger, num};
-use crate::read::read_setup;
+use crate::js::{JsMap, Ledger, num, truthy};
+use crate::read::{Model, read_setup, split_replaced};
+use crate::setup::{list, read_days, read_parts_of_day};
+use crate::terms::Terms;
 use crate::week_fixed::read_grid;
+use crate::week_floor::{
+    filled, fuller, imported_filled, locked_placements, same_frame, seed_from_import, worse,
+    write_days,
+};
 use crate::week_never_blank::run_never_blank;
 use crate::week_options::{draw_tie_keys, read_early_goals, tie_of};
 use crate::week_place::place_by_priority;
 use crate::week_repair::{run_repairs, start_repairs};
 use crate::week_search::{explain_open, search_week};
 use crate::week_state::{Occupant, User, WeekState};
+use crate::why::check_model;
 
 /// How far a build is taken: through step 2, or on through step 3.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,40 +46,218 @@ pub enum Through {
 /// rule checks plus cells the search looked at. The first build may use all of it.
 pub const RUN_WORK: u64 = 40_000_000;
 
-/// The first build of a camp taken through a step, as its step case holds it; None when the
-/// setup can't be built (step 1 says why).
-pub fn after(camp: &Value, through: Through) -> Option<Value> {
-    let model = read_setup(camp).ok()?;
-    let mut st = WeekState::new(&model);
-    st.run_work_left = Some(RUN_WORK);
-    read_grid(&mut st);
-    if through == Through::Fixed {
-        return Some(state(&st, through));
+/// Every protocol step, in the order a build runs them, with the step case's name for each.
+const BUILD_STEPS: [(Through, &str); 7] = [
+    (Through::Fixed, "2"),
+    (Through::Options, "3"),
+    (Through::Place, "4-6"),
+    (Through::Repair, "8.1-8.8"),
+    (Through::NeverBlank, "7"),
+    (Through::Search, "8.10-8.18"),
+    (Through::Search, ""),
+];
+
+/// One build (`week.js` scheduleWeekSteps), each step's ledgers told to `told` as it is done.
+/// run_work_left: the run's work still allowed (GEN-8.8); strict: without the minimum repair's
+/// leniency (GEN-8.4).
+pub fn build(
+    model: &Model,
+    run_work_left: u64,
+    strict: bool,
+    told: &mut dyn FnMut(&'static str, &WeekState),
+) -> WeekState {
+    let mut st = WeekState::new(model);
+    st.lenient_repair = !strict;
+    st.run_work_left = Some(run_work_left);
+    for (through, name) in BUILD_STEPS {
+        if name.is_empty() {
+            break;
+        }
+        match through {
+            Through::Fixed => read_grid(&mut st),
+            Through::Options => {
+                // Step 3 (`week.js`): the tie keys, the repairs' budgets (read by step 8), the
+                // early goals.
+                draw_tie_keys(&mut st);
+                start_repairs(&mut st);
+                read_early_goals(&mut st);
+            }
+            Through::Place => place_by_priority(&mut st),
+            Through::Repair => run_repairs(&mut st),
+            Through::NeverBlank => run_never_blank(&mut st),
+            Through::Search => {
+                search_week(&mut st);
+                explain_open(&mut st);
+            }
+        }
+        told(name, &st);
     }
-    // Step 3 (`week.js`): the tie keys, the repairs' budgets (read by step 8), the early goals.
-    draw_tie_keys(&mut st);
-    start_repairs(&mut st);
-    read_early_goals(&mut st);
-    if matches!(
-        through,
-        Through::Place | Through::Repair | Through::NeverBlank | Through::Search
-    ) {
-        place_by_priority(&mut st);
+    st
+}
+
+/// The step's kind by the step case's name.
+fn through_of(name: &str) -> Through {
+    BUILD_STEPS
+        .iter()
+        .find(|(_, n)| *n == name)
+        .map_or(Through::Search, |(t, _)| *t)
+}
+
+/// A finished build: its ledgers, its week written out, and that week checked.
+struct Built {
+    state: WeekState,
+    built: Vec<Value>,
+    checked: Checked,
+}
+
+/// A Generate's run (`engine.js` generateWeekSteps), writing down each step as the rulebook's
+/// step cases hold it: [{ step, build, state }].
+struct Run<'a> {
+    camp: &'a Value,
+    parts: JsMap<Value>,
+    /// The camp's words, for the checks.
+    terms: Terms,
+    /// The most work the run may do (GEN-8.8).
+    run_work: u64,
+    /// The run's work so far, over every build (GEN-8.8).
+    work_used: u64,
+    builds: u64,
+    out: Vec<Value>,
+}
+
+impl Run<'_> {
+    fn build(&mut self, model: &Model, strict: bool) -> Built {
+        self.builds += 1;
+        let n = self.builds;
+        let out = &mut self.out;
+        // JS may give a negative limit; every limit is read as `work >= limit` with work never
+        // negative, so 0 stops at the same place.
+        let left = self.run_work.saturating_sub(self.work_used);
+        let state = build(model, left, strict, &mut |name, st| {
+            out.push(json!({ "step": name, "build": n, "state": state(st, through_of(name)) }));
+        });
+        self.work_used += state.rule_checks + state.looks_used;
+        let built = write_days(model, &state);
+        let checked = self.check(&built, model, &state);
+        Built {
+            state,
+            built,
+            checked,
+        }
     }
-    if matches!(
-        through,
-        Through::Repair | Through::NeverBlank | Through::Search
-    ) {
-        run_repairs(&mut st);
+
+    /// A written week checked (`checks.js` checkWeek on `engine.js` checkModel): state's kept
+    /// activities are the director's.
+    fn check(&self, built: &[Value], model: &Model, state: &WeekState) -> Checked {
+        let days: Vec<ShownDay> = built.iter().map(ShownDay::read).collect();
+        let cx = check_model(
+            self.camp,
+            model,
+            &self.parts,
+            locked_placements(model, state),
+        );
+        check_week(&days, &cx, &self.terms)
     }
-    if matches!(through, Through::NeverBlank | Through::Search) {
-        run_never_blank(&mut st);
+
+    /// One build, and when the minimum repair left a cell for never-blank, the same again without
+    /// that leniency: the week kept is the one no worse (GEN-8.4, buildBest).
+    fn build_best(&mut self, model: &Model) -> Built {
+        let first = self.build(model, false);
+        if !first.state.left_for_never_blank {
+            return first;
+        }
+        let strict = self.build(model, true);
+        if worse(&first.checked, &strict.checked) {
+            strict
+        } else {
+            first
+        }
     }
-    if through == Through::Search {
-        search_week(&mut st);
-        explain_open(&mut st);
+}
+
+/// GEN-8.19 to 8.23: the floor's step state (`engine.js`): the imported week's count, the first
+/// build's or the kept build's, which was kept, and why a reason is said, as codes.
+fn floor(run: &mut Run, model: &Model) -> Value {
+    let camp = run.camp;
+    let first = run.build_best(model);
+    let (to_build, _) = split_replaced(camp);
+    let imported: Vec<&Value> = list(camp.get("imported"))
+        .iter()
+        .filter(|d| {
+            truthy(Some(d))
+                && truthy(d.get("dateValue"))
+                && !model.replaced.iter().any(|r| Some(r) == d.get("dateValue"))
+        })
+        .collect();
+    let name = camp
+        .get("importedName")
+        .filter(|v| truthy(Some(v)))
+        .cloned()
+        .unwrap_or(Value::Null);
+    let said = |imported: Option<usize>, built: usize, used: &str, reason: Option<&str>| json!({ "importedName": name, "imported": imported, "built": built, "used": used, "reason": reason });
+    if imported.is_empty() || model.mode != "full" {
+        return said(None, filled(&first.checked), "none", None);
     }
-    Some(state(&st, through))
+    if !same_frame(&to_build, &imported) {
+        return said(None, filled(&first.checked), "none", Some("frame"));
+    }
+    let from_import = read_days(&imported, &run.parts);
+    let first_days: Vec<ShownDay> = first.built.iter().map(ShownDay::read).collect();
+    let cx = check_model(
+        camp,
+        model,
+        &run.parts,
+        locked_placements(model, &first.state),
+    );
+    let counted = imported_filled(&cx, &first_days, &imported);
+    drop(cx);
+    if counted <= filled(&first.checked) {
+        return said(Some(counted), filled(&first.checked), "none", None);
+    }
+    let (kept, _) = seed_from_import(model, &from_import);
+    run.work_used += kept.rule_checks;
+    let mut seeded_model = model.clone();
+    let seed_days = write_days(model, &kept);
+    seeded_model.days = read_days(&seed_days.iter().collect::<Vec<_>>(), &run.parts);
+    seeded_model.mode = "fillOpen";
+    let seeded = run.build_best(&seeded_model);
+    // Checked as the director's week: only what the first build kept counts as kept. Of what
+    // the floor reads, that moves only which session carries a weekly-limit dot, never how many
+    // (a limit of 0 is never placed by a build, and the director's are kept in both).
+    let checked = run.check(&seeded.built, model, &kept);
+    let (used, built) = if fuller(&checked, &first.checked) {
+        ("seeded", filled(&checked))
+    } else {
+        ("first", filled(&first.checked))
+    };
+    let reason = (built < counted).then_some("emptier");
+    said(Some(counted), built, used, reason)
+}
+
+/// Every step of a camp's Generate, in the order run, as the step cases hold them
+/// (`rulebook/js/steps.js` stepsOf): step 1, each build's steps 2 to 8.10-8.18, and the floor.
+pub fn steps_of(camp: &Value) -> Vec<Value> {
+    steps_within(camp, RUN_WORK)
+}
+
+/// [`steps_of`] with the most work the run may do (GEN-8.8; `generateWeekSteps`' runWork, which a
+/// test may set smaller).
+pub fn steps_within(camp: &Value, run_work: u64) -> Vec<Value> {
+    let read = read_setup(camp);
+    let mut run = Run {
+        camp,
+        parts: read_parts_of_day(camp.get("timeBlocks")),
+        terms: Terms::new(camp.get("campWords")),
+        run_work,
+        work_used: 0,
+        builds: 0,
+        out: vec![json!({ "step": "1", "state": crate::read::state(&read) })],
+    };
+    if let Ok(model) = read {
+        let f = floor(&mut run, &model);
+        run.out.push(json!({ "step": "8.19-8.23", "state": f }));
+    }
+    run.out
 }
 
 fn pairs<V>(map: &Ledger<V>, f: impl Fn(&V) -> Value) -> Value {
@@ -196,7 +382,48 @@ pub fn state(st: &WeekState, through: Through) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::fnv64;
+    use super::{fnv64, steps_within};
+    use serde_json::Value;
+
+    /// GEN-8.8: the build from the imported week gets the run's work less everything before it:
+    /// the first build's rule checks and cells looked at, and the seeding's rule checks. What
+    /// today's JavaScript does with rulebook case floor-009 at each limit (generateWeekSteps with a
+    /// smaller runWork): the second build's rule checks and cells looked at, and which build is
+    /// kept with how many cells.
+    #[test]
+    fn gen_8_8_the_second_build_gets_what_the_run_has_left() {
+        let cases: Value =
+            serde_json::from_str(include_str!("../../../rulebook/cases/week/floor.json")).unwrap();
+        let camp = &cases["cases"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == "floor-009")
+            .unwrap()["camp"];
+        for (work, checks, looks) in [
+            (1830, 8, 9),
+            (1834, 11, 9),
+            (1838, 14, 9),
+            (1845, 24, 9),
+            (1860, 26, 12),
+        ] {
+            let steps = steps_within(camp, work);
+            let last = steps
+                .iter()
+                .find(|s| s["step"] == "8.10-8.18" && s["build"] == 2)
+                .unwrap();
+            assert_eq!(
+                (&last["state"]["ruleChecks"], &last["state"]["looksUsed"]),
+                (&Value::from(checks), &Value::from(looks)),
+                "run work {work}"
+            );
+            let floor = &steps.last().unwrap()["state"];
+            assert_eq!(
+                (&floor["used"], &floor["built"]),
+                (&Value::from("seeded"), &Value::from(4))
+            );
+        }
+    }
 
     /// The digest the step cases keep (`steps.js` fnv64), over UTF-16 code units.
     #[test]

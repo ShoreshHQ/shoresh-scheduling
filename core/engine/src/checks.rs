@@ -1164,38 +1164,60 @@ impl<'a> Ctx<'a> {
         out.insert("spreadBy".into(), Value::Array(spread_by));
     }
 
-    /// Cells filled, of the cells to fill: at camp, not a fixed or recurring activity, special
-    /// event or day, trip, placed elective, or a cell locked empty.
+    /// Cells filled, of the cells to fill (counted_cells).
     fn filled(&self) -> Value {
-        let (mut filled, mut total) = (0, 0);
-        for day in self.days.iter().filter(|d| !d.problem) {
-            for (g, (gid, _)) in day.groups.iter().enumerate() {
-                for (b, s) in day
-                    .slots
-                    .get(g)
-                    .map_or(&[][..], Vec::as_slice)
-                    .iter()
-                    .enumerate()
+        let cells = counted_cells(self.days, self.m);
+        let filled = cells.iter().filter(|c| !c.item.is_empty()).count();
+        json!({ "filled": filled, "total": cells.len() })
+    }
+}
+
+/// A cell the week's filled count counts: its day's index, group, time block and what it holds
+/// ("" Open).
+pub struct Counted {
+    /// Its day's index.
+    pub d: usize,
+    /// Its group's id.
+    pub group_id: String,
+    /// Its time block's index.
+    pub b: usize,
+    /// What it holds.
+    pub item: String,
+}
+
+/// Each cell the week counts, in order (`checks.js` countedCells): at camp, not a fixed or
+/// recurring activity, special event or day, trip, placed elective, or a cell locked empty.
+pub fn counted_cells(days: &[ShownDay], m: &CheckModel<'_>) -> Vec<Counted> {
+    let mut out = Vec::new();
+    for (d, day) in days.iter().enumerate().filter(|(_, d)| !d.problem) {
+        for (g, (gid, _)) in day.groups.iter().enumerate() {
+            for (b, s) in day
+                .slots
+                .get(g)
+                .map_or(&[][..], Vec::as_slice)
+                .iter()
+                .enumerate()
+            {
+                let item = owner(s);
+                let bid = day.block_id(b);
+                if (m.is_away)(gid, bid)
+                    || set_time(item)
+                    || ["S:", "D:", "T:"].iter().any(|k| item.starts_with(k))
+                    || placed_elective(day, item)
+                    || (item.is_empty() && (m.is_locked_open)(gid, &day.date, bid))
                 {
-                    let item = owner(s);
-                    let bid = day.block_id(b);
-                    if (self.m.is_away)(gid, bid)
-                        || set_time(item)
-                        || ["S:", "D:", "T:"].iter().any(|k| item.starts_with(k))
-                        || placed_elective(day, item)
-                        || (item.is_empty() && (self.m.is_locked_open)(gid, &day.date, bid))
-                    {
-                        continue;
-                    }
-                    total += 1;
-                    if !item.is_empty() {
-                        filled += 1;
-                    }
+                    continue;
                 }
+                out.push(Counted {
+                    d,
+                    group_id: gid.clone(),
+                    b,
+                    item: item.to_owned(),
+                });
             }
         }
-        json!({ "filled": filled, "total": total })
     }
+    out
 }
 
 #[cold]

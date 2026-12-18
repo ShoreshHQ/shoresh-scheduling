@@ -149,7 +149,8 @@ fn settings_keys(
                 off.sort_by(|x, y| compare_text(x, y));
                 parts.push(format!("off:{}", off.join(",")));
             }
-            if let Some((_, area)) = areas.iter().find(|(id, _)| *id == a.id) {
+            // A Map by id: the last activity of an id sets it.
+            if let Some((_, area)) = areas.iter().rev().find(|(id, _)| *id == a.id) {
                 parts.push(format!("area:{area}"));
             }
             parts.join("/")
@@ -164,7 +165,21 @@ pub fn acts_as_built(model: &Model) -> Vec<Activity> {
     let (users, outside) = shared_places(model);
     let areas = areas_of(model);
     let keys = settings_keys(model, &users, &outside, &areas);
-    let mut order: Vec<(&String, &Activity)> = keys.iter().zip(&model.acts).collect();
+    // `keys.get(a.id)`: a Map by id, so activities sharing an id share the last one's key.
+    let key_of = |a: &Activity| {
+        model
+            .acts
+            .iter()
+            .zip(&keys)
+            .rev()
+            .find(|(x, _)| x.id == a.id)
+            .map(|(_, k)| k)
+    };
+    let mut order: Vec<(&String, &Activity)> = model
+        .acts
+        .iter()
+        .filter_map(|a| key_of(a).map(|k| (k, a)))
+        .collect();
     order.sort_by(|(ka, a), (kb, b)| {
         compare_text(ka, kb)
             .then_with(|| compare_values(Some(&a.name), Some(&b.name)))
@@ -174,7 +189,8 @@ pub fn acts_as_built(model: &Model) -> Vec<Activity> {
         .into_iter()
         .map(|(_, built)| {
             let mut a = built.clone();
-            if let Some((_, area)) = areas.iter().find(|(id, _)| *id == a.id) {
+            // A Map by id: the last activity of an id sets it.
+            if let Some((_, area)) = areas.iter().rev().find(|(id, _)| *id == a.id) {
                 a.area = Some(area.clone());
             }
             let loc = a.location_id.clone();
