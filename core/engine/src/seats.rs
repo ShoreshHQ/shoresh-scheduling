@@ -1,4 +1,4 @@
-//! Elective seats (ADR 0016; ELECT-4.1-4.6, 5.1-5.4, 6.1, 6.6): which camper sits in which offering at each elective
+//! Elective seats (ADR 0016; ELECT-4.1-4.4, 4.6, 5.1, 5.2, 5.4): which camper sits in which offering at each elective
 //! time, as `electiveEngine.js` assignSeats answers it, byte for byte (the rulebook's seat
 //! cases, `rulebook/README.md` "A seat case").
 //!
@@ -1091,7 +1091,8 @@ mod tests {
         );
     }
 
-    /// ELECT-5.4 (ADR 0016): an unranked seat costs more than any rank, so the camper who asked
+    /// ELECT-5.4, and ADR 0016 (`docs/adr/0016-elective-seat-engine.md`, "costs more than any rank
+    /// and less than no seat"): an unranked seat costs more than any rank, so the camper who asked
     /// takes the last seat, and the other is left for the seats screen to say.
     #[test]
     fn the_camper_who_asked_takes_the_last_seat() {

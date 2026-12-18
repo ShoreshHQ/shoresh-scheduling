@@ -37,7 +37,7 @@ area, elective seats.
 | `atCamp.json`   | Ported: 10 of 10 pass                                                                                                                                                                                                                   |
 | `week/*.json`   | Ported: 434 of 434 pass, each with its run's rule checks (`work.json`)                                                                                                                                                                  |
 | `steps/*.json`  | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
-| `seats/*.json`  | Ported: 594 of 594 pass, the elective seat solver through the door's `assignSeats`                                                                                                                                                      |
+| `seats/*.json`  | Ported: 597 of 597 pass, the elective seat solver through the door's `assignSeats`                                                                                                                                                      |
 | `progress.json` | Ported: 434 of 434 pass, each Generate's points told to the screen                                                                                                                                                                      |
 | `why/*.json`    | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
 
@@ -55,8 +55,10 @@ the bar's share for each step, GEN-8.22's halves, and what the build is doing no
 
 The door's `assignSeats` reads its input more strictly than `electiveEngine.js`, which takes
 whatever it is given: an id that isn't text (`idNotText`), a camper, time, offering, lock or linked
-choice without its ids, or a number field (`seats`, `minimum`, `rank`, `blockOrder`,
-`divisionOrder`) holding anything but a number or null (`requestMissing`) is refused. JavaScript
+choice without its ids, a text field (`key`, `name`, `date`, `rankKind`) or a number field
+(`seats`, `minimum`, `rank`, `blockOrder`, `divisionOrder`) holding anything but its kind or null,
+or a list of records (`campers`, `times`, ...) holding anything but records (`requestMissing`) is
+refused. JavaScript
 would tell a missing id from a null one and read text where a number goes; no screen sends either.
 
 Reading a request's JSON (serde_json with `float_roundtrip`), two kinds of number read

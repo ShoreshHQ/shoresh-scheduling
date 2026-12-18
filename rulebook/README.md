@@ -179,9 +179,10 @@ linked choice without its ids (`requestMissing`).
 - `RULEBOOK_HARVEST_OUT=<that folder> npm run rulebook:seats` turns them into
   `cases/seats/<test file>.json` (`harvest/makeSeats.js`), and always writes
   `cases/seats/synthetic.json`: made-up camps for paths no test reaches (an offering matched by its
-  own id, a rank of 0, sets sharing a period) and 60 random camps of up to 80 campers
-  (`randomElectiveCamp`, seeds 1001-1060). Each case is kept only if its JSON alone gives the answer
-  recorded.
+  own id, a rank of 0, sets sharing a period, a choice listed twice, a linked choice with no key
+  or name, a rank of 1500) and 60 random camps of up to 80 campers
+  (`randomElectiveCamp`, seeds 1001-1060). Each case must give the answer recorded from its JSON
+  alone, or the make fails.
 
 CI checks them in the LWC Jest job (`__tests__/seats.test.js`) and through the Rust door's
 `assignSeats` (`core/engine/src/bin/rulebook.rs`). Make them again only when the solver's behaviour

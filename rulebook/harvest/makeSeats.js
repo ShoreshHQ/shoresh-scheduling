@@ -9,8 +9,8 @@
  * 2. Always: cases/seats/synthetic.json, made-up camps written here: random camps
  *    (randomElectiveCamp, larger than the property test's) and the paths no test's camp reaches.
  *
- * Every case is run again from its JSON alone and kept only if that gives exactly the answer
- * recorded, so a case holds nothing JSON can't carry.
+ * Every case is run again from its JSON alone and must give exactly the answer recorded, or the
+ * make fails, so a case holds nothing JSON can't carry.
  */
 import { assignSeats } from "c/electiveEngine";
 import { randomElectiveCamp } from "../../force-app/main/default/lwc/electiveEngine/__tests__/data/electiveCamp";
@@ -31,7 +31,7 @@ function write(file, from, cases) {
   );
 }
 
-/** The case, if its JSON alone gives the answer recorded. */
+/** The case, or null (failing the make) if its JSON alone doesn't give the answer recorded. */
 function kept(id, from, input, answer) {
   const again = JSON.parse(JSON.stringify(input));
   const seats = JSON.parse(JSON.stringify(answer));
@@ -215,6 +215,99 @@ const EDGE = [
   { from: "nothing at all", input: {} }
 ];
 
+// Added after the random camps, so the cases before them keep their ids (review of #764).
+const EDGE_LATER = [
+  {
+    from: "a camper lists one elective twice, the worse rank second, for one time and for the whole week",
+    input: {
+      campers: [{ id: "c1" }],
+      times: [
+        { id: "t1", date: "2026-07-06", blockOrder: 1 },
+        { id: "t2", date: "2026-07-07", blockOrder: 1 }
+      ],
+      offerings: [
+        {
+          timeId: "t1",
+          activityId: "a1",
+          key: "a1",
+          name: "Archery",
+          seats: 5
+        },
+        { timeId: "t2", activityId: "a2", key: "a2", name: "Drama", seats: 5 }
+      ],
+      choices: [
+        {
+          camperId: "c1",
+          key: "a1",
+          timeId: "t1",
+          rank: 1,
+          rankKind: "cell-choice"
+        },
+        {
+          camperId: "c1",
+          key: "a1",
+          timeId: "t1",
+          rank: 3,
+          rankKind: "cell-choice"
+        },
+        { camperId: "c1", key: "a2", rank: 2, rankKind: "cell-choice" },
+        { camperId: "c1", key: "a2", rank: 4, rankKind: "cell-choice" }
+      ]
+    }
+  },
+  {
+    from: "a linked choice with no key or name, holding two periods at one time, and one named by its key",
+    input: {
+      campers: [{ id: "c1" }, { id: "c2" }],
+      times: [
+        { id: "t1", date: "2026-07-06", blockOrder: 1 },
+        { id: "t2", date: "2026-07-07", blockOrder: 1 }
+      ],
+      offerings: [
+        { timeId: "t1", activityId: "a2", key: "a2", name: "Drama", seats: 3 },
+        {
+          timeId: "t1",
+          activityId: "a1",
+          key: "a1",
+          name: "Archery",
+          seats: 3
+        },
+        { timeId: "t2", activityId: "a1", key: "a1", name: "Archery", seats: 3 }
+      ],
+      choices: [
+        { camperId: "c1", linkedChoiceId: "lcZ", rank: 1 },
+        { camperId: "c2", linkedChoiceId: "lcA", rank: 1 }
+      ],
+      linkedChoices: [{ id: "lcZ" }, { id: "lcA", key: "zz" }],
+      linkedChoiceTimes: [
+        { linkedChoiceId: "lcZ", timeId: "t1", activityId: "a2" },
+        { linkedChoiceId: "lcZ", timeId: "t2", activityId: "a1" },
+        { linkedChoiceId: "lcZ", timeId: "t1", activityId: "a1" },
+        { linkedChoiceId: "lcA", timeId: "t1", activityId: "a1" },
+        { linkedChoiceId: "lcA", timeId: "t2", activityId: "a1" }
+      ]
+    }
+  },
+  {
+    from: "a rank of 1500 costs more than an unranked seat: seated unasked, with no reason (register 102)",
+    input: {
+      campers: [{ id: "c1" }],
+      times: [{ id: "t1" }],
+      offerings: [
+        {
+          timeId: "t1",
+          activityId: "a1",
+          key: "a1",
+          name: "Archery",
+          seats: 5
+        },
+        { timeId: "t1", activityId: "a2", key: "a2", name: "Drama", seats: 5 }
+      ],
+      choices: [{ camperId: "c1", key: "a1", rank: 1500 }]
+    }
+  }
+];
+
 it("makes the rulebook's seat cases", () => {
   const harvest = process.env.RULEBOOK_HARVEST_OUT;
   if (harvest) {
@@ -254,6 +347,9 @@ it("makes the rulebook's seat cases", () => {
       `random camp ${seed}, up to 80 campers`,
       randomElectiveCamp(seed, { maxCampers: 80 })
     );
+  }
+  for (const e of EDGE_LATER) {
+    add(e.from, e.input);
   }
   write("synthetic.json", "rulebook/harvest/makeSeats.js", synthetic);
 });

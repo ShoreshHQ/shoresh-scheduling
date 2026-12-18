@@ -9,6 +9,15 @@
 //! cheapest path (the lowest row on a tie), found by one search backwards from the columns with
 //! room; if that search doesn't settle, the pass falls back to searching from every unseated
 //! row. Every sum and comparison is a double's, in JavaScript's order.
+//!
+//! That fallback, and the path walk's exits for a missing or looping path, are reachable only
+//! from a seating with a negative-cost cycle in it. Successive shortest paths from no seats never
+//! makes one (each pass seats along a cheapest path, so the seating stays cheapest for its size),
+//! whatever the costs, so `min_cost_assign` never takes them: 200,000 random tables with costs
+//! from -5 to 5 never reached the JavaScript's fallback (review of #764). They are kept, as the
+//! JavaScript keeps them. The unit tests below reach the backwards search's failure and the
+//! walk's loop guard directly from such a seating; the fallback loop itself and the walk's
+//! missing-step exit (every node the search reaches has a step back) stay unrun.
 
 const INF: f64 = f64::INFINITY;
 
@@ -235,7 +244,40 @@ fn shortest_augmenting(
 
 #[cfg(test)]
 mod tests {
-    use super::min_cost_assign;
+    use super::{costs_to_open, min_cost_assign, shortest_augmenting};
+
+    /// A seating no pass makes: rows 0 and 1 seated in full columns 0 and 1, where swapping them
+    /// would save 18 (a negative-cost cycle), and column 2 open; row 2 unseated.
+    type Seating = (Vec<Vec<Option<f64>>>, Vec<f64>, Vec<Option<usize>>);
+
+    fn cycle() -> Seating {
+        let cost = vec![
+            vec![Some(10.0), Some(1.0), Some(5.0)],
+            vec![Some(1.0), Some(10.0), Some(5.0)],
+            vec![Some(3.0), Some(3.0), Some(3.0)],
+        ];
+        (cost, vec![0.0, 0.0, 1.0], vec![Some(0), Some(1), None])
+    }
+
+    #[test]
+    fn the_backwards_search_never_settles_on_a_negative_cycle() {
+        let (cost, remaining, result) = cycle();
+        assert!(costs_to_open(&cost, &remaining, &result, 3, 3).is_none());
+    }
+
+    #[test]
+    fn the_forward_search_stops_on_a_negative_cycle() {
+        // Its walk back along the path meets the cycle: it gives up rather than loop.
+        let (cost, remaining, result) = cycle();
+        let path = shortest_augmenting(2, &cost, &remaining, &result, 3, 3);
+        assert!(path.is_none());
+    }
+
+    #[test]
+    fn no_path_when_no_column_has_room() {
+        let cost = vec![vec![Some(1.0)], vec![Some(1.0)]];
+        assert!(shortest_augmenting(1, &cost, &[0.0], &[Some(0), None], 2, 1).is_none());
+    }
 
     #[test]
     fn moves_an_earlier_row_to_make_room() {
