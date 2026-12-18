@@ -3,9 +3,8 @@
  * an offering's seat limit and free seats (ElectiveSeatCounts.limitOf, ElectiveSeatTally
  * .freeSeats; ELECT-4.1, 4.4), the set's elective times and what each offers (ElectiveTimes with
  * ElectiveOpenness; ELECT-4.10, 5.14) and campers counted at each (ElectiveSeatCounts;
- * ELECT-4.11): the same cases the Rust core passes. Nothing is saved: records are made in memory
- * with made-up Ids, given in the order of the case's own ids so every sort comes out the same,
- * and the answer is written back in the case's ids. Synthetic data only.
+ * ELECT-4.11): the same cases the Rust core passes. Nothing is saved: ElectiveSeatRulesCases makes
+ * the records in memory and writes the answer back in the case's ids. Synthetic data only.
  */
 @IsTest
 private class ElectiveSeatRulesCasesTest {
@@ -46,367 +45,39 @@ private class ElectiveSeatRulesCasesTest {
   };
   // End of the cases.
 
-  /** Made-up Ids of one object for a case's ids, in the order of those ids, and back. */
-  private class Ids {
-    private final String prefix;
-    private final Set<String> named = new Set<String>();
-    private final Map<String, Id> byCase = new Map<String, Id>();
-    private final Map<Id, String> back = new Map<Id, String>();
-
-    Ids(SObjectType type) {
-      prefix = type.getDescribe().getKeyPrefix();
-      // A time with no division is keyed and sorted as "null": a made-up division Id must sort
-      // before it, as the cases' division ids ("d1") do.
-      Assert.isTrue(prefix.compareTo('null') < 0, 'key prefix ' + prefix);
-    }
-
-    void name(Object caseId) {
-      if (caseId != null) {
-        named.add((String) caseId);
-      }
-    }
-
-    void nameAll(Object caseIds) {
-      for (Object each : (List<Object>) caseIds) {
-        name(each);
-      }
-    }
-
-    /** Gives each id named its Id, by the ids' order. */
-    void fix() {
-      List<String> sorted = new List<String>(named);
-      sorted.sort();
-      for (Integer i = 0; i < sorted.size(); i++) {
-        Id made = Id.valueOf(prefix + String.valueOf(i + 1).leftPad(12, '0'));
-        byCase.put(sorted[i], made);
-        back.put(made, sorted[i]);
-      }
-    }
-
-    Id of(Object caseId) {
-      return caseId == null ? null : byCase.get((String) caseId);
-    }
-
-    String caseOf(Id made) {
-      return made == null ? null : back.get(made);
-    }
-
-    List<Object> casesOf(List<Id> made) {
-      List<Object> result = new List<Object>();
-      for (Id each : made) {
-        result.add(caseOf(each));
-      }
-      return result;
-    }
-
-    /** A key's or cell's part at `at` ("|"-separated), written back in the case's ids. */
-    String inKey(String key, Integer at) {
-      List<String> parts = key.split('\\|');
-      if (parts[at] != 'null') {
-        parts[at] = caseOf(Id.valueOf(parts[at]));
-      }
-      return String.join(parts, '|');
-    }
-  }
-
-  private static List<Map<String, Object>> casesOf(String call) {
+  /** Passes each case of the call through Apex; how many there were. */
+  private static Integer passes(String call) {
     List<Map<String, Object>> cases = RulebookCases.read(
       RulebookCases.ofCalls(CASES, new Set<String>{ call })
     );
-    Assert.isFalse(cases.isEmpty(), 'no ' + call + ' case');
-    return cases;
-  }
-
-  private static List<Map<String, Object>> rows(Object raw) {
-    List<Map<String, Object>> result = new List<Map<String, Object>>();
-    for (Object each : (List<Object>) raw) {
-      result.add((Map<String, Object>) each);
+    for (Map<String, Object> testCase : cases) {
+      RulebookCases.assertReply(
+        testCase,
+        new Map<String, Object>{
+          'answer' => ElectiveSeatRulesCases.answer(
+            (Map<String, Object>) testCase.get('ask')
+          )
+        }
+      );
     }
-    return result;
+    return cases.size();
   }
 
   // ELECT-4.1, ELECT-4.4
   @IsTest
   static void seatLimitsPassTheRulebooksCases() {
-    for (Map<String, Object> testCase : casesOf('seatLimit')) {
-      Map<String, Object> ask = (Map<String, Object>) testCase.get('ask');
-      Map<String, Object> given = (Map<String, Object>) ask.get('offering');
-      Offering__c offering = new Offering__c(
-        Seats__c = (Integer) given.get('seats'),
-        NoSeatLimit__c = given.get('noLimit') == true
-      );
-      RulebookCases.assertReply(
-        testCase,
-        new Map<String, Object>{
-          'answer' => new Map<String, Object>{
-            'limit' => ElectiveSeatCounts.limitOf(offering),
-            'free' => ElectiveSeatTally.freeSeats(
-              offering,
-              (Integer) ask.get('locked')
-            )
-          }
-        }
-      );
-    }
+    Assert.isTrue(passes('seatLimit') > 0, 'no seatLimit case');
   }
 
   // ELECT-4.10, ELECT-5.14
   @IsTest
   static void electiveTimesPassTheRulebooksCases() {
-    for (Map<String, Object> testCase : casesOf('electiveTimes')) {
-      Map<String, Object> ask = (Map<String, Object>) testCase.get('ask');
-      Ids groupIds = new Ids(Group__c.SObjectType);
-      Ids divisionIds = new Ids(Division__c.SObjectType);
-      Ids setIds = new Ids(ElectiveSet__c.SObjectType);
-      Ids offeringIds = new Ids(Offering__c.SObjectType);
-      Ids activityIds = new Ids(Activity__c.SObjectType);
-      setIds.name(ask.get('electiveSet'));
-      for (Map<String, Object> g : rows(ask.get('groups'))) {
-        groupIds.name(g.get('id'));
-        divisionIds.name(g.get('division'));
-      }
-      for (Map<String, Object> d : rows(ask.get('days'))) {
-        Map<String, Object> grid = (Map<String, Object>) d.get('grid');
-        if (grid != null) {
-          groupIds.nameAll(grid.get('groups'));
-          for (Map<String, Object> item : rows(grid.get('items'))) {
-            setIds.name(item.get('id'));
-          }
-        }
-      }
-      for (Map<String, Object> o : rows(ask.get('offerings'))) {
-        offeringIds.name(o.get('id'));
-        activityIds.name(o.get('activity'));
-      }
-      for (Map<String, Object> e : rows(ask.get('eligibility'))) {
-        activityIds.name(e.get('activity'));
-        divisionIds.name(e.get('division'));
-        groupIds.name(e.get('group'));
-      }
-      for (
-        Ids each : new List<Ids>{
-          groupIds,
-          divisionIds,
-          setIds,
-          offeringIds,
-          activityIds
-        }
-      ) {
-        each.fix();
-      }
-
-      // The program's bunks, the last of an id kept, as a map keeps it.
-      Map<Id, Group__c> groups = new Map<Id, Group__c>();
-      for (Map<String, Object> g : rows(ask.get('groups'))) {
-        Id divisionId = divisionIds.of(g.get('division'));
-        Group__c grp = new Group__c(
-          Id = groupIds.of(g.get('id')),
-          Division__c = divisionId
-        );
-        if (divisionId != null) {
-          grp.Division__r = new Division__c(
-            Id = divisionId,
-            NoDivision__c = g.get('noDivision') == true,
-            SortOrder__c = (Integer) g.get('divisionOrder')
-          );
-        }
-        groups.put(grp.Id, grp);
-      }
-      List<ScheduleDays.DayGrid> days = new List<ScheduleDays.DayGrid>();
-      for (Map<String, Object> d : rows(ask.get('days'))) {
-        ScheduleDays.DayGrid day = new ScheduleDays.DayGrid();
-        day.day = Date.valueOf((String) d.get('day'));
-        Map<String, Object> given = (Map<String, Object>) d.get('grid');
-        if (given != null) {
-          day.grid = gridOf(given, groupIds, setIds);
-        }
-        days.add(day);
-      }
-      List<Offering__c> offerings = new List<Offering__c>();
-      for (Map<String, Object> o : rows(ask.get('offerings'))) {
-        offerings.add(
-          new Offering__c(
-            Id = offeringIds.of(o.get('id')),
-            Activity__c = activityIds.of(o.get('activity')),
-            Proposed__c = o.get('proposed') == true
-          )
-        );
-      }
-      List<ActivityEligibility__c> eligibility = new List<ActivityEligibility__c>();
-      for (Map<String, Object> e : rows(ask.get('eligibility'))) {
-        eligibility.add(
-          new ActivityEligibility__c(
-            Activity__c = activityIds.of(e.get('activity')),
-            Division__c = divisionIds.of(e.get('division')),
-            Group__c = groupIds.of(e.get('group'))
-          )
-        );
-      }
-
-      ElectiveTimes times = new ElectiveTimes(
-        days,
-        setIds.of(ask.get('electiveSet')),
-        groups
-      );
-      times.offer(offerings, new ElectiveOpenness(eligibility));
-
-      List<Object> answered = new List<Object>();
-      for (ElectivePeriod each : times.periods) {
-        answered.add(
-          new Map<String, Object>{
-            'key' => divisionIds.inKey(each.key, 2),
-            'day' => String.valueOf(each.day),
-            'blockId' => each.blockId,
-            'blockName' => each.blockName,
-            'startTime' => each.startTime,
-            'blockOrder' => each.blockOrder,
-            'divisionId' => divisionIds.caseOf(each.divisionId),
-            'divisionOrder' => each.divisionOrder,
-            'groupIds' => groupIds.casesOf(each.groupIds),
-            'offeringIds' => offeringIds.casesOf(each.offeringIds)
-          }
-        );
-      }
-      List<Object> cells = new List<Object>();
-      for (String cell : times.cells) {
-        cells.add(groupIds.inKey(divisionIds.inKey(cell, 2), 3));
-      }
-      RulebookCases.assertReply(
-        testCase,
-        new Map<String, Object>{
-          'answer' => new Map<String, Object>{
-            'times' => answered,
-            'cells' => cells
-          }
-        }
-      );
-    }
-  }
-
-  /** A day's grid from the case's, its bunks' and items' ids made up. */
-  private static ScheduleGrid gridOf(
-    Map<String, Object> given,
-    Ids groupIds,
-    Ids setIds
-  ) {
-    ScheduleGrid grid = new ScheduleGrid();
-    for (Map<String, Object> b : rows(given.get('blocks'))) {
-      grid.blocks.add(
-        new ScheduleGrid.Block((String) b.get('id'), (String) b.get('name'))
-          .at((String) b.get('startTime'), null)
-      );
-    }
-    for (Object g : (List<Object>) given.get('groups')) {
-      Id made = groupIds.of(g);
-      grid.groups.add(
-        new ScheduleGrid.GroupRef(
-          made == null ? null : String.valueOf(made),
-          ''
-        )
-      );
-    }
-    for (Map<String, Object> item : rows(given.get('items'))) {
-      Id made = setIds.of(item.get('id'));
-      grid.items.add(
-        new ScheduleGrid.Item(
-          (String) item.get('kind'),
-          made == null ? null : String.valueOf(made),
-          ''
-        )
-      );
-    }
-    for (Object row : (List<Object>) given.get('rows')) {
-      grid.rows.add(RulebookCases.texts(row));
-    }
-    return grid;
+    Assert.isTrue(passes('electiveTimes') > 0, 'no electiveTimes case');
   }
 
   // ELECT-4.11
   @IsTest
   static void seatCountsPassTheRulebooksCases() {
-    for (Map<String, Object> testCase : casesOf('seatCounts')) {
-      Map<String, Object> ask = (Map<String, Object>) testCase.get('ask');
-      Ids groupIds = new Ids(Group__c.SObjectType);
-      Ids offeringIds = new Ids(Offering__c.SObjectType);
-      for (Map<String, Object> t : rows(ask.get('times'))) {
-        groupIds.nameAll(t.get('groupIds'));
-        offeringIds.nameAll(t.get('offeringIds'));
-      }
-      for (Map<String, Object> s : rows(ask.get('seated'))) {
-        groupIds.name(s.get('group'));
-        offeringIds.name(s.get('offering'));
-      }
-      for (String field : new List<String>{ 'added', 'at' }) {
-        for (Map<String, Object> a : rows(ask.get(field))) {
-          offeringIds.name(a.get('offering'));
-        }
-      }
-      groupIds.fix();
-      offeringIds.fix();
-
-      List<ElectivePeriod> periods = new List<ElectivePeriod>();
-      Map<String, ElectivePeriod> byKey = new Map<String, ElectivePeriod>();
-      for (Map<String, Object> t : rows(ask.get('times'))) {
-        ElectivePeriod period = new ElectivePeriod();
-        period.key = (String) t.get('key');
-        period.day = Date.valueOf((String) t.get('day'));
-        period.blockId = (String) t.get('blockId');
-        for (Object g : (List<Object>) t.get('groupIds')) {
-          period.groupIds.add(groupIds.of(g));
-        }
-        for (Object o : (List<Object>) t.get('offeringIds')) {
-          period.offeringIds.add(offeringIds.of(o));
-        }
-        periods.add(period);
-        if (!byKey.containsKey(period.key)) {
-          byKey.put(period.key, period);
-        }
-      }
-      ElectiveSeatCounts counts = new ElectiveSeatCounts(periods);
-      for (Map<String, Object> s : rows(ask.get('seated'))) {
-        counts.seat(
-          groupIds.of(s.get('group')),
-          ElectiveTimes.slotOf(
-            Date.valueOf((String) s.get('day')),
-            (String) s.get('blockId')
-          ),
-          offeringIds.of(s.get('offering'))
-        );
-      }
-      for (Map<String, Object> a : rows(ask.get('added'))) {
-        counts.add(
-          byKey.get((String) a.get('time')),
-          offeringIds.of(a.get('offering'))
-        );
-      }
-      List<Object> asked = new List<Object>();
-      for (Map<String, Object> a : rows(ask.get('at'))) {
-        asked.add(
-          counts.at(
-            byKey.get((String) a.get('time')),
-            offeringIds.of(a.get('offering'))
-          )
-        );
-      }
-      List<Object> counted = new List<Object>();
-      for (ElectiveSeatCounts.Counted each : counts.counted()) {
-        counted.add(
-          new Map<String, Object>{
-            'time' => each.period.key,
-            'offering' => offeringIds.caseOf(each.offeringId),
-            'count' => each.count
-          }
-        );
-      }
-      RulebookCases.assertReply(
-        testCase,
-        new Map<String, Object>{
-          'answer' => new Map<String, Object>{
-            'counted' => counted,
-            'at' => asked
-          }
-        }
-      );
-    }
+    Assert.isTrue(passes('seatCounts') > 0, 'no seatCounts case');
   }
 }

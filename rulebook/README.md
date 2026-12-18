@@ -211,11 +211,11 @@ each, `cases/<area>/cases.json`:
   test holds 20 per method, and fails if the cases outgrow its methods). Above about 100 KB of cases in an area, split them into several written test classes,
   one per slice (by call, or by case number), each between its own marker lines.
 
-| Area        | Cases | Door calls                                   | Apex test                    | Apex today                                                                                              |
-| ----------- | ----- | -------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `campWords` | 30    | `campWords`, `englishWords`, `campWordsSave` | `CampWordsCasesTest`         | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf`                             |
-| `locks`     | 17    | `lockGate`                                   | `LockGateCasesTest`          | `LockGate.firstKept`                                                                                    |
-| `seatRules` | 32    | `seatLimit`, `electiveTimes`, `seatCounts`   | `ElectiveSeatRulesCasesTest` | `ElectiveSeatCounts`, `ElectiveSeatTally.freeSeats`, `ElectiveTimes` (with `offer`), `ElectiveOpenness` |
+| Area        | Cases | Door calls                                   | Apex test                                                                                              | Apex today                                                                                              |
+| ----------- | ----- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- |
+| `campWords` | 30    | `campWords`, `englishWords`, `campWordsSave` | `CampWordsCasesTest`                                                                                   | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf`                             |
+| `locks`     | 17    | `lockGate`                                   | `LockGateCasesTest`                                                                                    | `LockGate.firstKept`                                                                                    |
+| `seatRules` | 32    | `seatLimit`, `electiveTimes`, `seatCounts`   | `ElectiveSeatRulesCasesTest` (with `ElectiveSeatRulesCases`, `ElectiveSeatCountsCases`, `RulebookIds`) | `ElectiveSeatCounts`, `ElectiveSeatTally.freeSeats`, `ElectiveTimes` (with `offer`), `ElectiveOpenness` |
 
 `seatRules` cases name records by short ids; its Apex test makes up Ids for them in the order of
 the case's ids, so every sort comes out the same, and writes the answer back in the case's ids.
