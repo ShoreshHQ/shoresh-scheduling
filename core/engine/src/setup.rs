@@ -499,6 +499,8 @@ pub struct Day {
     pub blocks: Vec<Block>,
     /// Each group's cells, a cell per time block.
     pub cells: JsMap<Vec<Option<Held>>>,
+    /// The day as it was sent (`frame`): what a written week keeps of it (`engine.js` writeDays).
+    pub frame: Value,
 }
 
 /// The week's days in date order, each with its own frame (`setup.js` readDays).
@@ -543,6 +545,7 @@ pub fn read_days(days: &[&Value], parts: &JsMap<Value>) -> Vec<Day> {
                 weekday: weekday_of(day.get("dateValue")),
                 blocks,
                 cells,
+                frame: (*day).clone(),
             }
         })
         .collect()
