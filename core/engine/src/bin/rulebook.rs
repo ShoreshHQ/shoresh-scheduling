@@ -99,6 +99,10 @@ const PROGRESS: &str = "progress.json";
 /// and week, and counted with the step cases.
 const WHY: &str = "why/";
 
+/// The seat cases (`rulebook/README.md`, "A seat case"): each input through the door's
+/// `assignSeats`, its answer compared byte for byte with the case's `seats`.
+const SEATS: &str = "seats/";
+
 struct Tally {
     /// The ported steps (`rulebook/ported-steps.json`) with the door's call for each.
     ported: Vec<String>,
@@ -157,6 +161,8 @@ fn main() -> ExitCode {
             run_steps(&root, name, &mut t)
         } else if name.starts_with(WEEK) {
             run_week(&root, name, &mut t)
+        } else if name.starts_with(SEATS) {
+            run_seats(&root, name, &mut t)
         } else if name.starts_with(WHY) {
             run_why(&root, name, &mut t)
         } else {
@@ -306,6 +312,32 @@ fn run_file(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
             t.problems.push(format!(
                 "{name} case {label}:\n  want {want}\n  got  {got} ({})",
                 canonical(&reply)
+            ));
+        }
+    }
+    println!("  {name}: {} of {} pass", t.pass - before, cases.len());
+    Ok(())
+}
+
+/// One file of seat cases, counted with the ported cases.
+fn run_seats(root: &Path, name: &str, t: &mut Tally) -> Result<(), String> {
+    let text = fs::read_to_string(root.join(name)).map_err(|e| e.to_string())?;
+    let doc: Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let cases = doc["cases"].as_array().ok_or("no \"cases\" list")?;
+    let before = t.pass;
+    for case in cases {
+        let request = json!({ "call": "assignSeats", "input": case["input"] });
+        let reply: Value =
+            serde_json::from_str(&engine::answer(&request.to_string())).unwrap_or(Value::Null);
+        let got = canonical(&reply["answer"]);
+        let want = canonical(&case["seats"]);
+        if got == want {
+            t.pass += 1;
+        } else {
+            t.fail += 1;
+            t.problems.push(format!(
+                "{name} case {}:\n  want {want}\n  got  {got}",
+                case["id"]
             ));
         }
     }

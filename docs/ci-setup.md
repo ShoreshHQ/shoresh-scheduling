@@ -432,10 +432,10 @@ tests, so nothing can panic across the WebAssembly boundary), and `cargo test`, 
 optimised with debug assertions and overflow checks still on (`core/Cargo.toml`
 `[profile.dev]`). Among the tests, `core/engine/tests/rulebook.rs` runs the shared rulebook
 (`cargo run -p engine --bin rulebook`) on every case file (week, run work, steps, step 9,
-cells, at camp), printing each file's count when it fails. It fails when a case fails, when no
+seats, cells, at camp), printing each file's count when it fails. It fails when a case fails, when no
 case ran, or when a case file is neither ported nor listed as not yet ported. "Core engine as WebAssembly" builds the engine for `wasm32-unknown-unknown`, loads the
 bare file in Node with no imports (as a Salesforce screen and a Cloudflare Worker will), sends
-the rulebook's cell and at-camp cases and one whole week case through it, and keeps the file as the run's `engine-wasm`
+the rulebook's cell, at-camp and seat cases and one whole week case through it, and keeps the file as the run's `engine-wasm`
 artifact. Cargo's downloads and build are cached per system.
 
 They run only when the change touches `core/`, `rulebook/`, `scripts/engine-wasm-check.mjs` or

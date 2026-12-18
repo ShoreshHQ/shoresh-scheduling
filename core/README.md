@@ -2,30 +2,32 @@
 
 The part of Shoresh kept once for every place a camp keeps its records (the conversion plan's
 "The folders"; `docs/conversion/core.md`). The plan draws it as `core/` inside a top folder named for the product; the repository
-itself is that top folder, so here it is `core/`. Today it holds the start of the week engine.
+itself is that top folder, so here it is `core/`. Today it holds the week engine and the first rules
+area, elective seats.
 
-| Path                                                                                          | What it holds                                                                                                                                                           |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rust-toolchain.toml`                                                                         | The one Rust every machine builds with (1.100.1, with the WebAssembly target)                                                                                           |
-| `Cargo.toml`                                                                                  | The workspace and its lints: no `unsafe` (one exception, below), no `unwrap`, `expect`, `panic!` or indexing outside tests                                              |
-| `engine/src/door.rs`                                                                          | The one door: a request in JSON, an answer or a failure back (`docs/conversion/core-shape.md`)                                                                          |
-| `engine/src/cell.rs`, `at_camp.rs`                                                            | What is ported so far: what a grid cell holds, and whether a group is at camp (GEN-2.6)                                                                                 |
-| `engine/src/setup.rs`, `check_inputs.rs`, `read.rs`                                           | Protocol step 1, read and check setup (`setup.js`, `checkInputs.js`, step 1 of `engine.js`)                                                                             |
-| `engine/src/random.rs`, `grid.rs`, `week_rules.rs`, `kept.rs`, `sameness.rs`, `week_state.rs` | What later steps stand on: the seeded draws, a row's cells, the rules by name, what a build keeps, settings order (GEN-9.10) and the build's ledgers                    |
-| `engine/src/week_fixed.rs`, `week_options.rs`, `steps.rs`                                     | Protocol step 2, lay down what's fixed (`weekFixed.js`), and step 3, each cell's options (`weekOptions.js`), with the ledgers the step cases hold after each            |
-| `engine/src/week_place.rs`                                                                    | Protocol steps 4-6, place by priority, then top up (`weekPlace.js`)                                                                                                     |
-| `engine/src/week_repair.rs`                                                                   | Protocol step 8, part 1 (8.1-8.8): the desktop's three repairs and their work budgets (`weekRepair.js`)                                                                 |
-| `engine/src/week_never_blank.rs`                                                              | Protocol step 7, never blank (`weekNeverBlank.js`)                                                                                                                      |
-| `engine/src/checks.rs`, `words.rs`, `terms.rs`, `measure.rs`, `notes.rs`, `why.rs`            | Protocol step 9, write the why: the finished week checked, said in the camp's words, measured, and its notes (`checks.js`, `words.js`, `measure.js`, `notes.js`)        |
-| `engine/src/week_search.rs`                                                                   | Protocol step 8, part 2 (8.10-8.18): the exact search a day at a time, and why each cell still Open is Open (`weekSearch.js`)                                           |
-| `engine/src/week_floor.rs`                                                                    | Step 8's floor (8.19-8.23, `weekFloor.js`): the imported week's count and frame, the seeded week, which build is kept, and the week written out (`engine.js` writeDays) |
-| `engine/src/week_across.rs`                                                                   | Protocol step 8, moves between days and the last resort (8.24-8.32), run from the search (`weekAcross.js`)                                                              |
-| `engine/src/week.rs`                                                                          | A whole Generate (`engine.js` generateWeek): step 1, every build, the floor and step 9, answered as the week cases hold it, with the run's rule checks                  |
-| `engine/src/progress.rs`                                                                      | What the build tells the screen at each pause: the bar and what it is doing now (`progress.js`, `engine.js` generateWeekSteps)                                          |
-| `engine/src/js.rs`                                                                            | What the port keeps of JavaScript's own rules: truthy values, `String(value)`, text by code unit, a `Map`'s order                                                       |
-| `engine/src/canonical.rs`                                                                     | JSON written exactly as JavaScript writes it, keys sorted: the bytes the rulebook compares                                                                              |
-| `engine/src/bin/rulebook.rs`                                                                  | The shared rulebook (`rulebook/`) run against this engine                                                                                                               |
-| `engine/src/wasm.rs`                                                                          | The WebAssembly exports                                                                                                                                                 |
+| Path                                                                                          | What it holds                                                                                                                                                                     |
+| --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rust-toolchain.toml`                                                                         | The one Rust every machine builds with (1.100.1, with the WebAssembly target)                                                                                                     |
+| `Cargo.toml`                                                                                  | The workspace and its lints: no `unsafe` (one exception, below), no `unwrap`, `expect`, `panic!` or indexing outside tests                                                        |
+| `engine/src/door.rs`                                                                          | The one door: a request in JSON, an answer or a failure back (`docs/conversion/core-shape.md`)                                                                                    |
+| `engine/src/cell.rs`, `at_camp.rs`                                                            | What is ported so far: what a grid cell holds, and whether a group is at camp (GEN-2.6)                                                                                           |
+| `engine/src/setup.rs`, `check_inputs.rs`, `read.rs`                                           | Protocol step 1, read and check setup (`setup.js`, `checkInputs.js`, step 1 of `engine.js`)                                                                                       |
+| `engine/src/random.rs`, `grid.rs`, `week_rules.rs`, `kept.rs`, `sameness.rs`, `week_state.rs` | What later steps stand on: the seeded draws, a row's cells, the rules by name, what a build keeps, settings order (GEN-9.10) and the build's ledgers                              |
+| `engine/src/week_fixed.rs`, `week_options.rs`, `steps.rs`                                     | Protocol step 2, lay down what's fixed (`weekFixed.js`), and step 3, each cell's options (`weekOptions.js`), with the ledgers the step cases hold after each                      |
+| `engine/src/week_place.rs`                                                                    | Protocol steps 4-6, place by priority, then top up (`weekPlace.js`)                                                                                                               |
+| `engine/src/week_repair.rs`                                                                   | Protocol step 8, part 1 (8.1-8.8): the desktop's three repairs and their work budgets (`weekRepair.js`)                                                                           |
+| `engine/src/week_never_blank.rs`                                                              | Protocol step 7, never blank (`weekNeverBlank.js`)                                                                                                                                |
+| `engine/src/checks.rs`, `words.rs`, `terms.rs`, `measure.rs`, `notes.rs`, `why.rs`            | Protocol step 9, write the why: the finished week checked, said in the camp's words, measured, and its notes (`checks.js`, `words.js`, `measure.js`, `notes.js`)                  |
+| `engine/src/week_search.rs`                                                                   | Protocol step 8, part 2 (8.10-8.18): the exact search a day at a time, and why each cell still Open is Open (`weekSearch.js`)                                                     |
+| `engine/src/week_floor.rs`                                                                    | Step 8's floor (8.19-8.23, `weekFloor.js`): the imported week's count and frame, the seeded week, which build is kept, and the week written out (`engine.js` writeDays)           |
+| `engine/src/week_across.rs`                                                                   | Protocol step 8, moves between days and the last resort (8.24-8.32), run from the search (`weekAcross.js`)                                                                        |
+| `engine/src/week.rs`                                                                          | A whole Generate (`engine.js` generateWeek): step 1, every build, the floor and step 9, answered as the week cases hold it, with the run's rule checks                            |
+| `engine/src/seats.rs`, `min_cost.rs`                                                          | The first rules area (step 4): elective seats, who sits in which offering at each elective time, with its min-cost matching (`electiveEngine.js` assignSeats, `minCostAssign.js`) |
+| `engine/src/progress.rs`                                                                      | What the build tells the screen at each pause: the bar and what it is doing now (`progress.js`, `engine.js` generateWeekSteps)                                                    |
+| `engine/src/js.rs`                                                                            | What the port keeps of JavaScript's own rules: truthy values, `String(value)`, text by code unit, a `Map`'s order                                                                 |
+| `engine/src/canonical.rs`                                                                     | JSON written exactly as JavaScript writes it, keys sorted: the bytes the rulebook compares                                                                                        |
+| `engine/src/bin/rulebook.rs`                                                                  | The shared rulebook (`rulebook/`) run against this engine                                                                                                                         |
+| `engine/src/wasm.rs`                                                                          | The WebAssembly exports                                                                                                                                                           |
 
 ## Ported so far
 
@@ -35,6 +37,7 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | `atCamp.json`   | Ported: 10 of 10 pass                                                                                                                                                                                                                   |
 | `week/*.json`   | Ported: 434 of 434 pass, each with its run's rule checks (`work.json`)                                                                                                                                                                  |
 | `steps/*.json`  | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
+| `seats/*.json`  | Ported: 594 of 594 pass, the elective seat solver through the door's `assignSeats`                                                                                                                                                      |
 | `progress.json` | Ported: 434 of 434 pass, each Generate's points told to the screen                                                                                                                                                                      |
 | `why/*.json`    | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
 
@@ -49,6 +52,12 @@ the bar's share for each step, GEN-8.22's halves, and what the build is doing no
 (`progress.rs`); the 434 progress cases pass.
 
 ## Known differences from JavaScript
+
+The door's `assignSeats` reads its input more strictly than `electiveEngine.js`, which takes
+whatever it is given: an id that isn't text (`idNotText`), a camper, time, offering, lock or linked
+choice without its ids, or a number field (`seats`, `minimum`, `rank`, `blockOrder`,
+`divisionOrder`) holding anything but a number or null (`requestMissing`) is refused. JavaScript
+would tell a missing id from a null one and read text where a number goes; no screen sends either.
 
 Reading a request's JSON (serde_json with `float_roundtrip`), two kinds of number read
 differently from JavaScript's `JSON.parse`. Neither reaches a real camp:
@@ -66,7 +75,7 @@ component) and a Cloudflare Worker both start it with `WebAssembly.instantiate(b
 no generated JavaScript to ship, keep in step, or load as a module under Lightning Web Security.
 Text crosses as UTF-8 in the module's memory: `input(len)` gives where to write a request,
 `answer(len)` answers it and gives the answer's length, `output()` gives where the answer is
-(`scripts/engine-wasm-check.mjs` does exactly this, with the cell and at-camp cases and one whole
+(`scripts/engine-wasm-check.mjs` does exactly this, with the cell, at-camp and seat cases and one whole
 week case, a Generate that builds again from the imported week). Every failure is an answer
 (`{"failure":{"kind":"refused",...}}`), never a trap. Still, a doorway component must not trust an
 instance after a trap (the build aborts on a panic, which leaves the instance broken) or after

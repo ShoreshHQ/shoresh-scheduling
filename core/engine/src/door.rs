@@ -16,6 +16,8 @@
 //!   `engine.js` generateWeek answers it (the rulebook's week cases, plus `ruleChecks`)
 //! - `{"call":"progress","camp":{...}}` answers what that Generate tells the screen as it builds,
 //!   `[[at, now], ...]`, one per pause (`engine.js` generateWeekSteps' yields with `watch.now`)
+//! - `{"call":"assignSeats","input":{...}}` answers the elective seats, as `electiveEngine.js`
+//!   assignSeats answers them: `{ ok, seats, dropped }` (the rulebook's seat cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -160,6 +162,8 @@ fn call(request: &str) -> Result<Value, Failure> {
                 },
             ))
         }
+        // Elective seats: who sits in which offering at each elective time (ADR 0016).
+        "assignSeats" => crate::seats::assign_seats(request.get("input").unwrap_or(&Value::Null)),
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }

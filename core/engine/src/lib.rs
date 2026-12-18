@@ -14,7 +14,8 @@
 //! ([`steps`]); and protocol step 9, writing the why on a finished week ([`checks`], [`words`],
 //! [`terms`], [`measure`], [`notes`], [`why`]); and step 8's floor (8.19-8.23, [`week_floor`]) with
 //! the later builds it and the minimum repair make, weighed on the week's checks; and a whole
-//! Generate end to end ([`week`]).
+//! Generate end to end ([`week`]). Beside the week engine, the first rules area (step 4): the
+//! elective seat solver ([`seats`], with its matching [`min_cost`]).
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -30,11 +31,13 @@ pub mod grid;
 pub mod js;
 pub mod kept;
 pub mod measure;
+pub mod min_cost;
 pub mod notes;
 pub mod progress;
 pub mod random;
 pub mod read;
 pub mod sameness;
+pub mod seats;
 pub mod setup;
 pub mod steps;
 pub mod terms;
