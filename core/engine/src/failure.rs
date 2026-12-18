@@ -50,6 +50,9 @@ pub enum Failure {
         /// What changed, and what it is now.
         problem: Problem,
     },
+    /// Shoresh couldn't tell why (500 on a web door): where today's Apex fails with no answer
+    /// of its own, kept so the core answers as Apex does; the part adds the support code.
+    Unexplained,
 }
 
 impl Failure {
@@ -59,6 +62,11 @@ impl Failure {
         let (kind, problem) = match self {
             Failure::Refused { problem } => ("refused", problem),
             Failure::ChangedSince { problem } => ("changedSince", problem),
+            Failure::Unexplained => {
+                let mut out = Map::new();
+                out.insert("kind".into(), Value::from("unexplained"));
+                return Value::Object(out);
+            }
         };
         let mut p = problem.about.clone();
         p.insert("says".into(), Value::from(problem.says));
