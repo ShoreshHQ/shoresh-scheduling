@@ -220,7 +220,9 @@ each, `cases/<area>/cases.json`:
 `seatRules` cases name records by short ids; its Apex test makes up Ids for them in the order of
 the case's ids, so every sort comes out the same, and writes the answer back in the case's ids.
 A time with no division is keyed and sorted as "null", as Apex writes it, so a case's division
-ids sort before "null" (`d1`), as the made-up Ids do. The rules that still need the run's records
+ids sort before "null" (`d1`), as the made-up Ids do. Ids reach the core in one form: the part hands over every id as it writes it (Salesforce: 18
+characters), since the core matches ids by their exact text where Apex would also find a
+15-character id's record (register 107). The rules that still need the run's records
 (Assign's over-the-seats refusal, a seat's offered-then check, the fingerprint's hash, the words
 for a day that can't be read) stay in Apex for now.
 
@@ -229,7 +231,7 @@ for a day that can't be read) stay in Apex for now.
 `cases/seats/<file>.json` holds the elective seat solver's cases (`c/electiveEngine` assignSeats,
 ADR 0016): which camper sits in which offering at each elective time. The solver lives in
 JavaScript, not Apex, so its cases are held as the week cases are, by its own Jest runner and the
-Rust door, rather than as a rules area below (the pure Apex seat rules will be one).
+Rust door, rather than as a rules area below (the pure Apex seat rules are one, `seatRules`).
 
 ```json
 { "id": "ported-001", "from": ["ported.test.js › the test that ran it"],
