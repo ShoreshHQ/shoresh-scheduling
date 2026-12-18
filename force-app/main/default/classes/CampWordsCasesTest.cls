@@ -72,20 +72,20 @@ private class CampWordsCasesTest {
   // CORE-1.37, CORE-6.26, CORE-6.27, CORE-6.28: in two halves, each within a test's queries.
   @IsTest
   static void savesCheckAsTheRulebookSaysFirstHalf() {
-    savesCheck(0);
+    Assert.isTrue(savesCheck(0) > 0, 'no camp-words save case');
   }
 
   @IsTest
   static void savesCheckAsTheRulebookSaysSecondHalf() {
-    savesCheck(1);
+    Assert.isTrue(savesCheck(1) > 0, 'no camp-words save case');
   }
 
-  private static void savesCheck(Integer half) {
+  /** Checks one half of the save cases; gives how many it checked. */
+  private static Integer savesCheck(Integer half) {
     List<Map<String, Object>> cases = casesOf(
       new Set<String>{ 'campWordsSave' },
       half
     );
-    Assert.isFalse(cases.isEmpty(), 'no camp-words save case');
     for (Map<String, Object> testCase : cases) {
       Map<String, Object> reply = (Map<String, Object>) testCase.get('reply');
       Map<String, Object> failure = (Map<String, Object>) reply.get('failure');
@@ -133,6 +133,7 @@ private class CampWordsCasesTest {
         );
       }
     }
+    return cases.size();
   }
 
   private static String kindOf(Map<String, Object> failure) {
@@ -160,6 +161,12 @@ private class CampWordsCasesTest {
       }
       n++;
     }
+    withCamps(picked);
+    return picked;
+  }
+
+  /** A synthetic camp for each case, holding the case's words. */
+  private static void withCamps(List<Map<String, Object>> picked) {
     Map<String, Camp__c> camps = new Map<String, Camp__c>();
     for (Map<String, Object> testCase : picked) {
       camps.put(
@@ -194,7 +201,6 @@ private class CampWordsCasesTest {
     for (CampLabel__c label : labels) {
       wordOf.put(label.Id, label);
     }
-    return picked;
   }
 
   /** What each term asked reads as, as the door's campWords answers it. */
