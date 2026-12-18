@@ -203,11 +203,15 @@ each, `cases/<area>/cases.json`:
   Rust runner's `RULES` and the WebAssembly check's list, an Apex test with the two marker lines,
   and its row in `js/apexCases.js` `AREAS`. Prove each case can fail: break the rule it guards
   and see it fail in every runner.
+- **Size.** A test parses only the cases of the call it checks (a case's text names its call)
+  and sets up its records before `Test.startTest()`, so the code under test gets its own
+  limits. Above about 100 KB of cases in an area, split them into several written test classes,
+  one per slice (by call, or by case number), each between its own marker lines.
 
 | Area        | Cases | Door calls                                   | Apex test            | Apex today                                                                  |
 | ----------- | ----- | -------------------------------------------- | -------------------- | --------------------------------------------------------------------------- |
-| `campWords` | 26    | `campWords`, `englishWords`, `campWordsSave` | `CampWordsCasesTest` | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf` |
-| `locks`     | 16    | `lockGate`                                   | `LockGateCasesTest`  | `LockGate.firstKept`                                                        |
+| `campWords` | 30    | `campWords`, `englishWords`, `campWordsSave` | `CampWordsCasesTest` | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf` |
+| `locks`     | 17    | `lockGate`                                   | `LockGateCasesTest`  | `LockGate.firstKept`                                                        |
 
 ## What is compared, byte for byte
 

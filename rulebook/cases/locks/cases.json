@@ -15,5 +15,6 @@
 {"id": "lock-013", "name": "Capitals count: an item written otherwise is a change", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", ""], "now": ["", "a:a1", ""], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": 1}}},
 {"id": "lock-014", "name": "Only \"1\" is a lock", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["", "A:a1", ""], "now": ["", "A:a2", ""], "locked": ["", "x", ""]}, "reply": {"answer": {"kept": null}}},
 {"id": "lock-015", "name": "The first locked cell in block order is the one kept", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["A:a1", "A:a2", ""], "now": ["", "", ""], "locked": ["1", "1", ""]}, "reply": {"answer": {"kept": 0}}},
+{"id": "lock-017", "name": "A carry-on cell in the first block that changes asks of no block before it", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["^A:a1", "", ""], "now": ["A:a2", "", ""], "locked": ["", "1", ""]}, "reply": {"answer": {"kept": null}}},
 {"id": "lock-016", "name": "Only the blocks the change holds are compared", "protocol": ["LOCK-4.13"], "ask": {"call": "lockGate", "was": ["A:a1", "", ""], "now": ["A:a2"], "locked": ["1", "", ""]}, "reply": {"answer": {"kept": 0}}}
 ]}

@@ -15,7 +15,7 @@ use crate::failure::{Failure, Problem};
 
 /// Every term a camp may give its own word, in glossary order, with Shoresh's own singular (the
 /// camp-word picklist's values and labels, `CampLabel__c.ModelTerm__c`).
-pub const TERMS: [(&str, &str); 39] = [
+pub const TERMS: [(&str, &str); 42] = [
     ("Scheduler", "Scheduler"),
     ("Camper", "Camper"),
     ("Season", "Season"),
@@ -55,6 +55,9 @@ pub const TERMS: [(&str, &str); 39] = [
     ("GroupsThatFit", "Groups that fit"),
     ("GroupsAtOnce", "Groups at once"),
     ("Seats", "Seat"),
+    ("MinimumToRun", "Minimum to run"),
+    ("Conflict", "Conflict"),
+    ("Shortfall", "Shortfall"),
 ];
 
 /// Shoresh's own words the same in the plural (`CampLabels.SAME_IN_PLURAL`).
@@ -175,9 +178,14 @@ pub fn with_article(word: &str) -> String {
     format!("{} {word}", if vowel_sound { "an" } else { "a" })
 }
 
-/// CORE-1.36, `CampWordRules.said`: an offering is said in the camp's Elective words.
+/// CORE-1.36, `CampWordRules.said`: an offering is said in the camp's Elective words. Apex
+/// names a term capitals aside here (`==`), and exactly where it looks a term up in a map.
 fn said(term: &str) -> &str {
-    if term == "Offering" { "Elective" } else { term }
+    if same_text(term, "Offering") {
+        "Elective"
+    } else {
+        term
+    }
 }
 
 fn standard(term: &str) -> Option<&'static str> {
@@ -254,15 +262,15 @@ impl CampWords {
         if self.own(term).is_some() {
             return None;
         }
-        if term == "ElectiveSet"
+        if same_text(term, "ElectiveSet")
             && let Some(e) = self.own("Elective")
         {
             return Some((e.singular.clone(), e.plural.clone()));
         }
-        if (term == "GroupsThatFit" || term == "GroupsAtOnce")
+        if (same_text(term, "GroupsThatFit") || same_text(term, "GroupsAtOnce"))
             && let Some(g) = self.own("Group")
         {
-            let tail = if term == "GroupsThatFit" {
+            let tail = if same_text(term, "GroupsThatFit") {
                 " that fit"
             } else {
                 " at once"

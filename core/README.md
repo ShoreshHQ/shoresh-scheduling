@@ -38,8 +38,8 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | `steps/*.json`  | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
 | `progress.json` | Ported: 434 of 434 pass, each Generate's points told to the screen                                                                                                                                                                      |
 | `why/*.json`    | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
-| `campWords/`    | Rules area from Apex: 26 of 26 pass (door calls `campWords`, `englishWords`, `campWordsSave`)                                                                                                                                           |
-| `locks/`        | Rules area from Apex: 16 of 16 pass (door call `lockGate`)                                                                                                                                                                              |
+| `campWords/`    | Rules area from Apex: 30 of 30 pass (door calls `campWords`, `englishWords`, `campWordsSave`)                                                                                                                                           |
+| `locks/`        | Rules area from Apex: 17 of 17 pass (door call `lockGate`)                                                                                                                                                                              |
 
 Every protocol step is ported: 4,056 step cases (3,622 in `steps/`, 434 in `why/`), all passing.
 One door call, `steps`, answers every step of a camp's Generate from one run (step 1, each
