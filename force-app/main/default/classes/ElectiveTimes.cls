@@ -187,13 +187,14 @@ public with sharing class ElectiveTimes {
       if (a.divisionOrder != b.divisionOrder) {
         return a.divisionOrder < b.divisionOrder ? -1 : 1;
       }
-      if (a.divisionId == null || b.divisionId == null) {
-        return a.divisionId == b.divisionId
-          ? 0
-          : (a.divisionId == null ? 1 : -1);
+      return byDivision(a.divisionId, b.divisionId);
+    }
+
+    private Integer byDivision(Id a, Id b) {
+      if (a == null || b == null) {
+        return a == b ? 0 : (a == null ? 1 : -1);
       }
-      return String.valueOf(a.divisionId)
-        .compareTo(String.valueOf(b.divisionId));
+      return String.valueOf(a).compareTo(String.valueOf(b));
     }
   }
 }
