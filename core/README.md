@@ -48,6 +48,16 @@ request is refused (`idNotText`, GEN-1.13). A third, `progress`, answers what th
 the bar's share for each step, GEN-8.22's halves, and what the build is doing now
 (`progress.rs`); the 434 progress cases pass.
 
+## Known differences from JavaScript
+
+Reading a request's JSON (serde_json with `float_roundtrip`), two kinds of number read
+differently from JavaScript's `JSON.parse`. Neither reaches a real camp:
+
+- A whole number above 2^53 stays exact here; JavaScript rounds it to the nearest double. A
+  setup never holds one.
+- A number too big for a double (`1e400`) is refused here; JavaScript reads it as Infinity. A camp
+  file written by `JSON.stringify` never holds one (it writes Infinity as null).
+
 ## WebAssembly
 
 Plain `wasm32-unknown-unknown`, no wasm-bindgen. The `.wasm` file imports nothing, so a

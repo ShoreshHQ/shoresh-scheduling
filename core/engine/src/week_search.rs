@@ -1776,6 +1776,9 @@ fn record_and_tell(
     why: &'static str,
 ) {
     record(st, moves, why);
+    if !st.watched() {
+        return;
+    }
     let m = moves
         .iter()
         .find(|(_, from, to)| from.is_some() && to.is_some())

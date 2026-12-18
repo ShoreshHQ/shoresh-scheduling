@@ -739,7 +739,9 @@ fn fill_cell(
                 {
                     held.remove(&uk);
                     // The move that filled the cell, for the screen (the outermost one is last).
-                    st.repairs.last_move = Some((ai, vacate, blocker));
+                    if st.watched() {
+                        st.repairs.last_move = Some((ai, vacate, blocker));
+                    }
                     return true;
                 }
             }
@@ -772,7 +774,7 @@ pub fn fill_repair(st: &mut WeekState) {
         st.repairs.min_budget = MIN_REPAIR_BUDGET;
         st.repairs.journal.clear();
         st.repairs.last_move = None;
-        if fill_cell(st, &cx, &u, FILL_REPAIR_DEPTH, &mut HashSet::new()) {
+        if fill_cell(st, &cx, &u, FILL_REPAIR_DEPTH, &mut HashSet::new()) && st.watched() {
             tell_move(st, &cx, &u);
         }
     }

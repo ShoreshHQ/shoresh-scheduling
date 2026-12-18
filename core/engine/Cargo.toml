@@ -12,8 +12,10 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-# float_roundtrip: a number is read as JavaScript's JSON.parse reads it, to the nearest value
-# (without it, serde_json can land one step off, as 0.094375 for 0.09437499999999999).
+# float_roundtrip: a number with a fraction or exponent is read to the nearest value, as
+# JavaScript's JSON.parse reads it (without it, serde_json can land one step off, as 0.094375 for
+# 0.09437499999999999). Not every number reads as in JavaScript: core/README.md, "Known
+# differences from JavaScript".
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [lints]
