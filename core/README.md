@@ -22,6 +22,7 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | `engine/src/week_across.rs`                                                                   | Protocol step 8, moves between days and the last resort (8.24-8.32), run from the search (`weekAcross.js`)                                                              |
 | `engine/src/week.rs`                                                                          | A whole Generate (`engine.js` generateWeek): step 1, every build, the floor and step 9, answered as the week cases hold it, with the run's rule checks                  |
 | `engine/src/progress.rs`                                                                      | What the build tells the screen at each pause: the bar and what it is doing now (`progress.js`, `engine.js` generateWeekSteps)                                          |
+| `engine/src/camp_words.rs`, `lock_gate.rs`                                                    | Rules areas ported from Apex (step 4): the camp's words read and saved (`CampLabels`, `CampWordRules`, `CampWordsSeen`), and the one lock gate (`LockGate`, LOCK-4.13)  |
 | `engine/src/js.rs`                                                                            | What the port keeps of JavaScript's own rules: truthy values, `String(value)`, text by code unit, a `Map`'s order                                                       |
 | `engine/src/canonical.rs`                                                                     | JSON written exactly as JavaScript writes it, keys sorted: the bytes the rulebook compares                                                                              |
 | `engine/src/bin/rulebook.rs`                                                                  | The shared rulebook (`rulebook/`) run against this engine                                                                                                               |
@@ -37,6 +38,8 @@ itself is that top folder, so here it is `core/`. Today it holds the start of th
 | `steps/*.json`  | Every step ported: step 1, steps 2, 3, 4-6, 8.1-8.8, 7 and 8.10-8.18 of every build a Generate makes (the first, the strict one, GEN-8.4, and the one from the imported week, GEN-8.21), and the floor (8.19-8.23): 3,622 of 3,622 pass |
 | `progress.json` | Ported: 434 of 434 pass, each Generate's points told to the screen                                                                                                                                                                      |
 | `why/*.json`    | Step 9 ported: 434 of 434 pass                                                                                                                                                                                                          |
+| `campWords/`    | Rules area from Apex: 26 of 26 pass (door calls `campWords`, `englishWords`, `campWordsSave`)                                                                                                                                           |
+| `locks/`        | Rules area from Apex: 16 of 16 pass (door call `lockGate`)                                                                                                                                                                              |
 
 Every protocol step is ported: 4,056 step cases (3,622 in `steps/`, 434 in `why/`), all passing.
 One door call, `steps`, answers every step of a camp's Generate from one run (step 1, each
@@ -66,8 +69,8 @@ component) and a Cloudflare Worker both start it with `WebAssembly.instantiate(b
 no generated JavaScript to ship, keep in step, or load as a module under Lightning Web Security.
 Text crosses as UTF-8 in the module's memory: `input(len)` gives where to write a request,
 `answer(len)` answers it and gives the answer's length, `output()` gives where the answer is
-(`scripts/engine-wasm-check.mjs` does exactly this, with the cell and at-camp cases and one whole
-week case, a Generate that builds again from the imported week). Every failure is an answer
+(`scripts/engine-wasm-check.mjs` does exactly this, with the cell and at-camp cases, every rules
+area's case, and one whole week case, a Generate that builds again from the imported week). Every failure is an answer
 (`{"failure":{"kind":"refused",...}}`), never a trap. Still, a doorway component must not trust an
 instance after a trap (the build aborts on a panic, which leaves the instance broken) or after
 `input()` gives 0 (no room): it starts a fresh instance from the same bytes and asks once more,

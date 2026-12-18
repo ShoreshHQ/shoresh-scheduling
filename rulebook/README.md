@@ -17,6 +17,9 @@ This folder sits at the top of the repository for now. When the repository is la
 | `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)            |
 | `cases/progress.json`             | Each week case's progress points: what its Generate tells the screen as it builds (below)             |
 | `cases/work.json`                 | Each week case's run work: the rule checks over its whole Generate (below)                            |
+| `cases/campWords/cases.json`      | The camp's words, read and saved (a rules area, below)                                                |
+| `cases/locks/cases.json`          | The one lock gate, LOCK-4.13 (a rules area, below)                                                    |
+| `js/apexCases.js`                 | Writes each rules area's cases into its Apex test (`npm run rulebook:apex`; below)                    |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
 | `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
 | `js/adapter.js`                   | Turns a case's neutral camp into what today's engine takes (and back, for making cases)               |
@@ -154,6 +157,57 @@ step 9, write the why (`docs/engine/protocol.md`, step 9), on the week that buil
 
 `npm run rulebook:why` makes them from the week cases (`harvest/makeWhy.js`, through the same
 step watcher as the step cases); CI checks them (`__tests__/why-*.test.js`).
+
+## A rules case
+
+Rules that live in Apex today, not in the engine (the conversion plan's step 4: camp words, locks,
+then elective seats and the other areas in `docs/conversion/core.md`, section 3), get a folder
+each, `cases/<area>/cases.json`:
+
+```json
+{
+  "area": "locks",
+  "cases": [
+    {
+      "id": "lock-006",
+      "name": "Makes a locked placement longer",
+      "protocol": ["LOCK-4.13"],
+      "ask": {
+        "call": "lockGate",
+        "was": ["", "A:a1", ""],
+        "now": ["", "A:a1", "^A:a1"],
+        "locked": ["", "1", ""]
+      },
+      "reply": { "answer": { "kept": 1 } }
+    }
+  ]
+}
+```
+
+- **`ask`** is a request to the core's door exactly as a part sends it; **`reply`** is the whole
+  reply, an answer or a failure (`{"failure":{"kind":"refused","problem":{...}}}`, kinds and
+  problems as `docs/conversion/core-shape.md` gives them: data, no words).
+- **`says`**, on a case that refuses: the sentence a person sees today, as Apex words it. Rust
+  doesn't say it yet (the wording step isn't ported); the Apex test holds Apex to it.
+- The cases are made from today's behaviour, which is Apex's: where the protocol says otherwise,
+  the case keeps what Apex does and `docs/conversion/register.md` lists the difference.
+- **Three runners pass every case.** The Rust runner (`core/engine/src/bin/rulebook.rs`, `RULES`)
+  and the WebAssembly check (`scripts/engine-wasm-check.mjs`) send each `ask` through the door
+  and compare the reply byte for byte. An Apex test (`<Area>CasesTest`, with `RulebookCases`)
+  passes the same cases through today's Apex, in the test org's run. Apex can't read a file,
+  and a static resource would be installed with the app, so the test holds the cases as text,
+  one string per case, between two marker lines: `npm run rulebook:apex` writes them from the
+  case file, and `__tests__/apexCases.test.js` fails when they differ. Nothing a camp installs
+  changes but test code.
+- **A new area** (elective seats next): its folder and cases, its door calls, its folder in the
+  Rust runner's `RULES` and the WebAssembly check's list, an Apex test with the two marker lines,
+  and its row in `js/apexCases.js` `AREAS`. Prove each case can fail: break the rule it guards
+  and see it fail in every runner.
+
+| Area        | Cases | Door calls                                   | Apex test            | Apex today                                                                  |
+| ----------- | ----- | -------------------------------------------- | -------------------- | --------------------------------------------------------------------------- |
+| `campWords` | 26    | `campWords`, `englishWords`, `campWordsSave` | `CampWordsCasesTest` | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf` |
+| `locks`     | 16    | `lockGate`                                   | `LockGateCasesTest`  | `LockGate.firstKept`                                                        |
 
 ## What is compared, byte for byte
 
