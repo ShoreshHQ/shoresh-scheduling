@@ -15,7 +15,8 @@ const classes = path.join(root, "force-app/main/default/classes");
 const AREAS = [
   { area: "campWords", test: "CampWordsCasesTest" },
   { area: "locks", test: "LockGateCasesTest" },
-  { area: "learned", test: "LearnedCasesTest" }
+  { area: "learned", test: "LearnedCasesTest" },
+  { area: "seatRules", test: "ElectiveSeatRulesCasesTest" }
 ];
 
 const BEGIN = "  // Cases from rulebook/cases/";
