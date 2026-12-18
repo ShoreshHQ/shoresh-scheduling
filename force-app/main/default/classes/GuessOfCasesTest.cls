@@ -42,6 +42,10 @@ private class GuessOfCasesTest {
       if (recordId != null) {
         // The case's record id, as the question's last part, made a real Id of its kind.
         Integer at = question.lastIndexOf('|' + caseId);
+        Assert.isTrue(
+          at >= 0,
+          testCase.get('id') + ': the record\'s id is not in its question'
+        );
         question =
           question.substring(0, at + 1) +
           recordId +

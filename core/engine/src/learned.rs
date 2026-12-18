@@ -316,7 +316,8 @@ pub const GUESSED_FIELDS: [(&str, &[&str]); 4] = [
 /// is "guessed|<season>|<kind>|<program or set>|<name>|<field>|<record id>", split at every "|"
 /// as Apex splits it (escapes not read; empty parts at the end dropped), seven parts at least.
 /// `record` is what the platform says the question's last part names, `{ id, kind }`: the
-/// record's id as the platform writes it and its kind, or null when the part names no record.
+/// record's id as the platform writes it (on Salesforce, the 18-character Id, as Apex writes an
+/// Id in text) and its kind, or null when the part names no record.
 /// The core never reads a kind from an id's shape (register 64).
 pub fn guess_of(request: &Value) -> Value {
     let question = text(request, "question").unwrap_or("");

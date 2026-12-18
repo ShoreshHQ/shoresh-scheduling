@@ -37,3 +37,27 @@ it.each([
   }
   expect(missing).toEqual([]);
 });
+
+// The other way: every code point in the table is one this Node matches, or one its Unicode
+// hasn't given a meaning yet (\p{Cn}) when the table is from a newer Unicode. From the same
+// Unicode as the table's header, the table is exactly this Node's.
+const tableUnicode = /from Unicode ([0-9.]+)/.exec(rust)[1];
+it.each([
+  ["LETTERS", /^\p{L}$/u],
+  ["NUMBERS", /^\p{N}$/u]
+])(
+  "every code point of %s is one this Node matches, or unassigned",
+  (name, re) => {
+    const same = tableUnicode === process.versions.unicode;
+    const wrong = [];
+    for (const [a, b] of table(name)) {
+      for (let c = a; c <= b; c += 1) {
+        const ch = String.fromCodePoint(c);
+        if (!re.test(ch) && (same || !/^\p{Cn}$/u.test(ch))) {
+          wrong.push(c.toString(16));
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  }
+);

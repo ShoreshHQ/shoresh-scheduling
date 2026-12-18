@@ -150,6 +150,29 @@ T(
   "similar|activity|xc12|x1c2|Xc12|X1c2",
   "a"
 );
+T("A meal in its program", "kind|Lunch|Junior Camp", "fixed");
+T("A stem lower-cased beyond English letters", "kind|\u00c4PFEL 2", "fixed");
+T(
+  "A name ending in a character JavaScript doesn't trim",
+  "kind|Lunch 2\u0085",
+  "fixed"
+);
+T("A stem's length in UTF-16 units", "kind|\u{1d49c}\u{1d49c} 2", "fixed");
+T(
+  "Names folded beyond English letters",
+  "similar|activity|x|y|\u00c4rzte|\u00e4rzte",
+  "a"
+);
+T(
+  "An ending after a stem of four UTF-16 units",
+  "similar|activity|x|y|\u{1d49c}\u{1d49c}|\u{1d49c}\u{1d49c}s",
+  "a"
+);
+T(
+  "One letter apart after a stem of four UTF-16 units",
+  "similar|activity|x|y|\u{1d49c}\u{1d49c}b|\u{1d49c}\u{1d49c}c",
+  "a"
+);
 T("Not a list answer", "list|Swim, Art", "keep");
 T("A group read as one", "split|Bunks 1-4", "keep");
 T("A group read as one, split", "split|Bunks 1-4", "split");
@@ -314,6 +337,73 @@ P(
   ],
   ["MEMO-3.4"]
 );
+P(
+  "List patterns in code-unit order of their marks",
+  [
+    row("list|A; B", "one", D1),
+    row("list|C; D", "one", D2),
+    row("list|A/B", "one", D1),
+    row("list|C/D", "one", D2),
+    row("list|A, B", "one", D1),
+    row("list|C, D", "one", D2)
+  ],
+  ["MEMO-3.4"]
+);
+P(
+  "Patterns by UTF-16 code unit, not by character",
+  [
+    row("kind|\uff71bcd 1", "fixed", D1),
+    row("kind|\uff71bcd 2", "fixed", D2),
+    row("kind|\u{1d49c}bcd 1", "fixed", D1),
+    row("kind|\u{1d49c}bcd 2", "fixed", D2)
+  ],
+  ["MEMO-3.4"]
+);
+P(
+  "Hour 24 is the next day's start",
+  [
+    row("kind|Lunch 1", "fixed", "2026-06-01T23:00:00Z"),
+    row("kind|Lunch 2", "fixed", "2026-06-01T24:00:00Z")
+  ],
+  ["MEMO-3.4"]
+);
+P(
+  "Hour 24 with a second past is no time",
+  [
+    row("kind|Lunch 1", "fixed", "2026-06-01T23:00:00Z"),
+    row("kind|Lunch 2", "fixed", "2026-06-01T24:00:01Z")
+  ],
+  ["MEMO-3.4"]
+);
+P(
+  "A fraction's digits past three are cut, not rounded",
+  [
+    row("kind|Lunch 1", "fixed", "2026-06-01T10:00:00.1239Z"),
+    row("kind|Lunch 2", "fixed", "2026-06-01T10:00:00.124Z")
+  ],
+  ["MEMO-3.4"]
+);
+P(
+  "An offset of 24 hours is no time",
+  [
+    row("kind|Lunch 1", "fixed", "2026-06-01T10:00:00Z"),
+    row("kind|Lunch 2", "fixed", "2026-06-02T10:00:00+24:00")
+  ],
+  ["MEMO-3.4"]
+);
+P(
+  "A meal pattern in its program",
+  [
+    row("kind|Lunch|Junior Camp", "fixed", D1),
+    row("kind|Dinner|Junior Camp", "fixed", D2)
+  ],
+  ["MEMO-3.1"]
+);
+P("From a suggestion as any value JavaScript counts as true", [
+  row("kind|Lunch 1", "fixed", D1, { fromSuggestion: 1 }),
+  row("kind|Lunch 2", "fixed", D2, { fromSuggestion: "yes" }),
+  row("kind|Lunch 3", "fixed", D3, { fromSuggestion: 1 })
+]);
 P("A question read from question when there is no key", [
   { question: "kind|Lunch 1", answer: "fixed", savedAt: D1 },
   { key: null, question: "kind|Lunch 2", answer: "fixed", savedAt: D2 }
