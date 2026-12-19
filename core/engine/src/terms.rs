@@ -170,6 +170,11 @@ impl Terms {
         if own { w } else { w.to_lowercase() }
     }
 
+    /// The plural on its own: "Groups" or the camp's "Bunks".
+    pub fn p(&self, term: &str) -> String {
+        self.word(term, true).0
+    }
+
     /// The plural inside a sentence.
     pub fn p_in(&self, term: &str) -> String {
         let (w, own) = self.word(term, true);

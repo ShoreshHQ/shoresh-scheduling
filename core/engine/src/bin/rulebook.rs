@@ -68,6 +68,7 @@ const RULES: &[&str] = &[
     "learned/",
     "seatRules/",
     "patterns/",
+    "learnedScreen/",
 ];
 
 /// Case folders not ported yet: every file in them is counted, none is run.

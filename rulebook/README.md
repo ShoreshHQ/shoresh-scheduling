@@ -10,27 +10,28 @@ This folder sits at the top of the repository for now. When the repository is la
 
 ## What is here
 
-| Path                              | What it holds                                                                                                 |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                           |
-| `cases/steps/<test file>.json`    | The step cases: the state after each ported protocol step of each week case's build (below)                   |
-| `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)                    |
-| `cases/progress.json`             | Each week case's progress points: what its Generate tells the screen as it builds (below)                     |
-| `cases/work.json`                 | Each week case's run work: the rule checks over its whole Generate (below)                                    |
-| `cases/seats/<test file>.json`    | The seat cases: the elective seat solver given an input, and the seats it answers (below)                     |
-| `cases/campWords/cases.json`      | The camp's words, read and saved (a rules area, below)                                                        |
-| `cases/locks/cases.json`          | The one lock gate, LOCK-4.13 (a rules area, below)                                                            |
-| `cases/learned/cases.json`        | Learned answers' rules from Apex, MEMO-2.1, 4.4, 4.5, 8.1 (a rules area, below)                               |
-| `cases/seatRules/cases.json`      | The pure elective seat rules: limits, elective times, seat counts, Assign's save checks (a rules area, below) |
+| Path                              | What it holds                                                                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `cases/week/<test file>.json`     | The week cases, one per line, grouped by the engine test that first built each camp                                                       |
+| `cases/steps/<test file>.json`    | The step cases: the state after each ported protocol step of each week case's build (below)                                               |
+| `cases/why/<test file>.json`      | The step 9 cases: what step 9 was given and said of each week case's finished week (below)                                                |
+| `cases/progress.json`             | Each week case's progress points: what its Generate tells the screen as it builds (below)                                                 |
+| `cases/work.json`                 | Each week case's run work: the rule checks over its whole Generate (below)                                                                |
+| `cases/seats/<test file>.json`    | The seat cases: the elective seat solver given an input, and the seats it answers (below)                                                 |
+| `cases/campWords/cases.json`      | The camp's words, read and saved (a rules area, below)                                                                                    |
+| `cases/locks/cases.json`          | The one lock gate, LOCK-4.13 (a rules area, below)                                                                                        |
+| `cases/learned/cases.json`        | Learned answers' rules from Apex, MEMO-2.1, 4.4, 4.5, 8.1 (a rules area, below)                                                           |
+| `cases/seatRules/cases.json`      | The pure elective seat rules: limits, elective times, seat counts, Assign's save checks (a rules area, below)                             |
 | `cases/patterns/cases.json`       | The patterns in remembered answers and what they suggest, from JS, MEMO-3.1 to 3.4, 4.1, 4.5, 5.1, 6.5, 6.9 to 6.11 (a rules area, below) |
-| `js/apexCases.js`                 | Writes each rules area's cases into its Apex test (`npm run rulebook:apex`; below)                            |
-| `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                        |
-| `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`)         |
-| `js/adapter.js`                   | Turns a case's neutral camp into what today's engine takes (and back, for making cases)                       |
-| `js/canonical.js`                 | What is compared, and how it is written out for the byte-for-byte check                                       |
-| `js/weeks.js`, `__tests__/`       | The runner: Jest, in CI's LWC Jest job                                                                        |
-| `core/engine/src/bin/rulebook.rs` | The Rust engine's runner (`core/README.md`), in CI's "Core engine on ..." jobs: every case file               |
-| `harvest/`                        | How the week cases were made (below); never run by CI                                                         |
+| `cases/learnedScreen/cases.json`  | "What Shoresh has learned" in camp words, from JS, MEMO-6.7, 6.8, 7.2, 7.5, 7.6 (a rules area, below)                                     |
+| `js/apexCases.js`                 | Writes each rules area's cases into its Apex test (`npm run rulebook:apex`; below)                                                        |
+| `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                                                    |
+| `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`)                                     |
+| `js/adapter.js`                   | Turns a case's neutral camp into what today's engine takes (and back, for making cases)                                                   |
+| `js/canonical.js`                 | What is compared, and how it is written out for the byte-for-byte check                                                                   |
+| `js/weeks.js`, `__tests__/`       | The runner: Jest, in CI's LWC Jest job                                                                                                    |
+| `core/engine/src/bin/rulebook.rs` | The Rust engine's runner (`core/README.md`), in CI's "Core engine on ..." jobs: every case file                                           |
+| `harvest/`                        | How the week cases were made (below); never run by CI                                                                                     |
 
 ## A week case
 
@@ -202,8 +203,9 @@ each, `cases/<area>/cases.json`:
   and a static resource would be installed with the app, so the test holds the cases as text,
   one string per case, between two marker lines: `npm run rulebook:apex` writes them from the
   case file, and `__tests__/apexCases.test.js` fails when they differ. Nothing a camp installs
-  changes but test code. An area whose rules are JavaScript today (`patterns`) has no Apex test:
-  a Jest test passes its cases through today's JavaScript instead (`__tests__/patterns.test.js`).
+  changes but test code. An area whose rules are JavaScript today (`patterns`, `learnedScreen`) has no Apex test:
+  a Jest test passes its cases through today's JavaScript instead (`__tests__/patterns.test.js`,
+  `__tests__/learnedScreen.test.js`).
 - **A new area** (the rest of elective seats next): its folder and cases, its door calls, its folder in the
   Rust runner's `RULES` and the WebAssembly check's list, an Apex test with the two marker lines,
   and its row in `js/apexCases.js` `AREAS` (an area split over several tests names each test's
@@ -215,13 +217,14 @@ each, `cases/<area>/cases.json`:
   test holds 20 per method, and fails if the cases outgrow its methods). Above about 100 KB of cases in an area, split them into several written test classes,
   one per slice (by call, or by case number), each between its own marker lines.
 
-| Area        | Cases | Door calls                                                                                                                                      | Apex test                                                                                                                       | Apex today                                                                                                                                               |
-| ----------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `campWords` | 30    | `campWords`, `englishWords`, `campWordsSave`                                                                                                    | `CampWordsCasesTest`                                                                                                            | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf`                                                                              |
-| `locks`     | 17    | `lockGate`                                                                                                                                      | `LockGateCasesTest`                                                                                                             | `LockGate.firstKept`                                                                                                                                     |
-| `learned`   | 83    | `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOf`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart` | `LearnedCasesTest`, `GuessOfCasesTest` (guessOf)                                                                                | `LearnedChoices.allows`, `LearnedAnswers.forgetPattern`, `ImportAnswers.keyOf` and `rememberEach`, `SetupGuessValues`                                    |
-| `seatRules` | 56    | `seatLimit`, `electiveTimes`, `seatCounts`, `linkedSeats`, `seatsSeen`, `seatDifference`                                                        | `ElectiveSeatRulesCasesTest` (with `ElectiveSeatRulesCases`, `ElectiveSeatCountsCases`, `ElectiveSeatSaveCases`, `RulebookIds`) | `ElectiveSeatCounts`, `ElectiveSeatTally.freeSeats`, `ElectiveTimes` (with `offer`), `ElectiveOpenness`, `ElectiveLinkedSeats`, `ElectiveSeatDifference` |
-| `patterns`  | 277   | `patternTemplates`, `patterns`, `patternSuggestions`, `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose`, `fromAnswers` | none: JS (`__tests__/patterns.test.js`, through `js/patternCalls.js`; made by `npm run rulebook:patterns`) | none: the screens' `c/patterns` (with `campWords.js`), `c/terms` listed and shortDate, and `c/importEngine` names.js |
+| Area            | Cases | Door calls                                                                                                                                                     | Apex test                                                                                                                                                              | Apex today                                                                                                                                               |
+| --------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `campWords`     | 30    | `campWords`, `englishWords`, `campWordsSave`                                                                                                                   | `CampWordsCasesTest`                                                                                                                                                   | `CampLabels`, `CampWordRules`, `CampWordsSeen`, `CampWordRecords.changesOf`                                                                              |
+| `locks`         | 17    | `lockGate`                                                                                                                                                     | `LockGateCasesTest`                                                                                                                                                    | `LockGate.firstKept`                                                                                                                                     |
+| `learned`       | 83    | `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOf`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart`                | `LearnedCasesTest`, `GuessOfCasesTest` (guessOf)                                                                                                                       | `LearnedChoices.allows`, `LearnedAnswers.forgetPattern`, `ImportAnswers.keyOf` and `rememberEach`, `SetupGuessValues`                                    |
+| `seatRules`     | 56    | `seatLimit`, `electiveTimes`, `seatCounts`, `linkedSeats`, `seatsSeen`, `seatDifference`                                                                       | `ElectiveSeatRulesCasesTest` (with `ElectiveSeatRulesCases`, `ElectiveSeatCountsCases`, `ElectiveSeatSaveCases`, `RulebookIds`)                                        | `ElectiveSeatCounts`, `ElectiveSeatTally.freeSeats`, `ElectiveTimes` (with `offer`), `ElectiveOpenness`, `ElectiveLinkedSeats`, `ElectiveSeatDifference` |
+| `patterns`      | 287   | `patternTemplates`, `patterns`, `patternSuggestions`, `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose`, `fromAnswers`, `staleAuto`, `autoAppliedIn` | none: JS (`__tests__/patterns.test.js`, through `js/patternCalls.js`; made by `npm run rulebook:patterns`)                                                             | none: the screens' `c/patterns` (with `campWords.js`), `c/terms` listed and shortDate, and `c/importEngine` names.js                                     |
+| `learnedScreen` | 311   | `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`, `learnedIsAnswer`, `learnedHistory`                                 | none: JS (`__tests__/learnedScreen.test.js`, through `js/learnedScreenCalls.js`; made by `npm run rulebook:learnedScreen`, which also writes the core's `headings.rs`) | none: the screens' `c/learned` (kinds.js, view.js, builtIn.js, history.js), with `c/lists` headings and `c/terms`                                        |
 
 `seatRules` cases name records by short ids; its Apex test makes up Ids for them in the order of
 the case's ids, so every sort comes out the same, and writes the answer back in the case's ids.

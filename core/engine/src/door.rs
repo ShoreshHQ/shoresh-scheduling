@@ -31,7 +31,11 @@
 //! - `patternTemplates` and `patterns` answer the patterns in a camp's remembered answers
 //!   (`patterns.rs`; the rulebook's `patterns/` cases), and `patternSuggestions`,
 //!   `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose` and `fromAnswers` what they
-//!   suggest on an import's questions (`suggestions.rs`; the same cases)
+//!   suggest on an import's questions (`suggestions.rs`; the same cases), with `staleAuto` and
+//!   `autoAppliedIn`
+//! - `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`,
+//!   `learnedIsAnswer` and `learnedHistory` answer "What Shoresh has learned" in camp words
+//!   (`learned_screen.rs`, `learned_history.rs`; the rulebook's `learnedScreen/` cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -207,6 +211,16 @@ fn call(request: &str) -> Result<Value, Failure> {
         "withLearning" => crate::suggestions::ask_with_learning(&request),
         "whose" => Ok(crate::suggestions::ask_whose(&request)),
         "fromAnswers" => crate::suggestions::ask_from_answers(&request),
+        "staleAuto" => crate::suggestions::ask_stale_auto(&request),
+        "autoAppliedIn" => crate::suggestions::ask_auto_applied_in(&request),
+        // "What Shoresh has learned" in camp words (MEMO-6.7, 6.8, 7.2, 7.5, 7.6).
+        "learnedDescribe" => Ok(crate::learned_screen::ask_describe(&request)),
+        "learnedRow" => Ok(crate::learned_screen::ask_row(&request)),
+        "learnedPatternRows" => Ok(crate::learned_screen::ask_pattern_rows(&request)),
+        "learnedBuiltIn" => Ok(crate::learned_screen::ask_built_in(&request)),
+        "learnedMatches" => Ok(crate::learned_screen::ask_matches(&request)),
+        "learnedIsAnswer" => Ok(crate::learned_screen::ask_is_answer(&request)),
+        "learnedHistory" => Ok(crate::learned_screen::ask_history(&request)),
         "guessOften" | "guessWho" | "guessTarget" | "guessPeriods" | "keyPart" => {
             crate::learned::guess(name, &request)
         }
