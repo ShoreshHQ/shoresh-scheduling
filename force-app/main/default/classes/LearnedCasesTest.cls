@@ -2,7 +2,7 @@
  * The rulebook's learned-answers cases (rulebook/cases/learned/cases.json) passed by today's
  * Apex: LearnedChoices.allows (MEMO-4.4), LearnedAnswers.forgetPattern (MEMO-4.5, MEMO-3.1),
  * ImportAnswers.keyOf and rememberEach (MEMO-2.1), and SetupGuessValues (MEMO-8.1): the same
- * cases the Rust core passes. Each case asking of a camp's answers has a synthetic camp of its
+ * cases the Rust core passes. What a guess's question is about is GuessOfCasesTest's. Each case asking of a camp's answers has a synthetic camp of its
  * own, set up before it is asked. An answer's key is compared with the case's camp in place of
  * the synthetic camp's Id; the digest after it is compared exactly.
  */
@@ -325,7 +325,6 @@ private class LearnedCasesTest {
     return raw == null ? null : Decimal.valueOf(String.valueOf(raw));
   }
 
-  /** A camp's answers, by question, each with whether it is the record saved before. */
   /** Each camp's answers, by question: one query. */
   private static Map<Id, Map<String, ImportAnswer__c>> answersByCamp(
     List<Camp__c> camps

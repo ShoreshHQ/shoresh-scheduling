@@ -68,5 +68,19 @@
 {"id":"periods-003","name":"A period whose time block has no name","protocol":["MEMO-8.1"],"ask":{"call":"guessPeriods","times":[{"weekday":"Monday","block":null}]},"reply":{"answer":{"value":"monday/null"}}},
 {"id":"part-001","name":"A bar in a name is escaped","protocol":["MEMO-8.1"],"ask":{"call":"keyPart","value":"Swim|Art"},"reply":{"answer":{"value":"Swim\\|Art"}}},
 {"id":"part-002","name":"A backslash in a name is escaped","protocol":["MEMO-8.1"],"ask":{"call":"keyPart","value":"Arts\\Crafts"},"reply":{"answer":{"value":"Arts\\\\Crafts"}}},
-{"id":"part-003","name":"No name is nothing","protocol":["MEMO-8.1"],"ask":{"call":"keyPart","value":null},"reply":{"answer":{"value":""}}}
+{"id":"part-003","name":"No name is nothing","protocol":["MEMO-8.1"],"ask":{"call":"keyPart","value":null},"reply":{"answer":{"value":""}}},
+{"id":"guess-001","name":"Times a week guessed for an activity","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity||Swim|often|a1","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":"a1|often"}}},
+{"id":"guess-002","name":"Who can do an activity, guessed","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity||Swim|who|a1","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":"a1|who"}}},
+{"id":"guess-003","name":"How many groups fit a place, guessed","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Location||Pool|fits|l1","record":{"id":"l1","kind":"Location"}},"reply":{"answer":{"guess":"l1|fits"}}},
+{"id":"guess-004","name":"A group's division, guessed","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Group|Junior Camp|Bunk 1|division|g1","record":{"id":"g1","kind":"Group"}},"reply":{"answer":{"guess":"g1|division"}}},
+{"id":"guess-005","name":"A linked choice's periods, guessed","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|LinkedChoice|Set A|Swim + Art|periods|k1","record":{"id":"k1","kind":"LinkedChoice"}},"reply":{"answer":{"guess":"k1|periods"}}},
+{"id":"guess-006","name":"A field the record's kind can't have guessed","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity||Swim|fits|a1","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":null}}},
+{"id":"guess-007","name":"A field in other capitals","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity||Swim|Often|a1","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":null}}},
+{"id":"guess-008","name":"A record of a kind with no guesses","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Camp||Maple|often|c1","record":{"id":"c1","kind":"Camp"}},"reply":{"answer":{"guess":null}}},
+{"id":"guess-009","name":"A last part that names no record","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity||Swim|often|nope","record":null},"reply":{"answer":{"guess":null}}},
+{"id":"guess-010","name":"Fewer than seven parts","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity|Swim|often|a1","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":null}}},
+{"id":"guess-011","name":"Empty parts at the end are dropped","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity||Swim|often|a1||","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":"a1|often"}}},
+{"id":"guess-012","name":"An escaped bar in a name still splits","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity||Swim\\|Art|often|a1","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":"a1|often"}}},
+{"id":"guess-013","name":"Not a guess's question","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"kind|Lunch","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":null}}},
+{"id":"guess-014","name":"No question","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":null,"record":null},"reply":{"answer":{"guess":null}}}
 ]}

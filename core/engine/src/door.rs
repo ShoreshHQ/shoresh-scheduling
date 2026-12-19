@@ -24,9 +24,11 @@
 //!   `{"kept":null}` (`lock_gate.rs`; the rulebook's `locks/` cases)
 //! - `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember` and the guess values
 //!   (`guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart`) answer the learned
-//!   answers' rules (`learned.rs`; the rulebook's `learned/` cases)
+//!   answers' rules (`learned.rs`; the rulebook's `learned/` cases), with `guessOf`
 //! - `seatLimit`, `electiveTimes` and `seatCounts` answer the pure elective seat rules
 //!   (`seat_rules.rs`; the rulebook's `seatRules/` cases)
+//! - `patternTemplates` and `patterns` answer the patterns in a camp's remembered answers
+//!   (`patterns.rs`; the rulebook's `patterns/` cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -190,6 +192,10 @@ fn call(request: &str) -> Result<Value, Failure> {
         "forgetPattern" => crate::learned::forget_pattern(&request),
         "answerKey" => crate::learned::answer_key(&request),
         "answersRemember" => crate::learned::remember(&request),
+        "guessOf" => Ok(crate::learned::guess_of(&request)),
+        // The patterns in a camp's remembered answers (MEMO-3.1 to 3.4, 4.1, 4.5).
+        "patternTemplates" => Ok(crate::patterns::ask_templates(&request)),
+        "patterns" => crate::patterns::ask_patterns(&request),
         "guessOften" | "guessWho" | "guessTarget" | "guessPeriods" | "keyPart" => {
             crate::learned::guess(name, &request)
         }
