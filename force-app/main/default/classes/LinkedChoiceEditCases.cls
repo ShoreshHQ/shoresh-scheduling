@@ -96,7 +96,8 @@ public class LinkedChoiceEditCases {
     edit.divisionsOff = divisionsOf(ask.get('divisionsOff'));
     Map<String, Object> placed = (Map<String, Object>) ask.get('placed');
     LinkedChoicePlaces.Places places = new LinkedChoicePlaces.Places();
-    places.complete = placed.get('complete') == true;
+    // Complete unless the case says otherwise, as Places starts.
+    places.complete = placed.get('complete') != false;
     for (Map<String, Object> c : rows(placed.get('cells'))) {
       LinkedChoicePlaces.Cell cell = new LinkedChoicePlaces.Cell();
       cell.weekday = (String) c.get('weekday');

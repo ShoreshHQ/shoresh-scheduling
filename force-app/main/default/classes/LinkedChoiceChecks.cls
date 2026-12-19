@@ -118,7 +118,8 @@ public with sharing class LinkedChoiceChecks {
 
   /**
    * What a refusal names (a period or a division) and whether every schedule was read, as its
-   * sentence says them: kept for the rulebook's cases (LinkedChoiceEditCases).
+   * sentence says them: kept for the rulebook's cases (LinkedChoiceEditCases). It calls places(),
+   * so call it only once places() has been read, or it may run a query.
    */
   public void noteRefused(Map<String, Object> about) {
     about.put('complete', places().complete);

@@ -375,7 +375,11 @@ pub fn linked_choice_edit(request: &Value) -> Result<Value, Failure> {
     let sits: HashSet<String> = periods(Some(&Value::Array(cells.to_vec())), "placed")?
         .into_iter()
         .collect();
-    let complete = ticked(placed.get("complete"), "placed")?;
+    // Every schedule was read unless the part says otherwise (Apex's Places starts complete).
+    let complete = match placed.get("complete") {
+        None | Some(Value::Null) => true,
+        given => ticked(given, "placed")?,
+    };
     let on_periods = rows(request.get("periodsOn"), "periodsOn")?;
     for (key, period) in periods(request.get("periodsOn"), "periodsOn")?
         .into_iter()
