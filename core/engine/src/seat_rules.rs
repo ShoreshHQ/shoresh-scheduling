@@ -18,7 +18,7 @@ use crate::camp_words::same_text;
 use crate::failure::{Failure, Problem};
 use crate::js::compare_text;
 
-fn missing(field: &'static str) -> Failure {
+pub(crate) fn missing(field: &'static str) -> Failure {
     Failure::Refused {
         problem: Problem {
             field: Some(field),
@@ -28,7 +28,7 @@ fn missing(field: &'static str) -> Failure {
 }
 
 /// Text, or None for null or left out; anything else refuses the request, naming `field`.
-fn opt_text(v: Option<&Value>, field: &'static str) -> Result<Option<String>, Failure> {
+pub(crate) fn opt_text(v: Option<&Value>, field: &'static str) -> Result<Option<String>, Failure> {
     match v {
         None | Some(Value::Null) => Ok(None),
         Some(Value::String(s)) => Ok(Some(s.clone())),
@@ -36,12 +36,12 @@ fn opt_text(v: Option<&Value>, field: &'static str) -> Result<Option<String>, Fa
     }
 }
 
-fn text(v: Option<&Value>, field: &'static str) -> Result<String, Failure> {
+pub(crate) fn text(v: Option<&Value>, field: &'static str) -> Result<String, Failure> {
     opt_text(v, field)?.ok_or_else(|| missing(field))
 }
 
 /// A whole number (the fields hold no decimals), or None for null or left out.
-fn opt_int(v: Option<&Value>, field: &'static str) -> Result<Option<i64>, Failure> {
+pub(crate) fn opt_int(v: Option<&Value>, field: &'static str) -> Result<Option<i64>, Failure> {
     match v {
         None | Some(Value::Null) => Ok(None),
         Some(n) => n.as_i64().map(Some).ok_or_else(|| missing(field)),
@@ -49,7 +49,7 @@ fn opt_int(v: Option<&Value>, field: &'static str) -> Result<Option<i64>, Failur
 }
 
 /// Ticked only when true (Apex `== true`); null or left out is not.
-fn ticked(v: Option<&Value>, field: &'static str) -> Result<bool, Failure> {
+pub(crate) fn ticked(v: Option<&Value>, field: &'static str) -> Result<bool, Failure> {
     match v {
         None | Some(Value::Null) => Ok(false),
         Some(Value::Bool(b)) => Ok(*b),
@@ -57,7 +57,7 @@ fn ticked(v: Option<&Value>, field: &'static str) -> Result<bool, Failure> {
     }
 }
 
-fn list<'a>(request: &'a Value, field: &'static str) -> Result<&'a Vec<Value>, Failure> {
+pub(crate) fn list<'a>(request: &'a Value, field: &'static str) -> Result<&'a Vec<Value>, Failure> {
     request
         .get(field)
         .and_then(Value::as_array)
@@ -65,7 +65,7 @@ fn list<'a>(request: &'a Value, field: &'static str) -> Result<&'a Vec<Value>, F
 }
 
 /// A day as Apex writes a date, "2027-07-06".
-fn day_of(v: Option<&Value>, field: &'static str) -> Result<String, Failure> {
+pub(crate) fn day_of(v: Option<&Value>, field: &'static str) -> Result<String, Failure> {
     let day = text(v, field)?;
     let shaped = day.len() == 10
         && day.bytes().enumerate().all(|(i, c)| {
@@ -79,7 +79,7 @@ fn day_of(v: Option<&Value>, field: &'static str) -> Result<String, Failure> {
 }
 
 /// How Apex writes a missing value in a key.
-fn or_null(v: Option<&str>) -> &str {
+pub(crate) fn or_null(v: Option<&str>) -> &str {
     v.unwrap_or("null")
 }
 
