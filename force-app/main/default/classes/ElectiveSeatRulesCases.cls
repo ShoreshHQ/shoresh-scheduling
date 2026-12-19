@@ -20,6 +20,13 @@ public class ElectiveSeatRulesCases {
     Activity__c.SObjectType
   );
 
+  // Assign seats' save checks: ElectiveSeatSaveCases.
+  private static final Set<String> SAVE_CALLS = new Set<String>{
+    'linkedSeats',
+    'seatsSeen',
+    'seatDifference'
+  };
+
   private ElectiveSeatRulesCases(Map<String, Object> given) {
     ask = given;
   }
@@ -30,6 +37,9 @@ public class ElectiveSeatRulesCases {
     String call = (String) ask.get('call');
     if (call == 'seatLimit') {
       return rules.seatLimit();
+    }
+    if (SAVE_CALLS.contains(call)) {
+      return new ElectiveSeatSaveCases(ask).answer();
     }
     return call == 'electiveTimes'
       ? rules.electiveTimes()

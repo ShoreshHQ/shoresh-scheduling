@@ -26,9 +26,12 @@
 //!   (`guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart`) answer the learned
 //!   answers' rules (`learned.rs`; the rulebook's `learned/` cases), with `guessOf`
 //! - `seatLimit`, `electiveTimes` and `seatCounts` answer the pure elective seat rules
-//!   (`seat_rules.rs`; the rulebook's `seatRules/` cases)
+//!   (`seat_rules.rs`; the rulebook's `seatRules/` cases), and `linkedSeats`, `seatsSeen` and
+//!   `seatDifference` Assign seats' save checks (`seat_saves.rs`; the same cases)
 //! - `patternTemplates` and `patterns` answer the patterns in a camp's remembered answers
-//!   (`patterns.rs`; the rulebook's `patterns/` cases)
+//!   (`patterns.rs`; the rulebook's `patterns/` cases), and `patternSuggestions`,
+//!   `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose` and `fromAnswers` what they
+//!   suggest on an import's questions (`suggestions.rs`; the same cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -196,6 +199,14 @@ fn call(request: &str) -> Result<Value, Failure> {
         // The patterns in a camp's remembered answers (MEMO-3.1 to 3.4, 4.1, 4.5).
         "patternTemplates" => Ok(crate::patterns::ask_templates(&request)),
         "patterns" => crate::patterns::ask_patterns(&request),
+        // What they suggest on an import's questions (MEMO-3.3, 5.1, 6.5, 6.9 to 6.11), the
+        // answers to remember with them, and whose answers a card names.
+        "patternSuggestions" => crate::suggestions::ask_suggestions(&request),
+        "builtInSuggestion" => Ok(crate::suggestions::ask_built_in(&request)),
+        "autoAnswers" => crate::suggestions::ask_auto_answers(&request),
+        "withLearning" => crate::suggestions::ask_with_learning(&request),
+        "whose" => Ok(crate::suggestions::ask_whose(&request)),
+        "fromAnswers" => crate::suggestions::ask_from_answers(&request),
         "guessOften" | "guessWho" | "guessTarget" | "guessPeriods" | "keyPart" => {
             crate::learned::guess(name, &request)
         }
@@ -204,6 +215,11 @@ fn call(request: &str) -> Result<Value, Failure> {
         "seatLimit" => crate::seat_rules::seat_limit(&request),
         "electiveTimes" => crate::seat_rules::elective_times(&request),
         "seatCounts" => crate::seat_rules::seat_counts(&request),
+        // Assign seats' save checks (ELECT-4.12, CORE-6.22): linked choices' seats, two seats
+        // at one camper and time, and the difference it writes.
+        "linkedSeats" => crate::seat_saves::linked_seats(&request),
+        "seatsSeen" => crate::seat_saves::seats_seen(&request),
+        "seatDifference" => crate::seat_saves::seat_difference(&request),
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }
