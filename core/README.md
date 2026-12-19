@@ -46,7 +46,7 @@ area, elective seats.
 | `seatRules/`    | Rules area from Apex: 34 of 34 pass (door calls `seatLimit`, `electiveTimes`, `seatCounts`)                                                                                                                                             |
 | `locks/`        | Rules area from Apex: 17 of 17 pass (door call `lockGate`)                                                                                                                                                                              |
 | `learned/`      | Rules area from Apex: 83 of 83 pass (door calls `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOf`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart`)                                        |
-| `patterns/`     | Rules area from JavaScript: 275 of 275 pass (door calls `patternTemplates`, `patterns`, `patternSuggestions`, `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose`, `fromAnswers`)                                               |
+| `patterns/`     | Rules area from JavaScript: 277 of 277 pass (door calls `patternTemplates`, `patterns`, `patternSuggestions`, `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose`, `fromAnswers`)                                               |
 
 Every protocol step is ported: 4,056 step cases (3,622 in `steps/`, 434 in `why/`), all passing.
 One door call, `steps`, answers every step of a camp's Generate from one run (step 1, each

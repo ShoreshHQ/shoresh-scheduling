@@ -629,6 +629,10 @@ B("A card with no options", { id: "kind|Gaga" });
 B("A card with no id", { options: [{ value: "fixed" }] });
 B("The Kelvin sign is a K", card("kind|Kabbalat Shabbat", KIND));
 B("Punctuation only", card("kind|&", KIND));
+B(
+  "An ampersand is read as and, so a name without it is another",
+  card("kind|Arts Crafts", KIND)
+);
 const A = (name, ask, protocol = ["MEMO-5.1"]) =>
   add("auto", name, protocol, { call: "autoAnswers", ...ask });
 A("A steady fixed pattern fills in on its own", {
@@ -768,6 +772,11 @@ F("Reading order: accents aside, leading zeros aside", [
   sup("Café 02", {}),
   sup("cafe 1", {}),
   sup("Cafe 3", {})
+]);
+F("A stamp said once", [
+  sup("Swim 1", { byYou: true, answeredOn: "2026-07-03" }),
+  sup("Swim 2", { byYou: true, answeredOn: "2026-07-03" }),
+  sup("Swim 3", { byName: "Dana" })
 ]);
 F("No supporters", []);
 
