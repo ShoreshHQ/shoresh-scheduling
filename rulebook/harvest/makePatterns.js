@@ -837,6 +837,10 @@ SA("Questions no longer asked, in key order", {
   auto: auto("kind|Lunch 3", "kind|Dinner", "kind|Lunch 2", "kind|lunch 1"),
   cards: [card("kind|Lunch 2", KIND), card("kind|Snack", KIND)]
 });
+SA("Keys in UTF-16 order", {
+  auto: auto("\u{FF21}", "\u{1F600}", "b"),
+  cards: []
+});
 SA("No answers filled in", { auto: null, cards: [card("kind|Lunch 2", KIND)] });
 SA("No cards: every one is stale", { auto: auto("b", "a", "B"), cards: null });
 SA("A card id differs from the key in capitals", {

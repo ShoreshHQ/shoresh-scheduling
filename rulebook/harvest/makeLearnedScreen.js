@@ -55,60 +55,55 @@ const PLAIN_WORDS = [
 const SETUP = {
   programs: [
     {
-      program: { Id: "p1", Name: "Junior Camp" },
+      program: { id: "p1", name: "Junior Camp" },
       timeBlocks: [
-        {
-          Id: "tb1",
-          Name: "Period 1",
-          StartTime__c: 32400000,
-          EndTime__c: 36000000
-        },
-        {
-          Id: "tb2",
-          Name: "Period 2",
-          StartTime__c: "10:00:00.000Z",
-          EndTime__c: "11:00"
-        },
-        {
-          Id: "tb3",
-          Name: "Period 1 again",
-          StartTime__c: 32400000,
-          EndTime__c: 36000000
-        },
-        { Id: "tb4", Name: "", StartTime__c: "12:00", EndTime__c: "13:00" },
-        { Id: "tb5", Name: "Open", StartTime__c: "8:5", EndTime__c: 46800000 }
+        { id: "tb1", name: "Period 1", startTime: 540, endTime: 600 },
+        { id: "tb2", name: "Period 2", startTime: 600, endTime: 660 },
+        { id: "tb3", name: "Period 1 again", startTime: 540, endTime: 600 },
+        { id: "tb4", name: "", startTime: 720, endTime: 780 },
+        { id: "tb5", name: "Open", startTime: null, endTime: 780 },
+        { id: "tb6", name: "Half past", startTime: 484.5, endTime: 780 }
       ],
-      fixedActivities: [{ Id: "fa1", Name: "Lunch" }],
-      recurringActivities: [{ Id: "ra1", Name: "Shabbat" }],
+      fixedActivities: [{ id: "fa1", name: "Lunch" }],
+      recurringActivities: [{ id: "ra1", name: "Shabbat" }],
       divisions: [
         {
-          division: { Id: "d1", Name: "Seniors" },
+          division: { id: "d1", name: "Seniors" },
           groups: [
-            { Id: "g1", Name: "Bunk 3" },
-            { Id: "g2", Name: "  bunk   3 " }
+            { id: "g1", name: "Bunk 3" },
+            { id: "g2", name: "  bunk   3 " }
           ]
         },
         {
-          division: { Id: "d2", Name: "CIT", NoDivision__c: true },
-          groups: [{ Id: "g3", Name: "CIT" }]
+          division: { id: "d2", name: "Holding Pen", noDivision: true },
+          groups: [{ id: "g3", name: "CIT" }]
         }
       ]
     },
     {
-      program: { Id: "p2", Name: "Main" },
+      program: { id: "p2", name: "Main" },
+      timeBlocks: [
+        { id: "tb7", name: "Swim slot", startTime: 540, endTime: 600 }
+      ],
       divisions: [{ division: null, groups: [] }]
     }
   ],
-  locationTypes: [{ Id: "lt1", Name: "Field" }],
-  locations: [{ Id: "l1", Name: "Pool" }, null, { Name: "" }],
+  locationTypes: [{ id: "lt1", name: "Field" }],
+  locations: [
+    { id: "l1", name: "Pool" },
+    null,
+    { name: "" },
+    { id: "x9", name: "" }
+  ],
   activities: [
-    { Id: "a1", Name: "Swim" },
-    { Id: "a2", Name: "Arts & Crafts" },
-    { Id: 7, Name: "Numbered" }
+    { id: "a1", name: "Swim" },
+    { id: "a2", name: "Arts & Crafts" },
+    { id: 7, name: "Numbered" },
+    { id: "a1", name: "Swimming" }
   ],
   weeks: [
-    { Id: "w1", Name: "Week 1" },
-    { Id: "w2", Name: "Week 2" }
+    { id: "w1", name: "Week 1" },
+    { id: "w2", name: "Week 2" }
   ]
 };
 
@@ -165,7 +160,7 @@ D("Similar names in capitals", "similar|activity|b|a|b|B", "a");
 D("Similar names missing", "similar|activity", "a");
 D("Similar names, one missing", "similar|activity|x", "b");
 D("Similar names, one missing, a blank camp name", "similar|activity|x", "b", {
-  setup: { locations: [{ Name: "   " }] }
+  setup: { locations: [{ name: "   " }] }
 });
 both(
   "Spellings, one chosen",
@@ -372,6 +367,58 @@ D(
     terms: BUNK
   }
 );
+
+D("A holding division is no name of its own", "division|holding pen", "keep", {
+  setup: SETUP
+});
+D(
+  "The first time block at those times, across programs",
+  "cross|Week 1|Bunk 3|Tuesday|540-600",
+  "keep",
+  { setup: SETUP }
+);
+D(
+  "A time block's time rounded to the minute",
+  "cross|Week 1|Bunk 3|Tuesday|485-780",
+  "keep",
+  { setup: SETUP }
+);
+D(
+  "A block with no start time",
+  "cross|Week 1|Bunk 3|Tuesday|null-780",
+  "keep",
+  { setup: SETUP }
+);
+D("An Id held twice: the last name", "kind|a1", "activity", { setup: SETUP });
+D("A record with no name is not spelled", "division|x9", "keep", {
+  setup: SETUP
+});
+D(
+  "Spellings shown as the file wrote them",
+  "spellings|activity|swim|SWIM|lunch",
+  "SWIM",
+  { setup: SETUP }
+);
+D(
+  "A block named nothing is left out",
+  "cross|Week 1|Bunk 3|Tuesday|name:",
+  "keep"
+);
+D("Similar names, both empty, a blank camp name", "similar|activity|||", "a", {
+  setup: { locations: [{ name: "   " }] }
+});
+for (const who of [
+  "f".repeat(64),
+  "9".repeat(64),
+  "g".repeat(64),
+  `sha256:${"e".repeat(64)}`
+]) {
+  D(
+    `A guess who list: ${who.slice(0, 12)}`,
+    "guessed|s1|Activity||swim|who|a1",
+    who
+  );
+}
 
 // ---------- an answer's row ----------
 const R = (name, row, extra = {}) =>
@@ -818,6 +865,33 @@ H(
   "In one second, an answer older than the history comes before the events",
   [ev("forgotten", "kind|Lunch", "fixed", D1, { answerId: "e-old" })],
   [now("kind|Lunch", "fixed", D1, { id: "old-1" })]
+);
+H(
+  "In one second, events by id: the forget after the answer is kept",
+  [
+    ev("answered", "kind|Lunch", "fixed", D1, { id: "e2" }),
+    ev("forgotten", "kind|Lunch", "fixed", D1, { id: "e1" })
+  ],
+  []
+);
+H(
+  "An auto-applied line names no answer to act on",
+  [ev("auto", "kind|Lunch 4", "fixed", D3, { answerId: "a:kind|Lunch 4" })],
+  []
+);
+H(
+  "Undoing a pattern's forget the history never saw leaves no marker",
+  [
+    ev("answered", "kind|Golf 1", "activity", D1),
+    ev("answered", "kind|Golf 2", "activity", D1),
+    ev("undone", "pattern|numbered|golf", "forgotten", D2, { answerId: "m9" }),
+    ev("answered", "kind|Golf 3", "activity", D2)
+  ],
+  [
+    now("kind|Golf 1", "activity", D1),
+    now("kind|Golf 2", "activity", D1),
+    now("kind|Golf 3", "activity", D2)
+  ]
 );
 // Seeded random histories: the same seed gives the same cases.
 let seed = 20261219;

@@ -10,6 +10,8 @@
 //! it into text. A key whose family, or an answer, is a name every JavaScript object already
 //! holds ("constructor", "toString", "__proto__") is read as any other here (register 130).
 
+use std::collections::HashMap;
+
 use serde_json::{Map, Value, json};
 
 use crate::canonical::js_number;
@@ -43,11 +45,6 @@ const UNUSED: &str = "unused";
 const FILE_WEEK: &str = "the file's week";
 const LAST_YEAR: &str = "Last year's schedule";
 
-/// The fields the setup's records hold them in, as the part sends them (register 131).
-const START_TIME: &str = "StartTime__c";
-const END_TIME: &str = "EndTime__c";
-const NO_DIVISION: &str = "NoDivision__c";
-
 /// The bar's answers (`LEARNING_BAR.instances`).
 const BAR_INSTANCES: u64 = 3;
 
@@ -66,6 +63,8 @@ fn trim(s: &str) -> &str {
 fn capital(s: &str) -> String {
     let mut it = s.chars();
     match it.next() {
+        // `charAt(0)` is half of a character above U+FFFF, which no case changes.
+        Some(first) if u32::from(first) > 0xFFFF => s.to_string(),
         Some(first) => format!("{}{}", first.to_uppercase(), it.as_str()),
         None => String::new(),
     }
@@ -103,29 +102,11 @@ fn loose(name: &str) -> String {
     out.to_lowercase()
 }
 
-/// `minutesOf`: a time as setup reads it (milliseconds after midnight, or "09:30") in minutes.
+/// A time block's time in minutes after midnight, as the part sends it (a number, or null when
+/// it has none), rounded as `minutesOf` rounds the screens' milliseconds: halves up.
 fn minutes_of(time: Option<&Value>) -> Option<f64> {
-    if let Some(Value::Number(n)) = time {
-        let x = n.as_f64().unwrap_or(f64::NAN) / 60000.0;
-        // Math.round: halves up.
-        return Some((x + 0.5).floor());
-    }
-    let s = or_empty_text(time);
-    let b = s.as_bytes();
-    let digit = |i: usize| b.get(i).is_some_and(u8::is_ascii_digit);
-    let hours = if digit(0) && digit(1) {
-        2
-    } else if digit(0) {
-        1
-    } else {
-        return None;
-    };
-    if b.get(hours) != Some(&b':') || !digit(hours + 1) || !digit(hours + 2) {
-        return None;
-    }
-    let h = string_to_number(s.get(..hours)?);
-    let m = string_to_number(s.get(hours + 1..hours + 3)?);
-    Some(h * 60.0 + m)
+    let x = time.and_then(Value::as_f64)?;
+    Some((x + 0.5).floor())
 }
 
 /// A number or null as a template string writes it.
@@ -133,12 +114,15 @@ fn number_text(x: Option<f64>) -> String {
     x.map_or_else(|| "null".into(), js_number)
 }
 
-/// `speller`: a key part as the camp writes that name now, from the open season's setup.
+/// `speller`: a key part as the camp writes that name now, from the open season's setup. The
+/// setup comes in Shoresh's terms (`rulebook/js/learnedScreenCalls.js` maps the screens'
+/// records): each record `{ id, name }`, a time block also `startTime` and `endTime` in minutes
+/// after midnight, a division also `noDivision`.
 #[derive(Default)]
 pub struct Spell {
-    by_loose: Vec<(String, String)>,
-    by_id: Vec<(String, String)>,
-    by_time: Vec<(String, String)>,
+    by_loose: HashMap<String, String>,
+    by_id: HashMap<String, String>,
+    by_time: HashMap<String, String>,
 }
 
 fn list(value: Option<&Value>) -> &[Value] {
@@ -160,7 +144,7 @@ fn setup_records(setup: &Value) -> Vec<&Value> {
         for d in list(p.get("divisions")) {
             let division = d.get("division");
             // DIV-1.1: a holding record is no division of its own.
-            let holds = truthy(division) && truthy(division.and_then(|x| x.get(NO_DIVISION)));
+            let holds = truthy(division) && truthy(division.and_then(|x| x.get("noDivision")));
             if !holds && let Some(division) = division {
                 records.push(division);
             }
@@ -172,7 +156,7 @@ fn setup_records(setup: &Value) -> Vec<&Value> {
     }
     records
         .into_iter()
-        .filter(|r| truthy(Some(r)) && truthy(r.get("Name")))
+        .filter(|r| truthy(Some(r)) && truthy(r.get("name")))
         .collect()
 }
 
@@ -184,27 +168,28 @@ impl Spell {
             return spell;
         };
         for r in setup_records(setup) {
-            let name = text(r.get("Name"));
-            let key = loose(&name);
-            if !spell.by_loose.iter().any(|(k, _)| *k == key) {
-                spell.by_loose.push((key, name.clone()));
-            }
-            if let Some(Value::String(id)) = r.get("Id").filter(|v| truthy(Some(v))) {
-                match spell.by_id.iter_mut().find(|(k, _)| k == id) {
-                    Some(e) => e.1 = name,
-                    None => spell.by_id.push((id.clone(), name)),
-                }
+            let name = text(r.get("name"));
+            // Ties: the first in setup order; an Id: the last.
+            spell
+                .by_loose
+                .entry(loose(&name))
+                .or_insert_with(|| name.clone());
+            if let Some(Value::String(id)) = r.get("id").filter(|v| truthy(Some(v))) {
+                spell.by_id.insert(id.clone(), name);
             }
         }
         for p in list(setup.get("programs")) {
             for b in list(p.get("timeBlocks")) {
                 let key = format!(
                     "{}-{}",
-                    number_text(minutes_of(b.get(START_TIME))),
-                    number_text(minutes_of(b.get(END_TIME)))
+                    number_text(minutes_of(b.get("startTime"))),
+                    number_text(minutes_of(b.get("endTime")))
                 );
-                if truthy(b.get("Name")) && !spell.by_time.iter().any(|(k, _)| *k == key) {
-                    spell.by_time.push((key, text(b.get("Name"))));
+                if truthy(b.get("name")) {
+                    spell
+                        .by_time
+                        .entry(key)
+                        .or_insert_with(|| text(b.get("name")));
                 }
             }
         }
@@ -212,11 +197,7 @@ impl Spell {
     }
 
     fn loose_name(&self, part: &str) -> Option<&str> {
-        let key = loose(part);
-        self.by_loose
-            .iter()
-            .find(|(k, _)| *k == key)
-            .map(|(_, v)| v.as_str())
+        self.by_loose.get(&loose(part)).map(String::as_str)
     }
 
     /// The part as the camp writes it now: by Id, else by name, else as stored.
@@ -229,25 +210,18 @@ impl Spell {
 
     /// A record by its Id, or nothing: never shown as an Id.
     pub fn name_of(&self, id: &str) -> Option<&str> {
-        self.by_id
-            .iter()
-            .find(|(k, _)| k == id)
-            .map(|(_, v)| v.as_str())
+        self.by_id.get(id).map(String::as_str)
     }
 
     /// Whether a name is one the camp has set up (a missing name reads as "").
     fn is_camp(&self, name: Option<&str>) -> bool {
-        // `loose(undefined)` is "".
         self.loose_name(name.unwrap_or("")).is_some()
     }
 
     /// The time block at these times (minutes after midnight).
     fn block_at(&self, start: f64, end: Option<f64>) -> Option<&str> {
         let key = format!("{}-{}", js_number(start), number_text(end));
-        self.by_time
-            .iter()
-            .find(|(k, _)| *k == key)
-            .map(|(_, v)| v.as_str())
+        self.by_time.get(&key).map(String::as_str)
     }
 }
 
@@ -394,7 +368,8 @@ fn similar(p: &[String], answer: &str, spell: &Spell) -> Kind {
     let camp = [first, second]
         .into_iter()
         .find(|n| spell.is_camp(*n))
-        .flatten();
+        .flatten()
+        .filter(|c| !c.is_empty());
     let mut k = kind("split", Some(name), Vec::new());
     if let Some(camp) = camp {
         let spelled = spell.spell(camp);
@@ -1209,8 +1184,8 @@ mod tests {
 
     #[test]
     fn minutes_from_setup() {
-        assert_eq!(minutes_of(Some(&json!("09:30"))), Some(570.0));
-        assert_eq!(minutes_of(Some(&json!(34_200_000))), Some(570.0));
-        assert_eq!(minutes_of(Some(&json!("9:3"))), None);
+        assert_eq!(minutes_of(Some(&json!(570))), Some(570.0));
+        assert_eq!(minutes_of(Some(&json!(540.5))), Some(541.0));
+        assert_eq!(minutes_of(Some(&json!(null))), None);
     }
 }

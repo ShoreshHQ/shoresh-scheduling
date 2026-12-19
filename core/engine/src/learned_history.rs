@@ -9,6 +9,8 @@
 //! JavaScript's `Map` and `Set` are kept where their order or keys count: a key is the value as
 //! written, a missing one apart from null.
 
+use std::collections::HashSet;
+
 use serde_json::{Map, Value, json};
 
 use crate::canonical::js_number;
@@ -79,13 +81,13 @@ fn how_of(kind: &str, row: &Value, group: Option<&str>, count: u64) -> String {
 /// `allEvents`: the events, with a remembered answer that has none read as answered when it was
 /// saved, in time order.
 fn all_events(events: &[Value], answers: &[Value]) -> Vec<Value> {
-    let mut known: Vec<String> = Vec::new();
+    let mut known: HashSet<String> = HashSet::new();
     for e in events {
         let w = what(e);
         if (w == "answered" || w == "changed" || (w == "forgotten" && is_marker(e.get("question"))))
             && truthy(e.get("answerId"))
         {
-            known.push(key(e.get("answerId")));
+            known.insert(key(e.get("answerId")));
         }
     }
     let mut all: Vec<Value> = events.to_vec();
@@ -201,7 +203,7 @@ pub fn history_lines(events: &[Value], answers: &[Value], t: &Terms, spell: &Spe
         }
         let group = ordered.get(at..end).unwrap_or_default();
         at = end;
-        let mut markers: Vec<String> = Vec::new();
+        let mut markers: HashSet<String> = HashSet::new();
         for e in group {
             let row = row_of(e);
             let question = e.get("question");
@@ -217,7 +219,7 @@ pub fn history_lines(events: &[Value], answers: &[Value], t: &Terms, spell: &Spe
                 "forgotten" if marker => {
                     state.set(key(question), row.clone());
                     by_answer.set(id_key, row.clone());
-                    markers.push(marker_id(question));
+                    markers.insert(marker_id(question));
                 }
                 "forgotten" => state.delete(&key(question)),
                 "undone" => {
@@ -247,7 +249,7 @@ pub fn history_lines(events: &[Value], answers: &[Value], t: &Terms, spell: &Spe
                         state.delete(&key(question));
                     }
                     if marker {
-                        markers.push(marker_id(question));
+                        markers.insert(marker_id(question));
                     }
                 }
                 _ => {}
@@ -396,7 +398,7 @@ fn finish(lines: Vec<Line>, answers: &[Value], t: &Terms, spell: &Spell) -> Vec<
             })
             .then_with(|| i.cmp(j))
     });
-    let mut kept: Vec<String> = Vec::new();
+    let mut kept: HashSet<String> = HashSet::new();
     let mut sorted: Vec<Line> = Vec::new();
     for (_, line) in indexed {
         // One row per question and per pattern: its newest line.
@@ -412,7 +414,7 @@ fn finish(lines: Vec<Line>, answers: &[Value], t: &Terms, spell: &Spell) -> Vec<
         if kept.contains(&k) {
             continue;
         }
-        kept.push(k);
+        kept.insert(k);
         sorted.push(line);
     }
     let mut live: JsMap<Value, String> = JsMap::new();
@@ -425,7 +427,7 @@ fn finish(lines: Vec<Line>, answers: &[Value], t: &Terms, spell: &Spell) -> Vec<
     for p in patterns_of(answers) {
         patterns.set(key(Some(&json!(pattern_id(&p)))), pattern_row(&p, t));
     }
-    let mut seen: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
     for line in &mut sorted {
         let kind = text(line.get("kind"));
         let answer_key = key(line.get("answerId"));
@@ -436,14 +438,14 @@ fn finish(lines: Vec<Line>, answers: &[Value], t: &Terms, spell: &Spell) -> Vec<
                 line.fields.insert("current".into(), json!(true));
                 line.fields.insert("answer".into(), row);
             }
-            seen.push(answer_key);
+            seen.insert(answer_key);
         } else if line.derived && patterns.has(&pattern_key) {
             if !seen.contains(&pattern_key) {
                 let row = patterns.get(&pattern_key).cloned().unwrap_or_default();
                 line.fields.insert("current".into(), json!(true));
                 line.fields.insert("patternNow".into(), row);
             }
-            seen.push(pattern_key);
+            seen.insert(pattern_key);
         }
     }
     sorted
