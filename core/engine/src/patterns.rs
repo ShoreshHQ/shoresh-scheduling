@@ -262,10 +262,14 @@ pub fn similarity(a: &str, b: &str) -> Option<&'static str> {
 /// One pattern a question belongs to: `{ template, antecedent, verdict, name }`.
 #[derive(Debug, Clone)]
 pub struct Template {
-    template: &'static str,
-    antecedent: String,
-    verdict: Option<String>,
-    name: String,
+    /// The template's name (`numbered`, `meal`, `spelling`, `list`, `together`).
+    pub template: &'static str,
+    /// Which pattern of the template the question belongs to.
+    pub antecedent: String,
+    /// What the answer says, when it is one the template reads.
+    pub verdict: Option<String>,
+    /// The question in camp words, for the examples.
+    pub name: String,
 }
 
 impl Template {
@@ -373,7 +377,7 @@ pub fn templates_of(question: &str, answer: Option<&Value>) -> Vec<Template> {
 }
 
 /// `time`: when the row was saved, as `Date.parse(row.savedAt || "") || 0`.
-fn time(row: &Value) -> f64 {
+pub(crate) fn time(row: &Value) -> f64 {
     let saved = row.get("savedAt");
     if !truthy(saved) {
         return 0.0;
@@ -501,20 +505,20 @@ fn instance(row: &Value, t: &Template) -> Value {
 }
 
 /// A group's key, as `groupKey` writes it.
-fn group_key(template: &str, antecedent: &str) -> String {
+pub(crate) fn group_key(template: &str, antecedent: &str) -> String {
     format!("{template}\u{0}{antecedent}")
 }
 
 /// One pattern the answers show: `{ template, antecedent, instances }`.
-struct Group {
-    template: String,
-    antecedent: String,
-    instances: Vec<Value>,
+pub(crate) struct Group {
+    pub template: String,
+    pub antecedent: String,
+    pub instances: Vec<Value>,
 }
 
 /// `patternGroups`: every pattern the answers show, newest answer first, in key order. Answers
 /// saved at or before the pattern was last forgotten don't count (MEMO-4.5).
-fn pattern_groups(rows: &[Value]) -> Vec<Group> {
+pub(crate) fn pattern_groups(rows: &[Value]) -> Vec<Group> {
     let list: Vec<&Value> = rows.iter().filter(|r| truthy(Some(r))).collect();
     // When each pattern was last forgotten: a later marker for the same pattern wins.
     let mut vetoed: Vec<(String, f64)> = Vec::new();
@@ -583,7 +587,7 @@ fn shape_of(row: &Value) -> Value {
 
 /// `evaluate`: a pattern's band ("established", "suggest" or "ask": MEMO-3.2, MEMO-4.1), with
 /// what is still missing, and the one shape its answers share (MEMO-3.3).
-fn evaluate(group: &Group) -> Map<String, Value> {
+pub(crate) fn evaluate(group: &Group) -> Map<String, Value> {
     let instances = &group.instances;
     let verdict_of = |r: &Value| r.get("verdict").cloned().unwrap_or_default();
     let verdict = instances.first().map(verdict_of).unwrap_or_default();
@@ -692,7 +696,7 @@ pub fn patterns_of(rows: &[Value]) -> Vec<Value> {
         .collect()
 }
 
-fn missing(field: &'static str) -> Failure {
+pub(crate) fn missing(field: &'static str) -> Failure {
     Failure::Refused {
         problem: Problem {
             field: Some(field),

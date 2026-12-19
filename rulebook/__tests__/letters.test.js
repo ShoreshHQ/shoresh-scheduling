@@ -61,3 +61,35 @@ it.each([
     expect(wrong).toEqual([]);
   }
 );
+
+// A camp word's key (c/patterns wordKey) past ASCII: what each code point leaves by itself, as
+// this Node folds it (NFD, U+0300-U+036F dropped, lower case; a-z and 0-9 kept, else a space).
+it("WORD_FOLDS is this Node's fold of every code point past ASCII", () => {
+  const start = rust.indexOf("pub const WORD_FOLDS");
+  const folds = new Map(
+    [
+      ...rust
+        .slice(start, rust.indexOf("];", start))
+        .matchAll(/\((0x[0-9A-F]+), "([a-z0-9 ]*)"\)/g)
+    ].map((m) => [Number(m[1]), m[2]])
+  );
+  expect(folds.size).toBeGreaterThan(500);
+  const wrong = [];
+  for (let c = 0x80; c <= 0x10ffff; c += 1) {
+    if (c >= 0xd800 && c <= 0xdfff) {
+      continue;
+    }
+    const fold = String.fromCodePoint(c)
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toLowerCase();
+    const want =
+      /[a-z0-9]/.test(fold) || fold === ""
+        ? fold.replace(/[^a-z0-9]/g, " ")
+        : " ";
+    if ((folds.has(c) ? folds.get(c) : " ") !== want) {
+      wrong.push(c.toString(16));
+    }
+  }
+  expect(wrong).toEqual([]);
+});

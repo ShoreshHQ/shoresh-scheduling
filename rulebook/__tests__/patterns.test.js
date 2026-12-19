@@ -2,7 +2,7 @@
  * The rulebook's pattern cases (cases/patterns/cases.json), run against today's c/patterns: each
  * case's ask must give exactly its reply, byte for byte (rulebook/README.md, "A rules case").
  */
-import { templatesOf, patternsOf } from "c/patterns";
+import { answerOf } from "../js/patternCalls";
 import { canonical } from "../js/canonical";
 
 const fs = require("fs");
@@ -20,9 +20,8 @@ it("has pattern cases", () => {
 });
 
 it.each(cases.map((c) => [c.id, c]))("%s", (id, c) => {
-  const answer =
-    c.ask.call === "patternTemplates"
-      ? templatesOf(c.ask.question, c.ask.answer)
-      : patternsOf(c.ask.rows);
-  expect(canonical({ answer })).toBe(canonical(c.reply));
+  const answer = answerOf(JSON.parse(JSON.stringify(c.ask)));
+  expect(canonical({ answer: answer === undefined ? null : answer })).toBe(
+    canonical(c.reply)
+  );
 });
