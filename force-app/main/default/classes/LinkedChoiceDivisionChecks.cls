@@ -65,6 +65,7 @@ public with sharing class LinkedChoiceDivisionChecks {
         division.NoDivision__c != true &&
         (there.isEmpty() || there.contains(divisionId));
       if (!offered) {
+        checks.noteRefused(new Map<String, Object>{ 'division' => divisionId });
         throw new SchedulingException(
           electiveSet.Name +
             ' has no ' +

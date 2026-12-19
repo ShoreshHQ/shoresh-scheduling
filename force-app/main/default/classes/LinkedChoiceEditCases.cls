@@ -16,12 +16,16 @@ public class LinkedChoiceEditCases {
   );
   private final RulebookIds seasonIds = new RulebookIds(Season__c.SObjectType);
 
+  // What the last refusal named, in the case's ids (null: none, or one that names nothing).
+  public static Map<String, Object> lastAbout;
+
   public LinkedChoiceEditCases(Map<String, Object> given) {
     ask = given;
   }
 
   /** The answer today's Apex gives the ask; a refusal is thrown as Apex throws it. */
   public Object reply() {
+    lastAbout = null;
     nameIds();
     return linkedChoiceEdit();
   }
@@ -102,7 +106,11 @@ public class LinkedChoiceEditCases {
     }
     LinkedChoiceChecks checks = new LinkedChoiceChecks(
       electiveSet,
-      choiceOf((Map<String, Object>) ask.get('choice')),
+      RulebookRecords.choiceOf(
+        (Map<String, Object>) ask.get('choice'),
+        blockIds,
+        divisionIds
+      ),
       places
     );
     checks.divisionsFound = new Map<Id, Division__c>();
@@ -113,8 +121,10 @@ public class LinkedChoiceEditCases {
         PackageSchema.queryName(Division__c.NoDivision__c) => d.get(
           'noDivision'
         ),
-        parentOf(Division__c.Program__c) => new Map<String, Object>{
-          'attributes' => typed(Program__c.SObjectType),
+        RulebookRecords.parentOf(
+          Division__c.Program__c
+        ) => new Map<String, Object>{
+          'attributes' => RulebookRecords.typed(Program__c.SObjectType),
           PackageSchema.queryName(Program__c.Season__c) => seasonIds.of(
             d.get('season')
           )
@@ -127,8 +137,35 @@ public class LinkedChoiceEditCases {
       checks.divisionsFound.put(read.Id, read);
     }
     LinkedChoiceChecks.refuseLongName(edit.name);
-    checks.refuse(edit);
+    try {
+      checks.refuse(edit);
+    } catch (SchedulingException e) {
+      lastAbout = aboutOf(checks.refusedAbout);
+      throw e;
+    }
     return new Map<String, Object>{ 'ok' => true };
+  }
+
+  /** A refusal's period or division written back in the case's ids. */
+  private Map<String, Object> aboutOf(Map<String, Object> about) {
+    if (about == null) {
+      return null;
+    }
+    Map<String, Object> result = new Map<String, Object>(about);
+    if (about.containsKey('division')) {
+      result.put('division', divisionIds.caseOf((Id) about.get('division')));
+    }
+    Map<String, Object> period = (Map<String, Object>) about.get('period');
+    if (period != null) {
+      result.put(
+        'period',
+        new Map<String, Object>{
+          'weekday' => period.get('weekday'),
+          'block' => blockIds.caseOf((Id) period.get('block'))
+        }
+      );
+    }
+    return result;
   }
 
   private List<LinkedChoiceSaves.Period> periodsOf(Object raw) {
@@ -148,70 +185,5 @@ public class LinkedChoiceEditCases {
       result.add(divisionIds.of(d));
     }
     return result;
-  }
-
-  /** The linked choice held, with its periods (Times__r) and divisions (Coverages__r). */
-  private LinkedChoice__c choiceOf(Map<String, Object> c) {
-    if (c == null) {
-      return null;
-    }
-    List<Object> coverages = new List<Object>();
-    for (Object d : listOf(c.get('divisions'))) {
-      coverages.add(
-        new Map<String, Object>{
-          'attributes' => typed(Coverage__c.SObjectType),
-          PackageSchema.queryName(Coverage__c.Division__c) => divisionIds.of(d)
-        }
-      );
-    }
-    List<Object> times = new List<Object>();
-    for (Map<String, Object> t : rows(c.get('periods'))) {
-      times.add(
-        new Map<String, Object>{
-          'attributes' => typed(LinkedChoiceTime__c.SObjectType),
-          PackageSchema.queryName(LinkedChoiceTime__c.Weekday__c) => t.get(
-            'weekday'
-          ),
-          PackageSchema.queryName(
-            LinkedChoiceTime__c.TimeBlock__c
-          ) => blockIds.of(t.get('block'))
-        }
-      );
-    }
-    Map<String, Object> choice = new Map<String, Object>{
-      'Name' => c.get('name'),
-      PackageSchema.queryName(LinkedChoice__c.AppliesTo__c) => c.get(
-        'appliesTo'
-      ),
-      PackageSchema.childRelationship(
-        LinkedChoice__c.SObjectType,
-        Coverage__c.LinkedChoice__c
-      ) => children(coverages),
-      PackageSchema.childRelationship(
-        LinkedChoice__c.SObjectType,
-        LinkedChoiceTime__c.LinkedChoice__c
-      ) => children(times)
-    };
-    return (LinkedChoice__c) JSON.deserialize(
-      JSON.serialize(choice),
-      LinkedChoice__c.class
-    );
-  }
-
-  private static Map<String, Object> typed(SObjectType kind) {
-    return new Map<String, Object>{ 'type' => PackageSchema.queryName(kind) };
-  }
-
-  /** A lookup's relationship name, as JSON holds its parent. */
-  private static String parentOf(SObjectField field) {
-    return field.getDescribe().getRelationshipName();
-  }
-
-  private static Map<String, Object> children(List<Object> records) {
-    return new Map<String, Object>{
-      'totalSize' => records.size(),
-      'done' => true,
-      'records' => records
-    };
   }
 }

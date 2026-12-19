@@ -6,8 +6,8 @@
 //!
 //! Ported from Apex (`AssignSeatsChange.hold` and `counted`, `ElectivePlaceClashes.overOf`,
 //! `ElectivePlaceOthers.addAt`, `ElectiveClearEarlier.earlierOf`, `LinkedChoiceChecks` with
-//! `LinkedChoiceDivisionChecks`), with Apex's own rules kept: `==` on text ignores capitals (a
-//! status, who a linked choice applies to), a set or map's key doesn't, an id is matched by its
+//! `LinkedChoiceDivisionChecks`), with Apex's own rules kept: `==` on text ignores capitals (who
+//! a linked choice applies to), a set or map's key doesn't, an id is matched by its
 //! text, a map keeps the last row of a key, and a missing value is written "null" in a key.
 
 use std::collections::{HashMap, HashSet};
@@ -218,7 +218,7 @@ pub fn place_clashes(request: &Value) -> Result<Value, Failure> {
             None | Some(Value::Null) => 1.0,
             Some(n) => n.as_f64().ok_or_else(|| missing("places"))?,
         };
-        // Location__c.GroupsThatFit__c: below 1 is 1; else its whole part (Decimal.intValue).
+        // A place's groups that fit: below 1 is 1; else its whole part (Apex Decimal.intValue).
         #[allow(clippy::cast_possible_truncation)]
         let fit = if fit < 1.0 { 1 } else { fit.trunc() as i64 };
         fits.insert(
@@ -254,23 +254,23 @@ fn place_of(week: Option<&str>, program: Option<&str>) -> String {
 }
 
 /// The door's `clearEarlier` (`ElectiveClearEarlier.earlierOf`, `statusesOf`, `namedOf`;
-/// ELECT-2.12): `runs` the season's (name, status, week, program, and their `schedule`'s status
-/// and whether it was `published`), `schedules` the weeks' drafts and published schedules,
-/// `programs` the season's. The finalized runs on an earlier published schedule, by week and
-/// program in the order of their first run, each with its program's name (none in a season of
-/// one program), whether the week is built first (no draft) and unpublished first (one is
-/// published). Answers `{ earlier: [{ week, program, runs, build, unpublish }] }`.
+/// ELECT-2.12): `runs` the season's (name, week, program, whether it is `finalized` and whether
+/// it is on an `earlier` published schedule), `schedules` each week and program's (whether it
+/// `hasDraft` and `hasPublished`), `programs` the season's. The finalized runs on an earlier
+/// published schedule, by week and program in the order of their first run, each with its
+/// program's name (none in a season of one program), whether the week is built first (no draft)
+/// and unpublished first (one is published). Answers
+/// `{ earlier: [{ week, program, runs, build, unpublish }] }`.
 pub fn clear_earlier(request: &Value) -> Result<Value, Failure> {
-    let mut has: HashSet<String> = HashSet::new();
+    let mut has: HashMap<String, (bool, bool)> = HashMap::new();
     for s in list(request, "schedules")? {
-        has.insert(format!(
-            "{}{}",
-            place_of(
-                opt_text(s.get("week"), "schedules")?.as_deref(),
-                opt_text(s.get("program"), "schedules")?.as_deref()
-            ),
-            or_null(opt_text(s.get("status"), "schedules")?.as_deref())
-        ));
+        let place = place_of(
+            opt_text(s.get("week"), "schedules")?.as_deref(),
+            opt_text(s.get("program"), "schedules")?.as_deref(),
+        );
+        let (draft, published) = has.entry(place).or_default();
+        *draft |= ticked(s.get("hasDraft"), "schedules")?;
+        *published |= ticked(s.get("hasPublished"), "schedules")?;
     }
     let mut named: HashMap<Option<String>, Option<String>> = HashMap::new();
     for p in list(request, "programs")? {
@@ -285,15 +285,7 @@ pub fn clear_earlier(request: &Value) -> Result<Value, Failure> {
     let mut places: Vec<String> = Vec::new();
     let mut earlier: Vec<Value> = Vec::new();
     for r in list(request, "runs")? {
-        let status = opt_text(r.get("status"), "runs")?;
-        let on_earlier = match r.get("schedule") {
-            None | Some(Value::Null) => false,
-            Some(s) => {
-                opt_text(s.get("status"), "runs")?.is_some_and(|t| same_text(&t, "Version"))
-                    && ticked(s.get("published"), "runs")?
-            }
-        };
-        if !(status.is_some_and(|s| same_text(&s, "Committed")) && on_earlier) {
+        if !(ticked(r.get("finalized"), "runs")? && ticked(r.get("earlier"), "runs")?) {
             continue;
         }
         let week = opt_text(r.get("week"), "runs")?;
@@ -303,13 +295,14 @@ pub fn clear_earlier(request: &Value) -> Result<Value, Failure> {
         let at = match places.iter().position(|p| *p == place) {
             Some(at) => at,
             None => {
-                places.push(place.clone());
+                let (draft, published) = has.get(&place).copied().unwrap_or_default();
+                places.push(place);
                 earlier.push(json!({
                     "week": week,
                     "program": named.get(&program).cloned().flatten(),
                     "runs": [],
-                    "build": !has.contains(&format!("{place}Draft")),
-                    "unpublish": has.contains(&format!("{place}Published")),
+                    "build": !draft,
+                    "unpublish": published,
                 }));
                 places.len() - 1
             }
@@ -349,8 +342,9 @@ fn too_long(name: Option<&str>) -> bool {
 /// (`nameTooLong`); a division ticked or unticked while it applies to All
 /// (`divisionsWhileAll`); a period ticked that it doesn't hold, wasn't seen holding and the set
 /// doesn't sit at (`periodNotThere`); a division ticked it doesn't name that isn't one of the
-/// season's, is a holding record, or isn't where the set sits (`divisionNotThere`). Unticking is
-/// never refused. Answers `{ "ok": true }`.
+/// season's, is a holding record, or isn't where the set sits (`divisionNotThere`). The last two
+/// name the `period` or `division` and whether every schedule was read (`complete`), as today's
+/// sentence does. Unticking is never refused. Answers `{ "ok": true }`.
 pub fn linked_choice_edit(request: &Value) -> Result<Value, Failure> {
     if too_long(opt_text(request.get("name"), "name")?.as_deref()) {
         return Err(refused("nameTooLong"));
@@ -381,9 +375,23 @@ pub fn linked_choice_edit(request: &Value) -> Result<Value, Failure> {
     let sits: HashSet<String> = periods(Some(&Value::Array(cells.to_vec())), "placed")?
         .into_iter()
         .collect();
-    for key in periods(request.get("periodsOn"), "periodsOn")? {
+    let complete = ticked(placed.get("complete"), "placed")?;
+    let on_periods = rows(request.get("periodsOn"), "periodsOn")?;
+    for (key, period) in periods(request.get("periodsOn"), "periodsOn")?
+        .into_iter()
+        .zip(on_periods)
+    {
         if !held.contains(&key) && !sits.contains(&key) {
-            return Err(refused("periodNotThere"));
+            // What today's sentence names: the period, and whether every schedule was read.
+            let about = json!({
+                "weekday": opt_text(period.get("weekday"), "periodsOn")?,
+                "block": opt_text(period.get("block"), "periodsOn")?,
+            });
+            return Err(Failure::Refused {
+                problem: Problem::of("periodNotThere")
+                    .with("period", about)
+                    .with("complete", json!(complete)),
+            });
         }
     }
     let mut asked: Vec<String> = on.into_iter().flatten().collect();
@@ -415,7 +423,11 @@ pub fn linked_choice_edit(request: &Value) -> Result<Value, Failure> {
             }
         };
         if !offered {
-            return Err(refused("divisionNotThere"));
+            return Err(Failure::Refused {
+                problem: Problem::of("divisionNotThere")
+                    .with("division", json!(d))
+                    .with("complete", json!(complete)),
+            });
         }
     }
     Ok(json!({ "ok": true }))

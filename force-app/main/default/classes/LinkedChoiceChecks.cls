@@ -20,6 +20,9 @@ public with sharing class LinkedChoiceChecks {
   // The divisions a gesture ticks, as read: Name, NoDivision__c, Program__r.Season__c.
   @TestVisible
   private Map<Id, Division__c> divisionsFound;
+  // What the last refusal named (noteRefused).
+  @TestVisible
+  private Map<String, Object> refusedAbout;
 
   /**
    * electiveSet: Id, Name, Season__c, Season__r.Camp__c. choice: the linked choice held, with its
@@ -82,6 +85,14 @@ public with sharing class LinkedChoiceChecks {
     ) {
       String key = each.weekday + '|' + each.blockId;
       if (!held.contains(key) && !placed().contains(key)) {
+        noteRefused(
+          new Map<String, Object>{
+            'period' => new Map<String, Object>{
+              'weekday' => each.weekday,
+              'block' => each.blockId
+            }
+          }
+        );
         throw new SchedulingException(
           electiveSet.Name +
             ' isn\'t at ' +
@@ -103,6 +114,15 @@ public with sharing class LinkedChoiceChecks {
       }
     }
     return placedKeys;
+  }
+
+  /**
+   * What a refusal names (a period or a division) and whether every schedule was read, as its
+   * sentence says them: kept for the rulebook's cases (LinkedChoiceEditCases).
+   */
+  public void noteRefused(Map<String, Object> about) {
+    about.put('complete', places().complete);
+    refusedAbout = about;
   }
 
   /** Where the set sits, read once and only when a tick needs it. */
