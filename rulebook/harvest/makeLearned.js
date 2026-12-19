@@ -438,7 +438,7 @@ Q(
   "guessed|s1|Activity||Swim\\|Art|often|a1",
   { id: "a1", kind: "Activity" }
 );
-Q("Not a guess's question", "kind|Lunch", { id: "a1", kind: "Activity" });
+Q("Not a guess's question", "kind|Lunch", null);
 Q("No question", null, null);
 fs.writeFileSync(
   out,
