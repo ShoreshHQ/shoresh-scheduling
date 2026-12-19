@@ -6,7 +6,7 @@
  * Clear says of seats on an earlier published schedule (ElectiveClearEarlier; ELECT-2.12), and a
  * linked choice's gesture (LinkedChoiceChecks, LinkedChoiceDivisionChecks; ELECT-4.12): the same
  * cases the Rust core passes. Each rule's pure part is given what its reads would give, in memory
- * (ElectiveSeatReadCases); nothing is saved. Synthetic data only.
+ * (ElectiveSeatReadCases and the classes it hands calls to); nothing is saved. Synthetic data only.
  */
 @IsTest
 private class ElectiveSeatReadCasesTest {
