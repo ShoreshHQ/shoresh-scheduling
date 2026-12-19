@@ -27,7 +27,9 @@
 //!   answers' rules (`learned.rs`; the rulebook's `learned/` cases), with `guessOf`
 //! - `seatLimit`, `electiveTimes` and `seatCounts` answer the pure elective seat rules
 //!   (`seat_rules.rs`; the rulebook's `seatRules/` cases), and `linkedSeats`, `seatsSeen` and
-//!   `seatDifference` Assign seats' save checks (`seat_saves.rs`; the same cases)
+//!   `seatDifference` Assign seats' save checks (`seat_saves.rs`; the same cases), and
+//!   `seatChange`, `othersAt`, `placeClashes`, `clearEarlier` and `linkedChoiceEdit` the seat
+//!   rules Apex reads records for (`seat_reads.rs`; the same cases)
 //! - `patternTemplates` and `patterns` answer the patterns in a camp's remembered answers
 //!   (`patterns.rs`; the rulebook's `patterns/` cases), and `patternSuggestions`,
 //!   `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose` and `fromAnswers` what they
@@ -220,6 +222,14 @@ fn call(request: &str) -> Result<Value, Failure> {
         "linkedSeats" => crate::seat_saves::linked_seats(&request),
         "seatsSeen" => crate::seat_saves::seats_seen(&request),
         "seatDifference" => crate::seat_saves::seat_difference(&request),
+        // The seat rules that read records in Apex (API-1.106, ELECT-5.13, 5.15, 2.12, 4.12):
+        // Assign's preview counts, double-booked places, Clear's earlier schedules, a linked
+        // choice's gesture.
+        "seatChange" => crate::seat_reads::seat_change(&request),
+        "othersAt" => crate::seat_reads::others_at(&request),
+        "placeClashes" => crate::seat_reads::place_clashes(&request),
+        "clearEarlier" => crate::seat_reads::clear_earlier(&request),
+        "linkedChoiceEdit" => crate::seat_reads::linked_choice_edit(&request),
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }

@@ -17,6 +17,9 @@ public with sharing class LinkedChoiceChecks {
   private LinkedChoicePlaces.Places places;
   private Set<String> placedKeys;
   private CampLabels words;
+  // The divisions a gesture ticks, as read: Name, NoDivision__c, Program__r.Season__c.
+  @TestVisible
+  private Map<Id, Division__c> divisionsFound;
 
   /**
    * electiveSet: Id, Name, Season__c, Season__r.Camp__c. choice: the linked choice held, with its
@@ -106,6 +109,20 @@ public with sharing class LinkedChoiceChecks {
   public LinkedChoicePlaces.Places places() {
     places = places ?? LinkedChoicePlaces.of(electiveSet.Id);
     return places;
+  }
+
+  /** The divisions ticked, by Id, read once and only when one is ticked that it doesn't name. */
+  public Map<Id, Division__c> divisionsOf(Set<Id> asked) {
+    divisionsFound = divisionsFound ??
+      new Map<Id, Division__c>(
+        [
+          SELECT Id, Name, NoDivision__c, Program__r.Season__c
+          FROM Division__c
+          WHERE Id IN :asked
+          WITH USER_MODE
+        ]
+      );
+    return divisionsFound;
   }
 
   /** "Friday Period 1", the day as the season says it (read only for a refusal). */

@@ -15,34 +15,82 @@ public with sharing class ElectiveClearEarlier {
     Map<Id, ElectiveClear.WeekCounts> weeks,
     Id seasonId
   ) {
-    Map<String, List<ElectiveRun__c>> byPlace = new Map<String, List<ElectiveRun__c>>();
     Set<Id> weekIds = new Set<Id>();
     for (ElectiveRun__c run : runs) {
-      if (
-        run.Status__c == ElectiveClear.COMMITTED &&
-        PublishedRuns.onEarlier(run.Schedule__r)
-      ) {
-        String place = placeOf(run.Week__c, run.Schedule__r.Program__c);
-        if (!byPlace.containsKey(place)) {
-          byPlace.put(place, new List<ElectiveRun__c>());
-        }
-        byPlace.get(place).add(run);
+      if (isEarlier(run)) {
         weekIds.add(run.Week__c);
       }
     }
-    if (byPlace.isEmpty()) {
+    if (weekIds.isEmpty()) {
       return;
     }
-    Set<String> has = statusesIn(weekIds);
-    Map<Id, String> ofProgram = programsNamed(seasonId);
-    for (String place : byPlace.keySet()) {
-      ElectiveRun__c run = byPlace.get(place)[0];
-      ElectiveClear.WeekCounts week = weeks.get(run.Week__c);
-      String program = ofProgram.get(run.Schedule__r.Program__c);
-      String named = week.name + (program == null ? '' : ' (' + program + ')');
-      week.workingEarlierWhy.add(why(byPlace.get(place), named, has));
-      week.workingEarlierRead.addAll(read(byPlace.get(place), program));
+    List<Earlier> found = earlierOf(
+      runs,
+      statusesIn(weekIds),
+      programsNamed(seasonId)
+    );
+    for (Earlier each : found) {
+      ElectiveClear.WeekCounts week = weeks.get(each.runs[0].Week__c);
+      String named =
+        week.name + (each.program == null ? '' : ' (' + each.program + ')');
+      week.workingEarlierWhy.add(why(each, named));
+      week.workingEarlierRead.addAll(read(each.runs, each.program));
     }
+  }
+
+  /** Seats still being worked on, left on a schedule their week had published before. */
+  private static Boolean isEarlier(ElectiveRun__c run) {
+    return run.Status__c == ElectiveClear.COMMITTED &&
+      PublishedRuns.onEarlier(run.Schedule__r);
+  }
+
+  /**
+   * One week and program's runs on an earlier published schedule, with its program's name (null:
+   * a season of one program), and whether its week is built first and unpublished first.
+   */
+  @TestVisible
+  private class Earlier {
+    @TestVisible
+    private List<ElectiveRun__c> runs = new List<ElectiveRun__c>();
+    @TestVisible
+    private String program;
+    @TestVisible
+    private Boolean build;
+    @TestVisible
+    private Boolean unpublish;
+  }
+
+  /**
+   * The runs on an earlier published schedule by week and program, each place where its first
+   * run is in the runs given (never a map's order): a pure rule, from what explain read. has:
+   * statusesOf the weeks' schedules; ofProgram: namedOf the season's programs.
+   */
+  @TestVisible
+  private static List<Earlier> earlierOf(
+    List<ElectiveRun__c> runs,
+    Set<String> has,
+    Map<Id, String> ofProgram
+  ) {
+    Map<String, Earlier> byPlace = new Map<String, Earlier>();
+    List<Earlier> result = new List<Earlier>();
+    for (ElectiveRun__c run : runs) {
+      if (!isEarlier(run)) {
+        continue;
+      }
+      String place = placeOf(run.Week__c, run.Schedule__r.Program__c);
+      Earlier each = byPlace.get(place);
+      if (each == null) {
+        each = new Earlier();
+        each.program = ofProgram.get(run.Schedule__r.Program__c);
+        // Neither screen publishes or unpublishes a week that isn't built on it.
+        each.build = !has.contains(place + ManualDrafts.DRAFT);
+        each.unpublish = has.contains(place + SchedulePublish.PUBLISHED);
+        byPlace.put(place, each);
+        result.add(each);
+      }
+      each.runs.add(run);
+    }
+    return result;
   }
 
   /** The runs as an AI reads them, with their program (null: a season of one program). */
@@ -60,13 +108,21 @@ public with sharing class ElectiveClearEarlier {
 
   /** Each program's name by Id, to say after a week's: none in a season of one program. */
   private static Map<Id, String> programsNamed(Id seasonId) {
+    return namedOf(
+      [
+        SELECT Id, Name
+        FROM Program__c
+        WHERE Season__c = :seasonId
+        WITH USER_MODE
+      ]
+    );
+  }
+
+  /** The season's programs' names by Id; none when it has only one. */
+  @TestVisible
+  private static Map<Id, String> namedOf(List<Program__c> programs) {
     Map<Id, String> result = new Map<Id, String>();
-    for (Program__c program : [
-      SELECT Id, Name
-      FROM Program__c
-      WHERE Season__c = :seasonId
-      WITH USER_MODE
-    ]) {
+    for (Program__c program : programs) {
       result.put(program.Id, program.Name);
     }
     return result.size() > 1 ? result : new Map<Id, String>();
@@ -74,15 +130,23 @@ public with sharing class ElectiveClearEarlier {
 
   /** The weeks' drafts and published schedules: each one's place and status. */
   private static Set<String> statusesIn(Set<Id> weekIds) {
+    return statusesOf(
+      [
+        SELECT Week__c, Program__c, Status__c
+        FROM Schedule__c
+        WHERE
+          Week__c IN :weekIds
+          AND Status__c IN (:ManualDrafts.DRAFT, :SchedulePublish.PUBLISHED)
+        WITH USER_MODE
+      ]
+    );
+  }
+
+  /** Each schedule's place and status, as earlierOf looks them up. */
+  @TestVisible
+  private static Set<String> statusesOf(List<Schedule__c> schedules) {
     Set<String> result = new Set<String>();
-    for (Schedule__c schedule : [
-      SELECT Week__c, Program__c, Status__c
-      FROM Schedule__c
-      WHERE
-        Week__c IN :weekIds
-        AND Status__c IN (:ManualDrafts.DRAFT, :SchedulePublish.PUBLISHED)
-      WITH USER_MODE
-    ]) {
+    for (Schedule__c schedule : schedules) {
       result.add(
         placeOf(schedule.Week__c, schedule.Program__c) + schedule.Status__c
       );
@@ -90,25 +154,19 @@ public with sharing class ElectiveClearEarlier {
     return result;
   }
 
-  private static String why(
-    List<ElectiveRun__c> runs,
-    String week,
-    Set<String> has
-  ) {
-    String place = placeOf(runs[0].Week__c, runs[0].Schedule__r.Program__c);
+  private static String why(Earlier each, String week) {
     List<String> names = new List<String>();
-    for (ElectiveRun__c run : runs) {
+    for (ElectiveRun__c run : each.runs) {
       names.add(run.Name);
     }
     List<String> steps = new List<String>();
-    // Neither screen publishes or unpublishes a week that isn't built on it.
     String named = week;
-    if (!has.contains(place + ManualDrafts.DRAFT)) {
+    if (each.build) {
       steps.add('build ' + week);
       named = 'it';
     }
     steps.add(
-      has.contains(place + SchedulePublish.PUBLISHED)
+      each.unpublish
         ? 'unpublish ' + named + ' and publish it again'
         : 'publish ' + named
     );
