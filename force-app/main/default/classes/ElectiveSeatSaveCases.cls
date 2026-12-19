@@ -278,7 +278,7 @@ public class ElectiveSeatSaveCases {
         }
       );
     }
-    // In id order: the save deletes them as one set, so their order changes nothing.
+    // In id order: the same seats are deleted either way (at once, or in parts on a large camp), so the order changes nothing.
     List<String> deletes = new List<String>();
     for (Assignment__c seat : difference.unlocked.values()) {
       deletes.add(seatIds.caseOf(seat.Id));

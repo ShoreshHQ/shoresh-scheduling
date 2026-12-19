@@ -280,7 +280,7 @@ impl Seat {
 /// now; `sent`, the new seats checked, in order. A seat already at a camper's day and time is
 /// kept, or changed in place when its offering, bunk or linked choice differs or it was moved by
 /// hand; the rest inserted; and the unlocked seats nothing was sent for deleted, in id order (the
-/// save deletes them as one set). Answers
+/// same seats are deleted in any order). Answers
 /// `{ inserts, updates, deletes }`.
 pub fn seat_difference(request: &Value) -> Result<Value, Failure> {
     // The unlocked seats there now, by key; a later one of a key takes the first's place.
@@ -338,7 +338,7 @@ pub fn seat_difference(request: &Value) -> Result<Value, Failure> {
             }
         }
     }
-    // In id order: the save deletes them as one set, so their order changes nothing.
+    // In id order: the same seats are deleted either way (at once, or in parts on a large camp), so the order changes nothing.
     let mut deletes: Vec<Option<String>> = unlocked.into_iter().flatten().map(|s| s.id).collect();
     deletes.sort_by(|a, b| match (a, b) {
         (Some(x), Some(y)) => compare_text(x, y),
