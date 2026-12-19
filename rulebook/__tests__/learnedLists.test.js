@@ -84,3 +84,16 @@ it("the core's guessed fields by kind are SetupGuessValues'", () => {
   expect(core.length).toBe(4);
   expect(core).toEqual(apexKinds);
 });
+
+it("the core's camp words are c/patterns CAMP_WORDS, in their order", () => {
+  const { CAMP_WORDS } = require("c/patterns");
+  const core = [
+    ...between(
+      read("core/engine/src/suggestions.rs"),
+      "pub const CAMP_WORDS",
+      "];"
+    ).matchAll(/\(\s*"([^"]*)",\s*"(\w+)",\s*&\[([^\]]*)\],?\s*\)/g)
+  ].map((m) => [m[1], m[2], words(m[3])]);
+  expect(core.length).toBeGreaterThan(0);
+  expect(core).toEqual(CAMP_WORDS.map((w) => [w.name, w.kind, w.also]));
+});

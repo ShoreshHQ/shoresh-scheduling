@@ -1,14 +1,16 @@
 /**
  * Makes the rulebook's pattern cases (rulebook/cases/patterns/cases.json; rulebook/README.md,
  * "A rules case"): the patterns in a camp's remembered answers as today's screens work them out
- * (`c/patterns` templatesOf and patternsOf, MEMO-3.1 to 3.4, MEMO-4.1, MEMO-4.5). Run by
+ * (`c/patterns` templatesOf and patternsOf, MEMO-3.1 to 3.4, MEMO-4.1, MEMO-4.5), and what they
+ * suggest on an import's questions (suggestionsFor, builtInSuggestion, autoAnswersFor,
+ * withLearning, whose, fromAnswers; MEMO-3.3, 5.1, 6.5, 6.9 to 6.11, INGEST-3.10). Run by
  * `npm run rulebook:patterns`; never by CI, which only checks them (__tests__/patterns.test.js).
  *
  * The questions and answers are made up here: the paths each template and the bar take, then
  * seeded random camps' answers (a pool of questions, answers, imports and markers). Every reply
  * is today's JS answer, run again from the case's JSON alone.
  */
-import { templatesOf, patternsOf } from "c/patterns";
+import { answerOf } from "../js/patternCalls";
 import { canonical } from "../js/canonical";
 
 const fs = require("fs");
@@ -18,12 +20,10 @@ const OUT = path.join(__dirname, "..", "cases", "patterns");
 const cases = [];
 
 function reply(ask) {
-  const again = JSON.parse(JSON.stringify(ask));
-  const answer =
-    again.call === "patternTemplates"
-      ? templatesOf(again.question, again.answer)
-      : patternsOf(again.rows);
-  return { answer: JSON.parse(canonical(answer)) };
+  const answer = answerOf(JSON.parse(JSON.stringify(ask)));
+  return {
+    answer: JSON.parse(canonical(answer === undefined ? null : answer))
+  };
 }
 
 function add(prefix, name, protocol, ask) {
@@ -495,6 +495,323 @@ for (let n = 0; n < 60; n += 1) {
     "MEMO-3.2",
     "MEMO-3.4"
   ]);
+}
+
+// What the answers suggest on an import's questions (suggestionsFor and the rest).
+const card = (id, options, extra = {}) => ({
+  id,
+  options: options.map((value) => ({ value })),
+  ...extra
+});
+const KIND = ["fixed", "recurring", "activity"];
+const S = (name, protocol, ask) =>
+  add("suggest", name, protocol, { call: "patternSuggestions", ...ask });
+const established = [
+  row("kind|Lunch 1", "fixed", D1, { shape: "name" }),
+  row("kind|Lunch 2", "fixed", D2, { shape: "name", fromSuggestion: true }),
+  row("kind|Lunch 3", "fixed", D3, { shape: "name" })
+];
+S("A steady pattern suggests on a question of its shape", ["MEMO-3.3"], {
+  cards: [card("kind|Lunch 4", KIND, { learn: { shape: "name" } })],
+  rows: established
+});
+S("A question of another shape is held at suggest", ["MEMO-3.3"], {
+  cards: [card("kind|Lunch 4", KIND, { learn: { shape: "cell" } })],
+  rows: established
+});
+S("A card with no shape is held at suggest", ["MEMO-3.3"], {
+  cards: [card("kind|Lunch 4", KIND)],
+  rows: established
+});
+S("Two agreeing answers suggest", ["MEMO-6.5"], {
+  cards: [card("kind|Swim 3", KIND)],
+  rows: [row("kind|Swim 1", "activity", D1), row("kind|Swim 2", "activity", D2)]
+});
+S(
+  "One answer suggests nothing, and what Shoresh knew stays quiet",
+  ["MEMO-6.10"],
+  {
+    cards: [card("kind|Lunch 2", KIND), card("kind|Carpool 2", KIND)],
+    rows: [
+      row("kind|Lunch 1", "recurring", D1),
+      row("kind|Carpool 1", "activity", D1)
+    ]
+  }
+);
+S("A remembered card gets no suggestion", ["MEMO-6.5"], {
+  cards: [card("kind|Lunch 4", KIND), card("kind|Lunch 5", KIND)],
+  rows: established,
+  remembered: { "kind|Lunch 4": "recurring" }
+});
+S("A remembered answer of none still counts as remembered", ["MEMO-6.5"], {
+  cards: [card("kind|Lunch 4", KIND)],
+  rows: established,
+  remembered: { "kind|Lunch 4": null }
+});
+S("Only an answer the card offers", ["MEMO-6.5"], {
+  cards: [card("kind|Lunch 4", ["recurring", "activity"])],
+  rows: established
+});
+S("A same spelling suggests the card's own same", ["MEMO-6.5"], {
+  cards: [
+    card("similar|activity|run|runs|Run|Runs", ["a", "b", "different"], {
+      learn: { same: "b" }
+    }),
+    card("similar|activity|jump|jumps|Jump|Jumps", ["a", "different"]),
+    card("similar|activity|hop|hops|Hop|Hops", ["a", "different"], {
+      learn: { same: "a" }
+    })
+  ],
+  rows: [
+    row("similar|activity|swim|swims|Swim|Swims", "a", D1),
+    row("similar|activity|art|arts|Art|Arts", "b", D2)
+  ]
+});
+S("A different spelling suggests different", ["MEMO-6.5"], {
+  cards: [card("similar|activity|run|runs|Run|Runs", ["a", "different"])],
+  rows: [
+    row("similar|activity|swim|swims|Swim|Swims", "different", D1),
+    row("similar|activity|art|arts|Art|Arts", "different", D2)
+  ]
+});
+S("Established beats suggest; then the newest", ["MEMO-6.5"], {
+  cards: [
+    card("kind|Lunch 4", KIND, { learn: { shape: "name" } }),
+    card("kind|Dinner 2", KIND)
+  ],
+  rows: [
+    ...established,
+    row("kind|Breakfast", "recurring", D4),
+    row("kind|Snack", "recurring", D4),
+    row("kind|Dinner 1", "activity", D1),
+    row("kind|Dinner 3", "activity", D2)
+  ]
+});
+S(
+  "What Shoresh already knew, only where the camp hasn't answered",
+  ["MEMO-6.9", "INGEST-3.10"],
+  {
+    cards: [
+      card("kind|Car-Pool 2", KIND),
+      card("kind|Flag|Juniors", KIND),
+      card("kind|Arts & Crafts", KIND),
+      card("kind|Shira", ["fixed", "activity"]),
+      card("kind|Snack Shack", KIND),
+      card("kind|Busses", KIND),
+      card("kind|CANOEING", KIND),
+      card("list|Swim; Art", ["one", "several"])
+    ],
+    rows: []
+  }
+);
+S("Answers given before forgetting don't suggest", ["MEMO-4.5"], {
+  cards: [card("kind|Lunch 4", KIND)],
+  rows: [...established, row("pattern|numbered|lunch", "forgotten", D3)]
+});
+S("No cards", ["MEMO-6.5"], { cards: [], rows: established });
+S("Duplicate card ids: the last", ["MEMO-6.5"], {
+  cards: [card("kind|Lunch 4", ["recurring"]), card("kind|Lunch 4", KIND)],
+  rows: established
+});
+const B = (name, c) =>
+  add("knew", name, ["MEMO-6.9", "INGEST-3.10"], {
+    call: "builtInSuggestion",
+    card: c
+  });
+B("A camp word on a kind question", card("kind|Dismissal", KIND));
+B("Spelled another way", card("kind|  line-up  3|Seniors", KIND));
+B("An accent and a capital", card("kind|Ássembly", KIND));
+B("A kind the card doesn't offer", card("kind|Dismissal", ["activity"]));
+B("Not a word Shoresh knows", card("kind|Lunch", KIND));
+B("Not a kind question", card("list|Dismissal", KIND));
+B("Part of a name is no match", card("kind|Archery Range", KIND));
+B("A card with no options", { id: "kind|Gaga" });
+B("A card with no id", { options: [{ value: "fixed" }] });
+B("The Kelvin sign is a K", card("kind|Kabbalat Shabbat", KIND));
+B("Punctuation only", card("kind|&", KIND));
+const A = (name, ask, protocol = ["MEMO-5.1"]) =>
+  add("auto", name, protocol, { call: "autoAnswers", ...ask });
+A("A steady fixed pattern fills in on its own", {
+  cards: [card("kind|Lunch 4", KIND, { learn: { shape: "name" } })],
+  rows: established
+});
+A("A suggestion only: it asks", {
+  cards: [card("kind|Lunch 4", KIND, { learn: { shape: "cell" } })],
+  rows: established
+});
+A("Undone in this import", {
+  cards: [
+    card("kind|Lunch 4", KIND, { learn: { shape: "name" } }),
+    card("kind|Lunch 5", KIND, { learn: { shape: "name" } })
+  ],
+  rows: established,
+  undone: ["kind|Lunch 4"]
+});
+A("A card already answered", {
+  cards: [
+    card("kind|Lunch 4", KIND, {
+      learn: { shape: "name" },
+      answer: "recurring"
+    })
+  ],
+  rows: established
+});
+A("A steady activity pattern only suggests", {
+  cards: [card("kind|Swim 4", KIND, { learn: { shape: "name" } })],
+  rows: [
+    row("kind|Swim 1", "activity", D1, { shape: "name" }),
+    row("kind|Swim 2", "activity", D2, { shape: "name" }),
+    row("kind|Swim 3", "activity", D3, { shape: "name" })
+  ]
+});
+A("A meal pattern fills in", {
+  cards: [card("kind|Dinner", KIND, { learn: { shape: "name" } })],
+  rows: [
+    row("kind|Lunch", "fixed", D1, { shape: "name" }),
+    row("kind|Snack", "fixed", D2, { shape: "name" }),
+    row("kind|Breakfast", "fixed", D3, { shape: "name" })
+  ]
+});
+A("What Shoresh knew never fills in", {
+  cards: [card("kind|Carpool", KIND)],
+  rows: []
+});
+const W = (name, ask, protocol = ["MEMO-3.2", "MEMO-5.1"]) =>
+  add("learning", name, protocol, { call: "withLearning", ...ask });
+W("Each answer with its shape and whether it agreed", {
+  remember: [
+    { key: "kind|Lunch 4", answer: "fixed" },
+    { key: "kind|Lunch 5", answer: "recurring" },
+    { key: "kind|Swim", answer: "activity", extra: 1 },
+    { key: "list|A; B", answer: "one" }
+  ],
+  cards: [
+    card("kind|Lunch 4", KIND, { learn: { shape: "name" } }),
+    card("kind|Lunch 5", KIND, { learn: { shape: "" } }),
+    card("kind|Swim", KIND, { learn: null })
+  ],
+  suggestions: {
+    "kind|Lunch 4": { value: "fixed" },
+    "kind|Lunch 5": { value: "fixed" }
+  }
+});
+W("An answer Shoresh filled in is left out; a changed one stays", {
+  remember: [
+    { key: "kind|Lunch 4", answer: "fixed" },
+    { key: "kind|Lunch 5", answer: "recurring" }
+  ],
+  cards: [],
+  suggestions: {},
+  auto: {
+    "kind|Lunch 4": { value: "fixed" },
+    "kind|Lunch 5": { value: "fixed" }
+  }
+});
+W("Nothing to remember", { remember: [], cards: [], suggestions: {} });
+W("The last card with the id gives the shape", {
+  remember: [{ key: "kind|A", answer: "fixed" }],
+  cards: [
+    card("kind|A", KIND, { learn: { shape: "cell" } }),
+    card("kind|A", KIND, { learn: { shape: "name" } })
+  ],
+  suggestions: null
+});
+const H = (name, r) =>
+  add("whose", name, ["MEMO-6.5"], { call: "whose", row: r });
+H("Yours", { byYou: true, byName: "Dana Levi" });
+H("Someone else's first name", { byName: "  Dana   Levi " });
+H("A former user's", { byName: "" });
+H("No name", {});
+H("A name in one word", { byName: "Avi" });
+const F = (name, supporters) =>
+  add("from", name, ["MEMO-6.5"], { call: "fromAnswers", supporters });
+const sup = (n, extra) => ({ name: n, ...extra });
+F("Your answers on their dates", [
+  sup("Lunch 10", { byYou: true, answeredOn: "2026-10-12" }),
+  sup("Lunch 2", { byYou: true, answeredOn: "2026-07-03" }),
+  sup("Lunch 1", { byYou: true, answeredOn: "2026-07-03" })
+]);
+F("More than three: and more", [
+  sup("b", { byName: "Dana" }),
+  sup("A", { byName: "Dana" }),
+  sup("c", { byName: "Dana" }),
+  sup("d", { byName: "Dana" }),
+  sup("e", { byName: "Dana" })
+]);
+F("People differ: each with theirs", [
+  sup("Swim 1", { byYou: true, answeredOn: "2026-07-03" }),
+  sup("Swim 2", { byName: "Dana K", answeredOn: "2026-10-12" }),
+  sup("Swim 3", { answeredOn: "not a date" })
+]);
+F("Two names", [sup("Lunch", {}), sup("Dinner", {})]);
+F("Dates that can't be read are left out", [
+  sup("x", { answeredOn: "2026-13-01" }),
+  sup("y", { answeredOn: "2026-01-00" }),
+  sup("z", { answeredOn: "2026-07-03T12:00:00.000Z" })
+]);
+F("Reading order: spaces, marks, numbers, letters, accents", [
+  sup("Art-2", {}),
+  sup("Art 10", {}),
+  sup("art 9", {})
+]);
+F("Reading order: marks among themselves", [
+  sup("a_b", {}),
+  sup("a$b", {}),
+  sup("a.b", {})
+]);
+F("Reading order: a dash after a low line, white space first", [
+  sup("a-b", {}),
+  sup("a_b", {}),
+  sup("a b", {})
+]);
+F("Reading order: accents aside, leading zeros aside", [
+  sup("Café 02", {}),
+  sup("cafe 1", {}),
+  sup("Cafe 3", {})
+]);
+F("No supporters", []);
+
+// Seeded random imports: cards over the same pool of questions as the random camps.
+for (let n = 0; n < 40; n += 1) {
+  const rows = [];
+  const count = 2 + Math.floor(rand() * 12);
+  for (let i = 0; i < count; i += 1) {
+    const extra = {};
+    if (rand() < 0.3) extra.fromSuggestion = true;
+    if (rand() < 0.1) extra.fromLearned = true;
+    if (rand() < 0.6) extra.shape = pick(["name", "cell"]);
+    rows.push(row(pick(QUESTIONS), pick(ANSWERS), pick(DATES), extra));
+  }
+  const cards = [];
+  for (let i = 0; i < 4; i += 1) {
+    const q = pick([
+      ...QUESTIONS,
+      "kind|Lunch 9",
+      "kind|Carpool",
+      "kind|Gaga 2"
+    ]);
+    const learn = rand() < 0.7 ? { shape: pick(["name", "cell"]) } : undefined;
+    const options = q.startsWith("kind|")
+      ? KIND
+      : q.startsWith("list|")
+        ? ["one", "several"]
+        : q.startsWith("split|")
+          ? ["split", "keep"]
+          : ["a", "b", "different"];
+    cards.push(card(q, options, learn ? { learn } : {}));
+  }
+  A(`A random import (seed step ${n + 1})`, { cards, rows }, [
+    "MEMO-5.1",
+    "MEMO-6.5"
+  ]);
+  S(
+    `A random import's suggestions (seed step ${n + 1})`,
+    ["MEMO-6.5", "MEMO-6.10"],
+    {
+      cards,
+      rows
+    }
+  );
 }
 
 it("writes the pattern cases", () => {

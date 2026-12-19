@@ -22,7 +22,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | `cases/locks/cases.json`          | The one lock gate, LOCK-4.13 (a rules area, below)                                                    |
 | `cases/learned/cases.json`        | Learned answers' rules from Apex, MEMO-2.1, 4.4, 4.5, 8.1 (a rules area, below)                       |
 | `cases/seatRules/cases.json`      | The pure elective seat rules: limits, elective times, seat counts (a rules area, below)               |
-| `cases/patterns/cases.json`       | The patterns in remembered answers, from JS, MEMO-3.1 to 3.4, 4.1, 4.5 (a rules area, below)          |
+| `cases/patterns/cases.json`       | The patterns in remembered answers and what they suggest, from JS, MEMO-3.1 to 3.4, 4.1, 4.5, 5.1, 6.5, 6.9 to 6.11 (a rules area, below) |
 | `js/apexCases.js`                 | Writes each rules area's cases into its Apex test (`npm run rulebook:apex`; below)                    |
 | `cases/cells.json`                | What a cell of the week's grid holds (lifted from `staticresources/CellExamples.json`)                |
 | `cases/atCamp.json`               | Whether a group is at camp in a time block, GEN-2.6 (lifted from `staticresources/RuleExamples.json`) |
@@ -221,7 +221,7 @@ each, `cases/<area>/cases.json`:
 | `locks`     | 17    | `lockGate`                                                                                                                           | `LockGateCasesTest`                                                                                    | `LockGate.firstKept`                                                                                                  |
 | `learned`   | 83    | `learnedAllows`, `forgetPattern`, `answerKey`, `answersRemember`, `guessOf`, `guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart` | `LearnedCasesTest`, `GuessOfCasesTest` (guessOf)                             | `LearnedChoices.allows`, `LearnedAnswers.forgetPattern`, `ImportAnswers.keyOf` and `rememberEach`, `SetupGuessValues` |
 | `seatRules` | 34    | `seatLimit`, `electiveTimes`, `seatCounts`                                                                                           | `ElectiveSeatRulesCasesTest` (with `ElectiveSeatRulesCases`, `ElectiveSeatCountsCases`, `RulebookIds`) | `ElectiveSeatCounts`, `ElectiveSeatTally.freeSeats`, `ElectiveTimes` (with `offer`), `ElectiveOpenness`               |
-| `patterns`  | 143   | `patternTemplates`, `patterns`                                                                                                                  | none: JS (`__tests__/patterns.test.js`; made by `npm run rulebook:patterns`) | none: the screens' `c/patterns` and `c/importEngine` names.js                                                         |
+| `patterns`  | 275   | `patternTemplates`, `patterns`, `patternSuggestions`, `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose`, `fromAnswers` | none: JS (`__tests__/patterns.test.js`, through `js/patternCalls.js`; made by `npm run rulebook:patterns`) | none: the screens' `c/patterns` (with `campWords.js`), `c/terms` listed and shortDate, and `c/importEngine` names.js |
 
 `seatRules` cases name records by short ids; its Apex test makes up Ids for them in the order of
 the case's ids, so every sort comes out the same, and writes the answer back in the case's ids.
