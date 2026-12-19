@@ -26,7 +26,8 @@
 //!   (`guessOften`, `guessWho`, `guessTarget`, `guessPeriods`, `keyPart`) answer the learned
 //!   answers' rules (`learned.rs`; the rulebook's `learned/` cases), with `guessOf`
 //! - `seatLimit`, `electiveTimes` and `seatCounts` answer the pure elective seat rules
-//!   (`seat_rules.rs`; the rulebook's `seatRules/` cases)
+//!   (`seat_rules.rs`; the rulebook's `seatRules/` cases), and `linkedSeats`, `seatsSeen` and
+//!   `seatDifference` Assign seats' save checks (`seat_saves.rs`; the same cases)
 //! - `patternTemplates` and `patterns` answer the patterns in a camp's remembered answers
 //!   (`patterns.rs`; the rulebook's `patterns/` cases), and `patternSuggestions`,
 //!   `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose` and `fromAnswers` what they
@@ -214,6 +215,11 @@ fn call(request: &str) -> Result<Value, Failure> {
         "seatLimit" => crate::seat_rules::seat_limit(&request),
         "electiveTimes" => crate::seat_rules::elective_times(&request),
         "seatCounts" => crate::seat_rules::seat_counts(&request),
+        // Assign seats' save checks (ELECT-4.12, CORE-6.22): linked choices' seats, two seats
+        // at one camper and time, and the difference it writes.
+        "linkedSeats" => crate::seat_saves::linked_seats(&request),
+        "seatsSeen" => crate::seat_saves::seats_seen(&request),
+        "seatDifference" => crate::seat_saves::seat_difference(&request),
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }

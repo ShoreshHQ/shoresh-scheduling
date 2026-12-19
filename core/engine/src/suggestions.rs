@@ -448,7 +448,7 @@ fn month_day(ms: f64) -> (usize, i64) {
 }
 
 /// `c/terms` shortDate: "2026-07-03" is "Jul 3", never shifted by a time zone; a moment in time
-/// the day it was, here in UTC where a browser takes its own time zone (register 114); "" when
+/// the day it was, here in UTC where a browser takes its own time zone (register 115); "" when
 /// it can't be read.
 pub fn short_date(value: Option<&Value>) -> String {
     let given = if truthy(value) {
@@ -557,7 +557,7 @@ fn steps_of(name: &str) -> Vec<Step> {
 /// `inOrder`: names in reading order ("Lunch 2" before "Lunch 10"), as `localeCompare` with
 /// numeric and base orders a camp's names: capitals and accents aside, numbers by value. Past
 /// ASCII's letters, punctuation and accented Latin letters, a name is ordered by its code
-/// points, where a browser uses its full collation (register 114). A name that isn't there goes
+/// points, where a browser uses its full collation (register 115). A name that isn't there goes
 /// last.
 pub fn in_order(names: &mut [Option<String>]) {
     names.sort_by(|a, b| match (a, b) {
