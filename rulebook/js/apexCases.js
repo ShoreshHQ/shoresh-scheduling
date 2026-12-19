@@ -15,12 +15,22 @@ const classes = path.join(root, "force-app/main/default/classes");
  * Each rules area and the Apex test that proves its cases. An area split over several tests
  * gives each the calls it holds (`calls`), or the calls it leaves to another (`skip`).
  */
+// The seat rules Apex reads records for, held by their own test (ElectiveSeatReadCases).
+const READ_CALLS = [
+  "seatChange",
+  "othersAt",
+  "placeClashes",
+  "clearEarlier",
+  "linkedChoiceEdit"
+];
+
 const AREAS = [
   { area: "campWords", test: "CampWordsCasesTest" },
   { area: "locks", test: "LockGateCasesTest" },
   { area: "learned", test: "LearnedCasesTest", skip: ["guessOf"] },
   { area: "learned", test: "GuessOfCasesTest", calls: ["guessOf"] },
-  { area: "seatRules", test: "ElectiveSeatRulesCasesTest" }
+  { area: "seatRules", test: "ElectiveSeatRulesCasesTest", skip: READ_CALLS },
+  { area: "seatRules", test: "ElectiveSeatReadCasesTest", calls: READ_CALLS }
 ];
 
 const BEGIN = "  // Cases from rulebook/cases/";

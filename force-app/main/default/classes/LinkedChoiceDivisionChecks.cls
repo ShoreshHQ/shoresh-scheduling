@@ -55,14 +55,7 @@ public with sharing class LinkedChoiceDivisionChecks {
     for (LinkedChoicePlaces.Cell cell : checks.places().cells) {
       there.addAll(cell.divisionIds);
     }
-    Map<Id, Division__c> found = new Map<Id, Division__c>(
-      [
-        SELECT Id, Name, NoDivision__c, Program__r.Season__c
-        FROM Division__c
-        WHERE Id IN :asked
-        WITH USER_MODE
-      ]
-    );
+    Map<Id, Division__c> found = checks.divisionsOf(asked);
     for (Id divisionId : asked) {
       Division__c division = found.get(divisionId);
       Boolean offered =
@@ -72,6 +65,7 @@ public with sharing class LinkedChoiceDivisionChecks {
         division.NoDivision__c != true &&
         (there.isEmpty() || there.contains(divisionId));
       if (!offered) {
+        checks.noteRefused(new Map<String, Object>{ 'division' => divisionId });
         throw new SchedulingException(
           electiveSet.Name +
             ' has no ' +

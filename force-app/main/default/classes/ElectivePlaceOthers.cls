@@ -11,6 +11,7 @@ public with sharing class ElectivePlaceOthers {
   private Map<String, Date> dayBySlot = new Map<String, Date>();
   private Map<String, List<String>> clockBySlot = new Map<String, List<String>>();
   // slot -> place -> what other programs are doing there then, by name.
+  @TestVisible
   private Map<String, Map<Id, List<String>>> othersBySlot = new Map<String, Map<Id, List<String>>>();
 
   /** A slot of the set's, with its day and its time block as the day's grid has it. */
@@ -87,6 +88,7 @@ public with sharing class ElectivePlaceOthers {
     }
   }
 
+  @TestVisible
   private void addAt(
     String slot,
     Map<Id, Integer> here,
