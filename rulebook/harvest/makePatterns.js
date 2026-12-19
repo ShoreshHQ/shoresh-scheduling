@@ -823,6 +823,61 @@ for (let n = 0; n < 40; n += 1) {
   );
 }
 
+// The answers Shoresh filled in on its own: those whose question this import no longer asks
+// (staleAuto), and those this import saves (autoAppliedIn; MEMO-5.1, MEMO-7.5).
+const auto = (...keys) =>
+  Object.fromEntries(keys.map((k) => [k, { value: "fixed", from: "pattern" }]));
+const SA = (name, ask) =>
+  add("staleAuto", name, ["MEMO-5.1"], { call: "staleAuto", ...ask });
+SA("A question still asked is not stale", {
+  auto: auto("kind|Lunch 2"),
+  cards: [card("kind|Lunch 2", KIND)]
+});
+SA("Questions no longer asked, in key order", {
+  auto: auto("kind|Lunch 3", "kind|Dinner", "kind|Lunch 2", "kind|lunch 1"),
+  cards: [card("kind|Lunch 2", KIND), card("kind|Snack", KIND)]
+});
+SA("Keys in UTF-16 order", {
+  auto: auto("\u{FF21}", "\u{1F600}", "b"),
+  cards: []
+});
+SA("No answers filled in", { auto: null, cards: [card("kind|Lunch 2", KIND)] });
+SA("No cards: every one is stale", { auto: auto("b", "a", "B"), cards: null });
+SA("A card id differs from the key in capitals", {
+  auto: auto("kind|Lunch 2"),
+  cards: [card("kind|lunch 2", KIND)]
+});
+const AA = (name, ask) =>
+  add("autoAppliedIn", name, ["MEMO-5.1", "MEMO-7.5"], {
+    call: "autoAppliedIn",
+    ...ask
+  });
+AA("Only answers that are what Shoresh filled in, in key order", {
+  remember: [
+    { key: "kind|Lunch 3", answer: "fixed" },
+    { key: "kind|Lunch 2", answer: "fixed" },
+    { key: "kind|Swim 1", answer: "activity" },
+    { key: "kind|Lunch 4", answer: "recurring" }
+  ],
+  auto: auto("kind|Lunch 2", "kind|Lunch 3", "kind|Lunch 4")
+});
+AA("An answer changed by the person is no auto answer", {
+  remember: [{ key: "kind|Lunch 2", answer: "activity" }],
+  auto: auto("kind|Lunch 2")
+});
+AA("No auto answers", {
+  remember: [{ key: "kind|Lunch 2", answer: "fixed" }],
+  auto: null
+});
+AA("No answers to remember", { remember: null, auto: auto("kind|Lunch 2") });
+AA("Extra fields are left out; a missing answer only matches a missing value", {
+  remember: [
+    { key: "kind|Lunch 2", answer: "fixed", shape: "name", suggested: true },
+    { key: "x" }
+  ],
+  auto: { ...auto("kind|Lunch 2"), x: { from: "pattern" } }
+});
+
 it("writes the pattern cases", () => {
   fs.mkdirSync(OUT, { recursive: true });
   fs.writeFileSync(

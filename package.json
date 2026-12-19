@@ -15,6 +15,7 @@
     "rulebook:make": "sfdx-lwc-jest -- --config jest.harvest.config.js --maxWorkers=1 --testRegex rulebook/harvest/make\\.js$",
     "rulebook:progress": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeProgress\\.js$",
     "rulebook:patterns": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makePatterns\\.js$",
+    "rulebook:learnedScreen": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeLearnedScreen\\.js$",
     "rulebook:learned": "node rulebook/harvest/makeLearned.js",
     "rulebook:letters": "node rulebook/harvest/makeLetters.js",
     "rulebook:seats": "sfdx-lwc-jest -- --maxWorkers=1 --testRegex rulebook/harvest/makeSeats\\.js$",

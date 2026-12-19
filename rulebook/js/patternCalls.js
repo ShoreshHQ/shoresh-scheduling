@@ -10,7 +10,9 @@ import {
   autoAnswersFor,
   withLearning,
   whose,
-  fromAnswers
+  fromAnswers,
+  staleAuto,
+  autoAppliedIn
 } from "c/patterns";
 
 export function answerOf(ask) {
@@ -41,6 +43,10 @@ export function answerOf(ask) {
       return whose(ask.row);
     case "fromAnswers":
       return fromAnswers(ask.supporters);
+    case "staleAuto":
+      return staleAuto(ask.auto ?? undefined, ask.cards ?? undefined);
+    case "autoAppliedIn":
+      return autoAppliedIn(ask.remember ?? undefined, ask.auto ?? undefined);
     default:
       throw new Error(`No pattern call ${ask.call}`);
   }

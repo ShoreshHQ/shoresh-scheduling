@@ -107,22 +107,46 @@ public with sharing class AssignSeatsChange {
       WITH USER_MODE
     ]) {
       for (Assignment__c seat : rows) {
-        String key = ElectiveSeatChecks.seatKey(
-          seat.Camper__c,
-          seat.Date__c,
-          ElectiveSeatChecks.blockOf(seat)
-        );
-        if (ElectiveSeatChecks.kept(seat)) {
-          locked.add(key);
-        } else {
-          unlocked.put(key, seat.Offering__c);
-        }
+        hold(seat, unlocked, locked);
       }
     }
     // Every seat sent and every seat there now, held at once: this request's peak.
     HeapPeak.note('the preview comparing seats');
-    AssignSeatsChange change = new AssignSeatsChange();
+    AssignSeatsChange change = counted(unlocked, locked, sent);
     change.words = words;
+    return change.sentence();
+  }
+
+  /**
+   * Holds a seat there now as the preview compares it: a locked one's camper, day and time; an
+   * unlocked one's with its offering (a later seat of the same takes its place).
+   */
+  @TestVisible
+  private static void hold(
+    Assignment__c seat,
+    Map<String, Id> unlocked,
+    Set<String> locked
+  ) {
+    String key = ElectiveSeatChecks.seatKey(
+      seat.Camper__c,
+      seat.Date__c,
+      ElectiveSeatChecks.blockOf(seat)
+    );
+    if (ElectiveSeatChecks.kept(seat)) {
+      locked.add(key);
+    } else {
+      unlocked.put(key, seat.Offering__c);
+    }
+  }
+
+  /** The seats sent counted against those held: a pure rule, from what said read. */
+  @TestVisible
+  private static AssignSeatsChange counted(
+    Map<String, Id> unlocked,
+    Set<String> locked,
+    List<ElectiveSeatSaves.SeatIn> sent
+  ) {
+    AssignSeatsChange change = new AssignSeatsChange();
     change.locked = locked.size();
     for (ElectiveSeatSaves.SeatIn seat : sent) {
       String key = ElectiveSeatChecks.seatKey(
@@ -138,6 +162,18 @@ public with sharing class AssignSeatsChange {
       change.add(there, there ? unlocked.remove(key) : null, seat);
     }
     change.takenOut = unlocked.size();
-    return change.sentence();
+    return change;
+  }
+
+  /** The counts, for the rulebook's cases (ElectiveSeatReadCases). */
+  @TestVisible
+  private Map<String, Object> counts() {
+    return new Map<String, Object>{
+      'placed' => placed,
+      'moved' => moved,
+      'takenOut' => takenOut,
+      'same' => same,
+      'locked' => locked
+    };
   }
 }

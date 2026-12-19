@@ -13,7 +13,7 @@ use std::cmp::Ordering;
 use serde_json::{Map, Value, json};
 
 use crate::failure::Failure;
-use crate::js::{js_space, text, truthy};
+use crate::js::{compare_text, js_space, text, truthy};
 use crate::letters;
 use crate::patterns::{
     Group, date_parse, evaluate, group_key, missing, pattern_groups, templates_of, time,
@@ -499,7 +499,7 @@ fn listed(names: &[String]) -> String {
 }
 
 /// `joinNames`: "A, B and C", or "A, B, C and 2 more".
-fn join_names(names: &[String], total: usize) -> String {
+pub(crate) fn join_names(names: &[String], total: usize) -> String {
     let shown = names.get(..names.len().min(3)).unwrap_or_default();
     let more = total.saturating_sub(shown.len());
     if more > 0 {
@@ -669,6 +669,61 @@ pub fn ask_with_learning(request: &Value) -> Result<Value, Failure> {
         list(request, "remember")?,
         list(request, "cards")?,
         &by_id(request, "suggestions")?,
+        &by_id(request, "auto")?,
+    )))
+}
+
+/// `staleAuto`: the answers Shoresh filled in on its own whose question this import no longer
+/// asks, by question key in code-unit order.
+pub fn stale_auto(auto: &Map<String, Value>, cards: &[Value]) -> Vec<String> {
+    let mut out: Vec<String> = auto
+        .keys()
+        .filter(|id| {
+            !cards
+                .iter()
+                .any(|c| c.get("id").and_then(Value::as_str) == Some(id.as_str()))
+        })
+        .cloned()
+        .collect();
+    out.sort_by(|a, b| compare_text(a, b));
+    out
+}
+
+/// `autoAppliedIn`: the answers Shoresh filled in on its own that this import saves (MEMO-5.1,
+/// MEMO-7.5), each `{ key, answer }`, in key order.
+pub fn auto_applied_in(remember: &[Value], auto: &Map<String, Value>) -> Vec<Value> {
+    let mut out: Vec<Value> = remember
+        .iter()
+        .filter(|e| {
+            let a = auto.get(&key_of(e.get("key")));
+            truthy(a) && same(a.and_then(|a| a.get("value")), e.get("answer"))
+        })
+        .map(|e| {
+            let mut o = Map::new();
+            for k in ["key", "answer"] {
+                if let Some(v) = e.get(k) {
+                    o.insert(k.into(), v.clone());
+                }
+            }
+            Value::Object(o)
+        })
+        .collect();
+    out.sort_by(|a, b| compare_text(&text(a.get("key")), &text(b.get("key"))));
+    out
+}
+
+/// The door's `staleAuto`: `{ auto, cards }` answers `staleAuto`.
+pub fn ask_stale_auto(request: &Value) -> Result<Value, Failure> {
+    Ok(Value::from(stale_auto(
+        &by_id(request, "auto")?,
+        list(request, "cards")?,
+    )))
+}
+
+/// The door's `autoAppliedIn`: `{ remember, auto }` answers `autoAppliedIn`.
+pub fn ask_auto_applied_in(request: &Value) -> Result<Value, Failure> {
+    Ok(Value::Array(auto_applied_in(
+        list(request, "remember")?,
         &by_id(request, "auto")?,
     )))
 }

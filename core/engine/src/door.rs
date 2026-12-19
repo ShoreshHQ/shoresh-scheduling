@@ -27,11 +27,17 @@
 //!   answers' rules (`learned.rs`; the rulebook's `learned/` cases), with `guessOf`
 //! - `seatLimit`, `electiveTimes` and `seatCounts` answer the pure elective seat rules
 //!   (`seat_rules.rs`; the rulebook's `seatRules/` cases), and `linkedSeats`, `seatsSeen` and
-//!   `seatDifference` Assign seats' save checks (`seat_saves.rs`; the same cases)
+//!   `seatDifference` Assign seats' save checks (`seat_saves.rs`; the same cases), and
+//!   `seatChange`, `othersAt`, `placeClashes`, `clearEarlier` and `linkedChoiceEdit` the seat
+//!   rules Apex reads records for (`seat_reads.rs`; the same cases)
 //! - `patternTemplates` and `patterns` answer the patterns in a camp's remembered answers
 //!   (`patterns.rs`; the rulebook's `patterns/` cases), and `patternSuggestions`,
 //!   `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose` and `fromAnswers` what they
-//!   suggest on an import's questions (`suggestions.rs`; the same cases)
+//!   suggest on an import's questions (`suggestions.rs`; the same cases), with `staleAuto` and
+//!   `autoAppliedIn`
+//! - `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`,
+//!   `learnedIsAnswer` and `learnedHistory` answer "What Shoresh has learned" in camp words
+//!   (`learned_screen.rs`, `learned_history.rs`; the rulebook's `learnedScreen/` cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
@@ -207,6 +213,16 @@ fn call(request: &str) -> Result<Value, Failure> {
         "withLearning" => crate::suggestions::ask_with_learning(&request),
         "whose" => Ok(crate::suggestions::ask_whose(&request)),
         "fromAnswers" => crate::suggestions::ask_from_answers(&request),
+        "staleAuto" => crate::suggestions::ask_stale_auto(&request),
+        "autoAppliedIn" => crate::suggestions::ask_auto_applied_in(&request),
+        // "What Shoresh has learned" in camp words (MEMO-6.7, 6.8, 7.2, 7.5, 7.6).
+        "learnedDescribe" => Ok(crate::learned_screen::ask_describe(&request)),
+        "learnedRow" => Ok(crate::learned_screen::ask_row(&request)),
+        "learnedPatternRows" => Ok(crate::learned_screen::ask_pattern_rows(&request)),
+        "learnedBuiltIn" => Ok(crate::learned_screen::ask_built_in(&request)),
+        "learnedMatches" => Ok(crate::learned_screen::ask_matches(&request)),
+        "learnedIsAnswer" => Ok(crate::learned_screen::ask_is_answer(&request)),
+        "learnedHistory" => Ok(crate::learned_screen::ask_history(&request)),
         "guessOften" | "guessWho" | "guessTarget" | "guessPeriods" | "keyPart" => {
             crate::learned::guess(name, &request)
         }
@@ -220,6 +236,14 @@ fn call(request: &str) -> Result<Value, Failure> {
         "linkedSeats" => crate::seat_saves::linked_seats(&request),
         "seatsSeen" => crate::seat_saves::seats_seen(&request),
         "seatDifference" => crate::seat_saves::seat_difference(&request),
+        // The seat rules that read records in Apex (API-1.106, ELECT-5.13, 5.15, 2.12, 4.12):
+        // Assign's preview counts, double-booked places, Clear's earlier schedules, a linked
+        // choice's gesture.
+        "seatChange" => crate::seat_reads::seat_change(&request),
+        "othersAt" => crate::seat_reads::others_at(&request),
+        "placeClashes" => crate::seat_reads::place_clashes(&request),
+        "clearEarlier" => crate::seat_reads::clear_earlier(&request),
+        "linkedChoiceEdit" => crate::seat_reads::linked_choice_edit(&request),
         _ => Err(refused("unknownCall", Some("call"))),
     }
 }
