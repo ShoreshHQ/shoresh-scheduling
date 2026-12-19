@@ -170,7 +170,12 @@ public with sharing class ElectiveTimes {
     }
   }
 
-  /** By day, then block order, then division order, then division Id: the order of the week. */
+  /**
+   * By day, then block order, then division order, then division Id: the order of the week. A
+   * time with no division (No division's shared session, or a bunk with none) goes after the
+   * divisions it ties with, as the screens list what has no division or no order last (NULLS
+   * LAST); never by an Id's text, so it never fails (register 111).
+   */
   private class PeriodOrder implements System.Comparator<ElectivePeriod> {
     public Integer compare(ElectivePeriod a, ElectivePeriod b) {
       if (a.day != b.day) {
@@ -182,8 +187,14 @@ public with sharing class ElectiveTimes {
       if (a.divisionOrder != b.divisionOrder) {
         return a.divisionOrder < b.divisionOrder ? -1 : 1;
       }
-      return String.valueOf(a.divisionId)
-        .compareTo(String.valueOf(b.divisionId));
+      return byDivision(a.divisionId, b.divisionId);
+    }
+
+    private Integer byDivision(Id a, Id b) {
+      if (a == null || b == null) {
+        return a == b ? 0 : (a == null ? 1 : -1);
+      }
+      return String.valueOf(a).compareTo(String.valueOf(b));
     }
   }
 }

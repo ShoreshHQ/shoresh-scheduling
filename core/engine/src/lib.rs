@@ -17,7 +17,8 @@
 //! Generate end to end ([`week`]). Beside the engine, the rules areas: ported from Apex, the
 //! camp's words ([`camp_words`]), the lock gate ([`lock_gate`]), learned answers' rules
 //! ([`learned`], with [`sha256`]) and the pure elective seat rules ([`seat_rules`]); and the
-//! elective seat solver ([`seats`], with its matching [`min_cost`]), ported from JavaScript.
+//! elective seat solver ([`seats`], with its matching [`min_cost`]) and the patterns in a camp's
+//! remembered answers ([`patterns`], with [`letters`]), ported from JavaScript.
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
 //! a [`Failure`] back, never a panic (`docs/conversion/core-shape.md`).
@@ -34,10 +35,12 @@ pub mod grid;
 pub mod js;
 pub mod kept;
 pub mod learned;
+pub mod letters;
 pub mod lock_gate;
 pub mod measure;
 pub mod min_cost;
 pub mod notes;
+pub mod patterns;
 pub mod progress;
 pub mod random;
 pub mod read;

@@ -58,3 +58,29 @@ it("the core's answer room is the answer field's length", () => {
   ).match(/<length>(\d+)<\/length>/)[1];
   expect(rust).toContain(`pub const ANSWER_ROOM: usize = ${field};`);
 });
+
+it("the core's guessed fields by kind are SetupGuessValues'", () => {
+  const apex = between(
+    read("force-app/main/default/classes/SetupGuessValues.cls"),
+    "FIELDS_OF = ",
+    "};\n"
+  );
+  const fieldsOf = (name) =>
+    ({
+      OFTEN: "often",
+      WHO: "who",
+      FITS: "fits",
+      DIVISION: "division",
+      PERIODS: "periods"
+    })[name];
+  const apexKinds = [
+    ...apex.matchAll(/(\w+)__c\.SObjectType => new Set<String>\{([^}]*)\}/g)
+  ].map((m) => [m[1], m[2].split(",").map((f) => fieldsOf(f.trim()))]);
+  const core = [
+    ...between(rust, "pub const GUESSED_FIELDS", "];").matchAll(
+      /\("(\w+)", &\[([^\]]*)\]\)/g
+    )
+  ].map((m) => [m[1], words(m[2])]);
+  expect(core.length).toBe(4);
+  expect(core).toEqual(apexKinds);
+});
