@@ -65,6 +65,7 @@ public with sharing class ElectivePlaceClashes {
     return over(counts);
   }
 
+  @TestVisible
   private static void addOne(Map<Id, Integer> here, Id place) {
     if (place != null) {
       here.put(place, (here.containsKey(place) ? here.get(place) : 0) + 1);
@@ -130,7 +131,42 @@ public with sharing class ElectivePlaceClashes {
       ]
     );
     List<String> result = new List<String>();
-    for (ElectivePeriod at : state.live.periods) {
+    for (Over each : overOf(state.live.periods, counts, places)) {
+      // What other programs do there is named, as the dot names it ("in use by Teen swim").
+      result.add(
+        each.location.Name +
+          ', ' +
+          each.at.words() +
+          others.inUseBy(
+            ElectiveTimes.slotOf(each.at.day, each.at.blockId),
+            each.location.Id
+          )
+      );
+    }
+    return result;
+  }
+
+  /** A place over what fits at one of the set's times. */
+  @TestVisible
+  private class Over {
+    @TestVisible
+    private ElectivePeriod at;
+    @TestVisible
+    private Location__c location;
+  }
+
+  /**
+   * Each place over what fits, at each of the set's times in the order of the week (a time once,
+   * at its first period), by name then Id: a pure rule, from what over read. Takes the counts.
+   */
+  @TestVisible
+  private static List<Over> overOf(
+    List<ElectivePeriod> periods,
+    Map<String, Map<Id, Integer>> counts,
+    Map<Id, Location__c> places
+  ) {
+    List<Over> result = new List<Over>();
+    for (ElectivePeriod at : periods) {
       Map<Id, Integer> here = counts.remove(
         ElectiveTimes.slotOf(at.day, at.blockId)
       );
@@ -141,28 +177,24 @@ public with sharing class ElectivePlaceClashes {
     return result;
   }
 
-  private List<String> overAt(
+  private static List<Over> overAt(
     ElectivePeriod at,
     Map<Id, Integer> here,
     Map<Id, Location__c> places
   ) {
-    Map<String, String> said = new Map<String, String>();
+    Map<String, Over> said = new Map<String, Over>();
     for (Id place : here.keySet()) {
       Location__c location = places.get(place);
       if (location != null && here.get(place) > fitOf(location)) {
-        // What other programs do there is named, as the dot names it ("in use by Teen swim").
-        said.put(
-          location.Name + '|' + place,
-          location.Name +
-            ', ' +
-            at.words() +
-            others.inUseBy(ElectiveTimes.slotOf(at.day, at.blockId), place)
-        );
+        Over found = new Over();
+        found.at = at;
+        found.location = location;
+        said.put(location.Name + '|' + place, found);
       }
     }
     List<String> names = new List<String>(said.keySet());
     names.sort();
-    List<String> result = new List<String>();
+    List<Over> result = new List<Over>();
     for (String name : names) {
       result.add(said.get(name));
     }
