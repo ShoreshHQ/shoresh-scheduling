@@ -62,9 +62,27 @@ private class ElectiveSeatRulesCasesTest {
     '{"id":"seat-rule-050","name":"A special day\'s own time block, and a time block before it","protocol":["CORE-6.22"],"ask":{"call":"seatDifference","there":[{"id":"a1","camper":"c1","group":"g1","day":"2027-07-06","timeBlock":null,"specialBlock":"b2","offering":"o1","linkedChoice":null,"locked":false,"byHand":false},{"id":"a2","camper":"c2","group":"g1","day":"2027-07-06","timeBlock":"tb1","specialBlock":"b9","offering":"o1","linkedChoice":null,"locked":false,"byHand":false}],"sent":[{"camper":"c1","group":"g1","day":"2027-07-06","timeBlock":null,"specialBlock":"b2","offering":"o1","linkedChoice":null},{"camper":"c2","group":"g1","day":"2027-07-06","timeBlock":"tb1","specialBlock":null,"offering":"o1","linkedChoice":null}]},"reply":{"answer":{"inserts":[],"updates":[],"deletes":[]}}}',
     '{"id":"seat-rule-051","name":"Two seats at one camper and time: the last is held, in the first\'s place","protocol":["CORE-6.22"],"ask":{"call":"seatDifference","there":[{"id":"a1","camper":"c1","group":"g1","day":"2027-07-06","timeBlock":"tb1","specialBlock":null,"offering":"o1","linkedChoice":null,"locked":false,"byHand":false},{"id":"a3","camper":"c2","group":"g1","day":"2027-07-06","timeBlock":"tb1","specialBlock":null,"offering":"o1","linkedChoice":null,"locked":false,"byHand":false},{"id":"a2","camper":"c1","group":"g1","day":"2027-07-06","timeBlock":"tb1","specialBlock":null,"offering":"o2","linkedChoice":null,"locked":false,"byHand":false}],"sent":[]},"reply":{"answer":{"inserts":[],"updates":[],"deletes":["a2","a3"]}}}',
     '{"id":"seat-rule-052","name":"All except: a division named is refused","protocol":["ELECT-4.12"],"ask":{"call":"linkedSeats","linkedChoices":[{"id":"lc1","offering":"o1","appliesTo":"AllExcept","divisions":["d1"],"times":[{"weekday":"Tuesday","block":"tb1"},{"weekday":"Wednesday","block":"tb1"}]}],"times":[{"key":"2027-07-06|tb1|d1","day":"2027-07-06","blockId":"tb1","divisionId":"d1","offeringIds":["o1","o2"]},{"key":"2027-07-07|tb1|d1","day":"2027-07-07","blockId":"tb1","divisionId":"d1","offeringIds":["o1"]},{"key":"2027-07-06|tb1|d2","day":"2027-07-06","blockId":"tb1","divisionId":"d2","offeringIds":["o1"]},{"key":"2027-07-07|tb1|d2","day":"2027-07-07","blockId":"tb1","divisionId":"d2","offeringIds":["o2"]}],"sent":[{"camper":"c1","offering":"o1","linkedChoice":"lc1","time":"2027-07-06|tb1|d1"},{"camper":"c1","offering":"o1","linkedChoice":"lc1","time":"2027-07-07|tb1|d1"}]},"reply":{"failure":{"kind":"refused","problem":{"says":"linkedSeatsDontMatch"}}},"says":"A seat sent as part of a linked choice doesn\'t match it. Reload the page and assign again."}',
-    '{"id":"seat-rule-053","name":"Two special day time blocks are two times","protocol":["CORE-6.22"],"ask":{"call":"seatDifference","there":[{"id":"a1","camper":"c1","group":"g1","day":"2027-07-06","timeBlock":null,"specialBlock":"b2","offering":"o1","linkedChoice":null,"locked":false,"byHand":false}],"sent":[{"camper":"c1","group":"g1","day":"2027-07-06","timeBlock":null,"specialBlock":"b3","offering":"o1","linkedChoice":null}]},"reply":{"answer":{"inserts":[{"camper":"c1","group":"g1","day":"2027-07-06","timeBlock":null,"specialBlock":"b3","offering":"o1","linkedChoice":null}],"updates":[],"deletes":["a1"]}}}'
+    '{"id":"seat-rule-053","name":"Two special day time blocks are two times","protocol":["CORE-6.22"],"ask":{"call":"seatDifference","there":[{"id":"a1","camper":"c1","group":"g1","day":"2027-07-06","timeBlock":null,"specialBlock":"b2","offering":"o1","linkedChoice":null,"locked":false,"byHand":false}],"sent":[{"camper":"c1","group":"g1","day":"2027-07-06","timeBlock":null,"specialBlock":"b3","offering":"o1","linkedChoice":null}]},"reply":{"answer":{"inserts":[{"camper":"c1","group":"g1","day":"2027-07-06","timeBlock":null,"specialBlock":"b3","offering":"o1","linkedChoice":null}],"updates":[],"deletes":["a1"]}}}',
+    '{"id":"seat-rule-054","name":"Only its own periods are asked for","protocol":["ELECT-4.12"],"ask":{"call":"linkedSeats","linkedChoices":[{"id":"lc1","offering":"o1","appliesTo":"All","divisions":[],"times":[{"weekday":"Tuesday","block":"tb1"}]}],"times":[{"key":"2027-07-06|tb1|d1","day":"2027-07-06","blockId":"tb1","divisionId":"d1","offeringIds":["o1","o2"]},{"key":"2027-07-07|tb1|d1","day":"2027-07-07","blockId":"tb1","divisionId":"d1","offeringIds":["o1"]},{"key":"2027-07-06|tb1|d2","day":"2027-07-06","blockId":"tb1","divisionId":"d2","offeringIds":["o1"]},{"key":"2027-07-07|tb1|d2","day":"2027-07-07","blockId":"tb1","divisionId":"d2","offeringIds":["o2"]}],"sent":[{"camper":"c1","offering":"o1","linkedChoice":"lc1","time":"2027-07-06|tb1|d1"}]},"reply":{"answer":{"ok":true}}}',
+    '{"id":"seat-rule-055","name":"A seat of no linked choice beside one that is short","protocol":["ELECT-4.12"],"ask":{"call":"linkedSeats","linkedChoices":[{"id":"lc1","offering":"o1","appliesTo":"All","divisions":[],"times":[{"weekday":"Tuesday","block":"tb1"},{"weekday":"Wednesday","block":"tb1"}]}],"times":[{"key":"2027-07-06|tb1|d1","day":"2027-07-06","blockId":"tb1","divisionId":"d1","offeringIds":["o1","o2"]},{"key":"2027-07-07|tb1|d1","day":"2027-07-07","blockId":"tb1","divisionId":"d1","offeringIds":["o1"]},{"key":"2027-07-06|tb1|d2","day":"2027-07-06","blockId":"tb1","divisionId":"d2","offeringIds":["o1"]},{"key":"2027-07-07|tb1|d2","day":"2027-07-07","blockId":"tb1","divisionId":"d2","offeringIds":["o2"]}],"sent":[{"camper":"c1","offering":"o2","linkedChoice":null,"time":"2027-07-06|tb1|d1"},{"camper":"c1","offering":"o1","linkedChoice":"lc1","time":"2027-07-06|tb1|d1"}]},"reply":{"failure":{"kind":"refused","problem":{"says":"linkedSeatsDontMatch"}}},"says":"A seat sent as part of a linked choice doesn\'t match it. Reload the page and assign again."}',
+    '{"id":"seat-rule-056","name":"Seats to delete in id order","protocol":["CORE-6.22"],"ask":{"call":"seatDifference","there":[{"id":"a3","camper":"c1","group":"g1","day":"2027-07-06","timeBlock":"tb1","specialBlock":null,"offering":"o1","linkedChoice":null,"locked":false,"byHand":false},{"id":"a1","camper":"c2","group":"g1","day":"2027-07-06","timeBlock":"tb1","specialBlock":null,"offering":"o1","linkedChoice":null,"locked":false,"byHand":false},{"id":"a2","camper":"c3","group":"g1","day":"2027-07-06","timeBlock":"tb1","specialBlock":null,"offering":"o1","linkedChoice":null,"locked":false,"byHand":false}],"sent":[]},"reply":{"answer":{"inserts":[],"updates":[],"deletes":["a1","a2","a3"]}}}'
   };
   // End of the cases.
+
+  /**
+   * The core's name for the problem Apex refused with, by the sentence it said; a refusal not
+   * listed here is named as such, so its case fails until it is.
+   */
+  private static String problemOf(String said) {
+    if (
+      said.startsWith(
+        'A seat sent as part of a linked choice doesn\'t match it.'
+      )
+    ) {
+      return 'linkedSeatsDontMatch';
+    }
+    return 'unlisted refusal: ' + said;
+  }
 
   /** Passes each case of the call through Apex; how many there were. */
   private static Integer passes(String call) {
@@ -90,7 +108,7 @@ private class ElectiveSeatRulesCasesTest {
           'failure' => new Map<String, Object>{
             'kind' => 'refused',
             'problem' => new Map<String, Object>{
-              'says' => 'linkedSeatsDontMatch'
+              'says' => problemOf(e.getMessage())
             }
           }
         };

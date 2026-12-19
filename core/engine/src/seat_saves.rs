@@ -16,6 +16,7 @@ use serde_json::{Value, json};
 
 use crate::camp_words::same_text;
 use crate::failure::{Failure, Problem};
+use crate::js::compare_text;
 use crate::seat_rules::{day_of, list, missing, opt_text, or_null, text, ticked};
 
 /// Weekday names from Sunday, as `LinkedChoicePlaces.weekdayOf` says them.
@@ -278,7 +279,8 @@ impl Seat {
 /// The door's `seatDifference` (`ElectiveSeatDifference`, CORE-6.22): `there`, the run's seats
 /// now; `sent`, the new seats checked, in order. A seat already at a camper's day and time is
 /// kept, or changed in place when its offering, bunk or linked choice differs or it was moved by
-/// hand; the rest inserted; and the unlocked seats nothing was sent for deleted. Answers
+/// hand; the rest inserted; and the unlocked seats nothing was sent for deleted, in id order (the
+/// save deletes them as one set). Answers
 /// `{ inserts, updates, deletes }`.
 pub fn seat_difference(request: &Value) -> Result<Value, Failure> {
     // The unlocked seats there now, by key; a later one of a key takes the first's place.
@@ -336,7 +338,12 @@ pub fn seat_difference(request: &Value) -> Result<Value, Failure> {
             }
         }
     }
-    let deletes: Vec<Option<String>> = unlocked.into_iter().flatten().map(|s| s.id).collect();
+    // In id order: the save deletes them as one set, so their order changes nothing.
+    let mut deletes: Vec<Option<String>> = unlocked.into_iter().flatten().map(|s| s.id).collect();
+    deletes.sort_by(|a, b| match (a, b) {
+        (Some(x), Some(y)) => compare_text(x, y),
+        (x, y) => x.is_some().cmp(&y.is_some()),
+    });
     Ok(json!({ "inserts": inserts, "updates": updates, "deletes": deletes }))
 }
 

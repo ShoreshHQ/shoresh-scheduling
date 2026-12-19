@@ -278,10 +278,12 @@ public class ElectiveSeatSaveCases {
         }
       );
     }
-    List<Object> deletes = new List<Object>();
+    // In id order: the save deletes them as one set, so their order changes nothing.
+    List<String> deletes = new List<String>();
     for (Assignment__c seat : difference.unlocked.values()) {
       deletes.add(seatIds.caseOf(seat.Id));
     }
+    deletes.sort();
     return new Map<String, Object>{
       'inserts' => inserts,
       'updates' => updates,
