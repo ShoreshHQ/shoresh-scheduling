@@ -76,7 +76,14 @@ const checks = [
     { answer: c.atCamp }
   ]),
   // Every rules area's case, its whole reply (rulebook/README.md, "A rules case").
-  ...["campWords", "locks", "learned", "seatRules", "patterns"].flatMap((area) =>
+  ...[
+    "campWords",
+    "locks",
+    "learned",
+    "seatRules",
+    "patterns",
+    "learnedScreen"
+  ].flatMap((area) =>
     read(`${area}/cases.json`).cases.map((c) => [c.ask, c.reply])
   ),
   // Every seat case: the elective seat solver (rulebook/README.md, "A seat case").
