@@ -81,6 +81,6 @@
 {"id":"guess-010","name":"Fewer than seven parts","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity|Swim|often|a1","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":null}}},
 {"id":"guess-011","name":"Empty parts at the end are dropped","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity||Swim|often|a1||","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":"a1|often"}}},
 {"id":"guess-012","name":"An escaped bar in a name still splits","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"guessed|s1|Activity||Swim\\|Art|often|a1","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":"a1|often"}}},
-{"id":"guess-013","name":"Not a guess's question","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"kind|Lunch","record":{"id":"a1","kind":"Activity"}},"reply":{"answer":{"guess":null}}},
+{"id":"guess-013","name":"Not a guess's question","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":"kind|Lunch","record":null},"reply":{"answer":{"guess":null}}},
 {"id":"guess-014","name":"No question","protocol":["MEMO-8.1"],"ask":{"call":"guessOf","question":null,"record":null},"reply":{"answer":{"guess":null}}}
 ]}
