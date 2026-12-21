@@ -197,7 +197,7 @@ fn call(request: &str) -> Result<Value, Failure> {
         // Learned answers (MEMO-2.1, 4.4, 4.5, 8.1): what a remembered question may be changed
         // to, a forgotten pattern's marker, an answer's key, what a save of answers keeps, and
         // the values a guess is kept as.
-        "learnedAllows" => Ok(crate::learned::allows(&request)),
+        "learnedAllows" => crate::learned::allows(&request),
         "forgetPattern" => crate::learned::forget_pattern(&request),
         "answerKey" => crate::learned::answer_key(&request),
         "answersRemember" => crate::learned::remember(&request),

@@ -30,8 +30,12 @@ const BY = {
   programDay: ["add", "drop"],
   list: ["one", "several"]
 };
-function allowed(q) {
+// MEMO-4.4. A similar pair with one name the camp's is offered what the screen offers
+// (c/learned kinds.js similar): the "same" it has now ("a", else "b") and "different".
+function allowed(q, current, names) {
   const fam = isBlank(q) ? "" : q.split("|")[0];
+  if (fam === "similar" && names === "oneIsCamps")
+    return [current === "a" ? "a" : "b", "different"];
   if (fam.toLowerCase() === "change")
     return q.startsWith("change|block|") ? null : ["keep", "change"];
   return Object.prototype.hasOwnProperty.call(BY, fam) ? BY[fam] : null;
@@ -41,7 +45,7 @@ const T = ["numbered", "meal", "spelling", "list", "together"];
 function reply(ask) {
   switch (ask.call) {
     case "learnedAllows": {
-      const c = allowed(ask.question);
+      const c = allowed(ask.question, ask.current, ask.names);
       return {
         answer: { allowed: !!c && ask.answer != null && c.includes(ask.answer) }
       };
@@ -144,10 +148,12 @@ const add = (prefix, name, protocol, ask) => {
   if (c.reply.failure) c.says = NOT;
   C.push(c);
 };
-const A = (name, question, answer) =>
+// current and names (neither, oneIsCamps) are asked only of a similar pair's cases.
+const A = (name, question, answer, current, names) =>
   add("allows", name, ["MEMO-4.4"], {
     call: "learnedAllows",
     question,
+    ...(names === undefined ? {} : { current, names }),
     answer
   });
 A("A kind question may be changed to another kind", "kind|Lunch", "fixed");
@@ -180,7 +186,13 @@ A("A family with nothing after it is still its family", "kind", "recurring");
 A("A blank question has no answers", "   ", "fixed");
 A("No question has no answers", null, "fixed");
 A("No answer is never allowed", "kind|Lunch", null);
-A("Similar names: either spelling", "similar|Archery|Archary", "a");
+A(
+  "Similar names, neither the camp's: the other spelling",
+  "similar|Archery|Archary",
+  "b",
+  "a",
+  "neither"
+);
 A("Similar names: different", "similar|Archery|Archary", "different");
 A("Morning or evening", "ampm|7:00", "evening");
 A("Tuesday or Thursday, in their capitals", "tueThu|Tu", "Tuesday");
@@ -197,6 +209,92 @@ A(
   "A time block's change in other capitals can be kept or changed (startsWith counts capitals)",
   "CHANGE|block|A",
   "keep"
+);
+const SIM = "similar|Archery|Archary";
+A("Similar names, neither the camp's: the same one", SIM, "a", "b", "neither");
+A(
+  "Similar names, neither the camp's: different",
+  SIM,
+  "different",
+  "a",
+  "neither"
+);
+A(
+  'Similar names, one the camp\'s: its own "same" (a)',
+  SIM,
+  "a",
+  "a",
+  "oneIsCamps"
+);
+A(
+  "Similar names, one the camp's: not the other \"same\" (the screen doesn't offer it)",
+  SIM,
+  "b",
+  "a",
+  "oneIsCamps"
+);
+A(
+  'Similar names, one the camp\'s: its own "same" (b)',
+  SIM,
+  "b",
+  "b",
+  "oneIsCamps"
+);
+A(
+  'Similar names, one the camp\'s: not the other "same" when it is b',
+  SIM,
+  "a",
+  "b",
+  "oneIsCamps"
+);
+A(
+  "Similar names, one the camp's: different, from a",
+  SIM,
+  "different",
+  "a",
+  "oneIsCamps"
+);
+A(
+  "Similar names, one the camp's: different, from b",
+  SIM,
+  "different",
+  "b",
+  "oneIsCamps"
+);
+A(
+  'Similar names, one the camp\'s: an answer that is neither a nor "a" is read as b',
+  SIM,
+  "b",
+  "different",
+  "oneIsCamps"
+);
+A(
+  "Similar names, one the camp's: no answer now reads as b, so not a",
+  SIM,
+  "a",
+  null,
+  "oneIsCamps"
+);
+A(
+  "Similar names, one the camp's: capitals count in a",
+  SIM,
+  "A",
+  "a",
+  "oneIsCamps"
+);
+A(
+  "Similar names, one the camp's: capitals count in the answer now (A reads as b)",
+  SIM,
+  "b",
+  "A",
+  "oneIsCamps"
+);
+A(
+  "Another family ignores the camp's name",
+  "kind|Lunch",
+  "fixed",
+  "a",
+  "oneIsCamps"
 );
 const F = (name, template, antecedent) =>
   add("pattern", name, ["MEMO-4.5", "MEMO-3.1"], {

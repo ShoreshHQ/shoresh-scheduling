@@ -96,12 +96,19 @@ public with sharing class LearnedAnswers {
    * and when. Deleted first: the question's key is unique. The new record's Id, or null when the
    * answer is no longer there (forgotten or changed elsewhere): the screen then shows the latest.
    */
-  public static Id change(Id campId, Id answerId, String answer) {
+  public static Id change(Id campId, Id seasonId, Id answerId, String answer) {
     ImportAnswer__c row = rowOf(campId, answerId);
     if (row == null) {
       return null;
     }
-    if (!LearnedChoices.allows(row.QuestionKey__c, answer)) {
+    if (
+      !LearnedChoices.allows(
+        row.QuestionKey__c,
+        row.Answer__c,
+        answer,
+        seasonId
+      )
+    ) {
       throw new SchedulingException(CANNOT);
     }
     ImportAnswer__c replaced = new ImportAnswer__c(

@@ -56,6 +56,8 @@ export default class Learned extends LightningElement {
   @api terms;
   // The open season's setup (the page's own), for names as the camp writes them now.
   @api setup;
+  // The season whose setup that is: the names a similar pair is checked against on the server.
+  @api seasonId;
 
   status = "loading";
   loadError = "";
@@ -389,7 +391,12 @@ export default class Learned extends LightningElement {
     }
     const answer = this.stateOf(line.key).choice;
     this.write(line, "change", () =>
-      changeLearned({ campId: this.campId, answerId: line.answerId, answer })
+      changeLearned({
+        campId: this.campId,
+        seasonId: this.seasonId,
+        answerId: line.answerId,
+        answer
+      })
     ).then((newId) => {
       if (newId) {
         this.setState(line.key, {});

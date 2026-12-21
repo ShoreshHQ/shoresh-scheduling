@@ -103,7 +103,12 @@ private class LearnedEventsTest {
       );
       Id first = answerOf(willow.Id).Id;
       Test.startTest();
-      Id changed = LearnedController.changeLearned(willow.Id, first, 'fixed');
+      Id changed = LearnedController.changeLearned(
+        willow.Id,
+        null,
+        first,
+        'fixed'
+      );
       Assert.isTrue(
         LearnedController.undoChangeLearned(willow.Id, changed, first)
       );
@@ -162,7 +167,7 @@ private class LearnedEventsTest {
       LearnedAnswers.refuseSave = true;
       Test.startTest();
       try {
-        LearnedController.changeLearned(willow.Id, first, 'fixed');
+        LearnedController.changeLearned(willow.Id, null, first, 'fixed');
         Assert.fail('the save was refused');
       } catch (AuraHandledException e) {
         Assert.isNotNull(e);

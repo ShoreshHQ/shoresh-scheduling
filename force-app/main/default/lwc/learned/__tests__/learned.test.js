@@ -84,12 +84,15 @@ function serve(answers, events = []) {
   getLearnedHistory.mockResolvedValue(events);
 }
 
-async function mount(answers, events = [], setup) {
+async function mount(answers, events = [], setup, seasonId) {
   serve(answers, events);
   const element = createElement("c-learned", { is: Learned });
   element.campId = "a00";
   if (setup) {
     element.setup = setup;
+  }
+  if (seasonId) {
+    element.seasonId = seasonId;
   }
   document.body.appendChild(element);
   element.active = true;
@@ -320,7 +323,7 @@ describe("c-learned: one row per answer", () => {
         byName: "Dana"
       }
     );
-    const element = await mount([lunch], [answered]);
+    const element = await mount([lunch], [answered], undefined, "s00");
     $(element, '[data-id="change"]').click();
     await flush();
     const choices = $$(element, '[data-id="choice"]');
@@ -355,6 +358,7 @@ describe("c-learned: one row per answer", () => {
     await flush();
     expect(changeLearned).toHaveBeenCalledWith({
       campId: "a00",
+      seasonId: "s00",
       answerId: "1",
       answer: "fixed"
     });
