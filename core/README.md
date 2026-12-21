@@ -142,4 +142,5 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 | TypeScript on the screens (convention point 8) | not yet in place; arrives with its own change |
 
 The proof harness (differential old against new, speed baseline) is being added by a separate
-change; when it lands, list its commands here.
+change, and no engine porting starts before it lands (convention point 5); when it lands,
+list its commands here.
