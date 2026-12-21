@@ -27,6 +27,9 @@ The seeds cycle through four generators (`camps.js`): `randomCamp` with locks an
 with elective sets on the grid and an imported week (built from the same camp with its limits
 lifted, so about one camp in three builds again from it).
 
+Each seed file checks that at least one camp built against its imported week, when it has five
+or more imported camps (CI's 100 seeds give each file about twelve); a smaller run doesn't check it.
+
 No generator makes special days or trips, or elective sets with their seats: those are covered
 only by the recorded week cases (`specials.json`, `electives.json`, `synthetic.json` and others).
 The recorded cases get the byte comparison only, not the invariants (their answers are pinned by
