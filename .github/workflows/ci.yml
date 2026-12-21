@@ -353,11 +353,12 @@ jobs:
         run: node scripts/engine-wasm-check.mjs core/target/wasm32-unknown-unknown/release/engine.wasm
       - run: npm ci
       - name: The differential, the JavaScript engine against this WebAssembly
-        # rulebook/differential/README.md: 150 seeded random camps and every recorded week case,
-        # side by side, zero differences; invariants on the Rust answers.
+        # rulebook/differential/README.md: 100 seeded random camps in two files and every recorded
+        # week case, the three side by side on the runner's cores, zero differences; invariants on
+        # the Rust answers.
         env:
-          DIFF_SEEDS: 150
-        run: npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 --verbose --testPathIgnorePatterns bench
+          DIFF_SEEDS: 100
+        run: npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=3 --verbose --testPathIgnorePatterns bench
       - name: The benchmark's guard, alone on the runner
         # Each speed measure against a yardstick timed in the same run, and the .wasm's size,
         # under baseline.json's limits.

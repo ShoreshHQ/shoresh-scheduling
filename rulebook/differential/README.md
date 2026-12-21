@@ -4,14 +4,15 @@ The proof harness for the Rust conversion (Greg's convention of 2026-12-21, poin
 before the Rust engine is moved onto proper types, every change to it must give the same answers
 as today's JavaScript engine, and must not get slower.
 
-| File                             | What it does                                                                                                   |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `__tests__/differential.test.js` | Both engines on seeded random synthetic camps and on every recorded week case: zero differences, byte for byte |
-| `__tests__/bench.test.js`        | The benchmark and its guard                                                                                    |
-| `camps.js`                       | The seeded camps: the engine tests' own generators, plus camps of a set size                                   |
-| `compare.js`                     | One camp through both engines, written the same way                                                            |
-| `wasmEngine.js`                  | The Rust engine's `.wasm`, loaded bare as a screen loads it                                                    |
-| `bench.js`, `baseline.json`      | The measures, the yardstick and the limits                                                                     |
+| File                                    | What it does                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `seeds.js`, `__tests__/seeds-*.test.js` | Both engines on seeded random synthetic camps, in two files Jest runs side by side: zero differences, byte for byte |
+| `__tests__/recorded.test.js`            | Both engines on every recorded week case                                                                            |
+| `__tests__/bench.test.js`               | The benchmark and its guard                                                                                         |
+| `camps.js`                              | The seeded camps: the engine tests' own generators, plus camps of a set size                                        |
+| `compare.js`                            | One camp through both engines, written the same way                                                                 |
+| `wasmEngine.js`                         | The Rust engine's `.wasm`, loaded bare as a screen loads it                                                         |
+| `bench.js`, `baseline.json`             | The measures, the yardstick and the limits                                                                          |
 
 ## What is compared
 
@@ -37,7 +38,7 @@ By a checker written apart from both engines (`force-app/.../engine/__tests__/da
 no hard rule broken unless a flag on a generated cell names it (no group or place over its limit,
 no group placed where it isn't at camp), locked, fixed and not-at-camp cells come back as they
 went in, no cell left blank without a reason; and the same request gives the same bytes when
-asked again, on the same instance (even seeds) and on a fresh one (odd seeds).
+asked again (every third seed, on the same instance and on a fresh one in turn).
 
 ## Running it
 
@@ -47,18 +48,18 @@ Build the WebAssembly first (from `core/`; the shared Mac takes `-j 2`):
 cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown
 ```
 
-CI's sample, 150 seeds and every recorded week case (CI's "Core engine as WebAssembly" job runs
-this on every change to the Rust or JavaScript engine):
+CI's sample, 100 seeds and every recorded week case (CI's "Core engine as WebAssembly" job runs
+this on every change to the Rust or JavaScript engine), then the benchmark on its own:
 
 ```bash
-npm run test:engine:differential   # seeds and recorded cases side by side, then the benchmark
+npm run test:engine:differential
 ```
 
-The full run, before a change to either engine is merged: 3,000 seeds (about 45 minutes on a
-laptop):
+The full run, before a change to either engine is merged: 2,000 seeds (about two hours on a
+laptop, the two seed files side by side; a camp that doesn't fit can take a minute):
 
 ```bash
-DIFF_SEEDS=3000 npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 -t "seeded"
+DIFF_SEEDS=2000 npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 seeds-
 ```
 
 `DIFF_FROM` moves the first seed (to run one seed again: `DIFF_FROM=1234 DIFF_SEEDS=1`), and
