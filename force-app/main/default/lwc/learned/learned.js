@@ -2,6 +2,7 @@ import { LightningElement, api, wire } from "lwc";
 import getLearned from "@salesforce/apex/LearnedController.getLearned";
 import getLearnedHistory from "@salesforce/apex/LearnedController.getLearnedHistory";
 import changeLearned from "@salesforce/apex/LearnedController.changeLearned";
+import changeLearnedIn from "@salesforce/apex/LearnedController.changeLearnedIn";
 import forgetLearned from "@salesforce/apex/LearnedController.forgetLearned";
 import restoreLearned from "@salesforce/apex/LearnedController.restoreLearned";
 import undoChangeLearned from "@salesforce/apex/LearnedController.undoChangeLearned";
@@ -390,14 +391,20 @@ export default class Learned extends LightningElement {
       return;
     }
     const answer = this.stateOf(line.key).choice;
-    this.write(line, "change", () =>
-      changeLearned({
+    this.write(line, "change", () => {
+      if (this.seasonId) {
+        return changeLearnedIn({
+          seasonId: this.seasonId,
+          answerId: line.answerId,
+          answer
+        });
+      }
+      return changeLearned({
         campId: this.campId,
-        seasonId: this.seasonId,
         answerId: line.answerId,
         answer
-      })
-    ).then((newId) => {
+      });
+    }).then((newId) => {
       if (newId) {
         this.setState(line.key, {});
         this.undos = {

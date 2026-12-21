@@ -60,29 +60,9 @@ public with sharing class LearnedChoices {
     return BY_FAMILY.get(family);
   }
 
-  /** Whether the question may be changed to this answer on the screen. */
-  public static Boolean allows(
-    String question,
-    String current,
-    String answer,
-    Id seasonId
-  ) {
-    return allows(question, current, answer, namesOf(question, seasonId));
-  }
-
-  public static Boolean allows(
-    String question,
-    String current,
-    String answer,
-    PairNames names
-  ) {
-    Set<String> choices = allowed(question, current, names);
-    return choices != null && choices.contains(answer);
-  }
-
   /** ONE_IS_CAMPS when the question is a similar pair and one of its names is the season's. */
   public static PairNames namesOf(String question, Id seasonId) {
-    if (!isSimilar(question)) {
+    if (!SimilarPair.isSimilar(question)) {
       return PairNames.NEITHER;
     }
     return namesOf(question, SetupNames.loose(seasonId));
@@ -90,59 +70,8 @@ public with sharing class LearnedChoices {
 
   /** The same with the season's names already read, in their loose form (SetupNames.loose). */
   public static PairNames namesOf(String question, Set<String> campNames) {
-    if (!isSimilar(question)) {
-      return PairNames.NEITHER;
-    }
-    // "similar|<kind>|<fold>|<fold>|<name>|<name>" (c/learned kinds.js similar): the names as the
-    // file wrote them, else the folds.
-    List<String> parts = keyParts(question);
-    for (
-      String name : new List<String>{ pick(parts, 4, 2), pick(parts, 5, 3) }
-    ) {
-      if (name != null && campNames.contains(SetupNames.loose(name))) {
-        return PairNames.ONE_IS_CAMPS;
-      }
-    }
-    return PairNames.NEITHER;
-  }
-
-  private static Boolean isSimilar(String question) {
-    return !String.isBlank(question) &&
-      question.substringBefore('|') == 'similar';
-  }
-
-  // The part at first unless it is missing or empty, else the one at second (JavaScript's ||).
-  private static String pick(
-    List<String> parts,
-    Integer first,
-    Integer second
-  ) {
-    String one = first < parts.size() ? parts[first] : null;
-    if (String.isNotEmpty(one)) {
-      return one;
-    }
-    return second < parts.size() ? parts[second] : null;
-  }
-
-  /** A key's parts (c/patterns keyParts): a "\" takes the character after it as itself. */
-  private static List<String> keyParts(String key) {
-    List<String> parts = new List<String>();
-    String part = '';
-    Integer i = 0;
-    while (i < key.length()) {
-      String c = key.substring(i, i + 1);
-      if (c == '\\' && i + 1 < key.length()) {
-        i++;
-        part += key.substring(i, i + 1);
-      } else if (c == '|') {
-        parts.add(part);
-        part = '';
-      } else {
-        part += c;
-      }
-      i++;
-    }
-    parts.add(part);
-    return parts;
+    return SimilarPair.hasCampName(question, campNames)
+      ? PairNames.ONE_IS_CAMPS
+      : PairNames.NEITHER;
   }
 }

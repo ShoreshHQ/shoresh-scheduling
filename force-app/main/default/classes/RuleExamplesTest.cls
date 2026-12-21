@@ -195,15 +195,7 @@ private class RuleExamplesTest {
         question
       );
       for (String answer : answers) {
-        Assert.isTrue(
-          LearnedChoices.allows(
-            question,
-            null,
-            answer,
-            LearnedChoices.PairNames.NEITHER
-          ),
-          question
-        );
+        Assert.isTrue(allowed.contains(answer), question);
       }
     }
   }

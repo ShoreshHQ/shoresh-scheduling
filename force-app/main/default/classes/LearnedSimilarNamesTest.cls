@@ -171,36 +171,32 @@ private class LearnedSimilarNamesTest {
       Season__c theirs = TestData.season(elsewhere.Id, 'Summer 2031 (made up)');
       Test.startTest();
       Id answerId = idOf(camp.Id);
-      Boolean refusedOtherCamp = false;
-      try {
-        LearnedController.changeLearned(camp.Id, theirs.Id, answerId, 'a');
-      } catch (Exception e) {
-        refusedOtherCamp = true;
-      }
+      // Another camp's season finds no such answer in that camp: nothing is changed.
+      Id otherCamp = LearnedController.changeLearnedIn(
+        theirs.Id,
+        answerId,
+        'a'
+      );
       String refusal = '';
       try {
-        LearnedController.changeLearned(camp.Id, season.Id, answerId, 'b');
+        LearnedController.changeLearnedIn(season.Id, answerId, 'b');
       } catch (Exception e) {
         refusal = e.getMessage();
       }
       Id other = idOf(camp.Id);
       // With no season open the screen has no camp names, so it offers all three.
-      Id three = LearnedController.changeLearned(camp.Id, null, answerId, 'b');
+      Id three = LearnedController.changeLearned(camp.Id, answerId, 'b');
       Integer queries = Limits.getQueries();
       Test.stopTest();
       // Two changes: each reads the season's ten kinds of names once, and a few more.
       Assert.isTrue(queries < 60, 'queries: ' + queries);
-      Assert.isTrue(
-        refusedOtherCamp,
-        'another camp\'s season is not this camp\'s names'
-      );
+      Assert.isNull(otherCamp, 'another camp\'s season is not this camp\'s');
       Assert.isTrue(refusal.contains('can\'t be given'), refusal);
       Assert.areEqual(answerId, other, 'nothing was changed');
       Assert.isNotNull(three);
       Assert.areEqual('b', answerOf(camp.Id));
       // Now "b" is its own "same"; "different" is offered, "a" is not.
-      Id different = LearnedController.changeLearned(
-        camp.Id,
+      Id different = LearnedController.changeLearnedIn(
         season.Id,
         three,
         'different'
@@ -208,7 +204,7 @@ private class LearnedSimilarNamesTest {
       Assert.areEqual('different', answerOf(camp.Id));
       Boolean refusedA = false;
       try {
-        LearnedController.changeLearned(camp.Id, season.Id, different, 'a');
+        LearnedController.changeLearnedIn(season.Id, different, 'a');
       } catch (Exception e) {
         refusedA = true;
       }

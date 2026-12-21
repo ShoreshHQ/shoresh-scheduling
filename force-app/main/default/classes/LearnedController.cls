@@ -25,21 +25,26 @@ public with sharing class LearnedController {
     }
   }
 
-  /**
-   * The new record's Id, or null when the answer is no longer there (the screen shows the latest).
-   * seasonId: the season the screen has open, whose names tell a pair of similar names with one
-   * the camp's (LearnedChoices); none: no names.
-   */
+  /** The new record's Id, or null when the answer is no longer there (the screen shows the latest). */
   @AuraEnabled
-  public static Id changeLearned(
-    Id campId,
-    Id seasonId,
-    Id answerId,
-    String answer
-  ) {
+  public static Id changeLearned(Id campId, Id answerId, String answer) {
     TermsGate.require();
     try {
-      return LearnedAnswers.change(campId, seasonId, answerId, answer);
+      return LearnedAnswers.change(campId, answerId, answer);
+    } catch (Exception e) {
+      throw ScreenErrors.of(e);
+    }
+  }
+
+  /**
+   * The same, for the season the screen has open: its names tell a pair of similar names with one
+   * the camp's (MEMO-4.4, LearnedChoices). The camp is the season's own.
+   */
+  @AuraEnabled
+  public static Id changeLearnedIn(Id seasonId, Id answerId, String answer) {
+    TermsGate.require();
+    try {
+      return LearnedAnswers.changeIn(seasonId, answerId, answer);
     } catch (Exception e) {
       throw ScreenErrors.of(e);
     }

@@ -91,13 +91,12 @@ private class LearnedAnswersTest {
       Test.startTest();
       Id changed = LearnedController.changeLearned(
         willow.Id,
-        null,
         answerId,
         'fixed'
       );
       Boolean refused = false;
       try {
-        LearnedController.changeLearned(willow.Id, null, changed, 'Main');
+        LearnedController.changeLearned(willow.Id, changed, 'Main');
       } catch (AuraHandledException e) {
         refused = true;
         Assert.areEqual(
@@ -105,12 +104,7 @@ private class LearnedAnswersTest {
           e.getMessage()
         );
       }
-      Id again = LearnedController.changeLearned(
-        willow.Id,
-        null,
-        answerId,
-        'fixed'
-      );
+      Id again = LearnedController.changeLearned(willow.Id, answerId, 'fixed');
       Test.stopTest();
       Assert.isTrue(refused, 'not one of its choices');
       Assert.isNull(
@@ -140,12 +134,7 @@ private class LearnedAnswersTest {
       Id oldId = only(willow.Id).Id;
       Datetime answered = Datetime.newInstance(2026, 7, 3, 12, 0, 0);
       Test.setCreatedDate(oldId, answered);
-      Id newId = LearnedController.changeLearned(
-        willow.Id,
-        null,
-        oldId,
-        'fixed'
-      );
+      Id newId = LearnedController.changeLearned(willow.Id, oldId, 'fixed');
       Test.startTest();
       Boolean undone = LearnedController.undoChangeLearned(
         willow.Id,
@@ -175,12 +164,7 @@ private class LearnedAnswersTest {
         new Map<String, String>{ question => 'activity' }
       );
       Id oldId = only(willow.Id).Id;
-      Id newId = LearnedController.changeLearned(
-        willow.Id,
-        null,
-        oldId,
-        'fixed'
-      );
+      Id newId = LearnedController.changeLearned(willow.Id, oldId, 'fixed');
       // Forgotten since, and an import answered the question again.
       LearnedController.forgetLearned(willow.Id, newId);
       ImportAnswers.rememberEach(
@@ -213,12 +197,7 @@ private class LearnedAnswersTest {
         new Map<String, String>{ 'kind|Lunch' => 'activity' }
       );
       Id oldId = only(willow.Id).Id;
-      Id newId = LearnedController.changeLearned(
-        willow.Id,
-        null,
-        oldId,
-        'fixed'
-      );
+      Id newId = LearnedController.changeLearned(willow.Id, oldId, 'fixed');
       // The new answer is edited in place by someone else (no import does this now: an import's
       // different answer replaces the record, ADR 0021 choice 9); Undo must still refuse it.
       System.runAs(importer) {
@@ -254,7 +233,7 @@ private class LearnedAnswersTest {
       Test.startTest();
       Boolean refused = false;
       try {
-        LearnedController.changeLearned(willow.Id, null, oldId, 'fixed');
+        LearnedController.changeLearned(willow.Id, oldId, 'fixed');
       } catch (AuraHandledException e) {
         refused = true;
       }
@@ -275,12 +254,7 @@ private class LearnedAnswersTest {
         new Map<String, String>{ 'kind|Lunch' => 'activity' }
       );
       Id oldId = only(willow.Id).Id;
-      Id newId = LearnedController.changeLearned(
-        willow.Id,
-        null,
-        oldId,
-        'fixed'
-      );
+      Id newId = LearnedController.changeLearned(willow.Id, oldId, 'fixed');
       LearnedUndo.refuseUndelete = true;
       Test.startTest();
       Boolean undone = LearnedController.undoChangeLearned(
@@ -315,7 +289,7 @@ private class LearnedAnswersTest {
         WHERE Camp__c = :willow.Id
       ]) {
         try {
-          LearnedController.changeLearned(willow.Id, null, row.Id, 'change');
+          LearnedController.changeLearned(willow.Id, row.Id, 'change');
         } catch (AuraHandledException e) {
           refused++;
         }
@@ -336,12 +310,7 @@ private class LearnedAnswersTest {
       );
       Id cedars = only(cedar.Id).Id;
       Test.startTest();
-      Id changed = LearnedController.changeLearned(
-        willow.Id,
-        null,
-        cedars,
-        'fixed'
-      );
+      Id changed = LearnedController.changeLearned(willow.Id, cedars, 'fixed');
       Boolean forgotten = LearnedController.forgetLearned(willow.Id, cedars);
       Test.stopTest();
       Assert.isNull(changed);
@@ -488,7 +457,6 @@ private class LearnedAnswersTest {
       Test.startTest();
       Id changed = LearnedController.changeLearned(
         willow.Id,
-        null,
         only(willow.Id).Id,
         'fixed'
       );
@@ -595,12 +563,7 @@ private class LearnedAnswersTest {
         new Map<String, String>{ 'kind|Lunch' => 'activity' }
       );
       Test.startTest();
-      LearnedController.changeLearned(
-        willow.Id,
-        null,
-        only(willow.Id).Id,
-        'fixed'
-      );
+      LearnedController.changeLearned(willow.Id, only(willow.Id).Id, 'fixed');
       Test.stopTest();
       LearnedAnswers.Learned row = LearnedController.getLearned(willow.Id)[0];
       Assert.isTrue(row.fromLearned);

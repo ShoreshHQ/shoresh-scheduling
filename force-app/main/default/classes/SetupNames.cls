@@ -9,6 +9,9 @@
  * Read only when a question needs it (LearnedChoices).
  */
 public with sharing class SetupNames {
+  // JavaScript's \s and trim(): the Java \s set and the Unicode spaces JavaScript adds.
+  private static final String SPACE = '[\\s\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]';
+
   /** The season's names, each in its loose form (none: no names). */
   public static Set<String> loose(Id seasonId) {
     Set<String> names = new Set<String>();
@@ -99,9 +102,6 @@ public with sharing class SetupNames {
           .replaceAll(SPACE + '+', ' ')
           .toLowerCase();
   }
-
-  // JavaScript's \s and trim(): the Java \s set and the Unicode spaces JavaScript adds.
-  private static final String SPACE = '[\\s\\x{00A0}\\x{1680}\\x{2000}-\\x{200A}\\x{2028}\\x{2029}\\x{202F}\\x{205F}\\x{3000}\\x{FEFF}]';
 
   private static void add(Set<String> names, List<SObject> rows) {
     for (SObject row : rows) {

@@ -32,12 +32,7 @@ global with sharing class AgentChangeLearned implements AgentRequest.Change {
     requireChoice(row, answer, season.Id);
     Id newId;
     try {
-      newId = LearnedController.changeLearned(
-        campId,
-        season.Id,
-        row.Id,
-        answer
-      );
+      newId = LearnedController.changeLearnedIn(season.Id, row.Id, answer);
     } catch (Exception e) {
       throw AgentLearned.refused(e);
     }

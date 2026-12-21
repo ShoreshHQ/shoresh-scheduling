@@ -96,27 +96,58 @@ public with sharing class LearnedAnswers {
    * and when. Deleted first: the question's key is unique. The new record's Id, or null when the
    * answer is no longer there (forgotten or changed elsewhere): the screen then shows the latest.
    */
-  public static Id change(Id campId, Id seasonId, Id answerId, String answer) {
+  public static Id change(Id campId, Id answerId, String answer) {
     ImportAnswer__c row = rowOf(campId, answerId);
     if (row == null) {
       return null;
     }
-    // The season is the one the screen has open, so one of this camp's; another's names are not.
-    if (seasonId != null && !isSeasonOf(seasonId, campId)) {
+    // No season open on the screen: it has no setup, so no name is the camp's (MEMO-4.4).
+    return replace(row, answer, LearnedChoices.PairNames.NEITHER);
+  }
+
+  /**
+   * The same, for the season the screen has open: its names tell a pair of similar names with one
+   * the camp's (MEMO-4.4, LearnedChoices). The camp is the season's own, so another camp's
+   * season is refused.
+   */
+  public static Id changeIn(Id seasonId, Id answerId, String answer) {
+    List<Season__c> seasons = [
+      SELECT Camp__c
+      FROM Season__c
+      WHERE Id = :seasonId
+      WITH USER_MODE
+      LIMIT 1
+    ];
+    if (seasons.isEmpty()) {
       throw new SchedulingException(CANNOT);
     }
-    if (
-      !LearnedChoices.allows(
-        row.QuestionKey__c,
-        row.Answer__c,
-        answer,
-        seasonId
-      )
-    ) {
+    Id campId = seasons[0].Camp__c;
+    ImportAnswer__c row = rowOf(campId, answerId);
+    if (row == null) {
+      return null;
+    }
+    return replace(
+      row,
+      answer,
+      LearnedChoices.namesOf(row.QuestionKey__c, seasonId)
+    );
+  }
+
+  private static Id replace(
+    ImportAnswer__c row,
+    String answer,
+    LearnedChoices.PairNames names
+  ) {
+    Set<String> choices = LearnedChoices.allowed(
+      row.QuestionKey__c,
+      row.Answer__c,
+      names
+    );
+    if (choices == null || !choices.contains(answer)) {
       throw new SchedulingException(CANNOT);
     }
     ImportAnswer__c replaced = new ImportAnswer__c(
-      Camp__c = campId,
+      Camp__c = row.Camp__c,
       Key__c = row.Key__c,
       QuestionKey__c = row.QuestionKey__c,
       Answer__c = answer,
@@ -236,17 +267,6 @@ public with sharing class LearnedAnswers {
   @TestVisible
   private static String partOf(String value) {
     return value.replace('\\', '\\\\').replace('|', '\\|');
-  }
-
-  private static Boolean isSeasonOf(Id seasonId, Id campId) {
-    return ![
-        SELECT Id
-        FROM Season__c
-        WHERE Id = :seasonId AND Camp__c = :campId
-        WITH USER_MODE
-        LIMIT 1
-      ]
-      .isEmpty();
   }
 
   private static ImportAnswer__c rowOf(Id campId, Id answerId) {

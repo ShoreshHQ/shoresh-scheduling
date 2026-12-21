@@ -3,6 +3,7 @@ import Learned from "c/learned";
 import getLearned from "@salesforce/apex/LearnedController.getLearned";
 import getLearnedHistory from "@salesforce/apex/LearnedController.getLearnedHistory";
 import changeLearned from "@salesforce/apex/LearnedController.changeLearned";
+import changeLearnedIn from "@salesforce/apex/LearnedController.changeLearnedIn";
 import forgetLearned from "@salesforce/apex/LearnedController.forgetLearned";
 import restoreLearned from "@salesforce/apex/LearnedController.restoreLearned";
 import undoChangeLearned from "@salesforce/apex/LearnedController.undoChangeLearned";
@@ -22,6 +23,11 @@ jest.mock(
 );
 jest.mock(
   "@salesforce/apex/LearnedController.changeLearned",
+  () => ({ default: jest.fn() }),
+  { virtual: true }
+);
+jest.mock(
+  "@salesforce/apex/LearnedController.changeLearnedIn",
   () => ({ default: jest.fn() }),
   { virtual: true }
 );
@@ -323,7 +329,7 @@ describe("c-learned: one row per answer", () => {
         byName: "Dana"
       }
     );
-    const element = await mount([lunch], [answered], undefined, "s00");
+    const element = await mount([lunch], [answered]);
     $(element, '[data-id="change"]').click();
     await flush();
     const choices = $$(element, '[data-id="choice"]');
@@ -358,10 +364,10 @@ describe("c-learned: one row per answer", () => {
     await flush();
     expect(changeLearned).toHaveBeenCalledWith({
       campId: "a00",
-      seasonId: "s00",
       answerId: "1",
       answer: "fixed"
     });
+    expect(changeLearnedIn).not.toHaveBeenCalled();
     expect(lines(element)).toEqual([
       ["Lunch is a fixed activity", "Set by you", "Oct 26", null]
     ]);
@@ -415,6 +421,30 @@ describe("c-learned: one row per answer", () => {
     element.active = true;
     await flush();
     expect($(element, '[data-id="undo"]')).toBeNull();
+  });
+
+  // MEMO-4.4: with a season open, the server checks a pair of similar names against its names.
+  it("Change goes with the season the screen has open", async () => {
+    const element = await mount(
+      [answer("1", "kind|Lunch", "activity")],
+      [],
+      undefined,
+      "s00"
+    );
+    $(element, '[data-id="change"]').click();
+    await flush();
+    $$(element, '[data-id="choice"]')[0].click();
+    await flush();
+    changeLearnedIn.mockResolvedValue("7");
+    serve([answer("7", "kind|Lunch", "fixed")], []);
+    $(element, '[data-id="save"]').click();
+    await flush();
+    expect(changeLearnedIn).toHaveBeenCalledWith({
+      seasonId: "s00",
+      answerId: "1",
+      answer: "fixed"
+    });
+    expect(changeLearned).not.toHaveBeenCalled();
   });
 
   // MEMO-4.3

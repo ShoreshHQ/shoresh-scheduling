@@ -1,6 +1,6 @@
 /**
  * The rulebook's learned-answers cases (rulebook/cases/learned/cases.json) passed by today's
- * Apex: LearnedChoices.allows (MEMO-4.4), LearnedAnswers.forgetPattern (MEMO-4.5, MEMO-3.1),
+ * Apex: LearnedChoices.allowed (MEMO-4.4), LearnedAnswers.forgetPattern (MEMO-4.5, MEMO-3.1),
  * ImportAnswers.keyOf and rememberEach (MEMO-2.1), and SetupGuessValues (MEMO-8.1): the same
  * cases the Rust core passes. What a guess's question is about is GuessOfCasesTest's. Each case asking of a camp's answers has a synthetic camp of its
  * own, set up before it is asked. An answer's key is compared with the case's camp in place of
@@ -96,11 +96,9 @@ private class LearnedCasesTest {
 
   // The case's "names": none given, or "neither", is neither; "oneIsCamps" is one name the camp's.
   private static LearnedChoices.PairNames namesOf(String names) {
-    if (names == null || names == 'neither') {
-      return LearnedChoices.PairNames.NEITHER;
-    }
-    Assert.areEqual('oneIsCamps', names, 'a names this test does not know');
-    return LearnedChoices.PairNames.ONE_IS_CAMPS;
+    return 'oneIsCamps'.equals(names)
+      ? LearnedChoices.PairNames.ONE_IS_CAMPS
+      : LearnedChoices.PairNames.NEITHER;
   }
 
   // MEMO-4.4
@@ -110,12 +108,12 @@ private class LearnedCasesTest {
     Assert.isFalse(cases.isEmpty(), 'no learnedAllows case');
     for (Map<String, Object> testCase : cases) {
       Map<String, Object> ask = askOf(testCase);
-      Boolean allowed = LearnedChoices.allows(
+      Set<String> choices = LearnedChoices.allowed(
         (String) ask.get('question'),
         (String) ask.get('current'),
-        (String) ask.get('answer'),
         namesOf((String) ask.get('names'))
       );
+      Boolean allowed = choices?.contains((String) ask.get('answer')) == true;
       RulebookCases.assertReply(
         testCase,
         answer(new Map<String, Object>{ 'allowed' => allowed })
