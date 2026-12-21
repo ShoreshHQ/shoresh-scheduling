@@ -167,8 +167,16 @@ private class LearnedSimilarNamesTest {
         camp.Id,
         new Map<String, String>{ PAIR => 'a' }
       );
+      Camp__c elsewhere = TestData.camp('Cedar Point (made up)');
+      Season__c theirs = TestData.season(elsewhere.Id, 'Summer 2031 (made up)');
       Test.startTest();
       Id answerId = idOf(camp.Id);
+      Boolean refusedOtherCamp = false;
+      try {
+        LearnedController.changeLearned(camp.Id, theirs.Id, answerId, 'a');
+      } catch (Exception e) {
+        refusedOtherCamp = true;
+      }
       String refusal = '';
       try {
         LearnedController.changeLearned(camp.Id, season.Id, answerId, 'b');
@@ -178,7 +186,14 @@ private class LearnedSimilarNamesTest {
       Id other = idOf(camp.Id);
       // With no season open the screen has no camp names, so it offers all three.
       Id three = LearnedController.changeLearned(camp.Id, null, answerId, 'b');
+      Integer queries = Limits.getQueries();
       Test.stopTest();
+      // Two changes: each reads the season's ten kinds of names once, and a few more.
+      Assert.isTrue(queries < 60, 'queries: ' + queries);
+      Assert.isTrue(
+        refusedOtherCamp,
+        'another camp\'s season is not this camp\'s names'
+      );
       Assert.isTrue(refusal.contains('can\'t be given'), refusal);
       Assert.areEqual(answerId, other, 'nothing was changed');
       Assert.isNotNull(three);

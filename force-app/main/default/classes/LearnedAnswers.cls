@@ -101,6 +101,10 @@ public with sharing class LearnedAnswers {
     if (row == null) {
       return null;
     }
+    // The season is the one the screen has open, so one of this camp's; another's names are not.
+    if (seasonId != null && !isSeasonOf(seasonId, campId)) {
+      throw new SchedulingException(CANNOT);
+    }
     if (
       !LearnedChoices.allows(
         row.QuestionKey__c,
@@ -232,6 +236,17 @@ public with sharing class LearnedAnswers {
   @TestVisible
   private static String partOf(String value) {
     return value.replace('\\', '\\\\').replace('|', '\\|');
+  }
+
+  private static Boolean isSeasonOf(Id seasonId, Id campId) {
+    return ![
+        SELECT Id
+        FROM Season__c
+        WHERE Id = :seasonId AND Camp__c = :campId
+        WITH USER_MODE
+        LIMIT 1
+      ]
+      .isEmpty();
   }
 
   private static ImportAnswer__c rowOf(Id campId, Id answerId) {

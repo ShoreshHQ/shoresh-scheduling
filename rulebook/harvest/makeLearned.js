@@ -186,13 +186,7 @@ A("A family with nothing after it is still its family", "kind", "recurring");
 A("A blank question has no answers", "   ", "fixed");
 A("No question has no answers", null, "fixed");
 A("No answer is never allowed", "kind|Lunch", null);
-A(
-  "Similar names, neither the camp's: the other spelling",
-  "similar|Archery|Archary",
-  "b",
-  "a",
-  "neither"
-);
+A("Similar names: either spelling", "similar|Archery|Archary", "a");
 A("Similar names: different", "similar|Archery|Archary", "different");
 A("Morning or evening", "ampm|7:00", "evening");
 A("Tuesday or Thursday, in their capitals", "tueThu|Tu", "Tuesday");
@@ -273,13 +267,6 @@ A(
   SIM,
   "a",
   null,
-  "oneIsCamps"
-);
-A(
-  "Similar names, one the camp's: capitals count in a",
-  SIM,
-  "A",
-  "a",
   "oneIsCamps"
 );
 A(

@@ -4,6 +4,8 @@
  * blocks, set-time and recurring items, divisions (not the holding record of "no division",
  * DIV-1.1), groups, location types, locations, activities and weeks. Names are compared the way
  * the screen compares them (loose): ignoring capitals and spacing. A blank name is no name.
+ * A name that is blank once loosened is left out: the screen reads a blank "camp name" as none
+ * (kinds.js `if (camp)`), so a pair of blank names is not one with a camp name.
  * Read only when a question needs it (LearnedChoices).
  */
 public with sharing class SetupNames {
