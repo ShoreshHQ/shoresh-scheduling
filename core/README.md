@@ -121,7 +121,7 @@ For a new engineer or agent. The rules for how the core is written are in
 
 **Architecture.** Platform input → adapter (reads values the old JavaScript way) → parse once into
 typed values → typed engine → typed results and domain errors → output adapter. The engine holds no
-platform code; screens reach it through one doorway component; the Rust is compiled to plain
+platform code; screens reach it through one doorway module; the Rust is compiled to plain
 WebAssembly (see "WebAssembly" above). The passes follow `docs/engine/protocol.md`.
 
 **Contracts.** The one shape for records, failures and wording: `docs/conversion/core-shape.md`.
@@ -139,6 +139,7 @@ cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
 | Rulebook | `cargo run -j 2 -p engine --bin rulebook` |
 | WebAssembly build and check | the two last commands under "Running it" |
 | Repo lint (before every push) | `npm run lint` |
+| TypeScript on the screens (convention point 8) | not yet in place; arrives with its own change |
 
 The proof harness (differential old against new, speed baseline) is being added by a separate
 change; when it lands, list its commands here.
