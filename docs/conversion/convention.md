@@ -12,11 +12,11 @@ must be written the way Rust is meant to be written, not as JavaScript in Rust c
 
 Today's engine still reads values the JavaScript way (`js.rs`, string-keyed `get("field")`).
 That is the thing the migration removes, one step at a time (point 5). Until a step is migrated,
-its old reading stays; no new code is written that way.
+its old reading stays; new typed code takes values only through the adapter, never past it.
 
 ## 1. Typed core, compatibility only at the edges
 
-*Plain:* the engine works with real, named things (a Time, a Day, a kind of cell), not loose bags
+*Plain:* the engine works with real, named things (a Time, a kind of cell), not loose bags
 of text and numbers.
 
 *Detail:* no JS-style dynamic value (string-keyed `get("field")`, truthiness, null/undefined
@@ -43,7 +43,7 @@ stay one id type, and counts stay `f64` if the old code accepted any finite numb
 
 ## 4. Date-independent work split from per-date work
 
-*Detail:* read the setup once, then prepare per date. The engine is stateless between calls. A
+*Detail:* split date-independent work from per-date work early: read the setup once, then prepare per date. The engine is stateless between calls. A
 memoised batch entry point only if measured to help.
 
 ## 5. Proof before porting
@@ -86,6 +86,6 @@ module. A handoff doc in the repo says the architecture, the contracts and how t
 
 ## What a PR must show
 
-The core-reviewer agent (`.claude/agents/core-reviewer.md`) checks these: typed core, parse once,
+The core-reviewer agent (`.claude/agents/core-reviewer.md`, item 10) checks these: typed core, parse once,
 error order, no shipped serde unless measured, total-order sorts, before/after measures, and the
 parity proof.
