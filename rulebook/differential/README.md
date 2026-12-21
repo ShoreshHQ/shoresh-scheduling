@@ -1,0 +1,79 @@
+# The engine differential and benchmark
+
+The proof harness for the Rust conversion (Greg's convention of 2026-12-21, points 5 and 7):
+before the Rust engine is moved onto proper types, every change to it must give the same answers
+as today's JavaScript engine, and must not get slower.
+
+| File                             | What it does                                                                                                   |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `__tests__/differential.test.js` | Both engines on seeded random synthetic camps and on every recorded week case: zero differences, byte for byte |
+| `__tests__/bench.test.js`        | The benchmark and its guard                                                                                    |
+| `camps.js`                       | The seeded camps: the engine tests' own generators, plus camps of a set size                                   |
+| `compare.js`                     | One camp through both engines, written the same way                                                            |
+| `wasmEngine.js`                  | The Rust engine's `.wasm`, loaded bare as a screen loads it                                                    |
+| `bench.js`, `baseline.json`      | The measures, the yardstick and the limits                                                                     |
+
+## What is compared
+
+Each camp goes to both engines as the same neutral camp (`rulebook/js/adapter.js`). The
+JavaScript engine's whole answer, `ruleChecks` included, is written as the Rust door writes its
+own (`{"answer": …}`, keys sorted, no spaces), and the two texts must be equal. The harness stands
+in for the platform as the Rust rulebook runner does: it marks placed elective sets
+`placed: true` going in and takes the marks off coming out (`compare.js`).
+
+The seeds cycle through three generators (`camps.js`): `randomCamp` with locks and hand edits
+(`withHistory`), the desktop differential's `sharedCamp`, and a medium-sized camp.
+
+## Invariants, checked on the Rust answers
+
+By a checker written apart from both engines (`force-app/.../engine/__tests__/data/check.js`):
+no hard rule broken unless a flag on a generated cell names it (no group or place over its limit,
+no group placed where it isn't at camp), locked, fixed and not-at-camp cells come back as they
+went in, no cell left blank without a reason; and the same request gives the same bytes when
+asked again, on the same instance (even seeds) and on a fresh one (odd seeds).
+
+## Running it
+
+Build the WebAssembly first (from `core/`; the shared Mac takes `-j 2`):
+
+```bash
+cargo build -j 2 --locked --release --lib -p engine --target wasm32-unknown-unknown
+```
+
+CI's sample, 150 seeds and every recorded week case (CI's "Core engine as WebAssembly" job runs
+this on every change to the Rust or JavaScript engine):
+
+```bash
+npm run test:engine:differential
+```
+
+The full run, before a change to either engine is merged: 3,000 seeds (about 45 minutes on a
+laptop):
+
+```bash
+DIFF_SEEDS=3000 npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 -t "seeded"
+```
+
+`DIFF_FROM` moves the first seed (to run one seed again: `DIFF_FROM=1234 DIFF_SEEDS=1`), and
+`DIFF_ONLY=floor.json` runs one recorded case file. `ENGINE_WASM` names another `.wasm`.
+
+A difference names its seed and where the two answers first part. It is a real difference
+between the engines until shown otherwise: report it with the seed; don't change the harness to
+hide it.
+
+## The benchmark and its guard
+
+`bench.js` times the Rust engine on a small, a medium and a large camp (fixed seeds of
+`sizedCamp`): cold (compile the `.wasm`, start it, the first Generate: a screen's first build) and
+warm (a Generate on an instance already started; the median of five). The JavaScript engine's warm
+time is measured beside it for the record, and the release `.wasm`'s size is read.
+
+Milliseconds depend on the machine, so the guard never compares them. Each time is divided by a
+yardstick timed in the same run (fixed plain-JavaScript work: numbers drawn, sorted, counted in a
+map, written and read as JSON; the median of its runs between the camps). The guard fails when a
+ratio passes its baseline in `baseline.json` plus `margin`, or the `.wasm` passes its size plus
+`sizeMargin`. The baseline ratios are CI's runner's, from the PR that set them.
+
+To set the baseline again, after a change that is meant to move it: run with `BENCH_RECORD=1`
+(prints the ratios, checks nothing), take CI's numbers from that job's log, and say in the PR why
+they moved.

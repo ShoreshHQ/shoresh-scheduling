@@ -10,6 +10,7 @@
     "test:unit": "sfdx-lwc-jest -- --passWithNoTests",
     "test:apex": "node scripts/run-apex-tests.mjs",
     "test:unit:namespaced": "sfdx-lwc-jest -- --config jest.namespaced.config.js",
+    "test:engine:differential": "sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2",
     "test:engine:full": "sfdx-lwc-jest -- --config jest.full.config.js force-app/main/default/lwc/engine",
     "rulebook:harvest": "sfdx-lwc-jest -- --config jest.harvest.config.js --maxWorkers=2 force-app/main/default/lwc/engine --testPathIgnorePatterns performance /__tests__/data/",
     "rulebook:make": "sfdx-lwc-jest -- --config jest.harvest.config.js --maxWorkers=1 --testRegex rulebook/harvest/make\\.js$",

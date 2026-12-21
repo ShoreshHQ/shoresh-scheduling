@@ -31,6 +31,7 @@ This folder sits at the top of the repository for now. When the repository is la
 | `js/canonical.js`                 | What is compared, and how it is written out for the byte-for-byte check                                                                   |
 | `js/weeks.js`, `__tests__/`       | The runner: Jest, in CI's LWC Jest job                                                                                                    |
 | `core/engine/src/bin/rulebook.rs` | The Rust engine's runner (`core/README.md`), in CI's "Core engine on ..." jobs: every case file                                           |
+| `differential/`                   | The JavaScript engine against the Rust engine's WebAssembly on seeded random camps, and the speed guard (`differential/README.md`)        |
 | `harvest/`                        | How the week cases were made (below); never run by CI                                                                                     |
 
 ## A week case

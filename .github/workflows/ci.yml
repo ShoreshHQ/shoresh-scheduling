@@ -268,10 +268,10 @@ jobs:
           elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
             echo "Could not list the changed files, so running the core checks."
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
-          elif grep -qE '^(core/|rulebook/|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
+          elif grep -qE '^(core/|rulebook/|force-app/main/default/lwc/(engine|terms|dayNames)/|jest\.(config|differential\.config)\.js$|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           else
-            echo "Nothing in core/, rulebook/ or the core's checks changed."
+            echo "Nothing in core/, rulebook/, the JavaScript engine or the core's checks changed."
             echo "run=no" | tee -a "$GITHUB_OUTPUT"
           fi
 
@@ -331,6 +331,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: npm
       - name: The Rust pinned in core/rust-toolchain.toml
         working-directory: core
         run: rustup toolchain install
@@ -350,6 +351,14 @@ jobs:
         run: cargo build --locked --release --lib -p engine --target wasm32-unknown-unknown
       - name: Load it bare and ask it the rulebook's cell, at-camp, rules and seat cases and one whole week
         run: node scripts/engine-wasm-check.mjs core/target/wasm32-unknown-unknown/release/engine.wasm
+      - run: npm ci
+      - name: The differential, the JavaScript engine against this WebAssembly, and the benchmark's guard
+        # rulebook/differential/README.md: 150 seeded random camps and every recorded week case,
+        # zero differences; invariants on the Rust answers; each speed measure against a yardstick
+        # timed in the same run, and the .wasm's size, under baseline.json's limits.
+        env:
+          DIFF_SEEDS: 150
+        run: npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2
       - uses: actions/upload-artifact@v7
         with:
           name: engine-wasm
