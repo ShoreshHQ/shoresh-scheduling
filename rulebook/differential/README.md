@@ -21,12 +21,15 @@ own (`{"answer": …}`, keys sorted, no spaces), and the two texts must be equal
 in for the platform as the Rust rulebook runner does: it marks placed elective sets
 `placed: true` going in and takes the marks off coming out (`compare.js`).
 
-The seeds cycle through three generators (`camps.js`): `randomCamp` with locks and hand edits
-(`withHistory`), the desktop differential's `sharedCamp`, and a medium-sized camp.
+The seeds cycle through four generators (`camps.js`): `randomCamp` with locks and hand edits
+(`withHistory`), the desktop differential's `sharedCamp`, a medium-sized camp, and `randomCamp`
+with elective sets on the grid and an imported week (built from the same camp with its limits
+lifted, so about one camp in three builds again from it).
 
-None of the three generators makes elective sets, special days or trips: those are covered only by
-the recorded week cases (`electives.json`, `specials.json`, `synthetic.json` and others), not by
-random seeds.
+No generator makes special days or trips, or elective sets with their seats: those are covered
+only by the recorded week cases (`specials.json`, `electives.json`, `synthetic.json` and others).
+The recorded cases get the byte comparison only, not the invariants (their answers are pinned by
+the case files).
 
 ## Invariants, checked on the Rust answers
 

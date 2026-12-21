@@ -268,7 +268,7 @@ jobs:
           elif ! files=$(git diff --name-only --no-renames "origin/$BASE_REF...HEAD"); then
             echo "Could not list the changed files, so running the core checks."
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
-          elif grep -qE '^(core/|rulebook/|force-app/main/default/lwc/(engine|terms|dayNames)/|jest\.(config|differential\.config)\.js$|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
+          elif grep -qE '^(core/|rulebook/|force-app/main/default/lwc/(engine|terms|dayNames|lists|patterns|savedRow|schema|setupRules|learned|errors|importEngine|newRows|screens|campClock)/|jest\.(config|differential\.config)\.js$|package(-lock)?\.json$|scripts/engine-wasm-check\.mjs$|\.github/workflows/ci\.yml$)' <<< "$files"; then
             echo "run=yes" | tee -a "$GITHUB_OUTPUT"
           else
             echo "Nothing in core/, rulebook/, the JavaScript engine or the core's checks changed."

@@ -40,6 +40,8 @@ describe("the JavaScript and Rust engines give the same answer", () => {
     const broken = [];
     const kinds = {};
     let notOk = 0;
+    // Camps whose build compared with, or kept, the imported week (step 8's floor, GEN-8.21).
+    let floors = 0;
     for (let seed = FROM; seed < FROM + SEEDS; seed++) {
       const { kind, spec, input } = seededCamp(seed);
       kinds[kind] = (kinds[kind] || 0) + 1;
@@ -55,6 +57,9 @@ describe("the JavaScript and Rust engines give the same answer", () => {
       if (!answer || answer.ok !== true) {
         notOk++;
         continue;
+      }
+      if (answer.floor && answer.floor.used !== "none") {
+        floors++;
       }
       for (const p of problems(spec, input, answer)) {
         broken.push(`seed ${seed} (${kind}): ${p}`);
@@ -72,12 +77,16 @@ describe("the JavaScript and Rust engines give the same answer", () => {
     }
     // Said in the log, so a run shows what it covered.
     console.log(
-      `differential: ${SEEDS} seeds from ${FROM}, ${JSON.stringify(kinds)}, ${notOk} answered not ok, ${differ.length} differ, ${broken.length} invariants broken`
+      `differential: ${SEEDS} seeds from ${FROM}, ${JSON.stringify(kinds)}, ${notOk} answered not ok, ${floors} built against an imported week, ${differ.length} differ, ${broken.length} invariants broken`
     );
     expect(few(differ)).toEqual([]);
     expect(few(broken)).toEqual([]);
     // Most camps must build, or the invariants check little.
     expect(notOk).toBeLessThan(SEEDS / 10);
+    // The imported camps must reach the floor, or the import path goes untested.
+    if (kinds.imported >= 10) {
+      expect(floors).toBeGreaterThan(0);
+    }
   });
 
   it("compares answers byte for byte: one changed character is a difference", () => {

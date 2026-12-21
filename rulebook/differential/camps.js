@@ -4,8 +4,11 @@
  *   0: randomCamp + withHistory (locks, hand edits, overlapping blocks, other programs, fill-open)
  *   1: sharedCamp (the desktop differential's camps)
  *   2: sizedCamp "medium" (more groups and activities than the small generators)
+ *   3: importedCamp (randomCamp with elective sets on the grid, some Salesforce-shaped so the
+ *      platform marks them placed, and an imported week to compare with and build from)
  * sizedCamp also gives the benchmark its small, medium and large camps.
  */
+import { generateWeek } from "c/engine";
 import { mulberry32 } from "../../force-app/main/default/lwc/engine/random";
 import {
   activity,
@@ -20,7 +23,7 @@ import {
 } from "../../force-app/main/default/lwc/engine/__tests__/data/randomCamp";
 import { sharedCamp } from "../../force-app/main/default/lwc/engine/__tests__/data/sharedCamp";
 
-export const KINDS = ["random", "shared", "medium"];
+export const KINDS = ["random", "shared", "medium", "imported"];
 
 const SIZES = {
   small: { groups: [3, 5], blocks: [4, 5], activities: [4, 6], days: 3 },
@@ -79,6 +82,48 @@ export function sizedCamp(seed, size) {
   };
 }
 
+/**
+ * randomCamp with elective sets already on the grid, plus the camp with every limit lifted
+ * (no minimums, weekly maximums, groups-at-once limits or who-it's-for), whose week, built by
+ * today's engine, is the imported week. It is often fuller than this camp allows, so the build
+ * compares with it and about one camp in three builds again from it (GEN-8.21); its cells a
+ * limit doesn't allow are skipped.
+ */
+export function importedCamp(seed) {
+  const spec = { ...randomCamp(seed), mode: "full" };
+  const r = mulberry32(seed * 31337 + 3);
+  const pick = (list) => list[Math.floor(r() * list.length)];
+  // Elective sets: 15- and 18-letter ids look like Salesforce records (placed), others don't.
+  const sets = ["a0B000000000001", "a0B000000000002AAA", "set-one"];
+  const cells = [];
+  const taken = new Set();
+  for (let i = Math.floor(r() * 4); i > 0; i--) {
+    const c = {
+      day: Math.floor(r() * spec.days),
+      group: pick(spec.groups).id,
+      block: pick(spec.blocks).id
+    };
+    const key = `${c.day}|${c.group}|${c.block}`;
+    if (!taken.has(key)) {
+      taken.add(key);
+      cells.push({ ...c, act: pick(sets), kind: "E", length: 1 });
+    }
+  }
+  const lifted = {
+    ...spec,
+    cells,
+    option: (spec.option % 4) + 1,
+    activities: spec.activities.map((a) => ({
+      ...a,
+      min: 0,
+      max: null,
+      atOnce: null,
+      eligible: []
+    }))
+  };
+  return { ...spec, cells, lifted };
+}
+
 /** Seed n's camp: { kind, spec, input } (input is what generateWeek takes). */
 export function seededCamp(seed) {
   const kind = KINDS[seed % KINDS.length];
@@ -87,8 +132,16 @@ export function seededCamp(seed) {
       ? withHistory(randomCamp(seed), seed)
       : kind === "shared"
         ? sharedCamp(seed)
-        : sizedCamp(seed, "medium");
-  return { kind, spec, input: camp(spec) };
+        : kind === "medium"
+          ? sizedCamp(seed, "medium")
+          : importedCamp(seed);
+  const input = camp(spec);
+  if (spec.lifted) {
+    const week = generateWeek(camp(spec.lifted));
+    input.imported = week.ok ? week.days : camp(spec.lifted).days;
+    input.importedName = "Week 1 (imported)";
+  }
+  return { kind, spec, input };
 }
 
 export { dateAt };

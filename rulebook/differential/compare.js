@@ -51,11 +51,30 @@ export function withPlaced(neutral) {
   return camp;
 }
 
-/** The Rust engine's answer, as its door writes it, less the harness's own marks. */
+/** The elective sets marked going in, by name (id, or name with none, as shaped reads it). */
+function marksIn(camp) {
+  const out = new Set();
+  for (const key of ["days", "imported"]) {
+    eachItem(camp[key], (item) => {
+      if (item.placed === true) {
+        out.add(item.id || item.name);
+      }
+    });
+  }
+  return out;
+}
+
+/**
+ * The Rust engine's answer, as its door writes it, less the harness's own marks: only on the
+ * elective sets marked going in, and only when the answer is already canonical, so the strip
+ * never smooths over how the door writes. (A day's items are listed afresh in the answer, so a
+ * mark is matched by the set it was on, not by its place in the list.)
+ */
 export function rustAnswer(engine, neutral) {
+  const camp = withPlaced(neutral);
   let text;
   try {
-    text = engine.ask({ call: "generate", camp: withPlaced(neutral) });
+    text = engine.ask({ call: "generate", camp });
   } catch (e) {
     return `trapped: ${e && e.message}`;
   }
@@ -63,12 +82,16 @@ export function rustAnswer(engine, neutral) {
     return text;
   }
   const reply = JSON.parse(text);
-  // Rewritten only when already canonical, so the strip never smooths over how the door writes.
   if (canonical(reply) !== text) {
     return text;
   }
+  const marked = marksIn(camp);
   eachItem(reply.answer && reply.answer.days, (item) => {
-    if (shaped(item) && item.placed === true) {
+    if (
+      shaped(item) &&
+      item.placed === true &&
+      marked.has(item.id || item.name)
+    ) {
       delete item.placed;
     }
   });
