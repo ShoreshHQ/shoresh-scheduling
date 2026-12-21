@@ -1,11 +1,11 @@
 {
-  "why": "Ratios to the yardstick (bench.js). First set from a laptop run, 2026-12-21; replaced by CI's runner's in the PR that adds the guard.",
+  "why": "Ratios to the yardstick (bench.js), from CI's ubuntu-24.04 runner on PR #787's first run (run 50800091453, 2026-12-21; a laptop's were within 15%). Margin: 50% on time, 5% on size.",
   "margin": 0.5,
   "sizeMargin": 0.05,
-  "wasmBytes": 2384464,
+  "wasmBytes": 2384472,
   "camps": {
-    "small": { "rustColdMs": 4.017, "rustWarmMs": 3.985 },
-    "medium": { "rustColdMs": 8.101, "rustWarmMs": 8.044 },
-    "large": { "rustColdMs": 131.066, "rustWarmMs": 129.084 }
+    "small": { "rustColdMs": 4.599, "rustWarmMs": 5.181 },
+    "medium": { "rustColdMs": 8.82, "rustWarmMs": 8.667 },
+    "large": { "rustColdMs": 141.587, "rustWarmMs": 140.615 }
   }
 }

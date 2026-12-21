@@ -352,13 +352,16 @@ jobs:
       - name: Load it bare and ask it the rulebook's cell, at-camp, rules and seat cases and one whole week
         run: node scripts/engine-wasm-check.mjs core/target/wasm32-unknown-unknown/release/engine.wasm
       - run: npm ci
-      - name: The differential, the JavaScript engine against this WebAssembly, and the benchmark's guard
+      - name: The differential, the JavaScript engine against this WebAssembly
         # rulebook/differential/README.md: 150 seeded random camps and every recorded week case,
-        # zero differences; invariants on the Rust answers; each speed measure against a yardstick
-        # timed in the same run, and the .wasm's size, under baseline.json's limits.
+        # side by side, zero differences; invariants on the Rust answers.
         env:
           DIFF_SEEDS: 150
-        run: npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2
+        run: npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=2 --verbose --testPathIgnorePatterns bench
+      - name: The benchmark's guard, alone on the runner
+        # Each speed measure against a yardstick timed in the same run, and the .wasm's size,
+        # under baseline.json's limits.
+        run: npx sfdx-lwc-jest -- --config jest.differential.config.js --maxWorkers=1 rulebook/differential/__tests__/bench.test.js
       - uses: actions/upload-artifact@v7
         with:
           name: engine-wasm

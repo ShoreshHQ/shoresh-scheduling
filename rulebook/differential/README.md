@@ -24,6 +24,10 @@ in for the platform as the Rust rulebook runner does: it marks placed elective s
 The seeds cycle through three generators (`camps.js`): `randomCamp` with locks and hand edits
 (`withHistory`), the desktop differential's `sharedCamp`, and a medium-sized camp.
 
+None of the three generators makes elective sets, special days or trips: those are covered only by
+the recorded week cases (`electives.json`, `specials.json`, `synthetic.json` and others), not by
+random seeds.
+
 ## Invariants, checked on the Rust answers
 
 By a checker written apart from both engines (`force-app/.../engine/__tests__/data/check.js`):
@@ -44,7 +48,7 @@ CI's sample, 150 seeds and every recorded week case (CI's "Core engine as WebAss
 this on every change to the Rust or JavaScript engine):
 
 ```bash
-npm run test:engine:differential
+npm run test:engine:differential   # seeds and recorded cases side by side, then the benchmark
 ```
 
 The full run, before a change to either engine is merged: 3,000 seeds (about 45 minutes on a

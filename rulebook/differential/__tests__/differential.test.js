@@ -1,7 +1,7 @@
 /**
  * The differential (conversion convention 2026-12-21, point 5): the JavaScript engine and the
- * Rust engine on seeded random synthetic camps and on every recorded week case; zero
- * differences. Plus invariants checked on the Rust engine's answers by a checker written apart
+ * Rust engine on seeded random synthetic camps; zero differences (the recorded week cases:
+ * recorded.test.js). Plus invariants checked on the Rust engine's answers by a checker written apart
  * from either engine (force-app/.../engine/__tests__/data/check.js): no hard rule broken unless a
  * flag names it (so no group or place double-booked past its limit), locked, fixed and
  * not-at-camp cells come back as they went in, no cell left blank without a reason, and the same
@@ -16,12 +16,8 @@ import { seededCamp } from "../camps";
 import { firstDifference, jsAnswer, neutralOf, rustAnswer } from "../compare";
 import { instance, loadModule } from "../wasmEngine";
 
-const fs = require("fs");
-const path = require("path");
-
 const SEEDS = Number(process.env.DIFF_SEEDS || 150);
 const FROM = Number(process.env.DIFF_FROM || 1);
-const WEEK = path.join(__dirname, "..", "..", "cases", "week");
 
 /** The first few of a list, so a failure's report stays readable. */
 const few = (list) => list.slice(0, 5);
@@ -83,29 +79,6 @@ describe("the JavaScript and Rust engines give the same answer", () => {
     // Most camps must build, or the invariants check little.
     expect(notOk).toBeLessThan(SEEDS / 10);
   });
-
-  const files = fs
-    .readdirSync(WEEK)
-    .filter((f) => f.endsWith(".json"))
-    .sort();
-  it.each(process.env.DIFF_ONLY ? [process.env.DIFF_ONLY] : files)(
-    "on every recorded week case in %s",
-    (file) => {
-      const { cases } = JSON.parse(
-        fs.readFileSync(path.join(WEEK, file), "utf8")
-      );
-      const differ = [];
-      for (const c of cases) {
-        const js = jsAnswer(c.camp);
-        const rs = rust(c.camp);
-        if (js !== rs) {
-          differ.push(`${c.id} ${firstDifference(js, rs)}`);
-        }
-      }
-      expect(few(differ)).toEqual([]);
-      expect(cases.length).toBeGreaterThan(0);
-    }
-  );
 
   it("compares answers byte for byte: one changed character is a difference", () => {
     const { input } = seededCamp(1);

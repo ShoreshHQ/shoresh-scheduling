@@ -63,6 +63,10 @@ export function rustAnswer(engine, neutral) {
     return text;
   }
   const reply = JSON.parse(text);
+  // Rewritten only when already canonical, so the strip never smooths over how the door writes.
+  if (canonical(reply) !== text) {
+    return text;
+  }
   eachItem(reply.answer && reply.answer.days, (item) => {
     if (shaped(item) && item.placed === true) {
       delete item.placed;

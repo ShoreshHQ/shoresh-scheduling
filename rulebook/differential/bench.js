@@ -11,7 +11,7 @@
 import { generateWeek } from "c/engine";
 import { mulberry32 } from "../../force-app/main/default/lwc/engine/random";
 import { camp } from "../../force-app/main/default/lwc/engine/__tests__/data/camp";
-import { engineInput } from "../js/adapter";
+import { engineInput, inSeason } from "../js/adapter";
 import { neutralOf, rustAnswer } from "./compare";
 import { sizedCamp } from "./camps";
 import { instance } from "./wasmEngine";
@@ -80,7 +80,10 @@ export function measure(module, bytes) {
     );
     const engine = instance(module);
     const warm = timed(() => rustAnswer(engine, neutral), times);
-    const js = timed(() => generateWeek(jsInput()), times);
+    const js = timed(
+      () => inSeason(neutral, () => generateWeek(jsInput())),
+      times
+    );
     sticks.push(timed(yardstick, 5));
     out.camps[size] = { rustColdMs: cold, rustWarmMs: warm, jsWarmMs: js };
   }
