@@ -7,7 +7,7 @@ public with sharing class SimilarPair {
   /** Whether the question is about two similar names. */
   public static Boolean isSimilar(String question) {
     return !String.isBlank(question) &&
-      question.substringBefore('|') == 'similar';
+      'similar'.equals(question.substringBefore('|'));
   }
 
   /**
@@ -23,7 +23,9 @@ public with sharing class SimilarPair {
     for (
       String name : new List<String>{ pick(parts, 4, 2), pick(parts, 5, 3) }
     ) {
-      if (name != null && campNames.contains(SetupNames.loose(name))) {
+      // A blank name is no name (SetupNames never holds one), as the screen's `if (camp)`.
+      String loose = SetupNames.loose(name);
+      if (loose != '' && campNames.contains(loose)) {
         return true;
       }
     }

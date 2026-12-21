@@ -18,7 +18,7 @@ private class LearnedSimilarNamesTest {
     );
     Assert.areEqual('swim', SetupNames.loose(' Swim　'), 'JavaScript spaces');
     Assert.areEqual('', SetupNames.loose('   '));
-    Assert.areEqual('', SetupNames.loose(null));
+    Assert.areEqual('', SetupNames.loose((String) null));
     Assert.areEqual('a-b', SetupNames.loose('A-B'), 'punctuation counts');
   }
 
@@ -82,15 +82,28 @@ private class LearnedSimilarNamesTest {
         WHERE Season__c = :season.Id
         LIMIT 1
       ];
+      List<TimeBlock__c> blocks = [
+        SELECT Id
+        FROM TimeBlock__c
+        WHERE Program__c = :program.Id
+        ORDER BY Name
+        LIMIT 2
+      ];
       Division__c holding = TestData.division(program.Id, 'Holding Pen');
       holding.NoDivision__c = true;
       Database.update(holding, AccessLevel.SYSTEM_MODE);
       TestData.groupIn(holding.Id, 'Floaters');
       Database.insert(
         new List<SObject>{
-          new FixedActivity__c(Program__c = program.Id, Name = 'Flag Raising'),
+          new FixedActivity__c(
+            Program__c = program.Id,
+            TimeBlock__c = blocks[0].Id,
+            Name = 'Flag Raising'
+          ),
           new RecurringActivity__c(
             Program__c = program.Id,
+            TimeBlock__c = blocks[1].Id,
+            Tuesday__c = true,
             Name = 'Shabbat Dinner'
           )
         },

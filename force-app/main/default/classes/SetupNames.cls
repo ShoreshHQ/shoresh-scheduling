@@ -100,7 +100,7 @@ public with sharing class SetupNames {
       ? ''
       : name.replaceAll('^' + SPACE + '+|' + SPACE + '+$', '')
           .replaceAll(SPACE + '+', ' ')
-          .toLowerCase();
+          .toLowerCase('en_US');
   }
 
   private static void add(Set<String> names, List<SObject> rows) {
