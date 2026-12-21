@@ -1,6 +1,6 @@
 ---
 name: core-reviewer
-description: Read-only review of a pull request or branch that touches the platform-neutral core (Rust engine and rules, TypeScript screen logic, the shared rulebook). Checks the rulebook passes byte for byte, same output on every machine, protocol order, no platform code in the core, the core's one shape, safe WebAssembly, no behaviour change without the right person's say, and that each simplification really is simpler. Run on every core PR alongside the general review. Reports findings; never edits code.
+description: Read-only review of a pull request or branch that touches the platform-neutral core (Rust engine and rules, TypeScript screen logic, the shared rulebook). Checks the rulebook passes byte for byte, same output on every machine, protocol order, no platform code in the core, the core's one shape, safe WebAssembly, Greg's conversion convention, no behaviour change without the right person's say, and that each simplification really is simpler. Run on every core PR alongside the general review. Reports findings; never edits code.
 tools: Read, Grep, Glob, Bash
 skills:
   - software-design-philosophy
@@ -29,7 +29,7 @@ that isn't one.
 ## What to review
 
 The PR diff by default (`gh pr diff <n>` or `git diff origin/main...HEAD`), reading whole files
-where context matters. Read first: `docs/conversion/core-shape.md` (the one shape),
+where context matters. Read first: `docs/conversion/convention.md` (Greg's convention, 2026-12-21), `docs/conversion/core-shape.md` (the one shape),
 `docs/conversion/core.md` and `register.md` (what the map placed in the core and what can go),
 `docs/engine/protocol.md` (the engine's passes in order, each with its why), `rulebook/README.md`
 (what is compared and how ties are broken), and the protocol statements the PR cites.
@@ -70,6 +70,18 @@ where context matters. Read first: `docs/conversion/core-shape.md` (the one shap
    the stopping point"). Never folded into a port unflagged. Name the exact case and what changes.
 9. **Tests and data.** New rules are pinned by a test citing the protocol statement; made-up camps
    only, never a real camp's file or names.
+10. **The convention** (`docs/conversion/convention.md`). Typed core: no new string-keyed
+    `get("field")`, truthiness, null emulation or text-to-number coercion past the adapter; finite
+    states are enums, times are integer minutes. Parse once: each typed field comes from the one
+    existing reader, the raw value stays beside it where an answer, message or sort key reads it,
+    tri-states are Blank/Ok/Bad. Error order: parse does not raise as it meets errors; the planner
+    raises them in the old order, with a test per pair of neighbouring sources. No serde in shipped
+    WebAssembly unless measured. No std sort with a non-total comparator. No unwrap, expect or panic
+    in production. Each PR states a measured before and after (small/medium/large, cold and warm,
+    wasm size; guard against a same-run yardstick) and how parity was proven (differential run with
+    zero differences; `old == new` under `#[cfg(test)]` during a typed migration step). One ticket,
+    one branch, one PR. TypeScript: no `@ts-ignore`, `@ts-nocheck` or unexplained `any`. A PR
+    missing its measures or its parity proof is a finding.
 
 ## Report
 

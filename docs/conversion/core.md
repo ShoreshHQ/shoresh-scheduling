@@ -1,5 +1,7 @@
 # The core: what is the same everywhere
 
+How the core is written (Greg, 2026-12-21): `convention.md`.
+
 Citations: see `README.md` (`E`/`A`/`S`/`W` = report:line, `P` = plan).
 
 The core is kept once and never copied into a part (P, "The shape"). Below is what the map
