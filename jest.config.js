@@ -61,6 +61,8 @@ module.exports = {
   // Shared made-up data for tests, not tests themselves.
   testPathIgnorePatterns: [
     ...(jestConfig.testPathIgnorePatterns || []),
-    "/__tests__/data/"
+    "/__tests__/data/",
+    // The engine differential needs the Rust engine built (jest.differential.config.js).
+    "/rulebook/differential/"
   ]
 };
