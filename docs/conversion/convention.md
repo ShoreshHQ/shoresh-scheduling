@@ -84,8 +84,27 @@ parity was proven. The engine is free of platform code; screens reach it through
 module. A handoff doc in the repo says the architecture, the contracts and how to run each check:
 `core/README.md`, "Handoff".
 
+## 10. Split by what the code does, and simplify as we go
+
+Added by Greg on 2026-12-22: "add the tenth rule about splitting by what code does", and "we were
+also using this as an opportunity to simplify and improve the codebase."
+
+In plain words: the Rust is not a file-for-file copy of the old code. It is organised by what each
+part does, and each part is left simpler and better than the code it replaced, while giving exactly
+the same answers.
+
+*How it is applied (the coordinator's technical reading, 2026-12-22):* modules follow
+responsibility, not the old JS or Apex file layout, with typed seams between them and parsing,
+planning and output apart (point 1). Several Rust files are large today (`week_search.rs` 2,226
+lines, `letters.rs` 1,485, `checks.rs` 1,484, `learned_screen.rs` 1,191). Each is split and
+simplified when its step moves onto types under point 5's old == new proof, one ticket at a time
+(point 9), not in one large reshuffle. Simplifying removes duplication, workarounds the old platform
+needed, and paths proven dead by the differential run or a test, and lets the type system carry
+what checks used to. It never changes an answer or the order of errors (point 3): a change in
+answers is a separate, flagged decision. A PR that grows an already large file says why.
+
 ## What a PR must show
 
 The core-reviewer agent (`.claude/agents/core-reviewer.md`, item 10) checks these: typed core, parse once,
-error order, no shipped serde unless measured, total-order sorts, before/after measures, and the
-parity proof.
+error order, no shipped serde unless measured, total-order sorts, modules split by what the code
+does and simpler than before, before/after measures, and the parity proof.

@@ -77,7 +77,10 @@ where context matters. Read first: `docs/conversion/convention.md` (Greg's conve
     tri-states are Blank/Ok/Bad. Error order: parse does not raise as it meets errors; the planner
     raises them in the old order, with a test per pair of neighbouring sources. No serde in shipped
     WebAssembly unless measured. No std sort with a non-total comparator. No unwrap, expect or panic
-    in production. Each PR states a measured before and after (small/medium/large, cold and warm,
+    in production. Convention point 10: new or moved code is organised by what it does, not as a
+    copy of an old file; a split or port leaves the code simpler (item 7) with answers and error
+    order unchanged, and only paths proven dead are removed; a PR that grows an already large
+    file says why. Each PR states a measured before and after (small/medium/large, cold and warm,
     wasm size; guard against a same-run yardstick) and how parity was proven (differential run with
     zero differences; `old == new` under `#[cfg(test)]` during a typed migration step). One ticket,
     one branch, one PR. TypeScript: no `@ts-ignore`, `@ts-nocheck` or unexplained `any`. A PR
