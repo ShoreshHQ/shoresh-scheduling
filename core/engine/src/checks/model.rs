@@ -1,7 +1,9 @@
 //! What the checks read beside the grid (`engine.js` checkModel), read once from step 1's model
 //! into typed tables: the activities checked, the places, each group's division and whether it
 //! is at camp, the cells locked empty, and what other programs have at each place. This is the
-//! checks' edge: past it, nothing reads a camp's raw values except to write them back.
+//! checks' edge: the tables are read once, here; past it, nothing reads a camp's raw values
+//! except to write them back, and an elective offering's sessions, which step 1's reader
+//! (`ElectivePlace::session_of`) says.
 
 use std::collections::{HashMap, HashSet};
 
@@ -98,15 +100,60 @@ fn place_id(value: &Value) -> Option<&str> {
     value.as_str().filter(|s| !s.is_empty())
 }
 
+/// An elective set's offering at a place, as the checks read it.
+#[derive(Debug, Clone)]
+struct Offering<'a> {
+    /// Its place's id, as text.
+    location: String,
+    /// Whether that place is one the camp has set up.
+    known: bool,
+    /// Its activity, as text.
+    activity: String,
+    /// The offering as step 1 read it, which says each group's session there.
+    read: &'a ElectivePlace,
+}
+
+/// A table step 1 keeps by text id (or by text key), with its values read as `f`: the entries
+/// keyed by anything else can't be asked for, so they are left out.
+fn by_text<'m, V, T>(map: &'m JsMap<V>, f: impl Fn(&'m V) -> T) -> HashMap<String, T> {
+    map.iter()
+        .filter_map(|(k, v)| k.as_str().map(|k| (k.to_owned(), f(v))))
+        .collect()
+}
+
+/// Who each activity isn't set up for, by its id as text: the groups set up that its
+/// eligibility leaves out, as text.
+pub fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
+    model
+        .acts
+        .iter()
+        .map(|a| {
+            let set = model.eligibility.get(&a.id).map_or(&[][..], Vec::as_slice);
+            let out = model
+                .group_ids
+                .iter()
+                .filter(|g| !set.contains(g))
+                .map(|g| text(Some(g)))
+                .collect();
+            (text(Some(&a.id)), out)
+        })
+        .collect()
+}
+
 /// What the checks read beside the grid (`engine.js` checkModel).
 pub struct CheckModel<'a> {
-    model: &'a Model,
     /// The activities checked (those running this week), in settings order.
     pub activities: Vec<Act<'a>>,
     /// Each activity's index in `activities` by id (the last of an id).
     by_id: HashMap<&'a str, usize>,
     /// The places.
     pub places: Places,
+    /// Where every activity is, running or not, by id.
+    every_activity: HashMap<String, Option<String>>,
+    /// Where each fixed and recurring activity is, by id.
+    set_time: HashMap<String, Option<String>>,
+    /// Each elective set's offerings at places, by set id.
+    offerings: HashMap<String, Vec<Offering<'a>>>,
     /// Each group's division.
     divisions: HashMap<String, Division>,
     /// Each group's availability, for the groups set up.
@@ -117,6 +164,14 @@ pub struct CheckModel<'a> {
     locked_open: HashSet<String>,
     /// Who each activity isn't set up for, by its id as text.
     not_for: HashMap<String, Vec<String>>,
+    /// Other programs' groups at each place, by "place|day|block".
+    others_at: HashMap<String, f64>,
+    /// Other programs' groups doing each activity, by "activity|day|block".
+    others_doing: HashMap<String, f64>,
+    /// What other programs are doing at each place, by name, by "place|day|block".
+    other_names: HashMap<String, Vec<String>>,
+    /// GEN-1.10: the camp's normal first day of the week, as step 1 read it.
+    first_day: &'a Value,
     /// The placements kept as the director's ("date|groupId|firstBlockId").
     pub locked: HashSet<String>,
     /// WEEK-1.7: in a season that numbers its days, the first day of its week; none when days
@@ -158,17 +213,39 @@ impl<'a> CheckModel<'a> {
                 _ => None,
             })
             .collect();
-        let not_for = crate::why::not_for(model);
+        let places = places_by_id(camp.get("locations"));
+        let offerings = by_text(&model.elective_places, |list| {
+            list.iter()
+                .map(|p| Offering {
+                    location: text(Some(&p.location_id)),
+                    known: p
+                        .location_id
+                        .as_str()
+                        .is_some_and(|l| places.get(l).is_some()),
+                    activity: text(Some(&p.activity_id)),
+                    read: p,
+                })
+                .collect()
+        });
+        let place = |v: &Value| place_id(v).map(str::to_owned);
         Self {
-            model,
             activities,
             by_id,
-            places: places_by_id(camp.get("locations")),
+            every_activity: by_text(&model.every_activity, place),
+            set_time: by_text(&model.set_time_location, place),
+            offerings,
+            places,
             divisions,
             availability,
             parts,
             locked_open: model.locks.iter().cloned().collect(),
-            not_for,
+            not_for: not_for(model),
+            others_at: by_text(&model.other_place, |n| *n),
+            others_doing: by_text(&model.other_activity, |n| *n),
+            other_names: by_text(&model.other_place_names, |names| {
+                names.iter().map(|n| text(Some(n))).collect()
+            }),
+            first_day: &model.first_day,
             locked: locked.into_iter().collect(),
             numbered_from,
         }
@@ -211,40 +288,29 @@ impl<'a> CheckModel<'a> {
     pub fn activity_place(&self, id: &str) -> Option<&str> {
         match self.act(id) {
             Some(a) => a.location,
-            None => self
-                .model
-                .every_activity
-                .get(&Value::from(id))
-                .and_then(place_id),
+            None => self.every_activity.get(id)?.as_deref(),
         }
     }
 
     /// Where a fixed or recurring activity is.
     pub fn set_time_place(&self, id: &str) -> Option<&str> {
-        self.model
-            .set_time_location
-            .get(&Value::from(id))
-            .and_then(place_id)
+        self.set_time.get(id)?.as_deref()
     }
 
     /// GEN-2.2: the places an elective set takes up, for one of its groups, in its offerings'
     /// order.
     pub fn set_places(&self, set: &str, group: &str) -> Vec<SetPlace> {
         let g = Value::from(group);
-        self.model
-            .elective_places
-            .get(&Value::from(set))
+        self.offerings
+            .get(set)
             .map_or(&[][..], Vec::as_slice)
             .iter()
-            .map(|p: &ElectivePlace| {
-                let session = p.session_of(&g);
+            .map(|o| {
+                let session = o.read.session_of(&g);
                 SetPlace {
-                    location: text(Some(&p.location_id)),
-                    known: p
-                        .location_id
-                        .as_str()
-                        .is_some_and(|l| self.places.get(l).is_some()),
-                    activity: text(Some(&p.activity_id)),
+                    location: o.location.clone(),
+                    known: o.known,
+                    activity: o.activity.clone(),
                     session: (!session.is_null()).then(|| text(Some(&session))),
                 }
             })
@@ -254,26 +320,25 @@ impl<'a> CheckModel<'a> {
     /// Other programs' groups at a place, or doing an activity, in a day's time block.
     pub fn others(&self, of: Others, id: &str, d: usize, block: &str) -> f64 {
         let map = match of {
-            Others::AtPlace => &self.model.other_place,
-            Others::Doing => &self.model.other_activity,
+            Others::AtPlace => &self.others_at,
+            Others::Doing => &self.others_doing,
         };
-        map.get(&Value::from(format!("{id}|{d}|{block}")))
+        map.get(&format!("{id}|{d}|{block}"))
             .copied()
             .unwrap_or(0.0)
     }
 
     /// What other programs are doing at a place in a day's time block, by name.
     pub fn other_names(&self, place: &str, d: usize, block: &str) -> Vec<String> {
-        self.model
-            .other_place_names
-            .get(&Value::from(format!("{place}|{d}|{block}")))
-            .map(|names| names.iter().map(|n| text(Some(n))).collect())
+        self.other_names
+            .get(&format!("{place}|{d}|{block}"))
+            .cloned()
             .unwrap_or_default()
     }
 
     /// GEN-1.10: the camp's normal first day of the week, as step 1 read it, for
     /// [`crate::setup::early_dates`].
     pub fn first_day(&self) -> &Value {
-        &self.model.first_day
+        self.first_day
     }
 }

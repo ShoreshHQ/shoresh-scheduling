@@ -4,8 +4,6 @@
 //! it ([`crate::notes`]). [`state`] answers as the rulebook's step 9 cases hold it
 //! (`rulebook/js/steps.js` whyState).
 
-use std::collections::HashMap;
-
 use serde_json::{Map, Value, json};
 
 use crate::checks::{CheckModel, Checked, ShownDay, check_week};
@@ -27,24 +25,6 @@ pub struct Finished<'a> {
     pub locked: Vec<String>,
     /// What step 8's floor found, its reason as a code (`given.floor`).
     pub floor: Option<&'a Value>,
-}
-
-/// Who each activity isn't set up for, by its id as text: the groups set up, as text.
-pub(crate) fn not_for(model: &Model) -> HashMap<String, Vec<String>> {
-    model
-        .acts
-        .iter()
-        .map(|a| {
-            let set = model.eligibility.get(&a.id).map_or(&[][..], Vec::as_slice);
-            let out = model
-                .group_ids
-                .iter()
-                .filter(|g| !set.contains(g))
-                .map(|g| text(Some(g)))
-                .collect();
-            (text(Some(&a.id)), out)
-        })
-        .collect()
 }
 
 /// WEEK-1.7: a season that numbers its days says them from the first day of its week (the
@@ -189,7 +169,7 @@ pub fn state(camp: &Value, done: &Finished<'_>) -> Value {
                 &t,
             ))
         });
-    let not_for = not_for(&model);
+    let not_for = crate::checks::not_for(&model);
     let listed: Vec<Listed<'_>> = model
         .acts
         .iter()

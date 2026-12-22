@@ -192,7 +192,8 @@ impl ShownDay {
             .map_or(Value::Null, |x| x.id_value.clone())
     }
 
-    /// A group's row in the grid (the first with its id); past every row when it isn't there.
+    /// A group's row in the grid (the first with its id); none, which sorts before every row,
+    /// when it isn't there.
     pub fn row_of(&self, group_id: &str) -> Option<usize> {
         self.groups.iter().position(|x| x.id == group_id)
     }

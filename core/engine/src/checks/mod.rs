@@ -43,7 +43,7 @@ use crate::week_rules::{RELAX_ORDER, why};
 use context::{Ctx, Mark};
 
 pub use day::{ShownBlock, ShownDay, ShownGroup, Time};
-pub use model::CheckModel;
+pub use model::{CheckModel, not_for};
 pub use placements::{Counted, Kind, Placement, counted_cells};
 
 /// A week checked (`checks.js` checkWeek): what the rulebook's step 9 cases compare.

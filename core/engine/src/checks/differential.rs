@@ -183,6 +183,10 @@ fn shake_camp(r: &mut Draw, camp: &Value) -> Value {
     let places = ids(&camp["locations"]);
     let mut place_choices = places.clone();
     place_choices.extend([Value::Null, json!("nowhere"), json!("")]);
+    // A link may hold the record itself (GEN-1.13): never found by id.
+    if let Some(p) = places.first() {
+        place_choices.push(json!({ "id": p, "name": "Held whole" }));
+    }
     let staff = [json!("s1"), json!("s2"), json!("s3")];
     let blocks = ids(&camp["timeBlocks"]);
     let weekdays = [
@@ -241,9 +245,20 @@ fn shake_camp(r: &mut Draw, camp: &Value) -> Value {
                 .clone();
             }
             if r.chance(0.3) {
-                let n = r.below(3);
+                let n = r.below(4);
+                let names = [json!("Pat"), json!("Sam"), json!(7), Value::Null];
                 let rows: Vec<Value> = (0..n)
-                    .map(|_| json!({ "staffMember": { "id": r.pick(&staff).cloned(), "name": "Pat" } }))
+                    .map(|_| {
+                        let id = r.pick(&staff).cloned();
+                        let name = names[r.below(4)].clone();
+                        match r.below(5) {
+                            // By its id alone, or a staff member that isn't text.
+                            0 => json!({ "staffMember": id }),
+                            1 => json!({ "staffMember": 5 }),
+                            2 => json!({ "staffMember": { "id": Value::Null, "name": name } }),
+                            _ => json!({ "staffMember": { "id": id, "name": name } }),
+                        }
+                    })
                     .collect();
                 a["leaders"] = Value::Array(rows);
             }
@@ -253,13 +268,109 @@ fn shake_camp(r: &mut Draw, camp: &Value) -> Value {
             }
         }
     }
+    // An activity twice under one id (the checks take the last), and one with no id.
+    if let Some(acts) = camp["activities"].as_array_mut()
+        && let Some(first) = acts.first().cloned()
+    {
+        if r.chance(0.1) {
+            let mut again = first.clone();
+            again["timesPerWeekMax"] = json!(r.below(3));
+            again["name"] = json!("Again");
+            acts.push(again);
+        }
+        if r.chance(0.05) {
+            let mut none = first;
+            none["id"] = Value::Null;
+            acts.push(none);
+        }
+    }
+    let availability = [
+        json!("AllDay"),
+        json!("Morning"),
+        json!("Afternoon"),
+        Value::Null,
+    ];
     if let Some(groups) = camp["groups"].as_array_mut() {
         for g in groups {
             if r.chance(0.3) {
-                g["division"] =
-                    [json!("div1"), json!("div2"), Value::Null, json!("")][r.below(4)].clone();
+                g["division"] = [
+                    json!("div1"),
+                    json!("div2"),
+                    Value::Null,
+                    json!(""),
+                    json!({ "id": "div1" }),
+                ][r.below(5)]
+                .clone();
+            }
+            if r.chance(0.2) {
+                g["availability"] = availability[r.below(4)].clone();
             }
         }
+    }
+    if let Some(list) = camp["timeBlocks"].as_array_mut() {
+        for b in list {
+            if r.chance(0.2) {
+                b["partOfDay"] =
+                    [json!("Morning"), json!("Afternoon"), Value::Null][r.below(3)].clone();
+            }
+        }
+    }
+    let acts = ids(&camp["activities"]);
+    // Elective sets offered at the camp's places (GEN-2.2), as well as any it has.
+    if r.chance(0.4) {
+        let mut offerings = camp["electiveOfferings"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        for _ in 0..1 + r.below(4) {
+            let set = ["syn1", "syn2"][r.below(2)];
+            offerings.push(json!({
+                "electiveSet": set,
+                "activity": r.pick(&acts).cloned(),
+                "proposed": r.chance(0.1),
+            }));
+        }
+        camp["electiveOfferings"] = Value::Array(offerings);
+    }
+    if let Some(offerings) = camp["electiveOfferings"].as_array_mut() {
+        for o in offerings {
+            if r.chance(0.2) {
+                o["proposed"] = json!(r.chance(0.3));
+            }
+            if r.chance(0.2) {
+                o["activity"] = r.pick(&acts).cloned().unwrap_or(Value::Null);
+            }
+        }
+    }
+    // Cells locked empty, and other programs at the camp's places.
+    let (mut locks, mut others) = (Vec::new(), Vec::new());
+    for day in camp["days"].as_array().into_iter().flatten() {
+        for g in ids(&day["groups"]) {
+            for b in ids(&day["blocks"]) {
+                if r.chance(0.03) {
+                    locks.push(json!({ "date": day["dateValue"], "groupId": g, "blockId": b }));
+                }
+            }
+        }
+        for _ in 0..r.below(4) {
+            let h = 8 + r.below(4);
+            let name = ["Day camp", "Swim club", "Teens"][r.below(3)];
+            others.push(json!({
+                "date": day["dateValue"],
+                "startTime": format!("{h:02}:00"),
+                "endTime": format!("{:02}:30", h + r.below(2)),
+                "groups": 1 + r.below(3),
+                "locationId": r.pick(&places).cloned(),
+                "activityId": r.pick(&acts).cloned(),
+                "names": [name],
+            }));
+        }
+    }
+    if !locks.is_empty() {
+        camp["locks"] = Value::Array(locks);
+    }
+    if !others.is_empty() {
+        camp["otherPrograms"] = Value::Array(others);
     }
     if r.chance(0.3) {
         let first = [json!(1), json!(3), json!("x"), Value::Null][r.below(4)].clone();
@@ -292,9 +403,16 @@ fn shake_day(r: &mut Draw, camp: &Value, day: &Value) -> Value {
         .collect();
     for set in sets.iter().chain([&json!("noSet")]) {
         if r.chance(0.5) {
-            items.push(
-                json!({ "kind": "E", "id": set, "name": "Electives", "placed": r.chance(0.8) }),
-            );
+            // `placed` is read as `true` only, never as a truthy value.
+            let placed = [
+                json!(true),
+                json!(true),
+                json!(true),
+                json!(false),
+                json!("yes"),
+            ][r.below(5)]
+            .clone();
+            items.push(json!({ "kind": "E", "id": set, "name": "Electives", "placed": placed }));
         }
     }
     for kind in ["S", "D", "T", "E"] {
@@ -304,7 +422,7 @@ fn shake_day(r: &mut Draw, camp: &Value, day: &Value) -> Value {
     }
     let blocks = day["blocks"].as_array().map_or(0, Vec::len);
     if let Some(list) = day["blocks"].as_array_mut() {
-        for b in list {
+        for b in list.iter_mut() {
             if r.chance(0.15) {
                 let h = 8 + r.below(5);
                 b["startTime"] = json!(format!("{h:02}:{}", ["00", "30", "45"][r.below(3)]));
@@ -312,6 +430,31 @@ fn shake_day(r: &mut Draw, camp: &Value, day: &Value) -> Value {
             }
             if r.chance(0.03) {
                 b["startTime"] = [Value::Null, json!("9"), json!("")][r.below(3)].clone();
+            }
+            if r.chance(0.02) {
+                // An end before its start.
+                b["endTime"] = json!("07:00");
+            }
+        }
+        if r.chance(0.03)
+            && let Some(id) = list.first().map(|b| b["id"].clone())
+            && let Some(last) = list.last_mut()
+        {
+            last["id"] = id;
+        }
+        if r.chance(0.02)
+            && let Some(last) = list.last_mut()
+        {
+            last["id"] = Value::Null;
+        }
+    }
+    if let Some(list) = day["groups"].as_array_mut() {
+        for g in list {
+            if r.chance(0.02) {
+                g["id"] = Value::Null;
+            }
+            if r.chance(0.03) {
+                g["name"] = [json!(4), Value::Null, json!({ "x": 1 })][r.below(3)].clone();
             }
         }
     }
@@ -346,8 +489,20 @@ fn shake_day(r: &mut Draw, camp: &Value, day: &Value) -> Value {
     if r.chance(0.04) {
         day["problem"] = json!(true);
     }
-    if r.chance(0.02) {
-        day["dateValue"] = json!("someday");
+    if r.chance(0.04) {
+        let date = [
+            json!("someday"),
+            json!(20_260_706),
+            Value::Null,
+            json!("2026-02-30"),
+        ][r.below(4)]
+        .clone();
+        day["dateValue"] = date;
+    }
+    if r.chance(0.01)
+        && let Some(o) = day.as_object_mut()
+    {
+        o.remove("dateValue");
     }
     day
 }
@@ -449,6 +604,20 @@ fn old_and_typed_checks_agree() {
                 {
                     *reached.entry("electiveSet".into()).or_default() += 1;
                 }
+                let lines = a["rest"]["overlapping"].as_array().unwrap();
+                let says = |l: &Value, x: &str| l["text"].as_str().unwrap().contains(x);
+                if lines.iter().any(|l| {
+                    says(l, "Electives ·")
+                        && l["rules"]
+                            .as_array()
+                            .unwrap()
+                            .contains(&json!("placeCapacity"))
+                }) {
+                    *reached.entry("crowdedByElectives".into()).or_default() += 1;
+                }
+                if lines.iter().any(|l| says(l, "in use by")) {
+                    *reached.entry("otherProgramNamed".into()).or_default() += 1;
+                }
                 if a["whole"].as_array().is_some_and(|w| !w.is_empty()) {
                     *reached.entry("whole".into()).or_default() += 1;
                 }
@@ -473,6 +642,8 @@ fn old_and_typed_checks_agree() {
             "stillNeeded",
             "spread",
             "electiveSet",
+            "crowdedByElectives",
+            "otherProgramNamed",
         ] {
             assert!(
                 reached.get(code).is_some_and(|n| *n >= 5),
