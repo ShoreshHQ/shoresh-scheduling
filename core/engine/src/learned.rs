@@ -82,7 +82,7 @@ pub fn part(value: Option<&str>) -> String {
 
 /// Whether one of a similar pair's two names is a name the camp has set up (MEMO-4.4). The
 /// part of Salesforce that reads the camp's names decides it and passes it in; the core takes it
-/// as it is. The screen shows a pair with a camp name one "same" (`learned_screen::similar`).
+/// as it is. The screen shows a pair with a camp name one "same" (`learned_screen` `same_names::similar`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SimilarNames {
     /// Neither name is the camp's (or the question isn't about a pair): every spelling is offered.

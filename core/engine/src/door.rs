@@ -37,7 +37,7 @@
 //!   `autoAppliedIn`
 //! - `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`,
 //!   `learnedIsAnswer` and `learnedHistory` answer "What Shoresh has learned" in camp words
-//!   (`learned_screen.rs`, `learned_history.rs`; the rulebook's `learnedScreen/` cases)
+//!   (`learned_screen/`; the rulebook's `learnedScreen/` cases)
 //! - anything it can't read answers `{"failure":{"kind":"refused","problem":{...}}}`
 //!
 //! The answer is written canonically (keys sorted, no spaces), as the rulebook compares it.
