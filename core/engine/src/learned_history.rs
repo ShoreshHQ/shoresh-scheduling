@@ -16,8 +16,7 @@ use serde_json::{Map, Value, json};
 use crate::canonical::js_number;
 use crate::js::{JsMap, MapKey, compare_text, num, text, truthy};
 use crate::learned_screen::{PATTERN_PREFIX, Spell, learned_row, pattern_row, who_of};
-use crate::patterns::{key_parts, patterns_of, time};
-use crate::suggestions::short_date;
+use crate::patterns::{key_parts, patterns_of, short_date, time};
 use crate::terms::Terms;
 
 /// A map or set key as JavaScript tells keys apart: a missing value is not null.

@@ -1,0 +1,68 @@
+//! The edge for an import's questions: each card read once into a [`Card`], and JavaScript's
+//! `===`, which the suggestions use to match a card's values.
+
+use serde_json::Value;
+
+use crate::js::{text, truthy};
+
+/// JavaScript's `a === b` for two JSON values: a list or an object is never the same.
+pub fn same(a: Option<&Value>, b: Option<&Value>) -> bool {
+    match (a, b) {
+        (None, None) | (Some(Value::Null), Some(Value::Null)) => true,
+        (Some(Value::Bool(x)), Some(Value::Bool(y))) => x == y,
+        (Some(Value::String(x)), Some(Value::String(y))) => x == y,
+        (Some(Value::Number(x)), Some(Value::Number(y))) => x.as_f64() == y.as_f64(),
+        _ => false,
+    }
+}
+
+/// One question of an import, read once.
+pub struct Card<'a> {
+    /// Its id as it came, for `===`.
+    pub id: Option<&'a Value>,
+    /// Its id as an object's key: `String(card.id)`.
+    pub key: String,
+    /// Its question as the templates read it: `String(card.id || "")`.
+    pub question: String,
+    /// The values its options offer (`card.options.map((o) => o.value)`).
+    pub options: Vec<Option<&'a Value>>,
+    /// What "the same" means on it, when it says (`card.learn.same`).
+    pub learn_same: Option<&'a Value>,
+    /// Its shape, when it has one (`card.learn.shape`).
+    pub learn_shape: Option<&'a Value>,
+    /// Whether it is answered already (`card.answer`).
+    pub answered: bool,
+}
+
+impl<'a> Card<'a> {
+    /// Reads a card once.
+    pub fn read(raw: &'a Value) -> Self {
+        let id = raw.get("id");
+        let learn = raw.get("learn").filter(|l| truthy(Some(l)));
+        Self {
+            id,
+            key: text(id),
+            question: if truthy(id) { text(id) } else { String::new() },
+            options: raw
+                .get("options")
+                .and_then(Value::as_array)
+                .map(|options| options.iter().map(|o| o.get("value")).collect())
+                .unwrap_or_default(),
+            learn_same: learn.and_then(|l| l.get("same")),
+            learn_shape: learn
+                .and_then(|l| l.get("shape"))
+                .filter(|s| truthy(Some(s))),
+            answered: truthy(raw.get("answer")),
+        }
+    }
+
+    /// Whether one of its options offers this value.
+    pub fn offers(&self, value: &Value) -> bool {
+        self.options.iter().any(|v| same(*v, Some(value)))
+    }
+
+    /// Whether it asks what kind a name is.
+    pub fn asks_kind(&self) -> bool {
+        self.question.starts_with("kind|")
+    }
+}

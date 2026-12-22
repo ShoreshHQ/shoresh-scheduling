@@ -16,15 +16,29 @@ use engine::random::Mulberry32;
 use serde_json::{Value, json};
 
 const NAMES: [&str; 12] = [
-    "Lunch", "Snack", "Swim", "Arts and Crafts", "Archery", "Flagpole", "Gaga", "Drama",
-    "Nature", "Canoe", "Bunk", "Tennis",
+    "Lunch",
+    "Snack",
+    "Swim",
+    "Arts and Crafts",
+    "Archery",
+    "Flagpole",
+    "Gaga",
+    "Drama",
+    "Nature",
+    "Canoe",
+    "Bunk",
+    "Tennis",
 ];
 
 /// A made-up camp: `answers` remembered answers over `imports` imports, and `cards` questions.
 fn camp(answers: usize, imports: usize, cards: usize) -> (Value, Value) {
     let mut r = Mulberry32::new(7);
     let mut pick = |n: usize| {
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, clippy::cast_precision_loss)]
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            clippy::cast_precision_loss
+        )]
         let i = (r.next_draw() * n as f64) as usize;
         i.min(n - 1)
     };

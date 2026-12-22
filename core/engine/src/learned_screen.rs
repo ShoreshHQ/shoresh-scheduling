@@ -17,8 +17,7 @@ use serde_json::{Map, Value, json};
 use crate::canonical::js_number;
 use crate::headings::HEADINGS;
 use crate::js::{compare_text, js_space, string_to_number, text, truthy};
-use crate::patterns::{key_parts, patterns_of};
-use crate::suggestions::{CAMP_WORDS, in_order, join_names, short_date};
+use crate::patterns::{CAMP_WORDS, in_order, join_names, key_parts, patterns_of, short_date};
 use crate::terms::{Terms, area_word, article};
 
 /// A forgotten pattern's key starts so (`PATTERN_PREFIX`).

@@ -31,9 +31,9 @@
 //!   `seatChange`, `othersAt`, `placeClashes`, `clearEarlier` and `linkedChoiceEdit` the seat
 //!   rules Apex reads records for (`seat_reads.rs`; the same cases)
 //! - `patternTemplates` and `patterns` answer the patterns in a camp's remembered answers
-//!   (`patterns.rs`; the rulebook's `patterns/` cases), and `patternSuggestions`,
+//!   (`patterns/`; the rulebook's `patterns/` cases), and `patternSuggestions`,
 //!   `builtInSuggestion`, `autoAnswers`, `withLearning`, `whose` and `fromAnswers` what they
-//!   suggest on an import's questions (`suggestions.rs`; the same cases), with `staleAuto` and
+//!   suggest on an import's questions (`patterns/`; the same cases), with `staleAuto` and
 //!   `autoAppliedIn`
 //! - `learnedDescribe`, `learnedRow`, `learnedPatternRows`, `learnedBuiltIn`, `learnedMatches`,
 //!   `learnedIsAnswer` and `learnedHistory` answer "What Shoresh has learned" in camp words
@@ -207,14 +207,14 @@ fn call(request: &str) -> Result<Value, Failure> {
         "patterns" => crate::patterns::ask_patterns(&request),
         // What they suggest on an import's questions (MEMO-3.3, 5.1, 6.5, 6.9 to 6.11), the
         // answers to remember with them, and whose answers a card names.
-        "patternSuggestions" => crate::suggestions::ask_suggestions(&request),
-        "builtInSuggestion" => Ok(crate::suggestions::ask_built_in(&request)),
-        "autoAnswers" => crate::suggestions::ask_auto_answers(&request),
-        "withLearning" => crate::suggestions::ask_with_learning(&request),
-        "whose" => Ok(crate::suggestions::ask_whose(&request)),
-        "fromAnswers" => crate::suggestions::ask_from_answers(&request),
-        "staleAuto" => crate::suggestions::ask_stale_auto(&request),
-        "autoAppliedIn" => crate::suggestions::ask_auto_applied_in(&request),
+        "patternSuggestions" => crate::patterns::ask_suggestions(&request),
+        "builtInSuggestion" => Ok(crate::patterns::ask_built_in(&request)),
+        "autoAnswers" => crate::patterns::ask_auto_answers(&request),
+        "withLearning" => crate::patterns::ask_with_learning(&request),
+        "whose" => Ok(crate::patterns::ask_whose(&request)),
+        "fromAnswers" => crate::patterns::ask_from_answers(&request),
+        "staleAuto" => crate::patterns::ask_stale_auto(&request),
+        "autoAppliedIn" => crate::patterns::ask_auto_applied_in(&request),
         // "What Shoresh has learned" in camp words (MEMO-6.7, 6.8, 7.2, 7.5, 7.6).
         "learnedDescribe" => Ok(crate::learned_screen::ask_describe(&request)),
         "learnedRow" => Ok(crate::learned_screen::ask_row(&request)),

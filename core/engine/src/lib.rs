@@ -19,7 +19,7 @@
 //! ([`learned`], with [`sha256`]) and the pure elective seat rules ([`seat_rules`], [`seat_saves`]); and the
 //! elective seat solver ([`seats`], with its matching [`min_cost`]) and the patterns in a camp's
 //! remembered answers ([`patterns`], with [`letters`]) and what they suggest on an import's
-//! questions ([`suggestions`]) and "What Shoresh has learned" in camp words ([`learned_screen`],
+//! questions (also [`patterns`]) and "What Shoresh has learned" in camp words ([`learned_screen`],
 //! [`learned_history`], with [`headings`]), ported from JavaScript.
 //!
 //! Everything a platform calls goes through one door, [`answer`]: a request in JSON, an answer or
@@ -57,7 +57,6 @@ pub mod seats;
 pub mod setup;
 pub mod sha256;
 pub mod steps;
-pub mod suggestions;
 pub mod terms;
 #[cfg(target_arch = "wasm32")]
 mod wasm;
