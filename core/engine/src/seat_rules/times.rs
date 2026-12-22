@@ -265,8 +265,9 @@ fn place<'a>(ask: &Ask<'a>) -> (Vec<Time<'a>>, Vec<String>) {
                 if !holds_set {
                     continue;
                 }
-                // ELECT-4.10: bunks in No division share one session, with no division.
-                let shared = group.division.is_some() && group.no_division;
+                // ELECT-4.10: bunks in No division share one session, with no division (a bunk
+                // of no division has none either way).
+                let shared = group.no_division;
                 let division_id = if shared { None } else { group.division };
                 let key = key_of(day, block.id, division_id);
                 cells.push(format!("{key}|{}", group.id));
