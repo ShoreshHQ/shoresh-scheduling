@@ -81,12 +81,16 @@ pub fn place_clashes(request: &Value) -> Result<Value, Failure> {
     let ask = read(request)?;
     // Slot -> each place's groups, places in the order first met.
     let mut counts: HashMap<&str, Vec<(&str, i64)>> = HashMap::new();
+    let mut index: HashMap<(&str, &str), usize> = HashMap::new();
     for (slot, place) in &ask.groups {
         let here = counts.entry(slot).or_default();
-        if let Some(place) = place {
-            match here.iter_mut().find(|(p, _)| p == place) {
-                Some(at) => at.1 += 1,
-                None => here.push((place, 1)),
+        if let Some(place) = *place {
+            let i = *index.entry((slot, place)).or_insert_with(|| {
+                here.push((place, 0));
+                here.len() - 1
+            });
+            if let Some(at) = here.get_mut(i) {
+                at.1 += 1;
             }
         }
     }
