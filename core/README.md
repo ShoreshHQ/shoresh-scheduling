@@ -3,7 +3,8 @@
 The part of Shoresh kept once for every place a camp keeps its records (the conversion plan's
 "The folders"; `docs/conversion/core.md`). The plan draws it as `core/` inside a top folder named for the product; the repository
 itself is that top folder, so here it is `core/`. Today it holds the week engine and the first rules
-area, elective seats.
+area, elective seats. How it is to be written is Greg's convention
+(`docs/conversion/convention.md`, 2026-12-21): typed core, parse once, proven identical to the old engine.
 
 | Path                                                                                                                     | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -62,6 +63,10 @@ the bar's share for each step, GEN-8.22's halves, and what the build is doing no
 
 ## Known differences from JavaScript
 
+This section describes today's reading of requests. The convention (`docs/conversion/convention.md`, points 1 and 2)
+moves the engine to typed values, step by step, with answers unchanged; `js.rs` and `serde_json` here are
+transitional (point 6: no shipped serde unless measured).
+
 The door's `assignSeats` reads its input more strictly than `electiveEngine.js`, which takes
 whatever it is given: an id that isn't text (`idNotText`), a camper, time, offering, lock or linked
 choice without its ids, a text field (`key`, `name`, `date`, `rankKind`) or a number field
@@ -108,3 +113,34 @@ cargo run -j 2 -p engine --bin rulebook
 cargo build -j 2 --release --lib -p engine --target wasm32-unknown-unknown
 node ../scripts/engine-wasm-check.mjs target/wasm32-unknown-unknown/release/engine.wasm
 ```
+
+## Handoff
+
+For a new engineer or agent. The rules for how the core is written are in
+`docs/conversion/convention.md`.
+
+**Architecture.** Platform input → adapter (reads values the old JavaScript way) → parse once into
+typed values → typed engine → typed results and domain errors → output adapter. The engine holds no
+platform code; screens reach it through one doorway module; the Rust is compiled to plain
+WebAssembly (see "WebAssembly" above). The passes follow `docs/engine/protocol.md`.
+
+**Contracts.** The one shape for records, failures and wording: `docs/conversion/core-shape.md`.
+The shared rulebook (`rulebook/`, `rulebook/README.md`): every engine must pass it byte for byte.
+The door's calls and refusal codes: `core-shape.md` section 2 and `engine/src/door.rs`.
+
+**Checks and how to run each** (from `core/`, `source ~/.profile` first on the shared Mac, every
+cargo build with `-j 2`; CI runs all of them, `docs/ci-setup.md`):
+
+| Check | Command |
+|---|---|
+| Format | `cargo fmt --check` |
+| Lints (no unwrap, expect, panic, indexing) | `cargo clippy -j 2 --all-targets -- -D warnings` |
+| Unit tests | `cargo test -j 2` |
+| Rulebook | `cargo run -j 2 -p engine --bin rulebook` |
+| WebAssembly build and check | the two last commands under "Running it" |
+| Repo lint (before every push) | `npm run lint` |
+| TypeScript on the screens (convention point 8) | not yet in place; arrives with its own change |
+
+The proof harness (differential old against new, speed baseline) is being added by a separate
+change, and no engine porting starts before it lands (convention point 5); when it lands,
+list its commands here.

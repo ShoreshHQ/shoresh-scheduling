@@ -6,6 +6,9 @@ is taken from what today's code already does; nothing here changes what a camp s
 code does one thing in several ways, the register (`register.md`) already lists it, and the port
 keeps one.
 
+The convention for how the Rust is written (typed core, parse once, error order, proof of parity)
+is `convention.md`; where this page and it disagree, it wins.
+
 Citations are `file:line` in this repository; `E`/`A`/`S` are the step-1 reports (`README.md`).
 
 ## 1. Records: one neutral shape, read and saved through one door
